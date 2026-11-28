@@ -4,11 +4,14 @@ namespace App\Modules\Account\Services;
 
 use App\Models\User;
 use App\Modules\Account\Models\UserAddress;
+use App\Modules\CampusAddress\Services\CampusAddressService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class UserAddressService
 {
+    public function __construct(private readonly CampusAddressService $campusAddresses) {}
+
     public function create(User $user, array $data, string $idempotencyKey): UserAddress
     {
         return DB::transaction(function () use ($user, $data, $idempotencyKey): UserAddress {
@@ -18,6 +21,7 @@ class UserAddressService
             if ($existing !== null) {
                 return $existing;
             }
+            $data = $this->campusAddresses->prepareAddress($user, $data);
             if (UserAddress::query()->where('user_id', $user->id)->count() >= 20) {
                 throw ValidationException::withMessages(['address' => ['每个账号最多保存 20 个收货地址。']]);
             }
@@ -33,6 +37,10 @@ class UserAddressService
     public function update(User $user, UserAddress $address, array $data): UserAddress
     {
         $this->authorize($user, $address);
+        $addressFields = ['recipient_name', 'phone', 'province', 'city', 'district', 'detail', 'postal_code', 'campus_address_node_id'];
+        if (array_intersect_key($data, array_flip($addressFields)) !== []) {
+            $data = $this->campusAddresses->prepareAddress($user, $data, $address);
+        }
 
         return DB::transaction(function () use ($user, $address, $data): UserAddress {
             User::query()->lockForUpdate()->findOrFail($user->id);

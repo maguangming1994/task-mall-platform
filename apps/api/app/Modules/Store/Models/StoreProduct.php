@@ -20,6 +20,7 @@ class StoreProduct extends Model
         'public_id', 'store_id', 'store_category_id', 'campus_id', 'cloud_product_public_id', 'name', 'subtitle',
         'description', 'cover_url', 'gallery_images', 'status', 'admin_off_shelf_reason',
         'published_at', 'off_shelf_at', 'lock_version', 'created_by_user_id',
+        'distribution_l1_bps', 'distribution_l2_bps', 'sold_count', 'sort_weight',
     ];
 
     protected $attributes = ['status' => self::STATUS_DRAFT, 'lock_version' => 1];
@@ -34,6 +35,10 @@ class StoreProduct extends Model
         return [
             'gallery_images' => 'array',
             'lock_version' => 'integer',
+            'distribution_l1_bps' => 'integer',
+            'distribution_l2_bps' => 'integer',
+            'sold_count' => 'integer',
+            'sort_weight' => 'integer',
             'published_at' => 'datetime',
             'off_shelf_at' => 'datetime',
         ];

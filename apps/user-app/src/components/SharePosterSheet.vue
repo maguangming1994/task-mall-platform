@@ -60,6 +60,8 @@ const props = withDefaults(defineProps<{
   qrTargetType?: ShareQrTargetType
   /** 分享二维码目标 ID（public_id 或邀请码） */
   qrTargetId?: string
+  /** 商品分销签名参数，同时传入小程序路径与 H5 链接 */
+  shareToken?: string
   /** 可选图片，模板使用图片背景但未配置图片时作为兜底 */
   imageUrl?: string
   /** canvas 元素 id，同一页面只挂载一个海报弹层时保持默认即可 */
@@ -73,6 +75,7 @@ const props = withDefaults(defineProps<{
   content: '',
   link: '',
   qrTargetId: '',
+  shareToken: '',
   imageUrl: '',
   canvasId: 'sharePosterCanvas',
 })
@@ -139,7 +142,7 @@ async function preparePoster() {
 
   if (!props.visible) return
   // 二维码优先取小程序码；小程序未上线时自动回退 H5 链接
-  posterQr.value = await loadPosterQr(props.qrTargetType, props.qrTargetId, props.link)
+  posterQr.value = await loadPosterQr(props.qrTargetType, props.qrTargetId, props.link, props.shareToken)
   if (!props.visible) return
   fitCanvas()
   await nextTick()

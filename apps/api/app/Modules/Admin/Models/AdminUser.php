@@ -61,6 +61,11 @@ class AdminUser extends Authenticatable
             ->withTimestamps();
     }
 
+    public function regionAssignments(): HasMany
+    {
+        return $this->hasMany(\App\Modules\Campus\Models\RegionAssignment::class);
+    }
+
     public function sessions(): HasMany
     {
         return $this->hasMany(AdminSession::class);

@@ -28,6 +28,10 @@ class Store extends Model
         'public_id', 'owner_user_id', 'campus_id', 'name', 'logo_url', 'description',
         'contact_phone', 'address', 'business_hours', 'status', 'reject_reason',
         'commission_rate_bps', 'shipping_fee_amount', 'free_shipping_threshold',
+        'tags', 'is_recommended', 'heat', 'sort_weight', 'business_status', 'announcement',
+        'min_order_amount', 'packaging_fee_amount', 'delivery_minutes', 'delivery_radius_meters',
+        'support_delivery', 'support_pickup', 'service_phone', 'license_no', 'license_expire_at',
+        'food_license_no', 'food_license_expire_at', 'rating_avg', 'rating_count',
         'applied_at', 'reviewed_at', 'reviewed_by_admin_id', 'lock_version',
     ];
 
@@ -86,6 +90,20 @@ class Store extends Model
             'commission_rate_bps' => 'integer',
             'shipping_fee_amount' => 'integer',
             'free_shipping_threshold' => 'integer',
+            'tags' => 'array',
+            'is_recommended' => 'boolean',
+            'heat' => 'integer',
+            'sort_weight' => 'integer',
+            'min_order_amount' => 'integer',
+            'packaging_fee_amount' => 'integer',
+            'delivery_minutes' => 'integer',
+            'delivery_radius_meters' => 'integer',
+            'support_delivery' => 'boolean',
+            'support_pickup' => 'boolean',
+            'license_expire_at' => 'date',
+            'food_license_expire_at' => 'date',
+            'rating_avg' => 'decimal:1',
+            'rating_count' => 'integer',
             'lock_version' => 'integer',
             'applied_at' => 'datetime',
             'reviewed_at' => 'datetime',
@@ -130,6 +148,16 @@ class Store extends Model
     public function settlements(): HasMany
     {
         return $this->hasMany(StoreSettlement::class);
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(StoreReview::class);
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(StoreActivity::class);
     }
 
     public function isActive(): bool

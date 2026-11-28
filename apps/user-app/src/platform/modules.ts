@@ -5,6 +5,7 @@ export type ModuleCode =
   | 'module_task_publish'
   | 'module_mall'
   | 'module_mall_trade'
+  | 'module_distribution'
   | 'module_after_sale'
   | 'module_community'
   | 'module_community_post'
@@ -13,11 +14,15 @@ export type ModuleCode =
   | 'module_withdraw'
   | 'module_referrals'
   | 'module_checkin'
+  | 'module_lottery'
   | 'module_second_hand'
   | 'module_express_pickup'
   | 'module_material'
   | 'module_material_post'
   | 'module_material_request'
+  | 'module_course'
+  | 'module_course_apply'
+  | 'module_course_tutor'
   | 'module_membership'
   | 'module_follow'
   | 'module_identity_verification'
@@ -38,6 +43,7 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_task_publish: { code: 'module_task_publish', name: '任务发布中心', parent: 'module_tasks', icon: '/static/icons/module-task-publish.svg' },
   module_mall: { code: 'module_mall', name: '积分商城', parent: null, icon: '/static/icons/module-mall.svg' },
   module_mall_trade: { code: 'module_mall_trade', name: '商城交易', parent: 'module_mall', icon: '/static/icons/module-mall-trade.svg' },
+  module_distribution: { code: 'module_distribution', name: '商品分销', parent: 'module_mall_trade', icon: '/static/icons/module-mall-trade.svg' },
   module_after_sale: { code: 'module_after_sale', name: '售后服务', parent: 'module_mall_trade', icon: '/static/icons/module-after-sale.svg' },
   module_community: { code: 'module_community', name: '校园社区', parent: null, icon: '/static/icons/module-community.svg' },
   module_community_post: { code: 'module_community_post', name: '社区发帖', parent: 'module_community', icon: '/static/icons/module-community-post.svg' },
@@ -46,11 +52,15 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_withdraw: { code: 'module_withdraw', name: '提现', parent: 'module_wallet', icon: '/static/icons/module-withdraw.svg' },
   module_referrals: { code: 'module_referrals', name: '邀请推荐', parent: null, icon: '/static/icons/module-referrals.svg' },
   module_checkin: { code: 'module_checkin', name: '每日签到', parent: null, icon: '/static/icons/module-check-in.svg' },
+  module_lottery: { code: 'module_lottery', name: '幸运大转盘', parent: null, icon: '/static/icons/module-lottery.svg' },
   module_second_hand: { code: 'module_second_hand', name: '校园闲置', parent: null, icon: '/static/icons/module-mall-trade.svg' },
   module_express_pickup: { code: 'module_express_pickup', name: '快递代取', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_material: { code: 'module_material', name: '资料共享', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_material_post: { code: 'module_material_post', name: '投喂资料', parent: 'module_material', icon: '/static/icons/module-community-post.svg' },
   module_material_request: { code: 'module_material_request', name: '求资料', parent: 'module_material', icon: '/static/icons/service-support.svg' },
+  module_course: { code: 'module_course', name: '在线课程', parent: null, icon: '/static/icons/service-tasks.svg' },
+  module_course_apply: { code: 'module_course_apply', name: '导师与班主任认证', parent: 'module_course', icon: '/static/icons/service-verify.svg' },
+  module_course_tutor: { code: 'module_course_tutor', name: '导师工作台', parent: 'module_course', icon: '/static/icons/service-tasks.svg' },
   module_membership: { code: 'module_membership', name: '校园 PLUS 会员', parent: null, icon: '/static/icons/module-referrals.svg' },
   module_follow: { code: 'module_follow', name: '关注作者', parent: 'module_community', icon: '/static/icons/module-community.svg' },
   module_identity_verification: { code: 'module_identity_verification', name: '实名认证', parent: null, icon: '/static/icons/service-verify.svg' },
@@ -73,6 +83,8 @@ export const HOME_LINK_MODULE: Partial<Record<HomeLinkType, ModuleCode>> = {
   assets: 'module_wallet',
   second_hand: 'module_second_hand',
   material: 'module_material',
+  course: 'module_course',
   express_pickup: 'module_express_pickup',
+  lottery: 'module_lottery',
   push: 'module_tasks', // 地推暂无独立 feature flag，跟随任务大厅门禁
 }

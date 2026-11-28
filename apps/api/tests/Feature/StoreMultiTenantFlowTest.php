@@ -181,7 +181,7 @@ class StoreMultiTenantFlowTest extends TestCase
         $this->assertDatabaseHas('store_inventories', ['on_hand_quantity' => 10, 'reserved_quantity' => 2]);
 
         $order = Order::query()->where('public_id', $orderId)->firstOrFail();
-        $order->update(['status' => 'completed', 'paid_at' => now()]);
+        $order->update(['status' => 'completed', 'paid_at' => now(), 'completed_at' => now()]);
         $item = OrderItem::query()->where('order_id', $order->id)->firstOrFail();
         $item->update(['paid_cash_amount' => 5980]);
         StoreInventory::query()->firstOrFail()->update(['on_hand_quantity' => 8, 'reserved_quantity' => 0]);
@@ -211,6 +211,95 @@ class StoreMultiTenantFlowTest extends TestCase
         $this->assertDatabaseHas('store_settlement_items', ['gross_amount' => 5980, 'net_amount' => 5502]);
         $this->assertNotNull($productId);
         $this->assertNotSame($owner->id, $buyer->id);
+    }
+
+    public function test_store_reviews_activities_members_and_pickup_checkout(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138405');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '青禾轻食', 'contact_phone' => '13800138405', 'address' => '北区美食街 8 号',
+        ])->assertCreated()->json('data.id');
+        [, $operationsToken] = $this->admin('operations_admin', 'store-ops-reviews');
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/stores/{$storeId}/review", [
+            'action' => 'approve', 'commission_rate_bps' => 800,
+        ])->assertOk();
+        $this->withToken($operationsToken)->putJson("/api/v1/admin/stores/{$storeId}", [
+            'announcement' => '自提立减，欢迎光临', 'support_pickup' => true, 'packaging_fee_amount' => 200,
+            'min_order_amount' => 1000, 'business_status' => 'open', 'tags' => ['校园推荐', '轻食'],
+        ])->assertOk()->assertJsonPath('data.support_pickup', true)->assertJsonPath('data.packaging_fee_amount', 200);
+
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")->assertCreated()->json('data.access_token');
+        $product = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
+            'name' => '鸡胸沙拉', 'status' => 'on_sale',
+            'skus' => [['name' => '标准份', 'cash_amount' => 2990, 'fulfillment_type' => 'logistics', 'stock_quantity' => 10]],
+        ])->assertCreated();
+        $skuId = $product->json('data.skus.0.id');
+
+        [$buyer, $buyerToken] = $this->loginAndConsent('13800138406');
+        UserAssetAccount::query()->firstOrCreate(['user_id' => $buyer->id])->update(['wallet_available_cents' => 10000]);
+        $request = [
+            'capability_version' => 1,
+            'items' => [['sku_id' => $skuId, 'quantity' => 1, 'purchase_mode' => 'cash']],
+            'group_options' => [[
+                'fulfillment_type' => 'logistics', 'store_mode' => 'pickup', 'cash_payment_method' => 'wallet',
+            ]],
+            'remark' => '多加餐具',
+        ];
+        $preview = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $request)
+            ->assertOk()->assertJsonPath('data.shipping_amount', 200)->assertJsonPath('data.payable_cash_amount', 3190);
+        $request['preview_token'] = $preview->json('data.preview_token');
+        $created = $this->userRequest($buyerToken, ['Idempotency-Key' => 'store-pickup-review-01'])
+            ->postJson('/api/v1/orders', $request)->assertCreated()
+            ->assertJsonPath('data.orders.0.store_fulfillment_mode', 'pickup')
+            ->assertJsonPath('data.orders.0.remark', '多加餐具');
+        $orderId = $created->json('data.orders.0.id');
+        $orderItemId = $created->json('data.orders.0.items.0.id');
+        $this->assertDatabaseHas('orders', ['public_id' => $orderId, 'remark' => '多加餐具']);
+
+        $order = Order::query()->where('public_id', $orderId)->firstOrFail();
+        $order->update(['status' => 'completed', 'paid_at' => now(), 'completed_at' => now()]);
+        OrderItem::query()->where('order_id', $order->id)->firstOrFail()
+            ->update(['paid_cash_amount' => 2990]);
+
+        $this->withToken($buyerToken)->getJson("/api/v1/stores/{$storeId}")
+            ->assertOk()->assertJsonPath('data.business_status', 'open')
+            ->assertJsonPath('data.announcement', '自提立减，欢迎光临')
+            ->assertJsonPath('data.support_pickup', true)
+            ->assertJsonPath('data.monthly_sales', 1)
+            ->assertJsonPath('data.tags.0', '校园推荐');
+
+        $review = $this->withToken($buyerToken)->postJson('/api/v1/store-reviews', [
+            'store_id' => $storeId, 'order_item_id' => $orderItemId, 'rating' => 5,
+            'content' => '分量足，沙拉很新鲜。', 'is_anonymous' => false,
+        ])->assertCreated()->assertJsonPath('data.rating', 5);
+        $reviewId = $review->json('data.id');
+        $this->withToken($buyerToken)->postJson('/api/v1/store-reviews', [
+            'store_id' => $storeId, 'order_item_id' => $orderItemId, 'rating' => 4,
+        ])->assertUnprocessable();
+        $this->getJson("/api/v1/stores/{$storeId}/reviews")
+            ->assertOk()->assertJsonPath('data.summary.rating_avg', 5)->assertJsonPath('data.summary.rating_count', 1)
+            ->assertJsonPath('data.items.0.content', '分量足，沙拉很新鲜。');
+
+        $this->withToken($operationsToken)->getJson("/api/v1/admin/stores/{$storeId}/reviews")
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.order_no', $order->order_no);
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/store-reviews/{$reviewId}/reply", ['content' => '感谢支持，欢迎再来。'])
+            ->assertOk()->assertJsonPath('data.reply_content', '感谢支持，欢迎再来。');
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/store-reviews/{$reviewId}/status", ['status' => 'hidden'])
+            ->assertOk()->assertJsonPath('data.status', 'hidden');
+        $this->userRequest($buyerToken)->getJson("/api/v1/stores/{$storeId}/reviews")->assertOk()->assertJsonCount(0, 'data.items');
+
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/stores/{$storeId}/activities", [
+            'type' => 'full_reduction', 'title' => '满 30 减 5', 'threshold_amount' => 3000, 'discount_amount' => 500, 'enabled' => true,
+        ])->assertCreated()->assertJsonPath('data.title', '满 30 减 5');
+        $this->userRequest($buyerToken)->getJson("/api/v1/stores/{$storeId}/activities")
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.type', 'full_reduction');
+
+        $this->withToken($operationsToken)->getJson("/api/v1/admin/stores/{$storeId}/stats?range=7")
+            ->assertOk()->assertJsonPath('data.summary.valid_order_count', 1)
+            ->assertJsonPath('data.summary.gross_amount', 2990);
+        $this->withToken($operationsToken)->getJson("/api/v1/admin/stores/{$storeId}/customers")
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.order_count', 1)
+            ->assertJsonPath('data.items.0.level', 'normal');
     }
 
     private function userRequest(string $token, array $headers = []): static

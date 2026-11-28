@@ -12,9 +12,9 @@ class Product extends Model
 {
     use BelongsToCampus;
 
-    protected $fillable = ['public_id', 'campus_id', 'product_category_id', 'name', 'subtitle', 'description', 'cover_file_public_id', 'gallery_images', 'status', 'current_version_no', 'lock_version', 'idempotency_key_hash', 'created_by_admin_id', 'published_at', 'off_shelf_at'];
+    protected $fillable = ['public_id', 'campus_id', 'product_category_id', 'product_type', 'name', 'subtitle', 'description', 'cover_file_public_id', 'gallery_images', 'status', 'current_version_no', 'lock_version', 'idempotency_key_hash', 'created_by_admin_id', 'published_at', 'off_shelf_at', 'distribution_l1_bps', 'distribution_l2_bps'];
 
-    protected $attributes = ['status' => 'draft', 'current_version_no' => 1, 'lock_version' => 1];
+    protected $attributes = ['product_type' => 'retail', 'status' => 'draft', 'current_version_no' => 1, 'lock_version' => 1];
 
     protected $hidden = ['idempotency_key_hash'];
 
@@ -25,7 +25,7 @@ class Product extends Model
 
     protected function casts(): array
     {
-        return ['gallery_images' => 'array', 'published_at' => 'datetime', 'off_shelf_at' => 'datetime', 'current_version_no' => 'integer', 'lock_version' => 'integer'];
+        return ['gallery_images' => 'array', 'published_at' => 'datetime', 'off_shelf_at' => 'datetime', 'current_version_no' => 'integer', 'lock_version' => 'integer', 'distribution_l1_bps' => 'integer', 'distribution_l2_bps' => 'integer'];
     }
 
     public function getRouteKeyName(): string

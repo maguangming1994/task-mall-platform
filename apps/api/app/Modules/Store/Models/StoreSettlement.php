@@ -12,7 +12,7 @@ class StoreSettlement extends Model
 {
     protected $fillable = [
         'public_id', 'store_id', 'campus_id', 'batch_no', 'period_start', 'period_end', 'gross_amount',
-        'refunded_amount', 'commission_amount', 'net_amount', 'item_count', 'status',
+        'refunded_amount', 'commission_amount', 'distribution_amount', 'net_amount', 'item_count', 'status',
         'remark', 'confirmed_at', 'paid_at', 'created_by_admin_id',
     ];
 
@@ -31,6 +31,7 @@ class StoreSettlement extends Model
             'gross_amount' => 'integer',
             'refunded_amount' => 'integer',
             'commission_amount' => 'integer',
+            'distribution_amount' => 'integer',
             'net_amount' => 'integer',
             'item_count' => 'integer',
             'confirmed_at' => 'datetime',

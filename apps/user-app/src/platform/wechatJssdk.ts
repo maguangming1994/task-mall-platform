@@ -130,16 +130,20 @@ function loadSdk(): Promise<WechatJsSdk | null> {
 export function toWechatShareLink(path: string): string {
   const cacheBuster = `_wx=${Date.now()}`
   const value = String(path || '').trim()
+  const withCacheBuster = (base: string) => `${base}${base.includes('?') ? '&' : '?'}${cacheBuster}`
   if (/^https?:\/\//i.test(value)) {
-    // 外部链接剔除 hash，保留路径并加时间戳。
-    const base = value.split('#')[0].split('?')[0]
-    return `${base}?${cacheBuster}`
+    // 微信不会发送 hash 给服务器，但 SPA 路由与分享参数必须完整保留在分享链接中。
+    const hashIndex = value.indexOf('#')
+    const base = hashIndex >= 0 ? value.slice(0, hashIndex) : value
+    const hash = hashIndex >= 0 ? value.slice(hashIndex) : ''
+    return `${withCacheBuster(base)}${hash}`
   }
   // #ifdef H5
   if (typeof window !== 'undefined') {
     const origin = window.location.origin
-    // 根路径 + 时间戳参数，让 SPA hash 路由接管页面跳转，同时绕过微信缓存。
-    return `${origin}/?${cacheBuster}`
+    if (value.startsWith('#/')) return `${origin}/?${cacheBuster}${value}`
+    const route = value.startsWith('/') ? value : `/${value}`
+    return `${origin}/?${cacheBuster}#${route}`
   }
   // #endif
   // #ifndef H5

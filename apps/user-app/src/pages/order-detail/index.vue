@@ -23,6 +23,7 @@
           <view class="product-mark">{{ item.product_name.slice(0,1) }}</view>
           <view class="product-main"><text class="product-name">{{ item.product_name }}</text><text class="product-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }} · ×{{ item.quantity }}</text><text class="product-price">{{ amountText(item.paid_cash_amount, item.paid_points) }}</text><text class="after-sale-note">{{ item.after_sale_workflow.summary }}</text></view>
           <button v-if="item.after_sale_workflow.allowed" class="mini-action" @click="applyAfterSale(item)">申请售后</button>
+          <button v-else-if="item.store && order.status === 'completed'" class="mini-action" @click="writeReview(item)">评价</button>
         </view>
       </view>
 
@@ -198,6 +199,7 @@ function fulfillmentStatusText(value: string) { return ({pending:'待履约',ful
 function paymentText(value: string) { return ({wallet:'余额全额支付',wechat:'在线现金支付',none:'无需现金支付'} as Record<string,string>)[value] || '支付方式待确认' }
 function modeText(value: string) { return ({cash:'现金购买',points:'积分兑换',cash_points:'现金 + 积分'} as Record<string,string>)[value] || '购买方式待确认' }
 function applyAfterSale(item: OrderItem) { if (order.value && item.after_sale_workflow.recommended_service_type) uni.navigateTo({ url: `/pages/after-sale-apply/index?orderId=${encodeURIComponent(order.value.id)}&itemId=${encodeURIComponent(item.id)}&type=${encodeURIComponent(item.after_sale_workflow.recommended_service_type)}` }) }
+function writeReview(item: OrderItem) { if (!item.store) return; uni.navigateTo({ url: `/pages-store/review-edit?store_id=${encodeURIComponent(item.store.id)}&order_item_id=${encodeURIComponent(item.id)}` }) }
 async function confirmOrder() { if (!auth.accessToken || !order.value) return; working.value = true; try { await completeOrder(auth.accessToken, order.value.id); order.value = await getOrder(auth.accessToken, order.value.id); uni.showToast({ title:'订单已完成', icon:'success' }) } catch (error) { uni.showToast({ title:error instanceof Error ? error.message : '确认失败', icon:'none' }) } finally { working.value = false } }
 function goOrders() { uni.redirectTo({ url:'/pages/orders/index' }) }
 function goProducts() { uni.reLaunch({ url:'/pages/products/index' }) }

@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
  */
 class ModuleRegistryTest extends TestCase
 {
-    public function test_registry_contains_exactly_the_21_module_codes(): void
+    public function test_registry_contains_exactly_the_26_module_codes(): void
     {
         $registry = new ModuleRegistry;
 
@@ -20,6 +20,7 @@ class ModuleRegistryTest extends TestCase
             'module_mall',
             'module_mall_trade',
             'module_after_sale',
+            'module_distribution',
             'module_community',
             'module_community_post',
             'module_wallet',
@@ -27,18 +28,22 @@ class ModuleRegistryTest extends TestCase
             'module_withdraw',
             'module_referrals',
             'module_checkin',
+            'module_lottery',
             'module_second_hand',
             'module_express_pickup',
             'module_material',
             'module_material_post',
             'module_material_request',
+            'module_course',
+            'module_course_apply',
+            'module_course_tutor',
             'module_membership',
             'module_follow',
             'module_identity_verification',
             'module_feedback',
         ], $registry->codes());
 
-        $this->assertCount(21, $registry->all());
+        $this->assertCount(26, $registry->all());
     }
 
     public function test_parent_chain_matches_frontend_registry(): void
@@ -51,6 +56,7 @@ class ModuleRegistryTest extends TestCase
             'module_mall' => null,
             'module_mall_trade' => 'module_mall',
             'module_after_sale' => 'module_mall_trade',
+            'module_distribution' => 'module_mall_trade',
             'module_community' => null,
             'module_community_post' => 'module_community',
             'module_wallet' => null,
@@ -58,11 +64,15 @@ class ModuleRegistryTest extends TestCase
             'module_withdraw' => 'module_wallet',
             'module_referrals' => null,
             'module_checkin' => null,
+            'module_lottery' => null,
             'module_second_hand' => null,
             'module_express_pickup' => null,
             'module_material' => null,
             'module_material_post' => 'module_material',
             'module_material_request' => 'module_material',
+            'module_course' => null,
+            'module_course_apply' => 'module_course',
+            'module_course_tutor' => 'module_course',
             'module_membership' => null,
             'module_follow' => 'module_community',
             'module_identity_verification' => null,
@@ -81,6 +91,7 @@ class ModuleRegistryTest extends TestCase
         $this->assertSame([], $registry->ancestors('module_mall'));
         $this->assertSame(['module_mall'], $registry->ancestors('module_mall_trade'));
         $this->assertSame(['module_mall_trade', 'module_mall'], $registry->ancestors('module_after_sale'));
+        $this->assertSame(['module_mall_trade', 'module_mall'], $registry->ancestors('module_distribution'));
         $this->assertSame(['module_community'], $registry->ancestors('module_community_post'));
         $this->assertSame(['module_community'], $registry->ancestors('module_follow'));
     }

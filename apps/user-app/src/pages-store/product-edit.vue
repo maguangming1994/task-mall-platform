@@ -53,6 +53,13 @@
       </view>
     </view>
 
+    <view class="section">
+      <text class="section-title">商品分销</text>
+      <view class="field"><text class="label">一级佣金（%）</text><input v-model="form.distributionL1Percent" class="input" type="digit" placeholder="0 表示不开启" /></view>
+      <view class="field"><text class="label">二级佣金（%）</text><input v-model="form.distributionL2Percent" class="input" type="digit" placeholder="无上级时不发放" /></view>
+      <text class="hint">一级发给直接分享人，二级发给分享人的推荐人；两级合计不能超过 100%。</text>
+    </view>
+
     <view class="actions">
       <button class="btn" :loading="saving" :disabled="saving" @tap="save('draft')">保存</button>
       <button class="btn primary" :loading="saving" :disabled="saving" @tap="save('on_sale')">保存并上架</button>
@@ -99,6 +106,8 @@ const form = reactive({
   subtitle: '',
   description: '',
   status: 'draft' as 'draft' | 'on_sale' | 'off_shelf',
+  distributionL1Percent: '0',
+  distributionL2Percent: '0',
   skus: [] as SkuForm[],
 })
 const fulfillmentNames = ['快递配送', '到店自提/无需物流']
@@ -171,6 +180,8 @@ const fill = (product: StoreProductDetail) => {
   form.subtitle = product.subtitle || ''
   form.description = product.description || ''
   form.status = product.status
+  form.distributionL1Percent = String((product.distribution_l1_bps || 0) / 100)
+  form.distributionL2Percent = String((product.distribution_l2_bps || 0) / 100)
   categoryId.value = product.category?.id ?? null
   gallery.value = [product.cover_url, ...(product.gallery_images || [])].filter((url, index, list) => Boolean(url) && list.indexOf(url) === index) as string[]
   form.skus = product.skus.map((sku) => ({
@@ -188,6 +199,10 @@ const fill = (product: StoreProductDetail) => {
 const save = async (status: 'draft' | 'on_sale') => {
   if (!session) return
   if (form.name.trim().length < 2) return toast('请填写商品名称')
+  const level1Percent = Number(form.distributionL1Percent || 0)
+  const level2Percent = Number(form.distributionL2Percent || 0)
+  if (!Number.isFinite(level1Percent) || !Number.isFinite(level2Percent) || level1Percent < 0 || level2Percent < 0 || level1Percent > 100 || level2Percent > 100) return toast('分佣比例需在 0 至 100 之间')
+  if (level1Percent + level2Percent > 100) return toast('一级与二级分佣比例合计不能超过 100%')
   const skus: StoreProductInput['skus'] = []
   for (const [index, sku] of form.skus.entries()) {
     if (!sku.name.trim()) return toast(`请填写规格 ${index + 1} 的名称`)
@@ -214,6 +229,8 @@ const save = async (status: 'draft' | 'on_sale') => {
     gallery_images: gallery.value,
     category_id: categoryId.value,
     status,
+    distribution_l1_bps: Math.round(level1Percent * 100),
+    distribution_l2_bps: Math.round(level2Percent * 100),
     skus,
   }
   saving.value = true

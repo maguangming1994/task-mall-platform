@@ -17,11 +17,54 @@ export interface StoreSummary {
   name: string
   logo_url: string | null
   description: string | null
+  tags: string[]
+  is_recommended: boolean
+  business_status: 'open' | 'resting'
+  announcement: string | null
   contact_phone: string
+  service_phone: string | null
   address: string | null
   business_hours: string | null
+  min_order_amount: number
+  packaging_fee_amount: number
+  delivery_fee_amount: number
+  free_shipping_threshold: number | null
+  delivery_minutes: number
+  delivery_radius_meters: number
+  support_delivery: boolean
+  support_pickup: boolean
+  rating_avg: number
+  rating_count: number
+  monthly_sales: number
+  heat: number
+  license_expiring: boolean
   product_count: number
   created_at: string | null
+}
+
+export interface StoreReview {
+  id: string
+  rating: number
+  content: string | null
+  images: string[]
+  is_anonymous: boolean
+  nickname: string
+  avatar_url: string | null
+  order_no: string | null
+  reply_content: string | null
+  replied_at: string | null
+  status: 'visible' | 'hidden'
+  created_at: string | null
+}
+
+export interface StoreActivity {
+  id: string
+  type: 'full_reduction' | 'new_customer' | 'pickup_discount'
+  title: string
+  threshold_amount: number
+  discount_amount: number
+  starts_at: string | null
+  ends_at: string | null
 }
 
 export interface StoreCategoryRef {
@@ -38,6 +81,8 @@ export interface StoreProductCard {
   price_from: number | null
   price_to: number | null
   sku_count: number
+  default_sku_id: string | null
+  sold_count: number
   available_quantity: number
 }
 
@@ -67,6 +112,9 @@ export interface StoreProductDetail {
     contact_phone: string | null
     address: string | null
     business_hours: string | null
+    rating_avg: number
+    rating_count: number
+    business_status: 'open' | 'resting'
   } | null
   category: StoreCategoryRef | null
   name: string
@@ -75,8 +123,11 @@ export interface StoreProductDetail {
   cover_url: string | null
   gallery_images: string[]
   status: StoreProductStatus
+  sold_count: number
   admin_off_shelf_reason: string | null
   version: number
+  distribution_l1_bps: number
+  distribution_l2_bps: number
   published_at: string | null
   off_shelf_at: string | null
   created_at: string | null
@@ -155,7 +206,7 @@ export interface StoreOverview {
   pending_fulfillment_count: number
   product_counts: { total: number; on_sale: number; draft: number; off_shelf: number }
   low_stock_sku_count: number
-  unbilled: { item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; net_amount: number }
+  unbilled: { item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }
 }
 
 export interface StoreInventoryItem {
@@ -211,6 +262,7 @@ export interface StoreSettlementView {
   gross_amount: number
   refunded_amount: number
   commission_amount: number
+  distribution_amount: number
   net_amount: number
   item_count: number
   status: StoreSettlementStatus
@@ -240,6 +292,8 @@ export interface StoreProductInput {
   category_id?: string | null
   status?: StoreProductStatus
   version?: number
+  distribution_l1_bps?: number
+  distribution_l2_bps?: number
   skus: Array<{
     id?: string
     name: string
@@ -254,12 +308,50 @@ export interface StoreProductInput {
   }>
 }
 
-export function listStores(params: { keyword?: string; page?: number; page_size?: number } = {}) {
+export function listStores(params: { keyword?: string; recommended?: boolean; sort?: 'default' | 'sales' | 'rating'; page?: number; page_size?: number } = {}) {
   return apiRequest<{ items: StoreSummary[]; pagination: Pagination }>({ path: `/stores?${buildQueryString(params)}` })
 }
 
 export function getStore(storeId: string) {
-  return apiRequest<StoreSummary & { categories: StoreCategoryRef[]; products: StoreProductCard[] }>({ path: `/stores/${storeId}` })
+  return apiRequest<StoreSummary & { categories: StoreCategoryRef[]; products: StoreProductCard[]; reviews: StoreReview[]; activities: StoreActivity[] }>({ path: `/stores/${storeId}` })
+}
+
+export function listStoreReviews(storeId: string, params: { rating?: number; page?: number; page_size?: number } = {}) {
+  return apiRequest<{ items: StoreReview[]; summary: { rating_avg: number; rating_count: number }; pagination: Pagination }>({ path: `/stores/${storeId}/reviews?${buildQueryString(params)}` })
+}
+
+export function listStoreActivities(storeId: string) {
+  return apiRequest<{ items: StoreActivity[] }>({ path: `/stores/${storeId}/activities` })
+}
+
+export function createStoreReview(accessToken: string, payload: { store_id: string; order_item_id: string; rating: number; content?: string; images?: string[]; is_anonymous?: boolean }) {
+  return apiRequest<StoreReview>({ path: '/store-reviews', method: 'POST', data: payload, accessToken })
+}
+
+export function uploadStoreReviewImage(accessToken: string, filePath: string) {
+  return new Promise<{ url: string }>((resolve, reject) => {
+    uni.uploadFile({
+      url: apiUrl('/store-reviews/images'),
+      filePath,
+      name: 'file',
+      header: { Authorization: `Bearer ${accessToken}` },
+      success(response) {
+        try {
+          const payload = JSON.parse(response.data) as { data?: { url?: string }; message?: string }
+          if (response.statusCode >= 200 && response.statusCode < 300 && payload.data?.url) {
+            resolve({ url: payload.data.url })
+            return
+          }
+          reject(new Error(payload.message || '图片上传失败'))
+        } catch {
+          reject(new Error('图片上传失败'))
+        }
+      },
+      fail(error) {
+        reject(new Error(error.errMsg || '图片上传失败'))
+      },
+    })
+  })
 }
 
 export function listStoreProducts(storeId: string, params: { category_id?: string; keyword?: string; page?: number; page_size?: number } = {}) {
@@ -445,13 +537,13 @@ export function getManagerOrder(managerToken: string, orderId: string, campusId?
 export function listManagerSettlements(managerToken: string, params: { status?: string; campus_id?: string; page?: number; page_size?: number } = {}) {
   return apiRequest<{
     items: StoreSettlementView[]
-    unbilled: { item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; net_amount: number }
+    unbilled: { item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }
     pagination: Pagination
   }>({ path: `/store-manager/settlements?${buildQueryString(params)}`, accessToken: managerToken })
 }
 
 export function getManagerSettlement(managerToken: string, settlementId: string) {
-  return apiRequest<StoreSettlementView & { items: Array<{ order_item_id: number; order_id: number; gross_amount: number; refunded_amount: number; commission_amount: number; net_amount: number }> }>(
+  return apiRequest<StoreSettlementView & { items: Array<{ order_item_id: number; order_id: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }> }>(
     { path: `/store-manager/settlements/${settlementId}`, accessToken: managerToken },
   )
 }

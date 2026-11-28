@@ -14,7 +14,7 @@
         <text class="address-phone">{{ maskPhone(item.phone) }}</text>
         <text v-if="item.is_default" class="default-tag">默认</text>
       </view>
-      <text class="address-detail">{{ item.province }}{{ item.city }}{{ item.district }}{{ item.detail }}</text>
+      <text class="address-detail">{{ fullAddress(item) }}</text>
       <view class="card-actions">
         <button v-if="!item.is_default" @click="setDefault(item)">设为默认</button>
         <button @click="edit(item)">编辑</button>
@@ -31,8 +31,9 @@
     <view v-if="formVisible" class="form-card">
       <view class="form-head"><text>{{ editingId ? '编辑收货地址' : '新增收货地址' }}</text><text class="close" @click="closeForm">关闭</text></view>
       <view class="two-column"><input v-model="form.recipient_name" class="input" maxlength="80" placeholder="收货人姓名" /><input v-model="form.phone" class="input" type="number" maxlength="20" placeholder="联系电话" /></view>
-      <picker mode="region" :value="region" @change="selectRegion"><view class="input region">{{ regionText }}</view></picker>
-      <input v-model="form.detail" class="input" maxlength="255" placeholder="详细地址，如街道、门牌号" />
+      <CampusAddressPicker v-if="campusConfig?.requires_node" v-model="form.campus_address_node_id" :config="campusConfig" @change="onAddressNode" />
+      <picker v-if="!specificAddress" mode="region" :value="region" @change="selectRegion"><view class="input region">{{ regionText }}</view></picker>
+      <input v-model="form.detail" class="input" maxlength="255" :placeholder="specificAddress ? '房间号、门牌号或补充说明' : '详细地址，如街道、门牌号'" />
       <input v-model="form.postal_code" class="input" maxlength="20" placeholder="邮政编码（选填）" />
       <label class="default-check"><checkbox value="default" :checked="form.is_default" color="#0BBF63" @change="onDefaultChange" />设为默认收货地址</label>
       <view v-if="formError" class="form-error" role="alert"><text>{{ formError }}</text><button @click="formError = ''">知道了</button></view>
@@ -56,12 +57,15 @@
 import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { createAddress, deleteAddress, listAddresses, updateAddress, type AddressInput, type UserAddress } from '@/api/account'
+import { getCampusAddressConfig, type CampusAddressConfig, type CampusAddressNode } from '@/api/campus-address'
 import AppTabBar from '@/components/AppTabBar.vue'
+import CampusAddressPicker from '@/components/CampusAddressPicker.vue'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 
 const auth = useAuthStore()
 const addresses = ref<UserAddress[]>([])
+const campusConfig = ref<CampusAddressConfig | null>(null)
 const loading = ref(false)
 const loadError = ref('')
 const saving = ref(false)
@@ -69,26 +73,42 @@ const formError = ref('')
 const formVisible = ref(false)
 const editingId = ref('')
 const region = ref<string[]>([])
-const form = reactive<AddressInput>({ recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', postal_code: '', is_default: false })
+const form = reactive<AddressInput>({ recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', campus_address_node_id: null, postal_code: '', is_default: false })
 const regionText = computed(() => region.value.length === 3 ? region.value.join(' / ') : '选择省 / 市 / 区')
+const specificAddress = computed(() => campusConfig.value?.settings.address_mode === 'specific')
 
 onShow(load)
 async function load() {
   if (!auth.isAuthenticated) return navigateToLogin()
   loading.value = true
   loadError.value = ''
-  try { addresses.value = await listAddresses(auth.accessToken) }
+  try {
+    const [items, config] = await Promise.all([listAddresses(auth.accessToken), getCampusAddressConfig(auth.accessToken)])
+    addresses.value = items
+    campusConfig.value = config
+  }
   catch (error) { loadError.value = error instanceof Error ? error.message : '请检查网络后重试'; toast(error, '地址加载失败') }
   finally { loading.value = false }
 }
 function startCreate() { reset(); formError.value = ''; formVisible.value = true }
 function edit(item: UserAddress) { editingId.value = item.id; Object.assign(form, item); region.value = [item.province, item.city, item.district]; formVisible.value = true; uni.pageScrollTo({ scrollTop: 99999, duration: 240 }) }
 function closeForm() { formVisible.value = false; formError.value = ''; reset() }
-function reset() { editingId.value = ''; region.value = []; Object.assign(form, { recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', postal_code: '', is_default: false }) }
+function reset() { editingId.value = ''; region.value = []; Object.assign(form, { recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', campus_address_node_id: null, postal_code: '', is_default: false }) }
+function onAddressNode(node: CampusAddressNode) {
+  form.campus_address_node_id = node.id
+  if (specificAddress.value && campusConfig.value?.campus) {
+    form.province = campusConfig.value.campus.province || ''
+    form.city = campusConfig.value.campus.city || ''
+    form.district = campusConfig.value.campus.district || ''
+    region.value = [form.province, form.city, form.district]
+  }
+}
 function selectRegion(event: { detail: { value: string[] } }) { region.value = event.detail.value; [form.province, form.city, form.district] = event.detail.value }
 function onDefaultChange(event: { detail: { value: string[] } }) { form.is_default = event.detail.value.includes('default') }
 async function save() {
-  if (!form.recipient_name || !form.phone || !form.province || !form.city || !form.district || !form.detail) return uni.showToast({ title: '请填写完整收货信息', icon: 'none' })
+  if (!form.recipient_name || !form.phone) return uni.showToast({ title: '请填写收货人与联系电话', icon: 'none' })
+  if (campusConfig.value?.requires_node && !form.campus_address_node_id) return uni.showToast({ title: '请选择校区楼栋或点位', icon: 'none' })
+  if (!specificAddress.value && (!form.province || !form.city || !form.district || !form.detail)) return uni.showToast({ title: '请填写完整收货信息', icon: 'none' })
   saving.value = true
   formError.value = ''
   try {
@@ -104,6 +124,7 @@ async function remove(id: string) {
   if (!result.confirm) return
   try { await deleteAddress(auth.accessToken, id); await load() } catch (error) { toast(error, '删除失败') }
 }
+function fullAddress(item: UserAddress) { return item.campus_address_path ? `${item.campus_address_path} ${item.detail || ''}` : `${item.province}${item.city}${item.district}${item.detail}` }
 function maskPhone(value: string) { return value ? value.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '未填写电话' }
 function openPrivacy() { uni.navigateTo({ url: '/pages/privacy/index' }) }
 function openSupport() { uni.navigateTo({ url: '/pages/support/index' }) }

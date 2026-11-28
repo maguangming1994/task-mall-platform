@@ -1,7 +1,7 @@
 import { apiRequest } from '@/api/http'
 import type { PurchaseMode } from './products'
 
-export interface CartItem { id: string; product_id: string; product_name: string; sku_id: string; sku_name: string; specs: Record<string, string>; fulfillment_type: string; purchase_mode: PurchaseMode; quantity: number; selected: boolean; unit_cash_amount: number | null; unit_points: number | null; available_quantity: number; valid: boolean; invalid_reason: string | null }
+export interface CartItem { id: string; source?: 'platform' | 'store'; store?: { id: string; name: string; logo_url: string | null } | null; product_id: string; product_name: string; sku_id: string; sku_name: string; specs: Record<string, string>; fulfillment_type: string; purchase_mode: PurchaseMode; quantity: number; selected: boolean; unit_cash_amount: number | null; unit_points: number | null; available_quantity: number; valid: boolean; invalid_reason: string | null }
 export interface Cart { items: CartItem[]; summary: { item_count: number; selected_quantity: number; all_valid: boolean } }
 export interface ShippingQuote { shipping_cash_amount: number; cash_only: true; groups: Array<{ template_id: string; shipping_cash_amount: number; remote_surcharge_amount: number; free_rule: Record<string, unknown> | null }> }
 

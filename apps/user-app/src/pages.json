@@ -151,6 +151,12 @@
       }
     },
     {
+      "path": "pages/distribution/index",
+      "style": {
+        "navigationBarTitleText": "分销中心"
+      }
+    },
+    {
       "path": "pages/assets/index",
       "style": {
         "navigationBarTitleText": "我的资产"
@@ -234,6 +240,12 @@
       "path": "pages/check-in/index",
       "style": {
         "navigationBarTitleText": "每日签到"
+      }
+    },
+    {
+      "path": "pages/lottery/index",
+      "style": {
+        "navigationBarTitleText": "幸运大转盘"
       }
     },
     {
@@ -778,6 +790,80 @@
           "path": "product",
           "style": {
             "navigationBarTitleText": "门店商品"
+          }
+        },
+        {
+          "path": "checkout",
+          "style": {
+            "navigationBarTitleText": "门店结算"
+          }
+        },
+        {
+          "path": "reviews",
+          "style": {
+            "navigationBarTitleText": "门店评价",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "review-edit",
+          "style": {
+            "navigationBarTitleText": "发布评价"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages-course",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "在线课程",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "detail",
+          "style": {
+            "navigationBarTitleText": "课程详情"
+          }
+        },
+        {
+          "path": "learn",
+          "style": {
+            "navigationBarTitleText": "课程学习"
+          }
+        },
+        {
+          "path": "my",
+          "style": {
+            "navigationBarTitleText": "我的课程",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "apply",
+          "style": {
+            "navigationBarTitleText": "认证申请"
+          }
+        },
+        {
+          "path": "tutor-dashboard",
+          "style": {
+            "navigationBarTitleText": "导师工作台"
+          }
+        },
+        {
+          "path": "tutor-courses",
+          "style": {
+            "navigationBarTitleText": "我的课程"
+          }
+        },
+        {
+          "path": "tutor-course-edit",
+          "style": {
+            "navigationBarTitleText": "编辑课程"
           }
         }
       ]

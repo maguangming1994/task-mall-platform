@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>校圈 · 在线课程 P0 设计稿</title>
+<style>
+:root{
+  --green:#0BBF63; --green-deep:#08A152; --green-grad:linear-gradient(135deg,#12D978,#08A152);
+  --green-soft:#E7F9EF; --ink:#10213A; --ink2:#42526A; --muted:#748099; --faint:#AEB3BB;
+  --line:#E7ECF0; --bg:#F4F6F8; --card:#fff; --amber:#B77B12; --price:#F04438;
+  --blue:#2F67DF; --purple:#8b5cf6;
+  --r:16px; --shadow:0 1px 2px rgba(16,33,58,.04),0 8px 24px rgba(16,33,58,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#E9EDF0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;border:0;background:none;cursor:pointer;color:inherit}
+::-webkit-scrollbar{width:0;height:0}
+.app{display:flex;min-height:100vh}
+
+/* ===== 左侧导航 ===== */
+.side{width:252px;flex:none;background:#0E1B2B;color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px;border-bottom:1px solid rgba(255,255,255,.07)}
+.brand .logo{width:34px;height:34px;border-radius:11px;background:var(--green-grad);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+.brand h1{font-size:14px;font-weight:700}
+.brand p{font-size:10.5px;color:#8FA3B8;margin-top:3px}
+.side-group{margin-top:14px}
+.side-group>span{display:block;font-size:10px;letter-spacing:1.4px;color:#6F8399;padding:0 10px 7px}
+.side-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:9px;font-size:12.5px;color:#C7D3E0;text-align:left;transition:.16s}
+.side-item:hover{background:rgba(255,255,255,.06);color:#fff}
+.side-item.on{background:var(--green);color:#fff;font-weight:600;box-shadow:0 8px 20px rgba(11,191,99,.28)}
+.side-item .dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6;flex:none}
+.side-note{margin:22px 8px 0;padding:12px;border-radius:10px;background:rgba(255,255,255,.05);font-size:11px;line-height:1.7;color:#90A4B9}
+
+/* ===== 画布 ===== */
+.stage{flex:1;padding:26px 34px 60px;overflow:auto}
+.stage-head{max-width:1240px;margin:0 auto 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.stage-head h2{font-size:18px;font-weight:700}
+.stage-head p{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.6}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px}
+.screen{display:none}
+.screen.on{display:block;animation:fade .22s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.mobile-wrap{display:flex;justify-content:center}
+.desktop-wrap{display:flex;justify-content:center}
+
+/* ===== 手机 ===== */
+.phone{width:390px;height:844px;background:var(--bg);border-radius:46px;position:relative;overflow:hidden;box-shadow:0 0 0 10px #101820,0 0 0 12px #2A3440,0 34px 70px rgba(9,20,35,.28);display:flex;flex-direction:column}
+.notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:112px;height:26px;background:#101820;border-radius:16px;z-index:80}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:12px;font-weight:600;flex:none}
+.body{flex:1;overflow:auto;overscroll-behavior:contain;position:relative}
+.nav{height:44px;display:flex;align-items:center;padding:0 12px;background:#fff;flex:none;border-bottom:1px solid var(--line)}
+.nav .back{width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.nav h1{flex:1;text-align:center;font-size:15.5px;font-weight:700;margin-right:36px}
+svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* 通用 mobile */
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+.badge{display:inline-flex;align-items:center;height:19px;padding:0 8px;border-radius:6px;font-size:10.5px;font-weight:600;line-height:1}
+.badge.g{background:var(--green-soft);color:var(--green-deep)}
+.badge.n{background:#F1F4F7;color:#5B6B80}
+.badge.b{background:#EAF1FF;color:var(--blue)}
+.badge.a{background:#FFF5E2;color:var(--amber)}
+.badge.r{background:#FFEFEE;color:var(--price)}
+.badge.cross{background:var(--green-soft);color:var(--green-deep)}
+.price{color:var(--price);font-weight:800}
+.avatar{border-radius:50%;background:linear-gradient(135deg,#CFE9DC,#8FD3B4);display:flex;align-items:center;justify-content:center;font-weight:800;color:#0A6A43;flex:none}
+
+/* ===== 桌面后台 ===== */
+.desk{width:min(1180px,calc(100vw - 330px));min-width:1000px;height:760px;background:#F3F6F4;border-radius:14px;overflow:hidden;display:flex;position:relative;box-shadow:0 22px 60px rgba(16,33,58,.16);border:1px solid #DCE3E9}
+.desk-side{width:200px;flex:none;background:#0a3a29;color:#fff;display:flex;flex-direction:column}
+.desk-logo{display:flex;align-items:center;gap:9px;padding:16px 16px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.desk-logo i{width:28px;height:28px;border-radius:9px;background:var(--green-grad);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:800}
+.desk-logo b{font-size:13px} .desk-logo span{display:block;font-size:9px;color:#7E93A8;margin-top:2px}
+.desk-nav{flex:1;overflow:auto;padding:8px 10px}
+.desk-nav .grp{display:flex;align-items:center;gap:6px;font-size:9.5px;letter-spacing:1.1px;color:#8FB3A1;padding:12px 10px 5px}
+.desk-nav .grp .accent{width:6px;height:6px;border-radius:2px;background:var(--purple)}
+.desk-nav a{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;font-size:12px;color:#A9C2B3}
+.desk-nav a.on{background:#15803d;color:#fff;font-weight:600}
+.desk-nav a.sub{padding-left:30px;font-size:11.5px}
+.desk-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.desk-head{height:54px;background:#fff;border-bottom:1px solid #e8ece9;display:flex;align-items:center;padding:0 18px;gap:10px;flex:none}
+.desk-head .crumb{font-size:11.5px;color:#6b7280}
+.desk-head .crumb b{color:var(--ink)}
+.desk-head .me{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink2)}
+.desk-body{flex:1;overflow:auto;padding:16px 18px 24px;background:#F3F6F4}
+.page-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.page-title h3{font-size:18px;font-weight:800}
+.xq-card{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.xq-card+.xq-card{margin-top:14px}
+.xq-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.fsel{height:30px;padding:0 26px 0 10px;border:1px solid #e2e8f0;border-radius:7px;font-size:11.5px;color:var(--ink2);background:#fff;min-width:130px;display:inline-flex;align-items:center}
+.fsearch{height:30px;padding:0 10px;border:1px solid #e2e8f0;border-radius:7px;font-size:11.5px;color:#94a3b8;width:240px;display:inline-flex;align-items:center;gap:6px}
+.xq-table{background:#fff;border-radius:10px;overflow:hidden}
+table.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;color:#6b7280;font-weight:500;padding:10px 12px;background:#FAFBFC;border-bottom:1px solid #e8ece9;white-space:nowrap;font-size:11.5px}
+.tbl td{padding:12px;border-bottom:1px solid #f0f3f1;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .tname{font-weight:600;color:var(--ink)}
+.tbl .sub{font-size:10.5px;color:#9ca3af;margin-top:3px}
+.pill{display:inline-block;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap}
+.pill.green{background:#dcfce7;color:#16a34a}
+.pill.orange{background:#fdf0d5;color:#d97706}
+.pill.red{background:#fee2e2;color:#dc2626}
+.pill.gray{background:#f1f5f9;color:#64748b}
+.pill.blue{background:#dbeafe;color:#2563eb}
+.lnk{color:#2563eb;font-weight:600;cursor:pointer;margin-right:12px;font-size:12px;white-space:nowrap}
+.lnk.danger{color:#dc2626}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border-radius:7px;font-size:12.5px;font-weight:600}
+.btn.primary{background:var(--green);color:#fff}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid #e2e8f0}
+.btn.danger{background:#fee2e2;color:#dc2626}
+.desk-foot{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font-size:11px;color:#6b7280;background:#fff;border-top:1px solid #f0f3f1}
+.pager{display:flex;gap:5px}
+.pager span{min-width:24px;height:24px;border-radius:6px;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;font-size:11px}
+.pager span.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tag{display:inline-block;padding:1px 8px;border-radius:5px;font-size:11px;font-weight:500}
+.tag.blue{background:#dbeafe;color:#2563eb} .tag.green{background:#dcfce7;color:#16a34a} .tag.purple{background:#ede9fe;color:#7c3aed} .tag.gold{background:#fef3c7;color:#b45309}
+.switch{width:34px;height:18px;border-radius:9px;background:#cbd5e1;position:relative;cursor:pointer}
+.switch.on{background:var(--green)}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.18s}
+.switch.on::after{left:18px}
+.kv{display:flex;padding:8px 0;font-size:12px;border-bottom:1px dashed #eef2f5}
+.kv span{width:90px;color:#6b7280;flex:none}
+.kv b{font-weight:600;color:var(--ink2)}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:460px;background:#fff;box-shadow:-18px 0 46px rgba(16,33,58,.14);display:flex;flex-direction:column;z-index:5}
+.drawer-head{height:52px;border-bottom:1px solid #e8ece9;display:flex;align-items:center;padding:0 16px;gap:9px;flex:none;justify-content:space-between}
+.drawer-body{flex:1;overflow:auto;padding:14px 16px}
+.modal-mask{position:absolute;inset:0;background:rgba(15,23,42,.42);display:flex;align-items:flex-start;justify-content:center;padding-top:48px;z-index:40}
+.modal{width:560px;background:#fff;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.28);overflow:hidden}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e8ece9}
+.modal-head b{font-size:14px}
+.modal-body{padding:16px}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #e8ece9}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">课</div>
+      <div><h1>在线课程 · P0 设计稿</h1><p>已实现 12 页 · 设计评审</p></div>
+    </div>
+    <div class="side-group"><span>学员端（5）</span>
+      <button class="side-item on" data-screen="hall"><i class="dot"></i>课程广场</button>
+      <button class="side-item" data-screen="detail"><i class="dot"></i>课程详情</button>
+      <button class="side-item" data-screen="learn"><i class="dot"></i>学习页</button>
+      <button class="side-item" data-screen="my"><i class="dot"></i>我的课程</button>
+      <button class="side-item" data-screen="apply"><i class="dot"></i>认证申请</button>
+    </div>
+    <div class="side-group"><span>导师端（3）</span>
+      <button class="side-item" data-screen="tutor"><i class="dot"></i>导师工作台</button>
+      <button class="side-item" data-screen="tutor-courses"><i class="dot"></i>我的课程</button>
+      <button class="side-item" data-screen="tutor-edit"><i class="dot"></i>创建 / 编辑课程</button>
+    </div>
+    <div class="side-group"><span>管理后台（4）</span>
+      <button class="side-item" data-screen="admin-course"><i class="dot"></i>课程管理</button>
+      <button class="side-item" data-screen="admin-review"><i class="dot"></i>课程审核</button>
+      <button class="side-item" data-screen="admin-category"><i class="dot"></i>课程分类</button>
+      <button class="side-item" data-screen="admin-apply"><i class="dot"></i>认证审核</button>
+    </div>
+    <div class="side-note">本稿严格对应已实现的 P0 页面（apps/user-app 分包 8 页 + apps/admin-web 4 页），不含 P1/P2 的线下课、签到、班主任工作台、收益结算。点击左侧切换；手机内的 Tab / 目录 / 选项可交互。</div>
+  </aside>
+
+  <main class="stage">
+    <div class="stage-head">
+      <div><h2 id="stageTitle">课程广场</h2><p id="stageDesc">分类筛选 · 卡片流 · 免费 / 积分 / 现金混合 · 支持「跨校」可见</p></div>
+      <div class="legend"><span><i></i>学员可见</span><span><i style="background:var(--amber)"></i>待办/价格</span><span><i style="background:var(--blue)"></i>跨校标识</span><span><i style="background:var(--purple)"></i>后台分组</span></div>
+    </div>
+
+<!-- ================= 学员端 · 课程广场 ================= -->
+<section class="screen on" data-screen="hall">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body">
+    <div style="background:var(--green-grad);padding:30px 20px 20px;color:#fff">
+      <div class="status" style="color:#fff;padding:0"><span>9:41</span><span>5G ▮▮▮ 86%</span></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+        <div style="flex:1">
+          <div style="font-size:20px;font-weight:800">新学期，跟对人学</div>
+          <div style="font-size:12px;opacity:.9;margin-top:4px">录播课 · 图文专栏 · 随堂测验</div>
+        </div>
+      </div>
+      <div style="margin-top:16px;height:40px;border-radius:20px;background:rgba(255,255,255,.96);display:flex;align-items:center;padding:0 16px;gap:8px">
+        <svg class="ic" style="width:16px;height:16px;color:var(--muted)"><use href="#i-search"/></svg>
+        <span style="font-size:13px;color:var(--muted);flex:1">搜索课程 / 导师</span>
+        <span style="font-size:13px;font-weight:700;color:var(--green-deep)">搜索</span>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:18px;padding:14px 20px 0;background:#fff;border-bottom:1px solid var(--line)">
+      <div style="font-size:14px;color:var(--ink);font-weight:800;padding-bottom:8px;border-bottom:3px solid var(--green)">全部</div>
+      <div style="font-size:14px;color:var(--muted);padding-bottom:8px">录播课</div>
+      <div style="font-size:14px;color:var(--muted);padding-bottom:8px">图文专栏</div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;padding:12px 20px 0;gap:8px">
+      <button class="badge n" style="background:var(--ink);color:#fff;height:24px">全部</button>
+      <button class="badge n" style="height:24px">免费</button>
+      <button class="badge n" style="height:24px">积分</button>
+      <button class="badge n" style="height:24px">现金</button>
+    </div>
+    <div style="display:flex;gap:8px;padding:8px 20px 0;overflow:auto;white-space:nowrap">
+      <button class="badge n" style="background:var(--ink);color:#fff;height:24px">全部分类</button>
+      <button class="badge n" style="height:24px">考研考证</button>
+      <button class="badge n" style="height:24px">编程语言</button>
+      <button class="badge n" style="height:24px">求职就业</button>
+      <button class="badge n" style="height:24px">兴趣技能</button>
+    </div>
+
+    <div style="padding:14px 16px 24px;display:flex;flex-direction:column;gap:12px">
+      <!-- card 1 -->
+      <div class="card" style="background:#fff;border-radius:16px;padding:12px;display:flex;box-shadow:var(--shadow)">
+        <div style="width:108px;height:82px;border-radius:10px;background:linear-gradient(135deg,#123B5E,#2FB7A0);position:relative;flex:none">
+          <span style="position:absolute;left:8px;top:8px;font-size:9px;color:rgba(255,255,255,.7);letter-spacing:1px">CET-4</span>
+          <span style="position:absolute;right:8px;bottom:7px;font-size:9px;color:rgba(255,255,255,.7)">12 节</span>
+        </div>
+        <div style="flex:1;min-width:0;margin-left:12px">
+          <div style="font-size:14.5px;font-weight:700;line-height:1.4">四级听力 21 天逆袭：从听不懂到稳定 180+</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">每天 20 分钟，方法可落地</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">
+            <span class="badge n">录播课</span><span class="badge cross">跨校</span><span class="badge b">考研考证</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:9px">
+            <span class="price" style="font-size:15px">¥99.00</span>
+            <span style="font-size:10.5px;color:var(--muted)">12 节 · 1,204 人学习</span>
+          </div>
+        </div>
+      </div>
+      <!-- card 2 -->
+      <div class="card" style="background:#fff;border-radius:16px;padding:12px;display:flex;box-shadow:var(--shadow)">
+        <div style="width:108px;height:82px;border-radius:10px;background:linear-gradient(135deg,#3B2E6E,#9B87E0);position:relative;flex:none">
+          <span style="position:absolute;left:8px;top:8px;font-size:9px;color:rgba(255,255,255,.75);letter-spacing:1px">COLUMN</span>
+          <span style="position:absolute;right:8px;bottom:7px;font-size:9px;color:rgba(255,255,255,.75)">6 节</span>
+        </div>
+        <div style="flex:1;min-width:0;margin-left:12px">
+          <div style="font-size:14.5px;font-weight:700;line-height:1.4">高效考证笔记整理术</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">用自己的话复述，记了就不会忘</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">
+            <span class="badge n">图文专栏</span><span class="badge cross">跨校</span><span class="badge b">考研考证</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:9px">
+            <span class="price" style="font-size:15px;color:var(--green-deep)">300 积分</span>
+            <span style="font-size:10.5px;color:var(--muted)">6 节 · 642 人学习</span>
+          </div>
+        </div>
+      </div>
+      <!-- card 3 -->
+      <div class="card" style="background:#fff;border-radius:16px;padding:12px;display:flex;box-shadow:var(--shadow)">
+        <div style="width:108px;height:82px;border-radius:10px;background:linear-gradient(135deg,#0F4C43,#16A37A);position:relative;flex:none">
+          <span style="position:absolute;left:8px;top:8px;font-size:9px;color:rgba(255,255,255,.75);letter-spacing:1px">FREE</span>
+          <span style="position:absolute;right:8px;bottom:7px;font-size:9px;color:rgba(255,255,255,.75)">6 节</span>
+        </div>
+        <div style="flex:1;min-width:0;margin-left:12px">
+          <div style="font-size:14.5px;font-weight:700;line-height:1.4">应届生简历避坑：3 节课改出面试率</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">HR 视角拆解常见硬伤</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">
+            <span class="badge n">录播课</span><span class="badge b">求职就业</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:9px">
+            <span style="font-size:15px;font-weight:800;color:var(--green-deep)">免费</span>
+            <span style="font-size:10.5px;color:var(--muted)">6 节 · 860 人学习</span>
+          </div>
+        </div>
+      </div>
+      <div style="text-align:center;font-size:10.5px;color:var(--faint);padding:10px 0">已经到底啦 · 共 86 门课程</div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 学员端 · 课程详情 ================= -->
+<section class="screen" data-screen="detail">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body" style="padding-bottom:96px">
+    <div style="position:relative;height:220px;background:linear-gradient(135deg,#123B5E,#1E6C8C 55%,#2FB7A0)">
+      <div class="status" style="color:#fff;position:absolute;top:0;left:0;right:0"><span>9:41</span><span>5G ▮▮▮ 86%</span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:44px 14px 0">
+        <button style="width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></button>
+        <div style="display:flex;gap:8px">
+          <button style="width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff"><svg class="ic" style="width:16px;height:16px"><use href="#i-search"/></svg></button>
+        </div>
+      </div>
+      <div style="position:absolute;left:18px;bottom:16px;font-size:72px;font-weight:800;color:rgba(255,255,255,.18)">四</div>
+    </div>
+    <div style="padding:16px 18px 22px;background:#fff">
+      <div style="display:flex;gap:8px"><span class="badge n">录播课</span><span class="badge cross">跨校可购</span></div>
+      <div style="font-size:21px;font-weight:800;line-height:1.3;margin-top:9px">四级听力 21 天逆袭<br>从听不懂到稳定 180+</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:7px">每天 20 分钟，方法可落地</div>
+      <div style="margin-top:12px"><span class="price" style="font-size:23px">¥99.00</span></div>
+    </div>
+
+    <div style="margin:12px 16px 0;padding:16px;background:#fff;border-radius:16px;display:flex;align-items:center;gap:11px;box-shadow:var(--shadow)">
+      <div class="avatar" style="width:42px;height:42px;font-size:15px">林</div>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:700">林一舟 <span class="badge g" style="margin-left:4px">认证导师</span></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">评分 4.9 · 1,204 人学习 · 12 节课</div>
+      </div>
+    </div>
+
+    <div style="margin:12px 16px 0;padding:16px;background:#fff;border-radius:16px;box-shadow:var(--shadow)">
+      <div style="font-size:15px;font-weight:800;margin-bottom:10px">课程介绍</div>
+      <div style="font-size:13px;color:var(--ink2);line-height:1.8">本课程拆解四级听力失分的 3 个核心原因，配套 12 节精听训练与场景词汇，让你从「每个词都认识却听不懂」到稳定冲击 180+。适合备考 CET-4 的同学。</div>
+    </div>
+
+    <div style="margin:12px 16px 0;padding:16px;background:#fff;border-radius:16px;box-shadow:var(--shadow)">
+      <div style="font-size:15px;font-weight:800;margin-bottom:12px">课程大纲 <span class="faint" style="font-weight:400;font-size:11px">· 4 章 12 节</span></div>
+      <div style="margin-bottom:14px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px">第一章 · 听不懂的 3 个真相</div>
+        <div style="display:flex;align-items:center;padding:9px 0;border-bottom:1px solid #F2F4F7"><span style="width:22px;color:var(--green-deep);font-size:13px">▶</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">01 为什么你每个词都认识，却听不懂</span><span class="badge g">试看</span></div>
+        <div style="display:flex;align-items:center;padding:9px 0;border-bottom:1px solid #F2F4F7"><span style="width:22px;color:var(--green-deep);font-size:13px">▶</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">02 连读与弱读的 5 条规律</span><span class="badge g">试看</span></div>
+        <div style="display:flex;align-items:center;padding:9px 0"><span style="width:22px;color:var(--faint);font-size:13px">🔒</span><span style="flex:1;font-size:12.5px;color:var(--faint)">03 精听训练的正确姿势</span><span style="font-size:10.5px;color:var(--faint)">08:24</span></div>
+      </div>
+      <div style="font-size:13px;font-weight:700">第二章 · 场景词汇速记 <span class="faint" style="font-weight:400;font-size:11px">· 4 节</span></div>
+      <div style="font-size:13px;font-weight:700;margin-top:10px">第三章 · 真题精讲 <span class="faint" style="font-weight:400;font-size:11px">· 3 节</span></div>
+    </div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px 22px;display:flex;align-items:center;gap:10px;z-index:70">
+    <div style="flex:1"><span class="price" style="font-size:19px">¥99.00</span><div style="font-size:10px;color:var(--muted);margin-top:2px">报名后解锁全部内容</div></div>
+    <button style="height:42px;padding:0 30px;border-radius:21px;background:var(--green-grad);color:#fff;font-size:14px;font-weight:800;box-shadow:0 8px 18px rgba(11,191,99,.3)">立即报名</button>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 学员端 · 学习页 ================= -->
+<section class="screen" data-screen="learn">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body" style="background:var(--bg)">
+    <div style="background:#fff;padding:12px 16px;display:flex;align-items:center;border-bottom:1px solid var(--line)">
+      <button style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--ink)"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div style="flex:1;min-width:0;margin-left:4px">
+        <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">四级听力 21 天逆袭</div>
+        <div style="font-size:11px;color:var(--green-deep);margin-top:2px">已学 32%</div>
+      </div>
+      <button id="catBtn" style="padding:6px 14px;border-radius:14px;background:var(--green-soft);color:var(--green-deep);font-size:12px;font-weight:700">目录</button>
+    </div>
+
+    <div id="catalog" style="display:none;margin:10px 16px;padding:14px;background:#fff;border-radius:14px;max-height:300px;overflow:auto">
+      <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">第一章 · 听不懂的 3 个真相</div>
+      <div style="display:flex;align-items:center;padding:9px 10px;border-radius:8px;background:var(--green-soft)"><span style="flex:1;font-size:12px;color:var(--green-deep);font-weight:600">02 连读与弱读的 5 条规律</span><span style="font-size:11px;color:var(--green-deep)">✓</span></div>
+      <div style="display:flex;align-items:center;padding:9px 10px;border-radius:8px"><span style="flex:1;font-size:12px;color:var(--ink2)">01 为什么你每个词都认识…</span><span style="font-size:11px;color:var(--green-deep)">✓</span></div>
+      <div style="display:flex;align-items:center;padding:9px 10px;border-radius:8px"><span style="flex:1;font-size:12px;color:var(--faint)">03 精听训练的正确姿势</span></div>
+      <div style="font-size:12.5px;font-weight:700;margin:12px 0 6px">第二章 · 场景词汇速记</div>
+      <div style="display:flex;align-items:center;padding:9px 10px;border-radius:8px"><span style="flex:1;font-size:12px;color:var(--faint)">04 校园场景高频词</span></div>
+    </div>
+
+    <div style="margin:12px 16px 0;padding:16px;background:#fff;border-radius:16px;box-shadow:var(--shadow)">
+      <div style="font-size:16px;font-weight:800;margin-bottom:12px">02 连读与弱读的 5 条规律</div>
+      <div style="height:200px;border-radius:12px;background:#0B1117;position:relative;display:flex;align-items:center;justify-content:center">
+        <div style="position:absolute;inset:0;background:radial-gradient(circle at 70% 30%,rgba(47,183,160,.3),transparent 55%)"></div>
+        <button style="width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;color:#0B1117;box-shadow:0 10px 26px rgba(0,0,0,.35)"><svg class="ic" style="width:22px;height:22px;margin-left:2px"><use href="#i-play"/></svg></button>
+        <div style="position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:8px;color:#fff">
+          <span style="font-size:10px;opacity:.8">06:12</span>
+          <div style="flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.22)"><div style="width:43%;height:3px;border-radius:3px;background:#12D978"></div></div>
+          <span style="font-size:10px;opacity:.8">14:20</span>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:12px">完整观看 90% 即计入完成进度</div>
+    </div>
+
+    <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px 22px;display:flex;gap:10px;z-index:70">
+      <button style="flex:1;height:40px;border-radius:20px;background:#fff;border:1px solid var(--line);font-size:13px;color:var(--ink2)">上一节</button>
+      <button style="flex:1.5;height:40px;border-radius:20px;background:var(--green-grad);color:#fff;font-size:13px;font-weight:800">学完，下一节</button>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 学员端 · 我的课程 ================= -->
+<section class="screen" data-screen="my">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body" style="background:var(--bg)">
+    <div class="status"><span>9:41</span><span>5G ▮▮▮ 86%</span></div>
+    <div style="background:#fff;padding:0 16px">
+      <div style="display:flex;gap:22px;padding-top:10px">
+        <div style="font-size:14px;color:var(--ink);font-weight:800;padding-bottom:10px;border-bottom:3px solid var(--green)">全部</div>
+        <div style="font-size:14px;color:var(--muted);padding-bottom:10px">学习中</div>
+        <div style="font-size:14px;color:var(--muted);padding-bottom:10px">已完成</div>
+        <div style="font-size:14px;color:var(--muted);padding-bottom:10px">已取消</div>
+      </div>
+      <div style="display:flex;gap:10px;padding:12px 0 16px">
+        <button style="padding:6px 16px;border-radius:14px;background:var(--green-soft);color:var(--green-deep);font-size:11.5px;font-weight:700">认证申请</button>
+        <button style="padding:6px 16px;border-radius:14px;background:var(--green-soft);color:var(--green-deep);font-size:11.5px;font-weight:700">导师工作台</button>
+      </div>
+    </div>
+
+    <div style="padding:12px 16px 24px;display:flex;flex-direction:column;gap:12px">
+      <!-- 学习中 -->
+      <div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow)">
+        <div style="display:flex;padding:12px">
+          <div style="width:92px;height:66px;border-radius:10px;background:linear-gradient(135deg,#123B5E,#2FB7A0);flex:none"></div>
+          <div style="flex:1;min-width:0;margin-left:10px">
+            <div style="font-size:14px;font-weight:700;line-height:1.35">四级听力 21 天逆袭</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">付费 · 学习中</div>
+            <div style="display:flex;align-items:center;margin-top:10px">
+              <div style="flex:1;height:6px;border-radius:3px;background:#EEF2F5"><div style="width:32%;height:6px;border-radius:3px;background:var(--green)"></div></div>
+              <span style="margin-left:8px;font-size:10.5px;color:var(--green-deep);font-weight:700">32%</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding:0 12px 14px">
+          <button style="padding:6px 16px;border-radius:14px;border:1px solid var(--line);font-size:11.5px;color:#5B6B80">取消报名</button>
+          <button style="padding:6px 18px;border-radius:14px;background:var(--green-grad);color:#fff;font-size:11.5px;font-weight:700">继续学习</button>
+        </div>
+      </div>
+      <!-- 待支付 -->
+      <div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow)">
+        <div style="display:flex;padding:12px">
+          <div style="width:92px;height:66px;border-radius:10px;background:linear-gradient(135deg,#3B2E6E,#9B87E0);flex:none"></div>
+          <div style="flex:1;min-width:0;margin-left:10px">
+            <div style="font-size:14px;font-weight:700;line-height:1.35">Python 数据分析入门</div>
+            <div style="font-size:11px;color:var(--amber);margin-top:4px;font-weight:600">付费 · 待支付</div>
+            <div style="display:flex;align-items:center;margin-top:10px">
+              <div style="flex:1;height:6px;border-radius:3px;background:#EEF2F5"><div style="width:0;height:6px;border-radius:3px;background:var(--green)"></div></div>
+              <span style="margin-left:8px;font-size:10.5px;color:var(--muted)">0%</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding:0 12px 14px">
+          <button style="padding:6px 16px;border-radius:14px;border:1px solid var(--line);font-size:11.5px;color:#5B6B80">取消报名</button>
+          <button style="padding:6px 18px;border-radius:14px;background:var(--green-grad);color:#fff;font-size:11.5px;font-weight:700">去支付</button>
+        </div>
+      </div>
+      <!-- 已完成 -->
+      <div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow);opacity:.92">
+        <div style="display:flex;padding:12px">
+          <div style="width:92px;height:66px;border-radius:10px;background:linear-gradient(135deg,#0F4C43,#16A37A);flex:none"></div>
+          <div style="flex:1;min-width:0;margin-left:10px">
+            <div style="font-size:14px;font-weight:700;line-height:1.35">应届生简历避坑指南</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">免费 · 已完成</div>
+            <div style="display:flex;align-items:center;margin-top:10px">
+              <div style="flex:1;height:6px;border-radius:3px;background:#EEF2F5"><div style="width:100%;height:6px;border-radius:3px;background:var(--green)"></div></div>
+              <span style="margin-left:8px;font-size:10.5px;color:var(--green-deep);font-weight:700">100%</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding:0 12px 14px">
+          <button style="padding:6px 18px;border-radius:14px;background:var(--green-grad);color:#fff;font-size:11.5px;font-weight:700">继续学习</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 学员端 · 认证申请 ================= -->
+<section class="screen" data-screen="apply">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body" style="background:var(--bg)">
+    <div class="status"><span>9:41</span><span>5G ▮▮▮ 86%</span></div>
+    <div style="display:flex;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)">
+      <button style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--ink)"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div style="flex:1;text-align:center;font-size:15.5px;font-weight:700;margin-right:32px">认证申请</div>
+    </div>
+
+    <div style="padding:14px 16px 20px">
+      <div style="display:flex;gap:10px">
+        <div style="flex:1;padding:14px;background:var(--green-soft);border:1.5px solid var(--green);border-radius:14px">
+          <div style="font-size:15px;font-weight:800">导师</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">建课 · 授课 · 答疑</div>
+        </div>
+        <div style="flex:1;padding:14px;background:#fff;border:1.5px solid transparent;border-radius:14px">
+          <div style="font-size:15px;font-weight:800;color:var(--ink2)">班主任</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">带班 · 督学 · 批作业</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;padding:14px 16px;background:#fff;border-radius:16px;box-shadow:var(--shadow)">
+        <div style="display:flex;align-items:center;padding:11px 0;border-bottom:1px solid #F2F4F7"><span style="width:90px;font-size:13px;font-weight:600">真实姓名</span><span style="flex:1;font-size:13px;color:var(--muted)">与实名认证一致</span></div>
+        <div style="display:flex;align-items:center;padding:11px 0;border-bottom:1px solid #F2F4F7"><span style="width:90px;font-size:13px;font-weight:600">身份类型</span><span style="flex:1;font-size:13px;color:var(--ink2)">校内教师</span><span style="font-size:11px;color:var(--faint)">▾</span></div>
+        <div style="padding:11px 0;border-bottom:1px solid #F2F4F7">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px">资质材料</div>
+          <div style="height:72px;padding:10px;border-radius:8px;background:#F7F9FA;font-size:12px;color:var(--muted);line-height:1.6">每行一个教师证 / 学生证 / 作品链接，至少 1 项</div>
+        </div>
+        <div style="padding:11px 0">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px">个人简介 / 带班计划</div>
+          <div style="height:72px;padding:10px;border-radius:8px;background:#F7F9FA;font-size:12px;color:var(--muted)">不超过 500 字</div>
+        </div>
+        <button style="width:100%;height:44px;border-radius:22px;background:var(--green-grad);color:#fff;font-size:14px;font-weight:800;margin-top:14px;box-shadow:0 8px 18px rgba(11,191,99,.3)">提交审核</button>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:10px;line-height:1.6">审核时效 48 小时，通过后有效期 1 年；需先完成实名认证。</div>
+      </div>
+
+      <div style="margin-top:12px;padding:14px 16px;background:#fff;border-radius:16px;box-shadow:var(--shadow)">
+        <div style="font-size:14px;font-weight:800;margin-bottom:10px">申请记录</div>
+        <div style="display:flex;align-items:flex-start;padding:10px 0;border-bottom:1px solid #F2F4F7">
+          <div style="flex:1"><div style="font-size:13px;font-weight:700">导师认证</div><div style="font-size:10.5px;color:var(--muted);margin-top:3px">林一舟 · 校内教师</div></div>
+          <span style="font-size:11px;font-weight:700;color:var(--amber)">审核中</span>
+        </div>
+        <div style="display:flex;align-items:flex-start;padding:10px 0">
+          <div style="flex:1"><div style="font-size:13px;font-weight:700">导师认证</div><div style="font-size:10.5px;color:var(--muted);margin-top:3px">林一舟 · 优秀学长 · 备注：材料不清晰</div></div>
+          <span style="font-size:11px;font-weight:700;color:var(--price)">已驳回</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 导师端 · 导师工作台 ================= -->
+<section class="screen" data-screen="tutor">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body" style="background:var(--bg)">
+    <div class="status"><span>9:41</span><span>5G ▮▮▮ 86%</span></div>
+    <div style="display:flex;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)">
+      <button style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--ink)"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div style="flex:1;text-align:center;font-size:15.5px;font-weight:700;margin-right:32px">导师工作台</div>
+    </div>
+
+    <div style="padding:14px 16px 24px">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin:0 -5px">
+        <div style="width:calc(50% - 10px);margin:5px;padding:16px;background:#fff;border-radius:14px;box-shadow:var(--shadow)"><div style="font-size:11px;color:var(--muted)">课程总数</div><div style="font-size:26px;font-weight:800;margin-top:6px">5</div></div>
+        <div style="width:calc(50% - 10px);margin:5px;padding:16px;background:#fff;border-radius:14px;box-shadow:var(--shadow)"><div style="font-size:11px;color:var(--muted)">已发布</div><div style="font-size:26px;font-weight:800;margin-top:6px;color:var(--green-deep)">3</div></div>
+        <div style="width:calc(50% - 10px);margin:5px;padding:16px;background:#fff;border-radius:14px;box-shadow:var(--shadow)"><div style="font-size:11px;color:var(--muted)">待审核</div><div style="font-size:26px;font-weight:800;margin-top:6px;color:var(--amber)">1</div></div>
+        <div style="width:calc(50% - 10px);margin:5px;padding:16px;background:#fff;border-radius:14px;box-shadow:var(--shadow)"><div style="font-size:11px;color:var(--muted)">学员数</div><div style="font-size:26px;font-weight:800;margin-top:6px">1,846</div></div>
+      </div>
+
+      <div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#FFF5E2;color:var(--amber);font-size:12px">有 1 门课程被驳回，请修改后重新提交。</div>
+
+      <div style="margin-top:12px;background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:0 16px">
+        <div style="display:flex;align-items:center;padding:16px 0;border-bottom:1px solid #F2F4F7"><span style="flex:1;font-size:13.5px;font-weight:700">我的课程</span><span style="font-size:11.5px;color:var(--muted)">编辑大纲 · 提交审核 ›</span></div>
+        <div style="display:flex;align-items:center;padding:16px 0;border-bottom:1px solid #F2F4F7"><span style="flex:1;font-size:13.5px;font-weight:700">创建新课程</span><span style="font-size:11.5px;color:var(--muted)">录播 / 图文专栏 ›</span></div>
+        <div style="display:flex;align-items:center;padding:16px 0"><span style="flex:1;font-size:13.5px;font-weight:700">认证信息</span><span style="font-size:11.5px;color:var(--muted)">查看导师认证 ›</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 导师端 · 我的课程 ================= -->
+<section class="screen" data-screen="tutor-courses">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body" style="background:var(--bg)">
+    <div class="status"><span>9:41</span><span>5G ▮▮▮ 86%</span></div>
+    <div style="display:flex;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)">
+      <div style="flex:1;font-size:16px;font-weight:800">我的课程</div>
+      <button style="padding:6px 14px;border-radius:14px;background:var(--green-soft);color:var(--green-deep);font-size:12px;font-weight:700">+ 新建</button>
+    </div>
+
+    <div style="padding:12px 16px 24px;display:flex;flex-direction:column;gap:12px">
+      <!-- 已发布 跨校 -->
+      <div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow)">
+        <div style="display:flex;padding:12px">
+          <div style="width:92px;height:66px;border-radius:10px;background:linear-gradient(135deg,#123B5E,#2FB7A0);flex:none"></div>
+          <div style="flex:1;min-width:0;margin-left:10px">
+            <div style="font-size:14px;font-weight:700;line-height:1.35">四级听力 21 天逆袭</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">录播课 · 12 节 · 1,204 人</div>
+            <div style="display:flex;gap:6px;margin-top:8px"><span class="pill green">已发布</span><span style="padding:2px 8px;border-radius:6px;background:#EAF1FF;color:var(--blue);font-size:10.5px;font-weight:600">跨校</span></div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;padding:0 12px 14px"><button style="padding:6px 18px;border-radius:14px;border:1px solid var(--line);font-size:11.5px;color:#5B6B80">编辑</button></div>
+      </div>
+      <!-- 审核中 -->
+      <div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow)">
+        <div style="display:flex;padding:12px">
+          <div style="width:92px;height:66px;border-radius:10px;background:linear-gradient(135deg,#0F4C43,#16A37A);flex:none"></div>
+          <div style="flex:1;min-width:0;margin-left:10px">
+            <div style="font-size:14px;font-weight:700;line-height:1.35">Python 数据分析入门</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">录播课 · 8 节 · 0 人</div>
+            <div style="display:flex;gap:6px;margin-top:8px"><span class="pill orange">审核中</span></div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;padding:0 12px 14px"><button style="padding:6px 18px;border-radius:14px;border:1px solid var(--line);font-size:11.5px;color:#5B6B80">编辑</button></div>
+      </div>
+      <!-- 已驳回 -->
+      <div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow)">
+        <div style="display:flex;padding:12px">
+          <div style="width:92px;height:66px;border-radius:10px;background:linear-gradient(135deg,#3B2E6E,#9B87E0);flex:none"></div>
+          <div style="flex:1;min-width:0;margin-left:10px">
+            <div style="font-size:14px;font-weight:700;line-height:1.35">高效考证笔记整理术</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">图文专栏 · 6 节 · 0 人</div>
+            <div style="display:flex;gap:6px;margin-top:8px"><span class="pill red">已驳回</span></div>
+            <div style="font-size:10.5px;color:var(--price);margin-top:7px">驳回原因：封面图缺失，请补充后重新提交</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding:0 12px 14px">
+          <button style="padding:6px 16px;border-radius:14px;border:1px solid var(--line);font-size:11.5px;color:#5B6B80">编辑</button>
+          <button style="padding:6px 18px;border-radius:14px;background:var(--green-grad);color:#fff;font-size:11.5px;font-weight:700">提交审核</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 导师端 · 创建/编辑课程 ================= -->
+<section class="screen" data-screen="tutor-edit">
+<div class="mobile-wrap"><div class="phone">
+  <div class="notch"></div>
+  <div class="body" style="background:var(--bg);padding-bottom:72px">
+    <div class="status"><span>9:41</span><span>5G ▮▮▮ 86%</span></div>
+    <div style="display:flex;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)">
+      <button style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--ink)"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div style="flex:1;text-align:center;font-size:15.5px;font-weight:700;margin-right:32px">编辑课程</div>
+    </div>
+
+    <div style="padding:12px 16px">
+      <!-- 基本信息 -->
+      <div style="padding:14px 16px;background:#fff;border-radius:16px;box-shadow:var(--shadow)">
+        <div style="font-size:14.5px;font-weight:800;margin-bottom:6px">基本信息</div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">课程标题</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">Python 数据分析入门</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">副标题</span><span style="flex:1;font-size:12.5px;color:var(--muted)">一句话说明课程价值</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">封面地址</span><span style="flex:1;font-size:12.5px;color:var(--muted)">图片 URL（可留空）</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">课程分类</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">编程语言</span><span style="font-size:10px;color:var(--faint)">▾</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">课程形态</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">录播课</span><span style="font-size:10px;color:var(--faint)">▾</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">售卖方式</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">付费</span><span style="font-size:10px;color:var(--faint)">▾</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">现金价格（元）</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">199.00</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">原价（元）</span><span style="flex:1;font-size:12.5px;color:var(--ink2)">299.00</span></div>
+        <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F2F4F7"><span style="width:84px;font-size:12.5px;font-weight:600">可见范围</span><span style="flex:1;font-size:12.5px;color:var(--green-deep);font-weight:700">允许跨校区售卖</span><span style="font-size:10px;color:var(--faint)">▾</span></div>
+        <div style="padding:10px 0"><div style="font-size:12.5px;font-weight:600;margin-bottom:6px">课程介绍</div><div style="height:62px;padding:9px;border-radius:8px;background:#F7F9FA;font-size:11.5px;color:var(--muted)">支持 HTML 富文本</div></div>
+      </div>
+
+      <!-- 课程大纲 -->
+      <div style="margin-top:12px;padding:14px 16px;background:#fff;border-radius:16px;box-shadow:var(--shadow)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><span style="font-size:14.5px;font-weight:800">课程大纲</span><span style="font-size:11.5px;color:var(--green-deep);font-weight:700">+ 添加章节</span></div>
+        <!-- 章 1 -->
+        <div style="margin-top:10px;padding:12px;border-radius:10px;background:#F7F9FA">
+          <div style="display:flex;align-items:center"><span style="flex:1;font-size:13px;font-weight:700">第一章 · 环境搭建</span><span style="font-size:11px;color:var(--price)">删除</span></div>
+          <div style="margin-top:10px;padding:10px;border-radius:9px;background:#fff">
+            <div style="display:flex;align-items:center;gap:8px"><span style="padding:3px 9px;border-radius:6px;background:var(--green-soft);color:var(--green-deep);font-size:10.5px;font-weight:600">视频</span><span style="flex:1;font-size:12px;color:var(--ink2)">01 安装 Python 与编辑器</span><span style="font-size:14px;color:var(--price)">×</span></div>
+            <div style="margin-top:8px;font-size:11px;color:var(--muted)">视频地址 URL</div>
+            <div style="display:flex;align-items:center;margin-top:6px;gap:10px"><span style="font-size:11px;color:var(--muted)">时长（秒）</span><span style="margin-left:auto;font-size:11px;color:var(--green-deep);font-weight:600">✓ 可试看</span></div>
+          </div>
+          <div style="margin-top:8px;padding:10px;border-radius:9px;background:#fff">
+            <div style="display:flex;align-items:center;gap:8px"><span style="padding:3px 9px;border-radius:6px;background:var(--green-soft);color:var(--green-deep);font-size:10.5px;font-weight:600">视频</span><span style="flex:1;font-size:12px;color:var(--ink2)">02 第一个数据分析脚本</span><span style="font-size:14px;color:var(--price)">×</span></div>
+          </div>
+          <div style="margin-top:8px;font-size:11.5px;color:var(--green-deep);font-weight:700">+ 添加课时</div>
+        </div>
+        <span style="display:block;margin-top:12px;font-size:11.5px;color:var(--green-deep);font-weight:700">+ 添加章节</span>
+      </div>
+    </div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px 20px;display:flex;gap:9px;z-index:70">
+    <button style="flex:1;height:40px;border-radius:20px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink2)">保存基础</button>
+    <button style="flex:1;height:40px;border-radius:20px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink2)">保存全部</button>
+    <button style="flex:1.2;height:40px;border-radius:20px;background:var(--green-grad);color:#fff;font-size:12px;font-weight:800">提交审核</button>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 管理后台 · 课程管理 ================= -->
+<section class="screen" data-screen="admin-course">
+<div class="desktop-wrap"><div class="desk">
+  <aside class="desk-side">
+    <div class="desk-logo"><i>校</i><div><b>校圈后台</b><span>运营管理端</span></div></div>
+    <nav class="desk-nav">
+      <div class="grp"><span style="color:#8FB3A1">工作台</span></div>
+      <a>概览</a><a>数据看板</a>
+      <div class="grp"><span style="color:#8FB3A1">业务</span></div>
+      <a>任务管理</a><a>商品订单</a><a>社区内容</a>
+      <div class="grp"><span class="accent"></span><span style="color:#c7b6ff;font-weight:700">课程中心</span></div>
+      <a class="on">课程管理</a><a>课程审核</a><a>课程分类</a><a>认证审核</a>
+      <div class="grp"><span style="color:#8FB3A1">系统</span></div>
+      <a>用户管理</a><a>权限配置</a>
+    </nav>
+  </aside>
+  <div class="desk-main">
+    <div class="desk-head"><span class="crumb">课程中心 / <b>课程管理</b></span><div class="me"><div class="avatar" style="width:24px;height:24px;font-size:10px">管</div>运营管理员</div></div>
+    <div class="desk-body">
+      <div class="page-title"><h3>课程管理</h3><button class="btn ghost">刷新</button></div>
+      <div class="xq-card xq-filter">
+        <span class="fsel">全部状态 ▾</span>
+        <span class="fsel">全部形态 ▾</span>
+        <span class="fsearch"><svg class="ic" style="width:13px;height:13px;color:#94a3b8"><use href="#i-search"/></svg>课程名称 / 导师</span>
+      </div>
+      <div class="xq-table">
+        <table class="tbl">
+          <thead><tr><th>课程</th><th>类型</th><th>售价</th><th>可见范围</th><th>导师</th><th>学员</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td><div class="tname">四级听力 21 天逆袭</div><div class="sub">每天 20 分钟，方法可落地</div></td><td>录播课</td><td>¥99.00</td><td><span class="pill blue">跨校区</span></td><td>林一舟</td><td>1,204</td><td><span class="pill green">已发布</span></td><td>2026-11-27 14:32</td><td><span class="lnk">查看</span><span class="lnk danger">下架</span></td></tr>
+            <tr><td><div class="tname">高效考证笔记整理术</div><div class="sub">用自己的话复述</div></td><td>图文专栏</td><td>300 积分</td><td><span class="pill blue">跨校区</span></td><td>周小满</td><td>642</td><td><span class="pill green">已发布</span></td><td>2026-11-26 09:10</td><td><span class="lnk">查看</span><span class="lnk danger">下架</span></td></tr>
+            <tr><td><div class="tname">Python 数据分析入门</div><div class="sub">—</div></td><td>录播课</td><td>¥199.00</td><td><span class="pill blue">跨校区</span></td><td>陈知行</td><td>0</td><td><span class="pill orange">待审核</span></td><td>2026-11-28 11:05</td><td><span class="lnk">查看</span></td></tr>
+            <tr><td><div class="tname">应届生简历避坑指南</div><div class="sub">HR 视角拆解</div></td><td>录播课</td><td>免费</td><td><span class="pill gray">本校</span></td><td>苏禾</td><td>860</td><td><span class="pill gray">已下架</span></td><td>2026-11-25 18:44</td><td><span class="lnk">查看</span><span class="lnk">重新上架</span></td></tr>
+            <tr><td><div class="tname">高数期末冲刺 6 人小班</div><div class="sub">—</div></td><td>录播课</td><td>¥299.00</td><td><span class="pill gray">本校</span></td><td>陈老师</td><td>12</td><td><span class="pill red">已驳回</span></td><td>2026-11-24 16:20</td><td><span class="lnk">查看</span></td></tr>
+          </tbody>
+        </table>
+        <div class="desk-foot"><span>共 86 条</span><div class="pager"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>›</span></div></div>
+      </div>
+
+      <div class="modal-mask">
+        <div class="modal">
+          <div class="modal-head"><b>课程详情</b><span style="color:#9ca3af;font-size:13px">×</span></div>
+          <div class="modal-body">
+            <div class="kv"><span>课程名称</span><b>四级听力 21 天逆袭</b></div>
+            <div class="kv"><span>副标题</span><b>每天 20 分钟，方法可落地</b></div>
+            <div class="kv"><span>课程形态</span><b>录播课</b></div>
+            <div class="kv"><span>售卖方式</span><b>¥99.00</b></div>
+            <div class="kv"><span>可见范围</span><b style="color:var(--blue)">允许跨校区售卖</b></div>
+            <div class="kv"><span>分类</span><b>考研考证</b></div>
+            <div class="kv"><span>导师</span><b>林一舟</b></div>
+            <div class="kv"><span>状态</span><b><span class="pill green">已发布</span></b></div>
+            <div class="kv"><span>学员 / 课时</span><b>1,204 / 12</b></div>
+            <div class="kv"><span>更新时间</span><b>2026-11-27 14:32:08</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 管理后台 · 课程审核 ================= -->
+<section class="screen" data-screen="admin-review">
+<div class="desktop-wrap"><div class="desk">
+  <aside class="desk-side">
+    <div class="desk-logo"><i>校</i><div><b>校圈后台</b><span>运营管理端</span></div></div>
+    <nav class="desk-nav">
+      <div class="grp"><span style="color:#8FB3A1">工作台</span></div>
+      <a>概览</a><a>数据看板</a>
+      <div class="grp"><span style="color:#8FB3A1">业务</span></div>
+      <a>任务管理</a><a>商品订单</a>
+      <div class="grp"><span class="accent"></span><span style="color:#c7b6ff;font-weight:700">课程中心</span></div>
+      <a>课程管理</a><a class="on">课程审核</a><a>课程分类</a><a>认证审核</a>
+      <div class="grp"><span style="color:#8FB3A1">系统</span></div>
+      <a>用户管理</a>
+    </nav>
+  </aside>
+  <div class="desk-main">
+    <div class="desk-head"><span class="crumb">课程中心 / <b>课程审核</b></span><div class="me"><div class="avatar" style="width:24px;height:24px;font-size:10px">管</div>运营管理员</div></div>
+    <div class="desk-body">
+      <div class="page-title"><h3>课程审核</h3><button class="btn ghost">刷新</button></div>
+      <div class="xq-table">
+        <table class="tbl">
+          <thead><tr><th>课程</th><th>导师</th><th>形态</th><th>售价</th><th>可见范围</th><th>课时</th><th>提交时间</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td><div class="tname">Python 数据分析入门</div><div class="sub">—</div></td><td>陈知行</td><td>录播课</td><td>¥199.00</td><td><span class="pill blue">跨校区</span></td><td>8</td><td>2026-11-28 11:05</td><td><span class="lnk">查看</span><span class="lnk" style="color:#16a34a">通过</span><span class="lnk danger">驳回</span></td></tr>
+            <tr><td><div class="tname">摄影构图 12 讲</div><div class="sub">从零学手机摄影</div></td><td>周小满</td><td>录播课</td><td>免费</td><td><span class="pill gray">本校</span></td><td>12</td><td>2026-11-28 10:22</td><td><span class="lnk">查看</span><span class="lnk" style="color:#16a34a">通过</span><span class="lnk danger">驳回</span></td></tr>
+            <tr><td><div class="tname">考研政治框架梳理</div><div class="sub">—</div></td><td>林一舟</td><td>图文专栏</td><td>500 积分</td><td><span class="pill blue">跨校区</span></td><td>10</td><td>2026-11-27 21:40</td><td><span class="lnk">查看</span><span class="lnk" style="color:#16a34a">通过</span><span class="lnk danger">驳回</span></td></tr>
+          </tbody>
+        </table>
+        <div class="desk-foot"><span>待审核 3 门课程</span><div class="pager"><span class="on">1</span></div></div>
+      </div>
+
+      <div class="drawer">
+        <div class="drawer-head"><b>课程审核详情</b><span><button class="btn danger">驳回</button> <button class="btn primary">通过</button></span></div>
+        <div class="drawer-body">
+          <div class="kv"><span>课程名称</span><b>Python 数据分析入门</b></div>
+          <div class="kv"><span>导师</span><b>陈知行</b></div>
+          <div class="kv"><span>形态</span><b>录播课</b></div>
+          <div class="kv"><span>价格</span><b>¥199.00</b></div>
+          <div class="kv"><span>可见范围</span><b style="color:var(--blue)">允许跨校区售卖</b></div>
+          <div class="kv"><span>分类</span><b>编程语言</b></div>
+          <div class="kv"><span>课程介绍</span><b style="font-weight:400;color:var(--ink2)">面向零基础，用真实数据集讲解 pandas / numpy 核心操作。</b></div>
+          <div style="font-size:13px;font-weight:700;margin:14px 0 8px">课程大纲</div>
+          <div style="margin-bottom:10px">
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:5px">第一章 · 环境搭建</div>
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0"><span class="tag blue">视频</span><span style="flex:1;font-size:12px">01 安装 Python 与编辑器</span><span class="tag gold">试看</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0"><span class="tag blue">视频</span><span style="flex:1;font-size:12px">02 第一个数据分析脚本</span></div>
+          </div>
+          <div>
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:5px">第二章 · pandas 基础</div>
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0"><span class="tag green">图文</span><span style="flex:1;font-size:12px">03 DataFrame 核心操作</span></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0"><span class="tag purple">测验</span><span style="flex:1;font-size:12px">04 章节小测</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 管理后台 · 课程分类 ================= -->
+<section class="screen" data-screen="admin-category">
+<div class="desktop-wrap"><div class="desk">
+  <aside class="desk-side">
+    <div class="desk-logo"><i>校</i><div><b>校圈后台</b><span>运营管理端</span></div></div>
+    <nav class="desk-nav">
+      <div class="grp"><span style="color:#8FB3A1">工作台</span></div>
+      <a>概览</a>
+      <div class="grp"><span style="color:#8FB3A1">业务</span></div>
+      <a>任务管理</a>
+      <div class="grp"><span class="accent"></span><span style="color:#c7b6ff;font-weight:700">课程中心</span></div>
+      <a>课程管理</a><a>课程审核</a><a class="on">课程分类</a><a>认证审核</a>
+      <div class="grp"><span style="color:#8FB3A1">系统</span></div>
+      <a>用户管理</a>
+    </nav>
+  </aside>
+  <div class="desk-main">
+    <div class="desk-head"><span class="crumb">课程中心 / <b>课程分类</b></span><div class="me"><div class="avatar" style="width:24px;height:24px;font-size:10px">管</div>运营管理员</div></div>
+    <div class="desk-body">
+      <div class="page-title"><h3>课程分类</h3><button class="btn primary">+ 新增分类</button></div>
+      <div class="xq-table">
+        <table class="tbl">
+          <thead><tr><th>分类名称</th><th style="width:90px">排序</th><th style="width:120px">已发布课程</th><th style="width:100px">状态</th><th style="width:90px">启用</th><th style="width:150px">操作</th></tr></thead>
+          <tbody>
+            <tr><td><div class="tname">考研考证</div></td><td>1</td><td>28</td><td><span class="pill green">启用中</span></td><td><div class="switch on"></div></td><td><span class="lnk">编辑</span><span class="lnk danger">删除</span></td></tr>
+            <tr><td><div class="tname">编程语言</div></td><td>2</td><td>15</td><td><span class="pill green">启用中</span></td><td><div class="switch on"></div></td><td><span class="lnk">编辑</span><span class="lnk danger">删除</span></td></tr>
+            <tr><td><div class="tname">求职就业</div></td><td>3</td><td>12</td><td><span class="pill green">启用中</span></td><td><div class="switch on"></div></td><td><span class="lnk">编辑</span><span class="lnk danger">删除</span></td></tr>
+            <tr><td><div class="tname">兴趣技能</div></td><td>4</td><td>9</td><td><span class="pill green">启用中</span></td><td><div class="switch on"></div></td><td><span class="lnk">编辑</span><span class="lnk danger">删除</span></td></tr>
+            <tr><td><div class="tname">学历提升</div></td><td>5</td><td>0</td><td><span class="pill gray">已停用</span></td><td><div class="switch"></div></td><td><span class="lnk">编辑</span><span class="lnk danger">删除</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-mask">
+        <div class="modal" style="width:440px">
+          <div class="modal-head"><b>新增分类</b><span style="color:#9ca3af;font-size:13px">×</span></div>
+          <div class="modal-body">
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">分类名称</div>
+            <div style="height:34px;padding:0 10px;border:1px solid #e2e8f0;border-radius:7px;font-size:12.5px;color:#94a3b8;display:flex;align-items:center">如：考研考证</div>
+            <div style="font-size:12.5px;font-weight:600;margin:14px 0 6px">排序（越小越靠前）</div>
+            <div style="height:34px;padding:0 10px;border:1px solid #e2e8f0;border-radius:7px;font-size:12.5px;color:var(--ink2);display:flex;align-items:center">6</div>
+          </div>
+          <div class="modal-foot"><button class="btn ghost">取消</button><button class="btn primary">保存</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+<!-- ================= 管理后台 · 认证审核 ================= -->
+<section class="screen" data-screen="admin-apply">
+<div class="desktop-wrap"><div class="desk">
+  <aside class="desk-side">
+    <div class="desk-logo"><i>校</i><div><b>校圈后台</b><span>运营管理端</span></div></div>
+    <nav class="desk-nav">
+      <div class="grp"><span style="color:#8FB3A1">工作台</span></div>
+      <a>概览</a>
+      <div class="grp"><span style="color:#8FB3A1">业务</span></div>
+      <a>任务管理</a>
+      <div class="grp"><span class="accent"></span><span style="color:#c7b6ff;font-weight:700">课程中心</span></div>
+      <a>课程管理</a><a>课程审核</a><a>课程分类</a><a class="on">认证审核</a>
+      <div class="grp"><span style="color:#8FB3A1">系统</span></div>
+      <a>用户管理</a>
+    </nav>
+  </aside>
+  <div class="desk-main">
+    <div class="desk-head"><span class="crumb">课程中心 / <b>认证审核</b></span><div class="me"><div class="avatar" style="width:24px;height:24px;font-size:10px">管</div>校区运营 · 瑶湖</div></div>
+    <div class="desk-body">
+      <div class="page-title"><h3>认证审核</h3><button class="btn ghost">刷新</button></div>
+      <div class="xq-card xq-filter">
+        <span class="fsel" style="background:var(--ink);color:#fff;border-color:var(--ink)">待审核 ▾</span>
+        <span class="fsel">全部身份 ▾</span>
+        <span class="fsearch"><svg class="ic" style="width:13px;height:13px;color:#94a3b8"><use href="#i-search"/></svg>姓名 / 昵称</span>
+      </div>
+      <div class="xq-table">
+        <table class="tbl">
+          <thead><tr><th>申请人</th><th>申请身份</th><th>身份类型</th><th>状态</th><th>提交时间</th><th>有效期至</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td><div class="tname">陈知行</div><div class="sub">chenzhixing</div></td><td>导师</td><td>优秀学长</td><td><span class="pill orange">待审核</span></td><td>2026-11-28 10:12</td><td>—</td><td><span class="lnk">查看</span><span class="lnk" style="color:#16a34a">通过</span><span class="lnk danger">驳回</span></td></tr>
+            <tr><td><div class="tname">王雪</div><div class="sub">wangxue_2023</div></td><td>班主任</td><td>辅导员</td><td><span class="pill orange">待审核</span></td><td>2026-11-27 15:40</td><td>—</td><td><span class="lnk">查看</span><span class="lnk" style="color:#16a34a">通过</span><span class="lnk danger">驳回</span></td></tr>
+            <tr><td><div class="tname">林一舟</div><div class="sub">linyizhou</div></td><td>导师</td><td>校内教师</td><td><span class="pill green">已通过</span></td><td>2026-11-20 09:00</td><td>2027-11-20 09:00</td><td><span class="lnk">查看</span></td></tr>
+          </tbody>
+        </table>
+        <div class="desk-foot"><span>共 3 条</span><div class="pager"><span class="on">1</span></div></div>
+      </div>
+
+      <div class="modal-mask">
+        <div class="modal">
+          <div class="modal-head"><b>认证申请详情</b><span style="color:#9ca3af;font-size:13px">×</span></div>
+          <div class="modal-body">
+            <div class="kv"><span>真实姓名</span><b>陈知行</b></div>
+            <div class="kv"><span>用户</span><b>chenzhixing</b></div>
+            <div class="kv"><span>申请身份</span><b>导师</b></div>
+            <div class="kv"><span>身份类型</span><b>优秀学长</b></div>
+            <div class="kv"><span>资质材料</span><b style="font-weight:400;color:var(--ink2)">• 学生证照片<br>• 个人作品链接：https://…</b></div>
+            <div class="kv"><span>简介 / 计划</span><b style="font-weight:400;color:var(--ink2)">计算机专业大三，获省级数据竞赛一等奖，计划开设 Python 入门系列课程。</b></div>
+            <div class="kv"><span>状态</span><b><span class="pill orange">待审核</span></b></div>
+            <div class="kv"><span>提交时间</span><b>2026-11-28 10:12:33</b></div>
+          </div>
+          <div class="modal-foot"><button class="btn danger">驳回</button><button class="btn primary">通过</button><button class="btn ghost">关闭</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+</section>
+
+  </main>
+</div>
+
+<script>
+const titles = {
+  hall:['课程广场','分类筛选 · 卡片流 · 免费 / 积分 / 现金混合 · 支持「跨校」可见'],
+  detail:['课程详情','封面 · 价格 · 导师卡 · 大纲（试看/锁定）· 底部报名栏'],
+  learn:['学习页','视频 / 图文 / 测验三态 · 章节目录 · 进度上报'],
+  my:['我的课程','学习中 / 已完成 / 已取消 · 进度条 · 继续学习 / 去支付'],
+  apply:['认证申请','导师 / 班主任 · 表单 · 申请记录（审核中 / 已驳回）'],
+  tutor:['导师工作台','统计概览 · 驳回提醒 · 快捷入口'],
+  'tutor-courses':['我的课程（导师）','状态色标 · 跨校标记 · 驳回原因 · 提交审核'],
+  'tutor-edit':['创建 / 编辑课程','基本信息 · 可见范围（跨校）· 大纲编辑 · 底部操作'],
+  'admin-course':['课程管理（后台）','筛选 · 表格 · 状态 Pill · 下架 / 重新上架 · 详情弹窗'],
+  'admin-review':['课程审核（后台）','待审队列 · 大纲预览抽屉 · 通过 / 驳回（驳回必填原因）'],
+  'admin-category':['课程分类（后台）','分类 CRUD · 排序 · 启停开关 · 新增弹窗'],
+  'admin-apply':['认证审核（后台）','筛选 · 材料查看 · 通过 / 驳回 · 校区隔离'],
+}
+document.querySelectorAll('.side-item').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.side-item').forEach(b=>b.classList.remove('on'))
+    btn.classList.add('on')
+    const id=btn.dataset.screen
+    document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.dataset.screen===id))
+    const t=titles[id]||['','']
+    document.getElementById('stageTitle').textContent=t[0]
+    document.getElementById('stageDesc').textContent=t[1]
+  })
+})
+const catBtn=document.getElementById('catBtn');const cat=document.getElementById('catalog')
+if(catBtn&&cat){catBtn.addEventListener('click',()=>{const open=cat.style.display!=='none';cat.style.display=open?'none':'block';catBtn.textContent=open?'目录':'收起'})}
+</script>
+</body>
+</html>

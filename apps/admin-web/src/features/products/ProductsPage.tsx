@@ -8,6 +8,7 @@ import {
   listInventories,
   listManagedProducts,
   updateManagedProduct,
+  updateManagedProductDistribution,
   type ManagedInventory,
   type ManagedProduct,
 } from '../../api/admin'
@@ -50,6 +51,11 @@ interface RestockForm {
   reason: string
 }
 
+interface DistributionForm {
+  level1_percent: number
+  level2_percent: number
+}
+
 export function ProductsPage() {
   const [items, setItems] = useState<ManagedProduct[]>([])
   const [inventories, setInventories] = useState<ManagedInventory[]>([])
@@ -60,8 +66,10 @@ export function ProductsPage() {
   const [keyword, setKeyword] = useState('')
   const [editor, setEditor] = useState<{ product: ManagedProduct | null } | null>(null)
   const [restockTarget, setRestockTarget] = useState<ManagedProduct | null>(null)
+  const [distributionTarget, setDistributionTarget] = useState<ManagedProduct | null>(null)
   const [editorForm] = Form.useForm<{ name: string }>()
   const [restockForm] = Form.useForm<RestockForm>()
+  const [distributionForm] = Form.useForm<DistributionForm>()
   const [messageApi, contextHolder] = message.useMessage()
 
   const load = useCallback(async () => {
@@ -122,6 +130,30 @@ export function ProductsPage() {
       await load()
     } catch (cause) {
       messageApi.error(cause instanceof ApiError ? cause.message : '商品保存失败。')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const saveDistribution = async (values: DistributionForm) => {
+    if (!distributionTarget) return
+    if (values.level1_percent + values.level2_percent > 100) {
+      messageApi.error('一级与二级分销比例合计不能超过 100%。')
+      return
+    }
+    setSubmitting(true)
+    try {
+      await updateManagedProductDistribution(distributionTarget.id, {
+        distribution_l1_bps: Math.round(values.level1_percent * 100),
+        distribution_l2_bps: Math.round(values.level2_percent * 100),
+        version: distributionTarget.version,
+      })
+      messageApi.success('商品分销比例已保存，新订单将按新比例计算。')
+      setDistributionTarget(null)
+      distributionForm.resetFields()
+      await load()
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '分销比例保存失败。')
     } finally {
       setSubmitting(false)
     }
@@ -193,6 +225,9 @@ export function ProductsPage() {
             },
             { title: '分类', render: (_: unknown, item: ManagedProduct) => item.category?.name ?? '—' },
             { title: '售价', render: (_: unknown, item: ManagedProduct) => priceOf(item) },
+            { title: '分销比例', width: 150, render: (_: unknown, item: ManagedProduct) => (
+              <span>一级 {(item.distribution_l1_bps / 100).toFixed(2)}%<span style={{ display: 'block', color: '#6b7280', fontSize: 12 }}>二级 {(item.distribution_l2_bps / 100).toFixed(2)}%</span></span>
+            ) },
             { title: '库存', render: (_: unknown, item: ManagedProduct) => {
               const stock = stockOf(item)
               return <span style={stock <= LOW_STOCK ? { color: '#dc2626', fontWeight: 700 } : undefined}>{stock}</span>
@@ -206,6 +241,10 @@ export function ProductsPage() {
               render: (_: unknown, item: ManagedProduct) => (
                 <Links items={[
                   { label: '编辑', onClick: () => { editorForm.setFieldsValue({ name: item.name }); setEditor({ product: item }) } },
+                  { label: '分佣', onClick: () => {
+                    distributionForm.setFieldsValue({ level1_percent: item.distribution_l1_bps / 100, level2_percent: item.distribution_l2_bps / 100 })
+                    setDistributionTarget(item)
+                  } },
                   item.status === 'on_sale'
                     ? { label: '下架', onClick: () => transition(item, 'off_shelf') }
                     : { label: '上架', onClick: () => transition(item, 'publish') },
@@ -231,6 +270,27 @@ export function ProductsPage() {
           <Form.Item name="name" label="商品名称" rules={[{ required: true, message: '请输入商品名称' }]}>
             <Input maxLength={120} placeholder="例如 校圈定制帆布包" />
           </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={distributionTarget ? `分销配置 · ${distributionTarget.name}` : '分销配置'}
+        open={distributionTarget !== null}
+        onCancel={() => setDistributionTarget(null)}
+        onOk={() => distributionForm.submit()}
+        okText="保存比例"
+        cancelText="取消"
+        confirmLoading={submitting}
+        destroyOnHidden
+      >
+        <Form form={distributionForm} layout="vertical" onFinish={saveDistribution}>
+          <Form.Item name="level1_percent" label="一级分销比例（直接分享人）" rules={[{ required: true, message: '请输入一级分销比例' }]}>
+            <InputNumber min={0} max={100} precision={2} addonAfter="%" style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="level2_percent" label="二级分销比例（分享人的永久推荐人）" rules={[{ required: true, message: '请输入二级分销比例' }]}>
+            <InputNumber min={0} max={100} precision={2} addonAfter="%" style={{ width: '100%' }} />
+          </Form.Item>
+          <span style={{ color: '#6b7280', fontSize: 12 }}>比例按订单商品实付现金扣除退款后的金额计算，不含积分与运费；两级比例合计不能超过 100%。</span>
         </Form>
       </Modal>
 

@@ -42,6 +42,7 @@ const roleNames: Record<string, string> = {
   platform_admin: '平台管理员',
   operations_admin: '运营管理员',
   campus_agent: '学校代理',
+  region_agent: '省市区经销商',
   task_reviewer: '任务审核员',
   community_reviewer: '社区审核员',
   customer_service: '客服人员',
@@ -146,7 +147,7 @@ function AdminShell() {
 
   const groups = useMemo(() => visibleGroups(navigation), [navigation])
   const route = findRoute(path, groups) ?? findRoute('/workbench', groups) ?? (groups[0] ? { group: groups[0], page: groups[0].pages[0] } : null)
-  const usesCampusScope = Boolean(admin?.roles.includes('campus_agent') && !admin.roles.includes('super_admin'))
+  const usesCampusScope = Boolean((admin?.roles.includes('campus_agent') || admin?.roles.includes('region_agent')) && !admin.roles.includes('super_admin'))
 
   useEffect(() => {
     if (route) setOpenKeys([route.group.key])

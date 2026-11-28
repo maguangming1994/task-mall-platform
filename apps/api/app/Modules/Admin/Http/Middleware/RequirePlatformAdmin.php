@@ -17,7 +17,8 @@ class RequirePlatformAdmin
     {
         $roles = $admin->roles()->pluck('code');
 
-        return ! $roles->contains('super_admin') && $roles->contains('campus_agent');
+        return ! $roles->contains('super_admin')
+            && ($roles->contains('campus_agent') || $roles->contains('region_agent'));
     }
 
     public function handle(Request $request, Closure $next): Response
@@ -27,7 +28,7 @@ class RequirePlatformAdmin
             return ApiResponse::error('ADMIN_AUTH_REQUIRED', '请先登录管理后台。', 401);
         }
         if (self::isCampusAgent($admin)) {
-            return ApiResponse::error('PLATFORM_ADMIN_REQUIRED', '该操作仅平台管理员可执行，校区代理仅可查看。', 403);
+            return ApiResponse::error('PLATFORM_ADMIN_REQUIRED', '该操作仅平台管理员可执行，校园代理和省市区经销商仅可查看。', 403);
         }
 
         return $next($request);

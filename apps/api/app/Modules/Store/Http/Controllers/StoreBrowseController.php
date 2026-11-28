@@ -5,43 +5,61 @@ namespace App\Modules\Store\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Store\Models\Store;
+use App\Modules\Store\Models\StoreActivity;
 use App\Modules\Store\Models\StoreCategory;
 use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Models\StoreProductSku;
+use App\Modules\Store\Models\StoreReview;
 use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
+use App\Modules\Store\Services\StoreReviewService;
+use App\Modules\Store\Services\StoreStatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class StoreBrowseController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, StoreStatsService $stats): JsonResponse
     {
         $data = $request->validate([
             'keyword' => ['nullable', 'string', 'max:60'],
+            'recommended' => ['nullable', 'boolean'],
+            'business_status' => ['nullable', 'in:open,resting'],
+            'sort' => ['nullable', 'in:default,sales,rating'],
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
         $keyword = trim((string) ($data['keyword'] ?? ''));
         $page = (int) ($data['page'] ?? 1);
         $size = (int) ($data['page_size'] ?? 20);
+        $sort = (string) ($data['sort'] ?? 'default');
 
         $paginator = Store::query()
             ->where('status', Store::STATUS_ACTIVE)
             ->when($keyword !== '', fn ($query) => $query->where(function ($inner) use ($keyword): void {
                 $inner->where('name', 'like', "%{$keyword}%")->orWhere('description', 'like', "%{$keyword}%");
             }))
+            ->when((bool) ($data['recommended'] ?? false), fn ($query) => $query->where('is_recommended', true))
+            ->when(! empty($data['business_status']), fn ($query) => $query->where('business_status', $data['business_status']))
             ->withCount(['products' => fn ($query) => $query->where('status', StoreProduct::STATUS_ON_SALE)])
-            ->orderByDesc('id')
+            ->when($sort === 'rating', fn ($query) => $query->orderByDesc('rating_avg')->orderByDesc('rating_count')->orderByDesc('id'))
+            ->when($sort !== 'rating', fn ($query) => $query->orderByDesc('sort_weight')->orderByDesc('id'))
             ->paginate($size, ['*'], 'page', $page);
 
+        $sales = $stats->monthlySales($paginator->getCollection()->pluck('id'));
+        $items = $paginator->getCollection()
+            ->map(fn (Store $store): array => $this->presentStore($store, (int) ($sales[$store->id] ?? 0)))
+            ->when($sort === 'sales', fn ($collection) => $collection->sortByDesc('monthly_sales')->values())
+            ->all();
+
         return ApiResponse::success([
-            'items' => $paginator->getCollection()->map(fn (Store $store): array => $this->presentStore($store))->all(),
+            'items' => $items,
             'pagination' => ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()],
         ]);
     }
 
-    public function show(Store $store, StoreCampusService $campuses): JsonResponse
+    public function show(Store $store, StoreCampusService $campuses, StoreStatsService $stats, StoreReviewService $reviews): JsonResponse
     {
         abort_unless($store->status === Store::STATUS_ACTIVE, 404);
         $campusId = $campuses->contextCampusId($store);
@@ -50,16 +68,34 @@ class StoreBrowseController extends Controller
             ->where('store_id', $store->id)
             ->where('status', StoreProduct::STATUS_ON_SALE)
             ->with(['category', 'skus.inventories' => fn ($query) => $query->where('campus_id', $campusId)])
+            ->orderByDesc('sort_weight')
             ->latest('published_at')
-            ->limit(20)
+            ->limit(200)
             ->get();
+        $sales = $stats->monthlySales(collect([$store->id]));
+        $latestReviews = StoreReview::query()
+            ->where('store_id', $store->id)
+            ->where('status', StoreReview::STATUS_VISIBLE)
+            ->with('user')
+            ->latest('id')
+            ->limit(3)
+            ->get();
+        $activities = StoreActivity::query()
+            ->where('store_id', $store->id)
+            ->where('enabled', true)
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn (StoreActivity $activity) => $activity->isRunning())
+            ->values();
 
         return ApiResponse::success([
-            ...$this->presentStore($store),
+            ...$this->presentStore($store, (int) ($sales[$store->id] ?? 0)),
             'categories' => $store->categories->map(fn (StoreCategory $category): array => [
                 'id' => $category->public_id,
                 'name' => $category->name,
             ])->all(),
+            'reviews' => $latestReviews->map(fn (StoreReview $review): array => $reviews->present($review))->all(),
+            'activities' => $activities->map(fn (StoreActivity $activity): array => $this->presentActivity($activity))->all(),
             'products' => $products->map(fn (StoreProduct $product): array => $this->presentProductCard($product, $campusId))->all(),
         ]);
     }
@@ -86,6 +122,7 @@ class StoreBrowseController extends Controller
                 $inner->where('name', 'like', "%{$keyword}%")->orWhere('subtitle', 'like', "%{$keyword}%");
             }))
             ->with(['category', 'skus.inventories' => fn ($query) => $query->where('campus_id', $campusId)])
+            ->orderByDesc('sort_weight')
             ->latest('published_at')
             ->paginate($size, ['*'], 'page', $page);
 
@@ -104,17 +141,73 @@ class StoreBrowseController extends Controller
         return ApiResponse::success($catalog->presentProduct($storeProduct));
     }
 
+    public function reviews(Request $request, Store $store, StoreReviewService $service): JsonResponse
+    {
+        abort_unless($store->status === Store::STATUS_ACTIVE, 404);
+        $data = $request->validate([
+            'rating' => ['nullable', 'integer', 'min:1', 'max:5'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+        $paginator = StoreReview::query()
+            ->where('store_id', $store->id)
+            ->where('status', StoreReview::STATUS_VISIBLE)
+            ->when(! empty($data['rating']), fn ($query) => $query->where('rating', (int) $data['rating']))
+            ->with('user')
+            ->latest('id')
+            ->paginate((int) ($data['page_size'] ?? 20), ['*'], 'page', (int) ($data['page'] ?? 1));
+
+        return ApiResponse::success([
+            'items' => $paginator->getCollection()->map(fn (StoreReview $review): array => $service->present($review))->all(),
+            'summary' => ['rating_avg' => (float) $store->rating_avg, 'rating_count' => (int) $store->rating_count],
+            'pagination' => $this->pagination($paginator),
+        ]);
+    }
+
+    public function activities(Store $store): JsonResponse
+    {
+        abort_unless($store->status === Store::STATUS_ACTIVE, 404);
+        $items = StoreActivity::query()
+            ->where('store_id', $store->id)
+            ->where('enabled', true)
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn (StoreActivity $activity) => $activity->isRunning())
+            ->values()
+            ->map(fn (StoreActivity $activity): array => $this->presentActivity($activity));
+
+        return ApiResponse::success(['items' => $items->all()]);
+    }
+
     /** @return array<string, mixed> */
-    private function presentStore(Store $store): array
+    private function presentStore(Store $store, int $monthlySales = 0): array
     {
         return [
             'id' => $store->public_id,
             'name' => $store->name,
             'logo_url' => $store->logo_url,
             'description' => $store->description,
+            'tags' => $store->tags ?? [],
+            'is_recommended' => (bool) $store->is_recommended,
+            'business_status' => $store->business_status,
+            'announcement' => $store->announcement,
             'contact_phone' => $store->contact_phone,
+            'service_phone' => $store->service_phone,
             'address' => $store->address,
             'business_hours' => $store->business_hours,
+            'min_order_amount' => (int) $store->min_order_amount,
+            'packaging_fee_amount' => (int) $store->packaging_fee_amount,
+            'delivery_fee_amount' => (int) $store->shipping_fee_amount,
+            'free_shipping_threshold' => $store->free_shipping_threshold === null ? null : (int) $store->free_shipping_threshold,
+            'delivery_minutes' => (int) $store->delivery_minutes,
+            'delivery_radius_meters' => (int) $store->delivery_radius_meters,
+            'support_delivery' => (bool) $store->support_delivery,
+            'support_pickup' => (bool) $store->support_pickup,
+            'rating_avg' => (float) $store->rating_avg,
+            'rating_count' => (int) $store->rating_count,
+            'monthly_sales' => $monthlySales,
+            'heat' => (int) $store->heat,
+            'license_expiring' => $this->licenseExpiring($store),
             'product_count' => (int) ($store->products_count ?? $store->products()->where('status', StoreProduct::STATUS_ON_SALE)->count()),
             'created_at' => $store->created_at?->toIso8601String(),
         ];
@@ -125,6 +218,11 @@ class StoreBrowseController extends Controller
     {
         $skus = $product->skus->where('status', 'active')->values();
         $prices = $skus->pluck('cash_amount')->filter(fn ($amount) => (int) $amount > 0);
+        $defaultSku = $skus->first(function (StoreProductSku $sku) use ($campusId): bool {
+            $inventory = $sku->inventoryForCampus($campusId);
+
+            return $inventory !== null && $inventory->available() > 0;
+        });
 
         return [
             'id' => $product->public_id,
@@ -135,11 +233,42 @@ class StoreBrowseController extends Controller
             'price_from' => $prices->isEmpty() ? null : (int) $prices->min(),
             'price_to' => $prices->isEmpty() ? null : (int) $prices->max(),
             'sku_count' => $skus->count(),
+            'default_sku_id' => $defaultSku?->public_id,
+            'sold_count' => (int) $product->sold_count,
             'available_quantity' => $skus->sum(function (StoreProductSku $sku) use ($campusId): int {
                 $inventory = $sku->inventoryForCampus($campusId);
 
                 return $inventory === null ? 0 : $inventory->available();
             }),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function presentActivity(StoreActivity $activity): array
+    {
+        return [
+            'id' => $activity->public_id,
+            'type' => $activity->type,
+            'title' => $activity->title,
+            'threshold_amount' => (int) $activity->threshold_amount,
+            'discount_amount' => (int) $activity->discount_amount,
+            'starts_at' => $activity->starts_at?->toIso8601String(),
+            'ends_at' => $activity->ends_at?->toIso8601String(),
+        ];
+    }
+
+    private function licenseExpiring(Store $store): bool
+    {
+        $deadline = now()->addDays(30);
+        $food = $store->food_license_expire_at;
+        $license = $store->license_expire_at;
+
+        return ($food !== null && $food->lte($deadline)) || ($license !== null && $license->lte($deadline));
+    }
+
+    /** @return array<string, int> */
+    private function pagination(LengthAwarePaginator $paginator): array
+    {
+        return ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()];
     }
 }

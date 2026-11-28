@@ -31,7 +31,13 @@ use App\Modules\Auth\Http\Controllers\PhoneVerificationController;
 use App\Modules\Auth\Http\Controllers\WechatAuthController;
 use App\Modules\Auth\Http\Controllers\WechatJssdkController;
 use App\Modules\Campus\Http\Controllers\AdminCampusController;
+use App\Modules\Campus\Http\Controllers\AdminDealerPurchaseOrderController;
+use App\Modules\Campus\Http\Controllers\AdminRegionAgentController;
+use App\Modules\Campus\Http\Controllers\AdminRegionDealerSettingController;
 use App\Modules\Campus\Http\Controllers\CampusController;
+use App\Modules\Campus\Http\Controllers\DealerProcurementController;
+use App\Modules\CampusAddress\Http\Controllers\AdminCampusAddressController;
+use App\Modules\CampusAddress\Http\Controllers\CampusAddressController;
 use App\Modules\CampusAgent\Http\Controllers\AdminCampusAgentBindingController;
 use App\Modules\CampusAgent\Http\Controllers\CampusAgentPostController;
 use App\Modules\Cart\Http\Controllers\CartController;
@@ -45,6 +51,16 @@ use App\Modules\Community\Http\Controllers\CommunityModerationController;
 use App\Modules\Community\Http\Controllers\CommunityPostController;
 use App\Modules\Community\Http\Controllers\CommunitySocialController;
 use App\Modules\Community\Http\Controllers\CommunityUserProfileController;
+use App\Modules\Course\Http\Controllers\AdminCourseApplicationController;
+use App\Modules\Course\Http\Controllers\AdminCourseCategoryController;
+use App\Modules\Course\Http\Controllers\AdminCourseController;
+use App\Modules\Course\Http\Controllers\CourseApplicationController;
+use App\Modules\Course\Http\Controllers\CourseController;
+use App\Modules\Course\Http\Controllers\CourseEnrollmentController;
+use App\Modules\Course\Http\Controllers\CourseLearningController;
+use App\Modules\Course\Http\Controllers\CourseTutorController;
+use App\Modules\Distribution\Http\Controllers\AdminDistributionController;
+use App\Modules\Distribution\Http\Controllers\DistributionController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminCampusPrinterController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminExpressPickupOrderController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminExpressPickupRunnerController;
@@ -54,7 +70,9 @@ use App\Modules\ExpressPickup\Http\Controllers\ExpressPickupOrderController;
 use App\Modules\ExpressPickup\Http\Controllers\ExpressPickupPaymentController;
 use App\Modules\ExpressPickup\Http\Controllers\ExpressPickupRunnerController;
 use App\Modules\Fulfillment\Http\Controllers\FulfillmentController;
+use App\Modules\Growth\Http\Controllers\AdminLotteryController;
 use App\Modules\Growth\Http\Controllers\DailyCheckInController;
+use App\Modules\Growth\Http\Controllers\LotteryController;
 use App\Modules\Growth\Http\Controllers\ReferralController;
 use App\Modules\Identity\Http\Controllers\AdminIdentityVerificationController;
 use App\Modules\Identity\Http\Controllers\AdminIdentityVerificationSettingsController;
@@ -117,6 +135,7 @@ use App\Modules\Settings\Http\Controllers\HomeContentController;
 use App\Modules\Settings\Http\Controllers\PageDecorationController;
 use App\Modules\Share\Http\Controllers\ShareQrCodeController;
 use App\Modules\Store\Http\Controllers\AdminStoreController;
+use App\Modules\Store\Http\Controllers\AdminStoreOperationController;
 use App\Modules\Store\Http\Controllers\AdminStoreSettlementController;
 use App\Modules\Store\Http\Controllers\StoreApplicationController;
 use App\Modules\Store\Http\Controllers\StoreBrowseController;
@@ -130,6 +149,7 @@ use App\Modules\Store\Http\Controllers\StoreManagerProductController;
 use App\Modules\Store\Http\Controllers\StoreManagerSessionController;
 use App\Modules\Store\Http\Controllers\StoreManagerSettlementController;
 use App\Modules\Store\Http\Controllers\StoreManagerStoreController;
+use App\Modules\Store\Http\Controllers\StoreReviewController;
 use App\Modules\Support\Http\Controllers\AdminSupportTicketController;
 use App\Modules\Support\Http\Controllers\SupportTicketController;
 use App\Modules\Task\Http\Controllers\AdminRewardBudgetController;
@@ -189,6 +209,8 @@ Route::middleware(['auth.optional', 'module.gate:module_mall'])->group(function 
     Route::get('/stores', [StoreBrowseController::class, 'index']);
     Route::get('/stores/{store}', [StoreBrowseController::class, 'show']);
     Route::get('/stores/{store}/products', [StoreBrowseController::class, 'products']);
+    Route::get('/stores/{store}/reviews', [StoreBrowseController::class, 'reviews']);
+    Route::get('/stores/{store}/activities', [StoreBrowseController::class, 'activities']);
     Route::get('/store-products/{storeProduct}', [StoreBrowseController::class, 'product']);
 });
 Route::middleware(['auth.optional', 'module.gate:module_second_hand'])->group(function () {
@@ -223,6 +245,12 @@ Route::middleware(['auth.optional', 'module.gate:module_material'])->group(funct
     Route::get('/materials/meta', [MaterialController::class, 'meta']);
     Route::get('/materials', [MaterialController::class, 'index']);
     Route::get('/materials/{material}', [MaterialController::class, 'show']);
+});
+// 在线课程：广场、详情（未登录可浏览）
+Route::middleware(['auth.optional', 'module.gate:module_course'])->group(function () {
+    Route::get('/courses/meta', [CourseController::class, 'meta']);
+    Route::get('/courses', [CourseController::class, 'index']);
+    Route::get('/courses/{course}', [CourseController::class, 'show']);
 });
 Route::put('/files/{file}/content', [UploadController::class, 'proxyUpload'])->middleware('throttle:30,1');
 Route::post('/payment-notifications/wechat', [WechatPaymentNotificationController::class, 'store'])->middleware('throttle:120,1');
@@ -294,6 +322,9 @@ Route::middleware('auth.access')->group(function () {
     Route::put('/me/stores/{store}', [StoreApplicationController::class, 'update']);
     Route::post('/me/stores/{store}/resubmit', [StoreApplicationController::class, 'resubmit'])->middleware('throttle:5,60');
     Route::post('/me/stores/{store}/manager-session', [StoreManagerSessionController::class, 'store'])->middleware('throttle:20,1');
+    // 多门店：门店评价（订单完成后）
+    Route::post('/store-reviews', [StoreReviewController::class, 'store'])->middleware('throttle:20,1');
+    Route::post('/store-reviews/images', [StoreReviewController::class, 'upload'])->middleware('throttle:30,1');
     Route::post('/me/task-publisher-session', [TaskPublisherAuthController::class, 'storeForUser'])->middleware(['module.gate:module_task_publish', 'throttle:10,1']);
     Route::put('/me', [UserProfileController::class, 'update'])->middleware('legal.consent:account');
     Route::put('/me/campus', [CampusController::class, 'select']);
@@ -335,9 +366,22 @@ Route::middleware('auth.access')->group(function () {
     Route::middleware('module.gate:module_referrals')->group(function () {
         Route::get('/growth/referrals', [ReferralController::class, 'index'])->middleware('legal.consent:account');
     });
+    Route::prefix('me/distribution')->middleware('module.gate:module_distribution')->group(function () {
+        Route::post('/share-tokens', [DistributionController::class, 'shareToken'])->middleware(['legal.consent:account', 'throttle:60,1']);
+        Route::post('/attributions/claim', [DistributionController::class, 'claim'])->middleware(['legal.consent:account', 'throttle:60,1']);
+        Route::get('/overview', [DistributionController::class, 'overview']);
+        Route::get('/commissions', [DistributionController::class, 'commissions']);
+    });
     Route::middleware('module.gate:module_checkin')->group(function () {
         Route::get('/growth/check-in', [DailyCheckInController::class, 'show'])->middleware('legal.consent:account');
         Route::post('/growth/check-in', [DailyCheckInController::class, 'store'])->middleware(['legal.consent:account', 'throttle:10,1']);
+    });
+    Route::middleware('module.gate:module_lottery')->group(function () {
+        Route::get('/growth/lottery', [LotteryController::class, 'show'])->middleware('legal.consent:account');
+        Route::post('/growth/lottery/spin', [LotteryController::class, 'store'])->middleware(['legal.consent:account', 'throttle:20,1']);
+        Route::get('/growth/lottery/records', [LotteryController::class, 'records'])->middleware('legal.consent:account');
+        Route::post('/growth/lottery/records/{record}/address', [LotteryController::class, 'updateAddress'])->middleware('legal.consent:account');
+        Route::post('/growth/lottery/records/{record}/confirm', [LotteryController::class, 'confirmReceipt'])->middleware('legal.consent:account');
     });
     Route::get('/notifications', [NotificationController::class, 'index'])->middleware('legal.consent:account');
     Route::get('/support-tickets', [SupportTicketController::class, 'index'])->middleware('legal.consent:account');
@@ -393,6 +437,7 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/task-claims/{taskClaim}/rewards', [UserTaskSubmissionController::class, 'rewards'])->middleware('legal.consent:task');
         Route::post('/task-claims/{taskClaim}/appeals', [TaskAppealController::class, 'store'])->middleware(['legal.consent:task', 'throttle:10,1']);
     });
+    Route::get('/campus-address', [CampusAddressController::class, 'show'])->middleware('legal.consent:account');
     Route::get('/addresses', [UserAddressController::class, 'index'])->middleware('legal.consent:account');
     Route::post('/addresses', [UserAddressController::class, 'store'])->middleware('legal.consent:account');
     Route::put('/addresses/{address}', [UserAddressController::class, 'update'])->middleware('legal.consent:account');
@@ -494,6 +539,32 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/material-requests', [MaterialRequestController::class, 'store'])->middleware(['campus.bound', 'legal.consent:account', 'throttle:10,1']);
     });
 
+    // 在线课程：报名、支付、学习与认证申请
+    Route::middleware('module.gate:module_course')->group(function () {
+        Route::post('/courses/{course}/enrollments', [CourseEnrollmentController::class, 'store'])->middleware(['campus.bound', 'throttle:20,1']);
+        Route::get('/course-enrollments', [CourseEnrollmentController::class, 'index']);
+        Route::get('/course-enrollments/{enrollment}', [CourseEnrollmentController::class, 'show']);
+        Route::post('/course-enrollments/{enrollment}/payments', [CourseEnrollmentController::class, 'pay'])->middleware('throttle:20,1');
+        Route::post('/course-enrollments/{enrollment}/cancel', [CourseEnrollmentController::class, 'cancel'])->middleware('throttle:20,1');
+        Route::get('/course-enrollments/{enrollment}/outline', [CourseLearningController::class, 'outline']);
+        Route::put('/course-enrollments/{enrollment}/lessons/{lesson}/progress', [CourseLearningController::class, 'progress'])->middleware('throttle:120,1');
+        Route::post('/course-enrollments/{enrollment}/quizzes/{quiz}/attempts', [CourseLearningController::class, 'quiz'])->middleware('throttle:30,1');
+    });
+    Route::middleware('module.gate:module_course_apply')->group(function () {
+        Route::get('/me/course-role-applications', [CourseApplicationController::class, 'index']);
+        Route::post('/me/course-role-applications', [CourseApplicationController::class, 'store'])->middleware(['campus.bound', 'throttle:5,60']);
+    });
+    Route::middleware('module.gate:module_course_tutor')->prefix('course-tutor')->group(function () {
+        Route::get('/dashboard', [CourseTutorController::class, 'dashboard']);
+        Route::get('/courses', [CourseTutorController::class, 'courses']);
+        Route::post('/courses', [CourseTutorController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/courses/{course}', [CourseTutorController::class, 'show']);
+        Route::put('/courses/{course}', [CourseTutorController::class, 'update']);
+        Route::put('/courses/{course}/outline', [CourseTutorController::class, 'outline']);
+        Route::post('/courses/{course}/submit', [CourseTutorController::class, 'submit'])->middleware('throttle:20,1');
+        Route::get('/courses/{course}/students', [CourseTutorController::class, 'students']);
+    });
+
     // 快递代取：下单、支付、跑腿抢单与确认完成
     Route::prefix('express-pickup')->middleware('module.gate:module_express_pickup')->group(function () {
         Route::get('/orders', [ExpressPickupOrderController::class, 'index']);
@@ -574,6 +645,36 @@ Route::prefix('admin')->group(function () {
         Route::put('/campuses/{campus}/agents', [AdminCampusController::class, 'agents'])->middleware('admin.permission:rbac.manage');
         Route::get('/campus-agents', [AdminCampusController::class, 'agentIndex'])->middleware('admin.permission:rbac.manage');
         Route::get('/campus-agent-options', [AdminCampusController::class, 'agentOptions'])->middleware('admin.permission:rbac.manage');
+        Route::get('/region-agents', [AdminRegionAgentController::class, 'index'])->middleware('admin.permission:rbac.manage');
+        Route::get('/region-agent-regions', [AdminRegionAgentController::class, 'regionOptions'])->middleware('admin.permission:rbac.manage');
+        Route::put('/region-agents/{adminUser}/assignments', [AdminRegionAgentController::class, 'assignments'])
+            ->middleware(['admin.permission:rbac.manage', 'admin.recent_verification']);
+
+        Route::prefix('campus-address')->middleware('admin.permission:campus_address.manage')->group(function () {
+            Route::get('/', [AdminCampusAddressController::class, 'show']);
+            Route::put('/settings', [AdminCampusAddressController::class, 'updateSettings']);
+            Route::post('/nodes', [AdminCampusAddressController::class, 'store']);
+            Route::post('/nodes/batch', [AdminCampusAddressController::class, 'batchStore']);
+            Route::put('/nodes/{node}', [AdminCampusAddressController::class, 'update']);
+            Route::get('/fees/template', [AdminCampusAddressController::class, 'template']);
+            Route::post('/fees/preview', [AdminCampusAddressController::class, 'previewImport']);
+            Route::post('/fees/commit', [AdminCampusAddressController::class, 'commitImport']);
+        });
+        Route::get('/region-dealer-discounts', [AdminRegionDealerSettingController::class, 'show'])->middleware('admin.permission:dealer.settings_manage');
+        Route::put('/region-dealer-discounts', [AdminRegionDealerSettingController::class, 'update'])
+            ->middleware(['admin.permission:dealer.settings_manage', 'admin.recent_verification']);
+        Route::get('/dealer-orders', [AdminDealerPurchaseOrderController::class, 'index'])->middleware('admin.permission:dealer.order_manage');
+        Route::get('/dealer-orders/{order}', [AdminDealerPurchaseOrderController::class, 'show'])->middleware('admin.permission:dealer.order_manage');
+        Route::post('/dealer-orders/{order}/confirm-payment', [AdminDealerPurchaseOrderController::class, 'confirmPayment'])
+            ->middleware(['admin.permission:dealer.order_manage', 'admin.recent_verification']);
+        Route::prefix('dealer-procurement')->middleware('admin.permission:dealer.procurement')->group(function (): void {
+            Route::get('/catalog', [DealerProcurementController::class, 'catalog']);
+            Route::post('/preview', [DealerProcurementController::class, 'preview']);
+            Route::get('/orders', [DealerProcurementController::class, 'index']);
+            Route::post('/orders', [DealerProcurementController::class, 'store'])->middleware('throttle:20,1');
+            Route::get('/orders/{order}', [DealerProcurementController::class, 'show']);
+            Route::post('/orders/{order}/cancel', [DealerProcurementController::class, 'cancel'])->middleware('throttle:20,1');
+        });
 
         // 资料共享管理
         Route::get('/material/categories', [AdminMaterialController::class, 'categories'])->middleware('admin.permission:material.manage');
@@ -589,6 +690,19 @@ Route::prefix('admin')->group(function () {
         Route::put('/material-requests/{materialRequest:public_id}', [AdminMaterialController::class, 'updateRequest'])->middleware('admin.permission:material.manage');
         Route::get('/material-reports', [AdminMaterialController::class, 'reports'])->middleware('admin.permission:material.manage');
         Route::post('/material-reports/{materialReport:public_id}/handle', [AdminMaterialController::class, 'handleReport'])->middleware('admin.permission:material.manage');
+
+        // 课程中心：类目、课程审核与导师/班主任认证
+        Route::get('/course/categories', [AdminCourseCategoryController::class, 'index'])->middleware('admin.permission:course.category_manage');
+        Route::post('/course/categories', [AdminCourseCategoryController::class, 'store'])->middleware('admin.permission:course.category_manage');
+        Route::put('/course/categories/{category}', [AdminCourseCategoryController::class, 'update'])->middleware('admin.permission:course.category_manage');
+        Route::delete('/course/categories/{category}', [AdminCourseCategoryController::class, 'destroy'])->middleware('admin.permission:course.category_manage');
+        Route::get('/courses', [AdminCourseController::class, 'index'])->middleware('admin.permission:course.view');
+        Route::get('/courses/{course}', [AdminCourseController::class, 'show'])->middleware('admin.permission:course.view');
+        Route::post('/courses/{course}/review', [AdminCourseController::class, 'review'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
+        Route::post('/courses/{course}/status', [AdminCourseController::class, 'status'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
+        Route::get('/course-applications', [AdminCourseApplicationController::class, 'index'])->middleware('admin.permission:course.application_review');
+        Route::post('/course-applications/{application}/review', [AdminCourseApplicationController::class, 'review'])->middleware(['admin.permission:course.application_review', 'throttle:30,1']);
+
         // 快递代取：订单处理、跑腿审核、结算批次与校区小票机
         Route::prefix('express-pickup')->group(function () {
             Route::get('/orders', [AdminExpressPickupOrderController::class, 'index'])->middleware('admin.permission:express_pickup.view');
@@ -908,6 +1022,18 @@ Route::prefix('admin')->group(function () {
         Route::post('/notification-campaigns/{notificationCampaign}/cancel', [AdminOperationsController::class, 'cancelCampaign'])->middleware('admin.permission:operations.manage');
         Route::get('/notification-deliveries', [AdminOperationsController::class, 'deliveries'])->middleware('admin.permission:operations.manage');
         Route::post('/notification-deliveries/{delivery}/retry', [AdminOperationsController::class, 'retryDelivery'])->whereNumber('delivery')->middleware('admin.permission:operations.manage');
+        Route::prefix('lottery')->middleware('admin.permission:operations.manage')->group(function (): void {
+            Route::get('/coupon-templates', [AdminLotteryController::class, 'couponTemplates']);
+            Route::get('/prizes', [AdminLotteryController::class, 'prizes']);
+            Route::post('/prizes', [AdminLotteryController::class, 'storePrize'])->middleware('admin.recent_verification');
+            Route::put('/prizes/{lotteryPrize}', [AdminLotteryController::class, 'updatePrize'])->middleware('admin.recent_verification');
+            Route::patch('/prizes/{lotteryPrize}/toggle', [AdminLotteryController::class, 'togglePrize'])->middleware('admin.recent_verification');
+            Route::delete('/prizes/{lotteryPrize}', [AdminLotteryController::class, 'destroyPrize'])->middleware('admin.recent_verification');
+            Route::get('/config', [AdminLotteryController::class, 'getConfig']);
+            Route::put('/config', [AdminLotteryController::class, 'updateConfig'])->middleware('admin.recent_verification');
+            Route::get('/records', [AdminLotteryController::class, 'records']);
+            Route::post('/records/{lotteryRecord}/ship', [AdminLotteryController::class, 'ship'])->middleware('admin.recent_verification');
+        });
         Route::get('/reconciliation-runs', [AdminReconciliationController::class, 'index'])->middleware('admin.permission:finance.manage');
         Route::get('/orders', [AdminOrderController::class, 'index'])->middleware('admin.permission:fulfillment.manage|after_sale.review|finance.manage');
         Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->middleware('admin.permission:fulfillment.manage|after_sale.review|finance.manage');
@@ -989,6 +1115,16 @@ Route::prefix('admin')->group(function () {
         Route::post('/stores/{store}/settlements', [AdminStoreSettlementController::class, 'store'])->middleware(['admin.permission:store.settle', 'admin.recent_verification', 'admin.platform']);
         Route::post('/store-settlements/{settlement}/confirm', [AdminStoreSettlementController::class, 'confirm'])->middleware(['admin.permission:store.settle', 'admin.recent_verification', 'admin.platform']);
         Route::post('/store-settlements/{settlement}/pay', [AdminStoreSettlementController::class, 'pay'])->middleware(['admin.permission:store.settle', 'admin.recent_verification', 'admin.platform']);
+        // 多门店：经营统计、评价运营、营销活动、会员
+        Route::get('/stores/{store}/stats', [AdminStoreOperationController::class, 'stats'])->middleware('admin.permission:store.view|store.manage|store.settle');
+        Route::get('/stores/{store}/customers', [AdminStoreOperationController::class, 'customers'])->middleware('admin.permission:store.view|store.manage');
+        Route::get('/stores/{store}/reviews', [AdminStoreOperationController::class, 'reviews'])->middleware('admin.permission:store.view|store.manage');
+        Route::post('/store-reviews/{review}/reply', [AdminStoreOperationController::class, 'reply'])->middleware(['admin.permission:store.manage', 'admin.platform']);
+        Route::post('/store-reviews/{review}/status', [AdminStoreOperationController::class, 'reviewStatus'])->middleware(['admin.permission:store.manage', 'admin.platform']);
+        Route::get('/stores/{store}/activities', [AdminStoreOperationController::class, 'activities'])->middleware('admin.permission:store.view|store.manage');
+        Route::post('/stores/{store}/activities', [AdminStoreOperationController::class, 'storeActivity'])->middleware(['admin.permission:store.manage', 'admin.platform']);
+        Route::put('/store-activities/{activity}', [AdminStoreOperationController::class, 'updateActivity'])->middleware(['admin.permission:store.manage', 'admin.platform']);
+        Route::delete('/store-activities/{activity}', [AdminStoreOperationController::class, 'destroyActivity'])->middleware(['admin.permission:store.manage', 'admin.platform']);
         Route::get('/community/content-security/settings', [AdminCommunityContentSecurityController::class, 'show'])->middleware('admin.permission:settings.manage');
         Route::put('/community/content-security/settings', [AdminCommunityContentSecurityController::class, 'update'])->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::post('/community/content-security/settings/test', [AdminCommunityContentSecurityController::class, 'test'])->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
@@ -1030,10 +1166,13 @@ Route::prefix('admin')->group(function () {
         Route::post('/product-categories', [AdminProductController::class, 'storeCategory'])->middleware('admin.permission:product.manage');
         Route::put('/product-categories/{category}', [AdminProductController::class, 'updateCategory'])->middleware('admin.permission:product.manage');
         Route::delete('/product-categories/{category}', [AdminProductController::class, 'destroyCategory'])->middleware('admin.permission:product.manage');
+        Route::get('/distribution/commissions', [AdminDistributionController::class, 'index'])->middleware('admin.permission:distribution.view');
+        Route::get('/distribution/commissions/{commission}', [AdminDistributionController::class, 'show'])->middleware('admin.permission:distribution.view');
         Route::get('/products', [AdminProductController::class, 'index'])->middleware('admin.permission:product.manage');
         Route::post('/products', [AdminProductController::class, 'store'])->middleware('admin.permission:product.manage');
         Route::get('/products/{product}', [AdminProductController::class, 'show'])->middleware('admin.permission:product.manage');
         Route::put('/products/{product}', [AdminProductController::class, 'update'])->middleware('admin.permission:product.manage');
+        Route::patch('/products/{product}/distribution', [AdminProductController::class, 'updateDistribution'])->middleware('admin.permission:product.manage');
         Route::post('/products/{product}/status', [AdminProductController::class, 'status'])->middleware('admin.permission:product.manage');
         Route::put('/products/{product}/skus/{sku}/purchase-options/{purchaseMode}', [AdminProductController::class, 'updateOption'])->middleware('admin.permission:product.manage');
         Route::get('/inventories', [AdminInventoryController::class, 'index'])->middleware('admin.permission:product.manage');

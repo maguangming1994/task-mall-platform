@@ -4,7 +4,8 @@
     <view class="summary">
       <text class="summary-label">待结算金额</text>
       <text class="summary-value">{{ money(unbilled?.net_amount || 0) }}</text>
-      <text class="summary-sub">{{ unbilled?.item_count || 0 }} 笔订单 · 商品金额 {{ money(unbilled?.gross_amount || 0) }} · 平台抽成 {{ money(unbilled?.commission_amount || 0) }}</text>
+      <text class="summary-sub">{{ unbilled?.item_count || 0 }} 笔订单 · 商品金额 {{ money(unbilled?.gross_amount || 0) }}</text>
+      <text class="summary-sub">平台抽成 {{ money(unbilled?.commission_amount || 0) }} · 分销佣金 {{ money(unbilled?.distribution_amount || 0) }}</text>
     </view>
 
     <scroll-view scroll-x class="chips">
@@ -24,6 +25,7 @@
           <view class="number"><text class="value">{{ money(settlement.gross_amount) }}</text><text class="label">商品金额</text></view>
           <view class="number"><text class="value">{{ money(settlement.refunded_amount) }}</text><text class="label">退款</text></view>
           <view class="number"><text class="value">{{ money(settlement.commission_amount) }}</text><text class="label">平台抽成</text></view>
+          <view class="number"><text class="value">{{ money(settlement.distribution_amount) }}</text><text class="label">分销佣金</text></view>
           <view class="number"><text class="value highlight">{{ money(settlement.net_amount) }}</text><text class="label">应结金额</text></view>
         </view>
         <view class="foot">
@@ -45,7 +47,7 @@ import { getSelectedStoreCampus, requireStoreSession } from '@/utils/storeSessio
 const session = requireStoreSession()
 const campus = ref<StoreCampus | null>(null)
 const settlements = ref<StoreSettlementView[]>([])
-const unbilled = ref<{ item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; net_amount: number } | null>(null)
+const unbilled = ref<{ item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number } | null>(null)
 const loading = ref(false)
 const status = ref('')
 const page = ref(1)

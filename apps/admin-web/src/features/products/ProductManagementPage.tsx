@@ -15,6 +15,7 @@ interface ProductSkuForm {
   modes: Array<'cash' | 'points' | 'cash_points'>; cash_price: number; points_price: number; mixed_cash_price: number; mixed_points_price: number
 }
 interface ProductForm {
+  product_type: 'retail' | 'dealer';
   category_id: string; name: string; subtitle?: string; description: string;
   gallery_images: GalleryImageValue[];
   skus: ProductSkuForm[]
@@ -31,13 +32,14 @@ const productStatusMeta: Record<string, { label: string; color: string }> = {
   deleted: { label: '已删除', color: 'default' },
 }
 const emptyProductForm: ProductForm = {
-  category_id: '', name: '', subtitle: '', description: '', gallery_images: [],
+  product_type: 'retail', category_id: '', name: '', subtitle: '', description: '', gallery_images: [],
   skus: [{ sku_code: '', name: '', specs: [{ name: '', value: '' }], fulfillment_type: 'logistics', modes: ['cash', 'points', 'cash_points'], cash_price: 1990, points_price: 2600, mixed_cash_price: 990, mixed_points_price: 1200 }],
 }
 
 function productToForm(product: CategorizedProduct, copy = false): ProductForm {
   const copySuffix = Date.now().toString().slice(-6)
   return {
+    product_type: product.product_type,
     category_id: product.category?.id ?? '',
     name: copy ? `${product.name}（副本）` : product.name,
     subtitle: product.subtitle ?? '',
@@ -90,6 +92,7 @@ export function ProductManagementPage() {
     setSubmitting(true)
     try {
       const payload = {
+        product_type: values.product_type,
         category_id: values.category_id,
         name: values.name,
         subtitle: values.subtitle,
@@ -134,7 +137,7 @@ export function ProductManagementPage() {
     <CouponTemplateManagementPanel />
     <Card bordered={false} style={{ marginTop: 16 }}>
       <Table rowKey="id" loading={loading} dataSource={products} pagination={false} columns={[
-        { title: '商品', render: (_: unknown, item: CategorizedProduct) => <Space direction="vertical" size={0}><strong>{item.name}</strong><Typography.Text type="secondary">{item.category?.name ?? '未分类'} · 定义 v{item.definition_version}</Typography.Text></Space> },
+        { title: '商品', render: (_: unknown, item: CategorizedProduct) => <Space direction="vertical" size={0}><Space><strong>{item.name}</strong><Tag color={item.product_type === 'dealer' ? 'purple' : 'default'}>{item.product_type === 'dealer' ? '经销商商品' : '普通商品'}</Tag></Space><Typography.Text type="secondary">{item.category?.name ?? '未分类'} · 定义 v{item.definition_version}</Typography.Text></Space> },
         { title: 'SKU / 购买方式', render: (_: unknown, item: CategorizedProduct) => <Space direction="vertical">{item.skus.map((sku) => <span key={sku.id}>{sku.name} · {sku.purchase_options.filter((option) => option.enabled).map((option) => <Tag key={option.id}>{modeName[option.purchase_mode]}</Tag>)}</span>)}</Space> },
         { title: '状态', dataIndex: 'status', render: (status: string) => { const meta = productStatusMeta[status] ?? { label: '未识别状态', color: 'default' }; return <Tag color={meta.color}>{meta.label}</Tag> } },
         { title: '操作', width: 300, render: (_: unknown, item: CategorizedProduct) => <Space wrap><Button icon={<EditOutlined />} onClick={() => openProductEditor(item)}>编辑</Button><Button icon={<CopyOutlined />} onClick={() => openProductEditor(item, true)}>复制</Button>{item.status === 'on_sale' ? <Button danger icon={<StopOutlined />} onClick={() => transition(item, 'off_shelf')}>下架</Button> : <Button icon={<UploadOutlined />} onClick={() => transition(item, 'publish')}>上架</Button>}</Space> },
@@ -152,6 +155,9 @@ export function ProductManagementPage() {
       <Form form={form} layout="vertical" onFinish={saveProduct} initialValues={emptyProductForm}>
         {editingProduct?.status === 'on_sale' && <Alert showIcon type="warning" message="当前商品正在销售。保存后生成新的商品定义版本，只影响后续新订单；历史订单继续使用下单时的价格和商品快照。" style={{ marginBottom: 16 }} />}
         <Typography.Title level={5}>一、商品基础信息</Typography.Title>
+        <Form.Item name="product_type" label="商品类型" rules={[{ required: true }]} extra="普通商品与经销商商品均可在普通商城按零售价购买；经销商商品还会进入经销商独立采购后台。">
+          <Select disabled={editingProduct?.status === 'on_sale'} options={[{ value: 'retail', label: '普通商品' }, { value: 'dealer', label: '经销商商品' }]} />
+        </Form.Item>
         <Space align="start" style={{ display: 'flex' }}><Form.Item name="category_id" label="商品分类" rules={[{ required: true, message: '请选择商品分类' }]} style={{ width: 220 }}><Select placeholder="请选择分类" options={categories.filter(item => item.status === 'active' || item.id === editingProduct?.category?.id).map(item => ({ value: item.id, label: item.status === 'active' ? item.name : `${item.name}（已停用）` }))} /></Form.Item><Form.Item name="name" label="商品名称" rules={[{ required: true }]} style={{ flex: 1 }}><Input /></Form.Item><Form.Item name="subtitle" label="副标题" style={{ flex: 1 }}><Input /></Form.Item></Space>
 
         <Form.Item name="gallery_images" label="商品主图与轮播图" required extra="支持本地上传、HTTPS 链接转存和直接外链；长期使用的图片建议转存到当前存储。" rules={[{ validator: async (_, images) => { if (!images?.length) throw new Error('至少添加一张商品图片') } }]}><MediaGalleryInput /></Form.Item>

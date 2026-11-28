@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Account\Models\UserAddress;
 use App\Modules\Payment\Services\PaymentService;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandOrder;
@@ -68,6 +69,7 @@ class SecondHandOrderController extends Controller
         $data = $request->validate([
             'item_id' => ['required', 'string'],
             'trade_type' => ['nullable', Rule::in(['meetup', 'mail'])],
+            'address_id' => ['nullable', 'string', 'size:26'],
             'address' => ['nullable', 'array'],
             'buyer_message' => ['nullable', 'string', 'max:100'],
         ]);
@@ -76,8 +78,16 @@ class SecondHandOrderController extends Controller
         abort_unless($item->status === 'on_sale', 409, '商品已售出或下架');
         $buyer = $request->user();
         abort_unless($item->seller_user_id !== $buyer->id, 400, '不能购买自己发布的商品');
+        $addressSnapshot = $data['address'] ?? null;
+        if (! empty($data['address_id'])) {
+            $address = UserAddress::query()->where('public_id', $data['address_id'])->where('user_id', $buyer->id)->firstOrFail();
+            $addressSnapshot = [
+                ...$address->only(['recipient_name', 'phone', 'province', 'city', 'district', 'detail', 'postal_code', 'campus_address_path']),
+                'campus_address_node_id' => $address->campusAddressNode?->public_id,
+            ];
+        }
 
-        $order = DB::transaction(function () use ($item, $buyer, $data, $request) {
+        $order = DB::transaction(function () use ($item, $buyer, $data, $request, $addressSnapshot) {
             $order = SecondHandOrder::create([
                 'buyer_user_id' => $buyer->id,
                 'seller_user_id' => $item->seller_user_id,
@@ -86,7 +96,7 @@ class SecondHandOrderController extends Controller
                 'cover_snapshot' => $item->cover_file_public_id,
                 'price' => $item->price,
                 'trade_type' => $data['trade_type'] ?? $item->trade_type === 'both' ? 'meetup' : ($item->trade_type === 'mail' ? 'mail' : $item->trade_type),
-                'address_snapshot' => $data['address'] ?? null,
+                'address_snapshot' => $addressSnapshot,
                 'buyer_message' => isset($data['buyer_message']) ? (trim($data['buyer_message']) ?: null) : null,
                 'status' => 'pending_payment',
                 'idempotency_key_hash' => hash('sha256', $request->header('Idempotency-Key') ?: ($request->ip().'|'.$buyer->id.'|'.$item->id)),

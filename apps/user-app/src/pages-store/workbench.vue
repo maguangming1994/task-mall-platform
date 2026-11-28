@@ -31,7 +31,7 @@
         </view>
         <view class="panel-row">
           <text class="amount">{{ money(overview?.unbilled.net_amount || 0) }}</text>
-          <text class="panel-sub">{{ overview?.unbilled.item_count || 0 }} 笔订单 · 抽成 {{ money(overview?.unbilled.commission_amount || 0) }}</text>
+          <text class="panel-sub">{{ overview?.unbilled.item_count || 0 }} 笔订单 · 抽成 {{ money(overview?.unbilled.commission_amount || 0) }} · 分销 {{ money(overview?.unbilled.distribution_amount || 0) }}</text>
         </view>
       </view>
 

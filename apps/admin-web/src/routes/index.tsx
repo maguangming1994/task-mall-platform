@@ -11,6 +11,7 @@ import {
   CustomerServiceOutlined,
   DashboardOutlined,
   DatabaseOutlined,
+  EnvironmentOutlined,
   ExperimentOutlined,
   FileDoneOutlined,
   FileProtectOutlined,
@@ -75,9 +76,12 @@ const TaskAuditPage = lazyOf(() => import('../features/tasks/TaskAuditPage'), 'T
 const TaskManagementPage = lazyOf(() => import('../features/tasks/TaskManagementPage'), 'TaskManagementPage')
 const TaskTemplateCenterPage = lazyOf(() => import('../features/tasks/TaskTemplateCenterPage'), 'TaskTemplateCenterPage')
 const ProductsPage = lazyOf(() => import('../features/products/ProductsPage'), 'ProductsPage')
+const DistributionCommissionsPage = lazyOf(() => import('../features/products/DistributionCommissionsPage'), 'DistributionCommissionsPage')
 const CategoriesPage = lazyOf(() => import('../features/products/CategoriesPage'), 'CategoriesPage')
 const InventoryPage = lazyOf(() => import('../features/products/InventoryPage'), 'InventoryPage')
 const CouponsPage = lazyOf(() => import('../features/products/CouponsPage'), 'CouponsPage')
+const DealerProcurementPage = lazyOf(() => import('../features/dealers/DealerProcurementPage'), 'DealerProcurementPage')
+const DealerOrdersPage = lazyOf(() => import('../features/dealers/DealerOrdersPage'), 'DealerOrdersPage')
 const SecondHandAuditPage = lazyOf(() => import('../features/second-hand/SecondHandAuditPage'), 'SecondHandAuditPage')
 const OrdersPage = lazyOf(() => import('../features/orders/OrdersPage'), 'OrdersPage')
 const AfterSalesPage = lazyOf(() => import('../features/after-sales/AfterSalesPage'), 'AfterSalesPage')
@@ -89,10 +93,12 @@ const SupportPage = lazyOf(() => import('../features/support/SupportPage'), 'Sup
 const CampaignsPage = lazyOf(() => import('../features/operations/CampaignsPage'), 'CampaignsPage')
 const OperationsPage = lazyOf(() => import('../features/operations/OperationsPage'), 'OperationsPage')
 const NotifyPage = lazyOf(() => import('../features/operations/NotifyPage'), 'NotifyPage')
+const LotteryPage = lazyOf(() => import('../features/growth/LotteryPage'), 'LotteryPage')
 const DataBoardPage = lazyOf(() => import('../features/dashboard/DataBoardPage'), 'DataBoardPage')
 const SettingsPage = lazyOf(() => import('../features/settings/SettingsPage'), 'SettingsPage')
 const RolesPage = lazyOf(() => import('../features/security/RolesPage'), 'RolesPage')
 const CampusManagementPage = lazyOf(() => import('../features/campuses/CampusManagementPage'), 'CampusManagementPage')
+const RegionAgentsPage = lazyOf(() => import('../features/campuses/RegionAgentsPage'), 'RegionAgentsPage')
 const AuditLogsPage = lazyOf(() => import('../features/security/AuditLogsPage'), 'AuditLogsPage')
 const IdentityReviewPage = lazyOf(() => import('../features/identity/IdentityReviewPage'), 'IdentityReviewPage')
 const PrivacyPage = lazyOf(() => import('../features/privacy/PrivacyPage'), 'PrivacyPage')
@@ -106,6 +112,10 @@ const PushSettlementsPage = lazyOf(() => import('../features/push/PushSettlement
 const MaterialAuditPage = lazyOf(() => import('../features/material/MaterialAuditPage'), 'MaterialAuditPage')
 const MaterialCategoryPage = lazyOf(() => import('../features/material/MaterialCategoryPage'), 'MaterialCategoryPage')
 const MaterialRequestPage = lazyOf(() => import('../features/material/MaterialRequestPage'), 'MaterialRequestPage')
+const CourseManagementPage = lazyOf(() => import('../features/course/CourseManagementPage'), 'CourseManagementPage')
+const CourseReviewPage = lazyOf(() => import('../features/course/CourseReviewPage'), 'CourseReviewPage')
+const CourseCategoryPage = lazyOf(() => import('../features/course/CourseCategoryPage'), 'CourseCategoryPage')
+const CourseApplicationPage = lazyOf(() => import('../features/course/CourseApplicationPage'), 'CourseApplicationPage')
 const PosterTemplatePage = lazyOf(() => import('../features/settings/PosterTemplatePage'), 'PosterTemplatePage')
 const DecorationPage = lazyOf(() => import('../features/decoration/DecorationPage'), 'DecorationPage')
 const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage')
@@ -117,6 +127,7 @@ const CommentManagePage = lazyOf(() => import('../features/content-audit/Comment
 const AuditConfigPage = lazyOf(() => import('../features/content-audit/AuditConfigPage'), 'AuditConfigPage')
 const AuditRecordPage = lazyOf(() => import('../features/content-audit/AuditRecordPage'), 'AuditRecordPage')
 const CampusAgentBindingsPage = lazyOf(() => import('../features/campus-agent/CampusAgentBindingsPage'), 'CampusAgentBindingsPage')
+const CampusAddressesPage = lazyOf(() => import('../features/campus-addresses/CampusAddressesPage'), 'CampusAddressesPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'apps', label: '应用中心', icon: <AppstoreOutlined />, accent: '#0ea5e9', pages: [
@@ -136,10 +147,15 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'mall', label: '商城中心', icon: <ShopOutlined />, accent: '#f59e0b', pages: [
     { path: '/mall/products', title: '商品管理', navCode: 'mall', description: '商品上下架、价格与 SKU 维护。', icon: <ShoppingOutlined />, element: ProductsPage },
+    { path: '/mall/distribution', title: '商品分销', navCode: 'distribution', description: '查询二级佣金、钱包入账与退款冲回明细。', icon: <PercentageOutlined />, element: DistributionCommissionsPage },
     { path: '/mall/second-hand', title: '闲置审核', navCode: 'second_hand', description: '审核校园闲置物品发布内容。', icon: <TagOutlined />, element: SecondHandAuditPage },
     { path: '/mall/categories', title: '商品分类', navCode: 'mall', description: '维护商城分类层级与排序。', icon: <AppstoreOutlined />, element: CategoriesPage },
     { path: '/mall/inventory', title: '库存管理', navCode: 'mall', description: '查看库存数量与变动记录。', icon: <DatabaseOutlined />, element: InventoryPage },
     { path: '/mall/coupons', title: '优惠券', navCode: 'mall', description: '创建与发放商城优惠券。', icon: <GiftOutlined />, element: CouponsPage },
+  ] },
+  { key: 'dealers', label: '省市区经销商', icon: <ShoppingCartOutlined />, accent: '#7c3aed', pages: [
+    { path: '/dealer/procurement', title: '经销商进货', navCode: 'dealer_procurement', description: '按省、市、区县经销商折扣向平台采购经销商商品。', icon: <ShoppingCartOutlined />, element: DealerProcurementPage },
+    { path: '/dealer/orders', title: '经销商进货单', navCode: 'dealer_orders', description: '查询进货单并确认经销商线下转账收款。', icon: <FileDoneOutlined />, element: DealerOrdersPage },
   ] },
   { key: 'orders', label: '订单与售后', icon: <ShoppingCartOutlined />, accent: '#6366f1', pages: [
     { path: '/orders', title: '订单管理', navCode: 'orders', description: '查询订单、处理发货与异常订单。', icon: <ShoppingCartOutlined />, element: OrdersPage },
@@ -157,8 +173,15 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/material/categories', title: '资料分类', navCode: 'material', description: '维护资料库分类与展示顺序。', icon: <FolderOpenOutlined />, element: MaterialCategoryPage },
     { path: '/material/requests', title: '求资料与举报', navCode: 'material', description: '处理资料求助与违规举报。', icon: <FileSearchOutlined />, element: MaterialRequestPage },
   ] },
+  { key: 'course', label: '课程中心', icon: <ReadOutlined />, accent: '#8b5cf6', pages: [
+    { path: '/course/list', title: '课程管理', navCode: 'course', description: '查询课程、查看大纲与上下架课程。', icon: <UnorderedListOutlined />, element: CourseManagementPage },
+    { path: '/course/review', title: '课程审核', navCode: 'course', description: '审核导师提交的课程内容与大纲。', icon: <AuditOutlined />, element: CourseReviewPage },
+    { path: '/course/categories', title: '课程分类', navCode: 'course', description: '维护课程分类与展示排序。', icon: <FolderOpenOutlined />, element: CourseCategoryPage },
+    { path: '/course/applications', title: '认证审核', navCode: 'course', description: '审核导师与班主任认证申请。', icon: <IdcardOutlined />, element: CourseApplicationPage },
+  ] },
   { key: 'operations', label: '运营与消息', icon: <NotificationOutlined />, accent: '#f97316', pages: [
     { path: '/operations/campaigns', title: '活动运营', navCode: 'operations', description: '配置平台活动与推广位。', icon: <FireOutlined />, element: CampaignsPage },
+    { path: '/operations/lottery', title: '幸运大转盘', navCode: 'operations', description: '配置抽奖奖项、活动参数与中奖记录发货。', icon: <GiftOutlined />, element: LotteryPage },
     { path: '/operations/release-control', title: '功能灰度发布', navCode: 'operations', description: '按端与校区控制模块开关。', icon: <ExperimentOutlined />, element: OperationsPage },
     { path: '/operations/data-board', title: '数据看板', navCode: 'data_board', description: '业务核心数据的汇总视图。', icon: <BarChartOutlined />, element: DataBoardPage },
     { path: '/operations/notify', title: '消息通知', navCode: 'operations', description: '发送站内与订阅消息通知。', icon: <NotificationOutlined />, element: NotifyPage },
@@ -197,8 +220,10 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'security', label: '权限与审计', icon: <SafetyCertificateOutlined />, accent: '#475569', pages: [
     { path: '/security/roles', title: '角色权限', navCode: 'security', description: '配置角色与菜单权限范围。', icon: <LockOutlined />, element: RolesPage },
-    { path: '/security/campuses', title: '学校与代理', navCode: 'campuses', description: '维护学校信息与代理归属。', icon: <BankOutlined />, element: CampusManagementPage },
-    { path: '/security/campus-agent-bindings', title: '代理绑定', navCode: 'campuses', description: '管理代理微信 openid 绑定与交流板帖子。', icon: <TeamOutlined />, element: CampusAgentBindingsPage },
+    { path: '/security/campuses', title: '学校与校园代理', navCode: 'campuses', description: '维护学校信息与单校校园代理归属。', icon: <BankOutlined />, element: CampusManagementPage },
+    { path: '/security/campus-addresses', title: '特定地址与费用', navCode: 'campus_addresses', description: '按校区维护楼栋、点位、配送费与跑腿费。', icon: <EnvironmentOutlined />, element: CampusAddressesPage },
+    { path: '/security/region-agents', title: '省市区经销商', navCode: 'region_agents', description: '创建省市区经销商、分配负责区域并配置进货折扣。', icon: <EnvironmentOutlined />, element: RegionAgentsPage },
+    { path: '/security/campus-agent-bindings', title: '校园代理绑定', navCode: 'campus_agent_bindings', description: '管理校园代理微信 openid 绑定与交流板帖子。', icon: <TeamOutlined />, element: CampusAgentBindingsPage },
     { path: '/security/logs', title: '操作日志', navCode: 'security', description: '查询后台敏感操作的审计记录。', icon: <AuditOutlined />, element: AuditLogsPage },
   ] },
 ]

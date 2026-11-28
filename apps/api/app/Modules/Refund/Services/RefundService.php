@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Assets\Models\UserCoupon;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Distribution\Services\DistributionCommissionService;
 use App\Modules\ExpressPickup\Services\ExpressPickupRefundService;
 use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
@@ -27,6 +28,7 @@ class RefundService
         private readonly AssetLedgerService $assets,
         private readonly SystemSettingService $settings,
         private readonly WechatPaymentGateway $wechat,
+        private readonly DistributionCommissionService $distributionCommissions,
     ) {}
 
     public function create(User $user, Order $order, array $data, string $key): Refund
@@ -562,6 +564,7 @@ class RefundService
             'refunded_points' => $newPoints,
             'status' => $fullyRefunded ? 'refunded' : 'partially_refunded',
         ]);
+        $this->distributionCommissions->reverse($refund);
 
         $couponReturned = false;
         if ($order->user_coupon_id !== null && $this->couponReturnEnabled($fullyRefunded)) {

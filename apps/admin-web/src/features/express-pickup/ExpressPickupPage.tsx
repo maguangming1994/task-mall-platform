@@ -190,7 +190,8 @@ function OrdersTab({ messageApi, canManage }: { messageApi: MessageInstance; can
         <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.contact_phone}</Typography.Text>
       </div>,
     },
-    { title: '跑腿费', width: 100, render: (_, record) => money(record.total_cents) },
+    { title: '跑腿费', width: 100, render: (_, record) => money(record.reward_cents) },
+    { title: '用户实付', width: 100, render: (_, record) => money(record.total_cents) },
     { title: '跑腿', width: 120, render: (_, record) => record.runner_name ?? '—' },
     {
       title: '小票', width: 100,
@@ -230,9 +231,11 @@ function OrdersTab({ messageApi, canManage }: { messageApi: MessageInstance; can
             { key: 'status', label: '状态', children: <StatusTag status={detail.status} /> },
             { key: 'pickup', label: '取件', children: `${detail.pickup_site} / ${detail.pickup_code}` },
             { key: 'package', label: '包裹', children: `${detail.package_info || '—'} × ${detail.package_count}` },
-            { key: 'deliver', label: '送达', children: `${detail.deliver_building} ${detail.deliver_address}` },
+            { key: 'deliver', label: '送达', children: `${detail.campus_address_path || detail.deliver_building} ${detail.deliver_address}` },
             { key: 'contact', label: '联系人', children: `${detail.contact_name} ${detail.contact_phone}` },
-            { key: 'reward', label: '跑腿费', children: money(detail.total_cents) },
+            { key: 'reward', label: '跑腿费', children: money(detail.reward_cents) },
+            { key: 'delivery_fee', label: '配送费', children: money(detail.delivery_fee_cents ?? 0) },
+            { key: 'total', label: '用户实付', children: money(detail.total_cents) },
             { key: 'expected', label: '期望送达', children: timeText(detail.expected_at) },
             { key: 'remark', label: '备注', children: detail.remark || '—' },
             { key: 'runner', label: '跑腿', children: detail.runner_name || '—' },

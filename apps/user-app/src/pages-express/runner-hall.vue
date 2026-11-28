@@ -13,10 +13,10 @@
           <view v-for="order in orders" :key="order.id" class="card">
             <view class="card-top">
               <text class="card-no">{{ order.order_no }}</text>
-              <text class="reward">￥{{ expressMoney(order.total_cents) }}</text>
+              <text class="reward">￥{{ expressMoney(order.reward_cents) }}</text>
             </view>
             <view class="row"><text class="label">取件</text><text class="value">{{ order.pickup_site }}</text></view>
-            <view class="row"><text class="label">送达</text><text class="value">{{ order.deliver_building }} {{ order.deliver_address }}</text></view>
+            <view class="row"><text class="label">送达</text><text class="value">{{ order.campus_address_path || order.deliver_building }} {{ order.deliver_address }}</text></view>
             <view class="row"><text class="label">包裹</text><text class="value">{{ order.package_info || '—' }} × {{ order.package_count }}</text></view>
             <view class="row" v-if="order.expected_at"><text class="label">期望</text><text class="value">{{ order.expected_at }}</text></view>
             <button class="accept" :loading="busyId === order.id" :disabled="busyId === order.id" @tap="accept(order.id)">接单</button>

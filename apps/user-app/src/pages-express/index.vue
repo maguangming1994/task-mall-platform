@@ -33,7 +33,7 @@
           <text class="status" :class="order.status">{{ expressStatusLabel(order.status) }}</text>
         </view>
         <view class="row"><text class="label">取件</text><text class="value">{{ order.pickup_site }}</text></view>
-        <view class="row"><text class="label">送达</text><text class="value">{{ order.deliver_building }} {{ order.deliver_address }}</text></view>
+        <view class="row"><text class="label">送达</text><text class="value">{{ order.campus_address_path || order.deliver_building }} {{ order.deliver_address }}</text></view>
         <view class="card-bottom">
           <text class="reward">￥{{ expressMoney(order.total_cents) }}</text>
           <text class="time">{{ order.created_at ? order.created_at.slice(0, 16).replace('T', ' ') : '' }}</text>

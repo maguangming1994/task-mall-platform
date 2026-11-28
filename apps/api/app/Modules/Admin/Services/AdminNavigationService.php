@@ -12,14 +12,21 @@ class AdminNavigationService
     public function for(AdminUser $admin): array
     {
         $permissions = $admin->permissionCodes();
+        $roles = $admin->roles()->pluck('code');
         $items = [
             ['code' => 'workbench', 'label' => '工作台', 'icon' => 'DashboardOutlined', 'path' => '/', 'permissions' => []],
             ['code' => 'users', 'label' => '用户中心', 'icon' => 'TeamOutlined', 'path' => '/users', 'permissions' => ['user.view_masked', 'user.view_sensitive']],
-            ['code' => 'campuses', 'label' => '学校与代理', 'icon' => 'EnvironmentOutlined', 'path' => '/campuses', 'permissions' => ['campus.manage']],
+            ['code' => 'campuses', 'label' => '学校与校园代理', 'icon' => 'EnvironmentOutlined', 'path' => '/campuses', 'permissions' => ['campus.manage']],
+            ['code' => 'campus_addresses', 'label' => '特定地址', 'icon' => 'EnvironmentOutlined', 'path' => '/security/campus-addresses', 'permissions' => ['campus_address.manage']],
+            ['code' => 'region_agents', 'label' => '省市区经销商', 'icon' => 'EnvironmentOutlined', 'path' => '/security/region-agents', 'permissions' => ['rbac.manage']],
+            ['code' => 'dealer_procurement', 'label' => '经销商进货', 'icon' => 'ShoppingCartOutlined', 'path' => '/dealer/procurement', 'permissions' => ['dealer.procurement']],
+            ['code' => 'dealer_orders', 'label' => '经销商进货单', 'icon' => 'FileDoneOutlined', 'path' => '/dealer/orders', 'permissions' => ['dealer.order_manage']],
+            ['code' => 'campus_agent_bindings', 'label' => '校园代理绑定', 'icon' => 'TeamOutlined', 'path' => '/security/campus-agent-bindings', 'permissions' => ['rbac.manage']],
             ['code' => 'privacy', 'label' => '协议与隐私', 'icon' => 'SafetyCertificateOutlined', 'path' => '/privacy', 'permissions' => ['legal.manage', 'privacy.manage']],
             ['code' => 'tasks', 'label' => '任务中心', 'icon' => 'ProfileOutlined', 'path' => '/tasks', 'permissions' => ['task.view', 'task.manage', 'task.review']],
             ['code' => 'task_templates', 'label' => '任务模板中心', 'icon' => 'ProfileOutlined', 'path' => '/task-templates', 'permissions' => ['task.view', 'task.manage']],
             ['code' => 'mall', 'label' => '商城中心', 'icon' => 'ShopOutlined', 'path' => '/mall', 'permissions' => ['product.manage']],
+            ['code' => 'distribution', 'label' => '商品分销', 'icon' => 'PercentageOutlined', 'path' => '/mall/distribution', 'permissions' => ['distribution.view']],
             ['code' => 'stores', 'label' => '门店管理', 'icon' => 'ShopOutlined', 'path' => '/stores', 'permissions' => ['store.view', 'store.review', 'store.manage', 'store.settle']],
             ['code' => 'cloud_products', 'label' => '云商品库', 'icon' => 'DatabaseOutlined', 'path' => '/stores/cloud-products', 'permissions' => ['product.manage', 'store.manage']],
             ['code' => 'orders', 'label' => '订单与售后', 'icon' => 'FileDoneOutlined', 'path' => '/orders', 'permissions' => ['fulfillment.manage', 'after_sale.review']],
@@ -27,6 +34,7 @@ class AdminNavigationService
             ['code' => 'community', 'label' => '社区内容', 'icon' => 'MessageOutlined', 'path' => '/community', 'permissions' => ['community.review']],
             ['code' => 'second_hand', 'label' => '闲置审核', 'icon' => 'SwapOutlined', 'path' => '/second-hand', 'permissions' => ['community.review', 'after_sale.review']],
             ['code' => 'material', 'label' => '资料共享', 'icon' => 'ReadOutlined', 'path' => '/material', 'permissions' => ['material.manage']],
+            ['code' => 'course', 'label' => '课程中心', 'icon' => 'ReadOutlined', 'path' => '/course', 'permissions' => ['course.view', 'course.review', 'course.category_manage', 'course.application_review']],
             ['code' => 'identity_review', 'label' => '实名审核', 'icon' => 'SafetyCertificateOutlined', 'path' => '/identity-review', 'permissions' => ['identity.review']],
             ['code' => 'support', 'label' => '客服工单', 'icon' => 'CustomerServiceOutlined', 'path' => '/support', 'permissions' => ['after_sale.review', 'privacy.manage']],
             ['code' => 'operations', 'label' => '运营与消息', 'icon' => 'NotificationOutlined', 'path' => '/operations', 'permissions' => ['operations.manage']],
@@ -39,7 +47,11 @@ class AdminNavigationService
             ['code' => 'security', 'label' => '权限与审计', 'icon' => 'SafetyCertificateOutlined', 'path' => '/security', 'permissions' => ['rbac.manage', 'audit.view', 'audit.view_own']],
         ];
 
-        return array_values(array_filter($items, function (array $item) use ($permissions): bool {
+        return array_values(array_filter($items, function (array $item) use ($permissions, $roles): bool {
+            if ($item['code'] === 'dealer_procurement') {
+                return $roles->contains('region_agent') && ! $roles->contains('super_admin');
+            }
+
             return $item['permissions'] === []
                 || array_intersect($item['permissions'], $permissions) !== [];
         }));

@@ -10,42 +10,69 @@ use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
 use App\Modules\Store\Services\StoreSettlementService;
+use App\Modules\Store\Services\StoreStatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class AdminStoreController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, StoreStatsService $stats): JsonResponse
     {
         $status = trim((string) $request->query('status', ''));
         $keyword = trim((string) $request->query('keyword', ''));
+        $businessStatus = trim((string) $request->query('business_status', ''));
+        $recommended = (bool) $request->query('recommended', false);
+        $sort = trim((string) $request->query('sort', 'default'));
         $page = max(1, (int) $request->query('page', 1));
         $size = min(50, max(1, (int) $request->query('page_size', 20)));
 
         $paginator = Store::query()
             ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($businessStatus !== '', fn ($query) => $query->where('business_status', $businessStatus))
+            ->when($recommended, fn ($query) => $query->where('is_recommended', true))
             ->when($keyword !== '', fn ($query) => $query->where(function ($inner) use ($keyword): void {
                 $inner->where('name', 'like', "%{$keyword}%")->orWhere('contact_phone', 'like', "%{$keyword}%");
             }))
             ->with('owner')
             ->withCount(['products' => fn ($query) => $query->where('status', StoreProduct::STATUS_ON_SALE)])
-            ->latest('id')
+            ->when($sort === 'heat', fn ($query) => $query->orderByDesc('heat')->orderByDesc('id'))
+            ->when($sort === 'rating', fn ($query) => $query->orderByDesc('rating_avg')->orderByDesc('rating_count')->orderByDesc('id'))
+            ->when(! in_array($sort, ['heat', 'rating'], true), fn ($query) => $query->orderByDesc('sort_weight')->orderByDesc('id'))
             ->paginate($size, ['*'], 'page', $page);
 
+        $sales = $stats->monthlySales($paginator->getCollection()->pluck('id'));
+        $items = $paginator->getCollection()
+            ->map(fn (Store $store): array => $this->present($store, (int) ($sales[$store->id] ?? 0)))
+            ->when($sort === 'sales', fn ($collection) => $collection->sortByDesc('monthly_sales')->values())
+            ->all();
+
         return ApiResponse::success([
-            'items' => $paginator->getCollection()->map(fn (Store $store): array => $this->present($store))->all(),
+            'items' => $items,
             'pagination' => ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()],
         ]);
     }
 
-    public function show(Store $store, StoreSettlementService $settlements, StoreCampusService $campuses): JsonResponse
+    public function show(Store $store, StoreSettlementService $settlements, StoreCampusService $campuses, StoreStatsService $stats): JsonResponse
     {
         $store->load(['owner', 'members.user']);
+        $activities = $store->activities()->latest('id')->get();
 
         return ApiResponse::success([
-            ...$this->present($store),
+            ...$this->present($store, (int) ($stats->monthlySales(collect([$store->id]))[$store->id] ?? 0)),
+            'stats' => $stats->overview($store, null, '7')['summary'],
             'unbilled' => $settlements->unbilled($store),
+            'activities' => $activities->map(fn ($activity): array => [
+                'id' => $activity->public_id,
+                'type' => $activity->type,
+                'title' => $activity->title,
+                'threshold_amount' => (int) $activity->threshold_amount,
+                'discount_amount' => (int) $activity->discount_amount,
+                'enabled' => (bool) $activity->enabled,
+                'running' => $activity->isRunning(),
+                'starts_at' => $activity->starts_at?->toIso8601String(),
+                'ends_at' => $activity->ends_at?->toIso8601String(),
+            ])->all(),
             // 开通校区列表含停用记录，便于平台查看与重新启用
             'campuses' => $campuses->links($store)->map(fn ($link): array => [
                 ...$campuses->present($link, $store),
@@ -116,6 +143,24 @@ class AdminStoreController extends Controller
             'commission_rate_bps' => ['sometimes', 'integer', 'min:0', 'max:5000'],
             'shipping_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'free_shipping_threshold' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
+            'business_status' => ['sometimes', 'in:open,resting'],
+            'announcement' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'tags' => ['sometimes', 'nullable', 'array', 'max:6'],
+            'tags.*' => ['string', 'max:20'],
+            'is_recommended' => ['sometimes', 'boolean'],
+            'heat' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'sort_weight' => ['sometimes', 'integer', 'min:-100000', 'max:100000'],
+            'min_order_amount' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
+            'packaging_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'delivery_minutes' => ['sometimes', 'integer', 'min:1', 'max:240'],
+            'delivery_radius_meters' => ['sometimes', 'integer', 'min:100', 'max:50000'],
+            'support_delivery' => ['sometimes', 'boolean'],
+            'support_pickup' => ['sometimes', 'boolean'],
+            'service_phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'license_no' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'license_expire_at' => ['sometimes', 'nullable', 'date'],
+            'food_license_no' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'food_license_expire_at' => ['sometimes', 'nullable', 'date'],
         ]);
         $store->update($data);
 
@@ -185,13 +230,35 @@ class AdminStoreController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function present(Store $store): array
+    private function present(Store $store, int $monthlySales = 0): array
     {
         return [
             'id' => $store->public_id,
             'name' => $store->name,
             'logo_url' => $store->logo_url,
             'description' => $store->description,
+            'tags' => $store->tags ?? [],
+            'is_recommended' => (bool) $store->is_recommended,
+            'heat' => (int) $store->heat,
+            'sort_weight' => (int) $store->sort_weight,
+            'business_status' => $store->business_status,
+            'announcement' => $store->announcement,
+            'min_order_amount' => (int) $store->min_order_amount,
+            'packaging_fee_amount' => (int) $store->packaging_fee_amount,
+            'delivery_minutes' => (int) $store->delivery_minutes,
+            'delivery_radius_meters' => (int) $store->delivery_radius_meters,
+            'support_delivery' => (bool) $store->support_delivery,
+            'support_pickup' => (bool) $store->support_pickup,
+            'service_phone' => $store->service_phone,
+            'license_no' => $store->license_no,
+            'license_expire_at' => $store->license_expire_at?->toDateString(),
+            'food_license_no' => $store->food_license_no,
+            'food_license_expire_at' => $store->food_license_expire_at?->toDateString(),
+            'rating_avg' => (float) $store->rating_avg,
+            'rating_count' => (int) $store->rating_count,
+            'monthly_sales' => $monthlySales,
+            'license_expiring' => ($store->food_license_expire_at !== null && $store->food_license_expire_at->lte(now()->addDays(30)))
+                || ($store->license_expire_at !== null && $store->license_expire_at->lte(now()->addDays(30))),
             'contact_phone' => $store->contact_phone,
             'address' => $store->address,
             'business_hours' => $store->business_hours,

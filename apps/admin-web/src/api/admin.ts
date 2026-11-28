@@ -536,7 +536,52 @@ export interface ManagedTaskRiskCase { id: string; task_id: string; source: stri
 export type ProductPurchaseMode = 'cash' | 'points' | 'cash_points'
 export interface ManagedPurchaseOption { id: string; purchase_mode: ProductPurchaseMode; cash_amount: number; points: number; enabled: boolean; channels: string[]; version: number }
 export interface ManagedProductSku { id: string; sku_code: string; name: string; specs: Record<string, string>; fulfillment_type: 'logistics' | 'no_logistics' | 'virtual_delivery'; shipping_template_id: string | null; stock: number; status: string; purchase_options: ManagedPurchaseOption[] }
-export interface ManagedProduct { id: string; name: string; subtitle: string | null; description: string; category: { id: string; name: string } | null; gallery_images: Array<{ asset_id?: string; url: string; alt?: string | null; sort_order: number }>; status: 'draft' | 'on_sale' | 'off_shelf'; version: number; definition_version: number; skus: ManagedProductSku[] }
+export interface ManagedProduct { id: string; product_type: 'retail' | 'dealer'; name: string; subtitle: string | null; description: string; category: { id: string; name: string } | null; gallery_images: Array<{ asset_id?: string; url: string; alt?: string | null; sort_order: number }>; status: 'draft' | 'on_sale' | 'off_shelf'; distribution_l1_bps: number; distribution_l2_bps: number; version: number; definition_version: number; skus: ManagedProductSku[] }
+export type AdminDistributionProductType = 'platform' | 'store'
+export type AdminDistributionCommissionStatus = 'settled' | 'partially_reversed' | 'reversed'
+export interface AdminDistributionSummary {
+  commission_amount: number
+  level1_amount: number
+  level2_amount: number
+  reversal_amount: number
+  net_amount: number
+  unrecovered_amount: number
+  wallet_credited_amount: number
+}
+export interface AdminDistributionCommission {
+  id: string
+  order_id: string | null
+  order_no: string | null
+  product_type: AdminDistributionProductType
+  product_id: string | null
+  product_name: string | null
+  sku_name: string | null
+  level: 1 | 2
+  rate_bps: number
+  basis_cash_amount: number
+  commission_amount: number
+  reversal_amount: number
+  recovered_amount: number
+  unrecovered_amount: number
+  wallet_credited_amount: number
+  status: AdminDistributionCommissionStatus
+  settled_at: string | null
+  beneficiary: { id: string | null; nickname: string | null }
+}
+export interface AdminDistributionCommissionDetail extends AdminDistributionCommission {
+  reversals: Array<{
+    refund_item_id: number
+    refund_cash_amount: number
+    reversal_amount: number
+    recovered_amount: number
+    created_at: string | null
+  }>
+}
+export interface AdminDistributionCommissionList {
+  summary: AdminDistributionSummary
+  items: AdminDistributionCommission[]
+  pagination: { page: number; page_size: number; total: number; last_page: number }
+}
 export type ManagedShippingChargeType = 'fixed' | 'by_quantity' | 'by_weight'
 export type ManagedShippingFreeRuleType = 'product' | 'sku' | 'cash_threshold' | 'quantity_threshold'
 export interface ManagedShippingRegion {
@@ -1580,6 +1625,10 @@ export function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T
   return request<T>(path, init)
 }
 
+export function adminRequestBlob(path: string): Promise<Blob> {
+  return requestBlob(path)
+}
+
 export async function login(account: string, password: string, remember = false): Promise<AdminTokens | AdminMfaChallenge> {
   const result = await request<AdminTokens | AdminMfaChallenge>('/admin/auth/login', {
     method: 'POST',
@@ -2210,6 +2259,29 @@ export async function createManagedProduct(input: Record<string, unknown>): Prom
 }
 export async function updateManagedProduct(id: string, input: Record<string, unknown>): Promise<ManagedProduct> {
   return request(`/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export async function updateManagedProductDistribution(id: string, input: { distribution_l1_bps: number; distribution_l2_bps: number; version: number }): Promise<ManagedProduct> {
+  return request(`/admin/products/${id}/distribution`, { method: 'PATCH', body: JSON.stringify(input) })
+}
+export async function listAdminDistributionCommissions(filters: {
+  level?: 1 | 2
+  status?: AdminDistributionCommissionStatus
+  product_type?: AdminDistributionProductType
+  order_no?: string
+  beneficiary?: string
+  campus_id?: string
+  unrecovered?: boolean
+  page?: number
+  page_size?: number
+} = {}): Promise<AdminDistributionCommissionList> {
+  const query = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  return request(`/admin/distribution/commissions${query.size ? `?${query.toString()}` : ''}`)
+}
+export async function getAdminDistributionCommission(id: string): Promise<AdminDistributionCommissionDetail> {
+  return request(`/admin/distribution/commissions/${encodeURIComponent(id)}`)
 }
 export async function uploadMediaFile(file: File): Promise<MediaAsset> {
   const body = new FormData()
@@ -3432,9 +3504,12 @@ export interface ExpressPickupOrderAdmin {
   package_count: number
   deliver_building: string
   deliver_address: string
+  campus_address_node_id?: string | null
+  campus_address_path?: string | null
   contact_name: string
   contact_phone: string
   reward_cents: number
+  delivery_fee_cents?: number
   total_cents: number
   payment_method: string | null
   paid_at: string | null
@@ -3644,6 +3719,27 @@ export interface AdminStore {
   name: string
   logo_url: string | null
   description: string | null
+  tags: string[]
+  is_recommended: boolean
+  heat: number
+  sort_weight: number
+  business_status: 'open' | 'resting'
+  announcement: string | null
+  min_order_amount: number
+  packaging_fee_amount: number
+  delivery_minutes: number
+  delivery_radius_meters: number
+  support_delivery: boolean
+  support_pickup: boolean
+  service_phone: string | null
+  license_no: string | null
+  license_expire_at: string | null
+  food_license_no: string | null
+  food_license_expire_at: string | null
+  rating_avg: number
+  rating_count: number
+  monthly_sales: number
+  license_expiring: boolean
   contact_phone: string | null
   address: string | null
   business_hours: string | null
@@ -3661,6 +3757,61 @@ export interface AdminStore {
   created_at: string | null
 }
 
+export interface AdminStoreStatsSummary {
+  gross_amount: number
+  refunded_amount: number
+  net_amount: number
+  valid_order_count: number
+  invalid_order_count: number
+  avg_order_amount: number
+  merchant_income: number
+}
+
+export interface AdminStoreStats {
+  summary: AdminStoreStatsSummary
+  trend: Array<{ date: string; gross_amount: number; order_count: number }>
+  items: Array<{ product_name: string; quantity: number; gross_amount: number }>
+  range: number
+}
+
+export interface AdminStoreReview {
+  id: string
+  rating: number
+  content: string | null
+  images: string[]
+  is_anonymous: boolean
+  nickname: string
+  avatar_url: string | null
+  order_no: string | null
+  reply_content: string | null
+  replied_at: string | null
+  status: 'visible' | 'hidden'
+  created_at: string | null
+}
+
+export interface AdminStoreActivity {
+  id: string
+  type: 'full_reduction' | 'new_customer' | 'pickup_discount'
+  title: string
+  threshold_amount: number
+  discount_amount: number
+  enabled: boolean
+  running?: boolean
+  starts_at: string | null
+  ends_at: string | null
+  created_at?: string | null
+}
+
+export interface AdminStoreCustomer {
+  user_id: string
+  nickname: string
+  phone_masked: string | null
+  order_count: number
+  total_spent: number
+  level: 'normal' | 'silver' | 'gold' | 'diamond'
+  last_order_at: string | null
+}
+
 export interface AdminStoreMember {
   id: string
   role: string
@@ -3675,6 +3826,7 @@ export interface AdminStoreUnbilled {
   gross_amount: number
   refunded_amount: number
   commission_amount: number
+  distribution_amount: number
   net_amount: number
 }
 
@@ -3690,6 +3842,8 @@ export interface AdminStoreDetail extends AdminStore {
   members: AdminStoreMember[]
   unbilled: AdminStoreUnbilled
   campuses: AdminStoreCampus[]
+  stats: AdminStoreStatsSummary
+  activities: AdminStoreActivity[]
 }
 
 export interface AdminStoreListResponse {
@@ -3796,6 +3950,7 @@ export interface AdminStoreSettlement {
   gross_amount: number
   refunded_amount: number
   commission_amount: number
+  distribution_amount: number
   net_amount: number
   item_count: number
   status: AdminStoreSettlementStatus
@@ -3812,6 +3967,7 @@ export interface AdminStoreSettlementItem {
   gross_amount: number
   refunded_amount: number
   commission_amount: number
+  distribution_amount: number
   net_amount: number
 }
 
@@ -3830,6 +3986,7 @@ export interface AdminStoreSettlementPreview {
   gross_amount: number
   refunded_amount: number
   commission_amount: number
+  distribution_amount: number
   net_amount: number
 }
 
@@ -3854,8 +4011,35 @@ export function reviewAdminStore(id: string, input: { action: 'approve' | 'rejec
 export function updateAdminStoreStatus(id: string, input: { action: 'suspend' | 'activate' | 'close'; reason?: string }): Promise<AdminStore> {
   return adminRequest(`/admin/stores/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify(input) })
 }
-export function updateAdminStoreSettings(id: string, input: { commission_rate_bps?: number; shipping_fee_amount?: number; free_shipping_threshold?: number | null }): Promise<AdminStore> {
+export function updateAdminStoreSettings(id: string, input: Record<string, unknown>): Promise<AdminStore> {
   return adminRequest(`/admin/stores/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function getAdminStoreStats(id: string, range: '7' | '30' = '7'): Promise<AdminStoreStats> {
+  return adminRequest(`/admin/stores/${encodeURIComponent(id)}/stats${storeQuery({ range })}`)
+}
+export function listAdminStoreReviews(id: string, filters: { status?: string; rating?: number; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreReview[]; summary: { rating_avg: number; rating_count: number }; pagination: AdminStorePagination }> {
+  return adminRequest(`/admin/stores/${encodeURIComponent(id)}/reviews${storeQuery(filters)}`)
+}
+export function replyAdminStoreReview(id: string, content: string): Promise<AdminStoreReview> {
+  return adminRequest(`/admin/store-reviews/${encodeURIComponent(id)}/reply`, { method: 'POST', body: JSON.stringify({ content }) })
+}
+export function updateAdminStoreReviewStatus(id: string, status: 'visible' | 'hidden'): Promise<AdminStoreReview> {
+  return adminRequest(`/admin/store-reviews/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify({ status }) })
+}
+export function listAdminStoreActivities(id: string): Promise<{ items: AdminStoreActivity[] }> {
+  return adminRequest(`/admin/stores/${encodeURIComponent(id)}/activities`)
+}
+export function createAdminStoreActivity(id: string, input: Omit<AdminStoreActivity, 'id' | 'running' | 'created_at'>): Promise<AdminStoreActivity> {
+  return adminRequest(`/admin/stores/${encodeURIComponent(id)}/activities`, { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateAdminStoreActivity(activityId: string, input: Partial<Omit<AdminStoreActivity, 'id' | 'running' | 'created_at'>>): Promise<AdminStoreActivity> {
+  return adminRequest(`/admin/store-activities/${encodeURIComponent(activityId)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteAdminStoreActivity(activityId: string): Promise<null> {
+  return adminRequest(`/admin/store-activities/${encodeURIComponent(activityId)}`, { method: 'DELETE' })
+}
+export function listAdminStoreCustomers(id: string, filters: { keyword?: string; level?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreCustomer[]; pagination: AdminStorePagination }> {
+  return adminRequest(`/admin/stores/${encodeURIComponent(id)}/customers${storeQuery(filters)}`)
 }
 export function updateAdminStoreCampus(storeId: string, campusId: string, action: 'enable' | 'disable'): Promise<Omit<AdminStoreCampus, 'unbilled'>> {
   return adminRequest(`/admin/stores/${encodeURIComponent(storeId)}/campuses/${encodeURIComponent(campusId)}`, { method: 'POST', body: JSON.stringify({ action }) })

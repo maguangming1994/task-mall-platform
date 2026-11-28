@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
- * 机器人模块的校区代理限制：学校代理只能看到、只能配置自己绑定学校的机器人数据。
+ * 机器人模块的代理限制：校园代理与区域代理只能管理各自覆盖学校的机器人数据。
  */
 trait RestrictsRobotCampusAccess
 {
@@ -21,16 +21,22 @@ trait RestrictsRobotCampusAccess
             return false;
         }
 
-        return $admin->roles()->where('code', 'campus_agent')->exists();
+        return $admin->roles()->whereIn('code', ['campus_agent', 'region_agent'])->exists();
     }
 
     /** @return Collection<int, int> */
     protected function agentCampusIds(Request $request): Collection
     {
         $admin = $request->user();
+        if (! $admin instanceof AdminUser) {
+            return collect();
+        }
 
-        return $admin instanceof AdminUser
-            ? $admin->campuses()->pluck('campuses.id')
-            : collect();
+        $campusIds = $admin->campuses()->pluck('campuses.id');
+        $regionalIds = $request->attributes->get('regional_campus_scope_ids');
+
+        return is_array($regionalIds)
+            ? $campusIds->merge($regionalIds)->map(fn ($id) => (int) $id)->unique()->values()
+            : $campusIds;
     }
 }

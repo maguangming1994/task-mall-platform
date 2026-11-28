@@ -210,7 +210,7 @@ class StoreMultiCampusFlowTest extends TestCase
     private function markPaid(string $orderId): void
     {
         $order = Order::query()->withoutGlobalScope('campus_context')->where('public_id', $orderId)->firstOrFail();
-        $order->update(['status' => 'completed', 'paid_at' => now()]);
+        $order->update(['status' => 'completed', 'paid_at' => now(), 'completed_at' => now()]);
         OrderItem::query()->where('order_id', $order->id)->get()->each(function (OrderItem $item): void {
             $item->update(['paid_cash_amount' => (int) $item->unit_cash_amount * (int) $item->quantity]);
         });

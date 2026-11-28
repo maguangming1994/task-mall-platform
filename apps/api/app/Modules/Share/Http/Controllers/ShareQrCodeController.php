@@ -10,6 +10,7 @@ use App\Modules\Material\Models\Material;
 use App\Modules\Product\Models\Product;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\Share\Services\MiniProgramCodeService;
+use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Task\Models\Task;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ShareQrCodeController extends Controller
 {
-    private const TARGETS = ['community_post', 'task', 'product', 'material', 'second_hand', 'referral'];
+    private const TARGETS = ['community_post', 'task', 'product', 'store_product', 'material', 'second_hand', 'referral'];
 
     public function __construct(private readonly MiniProgramCodeService $codes) {}
 
@@ -32,7 +33,7 @@ class ShareQrCodeController extends Controller
     public function show(Request $request): JsonResponse
     {
         $data = $this->validated($request);
-        $target = $this->resolve($data['type'], $data['id']);
+        $target = $this->resolve($data['type'], $data['id'], $data['share_token']);
         if ($target === null) {
             return ApiResponse::error('SHARE_TARGET_NOT_FOUND', '分享内容不存在或已下架。', 404);
         }
@@ -49,7 +50,7 @@ class ShareQrCodeController extends Controller
 
         return ApiResponse::success([
             'mode' => 'mini',
-            'image_url' => $this->imageUrl($data['type'], $data['id']),
+            'image_url' => $this->imageUrl($data['type'], $data['id'], $data['share_token']),
             // H5 直接使用 base64 绘制，避免跨域图片污染画布导致海报无法导出
             'image_base64' => 'data:image/png;base64,'.base64_encode($png),
             'link' => $target['h5'],
@@ -60,7 +61,7 @@ class ShareQrCodeController extends Controller
     public function image(Request $request): Response
     {
         $data = $this->validated($request);
-        $target = $this->resolve($data['type'], $data['id']);
+        $target = $this->resolve($data['type'], $data['id'], $data['share_token']);
         $png = $target === null ? null : $this->codes->png($target['path']);
         if ($png === null) {
             abort(404, '小程序码暂不可用');
@@ -74,22 +75,24 @@ class ShareQrCodeController extends Controller
         ]);
     }
 
-    /** @return array{type:string,id:string} */
+    /** @return array{type:string,id:string,share_token:?string} */
     private function validated(Request $request): array
     {
         $data = $request->validate([
             'type' => ['required', 'string', 'in:'.implode(',', self::TARGETS)],
             'id' => ['required', 'string', 'max:64'],
+            'share_token' => ['sometimes', 'nullable', 'string', 'max:128'],
         ]);
 
         return [
             'type' => (string) $data['type'],
             'id' => trim((string) $data['id']),
+            'share_token' => isset($data['share_token']) ? trim((string) $data['share_token']) : null,
         ];
     }
 
     /** @return array{path:string,h5:string}|null */
-    private function resolve(string $type, string $id): ?array
+    private function resolve(string $type, string $id, ?string $shareToken = null): ?array
     {
         if ($id === '') {
             return null;
@@ -102,7 +105,10 @@ class ShareQrCodeController extends Controller
                 ? $this->page('/pages/task-detail/index', $id, $h5Base)
                 : null,
             'product' => Product::query()->where('public_id', $id)->exists()
-                ? $this->page('/pages/product-detail/index', $id, $h5Base)
+                ? $this->page('/pages/product-detail/index', $id, $h5Base, $shareToken)
+                : null,
+            'store_product' => StoreProduct::query()->where('public_id', $id)->exists()
+                ? $this->page('/pages-store/product', $id, $h5Base, $shareToken)
                 : null,
             'material' => Material::query()->where('public_id', $id)->exists()
                 ? $this->page('/pages/material-detail/index', $id, $h5Base)
@@ -133,11 +139,17 @@ class ShareQrCodeController extends Controller
     }
 
     /** @return array{path:string,h5:string} */
-    private function page(string $page, string $publicId, string $h5Base): array
+    private function page(string $page, string $publicId, string $h5Base, ?string $shareToken = null): array
     {
+        $query = ['id' => $publicId];
+        if ($shareToken !== null && $shareToken !== '') {
+            $query['share_token'] = $shareToken;
+        }
+        $queryString = http_build_query($query);
+
         return [
-            'path' => $page.'?id='.rawurlencode($publicId),
-            'h5' => $h5Base.'/#'.$page.'?id='.rawurlencode($publicId),
+            'path' => $page.'?'.$queryString,
+            'h5' => $h5Base.'/#'.$page.'?'.$queryString,
         ];
     }
 
@@ -160,9 +172,9 @@ class ShareQrCodeController extends Controller
         return $base !== '' ? $base : rtrim((string) config('app.url'), '/');
     }
 
-    private function imageUrl(string $type, string $id): string
+    private function imageUrl(string $type, string $id, ?string $shareToken = null): string
     {
         return rtrim((string) config('app.url'), '/').'/api/v1/share/qrcode/image?'
-            .http_build_query(['type' => $type, 'id' => $id]);
+            .http_build_query(array_filter(['type' => $type, 'id' => $id, 'share_token' => $shareToken], fn ($value) => $value !== null && $value !== ''));
     }
 }

@@ -4,6 +4,7 @@ namespace App\Modules\ExpressPickup\Models;
 
 use App\Models\User;
 use App\Modules\Campus\Models\Concerns\BelongsToCampus;
+use App\Modules\CampusAddress\Models\CampusAddressNode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -45,7 +46,8 @@ class ExpressPickupOrder extends Model
         'public_id', 'order_no', 'campus_id', 'user_id', 'runner_user_id', 'status',
         'pickup_site', 'pickup_code', 'package_info', 'package_count',
         'deliver_building', 'deliver_address', 'contact_name', 'contact_phone',
-        'reward_cents', 'total_cents', 'payment_method', 'paid_at', 'paid_amount_cents',
+        'reward_cents', 'delivery_fee_cents', 'campus_address_pricing_snapshot', 'total_cents', 'payment_method', 'paid_at', 'paid_amount_cents',
+        'campus_address_node_id', 'campus_address_path',
         'expected_at', 'remark', 'idempotency_key_hash',
         'accepted_at', 'picked_up_at', 'delivered_at', 'completed_at',
         'cancelled_at', 'cancel_reason', 'refunded_at', 'refund_no', 'refund_status',
@@ -62,6 +64,8 @@ class ExpressPickupOrder extends Model
         return [
             'package_count' => 'integer',
             'reward_cents' => 'integer',
+            'delivery_fee_cents' => 'integer',
+            'campus_address_pricing_snapshot' => 'array',
             'total_cents' => 'integer',
             'paid_amount_cents' => 'integer',
             'expected_at' => 'datetime',
@@ -90,6 +94,11 @@ class ExpressPickupOrder extends Model
     public function runner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'runner_user_id');
+    }
+
+    public function campusAddressNode(): BelongsTo
+    {
+        return $this->belongsTo(CampusAddressNode::class, 'campus_address_node_id');
     }
 
     public function events(): HasMany

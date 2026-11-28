@@ -17,6 +17,13 @@
         </view>
         <text class="name">{{ product.name }}</text>
         <text v-if="product.subtitle" class="subtitle">{{ product.subtitle }}</text>
+        <view v-if="distributionEnabled" class="distribution-hint">
+          <text>分享商品成交后可赚 {{ (product.distribution_l1_bps / 100).toFixed(2) }}% 佣金</text>
+        </view>
+        <view class="sold-row">
+          <text class="sold">已售 {{ product.sold_count }}</text>
+          <text v-if="product.store" class="store-rating" @tap="openReviews">{{ product.store.rating_avg.toFixed(1) }} 分 · {{ product.store.rating_count }} 条评价 ›</text>
+        </view>
       </view>
 
       <view v-if="product.store" class="store" @tap="openStore">
@@ -54,25 +61,53 @@
       </view>
 
       <view class="bar">
+        <button class="bar-btn share" @tap="openPoster">分享</button>
         <button class="bar-btn" :disabled="!canBuy" @tap="addToCart(false)">加入购物车</button>
         <button class="bar-btn primary" :disabled="!canBuy" @tap="addToCart(true)">立即购买</button>
       </view>
+
+      <SharePosterSheet
+        :visible="posterVisible"
+        kicker="STORE PRODUCT"
+        heading="校区商品分享海报"
+        :label="product.store?.name || '校区好物'"
+        :title="product.name"
+        :content="shareDesc()"
+        :link="posterLink"
+        qr-target-type="store_product"
+        :qr-target-id="product.id"
+        :share-token="shareToken"
+        :image-url="shareImage()"
+        @close="posterVisible = false"
+      />
     </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { addCartItem } from '@/api/cart'
+import { claimPendingDistributionShare, createDistributionShareToken, distributionSharePath, rememberDistributionShare } from '@/api/distribution'
 import { getStoreProduct, type StoreProductDetail, type StoreSku } from '@/api/stores'
+import SharePosterSheet from '@/components/SharePosterSheet.vue'
+import { enableWechatShare, toWechatShareLink } from '@/platform/wechatJssdk'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
+import { navigateToLogin } from '@/utils/authRedirect'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
 const product = ref<StoreProductDetail | null>(null)
+const productId = ref('')
 const loading = ref(true)
 const selectedSkuId = ref('')
 const quantity = ref(1)
+const posterVisible = ref(false)
+const shareToken = ref('')
+const shareTokenExpiresAt = ref(0)
+const sharePreparing = ref(false)
+let shareTokenTask: Promise<boolean> | null = null
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 
 const images = computed(() => {
@@ -86,8 +121,68 @@ const minPrice = computed(() => {
   return prices.length ? Math.min(...prices) : 0
 })
 const canBuy = computed(() => Boolean(selectedSku.value && selectedSku.value.available_quantity >= quantity.value))
+const distributionEnabled = computed(() => modules.isEnabled('module_distribution') && Number(product.value?.distribution_l1_bps || 0) > 0)
+const posterLink = computed(() => toWechatShareLink(sharePath()))
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const specText = (sku: StoreSku) => Object.entries(sku.specs || {}).map(([key, value]) => `${key}:${value}`).join(' · ')
+
+function shareTitle() { return product.value?.name || '校区好物' }
+function shareDesc() { return product.value?.subtitle || `${product.value?.store?.name || '校园门店'}的精选商品。` }
+function shareImage() { return product.value?.cover_url || images.value[0] || undefined }
+function sharePath() {
+  const path = `/pages-store/product?id=${encodeURIComponent(product.value?.id || productId.value)}`
+  return distributionSharePath(path, shareToken.value)
+}
+
+function refreshDistributionShare(force = false): Promise<boolean> {
+  if (!distributionEnabled.value || !auth.isAuthenticated || !product.value) {
+    shareToken.value = ''
+    shareTokenExpiresAt.value = 0
+    return Promise.resolve(false)
+  }
+  if (!force && shareToken.value && shareTokenExpiresAt.value > Date.now() + 60000) return Promise.resolve(true)
+  if (shareTokenTask) return shareTokenTask
+  sharePreparing.value = true
+  shareTokenTask = createDistributionShareToken(auth.accessToken, 'store', product.value.id)
+    .then((issued) => {
+      shareToken.value = issued.share_token
+      const expiresAt = Date.parse(issued.expires_at)
+      shareTokenExpiresAt.value = Number.isFinite(expiresAt) ? expiresAt : Date.now() + 7 * 86400000
+      return true
+    })
+    .catch(() => false)
+    .finally(() => {
+      sharePreparing.value = false
+      shareTokenTask = null
+    })
+  return shareTokenTask
+}
+
+async function openPoster() {
+  if (!distributionEnabled.value) {
+    posterVisible.value = true
+    return
+  }
+  if (!auth.isAuthenticated) {
+    navigateToLogin(`/pages-store/product?id=${encodeURIComponent(productId.value)}`)
+    return
+  }
+  if (!await refreshDistributionShare()) {
+    toast('分享参数生成失败，请稍后重试。')
+    return
+  }
+  posterVisible.value = true
+  void enableWechatShare({ title: shareTitle(), desc: shareDesc(), link: sharePath(), imageUrl: shareImage() })
+}
+
+onShareAppMessage(() => {
+  void refreshDistributionShare()
+  return { title: shareTitle(), path: sharePath(), imageUrl: shareImage() }
+})
+onShareTimeline(() => {
+  void refreshDistributionShare()
+  return { title: shareTitle(), query: sharePath().split('?')[1] || '', imageUrl: shareImage() }
+})
 
 const selectSku = (sku: StoreSku) => {
   if (sku.available_quantity <= 0) return toast('该规格暂时缺货')
@@ -101,8 +196,8 @@ const changeQuantity = (delta: number) => {
 }
 
 const addToCart = async (buyNow: boolean) => {
-  if (!auth.accessToken) {
-    uni.navigateTo({ url: '/pages/login/index' })
+  if (!auth.isAuthenticated) {
+    navigateToLogin(`/pages-store/product?id=${encodeURIComponent(productId.value)}`)
     return
   }
   if (!selectedSku.value) return toast('请选择规格')
@@ -123,17 +218,42 @@ const openStore = () => {
   if (!product.value?.store) return
   uni.navigateTo({ url: `/pages-store/store-home?id=${product.value.store.id}` })
 }
+const openReviews = () => {
+  if (!product.value?.store) return
+  uni.navigateTo({ url: `/pages-store/reviews?store_id=${product.value.store.id}` })
+}
 
 onLoad(async (query) => {
+  productId.value = String(query?.id || '')
+  if (typeof query?.share_token === 'string') rememberDistributionShare('store', productId.value, query.share_token)
+  await modules.ensureReady()
   try {
-    product.value = await getStoreProduct(String(query?.id || ''))
+    product.value = await getStoreProduct(productId.value)
     const first = product.value.skus.find((sku) => sku.status === 'active' && sku.available_quantity > 0)
     if (first) selectedSkuId.value = first.id
+    if (auth.isAuthenticated) {
+      await Promise.all([
+        claimPendingDistributionShare(auth.accessToken, 'store', productId.value),
+        refreshDistributionShare(),
+      ])
+    }
+    void enableWechatShare({ title: shareTitle(), desc: shareDesc(), link: sharePath(), imageUrl: shareImage() })
   } catch (error) {
     product.value = null
   } finally {
     loading.value = false
   }
+})
+
+onShow(() => {
+  if (!product.value) return
+  void (async () => {
+    if (auth.isAuthenticated) {
+      await claimPendingDistributionShare(auth.accessToken, 'store', productId.value)
+      await refreshDistributionShare()
+    }
+    void enableWechatShare({ title: shareTitle(), desc: shareDesc(), link: sharePath(), imageUrl: shareImage() })
+  })()
 })
 </script>
 
@@ -150,6 +270,10 @@ onLoad(async (query) => {
 .stock { font-size: 22rpx; color: #9ca3af; }
 .name { display: block; margin-top: 8rpx; font-size: 32rpx; font-weight: 700; color: #111827; }
 .subtitle { display: block; margin-top: 8rpx; font-size: 24rpx; color: #6b7280; }
+.distribution-hint { margin-top: 16rpx; padding: 14rpx 18rpx; border-radius: 14rpx; background: #e7f9ef; color: #08a152; font-size: 23rpx; font-weight: 600; }
+.sold-row { display: flex; justify-content: space-between; align-items: center; margin-top: 12rpx; }
+.sold { font-size: 22rpx; color: #9ca3af; }
+.store-rating { font-size: 22rpx; color: #f2620a; }
 .store { display: flex; align-items: center; gap: 16rpx; }
 .store-logo { width: 88rpx; height: 88rpx; border-radius: 16rpx; background: #eef2ff; flex-shrink: 0; }
 .store-logo.placeholder { display: flex; align-items: center; justify-content: center; color: #2f6bff; font-weight: 700; font-size: 32rpx; }
@@ -172,7 +296,8 @@ onLoad(async (query) => {
 .step-value { min-width: 48rpx; text-align: center; font-size: 27rpx; }
 .description { font-size: 25rpx; color: #4b5563; line-height: 1.8; white-space: pre-wrap; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 16rpx; padding: 20rpx 24rpx 40rpx; background: #fff; box-shadow: 0 -4rpx 20rpx rgba(17, 24, 39, 0.06); }
-.bar-btn { flex: 1; margin: 0; border-radius: 999rpx; font-size: 28rpx; background: #eef2ff; color: #2f6bff; }
+.bar-btn { flex: 1; margin: 0; padding: 0 12rpx; border-radius: 999rpx; font-size: 28rpx; background: #eef2ff; color: #2f6bff; }
+.bar-btn.share { flex: 0 0 132rpx; background: #fff2e5; color: #f2620a; }
 .bar-btn.primary { background: #2f6bff; color: #fff; }
 .bar-btn[disabled] { opacity: 0.5; }
 </style>

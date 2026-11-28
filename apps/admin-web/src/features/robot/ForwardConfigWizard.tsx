@@ -175,7 +175,7 @@ interface Props {
 export function ForwardConfigWizard({ open, config, configured, requiresMfa, onClose, onSaved }: Props) {
   const [form] = Form.useForm<XpRobotForwardConfigInput>()
   const { admin } = useAdminAuth()
-  const isCampusAgent = Boolean(admin?.roles.includes('campus_agent') && !admin.roles.includes('super_admin'))
+  const isCampusAgent = Boolean((admin?.roles.includes('campus_agent') || admin?.roles.includes('region_agent')) && !admin.roles.includes('super_admin'))
   const [messageApi, messageContext] = message.useMessage()
   const { runWrite, verificationContext } = useRobotRecentVerification(requiresMfa)
   const [current, setCurrent] = useState(0)

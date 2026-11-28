@@ -35,10 +35,11 @@ export function normalizeInternalReturnUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const candidate = decodeCandidate(value.trim())
   if (!candidate || candidate.length > MAX_RETURN_URL_LENGTH || candidate.includes('\\') || candidate.includes('\u0000') || candidate.includes('\n') || candidate.includes('\r') || candidate.includes('#')) return null
-  if (!candidate.startsWith('/pages/') || candidate.startsWith('//')) return null
+  if ((!candidate.startsWith('/pages/') && !candidate.startsWith('/pages-store/')) || candidate.startsWith('//')) return null
 
   const path = candidate.split('?')[0]
-  const segments = path.slice('/pages/'.length).split('/')
+  const prefix = path.startsWith('/pages-store/') ? '/pages-store/' : '/pages/'
+  const segments = path.slice(prefix.length).split('/')
   if (!segments.length || segments.some(segment => !segment || segment === '.' || segment === '..' || !/^[A-Za-z0-9_-]+$/.test(segment))) return null
   if (path.toLowerCase() === LOGIN_PATH) return null
   return candidate

@@ -10,6 +10,8 @@ use App\Modules\Assets\Models\CouponTransaction;
 use App\Modules\Assets\Models\PointBatch;
 use App\Modules\Assets\Models\PointTransaction;
 use App\Modules\Assets\Models\UserCoupon;
+use App\Modules\CampusAddress\Services\CampusAddressService;
+use App\Modules\Distribution\Services\DistributionAttributionService;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\InventoryTransaction;
 use App\Modules\Order\Models\CheckoutPreview;
@@ -33,6 +35,8 @@ class CheckoutOrderService
         private readonly SystemSettingService $settings,
         private readonly PaymentCapabilityService $paymentCapabilities,
         private readonly StoreCampusService $storeCampuses,
+        private readonly DistributionAttributionService $distributionAttributions,
+        private readonly CampusAddressService $campusAddresses,
     ) {}
 
     public function preview(User $user, array $request, string $platform): array
@@ -131,6 +135,7 @@ class CheckoutOrderService
             'id' => $order->public_id, 'order_batch_id' => $order->batch?->public_id ?? $order->batch()->value('public_id'),
             'order_no' => $order->order_no, 'fulfillment_type' => $order->fulfillment_type, 'status' => $order->status,
             'cash_payment_method' => $order->cash_payment_method, 'address' => $order->address_snapshot,
+            'remark' => $order->remark, 'store_fulfillment_mode' => $order->store_fulfillment_mode,
             'items_cash_amount' => $order->items_cash_amount, 'items_points' => $order->items_points,
             'cash_discount_amount' => $order->cash_discount_amount, 'points_discount' => $order->points_discount,
             'shipping_amount' => $order->shipping_amount, 'shipping_breakdown' => $order->shipping_rule_snapshot,
@@ -282,13 +287,19 @@ class CheckoutOrderService
             throw ValidationException::withMessages(['group_options' => '同一张优惠券不能用于多个拆分订单。']);
         }
         $paymentCapabilities = $this->paymentCapabilities->forPlatform($platform);
-        $groups = $items->groupBy(fn ($item) => $item['sku']->fulfillment_type)->map(function (Collection $groupItems, string $fulfillment) use ($user, $options, $paymentCapabilities) {
+        $remark = $request['remark'] ?? null;
+        $groups = $items->groupBy(fn ($item) => $item['sku']->fulfillment_type)->map(function (Collection $groupItems, string $fulfillment) use ($user, $options, $paymentCapabilities, $remark) {
             $groupOption = $options->get($fulfillment);
             if (! $groupOption) {
                 throw ValidationException::withMessages(['group_options' => "缺少 {$fulfillment} 分组配置。"]);
             }
+            $allStore = $groupItems->every(fn ($item) => $item['kind'] === 'store');
+            $storeMode = in_array($groupOption['store_mode'] ?? '', ['delivery', 'pickup'], true) ? $groupOption['store_mode'] : 'delivery';
+            if (! $allStore && $storeMode === 'pickup') {
+                throw ValidationException::withMessages(['group_options' => '自提仅支持纯门店商品订单。']);
+            }
             $address = null;
-            if ($fulfillment === 'logistics') {
+            if ($fulfillment === 'logistics' && ! ($allStore && $storeMode === 'pickup')) {
                 if (empty($groupOption['address_id'])) {
                     throw ValidationException::withMessages(['group_options' => '物流订单必须选择收货地址。']);
                 }
@@ -297,7 +308,23 @@ class CheckoutOrderService
             $cash = $groupItems->sum('cash_subtotal');
             $points = $groupItems->sum('points_subtotal');
             [$coupon, $cashDiscount, $pointsDiscount] = $this->coupon($user, $groupOption['coupon_id'] ?? null, $cash, $points);
-            $shipping = $fulfillment === 'logistics' ? $this->shipping($address, $groupItems, $cash) : ['amount' => 0, 'groups' => []];
+            $shipping = match (true) {
+                $fulfillment !== 'logistics' => ['amount' => 0, 'groups' => []],
+                $allStore => $this->storeShipping($groupItems, $storeMode),
+                default => $this->shipping($address, $groupItems, $cash),
+            };
+            if ($address !== null && ! ($allStore && $storeMode === 'pickup')) {
+                $specific = $this->campusAddresses->deliveryQuote($user, $address);
+                if ($specific !== null) {
+                    $retained = $allStore
+                        ? array_values(array_filter($shipping['groups'], fn (array $group) => $group['charge_type'] === 'store_packaging'))
+                        : [];
+                    $shipping = [
+                        'amount' => array_sum(array_map(fn (array $group) => (int) $group['amount'], $retained)) + $specific['amount'],
+                        'groups' => [...$retained, ...$specific['groups']],
+                    ];
+                }
+            }
             $payableCash = max(0, $cash - $cashDiscount) + $shipping['amount'];
             $payablePoints = max(0, $points - $pointsDiscount);
             $method = $payableCash > 0 ? ($groupOption['cash_payment_method'] ?? null) : 'none';
@@ -323,6 +350,7 @@ class CheckoutOrderService
                 'cash_discount_amount' => $cashDiscount, 'points_discount' => $pointsDiscount,
                 'shipping_amount' => $shipping['amount'], 'shipping_breakdown' => $shipping['groups'],
                 'payable_cash_amount' => $payableCash, 'payable_points' => $payablePoints, 'cash_payment_method' => $method,
+                'store_mode' => $allStore ? $storeMode : null, 'remark' => $remark,
             ];
         })->values();
         if ($groups->count() !== $options->count()) {
@@ -355,6 +383,7 @@ class CheckoutOrderService
             'order_no' => $this->number('O'), 'order_batch_id' => $batch->id, 'user_id' => $user->id,
             'fulfillment_type' => $group['fulfillment_type'], 'status' => $pendingCash ? 'pending_payment' : 'pending_fulfillment',
             'cash_payment_method' => $group['cash_payment_method'], 'address_snapshot' => $group['address'] ? $this->addressSnapshot($group['address']) : null,
+            'remark' => $group['remark'] ?? null, 'store_fulfillment_mode' => $group['store_mode'] ?? null,
             'user_coupon_id' => $group['coupon']?->id, 'coupon_snapshot' => $group['coupon']?->template_snapshot,
             'shipping_rule_snapshot' => $group['shipping_breakdown'], ...$this->groupTotals($group), 'expires_at' => $expiry,
         ]);
@@ -384,6 +413,15 @@ class CheckoutOrderService
                     ? ['per_order' => $sku->limit_per_order]
                     : ['per_order' => $sku->limit_per_order, 'per_day' => $sku->limit_per_day, 'campaign' => $sku->limit_campaign, 'lifetime' => $sku->limit_lifetime],
             ]);
+            $distributionSnapshot = $this->distributionAttributions->snapshot(
+                $user,
+                $isStore ? 'store' : 'platform',
+                $sku->product,
+                $isStore ? ($priced['campus_id'] ?? $user->campus_id) : $user->campus_id,
+            );
+            if ($distributionSnapshot !== null) {
+                $item->update(['distribution_snapshot' => $distributionSnapshot]);
+            }
             if ($isStore) {
                 $this->reserveStoreInventory($item, $sku, $priced['quantity'], $expiry, $priced['campus_id'] ?? null);
             } else {
@@ -596,6 +634,37 @@ class CheckoutOrderService
         return ['amount' => $total, 'groups' => $groups];
     }
 
+    private function storeShipping(Collection $items, string $mode): array
+    {
+        $groups = [];
+        $total = 0;
+        foreach ($items->groupBy(fn ($item) => $item['sku']->product->store_id) as $storeItems) {
+            $store = $storeItems->first()['sku']->product->store;
+            $quantity = $storeItems->sum('quantity');
+            $subtotal = $storeItems->sum('cash_subtotal');
+            $packaging = (int) $store->packaging_fee_amount;
+            if ($packaging > 0) {
+                $total += $packaging;
+                $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_packaging', 'quantity' => $quantity, 'base_amount' => $packaging, 'free_shipping' => false, 'amount' => $packaging];
+            }
+            if ($mode === 'pickup') {
+                $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_pickup', 'quantity' => $quantity, 'base_amount' => 0, 'free_shipping' => true, 'amount' => 0];
+
+                continue;
+            }
+            $minOrder = (int) $store->min_order_amount;
+            if ($minOrder > 0 && $subtotal < $minOrder) {
+                throw ValidationException::withMessages(['items' => sprintf('%s 起送金额为 ¥%.2f，请继续选购。', $store->name, $minOrder / 100)]);
+            }
+            $free = $store->free_shipping_threshold !== null && $subtotal >= (int) $store->free_shipping_threshold;
+            $delivery = $free ? 0 : (int) $store->shipping_fee_amount;
+            $total += $delivery;
+            $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_delivery', 'quantity' => $quantity, 'base_amount' => $delivery, 'free_shipping' => $free, 'amount' => $delivery];
+        }
+
+        return ['amount' => $total, 'groups' => $groups];
+    }
+
     private function shippingCharge(array $content, int $quantity, int $weight): int
     {
         if ($content['charge_type'] === 'fixed') {
@@ -643,11 +712,16 @@ class CheckoutOrderService
                     'address_id' => isset($option['address_id']) ? trim((string) $option['address_id']) : null,
                     'coupon_id' => isset($option['coupon_id']) ? trim((string) $option['coupon_id']) : null,
                     'cash_payment_method' => isset($option['cash_payment_method']) ? strtolower(trim((string) $option['cash_payment_method'])) : null,
+                    'store_mode' => isset($option['store_mode']) ? strtolower(trim((string) $option['store_mode'])) : null,
                 ];
 
                 return array_filter($normalized, static fn ($value) => $value !== null && $value !== '');
             }, array_values($request['group_options'])),
         ];
+        $remark = trim((string) ($request['remark'] ?? ''));
+        if ($remark !== '') {
+            $normalized['remark'] = mb_substr($remark, 0, 255);
+        }
         usort($normalized['items'], fn ($a, $b) => [$a['sku_id'], $a['purchase_mode']] <=> [$b['sku_id'], $b['purchase_mode']]);
         usort($normalized['group_options'], fn ($a, $b) => $a['fulfillment_type'] <=> $b['fulfillment_type']);
         foreach ($normalized['group_options'] as &$option) {
@@ -799,7 +873,10 @@ class CheckoutOrderService
 
     private function addressSnapshot(UserAddress $address): array
     {
-        return collect($address->only(['recipient_name', 'phone', 'province', 'city', 'district', 'detail', 'postal_code']))->all();
+        return [
+            ...collect($address->only(['recipient_name', 'phone', 'province', 'city', 'district', 'detail', 'postal_code', 'campus_address_path']))->all(),
+            'campus_address_node_id' => $address->campusAddressNode?->public_id,
+        ];
     }
 
     private function hash(array $value): string

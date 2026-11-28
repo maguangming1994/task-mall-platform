@@ -70,6 +70,13 @@ class ReleaseControlSeeder extends Seeder
             ['code' => 'module_material', 'name' => '资料共享'],
             ['code' => 'module_material_post', 'name' => '投喂资料'],
             ['code' => 'module_material_request', 'name' => '求资料'],
+            ['code' => 'module_distribution', 'name' => '商品分销'],
+            // 幸运大转盘：默认两端全关，管理员在后台「功能开关」开启后才对外可见（fail-close）
+            ['code' => 'module_lottery', 'name' => '幸运大转盘', 'platform_modes' => ['h5' => 'disabled', 'wechat-mini' => 'disabled']],
+            // 在线课程：开发中，默认关闭；课程相关测试在 setUp 中显式开启（fail-close）
+            ['code' => 'module_course', 'name' => '在线课程'],
+            ['code' => 'module_course_apply', 'name' => '导师/班主任认证'],
+            ['code' => 'module_course_tutor', 'name' => '导师工作台'],
         ] as $flag) {
             FeatureFlag::query()->firstOrCreate(
                 ['code' => $flag['code']],
@@ -77,7 +84,7 @@ class ReleaseControlSeeder extends Seeder
                     'name' => $flag['name'],
                     'mode' => 'disabled',
                     'rollout_percentage' => 0,
-                    'platform_modes' => ['h5' => 'enabled'],
+                    'platform_modes' => $flag['platform_modes'] ?? ['h5' => 'enabled'],
                     'version' => 1,
                     'placeholder_title_reviewing' => '开发中',
                     'placeholder_desc_reviewing' => '该功能正在开发中，敬请期待。',

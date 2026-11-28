@@ -113,6 +113,22 @@ class AdminProductController extends Controller
         return ApiResponse::success($after);
     }
 
+    public function updateDistribution(Request $request, Product $product, ProductCatalogService $catalog, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'distribution_l1_bps' => ['required', 'integer', 'min:0', 'max:10000'],
+            'distribution_l2_bps' => ['required', 'integer', 'min:0', 'max:10000'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+        /** @var AdminUser $admin */ $admin = $request->user();
+        $before = $catalog->present($product);
+        $updated = $catalog->updateDistribution($product, (int) $data['distribution_l1_bps'], (int) $data['distribution_l2_bps'], (int) $data['version']);
+        $after = $catalog->present($updated);
+        $audit->record($admin, 'product.distribution_update', 'product', $product->public_id, $before, $after, '调整商品二级分销比例。');
+
+        return ApiResponse::success($after);
+    }
+
     public function status(Request $request, Product $product, ProductCatalogService $catalog, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate(['action' => ['required', 'in:publish,off_shelf'], 'reason' => ['required', 'string', 'max:500']]);
@@ -134,8 +150,9 @@ class AdminProductController extends Controller
 
     private function definition(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'category_id' => ['required', 'string', 'size:26', 'exists:product_categories,public_id'], 'name' => ['required', 'string', 'max:160'], 'subtitle' => ['nullable', 'string', 'max:255'],
+            'product_type' => ['sometimes', 'in:retail,dealer'],
             'description' => ['required', 'string', 'min:1', 'max:200000'], 'cover_file_id' => ['nullable', 'string', 'size:26'],
             'gallery_images' => ['sometimes', 'array', 'min:1', 'max:9'],
             'gallery_images.*.url' => ['required', app()->environment('production') ? 'url:https' : 'url:http,https', 'max:2048'],
@@ -154,6 +171,9 @@ class AdminProductController extends Controller
             'skus.*.purchase_options.*.points' => ['required', 'integer', 'min:0'], 'skus.*.purchase_options.*.enabled' => ['sometimes', 'boolean'],
             'skus.*.purchase_options.*.starts_at' => ['nullable', 'date'], 'skus.*.purchase_options.*.ends_at' => ['nullable', 'date'],
         ]);
+        $data['product_type'] ??= 'retail';
+
+        return $data;
     }
 
     private function key(Request $request): string

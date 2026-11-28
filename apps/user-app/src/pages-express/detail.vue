@@ -13,9 +13,11 @@
         <view class="row"><text class="label">取件点</text><text class="value">{{ order.pickup_site }}</text></view>
         <view class="row"><text class="label">取件码</text><text class="value strong">{{ order.pickup_code }}</text></view>
         <view class="row"><text class="label">包裹</text><text class="value">{{ order.package_info || '—' }} × {{ order.package_count }}</text></view>
-        <view class="row"><text class="label">送达</text><text class="value">{{ order.deliver_building }} {{ order.deliver_address }}</text></view>
+        <view class="row"><text class="label">送达</text><text class="value">{{ order.campus_address_path || order.deliver_building }} {{ order.deliver_address }}</text></view>
         <view class="row"><text class="label">联系人</text><text class="value">{{ order.contact_name }} {{ order.contact_phone }}</text></view>
         <view class="row"><text class="label">期望送达</text><text class="value">{{ order.expected_at || '不限' }}</text></view>
+        <view class="row"><text class="label">跑腿费</text><text class="value">￥{{ expressMoney(order.reward_cents) }}</text></view>
+        <view class="row"><text class="label">配送费</text><text class="value">￥{{ expressMoney(order.delivery_fee_cents || 0) }}</text></view>
         <view class="row" v-if="order.remark"><text class="label">备注</text><text class="value">{{ order.remark }}</text></view>
         <view class="row" v-if="order.runner_name"><text class="label">跑腿</text><text class="value">{{ order.runner_name }}</text></view>
       </view>

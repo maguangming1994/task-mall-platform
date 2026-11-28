@@ -24,10 +24,10 @@
           <text class="status">{{ expressStatusLabel(order.status) }}</text>
         </view>
         <view class="row"><text class="label">取件</text><text class="value">{{ order.pickup_site }}（{{ order.pickup_code }}）</text></view>
-        <view class="row"><text class="label">送达</text><text class="value">{{ order.deliver_building }} {{ order.deliver_address }}</text></view>
+        <view class="row"><text class="label">送达</text><text class="value">{{ order.campus_address_path || order.deliver_building }} {{ order.deliver_address }}</text></view>
         <view class="row"><text class="label">联系</text><text class="value">{{ order.contact_name }} {{ order.contact_phone }}</text></view>
         <view class="card-bottom">
-          <text class="reward">￥{{ expressMoney(order.total_cents) }}</text>
+          <text class="reward">￥{{ expressMoney(order.reward_cents) }}</text>
           <view class="ops">
             <button v-if="order.status === 'accepted'" class="mini" :loading="busyId === order.id" @tap="act(order.id, 'pickup')">确认取件</button>
             <button v-else-if="order.status === 'picked_up'" class="mini" :loading="busyId === order.id" @tap="act(order.id, 'deliver')">标记送达</button>

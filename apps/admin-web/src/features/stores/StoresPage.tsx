@@ -1,4 +1,5 @@
-import {
+﻿import {
+  CopyOutlined,
   EditOutlined,
   EyeOutlined,
   PlusOutlined,
@@ -9,14 +10,19 @@ import {
   Button,
   DatePicker,
   Descriptions,
+  Divider,
   Drawer,
   Form,
   Input,
   InputNumber,
   Modal,
   Popconfirm,
+  Radio,
+  Rate,
   Select,
   Space,
+  Statistic,
+  Switch,
   Table,
   Tabs,
   Tag,
@@ -32,28 +38,41 @@ import {
   ADMIN_STORE_STATUS_OPTIONS,
   ApiError,
   confirmAdminStoreSettlement,
+  createAdminStoreActivity,
   createAdminStoreSettlement,
+  deleteAdminStoreActivity,
   getAdminStoreDetail,
   getAdminStoreSettlement,
+  getAdminStoreStats,
+  listAdminStoreActivities,
+  listAdminStoreCustomers,
   listAdminStoreProducts,
+  listAdminStoreReviews,
   listAdminStoreSettlements,
   listAdminStores,
   listManagedCampuses,
   payAdminStoreSettlement,
   previewAdminStoreSettlement,
+  replyAdminStoreReview,
   reviewAdminStore,
+  updateAdminStoreActivity,
   updateAdminStoreCampus,
   updateAdminStoreProductStatus,
+  updateAdminStoreReviewStatus,
   updateAdminStoreSettings,
   updateAdminStoreStatus,
   type AdminStore,
+  type AdminStoreActivity,
   type AdminStoreCampus,
+  type AdminStoreCustomer,
   type AdminStoreDetail,
   type AdminStoreMember,
   type AdminStoreProduct,
+  type AdminStoreReview,
   type AdminStoreSettlement,
   type AdminStoreSettlementDetail,
   type AdminStoreSettlementPreview,
+  type AdminStoreStats,
 } from '../../api/admin'
 import { PageHead, PCell, Pill } from '../../components/xq'
 import { useAdminAuth } from '../auth/AdminAuthContext'
@@ -65,6 +84,9 @@ const storeStatusMeta = (status: string) => ADMIN_STORE_STATUS_OPTIONS.find((ite
 const productStatusMeta = (status: string) => ADMIN_STORE_PRODUCT_STATUS_OPTIONS.find((item) => item.value === status) ?? { label: status, color: 'default' }
 const settlementStatusMeta = (status: string) => ADMIN_STORE_SETTLEMENT_STATUS_OPTIONS.find((item) => item.value === status) ?? { label: status, color: 'default' }
 const memberRoleText: Record<string, string> = { owner: '店主', manager: '店长', staff: '店员' }
+const businessStatusText = (status: string) => (status === 'resting' ? '打烊' : '营业中')
+const levelText: Record<string, string> = { normal: '普通会员', silver: '银卡会员', gold: '金卡会员', diamond: '钻石会员' }
+const activityTypeText: Record<string, string> = { full_reduction: '满减', new_customer: '新客立减', pickup_discount: '自提立减' }
 
 function StoreStatusTag({ status }: { status: string }) {
   const meta = storeStatusMeta(status)
@@ -91,6 +113,29 @@ function failText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback
 }
 
+interface StoreSettingsForm {
+  commission_rate: number
+  shipping_fee: number
+  free_shipping_threshold?: number | null
+  business_status: 'open' | 'resting'
+  announcement?: string
+  tags_text?: string
+  is_recommended: boolean
+  heat: number
+  sort_weight: number
+  min_order: number
+  packaging_fee: number
+  delivery_minutes: number
+  delivery_radius: number
+  support_delivery: boolean
+  support_pickup: boolean
+  service_phone?: string
+  license_no?: string
+  license_expire_at?: string | null
+  food_license_no?: string
+  food_license_expire_at?: string | null
+}
+
 export function StoresPage() {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
@@ -98,18 +143,20 @@ export function StoresPage() {
   const canReview = permissions.includes('store.review')
   const canManage = permissions.includes('store.manage')
   const canSettle = permissions.includes('store.settle')
-  const isCampusAgent = Boolean(admin?.roles.includes('campus_agent') && !admin.roles.includes('super_admin'))
+  const isCampusAgent = Boolean((admin?.roles.includes('campus_agent') || admin?.roles.includes('region_agent')) && !admin.roles.includes('super_admin'))
   const isPlatformAdmin = !isCampusAgent
 
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="门店管理" extra={<Pill tone="blue">门店审核 · 商品监督 · 结算</Pill>} />
+      <PageHead title="门店管理" extra={<Pill tone="blue">门店审核 · 运营配置 · 经营统计 · 营销活动 · 结算</Pill>} />
       <Tabs
         defaultActiveKey="stores"
         items={[
           { key: 'stores', label: '门店审核', children: <StoresTab messageApi={messageApi} canReview={canReview} canManage={canManage} isPlatformAdmin={isPlatformAdmin} /> },
           { key: 'products', label: '门店商品监督', children: <ProductsTab messageApi={messageApi} canManage={canManage} /> },
+          { key: 'analytics', label: '经营统计', children: <StoresAnalyticsTab messageApi={messageApi} /> },
+          { key: 'activities', label: '营销活动', children: <StoreActivitiesTab messageApi={messageApi} canManage={canManage} /> },
           { key: 'settlements', label: '门店结算', children: <SettlementsTab messageApi={messageApi} canSettle={canSettle} /> },
         ]}
       />
@@ -122,6 +169,9 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<string | undefined>(undefined)
+  const [businessStatus, setBusinessStatus] = useState<string | undefined>(undefined)
+  const [recommendedOnly, setRecommendedOnly] = useState<string | undefined>(undefined)
+  const [sortBy, setSortBy] = useState<string>('default')
   const [keyword, setKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -129,6 +179,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [detailOpen, setDetailOpen] = useState(false)
   const [detail, setDetail] = useState<AdminStoreDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [detailTab, setDetailTab] = useState('overview')
   const [campusOptions, setCampusOptions] = useState<Array<{ value: string; label: string }>>([])
   const [campusOptionsLoading, setCampusOptionsLoading] = useState(false)
   const [selectedCampusId, setSelectedCampusId] = useState<string | undefined>(undefined)
@@ -144,12 +195,20 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [statusBusy, setStatusBusy] = useState(false)
   const [editTarget, setEditTarget] = useState<AdminStore | null>(null)
   const [savingSettings, setSavingSettings] = useState(false)
-  const [settingsForm] = Form.useForm<{ commission_rate: number; shipping_fee: number; free_shipping_threshold?: number | null }>()
+  const [settingsForm] = Form.useForm<StoreSettingsForm>()
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await listAdminStores({ status, keyword: appliedKeyword, page, page_size: 20 })
+      const result = await listAdminStores({
+        status,
+        keyword: appliedKeyword,
+        business_status: businessStatus,
+        recommended: recommendedOnly === 'yes' ? true : undefined,
+        sort: sortBy,
+        page,
+        page_size: 20,
+      })
       setItems(result.items)
       setTotal(result.pagination.total)
     } catch (error) {
@@ -157,7 +216,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     } finally {
       setLoading(false)
     }
-  }, [appliedKeyword, messageApi, page, status])
+  }, [appliedKeyword, businessStatus, messageApi, page, recommendedOnly, sortBy, status])
 
   useEffect(() => { void load() }, [load])
 
@@ -167,6 +226,23 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
       commission_rate: editTarget.commission_rate_bps / 100,
       shipping_fee: editTarget.shipping_fee_amount / 100,
       free_shipping_threshold: editTarget.free_shipping_threshold === null ? null : editTarget.free_shipping_threshold / 100,
+      business_status: editTarget.business_status,
+      announcement: editTarget.announcement ?? '',
+      tags_text: (editTarget.tags ?? []).join(','),
+      is_recommended: editTarget.is_recommended,
+      heat: editTarget.heat,
+      sort_weight: editTarget.sort_weight,
+      min_order: editTarget.min_order_amount / 100,
+      packaging_fee: editTarget.packaging_fee_amount / 100,
+      delivery_minutes: editTarget.delivery_minutes,
+      delivery_radius: editTarget.delivery_radius_meters,
+      support_delivery: editTarget.support_delivery,
+      support_pickup: editTarget.support_pickup,
+      service_phone: editTarget.service_phone ?? '',
+      license_no: editTarget.license_no ?? '',
+      license_expire_at: editTarget.license_expire_at ?? null,
+      food_license_no: editTarget.food_license_no ?? '',
+      food_license_expire_at: editTarget.food_license_expire_at ?? null,
     })
   }, [editTarget, settingsForm])
 
@@ -186,6 +262,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const openDetail = async (record: AdminStore) => {
     setDetailOpen(true)
     setDetail(null)
+    setDetailTab('overview')
     setSelectedCampusId(undefined)
     setDetailLoading(true)
     void loadCampusOptions()
@@ -195,6 +272,15 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
       messageApi.error(failText(error, '门店详情加载失败。'))
     } finally {
       setDetailLoading(false)
+    }
+  }
+
+  const copyStoreId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id)
+      messageApi.success('门店 ID 已复制。')
+    } catch {
+      messageApi.info(`门店 ID：${id}`)
     }
   }
 
@@ -283,7 +369,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     setEditTarget(record)
   }
 
-  const submitSettings = async (values: { commission_rate: number; shipping_fee: number; free_shipping_threshold?: number | null }) => {
+  const submitSettings = async (values: StoreSettingsForm) => {
     if (!editTarget) return
     setSavingSettings(true)
     try {
@@ -293,6 +379,23 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         free_shipping_threshold: values.free_shipping_threshold === null || values.free_shipping_threshold === undefined
           ? null
           : Math.round(values.free_shipping_threshold * 100),
+        business_status: values.business_status,
+        announcement: values.announcement?.trim() || null,
+        tags: (values.tags_text ?? '').split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 6),
+        is_recommended: values.is_recommended,
+        heat: values.heat,
+        sort_weight: values.sort_weight,
+        min_order_amount: Math.round(values.min_order * 100),
+        packaging_fee_amount: Math.round(values.packaging_fee * 100),
+        delivery_minutes: values.delivery_minutes,
+        delivery_radius_meters: values.delivery_radius,
+        support_delivery: values.support_delivery,
+        support_pickup: values.support_pickup,
+        service_phone: values.service_phone?.trim() || null,
+        license_no: values.license_no?.trim() || null,
+        license_expire_at: values.license_expire_at || null,
+        food_license_no: values.food_license_no?.trim() || null,
+        food_license_expire_at: values.food_license_expire_at || null,
       })
       messageApi.success('门店设置已保存。')
       setEditTarget(null)
@@ -306,21 +409,39 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
 
   const columns: ColumnsType<AdminStore> = [
     {
-      title: '门店', width: 240,
-      render: (_, record) => <PCell name={record.name} sub={record.contact_phone ?? '暂无联系电话'} img={record.logo_url} />,
+      title: '门店', width: 280,
+      render: (_, record) => <div>
+        <PCell name={record.name} sub={record.contact_phone ?? '暂无联系电话'} img={record.logo_url} />
+        <Space size={4} wrap style={{ marginTop: 6 }}>
+          {record.is_recommended ? <Tag color="blue">推荐</Tag> : null}
+          {(record.tags ?? []).map((tag) => <Tag key={tag}>{tag}</Tag>)}
+        </Space>
+      </div>,
     },
     {
-      title: '店主', width: 170,
-      render: (_, record) => record.owner
-        ? <div>
-          <Typography.Text>{record.owner.nickname}</Typography.Text>
-          <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.owner.phone ?? '—'}</Typography.Text>
-        </div>
-        : '—',
+      title: '营业', width: 150,
+      render: (_, record) => <div>
+        <Tag color={record.business_status === 'resting' ? 'default' : 'green'}>{businessStatusText(record.business_status)}</Tag>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.business_hours ?? '未设置营业时间'}</Typography.Text>
+      </div>,
     },
-    { title: '校区', width: 140, render: (_, record) => record.campus_name ?? '—' },
     {
-      title: '状态', width: 140,
+      title: '评分 / 月售', width: 140,
+      render: (_, record) => <div>
+        <Typography.Text>{record.rating_avg.toFixed(1)} 分</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.rating_count} 评价 · 月售 {record.monthly_sales}</Typography.Text>
+      </div>,
+    },
+    { title: '热度 / 排序', width: 110, render: (_, record) => `${record.heat} / ${record.sort_weight}` },
+    {
+      title: '证照', width: 130,
+      render: (_, record) => record.license_expiring
+        ? <Tag color="error">30 天内到期</Tag>
+        : <Typography.Text type="secondary">{record.food_license_expire_at ?? record.license_expire_at ?? '未录入'}</Typography.Text>,
+    },
+    { title: '校区', width: 120, render: (_, record) => record.campus_name ?? '—' },
+    {
+      title: '状态', width: 130,
       render: (_, record) => <div>
         <StoreStatusTag status={record.status} />
         {record.reject_reason
@@ -328,13 +449,13 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           : null}
       </div>,
     },
-    { title: '抽成比例', width: 100, render: (_, record) => percentText(record.commission_rate_bps) },
-    { title: '在售商品数', width: 110, render: (_, record) => record.product_count },
-    { title: '申请时间', width: 180, render: (_, record) => timeText(record.applied_at ?? record.created_at) },
+    { title: '在售 / 抽成', width: 110, render: (_, record) => `${record.product_count} / ${percentText(record.commission_rate_bps)}` },
+    { title: '申请时间', width: 170, render: (_, record) => timeText(record.applied_at ?? record.created_at) },
     {
-      title: '操作', width: 280, fixed: 'right',
+      title: '操作', width: 300, fixed: 'right',
       render: (_, record) => <Space size={0} wrap>
         <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>详情</Button>
+        <Button type="link" size="small" icon={<CopyOutlined />} onClick={() => void copyStoreId(record.id)}>复制 ID</Button>
         {record.status === 'pending' ? <>
           <Button type="link" size="small" disabled={!canReview} onClick={() => openReview(record, 'approve')}>通过</Button>
           <Button type="link" size="small" danger disabled={!canReview} onClick={() => openReview(record, 'reject')}>驳回</Button>
@@ -390,15 +511,42 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         <Select
           allowClear
           placeholder="全部状态"
-          style={{ width: 140 }}
+          style={{ width: 130 }}
           value={status}
           onChange={(value) => { setStatus(value); setPage(1) }}
           options={ADMIN_STORE_STATUS_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
         />
+        <Select
+          allowClear
+          placeholder="全部营业状态"
+          style={{ width: 140 }}
+          value={businessStatus}
+          onChange={(value) => { setBusinessStatus(value); setPage(1) }}
+          options={[{ value: 'open', label: '营业中' }, { value: 'resting', label: '打烊' }]}
+        />
+        <Select
+          allowClear
+          placeholder="是否推荐"
+          style={{ width: 120 }}
+          value={recommendedOnly}
+          onChange={(value) => { setRecommendedOnly(value); setPage(1) }}
+          options={[{ value: 'yes', label: '仅推荐' }]}
+        />
+        <Select
+          style={{ width: 140 }}
+          value={sortBy}
+          onChange={(value) => { setSortBy(value); setPage(1) }}
+          options={[
+            { value: 'default', label: '默认排序' },
+            { value: 'sales', label: '按月售' },
+            { value: 'rating', label: '按评分' },
+            { value: 'heat', label: '按热度' },
+          ]}
+        />
         <Input.Search
           placeholder="门店名 / 联系电话"
           allowClear
-          style={{ width: 240 }}
+          style={{ width: 230 }}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           onSearch={(value) => { setAppliedKeyword(value.trim()); setPage(1) }}
@@ -411,77 +559,133 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         loading={loading}
         columns={columns}
         dataSource={items}
-        scroll={{ x: 1400 }}
+        scroll={{ x: 1760 }}
         pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, showTotal: (value) => `共 ${value} 家门店`, onChange: setPage }}
       />
 
-      <Drawer open={detailOpen} width={640} title={detail?.name ?? '门店详情'} onClose={() => setDetailOpen(false)} loading={detailLoading}>
-        {detail ? <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <Descriptions column={1} size="small" bordered items={[
-            { key: 'status', label: '状态', children: <Space><StoreStatusTag status={detail.status} />{detail.reject_reason ? <Typography.Text type="secondary">{detail.reject_reason}</Typography.Text> : null}</Space> },
-            { key: 'contact', label: '联系电话', children: detail.contact_phone ?? '—' },
-            { key: 'address', label: '门店地址', children: detail.address ?? '—' },
-            { key: 'hours', label: '营业时间', children: detail.business_hours ?? '—' },
-            { key: 'campus', label: '所属校区', children: detail.campus_name ?? '—' },
-            { key: 'owner', label: '店主', children: detail.owner ? `${detail.owner.nickname} · ${detail.owner.phone ?? '未绑定手机号'}` : '—' },
-            { key: 'commission', label: '抽成比例', children: percentText(detail.commission_rate_bps) },
-            { key: 'shipping', label: '门店运费 / 包邮门槛', children: `${money(detail.shipping_fee_amount)} / ${detail.free_shipping_threshold === null ? '未设置' : money(detail.free_shipping_threshold)}` },
-            { key: 'products', label: '在售商品数', children: detail.product_count },
-            { key: 'applied', label: '申请时间', children: timeText(detail.applied_at) },
-            { key: 'reviewed', label: '审核时间', children: timeText(detail.reviewed_at) },
-            { key: 'description', label: '门店简介', children: detail.description || '—' },
-          ]} />
-          <div>
-            <Typography.Text strong>开通校区（{detail.campuses.length}）</Typography.Text>
-            {isPlatformAdmin ? <Space.Compact style={{ width: '100%', marginTop: 8 }}>
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder="选择待开通校区"
-                style={{ flex: 1 }}
-                loading={campusOptionsLoading}
-                disabled={!canManage}
-                value={selectedCampusId}
-                onChange={setSelectedCampusId}
-                options={campusOptions.filter((option) => !detail.campuses.some((campus) => campus.campus_id === option.value))}
-              />
-              <Popconfirm title="确认为该门店开通所选校区？" onConfirm={() => selectedCampusId && void updateCampus(selectedCampusId, 'enable')} disabled={!canManage || !selectedCampusId}>
-                <Button type="primary" disabled={!canManage || !selectedCampusId} loading={campusBusyId !== null && campusBusyId === selectedCampusId}>开通校区</Button>
-              </Popconfirm>
-            </Space.Compact> : null}
-            <Table
-              rowKey="campus_id"
-              size="small"
-              style={{ marginTop: 8 }}
-              columns={campusColumns}
-              dataSource={detail.campuses}
-              pagination={false}
-              locale={{ emptyText: '暂无开通校区' }}
-            />
-          </div>
-          <div>
-            <Typography.Text strong>主校区未结算汇总</Typography.Text>
-            <Descriptions column={2} size="small" bordered style={{ marginTop: 8 }} items={[
-              { key: 'count', label: '待结算笔数', children: detail.unbilled.item_count },
-              { key: 'gross', label: '商品金额', children: money(detail.unbilled.gross_amount) },
-              { key: 'refunded', label: '退款金额', children: money(detail.unbilled.refunded_amount) },
-              { key: 'commission', label: '平台抽成', children: money(detail.unbilled.commission_amount) },
-              { key: 'net', label: '应结金额', children: <Typography.Text strong>{money(detail.unbilled.net_amount)}</Typography.Text> },
-            ]} />
-          </div>
-          <div>
-            <Typography.Text strong>门店成员（{detail.members.length}）</Typography.Text>
-            <Table
-              rowKey="id"
-              size="small"
-              style={{ marginTop: 8 }}
-              columns={memberColumns}
-              dataSource={detail.members}
-              pagination={false}
-              locale={{ emptyText: '暂无成员' }}
-            />
-          </div>
-        </Space> : null}
+      <Drawer open={detailOpen} width={880} title={detail?.name ?? '门店详情'} onClose={() => setDetailOpen(false)} loading={detailLoading}>
+        {detail ? <Tabs
+          activeKey={detailTab}
+          onChange={setDetailTab}
+          items={[
+            {
+              key: 'overview', label: '概览',
+              children: <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <Descriptions column={2} size="small" bordered items={[
+                  { key: 'status', label: '门店状态', children: <Space><StoreStatusTag status={detail.status} />{detail.reject_reason ? <Typography.Text type="secondary">{detail.reject_reason}</Typography.Text> : null}</Space> },
+                  { key: 'business', label: '营业状态', children: <Tag color={detail.business_status === 'resting' ? 'default' : 'green'}>{businessStatusText(detail.business_status)}</Tag> },
+                  { key: 'contact', label: '联系电话', children: detail.contact_phone ?? '—' },
+                  { key: 'service', label: '客服电话', children: detail.service_phone ?? '—' },
+                  { key: 'address', label: '门店地址', children: detail.address ?? '—' },
+                  { key: 'hours', label: '营业时间', children: detail.business_hours ?? '—' },
+                  { key: 'campus', label: '所属校区', children: detail.campus_name ?? '—' },
+                  { key: 'owner', label: '店主', children: detail.owner ? `${detail.owner.nickname} · ${detail.owner.phone ?? '未绑定手机号'}` : '—' },
+                  { key: 'rating', label: '评分 / 评价数', children: `${detail.rating_avg.toFixed(1)} / ${detail.rating_count}` },
+                  { key: 'sales', label: '近 30 天销量', children: detail.monthly_sales },
+                  { key: 'pay', label: '收款方式', children: '平台统一收款（余额 / 微信）' },
+                  { key: 'description', label: '门店简介', children: detail.description || '—' },
+                ]} />
+                <Descriptions title="近 7 天经营" column={3} size="small" bordered items={[
+                  { key: 'gross', label: '营业额', children: money(detail.stats.gross_amount) },
+                  { key: 'net', label: '净收入', children: money(detail.stats.net_amount) },
+                  { key: 'income', label: '商户实收', children: money(detail.stats.merchant_income) },
+                  { key: 'valid', label: '有效订单', children: detail.stats.valid_order_count },
+                  { key: 'avg', label: '客单价', children: money(detail.stats.avg_order_amount) },
+                  { key: 'invalid', label: '无效订单', children: detail.stats.invalid_order_count },
+                ]} />
+                <Space>
+                  <Button type="primary" icon={<EditOutlined />} disabled={!canManage} onClick={() => openSettings(detail)}>编辑门店设置</Button>
+                  <Button icon={<CopyOutlined />} onClick={() => void copyStoreId(detail.id)}>复制门店 ID</Button>
+                </Space>
+              </Space>,
+            },
+            {
+              key: 'operations', label: '营业与配送',
+              children: <Descriptions column={2} size="small" bordered items={[
+                { key: 'business', label: '营业状态', children: businessStatusText(detail.business_status) },
+                { key: 'announcement', label: '店铺公告', children: detail.announcement || '—' },
+                { key: 'min', label: '起送金额', children: money(detail.min_order_amount) },
+                { key: 'packaging', label: '打包费', children: money(detail.packaging_fee_amount) },
+                { key: 'delivery', label: '配送费 / 包邮门槛', children: `${money(detail.shipping_fee_amount)} / ${detail.free_shipping_threshold === null ? '未设置' : money(detail.free_shipping_threshold)}` },
+                { key: 'minutes', label: '预计送达', children: `${detail.delivery_minutes} 分钟` },
+                { key: 'radius', label: '配送范围', children: `${detail.delivery_radius_meters} 米` },
+                { key: 'support', label: '配送 / 自提', children: `${detail.support_delivery ? '支持配送' : '不配送'} · ${detail.support_pickup ? '支持自提' : '不自提'}` },
+                { key: 'heat', label: '热度 / 排序权重', children: `${detail.heat} / ${detail.sort_weight}` },
+                { key: 'recommended', label: '平台推荐', children: detail.is_recommended ? <Tag color="blue">推荐</Tag> : '否' },
+                { key: 'tags', label: '门店标签', children: (detail.tags ?? []).length ? <Space wrap>{detail.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</Space> : '—' },
+                { key: 'commission', label: '平台抽成', children: percentText(detail.commission_rate_bps) },
+              ]} />,
+            },
+            {
+              key: 'license', label: '资质证照',
+              children: <Descriptions column={2} size="small" bordered items={[
+                { key: 'license_no', label: '营业执照号', children: detail.license_no ?? '—' },
+                { key: 'license_expire', label: '营业执照到期', children: detail.license_expire_at ?? '—' },
+                { key: 'food_no', label: '食品经营许可证号', children: detail.food_license_no ?? '—' },
+                { key: 'food_expire', label: '食品许可证到期', children: <Space>{detail.food_license_expire_at ?? '—'}{detail.license_expiring ? <Tag color="error">30 天内到期</Tag> : null}</Space> },
+              ]} />,
+            },
+            { key: 'reviews', label: '评价', children: <StoreReviewManager storeId={detail.id} messageApi={messageApi} canManage={canManage} /> },
+            { key: 'activities', label: '营销活动', children: <StoreActivityManager storeId={detail.id} messageApi={messageApi} canManage={canManage} /> },
+            { key: 'customers', label: '会员', children: <StoreCustomerPanel storeId={detail.id} /> },
+            {
+              key: 'members', label: '成员与校区',
+              children: <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <div>
+                  <Typography.Text strong>主校区未结算汇总</Typography.Text>
+                  <Descriptions column={2} size="small" bordered style={{ marginTop: 8 }} items={[
+                    { key: 'count', label: '待结算笔数', children: detail.unbilled.item_count },
+                    { key: 'gross', label: '商品金额', children: money(detail.unbilled.gross_amount) },
+                    { key: 'refunded', label: '退款金额', children: money(detail.unbilled.refunded_amount) },
+                    { key: 'commission', label: '平台抽成', children: money(detail.unbilled.commission_amount) },
+                    { key: 'distribution', label: '分销佣金', children: money(detail.unbilled.distribution_amount) },
+                    { key: 'net', label: '应结金额', children: <Typography.Text strong>{money(detail.unbilled.net_amount)}</Typography.Text> },
+                  ]} />
+                </div>
+                <div>
+                  <Typography.Text strong>开通校区（{detail.campuses.length}）</Typography.Text>
+                  {isPlatformAdmin ? <Space.Compact style={{ width: '100%', marginTop: 8 }}>
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="选择待开通校区"
+                      style={{ flex: 1 }}
+                      loading={campusOptionsLoading}
+                      disabled={!canManage}
+                      value={selectedCampusId}
+                      onChange={setSelectedCampusId}
+                      options={campusOptions.filter((option) => !detail.campuses.some((campus) => campus.campus_id === option.value))}
+                    />
+                    <Popconfirm title="确认为该门店开通所选校区？" onConfirm={() => selectedCampusId && void updateCampus(selectedCampusId, 'enable')} disabled={!canManage || !selectedCampusId}>
+                      <Button type="primary" disabled={!canManage || !selectedCampusId} loading={campusBusyId !== null && campusBusyId === selectedCampusId}>开通校区</Button>
+                    </Popconfirm>
+                  </Space.Compact> : null}
+                  <Table
+                    rowKey="campus_id"
+                    size="small"
+                    style={{ marginTop: 8 }}
+                    columns={campusColumns}
+                    dataSource={detail.campuses}
+                    pagination={false}
+                    locale={{ emptyText: '暂无开通校区' }}
+                  />
+                </div>
+                <div>
+                  <Typography.Text strong>门店成员（{detail.members.length}）</Typography.Text>
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    style={{ marginTop: 8 }}
+                    columns={memberColumns}
+                    dataSource={detail.members}
+                    pagination={false}
+                    locale={{ emptyText: '暂无成员' }}
+                  />
+                </div>
+              </Space>,
+            },
+          ]}
+        /> : null}
       </Drawer>
 
       <Modal
@@ -540,15 +744,80 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         onCancel={() => setEditTarget(null)}
       >
         <Form form={settingsForm} layout="vertical" onFinish={submitSettings}>
+          <Divider plain>结算与抽成</Divider>
           <Form.Item name="commission_rate" label="平台抽成比例（%）" rules={[{ required: true, message: '请填写抽成比例' }]}>
             <InputNumber min={0} max={50} step={0.5} precision={2} addonAfter="%" style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="shipping_fee" label="门店运费（元）" rules={[{ required: true, message: '请填写门店运费' }]} extra="门店订单默认收取的运费，0 表示免运费。">
-            <InputNumber min={0} max={1000} step={1} precision={2} addonBefore="¥" style={{ width: '100%' }} />
+          <Divider plain>营业与配送</Divider>
+          <Form.Item name="business_status" label="营业状态" rules={[{ required: true }]}>
+            <Select options={[{ value: 'open', label: '营业中' }, { value: 'resting', label: '打烊' }]} />
           </Form.Item>
+          <Form.Item name="announcement" label="店铺公告">
+            <Input.TextArea rows={2} maxLength={500} placeholder="展示在门店主页的公告" />
+          </Form.Item>
+          <Form.Item name="tags_text" label="门店标签" extra="多个标签用英文逗号分隔，最多 6 个。">
+            <Input placeholder="校园推荐,免配送费" />
+          </Form.Item>
+          <Space size={12} style={{ width: '100%' }} align="start">
+            <Form.Item name="min_order" label="起送金额（元）" rules={[{ required: true }]}>
+              <InputNumber min={0} max={100000} step={1} precision={2} addonBefore="¥" />
+            </Form.Item>
+            <Form.Item name="packaging_fee" label="打包费（元/单）" rules={[{ required: true }]}>
+              <InputNumber min={0} max={1000} step={1} precision={2} addonBefore="¥" />
+            </Form.Item>
+            <Form.Item name="shipping_fee" label="配送费（元）" rules={[{ required: true }]}>
+              <InputNumber min={0} max={1000} step={1} precision={2} addonBefore="¥" />
+            </Form.Item>
+          </Space>
           <Form.Item name="free_shipping_threshold" label="包邮门槛（元）" extra="留空表示不设置包邮门槛。">
             <InputNumber min={0} max={1000000} step={1} precision={2} addonBefore="¥" placeholder="留空表示不包邮" style={{ width: '100%' }} />
           </Form.Item>
+          <Space size={12} style={{ width: '100%' }} align="start">
+            <Form.Item name="delivery_minutes" label="预计送达（分钟）" rules={[{ required: true }]}>
+              <InputNumber min={1} max={240} />
+            </Form.Item>
+            <Form.Item name="delivery_radius" label="配送范围（米）" rules={[{ required: true }]}>
+              <InputNumber min={100} max={50000} step={100} />
+            </Form.Item>
+            <Form.Item name="support_delivery" label="支持配送" valuePropName="checked">
+              <Switch />
+            </Form.Item>
+            <Form.Item name="support_pickup" label="支持自提" valuePropName="checked">
+              <Switch />
+            </Form.Item>
+          </Space>
+          <Form.Item name="service_phone" label="客服电话">
+            <Input maxLength={30} />
+          </Form.Item>
+          <Divider plain>运营位</Divider>
+          <Space size={12} style={{ width: '100%' }} align="start">
+            <Form.Item name="is_recommended" label="平台推荐" valuePropName="checked">
+              <Switch />
+            </Form.Item>
+            <Form.Item name="heat" label="热度" rules={[{ required: true }]}>
+              <InputNumber min={0} max={1000000} />
+            </Form.Item>
+            <Form.Item name="sort_weight" label="排序权重" rules={[{ required: true }]}>
+              <InputNumber min={-100000} max={100000} />
+            </Form.Item>
+          </Space>
+          <Divider plain>资质证照</Divider>
+          <Space size={12} style={{ width: '100%' }} align="start">
+            <Form.Item name="license_no" label="营业执照号">
+              <Input maxLength={60} />
+            </Form.Item>
+            <Form.Item name="license_expire_at" label="执照到期日">
+              <Input type="date" />
+            </Form.Item>
+          </Space>
+          <Space size={12} style={{ width: '100%' }} align="start">
+            <Form.Item name="food_license_no" label="食品经营许可证号">
+              <Input maxLength={60} />
+            </Form.Item>
+            <Form.Item name="food_license_expire_at" label="食品许可证到期日">
+              <Input type="date" />
+            </Form.Item>
+          </Space>
         </Form>
       </Modal>
     </>
@@ -873,6 +1142,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
     { title: '商品金额', width: 120, render: (_, record) => money(record.gross_amount) },
     { title: '退款', width: 110, render: (_, record) => money(record.refunded_amount) },
     { title: '平台抽成', width: 120, render: (_, record) => money(record.commission_amount) },
+    { title: '分销佣金', width: 120, render: (_, record) => money(record.distribution_amount) },
     { title: '应结金额', width: 120, render: (_, record) => <Typography.Text strong>{money(record.net_amount)}</Typography.Text> },
     { title: '笔数', width: 80, render: (_, record) => record.item_count },
     { title: '状态', width: 100, render: (_, record) => <SettlementStatusTag status={record.status} /> },
@@ -907,6 +1177,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
     { title: '商品金额', width: 110, render: (_, record) => money(record.gross_amount) },
     { title: '退款', width: 100, render: (_, record) => money(record.refunded_amount) },
     { title: '平台抽成', width: 110, render: (_, record) => money(record.commission_amount) },
+    { title: '分销佣金', width: 110, render: (_, record) => money(record.distribution_amount) },
     { title: '应结金额', width: 110, render: (_, record) => money(record.net_amount) },
   ]
 
@@ -948,7 +1219,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="结算批次按门店与校区归集已支付且未结算的订单商品，抽成按门店当前抽成比例计算；确认后才能标记打款完成。"
+        message="结算批次按门店与校区归集已完成且未结算的订单商品，平台抽成按门店当前比例计算，分销佣金按订单快照与退款冲回后的净额扣除；确认后才能标记打款完成。"
       />
       <Table
         rowKey="id"
@@ -1018,6 +1289,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
               { key: 'gross', label: '商品金额', children: money(preview.gross_amount) },
               { key: 'refunded', label: '退款金额', children: money(preview.refunded_amount) },
               { key: 'commission', label: '平台抽成', children: money(preview.commission_amount) },
+              { key: 'distribution', label: '分销佣金', children: money(preview.distribution_amount) },
               { key: 'net', label: '应结金额', children: <Typography.Text strong>{money(preview.net_amount)}</Typography.Text> },
             ]} />
             : null}
@@ -1041,6 +1313,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
             { key: 'gross', label: '商品金额', children: money(detail.gross_amount) },
             { key: 'refunded', label: '退款金额', children: money(detail.refunded_amount) },
             { key: 'commission', label: '平台抽成', children: money(detail.commission_amount) },
+            { key: 'distribution', label: '分销佣金', children: money(detail.distribution_amount) },
             { key: 'net', label: '应结金额', children: <Typography.Text strong>{money(detail.net_amount)}</Typography.Text> },
             { key: 'remark', label: '备注', children: detail.remark || '—' },
             { key: 'paid', label: '打款时间', children: timeText(detail.paid_at) },
@@ -1056,6 +1329,429 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
           />
         </Space> : null}
       </Modal>
+    </>
+  )
+}
+
+function useActiveStoreOptions(messageApi: MessageInstance) {
+  const [options, setOptions] = useState<Array<{ value: string; label: string }>>([])
+  useEffect(() => {
+    let active = true
+    listAdminStores({ status: 'active', page: 1, page_size: 50 })
+      .then((result) => {
+        if (active) setOptions(result.items.map((store) => ({ value: store.id, label: `${store.name}${store.campus_name ? ` · ${store.campus_name}` : ''}` })))
+      })
+      .catch((error) => messageApi.error(failText(error, '门店候选加载失败。')))
+    return () => { active = false }
+  }, [messageApi])
+  return options
+}
+
+function StoresAnalyticsTab({ messageApi }: { messageApi: MessageInstance }) {
+  const storeOptions = useActiveStoreOptions(messageApi)
+  const [storeId, setStoreId] = useState<string | undefined>(undefined)
+  const [range, setRange] = useState<'7' | '30'>('7')
+  const [stats, setStats] = useState<AdminStoreStats | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!storeId) { setStats(null); return }
+    let active = true
+    setLoading(true)
+    getAdminStoreStats(storeId, range)
+      .then((result) => { if (active) setStats(result) })
+      .catch((error) => messageApi.error(failText(error, '经营统计加载失败。')))
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [messageApi, range, storeId])
+
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Space wrap>
+        <Select
+          showSearch
+          optionFilterProp="label"
+          placeholder="选择门店"
+          style={{ width: 280 }}
+          value={storeId}
+          onChange={setStoreId}
+          options={storeOptions}
+        />
+        <Radio.Group value={range} onChange={(event) => setRange(event.target.value)} optionType="button" buttonStyle="solid">
+          <Radio.Button value="7">近 7 天</Radio.Button>
+          <Radio.Button value="30">近 30 天</Radio.Button>
+        </Radio.Group>
+      </Space>
+      {!storeId ? <Alert type="info" showIcon message="请选择门店查看经营统计。" /> : null}
+      {stats ? <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <Space wrap size={32}>
+          <Statistic title="营业额" value={stats.summary.gross_amount / 100} precision={2} prefix="¥" />
+          <Statistic title="商户实收" value={stats.summary.merchant_income / 100} precision={2} prefix="¥" />
+          <Statistic title="有效订单" value={stats.summary.valid_order_count} />
+          <Statistic title="客单价" value={stats.summary.avg_order_amount / 100} precision={2} prefix="¥" />
+          <Statistic title="无效订单" value={stats.summary.invalid_order_count} />
+          <Statistic title="退款金额" value={stats.summary.refunded_amount / 100} precision={2} prefix="¥" />
+        </Space>
+        <Table
+          rowKey="date"
+          size="small"
+          loading={loading}
+          pagination={false}
+          dataSource={stats.trend}
+          columns={[
+            { title: '日期', dataIndex: 'date' },
+            { title: '营业额', render: (_, record) => money(record.gross_amount) },
+            { title: '订单数', dataIndex: 'order_count' },
+          ] as ColumnsType<AdminStoreStats['trend'][number]>}
+          locale={{ emptyText: '暂无趋势数据' }}
+        />
+        <Table
+          rowKey="product_name"
+          size="small"
+          pagination={false}
+          dataSource={stats.items}
+          columns={[
+            { title: '商品', dataIndex: 'product_name' },
+            { title: '销量', dataIndex: 'quantity' },
+            { title: '营业额', render: (_, record) => money(record.gross_amount) },
+          ] as ColumnsType<AdminStoreStats['items'][number]>}
+          locale={{ emptyText: '暂无商品销量数据' }}
+        />
+      </Space> : null}
+    </Space>
+  )
+}
+
+function StoreActivitiesTab({ messageApi, canManage }: { messageApi: MessageInstance; canManage: boolean }) {
+  const storeOptions = useActiveStoreOptions(messageApi)
+  const [storeId, setStoreId] = useState<string | undefined>(undefined)
+
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Select
+        showSearch
+        optionFilterProp="label"
+        placeholder="选择门店"
+        style={{ width: 280 }}
+        value={storeId}
+        onChange={setStoreId}
+        options={storeOptions}
+      />
+      {storeId
+        ? <StoreActivityManager storeId={storeId} messageApi={messageApi} canManage={canManage} />
+        : <Alert type="info" showIcon message="请选择门店管理营销活动。" />}
+    </Space>
+  )
+}
+
+interface ActivityFormValues {
+  type: AdminStoreActivity['type']
+  title: string
+  threshold: number
+  discount: number
+  enabled: boolean
+  starts_at?: string
+  ends_at?: string
+}
+
+function StoreActivityManager({ storeId, messageApi, canManage }: { storeId: string; messageApi: MessageInstance; canManage: boolean }) {
+  const [items, setItems] = useState<AdminStoreActivity[]>([])
+  const [loading, setLoading] = useState(false)
+  const [editing, setEditing] = useState<AdminStoreActivity | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [form] = Form.useForm<ActivityFormValues>()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const result = await listAdminStoreActivities(storeId)
+      setItems(result.items)
+    } catch (error) {
+      messageApi.error(failText(error, '营销活动加载失败。'))
+    } finally {
+      setLoading(false)
+    }
+  }, [messageApi, storeId])
+
+  useEffect(() => { void load() }, [load])
+
+  const openCreate = () => {
+    setEditing(null)
+    form.setFieldsValue({ type: 'full_reduction', title: '', threshold: 0, discount: 0, enabled: true, starts_at: '', ends_at: '' })
+    setModalOpen(true)
+  }
+
+  const openEdit = (activity: AdminStoreActivity) => {
+    setEditing(activity)
+    form.setFieldsValue({
+      type: activity.type,
+      title: activity.title,
+      threshold: activity.threshold_amount / 100,
+      discount: activity.discount_amount / 100,
+      enabled: activity.enabled,
+      starts_at: activity.starts_at ? activity.starts_at.slice(0, 10) : '',
+      ends_at: activity.ends_at ? activity.ends_at.slice(0, 10) : '',
+    })
+    setModalOpen(true)
+  }
+
+  const submit = async (values: ActivityFormValues) => {
+    setSaving(true)
+    const payload = {
+      type: values.type,
+      title: values.title.trim(),
+      threshold_amount: Math.round((values.threshold ?? 0) * 100),
+      discount_amount: Math.round((values.discount ?? 0) * 100),
+      enabled: values.enabled,
+      starts_at: values.starts_at || null,
+      ends_at: values.ends_at || null,
+    }
+    try {
+      if (editing) await updateAdminStoreActivity(editing.id, payload)
+      else await createAdminStoreActivity(storeId, payload)
+      messageApi.success(editing ? '活动已更新。' : '活动已创建。')
+      setModalOpen(false)
+      void load()
+    } catch (error) {
+      messageApi.error(failText(error, editing ? '活动更新失败。' : '活动创建失败。'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const remove = async (activity: AdminStoreActivity) => {
+    try {
+      await deleteAdminStoreActivity(activity.id)
+      messageApi.success('活动已删除。')
+      void load()
+    } catch (error) {
+      messageApi.error(failText(error, '活动删除失败。'))
+    }
+  }
+
+  const columns: ColumnsType<AdminStoreActivity> = [
+    { title: '活动', width: 120, render: (_, record) => activityTypeText[record.type] ?? record.type },
+    { title: '标题', width: 180, render: (_, record) => record.title },
+    { title: '门槛', width: 100, render: (_, record) => (record.threshold_amount > 0 ? money(record.threshold_amount) : '—') },
+    { title: '优惠', width: 100, render: (_, record) => money(record.discount_amount) },
+    { title: '状态', width: 100, render: (_, record) => record.enabled ? <Tag color="success">启用</Tag> : <Tag>停用</Tag> },
+    { title: '有效期', width: 200, render: (_, record) => `${record.starts_at ? record.starts_at.slice(0, 10) : '长期'} ~ ${record.ends_at ? record.ends_at.slice(0, 10) : '长期'}` },
+    {
+      title: '操作', width: 140,
+      render: (_, record) => <Space size={0}>
+        <Button type="link" size="small" disabled={!canManage} onClick={() => openEdit(record)}>编辑</Button>
+        <Popconfirm title="确认删除该活动？" onConfirm={() => void remove(record)} disabled={!canManage}>
+          <Button type="link" size="small" danger disabled={!canManage}>删除</Button>
+        </Popconfirm>
+      </Space>,
+    },
+  ]
+
+  return (
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} disabled={!canManage} onClick={openCreate}>新建活动</Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      </Space>
+      <Table rowKey="id" size="small" loading={loading} columns={columns} dataSource={items} pagination={false} locale={{ emptyText: '暂无营销活动' }} />
+      <Modal
+        open={modalOpen}
+        title={editing ? '编辑活动' : '新建活动'}
+        okText="保存"
+        confirmLoading={saving}
+        onOk={() => form.submit()}
+        onCancel={() => setModalOpen(false)}
+      >
+        <Form form={form} layout="vertical" onFinish={submit}>
+          <Form.Item name="type" label="活动类型" rules={[{ required: true }]}>
+            <Select options={[
+              { value: 'full_reduction', label: '满减' },
+              { value: 'new_customer', label: '新客立减' },
+              { value: 'pickup_discount', label: '自提立减' },
+            ]} />
+          </Form.Item>
+          <Form.Item name="title" label="活动标题" rules={[{ required: true, message: '请填写活动标题' }]}>
+            <Input maxLength={80} />
+          </Form.Item>
+          <Space size={12}>
+            <Form.Item name="threshold" label="门槛金额（元）" extra="满减必填，0 表示无门槛。">
+              <InputNumber min={0} max={100000} precision={2} addonBefore="¥" />
+            </Form.Item>
+            <Form.Item name="discount" label="优惠金额（元）" rules={[{ required: true }]}>
+              <InputNumber min={0.01} max={100000} precision={2} addonBefore="¥" />
+            </Form.Item>
+          </Space>
+          <Space size={12}>
+            <Form.Item name="starts_at" label="开始日期">
+              <Input type="date" />
+            </Form.Item>
+            <Form.Item name="ends_at" label="结束日期">
+              <Input type="date" />
+            </Form.Item>
+          </Space>
+          <Form.Item name="enabled" label="启用" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
+  )
+}
+
+function StoreReviewManager({ storeId, messageApi, canManage }: { storeId: string; messageApi: MessageInstance; canManage: boolean }) {
+  const [items, setItems] = useState<AdminStoreReview[]>([])
+  const [status, setStatus] = useState<string | undefined>(undefined)
+  const [loading, setLoading] = useState(false)
+  const [replyTarget, setReplyTarget] = useState<AdminStoreReview | null>(null)
+  const [replyText, setReplyText] = useState('')
+  const [replying, setReplying] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const result = await listAdminStoreReviews(storeId, { status, page: 1, page_size: 50 })
+      setItems(result.items)
+    } catch (error) {
+      messageApi.error(failText(error, '评价加载失败。'))
+    } finally {
+      setLoading(false)
+    }
+  }, [messageApi, status, storeId])
+
+  useEffect(() => { void load() }, [load])
+
+  const submitReply = async () => {
+    if (!replyTarget) return
+    if (!replyText.trim()) { messageApi.warning('请填写回复内容。'); return }
+    setReplying(true)
+    try {
+      await replyAdminStoreReview(replyTarget.id, replyText.trim())
+      messageApi.success('回复已保存。')
+      setReplyTarget(null)
+      setReplyText('')
+      void load()
+    } catch (error) {
+      messageApi.error(failText(error, '回复失败。'))
+    } finally {
+      setReplying(false)
+    }
+  }
+
+  const toggleStatus = async (review: AdminStoreReview) => {
+    try {
+      await updateAdminStoreReviewStatus(review.id, review.status === 'visible' ? 'hidden' : 'visible')
+      messageApi.success(review.status === 'visible' ? '评价已隐藏。' : '评价已恢复展示。')
+      void load()
+    } catch (error) {
+      messageApi.error(failText(error, '评价状态更新失败。'))
+    }
+  }
+
+  const columns: ColumnsType<AdminStoreReview> = [
+    { title: '用户', width: 120, render: (_, record) => record.nickname },
+    { title: '评分', width: 140, render: (_, record) => <Rate disabled value={record.rating} style={{ fontSize: 14 }} /> },
+    { title: '内容', width: 260, render: (_, record) => <Typography.Text ellipsis={{ tooltip: record.content }}>{record.content || '（无文字）'}</Typography.Text> },
+    { title: '图片', width: 90, render: (_, record) => (record.images.length ? `${record.images.length} 张` : '—') },
+    { title: '状态', width: 90, render: (_, record) => record.status === 'visible' ? <Tag color="success">展示中</Tag> : <Tag>已隐藏</Tag> },
+    { title: '商家回复', width: 220, render: (_, record) => record.reply_content || '—' },
+    { title: '时间', width: 160, render: (_, record) => timeText(record.created_at) },
+    {
+      title: '操作', width: 150,
+      render: (_, record) => <Space size={0}>
+        <Button type="link" size="small" disabled={!canManage} onClick={() => { setReplyTarget(record); setReplyText(record.reply_content ?? '') }}>回复</Button>
+        <Popconfirm title={record.status === 'visible' ? '隐藏后用户端不再展示该评价，确认？' : '恢复展示该评价？'} onConfirm={() => void toggleStatus(record)} disabled={!canManage}>
+          <Button type="link" size="small" danger={record.status === 'visible'} disabled={!canManage}>{record.status === 'visible' ? '隐藏' : '恢复'}</Button>
+        </Popconfirm>
+      </Space>,
+    },
+  ]
+
+  return (
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Select
+          allowClear
+          placeholder="全部状态"
+          style={{ width: 130 }}
+          value={status}
+          onChange={setStatus}
+          options={[{ value: 'visible', label: '展示中' }, { value: 'hidden', label: '已隐藏' }]}
+        />
+        <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      </Space>
+      <Table rowKey="id" size="small" loading={loading} columns={columns} dataSource={items} pagination={false} locale={{ emptyText: '暂无评价' }} />
+      <Modal
+        open={replyTarget !== null}
+        title="回复评价"
+        okText="保存回复"
+        confirmLoading={replying}
+        onOk={() => void submitReply()}
+        onCancel={() => setReplyTarget(null)}
+      >
+        <Input.TextArea rows={3} maxLength={500} value={replyText} onChange={(event) => setReplyText(event.target.value)} placeholder="填写商家回复内容" />
+      </Modal>
+    </>
+  )
+}
+
+function StoreCustomerPanel({ storeId }: { storeId: string }) {
+  const [items, setItems] = useState<AdminStoreCustomer[]>([])
+  const [level, setLevel] = useState<string | undefined>(undefined)
+  const [keyword, setKeyword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const result = await listAdminStoreCustomers(storeId, { keyword, level, page, page_size: 20 })
+      setItems(result.items)
+      setTotal(result.pagination.total)
+    } finally {
+      setLoading(false)
+    }
+  }, [keyword, level, page, storeId])
+
+  useEffect(() => { void load() }, [load])
+
+  const columns: ColumnsType<AdminStoreCustomer> = [
+    { title: '会员', width: 150, render: (_, record) => record.nickname },
+    { title: '手机号', width: 140, render: (_, record) => record.phone_masked ?? '—' },
+    { title: '等级', width: 110, render: (_, record) => <Tag color={record.level === 'normal' ? 'default' : 'blue'}>{levelText[record.level] ?? record.level}</Tag> },
+    { title: '有效订单', width: 100, render: (_, record) => record.order_count },
+    { title: '累计消费', width: 120, render: (_, record) => money(record.total_spent) },
+    { title: '最近下单', width: 180, render: (_, record) => timeText(record.last_order_at) },
+  ]
+
+  return (
+    <>
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Select
+          allowClear
+          placeholder="全部等级"
+          style={{ width: 130 }}
+          value={level}
+          onChange={(value) => { setLevel(value); setPage(1) }}
+          options={[
+            { value: 'normal', label: '普通会员' },
+            { value: 'silver', label: '银卡会员' },
+            { value: 'gold', label: '金卡会员' },
+            { value: 'diamond', label: '钻石会员' },
+          ]}
+        />
+        <Input.Search placeholder="昵称 / 手机号" allowClear style={{ width: 200 }} onSearch={(value) => { setKeyword(value.trim()); setPage(1) }} />
+      </Space>
+      <Table
+        rowKey="user_id"
+        size="small"
+        loading={loading}
+        columns={columns}
+        dataSource={items}
+        pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, onChange: setPage, showTotal: (value) => `共 ${value} 位会员` }}
+        locale={{ emptyText: '暂无会员消费记录' }}
+      />
     </>
   )
 }

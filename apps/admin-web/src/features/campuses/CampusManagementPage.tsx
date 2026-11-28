@@ -669,8 +669,8 @@ export function CampusManagementPage() {
     <div className="page-heading">
       <div>
         <Typography.Text className="eyebrow">CAMPUS OPERATIONS</Typography.Text>
-        <Typography.Title level={2}>学校与代理运营</Typography.Title>
-        <Typography.Paragraph type="secondary">管理全国高校目录、学校开通状态、代理范围和校园用户覆盖。</Typography.Paragraph>
+        <Typography.Title level={2}>学校与校园代理运营</Typography.Title>
+        <Typography.Paragraph type="secondary">管理全国高校目录、学校开通状态、单校校园代理范围和校园用户覆盖。</Typography.Paragraph>
       </div>
       {canGovernAgents && <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新增自定义学校</Button>}
     </div>

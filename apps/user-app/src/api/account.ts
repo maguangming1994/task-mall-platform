@@ -8,6 +8,7 @@ export interface AddressInput {
   city: string
   district: string
   detail: string
+  campus_address_node_id?: string | null
   postal_code?: string
   is_default?: boolean
 }
@@ -15,6 +16,7 @@ export interface AddressInput {
 export interface UserAddress extends AddressInput {
   id: string
   is_default: boolean
+  campus_address_path: string | null
 }
 
 export interface AssetOverview {

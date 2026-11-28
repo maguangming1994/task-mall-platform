@@ -6,6 +6,7 @@ use App\Modules\Admin\Exceptions\AdminAuthException;
 use App\Modules\Admin\Models\AdminSession;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Campus\Services\RegionAgentScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -17,6 +18,7 @@ class AdminAuthService
         private readonly AdminNavigationService $navigation,
         private readonly AuditLogger $audit,
         private readonly AdminMfaService $mfa,
+        private readonly RegionAgentScope $regionScope,
     ) {}
 
     /** @return array<string, mixed> */
@@ -207,8 +209,13 @@ class AdminAuthService
     /** @return array<string, mixed> */
     public function present(AdminUser $admin): array
     {
-        $admin->loadMissing('campuses');
-        $admin->loadMissing('roles');
+        $admin->loadMissing(['campuses', 'roles']);
+        $campuses = $this->regionScope->isRegionAgent($admin)
+            ? $this->regionScope->campuses($admin)->merge($admin->campuses)->unique('id')->values()
+            : $admin->campuses;
+        $primaryCampusIds = $admin->campuses
+            ->filter(fn ($campus) => (bool) $campus->pivot->is_primary)
+            ->pluck('id');
 
         return [
             'id' => $admin->public_id,
@@ -219,11 +226,11 @@ class AdminAuthService
             'requires_mfa' => $admin->requires_mfa,
             'roles' => $admin->roles->pluck('code')->sort()->values()->all(),
             'permissions' => $admin->permissionCodes(),
-            'campuses' => $admin->campuses->map(fn ($campus) => [
+            'campuses' => $campuses->map(fn ($campus) => [
                 'id' => $campus->public_id,
                 'code' => $campus->code,
                 'name' => $campus->name,
-                'is_primary' => (bool) $campus->pivot->is_primary,
+                'is_primary' => $primaryCampusIds->contains($campus->id),
             ])->values()->all(),
         ];
     }

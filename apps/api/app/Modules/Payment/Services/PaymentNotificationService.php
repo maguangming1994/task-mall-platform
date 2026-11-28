@@ -4,6 +4,8 @@ namespace App\Modules\Payment\Services;
 
 use App\Models\User;
 use App\Modules\Assets\Services\WalletRechargeService;
+use App\Modules\Course\Models\CourseEnrollment;
+use App\Modules\Course\Services\CourseEnrollmentService;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
@@ -15,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentNotificationService
 {
-    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup) {}
+    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments) {}
 
     /** @param array<string,string|null> $headers */
     public function handle(array $headers, string $body): void
@@ -75,6 +77,9 @@ class PaymentNotificationService
                     } elseif ($locked->express_pickup_order_id) {
                         $epOrder = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($locked->express_pickup_order_id);
                         $paidExpressPickup = $this->expressPickup->markPaidInTransaction($epOrder, 'wechat', (int) $locked->cash_amount);
+                    } elseif ($locked->course_enrollment_id) {
+                        $enrollment = CourseEnrollment::query()->lockForUpdate()->findOrFail($locked->course_enrollment_id);
+                        $this->courseEnrollments->markPaidInTransaction($enrollment, 'wechat', (int) $locked->cash_amount);
                     } else {
                         $this->settlement->settleExternal($locked->order, $user, $locked->cash_amount);
                     }
@@ -96,6 +101,8 @@ class PaymentNotificationService
                         // 闲置订单支付关闭无需额外操作，买家可重新发起支付
                     } elseif ($locked->express_pickup_order_id) {
                         // 代取单支付关闭后保持待支付，用户可重新发起支付
+                    } elseif ($locked->course_enrollment_id) {
+                        // 课程报名支付关闭后保持待支付，用户可重新发起支付
                     } else {
                         $this->release->close($locked->order, 'payment_provider_closed', '微信支付渠道确认交易关闭，释放订单预占资源。');
                     }

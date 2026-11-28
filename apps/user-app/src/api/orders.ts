@@ -15,12 +15,14 @@ export interface CheckoutGroupOption {
   address_id?: string
   coupon_id?: string
   cash_payment_method?: CashPaymentMethod
+  store_mode?: 'delivery' | 'pickup'
 }
 
 export interface CheckoutInput {
   capability_version: 1
   items: CheckoutItemInput[]
   group_options: CheckoutGroupOption[]
+  remark?: string
   preview_token?: string
 }
 
@@ -35,6 +37,8 @@ export interface CheckoutGroup {
   payable_cash_amount: number
   payable_points: number
   cash_payment_method: 'none' | CashPaymentMethod
+  store_mode?: 'delivery' | 'pickup' | null
+  remark?: string | null
   selected_coupon_id: string | null
   coupon_options: CheckoutCouponOption[]
 }
@@ -70,6 +74,7 @@ export interface CheckoutPreview {
 
 export interface OrderItem {
   id: string
+  store?: { id: string; name: string } | null
   product_name: string
   sku_name: string
   sku_description: string

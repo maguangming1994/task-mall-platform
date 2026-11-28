@@ -25,7 +25,7 @@
         <view class="addr-ic">址</view>
         <view class="addr-main">
           <text class="addr-name">{{ selectedAddress ? `${selectedAddress.recipient_name} · ${selectedAddress.phone}` : (hasLogistics ? '请选择收货地址' : '无需收货地址') }}</text>
-          <text class="addr-sub">{{ selectedAddress ? `${selectedAddress.province}${selectedAddress.city}${selectedAddress.district}${selectedAddress.detail}` : (hasLogistics ? '点击选择地址' : '该订单无需物流配送') }}</text>
+          <text class="addr-sub">{{ selectedAddress ? addressLine(selectedAddress) : (hasLogistics ? '点击选择地址' : '该订单无需物流配送') }}</text>
         </view>
         <text class="addr-arrow">›</text>
       </view>
@@ -157,7 +157,7 @@ const paymentLabels = computed(() => paymentOptions.value.map((item) => item.lab
 const selectedPaymentMethod = computed<CashPaymentMethod>(() => paymentOptions.value[paymentIndex.value]?.code || 'wechat')
 const selectedItems = computed(() => cart.value.items.filter((item) => item.selected && item.valid))
 const hasLogistics = computed(() => selectedItems.value.some((item) => item.fulfillment_type === 'logistics'))
-const addressLabels = computed(() => addresses.value.map((item) => `${item.recipient_name} · ${item.province}${item.city}${item.district}${item.detail}`))
+const addressLabels = computed(() => addresses.value.map((item) => `${item.recipient_name} · ${addressLine(item)}`))
 const addressText = computed(() => selectedAddress.value ? `${selectedAddress.value.province}${selectedAddress.value.city}${selectedAddress.value.district}` : (hasLogistics.value ? '请选择' : '无需地址'))
 const itemsCashAmount = computed(() => selectedItems.value.reduce((sum, item) => sum + (item.unit_cash_amount || 0) * item.quantity, 0))
 const itemsPoints = computed(() => selectedItems.value.reduce((sum, item) => sum + (item.unit_points || 0) * item.quantity, 0))
@@ -265,6 +265,7 @@ async function load() {
   } catch (error) { quote.value = null; loadError.value = error instanceof Error ? error.message : '请稍后重试。'; toast(error, '结算信息加载失败') }
   finally { loading.value = false }
 }
+function addressLine(item: UserAddress) { return item.campus_address_path ? `${item.campus_address_path} ${item.detail || ''}` : `${item.province}${item.city}${item.district}${item.detail}` }
 async function selectAddress(event: { detail: { value: number } }) { invalidate(); selectedAddress.value = addresses.value[Number(event.detail.value)] || null; persistDraft(); await loadQuote() }
 function selectPayment(event: { detail: { value: number } }) { paymentIndex.value = Number(event.detail.value); invalidate(); persistDraft() }
 function choosePayment(index: number) { paymentIndex.value = index; invalidate(); persistDraft() }

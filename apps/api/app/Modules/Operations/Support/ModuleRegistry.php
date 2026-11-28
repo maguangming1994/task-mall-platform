@@ -20,6 +20,7 @@ class ModuleRegistry
         'module_mall' => ['name' => '积分商城', 'parent' => null, 'group' => 'mall'],
         'module_mall_trade' => ['name' => '商城交易', 'parent' => 'module_mall', 'group' => 'mall'],
         'module_after_sale' => ['name' => '售后服务', 'parent' => 'module_mall_trade', 'group' => 'mall'],
+        'module_distribution' => ['name' => '商品分销', 'parent' => 'module_mall_trade', 'group' => 'mall'],
         'module_community' => ['name' => '校园社区', 'parent' => null, 'group' => 'community'],
         'module_community_post' => ['name' => '社区发帖', 'parent' => 'module_community', 'group' => 'community'],
         'module_wallet' => ['name' => '钱包资产', 'parent' => null, 'group' => 'wallet'],
@@ -27,6 +28,7 @@ class ModuleRegistry
         'module_withdraw' => ['name' => '提现', 'parent' => 'module_wallet', 'group' => 'wallet'],
         'module_referrals' => ['name' => '邀请推荐', 'parent' => null, 'group' => 'growth'],
         'module_checkin' => ['name' => '每日签到', 'parent' => null, 'group' => 'growth'],
+        'module_lottery' => ['name' => '幸运大转盘', 'parent' => null, 'group' => 'growth'],
         'module_second_hand' => ['name' => '校园闲置', 'parent' => null, 'group' => 'second_hand'],
         // 快递代取：校园跑腿接单与结算，独立于任务大厅。
         'module_express_pickup' => ['name' => '快递代取', 'parent' => null, 'group' => 'express'],
@@ -34,6 +36,10 @@ class ModuleRegistry
         'module_material' => ['name' => '资料共享', 'parent' => null, 'group' => 'material'],
         'module_material_post' => ['name' => '投喂资料', 'parent' => 'module_material', 'group' => 'material'],
         'module_material_request' => ['name' => '求资料', 'parent' => 'module_material', 'group' => 'material'],
+        // 在线课程：广场/学习为主模块，认证与导师工作台可独立关闭。
+        'module_course' => ['name' => '在线课程', 'parent' => null, 'group' => 'course'],
+        'module_course_apply' => ['name' => '导师/班主任认证', 'parent' => 'module_course', 'group' => 'course'],
+        'module_course_tutor' => ['name' => '导师工作台', 'parent' => 'module_course', 'group' => 'course'],
         // 以下为暂未上线能力：全局默认关闭，后台开启后热生效。
         'module_membership' => ['name' => '校园 PLUS 会员', 'parent' => null, 'group' => 'membership'],
         'module_follow' => ['name' => '关注作者', 'parent' => 'module_community', 'group' => 'community'],
@@ -55,6 +61,7 @@ class ModuleRegistry
         'second_hand' => '校园闲置',
         'express' => '快递代取',
         'material' => '资料共享',
+        'course' => '在线课程',
         'membership' => '会员与账户',
     ];
 

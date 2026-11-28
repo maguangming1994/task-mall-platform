@@ -121,7 +121,9 @@
 
     <view class="fn-list">
       <view class="fn" @click="openAddresses"><view class="fn-ic" style="background:#E7F9EF">📍</view><text class="fn-label">收货地址</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view v-if="modules.isLaunched('module_lottery')" class="fn" @click="openLottery"><view class="fn-ic" style="background:#FFF2E5">🎡</view><text class="fn-label">幸运大转盘</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view v-if="modules.isEnabled('module_wallet')" class="fn" @click="openAssets"><view class="fn-ic" style="background:#FFF2E5">🎫</view><text class="fn-label">积分明细</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view v-if="modules.isLaunched('module_distribution')" class="fn" @click="openDistribution"><view class="fn-ic" style="background:#E7F9EF;color:#08A152;font-weight:800">分</view><text class="fn-label">商品分销</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view v-if="modules.isEnabled('module_wallet_recharge') && !modules.reviewing" class="fn" @click="openRecharge"><view class="fn-ic" style="background:#FFF6DE">💳</view><text class="fn-label">钱包充值</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view v-if="auth.user?.phone_bound" class="fn" @click="openPhoneChange"><view class="fn-ic" style="background:#E7F9EF">📱</view><text class="fn-label">手机号</text><view class="sp" /><text class="fn-note">{{ auth.user?.phone_masked || '已绑定' }}</text><text class="fn-arrow">›</text></view>
       <view v-if="isCampusAgent" class="fn" @click="openCampusAgentBoard"><view class="fn-ic" style="background:#EAF2FF">🏫</view><text class="fn-label">校区代理交流板</text><view class="sp" /><text class="fn-arrow">›</text></view>
@@ -232,6 +234,7 @@ const baseServices = [
   { id: 'my_stores', mark: '店', label: '我的店铺', note: '开店与门店工作台', tone: 'violet', action: openMyStores, icon: '/static/icons/module-mall-trade.svg' },
   { id: 'second_hand', mark: '闲', label: '校园闲置', note: '买卖二手好物', tone: 'green', action: openSecondHand, icon: '/static/icons/service-tasks.svg' },
   { id: 'material', mark: '资', label: '资料共享', note: '真题 · 笔记 · 网盘', tone: 'blue', action: openMaterial, icon: '/static/icons/service-tasks.svg' },
+  { id: 'course', mark: '课', label: '我的课程', note: '学习中 · 已完成', tone: 'green', action: openCourse, icon: '/static/icons/service-tasks.svg' },
   { id: 'second_hand_orders', mark: '订', label: '闲置订单', note: '买卖交易记录', tone: 'orange', action: () => openSecondHandOrders(), icon: '/static/icons/service-orders.svg' },
   { id: 'chat', mark: '聊', label: '消息聊天', note: '与同学沟通', tone: 'blue', action: openChat, icon: '/static/icons/service-messages.svg' },
   { id: 'after_sales', mark: '售', label: '售后服务', note: '退款与换货', tone: 'red', action: openAfterSales, icon: '/static/icons/service-aftersale.svg' },
@@ -257,6 +260,7 @@ const serviceModuleMap: Record<string, ModuleCode> = {
   after_sales: 'module_after_sale',
   referrals: 'module_referrals',
   check_in: 'module_checkin',
+  course: 'module_course',
 }
 const launchedServiceModuleMap: Record<string, ModuleCode> = {
   identity: 'module_identity_verification',
@@ -510,6 +514,7 @@ function showError(error: unknown, fallback: string) {
 function money(cents: number) { return (cents / 100).toFixed(2) }
 function goLogin() { navigateToLogin('/pages/account/index') }
 function openAssets() { uni.navigateTo({ url: '/pages/assets/index' }) }
+function openDistribution() { uni.navigateTo({ url: '/pages/distribution/index' }) }
 function openCoupons() { uni.navigateTo({ url: '/pages/coupons/index' }) }
 function openRecharge() { uni.navigateTo({ url: '/pages/wallet-recharge/index' }) }
 function openVip() { uni.showToast({ title: '校园 PLUS 会员即将上线', icon: 'none' }) }
@@ -522,9 +527,11 @@ function openAfterSales() { uni.navigateTo({ url: '/pages/after-sales/index' }) 
 function openReferrals() { uni.navigateTo({ url: '/pages/referrals/index' }) }
 function openPushCenter() { uni.navigateTo({ url: '/pages/push-center/index' }) }
 function openCheckIn() { uni.navigateTo({ url: '/pages/check-in/index' }) }
+function openLottery() { uni.navigateTo({ url: '/pages/lottery/index' }) }
 function openNotifications() { uni.navigateTo({ url: '/pages/notifications/index' }) }
 function openSecondHand() { uni.navigateTo({ url: '/pages/second-hand/index' }) }
 function openMaterial() { uni.navigateTo({ url: '/pages/material/index' }) }
+function openCourse() { uni.navigateTo({ url: '/pages-course/my' }) }
 function openMySecondHand() { uni.navigateTo({ url: '/pages/second-hand-my/index' }) }
 function openSecondHandOrders(role?: 'buyer' | 'seller') { uni.navigateTo({ url: `/pages/second-hand-orders/index${role ? `?role=${role}` : ''}` }) }
 function openChat() { uni.navigateTo({ url: '/pages/chat/index' }) }

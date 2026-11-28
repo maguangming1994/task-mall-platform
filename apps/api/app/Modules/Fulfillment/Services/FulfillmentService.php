@@ -4,6 +4,7 @@ namespace App\Modules\Fulfillment\Services;
 
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Distribution\Services\DistributionCommissionService;
 use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Growth\Services\ReferralService;
 use App\Modules\Order\Models\Order;
@@ -13,7 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class FulfillmentService
 {
-    public function __construct(private readonly ReferralService $referrals) {}
+    public function __construct(
+        private readonly ReferralService $referrals,
+        private readonly DistributionCommissionService $distributionCommissions,
+    ) {}
 
     public function create(AdminUser $admin, Order $order, array $data, string $key): Fulfillment
     {
@@ -62,11 +66,13 @@ class FulfillmentService
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($locked->status === 'completed') {
                 return $locked;
-            } if ($locked->status !== 'fulfilled') {
+            } $fromStatus = $locked->status;
+            if ($fromStatus !== 'fulfilled' && ! ($fromStatus === 'partially_refunded' && $locked->shipped_at !== null)) {
                 throw ValidationException::withMessages(['order' => '订单尚未全部履约。']);
-            } $locked->update(['status' => 'completed', 'completed_at' => now()]);
-            DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => 'fulfilled', 'to_status' => 'completed', 'event' => 'user_confirmed', 'reason' => '用户确认完成。', 'created_at' => now(), 'updated_at' => now()]);
+            } $locked->update(['status' => 'completed', 'completed_at' => $locked->completed_at ?? now()]);
+            DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => $fromStatus, 'to_status' => 'completed', 'event' => 'user_confirmed', 'reason' => '用户确认完成。', 'created_at' => now(), 'updated_at' => now()]);
             $this->referrals->recordFirstCashOrder($user, $locked->public_id, $locked->paid_wallet_amount + $locked->paid_external_amount, 'completed');
+            $this->distributionCommissions->settle($locked);
 
             return $locked->fresh();
         });

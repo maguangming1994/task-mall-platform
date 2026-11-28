@@ -97,6 +97,8 @@ class StoreManagerProductController extends Controller
             'category_id' => ['sometimes', 'nullable', 'string', 'max:26'],
             'status' => ['sometimes', 'in:draft,on_sale,off_shelf'],
             'version' => ['sometimes', 'integer', 'min:1'],
+            'distribution_l1_bps' => ['sometimes', 'integer', 'min:0', 'max:10000'],
+            'distribution_l2_bps' => ['sometimes', 'integer', 'min:0', 'max:10000'],
             'skus' => ['required', 'array', 'min:1', 'max:30'],
             'skus.*.id' => ['sometimes', 'nullable', 'string', 'size:26'],
             'skus.*.name' => ['required', 'string', 'max:160'],

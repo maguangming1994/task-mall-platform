@@ -5,6 +5,7 @@ namespace App\Modules\ExpressPickup\Services;
 use App\Models\User;
 use App\Modules\Account\Models\UserAssetAccount;
 use App\Modules\Assets\Models\WalletTransaction;
+use App\Modules\CampusAddress\Services\CampusAddressService;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrderEvent;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
@@ -24,6 +25,7 @@ class ExpressPickupOrderService
     public function __construct(
         private readonly ReceiptPrintService $receipts,
         private readonly ExpressPickupRefundService $refunds,
+        private readonly CampusAddressService $campusAddresses,
     ) {}
 
     /**
@@ -40,7 +42,8 @@ class ExpressPickupOrderService
             return $existing;
         }
 
-        $reward = (int) $data['reward_cents'];
+        $quote = $this->campusAddresses->expressQuote($user, $data);
+        $data = $quote['data'];
 
         return ExpressPickupOrder::query()->create([
             'order_no' => 'EP'.now()->format('YmdHis').strtoupper(Str::random(6)),
@@ -53,10 +56,14 @@ class ExpressPickupOrderService
             'package_count' => (int) ($data['package_count'] ?? 1),
             'deliver_building' => (string) $data['deliver_building'],
             'deliver_address' => (string) $data['deliver_address'],
+            'campus_address_node_id' => $quote['node']?->id,
+            'campus_address_path' => $quote['path'],
             'contact_name' => (string) $data['contact_name'],
             'contact_phone' => (string) $data['contact_phone'],
-            'reward_cents' => $reward,
-            'total_cents' => $reward,
+            'reward_cents' => $quote['runner_fee_cents'],
+            'delivery_fee_cents' => $quote['delivery_fee_cents'],
+            'total_cents' => $quote['total_cents'],
+            'campus_address_pricing_snapshot' => $quote['snapshot'],
             'expected_at' => $data['expected_at'] ?? null,
             'remark' => $data['remark'] ?? null,
             'idempotency_key_hash' => $hash,
@@ -364,9 +371,13 @@ class ExpressPickupOrderService
             'package_count' => $order->package_count,
             'deliver_building' => $order->deliver_building,
             'deliver_address' => $order->deliver_address,
+            'campus_address_node_id' => $order->campusAddressNode?->public_id,
+            'campus_address_path' => $order->campus_address_path,
             'contact_name' => $order->contact_name,
             'contact_phone' => $maskSensitive ? $this->maskPhone((string) $order->contact_phone) : $order->contact_phone,
             'reward_cents' => $order->reward_cents,
+            'delivery_fee_cents' => (int) ($order->delivery_fee_cents ?? 0),
+            'campus_address_pricing_snapshot' => $order->campus_address_pricing_snapshot,
             'total_cents' => $order->total_cents,
             'payment_method' => $order->payment_method,
             'paid_at' => $order->paid_at?->toIso8601String(),

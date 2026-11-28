@@ -21,10 +21,11 @@ export async function loadPosterQr(
   type: ShareQrTargetType | undefined,
   id: string | undefined,
   fallbackLink: string,
+  shareToken = '',
 ): Promise<PosterQr> {
   if (type && id) {
     try {
-      const response = await withTimeout(getShareQrCode(type, id))
+      const response = await withTimeout(getShareQrCode(type, id, shareToken))
       if (response.mode === 'mini') {
         const source = miniCodeSource(response.image_base64, response.image_url)
         const imagePath = await toTempPath(resolveApiAssetUrl(source))

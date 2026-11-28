@@ -407,6 +407,11 @@ class AdminCampusController extends Controller
     private function scopedCampuses(Request $request): Builder
     {
         $query = Campus::query();
+        $regionalIds = $request->attributes->get('regional_campus_scope_ids');
+        if (is_array($regionalIds)) {
+            return $query->whereIn('id', $regionalIds);
+        }
+
         $campusId = $request->attributes->get('campus_database_id');
         if ($request->attributes->get('campus_context_strict') === true && is_int($campusId)) {
             $query->whereKey($campusId);

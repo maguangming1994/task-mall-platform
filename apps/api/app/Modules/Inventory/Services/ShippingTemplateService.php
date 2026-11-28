@@ -5,6 +5,7 @@ namespace App\Modules\Inventory\Services;
 use App\Models\User;
 use App\Modules\Account\Models\UserAddress;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\CampusAddress\Services\CampusAddressService;
 use App\Modules\Cart\Models\Cart;
 use App\Modules\Inventory\Models\ShippingTemplate;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class ShippingTemplateService
 {
+    public function __construct(private readonly CampusAddressService $campusAddresses) {}
+
     public function create(AdminUser $admin, array $data, string $idempotencyKey): ShippingTemplate
     {
         $hash = hash('sha256', $idempotencyKey);
@@ -69,6 +72,16 @@ class ShippingTemplateService
             return ['shipping_cash_amount' => 0, 'groups' => [], 'cash_only' => true];
         }
         $selected = $cart->items->where('selected', true);
+        $hasLogistics = $selected->contains(fn ($item) => ($item->sku !== null && $item->sku->fulfillment_type === 'logistics')
+            || ($item->storeSku !== null && $item->storeSku->fulfillment_type === 'logistics'));
+        $specific = $hasLogistics ? $this->campusAddresses->deliveryQuote($user, $address) : null;
+        if ($specific !== null) {
+            return [
+                'shipping_cash_amount' => $specific['amount'],
+                'groups' => array_map(fn (array $group) => [...$group, 'shipping_cash_amount' => $group['amount']], $specific['groups']),
+                'cash_only' => true, 'address_id' => $address->public_id,
+            ];
+        }
         $groups = $selected->filter(fn ($item) => $item->sku !== null && $item->sku->fulfillment_type === 'logistics')->groupBy('sku.shipping_template_id');
         $result = [];
         $total = 0;

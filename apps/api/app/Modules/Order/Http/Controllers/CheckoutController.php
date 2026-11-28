@@ -37,6 +37,8 @@ class CheckoutController extends Controller
             'group_options.*.fulfillment_type' => ['required', 'in:logistics,no_logistics,virtual_delivery'],
             'group_options.*.address_id' => ['nullable', 'string', 'size:26'], 'group_options.*.coupon_id' => ['nullable', 'string', 'size:26'],
             'group_options.*.cash_payment_method' => ['nullable', 'in:wallet,wechat'],
+            'group_options.*.store_mode' => ['nullable', 'in:delivery,pickup'],
+            'remark' => ['nullable', 'string', 'max:255'],
             'preview_token' => [$tokenRequired ? 'required' : 'sometimes', 'string', 'size:64'],
         ]);
     }

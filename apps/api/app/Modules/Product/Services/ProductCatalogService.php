@@ -46,6 +46,7 @@ class ProductCatalogService
             $this->validateDefinition($data);
             $product = Product::query()->create([
                 'product_category_id' => $this->categoryId($data['category_id'] ?? null),
+                'product_type' => $data['product_type'],
                 'name' => $data['name'], 'subtitle' => $data['subtitle'] ?? null, 'description' => $data['description'],
                 'cover_file_public_id' => $data['cover_file_id'] ?? null, 'gallery_images' => $data['gallery_images'] ?? [], 'created_by_admin_id' => $admin->id,
                 'idempotency_key_hash' => $hash,
@@ -66,6 +67,9 @@ class ProductCatalogService
 
         return DB::transaction(function () use ($admin, $product, $data, $expectedVersion) {
             $product = Product::query()->lockForUpdate()->findOrFail($product->id);
+            if ($product->product_type !== $data['product_type'] && $product->status === 'on_sale') {
+                throw ValidationException::withMessages(['product_type' => '上架商品不能直接变更商品类型，请先下架。']);
+            }
             if ($product->lock_version !== $expectedVersion) {
                 throw ValidationException::withMessages(['version' => '商品已被其他管理员修改，请刷新后重试。']);
             }
@@ -73,6 +77,7 @@ class ProductCatalogService
             $before = $this->snapshot($product);
             $product->update([
                 'product_category_id' => $this->categoryId($data['category_id'] ?? null),
+                'product_type' => $data['product_type'],
                 'name' => $data['name'], 'subtitle' => $data['subtitle'] ?? null, 'description' => $data['description'],
                 'cover_file_public_id' => $data['cover_file_id'] ?? null, 'gallery_images' => $data['gallery_images'] ?? $product->gallery_images ?? [],
                 'current_version_no' => $product->current_version_no + 1, 'lock_version' => $product->lock_version + 1,
@@ -83,6 +88,27 @@ class ProductCatalogService
             $this->captureVersion($product, $admin, $changed);
 
             return $product->fresh(['category', 'skus.purchaseOptions']);
+        });
+    }
+
+    public function updateDistribution(Product $product, int $level1Bps, int $level2Bps, int $expectedVersion): Product
+    {
+        if ($level1Bps + $level2Bps > 10000) {
+            throw ValidationException::withMessages(['distribution_l2_bps' => ['一级与二级分佣比例合计不能超过 100%。']]);
+        }
+
+        return DB::transaction(function () use ($product, $level1Bps, $level2Bps, $expectedVersion): Product {
+            $locked = Product::query()->lockForUpdate()->findOrFail($product->id);
+            if ((int) $locked->lock_version !== $expectedVersion) {
+                throw ValidationException::withMessages(['version' => ['商品已被其他管理员修改，请刷新后重试。']]);
+            }
+            $locked->update([
+                'distribution_l1_bps' => $level1Bps,
+                'distribution_l2_bps' => $level2Bps,
+                'lock_version' => (int) $locked->lock_version + 1,
+            ]);
+
+            return $locked->fresh(['category', 'skus.purchaseOptions']);
         });
     }
 
@@ -126,6 +152,9 @@ class ProductCatalogService
             }
             $this->validateOption(['purchase_mode' => $mode, ...$data]);
             $option = $sku->purchaseOptions()->where('purchase_mode', $mode)->lockForUpdate()->firstOrFail();
+            if ($mode === 'cash' && $product->product_type === 'dealer' && $product->status === 'on_sale' && ! $data['enabled']) {
+                throw ValidationException::withMessages(['enabled' => '上架中的经销商商品不能停用纯现金零售价，请先下架商品。']);
+            }
             if ($option->lock_version !== (int) $data['version']) {
                 throw ValidationException::withMessages(['version' => '购买方案已更新，请刷新后重试。']);
             }
@@ -176,7 +205,8 @@ class ProductCatalogService
             })->filter(fn ($sku) => ! $public || count($sku['purchase_options']) > 0)->values();
 
         return [
-            'id' => $product->public_id, 'name' => $product->name, 'subtitle' => $product->subtitle,
+            'id' => $product->public_id, 'product_type' => $product->product_type, 'name' => $product->name, 'subtitle' => $product->subtitle,
+            'distribution_l1_bps' => (int) $product->distribution_l1_bps, 'distribution_l2_bps' => (int) $product->distribution_l2_bps,
             'description' => $product->description, 'description_text' => $this->richText->toPlainText($product->description),
             'description_format' => 'rich_text_html', 'description_schema_version' => 1, 'cover_file_id' => $product->cover_file_public_id,
             'gallery_images' => $this->presentGallery($product->gallery_images ?? []),
@@ -299,6 +329,11 @@ class ProductCatalogService
         }
         if ($product->skus->isEmpty() || $product->skus->contains(fn ($sku) => $sku->status === 'active' && ! $sku->purchaseOptions->contains('enabled', true))) {
             throw ValidationException::withMessages(['skus' => '每个启用 SKU 至少需要一种已启用购买方式。']);
+        }
+        if ($product->product_type === 'dealer' && $product->skus->contains(fn (ProductSku $sku) => $sku->status === 'active' && ! $sku->purchaseOptions->contains(
+            fn (SkuPurchaseOption $option) => $option->purchase_mode === 'cash' && $option->enabled,
+        ))) {
+            throw ValidationException::withMessages(['skus' => '经销商商品的每个启用 SKU 必须配置已启用的纯现金零售价。']);
         }
         foreach ($product->skus->where('status', 'active')->where('fulfillment_type', 'logistics') as $sku) {
             if (! $sku->shipping_template_id || $sku->shippingTemplate?->status !== 'active') {

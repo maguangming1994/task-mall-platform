@@ -14,7 +14,7 @@ class UserAddressController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $items = UserAddress::query()->where('user_id', $request->user()->id)->orderByDesc('is_default')->latest('updated_at')->get()->map(fn ($item) => $this->present($item));
+        $items = UserAddress::query()->with('campusAddressNode')->where('user_id', $request->user()->id)->orderByDesc('is_default')->latest('updated_at')->get()->map(fn ($item) => $this->present($item));
 
         return ApiResponse::success($items);
     }
@@ -48,8 +48,9 @@ class UserAddressController extends Controller
 
         return $request->validate([
             'recipient_name' => [$required, 'string', 'min:1', 'max:80'], 'phone' => [$required, 'string', 'min:6', 'max:32'],
-            'province' => [$required, 'string', 'min:1', 'max:80'], 'city' => [$required, 'string', 'min:1', 'max:80'],
-            'district' => [$required, 'string', 'min:1', 'max:80'], 'detail' => [$required, 'string', 'min:1', 'max:255'],
+            'province' => ['sometimes', 'nullable', 'string', 'max:80'], 'city' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'district' => ['sometimes', 'nullable', 'string', 'max:80'], 'detail' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'campus_address_node_id' => ['sometimes', 'nullable', 'string', 'size:26'],
             'postal_code' => ['sometimes', 'nullable', 'string', 'max:20'], 'is_default' => ['sometimes', 'boolean'],
         ]);
     }
@@ -60,6 +61,7 @@ class UserAddressController extends Controller
         return [
             'id' => $address->public_id, 'recipient_name' => $address->recipient_name, 'phone' => $address->phone,
             'province' => $address->province, 'city' => $address->city, 'district' => $address->district,
+            'campus_address_node_id' => $address->campusAddressNode?->public_id, 'campus_address_path' => $address->campus_address_path,
             'detail' => $address->detail, 'postal_code' => $address->postal_code, 'is_default' => $address->is_default,
         ];
     }

@@ -21,9 +21,13 @@ export interface ExpressPickupOrder {
   package_count: number
   deliver_building: string
   deliver_address: string
+  campus_address_node_id?: string | null
+  campus_address_path?: string | null
   contact_name: string
   contact_phone: string
   reward_cents: number
+  delivery_fee_cents?: number
+  campus_address_pricing_snapshot?: Record<string, unknown> | null
   total_cents: number
   payment_method: string | null
   paid_at: string | null
@@ -63,6 +67,8 @@ export interface CreateExpressPickupInput {
   package_count?: number
   deliver_building: string
   deliver_address: string
+  campus_address_node_id?: string | null
+  campus_address_path?: string | null
   contact_name: string
   contact_phone: string
   reward_cents: number

@@ -40,6 +40,7 @@
         <view class="tags">
           <text class="tag tag-green">{{ deliveryText(selectedSku?.fulfillment_type || '') }}</text>
           <text v-if="selectedOption && selectedOption.points > 0" class="tag tag-orange">支持积分</text>
+          <text v-if="distributionEnabled" class="tag tag-green">分享可赚 {{ (product.distribution_l1_bps / 100).toFixed(2) }}%</text>
         </view>
       </view>
 
@@ -77,7 +78,7 @@
       </view>
 
       <view class="action-bar">
-        <view class="ab-ic" @click="posterVisible = true"><text class="ab-ic-ico">↗</text><text>分享</text></view>
+        <view class="ab-ic" @click="openPoster"><text class="ab-ic-ico">↗</text><text>分享</text></view>
         <view class="ab-ic"><text class="ab-ic-ico">♡</text><text>收藏</text></view>
         <button class="ab-duo cart" :disabled="!canBuy" :loading="submitting && action === 'cart'" @click="submit('cart')">加入购物车</button>
         <button class="ab-duo buy" :disabled="!canBuy" :loading="submitting && action === 'buy'" @click="submit('buy')">立即兑换</button>
@@ -94,6 +95,7 @@
         :link="posterLink"
         qr-target-type="product"
         :qr-target-id="product.id"
+        :share-token="shareToken"
         :image-url="shareImage()"
         @close="posterVisible = false"
       />
@@ -107,9 +109,10 @@
 </template>
 
 <script setup lang="ts">
-import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { addCartItem } from '@/api/cart'
+import { claimPendingDistributionShare, createDistributionShareToken, distributionSharePath, rememberDistributionShare } from '@/api/distribution'
 import { resolveApiAssetUrl } from '@/api/http'
 import { getProduct, type MallProduct, type PurchaseMode, type PurchaseOption } from '@/api/products'
 import { enableWechatShare, toWechatShareLink } from '@/platform/wechatJssdk'
@@ -135,12 +138,29 @@ const selectedOptionId = ref('')
 const selectedSku = computed(() => product.value?.skus.find((sku) => sku.id === selectedSkuId.value) || product.value?.skus[0] || null)
 const selectedOption = computed(() => selectedSku.value?.purchase_options.find((option) => option.id === selectedOptionId.value && option.enabled) || selectedSku.value?.purchase_options.find((option) => option.enabled) || null)
 const canBuy = computed(() => !!selectedSku.value && selectedSku.value.stock > 0 && !!selectedOption.value && !submitting.value)
+const distributionEnabled = computed(() => modules.isEnabled('module_distribution') && Number(product.value?.distribution_l1_bps || 0) > 0)
+const shareToken = ref('')
+const shareTokenExpiresAt = ref(0)
+const sharePreparing = ref(false)
+let shareTokenTask: Promise<boolean> | null = null
 
 onLoad(async (query) => {
   productId.value = typeof query?.id === 'string' ? query.id : ''
+  if (typeof query?.share_token === 'string') rememberDistributionShare('platform', productId.value, query.share_token)
   await modules.ensureReady()
   if (!moduleEnabled.value) return
   void load()
+})
+
+onShow(() => {
+  if (!product.value) return
+  void (async () => {
+    if (auth.isAuthenticated) {
+      await claimPendingDistributionShare(auth.accessToken, 'platform', productId.value)
+      await refreshDistributionShare()
+    }
+    void enableWechatShare({ title: shareTitle(), desc: shareDesc(), link: sharePath(), imageUrl: shareImage() })
+  })()
 })
 
 async function load() {
@@ -153,6 +173,12 @@ async function load() {
     const firstSku = product.value.skus.find((sku) => sku.stock > 0) || product.value.skus[0]
     selectedSkuId.value = firstSku?.id || ''
     selectedOptionId.value = firstSku?.purchase_options.find((option) => option.enabled)?.id || ''
+    if (auth.isAuthenticated) {
+      await Promise.all([
+        claimPendingDistributionShare(auth.accessToken, 'platform', id),
+        refreshDistributionShare(),
+      ])
+    }
     void enableWechatShare({ title: shareTitle(), desc: shareDesc(), link: sharePath(), imageUrl: shareImage() })
   } catch (error) { loadError.value = error instanceof Error ? error.message : '请稍后重试。'; uni.showToast({ title: loadError.value, icon: 'none' }) }
   finally { loading.value = false }
@@ -165,7 +191,8 @@ function shareDesc() {
   return product.value?.subtitle || product.value?.description_text || '发现校园好物，积分与现金灵活购。'
 }
 function sharePath() {
-  return `/pages/product-detail/index?id=${encodeURIComponent(product.value?.id || productId.value)}`
+  const path = `/pages/product-detail/index?id=${encodeURIComponent(product.value?.id || productId.value)}`
+  return distributionSharePath(path, shareToken.value)
 }
 function shareImage() {
   const url = product.value?.gallery_images?.[0]?.url
@@ -174,8 +201,55 @@ function shareImage() {
 // 海报二维码使用绝对地址，微信内扫码可直接打开商品详情
 const posterLink = computed(() => toWechatShareLink(sharePath()))
 
-onShareAppMessage(() => ({ title: shareTitle(), path: sharePath(), imageUrl: shareImage() }))
-onShareTimeline(() => ({ title: shareTitle(), query: `id=${encodeURIComponent(product.value?.id || productId.value)}`, imageUrl: shareImage() }))
+function refreshDistributionShare(force = false): Promise<boolean> {
+  if (!distributionEnabled.value || !auth.isAuthenticated || !product.value) {
+    shareToken.value = ''
+    shareTokenExpiresAt.value = 0
+    return Promise.resolve(false)
+  }
+  if (!force && shareToken.value && shareTokenExpiresAt.value > Date.now() + 60000) return Promise.resolve(true)
+  if (shareTokenTask) return shareTokenTask
+  sharePreparing.value = true
+  shareTokenTask = createDistributionShareToken(auth.accessToken, 'platform', product.value.id)
+    .then((issued) => {
+      shareToken.value = issued.share_token
+      const expiresAt = Date.parse(issued.expires_at)
+      shareTokenExpiresAt.value = Number.isFinite(expiresAt) ? expiresAt : Date.now() + 7 * 86400000
+      return true
+    })
+    .catch(() => false)
+    .finally(() => {
+      sharePreparing.value = false
+      shareTokenTask = null
+    })
+  return shareTokenTask
+}
+
+async function openPoster() {
+  if (!distributionEnabled.value) {
+    posterVisible.value = true
+    return
+  }
+  if (!auth.isAuthenticated) {
+    navigateToLogin(`/pages/product-detail/index?id=${encodeURIComponent(productId.value)}`)
+    return
+  }
+  if (!await refreshDistributionShare()) {
+    uni.showToast({ title: '分享参数生成失败，请稍后重试。', icon: 'none' })
+    return
+  }
+  posterVisible.value = true
+  void enableWechatShare({ title: shareTitle(), desc: shareDesc(), link: sharePath(), imageUrl: shareImage() })
+}
+
+onShareAppMessage(() => {
+  void refreshDistributionShare()
+  return { title: shareTitle(), path: sharePath(), imageUrl: shareImage() }
+})
+onShareTimeline(() => {
+  void refreshDistributionShare()
+  return { title: shareTitle(), query: sharePath().split('?')[1] || '', imageUrl: shareImage() }
+})
 
 function selectSku(id: string) {
   const sku = product.value?.skus.find((item) => item.id === id)

@@ -32,6 +32,9 @@ class StoreCatalogService
                 'contact_phone' => $product->store->contact_phone,
                 'address' => $product->store->address,
                 'business_hours' => $product->store->business_hours,
+                'rating_avg' => (float) $product->store->rating_avg,
+                'rating_count' => (int) $product->store->rating_count,
+                'business_status' => $product->store->business_status,
             ],
             'category' => $product->category === null ? null : ['id' => $product->category->public_id, 'name' => $product->category->name],
             'name' => $product->name,
@@ -40,8 +43,11 @@ class StoreCatalogService
             'cover_url' => $product->cover_url,
             'gallery_images' => $product->gallery_images ?? [],
             'status' => $product->status,
+            'sold_count' => (int) $product->sold_count,
             'admin_off_shelf_reason' => $product->admin_off_shelf_reason,
             'version' => (int) $product->lock_version,
+            'distribution_l1_bps' => (int) $product->distribution_l1_bps,
+            'distribution_l2_bps' => (int) $product->distribution_l2_bps,
             'published_at' => $product->published_at?->toIso8601String(),
             'off_shelf_at' => $product->off_shelf_at?->toIso8601String(),
             'created_at' => $product->created_at?->toIso8601String(),
@@ -92,6 +98,8 @@ class StoreCatalogService
                 'description' => $data['description'] ?? null,
                 'cover_url' => $data['cover_url'] ?? null,
                 'gallery_images' => array_values($data['gallery_images'] ?? []),
+                'distribution_l1_bps' => (int) ($data['distribution_l1_bps'] ?? 0),
+                'distribution_l2_bps' => (int) ($data['distribution_l2_bps'] ?? 0),
                 'status' => StoreProduct::STATUS_DRAFT,
                 'created_by_user_id' => $user->id,
             ]);
@@ -107,6 +115,8 @@ class StoreCatalogService
 
     public function update(StoreProduct $product, User $user, array $data, int $expectedVersion, ?int $campusId = null): StoreProduct
     {
+        $data['distribution_l1_bps'] ??= (int) $product->distribution_l1_bps;
+        $data['distribution_l2_bps'] ??= (int) $product->distribution_l2_bps;
         $this->validateDefinition($data);
         $campusId ??= $product->store?->campus_id === null ? null : (int) $product->store->campus_id;
 
@@ -123,6 +133,8 @@ class StoreCatalogService
                 'description' => $data['description'] ?? null,
                 'cover_url' => $data['cover_url'] ?? null,
                 'gallery_images' => array_values($data['gallery_images'] ?? []),
+                'distribution_l1_bps' => (int) ($data['distribution_l1_bps'] ?? $locked->distribution_l1_bps),
+                'distribution_l2_bps' => (int) ($data['distribution_l2_bps'] ?? $locked->distribution_l2_bps),
                 'lock_version' => $locked->lock_version + 1,
             ]);
             $this->syncSkus($locked, $data['skus'], $campusId);
@@ -293,6 +305,9 @@ class StoreCatalogService
         }
         if (count($data['gallery_images'] ?? []) > 9) {
             throw ValidationException::withMessages(['gallery_images' => ['商品图最多 9 张。']]);
+        }
+        if ((int) ($data['distribution_l1_bps'] ?? 0) + (int) ($data['distribution_l2_bps'] ?? 0) > 10000) {
+            throw ValidationException::withMessages(['distribution_l2_bps' => ['一级与二级分佣比例合计不能超过 100%。']]);
         }
         $skus = array_values($data['skus'] ?? []);
         if (count($skus) > 30) {

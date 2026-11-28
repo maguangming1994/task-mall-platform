@@ -68,7 +68,7 @@
         </view>
         <view v-else class="frow location-row" @click="chooseAddress">
           <text class="label">收货地址</text>
-          <text v-if="selectedAddress" class="value">{{ selectedAddress.recipient_name }} {{ selectedAddress.phone }} {{ selectedAddress.detail }}</text>
+          <text v-if="selectedAddress" class="value">{{ selectedAddress.recipient_name }} {{ selectedAddress.phone }} {{ selectedAddress.campus_address_path || selectedAddress.detail }} {{ selectedAddress.campus_address_path ? selectedAddress.detail : '' }}</text>
           <text v-else class="value placeholder">选择收货地址</text>
           <text class="arrow">›</text>
         </view>
@@ -210,7 +210,7 @@ function chooseAddress() {
     return
   }
   uni.showActionSheet({
-    itemList: addresses.value.map((a) => `${a.recipient_name} ${a.phone} ${a.detail}`),
+    itemList: addresses.value.map((a) => `${a.recipient_name} ${a.phone} ${a.campus_address_path || a.detail}`),
     success: (r) => {
       const picked = addresses.value[r.tapIndex]
       if (picked) selectedAddressId.value = picked.id
@@ -228,18 +228,7 @@ async function submit() {
         item_id: item.value.id,
         trade_type: tradeType.value,
         ...(message.value.trim() ? { buyer_message: message.value.trim() } : {}),
-        ...(tradeType.value === 'mail' && selectedAddress.value
-          ? {
-              address: {
-                recipient_name: selectedAddress.value.recipient_name,
-                phone: selectedAddress.value.phone,
-                province: selectedAddress.value.province,
-                city: selectedAddress.value.city,
-                district: selectedAddress.value.district,
-                detail: selectedAddress.value.detail,
-              },
-            }
-          : {}),
+        ...(tradeType.value === 'mail' && selectedAddress.value ? { address_id: selectedAddress.value.id } : {}),
       },
       `sh-buy-${Date.now()}`,
     )

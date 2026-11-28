@@ -333,6 +333,7 @@ function createDefaultHome(): HomeContent {
         { id: 'cat-teamup', label: '组队拼单', note: '搭子拼团', mark: '队', tone: 'cyan', icon_url: '/static/icons/cat-teamup.svg', link_type: 'tasks:teamup' },
         { id: 'pt-center', label: '地推中心', note: '校园推广', mark: '推', tone: 'green', icon_url: '', link_type: 'push' },
         { id: 'cat-material-share', label: '资料共享', note: '投喂求资料', mark: '资', tone: 'violet', icon_url: '', link_type: 'material' },
+        { id: 'cat-course', label: '在线课程', note: '录播 · 专栏', mark: '课', tone: 'green', icon_url: '', link_type: 'course' },
       ],
       priority_entries: [
         { id: 'assets', mark: '资', icon_url: '/static/icons/module-wallet.svg' },
@@ -388,7 +389,7 @@ const categoryIconMap: Record<string, string> = {
 function linkAvailable(linkType: HomeLinkType) {
   const code = HOME_LINK_MODULE[linkType]
   if (!code) return true
-  return linkType === 'material' ? modules.isLaunched(code) : modules.isEnabled(code)
+  return (linkType === 'material' || linkType === 'lottery') ? modules.isLaunched(code) : modules.isEnabled(code)
 }
 const quickEntries = computed(() => {
   // 后端首页配置可能仍是旧版本（不含快递代取），模块开启时兜底注入一个入口。
@@ -402,6 +403,30 @@ const quickEntries = computed(() => {
       tone: 'cyan',
       icon_url: '',
       link_type: 'express_pickup',
+    })
+  }
+  // 课程为新增模块：后端首页配置可能尚未包含，开启时兜底注入入口。
+  if (modules.isEnabled('module_course') && !entries.some((item) => item.link_type === 'course')) {
+    entries.splice(Math.min(3, entries.length), 0, {
+      id: 'cat-course',
+      label: '在线课程',
+      note: '录播 · 专栏',
+      mark: '课',
+      tone: 'green',
+      icon_url: '',
+      link_type: 'course',
+    })
+  }
+  // 幸运大转盘：新增模块 fail-close，开关开启时兜底注入入口。
+  if (modules.isLaunched('module_lottery') && !entries.some((item) => item.id === 'cat-lottery')) {
+    entries.splice(Math.min(1, entries.length), 0, {
+      id: 'cat-lottery',
+      label: '幸运大转盘',
+      note: '积分抽好礼',
+      mark: '转',
+      tone: 'orange',
+      icon_url: '/static/icons/module-lottery.svg',
+      link_type: 'lottery',
     })
   }
 
@@ -832,7 +857,9 @@ function navigateHomeLink(link: HomeLinkType) {
 function handleKingLink(link: string, id: string) {
   if (link === 'secondhand' || id === 'cat-secondhand') return openSecondHand()
   if (link === 'material' || id === 'cat-material') return openMaterial()
+  if (link === 'course' || id === 'cat-course') return uni.navigateTo({ url: '/pages-course/index' })
   if (link === 'express_pickup' || id === 'cat-express') return openExpressPickup()
+  if (link === 'lottery' || id === 'cat-lottery') return uni.navigateTo({ url: '/pages/lottery/index' })
   if (link === 'push' || id === 'pt-center') return openPushCenter()
   if (link.startsWith('tasks:')) {
     const categoryValue = link.slice('tasks:'.length)

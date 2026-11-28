@@ -3,6 +3,7 @@
 namespace App\Modules\Account\Models;
 
 use App\Models\User;
+use App\Modules\CampusAddress\Models\CampusAddressNode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -12,7 +13,7 @@ class UserAddress extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['public_id', 'user_id', 'recipient_name', 'phone', 'province', 'city', 'district', 'detail', 'postal_code', 'is_default', 'idempotency_key_hash'];
+    protected $fillable = ['public_id', 'user_id', 'recipient_name', 'phone', 'province', 'city', 'district', 'campus_address_node_id', 'campus_address_path', 'detail', 'postal_code', 'is_default', 'idempotency_key_hash'];
 
     protected $hidden = ['idempotency_key_hash'];
 
@@ -34,5 +35,10 @@ class UserAddress extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function campusAddressNode(): BelongsTo
+    {
+        return $this->belongsTo(CampusAddressNode::class, 'campus_address_node_id');
     }
 }

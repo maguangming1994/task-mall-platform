@@ -27,6 +27,7 @@ class SystemSettingDefinitionSeeder extends Seeder
             ['orders.unpaid_close_minutes', 'orders', '待支付订单关闭时间', 'integer', '分钟', 15, ['min' => 5, 'max' => 1440], 'normal'],
             ['orders.inventory_hold_minutes', 'orders', '库存预占时间', 'integer', '分钟', 15, ['min' => 5, 'max' => 1440], 'normal'],
             ['orders.low_stock_threshold', 'orders', '默认低库存阈值', 'integer', '件', 10, ['min' => 0, 'max' => 100000], 'normal'],
+            ['region_dealer.purchase_discounts', 'mall', '省市区经销商进货折扣', 'object', '万分比', ['province_bps' => 9000, 'city_bps' => 9300, 'district_bps' => 9500], ['required_keys' => ['province_bps', 'city_bps', 'district_bps'], 'properties' => ['province_bps' => ['type' => 'integer', 'min' => 1, 'max' => 10000], 'city_bps' => ['type' => 'integer', 'min' => 1, 'max' => 10000], 'district_bps' => ['type' => 'integer', 'min' => 1, 'max' => 10000]]], 'normal'],
             ['payment.wallet_enabled', 'payment', '余额支付开关', 'boolean', null, true, null, 'high'],
             ['mall.wallet_payment_enabled', 'mall', '商城余额支付开关', 'boolean', null, true, null, 'high'],
             ['payment.wallet_cash_combination', 'payment', '余额与现金组合支付', 'boolean', null, false, ['const' => false], 'high'],
