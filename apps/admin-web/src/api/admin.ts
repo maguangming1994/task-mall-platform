@@ -3723,6 +3723,59 @@ export interface AdminStoreProductListResponse {
   pagination: AdminStorePagination
 }
 
+export type AdminCloudProductStatus = 'draft' | 'published' | 'archived'
+
+export interface AdminCloudProductSku {
+  id: string
+  name: string
+  specs: Record<string, string>
+  image_url: string | null
+  fulfillment_type: 'logistics' | 'no_logistics'
+  weight_grams: number | null
+  suggested_cash_amount: number
+  status: 'active' | 'inactive'
+}
+
+export interface AdminCloudProduct {
+  id: string
+  name: string
+  subtitle: string | null
+  description: string | null
+  category: string | null
+  cover_url: string | null
+  gallery_images: string[]
+  status: AdminCloudProductStatus
+  sort_weight: number
+  version: number
+  published_at: string | null
+  archived_at: string | null
+  created_at: string | null
+  updated_at: string | null
+  skus: AdminCloudProductSku[]
+}
+
+export interface AdminCloudProductInput {
+  name: string
+  subtitle?: string | null
+  description?: string | null
+  category?: string | null
+  cover_url?: string | null
+  gallery_images?: string[]
+  sort_weight?: number
+  status?: AdminCloudProductStatus
+  version?: number
+  skus: Array<{
+    id?: string
+    name: string
+    specs?: Record<string, string>
+    image_url?: string | null
+    fulfillment_type: 'logistics' | 'no_logistics'
+    weight_grams?: number | null
+    suggested_cash_amount: number
+    status?: 'active' | 'inactive'
+  }>
+}
+
 export type AdminStoreSettlementStatus = 'pending' | 'confirmed' | 'paid' | 'void'
 
 export const ADMIN_STORE_SETTLEMENT_STATUS_OPTIONS: Array<{ value: AdminStoreSettlementStatus; label: string; color: string }> = [
@@ -3813,6 +3866,22 @@ export function listAdminStoreProducts(filters: Record<string, unknown> = {}): P
 }
 export function updateAdminStoreProductStatus(id: string, input: { action: 'off_shelf' | 'clear_block'; reason?: string }): Promise<{ id: string; status: AdminStoreProductStatus; admin_off_shelf_reason: string | null }> {
   return adminRequest(`/admin/store-products/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function listAdminCloudProducts(filters: { status?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminCloudProduct[]; pagination: AdminStorePagination }> {
+  return adminRequest(`/admin/cloud-products${storeQuery(filters)}`)
+}
+export function getAdminCloudProduct(id: string): Promise<AdminCloudProduct> {
+  return adminRequest(`/admin/cloud-products/${encodeURIComponent(id)}`)
+}
+export function createAdminCloudProduct(input: AdminCloudProductInput): Promise<AdminCloudProduct> {
+  return adminRequest('/admin/cloud-products', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateAdminCloudProduct(id: string, input: AdminCloudProductInput): Promise<AdminCloudProduct> {
+  return adminRequest(`/admin/cloud-products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function updateAdminCloudProductStatus(id: string, action: 'publish' | 'archive' | 'draft'): Promise<AdminCloudProduct> {
+  return adminRequest(`/admin/cloud-products/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify({ action }) })
 }
 
 export function listAdminStoreSettlements(filters: { status?: string; store_id?: string; campus_id?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreSettlement[]; pagination: AdminStorePagination }> {

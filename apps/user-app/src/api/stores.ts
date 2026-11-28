@@ -326,6 +326,48 @@ export function deleteStoreCategory(managerToken: string, categoryId: string) {
   return apiRequest<null>({ path: `/store-manager/categories/${categoryId}`, method: 'DELETE', accessToken: managerToken })
 }
 
+export interface CloudProductSku {
+  id: string
+  name: string
+  specs: Record<string, string>
+  image_url: string | null
+  fulfillment_type: 'logistics' | 'no_logistics'
+  weight_grams: number | null
+  suggested_cash_amount: number
+  status: 'active' | 'inactive'
+}
+
+export interface CloudProductItem {
+  id: string
+  name: string
+  subtitle: string | null
+  description: string | null
+  category: string | null
+  cover_url: string | null
+  gallery_images: string[]
+  status: 'draft' | 'published' | 'archived'
+  sort_weight: number
+  version: number
+  skus: CloudProductSku[]
+  imported_product_id?: string | null
+  imported_at?: string | null
+}
+
+export function listManagerCloudProducts(managerToken: string, params: { keyword?: string; category?: string; page?: number; page_size?: number } = {}) {
+  return apiRequest<{ items: CloudProductItem[]; pagination: Pagination }>({
+    path: `/store-manager/cloud-products?${buildQueryString(params)}`, accessToken: managerToken,
+  })
+}
+
+export function importManagerCloudProduct(managerToken: string, cloudProductId: string, campusId?: string) {
+  return apiRequest<StoreProductDetail>({
+    path: `/store-manager/cloud-products/${cloudProductId}/import`,
+    method: 'POST',
+    data: campusId ? { campus_id: campusId } : {},
+    accessToken: managerToken,
+  })
+}
+
 export function listManagerProducts(managerToken: string, params: { status?: string; keyword?: string; campus_id?: string; page?: number; page_size?: number } = {}) {
   return apiRequest<{ items: StoreProductDetail[]; pagination: Pagination }>({
     path: `/store-manager/products?${buildQueryString(params)}`, accessToken: managerToken,

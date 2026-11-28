@@ -17,7 +17,7 @@ class StoreProduct extends Model
     public const STATUS_OFF_SHELF = 'off_shelf';
 
     protected $fillable = [
-        'public_id', 'store_id', 'store_category_id', 'campus_id', 'name', 'subtitle',
+        'public_id', 'store_id', 'store_category_id', 'campus_id', 'cloud_product_public_id', 'name', 'subtitle',
         'description', 'cover_url', 'gallery_images', 'status', 'admin_off_shelf_reason',
         'published_at', 'off_shelf_at', 'lock_version', 'created_by_user_id',
     ];

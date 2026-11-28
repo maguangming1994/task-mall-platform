@@ -88,6 +88,7 @@ const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 
 const entries = computed(() => [
   { mark: '品', label: '商品管理', note: '上下架与编辑', action: () => uni.navigateTo({ url: '/pages-store/products' }) },
+  { mark: '云', label: '云商品库', note: '选品一键导入', action: () => uni.navigateTo({ url: '/pages-store/cloud-products' }) },
   { mark: '库', label: '库存管理', note: '补货与预警', action: () => uni.navigateTo({ url: '/pages-store/inventory' }) },
   { mark: '单', label: '门店订单', note: '查看成交明细', action: () => uni.navigateTo({ url: '/pages-store/orders' }) },
   { mark: '账', label: '结算账单', note: '周期结算记录', action: () => uni.navigateTo({ url: '/pages-store/settlements' }) },

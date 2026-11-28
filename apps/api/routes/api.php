@@ -90,6 +90,7 @@ use App\Modules\Poster\Http\Controllers\PosterTemplateController;
 use App\Modules\Privacy\Http\Controllers\AccountCancellationController;
 use App\Modules\Privacy\Http\Controllers\AdminPrivacyRequestController;
 use App\Modules\Privacy\Http\Controllers\PrivacyRequestController;
+use App\Modules\Product\Http\Controllers\AdminCloudProductController;
 use App\Modules\Product\Http\Controllers\AdminProductController;
 use App\Modules\Product\Http\Controllers\ProductController;
 use App\Modules\Push\Http\Controllers\AdminPushController;
@@ -120,6 +121,7 @@ use App\Modules\Store\Http\Controllers\AdminStoreSettlementController;
 use App\Modules\Store\Http\Controllers\StoreApplicationController;
 use App\Modules\Store\Http\Controllers\StoreBrowseController;
 use App\Modules\Store\Http\Controllers\StoreManagerCategoryController;
+use App\Modules\Store\Http\Controllers\StoreManagerCloudProductController;
 use App\Modules\Store\Http\Controllers\StoreManagerInventoryController;
 use App\Modules\Store\Http\Controllers\StoreManagerMediaController;
 use App\Modules\Store\Http\Controllers\StoreManagerMemberController;
@@ -265,6 +267,8 @@ Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
     Route::post('/categories', [StoreManagerCategoryController::class, 'store']);
     Route::put('/categories/{storeCategory}', [StoreManagerCategoryController::class, 'update']);
     Route::delete('/categories/{storeCategory}', [StoreManagerCategoryController::class, 'destroy']);
+    Route::get('/cloud-products', [StoreManagerCloudProductController::class, 'index']);
+    Route::post('/cloud-products/{cloudProduct}/import', [StoreManagerCloudProductController::class, 'import'])->middleware('throttle:20,1');
     Route::get('/products', [StoreManagerProductController::class, 'index']);
     Route::post('/products', [StoreManagerProductController::class, 'store'])->middleware('throttle:60,1');
     Route::get('/products/{storeProduct}', [StoreManagerProductController::class, 'show']);
@@ -964,6 +968,12 @@ Route::prefix('admin')->group(function () {
         Route::post('/task-risk-cases/{taskRiskCase}/review', [AdminTaskRiskController::class, 'review'])->middleware('admin.permission:task.review');
         Route::get('/coupon-templates', [AdminCouponTemplateController::class, 'index'])->middleware('admin.permission:product.manage');
         Route::get('/coupon-templates/{couponTemplate}', [AdminCouponTemplateController::class, 'show'])->middleware('admin.permission:product.manage');
+        // 云商品库：平台统一维护的商品资料模板，门店可导入为门店商品快照
+        Route::get('/cloud-products', [AdminCloudProductController::class, 'index'])->middleware('admin.permission:product.manage|store.manage');
+        Route::get('/cloud-products/{cloudProduct}', [AdminCloudProductController::class, 'show'])->middleware('admin.permission:product.manage|store.manage');
+        Route::post('/cloud-products', [AdminCloudProductController::class, 'store'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
+        Route::put('/cloud-products/{cloudProduct}', [AdminCloudProductController::class, 'update'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
+        Route::post('/cloud-products/{cloudProduct}/status', [AdminCloudProductController::class, 'status'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
         // 多门店：门店审核、门店商品监督与门店结算
         Route::get('/stores', [AdminStoreController::class, 'index'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
         Route::get('/stores/{store}', [AdminStoreController::class, 'show'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');

@@ -111,6 +111,7 @@ const DecorationPage = lazyOf(() => import('../features/decoration/DecorationPag
 const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage')
 const ExpressPickupPage = lazyOf(() => import('../features/express-pickup/ExpressPickupPage'), 'ExpressPickupPage')
 const StoresPage = lazyOf(() => import('../features/stores/StoresPage'), 'StoresPage')
+const CloudProductsPage = lazyOf(() => import('../features/cloud-products/CloudProductsPage'), 'CloudProductsPage')
 const PostManagePage = lazyOf(() => import('../features/content-audit/PostManagePage'), 'PostManagePage')
 const CommentManagePage = lazyOf(() => import('../features/content-audit/CommentManagePage'), 'CommentManagePage')
 const AuditConfigPage = lazyOf(() => import('../features/content-audit/AuditConfigPage'), 'AuditConfigPage')
@@ -175,6 +176,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'stores', label: '门店管理', icon: <ShopOutlined />, accent: '#06b6d4', pages: [
     { path: '/stores', title: '门店管理', navCode: 'stores', description: '维护合作门店资料与营业状态。', icon: <ShopOutlined />, element: StoresPage },
+    { path: '/stores/cloud-products', title: '云商品库', navCode: 'cloud_products', description: '维护可被门店一键导入的商品资料模板。', icon: <DatabaseOutlined />, element: CloudProductsPage },
   ] },
   { key: 'robot', label: 'XP 机器人', icon: <RobotOutlined />, accent: '#7c3aed', pages: [
     { path: '/robot', title: 'XP 机器人', navCode: 'robot', description: '配置机器人转发与校区开放范围。', icon: <RobotOutlined />, element: RobotPage },

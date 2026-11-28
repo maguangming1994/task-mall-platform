@@ -727,6 +727,12 @@
           }
         },
         {
+          "path": "cloud-products",
+          "style": {
+            "navigationBarTitleText": "云商品库"
+          }
+        },
+        {
           "path": "product-edit",
           "style": {
             "navigationBarTitleText": "编辑商品"
