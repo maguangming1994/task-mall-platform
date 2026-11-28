@@ -97,7 +97,7 @@ import { computed, reactive, ref } from 'vue'
 import { loadIdentityVerification, submitIdentityVerification, type IdentityVerificationStatus } from '@/api/identity'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { formatDateTime } from '../admin/format'
+import { formatDateTime } from '@/utils/dateTime'
 
 const auth = useAuthStore()
 const state = ref<IdentityVerificationStatus | null>(null)

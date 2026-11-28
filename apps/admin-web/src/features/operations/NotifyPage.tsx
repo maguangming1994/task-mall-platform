@@ -89,7 +89,7 @@ export function NotifyPage() {
       .filter((item) => (item.completed_at ?? item.created_at) && new Date((item.completed_at ?? item.created_at) as string).toDateString() === today)
       .reduce((sum, item) => sum + item.sent_count, 0)
     const totalSent = campaigns.reduce((sum, item) => sum + item.sent_count, 0)
-    const enabledTemplates = templates.filter((item) => item.status === 'enabled').length
+    const enabledTemplates = templates.filter((item) => item.status === 'published').length
     return { sentToday, totalSent, templateCount: templates.length, enabledTemplates }
   }, [campaigns, templates])
 
@@ -269,7 +269,7 @@ export function NotifyPage() {
           { title: '通知场景', dataIndex: 'scene_code' },
           { title: '渠道', width: 130, dataIndex: 'channel', render: channelLabel },
           { title: '当前版本', width: 110, render: (_: unknown, item: ManagedNotificationTemplate) => (item.current_version_no ? `v${item.current_version_no}` : '未发布') },
-          { title: '状态', width: 110, dataIndex: 'status', render: (value: string) => (value === 'enabled' ? <Pill tone="green">启用</Pill> : <Pill tone="gray">停用</Pill>) },
+          { title: '状态', width: 110, dataIndex: 'status', render: (value: string) => (value === 'published' ? <Pill tone="green">启用</Pill> : <Pill tone="gray">停用</Pill>) },
           { title: '更新时间', width: 170, dataIndex: 'updated_at', render: fmtTime },
         ]}
       />

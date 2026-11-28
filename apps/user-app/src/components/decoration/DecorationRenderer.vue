@@ -957,9 +957,9 @@ async function loadCouponCenter() {
   }
 }
 
-watch(() => productCategories.value.join('\u0001'), () => { productCategories.value.forEach((category) => { void loadProductsFor(category) }) }, { immediate: true })
-watch(() => postCategories.value.join('\u0001'), () => { postCategories.value.forEach((category) => { void loadPostsFor(category) }) }, { immediate: true })
-watch(() => taskCategories.value.join('\u0001'), () => { taskCategories.value.forEach((category) => { void loadTasksFor(category) }) }, { immediate: true })
+watch(() => productCategories.value.join('\n'), () => { productCategories.value.forEach((category) => { void loadProductsFor(category) }) }, { immediate: true })
+watch(() => postCategories.value.join('\n'), () => { postCategories.value.forEach((category) => { void loadPostsFor(category) }) }, { immediate: true })
+watch(() => taskCategories.value.join('\n'), () => { taskCategories.value.forEach((category) => { void loadTasksFor(category) }) }, { immediate: true })
 watch(needsCouponCenter, (value) => { if (value) void loadCouponCenter() }, { immediate: true })
 watch(() => auth.accessToken, (token) => { if (token && needsCouponCenter.value) void loadCouponCenter() })
 watch(() => [needsPointCard.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadPointAccount() }, { immediate: true })

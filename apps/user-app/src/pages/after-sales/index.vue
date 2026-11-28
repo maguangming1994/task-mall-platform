@@ -116,7 +116,7 @@ import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
-import { formatRelativeTime } from '../admin/format'
+import { formatRelativeTime } from '@/utils/dateTime'
 
 type TabKey = 'all' | 'processing' | 'finished'
 
