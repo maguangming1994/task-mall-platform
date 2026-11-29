@@ -64,6 +64,111 @@ export function listDistributionCommissions(token: string, params: { level?: 1 |
   return apiRequest<DistributionCommissionList>({ path: `/me/distribution/commissions?${query}`, accessToken: token })
 }
 
+export type DistributionDistributorStatus = 'active' | 'disabled' | 'expired'
+export type DistributionApplicationStatus = 'pending' | 'approved' | 'rejected'
+
+export interface DistributionDistributorSummary {
+  id: string
+  level_code: string
+  status: DistributionDistributorStatus
+  invite_code: string
+  parent_user_id: string | null
+  approved_at: string | null
+  expires_at: string | null
+  total_commission_amount: number
+  total_order_count: number
+  user?: { id: string | null; nickname: string | null }
+}
+
+export interface DistributionApplicationSummary {
+  id: string
+  status: DistributionApplicationStatus
+  real_name: string
+  contact_phone: string
+  invite_code: string | null
+  message: string | null
+  review_remark: string | null
+  reviewed_at: string | null
+  created_at: string | null
+}
+
+export interface DistributionLevel {
+  code: string
+  name: string
+  coefficient: number
+  min_commission_amount: number
+  min_order_count: number
+  sort_order: number
+  status: string
+}
+
+export interface DistributionLevelProgress {
+  level_code: string
+  total_commission_amount: number
+  total_order_count: number
+  next_level: DistributionLevel | null
+  levels: DistributionLevel[]
+}
+
+export interface DistributionProfile {
+  enabled: boolean
+  require_review: boolean
+  levels_enabled: boolean
+  invite_bind_required: boolean
+  share_requires_distributor: boolean
+  distributor: DistributionDistributorSummary | null
+  pending_application: DistributionApplicationSummary | null
+  level: DistributionLevelProgress
+}
+
+export interface DistributionTeam {
+  distributor: DistributionDistributorSummary | null
+  parent: { id: string | null; nickname: string | null } | null
+  member_count: number
+  members: DistributionDistributorSummary[]
+}
+
+export interface DistributionInvite {
+  invite_code: string | null
+  apply_path: string | null
+}
+
+export interface DistributionApplicationInput {
+  real_name: string
+  contact_phone: string
+  message?: string
+  invite_code?: string
+}
+
+export function getDistributionProfile(token: string) {
+  return apiRequest<DistributionProfile>({ path: '/me/distribution/profile', accessToken: token })
+}
+
+export function listDistributionApplications(token: string) {
+  return apiRequest<{ items: DistributionApplicationSummary[] }>({ path: '/me/distribution/applications', accessToken: token })
+}
+
+export function submitDistributionApplication(token: string, input: DistributionApplicationInput) {
+  return apiRequest<{ application: { id: string; status: DistributionApplicationStatus; created_at: string | null } }>({
+    path: '/me/distribution/applications',
+    method: 'POST',
+    accessToken: token,
+    data: { ...input },
+  })
+}
+
+export function getDistributionTeam(token: string) {
+  return apiRequest<DistributionTeam>({ path: '/me/distribution/team', accessToken: token })
+}
+
+export function getDistributionLevels(token: string) {
+  return apiRequest<DistributionLevelProgress>({ path: '/me/distribution/levels', accessToken: token })
+}
+
+export function getDistributionInvite(token: string) {
+  return apiRequest<DistributionInvite>({ path: '/me/distribution/invite', accessToken: token })
+}
+
 export function distributionSharePath(path: string, shareToken: string) {
   if (!shareToken) return path
   return `${path}${path.includes('?') ? '&' : '?'}share_token=${encodeURIComponent(shareToken)}`

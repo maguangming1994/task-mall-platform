@@ -60,6 +60,8 @@ use App\Modules\Course\Http\Controllers\CourseEnrollmentController;
 use App\Modules\Course\Http\Controllers\CourseLearningController;
 use App\Modules\Course\Http\Controllers\CourseTutorController;
 use App\Modules\Distribution\Http\Controllers\AdminDistributionController;
+use App\Modules\Distribution\Http\Controllers\AdminDistributionLevelController;
+use App\Modules\Distribution\Http\Controllers\AdminDistributionSettingController;
 use App\Modules\Distribution\Http\Controllers\DistributionController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminCampusPrinterController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminExpressPickupOrderController;
@@ -371,6 +373,12 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/attributions/claim', [DistributionController::class, 'claim'])->middleware(['legal.consent:account', 'throttle:60,1']);
         Route::get('/overview', [DistributionController::class, 'overview']);
         Route::get('/commissions', [DistributionController::class, 'commissions']);
+        Route::get('/profile', [DistributionController::class, 'profile']);
+        Route::get('/applications', [DistributionController::class, 'applications']);
+        Route::post('/applications', [DistributionController::class, 'storeApplication'])->middleware(['campus.bound', 'throttle:10,1']);
+        Route::get('/team', [DistributionController::class, 'team']);
+        Route::get('/levels', [DistributionController::class, 'levels']);
+        Route::get('/invite', [DistributionController::class, 'invite']);
     });
     Route::middleware('module.gate:module_checkin')->group(function () {
         Route::get('/growth/check-in', [DailyCheckInController::class, 'show'])->middleware('legal.consent:account');
@@ -1168,6 +1176,28 @@ Route::prefix('admin')->group(function () {
         Route::delete('/product-categories/{category}', [AdminProductController::class, 'destroyCategory'])->middleware('admin.permission:product.manage');
         Route::get('/distribution/commissions', [AdminDistributionController::class, 'index'])->middleware('admin.permission:distribution.view');
         Route::get('/distribution/commissions/{commission}', [AdminDistributionController::class, 'show'])->middleware('admin.permission:distribution.view');
+        Route::get('/distribution/settings', [AdminDistributionSettingController::class, 'show'])
+            ->middleware('admin.permission:distribution.settings_manage');
+        Route::put('/distribution/settings', [AdminDistributionSettingController::class, 'update'])
+            ->middleware(['admin.permission:distribution.settings_manage', 'admin.recent_verification', 'admin.platform', 'throttle:10,1']);
+        Route::get('/distribution/distributors', [AdminDistributionController::class, 'distributors'])
+            ->middleware('admin.permission:distribution.member_view');
+        Route::get('/distribution/distributors/{distributor}', [AdminDistributionController::class, 'distributor'])
+            ->middleware('admin.permission:distribution.member_view');
+        Route::get('/distribution/distributors/{distributor}/downline', [AdminDistributionController::class, 'downline'])
+            ->middleware('admin.permission:distribution.member_view');
+        Route::patch('/distribution/distributors/{distributor}', [AdminDistributionController::class, 'updateDistributor'])
+            ->middleware(['admin.permission:distribution.member_manage', 'admin.recent_verification', 'admin.platform']);
+        Route::get('/distribution/applications', [AdminDistributionController::class, 'applications'])
+            ->middleware('admin.permission:distribution.review');
+        Route::post('/distribution/applications/{application}/review', [AdminDistributionController::class, 'reviewApplication'])
+            ->middleware(['admin.permission:distribution.review', 'admin.recent_verification']);
+        Route::get('/distribution/levels', [AdminDistributionLevelController::class, 'index'])
+            ->middleware('admin.permission:distribution.member_view');
+        Route::post('/distribution/levels', [AdminDistributionLevelController::class, 'store'])
+            ->middleware(['admin.permission:distribution.rule_manage', 'admin.recent_verification', 'admin.platform']);
+        Route::put('/distribution/levels/{level}', [AdminDistributionLevelController::class, 'update'])
+            ->middleware(['admin.permission:distribution.rule_manage', 'admin.recent_verification', 'admin.platform']);
         Route::get('/products', [AdminProductController::class, 'index'])->middleware('admin.permission:product.manage');
         Route::post('/products', [AdminProductController::class, 'store'])->middleware('admin.permission:product.manage');
         Route::get('/products/{product}', [AdminProductController::class, 'show'])->middleware('admin.permission:product.manage');

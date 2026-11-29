@@ -157,6 +157,30 @@
       }
     },
     {
+      "path": "pages/distribution/apply",
+      "style": {
+        "navigationBarTitleText": "申请分销员"
+      }
+    },
+    {
+      "path": "pages/distribution/team",
+      "style": {
+        "navigationBarTitleText": "我的团队"
+      }
+    },
+    {
+      "path": "pages/distribution/level",
+      "style": {
+        "navigationBarTitleText": "分销等级"
+      }
+    },
+    {
+      "path": "pages/distribution/invite",
+      "style": {
+        "navigationBarTitleText": "我的邀请码"
+      }
+    },
+    {
       "path": "pages/assets/index",
       "style": {
         "navigationBarTitleText": "我的资产"

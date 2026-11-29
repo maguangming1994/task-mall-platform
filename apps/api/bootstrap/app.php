@@ -1,6 +1,7 @@
 <?php
 
 use App\Common\Exceptions\IdempotencyConflictException;
+use App\Common\Exceptions\DistributionDisabledException;
 use App\Common\Middleware\AddSecurityHeaders;
 use App\Common\Middleware\AttachRequestId;
 use App\Common\Middleware\MeasureRequestPerformance;
@@ -79,6 +80,17 @@ return Application::configure(basePath: dirname(__DIR__))
                 IdempotencyConflictException::ERROR_CODE,
                 $exception->getMessage(),
                 IdempotencyConflictException::STATUS,
+            );
+        });
+        $exceptions->render(function (DistributionDisabledException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return ApiResponse::error(
+                DistributionDisabledException::ERROR_CODE,
+                $exception->getMessage(),
+                DistributionDisabledException::STATUS,
             );
         });
         $exceptions->render(function (PrivacyException $exception, Request $request) {

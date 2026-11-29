@@ -246,6 +246,14 @@ class SystemSettingDefinitionSeeder extends Seeder
                 'templates' => ['type' => 'array'],
                 'bindings' => ['type' => 'object'],
             ]], 'normal'],
+            ['distribution.enabled', 'distribution', '分销业务总开关', 'boolean', null, true, null, 'normal'],
+            ['distribution.require_application_review', 'distribution', '分销员申请审核开关', 'boolean', null, true, null, 'normal'],
+            ['distribution.levels_enabled', 'distribution', '分销等级系数开关', 'boolean', null, true, null, 'normal'],
+            ['distribution.share_requires_distributor', 'distribution', '仅分销员可生成分享', 'boolean', null, false, null, 'normal'],
+            ['distribution.invite_bind_required', 'distribution', '申请必须填写邀请码绑定上级', 'boolean', null, true, null, 'normal'],
+            ['distribution.default_l1_bps', 'distribution', '商品默认一级佣金比例', 'integer', '万分比', 1000, ['min' => 0, 'max' => 10000], 'normal'],
+            ['distribution.default_l2_bps', 'distribution', '商品默认二级佣金比例', 'integer', '万分比', 500, ['min' => 0, 'max' => 10000], 'normal'],
+            ['distribution.validity_days', 'distribution', '分销员有效期', 'integer', '天', 0, ['min' => 0, 'max' => 3650], 'normal'],
         ];
 
         foreach ($definitions as $definition) {

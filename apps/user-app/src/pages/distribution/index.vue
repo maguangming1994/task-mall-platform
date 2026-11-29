@@ -15,6 +15,40 @@
         <button class="asset-button" @tap="openAssets">前往资产提现</button>
       </view>
 
+      <view class="identity-card">
+        <view class="identity-head">
+          <text class="identity-title">我的分销身份</text>
+          <text class="identity-status" :class="identityTone">{{ identityText }}</text>
+        </view>
+
+        <template v-if="profile?.distributor">
+          <view class="identity-grid">
+            <view><text class="identity-label">分销等级</text><text class="identity-value">{{ profile.level.level_code }}</text></view>
+            <view><text class="identity-label">邀请码</text><text class="identity-value">{{ profile.distributor.invite_code }}</text></view>
+            <view><text class="identity-label">累计佣金</text><text class="identity-value">¥{{ money(profile.distributor.total_commission_amount) }}</text></view>
+            <view><text class="identity-label">成交单数</text><text class="identity-value">{{ profile.distributor.total_order_count }}</text></view>
+          </view>
+          <text v-if="profile.distributor.expires_at" class="identity-tip">有效期至 {{ formatTime(profile.distributor.expires_at) }}</text>
+          <view class="identity-links">
+            <view class="identity-link" @tap="go('/pages/distribution/team')">我的团队 ›</view>
+            <view class="identity-link" @tap="go('/pages/distribution/level')">分销等级 ›</view>
+            <view class="identity-link" @tap="go('/pages/distribution/invite')">我的邀请码 ›</view>
+          </view>
+        </template>
+
+        <template v-else-if="profile?.pending_application">
+          <text class="identity-tip">申请已于 {{ formatTime(profile.pending_application.created_at) }} 提交，请等待管理员审核。</text>
+          <view class="identity-links">
+            <view class="identity-link" @tap="go('/pages/distribution/apply')">查看申请进度 ›</view>
+          </view>
+        </template>
+
+        <template v-else>
+          <text class="identity-tip">{{ profile?.enabled === false ? '分销业务当前已关闭，暂不可申请。' : '完成申请并通过审核后，即可分享商品赚取佣金。' }}</text>
+          <button class="apply-button" :disabled="profile?.enabled === false" @tap="go('/pages/distribution/apply')">申请成为分销员</button>
+        </template>
+      </view>
+
       <view class="finance-note">
         <view><text class="note-label">累计冲回</text><text class="note-value">¥{{ money(summary?.reversal_amount) }}</text></view>
         <view><text class="note-label">待回收佣金</text><text class="note-value warning">¥{{ money(summary?.unrecovered_amount) }}</text></view>
@@ -60,8 +94,16 @@
 
 <script setup lang="ts">
 import { onReachBottom, onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
-import { getDistributionOverview, listDistributionCommissions, type DistributionCommission, type DistributionCommissionStatus, type DistributionSummary } from '@/api/distribution'
+import { computed, ref } from 'vue'
+import {
+  getDistributionOverview,
+  getDistributionProfile,
+  listDistributionCommissions,
+  type DistributionCommission,
+  type DistributionCommissionStatus,
+  type DistributionProfile,
+  type DistributionSummary,
+} from '@/api/distribution'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
@@ -71,6 +113,7 @@ import { formatDateTime } from '@/utils/dateTime'
 const auth = useAuthStore()
 const modules = useModulesStore()
 const summary = ref<DistributionSummary | null>(null)
+const profile = ref<DistributionProfile | null>(null)
 const items = ref<DistributionCommission[]>([])
 const level = ref<0 | 1 | 2>(0)
 const loading = ref(true)
@@ -81,6 +124,17 @@ const levelTabs: Array<{ value: 0 | 1 | 2; label: string }> = [
   { value: 1, label: '一级佣金' },
   { value: 2, label: '二级佣金' },
 ]
+
+const identityText = computed(() => {
+  if (profile.value?.distributor) return distributorStatusText(profile.value.distributor.status)
+  if (profile.value?.pending_application) return '审核中'
+  return '未开通'
+})
+const identityTone = computed(() => {
+  if (profile.value?.distributor?.status === 'active') return 'ok'
+  if (profile.value?.pending_application) return 'pending'
+  return 'muted'
+})
 
 async function load() {
   if (!auth.isAuthenticated) {
@@ -95,13 +149,15 @@ async function load() {
   }
   loading.value = true
   try {
-    const [overview, list] = await Promise.all([
+    const [overview, list, profileResult] = await Promise.all([
       getDistributionOverview(auth.accessToken),
       listDistributionCommissions(auth.accessToken, { level: level.value || undefined, page: 1, pageSize: 20 }),
+      getDistributionProfile(auth.accessToken),
     ])
     summary.value = overview.summary
     items.value = list.items
     pagination.value = list.pagination
+    profile.value = profileResult
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '分销收益加载失败', icon: 'none' })
   } finally {
@@ -138,6 +194,10 @@ function formatTime(value: string | null) { return formatDateTime(value) }
 function statusText(status: DistributionCommissionStatus) {
   return ({ settled: '已到账', partially_reversed: '部分冲回', reversed: '已全部冲回' } as const)[status]
 }
+function distributorStatusText(status: string) {
+  return ({ active: '生效中', disabled: '已停用', expired: '已过期' } as Record<string, string>)[status] ?? status
+}
+function go(url: string) { uni.navigateTo({ url }) }
 function openAssets() { uni.navigateTo({ url: '/pages/assets/index' }) }
 function openOrder(item: DistributionCommission) {
   if (item.order_id) uni.navigateTo({ url: `/pages/order-detail/index?id=${encodeURIComponent(item.order_id)}` })
@@ -156,6 +216,21 @@ onReachBottom(() => { void loadMore() })
 .hero-amount{margin-top:4rpx;font-size:56rpx;font-weight:800;line-height:1.25}.currency{margin-right:6rpx;font-size:30rpx}
 .hero-stats{position:relative;z-index:1;display:flex;margin-top:30rpx}.hero-stats>view{display:flex;flex:1;flex-direction:column}.stat-value{font-size:27rpx;font-weight:700}.stat-label{margin-top:6rpx;font-size:21rpx;opacity:.78}
 .asset-button{position:relative;z-index:1;height:68rpx;margin:28rpx 0 0;border:0;border-radius:999rpx;background:#fff;color:#08a152;font-size:25rpx;font-weight:700;line-height:68rpx}.asset-button::after{border:0}
+.identity-card{margin-top:20rpx;padding:26rpx;border-radius:28rpx;background:#fff}
+.identity-head{display:flex;align-items:center;justify-content:space-between}
+.identity-title{font-size:30rpx;font-weight:750}
+.identity-status{padding:5rpx 16rpx;border-radius:999rpx;font-size:21rpx;font-weight:700}
+.identity-status.ok{background:#e7f9ef;color:#08a152}
+.identity-status.pending{background:#fff4e5;color:#f2620a}
+.identity-status.muted{background:#f2f4f3;color:#767c85}
+.identity-grid{display:grid;grid-template-columns:1fr 1fr;gap:20rpx 16rpx;margin-top:22rpx}
+.identity-grid>view{display:flex;flex-direction:column}
+.identity-label{color:#8b9199;font-size:22rpx}
+.identity-value{margin-top:6rpx;font-size:29rpx;font-weight:700}
+.identity-tip{display:block;margin-top:18rpx;color:#767c85;font-size:23rpx;line-height:1.6}
+.identity-links{display:flex;gap:12rpx;margin-top:22rpx;padding-top:20rpx;border-top:1rpx solid #eff2f0}
+.identity-link{flex:1;color:#08a152;font-size:23rpx;font-weight:650;text-align:center}
+.apply-button{height:76rpx;margin:22rpx 0 0;border:0;border-radius:999rpx;background:#08a152;color:#fff;font-size:27rpx;font-weight:700;line-height:76rpx}.apply-button::after{border:0}.apply-button[disabled]{background:#c9d3cd;color:#fff}
 .finance-note{display:grid;grid-template-columns:1fr 1fr;gap:18rpx;margin-top:20rpx;padding:24rpx;border-radius:26rpx;background:#fff}.finance-note>view{display:flex;flex-direction:column}.note-label{color:#767c85;font-size:22rpx}.note-value{margin-top:6rpx;font-size:30rpx;font-weight:700}.note-value.warning{color:#f2620a}.note-copy{grid-column:1/-1;padding-top:18rpx;border-top:1rpx solid #eff2f0;color:#767c85;font-size:22rpx;line-height:1.65}
 .records{margin-top:20rpx;padding:26rpx;border-radius:28rpx;background:#fff}.records-head{display:flex;align-items:center;justify-content:space-between}.records-title{font-size:31rpx;font-weight:750}.records-total{color:#aeb3bb;font-size:22rpx}
 .level-tabs{display:flex;gap:12rpx;margin-top:22rpx}.level-tabs button{height:56rpx;margin:0;padding:0 22rpx;border:0;border-radius:999rpx;background:#f2f4f3;color:#767c85;font-size:23rpx;line-height:56rpx}.level-tabs button::after{border:0}.level-tabs button.active{background:#e7f9ef;color:#08a152;font-weight:700}

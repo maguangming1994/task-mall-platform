@@ -2283,6 +2283,116 @@ export async function listAdminDistributionCommissions(filters: {
 export async function getAdminDistributionCommission(id: string): Promise<AdminDistributionCommissionDetail> {
   return request(`/admin/distribution/commissions/${encodeURIComponent(id)}`)
 }
+export type AdminDistributionDistributorStatus = 'active' | 'disabled' | 'expired'
+export interface AdminDistributionDistributor {
+  id: string
+  level_code: string
+  status: AdminDistributionDistributorStatus
+  invite_code: string
+  parent_user_id: string | null
+  approved_at: string | null
+  expires_at: string | null
+  total_commission_amount: number
+  total_order_count: number
+  user?: { id: string | null; nickname: string | null }
+}
+export interface AdminDistributionDistributorDetail extends AdminDistributionDistributor {
+  level_progress: AdminDistributionLevelProgress
+  downline: AdminDistributionDistributor[]
+}
+export type AdminDistributionApplicationStatus = 'pending' | 'approved' | 'rejected'
+export interface AdminDistributionApplication {
+  id: string
+  status: AdminDistributionApplicationStatus
+  real_name: string
+  contact_phone: string
+  invite_code: string | null
+  message: string | null
+  review_remark: string | null
+  reviewed_at: string | null
+  created_at: string | null
+  user?: { id: string | null; nickname: string | null }
+}
+export interface AdminDistributionLevel {
+  code: string
+  name: string
+  coefficient: number
+  min_commission_amount: number
+  min_order_count: number
+  sort_order: number
+  status: 'active' | 'disabled'
+}
+export interface AdminDistributionLevelProgress {
+  level_code: string
+  total_commission_amount: number
+  total_order_count: number
+  next_level: AdminDistributionLevel | null
+  levels: AdminDistributionLevel[]
+}
+export interface AdminDistributionSettingsPayload {
+  values: Record<string, unknown>
+  defaults: Record<string, unknown>
+}
+export async function listAdminDistributionDistributors(filters: {
+  status?: AdminDistributionDistributorStatus
+  level_code?: string
+  keyword?: string
+  campus_id?: string
+  page?: number
+  page_size?: number
+} = {}): Promise<{ items: AdminDistributionDistributor[]; pagination: { page: number; page_size: number; total: number; last_page: number } }> {
+  const query = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  return request(`/admin/distribution/distributors${query.size ? `?${query.toString()}` : ''}`)
+}
+export async function getAdminDistributionDistributor(id: string): Promise<AdminDistributionDistributorDetail> {
+  return request(`/admin/distribution/distributors/${encodeURIComponent(id)}`)
+}
+export async function updateAdminDistributionDistributor(id: string, input: {
+  status?: 'active' | 'disabled'
+  level_code?: string
+  parent_user_id?: string | null
+  reason: string
+}): Promise<AdminDistributionDistributor> {
+  return request(`/admin/distribution/distributors/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) })
+}
+export async function listAdminDistributionApplications(filters: {
+  status?: AdminDistributionApplicationStatus
+  keyword?: string
+  campus_id?: string
+  page?: number
+  page_size?: number
+} = {}): Promise<{ items: AdminDistributionApplication[]; pagination: { page: number; page_size: number; total: number; last_page: number } }> {
+  const query = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  return request(`/admin/distribution/applications${query.size ? `?${query.toString()}` : ''}`)
+}
+export async function reviewAdminDistributionApplication(id: string, input: {
+  decision: 'approve' | 'reject'
+  remark?: string
+  reason: string
+}): Promise<{ application: { id: string; status: AdminDistributionApplicationStatus } }> {
+  return request(`/admin/distribution/applications/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(input) })
+}
+export async function listAdminDistributionLevels(): Promise<{ items: AdminDistributionLevel[] }> {
+  return request('/admin/distribution/levels')
+}
+export async function createAdminDistributionLevel(input: Partial<AdminDistributionLevel>): Promise<{ level: AdminDistributionLevel }> {
+  return request('/admin/distribution/levels', { method: 'POST', body: JSON.stringify(input) })
+}
+export async function updateAdminDistributionLevel(code: string, input: Partial<AdminDistributionLevel>): Promise<{ level: AdminDistributionLevel }> {
+  return request(`/admin/distribution/levels/${encodeURIComponent(code)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export async function getAdminDistributionSettings(): Promise<AdminDistributionSettingsPayload> {
+  return request('/admin/distribution/settings')
+}
+export async function saveAdminDistributionSettings(input: Record<string, unknown> & { reason: string }): Promise<AdminDistributionSettingsPayload> {
+  return request('/admin/distribution/settings', { method: 'PUT', body: JSON.stringify(input) })
+}
 export async function uploadMediaFile(file: File): Promise<MediaAsset> {
   const body = new FormData()
   body.append('file', file)

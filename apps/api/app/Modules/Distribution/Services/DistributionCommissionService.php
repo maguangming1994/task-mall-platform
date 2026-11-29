@@ -13,7 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 class DistributionCommissionService
 {
-    public function __construct(private readonly AssetLedgerService $assets) {}
+    public function __construct(
+        private readonly AssetLedgerService $assets,
+        private readonly DistributionDistributorService $distributors,
+        private readonly DistributionLevelService $levels,
+    ) {}
 
     public function settle(Order $order): void
     {
@@ -29,9 +33,17 @@ class DistributionCommissionService
             }
             foreach ([1, 2] as $level) {
                 $beneficiaryId = (int) ($snapshot["l{$level}_user_id"] ?? 0);
-                $rateBps = (int) ($snapshot["l{$level}_bps"] ?? 0);
+                // 兼容手写/历史快照：优先取生效比例，缺失时回退商品原始比例
+                $baseBps = (int) ($snapshot["l{$level}_bps"] ?? 0);
+                $rateBps = (int) ($snapshot["l{$level}_rate_bps"] ?? $baseBps);
+                $coefficientMilli = (int) ($snapshot["l{$level}_coefficient_milli"] ?? 1000);
+                $levelCode = $snapshot["l{$level}_level_code"] ?? null;
                 $amount = $beneficiaryId > 0 && $rateBps > 0 ? intdiv($basis * $rateBps, 10000) : 0;
                 if ($amount <= 0) {
+                    continue;
+                }
+                // 分销员被停用/过期后不再产生新佣金
+                if (! $this->distributors->payable($beneficiaryId)) {
                     continue;
                 }
                 $commission = DistributionCommission::query()->firstOrCreate(
@@ -41,6 +53,9 @@ class DistributionCommissionService
                         'attribution_id' => (int) ($snapshot['attribution_id'] ?? 0) ?: null,
                         'beneficiary_user_id' => $beneficiaryId,
                         'rate_bps' => $rateBps,
+                        'base_rate_bps' => $baseBps,
+                        'coefficient_milli' => $coefficientMilli,
+                        'beneficiary_level_code' => $levelCode,
                         'basis_cash_amount' => $basis,
                         'commission_amount' => $amount,
                         'status' => 'settled',
@@ -58,6 +73,7 @@ class DistributionCommissionService
                     $this->assets->changeWallet($beneficiary, $credit, '商品分销佣金到账。', 'distribution-commission:'.$commission->public_id, null, 'distribution_commission');
                 }
                 $commission->update(['debt_offset_amount' => $offset, 'wallet_credited_amount' => $credit]);
+                $this->levels->accumulate($beneficiary, $amount);
             }
         }
     }

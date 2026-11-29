@@ -77,6 +77,10 @@ const TaskManagementPage = lazyOf(() => import('../features/tasks/TaskManagement
 const TaskTemplateCenterPage = lazyOf(() => import('../features/tasks/TaskTemplateCenterPage'), 'TaskTemplateCenterPage')
 const ProductsPage = lazyOf(() => import('../features/products/ProductsPage'), 'ProductsPage')
 const DistributionCommissionsPage = lazyOf(() => import('../features/products/DistributionCommissionsPage'), 'DistributionCommissionsPage')
+const DistributionApplicationsPage = lazyOf(() => import('../features/products/DistributionApplicationsPage'), 'DistributionApplicationsPage')
+const DistributionMembersPage = lazyOf(() => import('../features/products/DistributionMembersPage'), 'DistributionMembersPage')
+const DistributionLevelsPage = lazyOf(() => import('../features/products/DistributionLevelsPage'), 'DistributionLevelsPage')
+const DistributionSettingsPage = lazyOf(() => import('../features/products/DistributionSettingsPage'), 'DistributionSettingsPage')
 const CategoriesPage = lazyOf(() => import('../features/products/CategoriesPage'), 'CategoriesPage')
 const InventoryPage = lazyOf(() => import('../features/products/InventoryPage'), 'InventoryPage')
 const CouponsPage = lazyOf(() => import('../features/products/CouponsPage'), 'CouponsPage')
@@ -148,6 +152,10 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'mall', label: '商城中心', icon: <ShopOutlined />, accent: '#f59e0b', pages: [
     { path: '/mall/products', title: '商品管理', navCode: 'mall', description: '商品上下架、价格与 SKU 维护。', icon: <ShoppingOutlined />, element: ProductsPage },
     { path: '/mall/distribution', title: '商品分销', navCode: 'distribution', description: '查询二级佣金、钱包入账与退款冲回明细。', icon: <PercentageOutlined />, element: DistributionCommissionsPage },
+    { path: '/mall/distribution/applications', title: '分销申请审核', navCode: 'distribution_applications', description: '审核用户的分销员申请并绑定上级。', icon: <IdcardOutlined />, element: DistributionApplicationsPage },
+    { path: '/mall/distribution/members', title: '分销员管理', navCode: 'distribution_members', description: '管理分销员状态、级别与上下级关系。', icon: <UsergroupAddOutlined />, element: DistributionMembersPage },
+    { path: '/mall/distribution/levels', title: '分销级别', navCode: 'distribution_levels', description: '维护分销等级系数与升级门槛。', icon: <TrophyOutlined />, element: DistributionLevelsPage },
+    { path: '/mall/distribution/settings', title: '分销设置', navCode: 'distribution_settings', description: '配置分销总开关、默认佣金比例与有效期。', icon: <SettingOutlined />, element: DistributionSettingsPage },
     { path: '/mall/second-hand', title: '闲置审核', navCode: 'second_hand', description: '审核校园闲置物品发布内容。', icon: <TagOutlined />, element: SecondHandAuditPage },
     { path: '/mall/categories', title: '商品分类', navCode: 'mall', description: '维护商城分类层级与排序。', icon: <AppstoreOutlined />, element: CategoriesPage },
     { path: '/mall/inventory', title: '库存管理', navCode: 'mall', description: '查看库存数量与变动记录。', icon: <DatabaseOutlined />, element: InventoryPage },
