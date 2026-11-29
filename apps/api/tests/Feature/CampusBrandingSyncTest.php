@@ -88,8 +88,8 @@ class CampusBrandingSyncTest extends TestCase
         $path = database_path('data/campus-emblems-supplement/manifest.json');
         $manifest = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
         $this->assertMatchesRegularExpression('/^[a-f0-9]{40}$/', $manifest['asset_commit']);
-        $this->assertCount(2103, $manifest['items']);
-        $this->assertCount(2103, array_unique(array_column($manifest['items'], 'sha256')));
+        $this->assertCount(2104, $manifest['items']);
+        $this->assertCount(2104, array_unique(array_column($manifest['items'], 'sha256')));
         foreach ($manifest['items'] as $item) {
             $size = getimagesize(dirname($path).'/'.$item['file']);
             $this->assertNotFalse($size, $item['file']);
@@ -97,7 +97,7 @@ class CampusBrandingSyncTest extends TestCase
         }
         $result = app(CampusBrandingSyncService::class)->sync(true, $path);
         $this->assertSame(0, $result['failed'], json_encode($result['errors']));
-        $this->assertSame(2103, $result['pending']);
+        $this->assertSame(2104, $result['pending']);
         $this->assertDatabaseCount('media_assets', 0);
     }
 
