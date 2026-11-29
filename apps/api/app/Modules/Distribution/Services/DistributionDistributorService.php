@@ -174,7 +174,7 @@ class DistributionDistributorService
 
         return $distributor->refresh();
     }
-    
+
     /**
      * 后台调整固定上级：null 表示解除绑定。
      */

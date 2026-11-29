@@ -1,7 +1,7 @@
 <?php
 
-use App\Common\Exceptions\IdempotencyConflictException;
 use App\Common\Exceptions\DistributionDisabledException;
+use App\Common\Exceptions\IdempotencyConflictException;
 use App\Common\Middleware\AddSecurityHeaders;
 use App\Common\Middleware\AttachRequestId;
 use App\Common\Middleware\MeasureRequestPerformance;

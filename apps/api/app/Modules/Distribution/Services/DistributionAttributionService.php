@@ -143,7 +143,7 @@ class DistributionAttributionService
     private function ensureEnabled(): void
     {
         if (! $this->settings->enabled()) {
-            throw new DistributionDisabledException();
+            throw new DistributionDisabledException;
         }
     }
 
