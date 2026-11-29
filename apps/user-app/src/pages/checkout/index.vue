@@ -117,6 +117,7 @@ import { computed, ref } from 'vue'
 import { getCart, quoteShipping, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
 import { listAddresses, type UserAddress } from '@/api/account'
 import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutCouponOption, type CheckoutGroup, type CheckoutInput, type CheckoutPreview, type FulfillmentType } from '@/api/orders'
+import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
 import { getProduct } from '@/api/products'
 import { loadClientCapabilities, type ClientCapabilities } from '@/platform/capabilities'
 import { getWalletAccount, type WalletAccount } from '@/api/assets'
@@ -182,6 +183,8 @@ onShow(async () => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
   if (!auth.isAuthenticated) return navigateToLogin()
+  // 小程序端预取订单状态订阅模板，提交订单时直接把授权面板拉在点击回调里。
+  if (auth.accessToken) void primeSubscription(auth.accessToken, 'order')
   if (!initialized.value) return load()
   if (refreshAfterRecharge.value) await refreshCheckoutAfterRecharge()
 })
@@ -295,6 +298,8 @@ function buildInput(): CheckoutInput {
 }
 async function submit() {
   if (!auth.accessToken || !canCheckout.value) return
+  // 在点击回调内同步拉起订单状态订阅授权，未配置模板时会自动跳过。
+  requestSubscription(auth.accessToken, 'order')
   const needsPreview = !preview.value || couponSelectionDirty.value
   submitting.value = true
   persistDraft()

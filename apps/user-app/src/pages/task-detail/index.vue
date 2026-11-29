@@ -165,6 +165,7 @@ import { ApiError } from '@/api/http'
 import { claimTask, getHallTask, reportTask, type HallTask, type TaskReward } from '@/api/tasks'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
+import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
 import { loadPosterQr, type PosterQr } from '@/utils/posterQr'
 import { richTextContent } from '@/utils/richText'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -209,6 +210,8 @@ onLoad(async (options) => {
   taskId = typeof options?.id === 'string' ? options.id : ''
   if (!taskId) { loading.value = false; return }
   await loadTask()
+  // 小程序端预取任务进度订阅模板，领取时直接把授权面板拉在点击回调里。
+  if (auth.accessToken) void primeSubscription(auth.accessToken, 'task')
   // 公众号内：配置 JSSDK 分享卡片；小程序端与浏览器端该调用会自动跳过。
   void enableWechatShare({ title: taskShareTitle(), link: taskShareLink(), imageUrl: heroImageSrc.value })
   // #ifdef MP-WEIXIN
@@ -242,6 +245,8 @@ function onHeroImageError() {
 async function claimCurrentTask() {
   if (!task.value) return
   if (!auth.isAuthenticated) return navigateToLogin()
+  // 在点击回调内同步拉起任务进度订阅授权，未配置模板时会自动跳过。
+  requestSubscription(auth.accessToken, 'task')
   claimConfirmVisible.value = true
 }
 
