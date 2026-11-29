@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "asset_commit": "ef11838c7564dc8e9fa674c20c34e2368e7f6919",
+  "asset_commit": "2435dfaff734e567df8102eb49d0cf4c8c82fc70",
   "source": {
     "source_name": "中国教育在线·掌上高考公开院校校徽",
     "source_url": "https://www.gaokao.cn/school",
@@ -9,6 +9,14 @@
     "matching": "Exact current school name and province; no fuzzy rename matching"
   },
   "items": [
+    {
+      "official_school_code": "4142014899",
+      "name": "湖北三峡航空学院",
+      "file": "4142014899.png",
+      "sha256": "32a0ebe2c5b6ed560e82af9b1cc6914d000c87a1b943fcde5a2c2514e8a0c141",
+      "source_name": "学校官网",
+      "source_url": "https://www.tgai.edu.cn/images/shubanLOGO2_new.png"
+    },
     {
       "official_school_code": "4111010012",
       "name": "北京服装学院",
