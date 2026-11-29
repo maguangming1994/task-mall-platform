@@ -19,10 +19,10 @@ class CampusBranchSyncTest extends TestCase
         $result = app(CampusBranchSyncService::class)->sync();
 
         $this->assertSame('2026-11-29', $result['version']);
-        $this->assertSame(113, $result['total']);
-        $this->assertSame(113, $result['new']);
-        $this->assertDatabaseCount('campuses', 3309);
-        $this->assertSame(113, Campus::query()->where('catalog_type', 'manual')->count());
+        $this->assertSame(195, $result['total']);
+        $this->assertSame(195, $result['new']);
+        $this->assertDatabaseCount('campuses', 3391);
+        $this->assertSame(195, Campus::query()->where('catalog_type', 'manual')->count());
         $this->assertDatabaseHas('campuses', [
             'code' => 'branch-4136010407-yingtan',
             'name' => '江西理工大学（鹰潭校区）',
@@ -41,6 +41,20 @@ class CampusBranchSyncTest extends TestCase
             'province' => '广东省',
             'city' => '珠海市',
         ]);
+        $this->assertDatabaseHas('campuses', [
+            'code' => 'branch-4142010489-wuhan',
+            'name' => '长江大学（武汉校区）',
+            'province' => '湖北省',
+            'city' => '武汉市',
+            'catalog_type' => 'manual',
+        ]);
+        $this->assertDatabaseHas('campuses', [
+            'code' => 'branch-4143010533-tianxin',
+            'name' => '中南大学（天心校区）',
+            'province' => '湖南省',
+            'city' => '长沙市',
+            'catalog_type' => 'manual',
+        ]);
     }
 
     public function test_branch_sync_is_idempotent_and_preserves_operational_fields(): void
@@ -56,7 +70,7 @@ class CampusBranchSyncTest extends TestCase
 
         $this->assertSame(0, $result['new']);
         $this->assertSame(0, $result['changed']);
-        $this->assertSame(113, $result['unchanged']);
+        $this->assertSame(195, $result['unchanged']);
         $campus->refresh();
         $this->assertSame('disabled', $campus->status);
         $this->assertSame(7, $campus->sort_order);
@@ -70,7 +84,7 @@ class CampusBranchSyncTest extends TestCase
         $result = app(CampusBranchSyncService::class)->sync(dryRun: true);
 
         $this->assertTrue($result['dry_run']);
-        $this->assertSame(113, $result['new']);
+        $this->assertSame(195, $result['new']);
         $this->assertDatabaseCount('campuses', 3196);
     }
 }
