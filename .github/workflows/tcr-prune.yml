@@ -1,0 +1,31 @@
+name: Prune TCR image tags
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'true 只打印将删除的 tag；false 才真正删除'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Prune old image tags via Registry HTTP API
+        env:
+          TCR_REGISTRY: ccr.ccs.tencentyun.com
+          TCR_USERNAME: ${{ secrets.TCR_USERNAME }}
+          TCR_PASSWORD: ${{ secrets.TCR_PASSWORD }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: node scripts/maintenance/prune-tcr-tags.mjs
