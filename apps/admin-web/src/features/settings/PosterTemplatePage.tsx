@@ -18,6 +18,45 @@ const BG_TYPE_OPTIONS = [
 
 const WEEKDAY_LABELS: Record<number, string> = { 1: '周一', 2: '周二', 3: '周三', 4: '周四', 5: '周五', 6: '周六', 7: '周日' }
 
+// 校验失败时把用户带回出错字段所在的页签，避免错误提示被隐藏在未激活的标签页里
+const FIELD_TABS: Record<string, string> = {
+  code: 'basic',
+  name: 'basic',
+  description: 'basic',
+  canvas_width: 'basic',
+  canvas_height: 'basic',
+  priority: 'basic',
+  is_active: 'basic',
+  is_default: 'basic',
+  background_type: 'background',
+  background_value: 'background',
+  banner_config: 'copy',
+  body_config: 'copy',
+  qrcode_config: 'copy',
+  date_rule: 'daterule',
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  code: '业务场景',
+  name: '模板名称',
+  description: '备注说明',
+  canvas_width: '画布宽度',
+  canvas_height: '画布高度',
+  priority: '优先级',
+  background_type: '背景类型',
+  background_value: '背景配置',
+  banner_config: 'Banner 顶部区域',
+  body_config: '主体卡片',
+  qrcode_config: '二维码区域',
+  date_rule: '日期规则',
+}
+
+const BACKGROUND_DEFAULTS: Record<string, Record<string, unknown>> = {
+  gradient: { stops: ['#0e799d', '#19c6d1', '#76df63'], angle: 135 },
+  solid: { color: '#ffffff' },
+  image: {},
+}
+
 function defaultInput(): PosterTemplateInput {
   return {
     code: 'community_post',
@@ -250,14 +289,18 @@ export function PosterTemplatePage() {
     setSubmitting(true)
     try {
       const values = await form.validateFields()
-      // 清洗 JSON 字段：空字符串/null 统一为 null
+      const backgroundValue = (values.background_value ?? {}) as Record<string, unknown>
+      // 清洗 JSON 字段：空字符串/null 统一为 null；背景图保留 asset_id，避免回填后被误判为外链
       const payload: PosterTemplateInput = {
         ...values,
         background_value: values.background_type === 'gradient'
-          ? (values.background_value ?? {})
+          ? { stops: backgroundValue.stops ?? [], angle: backgroundValue.angle ?? 135 }
           : values.background_type === 'image'
-            ? { image_url: (values.background_value as any)?.image_url ?? '' }
-            : { color: (values.background_value as any)?.color ?? '#ffffff' },
+            ? {
+                image_url: backgroundValue.image_url ?? '',
+                ...(backgroundValue.asset_id ? { asset_id: backgroundValue.asset_id } : {}),
+              }
+            : { color: backgroundValue.color ?? '#ffffff' },
         banner_config: values.banner_config ?? null,
         body_config: values.body_config ?? null,
         qrcode_config: values.qrcode_config ?? null,
@@ -274,8 +317,16 @@ export function PosterTemplatePage() {
       setEditorOpen(false)
       await load()
     } catch (error) {
-      if (error instanceof Error && error.message) messageApi.error(error.message)
-      else messageApi.error('保存失败，请稍后重试。')
+      const errorFields = (error as { errorFields?: { name: (string | number)[] }[] })?.errorFields
+      if (Array.isArray(errorFields) && errorFields.length > 0) {
+        const field = String(errorFields[0]?.name?.[0] ?? '')
+        setEditorTab(FIELD_TABS[field] ?? 'basic')
+        messageApi.error(`请完善「${FIELD_LABELS[field] ?? '表单内容'}」后再保存。`)
+      } else if (error instanceof Error && error.message) {
+        messageApi.error(error.message)
+      } else {
+        messageApi.error('保存失败，请稍后重试。')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -385,7 +436,17 @@ export function PosterTemplatePage() {
         styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }}
         destroyOnClose
       >
-        <Form form={form} layout="vertical" requiredMark={false}>
+        <Form
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          onValuesChange={(changed) => {
+            // 切换背景类型时重置背景值，避免梯度色/图片地址等脏值被写进另一种类型
+            if (Object.prototype.hasOwnProperty.call(changed, 'background_type')) {
+              form.setFieldValue('background_value', BACKGROUND_DEFAULTS[String(changed.background_type)] ?? {})
+            }
+          }}
+        >
           <Tabs
             activeKey={editorTab}
             onChange={setEditorTab}
@@ -454,9 +515,13 @@ export function PosterTemplatePage() {
                             {({ getFieldValue: fv2 }) => {
                               const current = fv2('background_value') as Record<string, unknown> | null
                               const url = String(current?.image_url ?? '')
+                              const assetId = String(current?.asset_id ?? '')
                               return <MediaGalleryInput
-                                value={url ? [{ url, alt: '海报背景', sort_order: 0 }] : []}
-                                onChange={(images) => form.setFieldValue('background_value', { image_url: images[0]?.url ?? '' })}
+                                value={url ? [{ asset_id: assetId || undefined, url, alt: '海报背景', sort_order: 0 }] : []}
+                                onChange={(images) => form.setFieldValue('background_value', {
+                                  image_url: images[0]?.url ?? '',
+                                  ...(images[0]?.asset_id ? { asset_id: images[0].asset_id } : {}),
+                                })}
                                 max={1}
                                 primaryLabel="海报背景图"
                                 helperText="建议尺寸 660×1040 以上；小程序端 Canvas 会以 cover 模式铺满画布。"
