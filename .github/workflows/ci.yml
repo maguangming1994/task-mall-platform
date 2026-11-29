@@ -122,6 +122,11 @@ jobs:
       vars.PRODUCTION_DEPLOY_ENABLED == 'true'
     # 回退为 GitHub 官方 runner：自建国内 runner 拉取 docker.io 基础镜像（composer/php）超时，
     # 跨境推送已由 b9a4e1a 的仓库侧复制策略（imagetools create）+ 延长超时解决。
+    # 同一时刻只允许一次镜像构建推送：并发推送会争抢跨境带宽并争用同一个 :buildcache 标签，
+    # 实测多个 run 并行时单个构建被拖到 1-2 小时。串行后连续 push 只会保留最新一个待执行。
+    concurrency:
+      group: task-mall-production-images
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: production
     permissions:
