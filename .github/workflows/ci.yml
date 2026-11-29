@@ -152,7 +152,7 @@ jobs:
           docker buildx use task-mall-ci
       - name: Build and push API image
         env:
-          IMAGE_PREFIX: ccr.ccs.tencentyun.com/task-mall-platform/task-mall
+          IMAGE_PREFIX: ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release
         run: |
           image="${IMAGE_PREFIX,,}-api"
           export image
@@ -187,7 +187,7 @@ jobs:
           done
       - name: Build and push Web image
         env:
-          IMAGE_PREFIX: ccr.ccs.tencentyun.com/task-mall-platform/task-mall
+          IMAGE_PREFIX: ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release
           VITE_H5_PUBLIC_URL: ${{ vars.VITE_H5_PUBLIC_URL || 'https://rwsc.jxgxnxs.cn' }}
           VITE_WECHAT_OA_APP_ID: ${{ vars.VITE_WECHAT_OA_APP_ID }}
           VITE_REVERB_APP_KEY: ${{ vars.VITE_REVERB_APP_KEY }}

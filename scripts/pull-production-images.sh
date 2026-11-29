@@ -4,7 +4,7 @@ set -Eeuo pipefail
 : "${RELEASE_VERSION:?Set RELEASE_VERSION to the tested commit}"
 [[ "$RELEASE_VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid release commit' >&2; exit 1; }
 
-readonly IMAGE_PREFIX=ccr.ccs.tencentyun.com/task-mall-platform/task-mall
+readonly IMAGE_PREFIX=ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release
 export DOCKER_CONFIG="${DEPLOY_DOCKER_CONFIG:-/var/lib/task-mall/tcr}"
 if [ ! -r "$DOCKER_CONFIG/config.json" ]; then
   echo 'TCR login missing. Run scripts/server/configure-tcr.sh as the deployment user first.' >&2

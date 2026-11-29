@@ -2,10 +2,15 @@
 
 ## Confirmed repositories
 
-The user created these PRIVATE personal-edition repositories in Guangzhou:
+Releases use these PRIVATE personal-edition repositories:
 
-- `ccr.ccs.tencentyun.com/task-mall-platform/task-mall-api`
-- `ccr.ccs.tencentyun.com/task-mall-platform/task-mall-web`
+- `ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release-api`
+- `ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release-web`
+
+The former `task-mall-api` / `task-mall-web` repositories remain unchanged for
+previously published releases. The release repositories were introduced after
+CCR continued rejecting new tags with `tag has reached its limit(100)` even
+when the old repositories exposed only 27 tags through the Registry API.
 
 Do not purchase an enterprise instance, make these repositories public, disable
 TLS verification, or send credentials to an unofficial mirror for this migration.

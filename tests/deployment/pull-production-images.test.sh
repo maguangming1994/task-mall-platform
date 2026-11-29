@@ -25,7 +25,7 @@ set -eu
 printf '%s\n' "$*" >> "$MOCK_LOG"
 if [ "$1" = pull ]; then
   case "$2" in
-    "ccr.ccs.tencentyun.com/task-mall-platform/task-mall-api:$RELEASE_VERSION"|"ccr.ccs.tencentyun.com/task-mall-platform/task-mall-web:$RELEASE_VERSION") ;;
+    "ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release-api:$RELEASE_VERSION"|"ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release-web:$RELEASE_VERSION") ;;
     *) echo 'Unexpected registry or release tag'; exit 99 ;;
   esac
   case "$MOCK_MODE" in
