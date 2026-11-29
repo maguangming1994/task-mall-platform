@@ -32,7 +32,7 @@ class CampusBranchSyncService
         $parentCodes = collect($records)->pluck('official_school_code')->unique()->values();
         $parents = Campus::query()
             ->whereIn('official_school_code', $parentCodes->all())
-            ->get(['official_school_code', 'education_level'])
+            ->get(['official_school_code', 'education_level', 'emblem_asset_id', 'emblem_url', 'logo_asset_id', 'logo_url'])
             ->keyBy('official_school_code');
         $missingParents = $parentCodes->reject(fn (string $code) => $parents->has($code))->values();
         if ($missingParents->isNotEmpty()) {
@@ -84,12 +84,13 @@ class CampusBranchSyncService
                     if ($this->hasChanged($campus, $record)) {
                         $campus->update($attributes);
                     }
+                    $this->inheritParentBranding($campus, $parents->get($record['official_school_code']));
 
                     continue;
                 }
 
                 $parent = $parents->get($record['official_school_code']);
-                Campus::query()->create($attributes + [
+                $campus = Campus::query()->create($attributes + [
                     'public_id' => (string) Str::ulid(),
                     'code' => $record['code'],
                     'education_level' => $parent?->education_level,
@@ -97,6 +98,7 @@ class CampusBranchSyncService
                     'sort_order' => 5000,
                     'created_at' => $now,
                 ]);
+                $this->inheritParentBranding($campus, $parent);
             }
         });
 
@@ -117,6 +119,34 @@ class CampusBranchSyncService
             'catalog_source_url' => $record['source_url'],
             'official_note' => $this->note($record),
         ];
+    }
+
+    /**
+     * 分校区没有独立校徽，空校徽时继承母体学校的品牌图，避免前端退化为文字占位。
+     * 只填补空值，不覆盖管理员手工配置的校徽。
+     */
+    private function inheritParentBranding(Campus $campus, ?Campus $parent): bool
+    {
+        if (! $parent instanceof Campus) {
+            return false;
+        }
+
+        $updates = [];
+        if (blank($campus->emblem_asset_id) && blank($campus->emblem_url) && (! blank($parent->emblem_asset_id) || ! blank($parent->emblem_url))) {
+            $updates['emblem_asset_id'] = $parent->emblem_asset_id;
+            $updates['emblem_url'] = $parent->emblem_url;
+        }
+        if (blank($campus->logo_asset_id) && blank($campus->logo_url) && (! blank($parent->logo_asset_id) || ! blank($parent->logo_url))) {
+            $updates['logo_asset_id'] = $parent->logo_asset_id;
+            $updates['logo_url'] = $parent->logo_url;
+        }
+        if ($updates === []) {
+            return false;
+        }
+
+        $campus->update($updates);
+
+        return true;
     }
 
     /** @param array<string, mixed> $record */

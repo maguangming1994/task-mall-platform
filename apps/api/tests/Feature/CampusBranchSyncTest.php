@@ -77,6 +77,27 @@ class CampusBranchSyncTest extends TestCase
         $this->assertSame(28.68, $campus->latitude);
     }
 
+    public function test_branch_sync_inherits_parent_emblem_when_missing(): void
+    {
+        app(CampusDirectorySyncService::class)->sync();
+        $parent = Campus::query()->where('official_school_code', '4144010558')->firstOrFail();
+        $parent->update([
+            'emblem_asset_id' => 'asset-parent-emblem',
+            'emblem_url' => 'https://cdn.example.test/emblems/sysu.png',
+        ]);
+
+        app(CampusBranchSyncService::class)->sync();
+
+        $branch = Campus::query()->where('code', 'branch-4144010558-zhuhai')->firstOrFail();
+        $this->assertSame('asset-parent-emblem', $branch->emblem_asset_id);
+        $this->assertSame('https://cdn.example.test/emblems/sysu.png', $branch->emblem_url);
+
+        // 已存在的分校区在再次同步时也会补全，但不会覆盖手工配置。
+        $branch->update(['emblem_url' => 'https://cdn.example.test/custom/zhuhai.png']);
+        app(CampusBranchSyncService::class)->sync();
+        $this->assertSame('https://cdn.example.test/custom/zhuhai.png', $branch->refresh()->emblem_url);
+    }
+
     public function test_branch_sync_dry_run_does_not_write(): void
     {
         app(CampusDirectorySyncService::class)->sync();
