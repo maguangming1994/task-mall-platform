@@ -65,7 +65,9 @@ export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
     const result = await runWrite(() => setDecorationSchemeChannel(scheme.id, 'h5', true))
     setActivating(false)
     if (!result) return
-    messageApi.success('已设为公众号生效，线上页面已更新。')
+    messageApi.success(scheme.campus_id === null
+      ? '已设为公众号生效，全站页面已更新。'
+      : `已设为公众号生效，仅「${scheme.campus_name ?? '该校'}」页面已更新。`)
   }
 
   return <>
@@ -75,6 +77,7 @@ export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
       <Space wrap>
         <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回列表</Button>
         <Tag color="blue">{pageLabel}</Tag>
+        {scheme.campus_name ? <Tag color="green">{scheme.campus_name}</Tag> : <Tag>全站</Tag>}
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} style={{ width: 240 }} placeholder="页面方案名称" />
       </Space>
       <Space wrap>
@@ -90,7 +93,9 @@ export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
       style={{ marginBottom: 12 }}
       message={scheme.derived
         ? '该方案由当前线上配置自动派生；保存后会成为独立方案，修改不会影响线上页面，直到点击「设为公众号生效」。'
-        : '保存只更新方案，不会影响线上页面；点击「设为公众号生效」后才会替换该页面的线上装修。'}
+        : (scheme.campus_id === null
+          ? '保存只更新方案，不会影响线上页面；点击「设为公众号生效」后才会替换全站该页面的装修。'
+          : `保存只更新方案，不会影响线上页面；点击「设为公众号生效」后只替换「${scheme.campus_name ?? '该校'}」该页面的装修，其他学校继续使用全站配置。`)}
     />
 
     <DecorationWorkbench

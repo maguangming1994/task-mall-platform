@@ -1,12 +1,13 @@
 import { CopyOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   createDecorationScheme,
   deleteDecorationScheme,
   duplicateDecorationScheme,
   getDecorationSchemes,
+  listDecorationCampuses,
   setDecorationSchemeChannel,
   type DecorationChannel,
   type DecorationPageKey,
@@ -38,7 +39,10 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
   const [editing, setEditing] = useState<DecorationScheme | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [createForm] = Form.useForm<{ name: string; page_key: DecorationPageKey }>()
+  const [campusOptions, setCampusOptions] = useState<Array<{ value: number; label: string }>>([])
+  const [campusLoading, setCampusLoading] = useState(false)
+  const campusSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [createForm] = Form.useForm<{ name: string; page_key: DecorationPageKey; campus_id?: number | null }>()
   const { runWrite, verificationContext } = useRobotRecentVerification(
     admin?.requires_mfa ?? false,
     '该操作会启用或修改页面方案，请输入当前管理员密码以继续。',
@@ -57,6 +61,31 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
 
   useEffect(() => { void load() }, [load])
 
+  const loadCampuses = useCallback(async (keyword = '') => {
+    setCampusLoading(true)
+    try {
+      const result = await listDecorationCampuses({ keyword, limit: 30 })
+      setCampusOptions((current) => {
+        const merged = new Map(current.map((item) => [item.value, item]))
+        result.items.forEach((item) => merged.set(item.id, { value: item.id, label: item.name }))
+        return Array.from(merged.values())
+      })
+    } catch {
+      // 学校列表加载失败不阻断新建流程，可稍后重试。
+    } finally {
+      setCampusLoading(false)
+    }
+  }, [])
+
+  const handleCampusSearch = useCallback((keyword: string) => {
+    if (campusSearchTimer.current) window.clearTimeout(campusSearchTimer.current)
+    campusSearchTimer.current = window.setTimeout(() => { void loadCampuses(keyword) }, 300)
+  }, [loadCampuses])
+
+  useEffect(() => () => {
+    if (campusSearchTimer.current) window.clearTimeout(campusSearchTimer.current)
+  }, [])
+
   const pageLabel = (key: DecorationPageKey) => overview?.page_types.find((item) => item.key === key)?.label ?? key
 
   const toggleChannel = async (scheme: DecorationScheme, channel: DecorationChannel, checked: boolean) => {
@@ -71,7 +100,11 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
   const handleCreate = async () => {
     const values = await createForm.validateFields()
     setCreating(true)
-    const result = await runWrite(() => createDecorationScheme({ name: values.name.trim(), page_key: values.page_key }))
+    const result = await runWrite(() => createDecorationScheme({
+      name: values.name.trim(),
+      page_key: values.page_key,
+      campus_id: values.campus_id ?? null,
+    }))
     setCreating(false)
     if (!result) return
     setOverview(result.overview)
@@ -117,7 +150,7 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
       showIcon
       type="info"
       style={{ marginBottom: 12 }}
-      message="同一页面可以保存多套方案。打开「公众号」开关后立即替换线上页面；「小程序」开关只记录状态，待小程序端接入后生效。未启用任何方案时保持原有页面装修。"
+      message="同一页面可以按学校保存多套方案：所属区域选「全站」对所有学校生效，选具体学校则只替换该校页面，未配置的学校自动沿用全站装修。打开「公众号」开关后立即生效；「小程序」开关只记录状态。"
       action={onOpenLiveEditor ? <Button size="small" onClick={onOpenLiveEditor}>直接编辑线上</Button> : undefined}
     />
     <Card bordered={false}>
@@ -129,7 +162,8 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
         <Space>
           <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
           <Button type="primary" icon={<PlusOutlined />} disabled={!overview} onClick={() => {
-            createForm.setFieldsValue({ name: '', page_key: 'home' })
+            createForm.setFieldsValue({ name: '', page_key: 'home', campus_id: null })
+            void loadCampuses('')
             setCreateOpen(true)
           }}>新建页面</Button>
         </Space>
@@ -157,7 +191,7 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
             width: 130,
             render: (_: unknown, record: DecorationScheme) => <Switch
               size="small"
-              checked={overview?.pages[record.page_key].h5 === record.id}
+              checked={record.active?.h5 ?? false}
               loading={busyId === record.id}
               onChange={(checked) => void toggleChannel(record, 'h5', checked)}
             />,
@@ -167,12 +201,18 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
             width: 130,
             render: (_: unknown, record: DecorationScheme) => <Switch
               size="small"
-              checked={overview?.pages[record.page_key].miniapp === record.id}
+              checked={record.active?.miniapp ?? false}
               loading={busyId === record.id}
               onChange={(checked) => void toggleChannel(record, 'miniapp', checked)}
             />,
           },
-          { title: '所属区域', width: 100, render: () => <Tag>全站</Tag> },
+          {
+            title: '所属区域',
+            width: 180,
+            render: (_: unknown, record: DecorationScheme) => record.campus_name
+              ? <Tag color="blue">{record.campus_name}</Tag>
+              : <Tag>全站</Tag>,
+          },
           { title: '新建时间', dataIndex: 'created_at', width: 160, render: (value: string) => formatTime(value) },
           { title: '最后修改时间', dataIndex: 'updated_at', width: 160, render: (value: string) => formatTime(value) },
           {
@@ -203,14 +243,30 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
       onCancel={() => setCreateOpen(false)}
       destroyOnHidden
     >
-      <Form form={createForm} layout="vertical" initialValues={{ page_key: 'home' }}>
+      <Form form={createForm} layout="vertical" initialValues={{ page_key: 'home', campus_id: null }}>
         <Form.Item name="name" label="页面名称" rules={[{ required: true, message: '请填写页面名称。' }, { max: 40, message: '不能超过 40 个字符。' }]}>
           <Input placeholder="如：国庆活动首页" maxLength={40} />
         </Form.Item>
         <Form.Item name="page_key" label="页面类型" rules={[{ required: true }]}>
           <Select options={(overview?.page_types ?? []).map((item) => ({ value: item.key, label: item.label }))} />
         </Form.Item>
-        <Typography.Text type="secondary">创建时会从当前线上配置复制一份内容，保存后可随时切换生效。</Typography.Text>
+        <Form.Item
+          name="campus_id"
+          label="所属区域"
+          extra="留空为全站方案；选择学校后只对该校生效，未选择的学校继续使用全站装修。"
+        >
+          <Select
+            allowClear
+            showSearch
+            filterOption={false}
+            loading={campusLoading}
+            placeholder="全站（不限学校）"
+            options={campusOptions}
+            onSearch={handleCampusSearch}
+            notFoundContent={campusLoading ? '加载中…' : '输入学校名称或编码搜索'}
+          />
+        </Form.Item>
+        <Typography.Text type="secondary">创建时会复制该校当前实际看到的页面内容，保存后可随时切换生效。</Typography.Text>
       </Form>
     </Modal>
   </>

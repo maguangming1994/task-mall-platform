@@ -27,10 +27,17 @@ class AdminPageSchemeController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:1', 'max:40'],
             'page_key' => ['required', Rule::in(PageDecorationService::PAGES)],
+            'campus_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('campuses', 'id')->where(fn ($query) => $query->where('status', 'active')),
+            ],
         ]);
         /** @var AdminUser $admin */
         $admin = $request->user();
-        $scheme = $this->schemes->create(trim($data['name']), $data['page_key'], $admin);
+        $campusId = isset($data['campus_id']) && $data['campus_id'] !== null ? (int) $data['campus_id'] : null;
+        $scheme = $this->schemes->create(trim($data['name']), $data['page_key'], $campusId, $admin);
         $audit->record($admin, 'page_scheme.create', 'system_setting', PageSchemeService::SETTING_KEY, null, $scheme, '新建页面方案。');
 
         return ApiResponse::success([
@@ -111,15 +118,29 @@ class AdminPageSchemeController extends Controller
     }
 
     /**
-     * 小票模板的“所属区域”下拉，返回数据库自增 ID 与校区名称。
+     * 装修中心（页面方案 / 小票模板）的“所属区域”下拉，返回数据库自增 ID 与校区名称。
+     * 全校 2000+ 所，支持关键字模糊搜索，默认返回前 500 条兼容原有调用方。
      */
-    public function campuses(): JsonResponse
+    public function campuses(Request $request): JsonResponse
     {
+        $data = $request->validate([
+            'keyword' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:500'],
+        ]);
+        $keyword = trim((string) ($data['keyword'] ?? ''));
+        $limit = (int) ($data['limit'] ?? 500);
+
         $items = Campus::query()
             ->where('status', 'active')
+            ->when($keyword !== '', fn ($query) => $query->where(
+                fn ($inner) => $inner
+                    ->where('name', 'like', '%'.$keyword.'%')
+                    ->orWhere('code', 'like', '%'.$keyword.'%')
+                    ->orWhere('official_school_code', 'like', '%'.$keyword.'%'),
+            ))
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->limit(500)
+            ->limit($limit)
             ->get(['id', 'name'])
             ->map(fn (Campus $campus): array => ['id' => (int) $campus->id, 'name' => (string) $campus->name])
             ->values()

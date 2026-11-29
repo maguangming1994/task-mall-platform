@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\ExpressPickup\Services\ReceiptTemplateService;
+use App\Modules\Settings\Services\PageSchemeService;
+use App\Modules\Settings\Services\SystemSettingService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,9 +25,13 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/schemes')
             ->assertOk()
             ->json('data');
+        $this->assertSame(2, $overview['schema_version']);
         $this->assertCount(4, $overview['schemes']);
-        $this->assertSame('default-home', $overview['pages']['home']['h5']);
+        $this->assertSame('default-home', $overview['pages']['all']['home']['h5']);
         $this->assertTrue($overview['schemes'][0]['derived']);
+        $this->assertNull($overview['schemes'][0]['campus_id']);
+        $this->assertNull($overview['schemes'][0]['campus_name']);
+        $this->assertTrue($overview['schemes'][0]['active']['h5']);
 
         $schemeId = $this->withToken($token)->postJson('/api/v1/admin/decoration/schemes', [
             'name' => '国庆活动首页',
@@ -46,7 +53,7 @@ class DecorationSchemeAndReceiptTest extends TestCase
             'channel' => 'h5',
             'enabled' => true,
         ])->assertOk()
-            ->assertJsonPath('data.pages.home.h5', $schemeId);
+            ->assertJsonPath('data.pages.all.home.h5', $schemeId);
 
         $live = $this->getJson('/api/v1/page-decoration')->assertOk()->json('data');
         $this->assertSame('rich_text', $live['pages']['home']['sections'][0]['type']);
@@ -69,13 +76,13 @@ class DecorationSchemeAndReceiptTest extends TestCase
             'channel' => 'h5',
             'enabled' => true,
         ])->assertOk()->json('data');
-        $this->assertSame($second, $overview['pages']['home']['h5']);
+        $this->assertSame($second, $overview['pages']['all']['home']['h5']);
 
         // 小程序渠道只记录指针，不覆盖线上页面。
         $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$first}/channel", [
             'channel' => 'miniapp',
             'enabled' => true,
-        ])->assertOk()->assertJsonPath('data.pages.home.miniapp', $first);
+        ])->assertOk()->assertJsonPath('data.pages.all.home.miniapp', $first);
         $this->getJson('/api/v1/page-decoration')->assertOk()->assertJsonPath('data.version', 2);
 
         $this->withToken($token)->deleteJson("/api/v1/admin/decoration/schemes/{$second}")
@@ -84,9 +91,115 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$second}/channel", [
             'channel' => 'h5',
             'enabled' => false,
-        ])->assertOk()->assertJsonPath('data.pages.home.h5', null);
+        ])->assertOk()->assertJsonPath('data.pages.all.home.h5', null);
         $this->withToken($token)->deleteJson("/api/v1/admin/decoration/schemes/{$second}")
             ->assertOk();
+    }
+
+    public function test_campus_scheme_only_affects_its_own_school_and_falls_back_to_global(): void
+    {
+        [, $token] = $this->admin('scheme-campus-owner');
+        $campusA = $this->campus('campus-scheme-a', 'JXAU', '江西农业大学');
+        $campusB = $this->campus('campus-scheme-b', 'NCU', '南昌大学');
+        $this->publishLiveBanner($token);
+
+        $schemeId = $this->withToken($token)->postJson('/api/v1/admin/decoration/schemes', [
+            'name' => 'A 校专属首页',
+            'page_key' => 'home',
+            'campus_id' => $campusA->id,
+        ])->assertCreated()->json('data.scheme.id');
+
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => 'A 校专属首页',
+            'page' => $this->richTextPage('A 校专属'),
+            'reason' => '为 A 校配置专属首页。',
+        ])->assertOk();
+
+        // 未启用时学校方案不生效，A 校仍看到全站装修。
+        $this->getJson('/api/v1/page-decoration', ['X-Campus-Id' => $campusA->public_id])
+            ->assertOk()
+            ->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/schemes')->assertOk()->json('data');
+        $scheme = collect($overview['schemes'])->firstWhere('id', $schemeId);
+        $this->assertSame($campusA->id, $scheme['campus_id']);
+        $this->assertSame('江西农业大学', $scheme['campus_name']);
+        $this->assertFalse($scheme['active']['h5']);
+        $this->assertArrayHasKey((string) $campusA->id, $overview['pages']);
+
+        // 启用公众号渠道后只影响 A 校。
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}/channel", [
+            'channel' => 'h5',
+            'enabled' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.pages.'.$campusA->id.'.home.h5', $schemeId);
+
+        $campusLive = $this->getJson('/api/v1/page-decoration', ['X-Campus-Id' => $campusA->public_id])
+            ->assertOk()->json('data');
+        $this->assertSame('rich_text', $campusLive['pages']['home']['sections'][0]['type']);
+        $this->assertStringContainsString('A 校专属', (string) $campusLive['pages']['home']['sections'][0]['props']['html']);
+        // 未配置的页面（社区）继续回落到全站。
+        $this->assertCount(0, $campusLive['pages']['community']['sections']);
+
+        // B 校与未绑定学校都回落到全站。
+        $this->getJson('/api/v1/page-decoration', ['X-Campus-Id' => $campusB->public_id])
+            ->assertOk()
+            ->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+        $this->getJson('/api/v1/page-decoration')
+            ->assertOk()
+            ->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+
+        // 停用后 A 校立即回落全站。
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}/channel", [
+            'channel' => 'h5',
+            'enabled' => false,
+        ])->assertOk();
+        $this->getJson('/api/v1/page-decoration', ['X-Campus-Id' => $campusA->public_id])
+            ->assertOk()
+            ->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+    }
+
+    public function test_schema_v1_scheme_config_migrates_to_all_site_scope(): void
+    {
+        [$admin, $token] = $this->admin('scheme-legacy');
+        $settings = app(SystemSettingService::class);
+        $settings->saveDraft(PageSchemeService::SETTING_KEY, [
+            'schema_version' => 1,
+            'pages' => ['home' => ['h5' => 'sch-legacy', 'miniapp' => null]],
+            'schemes' => [[
+                'id' => 'sch-legacy',
+                'name' => '老配置首页',
+                'page_key' => 'home',
+                'page' => $this->richTextPage('老配置'),
+                'created_at' => now()->toIso8601String(),
+                'updated_at' => now()->toIso8601String(),
+            ]],
+        ], '写入旧版装修方案配置。', $admin);
+        $settings->publish(PageSchemeService::SETTING_KEY, $admin);
+
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/schemes')->assertOk()->json('data');
+        $this->assertSame(PageSchemeService::SCHEMA_VERSION, $overview['schema_version']);
+        $this->assertSame('sch-legacy', $overview['pages']['all']['home']['h5']);
+        $this->assertNull(collect($overview['schemes'])->firstWhere('id', 'sch-legacy')['campus_id']);
+    }
+
+    public function test_campus_dropdown_supports_keyword_search_for_decoration(): void
+    {
+        [, $token] = $this->admin('scheme-campus-search');
+        $this->campus('campus-search-a', 'JXAU', '江西农业大学');
+        $this->campus('campus-search-b', 'NCU', '南昌大学');
+
+        $this->withToken($token)->getJson('/api/v1/admin/decoration/campuses?keyword='.urlencode('农业'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.name', '江西农业大学');
+
+        // 不存在或已停用的学校不能作为方案区域。
+        $this->withToken($token)->postJson('/api/v1/admin/decoration/schemes', [
+            'name' => '非法区域首页',
+            'page_key' => 'home',
+            'campus_id' => 999999,
+        ])->assertUnprocessable();
     }
 
     public function test_receipt_template_binding_compiles_and_disable_falls_back(): void
@@ -175,6 +288,18 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $this->withToken($token)->postJson('/api/v1/admin/page-decoration/publish', [
             'confirm_publish' => true,
         ])->assertOk();
+    }
+
+    private function campus(string $publicId, string $code, string $name): Campus
+    {
+        return Campus::query()->create([
+            'public_id' => $publicId,
+            'code' => $code,
+            'name' => $name,
+            'catalog_type' => 'manual',
+            'catalog_status' => 'listed',
+            'status' => 'active',
+        ]);
     }
 
     private function createHomeScheme(string $token, string $name): string

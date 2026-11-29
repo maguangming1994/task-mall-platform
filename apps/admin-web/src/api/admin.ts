@@ -264,15 +264,21 @@ export interface DecorationScheme {
   id: string
   name: string
   page_key: DecorationPageKey
+  /** null 表示全站方案，非空表示只对指定学校生效 */
+  campus_id: number | null
+  campus_name: string | null
   page: DecorationPageConfig
   created_at: string
   updated_at: string
   derived: boolean
+  /** 概览接口附带：该方案在所属区域内是否已生效 */
+  active?: Record<DecorationChannel, boolean>
 }
 
 export interface DecorationSchemeOverview {
   schema_version: number
-  pages: Record<DecorationPageKey, { h5: string | null; miniapp: string | null }>
+  /** 作用域键：all 为全站，其余为校区数据库 ID */
+  pages: Record<string, Record<DecorationPageKey, { h5: string | null; miniapp: string | null }>>
   schemes: DecorationScheme[]
   page_types: Array<{ key: DecorationPageKey; label: string }>
   channels: Array<{ key: DecorationChannel; label: string; effective: boolean }>
@@ -1799,7 +1805,7 @@ export async function getDecorationSchemes(): Promise<DecorationSchemeOverview> 
   return request('/admin/decoration/schemes')
 }
 
-export async function createDecorationScheme(input: { name: string; page_key: DecorationPageKey }): Promise<{ scheme: DecorationScheme; overview: DecorationSchemeOverview }> {
+export async function createDecorationScheme(input: { name: string; page_key: DecorationPageKey; campus_id?: number | null }): Promise<{ scheme: DecorationScheme; overview: DecorationSchemeOverview }> {
   return request('/admin/decoration/schemes', { method: 'POST', body: JSON.stringify(input) })
 }
 
@@ -1829,8 +1835,14 @@ export async function deleteDecorationScheme(id: string): Promise<{ id: string }
   return request(`/admin/decoration/schemes/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-export async function listDecorationCampuses(): Promise<{ items: Array<{ id: number; name: string }> }> {
-  return request('/admin/decoration/campuses')
+export async function listDecorationCampuses(
+  params: { keyword?: string; limit?: number } = {},
+): Promise<{ items: Array<{ id: number; name: string }> }> {
+  const query = new URLSearchParams()
+  if (params.keyword?.trim()) query.set('keyword', params.keyword.trim())
+  if (params.limit) query.set('limit', String(params.limit))
+  const suffix = query.toString()
+  return request(`/admin/decoration/campuses${suffix ? `?${suffix}` : ''}`)
 }
 
 export async function getReceiptTemplates(): Promise<ReceiptTemplateOverview> {

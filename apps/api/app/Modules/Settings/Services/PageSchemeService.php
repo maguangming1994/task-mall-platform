@@ -3,22 +3,30 @@
 namespace App\Modules\Settings\Services;
 
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Models\SystemSettingDefinition;
 use App\Modules\Settings\Models\SystemSettingDraft;
 use Illuminate\Support\Str;
 
 /**
- * 页面装修方案：同一页面保存多套方案，按公众号（H5）/小程序渠道选择生效。
+ * 页面装修方案：同一页面可按学校（校区）保存多套方案，并按渠道选择生效。
  *
- * 方案与生效指针保存在独立设置键中，启用公众号渠道时把方案内容镜像写入已发布的
- * decoration.pages，用户端读取逻辑与旧配置完全不用改动。
+ * - scheme.campus_id 为 null 表示全站方案，非空表示只对指定学校生效；
+ * - 生效指针按「区域 → 页面 → 渠道」存储（区域 all 或校区数据库 ID）；
+ * - 全站方案启用公众号渠道时仍镜像写入 decoration.pages，保持老逻辑零改动；
+ * - 学校方案不镜像，由公开接口读取时按用户所在学校覆盖对应页面，未配置则回落到全站。
  */
 class PageSchemeService
 {
     public const SETTING_KEY = 'decoration.schemes';
 
     public const CHANNELS = ['h5', 'miniapp'];
+
+    public const SCHEMA_VERSION = 2;
+
+    /** 全站（未绑定学校）作用域键。 */
+    public const ALL_SCOPE = 'all';
 
     private const PAGE_LABELS = [
         'home' => '首页',
@@ -38,13 +46,26 @@ class PageSchemeService
         $resolved = $this->settings->read(self::SETTING_KEY);
         $stored = $this->normalize($resolved['value']);
         $storedIds = array_column($stored['schemes'], 'id');
-        $config = $this->withDefaults($stored);
+        $config = $this->ensureScopes($this->withDefaults($stored));
+        $campusNames = $this->campusNames($config['schemes']);
 
         return [
             'schema_version' => $config['schema_version'],
             'pages' => $config['pages'],
             'schemes' => array_map(
-                fn (array $scheme): array => [...$scheme, 'derived' => ! in_array($scheme['id'], $storedIds, true)],
+                function (array $scheme) use ($storedIds, $config, $campusNames): array {
+                    $scope = $this->scopeKey($scheme);
+
+                    return [
+                        ...$scheme,
+                        'derived' => ! in_array($scheme['id'], $storedIds, true),
+                        'campus_name' => $scheme['campus_id'] === null ? null : ($campusNames[$scheme['campus_id']] ?? null),
+                        'active' => [
+                            'h5' => ($config['pages'][$scope][$scheme['page_key']]['h5'] ?? null) === $scheme['id'],
+                            'miniapp' => ($config['pages'][$scope][$scheme['page_key']]['miniapp'] ?? null) === $scheme['id'],
+                        ],
+                    ];
+                },
                 $config['schemes'],
             ),
             'page_types' => collect(PageDecorationService::PAGES)->map(fn (string $key): array => [
@@ -59,15 +80,45 @@ class PageSchemeService
         ];
     }
 
+    /**
+     * 用户端读取：全站已发布页面 + 当前学校已生效的公众号方案覆盖。
+     *
+     * @return array<string, mixed>
+     */
+    public function resolve(?int $campusId): array
+    {
+        $published = $this->pages->published();
+        if ($campusId === null || $campusId <= 0) {
+            return $published;
+        }
+
+        $config = $this->storedConfig();
+        $scope = (string) $campusId;
+        foreach (PageDecorationService::PAGES as $pageKey) {
+            $schemeId = $config['pages'][$scope][$pageKey]['h5'] ?? null;
+            if (! is_string($schemeId) || $schemeId === '') {
+                continue;
+            }
+            $scheme = $this->findScheme($config, $schemeId);
+            if ($scheme === null || $scheme['page_key'] !== $pageKey) {
+                continue;
+            }
+            $published['pages'][$pageKey] = $this->normalizePage($scheme['page']);
+        }
+
+        return $published;
+    }
+
     /** @return array<string, mixed> */
-    public function create(string $name, string $pageKey, AdminUser $actor): array
+    public function create(string $name, string $pageKey, ?int $campusId, AdminUser $actor): array
     {
         $config = $this->materialized();
-        $page = $this->pages->published()['pages'][$pageKey];
+        $page = $this->basePageFor($pageKey, $campusId);
         $scheme = [
             'id' => 'sch-'.strtolower((string) Str::ulid()),
             'name' => $name,
             'page_key' => $pageKey,
+            'campus_id' => $campusId,
             'page' => $page,
             'created_at' => now()->toIso8601String(),
             'updated_at' => now()->toIso8601String(),
@@ -86,8 +137,10 @@ class PageSchemeService
         if ($index === null) {
             $this->notFound();
         }
-        $wasActive = $this->isChannelActive($config, $id, 'h5');
-        if ($wasActive) {
+        $scheme = $config['schemes'][$index];
+        $scope = $this->scopeKey($scheme);
+        $wasActive = ($config['pages'][$scope][$scheme['page_key']]['h5'] ?? null) === $id;
+        if ($wasActive && $scheme['campus_id'] === null) {
             $this->assertPagesDraftAbsent();
         }
         $config['schemes'][$index]['name'] = $name;
@@ -96,7 +149,7 @@ class PageSchemeService
         $this->persist($config, $actor, '保存页面方案：'.$name);
 
         $stored = $this->findScheme($this->storedConfig(), $id);
-        if ($stored !== null && $wasActive) {
+        if ($stored !== null && $wasActive && $stored['campus_id'] === null) {
             $this->mirror($stored, $actor);
         }
 
@@ -135,19 +188,22 @@ class PageSchemeService
         if ($scheme === null) {
             $this->notFound();
         }
-        $pageKey = $scheme['page_key'];
-        $current = $config['pages'][$pageKey][$channel] ?? null;
-        $config['pages'][$pageKey][$channel] = $enabled
+        $scope = $this->scopeKey($scheme);
+        $config['pages'][$scope] ??= $this->emptyPages();
+        $pageKey = (string) $scheme['page_key'];
+        $current = $config['pages'][$scope][$pageKey][$channel] ?? null;
+        $config['pages'][$scope][$pageKey][$channel] = $enabled
             ? $id
             : ($current === $id ? null : $current);
-        if ($enabled && $channel === 'h5') {
+        $global = $scheme['campus_id'] === null;
+        if ($enabled && $channel === 'h5' && $global) {
             // 先确认线上装修没有未发布草稿，避免方案指针已切换但页面未同步。
             $this->assertPagesDraftAbsent();
         }
         $action = $enabled ? '启用' : '停用';
         $this->persist($config, $actor, "{$action}页面方案：{$scheme['name']}");
 
-        if ($enabled && $channel === 'h5') {
+        if ($enabled && $channel === 'h5' && $global) {
             $stored = $this->findScheme($this->storedConfig(), $id);
             if ($stored !== null) {
                 $this->mirror($stored, $actor);
@@ -167,10 +223,12 @@ class PageSchemeService
         if ($index === null) {
             $this->notFound();
         }
-        foreach (PageDecorationService::PAGES as $pageKey) {
-            foreach (self::CHANNELS as $channel) {
-                if (($config['pages'][$pageKey][$channel] ?? null) === $id) {
-                    throw new SettingException('DECORATION_SCHEME_ACTIVE', '该方案正在生效，请先切换到其他方案再删除。', 409);
+        foreach ($config['pages'] as $pages) {
+            foreach (PageDecorationService::PAGES as $pageKey) {
+                foreach (self::CHANNELS as $channel) {
+                    if (($pages[$pageKey][$channel] ?? null) === $id) {
+                        throw new SettingException('DECORATION_SCHEME_ACTIVE', '该方案正在生效，请先切换到其他方案再删除。', 409);
+                    }
                 }
             }
         }
@@ -183,28 +241,37 @@ class PageSchemeService
     /** @return array<string, mixed> */
     private function normalize(mixed $value): array
     {
-        $pages = [];
-        foreach (PageDecorationService::PAGES as $pageKey) {
-            $pages[$pageKey] = ['h5' => null, 'miniapp' => null];
-        }
-        $config = ['schema_version' => 1, 'pages' => $pages, 'schemes' => []];
+        $config = $this->emptyConfig();
         if (! is_array($value) || array_is_list($value)) {
             return $config;
         }
-        if (is_int($value['schema_version'] ?? null) && $value['schema_version'] > 0) {
-            $config['schema_version'] = $value['schema_version'];
-        }
+
         $sourcePages = is_array($value['pages'] ?? null) && ! array_is_list($value['pages']) ? $value['pages'] : [];
+        // schema v1 的 pages 直接以页面键开头（{home:{h5,miniapp}}），迁移到全站作用域。
         foreach (PageDecorationService::PAGES as $pageKey) {
-            $channels = $sourcePages[$pageKey] ?? null;
-            if (! is_array($channels) || array_is_list($channels)) {
+            if (array_key_exists($pageKey, $sourcePages)) {
+                $sourcePages = [self::ALL_SCOPE => $sourcePages];
+                break;
+            }
+        }
+        foreach ($sourcePages as $scopeKey => $scopePages) {
+            $scope = $this->normalizeScopeKey($scopeKey);
+            if ($scope === null || ! is_array($scopePages) || array_is_list($scopePages)) {
                 continue;
             }
-            foreach (self::CHANNELS as $channel) {
-                $pointer = $channels[$channel] ?? null;
-                $config['pages'][$pageKey][$channel] = is_string($pointer) && $pointer !== '' ? $pointer : null;
+            $config['pages'][$scope] ??= $this->emptyPages();
+            foreach (PageDecorationService::PAGES as $pageKey) {
+                $channels = $scopePages[$pageKey] ?? null;
+                if (! is_array($channels) || array_is_list($channels)) {
+                    continue;
+                }
+                foreach (self::CHANNELS as $channel) {
+                    $pointer = $channels[$channel] ?? null;
+                    $config['pages'][$scope][$pageKey][$channel] = is_string($pointer) && $pointer !== '' ? $pointer : null;
+                }
             }
         }
+
         $schemes = $value['schemes'] ?? null;
         if (is_array($schemes) && array_is_list($schemes)) {
             $config['schemes'] = array_values(array_filter(
@@ -217,6 +284,98 @@ class PageSchemeService
                     && is_array($scheme['page'] ?? null)
                     && ! array_is_list($scheme['page']),
             ));
+            $config['schemes'] = array_map(
+                fn (array $scheme): array => [
+                    ...$scheme,
+                    'campus_id' => $this->normalizeCampusId($scheme['campus_id'] ?? null),
+                ],
+                $config['schemes'],
+            );
+        }
+
+        return $config;
+    }
+
+    /** @return array<string, mixed> */
+    private function emptyConfig(): array
+    {
+        return [
+            'schema_version' => self::SCHEMA_VERSION,
+            'pages' => [self::ALL_SCOPE => $this->emptyPages()],
+            'schemes' => [],
+        ];
+    }
+
+    /** @return array<string, array{h5: string|null, miniapp: string|null}> */
+    private function emptyPages(): array
+    {
+        $pages = [];
+        foreach (PageDecorationService::PAGES as $pageKey) {
+            $pages[$pageKey] = ['h5' => null, 'miniapp' => null];
+        }
+
+        return $pages;
+    }
+
+    private function normalizeScopeKey(mixed $key): ?string
+    {
+        if (is_int($key)) {
+            return $key > 0 ? (string) $key : null;
+        }
+        if (! is_string($key)) {
+            return null;
+        }
+        if ($key === self::ALL_SCOPE) {
+            return self::ALL_SCOPE;
+        }
+
+        return ctype_digit($key) && (int) $key > 0 ? (string) (int) $key : null;
+    }
+
+    private function normalizeCampusId(mixed $value): ?int
+    {
+        if (is_int($value)) {
+            return $value > 0 ? $value : null;
+        }
+        if (is_string($value) && ctype_digit($value) && (int) $value > 0) {
+            return (int) $value;
+        }
+
+        return null;
+    }
+
+    /** @param  array<string, mixed>  $scheme */
+    private function scopeKey(array $scheme): string
+    {
+        $campusId = $scheme['campus_id'] ?? null;
+
+        return $campusId === null ? self::ALL_SCOPE : (string) (int) $campusId;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $schemes
+     * @return array<int, string>
+     */
+    private function campusNames(array $schemes): array
+    {
+        $ids = collect($schemes)->pluck('campus_id')->filter()->unique()->values()->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        return Campus::query()
+            ->whereIn('id', $ids)
+            ->pluck('name', 'id')
+            ->map(fn ($name): string => (string) $name)
+            ->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function ensureScopes(array $config): array
+    {
+        $config['pages'][self::ALL_SCOPE] ??= $this->emptyPages();
+        foreach ($config['schemes'] as $scheme) {
+            $config['pages'][$this->scopeKey($scheme)] ??= $this->emptyPages();
         }
 
         return $config;
@@ -229,7 +388,7 @@ class PageSchemeService
     }
 
     /**
-     * 把“当前线上配置”派生为默认方案，保证老部署打开方案列表时也有可装修的内容；
+     * 把“当前线上配置”派生为全站默认方案，保证老部署打开方案列表时也有可装修的内容；
      * 默认方案在首次执行写操作时落库，之后按普通方案管理。
      *
      * @return array<string, mixed>
@@ -249,12 +408,13 @@ class PageSchemeService
                 'id' => $id,
                 'name' => ($page['name'] !== '' ? $page['name'] : (self::PAGE_LABELS[$pageKey] ?? $pageKey)).'默认方案',
                 'page_key' => $pageKey,
+                'campus_id' => null,
                 'page' => $page,
                 'created_at' => now()->toIso8601String(),
                 'updated_at' => now()->toIso8601String(),
             ];
-            if (($config['pages'][$pageKey]['h5'] ?? null) === null) {
-                $config['pages'][$pageKey]['h5'] = $id;
+            if (($config['pages'][self::ALL_SCOPE][$pageKey]['h5'] ?? null) === null) {
+                $config['pages'][self::ALL_SCOPE][$pageKey]['h5'] = $id;
             }
         }
 
@@ -276,22 +436,37 @@ class PageSchemeService
                 'id' => $id,
                 'name' => ($page['name'] !== '' ? $page['name'] : (self::PAGE_LABELS[$pageKey] ?? $pageKey)).'默认方案',
                 'page_key' => $pageKey,
+                'campus_id' => null,
                 'page' => $page,
                 'created_at' => '',
                 'updated_at' => '',
             ];
-            if (($config['pages'][$pageKey]['h5'] ?? null) === null) {
-                $config['pages'][$pageKey]['h5'] = $id;
+            if (($config['pages'][self::ALL_SCOPE][$pageKey]['h5'] ?? null) === null) {
+                $config['pages'][self::ALL_SCOPE][$pageKey]['h5'] = $id;
             }
         }
 
         return $config;
     }
 
+    /**
+     * 新建方案时的初始内容：学校方案优先复制该校当前实际看到的页面，没有则复制全站。
+     *
+     * @return array<string, mixed>
+     */
+    private function basePageFor(string $pageKey, ?int $campusId): array
+    {
+        $pages = $campusId === null
+            ? $this->pages->published()['pages']
+            : $this->resolve($campusId)['pages'];
+
+        return $this->normalizePage($pages[$pageKey] ?? []);
+    }
+
     private function pageHasScheme(array $config, string $pageKey): bool
     {
         foreach ($config['schemes'] as $scheme) {
-            if (($scheme['page_key'] ?? null) === $pageKey) {
+            if (($scheme['campus_id'] ?? null) === null && ($scheme['page_key'] ?? null) === $pageKey) {
                 return true;
             }
         }
@@ -316,17 +491,6 @@ class PageSchemeService
         }
 
         return null;
-    }
-
-    private function isChannelActive(array $config, string $id, string $channel): bool
-    {
-        foreach (PageDecorationService::PAGES as $pageKey) {
-            if (($config['pages'][$pageKey][$channel] ?? null) === $id) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function notFound(): never
@@ -354,7 +518,7 @@ class PageSchemeService
     private function persist(array $config, AdminUser $actor, string $reason): void
     {
         $this->settings->saveDraft(self::SETTING_KEY, [
-            'schema_version' => $config['schema_version'],
+            'schema_version' => self::SCHEMA_VERSION,
             'pages' => $config['pages'],
             'schemes' => $config['schemes'],
         ], $reason, $actor);
@@ -362,7 +526,7 @@ class PageSchemeService
     }
 
     /**
-     * 启用公众号渠道时把方案内容写入已发布的页面装修配置，用户端保持零改动。
+     * 启用全站方案的公众号渠道时把方案内容写入已发布的页面装修配置，用户端保持零改动。
      *
      * @param  array<string, mixed>  $scheme
      */

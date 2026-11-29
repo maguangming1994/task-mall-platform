@@ -330,23 +330,47 @@ class SystemSettingValidator
         if (! is_array($pages) || array_is_list($pages)) {
             $this->fail($definition, '方案生效状态必须为对象。');
         }
-        $active = [];
+        // schema v1 的 pages 直接以页面键开头，统一迁移到 all（全站）作用域。
         foreach (self::DECORATION_PAGES as $pageKey) {
-            $channels = $pages[$pageKey] ?? [];
-            if (! is_array($channels) || array_is_list($channels)) {
-                $channels = [];
-            }
-            $active[$pageKey] = [];
-            foreach (self::DECORATION_CHANNELS as $channel) {
-                $pointer = $channels[$channel] ?? null;
-                $active[$pageKey][$channel] = is_string($pointer) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $pointer)
-                    ? $pointer
-                    : null;
+            if (array_key_exists($pageKey, $pages)) {
+                $pages = ['all' => $pages];
+                break;
             }
         }
-        foreach (array_keys($pages) as $unknownPage) {
-            if (! in_array($unknownPage, self::DECORATION_PAGES, true)) {
-                $this->fail($definition, "不支持为页面 {$unknownPage} 保存方案。");
+
+        $active = [];
+        foreach ($pages as $scopeKey => $scopePages) {
+            $scope = $this->decorationScopeKey($scopeKey);
+            if ($scope === null) {
+                $this->fail($definition, "不支持的装修区域 {$scopeKey}。");
+            }
+            if (! is_array($scopePages) || array_is_list($scopePages)) {
+                $this->fail($definition, '装修区域的页面配置必须为对象。');
+            }
+            foreach (array_keys($scopePages) as $unknownPage) {
+                if (! in_array($unknownPage, self::DECORATION_PAGES, true)) {
+                    $this->fail($definition, "不支持为页面 {$unknownPage} 保存方案。");
+                }
+            }
+            $active[$scope] = [];
+            foreach (self::DECORATION_PAGES as $pageKey) {
+                $channels = $scopePages[$pageKey] ?? [];
+                if (! is_array($channels) || array_is_list($channels)) {
+                    $channels = [];
+                }
+                $active[$scope][$pageKey] = [];
+                foreach (self::DECORATION_CHANNELS as $channel) {
+                    $pointer = $channels[$channel] ?? null;
+                    $active[$scope][$pageKey][$channel] = is_string($pointer) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $pointer)
+                        ? $pointer
+                        : null;
+                }
+            }
+        }
+        if (! array_key_exists('all', $active)) {
+            $active['all'] = [];
+            foreach (self::DECORATION_PAGES as $pageKey) {
+                $active['all'][$pageKey] = ['h5' => null, 'miniapp' => null];
             }
         }
 
@@ -382,6 +406,10 @@ class SystemSettingValidator
             if ($name === '') {
                 $this->fail($definition, "{$label}的名称不能为空。");
             }
+            $campusId = $scheme['campus_id'] ?? null;
+            if ($campusId !== null && (! is_int($campusId) || $campusId <= 0)) {
+                $this->fail($definition, "{$label}的所属学校不正确。");
+            }
             $page = $scheme['page'] ?? null;
             if (! is_array($page) || array_is_list($page)) {
                 $this->fail($definition, "{$label}的页面配置必须为对象。");
@@ -408,6 +436,7 @@ class SystemSettingValidator
                 'id' => $id,
                 'name' => $name,
                 'page_key' => $pageKey,
+                'campus_id' => $campusId,
                 'page' => [
                     'name' => $this->decorationString($definition, $page, 'name', 30, "{$label}的页面名称"),
                     'title' => $this->decorationString($definition, $page, 'title', 40, "{$label}的页面标题"),
@@ -422,26 +451,46 @@ class SystemSettingValidator
             ];
         }
 
-        // 生效指针必须指向同页面的已有方案，避免脏指针把线上页面刷成空配置。
-        foreach ($active as $pageKey => $channels) {
-            foreach ($channels as $channel => $pointer) {
-                if ($pointer === null) {
-                    continue;
-                }
-                $exists = false;
-                foreach ($normalized as $scheme) {
-                    if ($scheme['id'] === $pointer && $scheme['page_key'] === $pageKey) {
-                        $exists = true;
-                        break;
+        // 生效指针必须指向“同区域、同页面”的已有方案，避免脏指针把线上页面刷成空配置。
+        foreach ($active as $scope => $scopePages) {
+            foreach ($scopePages as $pageKey => $channels) {
+                foreach ($channels as $channel => $pointer) {
+                    if ($pointer === null) {
+                        continue;
                     }
-                }
-                if (! $exists) {
-                    $active[$pageKey][$channel] = null;
+                    $exists = false;
+                    foreach ($normalized as $scheme) {
+                        $schemeScope = $scheme['campus_id'] === null ? 'all' : (string) $scheme['campus_id'];
+                        if ($scheme['id'] === $pointer
+                            && $scheme['page_key'] === $pageKey
+                            && $schemeScope === (string) $scope) {
+                            $exists = true;
+                            break;
+                        }
+                    }
+                    if (! $exists) {
+                        $active[$scope][$pageKey][$channel] = null;
+                    }
                 }
             }
         }
 
         return ['schema_version' => $schemaVersion, 'pages' => $active, 'schemes' => $normalized];
+    }
+
+    private function decorationScopeKey(mixed $key): ?string
+    {
+        if (is_int($key)) {
+            return $key > 0 ? (string) $key : null;
+        }
+        if (! is_string($key)) {
+            return null;
+        }
+        if ($key === 'all') {
+            return 'all';
+        }
+
+        return ctype_digit($key) && (int) $key > 0 ? (string) (int) $key : null;
     }
 
     /** @return array<string, mixed> */
