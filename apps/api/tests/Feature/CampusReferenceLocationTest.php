@@ -56,6 +56,54 @@ class CampusReferenceLocationTest extends TestCase
         $this->assertSame([], app(CampusReferenceLocations::class)->forCampus($school));
     }
 
+    public function test_branch_campus_only_inherits_an_exactly_named_reference_point_in_its_own_city(): void
+    {
+        $matched = Campus::query()->create([
+            'official_school_code' => '4136010403', 'code' => 'ncu-qingshanhu', 'name' => '南昌大学（青山湖校区）',
+            'province' => '江西省', 'city' => '南昌市', 'catalog_status' => 'listed', 'status' => 'active',
+        ]);
+        $points = app(CampusReferenceLocations::class)->forCampus($matched);
+        $this->assertCount(1, $points);
+        $this->assertSame('南昌大学(青山湖校区)', $points[0]['name']);
+        $location = app(CampusLocationResolver::class)->resolve($matched);
+        $this->assertSame('reference', $location['accuracy']);
+        $this->assertSame(28.6855693, $location['latitude']);
+
+        // 母体学校只有赣州校区参考点时，南昌校区不得套用赣州坐标
+        $unmatched = Campus::query()->create([
+            'official_school_code' => '4136010407', 'code' => 'jxust-nanchang', 'name' => '江西理工大学（南昌校区）',
+            'province' => '江西省', 'city' => '南昌市', 'catalog_status' => 'manual', 'status' => 'active',
+        ]);
+        $this->assertSame([], app(CampusReferenceLocations::class)->forCampus($unmatched));
+        $this->assertSame('city', app(CampusLocationResolver::class)->resolve($unmatched)['accuracy']);
+    }
+
+    public function test_same_city_candidates_stay_visible_with_the_selector_limit(): void
+    {
+        for ($index = 0; $index < 35; $index++) {
+            Campus::query()->create([
+                'code' => 'precise-'.$index, 'name' => 'Precise '.$index, 'province' => '江西省', 'city' => '南昌市',
+                'latitude' => 28.68 + $index / 1000, 'longitude' => 115.85 + $index / 1000,
+                'catalog_status' => 'listed', 'status' => 'active',
+            ]);
+        }
+        $branch = Campus::query()->create([
+            'code' => 'jxust-nanchang-2', 'name' => '江西理工大学（南昌校区）', 'province' => '江西省',
+            'city' => '南昌市', 'catalog_status' => 'manual', 'status' => 'active',
+        ]);
+        $payload = ['latitude' => 28.6829, 'longitude' => 115.8582];
+
+        $default = $this->postJson('/api/v1/campuses/nearby', $payload)->assertOk();
+        $this->assertNotContains($branch->public_id, array_column($default->json('data.items'), 'id'));
+
+        $selector = $this->postJson('/api/v1/campuses/nearby', $payload + ['limit' => 60])->assertOk();
+        $items = $selector->json('data.items');
+        $this->assertContains($branch->public_id, array_column($items, 'id'));
+        $item = collect($items)->firstWhere('id', $branch->public_id);
+        $this->assertSame('city', $item['location_accuracy']);
+        $this->assertNull($item['distance_km']);
+    }
+
     public function test_city_candidates_do_not_hide_known_nearby_campuses_or_expose_fake_distances(): void
     {
         $school = $this->school();

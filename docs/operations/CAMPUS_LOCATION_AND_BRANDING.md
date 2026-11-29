@@ -23,8 +23,13 @@ destinations. Multi-campus schools use the closest matching point for each reque
 
 Order of precedence: admin-maintained WGS84 coordinates, reference school POIs,
 city-only discovery, unavailable. City-only candidates always have null distances.
-Within 50 km, school positions take precedence over city centroids. Manual
-coordinates and operational fields are never overwritten by this snapshot.
+Branch campuses such as 南昌大学（青山湖校区） reuse only an exactly named
+campus-suffix POI of their parent school that lies in the same city; a branch with
+no such POI stays a city-only candidate and never inherits another campus's
+coordinates. Within 50 km, school positions take precedence over city centroids.
+The mini-program nearby request asks for 60 entries so same-city candidates are not
+crowded out by precise campuses inside 50 km. Manual coordinates and operational
+fields are never overwritten by this snapshot.
 
 The remaining 1,392 institutions need updated official campus information or an
 authorized geocoding provider and review. Do not use fuzzy name matching to hide

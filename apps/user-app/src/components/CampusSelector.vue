@@ -379,7 +379,8 @@ async function locate() {
   keyword.value = ''
   activeProvince.value = ''
   try {
-    const items = await campus.loadNearby({ latitude: position.latitude, longitude: position.longitude })
+    // 同城候选（暂无精确坐标的新增分校区）排在精确校址之后，限制过小会被 50km 内高校挤掉
+    const items = await campus.loadNearby({ latitude: position.latitude, longitude: position.longitude, limit: 60 })
     showLocationResult(items)
   } catch {
     uni.showToast({ title: '位置已获取，但学校列表加载失败', icon: 'none' })

@@ -17,12 +17,61 @@ class CampusReferenceLocations
             return [];
         }
         $item = $this->schools()[$campus->official_school_code ?? ''] ?? null;
-        if ($item === null || $item['name'] !== $campus->name || $item['province'] !== $campus->province
-            || $item['city'] !== $campus->city || $campus->catalog_status === 'unlisted') {
+        if ($item === null || $campus->catalog_status === 'unlisted') {
+            return [];
+        }
+        if ($item['name'] === $campus->name && $item['province'] === $campus->province
+            && $item['city'] === $campus->city) {
+            return $item['points'];
+        }
+
+        return $this->branchPoints($campus, $item);
+    }
+
+    /**
+     * 分校区（如「南昌大学（青山湖校区）」）与母体学校同名不同址，
+     * 只接受名称中的校区后缀与参考点完全一致、且地址属于该校区所在城市的 POI。
+     * 不做模糊匹配，缺参考点的分校区仍回落到同城候选。
+     *
+     * @param  array<string,mixed>  $item
+     * @return array<int, array{name:string,address:string,district:string,latitude:float,longitude:float}>
+     */
+    private function branchPoints(Campus $campus, array $item): array
+    {
+        if ($item['province'] !== $campus->province) {
             return [];
         }
 
-        return $item['points'];
+        $school = self::normalizeName($item['name']);
+        $name = self::normalizeName($campus->name);
+        if (! str_starts_with($name, $school.'(') || ! str_ends_with($name, ')')) {
+            return [];
+        }
+
+        $label = str_replace(' ', '', substr($name, strlen($school) + 1, -1));
+        if ($label === '') {
+            return [];
+        }
+
+        $city = trim(str_replace('市', '', (string) $campus->city));
+        $points = [];
+        foreach ($item['points'] as $point) {
+            $pointName = self::normalizeName($point['name']);
+            if ($pointName !== $name && $pointName !== $school.'('.$label.')') {
+                continue;
+            }
+            if ($city !== '' && ! str_contains((string) $point['address'], $city)) {
+                continue;
+            }
+            $points[] = $point;
+        }
+
+        return $points;
+    }
+
+    private static function normalizeName(string $value): string
+    {
+        return str_replace(['（', '）', ' '], ['(', ')', ''], trim($value));
     }
 
     /** @return array<string,array<string,mixed>> */
