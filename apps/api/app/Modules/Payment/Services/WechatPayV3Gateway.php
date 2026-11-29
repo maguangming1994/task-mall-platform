@@ -274,6 +274,12 @@ class WechatPayV3Gateway implements WechatPaymentGateway
         if ($payment->second_hand_order_id) {
             return '校园闲置订单支付';
         }
+        if ($payment->community_post_pin_id) {
+            return '社区帖子置顶服务';
+        }
+        if ($payment->community_ad_campaign_id) {
+            return '社区广告投放服务';
+        }
 
         return '任务商城支付';
     }

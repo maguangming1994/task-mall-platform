@@ -10,10 +10,12 @@ use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostFavorite;
+use App\Modules\Community\Models\CommunityPostPin;
 use App\Modules\Community\Models\CommunityPostVersion;
 use App\Modules\Community\Models\UserBlock;
 use App\Modules\Community\Models\UserFollow;
 use App\Modules\Community\Services\CommunityContentService;
+use App\Modules\Community\Services\CommunityPromotionService;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Operations\Services\ModuleGateService;
 use App\Modules\Robot\Models\RobotPostForwardLog;
@@ -34,7 +36,10 @@ class CommunityPostController extends Controller
 {
     private const FEEDS = ['discover', 'following', 'nearby', 'featured'];
 
-    public function __construct(private readonly ModuleGateService $modules) {}
+    public function __construct(
+        private readonly ModuleGateService $modules,
+        private readonly CommunityPromotionService $promotions,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -44,8 +49,8 @@ class CommunityPostController extends Controller
             'category' => ['nullable', Rule::in(array_keys(CommunityPost::CATEGORIES))],
             'feed' => ['nullable', Rule::in(self::FEEDS)],
         ]);
-        $page = $data['page'] ?? 1;
-        $size = $data['page_size'] ?? 20;
+        $page = (int) ($data['page'] ?? 1);
+        $size = (int) ($data['page_size'] ?? 20);
         $feed = $data['feed'] ?? 'discover';
         $viewer = $request->user();
         $followEnabled = $this->followEnabled($request);
@@ -84,8 +89,26 @@ class CommunityPostController extends Controller
         $posts = $query->forPage($page, $size)->get();
         $meta = $this->viewerMeta($request, $posts, $followEnabled);
 
+        $pinnedItems = [];
+        $sponsored = null;
+        if ($page === 1 && $feed === 'discover') {
+            $promotions = $this->promotions->feedPromotions($viewer);
+            $sponsored = $promotions['sponsored'];
+            $pinnedIds = $promotions['pinned_post_ids'];
+            if ($pinnedIds !== []) {
+                $pinnedPosts = CommunityPost::query()->whereIn('id', $pinnedIds)->get()
+                    ->sortBy(fn (CommunityPost $post): int => (int) array_search($post->id, $pinnedIds, true))
+                    ->values();
+                $pinnedMeta = $this->viewerMeta($request, $pinnedPosts, $followEnabled);
+                $pinnedItems = $pinnedPosts->map(fn (CommunityPost $post): array => $this->data($post, meta: $pinnedMeta))->all();
+                $posts = $posts->reject(fn (CommunityPost $post): bool => in_array($post->id, $pinnedIds, true))->values();
+            }
+        }
+
         return ApiResponse::success([
             'items' => $posts->map(fn (CommunityPost $post) => $this->data($post, meta: $meta)),
+            'pinned' => $pinnedItems,
+            'sponsored' => $sponsored,
             'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total],
         ]);
     }
@@ -174,8 +197,27 @@ class CommunityPostController extends Controller
         $size = $data['page_size'] ?? 20;
         $query = CommunityPost::withTrashed()->where('user_id', $request->user()->id)->latest();
         $total = $query->count();
+        $posts = $query->forPage($page, $size)->get();
+        $pins = CommunityPostPin::query()
+            ->whereIn('community_post_id', $posts->pluck('id'))
+            ->whereIn('status', ['pending_payment', 'pending_review', 'active'])
+            ->orderByDesc('id')
+            ->get()
+            ->unique('community_post_id')
+            ->keyBy('community_post_id');
 
-        return ApiResponse::success(['items' => $query->forPage($page, $size)->get()->map(fn (CommunityPost $post) => $this->data($post, true, true)), 'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total]]);
+        return ApiResponse::success(['items' => $posts->map(function (CommunityPost $post) use ($pins): array {
+            $pin = $pins->get($post->id);
+
+            return array_merge($this->data($post, true, true), [
+                'pin' => $pin === null ? null : [
+                    'id' => $pin->public_id,
+                    'status' => $pin->status,
+                    'starts_at' => $pin->starts_at?->toIso8601String(),
+                    'ends_at' => $pin->ends_at?->toIso8601String(),
+                ],
+            ]);
+        }), 'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total]]);
     }
 
     public function adminIndex(Request $request): JsonResponse

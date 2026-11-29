@@ -63,6 +63,20 @@ export interface CommunityPostAuthor {
   is_self: boolean
 }
 
+export interface CommunityPostPinSummary {
+  id: string
+  status: 'pending_payment' | 'pending_review' | 'active' | 'rejected' | 'expired' | 'cancelled'
+  starts_at: string | null
+  ends_at: string | null
+}
+
+export interface CommunitySponsoredAd {
+  id: string
+  section: string
+  content: string
+  images: string[]
+}
+
 export interface CommunityPost {
   id: string
   author: CommunityPostAuthor
@@ -89,6 +103,7 @@ export interface CommunityPost {
   can_delete: boolean
   published_at: string | null
   created_at: string
+  pin?: CommunityPostPinSummary | null
 }
 
 export interface CommunitySocialStats {
@@ -290,9 +305,14 @@ export interface CommunityPostPayload {
   image_file_ids?: string[]
 }
 
-interface PaginatedPosts {
+export interface CommunityPostListPage {
   items: CommunityPost[]
   pagination: { page: number; page_size: number; total: number }
+}
+
+export interface CommunityPostFeedPage extends CommunityPostListPage {
+  pinned: CommunityPost[]
+  sponsored: CommunitySponsoredAd | null
 }
 
 export function listCommunityCategories() {
@@ -317,7 +337,7 @@ export function listCommunityPosts(
   feed?: CommunityFeed,
 ) {
   const query = buildQueryString({ page, page_size: pageSize, category, feed })
-  return apiRequest<PaginatedPosts>({ path: `/community/posts?${query}`, accessToken: token })
+  return apiRequest<CommunityPostFeedPage>({ path: `/community/posts?${query}`, accessToken: token })
 }
 
 export function getCommunityPost(id: string, token?: string) {
@@ -325,7 +345,7 @@ export function getCommunityPost(id: string, token?: string) {
 }
 
 export function listMyCommunityPosts(token: string, page = 1, pageSize = 20) {
-  return apiRequest<PaginatedPosts>({ path: `/community/my-posts?page=${page}&page_size=${pageSize}`, accessToken: token })
+  return apiRequest<CommunityPostListPage>({ path: `/community/my-posts?page=${page}&page_size=${pageSize}`, accessToken: token })
 }
 
 export function listCommunityComments(postId: string, token?: string) {
@@ -361,6 +381,10 @@ export function communityAttachmentUrl(attachment: CommunityAttachment) {
 
 export function createCommunityComment(token: string, postId: string, content: string, parentId?: string, idempotencyKey = createCommunityRequestKey('comment')) {
   return apiRequest<CommunityComment>({ path: `/community/posts/${postId}/comments`, method: 'POST', accessToken: token, data: { content, parent_comment_id: parentId }, headers: { 'Idempotency-Key': idempotencyKey } })
+}
+
+export function deleteCommunityComment(token: string, commentId: string) {
+  return apiRequest<{ deleted: boolean }>({ path: `/community/comments/${commentId}`, method: 'DELETE', accessToken: token })
 }
 
 export function likeCommunityPost(token: string, postId: string) {

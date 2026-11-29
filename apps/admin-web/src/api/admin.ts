@@ -2588,6 +2588,88 @@ export async function getCommunityHomepageConfig(): Promise<CommunityHomepageCon
 export async function updateCommunityHomepageConfig(input: CommunityHomepageConfigInput): Promise<CommunityHomepageConfig> {
   return request('/admin/community/config', { method: 'PUT', body: JSON.stringify(input) })
 }
+
+export type CommunityAdScene = 'post_pin' | 'community_ad'
+export interface CommunityAdPackage {
+  id: string
+  scene: CommunityAdScene
+  scene_label: string
+  name: string
+  days: number
+  price_cents: number
+  enabled: boolean
+  sort_order: number
+}
+export interface CommunityAdPackageInput {
+  scene: CommunityAdScene
+  name: string
+  days: number
+  price_cents: number
+  enabled: boolean
+  sort_order: number
+}
+export interface CommunityPromotionPagination { page: number; page_size: number; total: number }
+export type CommunityPostPinStatus = 'pending_review' | 'active' | 'rejected' | 'expired'
+export interface CommunityPostPin {
+  id: string
+  post_id: string | null
+  days: number
+  amount_cents: number
+  status: CommunityPostPinStatus
+  payment_method: string | null
+  starts_at: string | null
+  ends_at: string | null
+  created_at: string | null
+}
+export interface CommunityPostPinList { items: CommunityPostPin[]; pagination: CommunityPromotionPagination }
+export type CommunityAdCampaignStatus = 'pending_review' | 'queued' | 'running' | 'finished' | 'rejected'
+export interface CommunityAdCampaignSchool {
+  id: string
+  campus_id: number | string
+  name: string
+  city: string | null
+  days: number
+  status: string
+}
+export interface CommunityAdCampaign {
+  id: string
+  section: string
+  section_label: string
+  content: string
+  images: string[]
+  amount_cents: number
+  status: CommunityAdCampaignStatus
+  payment_method: string | null
+  schools: CommunityAdCampaignSchool[]
+  submitted_at: string | null
+  created_at: string | null
+}
+export interface CommunityAdCampaignList { items: CommunityAdCampaign[]; pagination: CommunityPromotionPagination }
+
+export async function listCommunityAdPackages(scene?: CommunityAdScene): Promise<{ items: CommunityAdPackage[] }> {
+  return request(`/admin/community/ad-packages${scene ? `?${new URLSearchParams({ scene }).toString()}` : ''}`)
+}
+export async function createCommunityAdPackage(input: CommunityAdPackageInput): Promise<{ package: CommunityAdPackage }> {
+  return request('/admin/community/ad-packages', { method: 'POST', body: JSON.stringify(input) })
+}
+export async function updateCommunityAdPackage(id: string, input: CommunityAdPackageInput): Promise<{ package: CommunityAdPackage }> {
+  return request(`/admin/community/ad-packages/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export async function disableCommunityAdPackage(id: string): Promise<{ package: CommunityAdPackage }> {
+  return request(`/admin/community/ad-packages/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+export async function listCommunityPostPins(filters: { status?: CommunityPostPinStatus; page?: number; page_size?: number } = {}): Promise<CommunityPostPinList> {
+  return request(`/admin/community/post-pins${communityAdminQuery(filters)}`)
+}
+export async function reviewCommunityPostPin(id: string, decision: 'approve' | 'reject', note?: string): Promise<{ pin: CommunityPostPin }> {
+  return request(`/admin/community/post-pins/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify({ decision, note: note || undefined }) })
+}
+export async function listCommunityAdCampaigns(filters: { status?: CommunityAdCampaignStatus; page?: number; page_size?: number } = {}): Promise<CommunityAdCampaignList> {
+  return request(`/admin/community/ad-campaigns${communityAdminQuery(filters)}`)
+}
+export async function reviewCommunityAdCampaign(id: string, decision: 'approve' | 'reject', note?: string): Promise<{ campaign: CommunityAdCampaign }> {
+  return request(`/admin/community/ad-campaigns/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify({ decision, note: note || undefined }) })
+}
 export async function getOperationsDashboard(): Promise<OperationsMetrics> { return request('/admin/operations/dashboard') }
 export async function getOperationsAnalytics(): Promise<OperationsAnalytics> { return request('/admin/operations/analytics') }
 export async function listManagedSupportTickets(filters: { status?: string; category?: string } = {}): Promise<{ items: ManagedSupportTicket[] }> {

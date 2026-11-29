@@ -43,12 +43,14 @@ use App\Modules\CampusAgent\Http\Controllers\CampusAgentPostController;
 use App\Modules\Cart\Http\Controllers\CartController;
 use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\Community\Http\Controllers\AdminCommunityContentSecurityController;
+use App\Modules\Community\Http\Controllers\AdminCommunityPromotionController;
 use App\Modules\Community\Http\Controllers\CommunityActivityController;
 use App\Modules\Community\Http\Controllers\CommunityCommentController;
 use App\Modules\Community\Http\Controllers\CommunityEngagementController;
 use App\Modules\Community\Http\Controllers\CommunityHomepageController;
 use App\Modules\Community\Http\Controllers\CommunityModerationController;
 use App\Modules\Community\Http\Controllers\CommunityPostController;
+use App\Modules\Community\Http\Controllers\CommunityPromotionController;
 use App\Modules\Community\Http\Controllers\CommunitySocialController;
 use App\Modules\Community\Http\Controllers\CommunityUserProfileController;
 use App\Modules\Course\Http\Controllers\AdminCourseApplicationController;
@@ -408,6 +410,13 @@ Route::middleware('auth.access')->group(function () {
     // 社区发帖/互动（浏览门禁在公开区；父链 module_community 关闭时由 gate 服务级联关闭）
     Route::middleware('module.gate:module_community_post')->group(function () {
         Route::get('/community/my-posts', [CommunityPostController::class, 'mine'])->middleware('legal.consent:community');
+        // 付费置顶与社区广告投放
+        Route::get('/community/ad-packages', [CommunityPromotionController::class, 'packages'])->middleware('legal.consent:community');
+        Route::post('/community/posts/{post}/pin', [CommunityPromotionController::class, 'pinPost'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
+        Route::get('/community/my-pins', [CommunityPromotionController::class, 'myPins'])->middleware('legal.consent:community');
+        Route::post('/community/ad-campaigns', [CommunityPromotionController::class, 'createCampaign'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
+        Route::get('/community/my-ad-campaigns', [CommunityPromotionController::class, 'myCampaigns'])->middleware('legal.consent:community');
+        Route::post('/community/ad-campaigns/{campaign}/cancel', [CommunityPromotionController::class, 'cancelCampaign'])->middleware('legal.consent:community');
         Route::post('/community/posts', [CommunityPostController::class, 'store'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:20,1']);
         Route::put('/community/posts/{post}', [CommunityPostController::class, 'update'])->middleware('legal.consent:community');
         Route::delete('/community/posts/{post}', [CommunityPostController::class, 'destroy'])->middleware('legal.consent:community');
@@ -1156,6 +1165,15 @@ Route::prefix('admin')->group(function () {
         Route::post('/community/activities/{activity}/close', [CommunityActivityController::class, 'close'])->middleware('admin.permission:community.review');
         Route::post('/community/activities/{activity}/participants/{participant}/remove', [CommunityActivityController::class, 'removeParticipant'])->middleware('admin.permission:community.review');
         Route::get('/community/config', [CommunityHomepageController::class, 'adminShow'])->middleware('admin.permission:community.review');
+        // 社区推广：套餐配置与广告/置顶审核
+        Route::get('/community/ad-packages', [AdminCommunityPromotionController::class, 'packages'])->middleware('admin.permission:community.review');
+        Route::post('/community/ad-packages', [AdminCommunityPromotionController::class, 'storePackage'])->middleware('admin.permission:community.review');
+        Route::put('/community/ad-packages/{package}', [AdminCommunityPromotionController::class, 'updatePackage'])->middleware('admin.permission:community.review');
+        Route::delete('/community/ad-packages/{package}', [AdminCommunityPromotionController::class, 'destroyPackage'])->middleware('admin.permission:community.review');
+        Route::get('/community/post-pins', [AdminCommunityPromotionController::class, 'pins'])->middleware('admin.permission:community.review');
+        Route::post('/community/post-pins/{pin}/review', [AdminCommunityPromotionController::class, 'reviewPin'])->middleware(['admin.permission:community.review', 'admin.recent_verification']);
+        Route::get('/community/ad-campaigns', [AdminCommunityPromotionController::class, 'campaigns'])->middleware('admin.permission:community.review');
+        Route::post('/community/ad-campaigns/{campaign}/review', [AdminCommunityPromotionController::class, 'reviewCampaign'])->middleware(['admin.permission:community.review', 'admin.recent_verification']);
         Route::get('/review-workbench/summary', [ReviewWorkbenchController::class, 'summary'])->middleware('admin.permission:community.review|task.review|identity.review|after_sale.review');
         Route::get('/second-hand/items', [SecondHandItemController::class, 'adminIndex'])->middleware('admin.permission:community.review');
         Route::get('/second-hand/items/{item}', [SecondHandItemController::class, 'adminShow'])->middleware('admin.permission:community.review');

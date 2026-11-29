@@ -82,7 +82,24 @@
       </view>
       <view v-else-if="loadingPublic && !posts.length" class="skeleton-list"><view v-for="index in 3" :key="index" class="post-card skeleton-card tm-skeleton" /></view>
       <template v-else>
-        <view v-for="post in visiblePosts" :key="post.id" class="post-card">
+        <view v-if="sponsoredAd && !keyword && activeFeed === 'discover'" class="sponsored-card">
+          <view class="sponsored-head">
+            <text class="sponsored-badge">推广</text>
+            <text class="sponsored-section">{{ sponsoredAd.section === 'business_promotion' ? '业务推广' : sponsoredAd.section }}</text>
+          </view>
+          <text class="sponsored-content">{{ sponsoredAd.content }}</text>
+          <view v-if="sponsoredAd.images.length" class="sponsored-images">
+            <image
+              v-for="(image, imageIndex) in sponsoredAd.images.slice(0, 3)"
+              :key="`${imageIndex}-${image}`"
+              :src="communityHomeAssetUrl(image)"
+              mode="aspectFill"
+              @click="previewSponsoredImages(imageIndex)"
+            />
+          </view>
+        </view>
+
+        <view v-for="post in feedPosts" :key="post.id" :class="['post-card', { 'post-pinned': isPinnedPost(post.id) }]">
           <view class="post-head">
             <view class="author-row" @click="openUserProfile(post.author.id)">
               <view class="author-avatar">
@@ -93,6 +110,7 @@
                 <view class="author-name-row">
                   <text class="author-name">{{ post.author.nickname }}</text>
                   <text v-if="post.author.verified" class="verified-badge">校园认证</text>
+                  <text v-if="isPinnedPost(post.id)" class="pin-flag">置顶</text>
                 </view>
                 <text class="post-time">{{ formatRelativeTime(post.published_at || post.created_at) }}<text v-if="post.location_name || post.author.campus_name"> · {{ post.location_name || post.author.campus_name }}</text></text>
               </view>
@@ -139,7 +157,7 @@
           </view>
         </view>
 
-        <view v-if="!visiblePosts.length" class="state-card">
+        <view v-if="!feedPosts.length" class="state-card">
           <template v-if="activeFeed === 'following'">
             <view class="state-illustration">＋</view>
             <text class="state-title">关注后，TA 的新动态会出现在这里</text>
@@ -162,7 +180,7 @@
           </template>
         </view>
         <button v-else-if="hasMore && !keyword" class="load-more" :loading="loadingMore" @click="loadMore">{{ loadingMore ? '加载中…' : '加载更多校园动态' }}</button>
-        <text v-else-if="visiblePosts.length" class="list-end">到底啦 · 先去校园里逛逛吧</text>
+        <text v-else-if="feedPosts.length" class="list-end">到底啦 · 先去校园里逛逛吧</text>
       </template>
     </template>
 
@@ -171,10 +189,20 @@
       <view class="mine-summary"><view><strong>{{ myPosts.length }}</strong><text>全部</text></view><view><strong>{{ pendingCount }}</strong><text>审核中</text></view><view><strong>{{ publishedCount }}</strong><text>已公开</text></view></view>
       <view v-if="mineError" class="state-card error-card"><text class="state-title">我的发布加载失败</text><text class="state-copy">{{ mineError }}</text><button @click="loadMine">重试</button></view>
       <view v-for="post in myPosts" v-else :key="post.id" class="mine-card">
-        <view class="mine-head"><text :class="['status-pill', `status-${displayStatus(post).tone}`]">{{ displayStatus(post).label }}</text><text>{{ formatRelativeTime(post.created_at) }}</text></view>
+        <view class="mine-head">
+          <view class="mine-head-left">
+            <text :class="['status-pill', `status-${displayStatus(post).tone}`]">{{ displayStatus(post).label }}</text>
+            <text v-if="post.pin" :class="['pin-pill', `pin-${pinBadgeTone(post)}`]">{{ pinBadgeLabel(post) }}</text>
+          </view>
+          <text>{{ formatRelativeTime(post.created_at) }}</text>
+        </view>
         <text class="mine-title">{{ post.latest_version?.title || post.title }}</text><text class="mine-content">{{ post.latest_version?.content || post.content }}</text>
         <view v-if="post.latest_version?.review_status === 'rejected'" class="review-note">{{ post.latest_version.review_note || '内容暂未通过审核，请修改后重新提交。' }}</view>
-        <view class="mine-actions"><button v-if="post.can_edit && modules.isEnabled('module_community_post')" @click="openCompose(undefined, post.id)">编辑</button><button v-if="post.can_delete" class="danger" @click="removePost(post)">删除</button></view>
+        <view class="mine-actions">
+          <button v-if="post.status === 'published' && !post.pin" class="pin-action" @click="openPinSheet(post)">置顶</button>
+          <button v-if="post.can_edit && modules.isEnabled('module_community_post')" @click="openCompose(undefined, post.id)">编辑</button>
+          <button v-if="post.can_delete" class="danger" @click="removePost(post)">删除</button>
+        </view>
       </view>
       <view v-if="!loadingMine && !myPosts.length" class="state-card"><view class="state-illustration">写</view><text class="state-title">还没有发布记录</text><text class="state-copy">你发布的帖子会在这里显示审核状态。</text><button v-if="modules.isEnabled('module_community_post')" @click="showPublishSheet = true">开始发布</button></view>
     </template>
@@ -189,8 +217,52 @@
           <view v-if="modules.isEnabled('module_community_post')" class="publish-option group" @click="openTarget('activity-compose')"><text class="option-icon">团</text><text>发起组团</text><small>自习·运动·拼车</small></view>
           <view class="publish-option mall" @click="openTarget('products')"><text class="option-icon">物</text><text>校园好物</text><small>去商城逛逛</small></view>
           <view class="publish-option task" @click="openTarget('publisher')"><text class="option-icon">任</text><text>发布任务</text><small>平台发布入口</small></view>
+          <view class="publish-option ad" @click="openTarget('community-ad')"><text class="option-icon">广</text><text>社区广告投放</text><small>多校推广·按天投放</small></view>
         </view>
         <button class="sheet-cancel" @click="showPublishSheet = false">取消</button>
+      </view>
+    </view>
+
+    <view v-if="pinSheetVisible" class="sheet-mask" @click="closePinSheet">
+      <view class="pin-sheet" @click.stop>
+        <view class="sheet-handle" />
+        <view class="sheet-head"><view><text>帖子置顶</text><text>审核通过后按天展示在社区首页</text></view><text class="sheet-close" @click="closePinSheet">×</text></view>
+
+        <view v-if="pinLoading" class="pin-state">置顶套餐加载中…</view>
+        <view v-else-if="pinError" class="pin-state pin-error"><text>{{ pinError }}</text><text class="pin-retry" @click="loadPinPackages">重试</text></view>
+        <template v-else>
+          <text class="pin-post-title">{{ pinTargetPost?.latest_version?.title || pinTargetPost?.title || '当前帖子' }}</text>
+          <view class="pin-packages">
+            <view
+              v-for="item in pinPackages"
+              :key="item.id"
+              :class="['pin-package', { on: pinPackageId === item.id }]"
+              @click="pinPackageId = item.id"
+            >
+              <view class="pin-package-copy"><text class="pin-package-name">{{ item.name }}</text><text class="pin-package-days">展示 {{ item.days }} 天</text></view>
+              <text class="pin-package-price">¥{{ formatYuan(item.price_cents) }}</text>
+            </view>
+          </view>
+          <view v-if="!pinPackages.length" class="pin-state">暂无可购买的置顶套餐</view>
+
+          <view class="pin-pay-head">支付方式</view>
+          <view :class="['pin-pay', { on: pinMethod === 'wallet', disabled: !pinPayment?.wallet.enabled }]" @click="pickPinMethod('wallet')">
+            <text class="pin-pay-icon wallet">余</text>
+            <view class="pin-pay-copy"><text>钱包余额</text><text class="pin-pay-sub">{{ pinPayment?.wallet.enabled ? '余额直接支付，审核通过后生效' : (pinPayment?.wallet.reason || '暂不可用') }}</text></view>
+            <text class="pin-radio">{{ pinMethod === 'wallet' ? '✓' : '○' }}</text>
+          </view>
+          <view :class="['pin-pay', { on: pinMethod === 'wechat', disabled: !pinPayment?.wechat.enabled }]" @click="pickPinMethod('wechat')">
+            <text class="pin-pay-icon wechat">微</text>
+            <view class="pin-pay-copy"><text>微信支付</text><text class="pin-pay-sub">{{ pinPayment?.wechat.enabled ? '微信小程序内直接支付' : (pinPayment?.wechat.reason || '暂不可用') }}</text></view>
+            <text class="pin-radio">{{ pinMethod === 'wechat' ? '✓' : '○' }}</text>
+          </view>
+
+          <view class="pin-summary">
+            <text>应付金额</text>
+            <text class="pin-summary-amount">¥{{ formatYuan(pinSelectedPrice) }}</text>
+          </view>
+          <button class="pin-submit" :disabled="pinSubmitting || !pinPackageId || !pinMethod" :loading="pinSubmitting" @click="submitPin">确认置顶</button>
+        </template>
       </view>
     </view>
 
@@ -226,8 +298,18 @@ import {
   listCommunityCategories, listCommunityComments, listCommunityPosts, listMyCommunityPosts,
   loadCommunityHome, reportCommunityContent, unfavoriteCommunityPost, unlikeCommunityPost, unfollowCommunityUser,
   type CommunityCategory, type CommunityComment, type CommunityFeed,
-  type CommunityHomeConfig, type CommunityPost, type CommunityPublishingRules, type CommunityQuickEntry,
+  type CommunityHomeConfig, type CommunityPost, type CommunityPublishingRules, type CommunityQuickEntry, type CommunitySponsoredAd,
 } from '@/api/community'
+import {
+  createCommunityPromotionKey,
+  listCommunityAdPackages,
+  pinCommunityPost,
+  type CommunityAdPackageItem,
+  type CommunityPaymentCapabilities,
+  type CommunityPromotionPaymentMethod,
+} from '@/api/community-promotion'
+import { formatYuan, pinBadgeMeta } from '@/utils/communityPromotion'
+import { requestCommunityWechatPayment } from '@/utils/communityPay'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { buildQueryString } from '@/utils/query'
@@ -284,6 +366,8 @@ const decoration = ref<DecorationPageConfig>(emptyDecorationPage())
 const categories = ref<CommunityCategory[]>(fallbackCategories)
 const publishingRules = ref<CommunityPublishingRules>(DEFAULT_COMMUNITY_PUBLISHING_RULES)
 const posts = ref<CommunityPost[]>([])
+const pinnedPosts = ref<CommunityPost[]>([])
+const sponsoredAd = ref<CommunitySponsoredAd | null>(null)
 const myPosts = ref<CommunityPost[]>([])
 const comments = ref<CommunityComment[]>([])
 const commentComposerPost = ref<CommunityPost | null>(null)
@@ -321,6 +405,16 @@ const commentsLoading = ref(false)
 const publicError = ref('')
 const mineError = ref('')
 const commentsError = ref('')
+const pinSheetVisible = ref(false)
+const pinTargetPost = ref<CommunityPost | null>(null)
+const pinPackages = ref<CommunityAdPackageItem[]>([])
+const pinPayment = ref<CommunityPaymentCapabilities | null>(null)
+const pinPackageId = ref('')
+const pinMethod = ref<CommunityPromotionPaymentMethod | ''>('')
+const pinRequestKey = ref('')
+const pinLoading = ref(false)
+const pinSubmitting = ref(false)
+const pinError = ref('')
 
 const hasMore = computed(() => posts.value.length < total.value)
 const quickEntries = computed(() => home.value.quick_entries.filter(item => item.enabled).sort((left, right) => (left.sort_order || 0) - (right.sort_order || 0)))
@@ -350,6 +444,12 @@ const visiblePosts = computed(() => {
   if (!query) return posts.value
   return posts.value.filter(post => `${post.title} ${post.content} ${post.author.nickname}`.toLowerCase().includes(query))
 })
+const feedPosts = computed(() => {
+  if (keyword.value.trim()) return visiblePosts.value
+  const pinnedIds = new Set(pinnedPosts.value.map(post => post.id))
+  return [...pinnedPosts.value, ...posts.value.filter(post => !pinnedIds.has(post.id))]
+})
+const pinSelectedPrice = computed(() => pinPackages.value.find(item => item.id === pinPackageId.value)?.price_cents || 0)
 
 onLoad((options) => {
   const feed = typeof options?.feed === 'string' ? options.feed : ''
@@ -412,7 +512,7 @@ async function loadCategories() {
     publishingRules.value = DEFAULT_COMMUNITY_PUBLISHING_RULES
   }
 }
-async function refreshSquare() { loadingPublic.value = true; publicError.value = ''; page.value = 1; try { const result = await listCommunityPosts(1, 10, activeFeed.value === 'discover' ? activeCategory.value || undefined : undefined, auth.accessToken || undefined, activeFeed.value); posts.value = result.items; total.value = result.pagination.total } catch (error) { publicError.value = errorMessage(error) } finally { loadingPublic.value = false } }
+async function refreshSquare() { loadingPublic.value = true; publicError.value = ''; page.value = 1; try { const result = await listCommunityPosts(1, 10, activeFeed.value === 'discover' ? activeCategory.value || undefined : undefined, auth.accessToken || undefined, activeFeed.value); posts.value = result.items; pinnedPosts.value = result.pinned || []; sponsoredAd.value = result.sponsored || null; total.value = result.pagination.total } catch (error) { publicError.value = errorMessage(error) } finally { loadingPublic.value = false } }
 async function loadMore() { if (loadingMore.value || !hasMore.value) return; loadingMore.value = true; try { const next = page.value + 1; const result = await listCommunityPosts(next, 10, activeFeed.value === 'discover' ? activeCategory.value || undefined : undefined, auth.accessToken || undefined, activeFeed.value); posts.value.push(...result.items); page.value = next; total.value = result.pagination.total } catch (error) { toast(error) } finally { loadingMore.value = false } }
 async function loadMine() { if (!auth.accessToken) return; loadingMine.value = true; mineError.value = ''; try { myPosts.value = (await listMyCommunityPosts(auth.accessToken)).items } catch (error) { mineError.value = errorMessage(error) } finally { loadingMine.value = false } }
 async function switchView(view: 'square' | 'mine') { if (view === 'mine' && !ensureAuth()) return; activeView.value = view; if (view === 'mine') await loadMine(); else await refreshSquare() }
@@ -437,7 +537,7 @@ function openTarget(target: string) {
   if (target.startsWith('/pages/')) return uni.navigateTo({ url: target })
   if (target.startsWith('search:')) { keyword.value = target.slice(7); searching.value = false; return }
   if (target.startsWith('compose:')) return openCompose(target.slice(8) as CommunityCategory['code'])
-  const routes: Record<string, string> = { activities: '/pages/community-activities/index', 'activity-compose': '/pages/community-activity-compose/index', messages: '/pages/notifications/index?category=community', products: '/pages/products/index', tasks: '/pages/tasks/index', publisher: '/pages/publisher/index', legal: '/pages/legal/index?key=community_guidelines' }
+  const routes: Record<string, string> = { activities: '/pages/community-activities/index', 'activity-compose': '/pages/community-activity-compose/index', messages: '/pages/notifications/index?category=community', products: '/pages/products/index', tasks: '/pages/tasks/index', publisher: '/pages/publisher/index', legal: '/pages/legal/index?key=community_guidelines', 'community-ad': '/pages/community-ad/index' }
   if (target === 'compose' || target === 'publish_post') return openCompose()
   if (target === 'posts') { void selectCategory(''); return }
   if (target === 'notifications') return uni.navigateTo({ url: '/pages/notifications/index?category=community' })
@@ -457,6 +557,73 @@ function postImages(post: CommunityPost) { return (post.attachments || []).filte
 function toggleExpanded(id: string) { expandedIds.value = expandedIds.value.includes(id) ? expandedIds.value.filter(item => item !== id) : [...expandedIds.value, id] }
 function isExpanded(id: string) { return expandedIds.value.includes(id) }
 function previewPostImages(post: CommunityPost, current: number) { const urls = postImages(post).map(communityAttachmentUrl).filter(Boolean); if (urls.length) uni.previewImage({ urls, current: urls[current] }) }
+function previewSponsoredImages(current: number) {
+  const urls = (sponsoredAd.value?.images || []).map(communityHomeAssetUrl).filter(Boolean)
+  if (urls.length) uni.previewImage({ urls, current })
+}
+function isPinnedPost(id: string) { return pinnedPosts.value.some(post => post.id === id) }
+function pinBadgeLabel(post: CommunityPost) { return pinBadgeMeta(post.pin)?.label || '' }
+function pinBadgeTone(post: CommunityPost) { return pinBadgeMeta(post.pin)?.tone || 'pending' }
+function openPinSheet(post: CommunityPost) {
+  if (!ensureAuth()) return
+  pinTargetPost.value = post
+  pinPackages.value = []
+  pinPayment.value = null
+  pinPackageId.value = ''
+  pinMethod.value = ''
+  pinRequestKey.value = createCommunityPromotionKey('pin')
+  pinError.value = ''
+  pinSheetVisible.value = true
+  void loadPinPackages()
+}
+function closePinSheet() { if (!pinSubmitting.value) pinSheetVisible.value = false }
+async function loadPinPackages() {
+  pinLoading.value = true
+  pinError.value = ''
+  try {
+    const result = await listCommunityAdPackages('post_pin')
+    pinPackages.value = result.items
+    pinPayment.value = result.payment
+    if (!pinPackageId.value && result.items.length) pinPackageId.value = result.items[0].id
+    const selectedMethod = pinMethod.value
+    const currentAvailable = selectedMethod ? result.payment[selectedMethod].enabled : false
+    if (!currentAvailable) pinMethod.value = result.payment.wallet.enabled ? 'wallet' : result.payment.wechat.enabled ? 'wechat' : ''
+  } catch (error) {
+    pinError.value = errorMessage(error)
+  } finally {
+    pinLoading.value = false
+  }
+}
+function pickPinMethod(method: CommunityPromotionPaymentMethod) {
+  const capability = pinPayment.value?.[method]
+  if (!capability?.enabled) {
+    uni.showToast({ title: capability?.reason || '该支付方式暂不可用', icon: 'none' })
+    return
+  }
+  pinMethod.value = method
+}
+async function submitPin() {
+  const post = pinTargetPost.value
+  const method = pinMethod.value
+  if (!auth.accessToken || !post || !pinPackageId.value || !method || pinSubmitting.value) return
+  pinSubmitting.value = true
+  pinError.value = ''
+  try {
+    const result = await pinCommunityPost(auth.accessToken, post.id, { package_id: pinPackageId.value, payment_method: method }, pinRequestKey.value)
+    if (result.payment && method === 'wechat') {
+      await requestCommunityWechatPayment(result.payment.client_payload)
+    }
+    pinRequestKey.value = ''
+    pinSheetVisible.value = false
+    uni.showToast({ title: '已提交审核', icon: 'success' })
+    await Promise.all([loadMine(), refreshSquare()])
+  } catch (error) {
+    pinError.value = errorMessage(error)
+    await loadMine()
+  } finally {
+    pinSubmitting.value = false
+  }
+}
 function sharePost(post: CommunityPost) {
   // #ifndef MP-WEIXIN
   uni.setClipboardData({ data: `【${post.title}】来校园墙看看同学们的新鲜事` })
@@ -672,6 +839,18 @@ text{box-sizing:border-box}
 .load-more{display:block;width:320rpx;padding:0}
 .list-end{display:block;padding:36rpx 0;text-align:center;color:var(--t3);font-size:12px}
 
+/* 推广广告与置顶 */
+.sponsored-card{margin-top:14rpx;padding:24rpx 26rpx;border:1rpx solid #DDF3E7;border-radius:24rpx;background:linear-gradient(135deg,#F0FBF5,#FFF);box-shadow:0 10rpx 28rpx rgba(23,26,23,.05)}
+.sponsored-head{display:flex;align-items:center;gap:10rpx}
+.sponsored-badge{padding:4rpx 10rpx;border-radius:6rpx;background:var(--c-green);color:#fff;font-size:10px;font-weight:800}
+.sponsored-section{color:var(--t2);font-size:11px;font-weight:700}
+.sponsored-content{display:block;margin-top:12rpx;color:#2F363D;font-size:14px;line-height:1.65;white-space:pre-wrap}
+.sponsored-images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8rpx;margin-top:14rpx}
+.sponsored-images image{width:100%;height:170rpx;border-radius:14rpx;background:#EFF5F1}
+.sponsored-images image:only-child{grid-column:span 3;height:260rpx}
+.post-pinned{border:1rpx solid #CDEFDC}
+.pin-flag{margin-left:2rpx;padding:3rpx 10rpx;border-radius:8rpx;background:#E7F9EF;color:#08A152;font-size:10px;font-weight:800}
+
 /* 我的发布 */
 .mine-hero{display:flex;align-items:center;justify-content:space-between;margin-top:20rpx;padding:28rpx;border-radius:24rpx;background:linear-gradient(135deg,#E7F9EF,#F0FBF5);box-shadow:0 10rpx 26rpx rgba(11,191,99,.1)}
 .mine-hero>view text{display:block}
@@ -685,6 +864,12 @@ text{box-sizing:border-box}
 .mine-summary strong{color:var(--t1);font-size:17px}
 .mine-summary text{margin-top:4rpx;color:var(--t3);font-size:11px}
 .mine-head{display:flex;align-items:center;justify-content:space-between;color:var(--t3);font-size:12px}
+.mine-head-left{display:flex;align-items:center;gap:8rpx;flex-wrap:wrap;min-width:0}
+.pin-pill{padding:5rpx 12rpx;border-radius:999rpx;font-size:10px;font-weight:800}
+.pin-success{background:#E7F9EF;color:#08A152}
+.pin-pending{background:#EAF2FF;color:#3B82F6}
+.pin-warning{background:#FFF4E5;color:#D97706}
+.pin-danger{background:#FFEEEA;color:#FF3B30}
 .status-pill{padding:5rpx 14rpx;border-radius:999rpx;font-size:11px;font-weight:800}
 .status-success{background:#E7F9EF;color:#08A152}
 .status-pending{background:#EAF2FF;color:#3B82F6}
@@ -695,6 +880,7 @@ text{box-sizing:border-box}
 .mine-actions{display:flex;align-items:center;justify-content:flex-end;gap:12rpx;margin-top:16rpx}
 .mine-actions button{width:auto;height:56rpx;margin:0;padding:0 22rpx;border:1rpx solid var(--c-line);border-radius:999rpx;background:#fff;color:var(--t2);font-size:12px;font-weight:700;line-height:52rpx}
 .mine-actions button.danger{border-color:#FFC9C4;color:var(--c-red)}
+.mine-actions button.pin-action{border-color:#BFE9D0;color:var(--c-deep)}
 
 /* 发布 Sheet */
 .sheet-mask{position:fixed;z-index:1200;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(15,20,16,.45);backdrop-filter:blur(4px)}
@@ -716,10 +902,41 @@ text{box-sizing:border-box}
 .publish-option.group{background:#FFF0F3}
 .publish-option.mall{background:#E7F9EF}
 .publish-option.task{background:#F1EDFF}
+.publish-option.ad{background:#EAF2FF}
 .option-icon{position:absolute;right:16rpx;top:16rpx;display:flex;align-items:center;justify-content:center;width:44rpx;height:44rpx;border-radius:12rpx;background:#fff;font-size:13px;font-weight:900}
 .publish-option>text:nth-child(2){display:block;color:var(--t1);font-size:14px;font-weight:850}
 .publish-option small{display:block;margin-top:5rpx;color:var(--t2);font-size:11px}
 .sheet-cancel{height:72rpx;margin-top:20rpx;border:1rpx solid var(--c-line);border-radius:999rpx;background:#fff;color:var(--t2);font-size:13px;font-weight:700;line-height:70rpx}
+
+/* 置顶套餐 Sheet */
+.pin-sheet{width:100%;max-width:750rpx;max-height:82vh;overflow-y:auto;padding:16rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));border-radius:32rpx 32rpx 0 0;background:#fff;box-sizing:border-box;box-shadow:0 -16rpx 48rpx rgba(15,20,16,.14)}
+.pin-state{padding:36rpx 0;text-align:center;color:var(--t2);font-size:13px}
+.pin-error{color:var(--c-red)}
+.pin-retry{display:block;margin-top:12rpx;color:var(--c-deep);font-weight:800}
+.pin-post-title{display:block;margin-top:18rpx;padding:16rpx 18rpx;border-radius:16rpx;background:#F7F9F7;color:var(--t1);font-size:13px;font-weight:700;line-height:1.5}
+.pin-packages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10rpx;margin-top:16rpx}
+.pin-package{display:flex;flex-direction:column;justify-content:space-between;padding:18rpx 12rpx;border:2rpx solid #EDEFEF;border-radius:18rpx;background:#fff;text-align:center}
+.pin-package.on{border-color:var(--c-green);background:#F0FBF5;box-shadow:0 8rpx 18rpx rgba(11,191,99,.12)}
+.pin-package-copy text{display:block}
+.pin-package-name{color:var(--t1);font-size:13px;font-weight:800}
+.pin-package-days{margin-top:4rpx;color:var(--t3);font-size:10px}
+.pin-package-price{margin-top:10rpx;color:var(--c-deep);font-size:15px;font-weight:900}
+.pin-pay-head{margin-top:22rpx;color:var(--t1);font-size:14px;font-weight:800}
+.pin-pay{display:flex;align-items:center;gap:14rpx;margin-top:12rpx;padding:18rpx;border:2rpx solid #EDEFEF;border-radius:18rpx}
+.pin-pay.on{border-color:var(--c-green);background:#F0FBF5}
+.pin-pay.disabled{opacity:.55}
+.pin-pay-icon{display:flex;align-items:center;justify-content:center;width:52rpx;height:52rpx;flex:none;border-radius:14rpx;font-size:13px;font-weight:900}
+.pin-pay-icon.wallet{background:#E7F9EF;color:#08A152}
+.pin-pay-icon.wechat{background:#EAF7EE;color:#07C160}
+.pin-pay-copy{min-width:0;flex:1}
+.pin-pay-copy text{display:block;color:var(--t1);font-size:13px;font-weight:800}
+.pin-pay-sub{margin-top:3rpx;color:var(--t3);font-size:10px;font-weight:400;line-height:1.4}
+.pin-radio{color:var(--c-green);font-size:16px;font-weight:900}
+.pin-summary{display:flex;align-items:center;justify-content:space-between;margin-top:20rpx;padding-top:16rpx;border-top:1rpx solid #F2F4F3;color:var(--t2);font-size:13px}
+.pin-summary-amount{color:var(--c-orange);font-size:19px;font-weight:900}
+.pin-submit{height:80rpx;margin-top:18rpx;border:0;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:15px;font-weight:800;line-height:80rpx;box-shadow:0 12rpx 26rpx rgba(11,191,99,.28)}
+.pin-submit::after{border:0}
+.pin-submit[disabled]{opacity:.45;box-shadow:none}
 
 /* 悬浮发布按钮 */
 .publish-fab{position:fixed;z-index:80;right:30rpx;bottom:calc(190rpx + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;width:104rpx;height:104rpx;margin:0;padding:0 0 6rpx;border:0;border-radius:50%;background:linear-gradient(135deg,#12D978,#08A152);box-shadow:0 14rpx 32rpx rgba(11,191,99,.35);color:#fff;font-size:44rpx;font-weight:400;line-height:1}

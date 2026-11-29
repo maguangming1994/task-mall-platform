@@ -171,6 +171,7 @@ Schedule::command('growth:scan-first-cash-orders --limit=500')->everyTenMinutes(
 Schedule::command('after-sales:close-expired --limit=500')->hourly()->withoutOverlapping();
 Schedule::command('refunds:sync-provider --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('second-hand:auto-approve-refunds --limit=100')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('community:expire-promotions')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('withdrawals:sync-payouts --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('notifications:dispatch-business-events --limit=500')->everyMinute()->withoutOverlapping();
 Schedule::command('notifications:deliver --limit=500')->everyMinute()->withoutOverlapping();

@@ -647,6 +647,40 @@
       ]
     },
     {
+      "root": "pages/community-ad",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "社区广告投放"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/community-ad-schools",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "选择投放学校"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/community-ad-history",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "我的广告投放",
+            "enablePullDownRefresh": true
+          }
+        }
+      ]
+    },
+    {
       "root": "pages/publisher-task-detail",
       "pages": [
         {

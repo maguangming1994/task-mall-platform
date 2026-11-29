@@ -93,6 +93,7 @@ const AssetManagementPage = lazyOf(() => import('../features/assets/AssetManagem
 const PointsPage = lazyOf(() => import('../features/assets/PointsPage'), 'PointsPage')
 const UsersPage = lazyOf(() => import('../features/users/UsersPage'), 'UsersPage')
 const CommunityManagementPage = lazyOf(() => import('../features/community/CommunityManagementPage'), 'CommunityManagementPage')
+const CommunityPromotionPage = lazyOf(() => import('../features/community/CommunityPromotionPage'), 'CommunityPromotionPage')
 const SupportPage = lazyOf(() => import('../features/support/SupportPage'), 'SupportPage')
 const CampaignsPage = lazyOf(() => import('../features/operations/CampaignsPage'), 'CampaignsPage')
 const OperationsPage = lazyOf(() => import('../features/operations/OperationsPage'), 'OperationsPage')
@@ -175,6 +176,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'community', label: '社区内容', icon: <MessageOutlined />, accent: '#ec4899', pages: [
     { path: '/community', title: '社区运营', navCode: 'community', description: '社区分类、话题与举报处理。', icon: <MessageOutlined />, element: CommunityManagementPage },
+    { path: '/community/promotion', title: '社区推广', navCode: 'community', description: '配置帖子置顶与社区广告套餐，审核置顶申请与广告投放。', icon: <RocketOutlined />, element: CommunityPromotionPage },
   ] },
   { key: 'material', label: '资料共享', icon: <ReadOutlined />, accent: '#8b5cf6', pages: [
     { path: '/material/audit', title: '资料审核', navCode: 'material', description: '审核用户上传的学习资料。', icon: <ReadOutlined />, element: MaterialAuditPage },

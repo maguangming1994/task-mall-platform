@@ -25,5 +25,6 @@ class DatabaseSeeder extends Seeder
         $this->call(PosterTemplateSeeder::class);
         $this->call(MajorSeeder::class);
         $this->call(DistributionLevelSeeder::class);
+        $this->call(CommunityAdPackageSeeder::class);
     }
 }

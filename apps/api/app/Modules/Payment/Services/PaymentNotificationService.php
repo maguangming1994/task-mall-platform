@@ -4,6 +4,7 @@ namespace App\Modules\Payment\Services;
 
 use App\Models\User;
 use App\Modules\Assets\Services\WalletRechargeService;
+use App\Modules\Community\Services\CommunityPromotionService;
 use App\Modules\Course\Models\CourseEnrollment;
 use App\Modules\Course\Services\CourseEnrollmentService;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentNotificationService
 {
-    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments) {}
+    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments, private readonly CommunityPromotionService $promotions) {}
 
     /** @param array<string,string|null> $headers */
     public function handle(array $headers, string $body): void
@@ -80,6 +81,10 @@ class PaymentNotificationService
                     } elseif ($locked->course_enrollment_id) {
                         $enrollment = CourseEnrollment::query()->lockForUpdate()->findOrFail($locked->course_enrollment_id);
                         $this->courseEnrollments->markPaidInTransaction($enrollment, 'wechat', (int) $locked->cash_amount);
+                    } elseif ($locked->community_post_pin_id) {
+                        $this->promotions->markPinPaidInTransaction($locked);
+                    } elseif ($locked->community_ad_campaign_id) {
+                        $this->promotions->markCampaignPaidInTransaction($locked);
                     } else {
                         $this->settlement->settleExternal($locked->order, $user, $locked->cash_amount);
                     }
@@ -103,6 +108,8 @@ class PaymentNotificationService
                         // 代取单支付关闭后保持待支付，用户可重新发起支付
                     } elseif ($locked->course_enrollment_id) {
                         // 课程报名支付关闭后保持待支付，用户可重新发起支付
+                    } elseif ($locked->community_post_pin_id || $locked->community_ad_campaign_id) {
+                        // 社区推广支付关闭后保持待支付，用户在有效期内可重新发起支付
                     } else {
                         $this->release->close($locked->order, 'payment_provider_closed', '微信支付渠道确认交易关闭，释放订单预占资源。');
                     }
