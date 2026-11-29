@@ -52,3 +52,19 @@ pnpm-debug.log*
 
 # 冒烟测试报告
 .smoke/
+
+# 临时产物与本地工作笔记（不纳入版本控制）
+.tmp/
+.pai/
+downloads/
+.trae-html-share-packages/
+scripts/one-shot/
+
+# 体验版/预览版二维码截图
+mini-trial-*.png
+preview-qrcode-*.png
+
+# spec-mode 本地工作笔记
+/spec.md
+/tasks.md
+/checklist.md
