@@ -37,6 +37,13 @@ class CommunityCommentController extends Controller
         return ApiResponse::success($this->data($service->createComment($request->user(), $post, $data, $key, $this->modules->effectiveForRequest($request, 'module_follow'))), 201);
     }
 
+    public function destroy(Request $request, CommunityComment $comment, CommunityContentService $service): JsonResponse
+    {
+        $service->deleteComment($request->user(), $comment);
+
+        return ApiResponse::success(['deleted' => true]);
+    }
+
     public function adminIndex(Request $request): JsonResponse
     {
         $data = $request->validate([

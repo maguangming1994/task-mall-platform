@@ -417,6 +417,7 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/community/ad-campaigns', [CommunityPromotionController::class, 'createCampaign'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
         Route::get('/community/my-ad-campaigns', [CommunityPromotionController::class, 'myCampaigns'])->middleware('legal.consent:community');
         Route::post('/community/ad-campaigns/{campaign}/cancel', [CommunityPromotionController::class, 'cancelCampaign'])->middleware('legal.consent:community');
+        Route::delete('/community/comments/{comment}', [CommunityCommentController::class, 'destroy'])->middleware('legal.consent:community');
         Route::post('/community/posts', [CommunityPostController::class, 'store'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:20,1']);
         Route::put('/community/posts/{post}', [CommunityPostController::class, 'update'])->middleware('legal.consent:community');
         Route::delete('/community/posts/{post}', [CommunityPostController::class, 'destroy'])->middleware('legal.consent:community');

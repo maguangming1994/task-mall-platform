@@ -192,6 +192,21 @@ class BusinessNotificationSubscriptionFlowTest extends TestCase
         }
     }
 
+    public function test_comment_publisher_scenes_support_wechat_channels(): void
+    {
+        $registry = app(NotificationSceneRegistry::class);
+
+        foreach (['comment_published', 'comment_review_approved'] as $sceneCode) {
+            $this->assertTrue($registry->has($sceneCode));
+            $scene = $registry->get($sceneCode);
+            $this->assertSame('community', $scene['domain']);
+            $this->assertContains('wechat_mini', $scene['default_channels']);
+            $this->assertContains('wechat_oa', $scene['default_channels']);
+            $this->assertContains('comment_excerpt', $scene['allowed_variables']);
+            $this->assertSame('pages/community-detail/index?id={{post_id}}', $scene['deep_link']);
+        }
+    }
+
     public function test_post_review_approved_oa_template_is_listed_and_delivered(): void
     {
         config()->set('wechat_auth.driver', 'wechat');

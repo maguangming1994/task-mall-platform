@@ -8,6 +8,7 @@ use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Community\Models\CommunityComment;
 use App\Modules\Community\Models\CommunityContentSecuritySetting;
 use App\Modules\Community\Services\CommunityContentService;
+use App\Modules\Notification\Models\Notification;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -130,5 +131,41 @@ class CommunityContentFlowTest extends TestCase
         $this->assertSame(10, $account->points_debt);
         $this->assertDatabaseHas('point_debts', ['user_id' => $user->id, 'source_code' => 'post', 'remaining_debt_points' => 10, 'status' => 'outstanding']);
         $this->assertSoftDeleted('community_posts', ['id' => $post->id]);
+    }
+
+    public function test_commenter_receives_publish_and_review_approved_notifications_without_duplicates(): void
+    {
+        // 关闭外审，避免无微信身份的评论被 fail-closed 转人工审核，保证干净评论自动发布。
+        CommunityContentSecuritySetting::query()->updateOrCreate(['name' => 'default'], ['enabled' => false]);
+        $author = User::factory()->create(['status' => 'active', 'nickname' => '发帖同学']);
+        $commenter = User::factory()->create(['status' => 'active', 'nickname' => '评论同学']);
+        $admin = AdminUser::query()->create(['account' => 'comment-notify-reviewer', 'display_name' => '评论通知审核员', 'password' => 'AdminPassword12345!']);
+        $service = app(CommunityContentService::class);
+        $post = $service->createPost($author, ['title' => '评论通知测试帖子', 'content' => '用于验证评论者本人也能收到发布与审核通过提醒的帖子正文。'], 'comment-notify-post');
+        $post = $service->reviewPost($admin, $post, ['decision' => 'approve', 'note' => '帖子通过。']);
+
+        // 自动发布：评论者本人收到 comment_published，帖子作者收到 community_post_commented。
+        $comment = $service->createComment($commenter, $post, ['content' => '这是一条自动发布的评论，用于验证本人提醒。'], 'comment-notify-auto');
+        $this->assertSame('published', $comment->status);
+        $publishedNotice = Notification::query()->where('scene_code', 'comment_published')->where('user_id', $commenter->id)->sole();
+        $this->assertSame($post->public_id, $publishedNotice->data['post_id']);
+        $this->assertSame($comment->public_id, $publishedNotice->data['comment_id']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $author->id, 'scene_code' => 'community_post_commented']);
+        $this->assertSame(0, Notification::query()->where('scene_code', 'comment_review_approved')->count());
+
+        // 回复：回复者本人收到 comment_published，被回复的评论作者收到 community_comment_replied。
+        $reply = $service->createComment($author, $post, ['content' => '我来回复一下这条评论。', 'parent_comment_id' => $comment->public_id], 'comment-notify-reply');
+        $this->assertSame('published', $reply->status);
+        $this->assertSame(1, Notification::query()->where('scene_code', 'comment_published')->where('user_id', $author->id)->count());
+        $replyNotice = Notification::query()->where('scene_code', 'community_comment_replied')->where('user_id', $commenter->id)->sole();
+        $this->assertSame($reply->public_id, $replyNotice->data['comment_id']);
+        $this->assertSame($comment->public_id, $replyNotice->data['parent_comment_id']);
+
+        // 待审评论审核通过：评论者收到 comment_review_approved，且不会重复产生 comment_published。
+        $pending = $service->createComment($commenter, $post, ['content' => '请加微信联系我获取更多资料。'], 'comment-notify-reviewed');
+        $this->assertSame('pending_review', $pending->status);
+        $service->reviewComment($admin, $pending, ['decision' => 'approve', 'note' => '人工确认后允许公开。']);
+        $this->assertSame(1, Notification::query()->where('scene_code', 'comment_review_approved')->where('user_id', $commenter->id)->count());
+        $this->assertSame(1, Notification::query()->where('scene_code', 'comment_published')->where('user_id', $commenter->id)->count());
     }
 }

@@ -302,9 +302,16 @@ class CommunityContentService
                 $locked->update(['status' => 'published', 'reviewed_by_admin_id' => $admin->id, 'review_note' => $data['note'], 'reviewed_at' => now(), 'published_at' => now()]);
                 CommunityPost::query()->whereKey($locked->community_post_id)->increment('comment_count');
                 $this->grantCommentReward($locked);
-                $this->notifyPublishedComment($locked);
-                $postPublicId = CommunityPost::query()->whereKey($locked->community_post_id)->value('public_id');
-                $this->notifications->create(User::query()->findOrFail($locked->user_id), 'community', 'comment_review_approved', '评论审核通过', '你的评论已通过审核并公开。', 'comment-review:'.$locked->public_id.':approved', false, ['in_app'], ['post_id' => $postPublicId, 'comment_id' => $locked->public_id]);
+                $this->notifyPublishedComment($locked, true);
+                $post = CommunityPost::query()->findOrFail($locked->community_post_id);
+                $actor = User::query()->findOrFail($locked->user_id);
+                $this->notifyCommentInteraction(
+                    $actor,
+                    'comment_review_approved',
+                    $this->commentNotificationVariables($locked, $post, $actor, '审核通过'),
+                    'comment-review:'.$locked->public_id.':approved',
+                    ['post_id' => $post->public_id, 'comment_id' => $locked->public_id],
+                );
             } else {
                 $locked->update(['status' => 'rejected', 'reviewed_by_admin_id' => $admin->id, 'review_reason_code' => $data['reason_code'], 'review_note' => $data['note'], 'reviewed_at' => now()]);
                 $postPublicId = CommunityPost::query()->whereKey($locked->community_post_id)->value('public_id');
@@ -323,6 +330,23 @@ class CommunityContentService
             if ($locked->reward_granted) {
                 $points = (int) $this->value('points.source_reward_amounts')['post'];
                 $this->assets->revokePointsWithDebt($user, $points, 'post', $locked->public_id, '帖子删除，撤销对应积分奖励。', 'community-post-delete:'.$locked->public_id);
+            }
+            $locked->update(['status' => 'deleted']);
+            $locked->delete();
+        });
+    }
+
+    public function deleteComment(User $user, CommunityComment $comment): void
+    {
+        abort_unless($comment->user_id === $user->id, 404);
+        DB::transaction(function () use ($user, $comment): void {
+            $locked = CommunityComment::query()->lockForUpdate()->findOrFail($comment->id);
+            if ($locked->reward_granted) {
+                $points = (int) $this->value('points.source_reward_amounts')['comment'];
+                $this->assets->revokePointsWithDebt($user, $points, 'comment', $locked->public_id, '评论删除，撤销对应积分奖励。', 'community-comment-delete:'.$locked->public_id);
+            }
+            if ($locked->status === 'published') {
+                CommunityPost::query()->whereKey($locked->community_post_id)->where('comment_count', '>', 0)->decrement('comment_count');
             }
             $locked->update(['status' => 'deleted']);
             $locked->delete();
@@ -357,7 +381,7 @@ class CommunityContentService
         $comment->update(['reward_granted' => true]);
     }
 
-    private function notifyPublishedComment(CommunityComment $comment): void
+    private function notifyPublishedComment(CommunityComment $comment, bool $reviewApproved = false): void
     {
         $post = CommunityPost::query()->findOrFail($comment->community_post_id);
         $actor = User::query()->findOrFail($comment->user_id);
@@ -365,15 +389,18 @@ class CommunityContentService
             ? CommunityComment::query()->find($comment->parent_comment_id)
             : null;
         $data = ['post_id' => $post->public_id, 'comment_id' => $comment->public_id];
-        $variables = [
-            'post_title' => $post->title,
-            'status_text' => '已发布',
-            'post_id' => $post->public_id,
-            'review_note' => '',
-            'comment_author' => $actor->nickname ?: '一位同学',
-            'comment_excerpt' => Str::limit((string) preg_replace('/\s+/u', ' ', trim($comment->content)), 40),
-            'occurred_at' => now()->format('Y-m-d H:i'),
-        ];
+        $variables = $this->commentNotificationVariables($comment, $post, $actor, $reviewApproved ? '审核通过' : '已发布');
+
+        // 自动发布时提醒评论者本人；人工审核通过走 comment_review_approved 单独提醒，避免重复站内信。
+        if (! $reviewApproved) {
+            $this->notifyCommentInteraction(
+                $actor,
+                'comment_published',
+                $variables,
+                'community-comment:'.$comment->public_id.':published',
+                $data,
+            );
+        }
 
         if ($parent !== null && $parent->user_id !== $actor->id) {
             $recipient = User::query()->findOrFail($parent->user_id);
@@ -409,6 +436,22 @@ class CommunityContentService
         $event = $this->notificationEvents->record($recipient, $sceneCode, $variables, $eventKey, $data);
         // 与原有同步写站内信行为保持一致，立即处理；事务提交后的 afterCommit 回调会自动跳过已处理事件。
         $this->notificationEvents->process($event->id);
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    private function commentNotificationVariables(CommunityComment $comment, CommunityPost $post, User $actor, string $statusText): array
+    {
+        return [
+            'post_title' => $post->title,
+            'status_text' => $statusText,
+            'post_id' => $post->public_id,
+            'review_note' => (string) ($comment->review_note ?? ''),
+            'comment_author' => $actor->nickname ?: '一位同学',
+            'comment_excerpt' => Str::limit((string) preg_replace('/\s+/u', ' ', trim($comment->content)), 40),
+            'occurred_at' => now()->format('Y-m-d H:i'),
+        ];
     }
 
     private function validateAttachments(User $user, array $imageIds, ?string $videoId): array

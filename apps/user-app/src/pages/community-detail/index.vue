@@ -59,7 +59,10 @@
         </view>
         <view class="metrics">
           <text :class="['metric-like', { liked: post.liked_by_me }]" @click="toggleLike">{{ post.liked_by_me ? '♥' : '♡' }} {{ post.like_count }} 赞</text>
-          <text class="metric">▢ {{ post.comment_count }} 评论</text>
+          <view class="metric metric-comment">
+            <view class="comment-bubble" />
+            <text>{{ post.comment_count }} 评论</text>
+          </view>
         </view>
       </view>
 
@@ -79,6 +82,7 @@
             <view class="cmt-actions">
               <text v-if="!item.parent_comment_id" @click="openCommentComposer(item)">回复</text>
               <text v-if="auth.user?.id !== item.author.id" @click="report('comment', item.id)">举报</text>
+              <text v-else class="cmt-del" @click="removeComment(item)">删除</text>
             </view>
           </view>
         </view>
@@ -142,7 +146,7 @@ import { enableWechatShare } from '@/platform/wechatJssdk'
 import qrcode from 'qrcode-generator'
 import { computed, nextTick, ref } from 'vue'
 import CommunityCommentComposer from '@/components/CommunityCommentComposer.vue'
-import { communityAttachmentUrl, createCommunityComment, createCommunityRequestKey, DEFAULT_COMMUNITY_PUBLISHING_RULES, getCommunityPost, likeCommunityPost, listCommunityCategories, listCommunityComments, reportCommunityContent, unlikeCommunityPost, type CommunityComment, type CommunityPost, type CommunityPublishingRules } from '@/api/community'
+import { communityAttachmentUrl, createCommunityComment, createCommunityRequestKey, DEFAULT_COMMUNITY_PUBLISHING_RULES, deleteCommunityComment, getCommunityPost, likeCommunityPost, listCommunityCategories, listCommunityComments, reportCommunityContent, unlikeCommunityPost, type CommunityComment, type CommunityPost, type CommunityPublishingRules } from '@/api/community'
 import { getPosterTemplate, type PosterTemplate } from '@/api/poster'
 import { loadPosterQr, type PosterQr } from '@/utils/posterQr'
 import { primeCommunitySubscription, requestCommunitySubscription } from '@/utils/wechatSubscription'
@@ -308,6 +312,17 @@ async function submitComment(content: string) {
   } finally {
     commentSubmitting.value = false
   }
+}
+async function removeComment(item: CommunityComment) {
+  if (!post.value || !ensureAuth() || !auth.accessToken) return
+  const result = await uni.showModal({ title: '删除评论', content: '删除后不可恢复，确定删除这条评论吗？', confirmText: '删除', confirmColor: '#FF3B30' })
+  if (!result.confirm) return
+  try {
+    await deleteCommunityComment(auth.accessToken, item.id)
+    uni.showToast({ title: '已删除', icon: 'success' })
+    await loadComments(post.value.id)
+    post.value.comment_count = comments.value.length
+  } catch (error) { toast(error) }
 }
 async function report(type: 'post' | 'comment', id: string) {
   if (!ensureAuth() || !auth.accessToken) return
@@ -600,6 +615,9 @@ function goCommunity() { uni.reLaunch({ url: '/pages/community/index' }) }
 .metrics{display:flex;align-items:center;gap:48rpx;margin:20rpx 14rpx 0;padding:20rpx 16rpx 0;border-top:1rpx solid #F5F6F6;color:#767C85;font-size:24rpx}
 .metric-like{color:#767C85}
 .metric-like.liked{color:#FF3B30;font-weight:700}
+.metric{display:flex;align-items:center;gap:8rpx;color:#767C85;font-size:24rpx}
+.comment-bubble{position:relative;flex:none;width:30rpx;height:26rpx;border:2rpx solid currentColor;border-radius:8rpx;box-sizing:border-box}
+.comment-bubble::after{content:"";position:absolute;left:6rpx;bottom:-7rpx;width:10rpx;height:10rpx;background:#fff;border-right:2rpx solid currentColor;border-bottom:2rpx solid currentColor;transform:rotate(45deg)}
 .comments-card{padding-bottom:8rpx}
 .sec-head{display:flex;align-items:center;justify-content:space-between;padding:26rpx 30rpx 18rpx;font-size:30rpx;font-weight:700}
 .sec-count{color:#AEB3BB;font-size:24rpx;font-weight:400}
@@ -615,6 +633,7 @@ function goCommunity() { uni.reLaunch({ url: '/pages/community/index' }) }
 .cmt-reply-target{color:#08A152;font-size:22rpx;font-weight:700}
 .cmt-txt{display:block;margin-top:8rpx;color:#26282D;font-size:28rpx;line-height:1.6;white-space:pre-wrap}
 .cmt-actions{display:flex;gap:28rpx;margin-top:10rpx;color:#AEB3BB;font-size:22rpx}
+.cmt-del{color:#FF3B30}
 .cmt-bar{position:fixed;z-index:50;right:0;bottom:0;left:0;display:flex;align-items:center;gap:24rpx;height:120rpx;padding:0 28rpx calc(0rpx + env(safe-area-inset-bottom));border-top:1rpx solid #EDEFEF;background:#fff;box-sizing:border-box}
 .cmt-input{overflow:hidden;flex:1;height:72rpx;padding:0 28rpx;border-radius:999rpx;background:#F2F4F3;color:#AEB3BB;font-size:26rpx;line-height:72rpx;white-space:nowrap}
 .cmt-ic{display:flex;flex-direction:column;align-items:center;gap:2rpx;color:#767C85;font-size:20rpx}
