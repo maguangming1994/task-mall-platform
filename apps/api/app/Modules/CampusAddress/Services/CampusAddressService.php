@@ -7,7 +7,6 @@ use App\Modules\Account\Models\UserAddress;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\CampusAddress\Models\CampusAddressNode;
 use App\Modules\CampusAddress\Models\CampusAddressSetting;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 class CampusAddressService

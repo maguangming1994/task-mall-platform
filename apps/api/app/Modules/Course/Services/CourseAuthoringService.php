@@ -4,6 +4,7 @@ namespace App\Modules\Course\Services;
 
 use App\Models\User;
 use App\Modules\Course\Models\Course;
+use App\Modules\Course\Models\CourseCategory;
 use App\Modules\Course\Models\CourseChapter;
 use App\Modules\Course\Models\CourseEnrollment;
 use App\Modules\Course\Models\CourseLesson;
@@ -300,7 +301,7 @@ class CourseAuthoringService
             return null;
         }
 
-        return \App\Modules\Course\Models\CourseCategory::query()
+        return CourseCategory::query()
             ->where('public_id', $publicId)
             ->value('id');
     }

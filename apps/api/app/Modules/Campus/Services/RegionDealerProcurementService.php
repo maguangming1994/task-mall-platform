@@ -87,7 +87,7 @@ class RegionDealerProcurementService
     }
 
     /**
-     * @param array<int,array{sku_id:string,quantity:int}> $items
+     * @param  array<int,array{sku_id:string,quantity:int}>  $items
      * @return array<string,mixed>
      */
     public function quote(AdminUser $dealer, array $items): array
@@ -203,7 +203,7 @@ class RegionDealerProcurementService
     {
         $this->assertDealer($dealer);
 
-        return DB::transaction(function () use ($dealer, $order, $reason): DealerPurchaseOrder {
+        return DB::transaction(function () use ($dealer, $order): DealerPurchaseOrder {
             $locked = DealerPurchaseOrder::query()->whereKey($order->id)->where('dealer_admin_user_id', $dealer->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending_payment') {
                 throw ValidationException::withMessages(['order' => ['只有待付款的进货单可以取消。']]);

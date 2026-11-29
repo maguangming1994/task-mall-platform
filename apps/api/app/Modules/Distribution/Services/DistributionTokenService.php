@@ -7,7 +7,9 @@ use Illuminate\Validation\ValidationException;
 class DistributionTokenService
 {
     private const VERSION = 'D1';
+
     private const PAYLOAD_LENGTH = 27;
+
     private const SIGNATURE_LENGTH = 12;
 
     /** @return array{token:string,expires_at:int} */

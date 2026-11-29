@@ -13,6 +13,7 @@ use App\Modules\Operations\Models\FeatureFlag;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CourseCrossCampusTest extends TestCase
@@ -84,9 +85,9 @@ class CourseCrossCampusTest extends TestCase
      */
     private function makeUser(string $phone, Campus $campus): array
     {
-        $user = new User();
+        $user = new User;
         $user->forceFill([
-            'public_id' => (string) \Illuminate\Support\Str::ulid(),
+            'public_id' => (string) Str::ulid(),
             'nickname' => '测试用户'.$phone,
             'phone' => $phone,
             'phone_hash' => hash('sha256', $phone),

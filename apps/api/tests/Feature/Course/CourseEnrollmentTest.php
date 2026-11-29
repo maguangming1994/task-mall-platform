@@ -96,7 +96,7 @@ class CourseEnrollmentTest extends TestCase
 
     private function makeUser(string $phone): array
     {
-        $user = new User();
+        $user = new User;
         $user->forceFill([
             'public_id' => (string) Str::ulid(),
             'nickname' => '课程用户'.$phone,

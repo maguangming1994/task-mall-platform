@@ -37,7 +37,7 @@ class CampusAddressSpreadsheetService
         if (! class_exists(ZipArchive::class)) {
             throw ValidationException::withMessages(['file' => ['服务器未启用 ZipArchive，无法读取 XLSX。']]);
         }
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($file->getRealPath()) !== true) {
             throw ValidationException::withMessages(['file' => ['XLSX 文件无法打开，请使用下载的模板。']]);
         }
@@ -86,6 +86,7 @@ class CampusAddressSpreadsheetService
                             throw ValidationException::withMessages(['file' => ["模板缺少“{$required}”列，请重新下载模板。"]]);
                         }
                     }
+
                     continue;
                 }
                 $record = ['_row' => $rowNumber];
@@ -113,7 +114,7 @@ class CampusAddressSpreadsheetService
         if ($path === false) {
             throw ValidationException::withMessages(['file' => ['无法创建临时文件。']]);
         }
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         $open = false;
         try {
             if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
@@ -156,7 +157,7 @@ class CampusAddressSpreadsheetService
 
     private function xml(string $content): DOMDocument
     {
-        $document = new DOMDocument();
+        $document = new DOMDocument;
         if (! $document->loadXML($content, LIBXML_NONET | LIBXML_COMPACT)) {
             throw ValidationException::withMessages(['file' => ['XLSX XML 内容无效。']]);
         }

@@ -3,6 +3,7 @@
 namespace App\Modules\Admin\Models;
 
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Campus\Models\RegionAssignment;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -63,7 +64,7 @@ class AdminUser extends Authenticatable
 
     public function regionAssignments(): HasMany
     {
-        return $this->hasMany(\App\Modules\Campus\Models\RegionAssignment::class);
+        return $this->hasMany(RegionAssignment::class);
     }
 
     public function sessions(): HasMany

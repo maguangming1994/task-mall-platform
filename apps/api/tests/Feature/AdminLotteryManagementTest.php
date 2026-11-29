@@ -5,11 +5,12 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
-use App\Modules\Growth\Models\LotteryActivityConfig;
 use App\Modules\Growth\Models\LotteryPrize;
 use App\Modules\Growth\Models\LotteryRecord;
+use App\Modules\Operations\Models\FeatureFlag;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class AdminLotteryManagementTest extends TestCase
@@ -170,11 +171,11 @@ class AdminLotteryManagementTest extends TestCase
 
     private function enableLottery(): void
     {
-        \App\Modules\Operations\Models\FeatureFlag::query()->where('code', 'module_lottery')->update([
+        FeatureFlag::query()->where('code', 'module_lottery')->update([
             'mode' => 'enabled', 'rollout_percentage' => 100,
             'platform_modes' => ['h5' => 'enabled', 'wechat-mini' => 'enabled'],
         ]);
-        \Illuminate\Support\Facades\Cache::flush();
+        Cache::flush();
     }
 
     private function userLoginAndConsent(): string

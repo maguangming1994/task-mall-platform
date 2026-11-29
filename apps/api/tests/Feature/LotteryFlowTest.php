@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Assets\Models\CouponTemplate;
 use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Growth\Models\LotteryActivityConfig;
@@ -261,7 +262,7 @@ class LotteryFlowTest extends TestCase
 
     private function createCouponTemplate(): CouponTemplate
     {
-        $admin = \App\Modules\Admin\Models\AdminUser::query()->create([
+        $admin = AdminUser::query()->create([
             'account' => 'lottery-tpl-'.uniqid(),
             'display_name' => '抽奖券模板管理员',
             'password' => 'secret',

@@ -8,7 +8,6 @@ use App\Modules\Growth\Models\LotteryRecord;
 use App\Modules\Growth\Services\LotteryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class LotteryController extends Controller
 {

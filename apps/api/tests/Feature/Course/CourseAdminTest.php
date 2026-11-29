@@ -11,6 +11,7 @@ use App\Modules\Operations\Models\FeatureFlag;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CourseAdminTest extends TestCase
@@ -31,7 +32,7 @@ class CourseAdminTest extends TestCase
         }
         $this->campus = Campus::query()->firstOrFail();
         $this->tutor = User::query()->create([
-            'public_id' => (string) \Illuminate\Support\Str::ulid(),
+            'public_id' => (string) Str::ulid(),
             'nickname' => '审核测试导师',
             'phone' => '13900000301',
             'phone_hash' => hash('sha256', '13900000301'),

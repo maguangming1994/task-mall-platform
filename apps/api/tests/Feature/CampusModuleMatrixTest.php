@@ -70,7 +70,7 @@ class CampusModuleMatrixTest extends TestCase
         return $modules;
     }
 
-    public function test_matrix_returns_21_modules_groups_and_three_packages(): void
+    public function test_matrix_returns_26_modules_groups_and_three_packages(): void
     {
         [, $token] = $this->superAdmin();
         $campus = $this->campus();
@@ -78,7 +78,7 @@ class CampusModuleMatrixTest extends TestCase
         $response = $this->withToken($token)->getJson("/api/v1/admin/campuses/{$campus->public_id}/modules")
             ->assertOk()
             ->assertJsonPath('data.campus.id', $campus->public_id)
-            ->assertJsonCount(21, 'data.modules')
+            ->assertJsonCount(26, 'data.modules')
             ->assertJsonCount(3, 'data.packages');
 
         $modules = collect($response->json('data.modules'))->keyBy('code');
@@ -99,9 +99,13 @@ class CampusModuleMatrixTest extends TestCase
         $uri = "/api/v1/admin/campuses/{$campus->public_id}/modules/module_second_hand";
 
         // 首次关闭：expected_version=0
-        $this->withToken($token)->putJson($uri, ['status' => 'disabled', 'expected_version' => 0, 'reason' => '本期暂不开放闲置。'])
+        $modules = $this->withToken($token)->putJson($uri, ['status' => 'disabled', 'expected_version' => 0, 'reason' => '本期暂不开放闲置。'])
             ->assertOk()
-            ->assertJsonPath('data.modules.12.code', 'module_second_hand');
+            ->json('data.modules');
+        $updated = collect($modules)->firstWhere('code', 'module_second_hand');
+        $this->assertNotNull($updated);
+        $this->assertSame('disabled', $updated['status']);
+        $this->assertSame(1, $updated['version']);
 
         $map = $this->moduleMap($token, $campus);
         $this->assertSame('disabled', $map['module_second_hand']['status']);
@@ -165,8 +169,8 @@ class CampusModuleMatrixTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.campus.id', $campus->public_id);
 
-        // 21 行显式覆盖；套餐内开、套餐外（含子模块）关
-        $this->assertSame(21, CampusFeatureFlag::query()->where('campus_id', $campus->id)->count());
+        // 26 行显式覆盖；套餐内开、套餐外（含子模块）关
+        $this->assertSame(26, CampusFeatureFlag::query()->where('campus_id', $campus->id)->count());
         $map = $this->moduleMap($token, $campus);
         $this->assertTrue($map['module_second_hand']['effective']);
         $this->assertTrue($map['module_mall']['effective']);
@@ -207,7 +211,7 @@ class CampusModuleMatrixTest extends TestCase
 
         // 只读：已分配学校的矩阵可看
         $this->withToken($agentToken)->getJson("/api/v1/admin/campuses/{$campus->public_id}/modules")
-            ->assertOk()->assertJsonCount(21, 'data.modules');
+            ->assertOk()->assertJsonCount(26, 'data.modules');
 
         // 写入 403（代理无 campus.module_manage）
         $this->withToken($agentToken)->putJson(

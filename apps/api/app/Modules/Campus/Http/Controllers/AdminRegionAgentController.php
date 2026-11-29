@@ -127,7 +127,7 @@ class AdminRegionAgentController extends Controller
     }
 
     /** @param array<int, array<string, mixed>> $assignments
-     *  @return array<int, array{level: string, province: string, city: ?string, district: ?string}>
+     * @return array<int, array{level: string, province: string, city: ?string, district: ?string}>
      */
     private function normalizeAssignments(array $assignments): array
     {

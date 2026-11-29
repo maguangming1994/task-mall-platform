@@ -82,6 +82,7 @@ class AdminCampusAddressController extends Controller
                     ->exists();
                 if ($exists) {
                     $skipped[] = $name;
+
                     continue;
                 }
                 $created[] = $this->createNode($campus, [...$data, 'name' => $name], $parent);

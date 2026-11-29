@@ -158,7 +158,7 @@ class CourseLearningTest extends TestCase
      */
     private function makeUser(string $phone): array
     {
-        $user = new User();
+        $user = new User;
         $user->forceFill([
             'public_id' => (string) Str::ulid(),
             'nickname' => '学习用户'.$phone,

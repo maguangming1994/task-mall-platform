@@ -5,13 +5,14 @@ namespace App\Modules\Campus\Http\Middleware;
 use App\Common\Support\ApiResponse;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Campus\Services\RegionAgentScope;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnforceAdminCampusScope
 {
-    public function __construct(private readonly \App\Modules\Campus\Services\RegionAgentScope $regions) {}
+    public function __construct(private readonly RegionAgentScope $regions) {}
 
     public function handle(Request $request, Closure $next): Response
     {

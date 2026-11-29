@@ -6,7 +6,6 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseCategory;
 use App\Modules\Course\Models\CourseRoleApplication;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CourseAdminService
