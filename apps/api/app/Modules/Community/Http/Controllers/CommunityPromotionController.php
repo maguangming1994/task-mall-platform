@@ -42,7 +42,7 @@ class CommunityPromotionController extends Controller
     {
         $data = $request->validate([
             'package_id' => ['required', 'string', 'max:26'],
-            'payment_method' => ['required', Rule::in(['wallet', 'wechat'])],
+            'payment_method' => ['required', Rule::in(['wallet', 'wechat', 'saobei'])],
         ]);
         $package = $this->promotions->packageFor($data['package_id'], 'post_pin');
         $result = $this->promotions->createPin(
@@ -86,7 +86,7 @@ class CommunityPromotionController extends Controller
             'schools' => ['required', 'array', 'min:1', 'max:20'],
             'schools.*.campus_id' => ['required', 'distinct', 'max:64'],
             'schools.*.days' => ['required', 'integer', 'min:1', 'max:90'],
-            'payment_method' => ['required', Rule::in(['wallet', 'wechat'])],
+            'payment_method' => ['required', Rule::in(['wallet', 'wechat', 'saobei'])],
         ]);
         $result = $this->promotions->createCampaign(
             $request->user(),

@@ -55,11 +55,12 @@
       </view>
 
       <view class="card">
-        <view class="card-title">支付方式</view>
+        <view class="card-title">{{ cashierCopy.brand_name }}</view>
+        <text class="mode-sub">{{ cashierCopy.payment_description }}</text>
         <view class="pay-options">
-          <view class="pay-option" :class="{ active: paymentMethod === 'wallet' }" @tap="paymentMethod = 'wallet'">余额支付</view>
-          <view class="pay-option" :class="{ active: paymentMethod === 'wechat' }" @tap="paymentMethod = 'wechat'">微信支付</view>
+          <view v-for="option in paymentOptions" :key="option.code" class="pay-option" :class="{ active: paymentMethod === option.code }" @tap="paymentMethod = option.code">{{ option.label }}</view>
         </view>
+        <text class="mode-sub">{{ cashierCopy.footer_tip }}</text>
       </view>
 
       <view class="card">
@@ -95,24 +96,29 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { listAddresses, type UserAddress } from '@/api/account'
 import { getCart, type CartItem } from '@/api/cart'
-import { createOrders, previewCheckout, type CheckoutInput } from '@/api/orders'
+import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutInput } from '@/api/orders'
 import { getStore, type StoreSummary } from '@/api/stores'
+import { defaultSceneMethod, sceneCashierCopy, scenePaymentOptions } from '@/platform/scenePayment'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
 const storeId = ref('')
 const store = ref<StoreSummary | null>(null)
 const storeItems = ref<CartItem[]>([])
 const addresses = ref<UserAddress[]>([])
 const selectedAddress = ref<UserAddress | null>(null)
 const deliveryMode = ref<'delivery' | 'pickup'>('delivery')
-const paymentMethod = ref<'wallet' | 'wechat'>('wallet')
+const paymentMethod = ref<CashPaymentMethod>('wechat')
 const remark = ref('')
 const loading = ref(true)
 const submitting = ref(false)
 const addressPicker = ref(false)
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
+const paymentOptions = computed(() => scenePaymentOptions('mall_order'))
+const cashierCopy = computed(() => sceneCashierCopy())
 
 const subtotal = computed(() => storeItems.value.reduce((sum, item) => sum + (item.unit_cash_amount ?? 0) * item.quantity, 0))
 const packagingFee = computed(() => store.value?.packaging_fee_amount ?? 0)
@@ -138,6 +144,8 @@ const canSubmit = computed(() => {
 const load = async () => {
   if (!auth.accessToken) { loading.value = false; return }
   loading.value = true
+  await modules.ensureReady()
+  paymentMethod.value = defaultSceneMethod('mall_order') || 'wechat'
   try {
     const [storeResult, cart, addressList] = await Promise.all([
       getStore(storeId.value),

@@ -9,6 +9,7 @@ use App\Modules\Distribution\Models\DistributionCommission;
 use App\Modules\Distribution\Models\DistributionCommissionReversal;
 use App\Modules\Order\Models\Order;
 use App\Modules\Refund\Models\Refund;
+use App\Modules\Saobei\Models\PaymentSplitItem;
 use Illuminate\Support\Facades\DB;
 
 class DistributionCommissionService
@@ -63,6 +64,16 @@ class DistributionCommissionService
                     ],
                 );
                 if (! $commission->wasRecentlyCreated) {
+                    continue;
+                }
+                // 已通过扫呗 CBK 分账直接发放的佣金不再重复入钱包。
+                if (PaymentSplitItem::query()
+                    ->where('business_item_id', $item->id)
+                    ->whereIn('status', [PaymentSplitItem::STATUS_FROZEN, PaymentSplitItem::STATUS_SETTLED])
+                    ->where('wallet_fallback', false)
+                    ->exists()) {
+                    $commission->update(['status' => 'settled_by_cbk', 'wallet_credited_amount' => 0]);
+
                     continue;
                 }
 

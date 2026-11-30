@@ -72,6 +72,7 @@ import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { invokeWechatJsapiPayment } from '@/platform/wechatPay'
+import { invokeSaobeiPayment } from '@/platform/saobeiPay'
 
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_mall_trade'))
@@ -171,6 +172,16 @@ async function invokeWechat(payment: Payment): Promise<boolean> {
   const payload = payment.client_payload
   if (!payload || payload.kind === 'wallet') return false
   if (payload.sandbox) { uni.showToast({ title: '本地模拟支付单已创建，正在查询结果', icon: 'none' }); return false }
+  if (payload.kind === 'saobei_h5') {
+    await invokeSaobeiPayment(payload)
+    uni.showToast({ title: '支付结果确认中', icon: 'none' })
+    return true
+  }
+  if (payload.kind === 'saobei_mini' || payload.kind === 'saobei_jsapi') {
+    await invokeSaobeiPayment(payload)
+    uni.showToast({ title: '支付结果确认中', icon: 'none' })
+    return false
+  }
   if (payload.kind === 'mweb') {
     // #ifdef H5
     const returnUrl = new URL(window.location.href)

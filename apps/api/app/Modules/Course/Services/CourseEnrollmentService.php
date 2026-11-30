@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseEnrollment;
+use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Payment\Services\PaymentService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +17,7 @@ class CourseEnrollmentService
         private readonly CourseCatalogService $catalog,
         private readonly AssetLedgerService $ledger,
         private readonly PaymentService $payments,
+        private readonly PaymentSceneChannelService $sceneChannels,
     ) {}
 
     /**
@@ -289,9 +291,10 @@ class CourseEnrollmentService
         }
 
         $method = (string) ($options['method'] ?? 'wechat');
-        if (! in_array($method, ['wallet', 'wechat'], true)) {
+        if (! in_array($method, ['wallet', 'wechat', 'saobei'], true)) {
             throw ValidationException::withMessages(['method' => ['支付方式无效。']]);
         }
+        $this->sceneChannels->assertAllowed('course_enrollment', $method);
         $key = (string) ($options['idempotency_key'] ?? '');
         if (strlen($key) < 12) {
             throw ValidationException::withMessages(['idempotency_key' => ['缺少有效的 Idempotency-Key。']]);
@@ -316,6 +319,7 @@ class CourseEnrollmentService
             $user,
             (string) ($options['scene'] ?? 'wechat-mini'),
             $key,
+            $method,
         );
 
         return [

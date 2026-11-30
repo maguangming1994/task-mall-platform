@@ -103,6 +103,7 @@ use App\Modules\Operations\Http\Controllers\MonitoringController;
 use App\Modules\Order\Http\Controllers\AdminOrderController;
 use App\Modules\Order\Http\Controllers\CheckoutController;
 use App\Modules\Order\Http\Controllers\OrderController;
+use App\Modules\Payment\Http\Controllers\AdminPaymentCenterController;
 use App\Modules\Payment\Http\Controllers\AdminReconciliationController;
 use App\Modules\Payment\Http\Controllers\AdminWechatPaymentSettingsController;
 use App\Modules\Payment\Http\Controllers\PaymentController;
@@ -126,6 +127,11 @@ use App\Modules\Robot\Http\Controllers\AdminRobotAssistantController;
 use App\Modules\Robot\Http\Controllers\AdminRobotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotForwardController;
 use App\Modules\Robot\Http\Controllers\AdminRobotPostBotController;
+use App\Modules\Saobei\Http\Controllers\AdminSaobeiAccountController;
+use App\Modules\Saobei\Http\Controllers\AdminSaobeiSettingsController;
+use App\Modules\Saobei\Http\Controllers\AdminSaobeiSplitController;
+use App\Modules\Saobei\Http\Controllers\SaobeiPaymentNotificationController;
+use App\Modules\Saobei\Http\Controllers\SaobeiRefundNotificationController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandItemController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandOrderController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandRatingController;
@@ -259,6 +265,8 @@ Route::middleware(['auth.optional', 'module.gate:module_course'])->group(functio
 Route::put('/files/{file}/content', [UploadController::class, 'proxyUpload'])->middleware('throttle:30,1');
 Route::post('/payment-notifications/wechat', [WechatPaymentNotificationController::class, 'store'])->middleware('throttle:120,1');
 Route::post('/refund-notifications/wechat', [WechatRefundNotificationController::class, 'store'])->middleware('throttle:120,1');
+Route::post('/payment-notifications/saobei', [SaobeiPaymentNotificationController::class, 'store'])->middleware('throttle:120,1');
+Route::post('/refund-notifications/saobei', [SaobeiRefundNotificationController::class, 'store'])->middleware('throttle:120,1');
 Route::post('/payout-notifications', [PayoutNotificationController::class, 'store'])->middleware('throttle:120,1');
 
 Route::prefix('auth')->group(function () {
@@ -1000,6 +1008,38 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
         Route::post('/wechat-payment/settings/test', [AdminWechatPaymentSettingsController::class, 'test'])
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
+        Route::get('/payment-center/scenes', [AdminPaymentCenterController::class, 'scenes'])
+            ->middleware('admin.permission:settings.manage');
+        Route::put('/payment-center/scenes/{scene}', [AdminPaymentCenterController::class, 'updateScene'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::get('/payment-center/cashier', [AdminPaymentCenterController::class, 'cashier'])
+            ->middleware('admin.permission:settings.manage');
+        Route::put('/payment-center/cashier', [AdminPaymentCenterController::class, 'updateCashier'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::get('/saobei/settings', [AdminSaobeiSettingsController::class, 'show'])
+            ->middleware('admin.permission:settings.manage');
+        Route::put('/saobei/settings', [AdminSaobeiSettingsController::class, 'update'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::post('/saobei/settings/test', [AdminSaobeiSettingsController::class, 'test'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
+        Route::get('/saobei/accounts', [AdminSaobeiAccountController::class, 'index'])
+            ->middleware('admin.permission:finance.manage');
+        Route::post('/saobei/accounts', [AdminSaobeiAccountController::class, 'store'])
+            ->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
+        Route::put('/saobei/accounts/{account}', [AdminSaobeiAccountController::class, 'update'])
+            ->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
+        Route::get('/saobei/split-plans', [AdminSaobeiSplitController::class, 'index'])
+            ->middleware('admin.permission:finance.manage');
+        Route::get('/saobei/split-plans/ratios', [AdminSaobeiSplitController::class, 'ratios'])
+            ->middleware('admin.permission:finance.manage');
+        Route::put('/saobei/split-plans/ratios', [AdminSaobeiSplitController::class, 'updateRatios'])
+            ->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
+        Route::get('/saobei/split-plans/{plan}', [AdminSaobeiSplitController::class, 'show'])
+            ->middleware('admin.permission:finance.manage');
+        Route::post('/saobei/split-plans/{plan}/retry', [AdminSaobeiSplitController::class, 'retry'])
+            ->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
+        Route::post('/saobei/split-plans/{plan}/manual', [AdminSaobeiSplitController::class, 'manual'])
+            ->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
         Route::get('/identity-verification/settings', [AdminIdentityVerificationSettingsController::class, 'show'])
             ->middleware('admin.permission:settings.manage');
         Route::put('/identity-verification/settings', [AdminIdentityVerificationSettingsController::class, 'update'])

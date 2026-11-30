@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Account\Models\UserAddress;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Payment\Services\PaymentService;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandOrder;
@@ -110,25 +111,26 @@ class SecondHandOrderController extends Controller
         return ApiResponse::success($this->present($order, $buyer->id, true), 201);
     }
 
-    public function pay(Request $request, SecondHandOrder $order): JsonResponse
+    public function pay(Request $request, SecondHandOrder $order, PaymentSceneChannelService $sceneChannels): JsonResponse
     {
         $user = $request->user();
         abort_unless($order->buyer_user_id === $user->id, 403);
         abort_unless($order->status === 'pending_payment', 409, '订单状态不允许支付');
 
         $data = $request->validate([
-            'payment_method' => ['nullable', Rule::in(['wallet', 'wechat'])],
+            'payment_method' => ['nullable', Rule::in(['wallet', 'wechat', 'saobei'])],
         ]);
 
         $method = $data['payment_method'] ?? 'wallet';
+        $sceneChannels->assertAllowed('second_hand_order', $method);
 
-        if ($method === 'wechat') {
-            // 微信支付：创建支付单，返回调起参数，等回调确认后更新订单状态
+        if ($method === 'wechat' || $method === 'saobei') {
+            // 外部支付：创建支付单，返回调起参数，等回调确认后更新订单状态
             $scene = $request->header('X-Client-Platform', 'wechat-mini');
             abort_unless(in_array($scene, ['wechat-mini', 'h5-wechat', 'h5-browser'], true), 422, '不支持的平台场景');
             $key = (string) $request->header('Idempotency-Key', '');
             abort_unless(strlen($key) >= 12 && strlen($key) <= 128, 422, 'Idempotency-Key is required.');
-            $payment = $this->payment->createSecondHandPayment($order, $user, $scene, $key);
+            $payment = $this->payment->createSecondHandPayment($order, $user, $scene, $key, $method);
 
             return ApiResponse::success([
                 'payment' => $this->payment->present($payment),

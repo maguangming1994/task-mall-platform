@@ -4290,3 +4290,159 @@ export function confirmAdminStoreSettlement(id: string): Promise<AdminStoreSettl
 export function payAdminStoreSettlement(id: string): Promise<AdminStoreSettlement> {
   return adminRequest(`/admin/store-settlements/${encodeURIComponent(id)}/pay`, { method: 'POST', body: JSON.stringify({}) })
 }
+
+export interface PaymentSceneChannel {
+  channel: string
+  enabled: boolean
+  is_default: boolean
+  sort_order: number
+  label: string
+  subtitle: string
+  unavailable_reason: string
+  default_label: string
+}
+
+export interface PaymentScene {
+  scene: string
+  name: string
+  channels: PaymentSceneChannel[]
+}
+
+export interface PaymentCashierTemplate {
+  brand_name: string
+  payment_description: string
+  footer_tip: string
+}
+
+export function getPaymentScenes(): Promise<{ scenes: PaymentScene[] }> {
+  return adminRequest('/admin/payment-center/scenes')
+}
+export function savePaymentScene(scene: string, input: { channels: Array<Omit<PaymentSceneChannel, 'default_label'>> } & Record<string, unknown>): Promise<PaymentScene> {
+  return adminRequest(`/admin/payment-center/scenes/${encodeURIComponent(scene)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function getPaymentCashier(): Promise<PaymentCashierTemplate> {
+  return adminRequest('/admin/payment-center/cashier')
+}
+export function savePaymentCashier(input: PaymentCashierTemplate & Record<string, unknown>): Promise<PaymentCashierTemplate> {
+  return adminRequest('/admin/payment-center/cashier', { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export interface SaobeiSettingsSnapshot {
+  driver: 'local' | 'saobei'
+  mode: 'split' | 'normal'
+  inst_no: string
+  merchant_no: string
+  terminal_id: string
+  terminal_key: { configured: boolean; masked: string | null }
+  brand_no: string
+  split_channel: string
+  platform_account_no: string
+  notify_url: string
+  refund_notify_url: string
+  split_enabled: boolean
+  enabled: boolean
+  timeout_seconds: number
+  degrade_days: number
+  last_tested_at: string | null
+  last_test_status: string | null
+  last_test_message: string | null
+  ready: boolean
+}
+
+export function getSaobeiSettings(): Promise<SaobeiSettingsSnapshot> {
+  return adminRequest('/admin/saobei/settings')
+}
+export function saveSaobeiSettings(input: Record<string, unknown>): Promise<SaobeiSettingsSnapshot> {
+  return adminRequest('/admin/saobei/settings', { method: 'PUT', body: JSON.stringify(input) })
+}
+export function testSaobeiSettings(): Promise<SaobeiSettingsSnapshot> {
+  return adminRequest('/admin/saobei/settings/test', { method: 'POST', body: JSON.stringify({}) })
+}
+
+export interface SaobeiSplitItem {
+  id: number
+  role: string
+  owner_type: string
+  owner_id: number | null
+  amount_cents: number
+  ratio_bps: number
+  status: string
+  wallet_fallback: boolean
+  fallback_reason: string | null
+}
+export interface SaobeiSplitPlan {
+  id: string
+  payment_id: number
+  business_type: string
+  business_id: number
+  status: string
+  total_cents: number
+  platform_cents: number
+  retry_count: number
+  next_retry_at: string | null
+  degrade_reason: string | null
+  frozen_at: string | null
+  settled_at: string | null
+  provider_split_no: string | null
+  provider_finish_no: string | null
+  items: SaobeiSplitItem[]
+  created_at: string | null
+}
+export interface SaobeiSplitList {
+  items: SaobeiSplitPlan[]
+  stats: Record<string, number>
+  pagination: { page: number; page_size: number; total: number }
+}
+export function getSaobeiSplitPlans(params: { status?: string; business_type?: string; keyword?: string; page?: number }): Promise<SaobeiSplitList> {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  return adminRequest(`/admin/saobei/split-plans${suffix}`)
+}
+export function retrySaobeiSplitPlan(id: string): Promise<SaobeiSplitPlan> {
+  return adminRequest(`/admin/saobei/split-plans/${encodeURIComponent(id)}/retry`, { method: 'POST', body: JSON.stringify({}) })
+}
+export function markSaobeiSplitPlanManual(id: string, reason: string): Promise<SaobeiSplitPlan> {
+  return adminRequest(`/admin/saobei/split-plans/${encodeURIComponent(id)}/manual`, { method: 'POST', body: JSON.stringify({ reason }) })
+}
+
+export interface SaobeiAccountRow {
+  id: string
+  owner_type: string
+  owner_id: number | null
+  cbk_account_no: string
+  account_name: string | null
+  channel: string
+  status: string
+  verified_at: string | null
+  remark: string | null
+  updated_at: string | null
+}
+export function getSaobeiAccounts(params: { owner_type?: string; status?: string; keyword?: string; page?: number } = {}): Promise<{ items: SaobeiAccountRow[]; pagination: { page: number; page_size: number; total: number } }> {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  return adminRequest(`/admin/saobei/accounts${suffix}`)
+}
+export function saveSaobeiAccount(input: Record<string, unknown>): Promise<SaobeiAccountRow> {
+  return adminRequest('/admin/saobei/accounts', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateSaobeiAccount(id: string, input: Record<string, unknown>): Promise<SaobeiAccountRow> {
+  return adminRequest(`/admin/saobei/accounts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export interface SaobeiSplitRatio {
+  role_code: string
+  bps: number
+  enabled: boolean
+}
+export function getSaobeiSplitRatios(): Promise<{ items: SaobeiSplitRatio[]; defaults: Record<string, number> }> {
+  return adminRequest('/admin/saobei/split-plans/ratios')
+}
+export function saveSaobeiSplitRatios(items: SaobeiSplitRatio[]): Promise<{ items: SaobeiSplitRatio[]; defaults: Record<string, number> }> {
+  return adminRequest('/admin/saobei/split-plans/ratios', { method: 'PUT', body: JSON.stringify({ items }) })
+}

@@ -115,7 +115,7 @@ export function getCourse(id: string) {
 
 export function enrollCourse(
   courseId: string,
-  input: { method?: 'wallet' | 'wechat'; scene?: string },
+  input: { method?: 'wallet' | 'wechat' | 'saobei'; scene?: string },
   accessToken: string,
   idempotencyKey: string,
 ) {
@@ -142,7 +142,7 @@ export function getEnrollment(id: string, accessToken: string) {
 
 export function payEnrollment(
   id: string,
-  input: { method: 'wallet' | 'wechat'; scene?: string },
+  input: { method: 'wallet' | 'wechat' | 'saobei'; scene?: string },
   accessToken: string,
   idempotencyKey: string,
 ) {

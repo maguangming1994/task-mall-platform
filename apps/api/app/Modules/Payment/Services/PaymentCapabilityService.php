@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payment\Services;
 
+use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
 use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\SystemSettingService;
 
@@ -10,13 +11,15 @@ class PaymentCapabilityService
     public function __construct(
         private readonly SystemSettingService $settings,
         private readonly WechatPaymentSettingsService $wechatPaymentSettings,
+        private readonly SaobeiPaymentSettingsService $saobeiSettings,
     ) {}
 
-    /** @return array{wallet: array{enabled: bool, reason: ?string}, wechat: array{enabled: bool, reason: ?string}} */
+    /** @return array{wallet: array{enabled: bool, reason: ?string}, wechat: array{enabled: bool, reason: ?string}, saobei: array{enabled: bool, reason: ?string}} */
     public function forPlatform(string $platform): array
     {
         $walletEnabled = $this->walletEnabled();
         $wechatEnabled = $this->wechatEnabled($platform);
+        $saobeiEnabled = $this->saobeiSettings->enabledFor($platform);
 
         return [
             'wallet' => [
@@ -26,6 +29,10 @@ class PaymentCapabilityService
             'wechat' => [
                 'enabled' => $wechatEnabled,
                 'reason' => $wechatEnabled ? null : $this->wechatUnavailableReason($platform),
+            ],
+            'saobei' => [
+                'enabled' => $saobeiEnabled,
+                'reason' => $saobeiEnabled ? null : '扫呗支付暂不可用，请选择其他支付方式。',
             ],
         ];
     }

@@ -115,7 +115,7 @@ export function confirmExpressPickupOrder(token: string, id: string) {
   return apiRequest<ExpressPickupOrder>({ path: `/express-pickup/orders/${id}/confirm`, method: 'POST', accessToken: token, data: {} })
 }
 
-export function payExpressPickupOrder(token: string, id: string, method: 'wallet' | 'wechat', idempotencyKey = newKey('ep-pay')) {
+export function payExpressPickupOrder(token: string, id: string, method: 'wallet' | 'wechat' | 'saobei', idempotencyKey = newKey('ep-pay')) {
   return apiRequest<ExpressPickupPaymentResult>({
     path: `/express-pickup/orders/${id}/payments`,
     method: 'POST',

@@ -15,6 +15,8 @@ use App\Modules\Refund\Services\RefundService;
 use App\Modules\Robot\Services\RobotForwardDispatchService;
 use App\Modules\Robot\Services\RobotMessageService;
 use App\Modules\Robot\Services\RobotPostBotService;
+use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
+use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\SecondHand\Http\Controllers\SecondHandRefundController;
 use App\Modules\Task\Models\TaskSubmission;
 use App\Modules\Task\Services\TaskAppealService;
@@ -155,6 +157,21 @@ Artisan::command('robot:dispatch-scheduled {--limit=50}', function (RobotMessage
     $this->info('Dispatched scheduled XP robot messages: '.$count);
 })->purpose('Dispatch due scheduled XP robot group messages to the XP provider');
 
+Artisan::command('payments:saobei-split-retry {--limit=50}', function (SaobeiSplitPlanService $splits) {
+    $count = $splits->retryDue();
+    $this->info('Retried Saobei split plans: '.$count);
+})->purpose('Retry frozen or pending Saobei CBK split plans');
+
+Artisan::command('payments:saobei-split-scan {--limit=50}', function (SaobeiSplitPlanService $splits) {
+    $count = $splits->scanCompletedBusinesses();
+    $this->info('Settled Saobei split plans whose business completed: '.$count);
+})->purpose('Settle Saobei split plans after business completion');
+
+Artisan::command('saobei:test-connection', function (SaobeiPaymentSettingsService $settings) {
+    $settings->testSignature();
+    $this->info('Saobei connection OK.');
+})->purpose('Test Saobei configuration connectivity');
+
 Schedule::command('privacy:process-cancellations')->hourly()->withoutOverlapping();
 Schedule::command('privacy:replay-deletions')->dailyAt('03:30')->withoutOverlapping();
 Schedule::command('tasks:activate-scheduled')->everyMinute()->withoutOverlapping();
@@ -164,6 +181,8 @@ Schedule::command('tasks:remind-overdue-reviews')->everyTenMinutes()->withoutOve
 Schedule::command('tasks:retry-reward-deliveries')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('tasks:expire-appeal-windows')->hourly()->withoutOverlapping();
 Schedule::command('payments:sync-pending --limit=100')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('payments:saobei-split-retry --limit=50')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('payments:saobei-split-scan --limit=50')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('orders:close-expired-payments --limit=100')->everyMinute()->withoutOverlapping();
 Schedule::command('express-pickup:expire-orders --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('express-pickup:retry-prints --limit=50')->everyFiveMinutes()->withoutOverlapping();

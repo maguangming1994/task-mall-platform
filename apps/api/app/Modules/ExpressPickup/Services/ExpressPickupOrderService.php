@@ -9,6 +9,7 @@ use App\Modules\CampusAddress\Services\CampusAddressService;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrderEvent;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
+use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,7 @@ class ExpressPickupOrderService
         private readonly ReceiptPrintService $receipts,
         private readonly ExpressPickupRefundService $refunds,
         private readonly CampusAddressService $campusAddresses,
+        private readonly SaobeiSplitPlanService $saobeiSplits,
     ) {}
 
     /**
@@ -236,7 +238,7 @@ class ExpressPickupOrderService
     {
         abort_unless($order->user_id === $user->id, 404);
 
-        return DB::transaction(function () use ($order, $user): ExpressPickupOrder {
+        $completed = DB::transaction(function () use ($order, $user): ExpressPickupOrder {
             $locked = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($order->id);
             if ($locked->status !== ExpressPickupOrder::STATUS_DELIVERED) {
                 throw ValidationException::withMessages(['order' => ['当前订单还不能确认完成。']]);
@@ -246,6 +248,9 @@ class ExpressPickupOrderService
 
             return $locked->fresh();
         });
+        $this->saobeiSplits->settleForBusiness('express_pickup', $completed->id);
+
+        return $completed;
     }
 
     /**
@@ -345,6 +350,7 @@ class ExpressPickupOrderService
                         return true;
                     });
                     if ($completed) {
+                        $this->saobeiSplits->settleForBusiness('express_pickup', $order->id);
                         $count++;
                     }
                 } catch (Throwable $exception) {

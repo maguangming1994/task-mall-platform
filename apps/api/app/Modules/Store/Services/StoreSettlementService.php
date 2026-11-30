@@ -189,6 +189,7 @@ class StoreSettlementService
 
         return OrderItem::query()
             ->where('store_id', $store->id)
+            ->whereNull('cbk_settled_at')
             ->whereNotIn('id', $settled)
             ->whereHas('order', function ($query) use ($store, $campusId, $start, $end): void {
                 $query->withoutGlobalScope('campus_context')

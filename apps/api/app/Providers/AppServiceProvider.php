@@ -16,6 +16,13 @@ use App\Modules\Payment\Services\LocalWechatPaymentGateway;
 use App\Modules\Payment\Services\WechatPaymentSettingsService;
 use App\Modules\Payment\Services\WechatPayV3Gateway;
 use App\Modules\Refund\Models\Refund;
+use App\Modules\Saobei\Contracts\SaobeiCbkGateway;
+use App\Modules\Saobei\Contracts\SaobeiPayGateway;
+use App\Modules\Saobei\Services\LocalSaobeiCbkClient;
+use App\Modules\Saobei\Services\LocalSaobeiPayGateway;
+use App\Modules\Saobei\Services\SaobeiCbkClient;
+use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
+use App\Modules\Saobei\Services\SaobeiPayV3Gateway;
 use App\Modules\Settings\Events\SystemSettingPublished;
 use App\Modules\Settings\Listeners\ForgetPublishedSettingCache;
 use App\Modules\Task\Models\TaskClaim;
@@ -40,6 +47,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PayoutProvider::class, fn () => config('payout.driver') === 'http'
             ? app(HttpPayoutProvider::class)
             : app(LocalPayoutProvider::class));
+        $this->app->bind(SaobeiPayGateway::class, fn () => app(SaobeiPaymentSettingsService::class)->effective()['driver'] === 'saobei'
+            ? app(SaobeiPayV3Gateway::class)
+            : app(LocalSaobeiPayGateway::class));
+        $this->app->bind(SaobeiCbkGateway::class, fn () => app(SaobeiPaymentSettingsService::class)->effective()['driver'] === 'saobei'
+            ? app(SaobeiCbkClient::class)
+            : app(LocalSaobeiCbkClient::class));
     }
 
     /**

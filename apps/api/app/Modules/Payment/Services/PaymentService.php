@@ -7,7 +7,6 @@ use App\Modules\Assets\Models\WalletRecharge;
 use App\Modules\Course\Models\CourseEnrollment;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\Order\Models\Order;
-use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use Illuminate\Support\Facades\DB;
@@ -18,9 +17,10 @@ use Throwable;
 class PaymentService
 {
     public function __construct(
-        private readonly WechatPaymentGateway $wechat,
+        private readonly PaymentGatewayManager $gateways,
         private readonly OrderSettlementService $settlement,
         private readonly PaymentCapabilityService $capabilities,
+        private readonly PaymentSceneChannelService $sceneChannels,
     ) {}
 
     public function create(Order $order, User $user, string $scene, string $idempotencyKey): Payment
@@ -54,9 +54,10 @@ class PaymentService
                 throw ValidationException::withMessages(['order' => '订单当前不可支付。']);
             }
             $channel = $lockedOrder->cash_payment_method;
-            if (! in_array($channel, ['wallet', 'wechat'], true)) {
+            if (! in_array($channel, ['wallet', 'wechat', 'saobei'], true)) {
                 throw ValidationException::withMessages(['order' => '订单现金资金来源无效。']);
             }
+            $this->sceneChannels->assertAllowed('mall_order', $channel);
             $capability = $this->capabilities->forPlatform($scene)[$channel];
             if (! $capability['enabled']) {
                 throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '当前支付方式不可用。']);
@@ -71,9 +72,9 @@ class PaymentService
                 return $payment->fresh();
             }
 
-            $payment = $this->newPayment($lockedOrder, $user, 'wechat', $scene, $hash);
+            $payment = $this->newPayment($lockedOrder, $user, $channel, $scene, $hash);
             try {
-                $payload = $this->wechat->prepare($payment->load('order'), $user);
+                $payload = $this->gateways->for($channel)->prepare($payment->load('order'), $user);
                 $payment->update(['client_payload' => $payload]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
@@ -86,12 +87,17 @@ class PaymentService
         });
     }
 
-    public function createRecharge(WalletRecharge $recharge, User $user, string $scene, string $idempotencyKey): Payment
+    public function createRecharge(WalletRecharge $recharge, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment
     {
         abort_unless($recharge->user_id === $user->id, 404);
+        if (! in_array($channel, ['wechat', 'saobei'], true)) {
+            throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
+        }
+        $this->sceneChannels->assertAllowed('wallet_recharge', $channel);
+        $this->sceneChannels->assertAllowed('wallet_recharge', $channel);
         $hash = hash('sha256', 'wallet-recharge-payment:'.$idempotencyKey);
 
-        return DB::transaction(function () use ($recharge, $user, $scene, $hash): Payment {
+        return DB::transaction(function () use ($recharge, $user, $scene, $hash, $channel): Payment {
             $locked = WalletRecharge::query()->whereKey($recharge->id)->lockForUpdate()->firstOrFail();
             $existing = Payment::query()->where('idempotency_key_hash', $hash)->first();
             if ($existing) {
@@ -102,7 +108,7 @@ class PaymentService
             if ($locked->method !== 'online' || $locked->status !== 'pending_payment' || $locked->expires_at?->isPast()) {
                 throw ValidationException::withMessages(['recharge' => '充值单已过期或当前不可支付。']);
             }
-            $capability = $this->capabilities->forPlatform($scene)['wechat'];
+            $capability = $this->capabilities->forPlatform($scene)[$channel];
             if (! $capability['enabled']) {
                 throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '当前线上支付不可用。']);
             }
@@ -110,9 +116,9 @@ class PaymentService
             if ($active) {
                 return $active;
             }
-            $payment = Payment::query()->create(['payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)), 'wallet_recharge_id' => $locked->id, 'user_id' => $user->id, 'channel' => 'wechat', 'scene' => $scene, 'cash_amount' => $locked->amount_cents, 'status' => 'pending', 'idempotency_key_hash' => $hash, 'expires_at' => $locked->expires_at]);
+            $payment = Payment::query()->create(['payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)), 'wallet_recharge_id' => $locked->id, 'user_id' => $user->id, 'channel' => $channel, 'scene' => $scene, 'cash_amount' => $locked->amount_cents, 'status' => 'pending', 'idempotency_key_hash' => $hash, 'expires_at' => $locked->expires_at]);
             try {
-                $payload = $this->wechat->prepare($payment->load('walletRecharge'), $user);
+                $payload = $this->gateways->for($channel)->prepare($payment->load('walletRecharge'), $user);
                 $payment->update(['client_payload' => $payload]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'recharge_no' => $locked->recharge_no], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
@@ -131,12 +137,17 @@ class PaymentService
         return ['id' => $payment->public_id, 'payment_no' => $payment->payment_no, 'order_id' => $payment->order?->public_id ?? $payment->order()->value('public_id'), 'wallet_recharge_id' => $payment->walletRecharge?->public_id ?? $payment->walletRecharge()->value('public_id'), 'second_hand_order_id' => $payment->secondHandOrder?->public_id ?? $payment->secondHandOrder()->value('public_id'), 'express_pickup_order_id' => $payment->expressPickupOrder?->public_id ?? $payment->expressPickupOrder()->value('public_id'), 'course_enrollment_id' => $payment->courseEnrollment?->public_id ?? $payment->courseEnrollment()->value('public_id'), 'channel' => $payment->channel, 'scene' => $payment->scene, 'cash_amount' => $payment->cash_amount, 'status' => $payment->status, 'client_payload' => $payment->client_payload, 'expires_at' => $payment->expires_at?->toIso8601String(), 'succeeded_at' => $payment->succeeded_at?->toIso8601String(), 'created_at' => $payment->created_at->toIso8601String()];
     }
 
-    public function createSecondHandPayment(SecondHandOrder $order, User $user, string $scene, string $idempotencyKey): Payment
+    public function createSecondHandPayment(SecondHandOrder $order, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment
     {
         abort_unless($order->buyer_user_id === $user->id, 404);
+        if (! in_array($channel, ['wechat', 'saobei'], true)) {
+            throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
+        }
+        $this->sceneChannels->assertAllowed('second_hand_order', $channel);
+        $this->sceneChannels->assertAllowed('second_hand_order', $channel);
         $hash = hash('sha256', 'sh-order-payment:'.$idempotencyKey);
 
-        return DB::transaction(function () use ($order, $user, $scene, $hash): Payment {
+        return DB::transaction(function () use ($order, $user, $scene, $hash, $channel): Payment {
             $lockedOrder = SecondHandOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $existing = Payment::query()->where('idempotency_key_hash', $hash)->first();
             if ($existing) {
@@ -162,7 +173,7 @@ class PaymentService
                 throw ValidationException::withMessages(['order' => '订单当前不可支付。']);
             }
 
-            $capability = $this->capabilities->forPlatform($scene)['wechat'];
+            $capability = $this->capabilities->forPlatform($scene)[$channel];
             if (! $capability['enabled']) {
                 throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '当前线上支付不可用。']);
             }
@@ -171,7 +182,7 @@ class PaymentService
                 'payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)),
                 'second_hand_order_id' => $lockedOrder->id,
                 'user_id' => $user->id,
-                'channel' => 'wechat',
+                'channel' => $channel,
                 'scene' => $scene,
                 'cash_amount' => $lockedOrder->price,
                 'status' => 'pending',
@@ -179,7 +190,7 @@ class PaymentService
             ]);
 
             try {
-                $payload = $this->wechat->prepare($payment->load('secondHandOrder'), $user);
+                $payload = $this->gateways->for($channel)->prepare($payment->load('secondHandOrder'), $user);
                 $payment->update(['client_payload' => $payload]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
@@ -192,12 +203,17 @@ class PaymentService
         });
     }
 
-    public function createExpressPickupPayment(ExpressPickupOrder $order, User $user, string $scene, string $idempotencyKey): Payment
+    public function createExpressPickupPayment(ExpressPickupOrder $order, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment
     {
         abort_unless($order->user_id === $user->id, 404);
+        if (! in_array($channel, ['wechat', 'saobei'], true)) {
+            throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
+        }
+        $this->sceneChannels->assertAllowed('express_pickup', $channel);
+        $this->sceneChannels->assertAllowed('express_pickup', $channel);
         $hash = hash('sha256', 'ep-order-payment:'.$idempotencyKey);
 
-        return DB::transaction(function () use ($order, $user, $scene, $hash): Payment {
+        return DB::transaction(function () use ($order, $user, $scene, $hash, $channel): Payment {
             $lockedOrder = ExpressPickupOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $existing = Payment::query()->where('idempotency_key_hash', $hash)->first();
             if ($existing) {
@@ -223,7 +239,7 @@ class PaymentService
                 throw ValidationException::withMessages(['order' => '代取单当前不可支付。']);
             }
 
-            $capability = $this->capabilities->forPlatform($scene)['wechat'];
+            $capability = $this->capabilities->forPlatform($scene)[$channel];
             if (! $capability['enabled']) {
                 throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '当前线上支付不可用。']);
             }
@@ -232,7 +248,7 @@ class PaymentService
                 'payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)),
                 'express_pickup_order_id' => $lockedOrder->id,
                 'user_id' => $user->id,
-                'channel' => 'wechat',
+                'channel' => $channel,
                 'scene' => $scene,
                 'cash_amount' => $lockedOrder->total_cents,
                 'status' => 'pending',
@@ -241,7 +257,7 @@ class PaymentService
             ]);
 
             try {
-                $payload = $this->wechat->prepare($payment->load('expressPickupOrder'), $user);
+                $payload = $this->gateways->for($channel)->prepare($payment->load('expressPickupOrder'), $user);
                 $payment->update(['client_payload' => $payload]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
@@ -254,12 +270,17 @@ class PaymentService
         });
     }
 
-    public function createCoursePayment(CourseEnrollment $enrollment, User $user, string $scene, string $idempotencyKey): Payment
+    public function createCoursePayment(CourseEnrollment $enrollment, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment
     {
         abort_unless($enrollment->user_id === $user->id, 404);
+        if (! in_array($channel, ['wechat', 'saobei'], true)) {
+            throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
+        }
+        $this->sceneChannels->assertAllowed('course_enrollment', $channel);
+        $this->sceneChannels->assertAllowed('course_enrollment', $channel);
         $hash = hash('sha256', 'course-enrollment-payment:'.$idempotencyKey);
 
-        return DB::transaction(function () use ($enrollment, $user, $scene, $hash): Payment {
+        return DB::transaction(function () use ($enrollment, $user, $scene, $hash, $channel): Payment {
             $locked = CourseEnrollment::query()->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
             $existing = Payment::query()->where('idempotency_key_hash', $hash)->first();
             if ($existing) {
@@ -285,7 +306,7 @@ class PaymentService
                 throw ValidationException::withMessages(['payment' => '该课程报名当前不可支付。']);
             }
 
-            $capability = $this->capabilities->forPlatform($scene)['wechat'];
+            $capability = $this->capabilities->forPlatform($scene)[$channel];
             if (! $capability['enabled']) {
                 throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '当前线上支付不可用。']);
             }
@@ -294,7 +315,7 @@ class PaymentService
                 'payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)),
                 'course_enrollment_id' => $locked->id,
                 'user_id' => $user->id,
-                'channel' => 'wechat',
+                'channel' => $channel,
                 'scene' => $scene,
                 'cash_amount' => $locked->price_cents,
                 'status' => 'pending',
@@ -303,7 +324,7 @@ class PaymentService
             ]);
 
             try {
-                $payload = $this->wechat->prepare($payment->load('courseEnrollment'), $user);
+                $payload = $this->gateways->for($channel)->prepare($payment->load('courseEnrollment'), $user);
                 $payment->update(['client_payload' => $payload]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {

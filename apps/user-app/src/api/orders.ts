@@ -2,7 +2,7 @@ import { apiRequest } from '@/api/http'
 import type { PurchaseMode } from '@/api/products'
 
 export type FulfillmentType = 'logistics' | 'no_logistics' | 'virtual_delivery'
-export type CashPaymentMethod = 'wallet' | 'wechat'
+export type CashPaymentMethod = 'wallet' | 'wechat' | 'saobei'
 
 export interface CheckoutItemInput {
   sku_id: string
@@ -158,11 +158,11 @@ export interface Payment {
   id: string
   payment_no: string
   order_id: string
-  channel: 'wallet' | 'wechat'
+  channel: 'wallet' | 'wechat' | 'saobei'
   scene: string
   cash_amount: number
   status: string
-  client_payload: ({ kind: 'wallet'; completed: true } | { kind: 'mweb'; mweb_url: string; sandbox: boolean } | { kind: 'mini_program' | 'jsapi'; appId: string; timeStamp: string; nonceStr: string; package: string; signType: string; paySign: string; sandbox: boolean }) | null
+  client_payload: ({ kind: 'wallet'; completed: true } | { kind: 'mweb'; mweb_url: string; sandbox: boolean } | { kind: 'mini_program' | 'jsapi'; appId: string; timeStamp: string; nonceStr: string; package: string; signType: string; paySign: string; sandbox: boolean } | { kind: 'saobei_mini' | 'saobei_jsapi'; appId: string; timeStamp: string; nonceStr: string; package: string; signType: string; paySign: string; sandbox?: boolean } | { kind: 'saobei_h5'; pay_url: string; sandbox?: boolean }) | null
   expires_at: string
   succeeded_at: string | null
 }

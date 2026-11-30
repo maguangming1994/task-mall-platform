@@ -23,7 +23,7 @@ class AdminOrderController extends Controller
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'status' => ['sometimes', 'nullable', 'string', 'max:32'],
             'fulfillment_type' => ['sometimes', 'nullable', 'in:logistics,no_logistics,virtual_delivery'],
-            'cash_payment_method' => ['sometimes', 'nullable', 'in:wallet,wechat'],
+            'cash_payment_method' => ['sometimes', 'nullable', 'in:wallet,wechat,saobei'],
             'created_from' => ['sometimes', 'nullable', 'date'],
             'created_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:created_from'],
         ]);

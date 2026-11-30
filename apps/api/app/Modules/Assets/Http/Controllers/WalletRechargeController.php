@@ -48,10 +48,13 @@ class WalletRechargeController extends Controller
 
     public function pay(Request $request, WalletRecharge $walletRecharge, PaymentService $payments): JsonResponse
     {
-        $data = $request->validate(['scene' => ['required', 'in:wechat-mini,wechat-h5,h5-browser']]);
+        $data = $request->validate([
+            'scene' => ['required', 'in:wechat-mini,wechat-h5,h5-browser'],
+            'payment_method' => ['nullable', 'in:wechat,saobei'],
+        ]);
         /** @var User $user */ $user = $request->user();
 
-        return ApiResponse::success($payments->present($payments->createRecharge($walletRecharge, $user, $data['scene'], $this->key($request))), 201);
+        return ApiResponse::success($payments->present($payments->createRecharge($walletRecharge, $user, $data['scene'], $this->key($request), $data['payment_method'] ?? 'wechat')), 201);
     }
 
     private function key(Request $request): string

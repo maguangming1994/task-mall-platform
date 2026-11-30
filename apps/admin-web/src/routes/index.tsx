@@ -133,6 +133,8 @@ const AuditConfigPage = lazyOf(() => import('../features/content-audit/AuditConf
 const AuditRecordPage = lazyOf(() => import('../features/content-audit/AuditRecordPage'), 'AuditRecordPage')
 const CampusAgentBindingsPage = lazyOf(() => import('../features/campus-agent/CampusAgentBindingsPage'), 'CampusAgentBindingsPage')
 const CampusAddressesPage = lazyOf(() => import('../features/campus-addresses/CampusAddressesPage'), 'CampusAddressesPage')
+const PaymentCenterPage = lazyOf(() => import('../features/settings/PaymentCenterPage'), 'PaymentCenterPage')
+const SaobeiSplitsPage = lazyOf(() => import('../features/finance/SaobeiSplitsPage'), 'SaobeiSplitsPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'apps', label: '应用中心', icon: <AppstoreOutlined />, accent: '#0ea5e9', pages: [
@@ -173,6 +175,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'finance', label: '资产与财务', icon: <WalletOutlined />, accent: '#14b8a6', pages: [
     { path: '/finance/withdrawals', title: '资产与提现复核', navCode: 'finance', description: '复核提现申请并登记打款结果。', icon: <WalletOutlined />, element: AssetManagementPage },
     { path: '/finance/points', title: '积分管理', navCode: 'finance', description: '查看积分流水与人工调整积分。', icon: <TrophyOutlined />, element: PointsPage },
+    { path: '/finance/saobei-splits', title: '扫呗分账', navCode: 'finance', description: '查看 CBK 分账计划、冻结与结算状态，维护收款账户。', icon: <WalletOutlined />, element: SaobeiSplitsPage },
   ] },
   { key: 'community', label: '社区内容', icon: <MessageOutlined />, accent: '#ec4899', pages: [
     { path: '/community', title: '社区运营', navCode: 'community', description: '社区分类、话题与举报处理。', icon: <MessageOutlined />, element: CommunityManagementPage },
@@ -222,6 +225,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
     { path: '/config', title: '配置中心', navCode: 'settings', description: '平台参数、支付与三方服务配置。', icon: <SettingOutlined />, element: SettingsPage },
+    { path: '/config/payment', title: '支付中心', navCode: 'settings', description: '统一配置支付场景、收银台、微信与扫呗支付及分账比例。', icon: <WalletOutlined />, element: PaymentCenterPage },
     { path: '/decoration', title: '装修中心', navCode: 'settings', description: '配置小程序首页与频道装修。', icon: <BgColorsOutlined />, element: DecorationPage },
     { path: '/support/tickets', title: '工单客服', navCode: 'support', description: '处理用户咨询与售后工单。', icon: <CustomerServiceOutlined />, element: SupportPage },
     { path: '/config/privacy', title: '隐私与合规', navCode: 'privacy', description: '维护协议文本与隐私合规配置。', icon: <FileProtectOutlined />, element: PrivacyPage },

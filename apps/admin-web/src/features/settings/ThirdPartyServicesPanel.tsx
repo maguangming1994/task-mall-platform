@@ -6,25 +6,21 @@ import {
   deleteWechatVerificationFile,
   getIdentityVerificationSettings,
   getWechatOfficialAccountMenu,
-  getWechatPaymentSettings,
   getWechatSettings,
   publishWechatOfficialAccountMenu,
   saveIdentityVerificationSettings,
   saveWechatAppSettings,
-  saveWechatPaymentCredentials,
-  saveWechatPaymentSettings,
   testWechatAppSettings,
-  testWechatPaymentSettings,
   uploadWechatVerificationFile,
   verifyAdminRecent,
   type IdentityVerificationSettings,
   type SecureValueState,
   type WechatAppSettings,
   type WechatOfficialAccountMenu,
-  type WechatPaymentSettings,
   type WechatSettingsBundle,
 } from '../../api/admin'
 import { SmsManagementPanel } from './SmsManagementPanel'
+import { WechatPaymentPanel } from './WechatPaymentPanel'
 
 type RecentValues = { reason: string; current_password: string; mfa_code?: string }
 type WechatFormValues = RecentValues & {
@@ -37,11 +33,6 @@ type AppFormValues = {
   clear_app_secret: boolean; clear_token: boolean; clear_encoding_aes_key: boolean
 }
 type AppSecretField = 'app_secret' | 'token' | 'encoding_aes_key'
-type PaymentFormValues = RecentValues & {
-  driver: 'local' | 'wechat'; merchant_id: string; merchant_certificate_serial: string
-  notify_url: string; refund_notify_url: string; timeout_seconds: number; api_v3_key: string
-  clear_api_v3_key: boolean; clear_merchant_private_key: boolean; clear_platform_certificate: boolean
-}
 type IdentityFormValues = RecentValues & {
   driver: 'disabled' | 'manual' | 'aliyun'; collection_enabled: boolean; manual_review_enabled: boolean
   aliyun: { region: string; endpoint: string; timeout_seconds: number }
@@ -95,37 +86,26 @@ function appValues(settings: WechatAppSettings): AppFormValues {
 
 export function ThirdPartyServicesPanel() {
   const [wechat, setWechat] = useState<WechatSettingsBundle | null>(null)
-  const [payment, setPayment] = useState<WechatPaymentSettings | null>(null)
   const [identity, setIdentity] = useState<IdentityVerificationSettings | null>(null)
   const [loading, setLoading] = useState(false)
   const [denied, setDenied] = useState(false)
   const [busy, setBusy] = useState('')
   const [verificationFile, setVerificationFile] = useState<UploadFile | null>(null)
   const [oaMenu, setOaMenu] = useState<WechatOfficialAccountMenu | null>(null)
-  const [privateKey, setPrivateKey] = useState<UploadFile | null>(null)
-  const [platformCertificate, setPlatformCertificate] = useState<UploadFile | null>(null)
   const [wechatForm] = Form.useForm<WechatFormValues>()
-  const [paymentForm] = Form.useForm<PaymentFormValues>()
   const [identityForm] = Form.useForm<IdentityFormValues>()
   const [messageApi, contextHolder] = message.useMessage()
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [wechatValue, paymentValue, identityValue] = await Promise.all([
-        getWechatSettings(), getWechatPaymentSettings(), getIdentityVerificationSettings(),
+      const [wechatValue, identityValue] = await Promise.all([
+        getWechatSettings(), getIdentityVerificationSettings(),
       ])
-      setWechat(wechatValue); setPayment(paymentValue); setIdentity(identityValue)
+      setWechat(wechatValue); setIdentity(identityValue)
       wechatForm.setFieldsValue({ mini: appValues(wechatValue.mini), official_account: appValues(wechatValue.official_account), reason: '', current_password: '', mfa_code: '' })
       // 菜单接口在未配置公众号时返回 503，不能影响其它配置加载。
       void getWechatOfficialAccountMenu().then(setOaMenu).catch(() => setOaMenu(null))
-      paymentForm.setFieldsValue({
-        driver: paymentValue.driver, merchant_id: paymentValue.merchant_id,
-        merchant_certificate_serial: paymentValue.merchant_certificate_serial,
-        notify_url: paymentValue.notify_url, refund_notify_url: paymentValue.refund_notify_url,
-        timeout_seconds: paymentValue.timeout_seconds, api_v3_key: '', clear_api_v3_key: false,
-        clear_merchant_private_key: false, clear_platform_certificate: false, reason: '', current_password: '', mfa_code: '',
-      })
       identityForm.setFieldsValue({
         driver: identityValue.driver, collection_enabled: identityValue.collection_enabled,
         manual_review_enabled: identityValue.manual_review_enabled, aliyun: identityValue.aliyun,
@@ -137,7 +117,7 @@ export function ThirdPartyServicesPanel() {
       if (error instanceof ApiError && error.status === 403) { setDenied(true); return }
       messageApi.error(errorText(error, '第三方服务配置加载失败。'))
     } finally { setLoading(false) }
-  }, [identityForm, messageApi, paymentForm, wechatForm])
+  }, [identityForm, messageApi, wechatForm])
 
   useEffect(() => { void load() }, [load])
 
@@ -217,34 +197,6 @@ export function ThirdPartyServicesPanel() {
       const values = wechatForm.getFieldsValue(); setBusy(`delete-${filename}`); await verifyRecent(values)
       await deleteWechatVerificationFile(filename); await load(); messageApi.success('验证文件已删除。')
     } catch (error) { messageApi.error(errorText(error, '验证文件删除失败。')) } finally { setBusy('') }
-  }
-
-  const savePayment = async () => {
-    try {
-      const values = await paymentForm.validateFields(); setBusy('payment-save'); await verifyRecent(values)
-      let updated = await saveWechatPaymentSettings({
-        reason: values.reason.trim(), driver: values.driver, merchant_id: values.merchant_id.trim(),
-        merchant_certificate_serial: values.merchant_certificate_serial.trim(), notify_url: values.notify_url.trim(),
-        refund_notify_url: values.refund_notify_url.trim(), timeout_seconds: Number(values.timeout_seconds),
-      })
-      const clears = ['api_v3_key', 'merchant_private_key', 'platform_certificate'].filter((field) => values[`clear_${field}` as keyof PaymentFormValues])
-      if (values.api_v3_key || privateKey?.originFileObj || platformCertificate?.originFileObj || clears.length) {
-        updated = await saveWechatPaymentCredentials({
-          reason: values.reason.trim(), apiV3Key: values.api_v3_key.trim() || undefined,
-          privateKey: privateKey?.originFileObj, platformCertificate: platformCertificate?.originFileObj, clear: clears,
-        })
-      }
-      setPayment(updated); setPrivateKey(null); setPlatformCertificate(null)
-      paymentForm.setFieldsValue({ api_v3_key: '', clear_api_v3_key: false, clear_merchant_private_key: false, clear_platform_certificate: false, reason: '', current_password: '', mfa_code: '' })
-      messageApi.success('微信支付配置、密钥和证书已保存。')
-    } catch (error) { messageApi.error(errorText(error, '微信支付配置保存失败。')) } finally { setBusy('') }
-  }
-
-  const testPayment = async () => {
-    try {
-      const values = paymentForm.getFieldsValue(); setBusy('payment-test'); await verifyRecent(values)
-      const result = await testWechatPaymentSettings(); messageApi.success(result.message); await load()
-    } catch (error) { messageApi.error(errorText(error, '微信支付连接测试失败。')) } finally { setBusy('') }
   }
 
   const saveIdentity = async () => {
@@ -327,37 +279,6 @@ export function ThirdPartyServicesPanel() {
     <RecentFields />
   </Form>
 
-  const paymentTab = <Form form={paymentForm} layout="vertical">
-    {payment && <div className="third-party-summary">{statusTags(payment.ready, payment.last_test_status)}<Button icon={<ApiOutlined />} loading={busy === 'payment-test'} onClick={() => void testPayment()}>测试商户连接</Button></div>}
-    <div className="third-party-grid">
-      <section className="third-party-section">
-        <Typography.Title level={5}>商户参数</Typography.Title>
-        <div className="third-party-two-column"><Form.Item name="driver" label="支付模式"><Select options={[{ value: 'wechat', label: '真实微信支付' }, { value: 'local', label: '本地模拟（仅开发）' }]} /></Form.Item><Form.Item name="timeout_seconds" label="请求超时"><InputNumber min={1} max={30} addonAfter="秒" style={{ width: '100%' }} /></Form.Item></div>
-        <div className="third-party-two-column"><Form.Item name="merchant_id" label="商户号"><Input /></Form.Item><Form.Item name="merchant_certificate_serial" label="商户证书序列号"><Input /></Form.Item></div>
-        <Form.Item name="notify_url" label="支付回调 HTTPS 地址"><Input /></Form.Item>
-        <Form.Item name="refund_notify_url" label="退款回调 HTTPS 地址"><Input /></Form.Item>
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>场景 AppID 绑定（由「微信应用」AppID 自动同步）：</Typography.Paragraph>
-        <Typography.Text>小程序：{payment?.mini_app_id || '未配置'}</Typography.Text><br />
-        <Typography.Text>公众号：{payment?.official_account_app_id || '未配置'}</Typography.Text>
-      </section>
-      <section className="third-party-section">
-        <Typography.Title level={5}>密钥与证书</Typography.Title>
-        {payment && <>
-          <Form.Item name="api_v3_key" label={<Space>APIv3 密钥 {secretTag(payment.api_v3_key)}</Space>}><Input.Password maxLength={32} autoComplete="new-password" /></Form.Item>
-          {payment.api_v3_key.configured && <Form.Item name="clear_api_v3_key" valuePropName="checked"><Checkbox>清除 APIv3 密钥</Checkbox></Form.Item>}
-          <Typography.Text>商户私钥 {secretTag(payment.merchant_private_key)}</Typography.Text>
-          <Upload accept=".pem,.key" maxCount={1} fileList={privateKey ? [privateKey] : []} beforeUpload={(file) => { setPrivateKey(file); return false }} onRemove={() => { setPrivateKey(null); return true }}><Button block icon={<CloudUploadOutlined />}>选择商户私钥 PEM</Button></Upload>
-          {payment.merchant_private_key.configured && <Form.Item name="clear_merchant_private_key" valuePropName="checked"><Checkbox>清除商户私钥</Checkbox></Form.Item>}
-          <Typography.Text>平台证书 {secretTag(payment.platform_certificate)}</Typography.Text>
-          <Upload accept=".pem,.cer,.crt" maxCount={1} fileList={platformCertificate ? [platformCertificate] : []} beforeUpload={(file) => { setPlatformCertificate(file); return false }} onRemove={() => { setPlatformCertificate(null); return true }}><Button block icon={<CloudUploadOutlined />}>选择微信支付平台证书</Button></Upload>
-          {payment.platform_certificate.configured && <Form.Item name="clear_platform_certificate" valuePropName="checked"><Checkbox>清除平台证书</Checkbox></Form.Item>}
-        </>}
-      </section>
-    </div>
-    <RecentFields />
-    <Button type="primary" icon={<SafetyCertificateOutlined />} loading={busy === 'payment-save'} onClick={() => void savePayment()}>保存微信支付配置</Button>
-  </Form>
-
   const identityTab = <Form form={identityForm} layout="vertical">
     <Alert showIcon type="info" message="阿里云模式使用身份二要素核验。姓名和身份证号仅在单次核验请求中使用，系统只留存掩码、不可逆摘要和认证结果。" />
     <section className="third-party-section">
@@ -394,7 +315,7 @@ export function ThirdPartyServicesPanel() {
     {contextHolder}
     <Tabs items={[
       { key: 'wechat', label: '微信应用', children: wechatTab },
-      { key: 'payment', label: '微信支付', children: paymentTab },
+      { key: 'payment', label: '微信支付', children: <WechatPaymentPanel /> },
       { key: 'sms', label: '短信服务', children: <SmsManagementPanel /> },
       { key: 'identity', label: '实名认证', children: identityTab },
     ]} />

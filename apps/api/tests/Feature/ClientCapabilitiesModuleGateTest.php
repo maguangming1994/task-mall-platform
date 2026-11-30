@@ -26,12 +26,12 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         return $headers;
     }
 
-    public function test_payload_is_version_6_with_26_modules_and_experimental_flags(): void
+    public function test_payload_is_version_7_with_26_modules_and_experimental_flags(): void
     {
         $response = $this->getJson('/api/v1/client-capabilities', $this->baseHeaders('cap-device-1'));
 
         $response->assertOk()
-            ->assertJsonPath('data.version', 6)
+            ->assertJsonPath('data.version', 7)
             ->assertJsonPath('data.campus_id', null)
             ->assertJsonPath('data.campus_required', false)
             ->assertJsonPath('data.campus_profile', null);
@@ -65,10 +65,11 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         $this->assertArrayHasKey('community_video', $flags);
         $this->assertArrayHasKey('external_notifications', $flags);
 
-        // 旧字段完整
+        // 旧字段完整，场景支付配置与收银台模板随 v7 下发
         $response->assertJsonStructure(['data' => [
             'login_methods', 'payment_methods', 'cash_payment_methods',
             'notification_channels', 'review_status', 'module_placeholders',
+            'payment_scenes', 'payment_cashier',
         ]]);
     }
 

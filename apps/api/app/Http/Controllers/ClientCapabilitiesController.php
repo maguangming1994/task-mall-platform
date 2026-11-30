@@ -10,6 +10,7 @@ use App\Modules\Notification\Services\NotificationSceneConfigService;
 use App\Modules\Operations\Services\ModuleGateService;
 use App\Modules\Operations\Services\ReleaseControlService;
 use App\Modules\Payment\Services\PaymentCapabilityService;
+use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Settings\Services\SystemSettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class ClientCapabilitiesController extends Controller
         ReleaseControlService $releases,
         ModuleGateService $gates,
         PaymentCapabilityService $payments,
+        PaymentSceneChannelService $paymentScenes,
         WechatProviderSettingsService $wechatSettings,
         NotificationSceneConfigService $notificationScenes,
         SystemSettingService $settings,
@@ -45,7 +47,7 @@ class ClientCapabilitiesController extends Controller
             array_unshift($loginMethods, 'wechat_oa');
         }
         $paymentCapabilities = $payments->forPlatform($platform);
-        $cashPaymentMethods = collect(['wechat', 'wallet'])
+        $cashPaymentMethods = collect(['wechat', 'saobei', 'wallet'])
             ->filter(fn (string $method) => $paymentCapabilities[$method]['enabled'])
             ->values()
             ->all();
@@ -114,7 +116,7 @@ class ClientCapabilitiesController extends Controller
         }
 
         return ApiResponse::success([
-            'version' => 6,
+            'version' => 7,
             // 本次模块判定实际使用的校区（public_id；登录用户以账号校区为准），无校区上下文时为 null
             'campus_id' => $gates->campusPublicIdFromRequest($request),
             'campus_required' => $campusRequired,
@@ -139,15 +141,21 @@ class ClientCapabilitiesController extends Controller
             'cash_payment_methods' => $cashPaymentMethods,
             'payment_methods' => [
                 ['code' => 'wechat', 'label' => '微信全额支付', ...$paymentCapabilities['wechat']],
+                ['code' => 'saobei', 'label' => $platform === 'wechat-mini' ? '扫呗支付' : '扫呗支付（微信/支付宝）', ...$paymentCapabilities['saobei']],
                 ['code' => 'wallet', 'label' => '余额全额支付', ...$paymentCapabilities['wallet']],
             ],
             'wechat_payment_enabled' => $paymentCapabilities['wechat']['enabled'],
+            'saobei_payment_enabled' => $paymentCapabilities['saobei']['enabled'],
             'wallet_payment_enabled' => $paymentCapabilities['wallet']['enabled'],
+            // 场景化支付配置（渠道开关/文案/默认渠道）与收银台展示模板；旧字段保留兼容。
+            'payment_scenes' => $paymentScenes->scenesForPlatform($platform),
+            'payment_cashier' => $paymentScenes->cashier(),
             'external_task_publishing_enabled' => false,
             'external_task_publishing_stage' => 'closed',
             'h5_payment_status' => $platform === 'wechat-mini' ? 'not_applicable' : ($paymentCapabilities['wechat']['enabled'] ? 'enabled' : 'unavailable'),
             'payment_unavailable_message' => $cashPaymentMethods === [] ? '当前没有可用的现金支付方式，请联系平台管理员。' : null,
             'wechat_payment_unavailable_message' => $paymentCapabilities['wechat']['reason'],
+            'saobei_payment_unavailable_message' => $paymentCapabilities['saobei']['reason'],
             'wallet_payment_unavailable_message' => $paymentCapabilities['wallet']['reason'],
             'open_in_wechat_url' => null,
             'notification_channels' => $notificationChannels,

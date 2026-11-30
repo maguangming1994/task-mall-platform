@@ -18,6 +18,7 @@ use App\Modules\Order\Models\CheckoutPreview;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderBatch;
 use App\Modules\Payment\Services\PaymentCapabilityService;
+use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Product\Models\ProductSku;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Store\Models\StoreInventory;
@@ -34,6 +35,7 @@ class CheckoutOrderService
     public function __construct(
         private readonly SystemSettingService $settings,
         private readonly PaymentCapabilityService $paymentCapabilities,
+        private readonly PaymentSceneChannelService $sceneChannels,
         private readonly StoreCampusService $storeCampuses,
         private readonly DistributionAttributionService $distributionAttributions,
         private readonly CampusAddressService $campusAddresses,
@@ -328,8 +330,11 @@ class CheckoutOrderService
             $payableCash = max(0, $cash - $cashDiscount) + $shipping['amount'];
             $payablePoints = max(0, $points - $pointsDiscount);
             $method = $payableCash > 0 ? ($groupOption['cash_payment_method'] ?? null) : 'none';
-            if ($payableCash > 0 && ! in_array($method, ['wallet', 'wechat'], true)) {
+            if ($payableCash > 0 && ! in_array($method, ['wallet', 'wechat', 'saobei'], true)) {
                 throw ValidationException::withMessages(['group_options' => '有现金应付时必须选择余额全额或微信全额支付。']);
+            }
+            if ($payableCash > 0) {
+                $this->sceneChannels->assertAllowed('mall_order', (string) $method);
             }
             if ($method === 'wallet') {
                 if (! $paymentCapabilities['wallet']['enabled']) {

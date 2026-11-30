@@ -11,6 +11,7 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
+use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use App\Modules\SecondHand\Services\SecondHandNotificationService;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentNotificationService
 {
-    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments, private readonly CommunityPromotionService $promotions) {}
+    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments, private readonly CommunityPromotionService $promotions, private readonly SaobeiSplitPlanService $splits) {}
 
     /** @param array<string,string|null> $headers */
     public function handle(array $headers, string $body): void
@@ -34,11 +35,12 @@ class PaymentNotificationService
         if ($notificationId === '') {
             return;
         }
-        $notificationRow = ['provider' => 'wechat', 'notification_id' => $notificationId, 'event_type' => (string) ($trade['event_type'] ?? ''), 'trade_state' => (string) ($trade['trade_state'] ?? ''), 'resource_hash' => hash('sha256', json_encode($trade['raw_resource'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'headers_summary' => json_encode($headersSummary), 'status' => 'received', 'occurred_at' => $trade['success_time'] ?? null, 'created_at' => now(), 'updated_at' => now()];
+        $provider = (string) ($trade['provider'] ?? 'wechat');
+        $notificationRow = ['provider' => $provider, 'notification_id' => $notificationId, 'event_type' => (string) ($trade['event_type'] ?? ''), 'trade_state' => (string) ($trade['trade_state'] ?? ''), 'resource_hash' => hash('sha256', json_encode($trade['raw_resource'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'headers_summary' => json_encode($headersSummary), 'status' => 'received', 'occurred_at' => $trade['success_time'] ?? null, 'created_at' => now(), 'updated_at' => now()];
         if (DB::table('payment_notifications')->insertOrIgnore($notificationRow) === 0) {
             return;
         }
-        $notificationDbId = DB::table('payment_notifications')->where(['provider' => 'wechat', 'notification_id' => $notificationId])->value('id');
+        $notificationDbId = DB::table('payment_notifications')->where(['provider' => $provider, 'notification_id' => $notificationId])->value('id');
         try {
             $payment = Payment::query()->where('payment_no', $trade['payment_no'] ?? '')->first();
             if (! $payment) {
@@ -69,7 +71,7 @@ class PaymentNotificationService
                                 'status' => 'paid',
                                 'paid_amount' => $shOrder->price,
                                 'paid_at' => now(),
-                                'cash_payment_method' => 'wechat',
+                                'cash_payment_method' => $locked->channel,
                             ]);
                             $shOrder->item()->update(['status' => 'reserved']);
                             $shOrder->loadMissing(['item', 'buyer', 'seller']);
@@ -77,10 +79,10 @@ class PaymentNotificationService
                         }
                     } elseif ($locked->express_pickup_order_id) {
                         $epOrder = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($locked->express_pickup_order_id);
-                        $paidExpressPickup = $this->expressPickup->markPaidInTransaction($epOrder, 'wechat', (int) $locked->cash_amount);
+                        $paidExpressPickup = $this->expressPickup->markPaidInTransaction($epOrder, $locked->channel, (int) $locked->cash_amount);
                     } elseif ($locked->course_enrollment_id) {
                         $enrollment = CourseEnrollment::query()->lockForUpdate()->findOrFail($locked->course_enrollment_id);
-                        $this->courseEnrollments->markPaidInTransaction($enrollment, 'wechat', (int) $locked->cash_amount);
+                        $this->courseEnrollments->markPaidInTransaction($enrollment, $locked->channel, (int) $locked->cash_amount);
                     } elseif ($locked->community_post_pin_id) {
                         $this->promotions->markPinPaidInTransaction($locked);
                     } elseif ($locked->community_ad_campaign_id) {
@@ -90,6 +92,10 @@ class PaymentNotificationService
                     }
                     $locked->update(['status' => 'succeeded', 'provider_trade_no' => $trade['provider_trade_no'] ?? null, 'succeeded_at' => $trade['success_time'] ?? now()]);
                 });
+                $this->splits->onPaymentSucceeded($payment->fresh());
+                if ($payment->course_enrollment_id) {
+                    $this->splits->settleForBusiness('course_enrollment', (int) $payment->course_enrollment_id);
+                }
                 if ($paidExpressPickup !== null) {
                     $this->expressPickup->printReceipt($paidExpressPickup);
                 }

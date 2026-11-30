@@ -1,4 +1,5 @@
 import { apiRequest, toQueryString } from '@/api/http'
+import type { Payment } from '@/api/orders'
 
 export type SecondHandCondition = 'new' | 'like_new' | 'very_good' | 'good' | 'fair'
 export type SecondHandTradeType = 'meetup' | 'mail' | 'both'
@@ -170,8 +171,24 @@ export function getSecondHandOrder(token: string, id: string) {
 }
 
 // 支付
-export function paySecondHandOrder(token: string, id: string) {
-  return apiRequest<SecondHandOrder>({ path: `/second-hand/orders/${id}/pay`, method: 'POST', accessToken: token })
+export type SecondHandPaymentMethod = 'wallet' | 'wechat' | 'saobei'
+export interface SecondHandExternalPaymentResult {
+  payment: Payment | null
+  order: SecondHandOrder
+}
+export function paySecondHandOrder(
+  token: string,
+  id: string,
+  paymentMethod: SecondHandPaymentMethod = 'wallet',
+  idempotencyKey?: string,
+) {
+  return apiRequest<SecondHandOrder | SecondHandExternalPaymentResult>({
+    path: `/second-hand/orders/${id}/pay`,
+    method: 'POST',
+    accessToken: token,
+    data: { payment_method: paymentMethod },
+    ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+  })
 }
 
 // 发货

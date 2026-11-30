@@ -3,7 +3,8 @@ import type { ClientPlatform } from './runtime'
 import type { ModuleCode } from './modules'
 
 export type LoginMethod = 'wechat_mini' | 'wechat_oa' | 'phone'
-export type CashPaymentMethodCode = 'wechat' | 'wallet'
+export type CashPaymentMethodCode = 'wechat' | 'saobei' | 'wallet'
+export type PaymentSceneCode = 'mall_order' | 'second_hand_order' | 'express_pickup' | 'course_enrollment' | 'community_promotion' | 'wallet_recharge'
 export type ReviewStatus = 'reviewing' | 'reviewed'
 export type CampusIsolationMode = 'legacy' | 'strict'
 
@@ -33,6 +34,25 @@ export interface PaymentMethodCapability {
   reason: string | null
 }
 
+export interface ScenePaymentChannel {
+  code: CashPaymentMethodCode
+  label: string
+  subtitle: string | null
+  enabled: boolean
+  reason: string | null
+}
+
+export interface ScenePaymentConfig {
+  default: CashPaymentMethodCode | null
+  channels: ScenePaymentChannel[]
+}
+
+export interface PaymentCashierCopy {
+  brand_name: string
+  payment_description: string
+  footer_tip: string
+}
+
 export interface ModulePlaceholderCopy {
   title: string
   desc: string
@@ -57,10 +77,14 @@ export interface ClientCapabilities {
   share_methods: string[]
   cash_payment_methods: CashPaymentMethodCode[]
   payment_methods: PaymentMethodCapability[]
+  payment_scenes?: Partial<Record<PaymentSceneCode, ScenePaymentConfig>>
+  payment_cashier?: PaymentCashierCopy
   wechat_payment_enabled: boolean
+  saobei_payment_enabled: boolean
   wallet_payment_enabled: boolean
   payment_unavailable_message: string | null
   wechat_payment_unavailable_message: string | null
+  saobei_payment_unavailable_message: string | null
   wallet_payment_unavailable_message: string | null
   review_status: ReviewStatus
   feature_flags: Partial<Record<'checkout_v2' | 'community_video' | 'external_notifications' | ModuleCode, boolean>>

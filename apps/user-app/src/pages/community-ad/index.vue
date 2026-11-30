@@ -62,15 +62,15 @@
         <view class="field-head"><text>支付方式</text><text class="field-tip">审核未通过将按原路退款</text></view>
         <view v-if="loadingPayment" class="payment-state">支付方式加载中…</view>
         <template v-else>
-          <view :class="['pay-option', { on: paymentMethod === 'wallet', disabled: !payment?.wallet.enabled }]" @click="pickPaymentMethod('wallet')">
-            <text class="pay-icon wallet">余</text>
-            <view class="pay-copy"><text>钱包余额</text><text class="pay-sub">{{ payment?.wallet.enabled ? '使用平台余额支付' : (payment?.wallet.reason || '暂不可用') }}</text></view>
-            <text class="pay-radio">{{ paymentMethod === 'wallet' ? '✓' : '○' }}</text>
-          </view>
-          <view :class="['pay-option', { on: paymentMethod === 'wechat', disabled: !payment?.wechat.enabled }]" @click="pickPaymentMethod('wechat')">
-            <text class="pay-icon wechat">微</text>
-            <view class="pay-copy"><text>微信支付</text><text class="pay-sub">{{ payment?.wechat.enabled ? '微信小程序内直接支付' : (payment?.wechat.reason || '暂不可用') }}</text></view>
-            <text class="pay-radio">{{ paymentMethod === 'wechat' ? '✓' : '○' }}</text>
+          <view
+            v-for="item in paymentOptions"
+            :key="item.code"
+            :class="['pay-option', { on: paymentMethod === item.code, disabled: !item.enabled }]"
+            @click="pickPaymentMethod(item.code)"
+          >
+            <text :class="['pay-icon', item.code]">{{ item.code === 'wallet' ? '余' : item.code === 'wechat' ? '微' : '呗' }}</text>
+            <view class="pay-copy"><text>{{ item.label }}</text><text class="pay-sub">{{ item.subtitle || item.reason }}</text></view>
+            <text class="pay-radio">{{ paymentMethod === item.code ? '✓' : '○' }}</text>
           </view>
         </template>
       </view>
@@ -111,6 +111,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
 import { redirectToLogin } from '@/utils/authRedirect'
 import { unicodeLength } from '@/utils/textInput'
+import { defaultSceneMethod, scenePaymentOptions } from '@/platform/scenePayment'
 
 interface EditableAdImage {
   fileId: string
@@ -135,6 +136,7 @@ const submitError = ref('')
 const submitKey = ref(createCommunityPromotionKey('ad'))
 
 const schoolsTotal = computed(() => schools.value.reduce((sum, school) => sum + priceOfDays(school.days), 0))
+const paymentOptions = computed(() => scenePaymentOptions('community_promotion'))
 
 onLoad(async () => {
   await modules.ensureReady()
@@ -158,9 +160,8 @@ async function loadPaymentOptions() {
     packages.value = result.items
     payment.value = result.payment
     const selectedMethod = paymentMethod.value
-    if (!selectedMethod || !result.payment[selectedMethod].enabled) {
-      paymentMethod.value = result.payment.wallet.enabled ? 'wallet' : result.payment.wechat.enabled ? 'wechat' : ''
-    }
+    const selectedCapability = selectedMethod ? paymentOptions.value.find(item => item.code === selectedMethod) : undefined
+    if (!selectedCapability?.enabled) paymentMethod.value = defaultSceneMethod('community_promotion') || ''
     if (!result.items.length) submitError.value = '暂无可用的投放套餐，请稍后再试。'
   } catch (error) {
     submitError.value = errorMessage(error)
@@ -205,9 +206,9 @@ function removeImage(fileId: string) {
 }
 
 function pickPaymentMethod(method: CommunityPromotionPaymentMethod) {
-  const capability = payment.value?.[method]
-  if (!capability?.enabled) {
-    uni.showToast({ title: capability?.reason || '该支付方式暂不可用', icon: 'none' })
+  const option = paymentOptions.value.find(item => item.code === method)
+  if (!option?.enabled) {
+    uni.showToast({ title: option?.reason || '该支付方式暂不可用', icon: 'none' })
     return
   }
   paymentMethod.value = method
@@ -230,7 +231,7 @@ async function submit() {
       schools: schools.value.map(school => ({ campus_id: school.campusId, days: school.days })),
       payment_method: method,
     }, submitKey.value)
-    if (result.payment && method === 'wechat') {
+    if (result.payment && method !== 'wallet') {
       await requestCommunityWechatPayment(result.payment.client_payload)
     }
     uni.showToast({ title: '已提交审核', icon: 'success' })
@@ -298,6 +299,7 @@ function errorMessage(error: unknown) {
 .pay-option.disabled{opacity:.55}
 .pay-icon{display:flex;align-items:center;justify-content:center;width:52rpx;height:52rpx;flex:none;border-radius:14rpx;font-size:13px;font-weight:900}
 .pay-icon.wallet{background:#E7F9EF;color:#08A152}
+.pay-icon.saobei{background:#EAF3FF;color:#1677FF}
 .pay-icon.wechat{background:#EAF7EE;color:#07C160}
 .pay-copy{min-width:0;flex:1}
 .pay-copy text{display:block;color:#191B1F;font-size:13px;font-weight:800}

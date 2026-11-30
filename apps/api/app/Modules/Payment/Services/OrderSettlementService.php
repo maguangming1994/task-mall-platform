@@ -50,12 +50,14 @@ class OrderSettlementService
             if ($locked->status === 'pending_fulfillment' && $locked->paid_external_amount === $cashAmount) {
                 return $locked;
             }
-            if ($locked->status !== 'pending_payment' || $locked->cash_payment_method !== 'wechat' || $locked->payable_cash_amount !== $cashAmount) {
+            if ($locked->status !== 'pending_payment' || ! in_array($locked->cash_payment_method, ['wechat', 'saobei'], true) || $locked->payable_cash_amount !== $cashAmount) {
                 throw ValidationException::withMessages(['payment' => '支付金额或订单状态不匹配。']);
             }
             $this->consumeReservedResources($locked, $user);
             $locked->update(['status' => 'pending_fulfillment', 'paid_external_amount' => $cashAmount, 'paid_points' => $locked->payable_points, 'paid_at' => now()]);
-            DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => 'pending_payment', 'to_status' => 'pending_fulfillment', 'event' => 'wechat_payment_succeeded', 'reason' => '可信微信支付结果完成资源结算。', 'created_at' => now(), 'updated_at' => now()]);
+            $event = $locked->cash_payment_method === 'saobei' ? 'saobei_payment_succeeded' : 'wechat_payment_succeeded';
+            $reason = $locked->cash_payment_method === 'saobei' ? '可信扫呗支付结果完成资源结算。' : '可信微信支付结果完成资源结算。';
+            DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => 'pending_payment', 'to_status' => 'pending_fulfillment', 'event' => $event, 'reason' => $reason, 'created_at' => now(), 'updated_at' => now()]);
 
             return $locked->fresh('items');
         });

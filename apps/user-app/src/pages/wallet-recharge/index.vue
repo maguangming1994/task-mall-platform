@@ -44,7 +44,17 @@
         <view class="chip-pick"><view v-for="item in presets" :key="item" class="chip" :class="{ on: amountYuan === String(item) }" @click="amountYuan = String(item)">¥{{ item }}</view></view>
         <view class="frow-label">自定义</view>
         <input v-model="amountYuan" class="input" type="digit" placeholder="输入金额，最低 1 元，最高 50000 元" />
-        <view class="pay-row"><text class="pay-label">支付方式</text><text class="pay-value">在线支付</text><view class="pay-check">✓</view></view>
+        <view
+          v-for="item in scenePaymentOptions('wallet_recharge')"
+          :key="item.code"
+          class="pay-row"
+          :class="{ disabled: !item.enabled }"
+          @click="pickOnlinePaymentMethod(item)"
+        >
+          <text class="pay-label">{{ item.label }}</text>
+          <text class="pay-value">{{ item.subtitle || item.reason }}</text>
+          <view v-if="onlinePaymentMethod === item.code" class="pay-check">✓</view>
+        </view>
         <view class="tip-card">充值即时到账；余额可用于校园闲置担保交易，确认收货后结算给卖家。</view>
         <button class="tm-primary-button submit" :loading="submitting || onlinePaying" :disabled="onlinePaying" @click="submitOnline">{{ onlineRecharge && isOnlinePending ? '继续在线支付' : `确认充值 ¥${amountYuan || '0'}` }}</button>
       </template>
@@ -78,10 +88,13 @@ import { createRechargePayment, createWalletRecharge, getWalletAccount, getWalle
 import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { clientPlatform } from '@/platform/runtime'
 import { invokeWechatJsapiPayment } from '@/platform/wechatPay'
+import { invokeSaobeiPayment } from '@/platform/saobeiPay'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
+import { defaultSceneMethod, scenePaymentOptions } from '@/platform/scenePayment'
+import type { ScenePaymentChannel } from '@/platform/capabilities'
 
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_wallet_recharge'))
@@ -89,6 +102,7 @@ const moduleEnabled = computed(() => modules.isEnabled('module_wallet_recharge')
 const auth = useAuthStore()
 const methods = [{ code: 'card_code' as const, label: '卡密兑换', icon: '卡' }, { code: 'online' as const, label: '线上支付', icon: '微' }, { code: 'offline' as const, label: '线下支付', icon: '凭' }]
 const method = ref<RechargeMethod>('card_code')
+const onlinePaymentMethod = ref<'wechat' | 'saobei' | ''>('')
 const wallet = ref<WalletAccount | null>(null)
 const recharges = ref<WalletRecharge[]>([])
 const cardCode = ref('')
@@ -119,7 +133,21 @@ const onlineResultText = computed(() => {
 })
 
 onLoad((query) => { returnToCheckout.value = query?.returnTo === 'checkout' })
-onShow(async () => { await modules.ensureReady(); if (!moduleEnabled.value || modules.reviewing) return; await load(); await resumeOnlineIntent() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value || modules.reviewing) return
+  const selectedAvailable = scenePaymentOptions('wallet_recharge').some(item => item.code === onlinePaymentMethod.value && item.enabled)
+  if (!selectedAvailable) {
+    const defaultMethod = defaultSceneMethod('wallet_recharge')
+    onlinePaymentMethod.value = defaultMethod === 'wechat' || defaultMethod === 'saobei' ? defaultMethod : ''
+  }
+  await load()
+  await resumeOnlineIntent()
+})
+function pickOnlinePaymentMethod(item: ScenePaymentChannel) {
+  if (!item.enabled) { uni.showToast({ title: item.reason || '该支付方式暂不可用', icon: 'none' }); return }
+  if (item.code === 'wechat' || item.code === 'saobei') onlinePaymentMethod.value = item.code
+}
 async function load() {
   if (!auth.isAuthenticated) return navigateToLogin()
   loading.value = true
@@ -131,6 +159,7 @@ async function load() {
 function cents() { const value = Math.round(Number(amountYuan.value) * 100); if (!Number.isFinite(value) || value < 100 || value > 5000000) throw new Error('充值金额需为 1 至 50000 元'); return value }
 async function submitCard() { if (!cardCode.value.trim()) return uni.showToast({ title: '请输入充值卡密', icon: 'none' }); await submit(async () => { await createWalletRecharge(auth.accessToken, { method: 'card_code', card_code: cardCode.value.trim() }); cardCode.value = ''; uni.showToast({ title: '兑换成功，余额已到账', icon: 'success' }) }) }
 async function submitOnline() {
+  if (!onlinePaymentMethod.value) { actionError.value = '请选择可用的支付方式'; return }
   if (onlineRecharge.value?.status === 'succeeded' || ['expired', 'rejected'].includes(onlineRecharge.value?.status || '')) clearOnlineResult()
   await submit(async () => {
     const amount = cents()
@@ -146,10 +175,12 @@ async function submitOnline() {
 
 async function continueOnlinePayment() {
   if (!auth.accessToken || !onlineRecharge.value || onlineRecharge.value.status !== 'pending_payment' || onlinePaying.value) return
+  const paymentMethod = onlinePaymentMethod.value
+  if (!paymentMethod) { actionError.value = '请选择可用的支付方式'; return }
   onlinePaying.value = true
   try {
     if (!onlinePaymentKey.value || onlinePaymentId.value === '') onlinePaymentKey.value = `recharge-pay-${onlineRecharge.value.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    const payment = await createRechargePayment(auth.accessToken, onlineRecharge.value.id, clientPlatform === 'h5-wechat' ? 'wechat-h5' : clientPlatform, onlinePaymentKey.value)
+    const payment = await createRechargePayment(auth.accessToken, onlineRecharge.value.id, clientPlatform === 'h5-wechat' ? 'wechat-h5' : clientPlatform, onlinePaymentKey.value, paymentMethod)
     onlinePaymentId.value = payment.id
     persistOnlineIntent(onlineRecharge.value.id, payment.id)
     if (['failed', 'closed', 'cancelled'].includes(payment.status)) {
@@ -161,6 +192,11 @@ async function continueOnlinePayment() {
     if (payment.status === 'succeeded') return await pollOnlineRecharge(1)
     if (!payload) throw new Error('支付参数生成失败')
     if (payload.sandbox) { uni.showToast({ title: '本地模拟支付单已创建，请查询结果', icon: 'none' }); return await pollOnlineRecharge() }
+    if (payload.kind === 'saobei_h5' || payload.kind === 'saobei_mini' || payload.kind === 'saobei_jsapi') {
+      await invokeSaobeiPayment(payload)
+      uni.showToast({ title: '支付结果确认中', icon: 'none' })
+      return await pollOnlineRecharge()
+    }
     if (payload.kind === 'mweb') {
       /* #ifdef H5 */
       const returnUrl = new URL(window.location.href)
@@ -289,6 +325,7 @@ function toast(error: unknown, fallback: string) { uni.showToast({ title: error 
 .pay-label{font-size:26rpx;font-weight:600;color:#191B1F;flex:1}
 .pay-value{font-size:26rpx;font-weight:600;color:#191B1F}
 .pay-check{display:flex;align-items:center;justify-content:center;width:36rpx;height:36rpx;border-radius:50%;background:#0BBF63;color:#fff;font-size:20rpx;font-weight:700}
+.pay-row.disabled{opacity:.45}
 /* 提示卡 */
 .tip-card{margin-top:20rpx;padding:24rpx;border-radius:24rpx;background:#FFF2E5;color:#767C85;font-size:22rpx;line-height:1.6}
 /* 记录卡片 */

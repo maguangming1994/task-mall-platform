@@ -8,6 +8,7 @@ use App\Modules\Distribution\Services\DistributionCommissionService;
 use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Growth\Services\ReferralService;
 use App\Modules\Order\Models\Order;
+use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +18,7 @@ class FulfillmentService
     public function __construct(
         private readonly ReferralService $referrals,
         private readonly DistributionCommissionService $distributionCommissions,
+        private readonly SaobeiSplitPlanService $saobeiSplits,
     ) {}
 
     public function create(AdminUser $admin, Order $order, array $data, string $key): Fulfillment
@@ -62,7 +64,7 @@ class FulfillmentService
     {
         abort_unless($order->user_id === $user->id, 404);
 
-        return DB::transaction(function () use ($order, $user) {
+        $completed = DB::transaction(function () use ($order, $user) {
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($locked->status === 'completed') {
                 return $locked;
@@ -76,5 +78,13 @@ class FulfillmentService
 
             return $locked->fresh();
         });
+        $this->saobeiSplits->settleForBusiness('order', $completed->id);
+
+        return $completed;
+    }
+
+    public function settleSaobeiSplit(Order $order): void
+    {
+        $this->saobeiSplits->settleForBusiness('order', $order->id);
     }
 }

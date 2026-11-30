@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
+use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Payment\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,11 +19,13 @@ class ExpressPickupPaymentController extends Controller
         ExpressPickupOrder $order,
         ExpressPickupOrderService $orders,
         PaymentService $payments,
+        PaymentSceneChannelService $sceneChannels,
     ): JsonResponse {
         $data = $request->validate([
-            'method' => ['required', 'in:wallet,wechat'],
+            'method' => ['required', 'in:wallet,wechat,saobei'],
             'scene' => ['nullable', 'string', 'max:32'],
         ]);
+        $sceneChannels->assertAllowed('express_pickup', $data['method']);
         $key = (string) $request->header('Idempotency-Key');
         abort_unless(strlen($key) >= 12, 422, '缺少有效的 Idempotency-Key。');
 
@@ -38,7 +41,7 @@ class ExpressPickupPaymentController extends Controller
             ], 200, '钱包支付成功，已通知跑腿接单。');
         }
 
-        $payment = $payments->createExpressPickupPayment($order, $user, $data['scene'] ?? 'wechat-mini', $key);
+        $payment = $payments->createExpressPickupPayment($order, $user, $data['scene'] ?? 'wechat-mini', $key, $data['method']);
 
         return ApiResponse::success([
             'order' => $orders->present($order->fresh(), false),

@@ -2,7 +2,7 @@ import { apiRequest } from '@/api/http'
 import { buildQueryString } from '@/utils/query'
 
 export type CommunityAdScene = 'post_pin' | 'community_ad'
-export type CommunityPromotionPaymentMethod = 'wallet' | 'wechat'
+export type CommunityPromotionPaymentMethod = 'wallet' | 'wechat' | 'saobei'
 
 export type CommunityAdCampaignStatus =
   | 'pending_payment'
@@ -14,7 +14,7 @@ export type CommunityAdCampaignStatus =
   | 'cancelled'
 
 export interface CommunityWechatPayPayload {
-  kind?: 'mini_program' | 'jsapi' | 'mweb'
+  kind?: 'mini_program' | 'jsapi' | 'mweb' | 'saobei_mini' | 'saobei_jsapi' | 'saobei_h5'
   appId?: string
   timeStamp?: string
   nonceStr?: string
@@ -23,6 +23,7 @@ export interface CommunityWechatPayPayload {
   paySign?: string
   sandbox?: boolean
   mweb_url?: string
+  pay_url?: string
 }
 
 export interface CommunityAdPackageItem {
@@ -40,6 +41,7 @@ export interface CommunityPaymentCapability {
 export interface CommunityPaymentCapabilities {
   wallet: CommunityPaymentCapability
   wechat: CommunityPaymentCapability
+  saobei?: CommunityPaymentCapability
 }
 
 export interface CommunityAdPackageResult {

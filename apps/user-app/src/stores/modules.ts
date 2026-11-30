@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { loadClientCapabilities, type ModulePlaceholderCopy } from '@/platform/capabilities'
+import { loadClientCapabilities, type ClientCapabilities, type ModulePlaceholderCopy } from '@/platform/capabilities'
 import { MODULE_CODES, type ModuleCode, MODULE_REGISTRY } from '@/platform/modules'
 import { campusStorageKey } from './campus'
 
@@ -14,6 +14,8 @@ interface StoredFlags {
   reviewing?: boolean
   /** 外部订阅与投递；缺值时保持关闭 */
   externalNotifications?: boolean
+  /** 完整能力快照，供支付场景等模块读取 */
+  capabilities?: ClientCapabilities
   savedAt: number
 }
 
@@ -41,6 +43,7 @@ export const useModulesStore = defineStore('app-modules', {
     placeholders: {} as Partial<Record<ModuleCode, ModulePlaceholderCopy>>,
     reviewing: false,
     externalNotifications: false,
+    capabilities: null as ClientCapabilities | null,
     resolved: false,
     loadedAt: 0,
     loading: false,
@@ -59,6 +62,7 @@ export const useModulesStore = defineStore('app-modules', {
           this.placeholders = raw.placeholders || {}
           this.reviewing = raw.reviewing === true
           this.externalNotifications = raw.externalNotifications === true
+          this.capabilities = raw.capabilities || null
           this.campusId = raw.campusId
           this.resolved = true
         }
@@ -76,6 +80,7 @@ export const useModulesStore = defineStore('app-modules', {
       this.placeholders = {}
       this.reviewing = false
       this.externalNotifications = false
+      this.capabilities = null
       this.loadedAt = 0
       this.pending = null
       void this.load(true)
@@ -115,10 +120,11 @@ export const useModulesStore = defineStore('app-modules', {
         this.placeholders = caps.module_placeholders || {}
         this.reviewing = caps.review_status === 'reviewing'
         this.externalNotifications = incoming.external_notifications === true
+        this.capabilities = caps
         const campusId = caps.campus_id ?? currentCampusId()
         this.campusId = campusId ?? ''
         try {
-          uni.setStorageSync(STORAGE_KEY, { campusId: this.campusId, flags: next, placeholders: this.placeholders, reviewing: this.reviewing, externalNotifications: this.externalNotifications, savedAt: Date.now() })
+          uni.setStorageSync(STORAGE_KEY, { campusId: this.campusId, flags: next, placeholders: this.placeholders, reviewing: this.reviewing, externalNotifications: this.externalNotifications, capabilities: caps, savedAt: Date.now() })
         } catch {
           // ignore storage errors
         }
@@ -135,7 +141,7 @@ export const useModulesStore = defineStore('app-modules', {
       }
     },
     async ensureReady() {
-      if (this.resolved) {
+      if (this.resolved && this.capabilities) {
         void this.load(false)
         return
       }

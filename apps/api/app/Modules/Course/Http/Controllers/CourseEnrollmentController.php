@@ -18,7 +18,7 @@ class CourseEnrollmentController extends Controller
     public function store(Request $request, string $course): JsonResponse
     {
         $data = $request->validate([
-            'method' => ['nullable', Rule::in(['wallet', 'wechat'])],
+            'method' => ['nullable', Rule::in(['wallet', 'wechat', 'saobei'])],
             'scene' => ['nullable', 'string', 'max:32'],
         ]);
 
@@ -55,7 +55,7 @@ class CourseEnrollmentController extends Controller
     public function pay(Request $request, CourseEnrollment $enrollment): JsonResponse
     {
         $data = $request->validate([
-            'method' => ['required', Rule::in(['wallet', 'wechat'])],
+            'method' => ['required', Rule::in(['wallet', 'wechat', 'saobei'])],
             'scene' => ['nullable', 'string', 'max:32'],
         ]);
 

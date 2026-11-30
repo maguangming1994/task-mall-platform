@@ -3,21 +3,25 @@
 namespace App\Modules\ExpressPickup\Services;
 
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
-use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
+use App\Modules\Payment\Services\PaymentGatewayManager;
 use App\Modules\Refund\Models\Refund;
+use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * 快递代取退款：钱包订单沿用钱包入账，微信订单走微信退款。
+ * 快递代取退款：钱包订单沿用钱包入账，微信/扫呗订单走对应渠道退款。
  *
  * 代取单不在 refunds 表中建行（该表 order_id 非空且指向商城订单），
  * 退款单号与状态直接记录在 express_pickup_orders 上。
  */
 class ExpressPickupRefundService
 {
-    public function __construct(private readonly WechatPaymentGateway $wechat) {}
+    public function __construct(
+        private readonly PaymentGatewayManager $gateways,
+        private readonly SaobeiSplitPlanService $saobeiSplits,
+    ) {}
 
     /**
      * 事务内调用：只登记退款单号与待提交状态，不发外部请求。
@@ -39,7 +43,7 @@ class ExpressPickupRefundService
     public function dispatch(ExpressPickupOrder $order): void
     {
         $order = $order->fresh();
-        if ($order === null || $order->payment_method !== 'wechat' || $order->refunded_at !== null) {
+        if ($order === null || ! in_array($order->payment_method, ['wechat', 'saobei'], true) || $order->refunded_at !== null) {
             return;
         }
         if (! in_array($order->refund_status, [ExpressPickupOrder::REFUND_STATUS_PENDING, ExpressPickupOrder::REFUND_STATUS_FAILED], true)) {
@@ -53,7 +57,9 @@ class ExpressPickupRefundService
         }
 
         try {
-            $result = $this->wechat->refund($payment, $this->transientRefund($order, $payment));
+            $refund = $this->transientRefund($order, $payment);
+            $this->saobeiSplits->reverseForRefund($payment, (int) $refund->refund_external_amount);
+            $result = $this->gateways->for($payment->channel)->refund($payment, $refund);
             $this->applyResult($order, $result);
         } catch (Throwable $exception) {
             $this->markFailed($order, $exception->getMessage());
@@ -66,7 +72,8 @@ class ExpressPickupRefundService
             return;
         }
         try {
-            $result = $this->wechat->queryRefund($this->transientRefund($order, null));
+            $payment = $this->succeededPayment($order);
+            $result = $this->gateways->for($payment?->channel ?? 'wechat')->queryRefund($this->transientRefund($order, $payment));
             $this->applyResult($order, $result);
         } catch (Throwable $exception) {
             Log::warning('快递代取微信退款查询失败', [
@@ -123,12 +130,11 @@ class ExpressPickupRefundService
     {
         $payments = Payment::query()
             ->where('express_pickup_order_id', $order->id)
-            ->where('channel', 'wechat')
             ->whereIn('status', ['pending', 'processing'])
             ->get();
         foreach ($payments as $payment) {
             try {
-                $this->wechat->close($payment);
+                $this->gateways->for($payment->channel)->close($payment);
                 $payment->update(['status' => 'closed', 'closed_at' => now()]);
             } catch (Throwable $exception) {
                 Log::warning('快递代取关单失败', [
@@ -145,7 +151,7 @@ class ExpressPickupRefundService
      */
     private function applyResult(ExpressPickupOrder $order, array $result): void
     {
-        $state = strtoupper((string) ($result['refund_state'] ?? ''));
+        $state = strtoupper((string) ($result['refund_state'] ?? $result['status'] ?? ''));
         if ($state === 'SUCCESS') {
             $order->forceFill([
                 'refund_status' => ExpressPickupOrder::REFUND_STATUS_REFUNDED,
@@ -195,7 +201,6 @@ class ExpressPickupRefundService
     {
         return Payment::query()
             ->where('express_pickup_order_id', $order->id)
-            ->where('channel', 'wechat')
             ->where('status', 'succeeded')
             ->latest('id')
             ->first();

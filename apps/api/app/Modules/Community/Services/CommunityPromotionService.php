@@ -11,9 +11,11 @@ use App\Modules\Community\Models\CommunityAdCampaignSchool;
 use App\Modules\Community\Models\CommunityAdPackage;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostPin;
-use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentCapabilityService;
+use App\Modules\Payment\Services\PaymentGatewayManager;
+use App\Modules\Payment\Services\PaymentSceneChannelService;
+use App\Modules\Refund\Models\Refund;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,8 +27,9 @@ class CommunityPromotionService
 {
     public function __construct(
         private readonly AssetLedgerService $ledger,
-        private readonly WechatPaymentGateway $wechat,
+        private readonly PaymentGatewayManager $gateways,
         private readonly PaymentCapabilityService $capabilities,
+        private readonly PaymentSceneChannelService $sceneChannels,
     ) {}
 
     /** @return Collection<int, CommunityAdPackage> */
@@ -59,11 +62,12 @@ class CommunityPromotionService
         if ($post->status !== 'published' || $post->trashed()) {
             throw ValidationException::withMessages(['post' => '只有已发布的帖子可以置顶。']);
         }
-        if (in_array($method, ['wallet', 'wechat'], true) === false) {
+        if (in_array($method, ['wallet', 'wechat', 'saobei'], true) === false) {
             throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
         }
+        $this->sceneChannels->assertAllowed('community_promotion', $method);
         if ($method === 'wallet' && ! $this->capabilities->walletEnabled()) {
-            throw ValidationException::withMessages(['payment_method' => '余额支付已关闭，请选择微信支付。']);
+            throw ValidationException::withMessages(['payment_method' => '余额支付已关闭，请选择其他支付方式。']);
         }
 
         return DB::transaction(function () use ($user, $post, $package, $method, $scene, $idempotencyKey): array {
@@ -98,7 +102,7 @@ class CommunityPromotionService
                 return ['pin' => $pin->fresh(), 'payment' => null, 'client_payload' => null];
             }
 
-            [$payment, $payload] = $this->createWechatPayment($user, $scene, $pin->amount_cents, 'community_post_pin_id', $pin->id, $pin->public_id);
+            [$payment, $payload] = $this->createExternalPayment($method, $user, $scene, $pin->amount_cents, 'community_post_pin_id', $pin->id, $pin->public_id);
             $pin->update(['payment_id' => $payment->id]);
 
             return ['pin' => $pin->fresh(), 'payment' => $payment, 'client_payload' => $payload];
@@ -155,11 +159,12 @@ class CommunityPromotionService
      */
     public function createCampaign(User $user, string $section, string $content, array $images, array $schools, string $method, string $scene, string $idempotencyKey): array
     {
-        if (! in_array($method, ['wallet', 'wechat'], true)) {
+        if (! in_array($method, ['wallet', 'wechat', 'saobei'], true)) {
             throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
         }
+        $this->sceneChannels->assertAllowed('community_promotion', $method);
         if ($method === 'wallet' && ! $this->capabilities->walletEnabled()) {
-            throw ValidationException::withMessages(['payment_method' => '余额支付已关闭，请选择微信支付。']);
+            throw ValidationException::withMessages(['payment_method' => '余额支付已关闭，请选择其他支付方式。']);
         }
         if ($schools === []) {
             throw ValidationException::withMessages(['schools' => '请至少选择一所投放学校。']);
@@ -240,7 +245,7 @@ class CommunityPromotionService
                 return ['campaign' => $campaign->fresh(), 'payment' => null, 'client_payload' => null];
             }
 
-            [$payment, $payload] = $this->createWechatPayment($user, $scene, $total, 'community_ad_campaign_id', $campaign->id, $campaign->public_id);
+            [$payment, $payload] = $this->createExternalPayment($method, $user, $scene, $total, 'community_ad_campaign_id', $campaign->id, $campaign->public_id);
             $campaign->update(['payment_id' => $payment->id]);
 
             return ['campaign' => $campaign->fresh(), 'payment' => $payment, 'client_payload' => $payload];
@@ -352,20 +357,20 @@ class CommunityPromotionService
     }
 
     /** @return array{0:Payment,1:array} */
-    private function createWechatPayment(User $user, string $scene, int $amountCents, string $ownerColumn, int $ownerId, string $ownerPublicId): array
+    private function createExternalPayment(string $channel, User $user, string $scene, int $amountCents, string $ownerColumn, int $ownerId, string $ownerPublicId): array
     {
-        if (! in_array($scene, ['wechat-mini', 'h5-wechat'], true)) {
+        if ($channel === 'wechat' && ! in_array($scene, ['wechat-mini', 'h5-wechat'], true)) {
             throw ValidationException::withMessages(['payment' => '当前环境不支持微信支付。']);
         }
-        $capability = $this->capabilities->forPlatform($scene)['wechat'];
+        $capability = $this->capabilities->forPlatform($scene)[$channel];
         if (! $capability['enabled']) {
-            throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '微信支付暂不可用。']);
+            throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '当前支付方式暂不可用。']);
         }
         $payment = Payment::query()->create([
             'payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)),
             $ownerColumn => $ownerId,
             'user_id' => $user->id,
-            'channel' => 'wechat',
+            'channel' => $channel,
             'scene' => $scene,
             'cash_amount' => $amountCents,
             'status' => 'pending',
@@ -373,7 +378,7 @@ class CommunityPromotionService
             'expires_at' => now()->addMinutes(30),
         ]);
         try {
-            $payload = $this->wechat->prepare($payment, $user);
+            $payload = $this->gateways->for($channel)->prepare($payment, $user);
             $payment->update(['client_payload' => $payload]);
         } catch (Throwable $exception) {
             $payment->update(['status' => 'failed']);
@@ -386,6 +391,19 @@ class CommunityPromotionService
     private function refund(CommunityPostPin|CommunityAdCampaign $owner): void
     {
         if ($owner->payment_method !== 'wallet') {
+            $payment = Payment::query()->whereKey($owner->payment_id)->first();
+            if ($payment !== null && $payment->status === 'succeeded' && $payment->channel === 'saobei') {
+                $refund = new Refund([
+                    'refund_no' => 'CPR'.$owner->public_id,
+                    'refund_external_amount' => (int) $owner->amount_cents,
+                ]);
+                try {
+                    $this->gateways->for('saobei')->refund($payment, $refund);
+                } catch (Throwable) {
+                    // 退款失败保留人工处理，不阻断审核结果。
+                }
+            }
+
             return;
         }
         $amount = (int) $owner->amount_cents;

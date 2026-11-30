@@ -20,6 +20,7 @@ class ExpressPickupSettlementService
             $query = ExpressPickupOrder::query()
                 ->where('status', ExpressPickupOrder::STATUS_COMPLETED)
                 ->whereNull('settled_at')
+                ->whereNull('cbk_settled_at')
                 ->whereNotNull('runner_user_id')
                 ->whereBetween('completed_at', [$periodStart.' 00:00:00', $periodEnd.' 23:59:59']);
             if ($campusId !== null) {

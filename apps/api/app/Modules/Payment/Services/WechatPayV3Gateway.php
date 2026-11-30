@@ -15,6 +15,11 @@ class WechatPayV3Gateway implements WechatPaymentGateway
 {
     public function __construct(private readonly WechatPaymentSettingsService $settings) {}
 
+    public function channel(): string
+    {
+        return 'wechat';
+    }
+
     public function prepare(Payment $payment, User $user): array
     {
         $this->ensureConfigured();

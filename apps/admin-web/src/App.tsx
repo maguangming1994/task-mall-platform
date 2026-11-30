@@ -146,7 +146,9 @@ function AdminShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   const groups = useMemo(() => visibleGroups(navigation), [navigation])
-  const route = findRoute(path, groups) ?? findRoute('/workbench', groups) ?? (groups[0] ? { group: groups[0], page: groups[0].pages[0] } : null)
+  const routePath = path.split('?')[0]
+  const route = findRoute(routePath, groups) ?? findRoute('/workbench', groups) ?? (groups[0] ? { group: groups[0], page: groups[0].pages[0] } : null)
+  const routePagePath = route?.page.path
   const usesCampusScope = Boolean((admin?.roles.includes('campus_agent') || admin?.roles.includes('region_agent')) && !admin.roles.includes('super_admin'))
 
   useEffect(() => {
@@ -164,8 +166,12 @@ function AdminShell() {
   }, [])
 
   useEffect(() => {
-    if (route && path !== route.page.path) navigate(route.page.path)
-  }, [route, path])
+    if (routePath === '/config/saobei') {
+      navigate('/config/payment?tab=saobei')
+      return
+    }
+    if (routePagePath && routePath !== routePagePath) navigate(routePagePath)
+  }, [routePagePath, routePath])
 
   useEffect(() => {
     if (!usesCampusScope || !admin?.campuses.length) {

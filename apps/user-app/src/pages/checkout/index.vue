@@ -49,9 +49,9 @@
     </view>
 
     <view v-if="paymentLabels.length" class="form-card">
-      <view class="frow head-row"><text class="f-label">支付方式</text><text class="spacer" /><text class="f-val dim">请选择一种全额支付</text></view>
+      <view class="frow head-row"><text class="f-label">{{ cashierCopy.brand_name }}</text><text class="spacer" /><text class="f-val dim">{{ cashierCopy.payment_description }}</text></view>
       <view v-for="(option, index) in paymentOptions" :key="option.code" class="pay-choice" :class="{ selected: paymentIndex === index, insufficient: option.code === 'wallet' && walletInsufficient }" @click="choosePayment(index)">
-        <view class="pay-mark">{{ option.code === 'wallet' ? '余' : '微' }}</view>
+        <view class="pay-mark">{{ option.code === 'wallet' ? '余' : option.code === 'saobei' ? '呗' : '微' }}</view>
         <view class="pay-copy">
           <text class="pay-name">{{ option.label }}</text>
           <text v-if="option.code === 'wallet'" class="pay-sub">可用 ¥{{ wallet ? money(wallet.available_amount) : '—' }}{{ walletInsufficient ? ' · 余额不足' : '' }}</text>
@@ -60,6 +60,7 @@
         <view class="pay-check" :class="{ on: paymentIndex === index }">{{ paymentIndex === index ? '✓' : '' }}</view>
       </view>
       <view v-if="selectedPaymentMethod === 'wallet' && walletInsufficient" class="recharge-link" @click="openRecharge">当前余额不足，先去充值 ›</view>
+      <text class="pay-sub">{{ cashierCopy.footer_tip }}</text>
     </view>
     <view v-else-if="requiresCashPayment" class="payment-unavailable"><text>暂无可用现金支付方式</text><small>{{ paymentUnavailableText }}</small></view>
 
@@ -120,6 +121,7 @@ import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutCou
 import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
 import { getProduct } from '@/api/products'
 import { loadClientCapabilities, type ClientCapabilities } from '@/platform/capabilities'
+import { defaultSceneMethod, sceneCashierCopy, scenePaymentOptions } from '@/platform/scenePayment'
 import { getWalletAccount, type WalletAccount } from '@/api/assets'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -150,10 +152,11 @@ const directBuy = ref<{ productId: string; skuId: string; purchaseMode: 'cash' |
 const wallet = ref<WalletAccount | null>(null)
 const initialized = ref(false)
 const refreshAfterRecharge = ref(false)
-const paymentOptions = computed(() => (capabilities.value?.payment_methods || [])
+const paymentOptions = computed(() => scenePaymentOptions('mall_order')
   .filter((item) => item.enabled)
   // 小程序审核期不展示钱包（余额）支付
   .filter((item) => !reviewing.value || item.code !== 'wallet'))
+const cashierCopy = computed(() => sceneCashierCopy())
 const paymentLabels = computed(() => paymentOptions.value.map((item) => item.label))
 const selectedPaymentMethod = computed<CashPaymentMethod>(() => paymentOptions.value[paymentIndex.value]?.code || 'wechat')
 const selectedItems = computed(() => cart.value.items.filter((item) => item.selected && item.valid))
@@ -202,7 +205,10 @@ function restoreCartSelection(draft: CheckoutDraft | null, nextCart: Cart) {
 }
 function paymentIndexFor(method?: CashPaymentMethod) {
   const index = method ? paymentOptions.value.findIndex((option) => option.code === method) : -1
-  return index >= 0 ? index : 0
+  if (index >= 0) return index
+  const defaultMethod = defaultSceneMethod('mall_order')
+  const defaultIndex = defaultMethod ? paymentOptions.value.findIndex((option) => option.code === defaultMethod) : -1
+  return defaultIndex >= 0 ? defaultIndex : 0
 }
 function persistDraft() {
   if (!auth.user?.id || !selectedItems.value.length) return

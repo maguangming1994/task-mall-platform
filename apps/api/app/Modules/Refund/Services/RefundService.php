@@ -9,13 +9,14 @@ use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Distribution\Services\DistributionCommissionService;
 use App\Modules\ExpressPickup\Services\ExpressPickupRefundService;
 use App\Modules\Order\Models\Order;
-use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
+use App\Modules\Payment\Services\PaymentGatewayManager;
 use App\Modules\Refund\Exceptions\RefundException;
 use App\Modules\Refund\Models\AfterSaleReason;
 use App\Modules\Refund\Models\Refund;
 use App\Modules\Refund\Models\ReturnShipment;
 use App\Modules\Refund\Models\ReturnShippingCompensation;
+use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Upload\Models\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,9 @@ class RefundService
     public function __construct(
         private readonly AssetLedgerService $assets,
         private readonly SystemSettingService $settings,
-        private readonly WechatPaymentGateway $wechat,
+        private readonly PaymentGatewayManager $gateways,
         private readonly DistributionCommissionService $distributionCommissions,
+        private readonly SaobeiSplitPlanService $saobeiSplits,
     ) {}
 
     public function create(User $user, Order $order, array $data, string $key): Refund
@@ -303,7 +305,16 @@ class RefundService
     /** @param array<string,string|null> $headers */
     public function handleProviderNotification(array $headers, string $body): void
     {
-        $this->processProviderResult($this->wechat->parseRefundNotification($headers, $body));
+        $this->processProviderResult($this->gateways->for('wechat')->parseRefundNotification($headers, $body));
+    }
+
+    /** @param array<string,mixed> $payload */
+    public function handleSaobeiProviderNotification(array $payload): void
+    {
+        $this->processProviderResult([
+            ...$payload,
+            'notification_id' => (string) ($payload['refund_no'] ?? hash('sha256', json_encode($payload))),
+        ]);
     }
 
     public function dispatchProviderRefund(Refund $refund): Refund
@@ -316,13 +327,14 @@ class RefundService
         if ($refund->status !== 'processing' || $component === null || ! in_array($component->status, ['pending_provider', 'processing', 'failed'], true)) {
             throw ValidationException::withMessages(['refund' => '退款当前不处于可提交外部渠道的状态。']);
         }
-        $payment = Payment::query()->where('order_id', $refund->order_id)->where('channel', 'wechat')->where('status', 'succeeded')->latest('id')->first();
+        $payment = Payment::query()->where('order_id', $refund->order_id)->where('status', 'succeeded')->latest('id')->first();
         if ($payment === null) {
-            throw ValidationException::withMessages(['refund' => '没有找到该订单已成功的微信支付单，已阻止外部退款。']);
+            throw ValidationException::withMessages(['refund' => '没有找到该订单已成功的支付单，已阻止外部退款。']);
         }
 
         try {
-            $result = $this->wechat->refund($payment, $refund);
+            $this->saobeiSplits->reverseForRefund($payment, (int) $refund->refund_external_amount);
+            $result = $this->gateways->for($payment->channel)->refund($payment, $refund);
             $this->processProviderResult($result);
         } catch (\Throwable $exception) {
             DB::table('refund_components')->where('id', $component->id)->update([
@@ -343,7 +355,8 @@ class RefundService
             return $refund->fresh();
         }
         try {
-            $this->processProviderResult($this->wechat->queryRefund($refund));
+            $payment = Payment::query()->where('order_id', $refund->order_id)->where('status', 'succeeded')->latest('id')->first();
+            $this->processProviderResult($this->gateways->for($payment?->channel ?? 'wechat')->queryRefund($refund));
         } catch (\Throwable $exception) {
             DB::table('refund_components')->where('refund_id', $refund->id)->where('component_type', 'external')->update([
                 'retry_count' => DB::raw('retry_count + 1'),

@@ -199,6 +199,11 @@ class FakeWechatRefundGateway implements WechatPaymentGateway
 {
     public string $refundState = 'PROCESSING';
 
+    public function channel(): string
+    {
+        return 'wechat';
+    }
+
     public function prepare(Payment $payment, User $user): array
     {
         return [];

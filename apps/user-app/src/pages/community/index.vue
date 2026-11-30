@@ -246,15 +246,15 @@
           <view v-if="!pinPackages.length" class="pin-state">暂无可购买的置顶套餐</view>
 
           <view class="pin-pay-head">支付方式</view>
-          <view :class="['pin-pay', { on: pinMethod === 'wallet', disabled: !pinPayment?.wallet.enabled }]" @click="pickPinMethod('wallet')">
-            <text class="pin-pay-icon wallet">余</text>
-            <view class="pin-pay-copy"><text>钱包余额</text><text class="pin-pay-sub">{{ pinPayment?.wallet.enabled ? '余额直接支付，审核通过后生效' : (pinPayment?.wallet.reason || '暂不可用') }}</text></view>
-            <text class="pin-radio">{{ pinMethod === 'wallet' ? '✓' : '○' }}</text>
-          </view>
-          <view :class="['pin-pay', { on: pinMethod === 'wechat', disabled: !pinPayment?.wechat.enabled }]" @click="pickPinMethod('wechat')">
-            <text class="pin-pay-icon wechat">微</text>
-            <view class="pin-pay-copy"><text>微信支付</text><text class="pin-pay-sub">{{ pinPayment?.wechat.enabled ? '微信小程序内直接支付' : (pinPayment?.wechat.reason || '暂不可用') }}</text></view>
-            <text class="pin-radio">{{ pinMethod === 'wechat' ? '✓' : '○' }}</text>
+          <view
+            v-for="item in pinPaymentOptions"
+            :key="item.code"
+            :class="['pin-pay', { on: pinMethod === item.code, disabled: !item.enabled }]"
+            @click="pickPinMethod(item.code)"
+          >
+            <text :class="['pin-pay-icon', item.code]">{{ item.code === 'wallet' ? '余' : item.code === 'wechat' ? '微' : '呗' }}</text>
+            <view class="pin-pay-copy"><text>{{ item.label }}</text><text class="pin-pay-sub">{{ item.subtitle || item.reason }}</text></view>
+            <text class="pin-radio">{{ pinMethod === item.code ? '✓' : '○' }}</text>
           </view>
 
           <view class="pin-summary">
@@ -320,6 +320,7 @@ import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import { emptyDecorationPage, loadPageDecoration, type DecorationPageConfig } from '@/api/decoration'
 import { useModulesStore } from '@/stores/modules'
 import { useCampusProfileStore } from '@/stores/campusProfile'
+import { defaultSceneMethod, scenePaymentOptions } from '@/platform/scenePayment'
 
 const topSafeAreaStyle = createTopSafeAreaStyle()
 
@@ -450,6 +451,7 @@ const feedPosts = computed(() => {
   return [...pinnedPosts.value, ...posts.value.filter(post => !pinnedIds.has(post.id))]
 })
 const pinSelectedPrice = computed(() => pinPackages.value.find(item => item.id === pinPackageId.value)?.price_cents || 0)
+const pinPaymentOptions = computed(() => scenePaymentOptions('community_promotion'))
 
 onLoad((options) => {
   const feed = typeof options?.feed === 'string' ? options.feed : ''
@@ -586,8 +588,8 @@ async function loadPinPackages() {
     pinPayment.value = result.payment
     if (!pinPackageId.value && result.items.length) pinPackageId.value = result.items[0].id
     const selectedMethod = pinMethod.value
-    const currentAvailable = selectedMethod ? result.payment[selectedMethod].enabled : false
-    if (!currentAvailable) pinMethod.value = result.payment.wallet.enabled ? 'wallet' : result.payment.wechat.enabled ? 'wechat' : ''
+    const currentAvailable = selectedMethod ? pinPaymentOptions.value.some(item => item.code === selectedMethod && item.enabled) : false
+    if (!currentAvailable) pinMethod.value = defaultSceneMethod('community_promotion') || ''
   } catch (error) {
     pinError.value = errorMessage(error)
   } finally {
@@ -595,9 +597,9 @@ async function loadPinPackages() {
   }
 }
 function pickPinMethod(method: CommunityPromotionPaymentMethod) {
-  const capability = pinPayment.value?.[method]
-  if (!capability?.enabled) {
-    uni.showToast({ title: capability?.reason || '该支付方式暂不可用', icon: 'none' })
+  const option = pinPaymentOptions.value.find(item => item.code === method)
+  if (!option?.enabled) {
+    uni.showToast({ title: option?.reason || '该支付方式暂不可用', icon: 'none' })
     return
   }
   pinMethod.value = method
@@ -610,7 +612,7 @@ async function submitPin() {
   pinError.value = ''
   try {
     const result = await pinCommunityPost(auth.accessToken, post.id, { package_id: pinPackageId.value, payment_method: method }, pinRequestKey.value)
-    if (result.payment && method === 'wechat') {
+    if (result.payment && method !== 'wallet') {
       await requestCommunityWechatPayment(result.payment.client_payload)
     }
     pinRequestKey.value = ''
@@ -927,6 +929,7 @@ text{box-sizing:border-box}
 .pin-pay.disabled{opacity:.55}
 .pin-pay-icon{display:flex;align-items:center;justify-content:center;width:52rpx;height:52rpx;flex:none;border-radius:14rpx;font-size:13px;font-weight:900}
 .pin-pay-icon.wallet{background:#E7F9EF;color:#08A152}
+.pin-pay-icon.saobei{background:#EAF3FF;color:#1677FF}
 .pin-pay-icon.wechat{background:#EAF7EE;color:#07C160}
 .pin-pay-copy{min-width:0;flex:1}
 .pin-pay-copy text{display:block;color:var(--t1);font-size:13px;font-weight:800}

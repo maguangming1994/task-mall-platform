@@ -9,6 +9,11 @@ use App\Modules\Refund\Models\Refund;
 
 class LocalWechatPaymentGateway implements WechatPaymentGateway
 {
+    public function channel(): string
+    {
+        return 'wechat';
+    }
+
     public function prepare(Payment $payment, User $user): array
     {
         abort_unless(app()->environment(['local', 'testing']), 503, 'Local payment gateway is disabled.');

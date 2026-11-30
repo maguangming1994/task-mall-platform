@@ -26,5 +26,7 @@ class DatabaseSeeder extends Seeder
         $this->call(MajorSeeder::class);
         $this->call(DistributionLevelSeeder::class);
         $this->call(CommunityAdPackageSeeder::class);
+        $this->call(SaobeiSplitRatioSeeder::class);
+        $this->call(PaymentSceneChannelSeeder::class);
     }
 }

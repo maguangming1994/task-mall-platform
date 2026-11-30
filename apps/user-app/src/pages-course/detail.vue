@@ -7,6 +7,11 @@ import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { enrollCourse, getCourse, type CourseDetail, type CourseEnrollment, type CoursePaymentResult } from '@/api/courses'
 import { resolveApiAssetUrl } from '@/api/http'
+import { clientPlatform } from '@/platform/runtime'
+import { invokeSaobeiPayment } from '@/platform/saobeiPay'
+import { chooseScenePayment } from '@/platform/scenePayment'
+
+type CoursePaymentMethod = 'wallet' | 'wechat' | 'saobei'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -43,19 +48,30 @@ async function load() {
 
 async function invokePayment(payload: Record<string, unknown> | null | undefined) {
   if (!payload) return
+  const kind = String(payload.kind ?? '')
+  if (kind === 'saobei_h5' || kind === 'saobei_mini' || kind === 'saobei_jsapi') {
+    await invokeSaobeiPayment(payload as never)
+    return
+  }
+  if (kind === 'mweb') {
+    // #ifdef H5
+    window.location.assign(String(payload.mweb_url ?? ''))
+    // #endif
+    return
+  }
+  // #ifdef H5
+  const { invokeWechatJsapiPayment } = await import('@/platform/wechatPay')
+  await invokeWechatJsapiPayment(payload as never)
+  // #endif
   // #ifdef MP-WEIXIN
   await uni.requestPayment({
     provider: 'wxpay',
     timeStamp: String(payload.timeStamp ?? ''),
     nonceStr: String(payload.nonceStr ?? ''),
     package: String(payload.package ?? ''),
-    signType: 'RSA',
+    signType: String(payload.signType || 'RSA'),
     paySign: String(payload.paySign ?? ''),
   })
-  // #endif
-  // #ifdef H5
-  const { invokeWechatJsapiPayment } = await import('@/platform/wechatPay')
-  await invokeWechatJsapiPayment(payload as never)
   // #endif
 }
 
@@ -63,18 +79,22 @@ async function handlePaid(result: CoursePaymentResult) {
   enrollment.value = result.enrollment
   if (result.payment?.client_payload) {
     await invokePayment(result.payment.client_payload)
+    uni.showToast({ title: '支付结果确认中', icon: 'none' })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await load()
+    return
   }
   uni.showToast({ title: '报名成功', icon: 'success' })
   await load()
 }
 
-async function enroll(method: 'wallet' | 'wechat') {
+async function enroll(method: CoursePaymentMethod) {
   if (!auth.isAuthenticated) return navigateToLogin(`/pages-course/detail?id=${courseId.value}`)
   if (submitting.value || !course.value) return
   submitting.value = true
   try {
     const key = `course-${courseId.value}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    const result = await enrollCourse(courseId.value, { method, scene: 'wechat-mini' }, auth.accessToken as string, key)
+    const result = await enrollCourse(courseId.value, { method, scene: clientPlatform }, auth.accessToken as string, key)
     await handlePaid(result)
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '报名失败', icon: 'none' })
@@ -83,28 +103,20 @@ async function enroll(method: 'wallet' | 'wechat') {
   }
 }
 
-function startEnroll() {
+async function startEnroll() {
   if (!auth.isAuthenticated) return navigateToLogin(`/pages-course/detail?id=${courseId.value}`)
   if (course.value?.sale_type !== 'cash') return void enroll('wechat')
-  uni.showActionSheet({
-    itemList: ['微信支付', '余额支付'],
-    success: (res) => { void enroll(res.tapIndex === 1 ? 'wallet' : 'wechat') },
-  })
+  const method = await chooseScenePayment('course_enrollment')
+  if (!method) return
+  void enroll(method)
 }
 
 async function continuePay() {
   if (!enrollment.value) return
   if (!auth.isAuthenticated) return navigateToLogin(`/pages-course/detail?id=${courseId.value}`)
-  submitting.value = true
-  try {
-    const key = `course-pay-${enrollment.value.id}-${Date.now()}`
-    const result = await enrollCourse(courseId.value, { method: 'wechat', scene: 'wechat-mini' }, auth.accessToken as string, key)
-    await handlePaid(result)
-  } catch (error) {
-    uni.showToast({ title: error instanceof Error ? error.message : '支付失败', icon: 'none' })
-  } finally {
-    submitting.value = false
-  }
+  const method = await chooseScenePayment('course_enrollment')
+  if (!method) return
+  void enroll(method)
 }
 
 function goLearn() {

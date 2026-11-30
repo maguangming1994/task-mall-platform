@@ -33,8 +33,14 @@
       <view class="footer">
         <template v-if="order.status === 'pending_payment'">
           <button class="btn ghost" @tap="cancel">取消</button>
-          <button class="btn plain" :loading="paying" @tap="pay('wechat')">微信支付</button>
-          <button class="btn primary" :loading="paying" @tap="pay('wallet')">钱包支付</button>
+          <button
+            v-for="item in scenePaymentOptions('express_pickup')"
+            :key="item.code"
+            :class="['btn', item.code === 'wallet' ? 'primary' : 'plain']"
+            :disabled="!item.enabled || paying"
+            :loading="paying"
+            @tap="selectPayment(item)"
+          >{{ item.label }}</button>
         </template>
         <template v-else-if="order.status === 'pending_accept'">
           <button class="btn ghost" @tap="cancel">取消需求</button>
@@ -61,6 +67,12 @@ import {
 } from '@/api/express-pickup'
 import { useAuthStore } from '@/stores/auth'
 import { invokeWechatJsapiPayment, type WechatJsapiPayParams } from '@/platform/wechatPay'
+import { invokeSaobeiPayment } from '@/platform/saobeiPay'
+import { scenePaymentOptions } from '@/platform/scenePayment'
+import type { ScenePaymentChannel } from '@/platform/capabilities'
+import { useModulesStore } from '@/stores/modules'
+
+const modules = useModulesStore()
 
 const auth = useAuthStore()
 const orderId = ref('')
@@ -96,7 +108,15 @@ const load = async () => {
   }
 }
 
-const pay = async (method: 'wallet' | 'wechat') => {
+const selectPayment = (item: ScenePaymentChannel) => {
+  if (!item.enabled) {
+    toast(item.reason || '该支付方式暂不可用')
+    return
+  }
+  if (!paying.value) void pay(item.code)
+}
+
+const pay = async (method: 'wallet' | 'wechat' | 'saobei') => {
   if (!auth.accessToken || !order.value) return
   paying.value = true
   try {
@@ -106,9 +126,25 @@ const pay = async (method: 'wallet' | 'wechat') => {
       await load()
       return
     }
-    const payload = result.payment?.client_payload as unknown as WechatJsapiPayParams | null
+    const payload = result.payment?.client_payload as unknown as WechatJsapiPayParams & { kind?: string; pay_url?: string } | null
     if (!payload) {
-      toast('未获取到微信支付参数')
+      toast('未获取到支付参数')
+      return
+    }
+    if (method === 'saobei') {
+      await invokeSaobeiPayment(payload.kind === 'saobei_h5'
+        ? { kind: 'saobei_h5', pay_url: payload.pay_url || '' }
+        : {
+            kind: payload.kind === 'saobei_jsapi' ? 'saobei_jsapi' : 'saobei_mini',
+            appId: String(payload.appId ?? ''),
+            timeStamp: String(payload.timeStamp ?? ''),
+            nonceStr: String(payload.nonceStr ?? ''),
+            package: String(payload.package ?? ''),
+            signType: String(payload.signType ?? 'MD5'),
+            paySign: String(payload.paySign ?? ''),
+          })
+      toast('支付结果确认中')
+      await load()
       return
     }
     // #ifdef MP-WEIXIN
@@ -168,8 +204,9 @@ const confirm = async () => {
   }
 }
 
-onLoad((query) => {
+onLoad(async (query) => {
   orderId.value = String(query?.id ?? '')
+  await modules.ensureReady()
 })
 onShow(() => { void load() })
 </script>

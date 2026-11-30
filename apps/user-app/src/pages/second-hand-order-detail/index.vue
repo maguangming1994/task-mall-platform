@@ -71,8 +71,11 @@ import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import {
   getSecondHandOrder, paySecondHandOrder,
-  completeSecondHandOrder, cancelSecondHandOrder, type SecondHandOrder,
+  completeSecondHandOrder, cancelSecondHandOrder, type SecondHandOrder, type SecondHandPaymentMethod,
 } from '@/api/second-hand'
+import type { Payment } from '@/api/orders'
+import { invokeSaobeiPayment } from '@/platform/saobeiPay'
+import { chooseScenePayment } from '@/platform/scenePayment'
 import { ensureChatConversation } from '@/api/chat'
 import { resolveApiAssetUrl } from '@/api/http'
 import { formatDateTime } from '@/utils/dateTime'
@@ -173,11 +176,75 @@ async function goChat() {
 
 async function pay() {
   if (!order.value) return
+  const method = await chooseScenePayment('second_hand_order')
+  if (!method) return
+  await doPay(method)
+}
+
+async function doPay(method: SecondHandPaymentMethod) {
+  if (!order.value) return
   try {
     uni.showLoading({ title: '支付中' })
-    order.value = await paySecondHandOrder(auth.accessToken, order.value.id)
-    uni.showToast({ title: '支付成功', icon: 'success' })
+    const result = await paySecondHandOrder(
+      auth.accessToken,
+      order.value.id,
+      method,
+      `sh-pay-${order.value.id}-${Date.now()}`,
+    )
+    uni.hideLoading()
+    if ('payment' in result) {
+      order.value = result.order
+      await invokePayment(result.payment)
+      await refreshUntilPaid()
+    } else {
+      order.value = result
+      uni.showToast({ title: '支付成功', icon: 'success' })
+    }
   } catch (e: any) { uni.showToast({ title: e.message || '支付失败', icon: 'none' }) } finally { uni.hideLoading() }
+}
+
+async function invokePayment(payment: Payment | null) {
+  const payload = payment?.client_payload
+  if (!payload || payload.kind === 'wallet') return
+  if (payload.sandbox) { uni.showToast({ title: '本地模拟支付单已创建，正在查询结果', icon: 'none' }); return }
+  if (payload.kind === 'saobei_h5' || payload.kind === 'saobei_mini' || payload.kind === 'saobei_jsapi') {
+    await invokeSaobeiPayment(payload)
+    uni.showToast({ title: '支付结果确认中', icon: 'none' })
+    return
+  }
+  if (payload.kind === 'mweb') {
+    // #ifdef H5
+    window.location.assign(payload.mweb_url)
+    // #endif
+    return
+  }
+  // #ifdef H5
+  if (payload.kind === 'jsapi') {
+    const { invokeWechatJsapiPayment } = await import('@/platform/wechatPay')
+    await invokeWechatJsapiPayment(payload)
+    uni.showToast({ title: '支付结果确认中', icon: 'none' })
+  }
+  // #endif
+  // #ifdef MP-WEIXIN
+  await uni.requestPayment({ provider: 'wxpay', timeStamp: payload.timeStamp, nonceStr: payload.nonceStr, package: payload.package, signType: payload.signType || 'RSA', paySign: payload.paySign })
+  uni.showToast({ title: '支付结果确认中', icon: 'none' })
+  // #endif
+}
+
+async function refreshUntilPaid() {
+  const targetId = order.value?.id
+  const token = auth.accessToken
+  if (!targetId || !token) return
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    try {
+      const latest = await getSecondHandOrder(token, targetId)
+      order.value = latest
+      if (latest.status !== 'pending_payment') return
+    } catch {
+      // 网络波动时继续刷新，避免把已支付订单误判为未支付。
+    }
+  }
 }
 
 function goShip() { if (order.value) uni.navigateTo({ url: `/pages/second-hand-ship/index?id=${order.value.id}` }) }
