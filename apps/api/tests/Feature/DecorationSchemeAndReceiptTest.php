@@ -62,6 +62,101 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $this->assertDatabaseHas('operation_logs', ['action' => 'page_scheme.channel']);
     }
 
+    public function test_home_page_supports_coupon_marquee_and_feature_cards(): void
+    {
+        [, $token] = $this->admin('scheme-sections');
+        $schemeId = $this->createHomeScheme($token, '首页全量区块');
+
+        $section = fn (string $id, string $type, array $props): array => [
+            'id' => $id,
+            'type' => $type,
+            'enabled' => true,
+            'style' => [],
+            'props' => $props,
+        ];
+        $page = [
+            'name' => '首页',
+            'title' => '首页',
+            'description' => '',
+            'cover_url' => '',
+            'background_color' => '',
+            'background_url' => '',
+            'sections' => [
+                $section('sec-coupon', 'coupon', [
+                    'title' => '优惠券',
+                    'source' => 'manual',
+                    'limit' => 3,
+                    'items' => [[
+                        'title' => '新人专享',
+                        'value_text' => '¥10',
+                        'condition' => '满 50 可用',
+                        'button_text' => '立即领取',
+                        'link_type' => 'products',
+                    ]],
+                ]),
+                $section('sec-marquee', 'order_marquee', [
+                    'icon_text' => '动',
+                    'speed' => 3,
+                    'items' => [['text' => '同学刚刚领取了任务']],
+                ]),
+                $section('sec-tabs', 'tab_nav', [
+                    'sticky' => false,
+                    'items' => [['label' => '全部', 'link_type' => 'tasks']],
+                ]),
+                $section('sec-brand', 'brand_card', [
+                    'logo_text' => 'TM',
+                    'name' => '任务商城',
+                    'caption' => 'TASK',
+                    'link_type' => 'none',
+                ]),
+                $section('sec-point', 'point_card', [
+                    'points_label' => '我的积分',
+                    'sign_button_text' => '每日签到',
+                    'link_type' => 'assets',
+                ]),
+                $section('sec-recommend', 'recommendation_card', [
+                    'section_title' => '今日推荐',
+                    'section_subtitle' => '从一件简单的小事开始',
+                    'title' => '完成新手任务',
+                    'description' => '完善资料',
+                    'tag' => '简单',
+                    'reward_text' => '最高 +300 积分',
+                    'time_text' => '约 3 分钟',
+                    'icon_text' => '新',
+                    'link_type' => 'tasks',
+                ]),
+                $section('sec-products', 'product_section', [
+                    'section_title' => '精选兑换',
+                    'section_subtitle' => '三种购买方式',
+                    'cards' => [
+                        ['id' => 'points-choice', 'eyebrow' => '积分好物', 'title' => '日常精选', 'price_text' => '积分兑换', 'tone' => 'blue', 'link_type' => 'products'],
+                        ['id' => 'life-choice', 'eyebrow' => '限时推荐', 'title' => '生活补给', 'price_text' => '现金 / 积分', 'tone' => 'warm', 'link_type' => 'products'],
+                    ],
+                ]),
+                $section('sec-trust', 'trust_card', [
+                    'title' => '每一笔资产都有记录',
+                    'description' => '积分来源清晰可查',
+                    'link_type' => 'assets',
+                ]),
+            ],
+        ];
+
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => '首页全量区块',
+            'page' => $page,
+        ])->assertOk();
+
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/schemes')
+            ->assertOk()
+            ->json('data');
+        $saved = collect($overview['schemes'])->firstWhere('id', $schemeId);
+        $this->assertCount(8, $saved['page']['sections']);
+        $this->assertSame('coupon', $saved['page']['sections'][0]['type']);
+        $this->assertSame(3, $saved['page']['sections'][0]['props']['limit']);
+        $this->assertSame('product_section', $saved['page']['sections'][6]['type']);
+        $this->assertCount(2, $saved['page']['sections'][6]['props']['cards']);
+    }
+
     public function test_scheme_channel_is_exclusive_and_active_scheme_cannot_be_deleted(): void
     {
         [, $token] = $this->admin('scheme-guard');

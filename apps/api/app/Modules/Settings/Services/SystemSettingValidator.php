@@ -238,6 +238,7 @@ class SystemSettingValidator
         'activity_group', 'member_card', 'cart_entry', 'qr_code',
         'location_search', 'order_marquee', 'video', 'tab_nav', 'ad_banner',
         'image_showcase', 'notice_bar', 'hot_tags', 'title_bar', 'tile_ad', 'popup',
+        'brand_card', 'point_card', 'recommendation_card', 'product_section', 'trust_card',
     ];
 
     private const DECORATION_LINK_TYPES = [
@@ -968,7 +969,7 @@ class SystemSettingValidator
 
                 return ['items' => $items];
             })(),
-            'coupon' => (function () use ($definition, $props, $label): array {
+            'coupon' => (function () use ($definition, $props, $label, $integer): array {
                 $rawItems = $props['items'] ?? [];
                 if (! is_array($rawItems) || ! array_is_list($rawItems)) {
                     $this->fail($definition, "{$label} 的优惠券项必须为数组。");
@@ -1148,7 +1149,7 @@ class SystemSettingValidator
                 'placeholder' => $string('placeholder', 20, '占位文案') ?: '搜索任务、商品或帖子',
                 'link_type' => $link('link_type') ?: 'products',
             ],
-            'order_marquee' => (function () use ($definition, $props, $label): array {
+            'order_marquee' => (function () use ($definition, $props, $label, $integer): array {
                 $rawItems = $props['items'] ?? [];
                 if (! is_array($rawItems) || ! array_is_list($rawItems)) {
                     $this->fail($definition, "{$label} 的动态必须为数组。");
@@ -1182,7 +1183,7 @@ class SystemSettingValidator
                 'height_rpx' => $integer('height_rpx', 180, 600, 220),
                 'ratio' => in_array($props['ratio'] ?? '', ['auto', '16:9', '4:3', '1:1'], true) ? $props['ratio'] : 'auto',
             ],
-            'tab_nav' => (function () use ($definition, $props, $label): array {
+            'tab_nav' => (function () use ($definition, $props, $label, $boolean): array {
                 $rawItems = $props['items'] ?? [];
                 if (! is_array($rawItems) || ! array_is_list($rawItems)) {
                     $this->fail($definition, "{$label} 的选项卡必须为数组。");
@@ -1329,6 +1330,70 @@ class SystemSettingValidator
                 'closable' => $boolean('closable', true),
                 'width_rpx' => $integer('width_rpx', 480, 660, 560),
                 'radius_rpx' => $integer('radius_rpx', 0, 32, 20),
+            ],
+            'brand_card' => [
+                'logo_text' => $string('logo_text', 4, 'Logo 文字') ?: 'TM',
+                'logo_url' => $url('logo_url', 'Logo 图片'),
+                'name' => $string('name', 20, '品牌名称') ?: '任务商城',
+                'caption' => $string('caption', 40, '品牌标语'),
+                'link_type' => $link('link_type'),
+            ],
+            'point_card' => [
+                'points_label' => $string('points_label', 12, '积分标签') ?: '我的积分',
+                'sign_button_text' => $string('sign_button_text', 10, '签到按钮文字') ?: '每日签到',
+                'link_type' => $link('link_type'),
+            ],
+            'recommendation_card' => [
+                'section_title' => $string('section_title', 20, '区块标题') ?: '今日推荐',
+                'section_subtitle' => $string('section_subtitle', 40, '区块副标题'),
+                'title' => $string('title', 30, '推荐卡标题'),
+                'description' => $string('description', 120, '推荐卡描述'),
+                'tag' => $string('tag', 6, '标签文字'),
+                'reward_text' => $string('reward_text', 20, '奖励文案'),
+                'time_text' => $string('time_text', 12, '时长文案'),
+                'icon_text' => $string('icon_text', 2, '图标文字'),
+                'icon_url' => $url('icon_url', '图标图片'),
+                'background_url' => $url('background_url', '背景图片'),
+                'link_type' => $link('link_type'),
+            ],
+            'product_section' => (function () use ($definition, $props, $label): array {
+                $rawCards = $props['cards'] ?? [];
+                if (! is_array($rawCards) || ! array_is_list($rawCards)) {
+                    $this->fail($definition, "{$label} 的兑换卡必须为数组。");
+                }
+                if (count($rawCards) > 4) {
+                    $this->fail($definition, "{$label} 最多支持 4 张兑换卡。");
+                }
+                $cards = [];
+                foreach ($rawCards as $index => $card) {
+                    if (! is_array($card) || array_is_list($card)) {
+                        $this->fail($definition, "{$label} 第 ".($index + 1).' 张兑换卡格式错误。');
+                    }
+                    $cardId = $this->decorationString($definition, $card, 'id', 32, "{$label} 兑换卡标识");
+                    $cards[] = [
+                        'id' => $cardId,
+                        'eyebrow' => $this->decorationString($definition, $card, 'eyebrow', 8, "{$label} 兑换卡眉标"),
+                        'title' => $this->decorationString($definition, $card, 'title', 12, "{$label} 兑换卡标题"),
+                        'price_text' => $this->decorationString($definition, $card, 'price_text', 12, "{$label} 兑换卡价格文案"),
+                        'tone' => in_array($card['tone'] ?? '', ['blue', 'warm', 'green', 'orange'], true) ? $card['tone'] : 'blue',
+                        'image_url' => $this->normalizeDecorationUrl($definition, (string) ($card['image_url'] ?? ''), "{$label} 兑换卡图片"),
+                        'background_url' => $this->normalizeDecorationUrl($definition, (string) ($card['background_url'] ?? ''), "{$label} 兑换卡背景图"),
+                        'link_type' => $this->decorationLink($definition, $card, 'link_type', "{$label} 兑换卡跳转类型"),
+                    ];
+                }
+
+                return [
+                    'section_title' => $this->decorationString($definition, $props, 'section_title', 20, "{$label} 区块标题") ?: '精选兑换',
+                    'section_subtitle' => $this->decorationString($definition, $props, 'section_subtitle', 40, "{$label} 区块副标题"),
+                    'cards' => $cards,
+                ];
+            })(),
+            'trust_card' => [
+                'title' => $string('title', 30, '标题') ?: '每一笔资产都有记录',
+                'description' => $string('description', 120, '描述'),
+                'icon_url' => $url('icon_url', '图标图片'),
+                'background_url' => $url('background_url', '背景图片'),
+                'link_type' => $link('link_type'),
             ],
         };
     }
