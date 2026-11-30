@@ -392,7 +392,7 @@ async function submit() {
     image_file_ids: images.value.map(item => item.fileId),
   }
   try {
-    // 发布成功场景会立即消费订阅授权，等用户完成授权后再提交，避免授权晚到导致推送被跳过。
+    // 发布前先完成社区订阅授权，额度留给后续他人评论/回复时的推送提醒。
     await requestCommunitySubscriptionAndWait(auth.accessToken)
     const post = editingId.value ? await updateCommunityPost(auth.accessToken, editingId.value, payload) : await createCommunityPost(auth.accessToken, payload, submitRequestKey.value)
     uni.removeStorageSync(draftKey())

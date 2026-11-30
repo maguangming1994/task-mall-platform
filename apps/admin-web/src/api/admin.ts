@@ -1339,8 +1339,10 @@ export interface ManagedNotificationCampaign {
   recipient_count: number; sent_count: number; scheduled_at: string | null; completed_at: string | null; created_at: string
 }
 export interface ManagedNotificationDelivery {
-  id: number; notification_id: string; title: string; scene_code: string; channel: string; status: 'retrying' | 'failed';
-  retry_count: number; next_retry_at: string | null; error_code: string | null; error_message: string | null; updated_at: string
+  id: number; notification_id: string; title: string; scene_code: string; channel: string
+  status: 'sent' | 'skipped' | 'pending' | 'scheduled' | 'processing' | 'retrying' | 'failed'
+  retry_count: number; next_retry_at: string | null; error_code: string | null; error_message: string | null
+  created_at: string; sent_at: string | null; updated_at: string
 }
 export interface RuntimeResilience { readiness: { status: 'ready' | 'not_ready'; checks: Record<string, { ready: boolean; latency_ms: number }>; checked_at: string }; consistency: { healthy: boolean; checks: Record<string, { violations: number; skipped: boolean }>; checked_at: string } }
 export interface UatRun { id: string; release_version: string; environment: string; status: 'passed' | 'passed_local' | 'failed'; summary: { passed: number; failed: number; blocked: number; total: number }; report_hash: string; completed_at: string; cases: Array<{ case_code: string; scope: string; status: string; evidence: Record<string, unknown> }> }
@@ -2759,7 +2761,13 @@ export async function updateNotificationRule(sceneCode: string, input: Record<st
 export async function listNotificationCampaigns(): Promise<{ items: ManagedNotificationCampaign[] }> { return request('/admin/notification-campaigns') }
 export async function createNotificationCampaign(input: Record<string, unknown>): Promise<ManagedNotificationCampaign> { return request('/admin/notification-campaigns', { method: 'POST', headers: { 'Idempotency-Key': `campaign-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify(input) }) }
 export async function cancelNotificationCampaign(id: string, reason: string): Promise<ManagedNotificationCampaign> { return request(`/admin/notification-campaigns/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }) }
-export async function listNotificationDeliveries(): Promise<{ items: ManagedNotificationDelivery[] }> { return request('/admin/notification-deliveries') }
+export async function listNotificationDeliveries(filters: { status?: string; channel?: string; keyword?: string; limit?: number } = {}): Promise<{ items: ManagedNotificationDelivery[] }> {
+  const query = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  return request(`/admin/notification-deliveries${query.size ? `?${query.toString()}` : ''}`)
+}
 export async function retryNotificationDelivery(id: number, reason: string): Promise<ManagedNotificationDelivery> { return request(`/admin/notification-deliveries/${id}/retry`, { method: 'POST', body: JSON.stringify({ reason }) }) }
 export async function listManagedCampuses(filters: {
   keyword?: string; province?: string; catalog_type?: string; education_level?: string; catalog_status?: string;

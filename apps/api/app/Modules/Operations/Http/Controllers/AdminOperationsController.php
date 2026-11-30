@@ -168,17 +168,41 @@ class AdminOperationsController extends Controller
         return ApiResponse::success($after);
     }
 
-    public function deliveries(): JsonResponse
+    public function deliveries(Request $request): JsonResponse
     {
-        $items = DB::table('notification_deliveries as deliveries')
-            ->join('notifications', 'notifications.id', '=', 'deliveries.notification_id')
-            ->whereIn('deliveries.status', ['retrying', 'failed'])
+        $filters = $request->validate([
+            'status' => ['nullable', 'in:all,sent,skipped,pending,scheduled,processing,retrying,failed'],
+            'channel' => ['nullable', 'in:in_app,wechat_mini,wechat_oa,sms'],
+            'keyword' => ['nullable', 'string', 'max:100'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
+        ]);
+
+        $query = DB::table('notification_deliveries as deliveries')
+            ->join('notifications', 'notifications.id', '=', 'deliveries.notification_id');
+        $status = $filters['status'] ?? null;
+        if ($status === null) {
+            // 运营看板默认只展示异常投递，便于快速重试。
+            $query->whereIn('deliveries.status', ['retrying', 'failed']);
+        } elseif ($status !== 'all') {
+            $query->where('deliveries.status', $status);
+        }
+        if (! empty($filters['channel'])) {
+            $query->where('deliveries.channel', $filters['channel']);
+        }
+        if (! empty($filters['keyword'])) {
+            $keyword = '%'.$filters['keyword'].'%';
+            $query->where(fn ($builder) => $builder
+                ->where('notifications.title', 'like', $keyword)
+                ->orWhere('notifications.scene_code', 'like', $keyword));
+        }
+
+        $items = $query
             ->latest('deliveries.id')
-            ->limit(100)
+            ->limit((int) ($filters['limit'] ?? 100))
             ->get([
                 'deliveries.id', 'notifications.public_id as notification_id', 'notifications.title', 'notifications.scene_code',
                 'deliveries.channel', 'deliveries.status', 'deliveries.retry_count', 'deliveries.next_retry_at',
-                'deliveries.error_code', 'deliveries.error_message', 'deliveries.updated_at',
+                'deliveries.error_code', 'deliveries.error_message', 'deliveries.created_at', 'deliveries.sent_at', 'deliveries.updated_at',
             ]);
 
         return ApiResponse::success(['items' => $items]);

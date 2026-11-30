@@ -39,7 +39,7 @@ function section(string $title): void { echo "\n=== {$title} ===\n"; }
 
 // 场景 => 期望渠道
 $scenes = [
-    'post_published' => ['in_app', 'wechat_mini', 'wechat_oa'],
+    'post_published' => ['in_app'],
     'post_review_approved' => ['in_app', 'wechat_mini', 'wechat_oa'],
     'community_post_commented' => ['in_app', 'wechat_mini', 'wechat_oa'],
     'community_comment_replied' => ['in_app', 'wechat_mini', 'wechat_oa'],
@@ -65,7 +65,7 @@ foreach ($scenes as $scene => $expectedChannels) {
 
 section('2. 已发布模板（微信渠道）');
 foreach ($scenes as $scene => $expectedChannels) {
-    foreach (['wechat_mini', 'wechat_oa'] as $channel) {
+    foreach (array_intersect(['wechat_mini', 'wechat_oa'], $expectedChannels) as $channel) {
         $template = DB::table('notification_templates')
             ->where('scene_code', $scene)
             ->where('channel', $channel)

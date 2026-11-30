@@ -29,6 +29,11 @@ class BusinessNotificationService
         if (! $configuration->enabled) {
             return null;
         }
+        // 自己操作产生的成功通知只发站内信：微信订阅是「一次授权一次推送」，
+        // 发布时刚授权的额度会被这类消息立即消耗，导致后续他人评论/回复的提醒无法送达。
+        $channels = in_array($event->scene_code, ['post_published', 'comment_published'], true)
+            ? ['in_app']
+            : $configuration->channels;
         $user = User::query()->findOrFail($event->user_id);
         $variables = $this->variables($definition['allowed_variables'], $event->variables ?? []);
         $inApp = $this->configs->publishedTemplate($event->scene_code, 'in_app');
@@ -36,7 +41,7 @@ class BusinessNotificationService
         $body = $this->render((string) ($inApp['body'] ?? $definition['default_body']), $variables);
         $channelPayloads = [];
 
-        foreach (array_diff($configuration->channels, ['in_app']) as $channel) {
+        foreach (array_diff($channels, ['in_app']) as $channel) {
             $template = $this->configs->publishedTemplate($event->scene_code, $channel);
             if (! $this->configs->templateReady($channel, $template)) {
                 $channelPayloads[$channel] = [
@@ -80,7 +85,7 @@ class BusinessNotificationService
             $body,
             'business-notification-event:'.$event->public_id,
             (bool) $definition['essential'],
-            array_values(array_diff($configuration->channels, ['in_app'])),
+            array_values(array_diff($channels, ['in_app'])),
             $event->data ?? [],
             $channelPayloads,
         );

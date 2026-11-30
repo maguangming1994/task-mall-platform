@@ -36,8 +36,8 @@ class NotificationSceneRegistry
             'order_refunded' => $this->scene('order', '全部退款', '订单退款完成', '订单 {{order_no}} 本次已退回 {{refund_summary}}，订单已全部退款。', ['in_app', 'wechat_mini'], 80, true),
 
             'post_review_pending' => $this->scene('community', '等待审核', '帖子已提交审核', '“{{post_title}}”已提交，审核完成后会通知你。', ['in_app'], 10, false, 'pages/community/index?view=mine'),
-            'comment_published' => $this->scene('community', '评论发布成功', '评论已发布', '你在“{{post_title}}”下的评论已发布：{{comment_excerpt}}', ['in_app', 'wechat_mini', 'wechat_oa'], 11, false, 'pages/community-detail/index?id={{post_id}}'),
-            'post_published' => $this->scene('community', '发布成功', '帖子发布成功', '“{{post_title}}”已公开发布。', ['in_app', 'wechat_mini', 'wechat_oa'], 15),
+            'comment_published' => $this->scene('community', '评论发布成功', '评论已发布', '你在“{{post_title}}”下的评论已发布：{{comment_excerpt}}', ['in_app'], 11, false, 'pages/community-detail/index?id={{post_id}}'),
+            'post_published' => $this->scene('community', '发布成功', '帖子发布成功', '“{{post_title}}”已公开发布。', ['in_app'], 15),
             'community_post_commented' => $this->scene('community', '收到评论', '帖子收到新评论', '{{comment_author}} 评论了你的帖子“{{post_title}}”：{{comment_excerpt}}', ['in_app', 'wechat_mini', 'wechat_oa'], 12, false, 'pages/community-detail/index?id={{post_id}}'),
             'community_comment_replied' => $this->scene('community', '收到回复', '评论收到新回复', '{{comment_author}} 回复了你在“{{post_title}}”下的评论：{{comment_excerpt}}', ['in_app', 'wechat_mini', 'wechat_oa'], 14, false, 'pages/community-detail/index?id={{post_id}}'),
             'comment_review_approved' => $this->scene('community', '评论审核通过', '评论审核通过', '你在“{{post_title}}”下的评论已通过审核并公开。', ['in_app', 'wechat_mini', 'wechat_oa'], 13, false, 'pages/community-detail/index?id={{post_id}}'),

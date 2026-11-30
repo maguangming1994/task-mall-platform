@@ -1,15 +1,18 @@
-import { Button, Checkbox, Form, Input, Modal, Select, Switch, Table, Tag, message } from 'antd'
+import { Button, Checkbox, Form, Input, Modal, Segmented, Select, Switch, Table, Tag, message } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ApiError,
   cancelNotificationCampaign,
   createNotificationCampaign,
   listNotificationCampaigns,
+  listNotificationDeliveries,
   listNotificationRules,
   listNotificationTemplates,
+  retryNotificationDelivery,
   saveNotificationTemplate,
   updateNotificationRule,
   type ManagedNotificationCampaign,
+  type ManagedNotificationDelivery,
   type ManagedNotificationRule,
   type ManagedNotificationTemplate,
 } from '../../api/admin'
@@ -29,6 +32,25 @@ const campaignStatusMeta: Record<string, { label: string; tone: PillTone }> = {
   draft: { label: '草稿', tone: 'gray' },
 }
 
+const deliveryStatusMeta: Record<string, { label: string; tone: PillTone }> = {
+  sent: { label: '已发送', tone: 'green' },
+  skipped: { label: '已跳过', tone: 'gray' },
+  pending: { label: '待发送', tone: 'blue' },
+  scheduled: { label: '定时待发', tone: 'blue' },
+  processing: { label: '处理中', tone: 'orange' },
+  retrying: { label: '重试中', tone: 'orange' },
+  failed: { label: '失败', tone: 'red' },
+}
+
+const deliveryStatusOptions = [
+  { value: 'all', label: '全部状态' },
+  { value: 'sent', label: '已发送' },
+  { value: 'skipped', label: '已跳过' },
+  { value: 'pending', label: '待发送' },
+  { value: 'retrying', label: '重试中' },
+  { value: 'failed', label: '失败' },
+]
+
 const fmtTime = (value: string | null) => (value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—')
 
 interface CampaignFormValue { name: string; title: string; body: string; channels: string[]; scheduled_at?: string }
@@ -43,6 +65,12 @@ export function NotifyPage() {
   const [channel, setChannel] = useState('')
   const [kw, setKw] = useState('')
   const [applied, setApplied] = useState({ channel: '', kw: '' })
+  const [recordView, setRecordView] = useState<'campaigns' | 'deliveries'>('campaigns')
+  const [deliveries, setDeliveries] = useState<ManagedNotificationDelivery[]>([])
+  const [deliveryLoading, setDeliveryLoading] = useState(false)
+  const [deliveryStatus, setDeliveryStatus] = useState('all')
+  const [deliveryChannel, setDeliveryChannel] = useState('')
+  const [deliveryKw, setDeliveryKw] = useState('')
   const [campaignOpen, setCampaignOpen] = useState(false)
   const [detail, setDetail] = useState<ManagedNotificationCampaign | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -70,6 +98,45 @@ export function NotifyPage() {
   }, [messageApi])
 
   useEffect(() => { void load() }, [load])
+
+  const loadDeliveries = useCallback(async (filters: { status: string; channel: string; kw: string }) => {
+    setDeliveryLoading(true)
+    try {
+      const data = await listNotificationDeliveries({
+        status: filters.status,
+        channel: filters.channel || undefined,
+        keyword: filters.kw.trim() || undefined,
+        limit: 200,
+      })
+      setDeliveries(data.items)
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '投递记录加载失败。')
+    } finally {
+      setDeliveryLoading(false)
+    }
+  }, [messageApi])
+
+  useEffect(() => {
+    if (tab === 'records' && recordView === 'deliveries') void loadDeliveries({ status: 'all', channel: '', kw: '' })
+  }, [tab, recordView, loadDeliveries])
+
+  const retryDelivery = (item: ManagedNotificationDelivery) => {
+    Modal.confirm({
+      title: `重新投递“${item.title}”`,
+      content: '该记录会重新进入发送队列，失败次数与错误信息仍会保留在投递记录中。',
+      okText: '确认重新投递',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          await retryNotificationDelivery(item.id, '运营人员核对渠道配置后重新投递。')
+          messageApi.success('已重新加入投递队列。')
+          await loadDeliveries({ status: deliveryStatus, channel: deliveryChannel, kw: deliveryKw })
+        } catch (error) {
+          messageApi.error(error instanceof ApiError ? error.message : '重新投递失败。')
+        }
+      },
+    })
+  }
 
   const filteredCampaigns = useMemo(() => campaigns.filter((item) => {
     if (applied.channel && !item.channels.includes(applied.channel)) return false
@@ -212,8 +279,16 @@ export function NotifyPage() {
   }
 
   const recordsTab = <>
+    <div style={{ marginBottom: 16 }}>
+      <Segmented
+        value={recordView}
+        onChange={(value) => setRecordView(value as 'campaigns' | 'deliveries')}
+        options={[{ label: '推送记录', value: 'campaigns' }, { label: '投递记录', value: 'deliveries' }]}
+      />
+    </div>
+    {recordView === 'campaigns' ? (<>
     <div className="xq-stats">
-      <StatCard title="今日发送" value={stats.sentToday.toLocaleString()} delta={`累计发送 ${stats.totalSent.toLocaleString()} 人次`} />
+      <StatCard title="今日群发" value={stats.sentToday.toLocaleString()} delta={`群发累计 ${stats.totalSent.toLocaleString()} 人次`} />
       <StatCard title="启用场景规则" value={enabledRules} delta={`共 ${rules.length} 条订阅规则`} />
       <StatCard title="模板总数" value={stats.templateCount} delta={<span className="up" style={{ color: '#16a34a' }}>启用 {stats.enabledTemplates}</span>} />
       <StatCard title="待发推送" value={pendingCampaigns} delta="定时待发 / 发送中" />
@@ -251,6 +326,31 @@ export function NotifyPage() {
         ]}
       />
     </div>
+    </>) : (<>
+      <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
+        <Select value={deliveryStatus} onChange={setDeliveryStatus} options={deliveryStatusOptions} style={{ width: 160 }} />
+        <Select allowClear placeholder="全部渠道" value={deliveryChannel || undefined} onChange={(value) => setDeliveryChannel(value ?? '')} options={Object.entries(channelLabels).map(([value, label]) => ({ value, label }))} style={{ width: 160 }} />
+        <Input allowClear placeholder="消息标题 / 场景" value={deliveryKw} onChange={(event) => setDeliveryKw(event.target.value)} onPressEnter={() => void loadDeliveries({ status: deliveryStatus, channel: deliveryChannel, kw: deliveryKw })} />
+        <Button type="primary" onClick={() => void loadDeliveries({ status: deliveryStatus, channel: deliveryChannel, kw: deliveryKw })}>查询</Button>
+      </div>
+      <div className="xq-card xq-table">
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={deliveryLoading}
+          dataSource={deliveries}
+          pagination={{ pageSize: 10, showTotal: (total) => `共 ${total} 条` }}
+          columns={[
+            { title: '消息标题', render: (_: unknown, item: ManagedNotificationDelivery) => <><strong>{item.title}</strong><div style={{ color: 'var(--xq-muted)', fontSize: 12 }}>{item.scene_code}</div></> },
+            { title: '渠道', width: 130, dataIndex: 'channel', render: channelLabel },
+            { title: '状态', width: 100, dataIndex: 'status', render: (value: string) => { const meta = deliveryStatusMeta[value] ?? { label: value, tone: 'gray' as PillTone }; return <Pill tone={meta.tone}>{meta.label}</Pill> } },
+            { title: '说明', render: (_: unknown, item: ManagedNotificationDelivery) => (item.error_message ? <><div>{item.error_message}</div>{item.error_code ? <div style={{ color: 'var(--xq-muted)', fontSize: 12 }}>{item.error_code}</div> : null}</> : (item.error_code ? <span style={{ color: 'var(--xq-muted)' }}>{item.error_code}</span> : '—')) },
+            { title: '时间', width: 165, render: (_: unknown, item: ManagedNotificationDelivery) => fmtTime(item.sent_at ?? item.created_at) },
+            { title: '操作', width: 90, render: (_: unknown, item: ManagedNotificationDelivery) => (item.status === 'failed' || item.status === 'retrying' ? <Links items={[{ label: '重试', onClick: () => retryDelivery(item) }]} /> : '—') },
+          ]}
+        />
+      </div>
+    </>)}
   </>
 
   const templatesTab = (

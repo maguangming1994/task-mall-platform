@@ -160,8 +160,9 @@ class BusinessNotificationSubscriptionFlowTest extends TestCase
 
         $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'scene_code' => 'post_published']);
         $this->assertDatabaseMissing('notifications', ['user_id' => $user->id, 'scene_code' => 'post_review_approved']);
-        // 发布成功场景也会创建微信渠道投递，但没有订阅授权时应跳过，且不消耗审核场景的授权。
-        $this->assertDatabaseHas('notification_deliveries', ['channel' => 'wechat_mini', 'status' => 'skipped']);
+        // 发布成功属于「自己操作自己」，只发站内信，不创建微信渠道投递，也不消耗订阅授权。
+        $this->assertDatabaseMissing('notification_deliveries', ['channel' => 'wechat_mini']);
+        $this->assertDatabaseHas('notification_deliveries', ['channel' => 'in_app', 'status' => 'sent']);
         $this->assertDatabaseCount('wechat_subscription_grants', 0);
     }
 
@@ -181,30 +182,29 @@ class BusinessNotificationSubscriptionFlowTest extends TestCase
         }
     }
 
-    public function test_post_publish_and_review_approved_scenes_support_wechat_channels(): void
+    public function test_post_publish_scene_is_in_app_only_while_review_approved_supports_wechat_channels(): void
     {
         $registry = app(NotificationSceneRegistry::class);
 
-        foreach (['post_published', 'post_review_approved'] as $sceneCode) {
-            $scene = $registry->get($sceneCode);
-            $this->assertContains('wechat_mini', $scene['default_channels']);
-            $this->assertContains('wechat_oa', $scene['default_channels']);
-        }
+        $this->assertSame(['in_app'], $registry->get('post_published')['default_channels']);
+
+        $reviewApproved = $registry->get('post_review_approved');
+        $this->assertContains('wechat_mini', $reviewApproved['default_channels']);
+        $this->assertContains('wechat_oa', $reviewApproved['default_channels']);
     }
 
-    public function test_comment_publisher_scenes_support_wechat_channels(): void
+    public function test_comment_publish_scene_is_in_app_only_while_review_approved_supports_wechat_channels(): void
     {
         $registry = app(NotificationSceneRegistry::class);
 
-        foreach (['comment_published', 'comment_review_approved'] as $sceneCode) {
-            $this->assertTrue($registry->has($sceneCode));
-            $scene = $registry->get($sceneCode);
-            $this->assertSame('community', $scene['domain']);
-            $this->assertContains('wechat_mini', $scene['default_channels']);
-            $this->assertContains('wechat_oa', $scene['default_channels']);
-            $this->assertContains('comment_excerpt', $scene['allowed_variables']);
-            $this->assertSame('pages/community-detail/index?id={{post_id}}', $scene['deep_link']);
-        }
+        $this->assertSame(['in_app'], $registry->get('comment_published')['default_channels']);
+
+        $reviewApproved = $registry->get('comment_review_approved');
+        $this->assertSame('community', $reviewApproved['domain']);
+        $this->assertContains('wechat_mini', $reviewApproved['default_channels']);
+        $this->assertContains('wechat_oa', $reviewApproved['default_channels']);
+        $this->assertContains('comment_excerpt', $reviewApproved['allowed_variables']);
+        $this->assertSame('pages/community-detail/index?id={{post_id}}', $reviewApproved['deep_link']);
     }
 
     public function test_post_review_approved_oa_template_is_listed_and_delivered(): void

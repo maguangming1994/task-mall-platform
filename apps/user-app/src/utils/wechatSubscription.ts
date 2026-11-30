@@ -55,7 +55,7 @@ export function requestSubscription(token: string, context: NotificationSubscrip
 
 /**
  * 与 requestSubscription 相同，但会等待用户选择结果并写入授权，
- * 供「发布成功」这类需要立即消费授权的场景使用。
+ * 供需要确保授权在提交前完成记录的场景使用（例如发布帖子后接收评论提醒）。
  */
 export async function requestSubscriptionAndWait(token: string, context: NotificationSubscriptionContext): Promise<void> {
   // #ifndef MP-WEIXIN
