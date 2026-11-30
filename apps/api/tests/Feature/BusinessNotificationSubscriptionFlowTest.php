@@ -455,6 +455,90 @@ class BusinessNotificationSubscriptionFlowTest extends TestCase
         $this->assertDatabaseCount('wechat_subscription_requests', 2);
     }
 
+    public function test_community_comments_are_aggregated_into_one_wechat_delivery_within_window(): void
+    {
+        config()->set('wechat_auth.driver', 'wechat');
+        config()->set('wechat_auth.mini.app_id', 'wx1234567890abcdef');
+        config()->set('wechat_auth.mini.app_secret', 'test-mini-secret');
+        Cache::clear();
+        Http::fake([
+            'api.weixin.qq.com/cgi-bin/token*' => Http::response(['access_token' => 'mini-access-token', 'expires_in' => 7200]),
+            'api.weixin.qq.com/cgi-bin/message/subscribe/send*' => Http::response(['errcode' => 0, 'errmsg' => 'ok', 'msgid' => 'wechat-message-aggregate']),
+        ]);
+        $user = User::factory()->create(['status' => 'active']);
+        $appIdHash = hash('sha256', 'wx1234567890abcdef');
+        $identity = UserIdentity::query()->create([
+            'user_id' => $user->id,
+            'provider' => 'wechat_mini',
+            'provider_user_id' => hash('sha256', 'mini-openid-aggregate'),
+            'provider_user_value' => 'mini-openid-aggregate',
+            'metadata' => ['app_id_hash' => $appIdHash],
+        ]);
+        WechatSubscriptionGrant::query()->create([
+            'user_id' => $user->id,
+            'user_identity_id' => $identity->id,
+            'provider_app_id_hash' => $appIdHash,
+            'provider_template_id' => 'COMMUNITY_COMMENT_TEMPLATE',
+            'status' => 'accepted',
+            'available_count' => 5,
+            'last_requested_at' => now(),
+            'last_accepted_at' => now(),
+        ]);
+        $admin = AdminUser::query()->create(['account' => 'aggregate-template-owner', 'display_name' => '聚合模板管理员', 'password' => 'AdminPassword12345!']);
+        $notifications = app(NotificationService::class);
+        $notifications->preference($user)->update(['wechat_enabled' => true, 'quiet_hours_start' => '00:00', 'quiet_hours_end' => '00:00']);
+        $notifications->saveTemplate($admin, [
+            'scene_code' => 'community_post_commented',
+            'channel' => 'wechat_mini',
+            'subject' => '帖子收到新评论',
+            'body' => '{"thing1":"{{post_title}}","thing2":"{{comment_author}}","thing3":"{{comment_excerpt}}"}',
+            'allowed_variables' => ['post_title', 'comment_author', 'comment_excerpt'],
+            'provider_template_id' => 'COMMUNITY_COMMENT_TEMPLATE',
+            'publish' => true,
+        ]);
+        app(NotificationSceneConfigService::class)->configuration('community_post_commented')
+            ->update(['channels' => ['in_app', 'wechat_mini']]);
+        $events = app(NotificationBusinessEventService::class);
+
+        $events->record($user, 'community_post_commented', [
+            'post_title' => '校园互助', 'comment_author' => '张三', 'comment_excerpt' => '第一条评论', 'post_id' => 'POST-1',
+        ], 'community-comment:C1:post:'.$user->public_id, ['post_id' => 'POST-1', 'comment_id' => 'C1']);
+
+        $this->assertDatabaseHas('notification_deliveries', ['channel' => 'wechat_mini', 'status' => 'scheduled']);
+        $this->assertDatabaseHas('wechat_subscription_grants', ['user_id' => $user->id, 'available_count' => 4]);
+
+        $events->record($user, 'community_post_commented', [
+            'post_title' => '校园互助', 'comment_author' => '李四', 'comment_excerpt' => '第二条评论', 'post_id' => 'POST-1',
+        ], 'community-comment:C2:post:'.$user->public_id, ['post_id' => 'POST-1', 'comment_id' => 'C2']);
+
+        // 窗口期内的第二条评论并入同一条通知与投递，不再消耗授权。
+        $this->assertSame(1, DB::table('notifications')->where('scene_code', 'community_post_commented')->count());
+        $this->assertSame(1, DB::table('notification_deliveries')->where('channel', 'wechat_mini')->count());
+        $this->assertDatabaseHas('wechat_subscription_grants', ['user_id' => $user->id, 'available_count' => 4]);
+        $notification = DB::table('notifications')->where('scene_code', 'community_post_commented')->first();
+        $this->assertStringContainsString('2 条新评论', $notification->body);
+        $payload = json_decode((string) DB::table('notification_deliveries')->where('channel', 'wechat_mini')->value('payload_snapshot'), true);
+        $this->assertSame(2, $payload['aggregate_count']);
+        $this->assertStringContainsString('等 2 人', $payload['variables']['comment_author']);
+
+        // 聚合窗口内不立即发送，窗口结束后才投递合并内容。
+        $this->assertSame(0, $notifications->deliverPending());
+        $this->travel(11)->minutes();
+        $this->assertSame(1, $notifications->deliverPending());
+        $sent = Http::recorded(fn (Request $request): bool => str_starts_with($request->url(), 'https://api.weixin.qq.com/cgi-bin/message/subscribe/send'))->first();
+        $this->assertNotNull($sent);
+        /** @var Request $messageRequest */
+        $messageRequest = $sent[0];
+        $this->assertStringContainsString('等 2 人', $messageRequest['data']['thing2']['value']);
+
+        // 窗口结束后的新评论开启新的聚合，再次消耗一次授权。
+        $events->record($user, 'community_post_commented', [
+            'post_title' => '校园互助', 'comment_author' => '王五', 'comment_excerpt' => '窗口后的评论', 'post_id' => 'POST-1',
+        ], 'community-comment:C3:post:'.$user->public_id, ['post_id' => 'POST-1', 'comment_id' => 'C3']);
+        $this->assertSame(2, DB::table('notifications')->where('scene_code', 'community_post_commented')->count());
+        $this->assertDatabaseHas('wechat_subscription_grants', ['user_id' => $user->id, 'available_count' => 3]);
+    }
+
     public function test_business_event_stops_retrying_after_five_attempts(): void
     {
         $user = User::factory()->create(['status' => 'active']);

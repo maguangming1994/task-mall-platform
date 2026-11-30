@@ -414,7 +414,7 @@ async function enableReminder() {
   if (!auth.accessToken || reminderOpening.value) return
   reminderOpening.value = true
   try {
-    const accepted = await requestCommunitySubscriptionAndWait(auth.accessToken)
+    const accepted = await requestCommunitySubscriptionAndWait(auth.accessToken, auth.user?.id)
     await loadReminderQuota()
     uni.showToast({ title: accepted ? '已开启，可收到 1 条提醒' : '未开启提醒', icon: accepted ? 'success' : 'none' })
   } finally { reminderOpening.value = false }
@@ -503,7 +503,7 @@ onShow(async () => {
   if (!followEnabled.value && activeFeed.value === 'following') activeFeed.value = 'discover'
   // #ifdef MP-WEIXIN
   if (auth.isAuthenticated) {
-    void primeCommunitySubscription(auth.accessToken)
+    void primeCommunitySubscription(auth.accessToken, auth.user?.id)
     void loadReminderQuota()
   }
   // #endif

@@ -211,7 +211,7 @@ const sharePath = computed(() => `/pages/community-detail/index?id=${encodeURICo
 onLoad(async (query) => {
   await modules.ensureReady()
   if (!moduleEnabled.value) { loading.value = false; return }
-  if (auth.accessToken) void primeCommunitySubscription(auth.accessToken)
+  if (auth.accessToken) void primeCommunitySubscription(auth.accessToken, auth.user?.id)
   void loadPublishingRules()
   postId.value = typeof query?.id === 'string' ? query.id.trim() : ''
   invalidId.value = !postId.value
@@ -295,7 +295,7 @@ function closeCommentComposer() {
 async function submitComment(content: string) {
   if (!post.value || !auth.accessToken || commentSubmitting.value) return
   // 评论是用户点击触发的动作，先同步拉起订阅授权，再提交评论，避免失去微信要求的手势上下文。
-  requestCommunitySubscription(auth.accessToken)
+  requestCommunitySubscription(auth.accessToken, auth.user?.id)
   commentSubmitting.value = true
   commentSubmitError.value = ''
   try {

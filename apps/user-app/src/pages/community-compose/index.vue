@@ -211,7 +211,7 @@ onLoad(async (options?: Record<string, string | undefined>) => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
   if (!auth.isAuthenticated) { redirectToLogin(); return }
-  if (auth.accessToken) void primeCommunitySubscription(auth.accessToken)
+  if (auth.accessToken) void primeCommunitySubscription(auth.accessToken, auth.user?.id)
   editingId.value = options?.postId || ''
   const requestedCategory = options?.category
   try {
@@ -393,7 +393,7 @@ async function submit() {
   }
   try {
     // 发布前先完成社区订阅授权，额度留给后续他人评论/回复时的推送提醒。
-    await requestCommunitySubscriptionAndWait(auth.accessToken)
+    await requestCommunitySubscriptionAndWait(auth.accessToken, auth.user?.id)
     const post = editingId.value ? await updateCommunityPost(auth.accessToken, editingId.value, payload) : await createCommunityPost(auth.accessToken, payload, submitRequestKey.value)
     uni.removeStorageSync(draftKey())
     uni.showToast({ title: post.status === 'published' ? '发布成功' : '内容已提交审核', icon: 'success' })

@@ -14,11 +14,19 @@
       <view v-if="externalNotificationsEnabled" class="setting-row"><view class="setting-copy"><text>服务通知</text><text>接收任务、订单与资产提醒</text></view><switch color="#0BBF63" :checked="preference.wechat_enabled" :disabled="savingPreference" @change="changePreference('wechat_enabled', $event)" /></view>
       <!-- #ifdef MP-WEIXIN -->
       <view v-if="externalNotificationsEnabled && wechatSubscriptions?.configured" class="subscription-section">
-        <view class="subscription-heading"><text>小程序订阅提醒</text><text>一次授权对应一次后续服务通知</text></view>
-        <view class="subscription-actions">
-          <button v-for="group in wechatSubscriptions.groups" :key="group.context" class="subscription-button" :loading="subscribingContext === group.context" :disabled="Boolean(subscribingContext)" @click="subscribeWechat(group)">
-            <text>{{ group.label }}</text><text>{{ availableGrantCount(group) > 0 ? `可用 ${availableGrantCount(group)} 次` : '点击授权' }}</text>
-          </button>
+        <view class="subscription-heading"><text>小程序订阅提醒</text><text>一次授权可接收一次微信通知，次数不足时请及时补充</text></view>
+        <view class="subscription-list">
+          <view v-for="group in wechatSubscriptions.groups" :key="group.context" class="subscription-row">
+            <view class="subscription-info">
+              <view class="subscription-line">
+                <text class="subscription-name">{{ group.label }}</text>
+                <text :class="['subscription-status', subscriptionStatusClass(group)]">{{ subscriptionStatusText(group) }}</text>
+              </view>
+              <text class="subscription-desc">{{ subscriptionSceneHint(group) }}</text>
+            </view>
+            <button v-if="isGroupBanned(group)" class="subscription-op" @click="openWechatSettings">去开启</button>
+            <button v-else class="subscription-op" :class="{ primary: needsSubscriptionTopUp(group) }" :loading="subscribingContext === group.context" :disabled="Boolean(subscribingContext)" @click="subscribeWechat(group)">{{ needsSubscriptionTopUp(group) ? '补充授权' : '增加次数' }}</button>
+          </view>
         </view>
       </view>
       <!-- #endif -->
@@ -40,6 +48,17 @@
       </view>
       <text class="settings-note">支付、退款、提现和安全类关键消息不受免打扰限制。</text>
     </view>
+
+    <!-- #ifdef MP-WEIXIN -->
+    <view v-if="subscriptionReminder" class="subscription-reminder" @click="handleSubscriptionReminder">
+      <view class="reminder-icon">!</view>
+      <view class="reminder-body">
+        <text class="reminder-title">{{ subscriptionReminder.title }}</text>
+        <text class="reminder-copy">{{ subscriptionReminder.copy }}</text>
+      </view>
+      <text class="reminder-action">{{ subscriptionReminder.action }} ›</text>
+    </view>
+    <!-- #endif -->
 
     <view class="msg-grid">
       <view class="m" @click="selectCategory('system')">
@@ -112,6 +131,24 @@
 
     <button v-if="items.length && hasMore" class="load-more" :loading="loadingMore" :disabled="loadingMore" @click="loadMore">加载更多</button>
     <text v-else-if="items.length && !hasMore" class="list-end">已展示全部消息</text>
+    <!-- #ifdef MP-WEIXIN -->
+    <view v-if="showSubscriptionPopup" class="subscription-mask" @click="closeSubscriptionPopup">
+      <view class="subscription-popup" @click.stop>
+        <view class="popup-close" @click="closeSubscriptionPopup">✕</view>
+        <view class="popup-title">剩余通知次数：<text class="popup-count">{{ totalAvailableGrants }}</text></view>
+        <text class="popup-copy">当你离开小程序，有新消息时，我们将通过微信「服务通知」提醒。「剩余通知次数」代表你能收到提醒的次数。</text>
+        <button v-if="!allGroupsBanned" class="popup-plus" :loading="Boolean(subscribingContext)" :disabled="Boolean(subscribingContext)" @click="increaseSubscription">+1</button>
+        <view v-else class="popup-banned">
+          <text>你已在微信设置中关闭订阅消息，开启后才能收到提醒。</text>
+          <button class="popup-settings" @click="openWechatSettings">去开启</button>
+        </view>
+        <view class="popup-oa">
+          <text>关注公众号可无限次接收消息提醒</text>
+          <text class="popup-oa-link" @click="openOfficialAccountSubscription">了解详情 ›</text>
+        </view>
+      </view>
+    </view>
+    <!-- #endif -->
     <AppTabBar current-target="account" />
   </view>
 </template>
@@ -243,11 +280,13 @@ async function loadWechatSubscriptions() {
   // #endif
   if (!externalNotificationsEnabled.value || !auth.accessToken || loadingWechatSubscriptions.value) return
   loadingWechatSubscriptions.value = true
+  subscriptionPopupAutoChecked = false
   try {
     const pendingStatus = await syncPendingWechatSubscriptionResults()
-    if (pendingStatus === 'synced') return
+    if (pendingStatus === 'synced') { maybeAutoOpenSubscriptionPopup(); return }
     if (pendingStatus === 'discarded') uni.showToast({ title: '订阅模板已更新，请重新授权', icon: 'none' })
     wechatSubscriptions.value = await getWechatSubscriptionOptions(auth.accessToken)
+    maybeAutoOpenSubscriptionPopup()
   } catch (error) {
     wechatSubscriptions.value = null
     toast(error, '订阅配置加载失败')
@@ -310,6 +349,100 @@ async function subscribeWechat(group: WechatSubscriptionGroup) {
 }
 
 function availableGrantCount(group: WechatSubscriptionGroup) { return group.grants.reduce((sum, grant) => sum + grant.available_count, 0) }
+
+interface SubscriptionReminder { title: string; copy: string; action: string; kind: 'settings' | 'subscribe'; group: WechatSubscriptionGroup | null }
+
+/** 分组内全部模板都被用户在微信设置中关闭时，只能引导用户去设置页开启。 */
+function isGroupBanned(group: WechatSubscriptionGroup) {
+  const statuses = group.template_ids.map((templateId) => group.grants.find((grant) => grant.template_id === templateId)?.status ?? 'not_requested')
+  return statuses.length > 0 && statuses.every((status) => status === 'ban')
+}
+/** 剩余次数低于 3 次即提示补充，避免下一次业务通知恰好发不出去。 */
+function needsSubscriptionTopUp(group: WechatSubscriptionGroup) { return !isGroupBanned(group) && availableGrantCount(group) < 3 }
+function subscriptionStatusText(group: WechatSubscriptionGroup) {
+  if (isGroupBanned(group)) return '已关闭'
+  const total = availableGrantCount(group)
+  if (total > 0) return `剩余 ${total} 次`
+  return group.grants.some((grant) => grant.status === 'reject') ? '未开启' : '已用完'
+}
+function subscriptionStatusClass(group: WechatSubscriptionGroup) {
+  if (isGroupBanned(group)) return 'closed'
+  return availableGrantCount(group) < 3 ? 'warn' : 'ok'
+}
+function subscriptionSceneHint(group: WechatSubscriptionGroup) {
+  return ({ task: '任务接取、进度与审核结果提醒', order: '订单支付、发货与售后状态提醒', community: '评论、回复与内容审核提醒' } as Record<string, string>)[group.context] || '服务进度提醒'
+}
+
+/** 消息列表上方的主动提醒：次数耗尽或微信中关闭时给出直达入口。 */
+const subscriptionReminder = computed<SubscriptionReminder | null>(() => {
+  if (!externalNotificationsEnabled.value || !wechatSubscriptions.value?.configured) return null
+  const groups = wechatSubscriptions.value.groups
+  const banned = groups.filter(isGroupBanned)
+  if (banned.length) {
+    return {
+      title: '订阅消息已在微信中关闭',
+      copy: `${banned.map((group) => group.label).join('、')}无法推送，请到微信设置中重新开启。`,
+      action: '去设置',
+      kind: 'settings',
+      group: null,
+    }
+  }
+  const exhausted = groups.filter((group) => availableGrantCount(group) <= 0)
+  if (exhausted.length) {
+    return {
+      title: '订阅提醒次数不足',
+      copy: `${exhausted.map((group) => group.label).join('、')}的可用次数已用完，补充授权后才能继续接收微信通知。`,
+      action: '立即补充',
+      kind: 'subscribe',
+      group: exhausted[0],
+    }
+  }
+  return null
+})
+
+function handleSubscriptionReminder() {
+  const reminder = subscriptionReminder.value
+  if (!reminder) return
+  if (reminder.kind === 'settings') { openWechatSettings(); return }
+  openSubscriptionPopup()
+}
+
+/** 剩余次数弹窗：与「+1」交互对应，所有分组的可用授权次数之和。 */
+const showSubscriptionPopup = ref(false)
+let subscriptionPopupAutoChecked = false
+const totalAvailableGrants = computed(() => (wechatSubscriptions.value?.groups ?? []).reduce((sum, group) => sum + availableGrantCount(group), 0))
+const allGroupsBanned = computed(() => {
+  const groups = wechatSubscriptions.value?.groups ?? []
+  return groups.length > 0 && groups.every(isGroupBanned)
+})
+
+function openSubscriptionPopup() {
+  if (wechatSubscriptions.value?.configured) showSubscriptionPopup.value = true
+}
+function closeSubscriptionPopup() { showSubscriptionPopup.value = false }
+
+/** 每次进入消息中心时，若已没有任何可用次数则自动弹出补充入口。 */
+function maybeAutoOpenSubscriptionPopup() {
+  if (subscriptionPopupAutoChecked) return
+  subscriptionPopupAutoChecked = true
+  // #ifdef MP-WEIXIN
+  if (wechatSubscriptions.value?.configured && totalAvailableGrants.value <= 0) showSubscriptionPopup.value = true
+  // #endif
+}
+
+/** +1：优先补充剩余次数最少的分组，次数在授权成功后实时累加。 */
+async function increaseSubscription() {
+  const candidates = (wechatSubscriptions.value?.groups ?? []).filter((group) => !isGroupBanned(group))
+  if (!candidates.length) { openWechatSettings(); return }
+  const target = [...candidates].sort((a, b) => availableGrantCount(a) - availableGrantCount(b))[0]
+  await subscribeWechat(target)
+}
+
+function openWechatSettings() {
+  // #ifdef MP-WEIXIN
+  uni.openSetting({ success: () => { void loadWechatSubscriptions() } })
+  // #endif
+}
 
 function pendingWechatSubscriptionStorageKey() { return `task_mall_wechat_subscription_results:${auth.user?.id ?? 'anonymous'}` }
 function wechatSubscriptionCursorStorageKey(context: NotificationSubscriptionContext) { return `task_mall_wechat_subscription_cursor:${auth.user?.id ?? 'anonymous'}:${context}` }
@@ -641,11 +774,37 @@ function openOfficialAccountSubscription() {
 .subscription-heading text{display:block}
 .subscription-heading text:first-child{color:var(--t1);font-size:28rpx;font-weight:700}
 .subscription-heading text:last-child{margin-top:4rpx;color:var(--t2);font-size:22rpx}
-.subscription-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10rpx;margin-top:14rpx}
-.subscription-button{min-width:0;height:92rpx;margin:0;padding:12rpx 8rpx;border:1rpx solid #EDEFEF;border-radius:14rpx;background:#fff;color:var(--t1);font-size:22rpx;line-height:1.3}
-.subscription-button::after{border:0}
-.subscription-button text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.subscription-button text:first-child{font-weight:700}
-.subscription-button text:last-child{margin-top:5rpx;color:var(--t2);font-size:20rpx}
+.subscription-list{display:flex;flex-direction:column;gap:12rpx;margin-top:14rpx}
+.subscription-row{display:flex;align-items:center;gap:16rpx;padding:18rpx;border:1rpx solid #EDEFEF;border-radius:16rpx;background:#fff}
+.subscription-info{flex:1;min-width:0}
+.subscription-line{display:flex;align-items:center;justify-content:space-between;gap:12rpx}
+.subscription-name{color:var(--t1);font-size:26rpx;font-weight:700}
+.subscription-status{flex:none;font-size:22rpx}
+.subscription-status.ok{color:var(--green-deep)}
+.subscription-status.warn{color:#F2620A}
+.subscription-status.closed{color:var(--t3)}
+.subscription-desc{display:block;margin-top:6rpx;color:var(--t2);font-size:22rpx;line-height:1.4}
+.subscription-op{flex:none;min-width:132rpx;height:60rpx;margin:0;padding:0 18rpx;border:1rpx solid #EDEFEF;border-radius:999rpx;background:#fff;color:var(--t2);font-size:24rpx;line-height:58rpx}
+.subscription-op.primary{border-color:var(--green);background:var(--green);color:#fff}
+.subscription-op::after{border:0}
+.subscription-reminder{display:flex;align-items:center;gap:18rpx;margin-top:18rpx;padding:22rpx;border-radius:24rpx;background:#FFF7E8}
+.reminder-icon{display:flex;align-items:center;justify-content:center;width:52rpx;height:52rpx;flex:none;border-radius:16rpx;background:#F2620A;color:#fff;font-size:28rpx;font-weight:800}
+.reminder-body{flex:1;min-width:0}
+.reminder-title{display:block;color:#191B1F;font-size:26rpx;font-weight:700}
+.reminder-copy{display:block;margin-top:6rpx;color:#8A6D3B;font-size:22rpx;line-height:1.45}
+.reminder-action{flex:none;color:#F2620A;font-size:24rpx;font-weight:700}
+.subscription-mask{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:48rpx;background:rgba(0,0,0,.45)}
+.subscription-popup{position:relative;width:100%;max-width:600rpx;padding:48rpx 40rpx 32rpx;border-radius:32rpx;background:linear-gradient(160deg,#E9FBF3,#D6F5EC);box-sizing:border-box}
+.popup-close{position:absolute;top:20rpx;right:20rpx;display:flex;align-items:center;justify-content:center;width:48rpx;height:48rpx;color:#3E5A50;font-size:32rpx}
+.popup-title{display:block;color:#191B1F;font-size:40rpx;font-weight:800}
+.popup-count{margin-left:8rpx;color:#08A152;font-size:64rpx;font-weight:900}
+.popup-copy{display:block;margin-top:20rpx;color:#3E5A50;font-size:24rpx;line-height:1.6}
+.popup-plus{display:flex;align-items:center;justify-content:center;width:180rpx;height:180rpx;margin:36rpx auto 24rpx;border-radius:50%;background:linear-gradient(135deg,#7CE7B0,#3ED598);box-shadow:0 16rpx 32rpx rgba(11,191,99,.25);color:#fff;font-size:56rpx;font-weight:800;line-height:180rpx}
+.popup-plus::after{border:0}
+.popup-banned{margin:32rpx 0 20rpx;text-align:center;color:#3E5A50;font-size:24rpx;line-height:1.6}
+.popup-settings{margin-top:16rpx;height:72rpx;border-radius:999rpx;background:#0BBF63;color:#fff;font-size:26rpx;line-height:72rpx}
+.popup-settings::after{border:0}
+.popup-oa{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin-top:12rpx;padding-top:20rpx;border-top:1rpx solid rgba(8,161,82,.15);color:#3E5A50;font-size:22rpx}
+.popup-oa-link{flex:none;color:#08A152;font-weight:700}
 @media screen and (max-width:360px){.quiet-row{align-items:flex-start;flex-direction:column}.quiet-pickers{align-self:stretch;justify-content:flex-end}}
 </style>

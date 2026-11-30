@@ -8,10 +8,16 @@ use App\Modules\Notification\Models\NotificationBusinessEvent;
 use App\Modules\Order\Models\Order;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Support\TaskClaimState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class BusinessNotificationService
 {
+    /** 评论/回复互动在窗口期内合并为一条通知，避免连续消耗一次性订阅授权。 */
+    private const AGGREGATABLE_SCENES = ['community_post_commented', 'community_comment_replied'];
+
+    private const AGGREGATE_WINDOW_MINUTES = 10;
+
     public function __construct(
         private readonly NotificationSceneRegistry $registry,
         private readonly NotificationSceneConfigService $configs,
@@ -36,6 +42,14 @@ class BusinessNotificationService
             : $configuration->channels;
         $user = User::query()->findOrFail($event->user_id);
         $variables = $this->variables($definition['allowed_variables'], $event->variables ?? []);
+        $externalChannels = array_values(array_diff($channels, ['in_app']));
+        $aggregateKey = $this->aggregateKey($event);
+        if ($aggregateKey !== null && in_array('wechat_mini', $externalChannels, true)) {
+            $aggregated = $this->extendOpenAggregate($event, $aggregateKey, $variables);
+            if ($aggregated !== null) {
+                return $aggregated;
+            }
+        }
         $inApp = $this->configs->publishedTemplate($event->scene_code, 'in_app');
         $title = $this->render((string) ($inApp['subject'] ?? $definition['default_subject']), $variables);
         $body = $this->render((string) ($inApp['body'] ?? $definition['default_body']), $variables);
@@ -77,6 +91,14 @@ class BusinessNotificationService
             }
         }
 
+        $data = $event->data ?? [];
+        $wechatDelay = null;
+        if ($aggregateKey !== null && in_array('wechat_mini', $externalChannels, true)) {
+            $data['aggregate_key'] = $aggregateKey;
+            $data['aggregate_count'] = 1;
+            $wechatDelay = self::AGGREGATE_WINDOW_MINUTES;
+        }
+
         return $this->notifications->create(
             $user,
             $definition['category'],
@@ -85,10 +107,99 @@ class BusinessNotificationService
             $body,
             'business-notification-event:'.$event->public_id,
             (bool) $definition['essential'],
-            array_values(array_diff($channels, ['in_app'])),
-            $event->data ?? [],
+            $externalChannels,
+            $data,
             $channelPayloads,
+            $wechatDelay,
         );
+    }
+
+    /** 聚合维度：帖子的新评论按帖子合并，评论的回复按父评论合并。 */
+    private function aggregateKey(NotificationBusinessEvent $event): ?string
+    {
+        if (! in_array($event->scene_code, self::AGGREGATABLE_SCENES, true)) {
+            return null;
+        }
+        $postId = (string) data_get($event->data, 'post_id', '');
+        if ($postId === '') {
+            return null;
+        }
+        if ($event->scene_code === 'community_comment_replied') {
+            $parentId = (string) data_get($event->data, 'parent_comment_id', '');
+
+            return 'reply:'.$postId.':'.($parentId !== '' ? $parentId : 'root');
+        }
+
+        return 'comment:'.$postId;
+    }
+
+    /**
+     * 把窗口期内的后续互动并入尚未发送的聚合通知：
+     * 站内信更新为摘要并重新标记未读，微信投递内容同步更新，窗口结束时间不变。
+     *
+     * @param  array<string,string>  $variables
+     */
+    private function extendOpenAggregate(NotificationBusinessEvent $event, string $aggregateKey, array $variables): ?Notification
+    {
+        $candidate = Notification::query()
+            ->where('user_id', $event->user_id)
+            ->where('scene_code', $event->scene_code)
+            ->where('data->aggregate_key', $aggregateKey)
+            ->where('created_at', '>=', now()->subMinutes(self::AGGREGATE_WINDOW_MINUTES))
+            ->whereExists(fn ($query) => $query->select(DB::raw(1))
+                ->from('notification_deliveries')
+                ->whereColumn('notification_deliveries.notification_id', 'notifications.id')
+                ->where('channel', 'wechat_mini')
+                ->where('status', 'scheduled'))
+            ->latest('id')
+            ->first();
+        if ($candidate === null) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($candidate, $event, $variables): ?Notification {
+            $notification = Notification::query()->lockForUpdate()->find($candidate->id);
+            $delivery = DB::table('notification_deliveries')
+                ->where('notification_id', $candidate->id)
+                ->where('channel', 'wechat_mini')
+                ->where('status', 'scheduled')
+                ->lockForUpdate()
+                ->first();
+            // 投递已被发送或处理时放弃合并，由调用方按新窗口重新创建通知。
+            if ($notification === null || $delivery === null) {
+                return null;
+            }
+
+            $payload = json_decode((string) $delivery->payload_snapshot, true) ?: [];
+            $count = (int) data_get($notification->data, 'aggregate_count', 1) + 1;
+            $firstAuthor = (string) data_get($payload, 'variables.comment_author', '');
+            $variables['comment_author'] = $firstAuthor !== '' ? $firstAuthor.' 等 '.$count.' 人' : $count.' 位同学';
+
+            $template = $this->configs->publishedTemplate($event->scene_code, 'wechat_mini');
+            if ($this->configs->templateReady('wechat_mini', $template)) {
+                $payload['subject'] = $this->render((string) $template['subject'], $variables);
+                $payload['body'] = $this->render((string) $template['body'], $variables);
+                $payload['provider_data'] = $this->wechatTemplates->render((string) $template['body'], $variables);
+                $payload['variables'] = $variables;
+            }
+            $payload['aggregate_count'] = $count;
+
+            $postTitle = (string) ($variables['post_title'] ?? '');
+            $body = $event->scene_code === 'community_comment_replied'
+                ? '你在“'.$postTitle.'”下的评论收到 '.$count.' 条新回复，点击查看。'
+                : '你的帖子“'.$postTitle.'”收到 '.$count.' 条新评论，点击查看。';
+            $data = $notification->data ?? [];
+            $data['aggregate_count'] = $count;
+            $data['latest_comment_id'] = data_get($event->data, 'comment_id');
+
+            $notification->forceFill(['body' => $body, 'data' => $data, 'read_at' => null])->save();
+            DB::table('notification_deliveries')->where('id', $delivery->id)->update([
+                'payload_snapshot' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                'updated_at' => now(),
+            ]);
+
+            return $notification;
+        });
     }
 
     /** @param array<int,string> $allowed

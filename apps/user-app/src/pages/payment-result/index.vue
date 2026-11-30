@@ -42,6 +42,17 @@
         </view>
       </view>
 
+      <!-- #ifdef MP-WEIXIN -->
+      <view v-if="showOrderSubscription" class="tips-card subscribe-card">
+        <view class="tips-ic">订</view>
+        <view class="tips-body">
+          <text class="tips-title">开启订单状态提醒</text>
+          <text class="tips-sub">发货、售后等进展会通过微信订阅消息通知你。</text>
+        </view>
+        <button class="subscribe-btn" :loading="subscribing" :disabled="subscribing" @click="subscribeOrder">开启</button>
+      </view>
+      <!-- #endif -->
+
       <view class="actions">
         <button class="btn-ghost" @click="goHome">继续逛逛</button>
         <button class="btn-main" :disabled="!orderIds.length" @click="goOrderEntry">{{ isSuccess ? '查看订单' : resultStatus === 'pending' ? '返回订单继续确认' : '返回订单重试支付' }}</button>
@@ -63,6 +74,7 @@ import { getOrder, getPayment, type Order, type Payment } from '@/api/orders'
 import { useAuthStore } from '@/stores/auth'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
+import { hasSubscriptionTemplates, primeSubscription, requestSubscriptionAndWait } from '@/utils/wechatSubscription'
 
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_mall_trade'))
@@ -75,6 +87,11 @@ const paymentId = ref('')
 const loading = ref(false)
 const loadError = ref('')
 const noCashPayment = ref(false)
+const subscribing = ref(false)
+const orderSubscribed = ref(false)
+const orderTemplatesAvailable = ref(false)
+/** 只有订单提醒确实需要补充授权时才展示入口，避免打扰已有可用次数的用户。 */
+const showOrderSubscription = computed(() => isSuccess.value && !orderSubscribed.value && modules.externalNotifications && orderTemplatesAvailable.value)
 const resultStatus = ref<'success' | 'failed' | 'cancelled' | 'pending'>('success')
 const isSuccess = computed(() => resultStatus.value === 'success')
 const hasPoints = computed(() => orders.value.some((item) => item.payable_points > 0))
@@ -95,8 +112,30 @@ onLoad(async (query) => {
   resultStatus.value = status === 'failed' || status === 'cancelled' || status === 'pending' ? status : 'success'
   await modules.ensureReady()
   if (!moduleEnabled.value) return
+  if (auth.accessToken) {
+    void primeSubscription(auth.accessToken, 'order', auth.user?.id).then(() => { orderTemplatesAvailable.value = hasSubscriptionTemplates('order') })
+  }
   void loadOrder()
 })
+
+/** 支付成功后由用户点击触发订单订阅授权，符合微信对手势的要求。 */
+async function subscribeOrder() {
+  if (!auth.accessToken || subscribing.value) return
+  subscribing.value = true
+  try {
+    const accepted = await requestSubscriptionAndWait(auth.accessToken, 'order', auth.user?.id)
+    if (accepted) {
+      orderSubscribed.value = true
+      uni.showToast({ title: '已开启订单提醒', icon: 'success' })
+    } else {
+      // 授权面板返回后刷新可用模板：用户全部拒绝（reject）时不再提供可点击但无效的入口；
+      // 仅取消面板时模板会重新补回，入口保留，允许用户再次尝试。
+      await primeSubscription(auth.accessToken, 'order', auth.user?.id)
+      orderTemplatesAvailable.value = hasSubscriptionTemplates('order')
+      uni.showToast({ title: '授权未完成，可在消息中心手动开启', icon: 'none' })
+    }
+  } finally { subscribing.value = false }
+}
 
 async function loadOrder() {
   if (!auth.accessToken || !orderIds.value.length) { loading.value = false; loadError.value = '缺少订单编号。'; return }
@@ -175,6 +214,9 @@ function goHome(){uni.reLaunch({url:'/pages/index/index'})}
 .tips-body{min-width:0;flex:1}
 .tips-title{display:block;font-size:28rpx;font-weight:600}
 .tips-sub{display:block;margin-top:6rpx;color:#767C85;font-size:24rpx;line-height:1.5}
+.subscribe-card{align-items:center}
+.subscribe-btn{flex:none;width:140rpx;height:64rpx;margin:0;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:26rpx;line-height:64rpx}
+.subscribe-btn::after{border:0}
 .ship-card{display:flex;align-items:center;gap:20rpx;margin:24rpx 0 0;padding:28rpx;border-radius:24rpx;background:#fff}
 .ship-ic{display:flex;align-items:center;justify-content:center;width:68rpx;height:68rpx;flex:none;border-radius:20rpx;background:#FFF6DE;color:#D99400;font-size:28rpx;font-weight:800}
 .ship-copy{min-width:0;flex:1;color:#767C85;font-size:24rpx;line-height:1.5}

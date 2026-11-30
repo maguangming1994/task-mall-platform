@@ -31,7 +31,7 @@ class NotificationService
         private readonly ReleaseControlService $releases,
     ) {}
 
-    public function create(User $user, string $category, string $scene, string $title, string $body, string $eventKey, bool $essential = false, array $channels = ['in_app'], array $data = [], array $channelPayloads = []): Notification
+    public function create(User $user, string $category, string $scene, string $title, string $body, string $eventKey, bool $essential = false, array $channels = ['in_app'], array $data = [], array $channelPayloads = [], ?int $wechatDelayMinutes = null): Notification
     {
         $hash = hash('sha256', $eventKey);
         if ($notification = Notification::query()->where('event_key_hash', $hash)->first()) {
@@ -41,7 +41,7 @@ class NotificationService
         $releaseContext = $this->externalNotificationContext();
         $externalNotificationsEnabled = $this->releases->enabled('external_notifications', $releaseContext['subject'], $releaseContext['platform']);
 
-        return DB::transaction(function () use ($user, $category, $scene, $title, $body, $hash, $essential, $channels, $data, $channelPayloads, $releaseContext, $externalNotificationsEnabled) {
+        return DB::transaction(function () use ($user, $category, $scene, $title, $body, $hash, $essential, $channels, $data, $channelPayloads, $releaseContext, $externalNotificationsEnabled, $wechatDelayMinutes) {
             $preference = $this->preference($user);
             $notification = Notification::query()->firstOrCreate(
                 ['event_key_hash' => $hash],
@@ -60,6 +60,7 @@ class NotificationService
                 $wechatReservation = null;
                 $errorCode = null;
                 $errorMessage = null;
+                $aggregateScheduledAt = null;
                 if ($channel !== 'in_app' && ! $externalNotificationsEnabled) {
                     $status = 'skipped';
                     $errorCode = 'EXTERNAL_NOTIFICATIONS_DISABLED';
@@ -82,6 +83,11 @@ class NotificationService
                         $payload['wechat_identity_id'] = $wechatReservation['identity_id'];
                         $payload['wechat_app_id_hash'] = $wechatReservation['app_id_hash'];
                         $status = $this->inQuietHours($preference) && ! $essential ? 'scheduled' : 'pending';
+                        // 聚合场景先挂起一个发送窗口，窗口内的后续互动会并入这条投递，只消耗一次授权。
+                        if ($status === 'pending' && $wechatDelayMinutes !== null) {
+                            $status = 'scheduled';
+                            $aggregateScheduledAt = now()->addMinutes($wechatDelayMinutes);
+                        }
                     }
                 } else {
                     $status = $channel === 'in_app' ? 'sent' : ($this->inQuietHours($preference) && ! $essential ? 'scheduled' : 'pending');
@@ -91,7 +97,7 @@ class NotificationService
                     'channel' => $channel,
                     'status' => $status,
                     'payload_snapshot' => json_encode($payload, JSON_UNESCAPED_UNICODE),
-                    'next_retry_at' => $status === 'scheduled' ? $this->quietHoursEnd($preference) : null,
+                    'next_retry_at' => $status === 'scheduled' ? ($aggregateScheduledAt ?? $this->quietHoursEnd($preference)) : null,
                     'error_code' => $errorCode,
                     'error_message' => $errorMessage,
                     'sent_at' => $status === 'sent' ? now() : null,
