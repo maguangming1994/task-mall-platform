@@ -26,12 +26,20 @@ class PageDecorationController extends Controller
     /**
      * 用户端按方案 ID 读取单个装修页面，供小程序通用 DIY 页面（pages/decoration/index?id=...）渲染。
      */
-    public function scheme(string $scheme, PageSchemeService $schemes): JsonResponse
+    public function scheme(Request $request, string $scheme, PageSchemeService $schemes): JsonResponse
     {
         $page = $schemes->page($scheme);
         if ($page === null) {
             throw new SettingException('DECORATION_SCHEME_NOT_FOUND', '页面不存在或已被删除。', 404);
         }
+
+        // 学校专属方案只允许本校访问，避免通过 ID 读取其他学校的装修内容；全站方案不受限制。
+        $campusId = $page['campus_id'] ?? null;
+        $requestCampusId = $request->attributes->get('campus_database_id');
+        if ($campusId !== null && $requestCampusId !== null && (int) $campusId !== (int) $requestCampusId) {
+            throw new SettingException('DECORATION_SCHEME_NOT_FOUND', '页面不存在或已被删除。', 404);
+        }
+        unset($page['campus_id']);
 
         return ApiResponse::success($page);
     }

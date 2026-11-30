@@ -51,11 +51,13 @@ class AgentMediaStorageService
         $data['provider'] = 'tencent_cos';
         $data['enabled'] = (bool) ($data['enabled'] ?? false);
 
+        // 即使本次是“停用”，也不允许改掉仍被历史私有文件引用的端点/区域/私有桶，否则存量文件将无法读取。
+        $this->assertPrivateTopologyChangeAllowed($storage, $data);
+
         if ($data['enabled']) {
             $candidate = $storage->exists ? $storage->replicate() : new AgentMediaStorage;
             $candidate->forceFill($data);
             $this->assertComplete($candidate);
-            $this->assertPrivateTopologyChangeAllowed($storage, $data);
             $enabling = ! $storage->exists || ! $storage->enabled;
             if ($enabling || $this->configurationChanged($storage, $data)) {
                 try {

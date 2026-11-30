@@ -229,6 +229,7 @@ import { HOME_LINK_MODULE } from '@/platform/modules'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { compactRichTextContent } from '@/utils/richText'
 import { createTopSafeAreaStyle } from '@/utils/safeArea'
+import { isDecorationSectionVisible, visibleDecorationSections } from '@/utils/decorationVisibility'
 
 type InfoTab = 'announcement' | 'messages' | 'assets'
 type RegisteredProductCard = { id: string; name: string; image_url: string; price_text: string; live: boolean }
@@ -247,24 +248,24 @@ const homeLoaded = ref(false)
 const homeError = ref('')
 const homeDecoration = ref<DecorationPageConfig>(emptyDecorationPage())
 /**
- * 装修整体接管开关：当首页装修配置里至少有一个启用的 section 时，
- * 隐藏所有硬编码原生区块（积分卡、金刚区、推广横幅、任务流等），
- * 由 DecorationRenderer 独占中间内容区。
+ * 装修整体接管开关：当首页装修配置里至少有一个“真正可渲染”的 section（启用 + 渠道匹配 + 在展示时段内）时，
+ * 隐藏所有硬编码原生区块（积分卡、金刚区、推广横幅、任务流等），由 DecorationRenderer 独占中间内容区。
+ * 全部区块因停用/渠道/时段不可见时保持原生首页，避免内容区空白。
  * 顶部导航 Header 和底部 TabBar 不在此开关控制范围内（永远显示）。
  */
-const decorationMode = computed(() => homeDecoration.value.sections.some((s) => s.enabled !== false))
+const decorationMode = computed(() => visibleDecorationSections(homeDecoration.value.sections).length > 0)
 /**
  * 装修方案自带顶部区块（导航栏/搜索框/定位搜索/页面标题）时，隐藏原生顶部栏避免重复；
  * 否则保留原生顶部栏（选校 / 搜索 / 消息）以维持基础功能。
  */
 const decorationProvidesHeader = computed(() => ['nav_bar', 'search_box', 'location_search', 'page_title']
-  .some((type) => homeDecoration.value.sections.some((s) => s.type === type && s.enabled !== false)))
+  .some((type) => homeDecoration.value.sections.some((s) => s.type === type && isDecorationSectionVisible(s))))
 /**
  * 装修 sections 驱动首页（做法 B）：
  * 当装修配置里出现某核心区块类型时，首页隐藏对应硬编码区块，改由 DecorationRenderer 统一渲染。
  * 未配置时（sections 为空）保持线上硬编码原样，外观不变。
  */
-const decoHas = (type: string) => homeDecoration.value.sections.some((s) => s.type === type && s.enabled !== false)
+const decoHas = (type: string) => homeDecoration.value.sections.some((s) => s.type === type && isDecorationSectionVisible(s))
 const overrideBrand = computed(() => decoHas('brand_card'))
 const overridePoint = computed(() => decoHas('point_card'))
 const overrideHero = computed(() => decoHas('banner'))

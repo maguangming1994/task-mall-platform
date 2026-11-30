@@ -1425,6 +1425,8 @@ class SystemSettingValidator
             $schemeId = $this->decorationString($definition, $raw, 'link_scheme_id', 64, "{$label} 跳转页面");
             $appId = $this->decorationString($definition, $raw, 'link_app_id', 64, "{$label} 目标小程序 AppID");
             $path = $this->decorationString($definition, $raw, 'link_path', 255, "{$label} 目标页面路径");
+            // 部分区块白名单原本没有 link_value，这里统一补全，保证新加的“网页链接”类型不会保存后丢失。
+            $linkValue = $this->normalizeDecorationUrl($definition, (string) ($raw['link_value'] ?? ''), "{$label} 跳转地址");
 
             if ($type === 'custom_page' && $schemeId === '') {
                 $this->fail($definition, "{$label} 选择自定义页面时必须指定页面方案。");
@@ -1432,7 +1434,11 @@ class SystemSettingValidator
             if ($type === 'mini_program' && $appId === '') {
                 $this->fail($definition, "{$label} 跳转其他小程序时必须填写 AppID。");
             }
+            if ($type === 'web' && $linkValue === '') {
+                $this->fail($definition, "{$label} 选择网页链接时必须填写地址。");
+            }
 
+            $normalized['link_value'] = $linkValue;
             $normalized['link_scheme_id'] = $schemeId;
             $normalized['link_app_id'] = $appId;
             $normalized['link_path'] = $path !== '' ? $path : ($type === 'custom_page' ? 'pages/decoration/index?id='.$schemeId : '');

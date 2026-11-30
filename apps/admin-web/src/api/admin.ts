@@ -1741,7 +1741,12 @@ export async function saveSettingDraft(
 ): Promise<SettingDraft> {
   return request(`/admin/settings/${encodeURIComponent(settingKey)}/draft`, {
     method: 'PUT',
-    body: JSON.stringify({ value, reason, expected_lock_version: expectedLockVersion }),
+    // 新建草稿时 lock_version 为 0/空，不传该字段，否则后端 min:1 校验会直接 422。
+    body: JSON.stringify({
+      value,
+      reason,
+      ...(expectedLockVersion && expectedLockVersion > 0 ? { expected_lock_version: expectedLockVersion } : {}),
+    }),
   })
 }
 

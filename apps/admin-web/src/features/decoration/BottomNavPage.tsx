@@ -101,7 +101,6 @@ export function BottomNavPage() {
 
   const displayConfig = draft?.value ?? current
   const dirty = draft !== null
-  const featuredIndex = displayConfig.items.findIndex(i => i.target === 'products')
 
   async function handleSaveDraft() {
     if (!draft) return
@@ -124,9 +123,17 @@ export function BottomNavPage() {
   async function handlePublish() {
     setPublishing(true)
     try {
+      // 先保存当前编辑为草稿，避免“发布旧草稿”或首发布 409。
+      const saved = await saveSettingDraft(
+        SETTING_KEY,
+        displayConfig as unknown as SettingValue,
+        draft?.reason || '更新底部导航',
+        draft?.lock_version,
+      )
+      setDraft({ value: saved.value as unknown as BottomNavConfig, reason: saved.reason, lock_version: saved.lock_version })
       const ver = await publishSetting(SETTING_KEY)
       setPublishedVersion(ver.version)
-      setCurrent((draft?.value as unknown as BottomNavConfig) ?? current)
+      setCurrent(displayConfig)
       setDraft(null)
       message.success(`已发布 v${ver.version}`)
       await load()
@@ -295,14 +302,16 @@ export function BottomNavPage() {
       </div>
 
       {/* 右：手机预览 */}
-      <PhonePreview config={displayConfig} featuredIndex={featuredIndex} />
+      <PhonePreview config={displayConfig} />
     </div>
   )
 }
 
-function PhonePreview({ config, featuredIndex }: { config: BottomNavConfig; featuredIndex: number }) {
+function PhonePreview({ config }: { config: BottomNavConfig }) {
   const enabledItems = config.items.filter(i => i.enabled)
   const style = config.style
+  // 与 H5 端一致：按“可见项”计算中间凸起位置，停用某项后不会错位。
+  const featuredIndex = enabledItems.findIndex(i => i.target === 'products')
 
   return (
     <div style={{ width: 300, position: 'sticky', top: 24 }}>

@@ -1,6 +1,6 @@
 <template>
   <view class="decoration-page">
-    <DecorationRenderer v-if="page.sections.length" :page="page" />
+    <DecorationRenderer v-if="hasContent" :page="page" @navigate="handleDecorationLink" />
     <view v-else class="empty">
       <text class="empty-title">{{ errorText || '页面加载中…' }}</text>
     </view>
@@ -9,12 +9,15 @@
 
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import { emptyDecorationPage, loadDecorationScheme, type DecorationPageConfig } from '@/api/decoration'
+import { openPrimaryNavigation } from '@/api/navigation'
+import { visibleDecorationSections } from '@/utils/decorationVisibility'
 
 const page = ref<DecorationPageConfig>(emptyDecorationPage())
 const errorText = ref('')
+const hasContent = computed(() => visibleDecorationSections(page.value.sections).length > 0)
 
 onLoad(async (query) => {
   const id = typeof query?.id === 'string' ? query.id : ''
@@ -24,13 +27,32 @@ onLoad(async (query) => {
   }
   try {
     page.value = await loadDecorationScheme(id)
-    if (page.value.sections.length === 0) {
+    if (!hasContent.value) {
       errorText.value = '页面暂无内容'
     }
   } catch {
     errorText.value = '页面加载失败，请稍后重试'
   }
 })
+
+// 与首页一致：装修渲染器只负责小程序/自定义页/网页三类跳转，其余站内链接由页面处理。
+function handleDecorationLink(link: string) {
+  if (link.startsWith('tasks:')) {
+    const categoryValue = link.slice('tasks:'.length)
+    if (categoryValue) uni.setStorageSync('task_mall_hall_category', categoryValue)
+    return openPrimaryNavigation('tasks')
+  }
+  if (link === 'tasks') return openPrimaryNavigation('tasks')
+  if (link === 'products') return openPrimaryNavigation('products')
+  if (link === 'community') return openPrimaryNavigation('community')
+  if (link === 'orders') return uni.navigateTo({ url: '/pages/orders/index' })
+  if (link === 'assets') return uni.navigateTo({ url: '/pages/assets/index' })
+  if (link === 'notifications') return uni.navigateTo({ url: '/pages/notifications/index' })
+  if (link === 'second_hand' || link === 'secondhand') return uni.navigateTo({ url: '/pages/second-hand/index' })
+  if (link === 'material') return uni.navigateTo({ url: '/pages/material/index' })
+  if (link === 'express_pickup') return uni.navigateTo({ url: '/pages-express/index' })
+  if (link === 'push') return uni.navigateTo({ url: '/pages/push-center/index' })
+}
 </script>
 
 <style scoped>
