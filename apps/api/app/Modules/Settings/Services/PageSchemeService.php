@@ -14,8 +14,9 @@ use Illuminate\Support\Str;
  *
  * - scheme.campus_id 为 null 表示全站方案，非空表示只对指定学校生效；
  * - 生效指针按「区域 → 页面 → 渠道」存储（区域 all 或校区数据库 ID）；
- * - 全站方案启用公众号渠道时仍镜像写入 decoration.pages，保持老逻辑零改动；
- * - 学校方案不镜像，由公开接口读取时按用户所在学校覆盖对应页面，未配置则回落到全站。
+ * - 公众号渠道的全站方案会镜像写入 decoration.pages，保持老逻辑零改动；
+ * - 小程序渠道不走镜像，读取时按 miniapp 指针覆盖对应页面；
+ * - 学校方案不镜像，由公开接口按用户所在学校 + 当前渠道覆盖页面，未配置则回落到全站。
  */
 class PageSchemeService
 {
@@ -74,28 +75,47 @@ class PageSchemeService
             ])->values()->all(),
             'channels' => [
                 ['key' => 'h5', 'label' => '公众号', 'effective' => true],
-                ['key' => 'miniapp', 'label' => '小程序', 'effective' => false],
+                ['key' => 'miniapp', 'label' => '小程序', 'effective' => true],
             ],
             'version' => $resolved['version'],
         ];
     }
 
     /**
-     * 用户端读取：全站已发布页面 + 当前学校已生效的公众号方案覆盖。
+     * 用户端读取：全站已发布页面 + 当前渠道已生效的方案覆盖。
+     *
+     * 公众号：全站方案由镜像写入 decoration.pages，这里只叠加学校方案；
+     * 小程序：没有镜像渠道，先叠加全站 miniapp 方案，再叠加学校 miniapp 方案。
      *
      * @return array<string, mixed>
      */
-    public function resolve(?int $campusId): array
+    public function resolve(?int $campusId, string $channel = 'h5'): array
     {
+        $channel = in_array($channel, self::CHANNELS, true) ? $channel : 'h5';
         $published = $this->pages->published();
+        $config = $this->storedConfig();
+
+        if ($channel === 'miniapp') {
+            $published = $this->applyScopedSchemes($published, $config, self::ALL_SCOPE, $channel);
+        }
         if ($campusId === null || $campusId <= 0) {
             return $published;
         }
 
-        $config = $this->storedConfig();
-        $scope = (string) $campusId;
+        return $this->applyScopedSchemes($published, $config, (string) $campusId, $channel);
+    }
+
+    /**
+     * 把指定区域、指定渠道下已启用的方案覆盖到页面配置上，未配置的页面保持原样。
+     *
+     * @param  array<string, mixed>  $published
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
+     */
+    private function applyScopedSchemes(array $published, array $config, string $scope, string $channel): array
+    {
         foreach (PageDecorationService::PAGES as $pageKey) {
-            $schemeId = $config['pages'][$scope][$pageKey]['h5'] ?? null;
+            $schemeId = $config['pages'][$scope][$pageKey][$channel] ?? null;
             if (! is_string($schemeId) || $schemeId === '') {
                 continue;
             }
@@ -458,7 +478,7 @@ class PageSchemeService
     {
         $pages = $campusId === null
             ? $this->pages->published()['pages']
-            : $this->resolve($campusId)['pages'];
+            : $this->resolve($campusId, 'h5')['pages'];
 
         return $this->normalizePage($pages[$pageKey] ?? []);
     }

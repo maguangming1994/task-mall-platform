@@ -78,7 +78,7 @@ class DecorationSchemeAndReceiptTest extends TestCase
         ])->assertOk()->json('data');
         $this->assertSame($second, $overview['pages']['all']['home']['h5']);
 
-        // 小程序渠道只记录指针，不覆盖线上页面。
+        // 小程序渠道读 miniapp 指针，不覆盖公众号线上页面。
         $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$first}/channel", [
             'channel' => 'miniapp',
             'enabled' => true,
@@ -157,6 +157,80 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $this->getJson('/api/v1/page-decoration', ['X-Campus-Id' => $campusA->public_id])
             ->assertOk()
             ->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+    }
+
+    public function test_campus_miniapp_scheme_only_affects_miniapp_of_that_school(): void
+    {
+        [, $token] = $this->admin('scheme-campus-mini');
+        $campusA = $this->campus('campus-mini-a', 'JXAU', '江西农业大学');
+        $campusB = $this->campus('campus-mini-b', 'NCU', '南昌大学');
+        $this->publishLiveBanner($token);
+
+        $schemeId = $this->withToken($token)->postJson('/api/v1/admin/decoration/schemes', [
+            'name' => 'A 校小程序首页',
+            'page_key' => 'home',
+            'campus_id' => $campusA->id,
+        ])->assertCreated()->json('data.scheme.id');
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => 'A 校小程序首页',
+            'page' => $this->richTextPage('A 校小程序专属'),
+            'reason' => '为 A 校配置小程序首页。',
+        ])->assertOk();
+
+        // 只启用小程序渠道。
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}/channel", [
+            'channel' => 'miniapp',
+            'enabled' => true,
+        ])->assertOk()->assertJsonPath('data.pages.'.$campusA->id.'.home.miniapp', $schemeId);
+
+        // A 校小程序读到专属方案。
+        $mini = $this->getJson('/api/v1/page-decoration', [
+            'X-Campus-Id' => $campusA->public_id,
+            'X-Client-Platform' => 'wechat-mini',
+        ])->assertOk()->json('data');
+        $this->assertSame('rich_text', $mini['pages']['home']['sections'][0]['type']);
+        $this->assertStringContainsString('A 校小程序专属', (string) $mini['pages']['home']['sections'][0]['props']['html']);
+
+        // A 校公众号不读 miniapp 指针，仍是全站装修。
+        $this->getJson('/api/v1/page-decoration', [
+            'X-Campus-Id' => $campusA->public_id,
+            'X-Client-Platform' => 'h5-wechat',
+        ])->assertOk()->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+
+        // B 校小程序回落到全站。
+        $this->getJson('/api/v1/page-decoration', [
+            'X-Campus-Id' => $campusB->public_id,
+            'X-Client-Platform' => 'wechat-mini',
+        ])->assertOk()->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+    }
+
+    public function test_global_miniapp_scheme_applies_to_miniapp_only(): void
+    {
+        [, $token] = $this->admin('scheme-global-mini');
+        $this->publishLiveBanner($token);
+
+        $schemeId = $this->createHomeScheme($token, '全站小程序首页');
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => '全站小程序首页',
+            'page' => $this->richTextPage('全站小程序专属'),
+            'reason' => '配置全站小程序首页。',
+        ])->assertOk();
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}/channel", [
+            'channel' => 'miniapp',
+            'enabled' => true,
+        ])->assertOk()->assertJsonPath('data.pages.all.home.miniapp', $schemeId);
+
+        // 小程序读取全站 miniapp 方案。
+        $mini = $this->getJson('/api/v1/page-decoration', ['X-Client-Platform' => 'wechat-mini'])
+            ->assertOk()->json('data');
+        $this->assertSame('rich_text', $mini['pages']['home']['sections'][0]['type']);
+        $this->assertStringContainsString('全站小程序专属', (string) $mini['pages']['home']['sections'][0]['props']['html']);
+
+        // 公众号与未声明平台仍读已发布的公众号装修。
+        $this->getJson('/api/v1/page-decoration', ['X-Client-Platform' => 'h5-wechat'])
+            ->assertOk()->assertJsonPath('data.pages.home.sections.0.type', 'banner');
+        $this->getJson('/api/v1/page-decoration')
+            ->assertOk()->assertJsonPath('data.pages.home.sections.0.type', 'banner');
     }
 
     public function test_schema_v1_scheme_config_migrates_to_all_site_scope(): void
