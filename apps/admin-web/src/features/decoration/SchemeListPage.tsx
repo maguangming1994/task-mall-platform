@@ -174,7 +174,7 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
         loading={loading}
         dataSource={overview?.schemes ?? []}
         pagination={false}
-        scroll={{ x: 1100 }}
+        scroll={{ x: 1400 }}
         columns={[
           {
             title: '页面名称',
@@ -212,6 +212,13 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
             render: (_: unknown, record: DecorationScheme) => record.campus_name
               ? <Tag color="blue">{record.campus_name}</Tag>
               : <Tag>全站</Tag>,
+          },
+          {
+            title: '小程序链接',
+            width: 300,
+            render: (_: unknown, record: DecorationScheme) => record.mini_path
+              ? <Typography.Text code copyable={{ text: record.mini_path, tooltips: ['复制链接', '已复制'] }} style={{ whiteSpace: 'nowrap' }}>{record.mini_path}</Typography.Text>
+              : <Typography.Text type="secondary">—</Typography.Text>,
           },
           { title: '新建时间', dataIndex: 'created_at', width: 160, render: (value: string) => formatTime(value) },
           { title: '最后修改时间', dataIndex: 'updated_at', width: 160, render: (value: string) => formatTime(value) },

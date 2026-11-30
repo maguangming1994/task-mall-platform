@@ -7,6 +7,12 @@
       }
     },
     {
+      "path": "pages/decoration/index",
+      "style": {
+        "navigationBarTitleText": "自定义页面"
+      }
+    },
+    {
       "path": "pages/login/index",
       "style": {
         "navigationStyle": "custom"

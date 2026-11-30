@@ -14,7 +14,7 @@
           @change="onBannerChange(section.id, $event)"
         >
           <swiper-item v-for="(item, index) in bannerItems(section)" :key="index">
-            <view class="deco-banner-item" @click="navigate(stringValue(item.link_type))">
+            <view class="deco-banner-item" @click="navigate(stringValue(item.link_type), item)">
               <image v-if="stringValue(item.image_url)" :src="assetUrl(stringValue(item.image_url))" mode="aspectFill" class="deco-banner-img" />
               <view v-else class="deco-banner-img deco-placeholder">轮播图</view>
               <view v-if="section.props.show_title !== false" class="deco-banner-mask">
@@ -41,7 +41,7 @@
         </view>
       </view>
 
-      <view v-else-if="section.type === 'nav_bar'" class="deco-nav" :class="{ 'is-border': section.props.show_border === true }" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'nav_bar'" class="deco-nav" :class="{ 'is-border': section.props.show_border === true }" @click="navigate(stringValue(section.props.link_type), section.props)">
         <view class="deco-nav-main">
           <text class="deco-nav-title">{{ stringValue(section.props.title) || '页面标题' }}</text>
           <text v-if="stringValue(section.props.subtitle)" class="deco-nav-sub">{{ stringValue(section.props.subtitle) }}</text>
@@ -49,12 +49,12 @@
         <text v-if="stringValue(section.props.link_type) && stringValue(section.props.link_type) !== 'none'" class="deco-nav-more">›</text>
       </view>
 
-      <view v-else-if="section.type === 'search_box'" class="deco-search" @click="navigate(stringValue(section.props.link_type) || 'products')">
+      <view v-else-if="section.type === 'search_box'" class="deco-search" @click="navigate(stringValue(section.props.link_type) || 'products', section.props)">
         <text class="deco-search-ico">⌕</text>
         <text class="deco-search-ph">{{ stringValue(section.props.placeholder) || '搜索任务、商品或帖子' }}</text>
       </view>
 
-      <view v-else-if="section.type === 'announcement'" class="deco-announce" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'announcement'" class="deco-announce" @click="navigate(stringValue(section.props.link_type), section.props)">
         <view class="deco-announce-icon" :style="{ width: `${numberValue(section.props.icon_size_rpx, 48)}rpx`, height: `${numberValue(section.props.icon_size_rpx, 48)}rpx` }">
           <image v-if="stringValue(section.props.icon_url)" :src="assetUrl(stringValue(section.props.icon_url))" mode="aspectFit" class="deco-announce-icon-img" />
           <text v-else>{{ stringValue(section.props.icon_text) || '公' }}</text>
@@ -131,7 +131,7 @@
         v-else-if="section.type === 'image_banner'"
         class="deco-image-banner"
         :style="{ height: `${numberValue(section.props.height_rpx, 200)}rpx` }"
-        @click="navigate(stringValue(section.props.link_type))"
+        @click="navigate(stringValue(section.props.link_type), section.props)"
       >
         <image v-if="stringValue(section.props.image_url)" :src="assetUrl(stringValue(section.props.image_url))" mode="aspectFill" class="deco-image-banner-img" />
         <view v-else class="deco-image-banner-img deco-placeholder">横幅图片</view>
@@ -141,7 +141,7 @@
         v-else-if="section.type === 'image_text'"
         class="deco-image-text"
         :class="{ 'is-right': stringValue(section.props.layout) === 'right' }"
-        @click="navigate(stringValue(section.props.link_type))"
+        @click="navigate(stringValue(section.props.link_type), section.props)"
       >
         <image v-if="stringValue(section.props.image_url)" :src="assetUrl(stringValue(section.props.image_url))" mode="aspectFill" class="deco-image-text-img" />
         <view v-else class="deco-image-text-img deco-placeholder">图片</view>
@@ -185,7 +185,7 @@
               </view>
             </template>
             <template v-else>
-              <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-coupon" @click="navigate(stringValue(item.link_type))">
+              <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-coupon" @click="navigate(stringValue(item.link_type), item)">
                 <text class="deco-coupon-value">{{ stringValue(item.value_text) || '¥10' }}</text>
                 <text class="deco-coupon-title">{{ stringValue(item.title) || '优惠券' }}</text>
                 <text class="deco-coupon-cond">{{ stringValue(item.condition) }}</text>
@@ -291,7 +291,7 @@
       </view>
 
       <view v-else-if="section.type === 'list_nav'" class="deco-listnav">
-        <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-listnav-item" :class="{ 'is-first': index === 0 }" @click="navigate(stringValue(item.link_type))">
+        <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-listnav-item" :class="{ 'is-first': index === 0 }" @click="navigate(stringValue(item.link_type), item)">
           <image v-if="stringValue(item.icon_url)" :src="assetUrl(stringValue(item.icon_url))" mode="aspectFill" class="deco-listnav-icon" />
           <view v-else class="deco-listnav-icon deco-listnav-mark">{{ stringValue(item.title).slice(0, 1) || '入' }}</view>
           <view class="deco-listnav-main">
@@ -305,7 +305,7 @@
       <view v-else-if="section.type === 'tag_group'" class="deco-tags">
         <text v-if="stringValue(section.props.title)" class="deco-tags-title">{{ stringValue(section.props.title) }}</text>
         <view class="deco-tags-wrap">
-          <text v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-tag" @click="navigate(stringValue(item.link_type))">{{ stringValue(item.label) || '标签' }}</text>
+          <text v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-tag" @click="navigate(stringValue(item.link_type), item)">{{ stringValue(item.label) || '标签' }}</text>
         </view>
       </view>
 
@@ -316,9 +316,9 @@
             :src="assetUrl(stringValue(item.image_url))"
             mode="aspectFill"
             class="deco-images-item"
-            @click="navigate(stringValue(item.link_type))"
+            @click="navigate(stringValue(item.link_type), item)"
           />
-          <view v-else class="deco-images-item deco-placeholder" @click="navigate(stringValue(item.link_type))">图片</view>
+          <view v-else class="deco-images-item deco-placeholder" @click="navigate(stringValue(item.link_type), item)">图片</view>
         </template>
       </view>
 
@@ -328,7 +328,7 @@
           :key="index"
           class="deco-btn"
           :class="{ 'is-primary': index === 0 }"
-          @click="navigate(stringValue(item.link_type))"
+          @click="navigate(stringValue(item.link_type), item)"
         >{{ stringValue(item.label) || '立即查看' }}</view>
       </view>
 
@@ -338,7 +338,7 @@
         <text class="deco-activities-title">{{ stringValue(section.props.title) || '校园活动' }}</text>
         <scroll-view scroll-x class="deco-activities-scroll">
           <view class="deco-activities-inner">
-            <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-activity" @click="navigate(stringValue(item.link_type))">
+            <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-activity" @click="navigate(stringValue(item.link_type), item)">
               <image v-if="stringValue(item.image_url)" :src="assetUrl(stringValue(item.image_url))" mode="aspectFill" class="deco-activity-img" />
               <view v-else class="deco-activity-img deco-placeholder">活动</view>
               <text class="deco-activity-title">{{ stringValue(item.title) || '活动' }}</text>
@@ -348,7 +348,7 @@
         </scroll-view>
       </view>
 
-      <view v-else-if="section.type === 'member_card'" class="deco-member" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'member_card'" class="deco-member" @click="navigate(stringValue(section.props.link_type), section.props)">
         <view class="deco-member-main">
           <text class="deco-member-title">{{ stringValue(section.props.title) || '会员中心' }}</text>
           <text v-if="stringValue(section.props.description)" class="deco-member-desc">{{ stringValue(section.props.description) }}</text>
@@ -378,7 +378,7 @@
           <text class="deco-loc-pin">⌖</text>
           <text>{{ stringValue(section.props.campus_text) || '当前校区' }}</text>
         </view>
-        <view class="deco-loc-search" @click="navigate(stringValue(section.props.link_type) || 'products')">
+        <view class="deco-loc-search" @click="navigate(stringValue(section.props.link_type) || 'products', section.props)">
           <text class="deco-search-ico">⌕</text>
           <text class="deco-search-ph">{{ stringValue(section.props.placeholder) || '搜索任务、商品或帖子' }}</text>
         </view>
@@ -388,7 +388,7 @@
         v-else-if="section.type === 'order_marquee'"
         class="deco-marquee"
         :style="{ background: stringValue(section.props.bg_color) || '#FFF8E8', opacity: numberValue(section.props.opacity, 100) / 100 }"
-        @click="navigate(stringValue(section.props.link_type))"
+        @click="navigate(stringValue(section.props.link_type), section.props)"
       >
         <text class="deco-marquee-icon">{{ stringValue(section.props.icon_text) || '动' }}</text>
         <view class="deco-marquee-view">
@@ -417,11 +417,11 @@
           :style="index === 0
             ? { background: stringValue(section.props.active_color) || '#0BBF63', color: '#fff' }
             : { background: stringValue(section.props.background_color) || '#F2F4F8' }"
-          @click="navigate(stringValue(item.link_type))"
+          @click="navigate(stringValue(item.link_type), item)"
         >{{ stringValue(item.label) || '选项' }}</view>
       </view>
 
-      <view v-else-if="section.type === 'ad_banner'" class="deco-ad" :style="{ height: `${numberValue(section.props.height_rpx, 160)}rpx` }" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'ad_banner'" class="deco-ad" :style="{ height: `${numberValue(section.props.height_rpx, 160)}rpx` }" @click="navigate(stringValue(section.props.link_type), section.props)">
         <image v-if="stringValue(section.props.image_url)" :src="assetUrl(stringValue(section.props.image_url))" mode="aspectFill" class="deco-ad-img" />
         <view v-else class="deco-ad-img deco-placeholder">广告位</view>
         <text v-if="section.props.show_badge !== false" class="deco-ad-badge">广告</text>
@@ -433,7 +433,7 @@
           :key="index"
           class="deco-showcase-item"
           :class="index === 0 ? 'is-big' : 'is-small'"
-          @click="navigate(stringValue(item.link_type))"
+          @click="navigate(stringValue(item.link_type), item)"
         >
           <image v-if="stringValue(item.image_url)" :src="assetUrl(stringValue(item.image_url))" mode="aspectFill" class="deco-showcase-img" />
           <view v-else class="deco-showcase-img deco-placeholder">图</view>
@@ -441,7 +441,7 @@
         </view>
       </view>
 
-      <view v-else-if="section.type === 'notice_bar'" class="deco-notice" :class="'tone-' + (stringValue(section.props.tone) || 'warning')" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'notice_bar'" class="deco-notice" :class="'tone-' + (stringValue(section.props.tone) || 'warning')" @click="navigate(stringValue(section.props.link_type), section.props)">
         <text v-if="section.props.show_icon !== false" class="deco-notice-icon">!</text>
         <view class="deco-notice-main">
           <text class="deco-notice-title" :style="{ fontSize: `${numberValue(section.props.title_size_rpx, 26)}rpx` }">{{ stringValue(section.props.title) || '温馨提示' }}</text>
@@ -456,14 +456,14 @@
       <view v-else-if="section.type === 'hot_tags'" class="deco-tags">
         <text class="deco-tags-title">{{ stringValue(section.props.title) || '热门标签' }}</text>
         <view class="deco-tags-wrap">
-          <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-hot-tag" @click="navigate(stringValue(item.link_type))">
+          <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-hot-tag" @click="navigate(stringValue(item.link_type), item)">
             <text>{{ stringValue(item.label) || '标签' }}</text>
             <text v-if="item.hot === true" class="deco-hot-badge">HOT</text>
           </view>
         </view>
       </view>
 
-      <view v-else-if="section.type === 'title_bar'" class="deco-titlebar" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'title_bar'" class="deco-titlebar" @click="navigate(stringValue(section.props.link_type), section.props)">
         <view class="deco-titlebar-main">
           <text
             class="deco-titlebar-title"
@@ -480,7 +480,7 @@
           :key="index"
           class="deco-tile"
           :style="tileStyle(section, index)"
-          @click="navigate(stringValue(item.link_type))"
+          @click="navigate(stringValue(item.link_type), item)"
         >
           <image v-if="stringValue(item.image_url)" :src="assetUrl(stringValue(item.image_url))" mode="aspectFill" class="deco-tile-img" />
           <view class="deco-tile-mask">
@@ -503,7 +503,7 @@
         </view>
       </view>
 
-      <view v-else-if="section.type === 'brand_card'" class="deco-brand" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'brand_card'" class="deco-brand" @click="navigate(stringValue(section.props.link_type), section.props)">
         <image v-if="stringValue(section.props.logo_url)" :src="assetUrl(stringValue(section.props.logo_url))" mode="aspectFit" class="deco-brand-logo-img" />
         <text v-else class="deco-brand-logo">{{ stringValue(section.props.logo_text) || 'TM' }}</text>
         <view class="deco-brand-main">
@@ -512,7 +512,7 @@
         </view>
       </view>
 
-      <view v-else-if="section.type === 'point_card'" class="deco-point" @click="navigate(stringValue(section.props.link_type) || 'assets')">
+      <view v-else-if="section.type === 'point_card'" class="deco-point" @click="navigate(stringValue(section.props.link_type) || 'assets', section.props)">
         <view class="deco-point-top">
           <view class="deco-point-left">
             <text class="deco-point-label">{{ stringValue(section.props.points_label) || '我的积分' }} ›</text>
@@ -527,7 +527,7 @@
         </view>
       </view>
 
-      <view v-else-if="section.type === 'recommendation_card'" class="deco-reco" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'recommendation_card'" class="deco-reco" @click="navigate(stringValue(section.props.link_type), section.props)">
         <text v-if="stringValue(section.props.section_title)" class="deco-reco-section-title">{{ stringValue(section.props.section_title) }}</text>
         <text v-if="stringValue(section.props.section_subtitle)" class="deco-reco-section-subtitle">{{ stringValue(section.props.section_subtitle) }}</text>
         <view class="deco-reco-card">
@@ -559,7 +559,7 @@
             :key="`ps-${index}`"
             class="deco-section-card"
             :class="`tone-${card.tone || 'blue'}`"
-            @click="navigate(stringValue(card.link_type))"
+            @click="navigate(stringValue(card.link_type), card)"
           >
             <image v-if="stringValue(card.image_url)" :src="assetUrl(stringValue(card.image_url))" mode="aspectFill" class="deco-section-card-img" />
             <text v-if="stringValue(card.eyebrow)" class="deco-section-card-eyebrow">{{ stringValue(card.eyebrow) }}</text>
@@ -569,7 +569,7 @@
         </view>
       </view>
 
-      <view v-else-if="section.type === 'trust_card'" class="deco-trust" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'trust_card'" class="deco-trust" @click="navigate(stringValue(section.props.link_type), section.props)">
         <image v-if="stringValue(section.props.background_url)" :src="assetUrl(stringValue(section.props.background_url))" mode="aspectFill" class="deco-trust-bg" />
         <image v-if="stringValue(section.props.icon_url)" :src="assetUrl(stringValue(section.props.icon_url))" mode="aspectFit" class="deco-trust-icon" />
         <view class="deco-trust-main">
@@ -579,7 +579,7 @@
         <text class="deco-trust-arrow">›</text>
       </view>
 
-      <view v-else-if="section.type === 'floating_box'" class="deco-float" :style="{ bottom: `${numberValue(section.props.bottom_rpx, 180)}rpx` }" @click="navigate(stringValue(section.props.link_type))">
+      <view v-else-if="section.type === 'floating_box'" class="deco-float" :style="{ bottom: `${numberValue(section.props.bottom_rpx, 180)}rpx` }" @click="navigate(stringValue(section.props.link_type), section.props)">
         <image v-if="stringValue(section.props.image_url)" :src="assetUrl(stringValue(section.props.image_url))" mode="aspectFill" class="deco-float-img" />
         <text v-else>{{ stringValue(section.props.icon_text) || '客' }}</text>
       </view>
@@ -888,7 +888,7 @@ function closePopup(section: DecorationSection) {
 
 function popupAction(section: DecorationSection) {
   closePopup(section)
-  navigate(stringValue(section.props.link_type))
+  navigate(stringValue(section.props.link_type), section.props)
 }
 
 const productCategories = computed(() => Array.from(new Set(visibleSections.value.filter((section) => section.type === 'product_grid').map((section) => stringValue(section.props.category_id)))))
@@ -994,8 +994,43 @@ function productCover(product: MallProduct): string {
   const image = product.gallery_images?.[0]?.url
   return image ? resolveApiAssetUrl(image) : ''
 }
-function navigate(link: string) {
+function navigate(link: string, source: Record<string, unknown> = {}) {
   if (!link || link === 'none') return
+  if (link === 'custom_page') {
+    const schemeId = stringValue(source.link_scheme_id)
+    const pagePath = stringValue(source.link_path) || (schemeId ? `pages/decoration/index?id=${schemeId}` : '')
+    if (!pagePath) {
+      uni.showToast({ title: '未配置跳转页面', icon: 'none' })
+      return
+    }
+    uni.navigateTo({
+      url: `/${pagePath.replace(/^\/+/, '')}`,
+      fail: () => uni.showToast({ title: '页面打开失败', icon: 'none' }),
+    })
+    return
+  }
+  if (link === 'mini_program') {
+    const miniAppId = stringValue(source.link_app_id)
+    if (!miniAppId) {
+      uni.showToast({ title: '未配置目标小程序 AppID', icon: 'none' })
+      return
+    }
+    uni.navigateToMiniProgram({
+      appId: miniAppId,
+      path: stringValue(source.link_path) || undefined,
+      fail: () => uni.showToast({ title: '跳转失败，请确认已关联该小程序', icon: 'none' }),
+    })
+    return
+  }
+  if (link === 'web') {
+    const webUrl = stringValue(source.link_value)
+    if (!webUrl) {
+      uni.showToast({ title: '未配置网页链接', icon: 'none' })
+      return
+    }
+    uni.navigateTo({ url: `/pages/webview/index?url=${encodeURIComponent(webUrl)}` })
+    return
+  }
   emit('navigate', link)
 }
 function openProduct(id: string) { uni.navigateTo({ url: `/pages/product-detail/index?id=${encodeURIComponent(id)}` }) }
@@ -1030,7 +1065,7 @@ function openCategory(item: Record<string, unknown>) {
     uni.switchTab({ url: '/pages/products/index', fail: () => uni.navigateTo({ url: '/pages/products/index' }) })
     return
   }
-  navigate(stringValue(item.link_type))
+  navigate(stringValue(item.link_type), item)
 }
 function productPriceText(product: MallProduct, mode: string): string {
   const options = product.skus.flatMap((sku) => sku.purchase_options.filter((option) => option.enabled))

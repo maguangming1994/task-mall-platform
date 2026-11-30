@@ -1,8 +1,10 @@
 import { Button, Card, Checkbox, Divider, Empty, Input, InputNumber, Select, Slider, Space, Switch, Tag, Typography } from 'antd'
+import { useState } from 'react'
 import type { DecorationSection, DecorationStyle } from '../../api/admin'
 import { MediaGalleryInput } from '../../components/MediaGalleryInput'
 import { RichTextEditor } from '../../components/RichTextEditor'
-import { DECORATION_LINK_OPTIONS, createDecorationStyle, sectionTypeLabel } from './sectionRegistry'
+import { LinkPickerModal, describeDecorationLink, type DecorationLinkFields } from './LinkPickerModal'
+import { createDecorationStyle, sectionTypeLabel } from './sectionRegistry'
 
 interface Props {
   section: DecorationSection | null
@@ -36,10 +38,31 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
   </div>
 }
 
-function LinkField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function LinkField({ source, fallback = 'none', onChange }: {
+  source: Record<string, unknown>
+  fallback?: string
+  onChange: (patch: Record<string, unknown>) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const text = (key: string) => typeof source[key] === 'string' ? source[key] as string : ''
+  const value: DecorationLinkFields = {
+    link_type: text('link_type') || fallback,
+    link_value: text('link_value'),
+    link_scheme_id: text('link_scheme_id'),
+    link_app_id: text('link_app_id'),
+    link_path: text('link_path'),
+  }
   return <div style={{ marginBottom: 12 }}>
     <FieldLabel>点击跳转</FieldLabel>
-    <Select style={{ width: '100%' }} value={value} options={DECORATION_LINK_OPTIONS} onChange={onChange} />
+    <Space.Compact style={{ width: '100%' }}>
+      <Input readOnly value={describeDecorationLink(value)} />
+      <Button onClick={() => setOpen(true)}>选择链接</Button>
+    </Space.Compact>
+    {open ? <LinkPickerModal
+      value={value}
+      onSelect={(patch) => onChange(patch as unknown as Record<string, unknown>)}
+      onClose={() => setOpen(false)}
+    /> : null}
   </div>
 }
 
@@ -165,6 +188,13 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
   const stringProp = (key: string, fallback = '') => typeof props[key] === 'string' ? props[key] as string : fallback
   const numberProp = (key: string, fallback: number) => typeof props[key] === 'number' ? props[key] as number : fallback
   const listProp = (key: string) => Array.isArray(props[key]) ? props[key] as Record<string, unknown>[] : []
+  const patchProps = (patch: Record<string, unknown>) => onChange({ ...section, props: { ...props, ...patch } })
+  const sectionLink = (fallback = 'none') => <LinkField source={props} fallback={fallback} onChange={patchProps} />
+  const itemLink = (listKey: string, item: Record<string, unknown>, index: number, fallback = 'none') => <LinkField
+    source={item}
+    fallback={fallback}
+    onChange={(patch) => setProp(listKey, listProp(listKey).map((entry, entryIndex) => entryIndex === index ? { ...entry, ...patch } : entry))}
+  />
 
   return <Space direction="vertical" style={{ width: '100%' }} size="small">
     <Space style={{ justifyContent: 'space-between', width: '100%' }}>
@@ -212,7 +242,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
             <TextField label="主标题" value={text('title')} maxLength={30} onChange={(value) => update('title', value)} />
             <TextField label="副标题" value={text('subtitle')} maxLength={60} onChange={(value) => update('subtitle', value)} />
             <TextField label="按钮文字" value={text('button_text')} maxLength={12} onChange={(value) => update('button_text', value)} />
-            <LinkField value={text('link_type', 'none')} onChange={(value) => update('link_type', value)} />
+            {itemLink('items', item, index)}
           </Card>
         })}
         <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { image_url: '', title: '新的轮播标题', subtitle: '', button_text: '立即查看', link_type: 'none', link_value: '' }])}>新增轮播图</Button>
@@ -237,7 +267,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         <FieldLabel>公告内容</FieldLabel>
         <RichTextEditor compact value={stringProp('content')} minHeight={160} placeholder="请输入公告内容，可设置加粗、列表、对齐和链接…" onChange={(html) => setProp('content', html)} />
       </div>
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <span>内容滚动播放</span>
         <Switch checked={props.scroll !== false} onChange={(checked) => setProp('scroll', checked)} />
@@ -277,16 +307,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
           return <Card key={index} size="small" title={`入口 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
             <TextField label="入口名称" value={text('label')} maxLength={8} onChange={(value) => update('label', value)} />
             <TextField label="图片为空时显示的文字" value={text('mark')} maxLength={2} onChange={(value) => update('mark', value)} />
-            <div style={{ marginBottom: 12 }}>
-              <FieldLabel>外部跳转类型</FieldLabel>
-              <Select style={{ width: '100%' }} value={text('link_ext_type', 'none')} options={[{ value: 'none', label: '内部页面（下方选择）' }, { value: 'miniprogram', label: '跳转其他小程序' }, { value: 'h5', label: '打开 H5 网页' }]} onChange={(value) => update('link_ext_type', value)} />
-            </div>
-            {text('link_ext_type', 'none') === 'miniprogram' && <>
-              <TextField label="目标小程序 AppID" value={text('mini_app_id')} maxLength={32} placeholder="如 wx1234567890abcdef" onChange={(value) => update('mini_app_id', value)} />
-              <TextField label="目标页面路径（可留空）" value={text('mini_path')} maxLength={200} placeholder="如 pages/index/index?id=1" onChange={(value) => update('mini_path', value)} />
-            </>}
-            {text('link_ext_type', 'none') === 'h5' && <TextField label="H5 链接地址" value={text('h5_url')} maxLength={500} placeholder="https://…（需为已配置的业务域名）" onChange={(value) => update('h5_url', value)} />}
-            {text('link_ext_type', 'none') === 'none' && <LinkField value={text('link_type', 'none')} onChange={(value) => update('link_type', value)} />}
+            {itemLink('items', item, index)}
             <div style={{ marginBottom: 12 }}>
               <FieldLabel>角标样式</FieldLabel>
               <Select style={{ width: '100%' }} value={text('badge_type', 'none')} options={[{ value: 'none', label: '不显示' }, { value: 'text', label: '数字文字' }, { value: 'dot', label: '圆点' }, { value: 'image', label: '图片' }]} onChange={(value) => update('badge_type', value)} />
@@ -303,7 +324,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
     {section.type === 'image_banner' && <>
       <ImageField label="横幅图片" value={stringProp('image_url')} onChange={(value) => setProp('image_url', value)} />
       <NumberField label="图片高度（rpx）" min={80} max={600} value={numberProp('height_rpx', 200)} onChange={(value) => setProp('height_rpx', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
     </>}
 
     {section.type === 'image_text' && <>
@@ -314,7 +335,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <ImageField label="图片" value={stringProp('image_url')} onChange={(value) => setProp('image_url', value)} />
       <TextField label="标题" value={stringProp('title')} maxLength={30} onChange={(value) => setProp('title', value)} />
       <TextField label="描述" value={stringProp('description')} maxLength={120} textarea onChange={(value) => setProp('description', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
     </>}
 
     {section.type === 'product_grid' && <>
@@ -366,13 +387,13 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
     {section.type === 'nav_bar' && <>
       <TextField label="标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
       <TextField label="副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
       <Space><Switch checked={props.show_border === true} onChange={(checked) => setProp('show_border', checked)} /><span>显示底部分割线</span></Space>
     </>}
 
     {section.type === 'search_box' && <>
       <TextField label="占位文案" value={stringProp('placeholder')} maxLength={20} onChange={(value) => setProp('placeholder', value)} />
-      <LinkField value={stringProp('link_type', 'products')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('products')}
     </>}
 
     {section.type === 'category_nav' && <>
@@ -381,7 +402,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         return <Card key={index} size="small" title={`分类 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
           <TextField label="分类名称" value={typeof item.label === 'string' ? item.label : ''} maxLength={8} onChange={(value) => update('label', value)} />
           <TextField label="商城分类 ID（可选）" value={typeof item.category_id === 'string' ? item.category_id : ''} maxLength={64} placeholder="填写后点击直达该分类" onChange={(value) => update('category_id', value)} />
-          <LinkField value={typeof item.link_type === 'string' ? item.link_type : 'none'} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Button type="dashed" block disabled={listProp('items').length >= 8} onClick={() => setProp('items', [...listProp('items'), { label: '新分类', link_type: 'products' }])}>新增分类</Button>
@@ -410,7 +431,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
               <TextField label="优惠额度" value={text('value_text')} maxLength={8} placeholder="如 ¥10 / 8 折" onChange={(value) => update('value_text', value)} />
               <TextField label="使用条件" value={text('condition')} maxLength={20} placeholder="如 满 50 元可用" onChange={(value) => update('condition', value)} />
               <TextField label="按钮文字" value={text('button_text')} maxLength={10} onChange={(value) => update('button_text', value)} />
-              <LinkField value={text('link_type', 'none')} onChange={(value) => update('link_type', value)} />
+              {itemLink('items', item, index)}
             </Card>
           })}
           <Button type="dashed" block disabled={listProp('items').length >= 6} onClick={() => setProp('items', [...listProp('items'), { title: '新优惠券', value_text: '¥10', condition: '满 50 元可用', button_text: '立即领取', link_type: 'products' }])}>新增优惠券</Button>
@@ -421,7 +442,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <ImageField label="悬浮图片" value={stringProp('image_url')} onChange={(value) => setProp('image_url', value)} />
       <TextField label="图片为空时的文字" value={stringProp('icon_text')} maxLength={2} onChange={(value) => setProp('icon_text', value)} />
       <NumberField label="距底部距离（rpx）" min={80} max={400} value={numberProp('bottom_rpx', 180)} onChange={(value) => setProp('bottom_rpx', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
     </>}
 
     {section.type === 'page_title' && <>
@@ -441,7 +462,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
           <ImageField label="图标" value={text('icon_url')} onChange={(value) => update('icon_url', value)} />
           <TextField label="标题" value={text('title')} maxLength={20} onChange={(value) => update('title', value)} />
           <TextField label="描述" value={text('subtitle')} maxLength={40} onChange={(value) => update('subtitle', value)} />
-          <LinkField value={text('link_type', 'none')} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Button type="dashed" block disabled={listProp('items').length >= 6} onClick={() => setProp('items', [...listProp('items'), { icon_url: '', title: '新入口', subtitle: '', link_type: 'none' }])}>新增入口</Button>
@@ -453,7 +474,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
         return <Card key={index} size="small" title={`标签 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
           <TextField label="标签文字" value={typeof item.label === 'string' ? item.label : ''} maxLength={12} onChange={(value) => update('label', value)} />
-          <LinkField value={typeof item.link_type === 'string' ? item.link_type : 'none'} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Button type="dashed" block disabled={listProp('items').length >= 10} onClick={() => setProp('items', [...listProp('items'), { label: '新标签', link_type: 'none' }])}>新增标签</Button>
@@ -468,7 +489,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
         return <Card key={index} size="small" title={`图片 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
           <ImageField label="图片" value={typeof item.image_url === 'string' ? item.image_url : ''} onChange={(value) => update('image_url', value)} />
-          <LinkField value={typeof item.link_type === 'string' ? item.link_type : 'none'} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Button type="dashed" block disabled={listProp('items').length >= 9} onClick={() => setProp('items', [...listProp('items'), { image_url: '', link_type: 'none' }])}>新增图片</Button>
@@ -479,7 +500,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
         return <Card key={index} size="small" title={`按钮 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
           <TextField label="按钮文字" value={typeof item.label === 'string' ? item.label : ''} maxLength={10} onChange={(value) => update('label', value)} />
-          <LinkField value={typeof item.link_type === 'string' ? item.link_type : 'none'} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Button type="dashed" block disabled={listProp('items').length >= 3} onClick={() => setProp('items', [...listProp('items'), { label: '新按钮', link_type: 'none' }])}>新增按钮</Button>
@@ -502,7 +523,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
           <ImageField label="活动图片" value={text('image_url')} onChange={(value) => update('image_url', value)} />
           <TextField label="活动标题" value={text('title')} maxLength={20} onChange={(value) => update('title', value)} />
           <TextField label="活动说明" value={text('subtitle')} maxLength={40} onChange={(value) => update('subtitle', value)} />
-          <LinkField value={text('link_type', 'none')} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Button type="dashed" block disabled={listProp('items').length >= 4} onClick={() => setProp('items', [...listProp('items'), { image_url: '', title: '新活动', subtitle: '', link_type: 'none' }])}>新增活动</Button>
@@ -512,7 +533,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <TextField label="标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
       <TextField label="描述" value={stringProp('description')} maxLength={60} onChange={(value) => setProp('description', value)} />
       <TextField label="按钮文字" value={stringProp('button_text')} maxLength={10} onChange={(value) => setProp('button_text', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
     </>}
 
     {section.type === 'cart_entry' && <>
@@ -530,7 +551,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
     {section.type === 'location_search' && <>
       <TextField label="校区文字" value={stringProp('campus_text')} maxLength={12} onChange={(value) => setProp('campus_text', value)} />
       <TextField label="搜索占位文案" value={stringProp('placeholder')} maxLength={20} onChange={(value) => setProp('placeholder', value)} />
-      <LinkField value={stringProp('link_type', 'products')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('products')}
     </>}
 
     {section.type === 'order_marquee' && <>
@@ -539,7 +560,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         <TextField label="动态文字" value={typeof item.text === 'string' ? item.text : ''} maxLength={40} onChange={(value) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, text: value } : entry))} />
       </Card>)}
       <Button type="dashed" block disabled={listProp('items').length >= 8} onClick={() => setProp('items', [...listProp('items'), { text: '新的动态播报' }])}>新增动态</Button>
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
       <NumberField label="滚动速度（1 慢 – 5 快）" min={1} max={5} value={numberProp('speed', 3)} onChange={(value) => setProp('speed', value)} />
       <ColorField label="弹幕背景色" value={stringProp('bg_color', '#FFF8E8')} onChange={(value) => setProp('bg_color', value)} />
       <ColorField label="弹幕文字颜色" value={stringProp('text_color', '#8A6A1F')} onChange={(value) => setProp('text_color', value)} />
@@ -567,7 +588,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
         return <Card key={index} size="small" title={`选项卡 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
           <TextField label="文字" value={typeof item.label === 'string' ? item.label : ''} maxLength={8} onChange={(value) => update('label', value)} />
-          <LinkField value={typeof item.link_type === 'string' ? item.link_type : 'none'} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Button type="dashed" block disabled={listProp('items').length >= 6} onClick={() => setProp('items', [...listProp('items'), { label: '新选项', link_type: 'none' }])}>新增选项卡</Button>
@@ -575,7 +596,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
 
     {section.type === 'ad_banner' && <>
       <ImageField label="广告图片" value={stringProp('image_url')} onChange={(value) => setProp('image_url', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
       <TextField label="自定义跳转地址" value={stringProp('link_value')} maxLength={255} placeholder="可留空" onChange={(value) => setProp('link_value', value)} />
       <NumberField label="图片高度（rpx）" min={80} max={600} value={numberProp('height_rpx', 160)} onChange={(value) => setProp('height_rpx', value)} />
       <Space><Switch checked={props.show_badge !== false} onChange={(checked) => setProp('show_badge', checked)} /><span>显示“广告”角标</span></Space>
@@ -591,7 +612,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         return <Card key={index} size="small" title={`${index === 0 ? '大图' : `小图 ${index}`}`}>
           <ImageField label="图片" value={typeof item.image_url === 'string' ? item.image_url : ''} onChange={(value) => update('image_url', value)} />
           <TextField label="角标文字" value={typeof item.title === 'string' ? item.title : ''} maxLength={16} onChange={(value) => update('title', value)} />
-          <LinkField value={typeof item.link_type === 'string' ? item.link_type : 'none'} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Typography.Text type="secondary">固定 3 张：第 1 张为大图，第 2、3 张为小图。</Typography.Text>
@@ -604,7 +625,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       </div>
       <TextField label="标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
       <TextField label="内容" value={stringProp('content')} maxLength={80} onChange={(value) => setProp('content', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <span>显示左侧图标</span>
         <Switch checked={props.show_icon !== false} onChange={(checked) => setProp('show_icon', checked)} />
@@ -619,7 +640,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
         return <Card key={index} size="small" title={`标签 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
           <TextField label="标签文字" value={typeof item.label === 'string' ? item.label : ''} maxLength={12} onChange={(value) => update('label', value)} />
-          <LinkField value={typeof item.link_type === 'string' ? item.link_type : 'none'} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
           <Space><Switch checked={item.hot === true} onChange={(checked) => update('hot', checked)} /><span>显示 HOT 标记</span></Space>
         </Card>
       })}
@@ -630,7 +651,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <TextField label="标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
       <TextField label="副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
       <TextField label="右侧文字" value={stringProp('more_text')} maxLength={8} onChange={(value) => setProp('more_text', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
       <NumberField label="标题字号（rpx）" min={26} max={40} value={numberProp('title_size_rpx', 32)} onChange={(value) => setProp('title_size_rpx', value)} />
       <ColorField label="标题颜色" value={stringProp('title_color', '#1F2937')} onChange={(value) => setProp('title_color', value)} />
       <ColorField label="右侧文字颜色" value={stringProp('more_color', '#0BBF63')} onChange={(value) => setProp('more_color', value)} />
@@ -657,7 +678,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
           <TextField label="主标题" value={text('title')} maxLength={16} onChange={(value) => update('title', value)} />
           <TextField label="副标题" value={text('subtitle')} maxLength={24} onChange={(value) => update('subtitle', value)} />
           <TextField label="标签（可留空）" value={text('tag')} maxLength={6} onChange={(value) => update('tag', value)} />
-          <LinkField value={text('link_type', 'none')} onChange={(value) => update('link_type', value)} />
+          {itemLink('items', item, index)}
         </Card>
       })}
       <Typography.Text type="secondary">固定 3 块瓷片：第 1 块为大图，第 2、3 块为小图；三列等宽时三块同尺寸。</Typography.Text>
@@ -668,7 +689,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <TextField label="标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
       <TextField label="内容" value={stringProp('content')} maxLength={60} textarea onChange={(value) => setProp('content', value)} />
       <TextField label="按钮文字" value={stringProp('button_text')} maxLength={10} onChange={(value) => setProp('button_text', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
       <div style={{ marginBottom: 12 }}>
         <FieldLabel>展示频次</FieldLabel>
         <Select style={{ width: '100%' }} value={stringProp('frequency', 'daily')} options={[{ value: 'once', label: '仅展示一次' }, { value: 'daily', label: '每天一次' }, { value: 'every', label: '每次进入' }]} onChange={(value) => setProp('frequency', value)} />
@@ -686,13 +707,13 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <ImageField label="Logo 图片" value={stringProp('logo_url')} onChange={(value) => setProp('logo_url', value)} />
       <TextField label="品牌名称" value={stringProp('name')} maxLength={20} onChange={(value) => setProp('name', value)} />
       <TextField label="品牌标语" value={stringProp('caption')} maxLength={40} onChange={(value) => setProp('caption', value)} />
-      <LinkField value={stringProp('link_type', 'none')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('none')}
     </>}
 
     {section.type === 'point_card' && <>
       <TextField label="积分标签" value={stringProp('points_label')} maxLength={12} onChange={(value) => setProp('points_label', value)} />
       <TextField label="签到按钮文字" value={stringProp('sign_button_text')} maxLength={10} onChange={(value) => setProp('sign_button_text', value)} />
-      <LinkField value={stringProp('link_type', 'assets')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('assets')}
     </>}
 
     {section.type === 'recommendation_card' && <>
@@ -706,7 +727,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <TextField label="图标文字" value={stringProp('icon_text')} maxLength={2} onChange={(value) => setProp('icon_text', value)} />
       <ImageField label="图标图片" value={stringProp('icon_url')} onChange={(value) => setProp('icon_url', value)} />
       <ImageField label="背景图片" value={stringProp('background_url')} onChange={(value) => setProp('background_url', value)} />
-      <LinkField value={stringProp('link_type', 'tasks')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('tasks')}
     </>}
 
     {section.type === 'product_section' && <>
@@ -725,7 +746,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
           </div>
           <ImageField label="卡片图片" value={text('image_url')} onChange={(value) => update('image_url', value)} />
           <ImageField label="背景图片" value={text('background_url')} onChange={(value) => update('background_url', value)} />
-          <LinkField value={text('link_type', 'products')} onChange={(value) => update('link_type', value)} />
+          {itemLink('cards', item, index, 'products')}
         </Card>
       })}
     </>}
@@ -735,7 +756,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <TextField label="描述" value={stringProp('description')} maxLength={120} textarea onChange={(value) => setProp('description', value)} />
       <ImageField label="图标图片" value={stringProp('icon_url')} onChange={(value) => setProp('icon_url', value)} />
       <ImageField label="背景图片" value={stringProp('background_url')} onChange={(value) => setProp('background_url', value)} />
-      <LinkField value={stringProp('link_type', 'assets')} onChange={(value) => setProp('link_type', value)} />
+      {sectionLink('assets')}
     </>}
 
     <StyleEditor style={style} onChange={updateStyle} />

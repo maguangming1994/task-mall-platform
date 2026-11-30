@@ -244,6 +244,12 @@ class SystemSettingValidator
     private const DECORATION_LINK_TYPES = [
         'none', 'tasks', 'products', 'community', 'notifications', 'orders',
         'assets', 'push', 'second_hand', 'secondhand', 'material', 'express_pickup',
+        // 自定义装修页面（小程序内的 DIY 页面）
+        'custom_page',
+        // 跳转其他小程序（需要 AppID + 页面路径）
+        'mini_program',
+        // 打开网页链接（link_value 为 https:// 地址）
+        'web',
     ];
 
     private function validatePageDecoration(SystemSettingDefinition $definition, array $value): array
@@ -788,7 +794,7 @@ class SystemSettingValidator
         $integer = fn (string $key, int $min, int $max, int $default) => $this->decorationInt($definition, $props, $key, $min, $max, $default, "{$label} {$key}");
         $boolean = fn (string $key, bool $default) => is_bool($props[$key] ?? null) ? $props[$key] : $default;
 
-        return match ($type) {
+        $normalized = match ($type) {
             'banner' => (function () use ($definition, $props, $label, $integer, $boolean): array {
                 $rawItems = $props['items'] ?? [];
                 if (! is_array($rawItems) || ! array_is_list($rawItems)) {
@@ -1396,6 +1402,64 @@ class SystemSettingValidator
                 'link_type' => $link('link_type'),
             ],
         };
+
+        return $this->normalizeDecorationLinkExtras($definition, $normalized, $props, $label);
+    }
+
+    /**
+     * 统一补全跳转扩展字段：自定义页面（custom_page）与其他小程序（mini_program）。
+     *
+     * 顶部组件与列表项共用同一套链接字段，采用递归合并，避免每个区块重复声明：
+     * - link_scheme_id：custom_page 指向的页面方案 ID；
+     * - link_app_id：mini_program 的目标小程序 AppID；
+     * - link_path：目标页面路径（custom_page 默认 pages/decoration/index?id=...）。
+     *
+     * @param  array<string, mixed>  $normalized
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private function normalizeDecorationLinkExtras(SystemSettingDefinition $definition, array $normalized, array $raw, string $label): array
+    {
+        if (array_key_exists('link_type', $normalized)) {
+            $type = (string) $normalized['link_type'];
+            $schemeId = $this->decorationString($definition, $raw, 'link_scheme_id', 64, "{$label} 跳转页面");
+            $appId = $this->decorationString($definition, $raw, 'link_app_id', 64, "{$label} 目标小程序 AppID");
+            $path = $this->decorationString($definition, $raw, 'link_path', 255, "{$label} 目标页面路径");
+
+            if ($type === 'custom_page' && $schemeId === '') {
+                $this->fail($definition, "{$label} 选择自定义页面时必须指定页面方案。");
+            }
+            if ($type === 'mini_program' && $appId === '') {
+                $this->fail($definition, "{$label} 跳转其他小程序时必须填写 AppID。");
+            }
+
+            $normalized['link_scheme_id'] = $schemeId;
+            $normalized['link_app_id'] = $appId;
+            $normalized['link_path'] = $path !== '' ? $path : ($type === 'custom_page' ? 'pages/decoration/index?id='.$schemeId : '');
+        }
+
+        foreach ($normalized as $key => $value) {
+            if (! is_array($value)) {
+                continue;
+            }
+            $rawValue = $raw[$key] ?? null;
+            if (! is_array($rawValue)) {
+                continue;
+            }
+            if (array_is_list($value)) {
+                $normalized[$key] = array_map(
+                    fn ($entry, int $index) => is_array($entry) && is_array($rawValue[$index] ?? null)
+                        ? $this->normalizeDecorationLinkExtras($definition, $entry, $rawValue[$index], $label)
+                        : $entry,
+                    $value,
+                    array_keys($value),
+                );
+            } else {
+                $normalized[$key] = $this->normalizeDecorationLinkExtras($definition, $value, $rawValue, $label);
+            }
+        }
+
+        return $normalized;
     }
 
     private function decorationString(SystemSettingDefinition $definition, array $source, string $key, int $max, string $label): string

@@ -95,3 +95,17 @@ export async function loadPageDecoration(): Promise<PageDecoration> {
     return emptyPageDecoration()
   }
 }
+
+/** 小程序通用 DIY 页面：按页面方案 ID 读取装修内容。 */
+export interface DecorationSchemePage {
+  id: string
+  name: string
+  page_key: string
+  campus_id: number | null
+  page: DecorationPageConfig
+}
+
+export async function loadDecorationScheme(id: string): Promise<DecorationPageConfig> {
+  const result = await apiRequest<DecorationSchemePage>({ path: `/decoration/schemes/${encodeURIComponent(id)}` })
+  return result.page
+}

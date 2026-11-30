@@ -198,6 +198,10 @@ Route::post('/campuses/nearby', [CampusController::class, 'nearby'])->middleware
 Route::get('/majors', [MajorController::class, 'index'])->middleware('throttle:60,1');
 Route::get('/home-content', [HomeContentController::class, 'show']);
 Route::get('/page-decoration', [PageDecorationController::class, 'show'])->middleware('throttle:60,1');
+// 小程序自定义 DIY 页面：按方案 ID 公开读取单个装修页面
+Route::get('/decoration/schemes/{scheme}', [PageDecorationController::class, 'scheme'])
+    ->where('scheme', '[A-Za-z0-9_-]+')
+    ->middleware('throttle:60,1');
 Route::get('/appearance-content', [AppearanceContentController::class, 'show']);
 Route::get('/app-navigation', [AppNavigationController::class, 'show']);
 Route::get('/icon-configs', [IconConfigController::class, 'index']);

@@ -271,6 +271,8 @@ export interface DecorationScheme {
   created_at: string
   updated_at: string
   derived: boolean
+  /** 小程序自定义页面路径，可复制用于装修跳转或公众号菜单 */
+  mini_path: string
   /** 概览接口附带：该方案在所属区域内是否已生效 */
   active?: Record<DecorationChannel, boolean>
 }

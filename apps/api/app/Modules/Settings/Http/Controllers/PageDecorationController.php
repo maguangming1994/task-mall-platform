@@ -4,6 +4,7 @@ namespace App\Modules\Settings\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\PageSchemeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,5 +21,18 @@ class PageDecorationController extends Controller
         $channel = $request->header('X-Client-Platform') === 'wechat-mini' ? 'miniapp' : 'h5';
 
         return ApiResponse::success($schemes->resolve($campusId === null ? null : (int) $campusId, $channel));
+    }
+
+    /**
+     * 用户端按方案 ID 读取单个装修页面，供小程序通用 DIY 页面（pages/decoration/index?id=...）渲染。
+     */
+    public function scheme(string $scheme, PageSchemeService $schemes): JsonResponse
+    {
+        $page = $schemes->page($scheme);
+        if ($page === null) {
+            throw new SettingException('DECORATION_SCHEME_NOT_FOUND', '页面不存在或已被删除。', 404);
+        }
+
+        return ApiResponse::success($page);
     }
 }

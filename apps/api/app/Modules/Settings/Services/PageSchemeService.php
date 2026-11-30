@@ -61,6 +61,8 @@ class PageSchemeService
                         ...$scheme,
                         'derived' => ! in_array($scheme['id'], $storedIds, true),
                         'campus_name' => $scheme['campus_id'] === null ? null : ($campusNames[$scheme['campus_id']] ?? null),
+                        // 小程序自定义页面路径：可在装修跳转、公众号菜单等位置直接复制使用。
+                        'mini_path' => 'pages/decoration/index?id='.$scheme['id'],
                         'active' => [
                             'h5' => ($config['pages'][$scope][$scheme['page_key']]['h5'] ?? null) === $scheme['id'],
                             'miniapp' => ($config['pages'][$scope][$scheme['page_key']]['miniapp'] ?? null) === $scheme['id'],
@@ -103,6 +105,29 @@ class PageSchemeService
         }
 
         return $this->applyScopedSchemes($published, $config, (string) $campusId, $channel);
+    }
+
+    /**
+     * 用户端按方案 ID 读取装修页面，供小程序通用 DIY 页面渲染。
+     * 返回 null 表示方案不存在（含默认派生方案）。
+     *
+     * @return array<string, mixed>|null
+     */
+    public function page(string $id): ?array
+    {
+        $config = $this->ensureScopes($this->withDefaults($this->storedConfig()));
+        $scheme = $this->findScheme($config, $id);
+        if ($scheme === null) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $scheme['id'],
+            'name' => (string) ($scheme['name'] ?? ''),
+            'page_key' => (string) ($scheme['page_key'] ?? ''),
+            'campus_id' => $scheme['campus_id'] ?? null,
+            'page' => $this->normalizePage($scheme['page'] ?? []),
+        ];
     }
 
     /**
