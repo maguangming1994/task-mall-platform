@@ -6,10 +6,10 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use App\Modules\Upload\Services\UploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UploadController extends Controller
@@ -55,7 +55,7 @@ class UploadController extends Controller
         return ApiResponse::success($this->present($file));
     }
 
-    public function download(Request $request, UploadedFile $file, UploadService $uploads): StreamedResponse|JsonResponse
+    public function download(Request $request, UploadedFile $file, UploadService $uploads, ControlledUploadDiskResolver $disks): StreamedResponse|JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -67,8 +67,8 @@ class UploadController extends Controller
             return ApiResponse::error('FILE_NOT_AVAILABLE', '文件通过安全扫描后才可访问。', 409);
         }
 
-        return response()->streamDownload(function () use ($file): void {
-            $stream = Storage::disk($file->disk)->readStream($file->quarantine_path);
+        return response()->streamDownload(function () use ($file, $disks): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
                 fpassthru($stream);
                 fclose($stream);

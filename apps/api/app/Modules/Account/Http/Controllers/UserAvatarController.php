@@ -5,12 +5,12 @@ namespace App\Modules\Account\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Upload\Models\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserAvatarController extends Controller
 {
-    public function show(UploadedFile $file): StreamedResponse
+    public function show(UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
     {
         $allowedMimes = config('uploads.mimes.image', []);
         $isReferencedByActiveOwner = $file->owner_user_id !== null
@@ -28,10 +28,10 @@ class UserAvatarController extends Controller
                 && $isReferencedByActiveOwner,
             404,
         );
-        abort_unless(Storage::disk($file->disk)->exists($file->quarantine_path), 404);
+        abort_unless($disks->disk($file->disk)->exists($file->quarantine_path), 404);
 
-        return response()->stream(function () use ($file): void {
-            $stream = Storage::disk($file->disk)->readStream($file->quarantine_path);
+        return response()->stream(function () use ($file, $disks): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
                 fpassthru($stream);
                 fclose($stream);

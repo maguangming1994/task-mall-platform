@@ -12,9 +12,9 @@ use App\Modules\Task\Models\TaskSubmission;
 use App\Modules\Task\Services\TaskRewardDeliveryService;
 use App\Modules\Task\Services\TaskSubmissionService;
 use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminTaskSubmissionController extends Controller
@@ -160,7 +160,7 @@ class AdminTaskSubmissionController extends Controller
         return ApiResponse::success(['items' => $items, 'reviewers' => $reviewers]);
     }
 
-    public function file(TaskSubmission $taskSubmission, UploadedFile $file): StreamedResponse|JsonResponse
+    public function file(TaskSubmission $taskSubmission, UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse|JsonResponse
     {
         abort_unless(in_array($file->public_id, $taskSubmission->file_public_ids ?? [], true), 404);
         abort_unless($file->purpose === 'task_submission', 404);
@@ -168,8 +168,8 @@ class AdminTaskSubmissionController extends Controller
             return ApiResponse::error('FILE_NOT_AVAILABLE', '凭证通过安全扫描后才可预览。', 409);
         }
 
-        return response()->streamDownload(function () use ($file): void {
-            $stream = Storage::disk($file->disk)->readStream($file->quarantine_path);
+        return response()->streamDownload(function () use ($file, $disks): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
                 fpassthru($stream);
                 fclose($stream);

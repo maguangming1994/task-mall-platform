@@ -38,6 +38,7 @@ import {
   type RegionOption,
 } from '../../api/regionAgent'
 import { useAdminAuth } from '../auth/AdminAuthContext'
+import { AgentStorageModal } from './AgentStorageModal'
 
 const levelLabels: Record<RegionLevel, string> = {
   province: '省级经销商',
@@ -119,6 +120,8 @@ export function RegionAgentsPage() {
   const [createForm] = Form.useForm<CreateForm>()
   const [scopeForm] = Form.useForm<ScopeForm>()
   const watchedAssignments = Form.useWatch('assignments', scopeForm) ?? []
+  const [storageTarget, setStorageTarget] = useState<RegionAgentItem | null>(null)
+  const canManageStorage = admin?.permissions.includes('rbac.manage') ?? false
   const [messageApi, contextHolder] = message.useMessage()
 
   const load = useCallback(async () => {
@@ -324,7 +327,10 @@ export function RegionAgentsPage() {
           { title: '运营覆盖', width: 130, render: (_, row) => <><span>{row.campuses_count} 所学校</span><span className="table-subline">{row.covered_users_count} 名用户</span></> },
           { title: '账号状态', width: 100, render: (_, row) => <Tag color={row.status === 'active' ? 'success' : 'error'}>{row.status === 'active' ? '正常' : '已停用'}</Tag> },
           { title: '最近登录', width: 165, render: (_, row) => formatTime(row.last_login_at) },
-          { title: '操作', fixed: 'right', width: 110, render: (_, row) => <Button size="small" type="primary" ghost disabled={row.status !== 'active'} onClick={() => openScopes(row)}>配置区域</Button> },
+          { title: '操作', fixed: 'right', width: canManageStorage ? 210 : 110, render: (_, row) => <Space size={4}>
+            <Button size="small" type="primary" ghost disabled={row.status !== 'active'} onClick={() => openScopes(row)}>配置区域</Button>
+            {canManageStorage && <Button size="small" disabled={row.status !== 'active'} onClick={() => setStorageTarget(row)}>COS 存储</Button>}
+          </Space> },
         ]}
       />
     </Card>
@@ -401,5 +407,12 @@ export function RegionAgentsPage() {
         </div>
       </Form>
     </Modal>
+
+    <AgentStorageModal
+      scope="region"
+      agent={storageTarget}
+      requiresMfa={Boolean(admin?.requires_mfa)}
+      onClose={() => setStorageTarget(null)}
+    />
   </>
 }

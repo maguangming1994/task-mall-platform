@@ -10,9 +10,9 @@ use App\Modules\Assets\Models\WalletRechargeCard;
 use App\Modules\Assets\Services\WalletRechargeService;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminWalletRechargeController extends Controller
@@ -36,12 +36,12 @@ class AdminWalletRechargeController extends Controller
         return ApiResponse::success($presented);
     }
 
-    public function proof(WalletRecharge $walletRecharge, UploadedFile $file): StreamedResponse
+    public function proof(WalletRecharge $walletRecharge, UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
     {
         abort_unless($walletRecharge->method === 'offline' && in_array($file->public_id, $walletRecharge->offline_proof_file_ids ?? [], true) && $file->purpose === 'offline_recharge' && $file->status === 'clean', 404);
 
-        return response()->streamDownload(function () use ($file): void {
-            $stream = Storage::disk($file->disk)->readStream($file->quarantine_path);
+        return response()->streamDownload(function () use ($file, $disks): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
                 fpassthru($stream);
                 fclose($stream);

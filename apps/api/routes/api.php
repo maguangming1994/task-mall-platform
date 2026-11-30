@@ -91,6 +91,7 @@ use App\Modules\Major\Http\Controllers\MajorController;
 use App\Modules\Material\Http\Controllers\AdminMaterialController;
 use App\Modules\Material\Http\Controllers\MaterialController;
 use App\Modules\Material\Http\Controllers\MaterialRequestController;
+use App\Modules\Media\Http\Controllers\AdminAgentStorageController;
 use App\Modules\Media\Http\Controllers\AdminMediaController;
 use App\Modules\Media\Http\Controllers\MediaAssetController;
 use App\Modules\Notification\Http\Controllers\NotificationController;
@@ -675,6 +676,18 @@ Route::prefix('admin')->group(function () {
         Route::get('/region-agent-regions', [AdminRegionAgentController::class, 'regionOptions'])->middleware('admin.permission:rbac.manage');
         Route::put('/region-agents/{adminUser}/assignments', [AdminRegionAgentController::class, 'assignments'])
             ->middleware(['admin.permission:rbac.manage', 'admin.recent_verification']);
+        Route::get('/region-agents/{adminUser}/storage', [AdminAgentStorageController::class, 'show'])
+            ->middleware(['admin.permission:rbac.manage', 'admin.platform']);
+        Route::put('/region-agents/{adminUser}/storage', [AdminAgentStorageController::class, 'update'])
+            ->middleware(['admin.permission:rbac.manage', 'admin.recent_verification', 'admin.platform']);
+        Route::post('/region-agents/{adminUser}/storage/test', [AdminAgentStorageController::class, 'test'])
+            ->middleware(['admin.permission:rbac.manage', 'admin.recent_verification', 'admin.platform']);
+        Route::get('/campus-agents/{adminUser}/storage', [AdminAgentStorageController::class, 'show'])
+            ->middleware(['admin.permission:rbac.manage', 'admin.platform']);
+        Route::put('/campus-agents/{adminUser}/storage', [AdminAgentStorageController::class, 'update'])
+            ->middleware(['admin.permission:rbac.manage', 'admin.recent_verification', 'admin.platform']);
+        Route::post('/campus-agents/{adminUser}/storage/test', [AdminAgentStorageController::class, 'test'])
+            ->middleware(['admin.permission:rbac.manage', 'admin.recent_verification', 'admin.platform']);
 
         Route::prefix('campus-address')->middleware('admin.permission:campus_address.manage')->group(function () {
             Route::get('/', [AdminCampusAddressController::class, 'show']);

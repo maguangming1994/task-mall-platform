@@ -55,6 +55,7 @@ import {
   type ManagedCampusList,
 } from '../../api/admin'
 import { ImageSourceModal, type ImageSourceValue } from '../../components/ImageSourceModal'
+import { AgentStorageModal } from './AgentStorageModal'
 import { CampusModuleDrawer } from './CampusModuleDrawer'
 
 type CampusImageValue = ImageSourceValue | null
@@ -200,6 +201,7 @@ export function CampusManagementPage() {
   const [moduleCampus, setModuleCampus] = useState<ManagedCampus | null>(null)
   const [creatingAgent, setCreatingAgent] = useState(false)
   const [agentStatusTarget, setAgentStatusTarget] = useState<ManagedCampusAgentList['items'][number] | null>(null)
+  const [agentStorageTarget, setAgentStorageTarget] = useState<ManagedCampusAgentList['items'][number] | null>(null)
   const [quickAgentTarget, setQuickAgentTarget] = useState<ManagedCampus | null>(null)
   const [quickAgentCredentialValue, setQuickAgentCredentialValue] = useState<QuickAgentCredential | null>(null)
   const [quickAgentVerifyOpen, setQuickAgentVerifyOpen] = useState(false)
@@ -604,7 +606,7 @@ export function CampusManagementPage() {
         rowKey="id"
         loading={agentLoading}
         dataSource={agentData?.items ?? []}
-        scroll={{ x: 1120 }}
+        scroll={{ x: 1210 }}
         pagination={{ current: agentData?.pagination.page ?? 1, pageSize: agentData?.pagination.page_size ?? 20, total: agentData?.pagination.total ?? 0, showTotal: (total) => `共 ${total} 名代理`, onChange: (page) => setAgentFilters((current) => ({ ...current, page })) }}
         columns={[
           { title: '代理账号', width: 210, render: (_, row) => <><Typography.Text strong>{row.display_name}</Typography.Text><span className="table-subline">{row.account}</span><span className="table-subline">{row.email ?? '未填写邮箱'}</span></> },
@@ -612,7 +614,10 @@ export function CampusManagementPage() {
           { title: '负责学校', width: 340, render: (_, row) => row.campuses.length ? <Space wrap>{row.campuses.slice(0, 4).map((campus) => <Tag key={campus.id} color={campus.is_primary ? 'blue' : undefined}>{campus.name}{campus.is_primary ? ' · 主负责' : ''}</Tag>)}{row.campuses.length > 4 && <Tag>另 {row.campuses.length - 4} 所</Tag>}</Space> : <Tag color="warning">待分配</Tag> },
           { title: '运营覆盖', width: 135, render: (_, row) => <><span>{row.campuses_count} 所学校</span><span className="table-subline">{row.covered_users_count} 名用户</span></> },
           { title: '安全状态', width: 190, render: (_, row) => <><Tag color={row.requires_mfa ? 'success' : 'warning'}>{row.requires_mfa ? 'MFA 已启用' : 'MFA 待启用'}</Tag><span className="table-subline">最近登录：{formatTime(row.last_login_at)}</span></> },
-          { title: '操作', fixed: 'right', width: 105, render: (_, row) => <Popconfirm title="账号状态变更前需要再次核验当前管理员身份。" description="确认打开身份核验窗口？" onConfirm={() => { setAgentStatusTarget(row); agentStatusForm.setFieldsValue({ reason: row.status === 'active' ? '代理岗位调整，停用账号并撤销活跃会话。' : '代理重新到岗，复核后恢复账号。', current_password: '', mfa_code: '' }) }}><Button size="small" danger={row.status === 'active'}>{row.status === 'active' ? '停用' : '恢复'}</Button></Popconfirm> },
+          { title: '操作', fixed: 'right', width: 190, render: (_, row) => <Space size={4}>
+            <Button size="small" onClick={() => setAgentStorageTarget(row)}>COS 存储</Button>
+            <Popconfirm title="账号状态变更前需要再次核验当前管理员身份。" description="确认打开身份核验窗口？" onConfirm={() => { setAgentStatusTarget(row); agentStatusForm.setFieldsValue({ reason: row.status === 'active' ? '代理岗位调整，停用账号并撤销活跃会话。' : '代理重新到岗，复核后恢复账号。', current_password: '', mfa_code: '' }) }}><Button size="small" danger={row.status === 'active'}>{row.status === 'active' ? '停用' : '恢复'}</Button></Popconfirm>
+          </Space> },
         ]}
       />
     </Card>
@@ -769,5 +774,12 @@ export function CampusManagementPage() {
         {admin?.requires_mfa && <Form.Item name="mfa_code" label="动态验证码或恢复码" rules={[{ required: true }]}><Input autoComplete="one-time-code" /></Form.Item>}
       </Form>
     </Modal>
+
+    <AgentStorageModal
+      scope="campus"
+      agent={agentStorageTarget}
+      requiresMfa={Boolean(admin?.requires_mfa)}
+      onClose={() => setAgentStorageTarget(null)}
+    />
   </>
 }

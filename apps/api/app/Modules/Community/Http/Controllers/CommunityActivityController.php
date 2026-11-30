@@ -10,10 +10,10 @@ use App\Modules\Community\Models\CommunityActivityParticipant;
 use App\Modules\Community\Models\UserBlock;
 use App\Modules\Community\Services\CommunityActivityService;
 use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -137,30 +137,30 @@ class CommunityActivityController extends Controller
         return ApiResponse::success($this->data($service->removeParticipant($request->user(), $activity, $participant, $data['reason']), null, true));
     }
 
-    public function media(UploadedFile $file): StreamedResponse
+    public function media(UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
     {
         $published = DB::table('community_activity_images as image')
             ->join('community_activities as activity', 'activity.id', '=', 'image.community_activity_id')
             ->where('image.uploaded_file_id', $file->id)->where('activity.status', 'approved')->exists();
         abort_unless($published && $file->purpose === 'community' && $file->status === 'clean', 404);
 
-        return $this->stream($file);
+        return $this->stream($file, $disks);
     }
 
-    public function adminMedia(UploadedFile $file): StreamedResponse
+    public function adminMedia(UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
     {
         $attached = DB::table('community_activity_images')->where('uploaded_file_id', $file->id)->exists();
         abort_unless($attached && $file->purpose === 'community' && $file->status === 'clean', 404);
 
-        return $this->stream($file);
+        return $this->stream($file, $disks);
     }
 
-    private function stream(UploadedFile $file): StreamedResponse
+    private function stream(UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
     {
-        abort_unless(Storage::disk($file->disk)->exists($file->quarantine_path), 404);
+        abort_unless($disks->disk($file->disk)->exists($file->quarantine_path), 404);
 
-        return response()->stream(function () use ($file): void {
-            $stream = Storage::disk($file->disk)->readStream($file->quarantine_path);
+        return response()->stream(function () use ($file, $disks): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
                 fpassthru($stream);
                 fclose($stream);

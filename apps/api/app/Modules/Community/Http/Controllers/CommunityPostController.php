@@ -21,12 +21,12 @@ use App\Modules\Operations\Services\ModuleGateService;
 use App\Modules\Robot\Models\RobotPostForwardLog;
 use App\Modules\Robot\Services\RobotForwardDispatchService;
 use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -133,7 +133,7 @@ class CommunityPostController extends Controller
         ]);
     }
 
-    public function media(Request $request, UploadedFile $file): StreamedResponse
+    public function media(Request $request, UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
     {
         $attachmentPost = DB::table('community_attachments as attachment')
             ->join('community_post_versions as version', 'version.id', '=', 'attachment.community_post_version_id')
@@ -147,10 +147,10 @@ class CommunityPostController extends Controller
         // 关注者可见帖子的图片仅在有权读取帖子的接口中签发限时地址，不能凭文件 ID 绕过可见范围。
         abort_if($attachmentPost->visibility === 'followers' && ! $request->hasValidSignature(), 404);
 
-        abort_unless(Storage::disk($file->disk)->exists($file->quarantine_path), 404);
+        abort_unless($disks->disk($file->disk)->exists($file->quarantine_path), 404);
 
-        return response()->stream(function () use ($file): void {
-            $stream = Storage::disk($file->disk)->readStream($file->quarantine_path);
+        return response()->stream(function () use ($file, $disks): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
                 fpassthru($stream);
                 fclose($stream);

@@ -8,9 +8,9 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Refund\Models\ReturnShippingCompensation;
 use App\Modules\Refund\Services\ReturnShippingCompensationService;
 use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReturnShippingCompensationController extends Controller
@@ -36,7 +36,7 @@ class ReturnShippingCompensationController extends Controller
         return ApiResponse::success($this->data($service->review($admin, $compensation, $data, $key)));
     }
 
-    public function proof(ReturnShippingCompensation $compensation): StreamedResponse|JsonResponse
+    public function proof(ReturnShippingCompensation $compensation, ControlledUploadDiskResolver $disks): StreamedResponse|JsonResponse
     {
         $file = UploadedFile::query()->findOrFail($compensation->payment_proof_file_id);
         abort_unless($file->purpose === 'return_shipping', 404);
@@ -44,8 +44,8 @@ class ReturnShippingCompensationController extends Controller
             return ApiResponse::error('FILE_NOT_AVAILABLE', '付款凭证通过安全扫描后才可预览。', 409);
         }
 
-        return response()->streamDownload(function () use ($file): void {
-            $stream = Storage::disk($file->disk)->readStream($file->quarantine_path);
+        return response()->streamDownload(function () use ($file, $disks): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
                 fpassthru($stream);
                 fclose($stream);

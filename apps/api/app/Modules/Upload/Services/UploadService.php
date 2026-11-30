@@ -36,7 +36,7 @@ class UploadService
             'extension' => $validated['extension'],
             'declared_mime' => strtolower($data['content_type']),
             'declared_size' => $data['size'],
-            'disk' => $this->disks->activeDiskName(),
+            'disk' => $this->disks->diskNameForUser($user),
             'quarantine_path' => 'quarantine/'.now()->format('Y/m/d').'/'.Str::uuid().'.'.$validated['extension'],
             'status' => 'issued',
             'upload_token_hash' => $this->fingerprint($token),

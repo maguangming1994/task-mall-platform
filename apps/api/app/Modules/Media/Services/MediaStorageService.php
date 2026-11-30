@@ -5,6 +5,7 @@ namespace App\Modules\Media\Services;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Media\Jobs\MigrateMediaStorage;
+use App\Modules\Media\Models\AgentMediaStorage;
 use App\Modules\Media\Models\MediaAsset;
 use App\Modules\Media\Models\MediaStorageMigration;
 use App\Modules\Media\Models\MediaStorageProvider;
@@ -235,6 +236,59 @@ class MediaStorageService
         ]);
     }
 
+    public function agentPublicDisk(AgentMediaStorage $storage): FilesystemAdapter
+    {
+        return $this->agentCloudDisk($storage, (string) $storage->bucket, rtrim((string) $storage->public_base_url, '/'));
+    }
+
+    public function agentPrivateDisk(AgentMediaStorage $storage): FilesystemAdapter
+    {
+        return $this->agentCloudDisk($storage, (string) $storage->private_bucket, null);
+    }
+
+    private function agentCloudDisk(AgentMediaStorage $storage, string $bucket, ?string $url): FilesystemAdapter
+    {
+        if (! $storage->isConfigured()) {
+            throw ValidationException::withMessages(['storage' => '该代理的 COS 存储配置不完整。']);
+        }
+
+        return Storage::build([
+            'driver' => 's3', 'key' => $storage->access_key, 'secret' => $storage->secret_key,
+            'region' => $storage->region, 'bucket' => $bucket, 'endpoint' => $storage->endpoint,
+            'url' => $url, 'use_path_style_endpoint' => false, 'throw' => true,
+        ]);
+    }
+
+    public function probeAgent(AgentMediaStorage $storage): string
+    {
+        $marker = 'task-mall-storage-check-'.Str::uuid();
+        $publicPath = 'media/health-check/'.Str::uuid().'.txt';
+        $publicDisk = $this->agentPublicDisk($storage);
+        try {
+            $this->writeAndVerify($publicDisk, $publicPath, $marker, ['ContentType' => 'text/plain'], '公共素材桶');
+            $response = Http::connectTimeout(5)->timeout(15)->get($storage->publicUrl($publicPath).'?storage_check='.Str::uuid());
+            if (! $response->successful() || ! hash_equals($marker, $response->body())) {
+                throw new RuntimeException('公共素材域名无法匿名读取测试对象。');
+            }
+        } finally {
+            $publicDisk->delete($publicPath);
+        }
+
+        $privatePath = 'quarantine/health-check/'.Str::uuid().'.txt';
+        $privateDisk = $this->agentPrivateDisk($storage);
+        try {
+            $this->writeAndVerify($privateDisk, $privatePath, $marker, ['ContentType' => 'text/plain', 'visibility' => 'private'], '私有文件桶');
+            $response = Http::connectTimeout(5)->timeout(15)->get($this->unsignedUrlFromEndpoint((string) $storage->endpoint, (string) $storage->private_bucket, $privatePath));
+            if ($response->successful()) {
+                throw new RuntimeException('私有文件桶允许匿名读取，请先收紧存储桶策略。');
+            }
+        } finally {
+            $privateDisk->delete($privatePath);
+        }
+
+        return '代理 COS 公共素材可匿名读取，私有文件不可匿名读取，两个桶的写入、读取和删除均正常。';
+    }
+
     public function activeProvider(): MediaStorageProvider
     {
         return MediaStorageProvider::query()->where('active', true)->where('enabled', true)->firstOrFail();
@@ -274,9 +328,18 @@ class MediaStorageService
         if ($declaredMime && ! str_starts_with(strtolower($declaredMime), $mime)) {
             throw ValidationException::withMessages(['file' => '图片声明类型与实际内容不一致。']);
         }
-        $provider = $this->activeProvider();
         $path = 'media/'.now()->format('Y/m').'/'.Str::uuid().'.'.self::MIME_EXTENSIONS[$mime];
-        $disk = $this->disk($provider);
+        $agentStorage = app(AgentMediaStorageResolver::class)->forActor($actor);
+        if ($agentStorage !== null) {
+            $disk = $this->agentPublicDisk($agentStorage);
+            $storageProvider = $agentStorage->diskName();
+            $publicUrl = $agentStorage->publicUrl($path);
+        } else {
+            $provider = $this->activeProvider();
+            $disk = $this->disk($provider);
+            $storageProvider = $provider->provider;
+            $publicUrl = $this->publicUrl($provider, $path);
+        }
         if (! $disk->put($path, $bytes, ['ContentType' => $mime])) {
             throw new RuntimeException('图片写入对象存储失败。');
         }
@@ -284,7 +347,7 @@ class MediaStorageService
         return MediaAsset::query()->create([
             'source_type' => $sourceType, 'original_name' => Str::limit(basename(str_replace('\\', '/', $originalName)), 255, ''),
             'mime_type' => $mime, 'size_bytes' => strlen($bytes), 'sha256' => hash('sha256', $bytes),
-            'storage_provider' => $provider->provider, 'object_path' => $path, 'public_url' => $this->publicUrl($provider, $path),
+            'storage_provider' => $storageProvider, 'object_path' => $path, 'public_url' => $publicUrl,
             'status' => 'active', 'metadata' => [...$metadata, 'width' => $width, 'height' => $height, 'delivery_url_version' => 1],
             ...($actor instanceof AdminUser
                 ? ['created_by_admin_id' => $actor->id]
@@ -356,7 +419,12 @@ class MediaStorageService
 
     private function unsignedCloudUrl(MediaStorageProvider $provider, string $bucket, string $path): string
     {
-        $parts = parse_url((string) $provider->endpoint);
+        return $this->unsignedUrlFromEndpoint((string) $provider->endpoint, $bucket, $path);
+    }
+
+    private function unsignedUrlFromEndpoint(string $endpoint, string $bucket, string $path): string
+    {
+        $parts = parse_url($endpoint);
         $port = isset($parts['port']) ? ':'.$parts['port'] : '';
 
         return $parts['scheme'].'://'.$bucket.'.'.$parts['host'].$port.'/'.ltrim($path, '/');
