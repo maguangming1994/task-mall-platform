@@ -88,9 +88,14 @@ export function emptyPageDecoration(): PageDecoration {
   }
 }
 
+/** 严格版：失败时抛错，供自动刷新判断是否需要保留当前页面配置。 */
+export async function fetchPageDecoration(): Promise<PageDecoration> {
+  return apiRequest<PageDecoration>({ path: '/page-decoration' })
+}
+
 export async function loadPageDecoration(): Promise<PageDecoration> {
   try {
-    return await apiRequest<PageDecoration>({ path: '/page-decoration' })
+    return await fetchPageDecoration()
   } catch {
     return emptyPageDecoration()
   }

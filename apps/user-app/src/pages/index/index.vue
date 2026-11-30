@@ -204,9 +204,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { onLoad, onShareAppMessage, onShareTimeline, onShow } from '@dcloudio/uni-app'
+import { onHide, onLoad, onShareAppMessage, onShareTimeline, onShow, onUnload } from '@dcloudio/uni-app'
 import { loadHomeContent, type HomeCarouselItem, type HomeContent, type HomeLinkType } from '@/api/home'
-import { emptyDecorationPage, loadPageDecoration, type DecorationPageConfig } from '@/api/decoration'
+import { emptyDecorationPage, fetchPageDecoration, loadPageDecoration, type DecorationPageConfig } from '@/api/decoration'
 import { loadPendingLegalDocuments } from '@/api/legal'
 import { openPrimaryNavigation } from '@/api/navigation'
 import { listProducts, type MallProduct } from '@/api/products'
@@ -592,12 +592,47 @@ onMounted(() => {
   })()
 })
 
+// 首页装修自动刷新：页面可见时定时静默拉取，后台发布后无需切页即可生效。
+const DECORATION_REFRESH_INTERVAL = 60_000
+let decorationRefreshTimer: ReturnType<typeof setInterval> | null = null
+let decorationRefreshing = false
+
+async function refreshHomeDecoration() {
+  if (decorationRefreshing || homeLoading.value) return
+  decorationRefreshing = true
+  try {
+    const next = (await fetchPageDecoration()).pages.home
+    // 仅在内容真正变化时替换，避免无意义的重复渲染。
+    if (JSON.stringify(next) !== JSON.stringify(homeDecoration.value)) {
+      homeDecoration.value = next
+    }
+  } catch {
+    // 网络异常时保留当前配置，等待下一轮刷新。
+  } finally {
+    decorationRefreshing = false
+  }
+}
+
+function startDecorationAutoRefresh() {
+  stopDecorationAutoRefresh()
+  decorationRefreshTimer = setInterval(() => { void refreshHomeDecoration() }, DECORATION_REFRESH_INTERVAL)
+}
+
+function stopDecorationAutoRefresh() {
+  if (decorationRefreshTimer !== null) {
+    clearInterval(decorationRefreshTimer)
+    decorationRefreshTimer = null
+  }
+}
+
 onShow(async () => {
   // 登录用户未绑校 / 档案不完整：强制进入三步绑校向导（匿名浏览不拦截）
   void ensureCampusBinding()
   void modules.ensureReady()
   if (promotionCampusReady) await promotionCampusReady
   await loadHome()
+  // 页面可见期间定时刷新装修配置；切走或销毁时停止。
+  startDecorationAutoRefresh()
   if (auth.accessToken) await auth.fetchCurrentUser()
   await loadRegisteredHomeData()
   if (!auth.isAuthenticated) return
@@ -608,6 +643,9 @@ onShow(async () => {
     // 服务端仍会执行协议校验，此处仅用于提前提示。
   }
 })
+
+onHide(stopDecorationAutoRefresh)
+onUnload(stopDecorationAutoRefresh)
 
 async function loadRegisteredHomeData() {
   const tasksEnabled = modules.isEnabled('module_tasks')
