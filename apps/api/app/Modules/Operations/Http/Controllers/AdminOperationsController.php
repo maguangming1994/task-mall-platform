@@ -205,7 +205,20 @@ class AdminOperationsController extends Controller
                 'deliveries.error_code', 'deliveries.error_message', 'deliveries.created_at', 'deliveries.sent_at', 'deliveries.updated_at',
             ]);
 
-        return ApiResponse::success(['items' => $items]);
+        $summaryRow = DB::table('notification_deliveries')
+            ->where('created_at', '>=', now()->startOfDay())
+            ->selectRaw("count(*) as total, sum(case when status = 'sent' then 1 else 0 end) as sent, sum(case when status = 'skipped' then 1 else 0 end) as skipped, sum(case when status = 'failed' then 1 else 0 end) as failed")
+            ->first();
+
+        return ApiResponse::success([
+            'items' => $items,
+            'summary' => [
+                'today_total' => (int) ($summaryRow->total ?? 0),
+                'today_sent' => (int) ($summaryRow->sent ?? 0),
+                'today_skipped' => (int) ($summaryRow->skipped ?? 0),
+                'today_failed' => (int) ($summaryRow->failed ?? 0),
+            ],
+        ]);
     }
 
     public function retryDelivery(Request $request, int $delivery, NotificationService $service, AuditLogger $audit): JsonResponse

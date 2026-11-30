@@ -2761,7 +2761,8 @@ export async function updateNotificationRule(sceneCode: string, input: Record<st
 export async function listNotificationCampaigns(): Promise<{ items: ManagedNotificationCampaign[] }> { return request('/admin/notification-campaigns') }
 export async function createNotificationCampaign(input: Record<string, unknown>): Promise<ManagedNotificationCampaign> { return request('/admin/notification-campaigns', { method: 'POST', headers: { 'Idempotency-Key': `campaign-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify(input) }) }
 export async function cancelNotificationCampaign(id: string, reason: string): Promise<ManagedNotificationCampaign> { return request(`/admin/notification-campaigns/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }) }
-export async function listNotificationDeliveries(filters: { status?: string; channel?: string; keyword?: string; limit?: number } = {}): Promise<{ items: ManagedNotificationDelivery[] }> {
+export interface NotificationDeliverySummary { today_total: number; today_sent: number; today_skipped: number; today_failed: number }
+export async function listNotificationDeliveries(filters: { status?: string; channel?: string; keyword?: string; limit?: number } = {}): Promise<{ items: ManagedNotificationDelivery[]; summary?: NotificationDeliverySummary }> {
   const query = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
     if (value !== undefined && value !== '') query.set(key, String(value))

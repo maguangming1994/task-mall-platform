@@ -65,9 +65,10 @@ export function NotifyPage() {
   const [channel, setChannel] = useState('')
   const [kw, setKw] = useState('')
   const [applied, setApplied] = useState({ channel: '', kw: '' })
-  const [recordView, setRecordView] = useState<'campaigns' | 'deliveries'>('campaigns')
+  const [recordView, setRecordView] = useState<'campaigns' | 'deliveries'>('deliveries')
   const [deliveries, setDeliveries] = useState<ManagedNotificationDelivery[]>([])
   const [deliveryLoading, setDeliveryLoading] = useState(false)
+  const [deliverySummary, setDeliverySummary] = useState({ today_total: 0, today_sent: 0, today_skipped: 0, today_failed: 0 })
   const [deliveryStatus, setDeliveryStatus] = useState('all')
   const [deliveryChannel, setDeliveryChannel] = useState('')
   const [deliveryKw, setDeliveryKw] = useState('')
@@ -109,6 +110,7 @@ export function NotifyPage() {
         limit: 200,
       })
       setDeliveries(data.items)
+      setDeliverySummary(data.summary ?? { today_total: 0, today_sent: 0, today_skipped: 0, today_failed: 0 })
     } catch (error) {
       messageApi.error(error instanceof ApiError ? error.message : '投递记录加载失败。')
     } finally {
@@ -327,6 +329,12 @@ export function NotifyPage() {
       />
     </div>
     </>) : (<>
+      <div className="xq-stats">
+        <StatCard title="今日投递" value={deliverySummary.today_total.toLocaleString()} delta="站内信 / 微信订阅 / 短信" />
+        <StatCard title="已发送" value={deliverySummary.today_sent.toLocaleString()} delta="今日成功送达" />
+        <StatCard title="已跳过" value={deliverySummary.today_skipped.toLocaleString()} delta="授权 / 开关 / 模板原因" />
+        <StatCard title="失败" value={deliverySummary.today_failed.toLocaleString()} delta="筛选后可重试" />
+      </div>
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
         <Select value={deliveryStatus} onChange={setDeliveryStatus} options={deliveryStatusOptions} style={{ width: 160 }} />
         <Select allowClear placeholder="全部渠道" value={deliveryChannel || undefined} onChange={(value) => setDeliveryChannel(value ?? '')} options={Object.entries(channelLabels).map(([value, label]) => ({ value, label }))} style={{ width: 160 }} />
