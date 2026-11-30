@@ -16,6 +16,14 @@
       </view>
     </view>
 
+    <!-- 微信一次性订阅每次只能推送 1 条，额度用完时引导用户再次授权 -->
+    <!-- #ifdef MP-WEIXIN -->
+    <view v-if="showReminderBanner" class="reminder-banner">
+      <text class="reminder-text">开启微信提醒，帖子审核通过、收到评论或回复时第一时间通知你</text>
+      <text class="reminder-action" @click="enableReminder">{{ reminderOpening ? '开启中…' : '开启' }}</text>
+    </view>
+    <!-- #endif -->
+
     <view v-if="searching" class="search-panel" @click="focusSearch">
       <input v-model="keyword" confirm-type="search" :focus="searchFocused" placeholder="搜索帖子标题、内容或同学" @blur="searchFocused = false" @confirm="searching = false" />
       <text @click="clearSearch">{{ keyword ? '清空' : '取消' }}</text>
@@ -321,6 +329,8 @@ import { emptyDecorationPage, loadPageDecoration, type DecorationPageConfig } fr
 import { useModulesStore } from '@/stores/modules'
 import { useCampusProfileStore } from '@/stores/campusProfile'
 import { defaultSceneMethod, scenePaymentOptions } from '@/platform/scenePayment'
+import { getWechatSubscriptionOptions } from '@/api/notifications'
+import { primeCommunitySubscription, requestCommunitySubscriptionAndWait } from '@/utils/wechatSubscription'
 
 const topSafeAreaStyle = createTopSafeAreaStyle()
 
@@ -384,6 +394,31 @@ const activeCategory = ref<CommunityCategory['code'] | ''>('')
 const keyword = ref('')
 const searching = ref(false)
 const searchFocused = ref(false)
+/** 社区模板剩余可推送次数；null 表示未知（未登录 / 接口失败 / 非小程序）。 */
+const reminderQuota = ref<number | null>(null)
+const reminderOpening = ref(false)
+const showReminderBanner = computed(() => auth.isAuthenticated && modules.externalNotifications && reminderQuota.value === 0)
+
+/** 读取社区互动模板的剩余授权次数，用于决定是否展示“开启提醒”引导。 */
+async function loadReminderQuota() {
+  if (!auth.isAuthenticated || !auth.accessToken) { reminderQuota.value = null; return }
+  try {
+    const options = await getWechatSubscriptionOptions(auth.accessToken)
+    const group = options.groups.find((item) => item.context === 'community')
+    reminderQuota.value = group ? group.grants.reduce((sum, grant) => sum + grant.available_count, 0) : null
+  } catch { reminderQuota.value = null }
+}
+
+/** 用户点击“开启”时拉起一次性订阅授权，成功后刷新剩余次数。 */
+async function enableReminder() {
+  if (!auth.accessToken || reminderOpening.value) return
+  reminderOpening.value = true
+  try {
+    const accepted = await requestCommunitySubscriptionAndWait(auth.accessToken)
+    await loadReminderQuota()
+    uni.showToast({ title: accepted ? '已开启，可收到 1 条提醒' : '未开启提醒', icon: accepted ? 'success' : 'none' })
+  } finally { reminderOpening.value = false }
+}
 
 function openSearch() {
   searching.value = true
@@ -466,6 +501,12 @@ onShow(async () => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
   if (!followEnabled.value && activeFeed.value === 'following') activeFeed.value = 'discover'
+  // #ifdef MP-WEIXIN
+  if (auth.isAuthenticated) {
+    void primeCommunitySubscription(auth.accessToken)
+    void loadReminderQuota()
+  }
+  // #endif
   if (activeView.value === 'mine' && auth.isAuthenticated) await loadMine()
   else await refreshSquare()
   await Promise.all([loadHomeConfig(), loadCategories(), loadDecoration()])
@@ -898,6 +939,11 @@ text{box-sizing:border-box}
 .publish-primary view text:first-child{color:var(--t1);font-size:16px;font-weight:900}
 .publish-primary view text:last-child{margin-top:5rpx;color:var(--t2);font-size:12px}
 .reward-chip{padding:8rpx 14rpx;flex:none;border-radius:999rpx;background:#FFF2E5;color:var(--c-orange);font-size:10px;font-weight:800}
+
+/* 微信提醒授权引导 */
+.reminder-banner{display:flex;align-items:center;gap:16rpx;margin:20rpx 28rpx 0;padding:20rpx 24rpx;border:1rpx solid #CBE8FF;border-radius:20rpx;background:#EAF7FF}
+.reminder-text{flex:1;color:#1B5E8A;font-size:12px;line-height:1.5}
+.reminder-action{flex:none;padding:10rpx 24rpx;border-radius:999rpx;background:#2B8DE0;color:#fff;font-size:12px;font-weight:700}
 .publish-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14rpx;margin-top:18rpx}
 .publish-option{position:relative;padding:22rpx 20rpx;border-radius:20rpx;background:#F7F9F7}
 .publish-option.help{background:#FFF8E3}
