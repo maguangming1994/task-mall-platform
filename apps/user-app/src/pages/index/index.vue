@@ -6,8 +6,8 @@
   >
     <view class="home-v13-safe" />
 
-    <!-- 顶部：校区 + 搜索 + 消息 -->
-    <view class="home-v13-head">
+    <!-- 顶部：校区 + 搜索 + 消息（装修自带顶部区块时隐藏，避免与装修重复） -->
+    <view v-if="!(decorationMode && decorationProvidesHeader)" class="home-v13-head">
       <view class="home-v13-campus-wrap">
         <CampusSelector
           ref="campusSelectorRef"
@@ -31,6 +31,15 @@
       </view>
     </view>
 
+    <!-- 装修模式：完全由 DecorationRenderer 驱动中间内容区 -->
+    <DecorationRenderer
+      v-if="decorationMode"
+      :page="homeDecoration"
+      @navigate="handleDecorationLink"
+    />
+
+    <!-- 原生模式：保留历史硬编码区块（装修 sections 存在时全部隐藏） -->
+    <template v-else>
     <!-- 积分卡片 -->
     <view v-if="!overridePoint" class="home-v13-point-card">
       <view class="home-v13-pc-top">
@@ -61,13 +70,6 @@
         </view>
       </view>
     </view>
-
-    <!-- 装修 sections 驱动首页：存在配置时按配置渲染核心区块；无配置时不渲染，保持下方硬编码原样 -->
-    <DecorationRenderer
-      v-if="homeDecoration.sections.length"
-      :page="homeDecoration"
-      @navigate="handleDecorationLink"
-    />
 
     <!-- 金刚区 -->
     <view v-if="!overrideQuickGrid" class="home-v13-king">
@@ -181,7 +183,8 @@
       <text class="home-v13-empty-link">去任务大厅看看 ›</text>
     </view>
 
-    <!-- 欢迎弹窗 -->
+    </template>
+    <!-- 欢迎弹窗（装修/原生均显示） -->
     <view v-if="popupVisible" class="home-v13-popup-mask" role="presentation" @click.self="closePopup">
       <view class="home-v13-popup">
         <view class="home-v13-popup-close" role="button" aria-label="关闭欢迎提示" @click="closePopup">×</view>
@@ -243,6 +246,19 @@ const homeLoading = ref(false)
 const homeLoaded = ref(false)
 const homeError = ref('')
 const homeDecoration = ref<DecorationPageConfig>(emptyDecorationPage())
+/**
+ * 装修整体接管开关：当首页装修配置里至少有一个启用的 section 时，
+ * 隐藏所有硬编码原生区块（积分卡、金刚区、推广横幅、任务流等），
+ * 由 DecorationRenderer 独占中间内容区。
+ * 顶部导航 Header 和底部 TabBar 不在此开关控制范围内（永远显示）。
+ */
+const decorationMode = computed(() => homeDecoration.value.sections.some((s) => s.enabled !== false))
+/**
+ * 装修方案自带顶部区块（导航栏/搜索框/定位搜索/页面标题）时，隐藏原生顶部栏避免重复；
+ * 否则保留原生顶部栏（选校 / 搜索 / 消息）以维持基础功能。
+ */
+const decorationProvidesHeader = computed(() => ['nav_bar', 'search_box', 'location_search', 'page_title']
+  .some((type) => homeDecoration.value.sections.some((s) => s.type === type && s.enabled !== false)))
 /**
  * 装修 sections 驱动首页（做法 B）：
  * 当装修配置里出现某核心区块类型时，首页隐藏对应硬编码区块，改由 DecorationRenderer 统一渲染。
