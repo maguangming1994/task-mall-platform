@@ -56,6 +56,8 @@ const deliveryStatusNames: Record<string, string> = { retrying: '等待重试', 
 const REVIEW_MODULES = [
   'module_community',
   'module_community_post',
+  'module_second_hand',
+  'module_chat',
   'module_material',
   'module_material_post',
   'module_material_request',

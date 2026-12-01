@@ -30,6 +30,8 @@ class ModuleRegistry
         'module_checkin' => ['name' => '每日签到', 'parent' => null, 'group' => 'growth'],
         'module_lottery' => ['name' => '幸运大转盘', 'parent' => null, 'group' => 'growth'],
         'module_second_hand' => ['name' => '校园闲置', 'parent' => null, 'group' => 'second_hand'],
+        // IM 聊天：闲置交易、社区私信等；属社交类，审核期自动关闭避免类目冲突。
+        'module_chat' => ['name' => '即时聊天', 'parent' => null, 'group' => 'chat'],
         // 快递代取：校园跑腿接单与结算，独立于任务大厅。
         'module_express_pickup' => ['name' => '快递代取', 'parent' => null, 'group' => 'express'],
         // 资料共享：父级为浏览，投喂与求资料可独立关闭。
@@ -59,6 +61,7 @@ class ModuleRegistry
         'wallet' => '资产钱包',
         'growth' => '增长工具',
         'second_hand' => '校园闲置',
+        'chat' => '即时聊天',
         'express' => '快递代取',
         'material' => '资料共享',
         'course' => '在线课程',

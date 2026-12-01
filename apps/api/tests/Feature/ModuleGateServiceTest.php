@@ -112,16 +112,17 @@ class ModuleGateServiceTest extends TestCase
         $this->assertFalse($gate->effective('module_community', $disabled->id, 'device-allow'));
     }
 
-    public function test_all_effective_returns_all_26_module_keys(): void
+    public function test_all_effective_returns_all_module_keys(): void
     {
-        foreach (app(ModuleRegistry::class)->codes() as $code) {
+        $codes = app(ModuleRegistry::class)->codes();
+        foreach ($codes as $code) {
             $this->globalFlag($code);
         }
 
         $result = app(ModuleGateService::class)->allEffective(null, 'device-1');
 
-        $this->assertCount(26, $result);
-        $this->assertCount(26, array_filter($result));
+        $this->assertCount(count($codes), $result);
+        $this->assertCount(count($codes), array_filter($result));
     }
 
     public function test_override_cache_is_cleared_after_forget_campus(): void

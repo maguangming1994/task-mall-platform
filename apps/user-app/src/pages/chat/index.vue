@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_second_hand" />
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_chat" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
@@ -50,7 +50,7 @@ import { useModulesStore } from '@/stores/modules'
 import { navigateToLogin } from '@/utils/authRedirect'
 
 const modules = useModulesStore()
-const moduleEnabled = computed(() => modules.isEnabled('module_second_hand'))
+const moduleEnabled = computed(() => modules.isEnabled('module_chat'))
 
 const auth = useAuthStore()
 const items = ref<ChatConversation[]>([])

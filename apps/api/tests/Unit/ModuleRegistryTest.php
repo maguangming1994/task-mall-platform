@@ -30,6 +30,7 @@ class ModuleRegistryTest extends TestCase
             'module_checkin',
             'module_lottery',
             'module_second_hand',
+            'module_chat',
             'module_express_pickup',
             'module_material',
             'module_material_post',
@@ -43,7 +44,7 @@ class ModuleRegistryTest extends TestCase
             'module_feedback',
         ], $registry->codes());
 
-        $this->assertCount(26, $registry->all());
+        $this->assertCount(27, $registry->all());
     }
 
     public function test_parent_chain_matches_frontend_registry(): void
@@ -66,6 +67,7 @@ class ModuleRegistryTest extends TestCase
             'module_checkin' => null,
             'module_lottery' => null,
             'module_second_hand' => null,
+            'module_chat' => null,
             'module_express_pickup' => null,
             'module_material' => null,
             'module_material_post' => 'module_material',

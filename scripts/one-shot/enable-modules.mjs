@@ -24,6 +24,8 @@ const TARGETS = [
   { code: 'review_in_progress', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_community', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_community_post', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_second_hand', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_chat', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_material', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_material_post', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_material_request', mode: 'enabled', rollout_percentage: 100 },

@@ -547,12 +547,14 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/second-hand/orders/{order}/refund/cancel', [SecondHandRefundController::class, 'cancel'])->middleware('legal.consent:account');
         Route::post('/second-hand/orders/{order}/refund/escalate', [SecondHandRefundController::class, 'escalate'])->middleware('legal.consent:account');
 
-        // IM 聊天
-        Route::get('/chat/conversations', [ChatController::class, 'conversations'])->middleware('legal.consent:account');
-        Route::post('/chat/conversations', [ChatController::class, 'store'])->middleware('legal.consent:account');
-        Route::get('/chat/conversations/{conversation}/messages', [ChatController::class, 'messages'])->middleware('legal.consent:account');
-        Route::post('/chat/conversations/{conversation}/messages', [ChatController::class, 'send'])->middleware(['legal.consent:account', 'throttle:30,1']);
-        Route::post('/chat/conversations/{conversation}/read', [ChatController::class, 'read'])->middleware('legal.consent:account');
+        // IM 聊天：受 module_chat 门禁控制（审核期自动关闭）
+        Route::middleware('module.gate:module_chat')->group(function () {
+            Route::get('/chat/conversations', [ChatController::class, 'conversations'])->middleware('legal.consent:account');
+            Route::post('/chat/conversations', [ChatController::class, 'store'])->middleware('legal.consent:account');
+            Route::get('/chat/conversations/{conversation}/messages', [ChatController::class, 'messages'])->middleware('legal.consent:account');
+            Route::post('/chat/conversations/{conversation}/messages', [ChatController::class, 'send'])->middleware(['legal.consent:account', 'throttle:30,1']);
+            Route::post('/chat/conversations/{conversation}/read', [ChatController::class, 'read'])->middleware('legal.consent:account');
+        });
     });
 
     // 资料共享：获取网盘地址、投喂、求资料与举报

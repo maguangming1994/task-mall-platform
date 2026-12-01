@@ -16,6 +16,7 @@ export type ModuleCode =
   | 'module_checkin'
   | 'module_lottery'
   | 'module_second_hand'
+  | 'module_chat'
   | 'module_express_pickup'
   | 'module_material'
   | 'module_material_post'
@@ -54,6 +55,7 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_checkin: { code: 'module_checkin', name: '每日签到', parent: null, icon: '/static/icons/module-check-in.svg' },
   module_lottery: { code: 'module_lottery', name: '幸运大转盘', parent: null, icon: '/static/icons/module-lottery.svg' },
   module_second_hand: { code: 'module_second_hand', name: '校园闲置', parent: null, icon: '/static/icons/module-mall-trade.svg' },
+  module_chat: { code: 'module_chat', name: '即时聊天', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_express_pickup: { code: 'module_express_pickup', name: '快递代取', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_material: { code: 'module_material', name: '资料共享', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_material_post: { code: 'module_material_post', name: '投喂资料', parent: 'module_material', icon: '/static/icons/module-community-post.svg' },

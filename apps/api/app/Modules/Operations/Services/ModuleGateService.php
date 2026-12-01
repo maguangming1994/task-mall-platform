@@ -185,8 +185,20 @@ class ModuleGateService
 
     private function selfEffective(string $code, ?int $campusId, string $subject, ?string $platform): bool
     {
-        // 审核期提现统一关闭：提现属于资金类功能，审核期不展示任何提现入口与规则文案。
-        if ($code === 'module_withdraw' && $this->releases->enabled('review_in_progress', $subject, $platform)) {
+        // 审核期强制关闭的模块：
+        // - 提现：资金类，审核期不展示入口与规则文案
+        // - 校园闲置：涉及交易，审核期不展示
+        // - 校园社区 / 社区发帖：社交发帖，需补「笔记/社区」类目
+        // - 即时聊天：IM 社交，需补「陌生人/熟人交友」类目
+        $reviewing = $this->releases->enabled('review_in_progress', $subject, $platform);
+        $reviewForcedOff = [
+            'module_withdraw',
+            'module_second_hand',
+            'module_community',
+            'module_community_post',
+            'module_chat',
+        ];
+        if ($reviewing && in_array($code, $reviewForcedOff, true)) {
             return false;
         }
 
