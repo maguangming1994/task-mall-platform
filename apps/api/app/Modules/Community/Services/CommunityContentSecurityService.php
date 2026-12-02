@@ -3,6 +3,8 @@
 namespace App\Modules\Community\Services;
 
 use App\Models\User;
+use App\Modules\Ai\Services\AiGateway;
+use App\Modules\Ai\Support\AiScene;
 use App\Modules\Auth\Models\UserIdentity;
 use App\Modules\Auth\Services\WechatAccessTokenService;
 use App\Modules\Community\Models\CommunityComment;
@@ -32,6 +34,7 @@ class CommunityContentSecurityService
         private readonly WechatAccessTokenService $tokens,
         private readonly CommunityContentSecuritySettingsService $settings,
         private readonly AliyunContentSecurityClient $aliyun,
+        private readonly AiGateway $ai,
     ) {}
 
     /**
@@ -64,12 +67,52 @@ class CommunityContentSecurityService
                 return $this->record($user, $content, $provider, $this->skipped('error'), $context, $publicId);
             }
 
-            return $this->record($user, $content, $provider, $result + ['label' => null, 'source' => 'aliyun'], $context, $publicId);
+            $result += ['label' => null, 'source' => 'aliyun'];
+
+            return $this->record($user, $content, $provider, $this->applyAiReview($result, $content, $publicId, $user->id), $context, $publicId);
         }
 
         $result = $this->scanWechat($user, $content, $scene);
 
         return $this->record($user, $content, 'wechat', $result, $context, $publicId);
+    }
+
+    /**
+     * 阿里云判定 review 时用 AI 做一次语义复核：
+     * 默认只加严（记录 AI 标签、仍转人工）；开启 ai.content_moderation.auto_pass 后才允许直接放行。
+     * AI 不可用时保持 review（fail-closed），绝不因复核失败而放行内容。
+     *
+     * @param  array<string,mixed>  $result
+     * @return array<string,mixed>
+     */
+    private function applyAiReview(array $result, string $content, string $publicId, int $userId): array
+    {
+        if (($result['verdict'] ?? null) !== self::REVIEW || ! $this->ai->enabled(AiScene::CONTENT_MODERATION)) {
+            return $result;
+        }
+
+        try {
+            $judgement = $this->ai->classify(AiScene::CONTENT_MODERATION, $content, ['safe', 'risky'], [
+                'user_id' => $userId,
+                'subject_type' => 'community_content_security',
+                'subject_id' => $publicId,
+                'prompt_version' => 'moderation-v1',
+            ]);
+        } catch (Throwable $exception) {
+            Log::warning('社区内容安全 AI 复核降级：保持人工审核', ['reason' => $exception->getMessage()]);
+
+            return $result;
+        }
+
+        $result['risk_labels'] = [...($result['risk_labels'] ?? []), 'ai:'.$judgement['label']];
+        $result['source'] = ($result['source'] ?? 'aliyun').'+ai';
+
+        if ($judgement['label'] === 'safe' && (bool) config('services.ai.content_moderation.auto_pass', false)) {
+            $result['verdict'] = self::PASS;
+            $result['risk_level'] = 'none';
+        }
+
+        return $result;
     }
 
     /** @param array<int,int> $recordIds */
