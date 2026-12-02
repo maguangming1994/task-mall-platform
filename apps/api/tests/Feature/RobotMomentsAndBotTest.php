@@ -11,6 +11,7 @@ use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Robot\Services\RobotMomentDispatchService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -54,6 +55,14 @@ class RobotMomentsAndBotTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/admin/robot/moments/configs')
             ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $created['id']);
 
+        $copiedMoment = $this->withToken($token)->postJson('/api/v1/admin/robot/moments/configs/'.$created['id'].'/duplicate')
+            ->assertCreated()
+            ->assertJsonPath('data.enabled', false)
+            ->assertJsonCount(1, 'data.moment_targets')
+            ->json('data');
+        $this->assertSame('朋友圈自动转发 · 副本', $copiedMoment['name']);
+        $this->assertNotSame($created['moment_targets'][0]['target_id'], $copiedMoment['moment_targets'][0]['target_id']);
+
         $this->withToken($token)->patchJson('/api/v1/admin/robot/moments/configs/'.$created['id'].'/status', ['enabled' => false])
             ->assertOk()->assertJsonPath('data.enabled', false);
 
@@ -66,13 +75,21 @@ class RobotMomentsAndBotTest extends TestCase
             'device_id' => 'dev-1',
             'wxid' => 'wxid_bot',
             'text' => '手动发圈内容',
-            'images' => ['https://example.com/cover.jpg'],
+            'images' => [
+                'https://waimai-1253859704.cos.ap-shanghai.myqcloud.com/images/cover.jpg',
+                'https://example.com/cover.jpg',
+            ],
         ], ['Idempotency-Key' => 'moment-send-key-123456'])->assertCreated()
             ->assertJsonPath('data.channel', 'moment')
             ->json('data');
         $this->assertSame('SUBMITTED', $sent['status']);
 
         $this->assertDatabaseHas('robot_message_requests', ['channel' => 'moment', 'wxid' => 'wxid_bot']);
+        Http::assertSent(fn ($request): bool => $request->url() === 'https://xp.vvbot.cc/api/wx/moments'
+            && $request['images'] === [
+                'http://waimai-1253859704.cos.ap-shanghai.myqcloud.com/images/cover.jpg',
+                'https://example.com/cover.jpg',
+            ]);
 
         $this->withToken($token)->getJson('/api/v1/admin/robot/moments/sent?device_id=dev-1&wxid=wxid_bot')
             ->assertOk()->assertJsonPath('data.count', 1)->assertJsonCount(1, 'data.items');
@@ -82,6 +99,29 @@ class RobotMomentsAndBotTest extends TestCase
             'wxid' => 'wxid_bot',
             'sns_id' => 'sns-100',
         ])->assertOk();
+    }
+
+    public function test_moment_image_download_failure_is_definitive_failure(): void
+    {
+        [, $token] = $this->adminWithPermissions('moment-image-failure');
+        $this->verify($token);
+        config()->set('services.xp.api_key', 'xp-test-key');
+        Http::fake([
+            'https://xp.vvbot.cc/api/wx/moments' => Http::response([
+                'code' => 500,
+                'msg' => 'image download failed after 1 attempt',
+                'data' => ['native_fallback_reason' => 'tls handshake failed host=waimai-1253859704.cos.ap-shanghai.myqcloud.com'],
+            ], 500),
+        ]);
+
+        $this->withToken($token)->postJson('/api/v1/admin/robot/moments/send', [
+            'device_id' => 'dev-1',
+            'wxid' => 'wxid_bot',
+            'text' => '图片下载失败测试',
+            'images' => ['https://waimai-1253859704.cos.ap-shanghai.myqcloud.com/images/cover.jpg'],
+        ], ['Idempotency-Key' => 'moment-image-failed-001'])->assertCreated()
+            ->assertJsonPath('data.status', 'SUBMIT_FAILED')
+            ->assertJsonPath('data.error_code', 'XP_SUBMIT_FAILED');
     }
 
     public function test_auto_moment_dispatch_forwards_new_post_once(): void
@@ -103,7 +143,7 @@ class RobotMomentsAndBotTest extends TestCase
         $user = User::query()->create([
             'public_id' => (string) Str::ulid(), 'nickname' => '发布者', 'phone' => '13800001111',
         ]);
-        CommunityPost::query()->create([
+        $post = CommunityPost::query()->create([
             'public_id' => (string) Str::ulid(),
             'campus_id' => $campus->id,
             'user_id' => $user->id,
@@ -115,6 +155,44 @@ class RobotMomentsAndBotTest extends TestCase
             'published_version_no' => 1,
             'published_at' => now()->subMinute(),
             'idempotency_key_hash' => hash('sha256', 'moment-post-1'),
+        ]);
+        $versionId = DB::table('community_post_versions')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'community_post_id' => $post->id,
+            'version_no' => 1,
+            'title' => '新帖子标题',
+            'content' => '新帖子内容',
+            'review_status' => 'approved',
+            'rule_snapshot' => json_encode([]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $fileId = DB::table('uploaded_files')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'owner_user_id' => $user->id,
+            'purpose' => 'community_post',
+            'original_name' => 'cover.jpg',
+            'extension' => 'jpg',
+            'declared_mime' => 'image/jpeg',
+            'detected_mime' => 'image/jpeg',
+            'declared_size' => 1024,
+            'actual_size' => 1024,
+            'sha256' => hash('sha256', 'moment-cover'),
+            'disk' => 'local',
+            'quarantine_path' => 'quarantine/'.Str::ulid().'.jpg',
+            'status' => 'clean',
+            'idempotency_key_hash' => hash('sha256', 'moment-cover-file'),
+            'ticket_expires_at' => now()->addHour(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('community_attachments')->insert([
+            'community_post_version_id' => $versionId,
+            'uploaded_file_id' => $fileId,
+            'file_type' => 'image',
+            'sort_order' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
         $payload = $this->momentPayload('自动发圈配置');
@@ -228,6 +306,62 @@ class RobotMomentsAndBotTest extends TestCase
         ], ['Idempotency-Key' => 'broadcast-key-123456'])->assertCreated()
             ->assertJsonCount(2, 'data.items')->json('data.items');
         $this->assertSame(['group', 'private'], array_column($broadcast, 'channel'));
+    }
+
+    public function test_wechat_bot_config_crud_and_default_switch(): void
+    {
+        [, $token] = $this->adminWithPermissions('bot-config-admin');
+        $payload = [
+            'name' => '校园号 A',
+            'device_id' => 'dev-1',
+            'device_name' => 'iPhone',
+            'wxid' => 'wxid_bot',
+            'account_name' => '运营微信',
+            'account_type' => 'PERSONAL',
+            'settings' => [
+                'private_message' => ['msg_type' => 'text', 'message' => '你好，这里是校园助手。'],
+                'broadcast' => ['msg_type' => 'text', 'message' => '群发默认内容'],
+            ],
+            'is_default' => true,
+        ];
+
+        $created = $this->withToken($token)->postJson('/api/v1/admin/robot/bot/configs', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.name', '校园号 A')
+            ->assertJsonPath('data.is_default', true)
+            ->assertJsonPath('data.settings.private_message.message', '你好，这里是校园助手。')
+            ->assertJsonPath('data.settings.broadcast.message', '群发默认内容')
+            ->json('data');
+
+        $second = $this->withToken($token)->postJson('/api/v1/admin/robot/bot/configs', array_merge($payload, [
+            'name' => '校园号 B',
+        ]))->assertCreated()->json('data');
+
+        $this->withToken($token)->getJson('/api/v1/admin/robot/bot/configs')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.items')
+            ->assertJsonPath('data.items.0.id', $second['id'])
+            ->assertJsonPath('data.items.0.is_default', true);
+
+        $this->withToken($token)->putJson('/api/v1/admin/robot/bot/configs/'.$created['id'], array_merge($payload, [
+            'name' => '校园号 A2',
+            'is_default' => false,
+            'settings' => ['private_message' => ['msg_type' => 'image', 'image' => 'https://example.com/a.jpg']],
+        ]))->assertOk()
+            ->assertJsonPath('data.name', '校园号 A2')
+            ->assertJsonPath('data.is_default', false)
+            ->assertJsonPath('data.settings.private_message.msg_type', 'image');
+
+        $this->withToken($token)->deleteJson('/api/v1/admin/robot/bot/configs/'.$created['id'])
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+        $this->assertSoftDeleted('robot_wechat_bot_configs', ['public_id' => $created['id']]);
+
+        // 删除后可以重新使用同一名称创建配置。
+        $this->withToken($token)->postJson('/api/v1/admin/robot/bot/configs', array_merge($payload, [
+            'name' => '校园号 A2',
+            'is_default' => false,
+        ]))->assertCreated()->assertJsonPath('data.name', '校园号 A2');
     }
 
     /** @return array<string, mixed> */

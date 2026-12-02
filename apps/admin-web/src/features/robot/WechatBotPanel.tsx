@@ -7,11 +7,14 @@ import {
   ApiError,
   acceptXpRobotFriend,
   broadcastXpRobotMessage,
+  createXpRobotBotConfig,
   createXpRobotFunnel,
   createXpRobotReplyRule,
+  deleteXpRobotBotConfig,
   deleteXpRobotFunnel,
   deleteXpRobotReplyRule,
   getXpRobotWebhookInfo,
+  listXpRobotBotConfigs,
   listXpRobotAccounts,
   listXpRobotDevices,
   listXpRobotFriendRequests,
@@ -22,12 +25,15 @@ import {
   listXpRobotReplyLogs,
   listXpRobotReplyRules,
   regenerateXpRobotWebhook,
+  updateXpRobotBotConfig,
   updateXpRobotFunnel,
   updateXpRobotReplyRule,
   updateXpRobotReplyRuleStatus,
   uploadMediaFile,
   verifyAdminRecent,
   type XpRobotAccount,
+  type XpRobotBotConfig,
+  type XpRobotBotConfigInput,
   type XpRobotBroadcastTarget,
   type XpRobotDevice,
   type XpRobotFriend,
@@ -40,7 +46,9 @@ import {
   type XpRobotReplyRuleInput,
   type XpRobotWebhookInfo,
 } from '../../api/admin'
-import { formatRobotTime, robotAccountName, robotDeviceName, robotGroupName } from './robotUtils'
+import { useAdminAuth } from '../auth/AdminAuthContext'
+import { rememberBrowserPassword } from '../auth/browserPassword'
+import { formatRobotTime, robotAccountName, robotAccountStatusLabel, robotAccountTypeLabel, robotBotConfigStorageKey, robotDeviceName, robotGroupName, robotXpErrorHint } from './robotUtils'
 
 interface Props {
   configured: boolean
@@ -99,7 +107,14 @@ const ruleDefaults: RuleFormValues = {
   is_fallback: false,
 }
 
+interface BotConfigFormValues {
+  name: string
+  is_default: boolean
+  private_message: string
+}
+
 export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: Props) {
+  const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
   const [activeTab, setActiveTab] = useState('friends')
   const [devices, setDevices] = useState<XpRobotDevice[]>([])
@@ -107,11 +122,16 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
   const [deviceId, setDeviceId] = useState('')
   const [accounts, setAccounts] = useState<XpRobotAccount[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
+  const [accountsError, setAccountsError] = useState('')
+  const [accountsHint, setAccountsHint] = useState('')
   const [wxid, setWxid] = useState('')
+  const selectedAccount = accounts.find((item) => item.wxid === wxid)
 
   const [friends, setFriends] = useState<XpRobotFriend[]>([])
   const [requests, setRequests] = useState<XpRobotFriendRequestItem[]>([])
   const [friendLoading, setFriendLoading] = useState(false)
+  const [friendError, setFriendError] = useState('')
+  const [requestsLoaded, setRequestsLoaded] = useState(false)
   const [requestLoading, setRequestLoading] = useState(false)
   const [privateTarget, setPrivateTarget] = useState<XpRobotFriend | null>(null)
   const [privateText, setPrivateText] = useState('')
@@ -152,6 +172,16 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
   const [broadcasting, setBroadcasting] = useState(false)
   const [uploading, setUploading] = useState(false)
 
+  const [botConfigs, setBotConfigs] = useState<XpRobotBotConfig[]>([])
+  const [botConfigsLoading, setBotConfigsLoading] = useState(false)
+  const [selectedBotConfigId, setSelectedBotConfigId] = useState('')
+  const [botConfigOpen, setBotConfigOpen] = useState(false)
+  const [botConfigEditing, setBotConfigEditing] = useState<XpRobotBotConfig | null>(null)
+  const [botConfigSaving, setBotConfigSaving] = useState(false)
+  const [botConfigForm] = Form.useForm<BotConfigFormValues>()
+  const activeBotConfig = botConfigs.find((item) => item.id === selectedBotConfigId) ?? null
+  const savedPrivateMessage = activeBotConfig?.settings?.private_message ?? null
+
   const [recentOpen, setRecentOpen] = useState(false)
   const [recentPassword, setRecentPassword] = useState('')
   const [recentMfa, setRecentMfa] = useState('')
@@ -173,32 +203,57 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
 
   useEffect(() => { void loadDevices() }, [loadDevices])
 
-  const selectDevice = async (value: string) => {
-    setDeviceId(value)
-    setWxid('')
-    setAccounts([])
-    setFriends([])
-    setRequests([])
-    setFunnels([])
-    setGroups([])
-    setBroadcastFriends([])
-    setTargets([])
+  const fetchAccounts = async (value: string, forceRealtime: boolean, fallback?: XpRobotAccount | null) => {
     if (!value) return
     setAccountsLoading(true)
+    setAccountsError('')
+    setAccountsHint('')
     try {
-      const result = await listXpRobotAccounts(value)
-      setAccounts(result.items)
+      const result = await listXpRobotAccounts(value, forceRealtime)
+      const items = [...result.items]
+      if (fallback && !items.some((item) => item.wxid === fallback.wxid)) {
+        items.unshift(fallback)
+      }
+      setAccounts(items)
+      if (items.length === 0) {
+        setAccountsHint('未获取到微信账号。设备刚注册或缓存为空时可点击「刷新账号」从设备实时拉取；仍为空请到 XP 控制台确认设备已登录微信。')
+      }
     } catch (error) {
-      messageApi.error(error instanceof ApiError ? error.message : '微信账号列表加载失败。')
+      setAccounts([])
+      setAccountsError(error instanceof ApiError ? error.message : '微信账号列表加载失败。')
     } finally {
       setAccountsLoading(false)
     }
   }
 
+  const selectDevice = async (value: string) => {
+    setSelectedBotConfigId('')
+    localStorage.removeItem(robotBotConfigStorageKey)
+    setDeviceId(value)
+    setWxid('')
+    setAccounts([])
+    setAccountsError('')
+    setAccountsHint('')
+    setFriends([])
+    setFriendError('')
+    setRequests([])
+    setRequestsLoaded(false)
+    setFunnels([])
+    setGroups([])
+    setBroadcastFriends([])
+    setTargets([])
+    if (!value) return
+    await fetchAccounts(value, false)
+  }
+
   const selectWxid = (value: string) => {
+    setSelectedBotConfigId('')
+    localStorage.removeItem(robotBotConfigStorageKey)
     setWxid(value)
     setFriends([])
+    setFriendError('')
     setRequests([])
+    setRequestsLoaded(false)
     setFunnels([])
     setGroups([])
     setBroadcastFriends([])
@@ -225,24 +280,35 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
     }
     try {
       await verifyAdminRecent(recentPassword, recentMfa.trim() || undefined)
+      if (admin?.account) void rememberBrowserPassword(admin.account, recentPassword)
       setRecentOk(true)
       setRecentOpen(false)
       const action = pendingAction
       setPendingAction(null)
       if (action) await action()
     } catch (error) {
-      messageApi.error(error instanceof ApiError ? error.message : '管理员身份验证失败。')
+      messageApi.error(error instanceof Error && error.message ? error.message : '管理员身份验证失败。')
     }
   }
 
-  const loadFriends = async () => {
-    if (!deviceId || !wxid) { messageApi.warning('请先选择设备和微信账号。'); return }
+  const loadFriends = async (params?: { deviceId?: string; wxid?: string; accountType?: string | null }) => {
+    const targetDevice = params?.deviceId ?? deviceId
+    const targetWxid = params?.wxid ?? wxid
+    const accountType = params?.accountType ?? selectedAccount?.account_type
+    if (!targetDevice || !targetWxid) { messageApi.warning('请先选择设备和微信账号。'); return }
+    if (accountType && !['PERSONAL', 'WECHAT'].includes(accountType.toUpperCase())) {
+      messageApi.warning(`${robotAccountTypeLabel(accountType)}不支持好友列表，请选择个人微信账号。`)
+      return
+    }
     setFriendLoading(true)
+    setFriendError('')
     try {
-      const result = await listXpRobotFriends({ device_id: deviceId, wxid, limit: 100 })
+      const result = await listXpRobotFriends({ device_id: targetDevice, wxid: targetWxid, limit: 100 })
       setFriends(result.items)
     } catch (error) {
-      messageApi.error(error instanceof ApiError ? error.message : '好友列表加载失败。')
+      const text = error instanceof ApiError ? error.message : '好友列表加载失败。'
+      setFriendError(text)
+      messageApi.error(text)
     } finally {
       setFriendLoading(false)
     }
@@ -250,10 +316,15 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
 
   const loadRequests = async () => {
     if (!deviceId || !wxid) { messageApi.warning('请先选择设备和微信账号。'); return }
+    if (selectedAccount?.account_type && !['PERSONAL', 'WECHAT'].includes(selectedAccount.account_type.toUpperCase())) {
+      messageApi.warning(`${robotAccountTypeLabel(selectedAccount.account_type)}不支持好友申请，请选择个人微信账号。`)
+      return
+    }
     setRequestLoading(true)
     try {
       const result = await listXpRobotFriendRequests({ device_id: deviceId, wxid, limit: 50 })
       setRequests(result.items)
+      setRequestsLoaded(true)
     } catch (error) {
       messageApi.error(error instanceof ApiError ? error.message : '好友申请加载失败。')
     } finally {
@@ -421,6 +492,136 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
 
   const loadReplyTab = async () => {
     await Promise.all([loadWebhook(), loadRules(), loadReplyLogs()])
+  }
+
+  const applyBotConfig = async (config: XpRobotBotConfig, notify = true) => {
+    const privateMessage = config.settings?.private_message
+    const broadcastSettings = config.settings?.broadcast ?? privateMessage
+    setSelectedBotConfigId(config.id)
+    setDeviceId(config.device_id)
+    setWxid(config.wxid)
+    setAccounts([{ wxid: config.wxid, nickname: config.account_name ?? null, account_type: config.account_type ?? null, status: null }])
+    setAccountsError('')
+    setAccountsHint('')
+    setFriends([])
+    setFriendError('')
+    setRequests([])
+    setRequestsLoaded(false)
+    setFunnels([])
+    setGroups([])
+    setBroadcastFriends([])
+    setTargets([])
+    setRules([])
+    setReplyLogs([])
+    if (broadcastSettings) {
+      setBroadcastMsgType(broadcastSettings.msg_type ?? 'text')
+      setBroadcastText(broadcastSettings.message ?? '')
+      setBroadcastImage(broadcastSettings.image ?? '')
+      setBroadcastLink({
+        link_url: broadcastSettings.link?.link_url ?? '',
+        title: broadcastSettings.link?.title ?? '',
+        desc: broadcastSettings.link?.desc ?? '',
+        image_url: broadcastSettings.link?.image_url ?? '',
+      })
+    }
+    localStorage.setItem(robotBotConfigStorageKey, config.id)
+    if (notify) messageApi.success(`已应用配置「${config.name}」。`)
+    await fetchAccounts(config.device_id, false, {
+      wxid: config.wxid,
+      nickname: config.account_name ?? null,
+      account_type: config.account_type ?? null,
+      status: null,
+    })
+    await loadFriends({ deviceId: config.device_id, wxid: config.wxid, accountType: config.account_type })
+  }
+
+  const loadBotConfigs = async (autoApply = true) => {
+    if (!configured) return
+    setBotConfigsLoading(true)
+    try {
+      const result = await listXpRobotBotConfigs()
+      setBotConfigs(result.items)
+      if (!autoApply) return
+      const savedId = localStorage.getItem(robotBotConfigStorageKey) ?? ''
+      const target = result.items.find((item) => item.id === savedId) ?? result.items.find((item) => item.is_default) ?? null
+      if (target) await applyBotConfig(target, false)
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '机器人配置加载失败。')
+    } finally {
+      setBotConfigsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadBotConfigs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configured])
+
+  const openBotConfigModal = (item?: XpRobotBotConfig) => {
+    if (!deviceId || !wxid) { messageApi.warning('请先选择设备与微信账号，再保存配置。'); return }
+    const editing = item ?? null
+    setBotConfigEditing(editing)
+    botConfigForm.setFieldsValue({
+      name: editing?.name ?? (selectedAccount ? `${robotAccountName(selectedAccount)}配置` : ''),
+      is_default: editing?.is_default ?? false,
+      private_message: editing?.settings?.private_message?.message ?? (privateText.trim() || ''),
+    })
+    setBotConfigOpen(true)
+  }
+
+  const saveBotConfig = async (values: BotConfigFormValues) => {
+    if (!deviceId || !wxid) { messageApi.warning('请先选择设备与微信账号。'); return }
+    const input: XpRobotBotConfigInput = {
+      name: values.name.trim(),
+      device_id: deviceId,
+      device_name: devices.find((item) => item.device_id === deviceId)?.description ?? null,
+      wxid,
+      account_name: selectedAccount?.nickname ?? null,
+      account_type: selectedAccount?.account_type ?? null,
+      settings: {
+        ...(botConfigEditing?.settings ?? {}),
+        private_message: {
+          msg_type: 'text',
+          message: values.private_message?.trim() || null,
+        },
+        broadcast: {
+          msg_type: broadcastMsgType,
+          message: broadcastMsgType === 'text' ? broadcastText.trim() : null,
+          image: broadcastMsgType === 'image' ? broadcastImage.trim() : null,
+          link: broadcastMsgType === 'link' ? broadcastLink : undefined,
+        },
+      },
+      is_default: values.is_default === true,
+    }
+    setBotConfigSaving(true)
+    try {
+      const saved = botConfigEditing
+        ? await updateXpRobotBotConfig(botConfigEditing.id, input)
+        : await createXpRobotBotConfig(input)
+      setBotConfigOpen(false)
+      setSelectedBotConfigId(saved.id)
+      localStorage.setItem(robotBotConfigStorageKey, saved.id)
+      messageApi.success(botConfigEditing ? '机器人配置已更新。' : '机器人配置已保存。')
+      await loadBotConfigs(false)
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '机器人配置保存失败。')
+    } finally {
+      setBotConfigSaving(false)
+    }
+  }
+
+  const removeBotConfig = async (item: XpRobotBotConfig) => {
+    try {
+      await deleteXpRobotBotConfig(item.id)
+      if (selectedBotConfigId === item.id) {
+        setSelectedBotConfigId('')
+        localStorage.removeItem(robotBotConfigStorageKey)
+      }
+      messageApi.success('机器人配置已删除。')
+      await loadBotConfigs(false)
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '删除机器人配置失败。')
+    }
   }
 
   const openRule = (item?: XpRobotReplyRule) => {
@@ -609,7 +810,7 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
   const friendColumns: ColumnsType<XpRobotFriend> = [
     { title: '好友', render: (_, item) => <div><Typography.Text strong>{item.nickname?.trim() || item.wxid}</Typography.Text><Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{item.wxid}</Typography.Text></div> },
     { title: '备注', width: 180, render: (_, item) => item.remark?.trim() || <Typography.Text type="secondary">—</Typography.Text> },
-    { title: '操作', width: 120, render: (_, item) => <Button type="link" size="small" icon={<SendOutlined />} disabled={!canSend} onClick={() => { setPrivateTarget(item); setPrivateText('') }}>发私信</Button> },
+    { title: '操作', width: 120, render: (_, item) => <Button type="link" size="small" icon={<SendOutlined />} disabled={!canSend} onClick={() => { setPrivateTarget(item); setPrivateText(savedPrivateMessage?.msg_type === 'text' ? (savedPrivateMessage.message ?? '') : '') }}>发私信</Button> },
   ]
 
   const requestColumns: ColumnsType<XpRobotFriendRequestItem> = [
@@ -661,21 +862,88 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
 
   return <div>
     {contextHolder}
-    <section className="xq-card" aria-label="选择机器人账号">
+    <section className="xq-card" aria-label="机器人配置">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <p className="xq-card-title" style={{ margin: 0 }}>机器人配置</p>
+          <Typography.Text type="secondary">保存常用设备与微信账号；选择配置后自动带出账号、群发与私信内容，并加载好友列表。</Typography.Text>
+        </div>
+        <Space wrap>
+          <Select
+            style={{ width: 300 }}
+            placeholder="选择已保存配置"
+            value={selectedBotConfigId || undefined}
+            loading={botConfigsLoading}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            onChange={(value) => {
+              if (!value) {
+                setSelectedBotConfigId('')
+                localStorage.removeItem(robotBotConfigStorageKey)
+                return
+              }
+              const target = botConfigs.find((item) => item.id === value)
+              if (target) void applyBotConfig(target)
+            }}
+            options={botConfigs.map((item) => ({ value: item.id, label: `${item.name}${item.is_default ? ' · 默认' : ''} · ${item.account_name || item.wxid}` }))}
+            notFoundContent={botConfigsLoading ? '加载中…' : '暂无保存的配置'}
+          />
+          <Button type="primary" disabled={!canManage} onClick={() => openBotConfigModal()}>保存当前配置</Button>
+          <Button disabled={!canManage || !activeBotConfig} onClick={() => { if (activeBotConfig) openBotConfigModal(activeBotConfig) }}>更新配置</Button>
+          <Popconfirm title="删除该机器人配置？" okText="删除" cancelText="取消" onConfirm={() => { if (activeBotConfig) void removeBotConfig(activeBotConfig) }}>
+            <Button danger disabled={!canManage || !activeBotConfig}>删除配置</Button>
+          </Popconfirm>
+          <Button icon={<ReloadOutlined />} loading={botConfigsLoading} onClick={() => void loadBotConfigs()}>刷新</Button>
+        </Space>
+      </div>
+      {activeBotConfig ? <Typography.Text type="secondary" style={{ display: 'block', marginTop: 10, fontSize: 12 }}>当前配置：{activeBotConfig.name} · {activeBotConfig.device_name || activeBotConfig.device_id} · {activeBotConfig.account_name || activeBotConfig.wxid}</Typography.Text> : null}
+    </section>
+
+    <section className="xq-card" aria-label="选择机器人账号" style={{ marginTop: 16 }}>
       <p className="xq-card-title">选择机器人账号</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
         <div>
           <Typography.Text strong>设备</Typography.Text>
           <Select style={{ width: '100%', marginTop: 8 }} placeholder="选择设备" value={deviceId || undefined} loading={devicesLoading} showSearch optionFilterProp="label" onChange={(value) => void selectDevice(value)} options={devices.map((item) => ({ value: item.device_id, label: `${robotDeviceName(item)} · ${item.online ? '在线' : '离线'}` }))} notFoundContent={configured ? '暂无设备' : '请先配置 XP API Key'} />
+          {deviceId ? <Typography.Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>设备 ID：<Typography.Text code copyable={{ text: deviceId }}>{deviceId}</Typography.Text></Typography.Text> : null}
         </div>
         <div>
           <Typography.Text strong>微信账号</Typography.Text>
-          <Select style={{ width: '100%', marginTop: 8 }} placeholder="选择账号" value={wxid || undefined} disabled={!deviceId} loading={accountsLoading} showSearch optionFilterProp="label" onChange={selectWxid} options={accounts.map((item) => ({ value: item.wxid, label: robotAccountName(item) }))} notFoundContent={accountsLoading ? '加载中…' : '暂无账号'} />
+          <Select style={{ width: '100%', marginTop: 8 }} placeholder="选择账号" value={wxid || undefined} disabled={!deviceId} loading={accountsLoading} showSearch optionFilterProp="label" onChange={selectWxid} options={accounts.map((item) => ({ value: item.wxid, label: `${robotAccountName(item)}${item.account_type ? ` · ${robotAccountTypeLabel(item.account_type)}` : ''}${item.status ? ` · ${robotAccountStatusLabel(item.status)}` : ''}` }))} notFoundContent={accountsLoading ? '加载中…' : '暂无账号'} />
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-          <Button icon={<ReloadOutlined />} onClick={() => void loadDevices()} loading={devicesLoading}>刷新设备</Button>
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={() => void loadDevices()} loading={devicesLoading}>刷新设备</Button>
+            <Button icon={<ReloadOutlined />} disabled={!deviceId} loading={accountsLoading} onClick={() => void fetchAccounts(deviceId, true)}>刷新账号</Button>
+          </Space>
         </div>
       </div>
+      {accountsError || accountsHint ? (
+        <Alert
+          showIcon
+          type={accountsError ? 'error' : 'info'}
+          message={accountsError || accountsHint}
+          description={accountsError ? robotXpErrorHint(accountsError) || undefined : undefined}
+          action={deviceId ? <Button size="small" loading={accountsLoading} onClick={() => void fetchAccounts(deviceId, true)}>重试</Button> : null}
+          style={{ marginTop: 14 }}
+        />
+      ) : null}
+      {selectedAccount?.account_type && !['PERSONAL', 'WECHAT'].includes(selectedAccount.account_type.toUpperCase()) ? (
+        <Alert
+          showIcon
+          type="warning"
+          message={`${robotAccountTypeLabel(selectedAccount.account_type)}账号不支持好友列表、好友申请与朋友圈，请选择个人微信账号。`}
+          style={{ marginTop: 14 }}
+        />
+      ) : selectedAccount?.status && selectedAccount.status.toUpperCase() !== 'ONLINE' ? (
+        <Alert
+          showIcon
+          type="warning"
+          message={`当前微信账号状态：${robotAccountStatusLabel(selectedAccount.status)}。加载好友、发消息可能失败，请到 XP 控制台重新登录该账号。`}
+          style={{ marginTop: 14 }}
+        />
+      ) : null}
       {!configured ? <Alert showIcon type="warning" message="请先在页面顶部配置 XP API Key。" style={{ marginTop: 14 }} /> : null}
     </section>
 
@@ -696,14 +964,24 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
                   <Button icon={<ReloadOutlined />} loading={requestLoading} disabled={!isReady} onClick={() => void loadRequests()}>好友申请</Button>
                 </Space>
               </div>
-              <Table rowKey="wxid" size="small" columns={friendColumns} dataSource={friends} loading={friendLoading} pagination={{ pageSize: 10 }} locale={{ emptyText: '选择账号后点击“加载好友”' }} />
+              {friendError ? (
+                <Alert
+                  showIcon
+                  type="error"
+                  message={friendError}
+                  description={robotXpErrorHint(friendError) || undefined}
+                  action={<Button size="small" loading={friendLoading} onClick={() => void loadFriends()}>重试</Button>}
+                  style={{ marginBottom: 12 }}
+                />
+              ) : null}
+              <Table rowKey="wxid" size="small" columns={friendColumns} dataSource={friends} loading={friendLoading} pagination={{ pageSize: 10 }} locale={{ emptyText: friendError ? '好友列表加载失败，请点击“重试”' : wxid ? '暂无好友数据，点击“加载好友”重试' : '选择账号后点击“加载好友”' }} />
             </section>
             <section className="xq-card xq-table">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                 <p className="xq-card-title" style={{ margin: 0 }}>好友申请</p>
                 <Typography.Text type="secondary">同意后建议在「好友自动接待」中配置欢迎语。</Typography.Text>
               </div>
-              <Table rowKey="encrypt_talker" size="small" columns={requestColumns} dataSource={requests} loading={requestLoading} pagination={false} locale={{ emptyText: '暂无好友申请' }} />
+              <Table rowKey="encrypt_talker" size="small" columns={requestColumns} dataSource={requests} loading={requestLoading} pagination={false} locale={{ emptyText: requestsLoaded ? '暂无好友申请' : '点击右上角“好友申请”加载' }} />
             </section>
           </Space>,
         },
@@ -813,6 +1091,15 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
       ]}
     />
 
+    <Modal title={botConfigEditing ? '更新机器人配置' : '保存机器人配置'} open={botConfigOpen} onCancel={() => setBotConfigOpen(false)} onOk={() => botConfigForm.submit()} okText="保存" cancelText="取消" confirmLoading={botConfigSaving} destroyOnHidden>
+      <Form<BotConfigFormValues> form={botConfigForm} layout="vertical" initialValues={{ name: '', is_default: false, private_message: '' }} onFinish={(values) => void saveBotConfig(values)}>
+        <Form.Item name="name" label="配置名称" rules={[{ required: true, message: '请输入配置名称。' }]}><Input maxLength={100} placeholder="例如：校园号 A" /></Form.Item>
+        <Form.Item name="is_default" label="设为默认配置（打开页面自动应用）" valuePropName="checked"><Switch /></Form.Item>
+        <Form.Item name="private_message" label="默认私信内容"><Input.TextArea rows={3} maxLength={4000} showCount placeholder="点击好友「发私信」时自动带出该内容" /></Form.Item>
+        <Typography.Text type="secondary">将保存当前设备、微信账号，以及群发/私信的默认内容。</Typography.Text>
+      </Form>
+    </Modal>
+
     <Modal title="发送私信" open={!!privateTarget} onCancel={() => setPrivateTarget(null)} onOk={() => void sendPrivate()} okText="发送" cancelText="取消" confirmLoading={privateSending}>
       <Typography.Paragraph type="secondary">发给：{privateTarget?.nickname?.trim() || privateTarget?.wxid}</Typography.Paragraph>
       <Input.TextArea rows={4} maxLength={5000} showCount value={privateText} onChange={(event) => setPrivateText(event.target.value)} placeholder="输入私信内容" />
@@ -876,9 +1163,10 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
     </Modal>
 
     <Modal title="验证管理员身份" open={recentOpen} onCancel={() => { setRecentOpen(false); setPendingAction(null) }} onOk={() => void submitRecent()} okText="验证并继续" cancelText="取消">
-      <Alert showIcon type="warning" message="该操作需要重新验证当前管理员身份。" style={{ marginBottom: 14 }} />
-      <Input.Password autoComplete="current-password" placeholder="当前管理员密码" value={recentPassword} onChange={(event) => setRecentPassword(event.target.value)} />
-      {requiresMfa ? <Input style={{ marginTop: 12 }} inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="MFA 验证码" value={recentMfa} onChange={(event) => setRecentMfa(event.target.value)} /> : null}
+      <Alert showIcon type="warning" message="该操作需要重新验证当前管理员身份；验证后 12 小时内不再重复验证。" style={{ marginBottom: 14 }} />
+      <input type="text" name="username" autoComplete="username" value={admin?.account ?? ''} readOnly hidden />
+      <Input.Password name="admin_current_password" autoComplete="current-password" placeholder="当前管理员密码（浏览器可自动填充）" value={recentPassword} onChange={(event) => setRecentPassword(event.target.value)} onPressEnter={() => void submitRecent()} />
+      {requiresMfa ? <Input style={{ marginTop: 12 }} inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="MFA 验证码" value={recentMfa} onChange={(event) => setRecentMfa(event.target.value)} onPressEnter={() => void submitRecent()} /> : null}
     </Modal>
   </div>
 }

@@ -41,7 +41,7 @@ class AdminGovernanceAndMfaTest extends TestCase
     public function test_high_risk_admin_changes_require_recent_verification(): void
     {
         [, $token] = $this->admin('stale-root');
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->withToken($token)->postJson('/api/v1/admin/admin-users', [
             'account' => 'blocked-create', 'display_name' => '应阻止', 'password' => 'BlockedPassword123!', 'role_codes' => ['auditor'],
         ])->assertForbidden()->assertJsonPath('code', 'ADMIN_RECENT_VERIFICATION_REQUIRED');

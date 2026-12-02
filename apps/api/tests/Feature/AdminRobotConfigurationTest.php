@@ -38,7 +38,7 @@ class AdminRobotConfigurationTest extends TestCase
         [, $auditorToken] = $this->admin('auditor', 'forward-auditor');
         $this->withToken($auditorToken)->getJson('/api/v1/admin/robot/forwards')->assertForbidden();
 
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->withToken($token)->postJson('/api/v1/admin/robot/forwards', $this->forwardPayload())
             ->assertForbidden()->assertJsonPath('code', 'ADMIN_RECENT_VERIFICATION_REQUIRED');
         $this->verify($token);
@@ -85,6 +85,23 @@ class AdminRobotConfigurationTest extends TestCase
         $this->assertDatabaseHas('operation_logs', ['action' => 'robot.forward.update', 'subject_id' => $created['id']]);
         $this->assertDatabaseHas('operation_logs', ['action' => 'robot.forward.batch_status']);
         $this->assertDatabaseHas('operation_logs', ['action' => 'robot.forward.delete', 'subject_id' => $second['id']]);
+    }
+
+    public function test_forward_config_duplicate_copies_targets_and_resets_state(): void
+    {
+        [, $token] = $this->admin('operations_admin', 'forward-copy');
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
+        $this->verify($token);
+
+        $created = $this->createForward($token);
+        $copy = $this->withToken($token)->postJson('/api/v1/admin/robot/forwards/'.$created['id'].'/duplicate')
+            ->assertCreated()
+            ->assertJsonPath('data.enabled', false)
+            ->assertJsonCount(1, 'data.robot_targets')
+            ->json('data');
+
+        $this->assertSame('晚间转发 · 副本', $copy['name']);
+        $this->assertNotSame($created['robot_targets'][0]['target_id'], $copy['robot_targets'][0]['target_id']);
     }
 
     public function test_forward_filter_options_validate_school_and_forum_categories(): void

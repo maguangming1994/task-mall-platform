@@ -1,6 +1,9 @@
 import type { XpRobotAccount, XpRobotDevice, XpRobotGroup } from '../../api/admin'
 import type { PillTone } from '../../components/xq'
 
+/** 浏览器记住的最后一次选择的机器人配置 ID，微信机器人与朋友圈手动发圈共用。 */
+export const robotBotConfigStorageKey = 'robot.wechat.botConfigId'
+
 export const robotMessageStatusLabels: Record<string, { label: string; tone: PillTone }> = {
   SCHEDULED: { label: '待发送（定时）', tone: 'blue' },
   SUBMITTING: { label: '提交中', tone: 'blue' },
@@ -28,3 +31,11 @@ export const robotAccountTypeLabel = (value?: string | null) => value ? (account
 export const robotAccountStatusLabel = (value?: string | null) => value ? (accountStatusLabels[value.toUpperCase()] ?? value) : ''
 export const robotMessageStatus = (status: string) => robotMessageStatusLabels[status] ?? { label: status || '未知状态', tone: 'gray' as PillTone }
 export const formatRobotTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+
+export const robotXpErrorHint = (message: string) => {
+  if (message.includes('COMMAND_BACKEND_UNAVAILABLE')) return 'XP 设备端不支持该命令：请升级手机端 XP 客户端/原生组件，或让 XP 服务端启用数据库读取实现。'
+  if (message.includes('ACCOUNT_TYPE_NOT_SUPPORTED')) return '该账号类型不支持此操作，请选择个人微信账号。'
+  if (message.includes('DEVICE_OFFLINE')) return '设备已离线，请先在 XP 控制台恢复设备在线。'
+  if (message.includes('ACCOUNT_OFFLINE')) return '微信账号已离线，请先在 XP 控制台重新登录该账号。'
+  return ''
+}

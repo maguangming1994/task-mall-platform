@@ -293,7 +293,7 @@ class RobotMessageService
         $channel = (string) ($record->channel ?: 'group');
         try {
             $result = $channel === 'moment'
-                ? $this->client->sendMoment($record->wxid, $record->message, (array) ($record->payload['images'] ?? []))
+                ? $this->client->sendMoment($record->wxid, $record->message, (array) ($record->payload['images'] ?? []), $record->device_id)
                 : match ($record->msg_type) {
                     'image' => $this->client->sendGroupImage($record->device_id, $record->wxid, $record->group_id, (string) $record->message),
                     'link' => $this->client->sendGroupLinkCard($record->device_id, $record->wxid, $record->group_id, $record->payload ?? []),

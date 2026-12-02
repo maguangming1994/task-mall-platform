@@ -20,6 +20,7 @@ use App\Modules\Robot\Services\RobotMomentConfigService;
 use App\Modules\Robot\Services\XpRobotClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -118,6 +119,71 @@ class AdminRobotMomentController extends Controller
         return ApiResponse::success($presented, 200, '朋友圈转发配置已保存。');
     }
 
+    /** 复制朋友圈转发配置：沿用筛选、模板与发布账号，副本默认停用并重置转发游标。 */
+    public function duplicate(Request $request, RobotMomentConfig $moment, RobotMomentConfigService $service, AuditLogger $audit): JsonResponse
+    {
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $data = $request->validate([
+            'name' => ['sometimes', 'nullable', 'string', 'max:191'],
+        ]);
+        $name = trim((string) ($data['name'] ?? ''));
+        if ($name === '') {
+            $name = $this->copyName($moment->name);
+        }
+
+        $targets = collect($moment->moment_targets ?? [])
+            ->map(function (array $target): array {
+                $target['target_id'] = strtolower((string) Str::ulid());
+
+                return $target;
+            })
+            ->values()
+            ->all();
+
+        $copy = RobotMomentConfig::query()->create([
+            'name' => $name,
+            'description' => $moment->description,
+            'enabled' => false,
+            'filter_rules' => $moment->filter_rules ?? [],
+            'template_config' => $moment->template_config ?? [],
+            'moment_targets' => $targets,
+            'last_forwarded_post_id' => 0,
+            'last_forwarded_at' => null,
+            'last_dispatch_at' => null,
+            'created_by_admin_id' => $admin->id,
+            'updated_by_admin_id' => $admin->id,
+        ]);
+
+        $presented = $service->present($copy->fresh());
+        $audit->record(
+            $admin,
+            'robot.moment.duplicate',
+            'robot_moment_config',
+            $copy->public_id,
+            $service->present($moment),
+            $presented,
+            '管理员复制朋友圈转发配置，源配置：'.$moment->public_id.'。',
+        );
+
+        return ApiResponse::success($presented, 201, '朋友圈转发配置已复制，副本默认停用。');
+    }
+
+    private function copyName(string $sourceName): string
+    {
+        $suffix = ' · 副本';
+        $base = mb_substr($sourceName, 0, max(1, 191 - mb_strlen($suffix)));
+        $name = $base.$suffix;
+        $index = 2;
+        while (RobotMomentConfig::query()->where('name', $name)->exists() && $index <= 99) {
+            $tail = $suffix.' '.$index;
+            $name = mb_substr($sourceName, 0, max(1, 191 - mb_strlen($tail))).$tail;
+            $index++;
+        }
+
+        return $name;
+    }
+
     public function destroy(Request $request, RobotMomentConfig $moment, RobotMomentConfigService $service, AuditLogger $audit): JsonResponse
     {
         /** @var AdminUser $admin */
@@ -150,18 +216,21 @@ class AdminRobotMomentController extends Controller
             'template_config' => ['required', 'array'],
             'template_config.template' => ['required', 'string', 'min:1', 'max:5000'],
             'template_config.image_limit' => ['sometimes', 'integer', 'min:0', 'max:9'],
+            'template_config.images' => ['sometimes', 'array', 'max:9'],
+            'template_config.images.*' => ['string', 'max:2048', 'distinct'],
             'post_count' => ['sometimes', 'integer', 'min:1', 'max:10'],
         ]);
         $filter = $forward->normalizeFilter($data['filter_rules']);
         $template = [
             ...$forward->normalizeTemplate($data['template_config']),
             'image_limit' => (int) ($data['template_config']['image_limit'] ?? 9),
+            'images' => array_values((array) ($data['template_config']['images'] ?? [])),
         ];
         $items = $forward->sampleContent($filter, (int) ($data['post_count'] ?? 1));
 
         return ApiResponse::success([
             'message' => $moments->renderPreview($filter, $template, $items),
-            'images' => $moments->coverImages($items, (int) $template['image_limit']),
+            'images' => $moments->momentImages($items, $template),
             'content_count' => $items->count(),
         ]);
     }
@@ -189,7 +258,11 @@ class AdminRobotMomentController extends Controller
 
         $items = $forward->sampleContent($moment->filter_rules ?? [], (int) ($data['post_count'] ?? 1));
         $message = $service->render($moment, $items);
-        $images = $service->coverImages($items, (int) ($moment->template_config['image_limit'] ?? 9));
+        $images = $service->momentImages($items, $moment->template_config ?? []);
+        if ($images === []) {
+            throw ValidationException::withMessages(['post_count' => '所选内容没有可用配图，XP 朋友圈要求至少 1 张图片，请换一条带封面的内容或调整配图设置后再测试。']);
+        }
+        $this->assertPublicImageUrls($images);
 
         /** @var AdminUser $admin */
         $admin = $request->user();
@@ -232,8 +305,9 @@ class AdminRobotMomentController extends Controller
                 throw ValidationException::withMessages(["images.$index" => '朋友圈图片必须是 http(s) 开头的公网 URL。']);
             }
         }
-        if ($text === '' && $images === []) {
-            throw ValidationException::withMessages(['text' => '朋友圈正文和图片至少填写一项。']);
+        $this->assertPublicImageUrls($images);
+        if ($images === []) {
+            throw ValidationException::withMessages(['images' => 'XP 当前要求朋友圈至少带 1 张图片，请上传图片后再发布。']);
         }
         $key = (string) $request->header('Idempotency-Key');
         if (strlen($key) < 12 || strlen($key) > 200) {
@@ -394,6 +468,8 @@ class AdminRobotMomentController extends Controller
             'template_config.content_max_length' => ['required', 'integer', 'min:0', 'max:5000'],
             'template_config.link_format' => ['sometimes', 'nullable', Rule::in(RobotForwardConfigService::LINK_FORMATS)],
             'template_config.image_limit' => ['sometimes', 'integer', 'min:0', 'max:9'],
+            'template_config.images' => ['sometimes', 'array', 'max:9'],
+            'template_config.images.*' => ['string', 'max:2048', 'distinct'],
             'moment_targets' => ['required', 'array', 'min:1', 'max:20'],
             'moment_targets.*.target_id' => ['sometimes', 'nullable', 'string', 'max:64'],
             'moment_targets.*.device_id' => ['required', 'string', 'max:191'],
@@ -427,6 +503,18 @@ class AdminRobotMomentController extends Controller
         }
         $data['filter_rules']['content_type'] = $contentType;
 
+        $configuredImages = array_values(array_filter(array_map(
+            fn ($url) => trim((string) $url),
+            (array) ($data['template_config']['images'] ?? []),
+        )));
+        foreach ($configuredImages as $index => $url) {
+            if (! preg_match('#^https?://#i', $url)) {
+                throw ValidationException::withMessages(["template_config.images.$index" => '朋友圈图片必须是 http(s) 开头的公网 URL。']);
+            }
+        }
+        $this->assertPublicImageUrls($configuredImages);
+        $data['template_config']['images'] = $configuredImages;
+
         return $data;
     }
 
@@ -437,5 +525,24 @@ class AdminRobotMomentController extends Controller
             $exception->getMessage(),
             $exception->indeterminate() ? 503 : 422,
         );
+    }
+
+    /** @param array<int, string> $images */
+    private function assertPublicImageUrls(array $images): void
+    {
+        foreach ($images as $index => $url) {
+            $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+            if ($host === '') {
+                continue;
+            }
+            $isLoopback = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+            $isPrivateIp = filter_var($host, FILTER_VALIDATE_IP) !== false
+                && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+            if ($isLoopback || $isPrivateIp) {
+                throw ValidationException::withMessages([
+                    "images.$index" => '图片地址必须是 XP 能访问的公网地址，不能使用 localhost 或内网 IP。',
+                ]);
+            }
+        }
     }
 }

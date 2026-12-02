@@ -118,6 +118,43 @@ class RobotMomentConfigService
         return array_values($urls);
     }
 
+    /**
+     * 自动朋友圈配图：优先使用配置里固定的图片，不足时用内容封面补齐。
+     *
+     * @param  array<string, mixed>  $templateConfig
+     * @return array<int, string>
+     */
+    public function momentImages(Collection $items, array $templateConfig): array
+    {
+        $limit = max(0, min(9, (int) ($templateConfig['image_limit'] ?? 9)));
+        if ($limit === 0) {
+            return [];
+        }
+
+        $images = [];
+        foreach ((array) ($templateConfig['images'] ?? []) as $url) {
+            $url = trim((string) $url);
+            if ($url === '' || in_array($url, $images, true)) {
+                continue;
+            }
+            $images[] = $url;
+            if (count($images) >= $limit) {
+                return $images;
+            }
+        }
+
+        foreach ($this->coverImages($items, $limit) as $url) {
+            if (! in_array($url, $images, true)) {
+                $images[] = $url;
+            }
+            if (count($images) >= $limit) {
+                break;
+            }
+        }
+
+        return array_slice($images, 0, $limit);
+    }
+
     /** @return array<int, string> */
     private function imagesOf(mixed $item): array
     {

@@ -8,6 +8,7 @@ import {
   createXpRobotPostTemplate,
   deleteXpRobotPostBot,
   deleteXpRobotPostTemplate,
+  duplicateXpRobotPostBot,
   generateXpRobotPostTemplates,
   listXpRobotForwardFilterOptions,
   listXpRobotPostBots,
@@ -58,6 +59,9 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [publishingId, setPublishingId] = useState<string | null>(null)
+  const [duplicateSource, setDuplicateSource] = useState<XpRobotPostBot | null>(null)
+  const [duplicateName, setDuplicateName] = useState('')
+  const [duplicating, setDuplicating] = useState(false)
   const [templatesFor, setTemplatesFor] = useState<XpRobotPostBot | null>(null)
   const [templates, setTemplates] = useState<XpRobotPostTemplate[]>([])
   const [templatesLoading, setTemplatesLoading] = useState(false)
@@ -160,6 +164,28 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
       messageApi.success('发帖机器人已删除。')
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const openDuplicate = (record: XpRobotPostBot) => {
+    setDuplicateSource(record)
+    setDuplicateName(`${record.name} · 副本`.slice(0, 100))
+  }
+
+  const submitDuplicate = async () => {
+    if (!duplicateSource) return
+    setDuplicating(true)
+    try {
+      const copied = await runWrite(
+        () => duplicateXpRobotPostBot(duplicateSource.id, { name: duplicateName.trim() || undefined }),
+        '复制失败，请稍后重试。',
+      )
+      if (!copied) return
+      messageApi.success(`已复制为「${copied.name}」，副本默认停用，请确认后再启用。`)
+      setDuplicateSource(null)
+      void load()
+    } finally {
+      setDuplicating(false)
     }
   }
 
@@ -325,6 +351,7 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
       title: '操作', width: 300, fixed: 'right',
       render: (_, record) => <Space size={0} wrap>
         <Button type="link" size="small" icon={<EditOutlined />} disabled={!canManage} onClick={() => openEditor(record)}>编辑</Button>
+        <Button type="link" size="small" disabled={!canManage} onClick={() => openDuplicate(record)}>复制</Button>
         <Button type="link" size="small" disabled={!canManage || record.content_source !== 'pool'} onClick={() => void openTemplates(record)}>帖子池</Button>
         <Button type="link" size="small" icon={<SendOutlined />} loading={publishingId === record.id} disabled={!canManage} onClick={() => void publishNow(record)}>立即发一条</Button>
         <Popconfirm title="删除该发帖机器人？" description="已发布的帖子不会删除。" disabled={!canManage} onConfirm={() => void remove(record)}>
@@ -367,6 +394,22 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
         <Button type="primary" icon={<PlusOutlined />} disabled={!canManage} onClick={() => openEditor(null)}>新建发帖机器人</Button>
       </div>
       <Table rowKey="id" size="small" loading={loading} columns={columns} dataSource={items} scroll={{ x: 1200 }} pagination={false} />
+
+      <Modal
+        title="复制发帖机器人" open={!!duplicateSource} confirmLoading={duplicating}
+        onOk={() => void submitDuplicate()} onCancel={() => setDuplicateSource(null)} okText="复制" destroyOnHidden
+      >
+        <Alert
+          type="info" showIcon style={{ marginBottom: 16 }}
+          message="复制会保留学校、分类、内容来源、发布节奏、AI 提示词与帖子池内容。"
+          description="副本默认停用，且不会继承已发布数量与最近发布记录。"
+        />
+        <Form layout="vertical">
+          <Form.Item label="副本名称">
+            <Input maxLength={100} value={duplicateName} onChange={(event) => setDuplicateName(event.target.value)} placeholder="留空则自动追加“· 副本”" />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title={editing ? '编辑发帖机器人' : '新建发帖机器人'} open={editorOpen} width={640}

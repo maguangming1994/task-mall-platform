@@ -3391,8 +3391,19 @@ export function listXpRobotDevices(status?: 'enabled' | 'disabled'): Promise<{ i
   const query = status ? `?status=${status}` : ''
   return adminRequest(`/admin/robot/devices${query}`)
 }
-export function listXpRobotAccounts(deviceId: string): Promise<{ items: XpRobotAccount[] }> {
-  return adminRequest(`/admin/robot/accounts?device_id=${encodeURIComponent(deviceId)}`)
+export async function listXpRobotAccounts(deviceId: string, forceRealtime = false): Promise<{ items: XpRobotAccount[] }> {
+  const query = new URLSearchParams({ device_id: deviceId })
+  if (forceRealtime) query.set('force_realtime', 'true')
+  const result = await adminRequest<{ items: XpRobotAccount[] }>(`/admin/robot/accounts?${query.toString()}`)
+  if (!forceRealtime && result.items.length === 0) {
+    // 新注册设备的账号缓存可能还没同步，空列表时自动实时拉取一次。
+    try {
+      return await adminRequest<{ items: XpRobotAccount[] }>(`/admin/robot/accounts?device_id=${encodeURIComponent(deviceId)}&force_realtime=true`)
+    } catch {
+      return result
+    }
+  }
+  return result
 }
 export function listXpRobotGroups(deviceId: string, wxid: string, forceRealtime = false): Promise<{ items: XpRobotGroup[] }> {
   const query = new URLSearchParams({ device_id: deviceId, wxid, force_realtime: String(forceRealtime) })
@@ -3573,6 +3584,9 @@ export function getXpRobotForward(id: string): Promise<XpRobotForwardConfig> {
 export function createXpRobotForward(input: XpRobotForwardConfigInput): Promise<XpRobotForwardConfig> {
   return adminRequest('/admin/robot/forwards', { method: 'POST', body: JSON.stringify(input) })
 }
+export function duplicateXpRobotForward(id: string, input: { name?: string } = {}): Promise<XpRobotForwardConfig> {
+  return adminRequest(`/admin/robot/forwards/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: JSON.stringify(input) })
+}
 export function updateXpRobotForward(id: string, input: XpRobotForwardConfigInput): Promise<XpRobotForwardConfig> {
   return adminRequest(`/admin/robot/forwards/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
 }
@@ -3604,6 +3618,7 @@ export interface XpRobotMomentTarget {
 
 export interface XpRobotMomentTemplateConfig extends XpRobotForwardTemplateConfig {
   image_limit: number
+  images?: string[]
 }
 
 export interface XpRobotMomentConfig {
@@ -3671,6 +3686,9 @@ export function listXpRobotMoments(filters: { name?: string; enabled?: boolean }
 }
 export function createXpRobotMoment(input: XpRobotMomentConfigInput): Promise<XpRobotMomentConfig> {
   return adminRequest('/admin/robot/moments/configs', { method: 'POST', body: JSON.stringify(input) })
+}
+export function duplicateXpRobotMoment(id: string, input: { name?: string } = {}): Promise<XpRobotMomentConfig> {
+  return adminRequest(`/admin/robot/moments/configs/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: JSON.stringify(input) })
 }
 export function updateXpRobotMoment(id: string, input: XpRobotMomentConfigInput): Promise<XpRobotMomentConfig> {
   return adminRequest(`/admin/robot/moments/configs/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
@@ -3835,6 +3853,57 @@ export interface XpRobotWebhookInfo {
   url: string
   token: string
   notice: string
+}
+
+export interface XpRobotPrivateMessageSettings {
+  msg_type?: XpRobotMsgType
+  message?: string | null
+  image?: string | null
+  link?: { link_url?: string; title?: string; desc?: string; image_url?: string }
+}
+
+export interface XpRobotBotConfigSettings {
+  private_message?: XpRobotPrivateMessageSettings | null
+  broadcast?: XpRobotPrivateMessageSettings | null
+  moment?: { text?: string | null; images?: string[] } | null
+  [key: string]: unknown
+}
+
+export interface XpRobotBotConfig {
+  id: string
+  name: string
+  device_id: string
+  device_name?: string | null
+  wxid: string
+  account_name?: string | null
+  account_type?: string | null
+  settings: XpRobotBotConfigSettings
+  is_default: boolean
+  updated_at?: string | null
+}
+
+export interface XpRobotBotConfigInput {
+  name: string
+  device_id: string
+  device_name?: string | null
+  wxid: string
+  account_name?: string | null
+  account_type?: string | null
+  settings?: XpRobotBotConfigSettings
+  is_default?: boolean
+}
+
+export function listXpRobotBotConfigs(): Promise<{ items: XpRobotBotConfig[] }> {
+  return adminRequest('/admin/robot/bot/configs')
+}
+export function createXpRobotBotConfig(input: XpRobotBotConfigInput): Promise<XpRobotBotConfig> {
+  return adminRequest('/admin/robot/bot/configs', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateXpRobotBotConfig(id: string, input: XpRobotBotConfigInput): Promise<XpRobotBotConfig> {
+  return adminRequest(`/admin/robot/bot/configs/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteXpRobotBotConfig(id: string): Promise<{ deleted: boolean }> {
+  return adminRequest(`/admin/robot/bot/configs/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export function listXpRobotFriends(params: { device_id: string; wxid: string; keyword?: string; limit?: number; offset?: number }): Promise<{ items: XpRobotFriend[]; count: number; has_more: boolean }> {
@@ -4105,6 +4174,9 @@ export function listXpRobotPostBots(keyword?: string): Promise<{ items: XpRobotP
 }
 export function createXpRobotPostBot(input: XpRobotPostBotInput): Promise<XpRobotPostBot> {
   return adminRequest('/admin/robot/post-bots', { method: 'POST', body: JSON.stringify(input) })
+}
+export function duplicateXpRobotPostBot(id: string, input: { name?: string } = {}): Promise<XpRobotPostBot> {
+  return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: JSON.stringify(input) })
 }
 export function updateXpRobotPostBot(id: string, input: XpRobotPostBotInput): Promise<XpRobotPostBot> {
   return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })

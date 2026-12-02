@@ -68,6 +68,86 @@ class AdminRobotPostBotController extends Controller
         return $this->showBot($bot->fresh());
     }
 
+    /** 复制发帖机器人：沿用配置与帖子池，副本默认停用并重置发布计数。 */
+    public function duplicate(Request $request, RobotPostBot $bot, AuditLogger $audit): JsonResponse
+    {
+        $this->guardBotAccess($request, $bot);
+        $data = $request->validate([
+            'name' => ['sometimes', 'nullable', 'string', 'max:100'],
+        ]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $name = trim((string) ($data['name'] ?? ''));
+        if ($name === '') {
+            $name = $this->copyName($bot->name);
+        }
+
+        $copy = DB::transaction(function () use ($bot, $name, $admin): RobotPostBot {
+            $copy = RobotPostBot::query()->create([
+                'name' => $name,
+                'enabled' => false,
+                'campus_id' => $bot->campus_id,
+                'category_code' => $bot->category_code,
+                'content_source' => $bot->content_source,
+                'author_user_id' => $bot->author_user_id,
+                'posts_per_day' => $bot->posts_per_day,
+                'posts_per_run' => $bot->posts_per_run,
+                'active_weekdays' => $bot->active_weekdays,
+                'active_start' => $bot->active_start,
+                'active_end' => $bot->active_end,
+                'min_gap_minutes' => $bot->min_gap_minutes,
+                'history_min_likes' => $bot->history_min_likes,
+                'ai_prompt' => $bot->ai_prompt,
+                'posted_today' => 0,
+                'posted_date' => null,
+                'last_posted_at' => null,
+                'last_error' => null,
+                'created_by_admin_id' => $admin->id,
+                'updated_by_admin_id' => $admin->id,
+            ]);
+
+            foreach ($bot->templates()->orderBy('sort')->orderBy('id')->get() as $template) {
+                $copy->templates()->create([
+                    'title' => $template->title,
+                    'content' => $template->content,
+                    'enabled' => $template->enabled,
+                    'sort' => $template->sort,
+                    'used_at' => null,
+                ]);
+            }
+
+            return $copy;
+        });
+
+        $presented = $this->service->present($copy->fresh());
+        $audit->record(
+            $admin,
+            'robot.post_bot.duplicate',
+            'robot_post_bot',
+            $copy->public_id,
+            $this->service->present($bot),
+            $presented,
+            '管理员复制发帖机器人，源机器人：'.$bot->public_id.'。',
+        );
+
+        return ApiResponse::success($presented, 201, '发帖机器人已复制，副本默认停用，请确认后再启用。');
+    }
+
+    private function copyName(string $sourceName): string
+    {
+        $suffix = ' · 副本';
+        $base = mb_substr($sourceName, 0, max(1, 100 - mb_strlen($suffix)));
+        $name = $base.$suffix;
+        $index = 2;
+        while (RobotPostBot::query()->where('name', $name)->exists() && $index <= 99) {
+            $tail = $suffix.' '.$index;
+            $name = mb_substr($sourceName, 0, max(1, 100 - mb_strlen($tail))).$tail;
+            $index++;
+        }
+
+        return $name;
+    }
+
     public function status(Request $request, RobotPostBot $bot): JsonResponse
     {
         $this->guardBotAccess($request, $bot);

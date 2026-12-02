@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   batchUpdateXpRobotForwardStatus,
   deleteXpRobotForward,
+  duplicateXpRobotForward,
   listXpRobotForwards,
   refreshXpRobotMessage,
   testXpRobotForward,
@@ -43,6 +44,9 @@ export function ForwardConfigPanel({ configured, canManage, canSend, requiresMfa
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [busyId, setBusyId] = useState<string | null>(null)
   const [batchBusy, setBatchBusy] = useState(false)
+  const [duplicateSource, setDuplicateSource] = useState<XpRobotForwardConfig | null>(null)
+  const [duplicateName, setDuplicateName] = useState('')
+  const [duplicating, setDuplicating] = useState(false)
   const [testConfig, setTestConfig] = useState<XpRobotForwardConfig | null>(null)
   const [testTargetId, setTestTargetId] = useState('')
   const [testGroupId, setTestGroupId] = useState('')
@@ -95,6 +99,28 @@ export function ForwardConfigPanel({ configured, canManage, canSend, requiresMfa
       messageApi.success('转发配置已删除。')
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const openDuplicate = (record: XpRobotForwardConfig) => {
+    setDuplicateSource(record)
+    setDuplicateName(`${record.name} · 副本`.slice(0, 191))
+  }
+
+  const submitDuplicate = async () => {
+    if (!duplicateSource) return
+    setDuplicating(true)
+    try {
+      const copied = await runWrite(
+        () => duplicateXpRobotForward(duplicateSource.id, { name: duplicateName.trim() || undefined }),
+        '复制转发配置失败，请稍后重试。',
+      )
+      if (!copied) return
+      messageApi.success(`已复制为「${copied.name}」，副本默认停用。`)
+      setDuplicateSource(null)
+      void load()
+    } finally {
+      setDuplicating(false)
     }
   }
 
@@ -231,10 +257,11 @@ export function ForwardConfigPanel({ configured, canManage, canSend, requiresMfa
     { title: '最近自动转发', width: 170, render: (_, record) => formatRobotTime(record.last_forwarded_at) },
     { title: '更新时间', width: 170, render: (_, record) => formatRobotTime(record.updated_at) },
     {
-      title: '操作', width: 300, fixed: 'right',
+      title: '操作', width: 340, fixed: 'right',
       render: (_, record) => <Space size={0} wrap>
         <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setDetail(record)}>查看</Button>
         <Button type="link" size="small" icon={<EditOutlined />} disabled={!canManage} onClick={() => openWizard(record)}>编辑</Button>
+        <Button type="link" size="small" disabled={!canManage} onClick={() => openDuplicate(record)}>复制</Button>
         <Tooltip title={canManage && canSend ? '' : '需要 robot.settings_manage 与 robot.message_send 权限'}>
           <Button type="link" size="small" icon={<ExperimentOutlined />} disabled={!canManage || !canSend || !record.robot_targets.length} onClick={() => openTest(record)}>测试</Button>
         </Tooltip>
@@ -291,6 +318,15 @@ export function ForwardConfigPanel({ configured, canManage, canSend, requiresMfa
       onClose={() => setWizardOpen(false)}
       onSaved={(saved) => { replaceItem(saved); void load() }}
     />
+
+    <Modal title="复制转发配置" open={!!duplicateSource} onCancel={() => setDuplicateSource(null)} onOk={() => void submitDuplicate()} okText="复制" cancelText="取消" confirmLoading={duplicating} destroyOnHidden>
+      <Alert showIcon type="info" message="复制会保留筛选条件、正文模板与推送目标群；副本默认停用，并重置转发游标。" style={{ marginBottom: 14 }} />
+      <Form layout="vertical">
+        <Form.Item label="副本名称">
+          <Input maxLength={191} value={duplicateName} onChange={(event) => setDuplicateName(event.target.value)} placeholder="留空则自动追加“· 副本”" />
+        </Form.Item>
+      </Form>
+    </Modal>
 
     <Modal title={detail ? `转发配置详情：${detail.name}` : '转发配置详情'} open={!!detail} onCancel={() => setDetail(null)} footer={<Button onClick={() => setDetail(null)}>关闭</Button>} width={920}>
       {detail ? <ForwardConfigSummary value={detail} /> : null}

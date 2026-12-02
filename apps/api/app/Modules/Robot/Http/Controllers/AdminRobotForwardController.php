@@ -16,6 +16,7 @@ use App\Modules\Robot\Services\RobotForwardContentService;
 use App\Modules\Robot\Services\RobotMessageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -110,6 +111,71 @@ class AdminRobotForwardController extends Controller
         $audit->record($admin, 'robot.forward.update', 'robot_forward_config', $forward->public_id, $before, $presented, '管理员编辑机器人转发配置。');
 
         return ApiResponse::success($presented, 200, '转发配置已保存。');
+    }
+
+    /** 复制转发配置：沿用筛选、模板与推送目标，副本默认停用并重置转发游标。 */
+    public function duplicate(Request $request, RobotForwardConfig $forward, RobotForwardConfigService $service, AuditLogger $audit): JsonResponse
+    {
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $data = $request->validate([
+            'name' => ['sometimes', 'nullable', 'string', 'max:191'],
+        ]);
+        $name = trim((string) ($data['name'] ?? ''));
+        if ($name === '') {
+            $name = $this->copyName($forward->name);
+        }
+
+        $targets = collect($forward->robot_targets ?? [])
+            ->map(function (array $target): array {
+                $target['target_id'] = strtolower((string) Str::ulid());
+
+                return $target;
+            })
+            ->values()
+            ->all();
+
+        $copy = RobotForwardConfig::query()->create([
+            'name' => $name,
+            'description' => $forward->description,
+            'enabled' => false,
+            'filter_rules' => $forward->filter_rules ?? [],
+            'template_config' => $forward->template_config ?? [],
+            'robot_targets' => $targets,
+            'last_forwarded_post_id' => 0,
+            'last_forwarded_at' => null,
+            'last_dispatch_at' => null,
+            'created_by_admin_id' => $admin->id,
+            'updated_by_admin_id' => $admin->id,
+        ]);
+
+        $presented = $service->present($copy->fresh());
+        $audit->record(
+            $admin,
+            'robot.forward.duplicate',
+            'robot_forward_config',
+            $copy->public_id,
+            $service->present($forward),
+            $presented,
+            '管理员复制机器人转发配置，源配置：'.$forward->public_id.'。',
+        );
+
+        return ApiResponse::success($presented, 201, '转发配置已复制，副本默认停用。');
+    }
+
+    private function copyName(string $sourceName): string
+    {
+        $suffix = ' · 副本';
+        $base = mb_substr($sourceName, 0, max(1, 191 - mb_strlen($suffix)));
+        $name = $base.$suffix;
+        $index = 2;
+        while (RobotForwardConfig::query()->where('name', $name)->exists() && $index <= 99) {
+            $tail = $suffix.' '.$index;
+            $name = mb_substr($sourceName, 0, max(1, 191 - mb_strlen($tail))).$tail;
+            $index++;
+        }
+
+        return $name;
     }
 
     public function destroy(Request $request, RobotForwardConfig $forward, RobotForwardConfigService $service, AuditLogger $audit): JsonResponse

@@ -94,8 +94,9 @@ class AdminRobotController extends Controller
     public function accounts(Request $request, XpRobotClient $client): JsonResponse
     {
         $data = $request->validate(['device_id' => ['required', 'string', 'max:191']]);
+        $forceRealtime = filter_var($request->input('force_realtime', false), FILTER_VALIDATE_BOOLEAN);
         try {
-            return ApiResponse::success($client->accounts($data['device_id']));
+            return ApiResponse::success($client->accounts($data['device_id'], $forceRealtime));
         } catch (XpRobotException $exception) {
             return $this->xpFailure($exception);
         }

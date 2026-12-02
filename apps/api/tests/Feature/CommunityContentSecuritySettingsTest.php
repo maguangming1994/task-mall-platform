@@ -48,7 +48,7 @@ class CommunityContentSecuritySettingsTest extends TestCase
             ->assertJsonPath('data.aliyun.configured', false)
             ->assertJsonPath('data.aliyun.access_key_id_masked', null);
 
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->withToken($token)->putJson(self::SETTINGS_ENDPOINT, $this->payload())
             ->assertForbidden()->assertJsonPath('code', 'ADMIN_RECENT_VERIFICATION_REQUIRED');
         $this->verify($token);

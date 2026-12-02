@@ -127,6 +127,7 @@ use App\Modules\Refund\Http\Controllers\RefundController;
 use App\Modules\Refund\Http\Controllers\ReturnShippingCompensationController;
 use App\Modules\Refund\Http\Controllers\WechatRefundNotificationController;
 use App\Modules\Robot\Http\Controllers\AdminRobotAssistantController;
+use App\Modules\Robot\Http\Controllers\AdminRobotBotConfigController;
 use App\Modules\Robot\Http\Controllers\AdminRobotBotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotForwardController;
@@ -814,6 +815,8 @@ Route::prefix('admin')->group(function () {
             Route::get('/forwards', [AdminRobotForwardController::class, 'index'])->middleware('admin.permission:robot.view');
             Route::post('/forwards', [AdminRobotForwardController::class, 'store'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::post('/forwards/{forward}/duplicate', [AdminRobotForwardController::class, 'duplicate'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::get('/forwards/filter-options', [AdminRobotForwardController::class, 'filterOptions'])->middleware('admin.permission:robot.view');
             Route::get('/forwards/{forward}', [AdminRobotForwardController::class, 'show'])->middleware('admin.permission:robot.view');
             Route::put('/forwards/{forward}', [AdminRobotForwardController::class, 'update'])
@@ -829,6 +832,8 @@ Route::prefix('admin')->group(function () {
             Route::get('/assistants', [AdminRobotAssistantController::class, 'index'])->middleware('admin.permission:robot.view');
             Route::get('/post-bots', [AdminRobotPostBotController::class, 'index'])->middleware('admin.permission:robot.view');
             Route::post('/post-bots', [AdminRobotPostBotController::class, 'store'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::post('/post-bots/{bot}/duplicate', [AdminRobotPostBotController::class, 'duplicate'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::get('/post-bots/{bot}', [AdminRobotPostBotController::class, 'show'])->middleware('admin.permission:robot.view');
             Route::put('/post-bots/{bot}', [AdminRobotPostBotController::class, 'update'])
@@ -869,6 +874,11 @@ Route::prefix('admin')->group(function () {
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::post('/order-bots/{orderBot}/test', [AdminRobotOrderBotController::class, 'test'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.permission:robot.message_send', 'admin.recent_verification', 'throttle:30,1']);
+            // 微信机器人配置预设：保存设备、账号与私信默认内容
+            Route::get('/bot/configs', [AdminRobotBotConfigController::class, 'index'])->middleware('admin.permission:robot.view');
+            Route::post('/bot/configs', [AdminRobotBotConfigController::class, 'store'])->middleware('admin.permission:robot.settings_manage');
+            Route::put('/bot/configs/{botConfig}', [AdminRobotBotConfigController::class, 'update'])->middleware('admin.permission:robot.settings_manage');
+            Route::delete('/bot/configs/{botConfig}', [AdminRobotBotConfigController::class, 'destroy'])->middleware('admin.permission:robot.settings_manage');
             // 微信机器人：好友管理、好友自动接待、群发助手与关键词回复
             Route::get('/bot/friends', [AdminRobotBotController::class, 'friends'])->middleware('admin.permission:robot.view');
             Route::get('/bot/friend-requests', [AdminRobotBotController::class, 'friendRequests'])->middleware('admin.permission:robot.view');
@@ -902,6 +912,8 @@ Route::prefix('admin')->group(function () {
             Route::get('/moments/filter-options', [AdminRobotMomentController::class, 'filterOptions'])->middleware('admin.permission:robot.view');
             Route::get('/moments/configs', [AdminRobotMomentController::class, 'index'])->middleware('admin.permission:robot.view');
             Route::post('/moments/configs', [AdminRobotMomentController::class, 'store'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::post('/moments/configs/{moment}/duplicate', [AdminRobotMomentController::class, 'duplicate'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::get('/moments/configs/{moment}', [AdminRobotMomentController::class, 'show'])->middleware('admin.permission:robot.view');
             Route::put('/moments/configs/{moment}', [AdminRobotMomentController::class, 'update'])

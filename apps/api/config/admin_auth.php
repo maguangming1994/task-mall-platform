@@ -16,5 +16,5 @@ return [
     'failure_threshold' => (int) env('ADMIN_AUTH_FAILURE_THRESHOLD', 5),
     'failure_window_seconds' => (int) env('ADMIN_AUTH_FAILURE_WINDOW_SECONDS', 900),
     'lock_seconds' => (int) env('ADMIN_AUTH_LOCK_SECONDS', 900),
-    'recent_verification_seconds' => (int) env('ADMIN_AUTH_RECENT_VERIFICATION_SECONDS', 900),
+    'recent_verification_seconds' => (int) env('ADMIN_AUTH_RECENT_VERIFICATION_SECONDS', 43200),
 ];

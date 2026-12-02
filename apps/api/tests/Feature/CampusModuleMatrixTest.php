@@ -233,7 +233,7 @@ class CampusModuleMatrixTest extends TestCase
     {
         [, $token] = $this->superAdmin('stale-matrix-root');
         $campus = $this->campus('stale-campus');
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
 
         $this->withToken($token)->putJson(
             "/api/v1/admin/campuses/{$campus->public_id}/modules/module_checkin",

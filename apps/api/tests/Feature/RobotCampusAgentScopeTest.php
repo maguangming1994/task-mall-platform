@@ -151,7 +151,7 @@ class RobotCampusAgentScopeTest extends TestCase
 
     private function verify(string $token): void
     {
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->withToken($token)->postJson('/api/v1/admin/auth/verify', ['password' => 'AdminPassword12345!'])->assertOk();
     }
 

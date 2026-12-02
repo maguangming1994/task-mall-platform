@@ -57,7 +57,7 @@ class AdminRobotManagementTest extends TestCase
     public function test_xp_api_key_requires_recent_verification_is_encrypted_hidden_and_audited(): void
     {
         [, $token] = $this->admin('operations_admin', 'robot-settings');
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $secret = 'xp-test-secret-key-123456';
 
         $this->withToken($token)->putJson('/api/v1/admin/robot/settings', [

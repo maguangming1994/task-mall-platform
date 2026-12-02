@@ -217,7 +217,7 @@ class RobotPostBotTest extends TestCase
     public function test_admin_can_crud_bot_templates_and_publish_now(): void
     {
         [$admin, $token] = $this->adminWithPermissions('post-bot-admin', ['robot.view', 'robot.settings_manage']);
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->verify($token);
         $campus = $this->campus();
 
@@ -251,6 +251,38 @@ class RobotPostBotTest extends TestCase
         $this->assertTrue((bool) $admin->id);
     }
 
+    public function test_admin_can_duplicate_post_bot_with_templates(): void
+    {
+        [, $token] = $this->adminWithPermissions('post-bot-copy', ['robot.view', 'robot.settings_manage']);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
+        $this->verify($token);
+        $campus = $this->campus();
+
+        $created = $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots', [
+            'name' => '待复制发帖机器人', 'enabled' => true, 'campus_id' => $campus->public_id,
+            'category_code' => 'experience', 'content_source' => 'pool', 'posts_per_day' => 3,
+            'posts_per_run' => 1,
+            'active_start' => '08:00', 'active_end' => '22:00', 'min_gap_minutes' => 60,
+            'active_weekdays' => [1, 2, 3, 4, 5, 6, 7],
+        ])->assertOk()->json('data');
+        $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$created['id'].'/templates', [
+            'title' => '复制模板标题', 'content' => '复制模板正文内容，长度需要超过十个字符才能通过校验。',
+        ])->assertOk();
+
+        $copy = $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$created['id'].'/duplicate', [
+            'name' => '待复制发帖机器人副本',
+        ])->assertCreated()
+            ->assertJsonPath('data.name', '待复制发帖机器人副本')
+            ->assertJsonPath('data.enabled', false)
+            ->json('data');
+
+        $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$copy['id'].'/templates')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.title', '复制模板标题');
+        $this->assertDatabaseCount('robot_post_templates', 2);
+    }
+
     public function test_admin_can_ai_generate_preview_and_bulk_import_pool_templates(): void
     {
         config()->set('services.robot_ai', ['base_url' => 'https://ai.example.com/v1', 'api_key' => 'ai-secret', 'model' => 'demo-model']);
@@ -264,7 +296,7 @@ class RobotPostBotTest extends TestCase
             ]),
         ]);
         [, $token] = $this->adminWithPermissions('post-bot-ai', ['robot.view', 'robot.settings_manage']);
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->verify($token);
         $bot = $this->bot($this->campus());
 
@@ -291,7 +323,7 @@ class RobotPostBotTest extends TestCase
         config()->set('services.robot_ai', ['base_url' => '', 'api_key' => '', 'model' => '']);
         Http::fake();
         [, $token] = $this->adminWithPermissions('post-bot-ai-empty', ['robot.view', 'robot.settings_manage']);
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->verify($token);
         $bot = $this->bot($this->campus());
 

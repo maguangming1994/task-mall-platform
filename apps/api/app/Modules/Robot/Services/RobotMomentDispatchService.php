@@ -65,14 +65,18 @@ class RobotMomentDispatchService
         }
 
         $message = $this->configs->render($config, $batch);
-        $imageLimit = max(0, min(9, (int) ($config->template_config['image_limit'] ?? 9)));
-        $images = $this->configs->coverImages($batch, $imageLimit);
+        $images = $this->configs->momentImages($batch, $config->template_config ?? []);
         $sent = 0;
 
         foreach ($config->moment_targets ?? [] as $target) {
             $wxid = trim((string) ($target['wxid'] ?? ''));
             $deviceId = trim((string) ($target['device_id'] ?? ''));
             if ($wxid === '' || $deviceId === '') {
+                continue;
+            }
+            if ($images === []) {
+                $this->logBatch($batch, $config, $target, null, '内容没有可用配图，XP 朋友圈要求至少 1 张图片，已跳过本次转发。');
+
                 continue;
             }
             $key = sprintf('auto-moment:%s:%d:%s', $config->public_id, (int) $batch->last()->id, $wxid);

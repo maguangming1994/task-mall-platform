@@ -6,10 +6,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ApiError,
   XP_ROBOT_FORWARD_LINK_FORMAT_OPTIONS,
+  createXpRobotBotConfig,
   createXpRobotMoment,
   deleteXpRobotMoment,
   deleteXpRobotSentMoment,
+  duplicateXpRobotMoment,
   listXpRobotAccounts,
+  listXpRobotBotConfigs,
   listXpRobotDevices,
   listXpRobotMomentFilterOptions,
   listXpRobotMomentLogs,
@@ -18,11 +21,14 @@ import {
   previewXpRobotMoment,
   sendXpRobotMoment,
   testXpRobotMoment,
+  updateXpRobotBotConfig,
   updateXpRobotMoment,
   updateXpRobotMomentStatus,
   uploadMediaFile,
   verifyAdminRecent,
   type XpRobotAccount,
+  type XpRobotBotConfig,
+  type XpRobotBotConfigInput,
   type XpRobotDevice,
   type XpRobotForumCategory,
   type XpRobotForwardPostStatus,
@@ -34,7 +40,9 @@ import {
   type XpRobotMomentTarget,
   type XpRobotSchoolOption,
 } from '../../api/admin'
-import { formatRobotTime, robotAccountName, robotDeviceName } from './robotUtils'
+import { useAdminAuth } from '../auth/AdminAuthContext'
+import { rememberBrowserPassword } from '../auth/browserPassword'
+import { formatRobotTime, robotAccountName, robotAccountStatusLabel, robotAccountTypeLabel, robotBotConfigStorageKey, robotDeviceName, robotXpErrorHint } from './robotUtils'
 
 interface Props {
   configured: boolean
@@ -61,6 +69,11 @@ interface MomentFormValues {
   content_max_length: number
   image_limit: number
   link_format: 'url_link' | 'short_link'
+}
+
+interface BotConfigFormValues {
+  name: string
+  is_default: boolean
 }
 
 const formDefaults: MomentFormValues = {
@@ -95,6 +108,7 @@ const statusLabel: Record<string, { text: string; color: string }> = {
 }
 
 export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Props) {
+  const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
   const [activeTab, setActiveTab] = useState('configs')
   const [configs, setConfigs] = useState<XpRobotMomentConfig[]>([])
@@ -105,6 +119,9 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<XpRobotMomentConfig | null>(null)
   const [editorSaving, setEditorSaving] = useState(false)
+  const [duplicateSource, setDuplicateSource] = useState<XpRobotMomentConfig | null>(null)
+  const [duplicateName, setDuplicateName] = useState('')
+  const [duplicating, setDuplicating] = useState(false)
   const [form] = Form.useForm<MomentFormValues>()
   const [targets, setTargets] = useState<XpRobotMomentTarget[]>([])
   const [schools, setSchools] = useState<XpRobotSchoolOption[]>([])
@@ -120,6 +137,9 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
   const [editorAccounts, setEditorAccounts] = useState<XpRobotAccount[]>([])
   const [editorWxid, setEditorWxid] = useState('')
   const [editorAccountsLoading, setEditorAccountsLoading] = useState(false)
+  const [configImages, setConfigImages] = useState<string[]>([])
+  const [configImageUrlInput, setConfigImageUrlInput] = useState('')
+  const [configImageUploading, setConfigImageUploading] = useState(false)
 
   const [testConfig, setTestConfig] = useState<XpRobotMomentConfig | null>(null)
   const [testTargetId, setTestTargetId] = useState('')
@@ -132,6 +152,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
   const [accounts, setAccounts] = useState<XpRobotAccount[]>([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [wxid, setWxid] = useState('')
+  const selectedAccount = accounts.find((item) => item.wxid === wxid)
 
   const [manualText, setManualText] = useState('')
   const [manualImages, setManualImages] = useState<string[]>([])
@@ -139,6 +160,16 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
   const [manualScheduledAt, setManualScheduledAt] = useState<string | null>(null)
   const [manualSending, setManualSending] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [imageUrlInput, setImageUrlInput] = useState('')
+
+  const [botConfigs, setBotConfigs] = useState<XpRobotBotConfig[]>([])
+  const [botConfigsLoading, setBotConfigsLoading] = useState(false)
+  const [selectedBotConfigId, setSelectedBotConfigId] = useState('')
+  const [botConfigOpen, setBotConfigOpen] = useState(false)
+  const [botConfigEditing, setBotConfigEditing] = useState<XpRobotBotConfig | null>(null)
+  const [botConfigSaving, setBotConfigSaving] = useState(false)
+  const [botConfigForm] = Form.useForm<BotConfigFormValues>()
+  const activeBotConfig = botConfigs.find((item) => item.id === selectedBotConfigId) ?? null
 
   const [sentItems, setSentItems] = useState<XpRobotMomentItem[]>([])
   const [sentLoading, setSentLoading] = useState(false)
@@ -183,6 +214,100 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
 
   useEffect(() => { void loadDevices() }, [loadDevices])
 
+  const applyBotConfig = async (config: XpRobotBotConfig, notify = true) => {
+    const momentSettings = config.settings?.moment
+    setSelectedBotConfigId(config.id)
+    setDeviceId(config.device_id)
+    setWxid(config.wxid)
+    setAccounts([{ wxid: config.wxid, nickname: config.account_name ?? null, account_type: config.account_type ?? null, status: null }])
+    setSentItems([])
+    if (momentSettings) {
+      setManualText(momentSettings.text ?? '')
+      setManualImages(momentSettings.images ?? [])
+    }
+    localStorage.setItem(robotBotConfigStorageKey, config.id)
+    if (notify) messageApi.success(`已应用配置「${config.name}」。`)
+    setAccountsLoading(true)
+    try {
+      const result = await listXpRobotAccounts(config.device_id)
+      const items = [...result.items]
+      if (!items.some((item) => item.wxid === config.wxid)) {
+        items.unshift({ wxid: config.wxid, nickname: config.account_name ?? null, account_type: config.account_type ?? null, status: null })
+      }
+      setAccounts(items)
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '微信账号列表加载失败。')
+    } finally {
+      setAccountsLoading(false)
+    }
+    await loadSent({ deviceId: config.device_id, wxid: config.wxid })
+  }
+
+  const loadBotConfigs = async (autoApply = true) => {
+    if (!configured) return
+    setBotConfigsLoading(true)
+    try {
+      const result = await listXpRobotBotConfigs()
+      setBotConfigs(result.items)
+      if (!autoApply) return
+      const savedId = localStorage.getItem(robotBotConfigStorageKey) ?? ''
+      const target = result.items.find((item) => item.id === savedId) ?? result.items.find((item) => item.is_default) ?? null
+      if (target) await applyBotConfig(target, false)
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '机器人配置加载失败。')
+    } finally {
+      setBotConfigsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadBotConfigs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configured])
+
+  const openBotConfigModal = (item?: XpRobotBotConfig) => {
+    if (!deviceId || !wxid) { messageApi.warning('请先选择设备与微信账号，再保存配置。'); return }
+    const editing = item ?? null
+    setBotConfigEditing(editing)
+    botConfigForm.setFieldsValue({
+      name: editing?.name ?? (selectedAccount ? `${robotAccountName(selectedAccount)}朋友圈配置` : ''),
+      is_default: editing?.is_default ?? false,
+    })
+    setBotConfigOpen(true)
+  }
+
+  const saveBotConfig = async (values: BotConfigFormValues) => {
+    if (!deviceId || !wxid) { messageApi.warning('请先选择设备与微信账号。'); return }
+    const input: XpRobotBotConfigInput = {
+      name: values.name.trim(),
+      device_id: deviceId,
+      device_name: devices.find((item) => item.device_id === deviceId)?.description ?? null,
+      wxid,
+      account_name: selectedAccount?.nickname ?? null,
+      account_type: selectedAccount?.account_type ?? null,
+      settings: {
+        ...(botConfigEditing?.settings ?? {}),
+        moment: { text: manualText.trim() || null, images: manualImages },
+      },
+      is_default: values.is_default === true,
+    }
+    setBotConfigSaving(true)
+    try {
+      const saved = botConfigEditing
+        ? await updateXpRobotBotConfig(botConfigEditing.id, input)
+        : await createXpRobotBotConfig(input)
+      setBotConfigOpen(false)
+      setSelectedBotConfigId(saved.id)
+      localStorage.setItem(robotBotConfigStorageKey, saved.id)
+      messageApi.success(botConfigEditing ? '机器人配置已更新。' : '机器人配置已保存。')
+      await loadBotConfigs(false)
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '机器人配置保存失败。')
+    } finally {
+      setBotConfigSaving(false)
+    }
+  }
+
   const runWithRecent = (action: () => Promise<void>) => {
     if (recentOk) {
       void action()
@@ -198,17 +323,20 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     if (!recentPassword.trim()) { messageApi.warning('请输入当前管理员密码。'); return }
     try {
       await verifyAdminRecent(recentPassword, recentMfa.trim() || undefined)
+      if (admin?.account) void rememberBrowserPassword(admin.account, recentPassword)
       setRecentOk(true)
       setRecentOpen(false)
       const action = pendingAction
       setPendingAction(null)
       if (action) await action()
     } catch (error) {
-      messageApi.error(error instanceof ApiError ? error.message : '管理员身份验证失败。')
+      messageApi.error(error instanceof Error && error.message ? error.message : '管理员身份验证失败。')
     }
   }
 
   const selectDevice = async (value: string) => {
+    setSelectedBotConfigId('')
+    localStorage.removeItem(robotBotConfigStorageKey)
     setDeviceId(value)
     setWxid('')
     setAccounts([])
@@ -220,6 +348,29 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
       setAccounts(result.items)
     } catch (error) {
       messageApi.error(error instanceof ApiError ? error.message : '微信账号列表加载失败。')
+    } finally {
+      setAccountsLoading(false)
+    }
+  }
+
+  const selectWxid = (value: string) => {
+    setSelectedBotConfigId('')
+    localStorage.removeItem(robotBotConfigStorageKey)
+    setWxid(value)
+    setSentItems([])
+  }
+
+  const refreshAccounts = async () => {
+    if (!deviceId) return
+    setAccountsLoading(true)
+    try {
+      const result = await listXpRobotAccounts(deviceId, true)
+      setAccounts(result.items)
+      if (result.items.length === 0) {
+        messageApi.warning('未获取到微信账号，请到 XP 控制台确认设备已登录微信。')
+      }
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '微信账号刷新失败，请稍后重试。')
     } finally {
       setAccountsLoading(false)
     }
@@ -269,6 +420,8 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     setEditing(config ?? null)
     setTargets(config?.moment_targets ?? [])
     setPreview(null)
+    setConfigImages(config?.template_config.images ?? [])
+    setConfigImageUrlInput('')
     if (config) {
       const filter = config.filter_rules
       setContentType(filter.content_type)
@@ -334,6 +487,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
         content_max_length: values.content_max_length,
         link_format: values.link_format,
         image_limit: values.image_limit,
+        images: configImages,
       },
       moment_targets: targets,
     }
@@ -404,7 +558,13 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     runWithRecent(async () => {
       try {
         const result = await testXpRobotMoment(testConfig.id, { target_id: testTargetId, post_count: testCount }, crypto.randomUUID())
-        messageApi.success(`测试朋友圈已提交，本地状态：${result.status}。`)
+        if (result.status === 'SUBMIT_UNKNOWN') {
+          messageApi.warning(`XP 未在等待窗口内返回结果${result.error_message ? `：${result.error_message}` : ''}；可能已发布，请到「手动发圈」页的「已发朋友圈」刷新确认，避免重复发送。`, 8)
+        } else if (['SUBMIT_FAILED', 'FAILED', 'TIMEOUT'].includes(result.status)) {
+          messageApi.error(`测试朋友圈提交失败：${result.error_message || result.status}${result.error_message ? robotXpErrorHint(result.error_message) : ''}`)
+        } else {
+          messageApi.success(`测试朋友圈已提交，本地状态：${result.status}。`)
+        }
         setTestConfig(null)
       } catch (error) {
         messageApi.error(error instanceof ApiError ? error.message : '测试发送失败。')
@@ -438,6 +598,30 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     })
   }
 
+  const openDuplicate = (config: XpRobotMomentConfig) => {
+    setDuplicateSource(config)
+    setDuplicateName(`${config.name} · 副本`.slice(0, 191))
+  }
+
+  const submitDuplicate = async () => {
+    if (!duplicateSource) return
+    setDuplicating(true)
+    try {
+      runWithRecent(async () => {
+        try {
+          const copied = await duplicateXpRobotMoment(duplicateSource.id, { name: duplicateName.trim() || undefined })
+          messageApi.success(`已复制为「${copied.name}」，副本默认停用。`)
+          setDuplicateSource(null)
+          await loadConfigs()
+        } catch (error) {
+          messageApi.error(error instanceof ApiError ? error.message : '复制配置失败。')
+        }
+      })
+    } finally {
+      setDuplicating(false)
+    }
+  }
+
   const uploadImage = async (file: File) => {
     setUploading(true)
     try {
@@ -451,9 +635,66 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     }
   }
 
+  const addImageUrl = () => {
+    const url = imageUrlInput.trim()
+    if (!url) return
+    if (!/^https?:\/\//i.test(url)) {
+      messageApi.warning('图片链接必须以 http:// 或 https:// 开头。')
+      return
+    }
+    if (manualImages.length >= 9) {
+      messageApi.warning('最多添加 9 张图片。')
+      return
+    }
+    if (manualImages.includes(url)) {
+      messageApi.warning('该图片链接已添加。')
+      setImageUrlInput('')
+      return
+    }
+    setManualImages((current) => [...current, url])
+    setImageUrlInput('')
+  }
+
+  const uploadConfigImage = async (file: File) => {
+    setConfigImageUploading(true)
+    try {
+      const asset = await uploadMediaFile(file)
+      setConfigImages((current) => current.length >= 9 ? current : [...current, asset.url])
+      messageApi.success('配图已上传。')
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '图片上传失败。')
+    } finally {
+      setConfigImageUploading(false)
+    }
+  }
+
+  const addConfigImageUrl = () => {
+    const url = configImageUrlInput.trim()
+    if (!url) return
+    if (!/^https?:\/\//i.test(url)) {
+      messageApi.warning('图片链接必须以 http:// 或 https:// 开头。')
+      return
+    }
+    if (configImages.length >= 9) {
+      messageApi.warning('最多添加 9 张图片。')
+      return
+    }
+    if (configImages.includes(url)) {
+      messageApi.warning('该图片链接已添加。')
+      setConfigImageUrlInput('')
+      return
+    }
+    setConfigImages((current) => [...current, url])
+    setConfigImageUrlInput('')
+  }
+
   const submitManual = async () => {
     if (!deviceId || !wxid) { messageApi.warning('请选择设备和微信账号。'); return }
-    if (!manualText.trim() && manualImages.length === 0) { messageApi.warning('朋友圈正文和图片至少填写一项。'); return }
+    if (selectedAccount?.account_type && !['PERSONAL', 'WECHAT'].includes(selectedAccount.account_type.toUpperCase())) {
+      messageApi.warning(`${robotAccountTypeLabel(selectedAccount.account_type)}不支持发朋友圈，请选择个人微信账号。`)
+      return
+    }
+    if (manualImages.length === 0) { messageApi.warning('XP 当前要求朋友圈至少带 1 张图片，请先上传图片。'); return }
     if (manualTiming === 'scheduled' && (!manualScheduledAt || new Date(manualScheduledAt).getTime() <= Date.now())) {
       messageApi.warning('请选择晚于当前时间的定时时间。')
       return
@@ -469,6 +710,10 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
       }, crypto.randomUUID())
       if (result.status === 'SCHEDULED') {
         messageApi.success('朋友圈定时发布计划已保存。')
+      } else if (result.status === 'SUBMIT_UNKNOWN') {
+        messageApi.warning(`XP 未在等待窗口内返回结果${result.error_message ? `：${result.error_message}` : ''}${result.error_message ? robotXpErrorHint(result.error_message) : ''}；可能已发布，请点击下方「加载已发」刷新确认，避免重复发送。`, 8)
+      } else if (['SUBMIT_FAILED', 'FAILED', 'TIMEOUT'].includes(result.status)) {
+        messageApi.error(`朋友圈发布失败：${result.error_message || result.status}${result.error_message ? robotXpErrorHint(result.error_message) : ''}`)
       } else {
         messageApi.success(`朋友圈已提交，状态：${result.status}。请在微信中确认。`)
       }
@@ -483,11 +728,13 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     }
   }
 
-  const loadSent = async () => {
-    if (!deviceId || !wxid) { messageApi.warning('请选择设备和微信账号。'); return }
+  const loadSent = async (params?: { deviceId?: string; wxid?: string }) => {
+    const targetDevice = params?.deviceId ?? deviceId
+    const targetWxid = params?.wxid ?? wxid
+    if (!targetDevice || !targetWxid) { messageApi.warning('请选择设备和微信账号。'); return }
     setSentLoading(true)
     try {
-      const result = await listXpRobotSentMoments({ device_id: deviceId, wxid, limit: 30 })
+      const result = await listXpRobotSentMoments({ device_id: targetDevice, wxid: targetWxid, limit: 30 })
       setSentItems(result.items)
     } catch (error) {
       messageApi.error(error instanceof ApiError ? error.message : '已发朋友圈加载失败。')
@@ -524,8 +771,9 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     { title: '配图', width: 80, render: (_, item) => `${item.template_config.image_limit} 张` },
     { title: '最近转发', width: 170, render: (_, item) => formatRobotTime(item.last_forwarded_at) },
     { title: '状态', width: 80, render: (_, item) => <Switch size="small" checked={item.enabled} disabled={!canManage} onChange={(checked) => toggleConfig(item, checked)} /> },
-    { title: '操作', width: 210, render: (_, item) => <Space size={0}>
+    { title: '操作', width: 260, render: (_, item) => <Space size={0}>
       <Button type="link" size="small" disabled={!canManage} onClick={() => void openEditor(item)}>编辑</Button>
+      <Button type="link" size="small" disabled={!canManage} onClick={() => openDuplicate(item)}>复制</Button>
       <Button type="link" size="small" disabled={!canSend} onClick={() => openTest(item)}>测试</Button>
       <Popconfirm title="删除该朋友圈配置？" okText="删除" cancelText="取消" onConfirm={() => removeConfig(item)}>
         <Button type="link" size="small" danger disabled={!canManage}>删除</Button>
@@ -592,12 +840,54 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
           label: '手动发圈',
           children: <Space direction="vertical" size={16} style={{ width: '100%' }}>
             <section className="xq-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+                <div>
+                  <p className="xq-card-title" style={{ margin: 0 }}>机器人配置</p>
+                  <Typography.Text type="secondary">保存设备、账号与朋友圈草稿，下次选择配置即可直接带出。</Typography.Text>
+                </div>
+                <Space wrap>
+                  <Select
+                    style={{ width: 300 }}
+                    placeholder="选择已保存配置"
+                    value={selectedBotConfigId || undefined}
+                    loading={botConfigsLoading}
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    onChange={(value) => {
+                      if (!value) {
+                        setSelectedBotConfigId('')
+                        localStorage.removeItem(robotBotConfigStorageKey)
+                        return
+                      }
+                      const target = botConfigs.find((item) => item.id === value)
+                      if (target) void applyBotConfig(target)
+                    }}
+                    options={botConfigs.map((item) => ({ value: item.id, label: `${item.name}${item.is_default ? ' · 默认' : ''} · ${item.account_name || item.wxid}` }))}
+                    notFoundContent={botConfigsLoading ? '加载中…' : '暂无保存的配置'}
+                  />
+                  <Button type="primary" disabled={!canManage} onClick={() => openBotConfigModal()}>保存当前配置</Button>
+                  <Button disabled={!canManage || !activeBotConfig} onClick={() => { if (activeBotConfig) openBotConfigModal(activeBotConfig) }}>更新配置</Button>
+                  <Button icon={<ReloadOutlined />} loading={botConfigsLoading} onClick={() => void loadBotConfigs()}>刷新</Button>
+                </Space>
+              </div>
               <p className="xq-card-title">选择发布账号</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
-                <Select style={{ width: '100%' }} placeholder="选择设备" value={deviceId || undefined} loading={devicesLoading} showSearch optionFilterProp="label" onChange={(value) => void selectDevice(value)} options={devices.map((item) => ({ value: item.device_id, label: `${robotDeviceName(item)} · ${item.online ? '在线' : '离线'}` }))} notFoundContent={configured ? '暂无设备' : '请先配置 XP API Key'} />
-                <Select style={{ width: '100%' }} placeholder="选择微信账号" value={wxid || undefined} disabled={!deviceId} loading={accountsLoading} showSearch optionFilterProp="label" onChange={setWxid} options={accounts.map((item) => ({ value: item.wxid, label: robotAccountName(item) }))} notFoundContent={accountsLoading ? '加载中…' : '暂无账号'} />
-                <Button icon={<ReloadOutlined />} loading={devicesLoading} onClick={() => void loadDevices()}>刷新设备</Button>
+                <div>
+                  <Select style={{ width: '100%' }} placeholder="选择设备" value={deviceId || undefined} loading={devicesLoading} showSearch optionFilterProp="label" onChange={(value) => void selectDevice(value)} options={devices.map((item) => ({ value: item.device_id, label: `${robotDeviceName(item)} · ${item.online ? '在线' : '离线'}` }))} notFoundContent={configured ? '暂无设备' : '请先配置 XP API Key'} />
+                  {deviceId ? <Typography.Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>设备 ID：<Typography.Text code copyable={{ text: deviceId }}>{deviceId}</Typography.Text></Typography.Text> : null}
+                </div>
+                <Select style={{ width: '100%' }} placeholder="选择微信账号" value={wxid || undefined} disabled={!deviceId} loading={accountsLoading} showSearch optionFilterProp="label" onChange={selectWxid} options={accounts.map((item) => ({ value: item.wxid, label: `${robotAccountName(item)}${item.status ? ` · ${robotAccountStatusLabel(item.status)}` : ''}` }))} notFoundContent={accountsLoading ? '加载中…' : '暂无账号'} />
+                <Space wrap>
+                  <Button icon={<ReloadOutlined />} loading={devicesLoading} onClick={() => void loadDevices()}>刷新设备</Button>
+                  <Button icon={<ReloadOutlined />} disabled={!deviceId} loading={accountsLoading} onClick={() => void refreshAccounts()}>刷新账号</Button>
+                </Space>
               </div>
+              {selectedAccount?.account_type && !['PERSONAL', 'WECHAT'].includes(selectedAccount.account_type.toUpperCase()) ? (
+                <Alert showIcon type="warning" message={`${robotAccountTypeLabel(selectedAccount.account_type)}不支持朋友圈，请改选个人微信账号。`} style={{ marginTop: 14 }} />
+              ) : selectedAccount?.status && selectedAccount.status.toUpperCase() !== 'ONLINE' ? (
+                <Alert showIcon type="warning" message={`当前微信账号状态：${robotAccountStatusLabel(selectedAccount.status)}。发布朋友圈可能失败，请到 XP 控制台重新登录该账号。`} style={{ marginTop: 14 }} />
+              ) : null}
               {!configured ? <Alert showIcon type="warning" message="请先在页面顶部配置 XP API Key。" style={{ marginTop: 14 }} /> : null}
             </section>
             <section className="xq-card">
@@ -607,8 +897,18 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
                 <Upload accept="image/png,image/jpeg,image/webp" showUploadList={false} disabled={manualImages.length >= 9} beforeUpload={(file: UploadFile) => { void uploadImage(file as unknown as File); return false }}>
                   <Button icon={<UploadOutlined />} loading={uploading} disabled={manualImages.length >= 9}>上传配图</Button>
                 </Upload>
-                <Typography.Text type="secondary">最多 9 张，已添加 {manualImages.length} 张；也可以在上传后从内容封面自动获取。</Typography.Text>
+                <Typography.Text type="secondary">最多 9 张，已添加 {manualImages.length} 张；发布时至少需要 1 张，也可以从内容封面自动获取。</Typography.Text>
               </Space>
+              <Space.Compact style={{ width: '100%', maxWidth: 560, marginTop: 10 }}>
+                <Input
+                  value={imageUrlInput}
+                  onChange={(event) => setImageUrlInput(event.target.value)}
+                  onPressEnter={() => addImageUrl()}
+                  placeholder="或粘贴公网图片链接（https://…）"
+                  disabled={manualImages.length >= 9}
+                />
+                <Button onClick={() => addImageUrl()} disabled={manualImages.length >= 9}>添加链接</Button>
+              </Space.Compact>
               {manualImages.length > 0 ? <Space wrap style={{ marginTop: 12 }}>{manualImages.map((url) => <div key={url} style={{ position: 'relative' }}>
                 <Image src={url} width={88} height={88} style={{ objectFit: 'cover', borderRadius: 6 }} />
                 <Button size="small" type="text" danger style={{ position: 'absolute', top: 0, right: 0 }} onClick={() => setManualImages((current) => current.filter((item) => item !== url))}>×</Button>
@@ -643,6 +943,23 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
         },
       ]}
     />
+
+    <Modal title="复制朋友圈转发配置" open={!!duplicateSource} onCancel={() => setDuplicateSource(null)} onOk={() => void submitDuplicate()} okText="复制" cancelText="取消" confirmLoading={duplicating} destroyOnHidden>
+      <Alert showIcon type="info" message="复制会保留筛选条件、正文模板、配图设置与发布账号；副本默认停用，并重置转发游标。" style={{ marginBottom: 14 }} />
+      <Form layout="vertical">
+        <Form.Item label="副本名称">
+          <Input maxLength={191} value={duplicateName} onChange={(event) => setDuplicateName(event.target.value)} placeholder="留空则自动追加“· 副本”" />
+        </Form.Item>
+      </Form>
+    </Modal>
+
+    <Modal title={botConfigEditing ? '更新机器人配置' : '保存机器人配置'} open={botConfigOpen} onCancel={() => setBotConfigOpen(false)} onOk={() => botConfigForm.submit()} okText="保存" cancelText="取消" confirmLoading={botConfigSaving} destroyOnHidden>
+      <Form<BotConfigFormValues> form={botConfigForm} layout="vertical" initialValues={{ name: '', is_default: false }} onFinish={(values) => void saveBotConfig(values)}>
+        <Form.Item name="name" label="配置名称" rules={[{ required: true, message: '请输入配置名称。' }]}><Input maxLength={100} placeholder="例如：运营号朋友圈" /></Form.Item>
+        <Form.Item name="is_default" label="设为默认配置（打开页面自动应用）" valuePropName="checked"><Switch /></Form.Item>
+        <Typography.Text type="secondary">将保存当前设备、微信账号以及朋友圈正文和配图。</Typography.Text>
+      </Form>
+    </Modal>
 
     <Modal title={editing ? '编辑朋友圈转发配置' : '新增朋友圈转发配置'} open={editorOpen} width={960} onCancel={() => setEditorOpen(false)} onOk={() => form.submit()} okText="保存" cancelText="取消" confirmLoading={editorSaving} destroyOnHidden>
       <Form<MomentFormValues> form={form} layout="vertical" initialValues={formDefaults} onFinish={(values) => void saveConfig(values)}>
@@ -684,6 +1001,31 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
           <Form.Item name="link_format" label="链接形式"><Select options={XP_ROBOT_FORWARD_LINK_FORMAT_OPTIONS.map((item) => ({ value: item.value, label: item.label }))} /></Form.Item>
         </div>
 
+        <div style={{ marginBottom: 8 }}>
+          <Space wrap>
+            <Upload accept="image/png,image/jpeg,image/webp" showUploadList={false} disabled={configImages.length >= 9} beforeUpload={(file: UploadFile) => { void uploadConfigImage(file as unknown as File); return false }}>
+              <Button icon={<UploadOutlined />} loading={configImageUploading} disabled={configImages.length >= 9}>上传配图</Button>
+            </Upload>
+            <Typography.Text type="secondary">固定配图优先使用（最多 9 张，已添加 {configImages.length} 张）；未配置时自动取内容封面。</Typography.Text>
+          </Space>
+          <Space.Compact style={{ width: '100%', maxWidth: 560, marginTop: 10 }}>
+            <Input
+              value={configImageUrlInput}
+              onChange={(event) => setConfigImageUrlInput(event.target.value)}
+              onPressEnter={() => addConfigImageUrl()}
+              placeholder="或粘贴公网图片链接（https://…）"
+              disabled={configImages.length >= 9}
+            />
+            <Button onClick={() => addConfigImageUrl()} disabled={configImages.length >= 9}>添加链接</Button>
+          </Space.Compact>
+          {configImages.length > 0 ? <Space wrap style={{ marginTop: 10 }}>
+            {configImages.map((url) => <div key={url} style={{ position: 'relative' }}>
+              <Image src={url} width={72} height={72} style={{ objectFit: 'cover', borderRadius: 4 }} />
+              <Button size="small" type="text" danger style={{ position: 'absolute', top: 0, right: 0 }} onClick={() => setConfigImages((current) => current.filter((item) => item !== url))}>×</Button>
+            </div>)}
+          </Space> : null}
+        </div>
+
         <Typography.Title level={5}>发布账号</Typography.Title>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, alignItems: 'end' }}>
           <Select placeholder="选择设备" value={editorDeviceId || undefined} showSearch optionFilterProp="label" onChange={(value) => void selectEditorDevice(value)} options={editorDevices.map((item) => ({ value: item.device_id, label: robotDeviceName(item) }))} notFoundContent="暂无设备" />
@@ -720,9 +1062,10 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     </Modal>
 
     <Modal title="验证管理员身份" open={recentOpen} onCancel={() => { setRecentOpen(false); setPendingAction(null) }} onOk={() => void submitRecent()} okText="验证并继续" cancelText="取消">
-      <Alert showIcon type="warning" message="该操作需要重新验证当前管理员身份。" style={{ marginBottom: 14 }} />
-      <Input.Password autoComplete="current-password" placeholder="当前管理员密码" value={recentPassword} onChange={(event) => setRecentPassword(event.target.value)} />
-      {requiresMfa ? <Input style={{ marginTop: 12 }} inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="MFA 验证码" value={recentMfa} onChange={(event) => setRecentMfa(event.target.value)} /> : null}
+      <Alert showIcon type="warning" message="该操作需要重新验证当前管理员身份；验证后 12 小时内不再重复验证。" style={{ marginBottom: 14 }} />
+      <input type="text" name="username" autoComplete="username" value={admin?.account ?? ''} readOnly hidden />
+      <Input.Password name="admin_current_password" autoComplete="current-password" placeholder="当前管理员密码（浏览器可自动填充）" value={recentPassword} onChange={(event) => setRecentPassword(event.target.value)} onPressEnter={() => void submitRecent()} />
+      {requiresMfa ? <Input style={{ marginTop: 12 }} inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="MFA 验证码" value={recentMfa} onChange={(event) => setRecentMfa(event.target.value)} onPressEnter={() => void submitRecent()} /> : null}
     </Modal>
   </div>
 }

@@ -29,7 +29,7 @@ class AdminRobotOrderBotTest extends TestCase
     public function test_order_bot_crud_status_and_audit(): void
     {
         [, $token] = $this->admin('operations_admin', 'order-bot-admin');
-        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
         $this->withToken($token)->postJson('/api/v1/admin/robot/order-bots', $this->payload())->assertForbidden();
         $this->verify($token);
 

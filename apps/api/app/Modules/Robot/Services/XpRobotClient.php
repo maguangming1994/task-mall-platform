@@ -26,12 +26,13 @@ class XpRobotClient
     }
 
     /** @return array{items:array<int,mixed>} */
-    public function accounts(string $deviceId): array
+    public function accounts(string $deviceId, bool $forceRealtime = false): array
     {
-        $data = $this->request('GET', '/api/wx/accounts', [
+        $data = $this->request('GET', '/api/wx/accounts', array_filter([
             'device_id' => $deviceId,
+            'force_realtime' => $forceRealtime ? 'true' : null,
             'timeout' => 30000,
-        ]);
+        ], fn (mixed $value): bool => $value !== null));
 
         return ['items' => $this->listData($data, ['accounts', 'wx_accounts'])];
     }
@@ -110,15 +111,30 @@ class XpRobotClient
      * @param  array<int, string>  $images
      * @return array<string, mixed>
      */
-    public function sendMoment(string $wxid, ?string $text, array $images = []): array
+    public function sendMoment(string $wxid, ?string $text, array $images = [], ?string $deviceId = null): array
     {
         $body = ['wxid' => $wxid];
+        if (filled($deviceId)) {
+            // 同一微信号挂在多台设备时必须显式指定设备，否则 XP 只会取第一个匹配。
+            $body['device_id'] = $deviceId;
+        }
         $text = trim((string) $text);
         if ($text !== '') {
             $body['text'] = $text;
         }
         $images = collect($images)
-            ->map(fn (mixed $url): string => trim((string) $url))
+            ->map(function (mixed $url): string {
+                $url = trim((string) $url);
+                $host = parse_url($url, PHP_URL_HOST);
+                if (strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https'
+                    && is_string($host)
+                    && preg_match('/^[a-z0-9-]+\.cos\.[a-z0-9-]+\.myqcloud\.com$/i', $host) === 1) {
+                    // 部分 XP 设备无法与腾讯云 COS 完成 TLS 握手，仅对 COS 发圈图片使用同路径 HTTP。
+                    return substr_replace($url, 'http', 0, 5);
+                }
+
+                return $url;
+            })
             ->filter(fn (string $url): bool => $url !== '')
             ->unique()
             ->take(9)
@@ -128,7 +144,8 @@ class XpRobotClient
             $body['images'] = $images;
         }
 
-        return $this->request('POST', '/api/wx/moments', body: $body);
+        // 朋友圈包含图片上传，给设备留足回执时间，避免误判为结果未知。
+        return $this->request('POST', '/api/wx/moments', body: $body, timeoutSeconds: 90);
     }
 
     /** @return array<string, mixed> */
@@ -161,7 +178,7 @@ class XpRobotClient
             'limit' => max(1, min(500, $limit)),
             'offset' => max(0, $offset),
             'keyword' => $keyword,
-        ], fn (mixed $value): bool => filled($value)));
+        ], fn (mixed $value): bool => filled($value)), timeoutSeconds: 60);
     }
 
     /** @return array<string, mixed> */
@@ -172,7 +189,7 @@ class XpRobotClient
             'wxid' => $wxid,
             'limit' => max(1, min(100, $limit)),
             'offset' => max(0, $offset),
-        ]);
+        ], timeoutSeconds: 60);
     }
 
     /** @return array<string, mixed> */
@@ -266,14 +283,15 @@ class XpRobotClient
      * @param  array<string, mixed>  $body
      * @return array<string, mixed>
      */
-    private function request(string $method, string $path, array $query = [], array $body = []): array
+    private function request(string $method, string $path, array $query = [], array $body = [], ?int $timeoutSeconds = null): array
     {
+        $apiKey = $this->settings->apiKey();
         $pending = Http::baseUrl(rtrim((string) config('services.xp.base_url'), '/'))
-            ->withHeader('X-API-Key', $this->settings->apiKey())
+            ->withHeader('X-API-Key', $apiKey)
             ->acceptJson()
             ->asJson()
             ->connectTimeout(5)
-            ->timeout(max(5, (int) config('services.xp.timeout_seconds', 35)));
+            ->timeout(max(5, $timeoutSeconds ?? (int) config('services.xp.timeout_seconds', 35)));
 
         try {
             $response = match ($method) {
@@ -295,13 +313,31 @@ class XpRobotClient
             || ! is_array($payload)
             || (array_key_exists('code', $payload) && (int) $payload['code'] !== 200);
         if ($rejected) {
-            $indeterminate = $response->serverError();
-            throw new XpRobotException(
-                $indeterminate
-                    ? 'XP 服务暂时不可用；如为发送请求，结果可能已受理，请通过本地记录刷新状态。'
-                    : 'XP 服务请求失败，请检查 API Key、设备、账号与群参数。',
-                $indeterminate,
-            );
+            $detail = is_array($payload)
+                ? trim((string) ($payload['msg'] ?? $payload['message'] ?? ''))
+                : '';
+            $errorData = is_array($payload) && is_array($payload['data'] ?? null) ? $payload['data'] : [];
+            $nativeReason = trim((string) ($errorData['native_fallback_reason'] ?? ''));
+            if ($nativeReason !== '') {
+                $detail .= ($detail !== '' ? ' / ' : '').$nativeReason;
+            }
+            $detail = str_replace($apiKey, '***', $detail);
+            // 设备已明确返回图片错误，不再把这类 5xx 误标为“结果未知”。
+            $indeterminate = $response->serverError()
+                && ! str_contains(strtolower($detail), 'image download failed')
+                && ! str_contains(strtolower($detail), 'images required');
+            $code = is_array($payload) ? ($payload['code'] ?? null) : null;
+            $message = $indeterminate
+                ? 'XP 服务暂时不可用；如为发送请求，结果可能已受理，请通过本地记录刷新状态。'
+                : 'XP 服务请求失败，请检查 API Key、设备、账号与群参数。';
+            if ($detail !== '') {
+                $message .= '（'.$detail.'）';
+            } elseif ($code !== null) {
+                $message .= '（错误码 '.$code.'）';
+            } elseif ($response->status() >= 400) {
+                $message .= '（HTTP '.$response->status().'）';
+            }
+            throw new XpRobotException($message, $indeterminate);
         }
 
         $data = $payload['data'] ?? [];

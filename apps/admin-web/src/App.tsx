@@ -33,6 +33,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { ApiError, changeAdminPassword, getAdminCampusScope, getRememberedAdminAccount, setAdminCampusScope, type AdminMfaChallenge } from './api/admin'
 import { useAdminAuth } from './features/auth/AdminAuthContext'
 import { AdminAuthProvider } from './features/auth/AdminAuthProvider'
+import { rememberBrowserPassword } from './features/auth/browserPassword'
 import { findRoute, navigate, useHashPath, visibleGroups } from './routes'
 import './App.css'
 import './styles/xq.css'
@@ -57,7 +58,7 @@ function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [challenge, setChallenge] = useState<AdminMfaChallenge | null>(null)
-  const [rememberLogin, setRememberLogin] = useState(Boolean(rememberedAccount))
+  const [rememberLogin, setRememberLogin] = useState(true)
 
   const submit = async (values: { account: string; password: string; code?: string; remember?: boolean }) => {
     setSubmitting(true)
@@ -66,9 +67,11 @@ function LoginPage() {
       if (challenge) {
         await verifyMfa(challenge, values.code ?? '', rememberLogin)
       } else {
-        const remember = values.remember ?? false
+        const remember = values.remember ?? true
         setRememberLogin(remember)
-        setChallenge(await login(values.account, values.password, remember))
+        const challengeResult = await login(values.account, values.password, remember)
+        if (!challengeResult) void rememberBrowserPassword(values.account, values.password)
+        setChallenge(challengeResult)
       }
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : '登录失败，请检查网络后重试。')
@@ -94,7 +97,7 @@ function LoginPage() {
           <h2>{challenge ? '完成二次验证' : '登录管理后台'}</h2>
           <p className="sub">{challenge ? '输入验证器动态码或一次性恢复码' : '请输入管理员账号和密码'}</p>
           {error && <Alert showIcon type="error" title={error} className="xq-login-alert" />}
-          <Form name="admin-login" autoComplete="on" layout="vertical" requiredMark={false} initialValues={{ account: rememberedAccount, remember: Boolean(rememberedAccount) }} onFinish={submit} size="large">
+          <Form name="admin-login" autoComplete="on" layout="vertical" requiredMark={false} initialValues={{ account: rememberedAccount, remember: true }} onFinish={submit} size="large">
             {!challenge && <Form.Item label="管理员账号" name="account" rules={[{ required: true, message: '请输入管理员账号' }]}>
               <Input autoComplete="username" placeholder="请输入账号" />
             </Form.Item>}
@@ -108,10 +111,15 @@ function LoginPage() {
             {!challenge && (
               <div className="xq-login-foot">
                 <Form.Item name="remember" valuePropName="checked" noStyle>
-                  <Checkbox>记住我</Checkbox>
+                  <Checkbox>30 天内免登录</Checkbox>
                 </Form.Item>
                 <a href="#forgot" onClick={(e) => e.preventDefault()}>忘记密码？</a>
               </div>
+            )}
+            {!challenge && (
+              <p style={{ marginTop: 8, marginBottom: 0, color: '#8c8c8c', fontSize: 12 }}>
+                登录成功后浏览器会提示保存密码；勾选「30 天内免登录」可避免重复登录。
+              </p>
             )}
             {challenge && <Button block type="link" onClick={() => { setChallenge(null); setError(null) }}>返回账号登录</Button>}
           </Form>
