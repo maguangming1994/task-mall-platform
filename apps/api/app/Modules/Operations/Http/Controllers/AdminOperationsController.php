@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Auth\Services\WechatProviderSettingsService;
 use App\Modules\Notification\Models\NotificationCampaign;
 use App\Modules\Notification\Models\NotificationTemplate;
 use App\Modules\Notification\Services\NotificationSceneConfigService;
@@ -90,9 +91,34 @@ class AdminOperationsController extends Controller
         return ApiResponse::success(['items' => NotificationTemplate::query()->latest()->get()->map(fn (NotificationTemplate $template) => $this->templateData($template))]);
     }
 
-    public function notificationRules(NotificationSceneConfigService $service): JsonResponse
+    public function notificationRules(NotificationSceneConfigService $service, WechatProviderSettingsService $wechat): JsonResponse
     {
-        return ApiResponse::success(['items' => $service->catalog()]);
+        return ApiResponse::success([
+            'items' => $service->catalog(),
+            'wechat_channels' => $this->wechatChannelReadiness($wechat),
+        ]);
+    }
+
+    /**
+     * 微信订阅渠道凭据就绪状态：只回传是否可用与应用 ID，不暴露密钥。
+     *
+     * @return array<string,array{configured:bool,app_id:?string,driver:string}>
+     */
+    private function wechatChannelReadiness(WechatProviderSettingsService $wechat): array
+    {
+        $readiness = [];
+        foreach (['wechat_mini' => 'mini', 'wechat_oa' => 'official_account'] as $channel => $provider) {
+            $configuration = $wechat->effective($provider);
+            $readiness[$channel] = [
+                'configured' => $configuration['driver'] === 'wechat'
+                    && $configuration['app_id'] !== ''
+                    && filled($configuration['app_secret']),
+                'app_id' => $configuration['app_id'] !== '' ? $configuration['app_id'] : null,
+                'driver' => $configuration['driver'],
+            ];
+        }
+
+        return $readiness;
     }
 
     public function updateNotificationRule(Request $request, string $sceneCode, NotificationSceneConfigService $service, AuditLogger $audit): JsonResponse

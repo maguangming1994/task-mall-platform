@@ -11,6 +11,7 @@ import {
   type SystemSetting,
 } from '../../api/admin'
 import { Card, PageHead, Pill } from '../../components/xq'
+import { useHashPath } from '../../routes'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { ThirdPartyServicesPanel } from './ThirdPartyServicesPanel'
 
@@ -49,7 +50,17 @@ function displayNumber(setting: SystemSetting) {
 export function ConfigPage() {
   const { admin } = useAdminAuth()
   const isSuperAdmin = admin?.roles.includes('super_admin') ?? false
+  const hashPath = useHashPath()
   const [sub, setSub] = useState<SubKey>('flags')
+
+  // 支持 /config?sub=thirdparty 这类带子页签的跳转（如消息推送页跳转微信应用配置）。
+  useEffect(() => {
+    const query = hashPath.includes('?') ? hashPath.slice(hashPath.indexOf('?') + 1) : ''
+    const value = new URLSearchParams(query).get('sub')
+    if (value && subnavItems.some((item) => item.key === value)) {
+      setSub(value as SubKey)
+    }
+  }, [hashPath])
   const [settings, setSettings] = useState<SystemSetting[]>([])
   const [templates, setTemplates] = useState<ManagedShippingTemplate[]>([])
   const [loading, setLoading] = useState(true)

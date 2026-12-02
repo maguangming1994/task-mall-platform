@@ -6,6 +6,7 @@ import {
   createNotificationCampaign,
   listNotificationCampaigns,
   listNotificationDeliveries,
+  getNotificationTemplate,
   listNotificationRules,
   listNotificationTemplates,
   retryNotificationDelivery,
@@ -15,10 +16,18 @@ import {
   type ManagedNotificationDelivery,
   type ManagedNotificationRule,
   type ManagedNotificationTemplate,
+  type NotificationWechatChannelMap,
 } from '../../api/admin'
 import { Links, PageHead, Pill, StatCard, type PillTone } from '../../components/xq'
+import { navigate } from '../../routes'
 
-type TabKey = 'records' | 'templates' | 'rules'
+type TabKey = 'records' | 'templates' | 'rules' | 'subscriptions'
+type WechatSubscribeChannel = 'wechat_mini' | 'wechat_oa'
+
+const wechatChannels: Array<{ channel: WechatSubscribeChannel; label: string; hint: string }> = [
+  { channel: 'wechat_mini', label: '小程序订阅消息', hint: '模板 ID 来自小程序后台「订阅消息」，用户需在小程序内授权' },
+  { channel: 'wechat_oa', label: '公众号订阅通知', hint: '模板 ID 来自公众号后台「订阅通知」，用户需在公众号内授权' },
+]
 
 const channelLabels: Record<string, string> = { in_app: '站内信', wechat_mini: '小程序订阅', wechat_oa: '公众号订阅', sms: '短信', push: 'App 推送', email: '邮件' }
 const channelLabel = (value: string) => channelLabels[value] ?? value
@@ -61,6 +70,7 @@ export function NotifyPage() {
   const [campaigns, setCampaigns] = useState<ManagedNotificationCampaign[]>([])
   const [templates, setTemplates] = useState<ManagedNotificationTemplate[]>([])
   const [rules, setRules] = useState<ManagedNotificationRule[]>([])
+  const [wechatChannelStatus, setWechatChannelStatus] = useState<NotificationWechatChannelMap>({})
   const [loading, setLoading] = useState(true)
   const [channel, setChannel] = useState('')
   const [kw, setKw] = useState('')
@@ -91,6 +101,7 @@ export function NotifyPage() {
       setCampaigns(campaignData.items)
       setTemplates(templateData.items)
       setRules(ruleData.items)
+      setWechatChannelStatus(ruleData.wechat_channels ?? {})
     } catch (error) {
       messageApi.error(error instanceof ApiError ? error.message : '消息推送数据加载失败。')
     } finally {
@@ -152,6 +163,11 @@ export function NotifyPage() {
     [campaigns],
   )
 
+  const wechatScenes = useMemo(
+    () => rules.filter((rule) => wechatChannels.some(({ channel }) => rule.allowed_channels.includes(channel))),
+    [rules],
+  )
+
   const stats = useMemo(() => {
     const today = new Date().toDateString()
     const sentToday = campaigns
@@ -211,17 +227,32 @@ export function NotifyPage() {
     }
   }
 
-  const openTemplate = (rule?: ManagedNotificationRule) => {
+  const openTemplate = async (rule?: ManagedNotificationRule, channel: WechatSubscribeChannel = 'wechat_oa') => {
     const preset = rule ?? rules[0]
+    const existing = preset?.templates?.[channel]
     templateForm.setFieldsValue({
       scene_code: preset?.scene_code ?? '',
-      channel: 'wechat_oa',
+      channel,
       subject: preset?.default_template.subject ?? '',
       body: preset?.default_template.body ?? '',
-      provider_template_id: '',
+      provider_template_id: existing?.provider_template_id ?? '',
       publish: true,
     })
     setTemplateOpen(true)
+    if (!existing?.template_id) return
+    try {
+      const detail = await getNotificationTemplate(existing.template_id)
+      const current = detail.current_version
+      if (current) {
+        templateForm.setFieldsValue({
+          subject: current.subject,
+          body: current.body,
+          provider_template_id: current.provider_template_id ?? '',
+        })
+      }
+    } catch {
+      // 读取已有模板失败时保留默认值，由管理员手动补填。
+    }
   }
 
   const applyTemplateSceneDefaults = (sceneCode: string) => {
@@ -409,16 +440,75 @@ export function NotifyPage() {
     </div>
   )
 
+  const subscriptionsTab = (
+    <>
+      <div className="xq-card" style={{ marginBottom: 16, padding: '16px 18px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
+            {wechatChannels.map(({ channel, label, hint }) => {
+              const status = wechatChannelStatus[channel]
+              return (
+                <div key={channel} style={{ minWidth: 280 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <strong>{label}</strong>
+                    {status?.configured ? <Pill tone="green">凭据就绪</Pill> : <Pill tone="red">凭据未配置</Pill>}
+                  </div>
+                  <div style={{ color: 'var(--xq-muted)', fontSize: 12, marginTop: 4 }}>
+                    {status?.app_id ? `AppID：${status.app_id}` : '未填写 AppID'}　{status?.driver === 'wechat' ? '真实微信模式' : '本地模拟模式'}
+                  </div>
+                  <div style={{ color: 'var(--xq-muted)', fontSize: 12, marginTop: 2 }}>{hint}</div>
+                </div>
+              )
+            })}
+          </div>
+          <Button onClick={() => navigate('/config?sub=thirdparty')}>去配置微信应用</Button>
+        </div>
+      </div>
+      <div className="xq-card xq-table">
+        <Table
+          rowKey="scene_code"
+          size="middle"
+          loading={loading}
+          dataSource={wechatScenes}
+          pagination={{ pageSize: 10, showTotal: (total) => `共 ${total} 条` }}
+          columns={[
+            { title: '通知场景', render: (_: unknown, rule: ManagedNotificationRule) => <><strong>{rule.name}</strong><div style={{ color: 'var(--xq-muted)', fontSize: 12 }}>{rule.domain_name} · {rule.scene_code}</div></> },
+            ...wechatChannels.map(({ channel, label }) => ({
+              title: label,
+              width: 220,
+              render: (_: unknown, rule: ManagedNotificationRule) => {
+                const template = rule.templates?.[channel]
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {template?.ready ? <Pill tone="green">已就绪</Pill> : template?.configured ? <Pill tone="orange">配置不完整</Pill> : <Pill tone="gray">未配置</Pill>}
+                      {rule.channels.includes(channel) ? <Pill tone="blue">已启用</Pill> : null}
+                    </div>
+                    <span style={{ color: 'var(--xq-muted)', fontSize: 12 }}>{template?.provider_template_id ?? '未填写模板 ID'}</span>
+                    <Button size="small" onClick={() => openTemplate(rule, channel)}>{template?.configured ? '更新模板' : '配置模板'}</Button>
+                  </div>
+                )
+              },
+            })),
+            { title: '操作', width: 90, render: (_: unknown, rule: ManagedNotificationRule) => <Links items={[{ label: '渠道', onClick: () => openChannels(rule) }]} /> },
+          ]}
+        />
+      </div>
+    </>
+  )
+
   return (
     <div className="xq-page">
       {contextHolder}
       <PageHead title="消息推送" extra={<Button type="primary" onClick={() => openCreate()}>+ 新建推送</Button>} />
       <div className="xq-tabs">
         <div className={`it${tab === 'records' ? ' on' : ''}`} onClick={() => setTab('records')}>发送记录</div>
+        <div className={`it${tab === 'subscriptions' ? ' on' : ''}`} onClick={() => setTab('subscriptions')}>订阅消息</div>
         <div className={`it${tab === 'templates' ? ' on' : ''}`} onClick={() => setTab('templates')}>通知模板</div>
         <div className={`it${tab === 'rules' ? ' on' : ''}`} onClick={() => setTab('rules')}>订阅配置</div>
       </div>
       {tab === 'records' && recordsTab}
+      {tab === 'subscriptions' && subscriptionsTab}
       {tab === 'templates' && templatesTab}
       {tab === 'rules' && rulesTab}
 
@@ -442,7 +532,7 @@ export function NotifyPage() {
           <Form.Item name="channel" label="渠道" rules={[{ required: true }]}>
             <Select options={[{ value: 'wechat_oa', label: '公众号订阅' }, { value: 'wechat_mini', label: '小程序订阅' }, { value: 'in_app', label: '站内信' }, { value: 'sms', label: '短信' }]} />
           </Form.Item>
-          <Form.Item name="provider_template_id" label="微信模板 ID" extra="公众号订阅通知填写公众号后台的模板 ID；站内信、短信可留空。">
+          <Form.Item name="provider_template_id" label="微信模板 ID" extra="小程序订阅填小程序后台「订阅消息」的模板 ID；公众号订阅填公众号后台「订阅通知」的模板 ID，两者不通用；站内信、短信可留空。">
             <Input maxLength={160} />
           </Form.Item>
           <Form.Item name="subject" label="标题" rules={[{ required: true }]}><Input maxLength={160} /></Form.Item>

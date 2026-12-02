@@ -126,6 +126,27 @@ class AdminNotificationOperationsManagementTest extends TestCase
         $this->withToken($auditorToken)->postJson('/api/v1/admin/notification-deliveries/'.$deliveryId.'/retry', ['reason' => '无权限操作不应成功。'])->assertForbidden();
     }
 
+    public function test_notification_rules_expose_wechat_channel_readiness_without_secrets(): void
+    {
+        [, $token] = $this->admin('operations_admin', 'notification-wechat-readiness-admin');
+
+        $response = $this->withToken($token)->getJson('/api/v1/admin/notification-rules')->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    'items',
+                    'wechat_channels' => [
+                        'wechat_mini' => ['configured', 'app_id', 'driver'],
+                        'wechat_oa' => ['configured', 'app_id', 'driver'],
+                    ],
+                ],
+            ]);
+
+        $channels = $response->json('data.wechat_channels');
+        $this->assertIsBool($channels['wechat_mini']['configured']);
+        $this->assertIsBool($channels['wechat_oa']['configured']);
+        $this->assertStringNotContainsString('app_secret', $response->getContent());
+    }
+
     /** @return array{AdminUser, string} */
     private function admin(string $roleCode, string $account): array
     {

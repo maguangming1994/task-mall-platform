@@ -2756,7 +2756,9 @@ export async function updateFeatureFlag(code: string, input: Record<string, unkn
 export async function listNotificationTemplates(): Promise<{ items: ManagedNotificationTemplate[] }> { return request('/admin/notification-templates') }
 export async function getNotificationTemplate(id: string): Promise<ManagedNotificationTemplate> { return request(`/admin/notification-templates/${encodeURIComponent(id)}`) }
 export async function saveNotificationTemplate(input: Record<string, unknown>): Promise<ManagedNotificationTemplate> { return request('/admin/notification-templates', { method: 'POST', body: JSON.stringify(input) }) }
-export async function listNotificationRules(): Promise<{ items: ManagedNotificationRule[] }> { return request('/admin/notification-rules') }
+export interface NotificationWechatChannelStatus { configured: boolean; app_id: string | null; driver: string }
+export type NotificationWechatChannelMap = Partial<Record<'wechat_mini' | 'wechat_oa', NotificationWechatChannelStatus>>
+export async function listNotificationRules(): Promise<{ items: ManagedNotificationRule[]; wechat_channels?: NotificationWechatChannelMap }> { return request('/admin/notification-rules') }
 export async function updateNotificationRule(sceneCode: string, input: Record<string, unknown>): Promise<ManagedNotificationRule> { return request(`/admin/notification-rules/${encodeURIComponent(sceneCode)}`, { method: 'PUT', body: JSON.stringify(input) }) }
 export async function listNotificationCampaigns(): Promise<{ items: ManagedNotificationCampaign[] }> { return request('/admin/notification-campaigns') }
 export async function createNotificationCampaign(input: Record<string, unknown>): Promise<ManagedNotificationCampaign> { return request('/admin/notification-campaigns', { method: 'POST', headers: { 'Idempotency-Key': `campaign-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify(input) }) }
