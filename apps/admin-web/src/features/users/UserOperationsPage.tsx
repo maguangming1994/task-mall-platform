@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Descriptions, Form, Input, Modal, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd'
+import { Alert, Avatar, Button, Card, Descriptions, Form, Input, Modal, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd'
 import { AuditOutlined, CheckCircleOutlined, GiftOutlined, ReloadOutlined, SafetyCertificateOutlined, TeamOutlined, UserAddOutlined, WalletOutlined } from '@ant-design/icons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -164,7 +164,7 @@ export function UserOperationsPage() {
       <Tooltip title="批量导出默认关闭；如后续开放，必须增加敏感资料权限、二次验证、水印和导出审计。"><Button disabled>导出用户</Button></Tooltip>
     </Space></Card>
     <Card bordered={false} className="user-center-card"><Table rowKey="id" dataSource={users} loading={loading} pagination={false} scroll={{ x: 1600 }} locale={{ emptyText: loadError ? '用户列表加载失败，请重试' : '没有符合当前筛选条件的用户' }} columns={[
-      { title: '用户', width: 210, render: (_, row) => <><strong>{row.nickname}</strong><Typography.Text type="secondary" className="table-subline">{row.id}</Typography.Text><Typography.Text type="secondary" className="table-subline">{row.phone_masked ?? '未绑定手机'}</Typography.Text></> },
+      { title: '用户', width: 240, render: (_, row) => <Space align="start" size={10}><Avatar src={row.avatar_url ?? undefined} size={36} style={{ flex: 'none', background: '#d9f2e3', color: '#15803d' }}>{(row.nickname || '·').slice(0, 1)}</Avatar><div><strong>{row.nickname}</strong><Typography.Text type="secondary" className="table-subline">{row.id}</Typography.Text><Typography.Text type="secondary" className="table-subline">{row.phone_masked ?? '未绑定手机'}</Typography.Text></div></Space> },
       { title: '成长等级', width: 100, render: (_, row) => <Tag color="blue">{row.level.name}</Tag> },
       { title: '资产', width: 180, render: (_, row) => <><span>余额 {money(row.assets.wallet_available_cents)}</span><span className="table-subline">积分 {row.assets.points_available} · 券 {row.assets.coupons_available}</span></> },
       { title: '任务 / 订单', width: 155, render: (_, row) => <><span>任务 {row.task_metrics.approved}/{row.task_metrics.claimed}</span><span className="table-subline">现金订单 {row.cash_order_count}</span></> },

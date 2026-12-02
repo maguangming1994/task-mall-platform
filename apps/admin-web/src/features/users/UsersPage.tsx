@@ -32,6 +32,7 @@ const statusPills: Record<string, { tone: PillTone; label: string }> = {
   active: { tone: 'green', label: '正常' },
   disabled: { tone: 'gray', label: '禁用' },
   cancelled: { tone: 'orange', label: '注销中' },
+  merged: { tone: 'gray', label: '已合并' },
 }
 
 export function UsersPage() {
@@ -78,7 +79,7 @@ export function UsersPage() {
   const exportCsv = () => {
     if (!rows.length) { messageApi.info('当前没有可导出的用户。'); return }
     const header = '用户ID,昵称,角色,学校,手机号,注册时间,积分余额,状态\n'
-    const body = rows.map((u) => [u.id, u.nickname, u.level?.name ?? '', u.campus?.name ?? '未绑定', u.phone_masked ?? '', fmtDate(u.created_at), u.assets.points_available, statusPills[u.status]?.label ?? u.status].join(',')).join('\n')
+    const body = rows.map((u) => [u.id, u.nickname, u.level?.name ?? '', u.campus?.name ?? '未绑定学校', u.phone_masked ?? '', fmtDate(u.created_at), u.assets.points_available, statusPills[u.status]?.label ?? u.status].join(',')).join('\n')
     const blob = new Blob([`﻿${header}${body}`], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -155,7 +156,7 @@ export function UsersPage() {
 
   const columns: ColumnsType<ManagedEndUser> = [
     { title: '用户ID', dataIndex: 'id' },
-    { title: '用户信息', render: (_, r) => <UCell name={r.nickname} sub={<><span style={{ display: 'block' }}>UID {r.id}</span><span>{r.level?.name ?? '普通用户'}</span></>} /> },
+    { title: '用户信息', render: (_, r) => <UCell name={r.nickname} avatar={r.avatar_url} sub={<><span style={{ display: 'block' }}>UID {r.id}</span><span>{r.level?.name ?? '普通用户'}</span></>} /> },
     { title: '手机号', render: (_, r) => r.phone_masked ?? '—' },
     {
       title: '学校',
@@ -164,7 +165,7 @@ export function UsersPage() {
             <span style={{ fontWeight: 500 }}>{r.campus.name}</span>
             {r.campus.isolation_mode === 'strict' && <Pill tone="blue">严格隔离</Pill>}
           </div>
-        : <Pill tone="gray">未绑定</Pill>,
+        : <Pill tone="gray">未绑定学校</Pill>,
     },
     {
       title: '来源',
@@ -206,6 +207,7 @@ export function UsersPage() {
             { value: 'active', label: '正常' },
             { value: 'disabled', label: '禁用' },
             { value: 'cancelled', label: '注销中' },
+            { value: 'merged', label: '已合并' },
           ]}
         />
         <Select
@@ -295,7 +297,7 @@ export function UsersPage() {
                   <b>当前学校：</b>
                   {history.current
                     ? <>{history.current.name} <Pill tone={history.current.isolation_mode === 'strict' ? 'blue' : 'gray'}>{history.current.isolation_mode === 'strict' ? '严格隔离' : '传统模式'}</Pill></>
-                    : '未绑定'}
+                    : '未绑定学校'}
                 </div>
                 <div><b>年级：</b>{history.profile.grade_year ?? '未设置'}　<b>专业：</b>{history.profile.major ?? '未设置'}　<b>学院：</b>{history.profile.college ?? '未设置'}</div>
               </div>
@@ -306,7 +308,7 @@ export function UsersPage() {
                     children: (
                       <div>
                         <div style={{ fontWeight: 600 }}>
-                          {item.from?.name ?? '未绑定'} → {item.to.name}{' '}
+                          {item.from?.name ?? '未绑定学校'} → {item.to.name}{' '}
                           <Pill tone={item.changed_by_admin ? 'blue' : 'gray'}>{item.changed_by_admin ? '管理员操作' : '用户自助'}</Pill>
                         </div>
                         <div style={{ color: 'var(--xq-muted)', fontSize: 12 }}>{fmtTime(item.created_at)}</div>
@@ -330,11 +332,14 @@ export function UsersPage() {
               bordered
               items={[
                 { key: 'id', label: '用户ID', children: detail.id },
+                { key: 'avatar', label: '头像', children: detail.avatar_url
+                  ? <img src={detail.avatar_url} alt="" width={48} height={48} referrerPolicy="no-referrer" style={{ borderRadius: 24, objectFit: 'cover' }} />
+                  : '—' },
                 { key: 'nick', label: '昵称', children: detail.nickname },
                 { key: 'level', label: '角色等级', children: detail.level?.name ?? '普通用户' },
                 { key: 'campus', label: '所属学校', children: detail.campus
                   ? <>{detail.campus.name}{detail.campus.isolation_mode === 'strict' ? '（严格隔离）' : ''}</>
-                  : '未绑定' },
+                  : '未绑定学校' },
                 { key: 'phone', label: '手机号', children: detail.phone_masked ?? '—' },
                 { key: 'status', label: '状态', children: statusPills[detail.status]?.label ?? detail.status },
                 { key: 'points', label: '积分', children: `可用 ${detail.assets.points_available.toLocaleString()} / 冻结 ${detail.assets.points_frozen.toLocaleString()}` },

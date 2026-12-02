@@ -33,10 +33,12 @@ export function DeltaUp({ value, suffix = '较昨日' }: { value?: number | null
   return <span className={up ? 'up' : 'down'} style={{ color: up ? '#16a34a' : '#dc2626' }}>{up ? '↑' : '↓'} {Math.abs(value)}% {suffix}</span>
 }
 
-export function UCell({ name, sub }: { name: string; sub?: ReactNode }) {
+export function UCell({ name, sub, avatar }: { name: string; sub?: ReactNode; avatar?: string | null }) {
   return (
     <span className="xq-ucell">
-      <span className="ava">{(name || '·').slice(0, 1)}</span>
+      {avatar
+        ? <img className="ava" src={avatar} alt="" referrerPolicy="no-referrer" style={{ objectFit: 'cover', display: 'block' }} />
+        : <span className="ava">{(name || '·').slice(0, 1)}</span>}
       <span>
         <span className="nm" style={{ display: 'block' }}>{name}</span>
         {sub ? <span className="id">{sub}</span> : null}

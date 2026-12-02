@@ -1219,7 +1219,7 @@ export interface ManagedWechatChannel {
   bound_at: string | null; last_login_at: string | null
 }
 export interface ManagedEndUser {
-  id: string; nickname: string; phone_masked: string | null; status: string; level: { code: string; name: string }
+  id: string; nickname: string; avatar_url: string | null; phone_masked: string | null; status: string; level: { code: string; name: string }
   assets: { points_available: number; points_frozen: number; wallet_available_cents: number; wallet_frozen_cents: number; coupons_available: number }
   task_metrics: { claimed: number; approved: number }; cash_order_count: number; referral_count: number
   verification: { phone: boolean; profile: boolean; wechat: boolean }; created_at: string; last_login_at: string | null

@@ -105,6 +105,7 @@ export const userStatusLabels: Record<string, string> = {
   active: '正常',
   disabled: '已停用',
   cancelled: '已注销',
+  merged: '已合并',
 }
 
 export const afterSaleStatusLabels: Record<string, string> = {
