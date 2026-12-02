@@ -30,6 +30,9 @@ class AdminRobotPostBotController extends Controller
     {
         $data = $request->validate(['keyword' => ['nullable', 'string', 'max:100']]);
         $query = RobotPostBot::query()->orderByDesc('id');
+        if ($this->isCampusAgent($request)) {
+            $query->whereIn('campus_id', $this->agentCampusIds($request)->all());
+        }
         if (! empty($data['keyword'])) {
             $query->where('name', 'like', '%'.$data['keyword'].'%');
         }
@@ -39,8 +42,10 @@ class AdminRobotPostBotController extends Controller
         ]]);
     }
 
-    public function show(RobotPostBot $bot): JsonResponse
+    public function show(Request $request, RobotPostBot $bot): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
+
         return $this->showBot($bot);
     }
 
@@ -57,6 +62,7 @@ class AdminRobotPostBotController extends Controller
 
     public function update(Request $request, RobotPostBot $bot): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
         $bot->update($this->validatePayload($request) + ['updated_by_admin_id' => $request->user()->id]);
 
         return $this->showBot($bot->fresh());
@@ -64,14 +70,16 @@ class AdminRobotPostBotController extends Controller
 
     public function status(Request $request, RobotPostBot $bot): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
         $data = $request->validate(['enabled' => ['required', 'boolean']]);
         $bot->update(['enabled' => $data['enabled'], 'updated_by_admin_id' => $request->user()->id]);
 
         return $this->showBot($bot->fresh());
     }
 
-    public function destroy(RobotPostBot $bot): JsonResponse
+    public function destroy(Request $request, RobotPostBot $bot): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
         $bot->delete();
 
         return response()->json(['code' => 'OK', 'message' => 'success', 'data' => ['deleted' => true]]);
@@ -79,6 +87,7 @@ class AdminRobotPostBotController extends Controller
 
     public function publishNow(Request $request, RobotPostBot $bot): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
         $post = $this->service->publishNow($bot, $request->user());
 
         return response()->json(['code' => 'OK', 'message' => 'success', 'data' => [
@@ -88,8 +97,10 @@ class AdminRobotPostBotController extends Controller
         ]]);
     }
 
-    public function templates(RobotPostBot $bot): JsonResponse
+    public function templates(Request $request, RobotPostBot $bot): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
+
         return response()->json(['code' => 'OK', 'message' => 'success', 'data' => [
             'items' => $bot->templates()->orderBy('sort')->orderBy('id')->get()
                 ->map(fn (RobotPostTemplate $template): array => $this->templatePayload($template))
@@ -99,6 +110,7 @@ class AdminRobotPostBotController extends Controller
 
     public function storeTemplate(Request $request, RobotPostBot $bot): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
         $data = $this->validateTemplate($request);
         $template = $bot->templates()->create($data + ['sort' => $data['sort'] ?? 0]);
 
@@ -107,14 +119,16 @@ class AdminRobotPostBotController extends Controller
 
     public function updateTemplate(Request $request, RobotPostBot $bot, RobotPostTemplate $template): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
         abort_unless($template->robot_post_bot_id === $bot->id, 404);
         $template->update($this->validateTemplate($request));
 
         return $this->template($template->fresh());
     }
 
-    public function destroyTemplate(RobotPostBot $bot, RobotPostTemplate $template): JsonResponse
+    public function destroyTemplate(Request $request, RobotPostBot $bot, RobotPostTemplate $template): JsonResponse
     {
+        $this->guardBotAccess($request, $bot);
         abort_unless($template->robot_post_bot_id === $bot->id, 404);
         $template->delete();
 
@@ -128,6 +142,7 @@ class AdminRobotPostBotController extends Controller
         RobotPostAiService $ai,
         AuditLogger $audit,
     ): JsonResponse {
+        $this->guardBotAccess($request, $bot);
         $data = $request->validate([
             'count' => ['sometimes', 'integer', 'min:1', 'max:'.RobotPostAiService::MAX_COUNT],
             'instruction' => ['sometimes', 'nullable', 'string', 'max:1000'],
@@ -155,6 +170,7 @@ class AdminRobotPostBotController extends Controller
         RobotPostBot $bot,
         AuditLogger $audit,
     ): JsonResponse {
+        $this->guardBotAccess($request, $bot);
         $data = $request->validate([
             'items' => ['required', 'array', 'list', 'min:1', 'max:20'],
             'items.*.title' => ['required', 'string', 'min:2', 'max:100'],

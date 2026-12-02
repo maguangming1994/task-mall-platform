@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\AdminSession;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Robot\Models\RobotPostBot;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -97,6 +98,30 @@ class RobotCampusAgentScopeTest extends TestCase
             ->assertJsonPath('details.errors.settings.0', '学校代理无权修改机器人全局设置。');
     }
 
+    public function test_campus_agent_only_sees_and_operates_own_campus_post_bots(): void
+    {
+        $own = $this->campus('robot-own-campus', '代理本校');
+        $outside = $this->campus('robot-outside-campus', '代理外校');
+        [$agent, $token] = $this->campusAgent('robot-postbot-scope', $own);
+        $this->verify($token);
+        $ownBot = $this->postBot($own, $agent, '本校小助手');
+        $outsideBot = $this->postBot($outside, $agent, '外校小助手');
+
+        $items = $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots')->assertOk()->json('data.items');
+        $this->assertSame(['本校小助手'], array_column($items, 'name'), '列表只返回代理本校的机器人');
+
+        $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$ownBot->public_id.'/templates')->assertOk();
+        $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id.'/templates')->assertForbidden();
+        $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id.'/templates/ai-generate', ['count' => 2])
+            ->assertForbidden();
+        $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id.'/templates/bulk', [
+            'items' => [['title' => '外校模板', 'content' => '这是用于校验越权的正文内容，长度足够。']],
+        ])->assertForbidden();
+        $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id.'/publish')->assertForbidden();
+        $this->withToken($token)->deleteJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id)->assertForbidden();
+        $this->assertNotSoftDeleted('robot_post_bots', ['public_id' => $outsideBot->public_id]);
+    }
+
     private function campus(string $code, string $name): Campus
     {
         return Campus::query()->create([
@@ -128,6 +153,16 @@ class RobotCampusAgentScopeTest extends TestCase
     {
         AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
         $this->withToken($token)->postJson('/api/v1/admin/auth/verify', ['password' => 'AdminPassword12345!'])->assertOk();
+    }
+
+    private function postBot(Campus $campus, AdminUser $admin, string $name): RobotPostBot
+    {
+        return RobotPostBot::query()->create([
+            'name' => $name, 'enabled' => false, 'campus_id' => $campus->id,
+            'category_code' => 'guide', 'content_source' => 'pool', 'posts_per_day' => 3,
+            'active_weekdays' => [1, 2, 3, 4, 5, 6, 7], 'active_start' => '09:00', 'active_end' => '22:00',
+            'min_gap_minutes' => 60, 'history_min_likes' => 0, 'created_by_admin_id' => $admin->id,
+        ]);
     }
 
     /** @return array<string, mixed> */
