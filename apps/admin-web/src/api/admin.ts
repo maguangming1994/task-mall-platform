@@ -2691,6 +2691,21 @@ export async function listCommunityAdCampaigns(filters: { status?: CommunityAdCa
 export async function reviewCommunityAdCampaign(id: string, decision: 'approve' | 'reject', note?: string): Promise<{ campaign: CommunityAdCampaign }> {
   return request(`/admin/community/ad-campaigns/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify({ decision, note: note || undefined }) })
 }
+/** 审核工作台汇总：后端按权限裁剪，无权限的键不会出现。 */
+export interface ReviewWorkbenchSummary {
+  second_hand_pending?: number
+  community_posts_pending?: number
+  community_comments_pending?: number
+  community_reports_pending?: number
+  task_submissions_pending?: number
+  identity_verifications_pending?: number
+  materials_pending?: number
+  material_reports_pending?: number
+  refunds_pending?: number
+  second_hand_refunds_pending?: number
+  permissions: { community: boolean; task: boolean; identity: boolean; material: boolean; after_sale: boolean }
+}
+export async function getReviewWorkbenchSummary(): Promise<ReviewWorkbenchSummary> { return request('/admin/review-workbench/summary') }
 export async function getOperationsDashboard(): Promise<OperationsMetrics> { return request('/admin/operations/dashboard') }
 export async function getOperationsAnalytics(): Promise<OperationsAnalytics> { return request('/admin/operations/analytics') }
 export async function listManagedSupportTickets(filters: { status?: string; category?: string } = {}): Promise<{ items: ManagedSupportTicket[] }> {

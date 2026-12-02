@@ -17,7 +17,9 @@ export function AppCenterPage() {
   const [keyword, setKeyword] = useState('')
 
   const groups = useMemo(
-    () => visibleGroups(navigation).filter((group) => group.key !== 'apps'),
+    () => visibleGroups(navigation)
+      .map((group) => ({ ...group, pages: group.pages.filter((page) => page.path !== '/apps') }))
+      .filter((group) => group.pages.length > 0),
     [navigation],
   )
 

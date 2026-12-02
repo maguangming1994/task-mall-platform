@@ -137,11 +137,9 @@ const PaymentCenterPage = lazyOf(() => import('../features/settings/PaymentCente
 const SaobeiSplitsPage = lazyOf(() => import('../features/finance/SaobeiSplitsPage'), 'SaobeiSplitsPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
-  { key: 'apps', label: '应用中心', icon: <AppstoreOutlined />, accent: '#0ea5e9', pages: [
-    { path: '/apps', title: '应用中心', navCode: 'workbench', description: '全部模块与功能入口的集中导航。', icon: <AppstoreOutlined />, element: AppCenterPage },
-  ] },
   { key: 'workbench', label: '工作台', icon: <DashboardOutlined />, accent: '#22c55e', pages: [
-    { path: '/workbench', title: '工作台', navCode: 'workbench', description: '今日关键指标、待办事项与趋势概览。', icon: <DashboardOutlined />, element: DashboardPage },
+    { path: '/workbench', title: '工作台', navCode: 'workbench', description: '按权限汇总审核待办，并展示运营关键指标。', icon: <DashboardOutlined />, element: DashboardPage },
+    { path: '/apps', title: '应用中心', navCode: 'workbench', description: '全部模块与功能入口的集中导航。', icon: <AppstoreOutlined />, element: AppCenterPage },
   ] },
   { key: 'users', label: '用户中心', icon: <TeamOutlined />, accent: '#3b82f6', pages: [
     { path: '/users', title: '用户管理', navCode: 'users', description: '查询用户资料、校区归属与账号状态。', icon: <TeamOutlined />, element: UsersPage },
@@ -164,13 +162,10 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/mall/inventory', title: '库存管理', navCode: 'mall', description: '查看库存数量与变动记录。', icon: <DatabaseOutlined />, element: InventoryPage },
     { path: '/mall/coupons', title: '优惠券', navCode: 'mall', description: '创建与发放商城优惠券。', icon: <GiftOutlined />, element: CouponsPage },
   ] },
-  { key: 'dealers', label: '省市区经销商', icon: <ShoppingCartOutlined />, accent: '#7c3aed', pages: [
-    { path: '/dealer/procurement', title: '经销商进货', navCode: 'dealer_procurement', description: '按省、市、区县经销商折扣向平台采购经销商商品。', icon: <ShoppingCartOutlined />, element: DealerProcurementPage },
-    { path: '/dealer/orders', title: '经销商进货单', navCode: 'dealer_orders', description: '查询进货单并确认经销商线下转账收款。', icon: <FileDoneOutlined />, element: DealerOrdersPage },
-  ] },
   { key: 'orders', label: '订单与售后', icon: <ShoppingCartOutlined />, accent: '#6366f1', pages: [
     { path: '/orders', title: '订单管理', navCode: 'orders', description: '查询订单、处理发货与异常订单。', icon: <ShoppingCartOutlined />, element: OrdersPage },
     { path: '/after-sales', title: '售后管理', navCode: 'orders', description: '处理退款、换货与售后工单。', icon: <CustomerServiceOutlined />, element: AfterSalesPage },
+    { path: '/support/tickets', title: '工单客服', navCode: 'support', description: '处理用户咨询与售后工单。', icon: <CustomerServiceOutlined />, element: SupportPage },
   ] },
   { key: 'finance', label: '资产与财务', icon: <WalletOutlined />, accent: '#14b8a6', pages: [
     { path: '/finance/withdrawals', title: '资产与提现复核', navCode: 'finance', description: '复核提现申请并登记打款结果。', icon: <WalletOutlined />, element: AssetManagementPage },
@@ -179,14 +174,15 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'community', label: '社区内容', icon: <MessageOutlined />, accent: '#ec4899', pages: [
     { path: '/community', title: '社区运营', navCode: 'community', description: '社区分类、话题与举报处理。', icon: <MessageOutlined />, element: CommunityManagementPage },
+    { path: '/content-audit/posts', title: '帖子管理', navCode: 'community', description: '管理社区帖子与审核状态。', icon: <FileTextOutlined />, element: PostManagePage },
+    { path: '/content-audit/comments', title: '评论管理', navCode: 'community', description: '处理评论审核与违规内容。', icon: <CommentOutlined />, element: CommentManagePage },
+    { path: '/content-audit/records', title: '审核记录', navCode: 'community', description: '查询机器审核与人工复核记录。', icon: <HistoryOutlined />, element: AuditRecordPage },
     { path: '/community/promotion', title: '社区推广', navCode: 'community', description: '配置帖子置顶与社区广告套餐，审核置顶申请与广告投放。', icon: <RocketOutlined />, element: CommunityPromotionPage },
   ] },
-  { key: 'material', label: '资料共享', icon: <ReadOutlined />, accent: '#8b5cf6', pages: [
+  { key: 'library', label: '资料与课程', icon: <ReadOutlined />, accent: '#8b5cf6', pages: [
     { path: '/material/audit', title: '资料审核', navCode: 'material', description: '审核用户上传的学习资料。', icon: <ReadOutlined />, element: MaterialAuditPage },
     { path: '/material/categories', title: '资料分类', navCode: 'material', description: '维护资料库分类与展示顺序。', icon: <FolderOpenOutlined />, element: MaterialCategoryPage },
     { path: '/material/requests', title: '求资料与举报', navCode: 'material', description: '处理资料求助与违规举报。', icon: <FileSearchOutlined />, element: MaterialRequestPage },
-  ] },
-  { key: 'course', label: '课程中心', icon: <ReadOutlined />, accent: '#8b5cf6', pages: [
     { path: '/course/list', title: '课程管理', navCode: 'course', description: '查询课程、查看大纲与上下架课程。', icon: <UnorderedListOutlined />, element: CourseManagementPage },
     { path: '/course/review', title: '课程审核', navCode: 'course', description: '审核导师提交的课程内容与大纲。', icon: <AuditOutlined />, element: CourseReviewPage },
     { path: '/course/categories', title: '课程分类', navCode: 'course', description: '维护课程分类与展示排序。', icon: <FolderOpenOutlined />, element: CourseCategoryPage },
@@ -198,6 +194,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/operations/release-control', title: '功能灰度发布', navCode: 'operations', description: '按端与校区控制模块开关。', icon: <ExperimentOutlined />, element: OperationsPage },
     { path: '/operations/data-board', title: '数据看板', navCode: 'data_board', description: '业务核心数据的汇总视图。', icon: <BarChartOutlined />, element: DataBoardPage },
     { path: '/operations/notify', title: '消息通知', navCode: 'operations', description: '发送站内与订阅消息通知。', icon: <NotificationOutlined />, element: NotifyPage },
+    { path: '/robot', title: 'XP 机器人', navCode: 'robot', description: '配置机器人转发与校区开放范围。', icon: <RobotOutlined />, element: RobotPage },
   ] },
   { key: 'push', label: '地推运营', icon: <RocketOutlined />, accent: '#ef4444', pages: [
     { path: '/push/teams', title: '团队管理', navCode: 'push', description: '管理地推团队与负责校区。', icon: <RocketOutlined />, element: PushTeamsPage },
@@ -207,36 +204,27 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/push/reviews', title: '申请与交单审核', navCode: 'push', description: '审核入团申请与推广交单。', icon: <FileDoneOutlined />, element: PushReviewsPage },
     { path: '/push/settlements', title: '结算批次', navCode: 'push', description: '生成与核对佣金结算批次。', icon: <AccountBookOutlined />, element: PushSettlementsPage },
   ] },
-  { key: 'express', label: '快递代取', icon: <CarOutlined />, accent: '#0ea5e9', pages: [
-    { path: '/express-pickup', title: '快递代取', navCode: 'express_pickup', description: '管理代取订单与配送状态。', icon: <CarOutlined />, element: ExpressPickupPage },
-  ] },
-  { key: 'stores', label: '门店管理', icon: <ShopOutlined />, accent: '#06b6d4', pages: [
+  { key: 'channel', label: '渠道与门店', icon: <ShopOutlined />, accent: '#06b6d4', pages: [
+    { path: '/dealer/procurement', title: '经销商进货', navCode: 'dealer_procurement', description: '按省、市、区县经销商折扣向平台采购经销商商品。', icon: <ShoppingCartOutlined />, element: DealerProcurementPage },
+    { path: '/dealer/orders', title: '经销商进货单', navCode: 'dealer_orders', description: '查询进货单并确认经销商线下转账收款。', icon: <FileDoneOutlined />, element: DealerOrdersPage },
+    { path: '/security/region-agents', title: '省市区经销商', navCode: 'region_agents', description: '创建省市区经销商、分配负责区域并配置进货折扣。', icon: <EnvironmentOutlined />, element: RegionAgentsPage },
     { path: '/stores', title: '门店管理', navCode: 'stores', description: '维护合作门店资料与营业状态。', icon: <ShopOutlined />, element: StoresPage },
     { path: '/stores/cloud-products', title: '云商品库', navCode: 'cloud_products', description: '维护可被门店一键导入的商品资料模板。', icon: <DatabaseOutlined />, element: CloudProductsPage },
-  ] },
-  { key: 'robot', label: 'XP 机器人', icon: <RobotOutlined />, accent: '#7c3aed', pages: [
-    { path: '/robot', title: 'XP 机器人', navCode: 'robot', description: '配置机器人转发与校区开放范围。', icon: <RobotOutlined />, element: RobotPage },
-  ] },
-  { key: 'content_audit', label: '内容审核', icon: <SafetyCertificateOutlined />, accent: '#dc2626', pages: [
-    { path: '/content-audit/posts', title: '帖子管理', navCode: 'community', description: '管理社区帖子与审核状态。', icon: <FileTextOutlined />, element: PostManagePage },
-    { path: '/content-audit/comments', title: '评论管理', navCode: 'community', description: '处理评论审核与违规内容。', icon: <CommentOutlined />, element: CommentManagePage },
-    { path: '/content-audit/config', title: '审核配置', navCode: 'settings', description: '配置内容安全服务与审核策略。', icon: <SafetyCertificateOutlined />, element: AuditConfigPage },
-    { path: '/content-audit/records', title: '审核记录', navCode: 'community', description: '查询机器审核与人工复核记录。', icon: <HistoryOutlined />, element: AuditRecordPage },
+    { path: '/express-pickup', title: '快递代取', navCode: 'express_pickup', description: '管理代取订单与配送状态。', icon: <CarOutlined />, element: ExpressPickupPage },
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
     { path: '/config', title: '配置中心', navCode: 'settings', description: '平台参数、支付与三方服务配置。', icon: <SettingOutlined />, element: SettingsPage },
     { path: '/config/payment', title: '支付中心', navCode: 'settings', description: '统一配置支付场景、收银台、微信与扫呗支付及分账比例。', icon: <WalletOutlined />, element: PaymentCenterPage },
     { path: '/decoration', title: '装修中心', navCode: 'settings', description: '配置小程序首页与频道装修。', icon: <BgColorsOutlined />, element: DecorationPage },
-    { path: '/support/tickets', title: '工单客服', navCode: 'support', description: '处理用户咨询与售后工单。', icon: <CustomerServiceOutlined />, element: SupportPage },
+    { path: '/config/poster-templates', title: '海报模板管理', navCode: 'settings', description: '维护分享海报模板与文案。', icon: <PictureOutlined />, element: PosterTemplatePage },
+    { path: '/content-audit/config', title: '审核配置', navCode: 'settings', description: '配置内容安全服务与审核策略。', icon: <SafetyCertificateOutlined />, element: AuditConfigPage },
     { path: '/config/privacy', title: '隐私与合规', navCode: 'privacy', description: '维护协议文本与隐私合规配置。', icon: <FileProtectOutlined />, element: PrivacyPage },
     { path: '/config/readiness', title: '上线检查', navCode: 'readiness', description: '上线前的配置与依赖自检清单。', icon: <CheckCircleOutlined />, element: ReadinessPage },
-    { path: '/config/poster-templates', title: '海报模板管理', navCode: 'settings', description: '维护分享海报模板与文案。', icon: <PictureOutlined />, element: PosterTemplatePage },
   ] },
   { key: 'security', label: '权限与审计', icon: <SafetyCertificateOutlined />, accent: '#475569', pages: [
     { path: '/security/roles', title: '角色权限', navCode: 'security', description: '配置角色与菜单权限范围。', icon: <LockOutlined />, element: RolesPage },
     { path: '/security/campuses', title: '学校与校园代理', navCode: 'campuses', description: '维护学校信息与单校校园代理归属。', icon: <BankOutlined />, element: CampusManagementPage },
     { path: '/security/campus-addresses', title: '特定地址与费用', navCode: 'campus_addresses', description: '按校区维护楼栋、点位、配送费与跑腿费。', icon: <EnvironmentOutlined />, element: CampusAddressesPage },
-    { path: '/security/region-agents', title: '省市区经销商', navCode: 'region_agents', description: '创建省市区经销商、分配负责区域并配置进货折扣。', icon: <EnvironmentOutlined />, element: RegionAgentsPage },
     { path: '/security/campus-agent-bindings', title: '校园代理绑定', navCode: 'campus_agent_bindings', description: '管理校园代理微信 openid 绑定与交流板帖子。', icon: <TeamOutlined />, element: CampusAgentBindingsPage },
     { path: '/security/logs', title: '操作日志', navCode: 'security', description: '查询后台敏感操作的审计记录。', icon: <AuditOutlined />, element: AuditLogsPage },
   ] },
