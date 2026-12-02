@@ -8,7 +8,9 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Robot\Http\Controllers\Concerns\RestrictsRobotCampusAccess;
+use App\Modules\Robot\Models\RobotMessageRequest;
 use App\Modules\Robot\Models\RobotOrderBot;
+use App\Modules\Robot\Services\RobotMessageService;
 use App\Modules\Robot\Services\RobotOrderBotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,6 +55,22 @@ class AdminRobotOrderBotController extends Controller
         $this->guardAccess($request, $orderBot);
 
         return ApiResponse::success($this->present($orderBot));
+    }
+
+    /** 机器人推送记录（按时间倒序，最多 50 条）。 */
+    public function messages(Request $request, RobotOrderBot $orderBot, RobotMessageService $messages): JsonResponse
+    {
+        $this->guardAccess($request, $orderBot);
+
+        $items = RobotMessageRequest::query()
+            ->where('order_bot_id', $orderBot->id)
+            ->latest('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (RobotMessageRequest $record): array => $messages->present($record))
+            ->values();
+
+        return ApiResponse::success(['items' => $items]);
     }
 
     public function store(Request $request, RobotOrderBotService $service, AuditLogger $audit): JsonResponse
@@ -243,6 +261,8 @@ class AdminRobotOrderBotController extends Controller
             'external_scope.uniacid' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'external_scope.agent_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'external_scope.store_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'external_scope.store_ids' => ['sometimes', 'nullable', 'array'],
+            'external_scope.store_ids.*' => ['integer', 'min:1'],
             'sync_mode' => ['sometimes', Rule::in([RobotOrderBot::SYNC_INCREMENTAL, RobotOrderBot::SYNC_FULL])],
             'sync_interval_seconds' => ['sometimes', 'integer', 'min:10', 'max:3600'],
             'start_from' => ['sometimes', Rule::in(['latest', 'earliest'])],
@@ -311,11 +331,17 @@ class AdminRobotOrderBotController extends Controller
             $attributes['external_query'] = trim((string) ($data['external_query'] ?? ''));
             $attributes['external_table'] = $data['external_table'] ?? null;
             $scope = $data['external_scope'] ?? null;
-            $storeId = is_array($scope) ? (int) ($scope['store_id'] ?? 0) : 0;
-            $attributes['external_scope'] = $storeId > 0 ? [
+            $storeIds = is_array($scope) ? array_values(array_unique(array_filter(array_map(
+                fn ($value): int => (int) $value,
+                (array) ($scope['store_ids'] ?? []),
+            ), fn (int $value): bool => $value > 0))) : [];
+            if ($storeIds === [] && is_array($scope) && (int) ($scope['store_id'] ?? 0) > 0) {
+                $storeIds = [(int) $scope['store_id']];
+            }
+            $attributes['external_scope'] = $storeIds !== [] ? [
                 'uniacid' => (int) ($scope['uniacid'] ?? 0) ?: null,
                 'agent_id' => (int) ($scope['agent_id'] ?? 0) ?: null,
-                'store_id' => $storeId,
+                'store_ids' => $storeIds,
             ] : null;
         } else {
             $attributes['external_connection'] = null;

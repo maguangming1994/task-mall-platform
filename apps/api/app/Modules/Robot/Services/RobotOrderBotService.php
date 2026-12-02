@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Robot\Models\RobotOrderBot;
+use App\Modules\Robot\Models\RobotOrderBotOrder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use PDO;
@@ -21,7 +22,12 @@ use Throwable;
  */
 class RobotOrderBotService
 {
-    public const DEFAULT_TEMPLATE = "所属平台：uniacid={uniacid} → {platform}\n代理区域：{agent}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n该门店当前订单号：{store_serial}";
+    public const DEFAULT_TEMPLATE = "所属平台：{platform}\n代理区域：{agent}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n该门店当前订单号：{store_serial}";
+
+    /** 外部订单表 status=6 表示已取消（含已退款）。 */
+    private const EXTERNAL_CANCELED_STATUS = 6;
+
+    private const CANCEL_TEMPLATE = "【订单已取消】\n门店：{store}\n收货人：{buyer}\n商品名称：{goods_name}\n该门店当前订单号：{store_serial}\n订单号：{order_no}";
 
     public function __construct(private readonly RobotMessageService $messages) {}
 
@@ -131,48 +137,75 @@ class RobotOrderBotService
         $scope = $bot->external_scope ?? [];
         $scopeUniacid = (int) ($scope['uniacid'] ?? 0);
         $scopeAgent = (int) ($scope['agent_id'] ?? 0);
-        $scopeStore = (int) ($scope['store_id'] ?? 0);
+        $scopeStores = $this->scopeStoreIds($scope);
+        $scopeStore = $scopeStores[0] ?? 0;
         $params = [':last_id' => $fromId];
-        // 默认查询带 :scope_store 占位符时把店铺条件下推到 SQL；自定义查询未含该占位符则保持 PHP 过滤
-        $sqlScoped = $scopeStore > 0 && str_contains($query, ':scope_store');
-        if (str_contains($query, ':scope_store')) {
+        // 默认查询带 :scope_stores 占位符时把多店铺条件下推到 SQL；自定义查询未含占位符则保持 PHP 过滤
+        $sqlScoped = $scopeStores !== [] && str_contains($query, ':scope_stores');
+        if (str_contains($query, ':scope_stores')) {
+            $params[':scope_stores'] = implode(',', $scopeStores);
+        }
+        // 兼容单店铺占位符 :scope_store（不能匹配到 :scope_stores）
+        if (preg_match('/:scope_store(?!s)/', $query) === 1) {
             $params[':scope_store'] = $scopeStore;
         }
         $stmt = $pdo->prepare($query);
 
         $sent = 0;
         $lastId = $fromId;
-        $drained = false;
         // 单次最多处理 500 条，避免积压时长时间占用进程
         for ($round = 0; $round < 10; $round++) {
             $params[':last_id'] = $fromId;
             $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
             if ($rows === []) {
-                $drained = true;
                 break;
             }
 
+            $blocked = false;
             foreach ($rows as $row) {
                 $orderId = (int) ($row['id'] ?? 0);
                 if ($orderId <= 0) {
                     continue;
                 }
                 // 配置了店铺范围时，只推送该门店的订单
-                if (! $this->matchesExternalScope($row, $scopeUniacid, $scopeAgent, $scopeStore)) {
+                if (! $this->matchesExternalScope($row, $scopeUniacid, $scopeAgent, $scopeStores)) {
                     $lastId = $orderId;
 
                     continue;
                 }
+
+                $isPaid = (int) ($row['is_pay'] ?? 1) === 1 && (int) ($row['paytime'] ?? 1) > 0;
+                if (! $isPaid) {
+                    // 未支付订单可能稍后支付，不能越过它推进游标；
+                    // 超过 5 分钟仍未支付则视为放弃/已关闭，跳过。
+                    $addtime = (int) ($row['addtime'] ?? 0);
+                    if ($addtime > 0 && $addtime < time() - 300) {
+                        $lastId = $orderId;
+
+                        continue;
+                    }
+                    $blocked = true;
+                    break;
+                }
+
+                // 已取消（status=6）的订单不再推下单消息；若此前从未推送过，则补一条取消通知
+                if ((int) ($row['status'] ?? 0) === self::EXTERNAL_CANCELED_STATUS) {
+                    $sent += $this->notifyCanceledIfNeverPushed($bot, $row);
+                    $lastId = $orderId;
+
+                    continue;
+                }
+
                 $orderRef = (string) ($row['order_no'] ?? $orderId);
                 $text = $this->render($bot, $this->externalVariables($row, $bot));
                 $sent += $this->sendTextToTargets($bot, $text, 'external:'.$orderRef);
+                $this->rememberPushedOrder($bot, $row);
                 $lastId = $orderId;
             }
 
             $fromId = $lastId;
-            if (count($rows) < 50) {
-                $drained = true;
+            if ($blocked || count($rows) < 50) {
                 break;
             }
             if (! $sqlScoped) {
@@ -180,21 +213,57 @@ class RobotOrderBotService
             }
         }
 
-        // SQL 已按店铺过滤且本轮已扫描完，游标直接推进到外部表最大 id，
-        // 避免店铺长时间无单时每次轮询都重复扫描大量其他店铺订单
-        if ($sqlScoped && $drained) {
-            $lastId = max($lastId, $this->externalMaxId($pdo, $bot));
-        }
+        $canceled = $this->dispatchCancellations($bot, $pdo);
 
         $bot->forceFill([
             'last_order_id' => $lastId,
             'last_synced_at' => now(),
             'last_error' => null,
-            'dispatched_total' => (int) $bot->dispatched_total + $sent,
+            'dispatched_total' => (int) $bot->dispatched_total + $sent + $canceled,
             'sync_mode' => $isFull ? RobotOrderBot::SYNC_INCREMENTAL : $bot->sync_mode,
         ])->save();
 
-        return $sent;
+        return $sent + $canceled;
+    }
+
+    /** 支付后很快退款/取消、从未推送过的订单，补发一条取消通知（仅近 24 小时）。 */
+    private function notifyCanceledIfNeverPushed(RobotOrderBot $bot, array $row): int
+    {
+        $id = (int) ($row['id'] ?? 0);
+        if ($id <= 0) {
+            return 0;
+        }
+        if (RobotOrderBotOrder::query()->where('bot_id', $bot->id)->where('external_order_id', $id)->exists()) {
+            return 0;
+        }
+        $paytime = (int) ($row['paytime'] ?? 0);
+        if ($paytime > 0 && $paytime < time() - 86400) {
+            return 0;
+        }
+
+        try {
+            $text = $this->renderCancel($bot, $this->externalVariables($row, $bot));
+            $sent = $this->sendTextToTargets($bot, $text, 'cancel:'.$id);
+            RobotOrderBotOrder::query()->create([
+                'bot_id' => $bot->id,
+                'external_order_id' => $id,
+                'order_no' => isset($row['order_no']) ? (string) $row['order_no'] : (isset($row['ordersn']) ? (string) $row['ordersn'] : null),
+                'store_serial' => isset($row['store_serial']) ? (int) $row['store_serial'] : (isset($row['serial_sn']) ? (int) $row['serial_sn'] : null),
+                'external_status' => self::EXTERNAL_CANCELED_STATUS,
+                'pushed_at' => now(),
+                'canceled_notified_at' => now(),
+            ]);
+
+            return $sent;
+        } catch (Throwable $exception) {
+            Log::warning('robot order bot canceled order notify failed', [
+                'bot' => $bot->public_id,
+                'order_id' => $id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return 0;
+        }
     }
 
     /** 本系统订单：渲染后推送到所有目标群。 */
@@ -467,8 +536,8 @@ class RobotOrderBotService
     private function latestScopedExternalRow(RobotOrderBot $bot): ?array
     {
         $scope = $bot->external_scope ?? [];
-        $storeId = (int) ($scope['store_id'] ?? 0);
-        if ($storeId <= 0) {
+        $storeIds = $this->scopeStoreIds($scope);
+        if ($storeIds === []) {
             return null;
         }
 
@@ -478,10 +547,10 @@ class RobotOrderBotService
             .' LEFT JOIN dx_tiny_wmall_store s ON s.id = o.sid'
             .' LEFT JOIN dx_tiny_wmall_agent a ON a.id = o.agentid'
             .' LEFT JOIN dx_lala_account la ON la.uniacid = o.uniacid'
-            .' WHERE o.sid = :store_id AND o.is_pay = 1 AND o.paytime > 0 AND o.is_delete = 0'
+            .' WHERE FIND_IN_SET(o.sid, :store_ids) AND o.is_pay = 1 AND o.paytime > 0 AND o.is_delete = 0'
             .' ORDER BY o.id DESC LIMIT 1';
         $stmt = $pdo->prepare($sql);
-        $stmt->execute([':store_id' => $storeId]);
+        $stmt->execute([':store_ids' => implode(',', $storeIds)]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return is_array($row) ? $row : null;
@@ -611,24 +680,25 @@ class RobotOrderBotService
     }
 
     /** 判断外部订单行是否落在机器人配置的店铺范围内。 */
-    private function matchesExternalScope(array $row, int $uniacid, int $agentId, int $storeId): bool
+    private function matchesExternalScope(array $row, int $uniacid, int $agentId, array $storeIds): bool
     {
-        if ($uniacid === 0 && $agentId === 0 && $storeId === 0) {
+        if ($uniacid === 0 && $agentId === 0 && $storeIds === []) {
             return true;
         }
         // 查询语句未返回对应列时无法判断，放行；返回了就必须匹配
         if ($uniacid > 0 && array_key_exists('uniacid', $row) && (int) $row['uniacid'] !== $uniacid) {
             return false;
         }
-        if ($agentId > 0) {
+        if ($agentId > 0 && $storeIds === []) {
             $value = $row['agent_id'] ?? $row['agentid'] ?? null;
             if ($value !== null && (int) $value !== $agentId) {
                 return false;
             }
         }
-        if ($storeId > 0) {
+        if ($storeIds !== []) {
+            // 已明确选择门店时以门店为准；外部订单的 agentid 可能与门店所属代理不一致
             $value = $row['store_id'] ?? $row['sid'] ?? null;
-            if ($value !== null && (int) $value !== $storeId) {
+            if ($value !== null && ! in_array((int) $value, $storeIds, true)) {
                 return false;
             }
         }
@@ -636,27 +706,136 @@ class RobotOrderBotService
         return true;
     }
 
+    /** @return int[] */
+    private function scopeStoreIds(array $scope): array
+    {
+        $ids = array_map(fn ($value): int => (int) $value, (array) ($scope['store_ids'] ?? []));
+        if ($ids === [] && (int) ($scope['store_id'] ?? 0) > 0) {
+            $ids = [(int) $scope['store_id']];
+        }
+
+        return array_values(array_unique(array_filter($ids, fn (int $value): bool => $value > 0)));
+    }
+
     private function intervalElapsed(RobotOrderBot $bot): bool
     {
-        // 调度器每分钟触发一次；间隔小于 60 秒没有意义
+        // 调度器每 10 秒触发一次，这里按机器人配置的秒数（最低 10 秒）判断是否执行
         $interval = max(10, (int) ($bot->sync_interval_seconds ?: 60));
 
         return $bot->last_synced_at === null || $bot->last_synced_at->diffInSeconds(now()) >= $interval;
     }
 
-    /** 外部订单表当前最大 id，用于 SQL 店铺过滤后推进游标，避免重复扫描。 */
-    private function externalMaxId(PDO $pdo, RobotOrderBot $bot): int
+    /** 记录已推送订单，供后续检测取消。 */
+    private function rememberPushedOrder(RobotOrderBot $bot, array $row): void
     {
-        $table = (string) $bot->external_table;
-        if (! preg_match('/^[A-Za-z0-9_]+$/', $table)) {
+        $id = (int) ($row['id'] ?? 0);
+        if ($id <= 0) {
+            return;
+        }
+
+        try {
+            RobotOrderBotOrder::query()->updateOrCreate(
+                ['bot_id' => $bot->id, 'external_order_id' => $id],
+                [
+                    'order_no' => isset($row['order_no']) ? (string) $row['order_no'] : (isset($row['ordersn']) ? (string) $row['ordersn'] : null),
+                    'store_serial' => isset($row['store_serial']) ? (int) $row['store_serial'] : (isset($row['serial_sn']) ? (int) $row['serial_sn'] : null),
+                    'external_status' => isset($row['status']) ? (int) $row['status'] : null,
+                    'pushed_at' => now(),
+                ],
+            );
+        } catch (Throwable $exception) {
+            Log::warning('robot order bot remember order failed', [
+                'bot' => $bot->public_id,
+                'order_id' => $id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    /** 检查已推送订单是否被取消（外部表 status=6），返回本次发出的取消通知条数。 */
+    private function dispatchCancellations(RobotOrderBot $bot, PDO $pdo): int
+    {
+        $tracked = RobotOrderBotOrder::query()
+            ->where('bot_id', $bot->id)
+            ->whereNull('canceled_notified_at')
+            ->where('pushed_at', '>=', now()->subDays(7))
+            ->latest('id')
+            ->limit(100)
+            ->get();
+        if ($tracked->isEmpty()) {
+            return 0;
+        }
+
+        $table = $this->externalTableName($bot);
+        if ($table === null) {
             return 0;
         }
 
         try {
-            return (int) $pdo->query('SELECT MAX(id) FROM `'.$table.'`')->fetchColumn();
-        } catch (Throwable) {
+            $rows = [];
+            foreach (array_chunk($tracked->pluck('external_order_id')->all(), 100) as $chunk) {
+                $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+                $sql = 'SELECT o.*, o.sid AS store_id, o.ordersn AS order_no, la.name AS platform, a.title AS agent, s.title AS store_name'
+                    .' FROM `'.$table.'` o'
+                    .' LEFT JOIN dx_tiny_wmall_store s ON s.id = o.sid'
+                    .' LEFT JOIN dx_tiny_wmall_agent a ON a.id = o.agentid'
+                    .' LEFT JOIN dx_lala_account la ON la.uniacid = o.uniacid'
+                    .' WHERE o.id IN ('.$placeholders.')';
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute($chunk);
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $rows[(int) ($row['id'] ?? 0)] = $row;
+                }
+            }
+        } catch (Throwable $exception) {
+            Log::warning('robot order bot cancellation check failed', [
+                'bot' => $bot->public_id,
+                'error' => $exception->getMessage(),
+            ]);
+
             return 0;
         }
+
+        $sent = 0;
+        foreach ($tracked as $record) {
+            $row = $rows[$record->external_order_id] ?? null;
+            if ($row === null) {
+                continue;
+            }
+
+            $status = (int) ($row['status'] ?? 0);
+            $record->external_status = $status;
+
+            if ($status === self::EXTERNAL_CANCELED_STATUS) {
+                $text = $this->renderCancel($bot, $this->externalVariables($row, $bot));
+                $sent += $this->sendTextToTargets($bot, $text, 'cancel:'.$record->external_order_id);
+                $record->canceled_notified_at = now();
+            }
+
+            $record->save();
+        }
+
+        return $sent;
+    }
+
+    /** 取消通知模板，附带机器人配置的落款。 */
+    private function renderCancel(RobotOrderBot $bot, array $variables): string
+    {
+        $text = self::CANCEL_TEMPLATE;
+        foreach ($variables as $key => $value) {
+            $text = str_replace('{'.$key.'}', (string) $value, $text);
+        }
+
+        $footer = trim((string) ($bot->template_config['footer'] ?? ''));
+
+        return $footer === '' ? $text : $text."\n".$footer;
+    }
+
+    private function externalTableName(RobotOrderBot $bot): ?string
+    {
+        $table = (string) $bot->external_table;
+
+        return preg_match('/^[A-Za-z0-9_]+$/', $table) === 1 ? $table : null;
     }
 
     private function externalPdo(RobotOrderBot $bot): PDO

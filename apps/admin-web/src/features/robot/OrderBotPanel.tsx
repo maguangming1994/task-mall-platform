@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Steps, Table, Tag, Tooltip, Typography, message } from 'antd'
+import { Alert, Button, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Steps, Table, Tag, Tooltip, Typography, message } from 'antd'
 import type { TextAreaRef } from 'antd/es/input/TextArea'
 import {
   createXpOrderBot,
   deleteXpOrderBot,
+  listXpOrderBotMessages,
   listXpOrderBotScopeOptions,
   listXpOrderBots,
   listXpRobotAccounts,
   listXpRobotDevices,
   listXpRobotForwardFilterOptions,
   listXpRobotGroups,
+  refreshXpRobotMessage,
   testXpOrderBot,
   testXpOrderBotConnection,
   updateXpOrderBot,
@@ -21,12 +23,14 @@ import {
   type XpRobotAccount,
   type XpRobotDevice,
   type XpRobotGroup,
+  type XpRobotMessage,
   type XpRobotSchoolOption,
 } from '../../api/admin'
 import { useRobotRecentVerification } from './useRobotRecentVerification'
 
-const DEFAULT_TEMPLATE = '所属平台：uniacid={uniacid} → {platform}\n代理区域：{agent}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n该门店当前订单号：{store_serial}'
+const DEFAULT_TEMPLATE = '所属平台：{platform}\n代理区域：{agent}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n该门店当前订单号：{store_serial}'
 // 外部库（lala）默认查询：合并门店、代理商、平台信息，并带上 data 用于解析商品与备餐时间
+// 只取已支付订单；近 5 分钟新建的未支付订单也取出用于占住游标等待支付，未支付不会推送
 const DEFAULT_QUERY = `SELECT
   o.id,
   o.ordersn AS order_no,
@@ -40,6 +44,9 @@ const DEFAULT_QUERY = `SELECT
   o.delivery_day,
   o.delivery_time,
   o.data,
+  o.is_pay,
+  o.paytime,
+  o.addtime,
   FROM_UNIXTIME(o.paytime) AS created_at,
   o.uniacid,
   o.agentid AS agent_id,
@@ -51,12 +58,21 @@ FROM dx_tiny_wmall_order o
 LEFT JOIN dx_tiny_wmall_store s ON s.id = o.sid
 LEFT JOIN dx_tiny_wmall_agent a ON a.id = o.agentid
 LEFT JOIN dx_lala_account la ON la.uniacid = o.uniacid
-WHERE o.id > :last_id AND o.is_pay = 1 AND o.paytime > 0 AND o.is_delete = 0
-  AND o.sid = COALESCE(NULLIF(:scope_store, 0), o.sid)
+WHERE o.id > :last_id AND o.is_delete = 0
+  AND FIND_IN_SET(o.sid, COALESCE(NULLIF(:scope_stores, ''), o.sid))
+  AND ((o.is_pay = 1 AND o.paytime > 0) OR o.addtime >= UNIX_TIMESTAMP() - 300)
 ORDER BY o.id ASC
 LIMIT 50`
 const INTERVAL_MIN_SECONDS = 10
 const INTERVAL_MAX_SECONDS = 3600
+
+function messageStatusColor(status?: string | null): string {
+  const value = (status ?? '').toUpperCase()
+  if (['SUCCESS', 'SENT', 'DELIVERED'].includes(value)) return 'green'
+  if (['QUEUED', 'PROCESSING', 'SUBMITTED', 'INITIATED'].includes(value)) return 'blue'
+  if (['FAILED', 'ERROR', 'CANCELED'].includes(value)) return 'red'
+  return 'default'
+}
 
 // 订单消息模板可插入的变量，点击后插入到模板光标位置
 const orderTemplateVariables = [
@@ -98,7 +114,7 @@ interface FormValues {
   external_table?: string
   platform_uniacid?: number
   agent_id?: number
-  store_id?: number
+  store_ids?: number[]
   start_from: 'latest' | 'earliest'
   sync_mode: 'incremental' | 'full'
   sync_interval_seconds: number
@@ -140,6 +156,10 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
   const [testBot, setTestBot] = useState<XpOrderBot | null>(null)
   const [testGroupId, setTestGroupId] = useState<string>()
   const [testing, setTesting] = useState(false)
+  const [logBot, setLogBot] = useState<XpOrderBot | null>(null)
+  const [logRows, setLogRows] = useState<XpRobotMessage[]>([])
+  const [logLoading, setLogLoading] = useState(false)
+  const [logRefreshing, setLogRefreshing] = useState<string>()
 
   const steps = useMemo(
     () => (isExternal
@@ -262,14 +282,14 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
 
   const handlePlatformChange = (value?: number) => {
     form.setFieldValue('agent_id', undefined)
-    form.setFieldValue('store_id', undefined)
+    form.setFieldValue('store_ids', undefined)
     setScopeAgents([])
     setScopeStores([])
     if (value) void loadScopeAgents(value)
   }
 
   const handleAgentChange = (value?: number) => {
-    form.setFieldValue('store_id', undefined)
+    form.setFieldValue('store_ids', undefined)
     setScopeStores([])
     if (value) void loadScopeStores(form.getFieldValue('platform_uniacid'), value)
   }
@@ -306,7 +326,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       group_ids: [],
       platform_uniacid: undefined,
       agent_id: undefined,
-      store_id: undefined,
+      store_ids: undefined,
     })
     setAccounts([])
     setGroups([])
@@ -346,7 +366,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       sync_interval_seconds: bot.sync_interval_seconds,
       platform_uniacid: bot.external.scope?.uniacid ?? undefined,
       agent_id: bot.external.scope?.agent_id ?? undefined,
-      store_id: bot.external.scope?.store_id ?? undefined,
+      store_ids: bot.external.scope?.store_ids ?? (bot.external.scope?.store_id ? [bot.external.scope.store_id] : undefined),
     })
     setAccounts([])
     setGroups([])
@@ -396,7 +416,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
         ? {
             uniacid: values.platform_uniacid ?? null,
             agent_id: values.agent_id ?? null,
-            store_id: values.store_id ?? null,
+            store_ids: values.store_ids ?? [],
           }
         : null,
       sync_mode: isExternal ? values.sync_mode : undefined,
@@ -408,7 +428,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
   const submit = async () => {
     const required: (keyof FormValues)[] = ['name', 'device_id', 'wxid', 'group_ids', 'template']
     if (isExternal) {
-      required.push('host', 'database', 'username', 'external_query', 'platform_uniacid', 'agent_id', 'store_id')
+      required.push('host', 'database', 'username', 'external_query', 'platform_uniacid', 'agent_id', 'store_ids')
     }
     await form.validateFields(required)
     const values = form.getFieldsValue(true) as FormValues
@@ -459,7 +479,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       basic: ['name'],
       connection: ['driver', 'host', 'port', 'database', 'username'],
       push: ['device_id', 'wxid', 'group_ids', 'template'],
-      scope: ['platform_uniacid', 'agent_id', 'store_id'],
+      scope: ['platform_uniacid', 'agent_id', 'store_ids'],
       sync: [],
     }
     const fields = fieldsByKey[currentKey] ?? []
@@ -488,6 +508,36 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
     setTestGroupId(bot.robot_targets[0]?.groups?.[0]?.group_id)
     const target = bot.robot_targets[0]
     if (target?.device_id && target.wxid) void loadGroups(target.device_id, target.wxid)
+  }
+
+  const loadLogs = async (bot: XpOrderBot) => {
+    setLogLoading(true)
+    try {
+      const result = await listXpOrderBotMessages(bot.id)
+      setLogRows(result.items)
+    } catch {
+      message.error('加载推送记录失败，请稍后重试。')
+    } finally {
+      setLogLoading(false)
+    }
+  }
+
+  const openLogs = (bot: XpOrderBot) => {
+    setLogBot(bot)
+    setLogRows([])
+    void loadLogs(bot)
+  }
+
+  const refreshLog = async (row: XpRobotMessage) => {
+    setLogRefreshing(row.id)
+    try {
+      await refreshXpRobotMessage(row.id)
+      if (logBot) await loadLogs(logBot)
+    } catch {
+      message.error('刷新投递状态失败，请稍后重试。')
+    } finally {
+      setLogRefreshing(undefined)
+    }
   }
 
   const sendTest = async () => {
@@ -549,7 +599,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
               : <Tag color="green">支付后实时</Tag>),
           },
           { title: '推送群', width: 90, render: (_, row) => row.robot_targets.reduce((total, target) => total + target.groups.length, 0) },
-          { title: '累计推送', width: 100, render: (_, row) => row.dispatched_total },
+          { title: '累计推送', width: 100, render: (_, row) => <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openLogs(row)}>{row.dispatched_total}</Button> },
           {
             title: '状态',
             width: 100,
@@ -732,12 +782,18 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
                   onOpenChange={(open) => { if (open && platformUniacid) void loadScopeAgents(platformUniacid) }}
                 />
               </Form.Item>
-              <Form.Item name="store_id" label="门店" rules={[{ required: true, message: '请选择门店' }]}>
+              <Form.Item
+                name="store_ids"
+                label="门店（可多选）"
+                extra="可同时选择多个门店，所选门店的订单都会推送到同一批群，方便骑手集中查看和配送。"
+                rules={[{ required: true, message: '请至少选择一个门店' }]}
+              >
                 <Select
+                  mode="multiple"
                   showSearch
                   optionFilterProp="label"
                   disabled={!agentId}
-                  placeholder={agentId ? '选择门店' : '请先选择代理区域'}
+                  placeholder={agentId ? '选择门店，可多选' : '请先选择代理区域'}
                   options={scopeStores}
                   onOpenChange={(open) => { if (open && platformUniacid && agentId) void loadScopeStores(platformUniacid, agentId) }}
                 />
@@ -776,7 +832,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
                 </Form.Item>
               </Space>
               <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                查询必须包含 :last_id 占位符并按 id 升序；默认查询里的 :scope_store 会自动带入所选门店，实现 SQL 层过滤。可用列别名：id、order_no、serial_sn、amount、status、username、sex、mobile、address、delivery_day、delivery_time、created_at、uniacid、agent_id、platform、agent、store_id、store_name、data、goods_name、goods_spec。
+                查询必须包含 :last_id 占位符并按 id 升序；默认查询里的 :scope_stores 会自动带入所选门店（逗号分隔），实现 SQL 层多门店过滤。可用列别名：id、order_no、serial_sn、amount、status、username、sex、mobile、address、delivery_day、delivery_time、created_at、uniacid、agent_id、platform、agent、store_id、store_name、data、goods_name、goods_spec。
               </Typography.Text>
             </>
           </div>
@@ -805,6 +861,61 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
           })}
         />
       </Modal>
+
+      <Drawer
+        title={logBot ? `${logBot.name} · 推送记录` : '推送记录'}
+        width={960}
+        open={logBot !== null}
+        onClose={() => setLogBot(null)}
+        extra={<Button size="small" loading={logLoading} onClick={() => logBot && void loadLogs(logBot)}>刷新列表</Button>}
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          loading={logLoading}
+          dataSource={logRows}
+          scroll={{ x: 900 }}
+          pagination={{ pageSize: 20, hideOnSinglePage: true }}
+          columns={[
+            {
+              title: '时间',
+              dataIndex: 'created_at',
+              width: 150,
+              render: (value: string | null) => (value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'),
+            },
+            { title: '群', width: 150, ellipsis: true, render: (_, row) => row.group_name ?? row.group_id },
+            {
+              title: '状态',
+              width: 110,
+              render: (_, row) => (
+                <Space direction="vertical" size={0}>
+                  <Tag color={messageStatusColor(row.status)}>{row.status || '—'}</Tag>
+                  {row.provider_status ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>{row.provider_status}</Typography.Text> : null}
+                </Space>
+              ),
+            },
+            {
+              title: '消息',
+              width: 340,
+              render: (_, row) => (
+                <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }} ellipsis={{ rows: 3, expandable: true, symbol: '展开' }}>
+                  {row.message ?? '—'}
+                </Typography.Paragraph>
+              ),
+            },
+            { title: '错误', width: 130, ellipsis: true, render: (_, row) => row.error_message ?? '—' },
+            {
+              title: '操作',
+              width: 70,
+              render: (_, row) => (
+                <Button type="link" size="small" loading={logRefreshing === row.id} onClick={() => void refreshLog(row)}>
+                  刷新
+                </Button>
+              ),
+            },
+          ]}
+        />
+      </Drawer>
     </div>
   )
 }

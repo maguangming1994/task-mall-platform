@@ -3327,7 +3327,7 @@ export interface XpRobotMessage {
   group_id: string
   group_name: string | null
   forward_config_id?: string | null
-  trigger_type?: 'MANUAL' | 'CONFIG_TEST' | 'AUTO_FORWARD' | 'AUTO_MOMENT'
+  trigger_type?: 'MANUAL' | 'CONFIG_TEST' | 'AUTO_FORWARD' | 'AUTO_MOMENT' | 'ORDER_BOT' | 'ORDER_BOT_TEST'
   channel?: 'group' | 'private' | 'moment'
   images?: string[] | null
   sns_id?: string | null
@@ -3926,6 +3926,7 @@ export interface XpOrderBotExternalScope {
   uniacid?: number | null
   agent_id?: number | null
   store_id?: number | null
+  store_ids?: number[] | null
 }
 
 export interface XpOrderBotExternalConfig {
@@ -3996,6 +3997,10 @@ export function listXpOrderBots(filters: { name?: string; enabled?: boolean; sou
 
 export function createXpOrderBot(input: XpOrderBotInput): Promise<XpOrderBot> {
   return adminRequest('/admin/robot/order-bots', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function listXpOrderBotMessages(id: string): Promise<{ items: XpRobotMessage[] }> {
+  return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}/messages`)
 }
 
 export function updateXpOrderBot(id: string, input: XpOrderBotInput): Promise<XpOrderBot> {

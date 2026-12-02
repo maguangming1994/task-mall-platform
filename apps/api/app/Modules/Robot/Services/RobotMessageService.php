@@ -369,6 +369,7 @@ class RobotMessageService
             return RobotMessageRequest::query()->create([
                 'created_by_admin_id' => $admin->id,
                 'forward_config_id' => $context['forward_config_id'] ?? null,
+                'order_bot_id' => $context['order_bot_id'] ?? null,
                 'trigger_type' => $context['trigger_type'] ?? 'MANUAL',
                 'channel' => $data['channel'] ?? 'group',
                 'idempotency_key_hash' => $hash,
