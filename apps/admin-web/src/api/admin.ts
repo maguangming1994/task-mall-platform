@@ -3590,6 +3590,114 @@ export function testXpRobotForward(id: string, input: { target_id: string; group
   })
 }
 
+export type XpOrderBotSourceType = 'internal' | 'external'
+export type XpOrderBotExternalDriver = 'mysql' | 'pgsql'
+
+export interface XpOrderBotGroup {
+  group_id: string
+  group_name?: string | null
+}
+
+export interface XpOrderBotTarget {
+  target_id?: string
+  device_id: string
+  device_name?: string | null
+  wxid: string
+  account_name?: string | null
+  groups: XpOrderBotGroup[]
+}
+
+export interface XpOrderBotExternalConfig {
+  driver: XpOrderBotExternalDriver
+  host: string
+  port: number
+  database: string
+  username: string
+  password?: string | null
+  password_configured?: boolean
+  query?: string | null
+  table?: string | null
+}
+
+export interface XpOrderBotTemplateConfig {
+  template: string
+  footer?: string | null
+  amount_unit?: 'yuan' | 'cents'
+}
+
+export interface XpOrderBot {
+  id: string
+  name: string
+  description: string | null
+  enabled: boolean
+  campus_id: string | null
+  campus_name: string | null
+  source_type: XpOrderBotSourceType
+  robot_targets: XpOrderBotTarget[]
+  template_config: XpOrderBotTemplateConfig
+  external: XpOrderBotExternalConfig
+  last_order_id: number
+  dispatched_total: number
+  sync_mode: 'incremental' | 'full'
+  sync_interval_seconds: number
+  last_synced_at: string | null
+  last_error: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface XpOrderBotInput {
+  name: string
+  description?: string | null
+  enabled: boolean
+  campus_id?: string | null
+  source_type: XpOrderBotSourceType
+  robot_targets: XpOrderBotTarget[]
+  template_config: XpOrderBotTemplateConfig
+  external?: XpOrderBotExternalConfig | null
+  external_query?: string | null
+  external_table?: string | null
+  sync_mode?: 'incremental' | 'full'
+  sync_interval_seconds?: number
+  start_from?: 'latest' | 'earliest'
+}
+
+export function listXpOrderBots(filters: { name?: string; enabled?: boolean; source_type?: XpOrderBotSourceType } = {}): Promise<{ items: XpOrderBot[] }> {
+  const query = new URLSearchParams()
+  if (filters.name?.trim()) query.set('name', filters.name.trim())
+  if (filters.enabled !== undefined) query.set('enabled', filters.enabled ? '1' : '0')
+  if (filters.source_type) query.set('source_type', filters.source_type)
+  const suffix = query.size ? `?${query.toString()}` : ''
+  return adminRequest(`/admin/robot/order-bots${suffix}`)
+}
+
+export function createXpOrderBot(input: XpOrderBotInput): Promise<XpOrderBot> {
+  return adminRequest('/admin/robot/order-bots', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function updateXpOrderBot(id: string, input: XpOrderBotInput): Promise<XpOrderBot> {
+  return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export function deleteXpOrderBot(id: string): Promise<{ id: string }> {
+  return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export function updateXpOrderBotStatus(id: string, enabled: boolean): Promise<XpOrderBot> {
+  return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ enabled }) })
+}
+
+export function testXpOrderBot(id: string, input: { target_id: string; group_id: string }): Promise<XpRobotMessage> {
+  return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}/test`, { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function testXpOrderBotConnection(input: {
+  bot_id?: string
+  external: XpOrderBotExternalConfig
+}): Promise<{ ok: boolean; server_version?: string; error?: string }> {
+  return adminRequest('/admin/robot/order-bots/test-connection', { method: 'POST', body: JSON.stringify(input) })
+}
+
 export type XpRobotPostContentSource = 'pool' | 'history' | 'ai'
 
 export interface XpRobotPostBot {

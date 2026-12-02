@@ -32,6 +32,7 @@ import { useAdminAuth } from '../auth/AdminAuthContext'
 import { AssistantPanel } from './AssistantPanel'
 import { ForwardConfigPanel } from './ForwardConfigPanel'
 import { PostBotPanel } from './PostBotPanel'
+import OrderBotPanel from './OrderBotPanel'
 import {
   formatRobotTime as fmtTime,
   robotAccountName as accountName,
@@ -697,6 +698,11 @@ export function RobotPage() {
           key: 'post-bots',
           label: '发帖机器人',
           children: <PostBotPanel canManage={canManageSettings} requiresMfa={admin?.requires_mfa ?? false} />,
+        },
+        {
+          key: 'order-bots',
+          label: '订单机器人',
+          children: <OrderBotPanel />,
         },
         {
           key: 'manual',

@@ -14,6 +14,7 @@ use App\Modules\Refund\Services\ExchangeService;
 use App\Modules\Refund\Services\RefundService;
 use App\Modules\Robot\Services\RobotForwardDispatchService;
 use App\Modules\Robot\Services\RobotMessageService;
+use App\Modules\Robot\Services\RobotOrderBotService;
 use App\Modules\Robot\Services\RobotPostBotService;
 use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
@@ -157,6 +158,11 @@ Artisan::command('robot:dispatch-scheduled {--limit=50}', function (RobotMessage
     $this->info('Dispatched scheduled XP robot messages: '.$count);
 })->purpose('Dispatch due scheduled XP robot group messages to the XP provider');
 
+Artisan::command('robot:order-bots {--limit=20} {--bot=}', function (RobotOrderBotService $service) {
+    $result = $service->dispatchExternal($this->option('bot'), (int) $this->option('limit'));
+    $this->info('Checked order bots: '.$result['bots'].', dispatched messages: '.$result['dispatched']);
+})->purpose('Poll external order databases and forward new orders to XP robot groups');
+
 Artisan::command('payments:saobei-split-retry {--limit=50}', function (SaobeiSplitPlanService $splits) {
     $count = $splits->retryDue();
     $this->info('Retried Saobei split plans: '.$count);
@@ -198,4 +204,5 @@ Schedule::command('notifications:run-campaigns --limit=20')->everyMinute()->with
 Schedule::command('robot:dispatch-scheduled --limit=50')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:forward-posts --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:post-bots --limit=20')->everyMinute()->withoutOverlapping();
+Schedule::command('robot:order-bots --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('system:consistency-audit --strict')->dailyAt('04:10')->withoutOverlapping();

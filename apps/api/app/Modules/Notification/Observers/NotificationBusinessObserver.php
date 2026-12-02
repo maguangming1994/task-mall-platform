@@ -11,8 +11,12 @@ use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Order\Models\Order;
 use App\Modules\Refund\Models\Refund;
+use App\Modules\Robot\Services\RobotOrderBotService;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Support\TaskClaimState;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class NotificationBusinessObserver
 {
@@ -187,6 +191,10 @@ class NotificationBusinessObserver
 
     private function order(Order $order, string $scene): void
     {
+        if ($scene === 'order_paid') {
+            $this->queueRobotOrderNotify($order);
+        }
+
         $user = User::query()->findOrFail($order->user_id);
         $fulfillment = $order->fulfillments()->latest('id')->first();
         $tracking = $fulfillment?->tracking_no
@@ -201,6 +209,29 @@ class NotificationBusinessObserver
             'occurred_at' => now()->format('Y-m-d H:i'),
         ];
         $this->events->record($user, $scene, $variables, 'order:'.$order->public_id.':'.$scene, ['order_id' => $order->public_id]);
+    }
+
+    /**
+     * 支付成功后推送订单机器人。放到事务提交之后执行，且失败只记日志，
+     * 不影响支付主流程与站内通知。
+     */
+    private function queueRobotOrderNotify(Order $order): void
+    {
+        $orderId = $order->id;
+        DB::afterCommit(function () use ($orderId): void {
+            $fresh = Order::query()->find($orderId);
+            if ($fresh === null) {
+                return;
+            }
+            try {
+                app(RobotOrderBotService::class)->notifyPaid($fresh);
+            } catch (Throwable $e) {
+                Log::warning('robot order bot dispatch failed', [
+                    'order_no' => $fresh->order_no,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     private function refund(Refund $refund): void

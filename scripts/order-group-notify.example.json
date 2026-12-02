@@ -1,0 +1,19 @@
+{
+  "db": {
+    "host": "127.0.0.1",
+    "port": 3306,
+    "database": "your_external_db",
+    "username": "readonly_user",
+    "password": "请填写只读账号密码",
+    "charset": "utf8mb4"
+  },
+  "table": "orders",
+  "query": "SELECT o.id, o.order_no, o.total_amount AS amount, o.status, o.created_at, o.buyer_name AS buyer, o.buyer_phone AS phone, GROUP_CONCAT(oi.product_name SEPARATOR '、') AS items FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.id WHERE o.id > :last_id AND o.status IN ('paid', 'completed') GROUP BY o.id ORDER BY o.id ASC LIMIT 50",
+  "amount_in_cents": false,
+  "wecom_webhook_key": "粘贴企业微信群机器人的 key（完整 Webhook 地址中 ?key= 后面那一串）",
+  "admin_order_url": "https://你的后台域名/admin/orders?order_no={order_no}",
+  "msg_title": "🛒 新订单提醒",
+  "max_per_run": 5,
+  "timeout_seconds": 8,
+  "verify_ssl": true
+}

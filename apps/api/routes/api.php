@@ -129,6 +129,7 @@ use App\Modules\Refund\Http\Controllers\WechatRefundNotificationController;
 use App\Modules\Robot\Http\Controllers\AdminRobotAssistantController;
 use App\Modules\Robot\Http\Controllers\AdminRobotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotForwardController;
+use App\Modules\Robot\Http\Controllers\AdminRobotOrderBotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotPostBotController;
 use App\Modules\Saobei\Http\Controllers\AdminSaobeiAccountController;
 use App\Modules\Saobei\Http\Controllers\AdminSaobeiSettingsController;
@@ -845,6 +846,20 @@ Route::prefix('admin')->group(function () {
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::delete('/post-bots/{bot}/templates/{template}', [AdminRobotPostBotController::class, 'destroyTemplate'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::get('/order-bots', [AdminRobotOrderBotController::class, 'index'])->middleware('admin.permission:robot.view');
+            Route::post('/order-bots', [AdminRobotOrderBotController::class, 'store'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::post('/order-bots/test-connection', [AdminRobotOrderBotController::class, 'testConnection'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:20,1']);
+            Route::get('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'show'])->middleware('admin.permission:robot.view');
+            Route::put('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'update'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::delete('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'destroy'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::patch('/order-bots/{orderBot}/status', [AdminRobotOrderBotController::class, 'status'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::post('/order-bots/{orderBot}/test', [AdminRobotOrderBotController::class, 'test'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.permission:robot.message_send', 'admin.recent_verification', 'throttle:30,1']);
             Route::post('/assistants', [AdminRobotAssistantController::class, 'store'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::get('/assistants/{assistant}', [AdminRobotAssistantController::class, 'show'])->middleware('admin.permission:robot.view');

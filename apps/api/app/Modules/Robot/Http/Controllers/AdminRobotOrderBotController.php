@@ -1,0 +1,338 @@
+<?php
+
+namespace App\Modules\Robot\Http\Controllers;
+
+use App\Common\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Campus\Models\Campus;
+use App\Modules\Robot\Http\Controllers\Concerns\RestrictsRobotCampusAccess;
+use App\Modules\Robot\Models\RobotOrderBot;
+use App\Modules\Robot\Services\RobotOrderBotService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+class AdminRobotOrderBotController extends Controller
+{
+    use RestrictsRobotCampusAccess;
+
+    public function index(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'enabled' => ['sometimes', 'boolean'],
+            'source_type' => ['sometimes', 'nullable', Rule::in([RobotOrderBot::SOURCE_INTERNAL, RobotOrderBot::SOURCE_EXTERNAL])],
+        ]);
+
+        $bots = RobotOrderBot::query()
+            ->when(filled($data['name'] ?? null), fn ($query) => $query->where('name', 'like', '%'.trim((string) $data['name']).'%'))
+            ->when(array_key_exists('enabled', $data), fn ($query) => $query->where('enabled', (bool) $data['enabled']))
+            ->when(filled($data['source_type'] ?? null), fn ($query) => $query->where('source_type', $data['source_type']))
+            ->when($this->isCampusAgent($request), fn ($query) => $query->whereIn('campus_id', $this->agentCampusIds($request)))
+            ->latest('id')
+            ->limit(100)
+            ->get();
+
+        $campuses = Campus::query()
+            ->whereIn('id', $bots->pluck('campus_id')->filter()->unique())
+            ->get(['id', 'public_id', 'name'])
+            ->keyBy('id');
+
+        return ApiResponse::success([
+            'items' => $bots->map(fn (RobotOrderBot $bot): array => $this->present($bot, $campuses))->values(),
+        ]);
+    }
+
+    public function show(Request $request, RobotOrderBot $orderBot): JsonResponse
+    {
+        $this->guardAccess($request, $orderBot);
+
+        return ApiResponse::success($this->present($orderBot));
+    }
+
+    public function store(Request $request, RobotOrderBotService $service, AuditLogger $audit): JsonResponse
+    {
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $data = $this->validatePayload($request);
+        $this->guardCampus($request, $data['campus_id'] ?? null);
+
+        $bot = RobotOrderBot::query()->create([
+            ...$this->attributes($data, null),
+            'created_by_admin_id' => $admin->id,
+            'updated_by_admin_id' => $admin->id,
+        ]);
+
+        // 外部机器人默认「从最新订单开始」，避免历史订单刷屏；从最早开始时保持游标 0
+        if ($bot->source_type === RobotOrderBot::SOURCE_EXTERNAL && ($data['start_from'] ?? 'latest') === 'latest') {
+            try {
+                $service->initializeCursor($bot);
+            } catch (Throwable $e) {
+                $bot->forceFill(['last_error' => mb_substr('初始游标定位失败：'.$e->getMessage(), 0, 500)])->save();
+            }
+        }
+
+        $presented = $this->present($bot->fresh());
+        $audit->record($admin, 'robot.order_bot.create', 'robot_order_bot', $bot->public_id, null, $presented, '管理员新增订单机器人。');
+
+        return ApiResponse::success($presented, 201, '订单机器人已创建。');
+    }
+
+    public function update(Request $request, RobotOrderBot $orderBot, AuditLogger $audit): JsonResponse
+    {
+        $this->guardAccess($request, $orderBot);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $data = $this->validatePayload($request);
+        $this->guardCampus($request, $data['campus_id'] ?? null);
+
+        $before = $this->present($orderBot);
+        $orderBot->fill($this->attributes($data, $orderBot));
+        $orderBot->updated_by_admin_id = $admin->id;
+        $orderBot->save();
+        $presented = $this->present($orderBot->fresh());
+        $audit->record($admin, 'robot.order_bot.update', 'robot_order_bot', $orderBot->public_id, $before, $presented, '管理员编辑订单机器人。');
+
+        return ApiResponse::success($presented, 200, '订单机器人已保存。');
+    }
+
+    public function destroy(Request $request, RobotOrderBot $orderBot, AuditLogger $audit): JsonResponse
+    {
+        $this->guardAccess($request, $orderBot);
+        $before = $this->present($orderBot);
+        $orderBot->delete();
+        $audit->record($request->user(), 'robot.order_bot.delete', 'robot_order_bot', $orderBot->public_id, $before, null, '管理员删除订单机器人。');
+
+        return ApiResponse::success(['id' => $orderBot->public_id], 200, '订单机器人已删除。');
+    }
+
+    public function status(Request $request, RobotOrderBot $orderBot, AuditLogger $audit): JsonResponse
+    {
+        $this->guardAccess($request, $orderBot);
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $before = $this->present($orderBot);
+        $orderBot->forceFill(['enabled' => (bool) $data['enabled'], 'updated_by_admin_id' => $admin->id])->save();
+        $presented = $this->present($orderBot->fresh());
+        $audit->record($admin, 'robot.order_bot.status', 'robot_order_bot', $orderBot->public_id, $before, $presented, '管理员调整订单机器人启停状态。');
+
+        return ApiResponse::success($presented, 200, $orderBot->enabled ? '订单机器人已启用。' : '订单机器人已停用。');
+    }
+
+    public function test(
+        Request $request,
+        RobotOrderBot $orderBot,
+        RobotOrderBotService $service,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $this->guardAccess($request, $orderBot);
+        $data = $request->validate([
+            'target_id' => ['required', 'string', 'max:64'],
+            'group_id' => ['required', 'string', 'max:191'],
+        ]);
+
+        $presented = $service->test($orderBot, $data['target_id'], $data['group_id']);
+        $audit->record($request->user(), 'robot.order_bot.test', 'robot_order_bot', $orderBot->public_id, null, $presented, '管理员测试订单机器人。');
+
+        return ApiResponse::success($presented, 201, '测试消息已提交，请根据消息状态确认最终投递结果。');
+    }
+
+    public function testConnection(Request $request, RobotOrderBotService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'bot_id' => ['sometimes', 'nullable', 'string', 'max:26'],
+            'external' => ['required', 'array'],
+            'external.driver' => ['sometimes', Rule::in(['mysql', 'pgsql'])],
+            'external.host' => ['required', 'string', 'max:191'],
+            'external.port' => ['sometimes', 'nullable', 'integer', 'between:1,65535'],
+            'external.database' => ['required', 'string', 'max:191'],
+            'external.username' => ['required', 'string', 'max:191'],
+            'external.password' => ['sometimes', 'nullable', 'string', 'max:191'],
+        ]);
+
+        $connection = $data['external'];
+        // 编辑已有机器人时密码留空，沿用已保存的密码做测试
+        if (blank($connection['password'] ?? null) && filled($data['bot_id'] ?? null)) {
+            $bot = RobotOrderBot::query()->where('public_id', $data['bot_id'])->first();
+            if ($bot !== null) {
+                $this->guardAccess($request, $bot);
+                $connection['password'] = (string) (($bot->external_connection['password'] ?? '') ?: '');
+            }
+        }
+
+        $result = $service->testConnection($connection);
+
+        return ApiResponse::success($result, 200, $result['ok'] ? '连接成功。' : '连接失败。');
+    }
+
+    /** @return array<string, mixed> */
+    private function validatePayload(Request $request): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:1', 'max:191'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'enabled' => ['required', 'boolean'],
+            'campus_id' => ['sometimes', 'nullable', 'string', 'max:26'],
+            'source_type' => ['required', Rule::in([RobotOrderBot::SOURCE_INTERNAL, RobotOrderBot::SOURCE_EXTERNAL])],
+            'robot_targets' => ['required', 'array', 'min:1', 'max:20'],
+            'robot_targets.*.target_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'robot_targets.*.device_id' => ['required', 'string', 'max:191'],
+            'robot_targets.*.device_name' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'robot_targets.*.wxid' => ['required', 'string', 'max:191'],
+            'robot_targets.*.account_name' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'robot_targets.*.groups' => ['required', 'array', 'min:1', 'max:100'],
+            'robot_targets.*.groups.*.group_id' => ['required', 'string', 'max:191'],
+            'robot_targets.*.groups.*.group_name' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'template_config' => ['required', 'array'],
+            'template_config.template' => ['required', 'string', 'min:1', 'max:2000'],
+            'template_config.footer' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'template_config.amount_unit' => ['sometimes', Rule::in(['yuan', 'cents'])],
+            'external' => ['sometimes', 'nullable', 'array'],
+            'external.driver' => ['sometimes', Rule::in(['mysql', 'pgsql'])],
+            'external.host' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'external.port' => ['sometimes', 'nullable', 'integer', 'between:1,65535'],
+            'external.database' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'external.username' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'external.password' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'external_query' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'external_table' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'sync_mode' => ['sometimes', Rule::in([RobotOrderBot::SYNC_INCREMENTAL, RobotOrderBot::SYNC_FULL])],
+            'sync_interval_seconds' => ['sometimes', 'integer', 'min:60', 'max:3600'],
+            'start_from' => ['sometimes', Rule::in(['latest', 'earliest'])],
+        ]);
+
+        if ($data['source_type'] === RobotOrderBot::SOURCE_EXTERNAL) {
+            $external = $data['external'] ?? [];
+            if (blank($external['host'] ?? null) || blank($external['database'] ?? null) || blank($external['username'] ?? null)) {
+                throw ValidationException::withMessages(['external' => '外部数据库的主机、库名和用户名必须填写。']);
+            }
+            $query = trim((string) ($data['external_query'] ?? ''));
+            if ($query === '') {
+                throw ValidationException::withMessages(['external_query' => '外部订单查询语句必须填写。']);
+            }
+            if (strpos($query, ':last_id') === false) {
+                throw ValidationException::withMessages(['external_query' => '查询语句必须包含 :last_id 占位符，用于增量拉取新订单。']);
+            }
+        }
+
+        return $data;
+    }
+
+    /** @return array<string, mixed> */
+    private function attributes(array $data, ?RobotOrderBot $existing): array
+    {
+        $campusId = null;
+        if (filled($data['campus_id'] ?? null)) {
+            $campusId = Campus::query()->where('public_id', $data['campus_id'])->where('status', 'active')->value('id');
+            if ($campusId === null) {
+                throw ValidationException::withMessages(['campus_id' => '所选学校不存在或已停用，请重新选择。']);
+            }
+        }
+
+        $attributes = [
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'enabled' => (bool) $data['enabled'],
+            'campus_id' => $campusId,
+            'source_type' => $data['source_type'],
+            'robot_targets' => $data['robot_targets'],
+            'template_config' => $data['template_config'],
+            'sync_mode' => $data['sync_mode'] ?? RobotOrderBot::SYNC_INCREMENTAL,
+            'sync_interval_seconds' => (int) ($data['sync_interval_seconds'] ?? 60),
+        ];
+
+        if ($data['source_type'] === RobotOrderBot::SOURCE_EXTERNAL) {
+            $external = $data['external'] ?? [];
+            $password = (string) ($external['password'] ?? '');
+            if ($password === '' && $existing !== null) {
+                $password = (string) (($existing->external_connection['password'] ?? '') ?: '');
+            }
+            $attributes['external_connection'] = [
+                'driver' => $external['driver'] ?? 'mysql',
+                'host' => (string) ($external['host'] ?? ''),
+                'port' => (int) ($external['port'] ?? 3306),
+                'database' => (string) ($external['database'] ?? ''),
+                'username' => (string) ($external['username'] ?? ''),
+                'password' => $password,
+            ];
+            $attributes['external_query'] = trim((string) ($data['external_query'] ?? ''));
+            $attributes['external_table'] = $data['external_table'] ?? null;
+        } else {
+            $attributes['external_connection'] = null;
+            $attributes['external_query'] = null;
+            $attributes['external_table'] = null;
+        }
+
+        return $attributes;
+    }
+
+    /** @return array<string, mixed> */
+    private function present(RobotOrderBot $bot, $campuses = null): array
+    {
+        $campus = $campuses !== null
+            ? ($bot->campus_id ? $campuses->get($bot->campus_id) : null)
+            : ($bot->campus_id ? Campus::query()->find($bot->campus_id, ['id', 'public_id', 'name']) : null);
+        $connection = $bot->external_connection ?? [];
+
+        return [
+            'id' => $bot->public_id,
+            'name' => $bot->name,
+            'description' => $bot->description,
+            'enabled' => (bool) $bot->enabled,
+            'campus_id' => $campus?->public_id,
+            'campus_name' => $campus?->name,
+            'source_type' => $bot->source_type,
+            'robot_targets' => $bot->robot_targets ?? [],
+            'template_config' => $bot->template_config ?? [],
+            'external' => [
+                'driver' => $connection['driver'] ?? 'mysql',
+                'host' => $connection['host'] ?? '',
+                'port' => (int) ($connection['port'] ?? 3306),
+                'database' => $connection['database'] ?? '',
+                'username' => $connection['username'] ?? '',
+                'password_configured' => filled($connection['password'] ?? null),
+                'query' => $bot->external_query,
+                'table' => $bot->external_table,
+            ],
+            'last_order_id' => (int) $bot->last_order_id,
+            'dispatched_total' => (int) $bot->dispatched_total,
+            'sync_mode' => $bot->sync_mode,
+            'sync_interval_seconds' => (int) $bot->sync_interval_seconds,
+            'last_synced_at' => $bot->last_synced_at?->toIso8601String(),
+            'last_error' => $bot->last_error,
+            'created_at' => $bot->created_at?->toIso8601String(),
+            'updated_at' => $bot->updated_at?->toIso8601String(),
+        ];
+    }
+
+    private function guardAccess(Request $request, RobotOrderBot $bot): void
+    {
+        if (! $this->isCampusAgent($request)) {
+            return;
+        }
+        abort_unless(
+            $bot->campus_id !== null && $this->agentCampusIds($request)->contains((int) $bot->campus_id),
+            403,
+            '无权操作其他学校的订单机器人。'
+        );
+    }
+
+    private function guardCampus(Request $request, ?string $campusPublicId): void
+    {
+        if (! $this->isCampusAgent($request)) {
+            return;
+        }
+        if (blank($campusPublicId)) {
+            throw ValidationException::withMessages(['campus_id' => '学校代理必须选择自己负责的学校。']);
+        }
+        $campusId = Campus::query()->where('public_id', $campusPublicId)->value('id');
+        if ($campusId === null || ! $this->agentCampusIds($request)->contains((int) $campusId)) {
+            throw ValidationException::withMessages(['campus_id' => '学校代理只能配置自己负责学校的订单机器人。']);
+        }
+    }
+}

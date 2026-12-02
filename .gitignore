@@ -64,6 +64,10 @@ scripts/one-shot/
 mini-trial-*.png
 preview-qrcode-*.png
 
+# 订单群推送本地配置（含数据库密码与机器人 key）及运行状态
+scripts/order-group-notify.json
+scripts/order-group-notify.state.json
+
 # spec-mode 本地工作笔记
 /spec.md
 /tasks.md
