@@ -4003,6 +4003,10 @@ export function listXpOrderBotMessages(id: string): Promise<{ items: XpRobotMess
   return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}/messages`)
 }
 
+export function duplicateXpOrderBot(id: string, input: { name?: string; enabled?: boolean } = {}): Promise<XpOrderBot> {
+  return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: JSON.stringify(input) })
+}
+
 export function updateXpOrderBot(id: string, input: XpOrderBotInput): Promise<XpOrderBot> {
   return adminRequest(`/admin/robot/order-bots/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
 }

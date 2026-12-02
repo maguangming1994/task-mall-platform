@@ -859,6 +859,8 @@ Route::prefix('admin')->group(function () {
                 ->middleware(['admin.permission:robot.settings_manage', 'throttle:30,1']);
             Route::get('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'show'])->middleware('admin.permission:robot.view');
             Route::get('/order-bots/{orderBot}/messages', [AdminRobotOrderBotController::class, 'messages'])->middleware('admin.permission:robot.view');
+            Route::post('/order-bots/{orderBot}/duplicate', [AdminRobotOrderBotController::class, 'duplicate'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::put('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'update'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::delete('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'destroy'])

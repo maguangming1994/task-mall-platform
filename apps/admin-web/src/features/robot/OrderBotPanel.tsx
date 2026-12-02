@@ -4,6 +4,7 @@ import type { TextAreaRef } from 'antd/es/input/TextArea'
 import {
   createXpOrderBot,
   deleteXpOrderBot,
+  duplicateXpOrderBot,
   listXpOrderBotMessages,
   listXpOrderBotScopeOptions,
   listXpOrderBots,
@@ -72,6 +73,13 @@ function messageStatusColor(status?: string | null): string {
   if (['QUEUED', 'PROCESSING', 'SUBMITTED', 'INITIATED'].includes(value)) return 'blue'
   if (['FAILED', 'ERROR', 'CANCELED'].includes(value)) return 'red'
   return 'default'
+}
+
+/** 机器人绑定的门店 ID 列表，兼容旧的单门店字段。 */
+function botStoreIds(bot: XpOrderBot): number[] {
+  const scope = bot.external?.scope
+  if (scope?.store_ids?.length) return scope.store_ids
+  return scope?.store_id ? [scope.store_id] : []
 }
 
 // 订单消息模板可插入的变量，点击后插入到模板光标位置
@@ -156,10 +164,16 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
   const [testBot, setTestBot] = useState<XpOrderBot | null>(null)
   const [testGroupId, setTestGroupId] = useState<string>()
   const [testing, setTesting] = useState(false)
+  const [duplicateSource, setDuplicateSource] = useState<XpOrderBot | null>(null)
+  const [duplicateName, setDuplicateName] = useState('')
+  const [duplicating, setDuplicating] = useState(false)
   const [logBot, setLogBot] = useState<XpOrderBot | null>(null)
   const [logRows, setLogRows] = useState<XpRobotMessage[]>([])
   const [logLoading, setLogLoading] = useState(false)
   const [logRefreshing, setLogRefreshing] = useState<string>()
+  const [storeBot, setStoreBot] = useState<XpOrderBot | null>(null)
+  const [storeNames, setStoreNames] = useState<Record<number, string>>({})
+  const [storeLoading, setStoreLoading] = useState(false)
 
   const steps = useMemo(
     () => (isExternal
@@ -522,6 +536,28 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
     }
   }
 
+  const openStores = async (bot: XpOrderBot) => {
+    setStoreBot(bot)
+    setStoreNames({})
+    const scope = bot.external.scope
+    if (!scope?.uniacid || !scope.agent_id) return
+    setStoreLoading(true)
+    try {
+      const result = await listXpOrderBotScopeOptions({
+        bot_id: bot.id,
+        external: { ...bot.external, password: '' },
+        level: 'store',
+        uniacid: scope.uniacid,
+        agent_id: scope.agent_id,
+      })
+      setStoreNames(Object.fromEntries(result.items.map((item) => [item.value, item.label])))
+    } catch {
+      // 读取门店名称失败时，弹窗内退化为只显示门店 ID
+    } finally {
+      setStoreLoading(false)
+    }
+  }
+
   const openLogs = (bot: XpOrderBot) => {
     setLogBot(bot)
     setLogRows([])
@@ -537,6 +573,28 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       message.error('刷新投递状态失败，请稍后重试。')
     } finally {
       setLogRefreshing(undefined)
+    }
+  }
+
+  const openDuplicate = (bot: XpOrderBot) => {
+    setDuplicateSource(bot)
+    setDuplicateName(`${bot.name} · 副本`.slice(0, 100))
+  }
+
+  const submitDuplicate = async () => {
+    if (!duplicateSource) return
+    setDuplicating(true)
+    try {
+      const copied = await runWrite(
+        () => duplicateXpOrderBot(duplicateSource.id, { name: duplicateName.trim() || undefined }),
+        '复制失败，请稍后重试。',
+      )
+      if (!copied) return
+      message.success(`已复制为「${copied.name}」，副本默认停用，请确认推送群后再启用。`)
+      setDuplicateSource(null)
+      await load()
+    } finally {
+      setDuplicating(false)
     }
   }
 
@@ -599,6 +657,16 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
               : <Tag color="green">支付后实时</Tag>),
           },
           { title: '推送群', width: 90, render: (_, row) => row.robot_targets.reduce((total, target) => total + target.groups.length, 0) },
+          {
+            title: '推送门店',
+            width: 100,
+            render: (_, row) => {
+              if (row.source_type !== 'external') return <Typography.Text type="secondary">—</Typography.Text>
+              const ids = botStoreIds(row)
+              if (ids.length === 0) return <Typography.Text type="secondary">全部</Typography.Text>
+              return <Button type="link" size="small" style={{ padding: 0 }} onClick={() => void openStores(row)}>{ids.length}</Button>
+            },
+          },
           { title: '累计推送', width: 100, render: (_, row) => <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openLogs(row)}>{row.dispatched_total}</Button> },
           {
             title: '状态',
@@ -624,10 +692,11 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
           },
           {
             title: '操作',
-            width: 200,
+            width: 260,
             render: (_, row) => (
               <Space size={4}>
                 <Button size="small" onClick={() => openTest(row)}>测试</Button>
+                <Button size="small" onClick={() => openDuplicate(row)}>复制</Button>
                 <Button size="small" onClick={() => openEdit(row)}>编辑</Button>
                 <Popconfirm title="确认删除该订单机器人？" onConfirm={() => void remove(row)}>
                   <Button size="small" danger>删除</Button>
@@ -859,6 +928,56 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
               label: fresh?.group_name ?? fresh?.name ?? group.group_name ?? group.group_id,
             }
           })}
+        />
+      </Modal>
+
+      <Modal
+        title="复制订单机器人"
+        open={duplicateSource !== null}
+        width={520}
+        onCancel={() => setDuplicateSource(null)}
+        onOk={() => void submitDuplicate()}
+        okText="复制"
+        cancelText="取消"
+        confirmLoading={duplicating}
+        destroyOnClose
+      >
+        <Alert
+          showIcon
+          type="info"
+          message="复制会保留外部数据库连接密码、查询语句、门店范围、消息模板和推送群。"
+          description="副本默认停用，并沿用源机器人的同步游标，不会重复推送历史订单；确认推送群后再启用即可。"
+          style={{ marginBottom: 16 }}
+        />
+        <Typography.Text strong>副本名称</Typography.Text>
+        <Input
+          style={{ marginTop: 8 }}
+          maxLength={100}
+          showCount
+          value={duplicateName}
+          onChange={(event) => setDuplicateName(event.target.value)}
+          placeholder="输入副本名称"
+        />
+      </Modal>
+
+      <Modal
+        title={storeBot ? `${storeBot.name} · 推送门店` : '推送门店'}
+        open={storeBot !== null}
+        width={480}
+        footer={null}
+        onCancel={() => setStoreBot(null)}
+        destroyOnClose
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          loading={storeLoading}
+          pagination={false}
+          dataSource={storeBot ? botStoreIds(storeBot).map((id) => ({ id, name: storeNames[id] ?? '' })) : []}
+          columns={[
+            { title: '门店 ID', dataIndex: 'id', width: 120 },
+            { title: '门店名称', dataIndex: 'name', render: (value: string) => value || '—' },
+          ]}
         />
       </Modal>
 

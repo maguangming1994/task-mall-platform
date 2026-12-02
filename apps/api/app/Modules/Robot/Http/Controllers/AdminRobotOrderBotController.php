@@ -101,6 +101,83 @@ class AdminRobotOrderBotController extends Controller
         return ApiResponse::success($presented, 201, '订单机器人已创建。');
     }
 
+    /** 复制机器人：保留外部库连接密码、查询、门店范围、模板与推送群，副本默认停用。 */
+    public function duplicate(Request $request, RobotOrderBot $orderBot, AuditLogger $audit): JsonResponse
+    {
+        $this->guardAccess($request, $orderBot);
+        $data = $request->validate([
+            'name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'enabled' => ['sometimes', 'boolean'],
+        ]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+
+        $name = trim((string) ($data['name'] ?? ''));
+        if ($name === '') {
+            $name = $this->copyName($orderBot->name);
+        }
+
+        $targets = collect($orderBot->robot_targets ?? [])
+            ->map(function (array $target): array {
+                $target['target_id'] = (string) Str::uuid();
+
+                return $target;
+            })
+            ->values()
+            ->all();
+
+        $copy = RobotOrderBot::query()->create([
+            'name' => $name,
+            'description' => $orderBot->description,
+            'enabled' => (bool) ($data['enabled'] ?? false),
+            'campus_id' => $orderBot->campus_id,
+            'source_type' => $orderBot->source_type,
+            'robot_targets' => $targets,
+            'template_config' => $orderBot->template_config ?? [],
+            'external_connection' => $orderBot->external_connection,
+            'external_query' => $orderBot->external_query,
+            'external_table' => $orderBot->external_table,
+            'external_scope' => $orderBot->external_scope,
+            'sync_mode' => $orderBot->sync_mode,
+            'sync_interval_seconds' => $orderBot->sync_interval_seconds,
+            // 沿用源机器人游标，避免副本首次启动时把历史订单全部推送一遍。
+            'last_order_id' => (int) $orderBot->last_order_id,
+            'dispatched_total' => 0,
+            'last_synced_at' => null,
+            'last_error' => null,
+            'created_by_admin_id' => $admin->id,
+            'updated_by_admin_id' => $admin->id,
+        ]);
+
+        $presented = $this->present($copy->fresh());
+        $audit->record(
+            $admin,
+            'robot.order_bot.duplicate',
+            'robot_order_bot',
+            $copy->public_id,
+            $this->present($orderBot),
+            $presented,
+            '管理员复制订单机器人，源机器人：'.$orderBot->public_id.'。',
+        );
+
+        return ApiResponse::success($presented, 201, '订单机器人已复制，副本默认停用，请确认推送群后再启用。');
+    }
+
+    private function copyName(string $sourceName): string
+    {
+        $suffix = ' · 副本';
+        $base = mb_substr($sourceName, 0, max(1, 100 - mb_strlen($suffix)));
+        $name = $base.$suffix;
+        $index = 2;
+        while (RobotOrderBot::query()->where('name', $name)->exists() && $index <= 99) {
+            $tail = $suffix.' '.$index;
+            $name = mb_substr($sourceName, 0, max(1, 100 - mb_strlen($tail))).$tail;
+            $index++;
+        }
+
+        return $name;
+    }
+
     public function update(Request $request, RobotOrderBot $orderBot, AuditLogger $audit): JsonResponse
     {
         $this->guardAccess($request, $orderBot);

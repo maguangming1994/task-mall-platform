@@ -99,6 +99,37 @@ class AdminRobotOrderBotTest extends TestCase
         $this->assertSame('secret-pass', $bot->external_connection['password']);
     }
 
+    public function test_duplicates_order_bot_with_password_and_cursor(): void
+    {
+        [, $token] = $this->admin('operations_admin', 'order-bot-duplicate');
+        $this->verify($token);
+
+        $payload = $this->payload('同学校机器人', 'external');
+        $payload['external'] = ['driver' => 'mysql', 'host' => '127.0.0.1', 'port' => 3306, 'database' => 'shop', 'username' => 'reader', 'password' => 'secret-pass'];
+        $payload['external_query'] = 'SELECT id, order_no FROM orders WHERE id > :last_id ORDER BY id ASC LIMIT 50';
+        $payload['start_from'] = 'earliest';
+        $created = $this->withToken($token)->postJson('/api/v1/admin/robot/order-bots', $payload)
+            ->assertCreated()
+            ->json('data');
+
+        RobotOrderBot::query()->where('public_id', $created['id'])->firstOrFail()
+            ->forceFill(['last_order_id' => 123, 'dispatched_total' => 9])->save();
+
+        $copy = $this->withToken($token)->postJson('/api/v1/admin/robot/order-bots/'.$created['id'].'/duplicate')
+            ->assertCreated()
+            ->assertJsonPath('data.name', '同学校机器人 · 副本')
+            ->assertJsonPath('data.enabled', false)
+            ->assertJsonPath('data.last_order_id', 123)
+            ->assertJsonPath('data.dispatched_total', 0)
+            ->assertJsonPath('data.external.password_configured', true)
+            ->json('data');
+
+        $this->assertNotSame($created['id'], $copy['id']);
+        $this->assertNotSame($created['robot_targets'][0]['target_id'], $copy['robot_targets'][0]['target_id']);
+        $copyModel = RobotOrderBot::query()->where('public_id', $copy['id'])->firstOrFail();
+        $this->assertSame('secret-pass', $copyModel->external_connection['password']);
+    }
+
     public function test_paid_order_is_pushed_to_order_bot_once(): void
     {
         [, $token] = $this->admin('operations_admin', 'order-bot-push');
