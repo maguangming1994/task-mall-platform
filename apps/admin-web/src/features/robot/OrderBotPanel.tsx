@@ -211,9 +211,9 @@ export default function OrderBotPanel() {
       source_type: values.source_type,
       robot_targets: [{
         device_id: values.device_id,
-        device_name: device?.name ?? device?.device_name ?? null,
+        device_name: device?.description || device?.device_id || null,
         wxid: values.wxid,
-        account_name: account?.nickname ?? account?.name ?? null,
+        account_name: account?.nickname ?? null,
         groups: targetGroups,
       }],
       template_config: { template: values.template, footer: values.footer ?? null, amount_unit: values.amount_unit },
@@ -491,7 +491,7 @@ export default function OrderBotPanel() {
                   showSearch
                   optionFilterProp="label"
                   placeholder="选择 XP 机器人设备"
-                  options={devices.map((device) => ({ value: device.device_id, label: device.name ?? device.device_name ?? device.device_id }))}
+                  options={devices.map((device) => ({ value: device.device_id, label: device.description || device.device_id }))}
                   onChange={(value: string) => {
                     form.setFieldValue('wxid', undefined)
                     form.setFieldValue('group_ids', [])
@@ -504,7 +504,7 @@ export default function OrderBotPanel() {
                   showSearch
                   optionFilterProp="label"
                   placeholder="选择机器人账号"
-                  options={accounts.map((account) => ({ value: account.wxid, label: account.nickname ?? account.name ?? account.wxid }))}
+                  options={accounts.map((account) => ({ value: account.wxid, label: account.nickname || account.wxid }))}
                   onChange={(value: string) => {
                     form.setFieldValue('group_ids', [])
                     void loadGroups(form.getFieldValue('device_id'), value)
