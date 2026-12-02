@@ -6,6 +6,7 @@ use App\Modules\Ai\Exceptions\AiCallFailedException;
 use App\Modules\Ai\Exceptions\AiNotConfiguredException;
 use App\Modules\Ai\Services\Providers\ProviderContract;
 use App\Modules\Ai\Services\Providers\ProviderFactory;
+use App\Modules\Settings\Services\SystemSettingService;
 use Throwable;
 
 /**
@@ -26,6 +27,7 @@ class AiGateway
     public function __construct(
         private readonly ProviderFactory $providers,
         private readonly AiUsageRecorder $usage,
+        private readonly SystemSettingService $settings,
     ) {}
 
     /** 总闸 + 场景开关 + 至少一个可用 provider。 */
@@ -170,7 +172,19 @@ class AiGateway
     /** @return array<string,mixed> */
     private function sceneConfig(string $scene): array
     {
-        return array_merge(self::SCENE_DEFAULTS, (array) config('services.ai.scenes.'.$scene, []));
+        $config = array_merge(self::SCENE_DEFAULTS, (array) config('services.ai.scenes.'.$scene, []));
+
+        // 后台配置中心发布过的每日上限优先于环境变量，实现无需重启的热更新。
+        try {
+            $resolved = $this->settings->read('ai.scene.'.$scene.'.daily_calls');
+            if (($resolved['source'] ?? '') === 'published' && is_numeric($resolved['value'])) {
+                $config['daily_calls'] = max(0, (int) $resolved['value']);
+            }
+        } catch (Throwable) {
+            // 配置项缺失或读取失败时沿用环境变量配置。
+        }
+
+        return $config;
     }
 
     /** @return array<string,mixed>|null */

@@ -59,6 +59,11 @@ class SystemSettingDefinitionSeeder extends Seeder
             ['community.review_hours', 'community', '社区内容审核期限', 'integer', '小时', 24, ['min' => 1, 'max' => 168], 'normal'],
             ['community.appeal_days', 'community', '社区处置申诉期限', 'integer', '天', 7, ['min' => 1, 'max' => 90], 'normal'],
             ['community.revoke_reward_on_violation', 'community', '内容违规时撤销积分', 'boolean', null, true, null, 'high'],
+            ['ai.scene.content_moderation.daily_calls', 'ai', '内容审核 AI 每日调用上限', 'integer', '次', 20000, ['min' => 0, 'max' => 1000000], 'normal'],
+            ['ai.scene.robot_post_generate.daily_calls', 'ai', '机器人发帖 AI 每日调用上限', 'integer', '次', 500, ['min' => 0, 'max' => 1000000], 'normal'],
+            ['ai.scene.task_polish.daily_calls', 'ai', '任务文案润色 AI 每日调用上限', 'integer', '次', 2000, ['min' => 0, 'max' => 1000000], 'normal'],
+            ['ai.scene.material_summary.daily_calls', 'ai', '素材摘要 AI 每日调用上限', 'integer', '次', 1000, ['min' => 0, 'max' => 1000000], 'normal'],
+            ['ai.scene.support_qa.daily_calls', 'ai', '客服问答 AI 每日调用上限', 'integer', '次', 3000, ['min' => 0, 'max' => 1000000], 'normal'],
             ['community.homepage', 'community', '校园社区首页装修', 'object', null, [
                 'brand' => ['logo_url' => '', 'logo_text' => '校', 'name' => '任务商城校园', 'caption' => '同学都在这里'],
                 'banner' => ['title' => '校园互助社区', 'subtitle' => '求助、经验、组团，让校园生活更简单', 'image_url' => '', 'link_type' => 'posts', 'accent_color' => '#20D68B'],

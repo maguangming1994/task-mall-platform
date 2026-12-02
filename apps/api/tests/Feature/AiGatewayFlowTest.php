@@ -8,6 +8,8 @@ use App\Modules\Ai\Exceptions\AiQuotaExceededException;
 use App\Modules\Ai\Models\AiCallLog;
 use App\Modules\Ai\Services\AiGateway;
 use App\Modules\Ai\Support\AiScene;
+use App\Modules\Settings\Models\SystemSettingDefinition;
+use App\Modules\Settings\Models\SystemSettingVersion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -117,6 +119,51 @@ class AiGatewayFlowTest extends TestCase
     {
         $this->configureProvider();
         config()->set('services.ai.scenes.robot_post_generate.daily_calls', 1);
+        AiCallLog::query()->create([
+            'scene' => AiScene::ROBOT_POST_GENERATE,
+            'provider' => 'primary',
+            'model' => 'demo-model',
+            'status' => 'success',
+            'created_at' => now(),
+        ]);
+        Http::fake();
+
+        $this->expectException(AiQuotaExceededException::class);
+        try {
+            app(AiGateway::class)->text(AiScene::ROBOT_POST_GENERATE, [['role' => 'user', 'content' => '测试']]);
+        } finally {
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_published_admin_setting_overrides_scene_daily_quota(): void
+    {
+        $this->configureProvider();
+        config()->set('services.ai.scenes.robot_post_generate.daily_calls', 100);
+
+        $definition = SystemSettingDefinition::query()->firstOrCreate(
+            ['setting_key' => 'ai.scene.robot_post_generate.daily_calls'],
+            [
+                'group_code' => 'ai',
+                'name' => '机器人发帖 AI 每日调用上限',
+                'description' => '',
+                'value_type' => 'integer',
+                'unit' => '次',
+                'options' => null,
+                'validation_rules' => ['min' => 0, 'max' => 1000000],
+                'default_value' => 100,
+                'risk_level' => 'normal',
+                'enabled' => true,
+            ],
+        );
+        SystemSettingVersion::query()->create([
+            'setting_definition_id' => $definition->id,
+            'version' => 1,
+            'value' => 1,
+            'source' => 'publish',
+            'reason' => '测试后台热更新额度',
+            'published_at' => now(),
+        ]);
         AiCallLog::query()->create([
             'scene' => AiScene::ROBOT_POST_GENERATE,
             'provider' => 'primary',

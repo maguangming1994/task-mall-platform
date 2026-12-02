@@ -48,7 +48,7 @@ import navTasks from '../../../../user-app/src/static/tabbar/tasks.png'
 
 const groupNames: Record<string, string> = {
   accounts: '账号', after_sales: '售后', community: '社区', coupons: '优惠券', notifications: '通知', orders: '订单',
-  payment: '支付', points: '积分', risk: '风控', tasks: '任务', wallet: '钱包', mall: '商城装修', homepage: '首页装修', navigation: '导航装修',
+  payment: '支付', points: '积分', risk: '风控', tasks: '任务', wallet: '钱包', mall: '商城装修', homepage: '首页装修', navigation: '导航装修', ai: 'AI 能力',
 }
 
 function displayValue(setting: SystemSetting, value: SettingValue) {
