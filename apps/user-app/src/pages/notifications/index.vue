@@ -3,7 +3,7 @@
     <view class="subnav">
       <view class="back" role="button" aria-label="返回" @click="goBack">‹</view>
       <text class="subnav-title">消息中心</text>
-      <view class="subnav-right">
+      <view class="subnav-right" :style="subnavRightStyle">
         <text v-if="unreadTotal > 0" class="right-action" @click="readAll">全部已读</text>
         <text class="right-action" @click="showSettings = !showSettings">{{ showSettings ? '收起' : '设置' }}</text>
       </view>
@@ -252,7 +252,23 @@ const listTitle = computed(() => {
   return communityFilterMeta.find((item) => item.value === communityFilter.value)?.label || '社区消息'
 })
 
+// 微信小程序原生胶囊覆盖右上角，右侧操作需按胶囊位置避让，否则按钮点击会被胶囊拦截。
+const subnavRightStyle = ref<Record<string, string>>({})
+function initCapsuleInset() {
+  // #ifdef MP-WEIXIN
+  try {
+    const menu = uni.getMenuButtonBoundingClientRect()
+    const system = uni.getSystemInfoSync()
+    if (!menu || !menu.left || !system.windowWidth) return
+    subnavRightStyle.value = { marginRight: `${system.windowWidth - menu.left + 12}px` }
+  } catch {
+    // 旧基础库拿不到胶囊信息时回退到样式表中的固定内边距
+  }
+  // #endif
+}
+
 onLoad((options?: Record<string, string | undefined>) => {
+  initCapsuleInset()
   const category = options?.category
   if (category && categories.some((item) => item.value === category)) activeCategory.value = category as NotificationCategory
 })
@@ -706,6 +722,10 @@ function openOfficialAccountSubscription() {
 .back{display:flex;align-items:center;justify-content:center;width:68rpx;height:68rpx;color:var(--t1);font-size:36rpx;font-weight:350}
 .subnav-title{position:absolute;left:120rpx;right:120rpx;text-align:center;font-size:32rpx;font-weight:700}
 .subnav-right{display:flex;align-items:center;margin-left:auto;gap:16rpx}
+/* #ifdef MP-WEIXIN */
+/* 兜底：拿不到胶囊矩形时，至少给右上角胶囊留出约 87px 宽度 */
+.subnav-right{margin-right:196rpx}
+/* #endif */
 .right-action{color:var(--t2);font-size:24rpx}
 .msg-grid{display:flex;margin-top:10rpx;padding:24rpx 0;border-radius:32rpx;background:#fff}
 .msg-grid .m{display:flex;flex:1;align-items:center;flex-direction:column;gap:14rpx;font-size:22rpx;position:relative}
