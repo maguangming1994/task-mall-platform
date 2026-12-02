@@ -1,12 +1,14 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SendOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { Alert, Button, Checkbox, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useCallback, useEffect, useState } from 'react'
 import {
+  bulkCreateXpRobotPostTemplates,
   createXpRobotPostBot,
   createXpRobotPostTemplate,
   deleteXpRobotPostBot,
   deleteXpRobotPostTemplate,
+  generateXpRobotPostTemplates,
   listXpRobotForwardFilterOptions,
   listXpRobotPostBots,
   listXpRobotPostTemplates,
@@ -18,6 +20,7 @@ import {
   type XpRobotPostBot,
   type XpRobotPostBotInput,
   type XpRobotPostTemplate,
+  type XpRobotPostTemplateDraft,
   type XpRobotSchoolOption,
 } from '../../api/admin'
 import { formatRobotTime } from './robotUtils'
@@ -61,6 +64,12 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateEditing, setTemplateEditing] = useState<XpRobotPostTemplate | null>(null)
   const [templateSaving, setTemplateSaving] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [aiCount, setAiCount] = useState(5)
+  const [aiInstruction, setAiInstruction] = useState('')
+  const [aiGenerating, setAiGenerating] = useState(false)
+  const [aiSaving, setAiSaving] = useState(false)
+  const [aiDrafts, setAiDrafts] = useState<Array<XpRobotPostTemplateDraft & { picked: boolean }>>([])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -215,6 +224,57 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
     setTemplates((current) => current.filter((item) => item.id !== record.id))
     messageApi.success('帖子模板已删除。')
     void load()
+  }
+
+  const openAiGenerator = () => {
+    setAiCount(5)
+    setAiInstruction(templatesFor?.ai_prompt ?? '')
+    setAiDrafts([])
+    setAiOpen(true)
+  }
+
+  const generateDrafts = async () => {
+    if (!templatesFor) return
+    setAiGenerating(true)
+    try {
+      const result = await runWrite(
+        () => generateXpRobotPostTemplates(templatesFor.id, {
+          count: aiCount,
+          instruction: aiInstruction.trim() || null,
+        }),
+        'AI 生成失败，请检查服务配置后重试。',
+      )
+      if (!result) return
+      setAiDrafts(result.items.map((item) => ({ ...item, picked: true })))
+      if (result.items.length < aiCount) {
+        messageApi.warning(`AI 仅返回 ${result.items.length} 条可用内容，已全部列出。`)
+      }
+    } finally {
+      setAiGenerating(false)
+    }
+  }
+
+  const saveDrafts = async () => {
+    if (!templatesFor) return
+    const picked = aiDrafts.filter((item) => item.picked)
+    if (!picked.length) {
+      messageApi.warning('请至少选择一条内容。')
+      return
+    }
+    setAiSaving(true)
+    try {
+      const result = await runWrite(
+        () => bulkCreateXpRobotPostTemplates(templatesFor.id, picked.map(({ title, content }) => ({ title, content }))),
+        '写入帖子池失败。',
+      )
+      if (!result) return
+      messageApi.success(`已加入帖子池 ${result.items.length} 条。`)
+      setAiOpen(false)
+      await openTemplates(templatesFor)
+      void load()
+    } finally {
+      setAiSaving(false)
+    }
   }
 
   const columns: ColumnsType<XpRobotPostBot> = [
@@ -386,13 +446,70 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
       <Drawer
         title={templatesFor ? `帖子池 · ${templatesFor.name}` : '帖子池'} width={720} open={Boolean(templatesFor)}
         onClose={() => setTemplatesFor(null)} destroyOnHidden
-        extra={<Button type="primary" size="small" icon={<PlusOutlined />} disabled={!canManage} onClick={() => openTemplateEditor(null)}>添加模板</Button>}
+        extra={<Space size={8}>
+          <Button size="small" icon={<ThunderboltOutlined />} disabled={!canManage} onClick={openAiGenerator}>AI 生成</Button>
+          <Button type="primary" size="small" icon={<PlusOutlined />} disabled={!canManage} onClick={() => openTemplateEditor(null)}>添加模板</Button>
+        </Space>}
       >
         <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
           支持变量 {'${campus}'}（学校名）、{'${date}'}（当天日期）、{'${weekday}'}（星期）、{'${category}'}（分类名）。模板用完后会从头循环。
+          也可点右上角「AI 生成」按该机器人的学校与分类批量产出候选内容，确认后加入池中。
         </Typography.Paragraph>
         <Table rowKey="id" size="small" loading={templatesLoading} columns={templateColumns} dataSource={templates} pagination={false} />
       </Drawer>
+
+      <Modal
+        title={templatesFor ? `AI 生成帖子池 · ${templatesFor.name}` : 'AI 生成帖子池'} open={aiOpen} width={720}
+        onCancel={() => { if (!aiGenerating && !aiSaving) setAiOpen(false) }} destroyOnHidden
+        footer={[
+          <Button key="cancel" disabled={aiGenerating || aiSaving} onClick={() => setAiOpen(false)}>取消</Button>,
+          aiDrafts.length
+            ? <Button key="regen" disabled={aiSaving} loading={aiGenerating} onClick={() => void generateDrafts()}>重新生成</Button>
+            : null,
+          aiDrafts.length
+            ? <Button key="save" type="primary" loading={aiSaving} disabled={aiGenerating} onClick={() => void saveDrafts()}>
+                加入帖子池（{aiDrafts.filter((item) => item.picked).length}）
+              </Button>
+            : <Button key="generate" type="primary" loading={aiGenerating} onClick={() => void generateDrafts()}>AI 生成</Button>,
+        ]}
+      >
+        <Alert
+          type="info" showIcon style={{ marginBottom: 16 }}
+          message="按该机器人的学校与分类生成候选内容，预览确认后再写入帖子池。"
+          description="需要服务端配置 ROBOT_AI_BASE_URL / ROBOT_AI_API_KEY / ROBOT_AI_MODEL。生成内容可直接在帖子池中继续编辑。"
+        />
+        <Space size={12} align="start" style={{ marginBottom: 16 }}>
+          <div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>生成数量</Typography.Text>
+            <InputNumber min={1} max={10} value={aiCount} disabled={aiGenerating || aiSaving}
+              onChange={(value) => setAiCount(value ?? 1)} style={{ width: 120, display: 'block' }} />
+          </div>
+        </Space>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>生成要求（可选）</Typography.Text>
+        <Input.TextArea
+          rows={3} maxLength={1000} showCount value={aiInstruction} disabled={aiGenerating || aiSaving}
+          onChange={(event) => setAiInstruction(event.target.value)}
+          placeholder="例如：围绕食堂、图书馆、选课、社团招新等校园话题，语气自然，避免广告。"
+          style={{ marginBottom: aiDrafts.length ? 16 : 0 }}
+        />
+        {aiDrafts.length ? (
+          <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+            {aiDrafts.map((draft, index) => (
+              <div key={`${draft.title}-${index}`} style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 12, marginBottom: 8 }}>
+                <Checkbox
+                  checked={draft.picked}
+                  onChange={() => setAiDrafts((current) => current.map((item, i) => i === index ? { ...item, picked: !item.picked } : item))}
+                >
+                  <Typography.Text strong>{draft.title}</Typography.Text>
+                </Checkbox>
+                <Typography.Paragraph type="secondary" style={{ margin: '6px 0 0', fontSize: 12, whiteSpace: 'pre-wrap' }}>
+                  {draft.content}
+                </Typography.Paragraph>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Modal>
 
       <Modal
         title={templateEditing ? '编辑帖子模板' : '添加帖子模板'} open={templateOpen} width={620}

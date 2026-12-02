@@ -832,6 +832,10 @@ Route::prefix('admin')->group(function () {
             Route::post('/post-bots/{bot}/publish', [AdminRobotPostBotController::class, 'publishNow'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:10,1']);
             Route::get('/post-bots/{bot}/templates', [AdminRobotPostBotController::class, 'templates'])->middleware('admin.permission:robot.view');
+            Route::post('/post-bots/{bot}/templates/ai-generate', [AdminRobotPostBotController::class, 'generateTemplates'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:10,1']);
+            Route::post('/post-bots/{bot}/templates/bulk', [AdminRobotPostBotController::class, 'storeTemplatesBulk'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::post('/post-bots/{bot}/templates', [AdminRobotPostBotController::class, 'storeTemplate'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::put('/post-bots/{bot}/templates/{template}', [AdminRobotPostBotController::class, 'updateTemplate'])

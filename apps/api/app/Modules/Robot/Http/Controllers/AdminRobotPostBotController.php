@@ -2,17 +2,23 @@
 
 namespace App\Modules\Robot\Http\Controllers;
 
+use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Robot\Http\Controllers\Concerns\RestrictsRobotCampusAccess;
 use App\Modules\Robot\Models\RobotPostBot;
 use App\Modules\Robot\Models\RobotPostTemplate;
+use App\Modules\Robot\Services\RobotPostAiService;
 use App\Modules\Robot\Services\RobotPostBotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AdminRobotPostBotController extends Controller
 {
@@ -85,15 +91,9 @@ class AdminRobotPostBotController extends Controller
     public function templates(RobotPostBot $bot): JsonResponse
     {
         return response()->json(['code' => 'OK', 'message' => 'success', 'data' => [
-            'items' => $bot->templates()->orderBy('sort')->orderBy('id')->get()->map(fn (RobotPostTemplate $template): array => [
-                'id' => $template->public_id,
-                'title' => $template->title,
-                'content' => $template->content,
-                'enabled' => $template->enabled,
-                'sort' => $template->sort,
-                'used_at' => $template->used_at?->toIso8601String(),
-                'updated_at' => $template->updated_at?->toIso8601String(),
-            ]),
+            'items' => $bot->templates()->orderBy('sort')->orderBy('id')->get()
+                ->map(fn (RobotPostTemplate $template): array => $this->templatePayload($template))
+                ->values(),
         ]]);
     }
 
@@ -121,6 +121,66 @@ class AdminRobotPostBotController extends Controller
         return response()->json(['code' => 'OK', 'message' => 'success', 'data' => ['deleted' => true]]);
     }
 
+    /** AI 生成帖子池候选内容，只返回预览，不落库。 */
+    public function generateTemplates(
+        Request $request,
+        RobotPostBot $bot,
+        RobotPostAiService $ai,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $data = $request->validate([
+            'count' => ['sometimes', 'integer', 'min:1', 'max:'.RobotPostAiService::MAX_COUNT],
+            'instruction' => ['sometimes', 'nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $items = $ai->generate($bot, (int) ($data['count'] ?? 5), $data['instruction'] ?? null);
+        } catch (Throwable $exception) {
+            return ApiResponse::error('ROBOT_AI_GENERATE_FAILED', mb_substr($exception->getMessage(), 0, 500), 422);
+        }
+
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $audit->record($admin, 'robot.post_template.ai_generate', 'robot_post_bot', $bot->public_id, null, [
+            'count' => count($items),
+            'instruction' => $data['instruction'] ?? null,
+        ], '管理员使用 AI 生成帖子池候选内容。');
+
+        return ApiResponse::success(['items' => $items]);
+    }
+
+    /** 批量导入 AI 生成的候选内容到帖子池。 */
+    public function storeTemplatesBulk(
+        Request $request,
+        RobotPostBot $bot,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'list', 'min:1', 'max:20'],
+            'items.*.title' => ['required', 'string', 'min:2', 'max:100'],
+            'items.*.content' => ['required', 'string', 'min:10', 'max:5000'],
+        ]);
+
+        $records = DB::transaction(fn (): array => collect($data['items'])
+            ->map(fn (array $item): RobotPostTemplate => $bot->templates()->create([
+                'title' => trim((string) $item['title']),
+                'content' => trim((string) $item['content']),
+                'enabled' => true,
+                'sort' => 0,
+            ]))
+            ->all());
+
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $audit->record($admin, 'robot.post_template.bulk_create', 'robot_post_bot', $bot->public_id, null, [
+            'count' => count($records),
+        ], '管理员批量导入 AI 生成的帖子池内容。');
+
+        return ApiResponse::success([
+            'items' => array_map(fn (RobotPostTemplate $template): array => $this->templatePayload($template), $records),
+        ], 201);
+    }
+
     private function showBot(RobotPostBot $bot): JsonResponse
     {
         return response()->json(['code' => 'OK', 'message' => 'success', 'data' => $this->service->present($bot->fresh())]);
@@ -128,7 +188,13 @@ class AdminRobotPostBotController extends Controller
 
     private function template(RobotPostTemplate $template): JsonResponse
     {
-        return response()->json(['code' => 'OK', 'message' => 'success', 'data' => [
+        return response()->json(['code' => 'OK', 'message' => 'success', 'data' => $this->templatePayload($template)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function templatePayload(RobotPostTemplate $template): array
+    {
+        return [
             'id' => $template->public_id,
             'title' => $template->title,
             'content' => $template->content,
@@ -136,7 +202,7 @@ class AdminRobotPostBotController extends Controller
             'sort' => $template->sort,
             'used_at' => $template->used_at?->toIso8601String(),
             'updated_at' => $template->updated_at?->toIso8601String(),
-        ]]);
+        ];
     }
 
     /** @return array<string, mixed> */

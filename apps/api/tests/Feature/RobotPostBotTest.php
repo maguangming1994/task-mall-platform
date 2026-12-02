@@ -198,6 +198,52 @@ class RobotPostBotTest extends TestCase
         $this->assertTrue((bool) $admin->id);
     }
 
+    public function test_admin_can_ai_generate_preview_and_bulk_import_pool_templates(): void
+    {
+        config()->set('services.robot_ai', ['base_url' => 'https://ai.example.com/v1', 'api_key' => 'ai-secret', 'model' => 'demo-model']);
+        $payload = ['items' => [
+            ['title' => '食堂新窗口探店', 'content' => '一食堂二楼新开的窗口排队不长，番茄牛腩面分量足，价格也友好。'],
+            ['title' => '图书馆自习座位攻略', 'content' => '期末周座位紧张，建议早上八点前到四楼靠窗，插座多也更安静。'],
+        ]];
+        Http::fake([
+            'https://ai.example.com/v1/chat/completions' => Http::response([
+                'choices' => [['message' => ['content' => json_encode($payload, JSON_UNESCAPED_UNICODE)]]],
+            ]),
+        ]);
+        [, $token] = $this->adminWithPermissions('post-bot-ai', ['robot.view', 'robot.settings_manage']);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        $this->verify($token);
+        $bot = $this->bot($this->campus());
+
+        $items = $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/templates/ai-generate', [
+            'count' => 2,
+            'instruction' => '围绕食堂和图书馆',
+        ])->assertOk()->assertJsonCount(2, 'data.items')->json('data.items');
+        $this->assertSame(0, $bot->templates()->count(), 'AI 生成仅返回预览，不直接落库');
+
+        $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/templates/bulk', [
+            'items' => [$items[0], $items[1]],
+        ])->assertCreated()->assertJsonCount(2, 'data.items');
+        $this->assertSame(2, $bot->templates()->where('enabled', true)->count());
+        $this->assertDatabaseHas('operation_logs', ['action' => 'robot.post_template.bulk_create']);
+    }
+
+    public function test_ai_generation_reports_missing_configuration_without_calling_upstream(): void
+    {
+        config()->set('services.robot_ai', ['base_url' => '', 'api_key' => '', 'model' => '']);
+        Http::fake();
+        [, $token] = $this->adminWithPermissions('post-bot-ai-empty', ['robot.view', 'robot.settings_manage']);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHour()]);
+        $this->verify($token);
+        $bot = $this->bot($this->campus());
+
+        $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/templates/ai-generate', ['count' => 3])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'ROBOT_AI_GENERATE_FAILED');
+        Http::assertNothingSent();
+        $this->assertSame(0, $bot->templates()->count());
+    }
+
     private function campus(): Campus
     {
         return Campus::query()->firstOrCreate(

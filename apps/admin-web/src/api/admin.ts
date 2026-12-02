@@ -3610,6 +3610,19 @@ export function deleteXpRobotPostTemplate(botId: string, templateId: string): Pr
   return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(botId)}/templates/${encodeURIComponent(templateId)}`, { method: 'DELETE' })
 }
 
+export interface XpRobotPostTemplateDraft {
+  title: string
+  content: string
+}
+
+export function generateXpRobotPostTemplates(botId: string, input: { count: number; instruction?: string | null }): Promise<{ items: XpRobotPostTemplateDraft[] }> {
+  return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(botId)}/templates/ai-generate`, { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function bulkCreateXpRobotPostTemplates(botId: string, items: XpRobotPostTemplateDraft[]): Promise<{ items: XpRobotPostTemplate[] }> {
+  return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(botId)}/templates/bulk`, { method: 'POST', body: JSON.stringify({ items }) })
+}
+
 export interface XpRobotAssistantBinding {
   binding_id: string
   device_id: string

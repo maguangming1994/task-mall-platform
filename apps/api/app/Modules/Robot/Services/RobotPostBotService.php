@@ -9,13 +9,15 @@ use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Services\CommunityContentService;
 use App\Modules\Robot\Models\RobotPostBot;
 use App\Modules\Robot\Models\RobotPostTemplate;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
 
 class RobotPostBotService
 {
-    public function __construct(private readonly CommunityContentService $content) {}
+    public function __construct(
+        private readonly CommunityContentService $content,
+        private readonly RobotPostAiService $ai,
+    ) {}
 
     /**
      * 扫描启用中的发帖机器人，满足频率与时段时按内容来源发布一条帖子。
@@ -177,55 +179,15 @@ class RobotPostBotService
     /** @return array{title: string, content: string}|null */
     private function fromAi(RobotPostBot $bot): ?array
     {
-        $baseUrl = rtrim((string) config('services.robot_ai.base_url'), '/');
-        $key = (string) config('services.robot_ai.api_key');
-        $model = (string) config('services.robot_ai.model');
-        if ($baseUrl === '' || $key === '' || $model === '') {
-            $bot->forceFill(['last_error' => '未配置 AI 服务（ROBOT_AI_BASE_URL / ROBOT_AI_API_KEY / ROBOT_AI_MODEL）。'])->save();
-
-            return null;
-        }
-
-        $campus = Campus::query()->find($bot->campus_id);
-        $category = CommunityPost::CATEGORIES[$bot->category_code] ?? $bot->category_code;
-        $instruction = trim((string) $bot->ai_prompt) ?: '结合校园生活写一条自然、真实、有互动感的帖子，不要出现广告或联系方式。';
-        $prompt = '你是校园社区运营助手，为「'.($campus?->name ?? '校园').'」生成一条「'.$category.'」类帖子。'.$instruction
-            .' 只输出 JSON：{"title":"不超过 30 字的标题","content":"80-200 字正文"}';
-
         try {
-            $response = Http::withToken($key)->timeout(30)->post($baseUrl.'/chat/completions', [
-                'model' => $model,
-                'messages' => [['role' => 'user', 'content' => $prompt]],
-                'temperature' => 0.9,
-            ]);
+            $items = $this->ai->generate($bot, 1, $bot->ai_prompt);
         } catch (Throwable $exception) {
-            $bot->forceFill(['last_error' => 'AI 请求失败：'.mb_substr($exception->getMessage(), 0, 400)])->save();
+            $bot->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 500)])->save();
 
             return null;
         }
 
-        if (! $response->successful()) {
-            $bot->forceFill(['last_error' => 'AI 返回异常：HTTP '.$response->status()])->save();
-
-            return null;
-        }
-
-        $text = (string) data_get($response->json(), 'choices.0.message.content', '');
-        if (preg_match('/\{.*\}/s', $text, $matches) !== 1) {
-            $bot->forceFill(['last_error' => 'AI 输出不是有效 JSON。'])->save();
-
-            return null;
-        }
-        $data = json_decode($matches[0], true);
-        $title = trim((string) ($data['title'] ?? ''));
-        $content = trim((string) ($data['content'] ?? ''));
-        if ($title === '' || $content === '') {
-            $bot->forceFill(['last_error' => 'AI 输出缺少标题或正文。'])->save();
-
-            return null;
-        }
-
-        return ['title' => $title, 'content' => $content];
+        return $items[0] ?? null;
     }
 
     /** @return array{title: string, content: string} */
