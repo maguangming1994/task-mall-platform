@@ -126,7 +126,7 @@ class AdminRobotController extends Controller
 
     public function messages(RobotMessageService $messages): JsonResponse
     {
-        $recent = RobotMessageRequest::query()->latest('id')->limit(100)->get();
+        $recent = RobotMessageRequest::query()->where('channel', '!=', 'moment')->latest('id')->limit(100)->get();
         $batchIds = $recent->pluck('batch_id')->filter()->unique()->values();
         $siblings = $batchIds->isEmpty()
             ? collect()

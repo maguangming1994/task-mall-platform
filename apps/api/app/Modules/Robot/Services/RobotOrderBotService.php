@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Robot\Models\RobotOrderBot;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use PDO;
 use Throwable;
@@ -20,7 +21,7 @@ use Throwable;
  */
 class RobotOrderBotService
 {
-    public const DEFAULT_TEMPLATE = "【新订单】\n订单号：{order_no}\n金额：{amount}\n商品：{items}\n买家：{buyer}\n学校：{campus}\n时间：{paid_at}\n详情：{link}";
+    public const DEFAULT_TEMPLATE = "所属平台：uniacid={uniacid} → {platform}\n代理区域：{agent}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n该门店当前订单号：{store_serial}";
 
     public function __construct(private readonly RobotMessageService $messages) {}
 
@@ -92,13 +93,16 @@ class RobotOrderBotService
      */
     public function test(RobotOrderBot $bot, string $targetId, string $groupId): array
     {
-        $target = collect($bot->robot_targets ?? [])->firstWhere('target_id', $targetId);
+        $targets = collect($bot->robot_targets ?? []);
+        $target = $targetId !== '' ? $targets->firstWhere('target_id', $targetId) : null;
+        // 兼容早期未生成 target_id 的配置：未匹配到时回退到第一个机器人
+        $target ??= $targets->first();
         $group = is_array($target) ? collect($target['groups'] ?? [])->firstWhere('group_id', $groupId) : null;
         if (! is_array($target) || ! is_array($group)) {
             throw new \InvalidArgumentException('机器人或群不属于当前订单机器人配置。');
         }
 
-        $text = $this->render($bot, $this->sampleVariables($bot));
+        $text = $this->render($bot, $this->testVariables($bot));
         $record = $this->messages->sendGroupText($this->actor($bot), [
             'device_id' => (string) $target['device_id'],
             'wxid' => (string) $target['wxid'],
@@ -124,30 +128,62 @@ class RobotOrderBotService
         $pdo = $this->externalPdo($bot);
         $isFull = $bot->sync_mode === RobotOrderBot::SYNC_FULL;
         $fromId = $isFull ? 0 : (int) $bot->last_order_id;
-        $stmt = $pdo->prepare($query);
-        $stmt->execute([':last_id' => $fromId]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        if ($rows === []) {
-            $bot->forceFill([
-                'last_synced_at' => now(),
-                'last_error' => null,
-                'sync_mode' => $isFull ? RobotOrderBot::SYNC_INCREMENTAL : $bot->sync_mode,
-            ])->save();
-
-            return 0;
+        $scope = $bot->external_scope ?? [];
+        $scopeUniacid = (int) ($scope['uniacid'] ?? 0);
+        $scopeAgent = (int) ($scope['agent_id'] ?? 0);
+        $scopeStore = (int) ($scope['store_id'] ?? 0);
+        $params = [':last_id' => $fromId];
+        // 默认查询带 :scope_store 占位符时把店铺条件下推到 SQL；自定义查询未含该占位符则保持 PHP 过滤
+        $sqlScoped = $scopeStore > 0 && str_contains($query, ':scope_store');
+        if (str_contains($query, ':scope_store')) {
+            $params[':scope_store'] = $scopeStore;
         }
+        $stmt = $pdo->prepare($query);
 
         $sent = 0;
         $lastId = $fromId;
-        foreach ($rows as $row) {
-            $orderId = (int) ($row['id'] ?? 0);
-            if ($orderId <= 0) {
-                continue;
+        $drained = false;
+        // 单次最多处理 500 条，避免积压时长时间占用进程
+        for ($round = 0; $round < 10; $round++) {
+            $params[':last_id'] = $fromId;
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            if ($rows === []) {
+                $drained = true;
+                break;
             }
-            $orderRef = (string) ($row['order_no'] ?? $orderId);
-            $text = $this->render($bot, $this->externalVariables($row, $bot));
-            $sent += $this->sendTextToTargets($bot, $text, 'external:'.$orderRef);
-            $lastId = $orderId;
+
+            foreach ($rows as $row) {
+                $orderId = (int) ($row['id'] ?? 0);
+                if ($orderId <= 0) {
+                    continue;
+                }
+                // 配置了店铺范围时，只推送该门店的订单
+                if (! $this->matchesExternalScope($row, $scopeUniacid, $scopeAgent, $scopeStore)) {
+                    $lastId = $orderId;
+
+                    continue;
+                }
+                $orderRef = (string) ($row['order_no'] ?? $orderId);
+                $text = $this->render($bot, $this->externalVariables($row, $bot));
+                $sent += $this->sendTextToTargets($bot, $text, 'external:'.$orderRef);
+                $lastId = $orderId;
+            }
+
+            $fromId = $lastId;
+            if (count($rows) < 50) {
+                $drained = true;
+                break;
+            }
+            if (! $sqlScoped) {
+                break;
+            }
+        }
+
+        // SQL 已按店铺过滤且本轮已扫描完，游标直接推进到外部表最大 id，
+        // 避免店铺长时间无单时每次轮询都重复扫描大量其他店铺订单
+        if ($sqlScoped && $drained) {
+            $lastId = max($lastId, $this->externalMaxId($pdo, $bot));
         }
 
         $bot->forceFill([
@@ -220,7 +256,8 @@ class RobotOrderBotService
 
     /**
      * 外部库查询结果行转模板变量。约定列别名：
-     * id、order_no、amount、status、buyer、items、created_at。
+     * id、order_no、serial_sn、amount、status、username、sex、mobile、address、
+     * delivery_day、delivery_time、created_at、uniacid、platform、agent、store_id、store_name、data。
      */
     public function externalVariables(array $row, ?RobotOrderBot $bot = null): array
     {
@@ -231,54 +268,169 @@ class RobotOrderBotService
             ? '—'
             : '￥'.number_format($unit === 'cents' ? ((float) $rawAmount) / 100 : (float) $rawAmount, 2, '.', '');
 
+        $receiver = trim((string) ($row['receiver'] ?? $row['username'] ?? $row['buyer'] ?? ''));
+        $sex = trim((string) ($row['sex'] ?? ''));
+        $buyer = $receiver;
+        if ($buyer !== '' && $sex !== '') {
+            $buyer = $buyer.'（'.$sex.'）';
+        }
+
+        $uniacid = trim((string) ($row['uniacid'] ?? ''));
+        $platform = trim((string) ($row['platform'] ?? ''));
+        $storeId = trim((string) ($row['store_id'] ?? ''));
+        $storeName = trim((string) ($row['store_name'] ?? ''));
+        $store = match (true) {
+            $storeId !== '' && $storeName !== '' => $storeId.' / '.$storeName,
+            $storeName !== '' => $storeName,
+            default => $storeId,
+        };
+
+        $deliveryAt = $this->externalDeliveryAt($row);
+        $prepareAt = $this->externalPrepareAt($row);
+        $reserve = $deliveryAt;
+        if ($deliveryAt !== '' && $prepareAt !== '') {
+            $reserve = $deliveryAt.'（备餐 '.$prepareAt.'）';
+        }
+
+        $goods = $this->externalGoods($row);
+
         return [
             'order_no' => (string) ($row['order_no'] ?? $row['id'] ?? ''),
             'amount' => $amount,
             'points' => (string) ($row['points'] ?? 0),
             'status' => (string) ($row['status'] ?? ''),
-            'buyer' => (string) ($row['buyer'] ?? ''),
-            'items' => $this->externalItems($row),
+            'buyer' => $buyer !== '' ? $buyer : (string) ($row['buyer'] ?? ''),
+            'receiver' => $receiver,
+            'sex' => $sex,
+            'mobile' => trim((string) ($row['mobile'] ?? '')),
+            'address' => trim((string) ($row['address'] ?? '')),
+            'items' => $goods['items'],
+            'goods_name' => $goods['names'],
+            'goods_spec' => $goods['specs'],
             'campus' => (string) ($row['campus'] ?? ''),
             'paid_at' => (string) ($row['created_at'] ?? now()->format('Y-m-d H:i')),
             'link' => (string) ($row['link'] ?? ''),
+            'uniacid' => $uniacid,
+            'platform' => $platform !== '' ? $platform : ($uniacid !== '' ? '平台'.$uniacid : ''),
+            'agent' => trim((string) ($row['agent'] ?? '')),
+            'store' => $store,
+            'store_id' => $storeId,
+            'store_name' => $storeName,
+            'delivery_at' => $deliveryAt,
+            'prepare_at' => $prepareAt,
+            'reserve' => $reserve,
+            'store_serial' => trim((string) ($row['store_serial'] ?? $row['serial_sn'] ?? '')),
         ];
     }
 
     /**
-     * 外部订单商品摘要：优先用 SQL 返回的 items 别名；
-     * 否则尝试从 data 字段的 PHP 序列化内容里取 cart 的商品名。
+     * 外部订单商品：从 data 字段的 PHP 序列化 cart 中解析商品名称与规格。
+     * 0 元小料/赠品不计入；若整单都是 0 元则全部保留。
+     *
+     * @return array{names:string,specs:string,items:string}
      */
-    private function externalItems(array $row): string
+    private function externalGoods(array $row): array
     {
-        $items = trim((string) ($row['items'] ?? ''));
-        if ($items !== '') {
-            return $items;
+        $aliasNames = trim((string) ($row['goods_name'] ?? ''));
+        $aliasSpecs = trim((string) ($row['goods_spec'] ?? ''));
+        $aliasItems = trim((string) ($row['items'] ?? ''));
+
+        $paid = [];
+        $all = [];
+        $raw = (string) ($row['data'] ?? '');
+        if ($raw !== '' && strpos($raw, 'a:') === 0) {
+            $parsed = @unserialize($raw, ['allowed_classes' => false]);
+            $cart = is_array($parsed) && isset($parsed['cart']) && is_array($parsed['cart']) ? $parsed['cart'] : [];
+            foreach ($cart as $cartItem) {
+                if (! is_array($cartItem)) {
+                    continue;
+                }
+                $title = trim((string) ($cartItem['title'] ?? ''));
+                if ($title === '') {
+                    continue;
+                }
+                $options = $cartItem['options'] ?? [];
+                if (is_string($options)) {
+                    $options = @unserialize($options, ['allowed_classes' => false]);
+                }
+                $optionList = is_array($options) ? array_values(array_filter($options, 'is_array')) : [];
+
+                $specs = [];
+                $amount = 0.0;
+                $num = 0;
+                foreach ($optionList as $option) {
+                    $spec = trim((string) ($option['option_title'] ?? ''));
+                    if ($spec !== '') {
+                        $specs[] = $spec;
+                    }
+                    $amount += (float) ($option['total_price'] ?? 0);
+                    $num += max(1, (int) ($option['num'] ?? 1));
+                }
+                if ($optionList === []) {
+                    $num = max(1, (int) ($cartItem['num'] ?? 1));
+                }
+
+                $entry = [
+                    'name' => $title,
+                    'spec' => implode('、', array_values(array_unique($specs))),
+                    'num' => $num,
+                ];
+                $all[] = $entry;
+                if ($amount > 0) {
+                    $paid[] = $entry;
+                }
+            }
         }
 
+        $entries = $paid !== [] ? $paid : $all;
+        $names = implode('、', array_column($entries, 'name'));
+        $specs = implode('、', array_values(array_unique(array_filter(array_column($entries, 'spec')))));
+        $items = implode('、', array_map(
+            fn (array $entry): string => $entry['name']
+                .($entry['spec'] !== '' ? '（'.$entry['spec'].'）' : '')
+                .' × '.$entry['num'],
+            $entries,
+        ));
+
+        return [
+            'names' => $aliasNames !== '' ? $aliasNames : ($names !== '' ? $names : '—'),
+            'specs' => $aliasSpecs !== '' ? $aliasSpecs : ($specs !== '' ? $specs : '—'),
+            'items' => $aliasItems !== '' ? $aliasItems : ($items !== '' ? $items : '—'),
+        ];
+    }
+
+    /** 预约送达时间：优先 delivery_day + delivery_time，其次 reserve_time。 */
+    private function externalDeliveryAt(array $row): string
+    {
+        $day = trim((string) ($row['delivery_day'] ?? ''));
+        $time = trim((string) ($row['delivery_time'] ?? ''));
+        if ($time === '') {
+            $time = trim((string) ($row['reserve_time'] ?? ''));
+        }
+        if ($day === '' && $time === '') {
+            return (string) ($row['created_at'] ?? '');
+        }
+        if ($day !== '' && $time !== '') {
+            return preg_match('/^\d{1,2}:\d{2}$/', $time) === 1 ? "{$day} {$time}:00" : "{$day} {$time}";
+        }
+
+        return $day !== '' ? $day : $time;
+    }
+
+    /** 备餐时间：从 data 的 prepare_time 时间戳取，格式化到分钟。 */
+    private function externalPrepareAt(array $row): string
+    {
         $raw = (string) ($row['data'] ?? '');
         if ($raw === '' || strpos($raw, 'a:') !== 0) {
-            return '—';
+            return '';
         }
-
         $parsed = @unserialize($raw, ['allowed_classes' => false]);
-        if (! is_array($parsed) || ! isset($parsed['cart']) || ! is_array($parsed['cart'])) {
-            return '—';
+        $timestamp = is_array($parsed) ? (int) ($parsed['prepare_time'] ?? 0) : 0;
+        if ($timestamp <= 0) {
+            return '';
         }
 
-        $titles = [];
-        foreach ($parsed['cart'] as $item) {
-            if (! is_array($item) || ! isset($item['title'])) {
-                continue;
-            }
-            $title = trim((string) $item['title']);
-            if ($title === '') {
-                continue;
-            }
-            $num = (int) ($item['num'] ?? $item['number'] ?? 1);
-            $titles[] = $num > 1 ? $title.' × '.$num : $title;
-        }
-
-        return $titles === [] ? '—' : implode('、', array_slice($titles, 0, 10));
+        return Carbon::createFromTimestamp($timestamp)->setTimezone(config('app.timezone'))->format('H:i');
     }
 
     /** 渲染模板并追加落款。 */
@@ -294,19 +446,73 @@ class RobotOrderBotService
         return $footer === '' ? $template : $template."\n".$footer;
     }
 
+    /** 测试消息优先用所选店铺最新一笔真实订单，取不到时回退样例数据。 */
+    private function testVariables(RobotOrderBot $bot): array
+    {
+        if ($bot->source_type === RobotOrderBot::SOURCE_EXTERNAL) {
+            try {
+                $row = $this->latestScopedExternalRow($bot);
+            } catch (Throwable) {
+                $row = null;
+            }
+            if (is_array($row)) {
+                return $this->externalVariables($row, $bot);
+            }
+        }
+
+        return $this->sampleVariables($bot);
+    }
+
+    /** 读取机器人所选店铺最新一笔已支付订单。 */
+    private function latestScopedExternalRow(RobotOrderBot $bot): ?array
+    {
+        $scope = $bot->external_scope ?? [];
+        $storeId = (int) ($scope['store_id'] ?? 0);
+        if ($storeId <= 0) {
+            return null;
+        }
+
+        $pdo = $this->externalPdo($bot);
+        $sql = 'SELECT o.id, o.ordersn AS order_no, o.serial_sn, o.final_fee AS amount, o.status, o.username, o.sex, o.mobile, o.address, o.delivery_day, o.delivery_time, o.data, FROM_UNIXTIME(o.paytime) AS created_at, o.uniacid, o.agentid AS agent_id, la.name AS platform, a.title AS agent, o.sid AS store_id, s.title AS store_name'
+            .' FROM dx_tiny_wmall_order o'
+            .' LEFT JOIN dx_tiny_wmall_store s ON s.id = o.sid'
+            .' LEFT JOIN dx_tiny_wmall_agent a ON a.id = o.agentid'
+            .' LEFT JOIN dx_lala_account la ON la.uniacid = o.uniacid'
+            .' WHERE o.sid = :store_id AND o.is_pay = 1 AND o.paytime > 0 AND o.is_delete = 0'
+            .' ORDER BY o.id DESC LIMIT 1';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([':store_id' => $storeId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
     /** 预览用样例数据。 */
     public function sampleVariables(RobotOrderBot $bot): array
     {
         if ($bot->source_type === RobotOrderBot::SOURCE_EXTERNAL) {
             return $this->externalVariables([
                 'id' => 1,
-                'order_no' => 'SAMPLE202612020001',
-                'amount' => 99.9,
+                'order_no' => '20261202221259242148',
+                'serial_sn' => 23,
+                'amount' => 11.10,
                 'status' => 'paid',
-                'buyer' => '张三',
-                'items' => '示例商品 A × 1、示例商品 B × 2',
-                'created_at' => now()->format('Y-m-d H:i'),
-                'link' => 'https://example.com/admin/orders?order_no=SAMPLE202612020001',
+                'username' => '刘47',
+                'sex' => '女士',
+                'mobile' => '15979100324',
+                'address' => '江西师范专科学院3号楼3栋604',
+                'delivery_day' => now()->addDay()->format('Y-m-d'),
+                'delivery_time' => '11:35',
+                'uniacid' => '16',
+                'platform' => '梦航校园',
+                'agent' => '鹰潭大学城市',
+                'store_id' => '1915',
+                'store_name' => '汤萌～酥肉小锅（师专）',
+                'items' => '三鲜小锅（阳光番茄） × 1',
+                'goods_name' => '三鲜小锅',
+                'goods_spec' => '阳光番茄',
+                'created_at' => now()->format('Y-m-d H:i:s'),
+                'link' => 'https://example.com/admin/orders?order_no=20261202221259242148',
             ], $bot);
         }
 
@@ -360,12 +566,97 @@ class RobotOrderBotService
         }
     }
 
+    /** 外部库店铺范围选项：平台 → 代理区域 → 门店，供后台级联选择。 */
+    public function externalScopeOptions(array $connection, string $level, ?int $uniacid = null, ?int $agentId = null): array
+    {
+        $pdo = $this->connectWith($connection);
+
+        if ($level === 'platform') {
+            $items = [];
+            // 平台名称来自 lala 平台表，实时读取
+            foreach ($pdo->query('SELECT uniacid, name FROM dx_lala_account WHERE isdeleted = 0 ORDER BY uniacid')->fetchAll() as $row) {
+                $value = (int) ($row['uniacid'] ?? 0);
+                $name = trim((string) ($row['name'] ?? ''));
+                if ($value <= 0) {
+                    continue;
+                }
+                $items[] = ['value' => $value, 'label' => ($name !== '' ? $name : '平台'.$value).'（uniacid='.$value.'）'];
+            }
+
+            return $items;
+        }
+
+        if ($level === 'agent') {
+            if (! $uniacid) {
+                return [];
+            }
+            // 代理区域直接读代理表（含已软删除的历史代理），不再做静态过滤
+            $stmt = $pdo->prepare('SELECT id, title FROM dx_tiny_wmall_agent WHERE uniacid = :uniacid ORDER BY is_delete ASC, id ASC');
+            $stmt->execute([':uniacid' => $uniacid]);
+
+            return array_map(fn (array $row): array => ['value' => (int) $row['id'], 'label' => (string) $row['title']], $stmt->fetchAll());
+        }
+
+        if ($level === 'store') {
+            if (! $uniacid || ! $agentId) {
+                return [];
+            }
+            $stmt = $pdo->prepare('SELECT id, title FROM dx_tiny_wmall_store WHERE uniacid = :uniacid AND agentid = :agent_id AND deltime = 0 ORDER BY id');
+            $stmt->execute([':uniacid' => $uniacid, ':agent_id' => $agentId]);
+
+            return array_map(fn (array $row): array => ['value' => (int) $row['id'], 'label' => (string) $row['title']], $stmt->fetchAll());
+        }
+
+        return [];
+    }
+
+    /** 判断外部订单行是否落在机器人配置的店铺范围内。 */
+    private function matchesExternalScope(array $row, int $uniacid, int $agentId, int $storeId): bool
+    {
+        if ($uniacid === 0 && $agentId === 0 && $storeId === 0) {
+            return true;
+        }
+        // 查询语句未返回对应列时无法判断，放行；返回了就必须匹配
+        if ($uniacid > 0 && array_key_exists('uniacid', $row) && (int) $row['uniacid'] !== $uniacid) {
+            return false;
+        }
+        if ($agentId > 0) {
+            $value = $row['agent_id'] ?? $row['agentid'] ?? null;
+            if ($value !== null && (int) $value !== $agentId) {
+                return false;
+            }
+        }
+        if ($storeId > 0) {
+            $value = $row['store_id'] ?? $row['sid'] ?? null;
+            if ($value !== null && (int) $value !== $storeId) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function intervalElapsed(RobotOrderBot $bot): bool
     {
         // 调度器每分钟触发一次；间隔小于 60 秒没有意义
-        $interval = max(60, (int) ($bot->sync_interval_seconds ?: 60));
+        $interval = max(10, (int) ($bot->sync_interval_seconds ?: 60));
 
         return $bot->last_synced_at === null || $bot->last_synced_at->diffInSeconds(now()) >= $interval;
+    }
+
+    /** 外部订单表当前最大 id，用于 SQL 店铺过滤后推进游标，避免重复扫描。 */
+    private function externalMaxId(PDO $pdo, RobotOrderBot $bot): int
+    {
+        $table = (string) $bot->external_table;
+        if (! preg_match('/^[A-Za-z0-9_]+$/', $table)) {
+            return 0;
+        }
+
+        try {
+            return (int) $pdo->query('SELECT MAX(id) FROM `'.$table.'`')->fetchColumn();
+        } catch (Throwable) {
+            return 0;
+        }
     }
 
     private function externalPdo(RobotOrderBot $bot): PDO

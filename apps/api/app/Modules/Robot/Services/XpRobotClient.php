@@ -104,6 +104,157 @@ class XpRobotClient
         return $this->request('POST', '/api/msg/send-link-card', body: $body);
     }
 
+    /**
+     * 发送朋友圈：仅个人微信支持，正文与图片至少提供一项。
+     *
+     * @param  array<int, string>  $images
+     * @return array<string, mixed>
+     */
+    public function sendMoment(string $wxid, ?string $text, array $images = []): array
+    {
+        $body = ['wxid' => $wxid];
+        $text = trim((string) $text);
+        if ($text !== '') {
+            $body['text'] = $text;
+        }
+        $images = collect($images)
+            ->map(fn (mixed $url): string => trim((string) $url))
+            ->filter(fn (string $url): bool => $url !== '')
+            ->unique()
+            ->take(9)
+            ->values()
+            ->all();
+        if ($images !== []) {
+            $body['images'] = $images;
+        }
+
+        return $this->request('POST', '/api/wx/moments', body: $body);
+    }
+
+    /** @return array<string, mixed> */
+    public function momentsMine(string $deviceId, string $wxid, int $limit = 20, int $offset = 0): array
+    {
+        return $this->request('GET', '/api/wx/moments/mine', [
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+            'limit' => max(1, min(100, $limit)),
+            'offset' => max(0, $offset),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function deleteMoment(string $deviceId, string $wxid, string $snsId): array
+    {
+        return $this->request('DELETE', '/api/wx/moments/mine', body: [
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+            'sns_id' => $snsId,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function friends(string $deviceId, string $wxid, int $limit = 100, int $offset = 0, ?string $keyword = null): array
+    {
+        return $this->request('GET', '/api/wx/friends', array_filter([
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+            'limit' => max(1, min(500, $limit)),
+            'offset' => max(0, $offset),
+            'keyword' => $keyword,
+        ], fn (mixed $value): bool => filled($value)));
+    }
+
+    /** @return array<string, mixed> */
+    public function friendRequests(string $deviceId, string $wxid, int $limit = 20, int $offset = 0): array
+    {
+        return $this->request('GET', '/api/wx/friends/requests', [
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+            'limit' => max(1, min(100, $limit)),
+            'offset' => max(0, $offset),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function acceptFriend(string $deviceId, string $wxid, string $encryptTalker): array
+    {
+        return $this->request('POST', '/api/wx/friends/accept', body: [
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+            'encrypt_talker' => $encryptTalker,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function friendFunnels(string $deviceId, string $wxid): array
+    {
+        return $this->request('GET', '/api/wx/friend-funnels', [
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
+    public function createFriendFunnel(array $body): array
+    {
+        return $this->request('POST', '/api/wx/friend-funnels', body: $body);
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
+    public function updateFriendFunnel(array $body): array
+    {
+        return $this->request('PUT', '/api/wx/friend-funnels/update', body: $body);
+    }
+
+    /** @return array<string, mixed> */
+    public function deleteFriendFunnel(string $id, string $deviceId, string $wxid): array
+    {
+        return $this->request('DELETE', '/api/wx/friend-funnels/delete', body: [
+            'id' => $id,
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function friendFunnelRuns(string $deviceId, string $wxid, ?string $ruleId = null, int $limit = 20, int $offset = 0): array
+    {
+        return $this->request('GET', '/api/wx/friend-funnels/runs', array_filter([
+            'device_id' => $deviceId,
+            'wxid' => $wxid,
+            'rule_id' => $ruleId,
+            'limit' => max(1, min(100, $limit)),
+            'offset' => max(0, $offset),
+        ], fn (mixed $value): bool => filled($value)));
+    }
+
+    /**
+     * 私聊文本：group_id 传好友 wxid，也可以用 to_user 指定收件人。
+     *
+     * @return array<string, mixed>
+     */
+    public function sendPrivateText(?string $deviceId, string $wxid, string $toUser, string $message): array
+    {
+        $body = [
+            'wxid' => $wxid,
+            'to_user' => $toUser,
+            'msg_type' => 'text',
+            'message' => $message,
+            'timeout' => 30000,
+        ];
+        if (filled($deviceId)) {
+            $body['device_id'] = $deviceId;
+        }
+
+        return $this->request('POST', '/api/msg/send-group', body: $body);
+    }
+
     /** @return array<string, mixed> */
     public function messageStatus(string $cmdId): array
     {
@@ -125,9 +276,12 @@ class XpRobotClient
             ->timeout(max(5, (int) config('services.xp.timeout_seconds', 35)));
 
         try {
-            $response = $method === 'GET'
-                ? $pending->get($path, $query)
-                : $pending->post($path, $body);
+            $response = match ($method) {
+                'GET' => $pending->get($path, $query),
+                'PUT' => $pending->put($path, $body),
+                'DELETE' => $pending->delete($path, $body),
+                default => $pending->post($path, $body),
+            };
         } catch (ConnectionException $exception) {
             throw new XpRobotException(
                 'XP 服务暂时无法连接；如为发送请求，结果可能已受理，请通过本地记录刷新状态。',

@@ -3327,7 +3327,10 @@ export interface XpRobotMessage {
   group_id: string
   group_name: string | null
   forward_config_id?: string | null
-  trigger_type?: 'MANUAL' | 'CONFIG_TEST' | 'AUTO_FORWARD'
+  trigger_type?: 'MANUAL' | 'CONFIG_TEST' | 'AUTO_FORWARD' | 'AUTO_MOMENT'
+  channel?: 'group' | 'private' | 'moment'
+  images?: string[] | null
+  sns_id?: string | null
   message: string | null
   msg_type: XpRobotMsgType
   payload: XpRobotLinkPayload | null
@@ -3590,6 +3593,318 @@ export function testXpRobotForward(id: string, input: { target_id: string; group
   })
 }
 
+// 朋友圈转发：自动配置、手动发圈与已发列表
+export interface XpRobotMomentTarget {
+  target_id: string
+  device_id: string
+  device_name: string | null
+  wxid: string
+  account_name: string | null
+}
+
+export interface XpRobotMomentTemplateConfig extends XpRobotForwardTemplateConfig {
+  image_limit: number
+}
+
+export interface XpRobotMomentConfig {
+  id: string
+  name: string
+  description: string | null
+  enabled: boolean
+  filter_rules: XpRobotForwardFilterRules
+  template_config: XpRobotMomentTemplateConfig
+  moment_targets: XpRobotMomentTarget[]
+  last_forwarded_at: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface XpRobotMomentConfigInput {
+  name: string
+  description: string | null
+  enabled: boolean
+  filter_rules: XpRobotForwardFilterRules
+  template_config: XpRobotMomentTemplateConfig
+  moment_targets: XpRobotMomentTarget[]
+}
+
+export interface XpRobotMomentPreview {
+  message: string
+  images: string[]
+  content_count: number
+}
+
+export interface XpRobotMomentItem {
+  sns_id: string
+  post_id?: string | null
+  create_time?: number | null
+  text?: string | null
+  images?: string[] | null
+  [key: string]: unknown
+}
+
+export interface XpRobotMomentLog {
+  id: string
+  config_id: string | null
+  config_name: string | null
+  content_type: string
+  content_id: number
+  device_id: string
+  wxid: string
+  status: string
+  sns_id: string | null
+  error_message: string | null
+  manual: boolean
+  forwarded_at: string | null
+}
+
+export function listXpRobotMomentFilterOptions(campusId?: string): Promise<{ schools: XpRobotSchoolOption[]; categories: XpRobotForumCategory[]; task_categories: XpRobotTaskCategory[] }> {
+  const query = campusId ? `?campus_id=${encodeURIComponent(campusId)}` : ''
+  return adminRequest(`/admin/robot/moments/filter-options${query}`)
+}
+export function listXpRobotMoments(filters: { name?: string; enabled?: boolean } = {}): Promise<{ items: XpRobotMomentConfig[] }> {
+  const query = new URLSearchParams()
+  if (filters.name?.trim()) query.set('name', filters.name.trim())
+  if (filters.enabled !== undefined) query.set('enabled', filters.enabled ? '1' : '0')
+  const suffix = query.size ? `?${query.toString()}` : ''
+  return adminRequest(`/admin/robot/moments/configs${suffix}`)
+}
+export function createXpRobotMoment(input: XpRobotMomentConfigInput): Promise<XpRobotMomentConfig> {
+  return adminRequest('/admin/robot/moments/configs', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateXpRobotMoment(id: string, input: XpRobotMomentConfigInput): Promise<XpRobotMomentConfig> {
+  return adminRequest(`/admin/robot/moments/configs/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteXpRobotMoment(id: string): Promise<{ id: string }> {
+  return adminRequest(`/admin/robot/moments/configs/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+export function updateXpRobotMomentStatus(id: string, enabled: boolean): Promise<XpRobotMomentConfig> {
+  return adminRequest(`/admin/robot/moments/configs/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ enabled }) })
+}
+export function previewXpRobotMoment(input: { filter_rules: XpRobotForwardFilterRules; template_config: XpRobotMomentTemplateConfig; post_count?: number }): Promise<XpRobotMomentPreview> {
+  return adminRequest('/admin/robot/moments/preview', { method: 'POST', body: JSON.stringify(input) })
+}
+export function testXpRobotMoment(id: string, input: { target_id: string; post_count?: number }, idempotencyKey: string): Promise<XpRobotMessage> {
+  return adminRequest(`/admin/robot/moments/configs/${encodeURIComponent(id)}/test`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(input),
+  })
+}
+export function sendXpRobotMoment(input: {
+  device_id: string
+  wxid: string
+  text?: string | null
+  images?: string[]
+  scheduled_at?: string | null
+}, idempotencyKey: string): Promise<XpRobotMessage> {
+  return adminRequest('/admin/robot/moments/send', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(input),
+  })
+}
+export function listXpRobotSentMoments(params: { device_id: string; wxid: string; limit?: number; offset?: number }): Promise<{ items: XpRobotMomentItem[]; count: number }> {
+  const query = new URLSearchParams({ device_id: params.device_id, wxid: params.wxid })
+  if (params.limit !== undefined) query.set('limit', String(params.limit))
+  if (params.offset !== undefined) query.set('offset', String(params.offset))
+  return adminRequest(`/admin/robot/moments/sent?${query.toString()}`)
+}
+export function deleteXpRobotSentMoment(input: { device_id: string; wxid: string; sns_id: string }): Promise<unknown> {
+  return adminRequest('/admin/robot/moments/sent', { method: 'DELETE', body: JSON.stringify(input) })
+}
+export function listXpRobotMomentLogs(filters: { config_id?: string; status?: string; limit?: number } = {}): Promise<{ items: XpRobotMomentLog[] }> {
+  const query = new URLSearchParams()
+  if (filters.config_id) query.set('config_id', filters.config_id)
+  if (filters.status) query.set('status', filters.status)
+  if (filters.limit !== undefined) query.set('limit', String(filters.limit))
+  const suffix = query.size ? `?${query.toString()}` : ''
+  return adminRequest(`/admin/robot/moments/logs${suffix}`)
+}
+
+// 微信机器人：好友、好友自动接待、群发助手与关键词回复
+export interface XpRobotFriend {
+  wxid: string
+  nickname?: string | null
+  remark?: string | null
+  [key: string]: unknown
+}
+
+export interface XpRobotFriendRequestItem {
+  wxid?: string | null
+  encrypt_talker: string
+  nickname?: string | null
+  content?: string | null
+  [key: string]: unknown
+}
+
+export interface XpRobotFunnel {
+  id: string | number
+  name?: string | null
+  enabled?: boolean
+  auto_accept?: boolean
+  accept_interval_seconds?: number
+  max_accepts_per_day?: number
+  welcome_enabled?: boolean
+  welcome_msg_type?: 'text' | 'image' | 'link'
+  welcome_content?: string | null
+  follow_up_enabled?: boolean
+  follow_up_delay_seconds?: number
+  follow_up_content?: string | null
+  [key: string]: unknown
+}
+
+export interface XpRobotFunnelInput {
+  id?: string
+  device_id: string
+  wxid: string
+  name: string
+  enabled: boolean
+  auto_accept: boolean
+  accept_interval_seconds?: number
+  max_accepts_per_day?: number
+  welcome_enabled: boolean
+  welcome_msg_type?: 'text' | 'image' | 'link'
+  welcome_content?: string | null
+  follow_up_enabled: boolean
+  follow_up_delay_seconds?: number
+  follow_up_content?: string | null
+}
+
+export interface XpRobotBroadcastTarget {
+  target_type: 'group' | 'friend'
+  target_id: string
+  target_name?: string | null
+}
+
+export interface XpRobotBroadcastInput {
+  device_id: string
+  wxid: string
+  targets: XpRobotBroadcastTarget[]
+  msg_type: XpRobotMsgType
+  message?: string | null
+  link_url?: string
+  title?: string
+  desc?: string
+  image_url?: string
+  scheduled_at?: string | null
+}
+
+export interface XpRobotReplyRule {
+  id: string
+  name: string
+  enabled: boolean
+  account_wxid: string | null
+  match_type: 'contains' | 'exact'
+  keyword: string
+  reply_content: string
+  priority: number
+  is_fallback: boolean
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface XpRobotReplyRuleInput {
+  name: string
+  enabled: boolean
+  account_wxid?: string | null
+  match_type: 'contains' | 'exact'
+  keyword: string
+  reply_content: string
+  priority: number
+  is_fallback: boolean
+}
+
+export interface XpRobotReplyLog {
+  id: string
+  msg_id: string | null
+  rule_id: string | null
+  rule_name: string | null
+  account_wxid: string
+  talker: string
+  sender: string | null
+  incoming: string | null
+  reply: string | null
+  status: string
+  error_message: string | null
+  replied_at: string | null
+  created_at: string | null
+}
+
+export interface XpRobotWebhookInfo {
+  url: string
+  token: string
+  notice: string
+}
+
+export function listXpRobotFriends(params: { device_id: string; wxid: string; keyword?: string; limit?: number; offset?: number }): Promise<{ items: XpRobotFriend[]; count: number; has_more: boolean }> {
+  const query = new URLSearchParams({ device_id: params.device_id, wxid: params.wxid })
+  if (params.keyword?.trim()) query.set('keyword', params.keyword.trim())
+  if (params.limit !== undefined) query.set('limit', String(params.limit))
+  if (params.offset !== undefined) query.set('offset', String(params.offset))
+  return adminRequest(`/admin/robot/bot/friends?${query.toString()}`)
+}
+export function listXpRobotFriendRequests(params: { device_id: string; wxid: string; limit?: number; offset?: number }): Promise<{ items: XpRobotFriendRequestItem[]; count: number }> {
+  const query = new URLSearchParams({ device_id: params.device_id, wxid: params.wxid })
+  if (params.limit !== undefined) query.set('limit', String(params.limit))
+  if (params.offset !== undefined) query.set('offset', String(params.offset))
+  return adminRequest(`/admin/robot/bot/friend-requests?${query.toString()}`)
+}
+export function acceptXpRobotFriend(input: { device_id: string; wxid: string; encrypt_talker: string }): Promise<unknown> {
+  return adminRequest('/admin/robot/bot/friend-requests/accept', { method: 'POST', body: JSON.stringify(input) })
+}
+export function listXpRobotFunnels(params: { device_id: string; wxid: string }): Promise<{ items: XpRobotFunnel[] }> {
+  const query = new URLSearchParams({ device_id: params.device_id, wxid: params.wxid })
+  return adminRequest(`/admin/robot/bot/funnels?${query.toString()}`)
+}
+export function createXpRobotFunnel(input: XpRobotFunnelInput): Promise<unknown> {
+  return adminRequest('/admin/robot/bot/funnels', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateXpRobotFunnel(input: XpRobotFunnelInput & { id: string }): Promise<unknown> {
+  return adminRequest('/admin/robot/bot/funnels', { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteXpRobotFunnel(input: { id: string; device_id: string; wxid: string }): Promise<unknown> {
+  return adminRequest('/admin/robot/bot/funnels', { method: 'DELETE', body: JSON.stringify(input) })
+}
+export function listXpRobotFunnelRuns(params: { device_id: string; wxid: string; rule_id?: string; limit?: number; offset?: number }): Promise<{ items: Array<Record<string, unknown>> }> {
+  const query = new URLSearchParams({ device_id: params.device_id, wxid: params.wxid })
+  if (params.rule_id) query.set('rule_id', params.rule_id)
+  if (params.limit !== undefined) query.set('limit', String(params.limit))
+  if (params.offset !== undefined) query.set('offset', String(params.offset))
+  return adminRequest(`/admin/robot/bot/funnels/runs?${query.toString()}`)
+}
+export function broadcastXpRobotMessage(input: XpRobotBroadcastInput, idempotencyKey: string): Promise<{ items: XpRobotMessage[] }> {
+  return adminRequest('/admin/robot/bot/broadcast', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(input),
+  })
+}
+export function getXpRobotWebhookInfo(): Promise<XpRobotWebhookInfo> {
+  return adminRequest('/admin/robot/bot/webhook')
+}
+export function regenerateXpRobotWebhook(): Promise<XpRobotWebhookInfo> {
+  return adminRequest('/admin/robot/bot/webhook/regenerate', { method: 'POST', body: JSON.stringify({}) })
+}
+export function listXpRobotReplyRules(): Promise<{ items: XpRobotReplyRule[] }> {
+  return adminRequest('/admin/robot/bot/reply-rules')
+}
+export function createXpRobotReplyRule(input: XpRobotReplyRuleInput): Promise<XpRobotReplyRule> {
+  return adminRequest('/admin/robot/bot/reply-rules', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateXpRobotReplyRule(id: string, input: XpRobotReplyRuleInput): Promise<XpRobotReplyRule> {
+  return adminRequest(`/admin/robot/bot/reply-rules/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteXpRobotReplyRule(id: string): Promise<{ id: string }> {
+  return adminRequest(`/admin/robot/bot/reply-rules/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+export function updateXpRobotReplyRuleStatus(id: string, enabled: boolean): Promise<XpRobotReplyRule> {
+  return adminRequest(`/admin/robot/bot/reply-rules/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ enabled }) })
+}
+export function listXpRobotReplyLogs(): Promise<{ items: XpRobotReplyLog[] }> {
+  return adminRequest('/admin/robot/bot/reply-logs')
+}
+
 export type XpOrderBotSourceType = 'internal' | 'external'
 export type XpOrderBotExternalDriver = 'mysql' | 'pgsql'
 
@@ -3607,6 +3922,12 @@ export interface XpOrderBotTarget {
   groups: XpOrderBotGroup[]
 }
 
+export interface XpOrderBotExternalScope {
+  uniacid?: number | null
+  agent_id?: number | null
+  store_id?: number | null
+}
+
 export interface XpOrderBotExternalConfig {
   driver: XpOrderBotExternalDriver
   host: string
@@ -3617,6 +3938,7 @@ export interface XpOrderBotExternalConfig {
   password_configured?: boolean
   query?: string | null
   table?: string | null
+  scope?: XpOrderBotExternalScope | null
 }
 
 export interface XpOrderBotTemplateConfig {
@@ -3657,6 +3979,7 @@ export interface XpOrderBotInput {
   external?: XpOrderBotExternalConfig | null
   external_query?: string | null
   external_table?: string | null
+  external_scope?: XpOrderBotExternalScope | null
   sync_mode?: 'incremental' | 'full'
   sync_interval_seconds?: number
   start_from?: 'latest' | 'earliest'
@@ -3696,6 +4019,21 @@ export function testXpOrderBotConnection(input: {
   external: XpOrderBotExternalConfig
 }): Promise<{ ok: boolean; server_version?: string; error?: string }> {
   return adminRequest('/admin/robot/order-bots/test-connection', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export interface XpOrderBotScopeOption {
+  value: number
+  label: string
+}
+
+export function listXpOrderBotScopeOptions(input: {
+  bot_id?: string
+  external: XpOrderBotExternalConfig
+  level: 'platform' | 'agent' | 'store'
+  uniacid?: number
+  agent_id?: number
+}): Promise<{ items: XpOrderBotScopeOption[] }> {
+  return adminRequest('/admin/robot/order-bots/external-options', { method: 'POST', body: JSON.stringify(input) })
 }
 
 export type XpRobotPostContentSource = 'pool' | 'history' | 'ai'

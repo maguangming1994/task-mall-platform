@@ -9,6 +9,7 @@ class RobotXpCredential extends Model
     protected $fillable = [
         'provider',
         'api_key',
+        'inbound_token',
         'last_tested_at',
         'last_test_status',
         'last_test_message',

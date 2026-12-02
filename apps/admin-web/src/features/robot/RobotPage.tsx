@@ -31,8 +31,10 @@ import { PageHead, Pill } from '../../components/xq'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { AssistantPanel } from './AssistantPanel'
 import { ForwardConfigPanel } from './ForwardConfigPanel'
+import { MomentPanel } from './MomentPanel'
 import { PostBotPanel } from './PostBotPanel'
 import OrderBotPanel from './OrderBotPanel'
+import { WechatBotPanel } from './WechatBotPanel'
 import {
   formatRobotTime as fmtTime,
   robotAccountName as accountName,
@@ -690,6 +692,26 @@ export function RobotPage() {
           />,
         },
         {
+          key: 'wechat-bot',
+          label: '微信机器人',
+          children: <WechatBotPanel
+            configured={settings?.configured ?? false}
+            canSend={canSend}
+            canManage={canManageSettings}
+            requiresMfa={admin?.requires_mfa ?? false}
+          />,
+        },
+        {
+          key: 'moments',
+          label: '朋友圈转发',
+          children: <MomentPanel
+            configured={settings?.configured ?? false}
+            canSend={canSend}
+            canManage={canManageSettings}
+            requiresMfa={admin?.requires_mfa ?? false}
+          />,
+        },
+        {
           key: 'assistants',
           label: '助手配置',
           children: <AssistantPanel configured={settings?.configured ?? false} canManage={canManageSettings} requiresMfa={admin?.requires_mfa ?? false} />,
@@ -702,7 +724,7 @@ export function RobotPage() {
         {
           key: 'order-bots',
           label: '订单机器人',
-          children: <OrderBotPanel />,
+          children: <OrderBotPanel requiresMfa={admin?.requires_mfa ?? false} />,
         },
         {
           key: 'manual',

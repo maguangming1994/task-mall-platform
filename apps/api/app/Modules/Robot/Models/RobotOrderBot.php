@@ -22,6 +22,7 @@ class RobotOrderBot extends Model
         'external_connection',
         'external_query',
         'external_table',
+        'external_scope',
         'sync_mode',
         'sync_interval_seconds',
         'last_order_id',
@@ -47,6 +48,7 @@ class RobotOrderBot extends Model
             'template_config' => 'array',
             // 外部库账号密码整体加密存储，读取时自动解密
             'external_connection' => 'encrypted:array',
+            'external_scope' => 'array',
             'last_order_id' => 'integer',
             'sync_interval_seconds' => 'integer',
             'dispatched_total' => 'integer',

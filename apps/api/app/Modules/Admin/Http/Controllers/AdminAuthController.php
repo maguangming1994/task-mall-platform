@@ -13,6 +13,7 @@ use App\Modules\Admin\Services\AdminMfaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AdminAuthController extends Controller
 {
@@ -105,11 +106,20 @@ class AdminAuthController extends Controller
         ]);
         /** @var AdminSession $session */
         $session = $request->attributes->get('admin_session');
+        // 仅对失败尝试限流，核验成功不计入次数，避免反复操作被误判为请求频繁
+        $throttleKey = 'admin-verify:'.sha1((string) $request->ip());
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            return ApiResponse::error('TOO_MANY_REQUESTS', '密码错误次数过多，请 1 分钟后再试。', 429);
+        }
+
         try {
             $auth->verifyRecent($session, $data['password'], $data['mfa_code'] ?? null);
+            RateLimiter::clear($throttleKey);
 
             return ApiResponse::success(['verified_at' => now()->toIso8601String()]);
         } catch (AdminAuthException $exception) {
+            RateLimiter::hit($throttleKey, 60);
+
             return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->status);
         }
     }

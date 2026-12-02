@@ -44,6 +44,42 @@ class XpRobotSettingsService
         return $apiKey;
     }
 
+    /** 读取或首次生成 XP 入站 Webhook 校验令牌。 */
+    public function inboundToken(): string
+    {
+        $record = $this->record() ?? new RobotXpCredential(['provider' => self::PROVIDER]);
+        $token = $this->nullableString($record->inbound_token);
+        if ($token === null) {
+            $token = bin2hex(random_bytes(24));
+            $record->inbound_token = $token;
+            $record->save();
+        }
+
+        return $token;
+    }
+
+    public function inboundTokenMatches(string $token): bool
+    {
+        $stored = $this->nullableString($this->record()?->inbound_token);
+
+        return $stored !== null && $token !== '' && hash_equals($stored, $token);
+    }
+
+    /** @return array<string, mixed> */
+    public function regenerateInboundToken(): array
+    {
+        $record = $this->record() ?? new RobotXpCredential(['provider' => self::PROVIDER]);
+        $record->inbound_token = bin2hex(random_bytes(24));
+        $record->save();
+        $token = (string) $record->inbound_token;
+
+        return [
+            'url' => rtrim((string) config('app.url'), '/').'/api/v1/robot/xp/inbound?token='.$token,
+            'token' => $token,
+            'notice' => '旧令牌立即失效，请同步更新 XP 控制台的回调地址。',
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function update(?string $apiKey, bool $clear): array
     {

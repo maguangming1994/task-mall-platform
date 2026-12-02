@@ -12,6 +12,7 @@ use App\Modules\Robot\Models\RobotOrderBot;
 use App\Modules\Robot\Services\RobotOrderBotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -132,11 +133,11 @@ class AdminRobotOrderBotController extends Controller
     ): JsonResponse {
         $this->guardAccess($request, $orderBot);
         $data = $request->validate([
-            'target_id' => ['required', 'string', 'max:64'],
+            'target_id' => ['sometimes', 'nullable', 'string', 'max:64'],
             'group_id' => ['required', 'string', 'max:191'],
         ]);
 
-        $presented = $service->test($orderBot, $data['target_id'], $data['group_id']);
+        $presented = $service->test($orderBot, (string) ($data['target_id'] ?? ''), $data['group_id']);
         $audit->record($request->user(), 'robot.order_bot.test', 'robot_order_bot', $orderBot->public_id, null, $presented, '管理员测试订单机器人。');
 
         return ApiResponse::success($presented, 201, '测试消息已提交，请根据消息状态确认最终投递结果。');
@@ -170,6 +171,43 @@ class AdminRobotOrderBotController extends Controller
         return ApiResponse::success($result, 200, $result['ok'] ? '连接成功。' : '连接失败。');
     }
 
+    /** 店铺范围级联选项：平台 → 代理区域 → 门店。 */
+    public function scopeOptions(Request $request, RobotOrderBotService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'bot_id' => ['sometimes', 'nullable', 'string', 'max:26'],
+            'external' => ['required', 'array'],
+            'external.driver' => ['sometimes', Rule::in(['mysql', 'pgsql'])],
+            'external.host' => ['required', 'string', 'max:191'],
+            'external.port' => ['sometimes', 'nullable', 'integer', 'between:1,65535'],
+            'external.database' => ['required', 'string', 'max:191'],
+            'external.username' => ['required', 'string', 'max:191'],
+            'external.password' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'level' => ['required', Rule::in(['platform', 'agent', 'store'])],
+            'uniacid' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'agent_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
+        $connection = $data['external'];
+        // 编辑已有机器人时密码留空，沿用已保存的密码
+        if (blank($connection['password'] ?? null) && filled($data['bot_id'] ?? null)) {
+            $bot = RobotOrderBot::query()->where('public_id', $data['bot_id'])->first();
+            if ($bot !== null) {
+                $this->guardAccess($request, $bot);
+                $connection['password'] = (string) (($bot->external_connection['password'] ?? '') ?: '');
+            }
+        }
+
+        $items = $service->externalScopeOptions(
+            $connection,
+            (string) $data['level'],
+            filled($data['uniacid'] ?? null) ? (int) $data['uniacid'] : null,
+            filled($data['agent_id'] ?? null) ? (int) $data['agent_id'] : null,
+        );
+
+        return ApiResponse::success(['items' => $items]);
+    }
+
     /** @return array<string, mixed> */
     private function validatePayload(Request $request): array
     {
@@ -201,8 +239,12 @@ class AdminRobotOrderBotController extends Controller
             'external.password' => ['sometimes', 'nullable', 'string', 'max:191'],
             'external_query' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'external_table' => ['sometimes', 'nullable', 'string', 'max:191'],
+            'external_scope' => ['sometimes', 'nullable', 'array'],
+            'external_scope.uniacid' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'external_scope.agent_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'external_scope.store_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'sync_mode' => ['sometimes', Rule::in([RobotOrderBot::SYNC_INCREMENTAL, RobotOrderBot::SYNC_FULL])],
-            'sync_interval_seconds' => ['sometimes', 'integer', 'min:60', 'max:3600'],
+            'sync_interval_seconds' => ['sometimes', 'integer', 'min:10', 'max:3600'],
             'start_from' => ['sometimes', Rule::in(['latest', 'earliest'])],
         ]);
 
@@ -240,7 +282,13 @@ class AdminRobotOrderBotController extends Controller
             'enabled' => (bool) $data['enabled'],
             'campus_id' => $campusId,
             'source_type' => $data['source_type'],
-            'robot_targets' => $data['robot_targets'],
+            'robot_targets' => collect($data['robot_targets'])->map(function (array $target): array {
+                if (blank($target['target_id'] ?? null)) {
+                    $target['target_id'] = (string) Str::uuid();
+                }
+
+                return $target;
+            })->values()->all(),
             'template_config' => $data['template_config'],
             'sync_mode' => $data['sync_mode'] ?? RobotOrderBot::SYNC_INCREMENTAL,
             'sync_interval_seconds' => (int) ($data['sync_interval_seconds'] ?? 60),
@@ -262,10 +310,18 @@ class AdminRobotOrderBotController extends Controller
             ];
             $attributes['external_query'] = trim((string) ($data['external_query'] ?? ''));
             $attributes['external_table'] = $data['external_table'] ?? null;
+            $scope = $data['external_scope'] ?? null;
+            $storeId = is_array($scope) ? (int) ($scope['store_id'] ?? 0) : 0;
+            $attributes['external_scope'] = $storeId > 0 ? [
+                'uniacid' => (int) ($scope['uniacid'] ?? 0) ?: null,
+                'agent_id' => (int) ($scope['agent_id'] ?? 0) ?: null,
+                'store_id' => $storeId,
+            ] : null;
         } else {
             $attributes['external_connection'] = null;
             $attributes['external_query'] = null;
             $attributes['external_table'] = null;
+            $attributes['external_scope'] = null;
         }
 
         return $attributes;
@@ -298,6 +354,7 @@ class AdminRobotOrderBotController extends Controller
                 'password_configured' => filled($connection['password'] ?? null),
                 'query' => $bot->external_query,
                 'table' => $bot->external_table,
+                'scope' => $bot->external_scope,
             ],
             'last_order_id' => (int) $bot->last_order_id,
             'dispatched_total' => (int) $bot->dispatched_total,

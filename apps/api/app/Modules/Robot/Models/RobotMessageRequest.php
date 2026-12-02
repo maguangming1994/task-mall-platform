@@ -13,6 +13,7 @@ class RobotMessageRequest extends Model
         'created_by_admin_id',
         'forward_config_id',
         'trigger_type',
+        'channel',
         'idempotency_key_hash',
         'batch_id',
         'batch_sequence',

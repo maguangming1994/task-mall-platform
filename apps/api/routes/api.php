@@ -127,10 +127,13 @@ use App\Modules\Refund\Http\Controllers\RefundController;
 use App\Modules\Refund\Http\Controllers\ReturnShippingCompensationController;
 use App\Modules\Refund\Http\Controllers\WechatRefundNotificationController;
 use App\Modules\Robot\Http\Controllers\AdminRobotAssistantController;
+use App\Modules\Robot\Http\Controllers\AdminRobotBotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotForwardController;
+use App\Modules\Robot\Http\Controllers\AdminRobotMomentController;
 use App\Modules\Robot\Http\Controllers\AdminRobotOrderBotController;
 use App\Modules\Robot\Http\Controllers\AdminRobotPostBotController;
+use App\Modules\Robot\Http\Controllers\RobotXpWebhookController;
 use App\Modules\Saobei\Http\Controllers\AdminSaobeiAccountController;
 use App\Modules\Saobei\Http\Controllers\AdminSaobeiSettingsController;
 use App\Modules\Saobei\Http\Controllers\AdminSaobeiSplitController;
@@ -277,6 +280,7 @@ Route::post('/refund-notifications/wechat', [WechatRefundNotificationController:
 Route::post('/payment-notifications/saobei', [SaobeiPaymentNotificationController::class, 'store'])->middleware('throttle:120,1');
 Route::post('/refund-notifications/saobei', [SaobeiRefundNotificationController::class, 'store'])->middleware('throttle:120,1');
 Route::post('/payout-notifications', [PayoutNotificationController::class, 'store'])->middleware('throttle:120,1');
+Route::post('/robot/xp/inbound', [RobotXpWebhookController::class, 'inbound'])->middleware('throttle:120,1');
 
 Route::prefix('auth')->group(function () {
     Route::post('/wechat-mini/login', [WechatAuthController::class, 'mini'])->middleware('throttle:10,1');
@@ -665,7 +669,7 @@ Route::prefix('admin')->group(function () {
 
     Route::middleware(['auth.admin', 'admin.campus'])->group(function () {
         Route::post('/auth/logout', [AdminAuthController::class, 'logout']);
-        Route::post('/auth/verify', [AdminAuthController::class, 'verifyRecent'])->middleware('throttle:10,1');
+        Route::post('/auth/verify', [AdminAuthController::class, 'verifyRecent']);
         Route::put('/auth/password', [AdminAuthController::class, 'changePassword'])->middleware('throttle:5,1');
         // 微信绑定状态与绑定/解绑（账号安全操作，要求近期验证）
         Route::get('/auth/wechat/binding', [AdminWechatAuthController::class, 'show'])->middleware('throttle:30,1');
@@ -851,6 +855,8 @@ Route::prefix('admin')->group(function () {
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::post('/order-bots/test-connection', [AdminRobotOrderBotController::class, 'testConnection'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:20,1']);
+            Route::post('/order-bots/external-options', [AdminRobotOrderBotController::class, 'scopeOptions'])
+                ->middleware(['admin.permission:robot.settings_manage', 'throttle:30,1']);
             Route::get('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'show'])->middleware('admin.permission:robot.view');
             Route::put('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'update'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
@@ -860,6 +866,57 @@ Route::prefix('admin')->group(function () {
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::post('/order-bots/{orderBot}/test', [AdminRobotOrderBotController::class, 'test'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.permission:robot.message_send', 'admin.recent_verification', 'throttle:30,1']);
+            // 微信机器人：好友管理、好友自动接待、群发助手与关键词回复
+            Route::get('/bot/friends', [AdminRobotBotController::class, 'friends'])->middleware('admin.permission:robot.view');
+            Route::get('/bot/friend-requests', [AdminRobotBotController::class, 'friendRequests'])->middleware('admin.permission:robot.view');
+            Route::post('/bot/friend-requests/accept', [AdminRobotBotController::class, 'acceptFriend'])
+                ->middleware(['admin.permission:robot.message_send', 'throttle:20,1']);
+            Route::get('/bot/funnels/runs', [AdminRobotBotController::class, 'funnelRuns'])->middleware('admin.permission:robot.view');
+            Route::get('/bot/funnels', [AdminRobotBotController::class, 'funnels'])->middleware('admin.permission:robot.view');
+            Route::post('/bot/funnels', [AdminRobotBotController::class, 'storeFunnel'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::put('/bot/funnels', [AdminRobotBotController::class, 'updateFunnel'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::delete('/bot/funnels', [AdminRobotBotController::class, 'destroyFunnel'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::post('/bot/broadcast', [AdminRobotBotController::class, 'broadcast'])
+                ->middleware(['admin.permission:robot.message_send', 'throttle:20,1']);
+            Route::get('/bot/webhook', [AdminRobotBotController::class, 'webhook'])->middleware('admin.permission:robot.view');
+            Route::post('/bot/webhook/regenerate', [AdminRobotBotController::class, 'regenerateWebhook'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::get('/bot/reply-rules', [AdminRobotBotController::class, 'replyRules'])->middleware('admin.permission:robot.view');
+            Route::post('/bot/reply-rules', [AdminRobotBotController::class, 'storeReplyRule'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::put('/bot/reply-rules/{replyRule}', [AdminRobotBotController::class, 'updateReplyRule'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::delete('/bot/reply-rules/{replyRule}', [AdminRobotBotController::class, 'destroyReplyRule'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::patch('/bot/reply-rules/{replyRule}/status', [AdminRobotBotController::class, 'replyRuleStatus'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::get('/bot/reply-logs', [AdminRobotBotController::class, 'replyLogs'])->middleware('admin.permission:robot.view');
+
+            // 朋友圈转发：自动配置、手动发圈、已发列表与转发记录
+            Route::get('/moments/filter-options', [AdminRobotMomentController::class, 'filterOptions'])->middleware('admin.permission:robot.view');
+            Route::get('/moments/configs', [AdminRobotMomentController::class, 'index'])->middleware('admin.permission:robot.view');
+            Route::post('/moments/configs', [AdminRobotMomentController::class, 'store'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::get('/moments/configs/{moment}', [AdminRobotMomentController::class, 'show'])->middleware('admin.permission:robot.view');
+            Route::put('/moments/configs/{moment}', [AdminRobotMomentController::class, 'update'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::delete('/moments/configs/{moment}', [AdminRobotMomentController::class, 'destroy'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::patch('/moments/configs/{moment}/status', [AdminRobotMomentController::class, 'status'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
+            Route::post('/moments/configs/{moment}/test', [AdminRobotMomentController::class, 'test'])
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.permission:robot.message_send', 'admin.recent_verification', 'throttle:30,1']);
+            Route::post('/moments/preview', [AdminRobotMomentController::class, 'preview'])->middleware('admin.permission:robot.view');
+            Route::post('/moments/send', [AdminRobotMomentController::class, 'send'])
+                ->middleware(['admin.permission:robot.message_send', 'throttle:20,1']);
+            Route::get('/moments/sent', [AdminRobotMomentController::class, 'sent'])->middleware('admin.permission:robot.view');
+            Route::delete('/moments/sent', [AdminRobotMomentController::class, 'destroySent'])
+                ->middleware(['admin.permission:robot.message_send', 'throttle:20,1']);
+            Route::get('/moments/logs', [AdminRobotMomentController::class, 'logs'])->middleware('admin.permission:robot.view');
+
             Route::post('/assistants', [AdminRobotAssistantController::class, 'store'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::get('/assistants/{assistant}', [AdminRobotAssistantController::class, 'show'])->middleware('admin.permission:robot.view');

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Steps, Table, Tag, Typography, message } from 'antd'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Steps, Table, Tag, Tooltip, Typography, message } from 'antd'
+import type { TextAreaRef } from 'antd/es/input/TextArea'
 import {
   createXpOrderBot,
   deleteXpOrderBot,
+  listXpOrderBotScopeOptions,
   listXpOrderBots,
   listXpRobotAccounts,
   listXpRobotDevices,
@@ -15,15 +17,64 @@ import {
   type XpOrderBot,
   type XpOrderBotInput,
   type XpOrderBotSourceType,
+  type XpOrderBotScopeOption,
   type XpRobotAccount,
   type XpRobotDevice,
   type XpRobotGroup,
   type XpRobotSchoolOption,
 } from '../../api/admin'
+import { useRobotRecentVerification } from './useRobotRecentVerification'
 
-const DEFAULT_TEMPLATE = '【新订单】\n订单号：{order_no}\n金额：{amount}\n商品：{items}\n买家：{buyer}\n学校：{campus}\n时间：{paid_at}\n详情：{link}'
-const DEFAULT_QUERY = "SELECT id, order_no, total_amount AS amount, status, buyer_name AS buyer, created_at\nFROM orders\nWHERE id > :last_id AND status = 'paid'\nORDER BY id ASC LIMIT 50"
-const INTERVAL_OPTIONS = [60, 300, 600, 900, 1800].map((value) => ({ value, label: value < 60 ? `${value} 秒` : `${value / 60} 分钟` }))
+const DEFAULT_TEMPLATE = '所属平台：uniacid={uniacid} → {platform}\n代理区域：{agent}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n该门店当前订单号：{store_serial}'
+// 外部库（lala）默认查询：合并门店、代理商、平台信息，并带上 data 用于解析商品与备餐时间
+const DEFAULT_QUERY = `SELECT
+  o.id,
+  o.ordersn AS order_no,
+  o.serial_sn,
+  o.final_fee AS amount,
+  o.status,
+  o.username,
+  o.sex,
+  o.mobile,
+  o.address,
+  o.delivery_day,
+  o.delivery_time,
+  o.data,
+  FROM_UNIXTIME(o.paytime) AS created_at,
+  o.uniacid,
+  o.agentid AS agent_id,
+  la.name AS platform,
+  a.title AS agent,
+  o.sid AS store_id,
+  s.title AS store_name
+FROM dx_tiny_wmall_order o
+LEFT JOIN dx_tiny_wmall_store s ON s.id = o.sid
+LEFT JOIN dx_tiny_wmall_agent a ON a.id = o.agentid
+LEFT JOIN dx_lala_account la ON la.uniacid = o.uniacid
+WHERE o.id > :last_id AND o.is_pay = 1 AND o.paytime > 0 AND o.is_delete = 0
+  AND o.sid = COALESCE(NULLIF(:scope_store, 0), o.sid)
+ORDER BY o.id ASC
+LIMIT 50`
+const INTERVAL_MIN_SECONDS = 10
+const INTERVAL_MAX_SECONDS = 3600
+
+// 订单消息模板可插入的变量，点击后插入到模板光标位置
+const orderTemplateVariables = [
+  { variable: '{uniacid}', label: '平台编号', source: '订单所属平台的 uniacid。' },
+  { variable: '{platform}', label: '所属平台', source: '平台名称，取自 lala 平台表 dx_lala_account。' },
+  { variable: '{agent}', label: '代理区域', source: '订单所属代理区域名称。' },
+  { variable: '{store}', label: '门店', source: '门店 id / 门店名称。' },
+  { variable: '{buyer}', label: '收货人', source: '收货人姓名，包含性别。' },
+  { variable: '{mobile}', label: '手机号', source: '收货人手机号。' },
+  { variable: '{address}', label: '详细地址', source: '订单收货地址。' },
+  { variable: '{reserve}', label: '预约送达', source: '预约送达时间，包含备餐时间。' },
+  { variable: '{goods_name}', label: '商品名称', source: '订单商品名称，自动过滤 0 元小料。' },
+  { variable: '{goods_spec}', label: '规格/属性', source: '订单商品规格。' },
+  { variable: '{store_serial}', label: '门店订单号', source: '该门店当前订单号。' },
+  { variable: '{order_no}', label: '订单号', source: '外部系统订单号。' },
+  { variable: '{amount}', label: '金额', source: '订单实付金额。' },
+  { variable: '{items}', label: '商品明细', source: '商品名称、规格与数量的完整明细。' },
+] as const
 
 interface FormValues {
   name: string
@@ -45,12 +96,23 @@ interface FormValues {
   password?: string
   external_query?: string
   external_table?: string
+  platform_uniacid?: number
+  agent_id?: number
+  store_id?: number
   start_from: 'latest' | 'earliest'
   sync_mode: 'incremental' | 'full'
   sync_interval_seconds: number
 }
 
-export default function OrderBotPanel() {
+interface Props {
+  requiresMfa: boolean
+}
+
+export default function OrderBotPanel({ requiresMfa }: Props) {
+  const { runWrite, verificationContext } = useRobotRecentVerification(
+    requiresMfa,
+    '订单机器人配置涉及外部数据库与群推送，请输入当前管理员密码以继续。',
+  )
   const [items, setItems] = useState<XpOrderBot[]>([])
   const [loading, setLoading] = useState(false)
   const [keyword, setKeyword] = useState('')
@@ -67,6 +129,13 @@ export default function OrderBotPanel() {
   const [devices, setDevices] = useState<XpRobotDevice[]>([])
   const [accounts, setAccounts] = useState<XpRobotAccount[]>([])
   const [groups, setGroups] = useState<XpRobotGroup[]>([])
+  const [scopePlatforms, setScopePlatforms] = useState<XpOrderBotScopeOption[]>([])
+  const [scopeAgents, setScopeAgents] = useState<XpOrderBotScopeOption[]>([])
+  const [scopeStores, setScopeStores] = useState<XpOrderBotScopeOption[]>([])
+  const [scopeLoading, setScopeLoading] = useState(false)
+  const templateRef = useRef<TextAreaRef>(null)
+  const platformUniacid = Form.useWatch('platform_uniacid', form)
+  const agentId = Form.useWatch('agent_id', form)
 
   const [testBot, setTestBot] = useState<XpOrderBot | null>(null)
   const [testGroupId, setTestGroupId] = useState<string>()
@@ -77,6 +146,7 @@ export default function OrderBotPanel() {
       ? [
           { title: '基本信息', key: 'basic' },
           { title: '数据连接', key: 'connection' },
+          { title: '店铺范围', key: 'scope' },
           { title: '推送配置', key: 'push' },
           { title: '同步设置', key: 'sync' },
         ]
@@ -114,6 +184,17 @@ export default function OrderBotPanel() {
     setStep((current) => Math.min(current, steps.length - 1))
   }, [steps.length])
 
+  // 进入「店铺范围」步骤时，按已选平台/代理加载级联选项
+  useEffect(() => {
+    if (!modalOpen || !isExternal || currentKey !== 'scope') return
+    const platform = form.getFieldValue('platform_uniacid') as number | undefined
+    const agent = form.getFieldValue('agent_id') as number | undefined
+    void loadScopePlatforms()
+    if (platform) void loadScopeAgents(platform)
+    if (platform && agent) void loadScopeStores(platform, agent)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalOpen, isExternal, currentKey])
+
   const loadAccounts = async (deviceId: string) => {
     setAccounts([])
     setGroups([])
@@ -137,6 +218,75 @@ export default function OrderBotPanel() {
     }
   }
 
+  const currentConnection = () => {
+    const values = form.getFieldsValue(['driver', 'host', 'port', 'database', 'username', 'password'])
+    return {
+      driver: values.driver ?? 'mysql',
+      host: values.host ?? '',
+      port: values.port ?? 3306,
+      database: values.database ?? '',
+      username: values.username ?? '',
+      password: values.password ?? '',
+    }
+  }
+
+  const loadScopePlatforms = async () => {
+    setScopeLoading(true)
+    try {
+      const result = await listXpOrderBotScopeOptions({ bot_id: editing?.id, external: currentConnection(), level: 'platform' })
+      setScopePlatforms(result.items)
+    } catch (error) {
+      message.error((error as Error).message || '加载平台列表失败')
+    } finally {
+      setScopeLoading(false)
+    }
+  }
+
+  const loadScopeAgents = async (uniacid: number) => {
+    try {
+      const result = await listXpOrderBotScopeOptions({ bot_id: editing?.id, external: currentConnection(), level: 'agent', uniacid })
+      setScopeAgents(result.items)
+    } catch {
+      message.error('加载代理区域失败')
+    }
+  }
+
+  const loadScopeStores = async (uniacid: number, agent: number) => {
+    try {
+      const result = await listXpOrderBotScopeOptions({ bot_id: editing?.id, external: currentConnection(), level: 'store', uniacid, agent_id: agent })
+      setScopeStores(result.items)
+    } catch {
+      message.error('加载门店列表失败')
+    }
+  }
+
+  const handlePlatformChange = (value?: number) => {
+    form.setFieldValue('agent_id', undefined)
+    form.setFieldValue('store_id', undefined)
+    setScopeAgents([])
+    setScopeStores([])
+    if (value) void loadScopeAgents(value)
+  }
+
+  const handleAgentChange = (value?: number) => {
+    form.setFieldValue('store_id', undefined)
+    setScopeStores([])
+    if (value) void loadScopeStores(form.getFieldValue('platform_uniacid'), value)
+  }
+
+  const insertTemplateVariable = (variable: string) => {
+    const currentValue = (form.getFieldValue('template') as string | undefined) ?? ''
+    const textarea = templateRef.current?.resizableTextArea?.textArea
+    const start = textarea?.selectionStart ?? currentValue.length
+    const end = textarea?.selectionEnd ?? start
+    const nextValue = `${currentValue.slice(0, start)}${variable}${currentValue.slice(end)}`
+    form.setFieldValue('template', nextValue)
+    requestAnimationFrame(() => {
+      textarea?.focus()
+      textarea?.setSelectionRange(start + variable.length, start + variable.length)
+    })
+  }
+
   const openCreate = () => {
     setEditing(null)
     setStep(0)
@@ -149,13 +299,20 @@ export default function OrderBotPanel() {
       template: DEFAULT_TEMPLATE,
       amount_unit: 'yuan',
       external_query: DEFAULT_QUERY,
+      external_table: 'dx_tiny_wmall_order',
       start_from: 'latest',
       sync_mode: 'incremental',
       sync_interval_seconds: 60,
       group_ids: [],
+      platform_uniacid: undefined,
+      agent_id: undefined,
+      store_id: undefined,
     })
     setAccounts([])
     setGroups([])
+    setScopePlatforms([])
+    setScopeAgents([])
+    setScopeStores([])
     setModalOpen(true)
   }
 
@@ -187,9 +344,14 @@ export default function OrderBotPanel() {
       start_from: 'latest',
       sync_mode: bot.sync_mode,
       sync_interval_seconds: bot.sync_interval_seconds,
+      platform_uniacid: bot.external.scope?.uniacid ?? undefined,
+      agent_id: bot.external.scope?.agent_id ?? undefined,
+      store_id: bot.external.scope?.store_id ?? undefined,
     })
     setAccounts([])
     setGroups([])
+    setScopeAgents([])
+    setScopeStores([])
     if (target?.device_id) void loadAccounts(target.device_id)
     if (target?.device_id && target?.wxid) void loadGroups(target.device_id, target.wxid)
     setModalOpen(true)
@@ -230,6 +392,13 @@ export default function OrderBotPanel() {
         : null,
       external_query: isExternal ? (values.external_query ?? '') : null,
       external_table: isExternal ? (values.external_table ?? null) : null,
+      external_scope: isExternal
+        ? {
+            uniacid: values.platform_uniacid ?? null,
+            agent_id: values.agent_id ?? null,
+            store_id: values.store_id ?? null,
+          }
+        : null,
       sync_mode: isExternal ? values.sync_mode : undefined,
       sync_interval_seconds: isExternal ? values.sync_interval_seconds : undefined,
       start_from: isExternal ? values.start_from : undefined,
@@ -239,7 +408,7 @@ export default function OrderBotPanel() {
   const submit = async () => {
     const required: (keyof FormValues)[] = ['name', 'device_id', 'wxid', 'group_ids', 'template']
     if (isExternal) {
-      required.push('host', 'database', 'username', 'external_query')
+      required.push('host', 'database', 'username', 'external_query', 'platform_uniacid', 'agent_id', 'store_id')
     }
     await form.validateFields(required)
     const values = form.getFieldsValue(true) as FormValues
@@ -247,17 +416,13 @@ export default function OrderBotPanel() {
 
     setSaving(true)
     try {
-      if (editing) {
-        await updateXpOrderBot(editing.id, input)
-        message.success('订单机器人已保存')
-      } else {
-        await createXpOrderBot(input)
-        message.success('订单机器人已创建')
-      }
+      const saved = editing
+        ? await runWrite(() => updateXpOrderBot(editing.id, input), '保存失败，请稍后重试。')
+        : await runWrite(() => createXpOrderBot(input), '创建失败，请稍后重试。')
+      if (!saved) return
+      message.success(editing ? '订单机器人已保存' : '订单机器人已创建')
       setModalOpen(false)
       await load()
-    } catch (error) {
-      message.error((error as Error).message || '保存失败')
     } finally {
       setSaving(false)
     }
@@ -267,7 +432,7 @@ export default function OrderBotPanel() {
     const values = await form.validateFields(['driver', 'host', 'port', 'database', 'username'])
     setConnecting(true)
     try {
-      const result = await testXpOrderBotConnection({
+      const result = await runWrite(() => testXpOrderBotConnection({
         bot_id: editing?.id,
         external: {
           driver: values.driver ?? 'mysql',
@@ -277,14 +442,13 @@ export default function OrderBotPanel() {
           username: values.username ?? '',
           password: form.getFieldValue('password') ?? '',
         },
-      })
+      }), '连接测试失败，请稍后重试。')
+      if (!result) return
       if (result.ok) {
         message.success(`连接成功，服务端版本 ${result.server_version ?? '未知'}`)
       } else {
         message.error(`连接失败：${result.error ?? '未知错误'}`)
       }
-    } catch (error) {
-      message.error((error as Error).message || '连接测试失败')
     } finally {
       setConnecting(false)
     }
@@ -295,6 +459,7 @@ export default function OrderBotPanel() {
       basic: ['name'],
       connection: ['driver', 'host', 'port', 'database', 'username'],
       push: ['device_id', 'wxid', 'group_ids', 'template'],
+      scope: ['platform_uniacid', 'agent_id', 'store_id'],
       sync: [],
     }
     const fields = fieldsByKey[currentKey] ?? []
@@ -305,39 +470,37 @@ export default function OrderBotPanel() {
   }
 
   const toggle = async (bot: XpOrderBot, enabled: boolean) => {
-    try {
-      await updateXpOrderBotStatus(bot.id, enabled)
-      message.success(enabled ? '已启用' : '已停用')
-      await load()
-    } catch (error) {
-      message.error((error as Error).message || '操作失败')
-    }
+    const updated = await runWrite(() => updateXpOrderBotStatus(bot.id, enabled), '状态调整失败，请稍后重试。')
+    if (!updated) return
+    message.success(enabled ? '已启用' : '已停用')
+    await load()
   }
 
   const remove = async (bot: XpOrderBot) => {
-    try {
-      await deleteXpOrderBot(bot.id)
-      message.success('已删除')
-      await load()
-    } catch (error) {
-      message.error((error as Error).message || '删除失败')
-    }
+    const result = await runWrite(() => deleteXpOrderBot(bot.id), '删除失败，请稍后重试。')
+    if (!result) return
+    message.success('已删除')
+    await load()
   }
 
   const openTest = (bot: XpOrderBot) => {
     setTestBot(bot)
     setTestGroupId(bot.robot_targets[0]?.groups?.[0]?.group_id)
+    const target = bot.robot_targets[0]
+    if (target?.device_id && target.wxid) void loadGroups(target.device_id, target.wxid)
   }
 
   const sendTest = async () => {
     if (!testBot || !testGroupId) return
     setTesting(true)
     try {
-      await testXpOrderBot(testBot.id, { target_id: testBot.robot_targets[0]?.target_id ?? '', group_id: testGroupId })
+      const result = await runWrite(
+        () => testXpOrderBot(testBot.id, { target_id: testBot.robot_targets[0]?.target_id ?? '', group_id: testGroupId }),
+        '测试发送失败，请稍后重试。',
+      )
+      if (!result) return
       message.success('测试消息已提交，请到群里确认')
       setTestBot(null)
-    } catch (error) {
-      message.error((error as Error).message || '测试发送失败')
     } finally {
       setTesting(false)
     }
@@ -347,6 +510,7 @@ export default function OrderBotPanel() {
 
   return (
     <div>
+      {verificationContext}
       <Alert
         type="info"
         showIcon
@@ -523,14 +687,60 @@ export default function OrderBotPanel() {
                   options={groups.map((group) => ({ value: group.group_id, label: group.name ?? group.group_name ?? group.group_id }))}
                 />
               </Form.Item>
-              <Form.Item name="template" label="消息模板" rules={[{ required: true, message: '请填写模板' }]}>
-                <Input.TextArea rows={7} maxLength={2000} />
+              <Form.Item label="插入模板变量" extra="变量取自真实订单数据，点击后插入到模板光标位置。">
+                <Space wrap>
+                  {orderTemplateVariables.map((item) => (
+                    <Tooltip key={item.variable} title={item.source}>
+                      <Button size="small" onClick={() => insertTemplateVariable(item.variable)}>{item.label} {item.variable}</Button>
+                    </Tooltip>
+                  ))}
+                </Space>
               </Form.Item>
-              <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
-                可用变量：{'{order_no}'} 订单号、{'{amount}'} 金额、{'{items}'} 商品、{'{buyer}'} 买家、{'{campus}'} 学校、{'{paid_at}'} 时间、{'{status}'} 状态、{'{link}'} 详情链接
-              </Typography.Text>
+              <Form.Item name="template" label="消息模板" rules={[{ required: true, message: '请填写模板' }]}>
+                <Input.TextArea ref={templateRef} rows={7} maxLength={2000} />
+              </Form.Item>
               <Form.Item name="footer" label="落款（选填）">
                 <Input maxLength={300} placeholder="例如：本消息由系统自动发送" />
+              </Form.Item>
+            </>
+          </div>
+
+          <div style={{ display: currentKey === 'scope' ? undefined : 'none' }}>
+            <>
+              <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+                按「平台 → 代理区域 → 门店」选择，机器人只推送该门店的订单。
+              </Typography.Text>
+              <Form.Item name="platform_uniacid" label="所属平台" rules={[{ required: true, message: '请选择平台' }]}>
+                <Select
+                  loading={scopeLoading}
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="选择平台"
+                  options={scopePlatforms}
+                  onChange={(value?: number) => handlePlatformChange(value)}
+                  onOpenChange={(open) => { if (open) void loadScopePlatforms() }}
+                />
+              </Form.Item>
+              <Form.Item name="agent_id" label="代理区域" rules={[{ required: true, message: '请选择代理区域' }]}>
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  disabled={!platformUniacid}
+                  placeholder={platformUniacid ? '选择代理区域' : '请先选择平台'}
+                  options={scopeAgents}
+                  onChange={(value?: number) => handleAgentChange(value)}
+                  onOpenChange={(open) => { if (open && platformUniacid) void loadScopeAgents(platformUniacid) }}
+                />
+              </Form.Item>
+              <Form.Item name="store_id" label="门店" rules={[{ required: true, message: '请选择门店' }]}>
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  disabled={!agentId}
+                  placeholder={agentId ? '选择门店' : '请先选择代理区域'}
+                  options={scopeStores}
+                  onOpenChange={(open) => { if (open && platformUniacid && agentId) void loadScopeStores(platformUniacid, agentId) }}
+                />
               </Form.Item>
             </>
           </div>
@@ -543,8 +753,13 @@ export default function OrderBotPanel() {
               <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
                 增量同步只拉取游标之后的新订单；全量同步从最早订单开始扫描，跑完一轮自动转回增量，重复订单不会重复推送。
               </Typography.Text>
-              <Form.Item name="sync_interval_seconds" label="同步间隔">
-                <Select options={INTERVAL_OPTIONS} />
+              <Form.Item
+                name="sync_interval_seconds"
+                label="同步间隔"
+                extra="可自定义秒数（10–3600）；调度器每 10 秒检查一次，保存后下一轮立即生效，无需重启。"
+                rules={[{ required: true, message: '请填写同步间隔' }]}
+              >
+                <InputNumber min={INTERVAL_MIN_SECONDS} max={INTERVAL_MAX_SECONDS} precision={0} step={10} addonAfter="秒" style={{ width: 220 }} />
               </Form.Item>
               <Form.Item name="amount_unit" label="金额单位" extra="外部库金额字段是「元」就选元，是「分」就选分，选错会导致金额差 100 倍">
                 <Segmented options={[{ value: 'yuan', label: '元' }, { value: 'cents', label: '分' }]} />
@@ -561,7 +776,7 @@ export default function OrderBotPanel() {
                 </Form.Item>
               </Space>
               <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                查询必须包含 :last_id 占位符并按 id 升序。可用列别名：id、order_no、amount、status、buyer、items、created_at。
+                查询必须包含 :last_id 占位符并按 id 升序；默认查询里的 :scope_store 会自动带入所选门店，实现 SQL 层过滤。可用列别名：id、order_no、serial_sn、amount、status、username、sex、mobile、address、delivery_day、delivery_time、created_at、uniacid、agent_id、platform、agent、store_id、store_name、data、goods_name、goods_spec。
               </Typography.Text>
             </>
           </div>
@@ -581,10 +796,13 @@ export default function OrderBotPanel() {
           value={testGroupId}
           onChange={setTestGroupId}
           placeholder="选择测试群"
-          options={(testBot?.robot_targets.flatMap((target) => target.groups) ?? []).map((group) => ({
-            value: group.group_id,
-            label: group.group_name ?? group.group_id,
-          }))}
+          options={(testBot?.robot_targets.flatMap((target) => target.groups) ?? []).map((group) => {
+            const fresh = groups.find((item) => item.group_id === group.group_id)
+            return {
+              value: group.group_id,
+              label: fresh?.group_name ?? fresh?.name ?? group.group_name ?? group.group_id,
+            }
+          })}
         />
       </Modal>
     </div>

@@ -27,14 +27,7 @@ class RobotForwardConfigService
     /** @param array<string, mixed> $data */
     public function normalize(array $data): array
     {
-        $filter = $data['filter_rules'] ?? [];
         $template = $data['template_config'] ?? [];
-        $contentType = $this->contentType($filter);
-        $categoryMap = $contentType === 'task'
-            ? RobotForwardContentService::TASK_CATEGORIES
-            : CommunityPost::CATEGORIES;
-        $statuses = $contentType === 'task' ? self::TASK_STATUSES : self::POST_STATUSES;
-        $statusField = $contentType === 'task' ? 'task_statuses' : 'post_statuses';
         $targets = array_map(function (array $target): array {
             $groups = collect($target['groups'] ?? [])
                 ->map(fn (array $group): array => [
@@ -54,6 +47,25 @@ class RobotForwardConfigService
                 'groups' => $groups,
             ];
         }, $data['robot_targets'] ?? []);
+
+        return [
+            'name' => trim((string) $data['name']),
+            'description' => $this->nullableString($data['description'] ?? null),
+            'enabled' => (bool) ($data['enabled'] ?? true),
+            'filter_rules' => $this->normalizeFilter($data['filter_rules'] ?? []),
+            'template_config' => $this->normalizeTemplate($template),
+            'robot_targets' => $targets,
+        ];
+    }
+
+    /** 归一化内容筛选，群转发与朋友圈共用。 @param array<string, mixed> $filter */
+    public function normalizeFilter(array $filter): array
+    {
+        $contentType = $this->contentType($filter);
+        $categoryMap = $contentType === 'task'
+            ? RobotForwardContentService::TASK_CATEGORIES
+            : CommunityPost::CATEGORIES;
+        $statuses = $contentType === 'task' ? self::TASK_STATUSES : self::POST_STATUSES;
         $categories = collect($filter['categories'] ?? [])
             ->map(function (array $category) use ($categoryMap): array {
                 $code = trim((string) $category['code']);
@@ -65,33 +77,38 @@ class RobotForwardConfigService
             ->all();
 
         return [
-            'name' => trim((string) $data['name']),
-            'description' => $this->nullableString($data['description'] ?? null),
-            'enabled' => (bool) ($data['enabled'] ?? true),
-            'filter_rules' => [
-                'content_type' => $contentType,
-                'platforms' => $this->stringList($filter['platforms'] ?? []),
-                'campus_id' => $this->nullableString($filter['campus_id'] ?? null),
-                'campus_name' => $this->nullableString($filter['campus_name'] ?? null),
-                'categories' => $categories,
-                'post_statuses' => $contentType === 'task' ? [] : $this->normalizeStatuses($filter['post_statuses'] ?? ['published'], $statuses),
-                'task_statuses' => $contentType === 'task' ? $this->normalizeStatuses($filter['task_statuses'] ?? ['published'], $statuses) : [],
-                'aggregate_interval' => (int) $filter['aggregate_interval'],
-                'min_messages' => (int) $filter['min_messages'],
-                'max_messages' => (int) $filter['max_messages'],
-                'quiet_start' => $this->nullableString($filter['quiet_start'] ?? null),
-                'quiet_end' => $this->nullableString($filter['quiet_end'] ?? null),
-                'active_weekdays' => collect($filter['active_weekdays'] ?? [])->map(fn (mixed $day): int => (int) $day)->unique()->sort()->values()->all(),
-            ],
-            'template_config' => [
-                'template' => trim((string) $template['template']),
-                'footer' => $this->nullableString($template['footer'] ?? null),
-                'keywords' => $this->stringList($template['keywords'] ?? []),
-                'content_max_length' => (int) ($template['content_max_length'] ?? 0),
-                'link_format' => $this->linkFormat($template),
-            ],
-            'robot_targets' => $targets,
+            'content_type' => $contentType,
+            'platforms' => $this->stringList($filter['platforms'] ?? []),
+            'campus_id' => $this->nullableString($filter['campus_id'] ?? null),
+            'campus_name' => $this->nullableString($filter['campus_name'] ?? null),
+            'categories' => $categories,
+            'post_statuses' => $contentType === 'task' ? [] : $this->normalizeStatuses($filter['post_statuses'] ?? ['published'], $statuses),
+            'task_statuses' => $contentType === 'task' ? $this->normalizeStatuses($filter['task_statuses'] ?? ['published'], $statuses) : [],
+            'aggregate_interval' => (int) ($filter['aggregate_interval'] ?? 1),
+            'min_messages' => (int) ($filter['min_messages'] ?? 1),
+            'max_messages' => (int) ($filter['max_messages'] ?? 20),
+            'quiet_start' => $this->nullableString($filter['quiet_start'] ?? null),
+            'quiet_end' => $this->nullableString($filter['quiet_end'] ?? null),
+            'active_weekdays' => collect($filter['active_weekdays'] ?? [])->map(fn (mixed $day): int => (int) $day)->unique()->sort()->values()->all(),
         ];
+    }
+
+    /** 归一化消息模板；朋友圈额外支持 image_limit。 @param array<string, mixed> $template */
+    public function normalizeTemplate(array $template): array
+    {
+        return [
+            'template' => trim((string) $template['template']),
+            'footer' => $this->nullableString($template['footer'] ?? null),
+            'keywords' => $this->stringList($template['keywords'] ?? []),
+            'content_max_length' => (int) ($template['content_max_length'] ?? 0),
+            'link_format' => $this->linkFormat($template),
+        ];
+    }
+
+    /** 供外部读取模板链接形式。 @param array<string, mixed> $template */
+    public function linkFormatOf(array $template): string
+    {
+        return $this->linkFormat($template);
     }
 
     /** @return array<string, mixed> */
@@ -163,11 +180,25 @@ class RobotForwardConfigService
     /** 将一批帖子/任务按模板渲染为一条消息，结尾文案只在最后追加一次。 */
     public function renderPosts(RobotForwardConfig $config, Collection $posts): string
     {
-        $templateConfig = $config->template_config ?? [];
+        return $this->renderItems(
+            $config->filter_rules ?? [],
+            $config->template_config ?? [],
+            $posts,
+        );
+    }
+
+    /**
+     * 群转发与朋友圈共用的渲染入口。
+     *
+     * @param  array<string, mixed>  $filter
+     * @param  array<string, mixed>  $templateConfig
+     */
+    public function renderItems(array $filter, array $templateConfig, Collection $posts): string
+    {
         $limit = (int) ($templateConfig['content_max_length'] ?? 0);
         $template = (string) ($templateConfig['template'] ?? '');
         $linkFormat = $this->linkFormat($templateConfig);
-        $contentType = $this->contentType($config->filter_rules ?? []);
+        $contentType = $this->contentType($filter);
         if ($posts->isEmpty()) {
             return $this->content->render($template, $this->content->sampleVariables($limit, $contentType, $linkFormat));
         }
@@ -185,6 +216,18 @@ class RobotForwardConfigService
         $footer = trim((string) ($templateConfig['footer'] ?? ''));
 
         return $footer === '' ? $message : $message."\n\n".$footer;
+    }
+
+    /** 按筛选条件取真实内容并渲染，用于朋友圈配置的测试预览。 @param array<string, mixed> $filter @param array<string, mixed> $templateConfig */
+    public function previewMessage(array $filter, array $templateConfig, int $count = 1): string
+    {
+        return $this->renderItems($filter, $templateConfig, $this->samplePosts($filter, max(1, $count)));
+    }
+
+    /** 按筛选条件取一条真实内容，供朋友圈测试时同时生成配图。 @param array<string, mixed> $filter */
+    public function sampleContent(array $filter, int $count = 1): Collection
+    {
+        return $this->samplePosts($filter, max(1, $count));
     }
 
     /** 按筛选条件构造查询（社区帖子或任务），供测试预览与自动转发共用。 */

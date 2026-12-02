@@ -14,6 +14,7 @@ use App\Modules\Refund\Services\ExchangeService;
 use App\Modules\Refund\Services\RefundService;
 use App\Modules\Robot\Services\RobotForwardDispatchService;
 use App\Modules\Robot\Services\RobotMessageService;
+use App\Modules\Robot\Services\RobotMomentDispatchService;
 use App\Modules\Robot\Services\RobotOrderBotService;
 use App\Modules\Robot\Services\RobotPostBotService;
 use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
@@ -148,6 +149,11 @@ Artisan::command('robot:forward-posts {--limit=20} {--config=}', function (Robot
     $this->info('Scanned forward configs: '.$result['configs'].', dispatched messages: '.$result['dispatched']);
 })->purpose('Aggregate new community posts and forward them to XP robot groups');
 
+Artisan::command('robot:forward-moments {--limit=20} {--config=}', function (RobotMomentDispatchService $service) {
+    $result = $service->dispatchDue($this->option('config'), (int) $this->option('limit'));
+    $this->info('Scanned moment configs: '.$result['configs'].', dispatched moments: '.$result['dispatched']);
+})->purpose('Aggregate new community posts and forward them to personal WeChat moments');
+
 Artisan::command('robot:post-bots {--limit=20} {--bot=}', function (RobotPostBotService $service) {
     $result = $service->dispatchDue($this->option('bot'), (int) $this->option('limit'));
     $this->info('Checked post bots: '.$result['checked'].', published: '.$result['posted']);
@@ -203,6 +209,7 @@ Schedule::command('notifications:deliver --limit=500')->everyMinute()->withoutOv
 Schedule::command('notifications:run-campaigns --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:dispatch-scheduled --limit=50')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:forward-posts --limit=20')->everyMinute()->withoutOverlapping();
+Schedule::command('robot:forward-moments --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:post-bots --limit=20')->everyMinute()->withoutOverlapping();
-Schedule::command('robot:order-bots --limit=20')->everyMinute()->withoutOverlapping();
+Schedule::command('robot:order-bots --limit=20')->everyTenSeconds()->withoutOverlapping();
 Schedule::command('system:consistency-audit --strict')->dailyAt('04:10')->withoutOverlapping();

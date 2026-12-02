@@ -82,6 +82,7 @@ class RobotMessageService
                     return RobotMessageRequest::query()->create([
                         'created_by_admin_id' => $admin->id,
                         'trigger_type' => 'MANUAL',
+                        'channel' => $data['channel'] ?? 'group',
                         'idempotency_key_hash' => hash('sha256', $idempotencyKey.':batch:'.($index + 1)),
                         'batch_id' => $batchId,
                         'batch_sequence' => $index + 1,
@@ -289,17 +290,42 @@ class RobotMessageService
     /** 调用 XP 实际发送一条记录，并回写 cmd_id / 状态。 */
     public function dispatch(RobotMessageRequest $record): RobotMessageRequest
     {
+        $channel = (string) ($record->channel ?: 'group');
         try {
-            $result = match ($record->msg_type) {
-                'image' => $this->client->sendGroupImage($record->device_id, $record->wxid, $record->group_id, (string) $record->message),
-                'link' => $this->client->sendGroupLinkCard($record->device_id, $record->wxid, $record->group_id, $record->payload ?? []),
-                default => $this->client->sendGroupText($record->device_id, $record->wxid, $record->group_id, (string) $record->message),
-            };
+            $result = $channel === 'moment'
+                ? $this->client->sendMoment($record->wxid, $record->message, (array) ($record->payload['images'] ?? []))
+                : match ($record->msg_type) {
+                    'image' => $this->client->sendGroupImage($record->device_id, $record->wxid, $record->group_id, (string) $record->message),
+                    'link' => $this->client->sendGroupLinkCard($record->device_id, $record->wxid, $record->group_id, $record->payload ?? []),
+                    default => $this->client->sendGroupText($record->device_id, $record->wxid, $record->group_id, (string) $record->message),
+                };
         } catch (XpRobotException $exception) {
             $record->forceFill([
                 'status' => $exception->indeterminate() ? 'SUBMIT_UNKNOWN' : 'SUBMIT_FAILED',
                 'error_code' => $exception->indeterminate() ? 'XP_SUBMIT_UNKNOWN' : 'XP_SUBMIT_FAILED',
                 'error_message' => $exception->getMessage(),
+                'submitted_at' => now(),
+                'dispatched_at' => now(),
+            ])->save();
+
+            return $record->fresh();
+        }
+
+        if ($channel === 'moment') {
+            // 朋友圈没有 cmd_id，XP 只返回 initiated/sns_id，无法再用状态接口刷新。
+            $providerStatus = strtoupper(trim((string) ($result['status'] ?? 'INITIATED')));
+            $snsId = trim((string) ($result['sns_id'] ?? ''));
+            $record->forceFill([
+                'cmd_id' => null,
+                'resolved_device_id' => $this->nullableString($result['resolved_device_id'] ?? null),
+                'provider_status' => $providerStatus !== '' ? $providerStatus : 'INITIATED',
+                'status' => 'SUBMITTED',
+                'queued' => (bool) ($result['queued'] ?? true),
+                'payload' => $snsId !== ''
+                    ? array_merge($record->payload ?? [], ['sns_id' => $snsId])
+                    : $record->payload,
+                'error_code' => null,
+                'error_message' => null,
                 'submitted_at' => now(),
                 'dispatched_at' => now(),
             ])->save();
@@ -344,6 +370,7 @@ class RobotMessageService
                 'created_by_admin_id' => $admin->id,
                 'forward_config_id' => $context['forward_config_id'] ?? null,
                 'trigger_type' => $context['trigger_type'] ?? 'MANUAL',
+                'channel' => $data['channel'] ?? 'group',
                 'idempotency_key_hash' => $hash,
                 'batch_id' => $data['batch_id'] ?? null,
                 'batch_sequence' => $data['batch_sequence'] ?? null,
@@ -415,6 +442,7 @@ class RobotMessageService
             'batch_sequence' => $record->batch_sequence,
             'forward_config_id' => $record->forwardConfig?->public_id,
             'trigger_type' => $record->trigger_type ?? 'MANUAL',
+            'channel' => $record->channel ?? 'group',
             'device_id' => $record->device_id,
             'resolved_device_id' => $record->resolved_device_id,
             'wxid' => $record->wxid,
@@ -423,6 +451,8 @@ class RobotMessageService
             'message' => $record->message,
             'msg_type' => $record->msg_type,
             'payload' => $record->payload,
+            'images' => $record->payload['images'] ?? null,
+            'sns_id' => $record->payload['sns_id'] ?? null,
             'cmd_id' => $record->cmd_id,
             'status' => $record->status,
             'provider_status' => $record->provider_status,
