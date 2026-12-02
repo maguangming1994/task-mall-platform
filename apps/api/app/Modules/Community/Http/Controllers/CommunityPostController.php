@@ -12,6 +12,7 @@ use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostFavorite;
 use App\Modules\Community\Models\CommunityPostPin;
 use App\Modules\Community\Models\CommunityPostVersion;
+use App\Modules\Community\Models\CommunityTopic;
 use App\Modules\Community\Models\UserBlock;
 use App\Modules\Community\Models\UserFollow;
 use App\Modules\Community\Services\CommunityContentService;
@@ -404,17 +405,18 @@ class CommunityPostController extends Controller
 
     public function adminStore(Request $request, CommunityContentService $service, AuditLogger $audit): JsonResponse
     {
-        $data = $request->validate([
+        $data = $this->resolveTopic($request->validate([
             'author_id' => ['required', 'string', 'size:26'],
             'title' => ['required', 'string', 'max:200'],
             'content' => ['required', 'string', 'max:20000'],
             'category_code' => ['nullable', Rule::in(array_keys(CommunityPost::CATEGORIES))],
+            'topic_id' => ['nullable', 'string', 'size:26', Rule::exists('community_topics', 'public_id')],
             'location_name' => ['nullable', 'string', 'max:100'],
             'visibility' => ['sometimes', 'string', Rule::in(CommunityPost::VISIBILITIES)],
             'location_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:location_longitude'],
             'location_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:location_latitude'],
             'admin_note' => ['nullable', 'string', 'max:500'],
-        ]);
+        ]));
         $author = User::query()->where('public_id', $data['author_id'])->first();
         if ($author === null || $author->status !== 'active') {
             return ApiResponse::error('AUTHOR_NOT_FOUND', '作者不存在、不在当前校区或账号不可用。', 404);
@@ -530,10 +532,11 @@ class CommunityPostController extends Controller
 
     private function input(Request $request): array
     {
-        return $request->validate([
+        return $this->resolveTopic($request->validate([
             'title' => ['required', 'string', 'max:120'],
             'content' => ['required', 'string', 'max:20000'],
             'category_code' => ['nullable', Rule::in(array_keys(CommunityPost::CATEGORIES))],
+            'topic_id' => ['nullable', 'string', 'size:26', Rule::exists('community_topics', 'public_id')],
             'location_name' => ['nullable', 'string', 'max:80'],
             'visibility' => ['sometimes', 'string', Rule::in(CommunityPost::VISIBILITIES)],
             'location_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:location_longitude'],
@@ -541,7 +544,19 @@ class CommunityPostController extends Controller
             'image_file_ids' => ['nullable', 'array', 'max:9'],
             'image_file_ids.*' => ['string', 'size:26'],
             'video_file_id' => ['nullable', 'string', 'size:26'],
-        ]);
+        ]));
+    }
+
+    /** 前端传话题公开 ID，落库前转换为内部外键。 */
+    private function resolveTopic(array $data): array
+    {
+        if (! empty($data['topic_id'])) {
+            $data['topic_id'] = (int) CommunityTopic::query()->where('public_id', $data['topic_id'])->value('id');
+        } else {
+            unset($data['topic_id']);
+        }
+
+        return $data;
     }
 
     private function key(Request $request): string

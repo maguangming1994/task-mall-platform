@@ -503,6 +503,104 @@
         </view>
       </view>
 
+      <view
+        v-else-if="section.type === 'today_topic'"
+        class="deco-topic"
+        :style="{ height: `${numberValue(section.props.height_rpx, 360)}rpx`, borderRadius: `${numberValue(section.props.radius_rpx, 24)}rpx` }"
+        @click="navigate(stringValue(section.props.link_type), section.props)"
+      >
+        <image v-if="topicCover(section)" :src="assetUrl(topicCover(section))" mode="aspectFill" class="deco-topic-img" />
+        <view v-else class="deco-topic-img deco-topic-fallback" />
+        <view class="deco-topic-mask" :style="{ opacity: numberValue(section.props.overlay_opacity, 45) / 100 }" />
+        <view class="deco-topic-top">
+          <view class="deco-topic-tag">
+            <text class="deco-topic-dot" />
+            <text>{{ topicTag(section) }}</text>
+          </view>
+          <text v-if="topicHot(section)" class="deco-topic-hot">{{ topicHot(section) }}</text>
+        </view>
+        <view class="deco-topic-bottom">
+          <text class="deco-topic-title">{{ topicTitle(section) }}</text>
+          <view v-if="section.props.show_avatars !== false" class="deco-topic-people">
+            <text v-if="topicSubtitle(section)" class="deco-topic-sub">{{ topicSubtitle(section) }}</text>
+            <view class="deco-topic-avatars">
+              <template v-if="topicAvatars(section).length">
+                <image
+                  v-for="(avatar, index) in topicAvatars(section)"
+                  :key="index"
+                  :src="assetUrl(avatar)"
+                  mode="aspectFill"
+                  class="deco-topic-avatar"
+                  :style="{ zIndex: 10 - index }"
+                />
+              </template>
+              <template v-else>
+                <view
+                  v-for="n in 3"
+                  :key="n"
+                  class="deco-topic-avatar deco-topic-avatar-fallback"
+                  :style="{ zIndex: 10 - n }"
+                >同</view>
+              </template>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view
+        v-else-if="section.type === 'category_grid'"
+        class="deco-catgrid"
+        :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 6)}, minmax(0, 1fr))` }"
+      >
+        <view
+          v-for="(item, index) in listValue(section.props.items)"
+          :key="index"
+          class="deco-catgrid-item"
+          @click="navigate(stringValue(item.link_type), item)"
+        >
+          <view
+            class="deco-catgrid-tile"
+            :style="{
+              width: `${numberValue(section.props.tile_size_rpx, 96)}rpx`,
+              height: `${numberValue(section.props.tile_size_rpx, 96)}rpx`,
+              borderRadius: `${numberValue(section.props.radius_rpx, 22)}rpx`,
+              background: categoryTileBg(item),
+            }"
+          >
+            <image v-if="stringValue(item.icon_url)" :src="assetUrl(stringValue(item.icon_url))" mode="aspectFit" class="deco-catgrid-img" />
+            <text v-else class="deco-catgrid-mark">{{ stringValue(item.mark) || stringValue(item.label).slice(0, 1) }}</text>
+            <text v-if="stringValue(item.count_text)" class="deco-catgrid-count">{{ stringValue(item.count_text) }}</text>
+          </view>
+          <text class="deco-catgrid-label" :style="{ color: stringValue(section.props.label_color) || '#3C4961' }">{{ stringValue(item.label) }}</text>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'hot_list'" class="deco-hotlist">
+        <view class="deco-hotlist-head" @click="navigate(stringValue(section.props.link_type), section.props)">
+          <view class="deco-hotlist-title-wrap">
+            <text class="deco-hotlist-fire">🔥</text>
+            <text class="deco-hotlist-title">{{ stringValue(section.props.title) || '校园热榜' }}</text>
+          </view>
+          <text v-if="stringValue(section.props.more_text)" class="deco-hotlist-more">{{ stringValue(section.props.more_text) }} ›</text>
+        </view>
+        <view
+          v-for="(item, index) in hotEntries(section)"
+          :key="index"
+          class="deco-hotlist-row"
+          :class="{ 'is-first': index === 0 }"
+          @click="openHotEntry(item)"
+        >
+          <text class="deco-hotlist-rank" :style="{ color: hotRankColor(index) }">{{ index + 1 }}</text>
+          <text class="deco-hotlist-name">{{ stringValue(item.title) }}</text>
+          <text
+            v-if="stringValue(item.tag_text) && stringValue(item.tag_tone) !== 'none'"
+            class="deco-hotlist-tag"
+            :class="'tone-' + (stringValue(item.tag_tone) || 'red')"
+          >{{ stringValue(item.tag_text) }}</text>
+          <text v-if="section.props.show_heat !== false && stringValue(item.heat_text)" class="deco-hotlist-heat">{{ stringValue(item.heat_text) }}</text>
+        </view>
+      </view>
+
       <view v-else-if="section.type === 'brand_card'" class="deco-brand" @click="navigate(stringValue(section.props.link_type), section.props)">
         <image v-if="stringValue(section.props.logo_url)" :src="assetUrl(stringValue(section.props.logo_url))" mode="aspectFit" class="deco-brand-logo-img" />
         <text v-else class="deco-brand-logo">{{ stringValue(section.props.logo_text) || 'TM' }}</text>
@@ -591,7 +689,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { resolveApiAssetUrl } from '@/api/http'
 import { listProductCategories, listProducts, type MallProduct, type ProductCategory } from '@/api/products'
-import { listCommunityPosts, type CommunityCategory, type CommunityPost } from '@/api/community'
+import { getCurrentCommunityTopic, listCommunityPosts, type CommunityCategory, type CommunityPost, type CommunityTopic } from '@/api/community'
 import { listHallTasks, type HallTask } from '@/api/tasks'
 import { claimCoupon, listCouponCenter, getPointAccount, type CouponCenterItem } from '@/api/assets'
 import { getDailyCheckIn } from '@/api/growth'
@@ -625,6 +723,8 @@ async function loadPointAccount() {
 const productsByCategory = ref<Record<string, MallProduct[]>>({})
 const postsByCategory = ref<Record<string, CommunityPost[]>>({})
 const tasksByCategory = ref<Record<string, HallTask[]>>({})
+const currentTopic = ref<CommunityTopic | null>(null)
+const hotPosts = ref<CommunityPost[]>([])
 const couponItems = ref<CouponCenterItem[]>([])
 const productCategoriesList = ref<ProductCategory[]>([])
 const platformSlides = ref<HomeCarouselItem[]>([])
@@ -778,6 +878,8 @@ function tileStyle(section: DecorationSection, index: number): Record<string, st
 const needsProductCategories = computed(() => visibleSections.value.some((section) => section.type === 'quick_grid' && stringValue(section.props.data_source) === 'product_category'))
 const needsSystemNotices = computed(() => visibleSections.value.some((section) => section.type === 'announcement' && stringValue(section.props.data_source) === 'system'))
 const needsPlatformSlides = computed(() => visibleSections.value.some((section) => section.type === 'banner' && stringValue(section.props.data_source) === 'platform'))
+const needsCurrentTopic = computed(() => visibleSections.value.some((section) => section.type === 'today_topic' && stringValue(section.props.data_source) !== 'manual'))
+const needsHotPosts = computed(() => visibleSections.value.some((section) => section.type === 'hot_list' && stringValue(section.props.data_source) === 'posts'))
 
 async function loadPlatformSlides() {
   if (platformSlides.value.length) return
@@ -796,6 +898,26 @@ async function loadProductCategories() {
     productCategoriesList.value = result.items
   } catch {
     productCategoriesList.value = []
+  }
+}
+
+async function loadCurrentTopic() {
+  if (currentTopic.value) return
+  try {
+    const result = await getCurrentCommunityTopic()
+    currentTopic.value = result.topic
+  } catch {
+    currentTopic.value = null
+  }
+}
+
+async function loadHotPosts() {
+  if (hotPosts.value.length) return
+  try {
+    const result = await listCommunityPosts(1, 10)
+    hotPosts.value = result.items
+  } catch {
+    hotPosts.value = []
   }
 }
 
@@ -916,9 +1038,86 @@ watch(() => auth.accessToken, (token) => { if (token && needsCouponCenter.value)
 watch(() => [needsPointCard.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadPointAccount() }, { immediate: true })
 watch(needsProductCategories, (value) => { if (value) void loadProductCategories() }, { immediate: true })
 watch(needsPlatformSlides, (value) => { if (value) void loadPlatformSlides() }, { immediate: true })
+watch(needsCurrentTopic, (value) => { if (value) void loadCurrentTopic() }, { immediate: true })
+watch(needsHotPosts, (value) => { if (value) void loadHotPosts() }, { immediate: true })
 watch(() => [needsSystemNotices.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadSystemNotices() }, { immediate: true })
 watch(() => visibleSections.value.map((section) => section.id).join('|'), initPopups, { immediate: true })
 onMounted(initPopups)
+
+const CATEGORY_TILE_MAP: Record<string, string> = {
+  green: 'linear-gradient(160deg,#3DDC84,#16B85C)',
+  blue: 'linear-gradient(160deg,#6FB0FF,#3B82F6)',
+  orange: 'linear-gradient(160deg,#FFB05C,#FF8A3D)',
+  violet: 'linear-gradient(160deg,#B78BFF,#8B5CF6)',
+  pink: 'linear-gradient(160deg,#FF9BB8,#FF6B95)',
+  cyan: 'linear-gradient(160deg,#5EE0D5,#12A59B)',
+  yellow: 'linear-gradient(160deg,#FFD95E,#F5B800)',
+  warm: 'linear-gradient(160deg,#FFD95E,#F5B800)',
+  gray: 'linear-gradient(160deg,#C9D1DC,#8A919C)',
+}
+function categoryTileBg(item: Record<string, unknown>): string {
+  return CATEGORY_TILE_MAP[stringValue(item.tone)] || CATEGORY_TILE_MAP.green
+}
+function hotRankColor(index: number): string {
+  return ['#FF3B30', '#FF8A00', '#F5B800', '#8FA6C4', '#9AA5B8'][index] || '#9AA5B8'
+}
+function formatHeat(value: number): string {
+  if (value >= 10000) return `${(value / 10000).toFixed(1).replace(/\.0$/, '')}w`
+  return String(value)
+}
+function hotEntries(section: DecorationSection): Record<string, unknown>[] {
+  if (stringValue(section.props.data_source) === 'posts' && hotPosts.value.length) {
+    const limit = numberValue(section.props.limit, 4)
+    const tags = [{ text: '热', tone: 'red' }, { text: '新', tone: 'green' }, { text: '荐', tone: 'purple' }]
+    return hotPosts.value.slice(0, limit).map((post, index) => ({
+      title: post.title,
+      tag_text: tags[index]?.text ?? '',
+      tag_tone: tags[index]?.tone ?? 'none',
+      heat_text: formatHeat(post.like_count || post.comment_count || 0),
+      link_type: 'post',
+      post_id: post.id,
+    }))
+  }
+
+  return listValue(section.props.items)
+}
+function openHotEntry(item: Record<string, unknown>) {
+  const postId = stringValue(item.post_id)
+  if (postId) {
+    openPost(postId)
+    return
+  }
+  navigate(stringValue(item.link_type), item)
+}
+function topicData(section: DecorationSection): CommunityTopic | null {
+  return stringValue(section.props.data_source) === 'topic' ? currentTopic.value : null
+}
+function topicTitle(section: DecorationSection): string {
+  return topicData(section)?.title || stringValue(section.props.title) || '今日话题'
+}
+function topicCover(section: DecorationSection): string {
+  return topicData(section)?.cover_url || stringValue(section.props.cover_url)
+}
+function topicTag(section: DecorationSection): string {
+  return topicData(section)?.tag_text || stringValue(section.props.tag_text) || '今日话题'
+}
+function topicHot(section: DecorationSection): string {
+  return topicData(section)?.participant_text || stringValue(section.props.hot_text)
+}
+function topicSubtitle(section: DecorationSection): string {
+  const topic = topicData(section)
+  if (topic) {
+    return [topic.category_label, topic.subtitle].filter(Boolean).join(' · ')
+  }
+  return stringValue(section.props.subtitle)
+}
+function topicAvatars(section: DecorationSection): string[] {
+  const fromTopic = topicData(section)?.avatars ?? []
+  if (fromTopic.length) return fromTopic
+  if (!Array.isArray(section.props.avatars)) return []
+
+  return section.props.avatars.filter((url): url is string => typeof url === 'string' && url !== '')
+}
 
 function stringValue(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -1289,6 +1488,46 @@ function openTask(id: string) { uni.navigateTo({ url: `/pages/task-detail/index?
 .deco-popup-content { font-size: 26rpx; color: #7a859b; line-height: 1.6; }
 .deco-popup-btn { margin-top: 8rpx; padding: 16rpx 56rpx; border-radius: 999rpx; background: #0bbf63; color: #fff; font-size: 28rpx; font-weight: 700; }
 .deco-popup-close { position: absolute; top: 16rpx; right: 16rpx; width: 48rpx; height: 48rpx; border-radius: 999rpx; background: rgba(0,0,0,.35); color: #fff; font-size: 32rpx; line-height: 44rpx; text-align: center; }
+/* 社区话题模板：今日话题 / 分类宫格 / 校园热榜 */
+.deco-topic { position: relative; width: 100%; overflow: hidden; background: #23302a; }
+.deco-topic-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.deco-topic-fallback { background: linear-gradient(135deg, #2f4a3c, #16251d); }
+.deco-topic-mask { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.08) 45%, rgba(0,0,0,.62) 100%); }
+.deco-topic-top { position: absolute; top: 24rpx; left: 24rpx; right: 24rpx; display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.deco-topic-tag { display: flex; align-items: center; gap: 8rpx; padding: 8rpx 20rpx; border-radius: 999rpx; background: rgba(255,255,255,.92); color: #1f2937; font-size: 22rpx; font-weight: 700; }
+.deco-topic-dot { width: 12rpx; height: 12rpx; border-radius: 999rpx; background: #ff4d3d; }
+.deco-topic-hot { padding: 8rpx 18rpx; border-radius: 999rpx; background: #ff6b3d; color: #fff; font-size: 22rpx; font-weight: 700; }
+.deco-topic-bottom { position: absolute; left: 26rpx; right: 24rpx; bottom: 26rpx; display: flex; flex-direction: column; gap: 14rpx; }
+.deco-topic-title { color: #fff; font-size: 44rpx; font-weight: 800; line-height: 1.32; white-space: pre-line; text-shadow: 0 4rpx 18rpx rgba(0,0,0,.4); }
+.deco-topic-people { display: flex; align-items: center; gap: 12rpx; }
+.deco-topic-sub { padding: 4rpx 14rpx; border-radius: 999rpx; background: rgba(0,0,0,.3); color: rgba(255,255,255,.92); font-size: 20rpx; }
+.deco-topic-avatars { display: flex; align-items: center; padding-left: 12rpx; }
+.deco-topic-avatar { width: 44rpx; height: 44rpx; border-radius: 999rpx; border: 3rpx solid rgba(255,255,255,.92); margin-left: -12rpx; background: #cfe3d6; }
+.deco-topic-avatar-fallback { display: flex; align-items: center; justify-content: center; color: #5b719a; font-size: 18rpx; background: linear-gradient(135deg, #dde8fa, #c9daf6); }
+.deco-catgrid { display: grid; gap: 18rpx 8rpx; padding: 8rpx 4rpx; }
+.deco-catgrid-item { display: flex; flex-direction: column; align-items: center; gap: 12rpx; }
+.deco-catgrid-tile { position: relative; display: flex; align-items: center; justify-content: center; box-shadow: 0 8rpx 18rpx rgba(15,25,20,.08); }
+.deco-catgrid-img { width: 56rpx; height: 56rpx; }
+.deco-catgrid-mark { color: #fff; font-size: 40rpx; font-weight: 800; }
+.deco-catgrid-count { position: absolute; left: 10rpx; bottom: 6rpx; color: rgba(255,255,255,.9); font-size: 18rpx; font-weight: 600; }
+.deco-catgrid-label { font-size: 22rpx; font-weight: 500; }
+.deco-hotlist { background: #fff; border-radius: 24rpx; padding: 24rpx 26rpx 10rpx; }
+.deco-hotlist-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-bottom: 6rpx; }
+.deco-hotlist-title-wrap { display: flex; align-items: center; gap: 8rpx; }
+.deco-hotlist-fire { font-size: 30rpx; }
+.deco-hotlist-title { font-size: 30rpx; font-weight: 800; color: #1f2937; }
+.deco-hotlist-more { font-size: 22rpx; color: #98a2b3; }
+.deco-hotlist-row { display: flex; align-items: center; gap: 16rpx; padding: 22rpx 0; border-top: 1rpx solid #f4f5f7; }
+.deco-hotlist-row.is-first { border-top: 0; }
+.deco-hotlist-rank { flex-shrink: 0; width: 34rpx; text-align: center; font-size: 30rpx; font-weight: 800; }
+.deco-hotlist-name { flex: 1; min-width: 0; font-size: 26rpx; color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deco-hotlist-tag { flex-shrink: 0; padding: 2rpx 10rpx; border-radius: 6rpx; font-size: 18rpx; font-weight: 700; }
+.deco-hotlist-tag.tone-red { background: #ffe9e8; color: #ff3b30; }
+.deco-hotlist-tag.tone-green { background: #e6f8ec; color: #0bbf63; }
+.deco-hotlist-tag.tone-purple { background: #f1eaff; color: #8b5cf6; }
+.deco-hotlist-tag.tone-gray { background: #f0f2f5; color: #8a919c; }
+.deco-hotlist-heat { flex-shrink: 0; font-size: 22rpx; color: #98a2b3; }
+
 /* 首页核心区块（brand/point/recommendation/product_section/trust） */
 .deco-brand { display: flex; align-items: center; gap: 18rpx; padding: 8rpx 4rpx; }
 .deco-brand-logo { width: 76rpx; height: 76rpx; border-radius: 20rpx; background: linear-gradient(135deg,#0bbf63,#0a9d54); color: #fff; font-size: 34rpx; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }

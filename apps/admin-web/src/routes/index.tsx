@@ -94,6 +94,7 @@ const PointsPage = lazyOf(() => import('../features/assets/PointsPage'), 'Points
 const UsersPage = lazyOf(() => import('../features/users/UsersPage'), 'UsersPage')
 const CommunityManagementPage = lazyOf(() => import('../features/community/CommunityManagementPage'), 'CommunityManagementPage')
 const CommunityPromotionPage = lazyOf(() => import('../features/community/CommunityPromotionPage'), 'CommunityPromotionPage')
+const CommunityTopicPage = lazyOf(() => import('../features/community/CommunityTopicPage'), 'CommunityTopicPage')
 const SupportPage = lazyOf(() => import('../features/support/SupportPage'), 'SupportPage')
 const CampaignsPage = lazyOf(() => import('../features/operations/CampaignsPage'), 'CampaignsPage')
 const OperationsPage = lazyOf(() => import('../features/operations/OperationsPage'), 'OperationsPage')
@@ -174,6 +175,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'community', label: '社区内容', icon: <MessageOutlined />, accent: '#ec4899', pages: [
     { path: '/community', title: '社区运营', navCode: 'community', description: '社区分类、话题与举报处理。', icon: <MessageOutlined />, element: CommunityManagementPage },
+    { path: '/community/topics', title: '今日话题', navCode: 'community', description: '维护首页「今日话题」横幅使用的话题内容。', icon: <FireOutlined />, element: CommunityTopicPage },
     { path: '/content-audit/posts', title: '帖子管理', navCode: 'community', description: '管理社区帖子与审核状态。', icon: <FileTextOutlined />, element: PostManagePage },
     { path: '/content-audit/comments', title: '评论管理', navCode: 'community', description: '处理评论审核与违规内容。', icon: <CommentOutlined />, element: CommentManagePage },
     { path: '/content-audit/records', title: '审核记录', navCode: 'community', description: '查询机器审核与人工复核记录。', icon: <HistoryOutlined />, element: AuditRecordPage },

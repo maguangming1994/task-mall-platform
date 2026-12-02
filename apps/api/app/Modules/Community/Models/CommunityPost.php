@@ -24,7 +24,7 @@ class CommunityPost extends Model
 
     public const VISIBILITIES = ['public', 'followers', 'anonymous'];
 
-    protected $fillable = ['public_id', 'campus_id', 'user_id', 'title', 'content', 'category_code', 'location_name', 'visibility', 'location_latitude', 'location_longitude', 'status', 'current_version_no', 'published_version_no', 'comment_count', 'like_count', 'favorite_count', 'reward_granted', 'idempotency_key_hash', 'reviewed_by_admin_id', 'review_reason_code', 'review_note', 'published_at'];
+    protected $fillable = ['public_id', 'campus_id', 'topic_id', 'user_id', 'title', 'content', 'category_code', 'location_name', 'visibility', 'location_latitude', 'location_longitude', 'status', 'current_version_no', 'published_version_no', 'comment_count', 'like_count', 'favorite_count', 'reward_granted', 'idempotency_key_hash', 'reviewed_by_admin_id', 'review_reason_code', 'review_note', 'published_at'];
 
     protected static function booted(): void
     {

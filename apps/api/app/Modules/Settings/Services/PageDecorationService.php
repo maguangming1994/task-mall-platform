@@ -18,6 +18,8 @@ class PageDecorationService
         'image_showcase', 'notice_bar', 'hot_tags', 'title_bar', 'tile_ad', 'popup',
         // 首页核心区块（对齐小程序线上首页 home-v13 布局）
         'brand_card', 'point_card', 'recommendation_card', 'product_section', 'trust_card',
+        // 社区话题模板：今日话题横幅、校园分类宫格、校园热榜
+        'today_topic', 'category_grid', 'hot_list',
     ];
 
     public function __construct(private readonly SystemSettingService $settings) {}
@@ -89,6 +91,52 @@ class PageDecorationService
             $make('point_card', [
                 'points_label' => '我的积分', 'sign_button_text' => '每日签到',
                 'link_type' => 'assets',
+            ]),
+            // 社区话题模板：今日话题横幅 + 校园分类宫格 + 校园热榜
+            $make('today_topic', [
+                'data_source' => 'topic',
+                'tag_text' => '今日话题',
+                'title' => '#期末周的图书馆，你常坐哪一层？',
+                'hot_text' => '2.8万人在聊',
+                'subtitle' => '校园日常 · 逛学校',
+                'cover_url' => '',
+                'avatars' => [],
+                'overlay_opacity' => 45,
+                'height_rpx' => 360,
+                'radius_rpx' => 24,
+                'show_avatars' => true,
+                'link_type' => 'community',
+                'link_value' => '',
+            ]),
+            $make('category_grid', [
+                'columns' => 6,
+                'tile_size_rpx' => 96,
+                'radius_rpx' => 22,
+                'label_color' => '#3C4961',
+                'items' => [
+                    ['label' => '校园日常', 'mark' => '校', 'count_text' => '1.2k', 'tone' => 'green', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                    ['label' => '学习互助', 'mark' => '学', 'count_text' => '862', 'tone' => 'blue', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                    ['label' => '二手闲置', 'mark' => '二', 'count_text' => '547', 'tone' => 'orange', 'icon_url' => '', 'link_type' => 'second_hand', 'link_value' => ''],
+                    ['label' => '运动健身', 'mark' => '动', 'count_text' => '318', 'tone' => 'violet', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                    ['label' => '社团活动', 'mark' => '社', 'count_text' => '208', 'tone' => 'yellow', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                    ['label' => '美食探店', 'mark' => '食', 'count_text' => '184', 'tone' => 'pink', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                ],
+            ]),
+            $make('hot_list', [
+                'title' => '校园热榜',
+                'subtitle' => '',
+                'more_text' => '完整榜单',
+                'link_type' => 'community',
+                'link_value' => '',
+                'data_source' => 'manual',
+                'limit' => 4,
+                'show_heat' => true,
+                'items' => [
+                    ['title' => '南门快递站搬迁，取件改到体育馆', 'tag_text' => '热', 'tag_tone' => 'red', 'heat_text' => '3.1w', 'link_type' => 'community', 'link_value' => ''],
+                    ['title' => '高数下册公式一张图，期末救命', 'tag_text' => '新', 'tag_tone' => 'green', 'heat_text' => '2.4w', 'link_type' => 'community', 'link_value' => ''],
+                    ['title' => '食堂三楼新窗口，8 块钱吃到撑', 'tag_text' => '', 'tag_tone' => 'none', 'heat_text' => '1.8w', 'link_type' => 'community', 'link_value' => ''],
+                    ['title' => '今晚篮球场 7 点，缺两个人', 'tag_text' => '荐', 'tag_tone' => 'purple', 'heat_text' => '9632', 'link_type' => 'community', 'link_value' => ''],
+                ],
             ]),
             $make('banner', [
                 'items' => [[

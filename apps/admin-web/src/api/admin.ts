@@ -1098,6 +1098,40 @@ export interface CommunityHomepageConfigInput {
   expected_version?: number | null
   reason: string
 }
+export type CommunityTopicStatus = 'draft' | 'active' | 'ended'
+export interface CommunityTopic {
+  id: string
+  campus_id: number | null
+  campus_name: string | null
+  title: string
+  cover_url: string | null
+  avatars: string[]
+  tag_text: string
+  subtitle: string | null
+  category_code: string | null
+  category_label: string | null
+  participant_base: number
+  participant_count: number
+  status: CommunityTopicStatus
+  sort_order: number
+  starts_at: string | null
+  ends_at: string | null
+  created_at: string | null
+}
+export interface CommunityTopicInput {
+  title: string
+  cover_url?: string | null
+  avatars?: string[]
+  tag_text?: string | null
+  subtitle?: string | null
+  category_code?: string | null
+  participant_base?: number
+  status: CommunityTopicStatus
+  sort_order?: number
+  campus_id?: number | null
+  starts_at?: string | null
+  ends_at?: string | null
+}
 export interface OperationsMetrics { users: { active_total: number; new_today: number }; tasks: { published: number; created_today: number; pending_reviews: number }; orders: { paid_today: number; paid_cash_today: number; pending_fulfillment: number }; after_sales: { pending_refunds: number; pending_exchanges: number }; community: { published_posts: number; pending_reviews: number; open_reports: number }; finance: { reconciliation_differences: number; pending_withdrawals: number }; notifications: { unread_total: number; failed_deliveries: number; retrying_deliveries: number }; generated_at: string }
 
 export interface AnalyticsTrendPoint { date: string; count: number }
@@ -2608,6 +2642,23 @@ export async function removeCommunityActivityParticipant(activityId: string, par
 export async function getCommunityHomepageConfig(): Promise<CommunityHomepageConfig> { return request('/admin/community/config') }
 export async function updateCommunityHomepageConfig(input: CommunityHomepageConfigInput): Promise<CommunityHomepageConfig> {
   return request('/admin/community/config', { method: 'PUT', body: JSON.stringify(input) })
+}
+export async function listCommunityTopics(params: { status?: string; campus_id?: number; keyword?: string; page?: number; page_size?: number } = {}): Promise<{ items: CommunityTopic[]; pagination: { page: number; page_size: number; total: number } }> {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value))
+  })
+  const suffix = query.toString()
+  return request(`/admin/community/topics${suffix ? `?${suffix}` : ''}`)
+}
+export async function createCommunityTopic(input: CommunityTopicInput): Promise<{ topic: CommunityTopic }> {
+  return request('/admin/community/topics', { method: 'POST', body: JSON.stringify(input) })
+}
+export async function updateCommunityTopic(id: string, input: CommunityTopicInput): Promise<{ topic: CommunityTopic }> {
+  return request(`/admin/community/topics/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export async function deleteCommunityTopic(id: string): Promise<{ deleted: boolean }> {
+  return request(`/admin/community/topics/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export type CommunityAdScene = 'post_pin' | 'community_ad'

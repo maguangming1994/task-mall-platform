@@ -44,6 +44,7 @@ use App\Modules\Cart\Http\Controllers\CartController;
 use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\Community\Http\Controllers\AdminCommunityContentSecurityController;
 use App\Modules\Community\Http\Controllers\AdminCommunityPromotionController;
+use App\Modules\Community\Http\Controllers\AdminCommunityTopicController;
 use App\Modules\Community\Http\Controllers\CommunityActivityController;
 use App\Modules\Community\Http\Controllers\CommunityCommentController;
 use App\Modules\Community\Http\Controllers\CommunityEngagementController;
@@ -52,6 +53,7 @@ use App\Modules\Community\Http\Controllers\CommunityModerationController;
 use App\Modules\Community\Http\Controllers\CommunityPostController;
 use App\Modules\Community\Http\Controllers\CommunityPromotionController;
 use App\Modules\Community\Http\Controllers\CommunitySocialController;
+use App\Modules\Community\Http\Controllers\CommunityTopicController;
 use App\Modules\Community\Http\Controllers\CommunityUserProfileController;
 use App\Modules\Course\Http\Controllers\AdminCourseApplicationController;
 use App\Modules\Course\Http\Controllers\AdminCourseCategoryController;
@@ -241,6 +243,7 @@ Route::get('/avatars/{file}', [UserAvatarController::class, 'show'])
     ->name('user-avatars.show');
 Route::middleware(['auth.optional', 'module.gate:module_community'])->group(function () {
     Route::get('/community/home', [CommunityHomepageController::class, 'show']);
+    Route::get('/community/topics/current', [CommunityTopicController::class, 'current']);
     Route::get('/community/categories', [CommunityPostController::class, 'categories']);
     Route::get('/community/posts', [CommunityPostController::class, 'index']);
     Route::get('/community/posts/{post}/comments', [CommunityCommentController::class, 'index']);
@@ -1229,6 +1232,10 @@ Route::prefix('admin')->group(function () {
         Route::post('/community/activities/{activity}/close', [CommunityActivityController::class, 'close'])->middleware('admin.permission:community.review');
         Route::post('/community/activities/{activity}/participants/{participant}/remove', [CommunityActivityController::class, 'removeParticipant'])->middleware('admin.permission:community.review');
         Route::get('/community/config', [CommunityHomepageController::class, 'adminShow'])->middleware('admin.permission:community.review');
+        Route::get('/community/topics', [AdminCommunityTopicController::class, 'index'])->middleware('admin.permission:community.review');
+        Route::post('/community/topics', [AdminCommunityTopicController::class, 'store'])->middleware('admin.permission:community.review');
+        Route::put('/community/topics/{topic}', [AdminCommunityTopicController::class, 'update'])->middleware('admin.permission:community.review');
+        Route::delete('/community/topics/{topic}', [AdminCommunityTopicController::class, 'destroy'])->middleware('admin.permission:community.review');
         // 社区推广：套餐配置与广告/置顶审核
         Route::get('/community/ad-packages', [AdminCommunityPromotionController::class, 'packages'])->middleware('admin.permission:community.review');
         Route::post('/community/ad-packages', [AdminCommunityPromotionController::class, 'storePackage'])->middleware('admin.permission:community.review');

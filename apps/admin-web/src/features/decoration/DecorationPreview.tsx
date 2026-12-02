@@ -426,6 +426,82 @@ export function SectionPreview({ section }: { section: DecorationSection }) {
         <span style={{ fontSize: 9.5, color: '#AEB3BB' }}>用户端为浮层展示</span>
       </div>
     }
+    case 'today_topic': {
+      const height = numberValue(props, 'height_rpx', 360) / 2.4
+      const radius = numberValue(props, 'radius_rpx', 24) / 2
+      const tag = stringValue(props, 'tag_text') || '今日话题'
+      const hot = stringValue(props, 'hot_text')
+      const title = stringValue(props, 'title') || '话题标题'
+      const subtitle = stringValue(props, 'subtitle')
+      return <div style={{ position: 'relative', height, borderRadius: radius, overflow: 'hidden', background: stringValue(props, 'cover_url') ? '#23302a' : 'linear-gradient(135deg,#2f4a3c,#16251d)' }}>
+        {stringValue(props, 'cover_url') ? <img src={stringValue(props, 'cover_url')} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
+        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,${Math.max(numberValue(props, 'overlay_opacity', 45) / 100, .2)}))` }} />
+        <div style={{ position: 'absolute', top: 10, left: 10, right: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, background: 'rgba(255,255,255,.92)', color: '#1f2937', fontSize: 10, fontWeight: 700 }}>
+            <span style={{ width: 5, height: 5, borderRadius: 999, background: '#ff4d3d' }} />{tag}
+          </span>
+          {hot ? <span style={{ padding: '3px 9px', borderRadius: 999, background: '#ff6b3d', color: '#fff', fontSize: 10, fontWeight: 700 }}>{hot}</span> : null}
+        </div>
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ color: '#fff', fontSize: 17, fontWeight: 800, lineHeight: 1.3, whiteSpace: 'pre-line', textShadow: '0 2px 8px rgba(0,0,0,.4)' }}>{title}</div>
+          {props.show_avatars !== false ? <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {subtitle ? <span style={{ padding: '2px 8px', borderRadius: 999, background: 'rgba(0,0,0,.3)', color: 'rgba(255,255,255,.92)', fontSize: 9 }}>{subtitle}</span> : null}
+            <div style={{ display: 'flex', paddingLeft: 6 }}>
+              {(Array.isArray(props.avatars) ? props.avatars : []).filter((url): url is string => typeof url === 'string' && url !== '').length
+                ? (props.avatars as unknown[]).filter((url): url is string => typeof url === 'string' && url !== '').map((url, index) => <img key={index} src={url} alt="" style={{ width: 18, height: 18, marginLeft: index === 0 ? 0 : -6, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,.92)', objectFit: 'cover' }} />)
+                : [0, 1, 2].map((index) => <span key={index} style={{ width: 18, height: 18, marginLeft: index === 0 ? 0 : -6, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,.92)', background: 'linear-gradient(135deg,#dde8fa,#c9daf6)', color: '#5b719a', fontSize: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>同</span>)}
+            </div>
+          </div> : null}
+        </div>
+      </div>
+    }
+    case 'category_grid': {
+      const columns = numberValue(props, 'columns', 6)
+      const size = numberValue(props, 'tile_size_rpx', 96) / 2
+      const tones: Record<string, string> = {
+        green: 'linear-gradient(160deg,#3ddc84,#16b85c)',
+        blue: 'linear-gradient(160deg,#6fb0ff,#3b82f6)',
+        orange: 'linear-gradient(160deg,#ffb05c,#ff8a3d)',
+        violet: 'linear-gradient(160deg,#b78bff,#8b5cf6)',
+        pink: 'linear-gradient(160deg,#ff9bb8,#ff6b95)',
+        cyan: 'linear-gradient(160deg,#5ee0d5,#12a59b)',
+        yellow: 'linear-gradient(160deg,#ffd95e,#f5b800)',
+        gray: 'linear-gradient(160deg,#c9d1dc,#8a919c)',
+      }
+      return <div style={{ display: 'grid', gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`, gap: 8, padding: '4px 0' }}>
+        {listValue(props, 'items').map((item, index) => <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+          <div style={{ position: 'relative', width: size, height: size, borderRadius: numberValue(props, 'radius_rpx', 22) / 2, background: tones[stringValue(item, 'tone')] || tones.green, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 16, fontWeight: 800 }}>
+            {stringValue(item, 'icon_url') ? <img src={stringValue(item, 'icon_url')} alt="" style={{ width: '52%', height: '52%', objectFit: 'contain' }} /> : (stringValue(item, 'mark') || stringValue(item, 'label').slice(0, 1))}
+            {stringValue(item, 'count_text') ? <span style={{ position: 'absolute', left: 4, bottom: 2, fontSize: 8, fontWeight: 600, color: 'rgba(255,255,255,.9)' }}>{stringValue(item, 'count_text')}</span> : null}
+          </div>
+          <span style={{ fontSize: 9.5, color: stringValue(props, 'label_color') || '#3C4961' }}>{stringValue(item, 'label') || '分类'}</span>
+        </div>)}
+      </div>
+    }
+    case 'hot_list': {
+      const rankColors = ['#ff3b30', '#ff8a00', '#f5b800', '#8fa6c4', '#9aa5b8']
+      const tagStyles: Record<string, { background: string; color: string }> = {
+        red: { background: '#ffe9e8', color: '#ff3b30' },
+        green: { background: '#e6f8ec', color: '#0bbf63' },
+        purple: { background: '#f1eaff', color: '#8b5cf6' },
+        gray: { background: '#f0f2f5', color: '#8a919c' },
+      }
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 13px 5px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+          <span style={{ fontSize: 13, fontWeight: 800, color: '#1f2937' }}>🔥 {stringValue(props, 'title') || '校园热榜'}</span>
+          <span style={{ fontSize: 10, color: '#98a2b3' }}>{stringValue(props, 'more_text') || '完整榜单'} ›</span>
+        </div>
+        {listValue(props, 'items').slice(0, numberValue(props, 'limit', 4)).map((item, index) => {
+          const tone = stringValue(item, 'tag_tone') || 'none'
+          return <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 0', borderTop: index === 0 ? 'none' : '1px solid #f4f5f7' }}>
+            <span style={{ flexShrink: 0, width: 15, textAlign: 'center', fontSize: 14, fontWeight: 800, color: rankColors[index] || '#9aa5b8' }}>{index + 1}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: '#1f2937', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stringValue(item, 'title') || '榜单内容'}</span>
+            {stringValue(item, 'tag_text') && tone !== 'none' ? <span style={{ flexShrink: 0, padding: '1px 5px', borderRadius: 4, fontSize: 8.5, fontWeight: 700, ...(tagStyles[tone] || tagStyles.red) }}>{stringValue(item, 'tag_text')}</span> : null}
+            {props.show_heat !== false && stringValue(item, 'heat_text') ? <span style={{ flexShrink: 0, fontSize: 10, color: '#98a2b3' }}>{stringValue(item, 'heat_text')}</span> : null}
+          </div>
+        })}
+      </div>
+    }
     case 'brand_card':
       return <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
         <div style={{ width: 32, height: 32, borderRadius: 9, background: 'linear-gradient(135deg,#0BBF63,#0A9D54)', color: '#fff', fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{stringValue(props, 'logo_text') || 'TM'}</div>

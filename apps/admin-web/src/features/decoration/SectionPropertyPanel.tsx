@@ -759,6 +759,98 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       {sectionLink('assets')}
     </>}
 
+    {section.type === 'today_topic' && <>
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>内容来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'topic')} options={[{ value: 'topic', label: '读取后台当前话题' }, { value: 'manual', label: '手动填写' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      {stringProp('data_source', 'topic') === 'topic'
+        ? <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>自动读取「社区内容 → 今日话题」中当前生效的话题，标题、背景图与参与人数以话题后台为准；话题缺失时回退到下方手动内容。</Typography.Text>
+        : null}
+      <TextField label="左上角标签" value={stringProp('tag_text', '今日话题')} maxLength={16} onChange={(value) => setProp('tag_text', value)} />
+      <TextField label="话题标题（支持换行）" value={stringProp('title')} maxLength={120} textarea onChange={(value) => setProp('title', value)} />
+      <TextField label="右上角热度文案" value={stringProp('hot_text')} maxLength={24} placeholder="如 2.8万人在聊" onChange={(value) => setProp('hot_text', value)} />
+      <TextField label="参与者说明" value={stringProp('subtitle')} maxLength={120} placeholder="如 校园日常 · 逛学校" onChange={(value) => setProp('subtitle', value)} />
+      <ImageField label="背景图片" value={stringProp('cover_url')} onChange={(value) => setProp('cover_url', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>参与者头像（最多 3 张）</FieldLabel>
+        <MediaGalleryInput
+          value={(Array.isArray(props.avatars) ? props.avatars : [])
+            .filter((url): url is string => typeof url === 'string' && url !== '')
+            .map((url, index) => ({ url, alt: `头像 ${index + 1}`, sort_order: index }))}
+          onChange={(images) => setProp('avatars', images.map((image) => image.url))}
+          max={3}
+          primaryLabel="头像 1"
+          itemLabel="头像"
+          helperText="话题有真实参与者时优先显示参与者头像；未配置时可上传最多 3 张头像补齐视觉效果。"
+        />
+      </div>
+      <NumberField label="遮罩浓度（0–90）" min={0} max={90} value={numberProp('overlay_opacity', 45)} onChange={(value) => setProp('overlay_opacity', value)} />
+      <NumberField label="横幅高度（rpx）" min={220} max={600} value={numberProp('height_rpx', 360)} onChange={(value) => setProp('height_rpx', value)} />
+      <NumberField label="圆角（rpx）" min={0} max={48} value={numberProp('radius_rpx', 24)} onChange={(value) => setProp('radius_rpx', value)} />
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_avatars !== false} onChange={(checked) => setProp('show_avatars', checked)} /><span>显示参与者头像</span></Space>
+      {sectionLink('community')}
+    </>}
+
+    {section.type === 'category_grid' && <>
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>每行列数</FieldLabel>
+        <Select style={{ width: '100%' }} value={numberProp('columns', 6)} options={[3, 4, 5, 6].map((value) => ({ value, label: `${value} 列` }))} onChange={(value) => setProp('columns', value)} />
+      </div>
+      <NumberField label="色块尺寸（rpx）" min={56} max={120} value={numberProp('tile_size_rpx', 96)} onChange={(value) => setProp('tile_size_rpx', value)} />
+      <NumberField label="色块圆角（rpx）" min={0} max={40} value={numberProp('radius_rpx', 22)} onChange={(value) => setProp('radius_rpx', value)} />
+      <ColorField label="分类文字颜色" value={stringProp('label_color', '#3C4961')} onChange={(value) => setProp('label_color', value)} />
+      {listProp('items').map((item, index) => {
+        const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+        const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+        return <Card key={index} size="small" title={`分类 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+          <TextField label="分类名称" value={text('label')} maxLength={20} onChange={(value) => update('label', value)} />
+          <TextField label="色块文字" value={text('mark')} maxLength={2} onChange={(value) => update('mark', value)} />
+          <TextField label="数量文案" value={text('count_text')} maxLength={8} placeholder="如 1.2k" onChange={(value) => update('count_text', value)} />
+          <div style={{ marginBottom: 12 }}>
+            <FieldLabel>色块配色</FieldLabel>
+            <Select style={{ width: '100%' }} value={text('tone', 'green')} options={[
+              { value: 'green', label: '绿色' }, { value: 'blue', label: '蓝色' }, { value: 'orange', label: '橙色' },
+              { value: 'violet', label: '紫色' }, { value: 'pink', label: '粉色' }, { value: 'cyan', label: '青色' },
+              { value: 'yellow', label: '黄色' }, { value: 'gray', label: '灰色' },
+            ]} onChange={(value) => update('tone', value)} />
+          </div>
+          <ImageField label="图标图片（可选）" value={text('icon_url')} onChange={(value) => update('icon_url', value)} />
+          {itemLink('items', item, index, 'community')}
+        </Card>
+      })}
+      <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { label: '新分类', mark: '新', count_text: '0', tone: 'green', icon_url: '', link_type: 'community', link_value: '' }])}>新增分类</Button>
+    </>}
+
+    {section.type === 'hot_list' && <>
+      <TextField label="区块标题" value={stringProp('title', '校园热榜')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="右侧更多文案" value={stringProp('more_text', '完整榜单')} maxLength={10} onChange={(value) => setProp('more_text', value)} />
+      {sectionLink('community')}
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>榜单来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'manual')} options={[{ value: 'manual', label: '手动填写' }, { value: 'posts', label: '读取社区热门帖子' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      {stringProp('data_source', 'manual') === 'posts' && <NumberField label="读取数量（1–10）" min={1} max={10} value={numberProp('limit', 4)} onChange={(value) => setProp('limit', value)} />}
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_heat !== false} onChange={(checked) => setProp('show_heat', checked)} /><span>显示热度值</span></Space>
+      {stringProp('data_source', 'manual') === 'manual' && <>
+        {listProp('items').map((item, index) => {
+          const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+          const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+          return <Card key={index} size="small" title={`榜单 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+            <TextField label="榜单标题" value={text('title')} maxLength={60} onChange={(value) => update('title', value)} />
+            <TextField label="标签文字（最多 2 字）" value={text('tag_text')} maxLength={2} placeholder="如 热 / 新 / 荐" onChange={(value) => update('tag_text', value)} />
+            <div style={{ marginBottom: 12 }}>
+              <FieldLabel>标签颜色</FieldLabel>
+              <Select style={{ width: '100%' }} value={text('tag_tone', 'none')} options={[{ value: 'none', label: '不显示' }, { value: 'red', label: '红色' }, { value: 'green', label: '绿色' }, { value: 'purple', label: '紫色' }, { value: 'gray', label: '灰色' }]} onChange={(value) => update('tag_tone', value)} />
+            </div>
+            <TextField label="热度值" value={text('heat_text')} maxLength={12} placeholder="如 3.1w" onChange={(value) => update('heat_text', value)} />
+            {itemLink('items', item, index, 'community')}
+          </Card>
+        })}
+        <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { title: '新的榜单内容', tag_text: '热', tag_tone: 'red', heat_text: '1w', link_type: 'community', link_value: '' }])}>新增榜单</Button>
+      </>}
+    </>}
+
     <StyleEditor style={style} onChange={updateStyle} />
   </Space>
 }

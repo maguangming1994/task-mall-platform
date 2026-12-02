@@ -239,6 +239,7 @@ class SystemSettingValidator
         'location_search', 'order_marquee', 'video', 'tab_nav', 'ad_banner',
         'image_showcase', 'notice_bar', 'hot_tags', 'title_bar', 'tile_ad', 'popup',
         'brand_card', 'point_card', 'recommendation_card', 'product_section', 'trust_card',
+        'today_topic', 'category_grid', 'hot_list',
     ];
 
     private const DECORATION_LINK_TYPES = [
@@ -1392,6 +1393,104 @@ class SystemSettingValidator
                     'section_title' => $this->decorationString($definition, $props, 'section_title', 20, "{$label} 区块标题") ?: '精选兑换',
                     'section_subtitle' => $this->decorationString($definition, $props, 'section_subtitle', 40, "{$label} 区块副标题"),
                     'cards' => $cards,
+                ];
+            })(),
+            'today_topic' => (function () use ($definition, $props, $label, $string, $url, $integer, $boolean, $link, $linkValue): array {
+                $rawAvatars = $props['avatars'] ?? [];
+                if (! is_array($rawAvatars) || ! array_is_list($rawAvatars)) {
+                    $this->fail($definition, "{$label} 的参与者头像必须为数组。");
+                }
+                $avatars = [];
+                foreach (array_slice($rawAvatars, 0, 3) as $avatar) {
+                    $normalized = $this->normalizeDecorationUrl($definition, is_string($avatar) ? $avatar : '', "{$label} 参与者头像");
+                    if ($normalized !== '') {
+                        $avatars[] = $normalized;
+                    }
+                }
+
+                return [
+                    'data_source' => in_array($props['data_source'] ?? '', ['topic', 'manual'], true) ? $props['data_source'] : 'topic',
+                    'tag_text' => $string('tag_text', 16, '标签文字') ?: '今日话题',
+                    'title' => $string('title', 120, '话题标题'),
+                    'hot_text' => $string('hot_text', 24, '热度文案'),
+                    'subtitle' => $string('subtitle', 120, '副标题'),
+                    'cover_url' => $url('cover_url', '背景图'),
+                    'avatars' => $avatars,
+                    'overlay_opacity' => $integer('overlay_opacity', 0, 90, 45),
+                    'height_rpx' => $integer('height_rpx', 220, 600, 360),
+                    'radius_rpx' => $integer('radius_rpx', 0, 48, 24),
+                    'show_avatars' => $boolean('show_avatars', true),
+                    'link_type' => $link('link_type'),
+                    'link_value' => $linkValue(),
+                ];
+            })(),
+            'category_grid' => (function () use ($definition, $props, $label, $integer): array {
+                $rawItems = $props['items'] ?? [];
+                if (! is_array($rawItems) || ! array_is_list($rawItems)) {
+                    $this->fail($definition, "{$label} 的分类项必须为数组。");
+                }
+                if (count($rawItems) > 12) {
+                    $this->fail($definition, "{$label} 最多支持 12 个分类。");
+                }
+                $tones = ['green', 'blue', 'orange', 'violet', 'pink', 'cyan', 'yellow', 'warm', 'gray'];
+                $items = [];
+                foreach ($rawItems as $index => $item) {
+                    if (! is_array($item) || array_is_list($item)) {
+                        $this->fail($definition, "{$label} 第 ".($index + 1).' 个分类格式错误。');
+                    }
+                    $items[] = [
+                        'label' => $this->decorationString($definition, $item, 'label', 20, "{$label} 分类名称"),
+                        'mark' => $this->decorationString($definition, $item, 'mark', 2, "{$label} 分类文字"),
+                        'count_text' => $this->decorationString($definition, $item, 'count_text', 8, "{$label} 分类数量"),
+                        'tone' => in_array($item['tone'] ?? '', $tones, true) ? $item['tone'] : 'green',
+                        'icon_url' => $this->normalizeDecorationUrl($definition, (string) ($item['icon_url'] ?? ''), "{$label} 分类图标"),
+                        'link_type' => $this->decorationLink($definition, $item, 'link_type', "{$label} 分类跳转类型"),
+                        'link_value' => $this->normalizeDecorationUrl($definition, (string) ($item['link_value'] ?? ''), "{$label} 分类跳转地址"),
+                    ];
+                }
+
+                return [
+                    'columns' => $integer('columns', 3, 6, 6),
+                    'tile_size_rpx' => $integer('tile_size_rpx', 56, 120, 96),
+                    'radius_rpx' => $integer('radius_rpx', 0, 40, 22),
+                    'label_color' => $this->normalizeDecorationColor($definition, (string) ($props['label_color'] ?? ''), "{$label} 分类文字颜色") ?: '#3C4961',
+                    'items' => $items,
+                ];
+            })(),
+            'hot_list' => (function () use ($definition, $props, $label, $integer, $boolean, $string, $link, $linkValue): array {
+                $rawItems = $props['items'] ?? [];
+                if (! is_array($rawItems) || ! array_is_list($rawItems)) {
+                    $this->fail($definition, "{$label} 的榜单项必须为数组。");
+                }
+                if (count($rawItems) > 10) {
+                    $this->fail($definition, "{$label} 最多支持 10 条榜单。");
+                }
+                $tones = ['red', 'green', 'purple', 'gray', 'none'];
+                $items = [];
+                foreach ($rawItems as $index => $item) {
+                    if (! is_array($item) || array_is_list($item)) {
+                        $this->fail($definition, "{$label} 第 ".($index + 1).' 条榜单格式错误。');
+                    }
+                    $items[] = [
+                        'title' => $this->decorationString($definition, $item, 'title', 60, "{$label} 榜单标题"),
+                        'tag_text' => $this->decorationString($definition, $item, 'tag_text', 2, "{$label} 榜单标签"),
+                        'tag_tone' => in_array($item['tag_tone'] ?? '', $tones, true) ? $item['tag_tone'] : 'none',
+                        'heat_text' => $this->decorationString($definition, $item, 'heat_text', 12, "{$label} 热度值"),
+                        'link_type' => $this->decorationLink($definition, $item, 'link_type', "{$label} 榜单跳转类型"),
+                        'link_value' => $this->normalizeDecorationUrl($definition, (string) ($item['link_value'] ?? ''), "{$label} 榜单跳转地址"),
+                    ];
+                }
+
+                return [
+                    'title' => $string('title', 20, '标题') ?: '校园热榜',
+                    'subtitle' => $string('subtitle', 40, '副标题'),
+                    'more_text' => $string('more_text', 10, '更多文案') ?: '完整榜单',
+                    'link_type' => $link('link_type'),
+                    'link_value' => $linkValue(),
+                    'data_source' => in_array($props['data_source'] ?? '', ['manual', 'posts'], true) ? $props['data_source'] : 'manual',
+                    'limit' => $integer('limit', 1, 10, 4),
+                    'show_heat' => $boolean('show_heat', true),
+                    'items' => $items,
                 ];
             })(),
             'trust_card' => [

@@ -96,6 +96,22 @@ export function DecorationEditorTab() {
     setSelectedId(section.id)
   }
 
+  /** 一键把「今日话题」首页模板放进当前页面：今日话题横幅 + 分类宫格 + 校园热榜。 */
+  const applyTopicTemplate = () => {
+    if (!activeConfig) return
+    const existing = new Set(activeConfig.sections.map((section) => section.type))
+    const additions = ['today_topic', 'category_grid', 'hot_list']
+      .filter((type) => !existing.has(type))
+      .map((type) => createDecorationSection(type))
+    if (!additions.length) {
+      messageApi.info('当前页面已包含今日话题模板区块。')
+      return
+    }
+    updateSections([...additions, ...activeConfig.sections])
+    setSelectedId(additions[0]?.id ?? null)
+    messageApi.success('已套用今日话题首页模板，保存草稿后发布即可生效。')
+  }
+
   const handleSave = async () => {
     if (!pages || !overview) return
     if (reason.trim().length < 4) {
@@ -163,6 +179,7 @@ export function DecorationEditorTab() {
           maxLength={500}
           style={{ width: 240 }}
         />
+        {activePage === 'home' ? <Button onClick={applyTopicTemplate}>套用今日话题模板</Button> : null}
         <Button onClick={() => void openVersions()}>版本历史</Button>
         <Button loading={saving} onClick={() => void handleSave()}>保存草稿</Button>
         <Popconfirm title="发布后立即对用户端生效，确认继续？" onConfirm={() => void handlePublish()} disabled={!canPublish}>

@@ -220,6 +220,21 @@ export interface CommunityHomeConfig {
   version: number | null
 }
 
+export interface CommunityTopic {
+  id: string
+  title: string
+  cover_url: string | null
+  tag_text: string
+  subtitle: string | null
+  category_code: string | null
+  category_label: string | null
+  participant_count: number
+  participant_text: string
+  avatars: string[]
+  starts_at: string | null
+  ends_at: string | null
+}
+
 export interface CommunityActivityCategory {
   code: string
   label: string
@@ -321,6 +336,10 @@ export function listCommunityCategories() {
 
 export function loadCommunityHome() {
   return apiRequest<CommunityHomeConfig>({ path: '/community/home' })
+}
+
+export function getCurrentCommunityTopic() {
+  return apiRequest<{ topic: CommunityTopic | null }>({ path: '/community/topics/current' })
 }
 
 export function communityHomeAssetUrl(value?: string | null) {

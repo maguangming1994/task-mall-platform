@@ -78,6 +78,7 @@ class CommunityContentService
             $auto = $rules['review_mode'] === 'auto_publish' && ! $security['force_review'];
             $post = CommunityPost::query()->create([
                 'user_id' => $user->id,
+                'topic_id' => $data['topic_id'] ?? null,
                 'title' => $data['title'],
                 'content' => $data['content'],
                 'category_code' => $data['category_code'] ?? 'experience',
@@ -128,6 +129,7 @@ class CommunityContentService
         return DB::transaction(function () use ($admin, $author, $data, $rules, $files, $security, $note, $hash) {
             $post = CommunityPost::query()->create([
                 'user_id' => $author->id,
+                'topic_id' => $data['topic_id'] ?? null,
                 'title' => $data['title'],
                 'content' => $data['content'],
                 'category_code' => $data['category_code'] ?? 'experience',

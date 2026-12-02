@@ -74,6 +74,9 @@ const SECTION_ICONS: Record<string, ReactNode> = {
   title_bar: <FontSizeOutlined />,
   tile_ad: <BuildOutlined />,
   popup: <RobotOutlined />,
+  today_topic: <FireOutlined />,
+  category_grid: <AppstoreOutlined />,
+  hot_list: <UnorderedListOutlined />,
 }
 
 export function sectionIcon(type: string): ReactNode {
