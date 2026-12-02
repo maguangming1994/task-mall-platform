@@ -237,7 +237,12 @@ export default function OrderBotPanel() {
   }
 
   const submit = async () => {
-    const values = await form.validateFields()
+    const required: (keyof FormValues)[] = ['name', 'device_id', 'wxid', 'group_ids', 'template']
+    if (isExternal) {
+      required.push('host', 'database', 'username', 'external_query')
+    }
+    await form.validateFields(required)
+    const values = form.getFieldsValue(true) as FormValues
     const input = buildInput(values)
 
     setSaving(true)
@@ -434,8 +439,8 @@ export default function OrderBotPanel() {
         ]}
       >
         <Steps size="small" current={step} items={steps} style={{ marginBottom: 20 }} />
-        <Form form={form} layout="vertical" preserve={false}>
-          {currentKey === 'basic' ? (
+        <Form form={form} layout="vertical">
+          <div style={{ display: currentKey === 'basic' ? undefined : 'none' }}>
             <>
               <Form.Item name="name" label="配置名称" rules={[{ required: true, message: '请输入配置名称' }]}>
                 <Input placeholder="例如：南昌大学订单群" maxLength={191} />
@@ -453,9 +458,9 @@ export default function OrderBotPanel() {
                 <Segmented options={[{ value: 'internal', label: '本系统订单' }, { value: 'external', label: '外部系统' }]} />
               </Form.Item>
             </>
-          ) : null}
+          </div>
 
-          {currentKey === 'connection' ? (
+          <div style={{ display: currentKey === 'connection' ? undefined : 'none' }}>
             <>
               <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="外部数据库只读连接" description="建议使用只读账号。密码加密存储，保存后接口不回显明文。" />
               <Space style={{ display: 'flex' }} size={12}>
@@ -482,9 +487,9 @@ export default function OrderBotPanel() {
               </Space>
               <Button onClick={() => void handleTestConnection().catch(() => undefined)} loading={connecting}>测试数据库连接</Button>
             </>
-          ) : null}
+          </div>
 
-          {currentKey === 'push' ? (
+          <div style={{ display: currentKey === 'push' ? undefined : 'none' }}>
             <>
               <Form.Item name="device_id" label="机器人设备" rules={[{ required: true, message: '请选择设备' }]}>
                 <Select
@@ -528,9 +533,9 @@ export default function OrderBotPanel() {
                 <Input maxLength={300} placeholder="例如：本消息由系统自动发送" />
               </Form.Item>
             </>
-          ) : null}
+          </div>
 
-          {currentKey === 'sync' ? (
+          <div style={{ display: currentKey === 'sync' ? undefined : 'none' }}>
             <>
               <Form.Item name="sync_mode" label="同步模式">
                 <Segmented options={[{ value: 'incremental', label: '增量同步' }, { value: 'full', label: '全量同步' }]} />
@@ -559,7 +564,7 @@ export default function OrderBotPanel() {
                 查询必须包含 :last_id 占位符并按 id 升序。可用列别名：id、order_no、amount、status、buyer、items、created_at。
               </Typography.Text>
             </>
-          ) : null}
+          </div>
         </Form>
       </Modal>
 
