@@ -177,10 +177,31 @@ class AdminRobotPostBotController extends Controller
             'items.*.content' => ['required', 'string', 'min:10', 'max:5000'],
         ]);
 
-        $records = DB::transaction(fn (): array => collect($data['items'])
+        // 帖子池内按标题去重，避免重复导入 AI 生成的相同内容。
+        $seen = [];
+        foreach ($bot->templates()->pluck('title') as $title) {
+            $seen[$this->titleKey((string) $title)] = true;
+        }
+
+        $items = [];
+        foreach ($data['items'] as $item) {
+            $title = trim((string) $item['title']);
+            $key = $this->titleKey($title);
+            if ($key === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $items[] = ['title' => $title, 'content' => trim((string) $item['content'])];
+        }
+
+        if ($items === []) {
+            return ApiResponse::error('ROBOT_AI_TEMPLATES_DUPLICATED', '这些标题已存在于帖子池中，未导入重复内容。', 422);
+        }
+
+        $records = DB::transaction(fn (): array => collect($items)
             ->map(fn (array $item): RobotPostTemplate => $bot->templates()->create([
-                'title' => trim((string) $item['title']),
-                'content' => trim((string) $item['content']),
+                'title' => $item['title'],
+                'content' => $item['content'],
                 'enabled' => true,
                 'sort' => 0,
             ]))
@@ -195,6 +216,12 @@ class AdminRobotPostBotController extends Controller
         return ApiResponse::success([
             'items' => array_map(fn (RobotPostTemplate $template): array => $this->templatePayload($template), $records),
         ], 201);
+    }
+
+    /** 标题去重键：忽略大小写与空白差异。 */
+    private function titleKey(string $title): string
+    {
+        return (string) preg_replace('/[\s\x{3000}]+/u', '', mb_strtolower(trim($title)));
     }
 
     private function showBot(RobotPostBot $bot): JsonResponse

@@ -179,8 +179,16 @@ class RobotPostBotService
     /** @return array{title: string, content: string}|null */
     private function fromAi(RobotPostBot $bot): ?array
     {
+        // 把该机器人作者最近发布过的标题带给 AI，并在本地再过滤一次，避免生成重复帖子。
+        $recentTitles = CommunityPost::query()
+            ->where('user_id', $this->author($bot)->id)
+            ->orderByDesc('id')
+            ->limit(50)
+            ->pluck('title')
+            ->all();
+
         try {
-            $items = $this->ai->generate($bot, 1, $bot->ai_prompt);
+            $items = $this->ai->generate($bot, 3, $bot->ai_prompt, $recentTitles);
         } catch (Throwable $exception) {
             $bot->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 500)])->save();
 

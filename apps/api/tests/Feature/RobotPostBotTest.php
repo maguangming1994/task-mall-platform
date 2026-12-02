@@ -150,6 +150,59 @@ class RobotPostBotTest extends TestCase
         $this->assertNull($bot->refresh()->last_error);
     }
 
+    public function test_ai_bot_skips_duplicate_titles_and_publishes_next_candidate(): void
+    {
+        config()->set('services.robot_ai', ['base_url' => 'https://ai.example.com/v1', 'api_key' => 'ai-secret', 'model' => 'demo-model']);
+        Http::fake([
+            'https://ai.example.com/v1/chat/completions' => Http::response(['choices' => [[
+                'message' => ['content' => json_encode(['items' => [
+                    ['title' => '图书馆占座小技巧', 'content' => '重复标题的正文内容，长度需要满足社区发帖要求。'],
+                    ['title' => '图书馆闭馆前的自习安排', 'content' => '闭馆前一小时人少安静，适合整理笔记和复盘当天的课程。'],
+                ]], JSON_UNESCAPED_UNICODE)],
+            ]]]),
+        ]);
+        $campus = $this->campus();
+        $author = User::query()->create(['campus_id' => $campus->id, 'nickname' => '校园小助手', 'status' => 'active', 'is_bot' => true]);
+        CommunityPost::query()->create([
+            'campus_id' => $campus->id, 'user_id' => $author->id, 'title' => '图书馆占座小技巧',
+            'content' => '这是此前已经发布过的同标题帖子正文，用于验证去重逻辑。', 'category_code' => 'guide',
+            'status' => 'published', 'published_at' => now()->subDay(), 'idempotency_key_hash' => hash('sha256', 'ai-dup'),
+        ]);
+        $bot = $this->bot($campus, ['content_source' => 'ai', 'author_user_id' => $author->id, 'min_gap_minutes' => 1]);
+
+        $this->artisan('robot:post-bots')->assertExitCode(0);
+
+        $this->assertSame(2, CommunityPost::query()->count());
+        $this->assertSame('图书馆闭馆前的自习安排', CommunityPost::query()->orderByDesc('id')->value('title'));
+        $this->assertNull($bot->refresh()->last_error);
+    }
+
+    public function test_ai_bot_does_not_publish_when_all_candidates_are_duplicates(): void
+    {
+        config()->set('services.robot_ai', ['base_url' => 'https://ai.example.com/v1', 'api_key' => 'ai-secret', 'model' => 'demo-model']);
+        Http::fake([
+            'https://ai.example.com/v1/chat/completions' => Http::response(['choices' => [[
+                'message' => ['content' => json_encode(['items' => [
+                    ['title' => '图书馆占座小技巧', 'content' => '重复标题的正文内容，长度需要满足社区发帖要求。'],
+                    ['title' => '图书馆占座小技巧 ', 'content' => '仅空格差异的重复标题，也应被过滤。'],
+                ]], JSON_UNESCAPED_UNICODE)],
+            ]]]),
+        ]);
+        $campus = $this->campus();
+        $author = User::query()->create(['campus_id' => $campus->id, 'nickname' => '校园小助手', 'status' => 'active', 'is_bot' => true]);
+        CommunityPost::query()->create([
+            'campus_id' => $campus->id, 'user_id' => $author->id, 'title' => '图书馆占座小技巧',
+            'content' => '这是此前已经发布过的同标题帖子正文，用于验证去重逻辑。', 'category_code' => 'guide',
+            'status' => 'published', 'published_at' => now()->subDay(), 'idempotency_key_hash' => hash('sha256', 'ai-dup-all'),
+        ]);
+        $bot = $this->bot($campus, ['content_source' => 'ai', 'author_user_id' => $author->id, 'min_gap_minutes' => 1]);
+
+        $this->artisan('robot:post-bots')->assertExitCode(0);
+
+        $this->assertSame(1, CommunityPost::query()->count(), '全部候选重复时不发布新帖');
+        $this->assertStringContainsString('不重复', (string) $bot->refresh()->last_error);
+    }
+
     public function test_ai_bot_records_upstream_failure_without_publishing(): void
     {
         config()->set('services.robot_ai', ['base_url' => 'https://ai.example.com/v1', 'api_key' => 'ai-secret', 'model' => 'demo-model']);
@@ -226,6 +279,11 @@ class RobotPostBotTest extends TestCase
         ])->assertCreated()->assertJsonCount(2, 'data.items');
         $this->assertSame(2, $bot->templates()->where('enabled', true)->count());
         $this->assertDatabaseHas('operation_logs', ['action' => 'robot.post_template.bulk_create']);
+
+        $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/templates/bulk', [
+            'items' => [$items[0], $items[1]],
+        ])->assertStatus(422)->assertJsonPath('code', 'ROBOT_AI_TEMPLATES_DUPLICATED');
+        $this->assertSame(2, $bot->templates()->count(), '重复标题不重复导入帖子池');
     }
 
     public function test_ai_generation_reports_missing_configuration_without_calling_upstream(): void
