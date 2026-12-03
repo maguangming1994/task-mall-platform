@@ -38,6 +38,7 @@ class RobotMomentConfigService
             'name' => trim((string) $data['name']),
             'description' => $this->nullableString($data['description'] ?? null),
             'enabled' => (bool) ($data['enabled'] ?? true),
+            'agent_share_default' => (bool) ($data['agent_share_default'] ?? false),
             'filter_rules' => $this->forward->normalizeFilter($data['filter_rules'] ?? []),
             'template_config' => [
                 ...$this->forward->normalizeTemplate($template),
@@ -61,6 +62,7 @@ class RobotMomentConfigService
             'name' => $config->name,
             'description' => $config->description,
             'enabled' => $config->enabled,
+            'agent_share_default' => $config->agent_share_default,
             'filter_rules' => $filter,
             'template_config' => $template,
             'moment_targets' => array_values($config->moment_targets ?? []),

@@ -12,6 +12,11 @@ export interface CampusAgentPostItem {
   like_count: number
   comment_count: number
   published_at: string | null
+  images: string[]
+  moment_status: 'shared' | 'failed' | 'unknown' | null
+  moment_shared_at: string | null
+  moment_sns_id: string | null
+  moment_error?: string | null
   is_mine: boolean
 }
 
@@ -27,14 +32,23 @@ export interface CampusAgentPostListResult {
   identity: CampusAgentIdentity
 }
 
+export interface CampusAgentMomentResult {
+  public_id: string
+  moment_status: 'shared' | 'failed' | 'unknown'
+  moment_shared_at: string | null
+  moment_sns_id: string | null
+  moment_error: string | null
+}
+
 export function listCampusAgentPosts(
   accessToken: string,
-  params: { page?: number; page_size?: number; category?: string } = {},
+  params: { page?: number; page_size?: number; category?: string; mine?: boolean } = {},
 ) {
   const query: Record<string, unknown> = {}
   if (params.page) query.page = params.page
   if (params.page_size) query.page_size = params.page_size
   if (params.category) query.category = params.category
+  if (params.mine) query.mine = 1
 
   return apiRequest<CampusAgentPostListResult>({
     path: '/campus-agent/posts',
@@ -54,13 +68,27 @@ export function getCampusAgentPost(accessToken: string, publicId: string) {
 
 export function createCampusAgentPost(
   accessToken: string,
-  data: { title: string; content: string; category_code: string },
+  data: { title: string; content: string; category_code: string; images?: string[] },
 ) {
   return apiRequest<{ item: CampusAgentPostItem }>({
     path: '/campus-agent/posts',
     method: 'POST',
     data,
     accessToken,
+  })
+}
+
+export function shareCampusAgentPostMoment(
+  accessToken: string,
+  publicId: string,
+  idempotencyKey: string,
+) {
+  return apiRequest<CampusAgentMomentResult>({
+    path: `/campus-agent/posts/${publicId}/moments`,
+    method: 'POST',
+    data: {},
+    accessToken,
+    headers: { 'Idempotency-Key': idempotencyKey },
   })
 }
 

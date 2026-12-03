@@ -246,6 +246,9 @@ Route::get('/media/assets/{mediaAsset}', [MediaAssetController::class, 'show'])
 Route::get('/avatars/{file}', [UserAvatarController::class, 'show'])
     ->middleware('throttle:120,1')
     ->name('user-avatars.show');
+// 代理帖子图片：公开读取，供 XP 设备拉取发圈配图。
+Route::get('/campus-agent/posts/{post}/images/{file}', [CampusAgentPostController::class, 'media'])
+    ->middleware('throttle:120,1');
 Route::middleware(['auth.optional', 'module.gate:module_community'])->group(function () {
     Route::get('/community/home', [CommunityHomepageController::class, 'show']);
     Route::get('/community/topics/current', [CommunityTopicController::class, 'current']);
@@ -645,11 +648,12 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/earnings', [UserPushController::class, 'earnings']);
     });
 
-    // 校区代理交流板（仅绑定过小程序 openid 的代理可访问，所有代理互相可见）
+    // 校区代理交流板（仅绑定过公众号 / 小程序 openid 的代理可访问，所有代理互相可见）
     Route::prefix('campus-agent')->group(function () {
         Route::get('/posts', [CampusAgentPostController::class, 'index']);
         Route::get('/posts/{post}', [CampusAgentPostController::class, 'show']);
         Route::post('/posts', [CampusAgentPostController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/posts/{post}/moments', [CampusAgentPostController::class, 'shareMoment'])->middleware('throttle:10,1');
         Route::delete('/posts/{post}', [CampusAgentPostController::class, 'destroy']);
     });
 

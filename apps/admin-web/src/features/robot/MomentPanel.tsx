@@ -55,6 +55,7 @@ interface MomentFormValues {
   name: string
   description?: string
   enabled: boolean
+  agent_share_default: boolean
   content_type: 'community_post' | 'task'
   campus_id?: string
   category_codes: string[]
@@ -80,6 +81,7 @@ const formDefaults: MomentFormValues = {
   name: '',
   description: '',
   enabled: true,
+  agent_share_default: false,
   content_type: 'community_post',
   campus_id: undefined,
   category_codes: [],
@@ -429,6 +431,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
         name: config.name,
         description: config.description ?? '',
         enabled: config.enabled,
+        agent_share_default: config.agent_share_default ?? false,
         content_type: filter.content_type,
         campus_id: filter.campus_id ?? undefined,
         category_codes: filter.categories.map((item) => item.code),
@@ -465,6 +468,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
       name: values.name.trim(),
       description: values.description?.trim() || null,
       enabled: values.enabled,
+      agent_share_default: values.agent_share_default,
       filter_rules: {
         content_type: values.content_type,
         platforms: [],
@@ -963,9 +967,10 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
 
     <Modal title={editing ? '编辑朋友圈转发配置' : '新增朋友圈转发配置'} open={editorOpen} width={960} onCancel={() => setEditorOpen(false)} onOk={() => form.submit()} okText="保存" cancelText="取消" confirmLoading={editorSaving} destroyOnHidden>
       <Form<MomentFormValues> form={form} layout="vertical" initialValues={formDefaults} onFinish={(values) => void saveConfig(values)}>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12 }}>
           <Form.Item name="name" label="配置名称" rules={[{ required: true, message: '请输入配置名称。' }]}><Input maxLength={191} /></Form.Item>
           <Form.Item name="enabled" label="启用配置" valuePropName="checked"><Switch /></Form.Item>
+          <Form.Item name="agent_share_default" label="代理发圈账号" valuePropName="checked" extra="代理在手机端发圈时使用该配置的设备、微信号与默认配图"><Switch /></Form.Item>
         </div>
         <Form.Item name="description" label="说明"><Input maxLength={2000} placeholder="例如：每天把校园招聘帖同步到运营号朋友圈" /></Form.Item>
 

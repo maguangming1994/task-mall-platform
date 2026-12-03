@@ -6,6 +6,7 @@ export interface CampusAgentBindingItem {
   admin_name: string | null
   admin_email: string | null
   app_id: string
+  channel: string
   nickname_snapshot: string | null
   bound_at: string | null
   last_used_at: string | null
@@ -24,6 +25,9 @@ export interface CampusAgentPostItem {
   status: string
   author_name: string | null
   campus_name: string | null
+  image_count: number
+  moment_status: string | null
+  moment_shared_at: string | null
   view_count: number
   published_at: string | null
 }
@@ -42,6 +46,7 @@ export function listCampusAgentBindings(page = 1, pageSize = 20) {
 export function createCampusAgentBinding(data: {
   openid: string
   admin_user_id: number
+  channel?: 'wechat_mini' | 'wechat_oa'
   app_id?: string
   nickname_snapshot?: string
 }) {

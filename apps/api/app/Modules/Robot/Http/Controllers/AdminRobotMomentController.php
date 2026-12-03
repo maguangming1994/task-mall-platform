@@ -93,6 +93,11 @@ class AdminRobotMomentController extends Controller
             'created_by_admin_id' => $admin->id,
             'updated_by_admin_id' => $admin->id,
         ]);
+        if ($config->agent_share_default) {
+            // 代理发圈只使用一个平台账号配置，避免多个默认配置产生歧义。
+            RobotMomentConfig::query()->whereKeyNot($config->id)->where('agent_share_default', true)
+                ->update(['agent_share_default' => false]);
+        }
         $presented = $service->present($config);
         $audit->record($admin, 'robot.moment.create', 'robot_moment_config', $config->public_id, null, $presented, '管理员新增朋友圈转发配置。');
 
@@ -105,6 +110,9 @@ class AdminRobotMomentController extends Controller
         $admin = $request->user();
         $before = $service->present($moment);
         $data = $service->normalize($this->validateConfig($request));
+        if (! $request->has('agent_share_default')) {
+            $data['agent_share_default'] = $moment->agent_share_default;
+        }
         // 切换内容类型后旧游标不可复用，避免跳过或错发内容。
         if (($moment->filter_rules['content_type'] ?? 'community_post') !== ($data['filter_rules']['content_type'] ?? 'community_post')) {
             $data['last_forwarded_post_id'] = 0;
@@ -113,6 +121,10 @@ class AdminRobotMomentController extends Controller
         $moment->fill($data);
         $moment->updated_by_admin_id = $admin->id;
         $moment->save();
+        if ($moment->agent_share_default) {
+            RobotMomentConfig::query()->whereKeyNot($moment->id)->where('agent_share_default', true)
+                ->update(['agent_share_default' => false]);
+        }
         $presented = $service->present($moment->fresh());
         $audit->record($admin, 'robot.moment.update', 'robot_moment_config', $moment->public_id, $before, $presented, '管理员编辑朋友圈转发配置。');
 
@@ -440,6 +452,7 @@ class AdminRobotMomentController extends Controller
             'name' => ['required', 'string', 'min:1', 'max:191'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'enabled' => ['required', 'boolean'],
+            'agent_share_default' => ['sometimes', 'boolean'],
             'filter_rules' => ['required', 'array'],
             'filter_rules.platforms' => ['sometimes', 'array', 'max:50'],
             'filter_rules.platforms.*' => ['string', 'max:100', 'distinct'],

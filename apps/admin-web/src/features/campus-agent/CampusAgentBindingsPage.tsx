@@ -80,6 +80,7 @@ function BindingsPanel() {
       await createCampusAgentBinding({
         openid: values.openid.trim(),
         admin_user_id: Number(values.admin_user_id),
+        channel: values.channel || 'wechat_mini',
         nickname_snapshot: values.nickname_snapshot || undefined,
       })
       message.success('绑定成功')
@@ -126,6 +127,9 @@ function BindingsPanel() {
           { title: '代理', dataIndex: 'admin_name', render: (v: string | null, r: CampusAgentBindingItem) => (
             <div><Text strong>{v || `#${r.admin_user_id}`}</Text><br /><Text type="secondary" style={{ fontSize: 12 }}>{r.admin_email}</Text></div>
           )},
+          { title: '渠道', dataIndex: 'channel', width: 100, render: (v: string) => (
+            <Tag color={v === 'wechat_oa' ? 'green' : 'blue'}>{v === 'wechat_oa' ? '公众号' : '小程序'}</Tag>
+          )},
           { title: '昵称快照', dataIndex: 'nickname_snapshot', render: (v: string | null) => v || '—' },
           { title: '绑定时间', dataIndex: 'bound_at', render: (v: string | null) => v ? new Date(v).toLocaleString('zh-CN') : '—' },
           { title: '最近使用', dataIndex: 'last_used_at', render: (v: string | null) => v ? new Date(v).toLocaleString('zh-CN') : '—' },
@@ -149,9 +153,17 @@ function BindingsPanel() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="openid 可从小程序登录日志或 auth_identities 表获取。"
+          message="openid 可从公众号 / 小程序登录日志或 auth_identities 表获取。"
         />
-        <Form form={form} layout="vertical">
+        <Form form={form} layout="vertical" initialValues={{ channel: 'wechat_mini' }}>
+          <Form.Item label="绑定渠道" name="channel" rules={[{ required: true, message: '请选择渠道' }]}>
+            <Select
+              options={[
+                { value: 'wechat_mini', label: '小程序' },
+                { value: 'wechat_oa', label: '公众号' },
+              ]}
+            />
+          </Form.Item>
           <Form.Item label="代理" name="admin_user_id" rules={[{ required: true, message: '请选择代理' }]}>
             <Select
               placeholder="选择校区代理"
@@ -231,6 +243,16 @@ function PostsPanel() {
           { title: '状态', dataIndex: 'status', width: 90, render: (v: string) => (
             <Tag color={v === 'published' ? 'green' : 'red'}>{v === 'published' ? '已发布' : '已隐藏'}</Tag>
           )},
+          { title: '图片', dataIndex: 'image_count', width: 70, render: (v: number) => v > 0 ? `${v} 张` : '无' },
+          { title: '发圈', dataIndex: 'moment_status', width: 100, render: (v: string | null) => {
+            const map: Record<string, { label: string; color: string }> = {
+              shared: { label: '已发', color: 'green' },
+              failed: { label: '失败', color: 'red' },
+              unknown: { label: '待确认', color: 'orange' },
+            }
+            const cfg = v ? map[v] : null
+            return cfg ? <Tag color={cfg.color}>{cfg.label}</Tag> : <Text type="secondary">未发</Text>
+          }},
           { title: '阅读', dataIndex: 'view_count', width: 70 },
           { title: '发布时间', dataIndex: 'published_at', width: 160, render: (v: string | null) => v ? new Date(v).toLocaleString('zh-CN') : '—' },
           { title: '操作', key: 'actions', width: 100, render: (_: unknown, r: CampusAgentPostItem) => (

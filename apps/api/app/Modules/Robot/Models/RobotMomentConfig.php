@@ -16,6 +16,7 @@ class RobotMomentConfig extends Model
         'name',
         'description',
         'enabled',
+        'agent_share_default',
         'filter_rules',
         'template_config',
         'moment_targets',
@@ -35,6 +36,7 @@ class RobotMomentConfig extends Model
     {
         return [
             'enabled' => 'boolean',
+            'agent_share_default' => 'boolean',
             'filter_rules' => 'array',
             'template_config' => 'array',
             'moment_targets' => 'array',

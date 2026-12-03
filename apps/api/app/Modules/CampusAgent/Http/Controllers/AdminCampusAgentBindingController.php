@@ -34,6 +34,7 @@ class AdminCampusAgentBindingController extends Controller
                 'admin_name' => $b->adminUser?->name,
                 'admin_email' => $b->adminUser?->email,
                 'app_id' => $b->app_id,
+                'channel' => $b->app_id,
                 'nickname_snapshot' => $b->nickname_snapshot,
                 'bound_at' => optional($b->bound_at)->toIso8601String(),
                 'last_used_at' => optional($b->last_used_at)->toIso8601String(),
@@ -52,12 +53,13 @@ class AdminCampusAgentBindingController extends Controller
         $data = $request->validate([
             'openid' => ['required', 'string', 'max:128'],
             'admin_user_id' => ['required', 'integer', Rule::exists('admin_users', 'id')],
+            'channel' => ['nullable', Rule::in(['wechat_mini', 'wechat_oa'])],
             'app_id' => ['nullable', 'string', 'max:64'],
             'nickname_snapshot' => ['nullable', 'string', 'max:80'],
         ]);
 
         $hash = CampusAgentWechatBinding::hashOpenid($data['openid']);
-        $appId = $data['app_id'] ?? 'wechat_mini';
+        $appId = $data['channel'] ?? $data['app_id'] ?? 'wechat_mini';
 
         // 检查重复
         $exists = CampusAgentWechatBinding::query()
@@ -106,6 +108,9 @@ class AdminCampusAgentBindingController extends Controller
                 'status' => $p->status,
                 'author_name' => $p->author?->name,
                 'campus_name' => $p->campus?->name,
+                'image_count' => count((array) ($p->images ?? [])),
+                'moment_status' => $p->moment_status,
+                'moment_shared_at' => optional($p->moment_shared_at)->toIso8601String(),
                 'view_count' => $p->view_count,
                 'published_at' => optional($p->published_at)->toIso8601String(),
             ]),

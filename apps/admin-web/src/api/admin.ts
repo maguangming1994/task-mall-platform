@@ -3626,6 +3626,7 @@ export interface XpRobotMomentConfig {
   name: string
   description: string | null
   enabled: boolean
+  agent_share_default?: boolean
   filter_rules: XpRobotForwardFilterRules
   template_config: XpRobotMomentTemplateConfig
   moment_targets: XpRobotMomentTarget[]
@@ -3638,6 +3639,7 @@ export interface XpRobotMomentConfigInput {
   name: string
   description: string | null
   enabled: boolean
+  agent_share_default?: boolean
   filter_rules: XpRobotForwardFilterRules
   template_config: XpRobotMomentTemplateConfig
   moment_targets: XpRobotMomentTarget[]
