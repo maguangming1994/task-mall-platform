@@ -3618,6 +3618,8 @@ export interface XpRobotMomentTarget {
 
 export interface XpRobotMomentTemplateConfig extends XpRobotForwardTemplateConfig {
   image_limit: number
+  /** all=帖子全部图片；first=帖子首图/任务封面 */
+  image_source?: 'all' | 'first'
   images?: string[]
 }
 

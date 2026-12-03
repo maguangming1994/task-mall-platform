@@ -88,22 +88,25 @@ class CampusAgentMomentService
      */
     private function images(CampusAgentPost $post, RobotMomentConfig $config): array
     {
+        $source = trim((string) ($config->template_config['image_source'] ?? 'all')) === 'first' ? 'first' : 'all';
         $base = rtrim((string) config('app.url'), '/');
         $images = array_map(
             fn (string $fileId): string => $base.'/api/v1/campus-agent/posts/'.$post->public_id.'/images/'.$fileId,
             array_values((array) ($post->images ?? [])),
         );
         if ($images !== []) {
-            return array_slice($images, 0, 9);
+            return $source === 'first' ? [$images[0]] : array_slice($images, 0, 9);
         }
 
-        return collect((array) ($config->template_config['images'] ?? []))
+        $fixed = collect((array) ($config->template_config['images'] ?? []))
             ->map(fn (mixed $url): string => trim((string) $url))
             ->filter(fn (string $url): bool => $url !== '')
             ->unique()
             ->take(9)
             ->values()
             ->all();
+
+        return $source === 'first' ? array_slice($fixed, 0, 1) : $fixed;
     }
 
     private function classify(string $status): string

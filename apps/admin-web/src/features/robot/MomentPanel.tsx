@@ -69,6 +69,7 @@ interface MomentFormValues {
   footer?: string
   content_max_length: number
   image_limit: number
+  image_source: 'all' | 'first'
   link_format: 'url_link' | 'short_link'
 }
 
@@ -95,6 +96,7 @@ const formDefaults: MomentFormValues = {
   footer: '',
   content_max_length: 200,
   image_limit: 9,
+  image_source: 'all',
   link_format: 'url_link',
 }
 
@@ -444,6 +446,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
         footer: config.template_config.footer ?? '',
         content_max_length: config.template_config.content_max_length,
         image_limit: config.template_config.image_limit,
+        image_source: config.template_config.image_source ?? 'all',
         link_format: config.template_config.link_format ?? 'url_link',
       })
       await loadFilterOptions(filter.campus_id ?? undefined)
@@ -490,6 +493,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
         content_max_length: values.content_max_length,
         link_format: values.link_format,
         image_limit: values.image_limit,
+        image_source: values.image_source,
         images: configImages,
       },
       moment_targets: targets,
@@ -534,7 +538,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
   }
 
   const previewCurrent = async () => {
-    const values = await form.validateFields(['content_type', 'campus_id', 'category_codes', 'aggregate_interval', 'min_messages', 'max_messages', 'active_weekdays', 'template', 'content_max_length', 'image_limit', 'link_format'])
+    const values = await form.validateFields(['content_type', 'campus_id', 'category_codes', 'aggregate_interval', 'min_messages', 'max_messages', 'active_weekdays', 'template', 'content_max_length', 'image_limit', 'image_source', 'link_format'])
     const payload = buildPayload({ ...formDefaults, ...values } as MomentFormValues)
     setPreviewing(true)
     try {
@@ -1002,6 +1006,12 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
           <Form.Item name="footer" label="结尾文案"><Input maxLength={500} placeholder="可选" /></Form.Item>
           <Form.Item name="content_max_length" label="摘要截断长度"><InputNumber min={0} max={5000} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="image_limit" label="配图数量（0-9）"><InputNumber min={0} max={9} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="image_source" label="配图来源" extra="首图模式只发 1 张；帖子无图时回退固定配图。">
+            <Select options={[
+              { value: 'all', label: '帖子全部图片' },
+              { value: 'first', label: '帖子首图（封面）' },
+            ]} />
+          </Form.Item>
           <Form.Item name="link_format" label="链接形式"><Select options={XP_ROBOT_FORWARD_LINK_FORMAT_OPTIONS.map((item) => ({ value: item.value, label: item.label }))} /></Form.Item>
         </div>
 

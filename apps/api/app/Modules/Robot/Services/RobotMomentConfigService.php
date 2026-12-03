@@ -43,6 +43,7 @@ class RobotMomentConfigService
             'template_config' => [
                 ...$this->forward->normalizeTemplate($template),
                 'image_limit' => max(0, min(9, (int) ($template['image_limit'] ?? 9))),
+                'image_source' => $this->normalizeImageSource($template['image_source'] ?? null),
             ],
             'moment_targets' => $targets,
         ];
@@ -55,6 +56,7 @@ class RobotMomentConfigService
         $template = [
             ...$this->forward->normalizeTemplate($config->template_config ?? []),
             'image_limit' => max(0, min(9, (int) ($config->template_config['image_limit'] ?? 9))),
+            'image_source' => $this->normalizeImageSource($config->template_config['image_source'] ?? null),
         ];
 
         return [
@@ -133,19 +135,29 @@ class RobotMomentConfigService
             return [];
         }
 
-        $images = [];
+        $source = $this->normalizeImageSource($templateConfig['image_source'] ?? null);
+        $fixed = [];
         foreach ((array) ($templateConfig['images'] ?? []) as $url) {
             $url = trim((string) $url);
-            if ($url === '' || in_array($url, $images, true)) {
+            if ($url === '' || in_array($url, $fixed, true)) {
                 continue;
             }
-            $images[] = $url;
-            if (count($images) >= $limit) {
-                return $images;
+            $fixed[] = $url;
+            if (count($fixed) >= $limit) {
+                break;
             }
         }
 
-        foreach ($this->coverImages($items, $limit) as $url) {
+        $content = $this->coverImages($items, $limit);
+        if ($source === 'first') {
+            // 只取帖子首图/任务封面；没有内容图时回退到配置的固定配图。
+            $cover = $content[0] ?? $fixed[0] ?? null;
+
+            return $cover === null ? [] : [$cover];
+        }
+
+        $images = $fixed;
+        foreach ($content as $url) {
             if (! in_array($url, $images, true)) {
                 $images[] = $url;
             }
@@ -192,6 +204,11 @@ class RobotMomentConfigService
         $base = rtrim((string) config('app.url'), '/');
 
         return array_map(fn (string $fileId): string => $base.'/api/v1/community/media/'.$fileId, $fileIds);
+    }
+
+    private function normalizeImageSource(mixed $value): string
+    {
+        return trim((string) $value) === 'first' ? 'first' : 'all';
     }
 
     private function nullableString(mixed $value): ?string

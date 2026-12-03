@@ -9,6 +9,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Robot\Models\RobotWechatBotConfig;
+use App\Modules\Robot\Services\RobotMomentConfigService;
 use App\Modules\Robot\Services\RobotMomentDispatchService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,11 +53,13 @@ class RobotMomentsAndBotTest extends TestCase
             ->assertJsonPath('data.name', '朋友圈自动转发')
             ->assertJsonCount(1, 'data.moment_targets')
             ->assertJsonPath('data.template_config.images.0', 'https://example.com/fixed-moment.jpg')
+            ->assertJsonPath('data.template_config.image_source', 'first')
             ->json('data');
 
         $this->withToken($token)->getJson('/api/v1/admin/robot/moments/configs')
             ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $created['id'])
-            ->assertJsonPath('data.items.0.template_config.images.0', 'https://example.com/fixed-moment.jpg');
+            ->assertJsonPath('data.items.0.template_config.images.0', 'https://example.com/fixed-moment.jpg')
+            ->assertJsonPath('data.items.0.template_config.image_source', 'first');
 
         $copiedMoment = $this->withToken($token)->postJson('/api/v1/admin/robot/moments/configs/'.$created['id'].'/duplicate')
             ->assertCreated()
@@ -66,6 +69,7 @@ class RobotMomentsAndBotTest extends TestCase
         $this->assertSame('朋友圈自动转发 · 副本', $copiedMoment['name']);
         $this->assertNotSame($created['moment_targets'][0]['target_id'], $copiedMoment['moment_targets'][0]['target_id']);
         $this->assertSame('https://example.com/fixed-moment.jpg', $copiedMoment['template_config']['images'][0]);
+        $this->assertSame('first', $copiedMoment['template_config']['image_source']);
 
         $this->withToken($token)->patchJson('/api/v1/admin/robot/moments/configs/'.$created['id'].'/status', ['enabled' => false])
             ->assertOk()->assertJsonPath('data.enabled', false);
@@ -198,6 +202,45 @@ class RobotMomentsAndBotTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $secondFileId = DB::table('uploaded_files')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'owner_user_id' => $user->id,
+            'purpose' => 'community_post',
+            'original_name' => 'cover-2.jpg',
+            'extension' => 'jpg',
+            'declared_mime' => 'image/jpeg',
+            'detected_mime' => 'image/jpeg',
+            'declared_size' => 1024,
+            'actual_size' => 1024,
+            'sha256' => hash('sha256', 'moment-cover-2'),
+            'disk' => 'local',
+            'quarantine_path' => 'quarantine/'.Str::ulid().'.jpg',
+            'status' => 'clean',
+            'idempotency_key_hash' => hash('sha256', 'moment-cover-file-2'),
+            'ticket_expires_at' => now()->addHour(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('community_attachments')->insert([
+            'community_post_version_id' => $versionId,
+            'uploaded_file_id' => $secondFileId,
+            'file_type' => 'image',
+            'sort_order' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $momentConfigs = app(RobotMomentConfigService::class);
+        $allImages = $momentConfigs->momentImages(collect([$post->fresh()]), [
+            'image_limit' => 9, 'images' => [], 'image_source' => 'all',
+        ]);
+        $firstImages = $momentConfigs->momentImages(collect([$post->fresh()]), [
+            'image_limit' => 9, 'images' => [], 'image_source' => 'first',
+        ]);
+        $this->assertCount(2, $allImages);
+        $this->assertCount(1, $firstImages);
+        $this->assertSame($allImages[0], $firstImages[0]);
 
         $payload = $this->momentPayload('自动发圈配置');
         $payload['filter_rules']['campus_id'] = null;
@@ -404,6 +447,7 @@ class RobotMomentsAndBotTest extends TestCase
                 'content_max_length' => 200,
                 'link_format' => 'url_link',
                 'image_limit' => 9,
+                'image_source' => 'first',
                 'images' => ['https://example.com/fixed-moment.jpg'],
             ],
             'moment_targets' => [[
