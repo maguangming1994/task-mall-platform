@@ -313,6 +313,7 @@ export interface CommunityPostPayload {
   title: string
   content: string
   category_code: CommunityCategory['code']
+  topic_id?: string | null
   location_name?: string | null
   visibility?: CommunityVisibility
   location_latitude?: number | null

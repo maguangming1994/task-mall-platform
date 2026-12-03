@@ -192,6 +192,12 @@ class AdminRobotPostBotController extends Controller
     {
         $this->guardBotAccess($request, $bot);
         $data = $this->validateTemplate($request);
+
+        // 同一帖子池内标题唯一，重复创建直接拒绝，避免产生重复内容。
+        if ($bot->templates()->where('title_hash', RobotPostTemplate::hashTitle($data['title']))->exists()) {
+            throw ValidationException::withMessages(['title' => '帖子池中已存在相同标题的内容。']);
+        }
+
         $template = $bot->templates()->create($data + ['sort' => $data['sort'] ?? 0]);
 
         return $this->template($template);
@@ -201,7 +207,12 @@ class AdminRobotPostBotController extends Controller
     {
         $this->guardBotAccess($request, $bot);
         abort_unless($template->robot_post_bot_id === $bot->id, 404);
-        $template->update($this->validateTemplate($request));
+        $data = $this->validateTemplate($request);
+        if (isset($data['title'])
+            && $bot->templates()->where('title_hash', RobotPostTemplate::hashTitle($data['title']))->where('id', '!=', $template->id)->exists()) {
+            throw ValidationException::withMessages(['title' => '帖子池中已存在相同标题的内容。']);
+        }
+        $template->update($data);
 
         return $this->template($template->fresh());
     }
@@ -251,57 +262,79 @@ class AdminRobotPostBotController extends Controller
         AuditLogger $audit,
     ): JsonResponse {
         $this->guardBotAccess($request, $bot);
+
+        // 先 trim 再校验：纯空白内容不能在长度校验里蒙混过关。
+        $rawItems = $request->input('items');
+        if (is_array($rawItems)) {
+            $request->merge(['items' => array_map(function ($item) {
+                if (is_array($item)) {
+                    if (isset($item['title']) && is_string($item['title'])) {
+                        $item['title'] = trim($item['title']);
+                    }
+                    if (isset($item['content']) && is_string($item['content'])) {
+                        $item['content'] = trim($item['content']);
+                    }
+                }
+
+                return $item;
+            }, array_values($rawItems))]);
+        }
+
         $data = $request->validate([
             'items' => ['required', 'array', 'list', 'min:1', 'max:20'],
             'items.*.title' => ['required', 'string', 'min:2', 'max:100'],
             'items.*.content' => ['required', 'string', 'min:10', 'max:5000'],
         ]);
 
-        // 帖子池内按标题去重，避免重复导入 AI 生成的相同内容。
+        // 帖子池内按标题去重：既与已入库标题比对，也在本次 payload 内去重。
         $seen = [];
         foreach ($bot->templates()->pluck('title') as $title) {
-            $seen[$this->titleKey((string) $title)] = true;
+            $seen[RobotPostTemplate::hashTitle((string) $title)] = true;
         }
 
         $items = [];
         foreach ($data['items'] as $item) {
             $title = trim((string) $item['title']);
-            $key = $this->titleKey($title);
-            if ($key === '' || isset($seen[$key])) {
+            $content = trim((string) $item['content']);
+            $titleHash = RobotPostTemplate::hashTitle($title);
+            if ($titleHash === '' || isset($seen[$titleHash])) {
                 continue;
             }
-            $seen[$key] = true;
-            $items[] = ['title' => $title, 'content' => trim((string) $item['content'])];
+            $seen[$titleHash] = true;
+            $items[] = ['title' => $title, 'content' => $content, 'title_hash' => $titleHash];
         }
 
         if ($items === []) {
             return ApiResponse::error('ROBOT_AI_TEMPLATES_DUPLICATED', '这些标题已存在于帖子池中，未导入重复内容。', 422);
         }
 
-        $records = DB::transaction(fn (): array => collect($items)
-            ->map(fn (array $item): RobotPostTemplate => $bot->templates()->create([
-                'title' => $item['title'],
-                'content' => $item['content'],
-                'enabled' => true,
-                'sort' => 0,
-            ]))
-            ->all());
+        $records = DB::transaction(function () use ($bot, $items): array {
+            $created = [];
+            foreach ($items as $item) {
+                // 唯一索引兜底并发重复；firstOrCreate 命中已有标题时跳过。
+                $template = $bot->templates()->firstOrCreate(
+                    ['title_hash' => $item['title_hash']],
+                    ['title' => $item['title'], 'content' => $item['content'], 'enabled' => true, 'sort' => 0],
+                );
+                if ($template->wasRecentlyCreated) {
+                    $created[] = $template;
+                }
+            }
+
+            return $created;
+        });
 
         /** @var AdminUser $admin */
         $admin = $request->user();
         $audit->record($admin, 'robot.post_template.bulk_create', 'robot_post_bot', $bot->public_id, null, [
             'count' => count($records),
+            'requested' => count($data['items']),
         ], '管理员批量导入 AI 生成的帖子池内容。');
 
         return ApiResponse::success([
             'items' => array_map(fn (RobotPostTemplate $template): array => $this->templatePayload($template), $records),
+            'created' => count($records),
         ], 201);
-    }
-
-    /** 标题去重键：忽略大小写与空白差异。 */
-    private function titleKey(string $title): string
-    {
-        return (string) preg_replace('/[\s\x{3000}]+/u', '', mb_strtolower(trim($title)));
     }
 
     private function showBot(RobotPostBot $bot): JsonResponse
@@ -366,6 +399,14 @@ class AdminRobotPostBotController extends Controller
     /** @return array<string, mixed> */
     private function validateTemplate(Request $request): array
     {
+        // 单条创建/更新同样先 trim 再校验，避免首尾空白造成重复标题。
+        foreach (['title', 'content'] as $field) {
+            $value = $request->input($field);
+            if (is_string($value)) {
+                $request->merge([$field => trim($value)]);
+            }
+        }
+
         return $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:100'],
             'content' => ['required', 'string', 'min:10', 'max:5000'],

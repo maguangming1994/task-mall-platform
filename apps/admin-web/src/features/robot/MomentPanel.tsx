@@ -310,10 +310,9 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     }
   }
 
-  const runWithRecent = (action: () => Promise<void>) => {
+  const runWithRecent = async (action: () => Promise<void>) => {
     if (recentOk) {
-      void action()
-      return
+      return action()
     }
     setPendingAction(() => action)
     setRecentPassword('')
@@ -502,7 +501,7 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     const payload = buildPayload(values)
     setEditorSaving(true)
     try {
-      runWithRecent(async () => {
+      await runWithRecent(async () => {
         if (editing) {
           await updateXpRobotMoment(editing.id, payload)
         } else {
@@ -512,6 +511,8 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
         setEditorOpen(false)
         await loadConfigs()
       })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '保存朋友圈配置失败。')
     } finally {
       setEditorSaving(false)
     }
@@ -555,12 +556,12 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     setTestCount(1)
   }
 
-  const submitTest = () => {
+  const submitTest = async () => {
     if (!testConfig) return
     if (!testTargetId) { messageApi.warning('请选择测试账号。'); return }
     setTesting(true)
-    runWithRecent(async () => {
-      try {
+    try {
+      await runWithRecent(async () => {
         const result = await testXpRobotMoment(testConfig.id, { target_id: testTargetId, post_count: testCount }, crypto.randomUUID())
         if (result.status === 'SUBMIT_UNKNOWN') {
           messageApi.warning(`XP 未在等待窗口内返回结果${result.error_message ? `：${result.error_message}` : ''}；可能已发布，请到「手动发圈」页的「已发朋友圈」刷新确认，避免重复发送。`, 8)
@@ -570,36 +571,36 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
           messageApi.success(`测试朋友圈已提交，本地状态：${result.status}。`)
         }
         setTestConfig(null)
-      } catch (error) {
-        messageApi.error(error instanceof ApiError ? error.message : '测试发送失败。')
-      } finally {
-        setTesting(false)
-      }
-    })
+      })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '测试发送失败。')
+    } finally {
+      setTesting(false)
+    }
   }
 
-  const toggleConfig = (config: XpRobotMomentConfig, enabled: boolean) => {
-    runWithRecent(async () => {
-      try {
+  const toggleConfig = async (config: XpRobotMomentConfig, enabled: boolean) => {
+    try {
+      await runWithRecent(async () => {
         await updateXpRobotMomentStatus(config.id, enabled)
         messageApi.success(enabled ? '配置已启用。' : '配置已停用。')
         await loadConfigs()
-      } catch (error) {
-        messageApi.error(error instanceof ApiError ? error.message : '更新配置状态失败。')
-      }
-    })
+      })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '更新配置状态失败。')
+    }
   }
 
-  const removeConfig = (config: XpRobotMomentConfig) => {
-    runWithRecent(async () => {
-      try {
+  const removeConfig = async (config: XpRobotMomentConfig) => {
+    try {
+      await runWithRecent(async () => {
         await deleteXpRobotMoment(config.id)
         messageApi.success('朋友圈配置已删除。')
         await loadConfigs()
-      } catch (error) {
-        messageApi.error(error instanceof ApiError ? error.message : '删除配置失败。')
-      }
-    })
+      })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '删除配置失败。')
+    }
   }
 
   const openDuplicate = (config: XpRobotMomentConfig) => {
@@ -611,16 +612,14 @@ export function MomentPanel({ configured, canManage, canSend, requiresMfa }: Pro
     if (!duplicateSource) return
     setDuplicating(true)
     try {
-      runWithRecent(async () => {
-        try {
-          const copied = await duplicateXpRobotMoment(duplicateSource.id, { name: duplicateName.trim() || undefined })
-          messageApi.success(`已复制为「${copied.name}」，副本默认停用。`)
-          setDuplicateSource(null)
-          await loadConfigs()
-        } catch (error) {
-          messageApi.error(error instanceof ApiError ? error.message : '复制配置失败。')
-        }
+      await runWithRecent(async () => {
+        const copied = await duplicateXpRobotMoment(duplicateSource.id, { name: duplicateName.trim() || undefined })
+        messageApi.success(`已复制为「${copied.name}」，副本默认停用。`)
+        setDuplicateSource(null)
+        await loadConfigs()
       })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '复制配置失败。')
     } finally {
       setDuplicating(false)
     }

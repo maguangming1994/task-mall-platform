@@ -262,10 +262,9 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
     setReplyLogs([])
   }
 
-  const runWithRecent = (action: () => Promise<void>) => {
+  const runWithRecent = async (action: () => Promise<void>) => {
     if (recentOk) {
-      void action()
-      return
+      return action()
     }
     setPendingAction(() => action)
     setRecentPassword('')
@@ -414,7 +413,7 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
     }
     setFunnelSaving(true)
     try {
-      runWithRecent(async () => {
+      await runWithRecent(async () => {
         if (funnelEditing) {
           await updateXpRobotFunnel({ ...input, id: String(funnelEditing.id) })
         } else {
@@ -424,21 +423,23 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
         setFunnelOpen(false)
         await loadFunnels()
       })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '保存好友自动接待规则失败。')
     } finally {
       setFunnelSaving(false)
     }
   }
 
-  const removeFunnel = (item: XpRobotFunnel) => {
-    runWithRecent(async () => {
-      try {
+  const removeFunnel = async (item: XpRobotFunnel) => {
+    try {
+      await runWithRecent(async () => {
         await deleteXpRobotFunnel({ id: String(item.id), device_id: deviceId, wxid })
         messageApi.success('好友自动接待规则已删除。')
         await loadFunnels()
-      } catch (error) {
-        messageApi.error(error instanceof ApiError ? error.message : '删除规则失败。')
-      }
-    })
+      })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '删除规则失败。')
+    }
   }
 
   const openRuns = async (item: XpRobotFunnel) => {
@@ -652,7 +653,7 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
     }
     setRuleSaving(true)
     try {
-      runWithRecent(async () => {
+      await runWithRecent(async () => {
         if (ruleEditing) {
           await updateXpRobotReplyRule(ruleEditing.id, input)
         } else {
@@ -662,44 +663,46 @@ export function WechatBotPanel({ configured, canSend, canManage, requiresMfa }: 
         setRuleOpen(false)
         await loadRules()
       })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '保存回复规则失败。')
     } finally {
       setRuleSaving(false)
     }
   }
 
-  const toggleRule = (item: XpRobotReplyRule, enabled: boolean) => {
-    runWithRecent(async () => {
-      try {
+  const toggleRule = async (item: XpRobotReplyRule, enabled: boolean) => {
+    try {
+      await runWithRecent(async () => {
         await updateXpRobotReplyRuleStatus(item.id, enabled)
         messageApi.success(enabled ? '规则已启用。' : '规则已停用。')
         await loadRules()
-      } catch (error) {
-        messageApi.error(error instanceof ApiError ? error.message : '更新规则状态失败。')
-      }
-    })
+      })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '更新规则状态失败。')
+    }
   }
 
-  const removeRule = (item: XpRobotReplyRule) => {
-    runWithRecent(async () => {
-      try {
+  const removeRule = async (item: XpRobotReplyRule) => {
+    try {
+      await runWithRecent(async () => {
         await deleteXpRobotReplyRule(item.id)
         messageApi.success('回复规则已删除。')
         await loadRules()
-      } catch (error) {
-        messageApi.error(error instanceof ApiError ? error.message : '删除回复规则失败。')
-      }
-    })
+      })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '删除回复规则失败。')
+    }
   }
 
-  const regenerateWebhook = () => {
-    runWithRecent(async () => {
-      try {
+  const regenerateWebhook = async () => {
+    try {
+      await runWithRecent(async () => {
         setWebhook(await regenerateXpRobotWebhook())
         messageApi.success('Webhook 令牌已重新生成，请同步更新 XP 控制台。')
-      } catch (error) {
-        messageApi.error(error instanceof ApiError ? error.message : '重新生成令牌失败。')
-      }
-    })
+      })
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '重新生成令牌失败。')
+    }
   }
 
   const loadBroadcastTargets = async () => {

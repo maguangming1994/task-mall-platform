@@ -247,6 +247,7 @@ function PostsPanel() {
           { title: '发圈', dataIndex: 'moment_status', width: 100, render: (v: string | null) => {
             const map: Record<string, { label: string; color: string }> = {
               shared: { label: '已发', color: 'green' },
+              submitted: { label: '已提交待确认', color: 'orange' },
               failed: { label: '失败', color: 'red' },
               unknown: { label: '待确认', color: 'orange' },
             }

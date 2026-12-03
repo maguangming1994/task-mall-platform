@@ -31,7 +31,7 @@ class CommunityContentSecurityAiReviewTest extends TestCase
         $this->configureAi();
         $this->fakeAi('safe');
 
-        $result = $this->scan();
+        $result = $this->scan('low');
 
         $this->assertSame(CommunityContentSecurityService::PASS, $result['verdict']);
         $this->assertSame(['sdk-label', 'ai:safe'], $this->logRiskLabels());
@@ -86,12 +86,12 @@ class CommunityContentSecurityAiReviewTest extends TestCase
     }
 
     /** @return array<string,mixed> */
-    private function scan(): array
+    private function scan(string $riskLevel = 'medium'): array
     {
         $client = $this->createMock(AliyunContentSecurityClient::class);
         $client->method('scan')->willReturn([
             'verdict' => CommunityContentSecurityService::REVIEW,
-            'risk_level' => 'medium',
+            'risk_level' => $riskLevel,
             'risk_labels' => ['sdk-label'],
             'request_id' => 'sdk-request-id',
             'response_time_ms' => 12,
@@ -141,6 +141,8 @@ class CommunityContentSecurityAiReviewTest extends TestCase
             'api_key' => 'ai-secret',
             'model' => 'demo-model',
         ]);
+        // 内容审核场景默认关闭，测试显式开启才能覆盖 AI 复核逻辑。
+        config()->set('services.ai.scenes.content_moderation.enabled', true);
     }
 
     private function resetAiConfig(): void

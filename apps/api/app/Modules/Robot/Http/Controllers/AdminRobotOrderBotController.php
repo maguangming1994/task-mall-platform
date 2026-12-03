@@ -138,7 +138,8 @@ class AdminRobotOrderBotController extends Controller
             'external_query' => $orderBot->external_query,
             'external_table' => $orderBot->external_table,
             'external_scope' => $orderBot->external_scope,
-            'sync_mode' => $orderBot->sync_mode,
+            // 副本一律从增量模式启动，并沿用源游标，避免重推历史订单。
+            'sync_mode' => RobotOrderBot::SYNC_INCREMENTAL,
             'sync_interval_seconds' => $orderBot->sync_interval_seconds,
             // 沿用源机器人游标，避免副本首次启动时把历史订单全部推送一遍。
             'last_order_id' => (int) $orderBot->last_order_id,
@@ -251,15 +252,7 @@ class AdminRobotOrderBotController extends Controller
             'external.password' => ['sometimes', 'nullable', 'string', 'max:191'],
         ]);
 
-        $connection = $data['external'];
-        // 编辑已有机器人时密码留空，沿用已保存的密码做测试
-        if (blank($connection['password'] ?? null) && filled($data['bot_id'] ?? null)) {
-            $bot = RobotOrderBot::query()->where('public_id', $data['bot_id'])->first();
-            if ($bot !== null) {
-                $this->guardAccess($request, $bot);
-                $connection['password'] = (string) (($bot->external_connection['password'] ?? '') ?: '');
-            }
-        }
+        $connection = $this->resolveExternalConnection($request, $data['external'], $data['bot_id'] ?? null);
 
         $result = $service->testConnection($connection);
 
@@ -283,15 +276,7 @@ class AdminRobotOrderBotController extends Controller
             'agent_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
 
-        $connection = $data['external'];
-        // 编辑已有机器人时密码留空，沿用已保存的密码
-        if (blank($connection['password'] ?? null) && filled($data['bot_id'] ?? null)) {
-            $bot = RobotOrderBot::query()->where('public_id', $data['bot_id'])->first();
-            if ($bot !== null) {
-                $this->guardAccess($request, $bot);
-                $connection['password'] = (string) (($bot->external_connection['password'] ?? '') ?: '');
-            }
-        }
+        $connection = $this->resolveExternalConnection($request, $data['external'], $data['bot_id'] ?? null);
 
         $items = $service->externalScopeOptions(
             $connection,
@@ -301,6 +286,54 @@ class AdminRobotOrderBotController extends Controller
         );
 
         return ApiResponse::success(['items' => $items]);
+    }
+
+    /**
+     * 统一解析外部库连接：只有驱动/主机/端口/库名/用户名与已保存连接完全一致时才复用密码，
+     * 避免把已保存密码发往任意 host 造成凭据外泄。
+     *
+     * @param  array<string, mixed>  $connection
+     * @return array<string, mixed>
+     */
+    private function resolveExternalConnection(Request $request, array $connection, ?string $botPublicId): array
+    {
+        $driver = (string) ($connection['driver'] ?? 'mysql');
+        $port = (int) ($connection['port'] ?? ($driver === 'pgsql' ? 5432 : 3306));
+        $connection['driver'] = $driver;
+        $connection['port'] = $port;
+        $connection['host'] = trim((string) ($connection['host'] ?? ''));
+        $connection['database'] = trim((string) ($connection['database'] ?? ''));
+        $connection['username'] = trim((string) ($connection['username'] ?? ''));
+
+        if (filled($connection['password'] ?? null)) {
+            return $connection;
+        }
+
+        $bot = null;
+        if (filled($botPublicId)) {
+            $bot = RobotOrderBot::query()->where('public_id', $botPublicId)->first();
+            if ($bot !== null) {
+                $this->guardAccess($request, $bot);
+            }
+        }
+
+        if ($bot !== null) {
+            $saved = $bot->external_connection ?? [];
+            $savedDriver = (string) ($saved['driver'] ?? 'mysql');
+            $savedPort = (int) ($saved['port'] ?? ($savedDriver === 'pgsql' ? 5432 : 3306));
+            $same = $driver === $savedDriver
+                && $connection['host'] === trim((string) ($saved['host'] ?? ''))
+                && $port === $savedPort
+                && $connection['database'] === trim((string) ($saved['database'] ?? ''))
+                && $connection['username'] === trim((string) ($saved['username'] ?? ''));
+            if ($same) {
+                $connection['password'] = (string) (($saved['password'] ?? '') ?: '');
+
+                return $connection;
+            }
+        }
+
+        throw ValidationException::withMessages(['external.password' => '连接信息已变更，请重新输入外部数据库密码。']);
     }
 
     /** @return array<string, mixed> */

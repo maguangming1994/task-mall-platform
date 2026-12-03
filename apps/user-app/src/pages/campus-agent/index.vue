@@ -79,6 +79,7 @@ const sharing = ref('')
 
 const MOMENT_STATUS: Record<string, string> = {
   shared: '已发朋友圈',
+  submitted: '已提交待确认',
   failed: '发圈失败',
   unknown: '发圈待确认',
 }
@@ -160,10 +161,12 @@ async function shareMoment(item: CampusAgentPostItem) {
     item.moment_error = result.moment_error
     uni.showToast({
       title: result.moment_status === 'shared'
-        ? '已提交发圈'
-        : result.moment_status === 'failed'
-          ? '发圈失败'
-          : '发圈待确认',
+        ? '已发朋友圈'
+        : result.moment_status === 'submitted'
+          ? '已提交，待确认'
+          : result.moment_status === 'failed'
+            ? '发圈失败'
+            : '发圈待确认',
       icon: 'none',
     })
   } catch (e) {
@@ -197,6 +200,7 @@ onShow(load)
 .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #eef1f6; }
 .moment-status { font-size: 24rpx; color: #8a92a6; }
 .moment-status.shared { color: #19b683; }
+.moment-status.submitted { color: #d48806; }
 .moment-status.failed { color: #c0392b; }
 .moment-status.unknown { color: #d48806; }
 .moment-btn { margin: 0; padding: 0 28rpx; height: 56rpx; line-height: 56rpx; font-size: 24rpx; border-radius: 999rpx; background: linear-gradient(135deg,#12D978,#08A152); color: #fff; }

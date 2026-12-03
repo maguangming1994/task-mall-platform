@@ -13,7 +13,7 @@ export interface CampusAgentPostItem {
   comment_count: number
   published_at: string | null
   images: string[]
-  moment_status: 'shared' | 'failed' | 'unknown' | null
+  moment_status: 'shared' | 'submitted' | 'failed' | 'unknown' | null
   moment_shared_at: string | null
   moment_sns_id: string | null
   moment_error?: string | null
@@ -34,7 +34,7 @@ export interface CampusAgentPostListResult {
 
 export interface CampusAgentMomentResult {
   public_id: string
-  moment_status: 'shared' | 'failed' | 'unknown'
+  moment_status: 'shared' | 'submitted' | 'failed' | 'unknown'
   moment_shared_at: string | null
   moment_sns_id: string | null
   moment_error: string | null

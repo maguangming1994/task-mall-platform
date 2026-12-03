@@ -8,6 +8,7 @@ use App\Modules\Admin\Models\Permission;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
+use App\Modules\Robot\Models\RobotWechatBotConfig;
 use App\Modules\Robot\Services\RobotMomentDispatchService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -239,6 +240,15 @@ class RobotMomentsAndBotTest extends TestCase
         $webhook = $this->withToken($token)->getJson('/api/v1/admin/robot/bot/webhook')
             ->assertOk()->json('data');
         $this->assertNotEmpty($webhook['token']);
+
+        // 入站事件必须来自已配置的机器人账号与设备，否则应被拒绝。
+        RobotWechatBotConfig::query()->create([
+            'name' => '入站回复机器人',
+            'device_id' => 'dev-1',
+            'wxid' => 'wxid_bot',
+            'account_name' => '运营微信',
+            'settings' => [],
+        ]);
 
         $payload = [
             'event' => 'CHAT_MESSAGE',

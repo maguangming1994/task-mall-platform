@@ -69,6 +69,8 @@ class AdminRobotMomentController extends Controller
         $items = RobotMomentConfig::query()
             ->when(filled($data['name'] ?? null), fn ($query) => $query->where('name', 'like', '%'.trim((string) $data['name']).'%'))
             ->when(array_key_exists('enabled', $data), fn ($query) => $query->where('enabled', (bool) $data['enabled']))
+            // 学校/区域代理只能看到自己负责学校的配置，全站（无校区）配置不可见。
+            ->when($this->isCampusAgent($request), fn ($query) => $query->whereIn('filter_rules->campus_id', $this->agentCampusPublicIds($request)))
             ->latest('id')
             ->limit(100)
             ->get()
@@ -78,8 +80,10 @@ class AdminRobotMomentController extends Controller
         return ApiResponse::success(['items' => $items]);
     }
 
-    public function show(RobotMomentConfig $moment, RobotMomentConfigService $service): JsonResponse
+    public function show(Request $request, RobotMomentConfig $moment, RobotMomentConfigService $service): JsonResponse
     {
+        $this->guardMomentAccess($request, $moment);
+
         return ApiResponse::success($service->present($moment));
     }
 
@@ -88,6 +92,7 @@ class AdminRobotMomentController extends Controller
         /** @var AdminUser $admin */
         $admin = $request->user();
         $data = $service->normalize($this->validateConfig($request));
+        $this->guardAgentShareDefault($request, $data);
         $config = RobotMomentConfig::query()->create([
             ...$data,
             'created_by_admin_id' => $admin->id,
@@ -106,6 +111,7 @@ class AdminRobotMomentController extends Controller
 
     public function update(Request $request, RobotMomentConfig $moment, RobotMomentConfigService $service, AuditLogger $audit): JsonResponse
     {
+        $this->guardMomentAccess($request, $moment);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $before = $service->present($moment);
@@ -113,6 +119,7 @@ class AdminRobotMomentController extends Controller
         if (! $request->has('agent_share_default')) {
             $data['agent_share_default'] = $moment->agent_share_default;
         }
+        $this->guardAgentShareDefault($request, $data, $request->has('agent_share_default'));
         // 切换内容类型后旧游标不可复用，避免跳过或错发内容。
         if (($moment->filter_rules['content_type'] ?? 'community_post') !== ($data['filter_rules']['content_type'] ?? 'community_post')) {
             $data['last_forwarded_post_id'] = 0;
@@ -134,6 +141,7 @@ class AdminRobotMomentController extends Controller
     /** 复制朋友圈转发配置：沿用筛选、模板与发布账号，副本默认停用并重置转发游标。 */
     public function duplicate(Request $request, RobotMomentConfig $moment, RobotMomentConfigService $service, AuditLogger $audit): JsonResponse
     {
+        $this->guardMomentAccess($request, $moment);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $data = $request->validate([
@@ -198,6 +206,7 @@ class AdminRobotMomentController extends Controller
 
     public function destroy(Request $request, RobotMomentConfig $moment, RobotMomentConfigService $service, AuditLogger $audit): JsonResponse
     {
+        $this->guardMomentAccess($request, $moment);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $before = $service->present($moment);
@@ -209,6 +218,7 @@ class AdminRobotMomentController extends Controller
 
     public function status(Request $request, RobotMomentConfig $moment, RobotMomentConfigService $service, AuditLogger $audit): JsonResponse
     {
+        $this->guardMomentAccess($request, $moment);
         $data = $request->validate(['enabled' => ['required', 'boolean']]);
         /** @var AdminUser $admin */
         $admin = $request->user();
@@ -232,7 +242,11 @@ class AdminRobotMomentController extends Controller
             'template_config.images.*' => ['string', 'max:2048', 'distinct'],
             'post_count' => ['sometimes', 'integer', 'min:1', 'max:10'],
         ]);
-        $filter = $forward->normalizeFilter($data['filter_rules']);
+        $filterInput = $data['filter_rules'];
+        if ($this->isCampusAgent($request)) {
+            $filterInput = $this->agentPreviewFilter($request, $filterInput);
+        }
+        $filter = $forward->normalizeFilter($filterInput);
         $template = [
             ...$forward->normalizeTemplate($data['template_config']),
             'image_limit' => (int) ($data['template_config']['image_limit'] ?? 9),
@@ -255,6 +269,7 @@ class AdminRobotMomentController extends Controller
         RobotMessageService $messages,
         AuditLogger $audit,
     ): JsonResponse {
+        $this->guardMomentAccess($request, $moment);
         $data = $request->validate([
             'target_id' => ['required', 'string', 'max:64'],
             'post_count' => ['sometimes', 'integer', 'min:1', 'max:10'],
@@ -372,6 +387,7 @@ class AdminRobotMomentController extends Controller
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'offset' => ['sometimes', 'integer', 'min:0'],
         ]);
+        $this->guardMomentTarget($request, $data['device_id'], $data['wxid']);
         try {
             $result = $client->momentsMine(
                 $data['device_id'],
@@ -418,10 +434,18 @@ class AdminRobotMomentController extends Controller
         $configId = $data['config_id'] ?? null;
         $logs = RobotMomentLog::query()
             ->with('config')
-            ->when(filled($configId), function ($query) use ($configId): void {
+            ->when(filled($configId), function ($query) use ($configId, $request): void {
                 $config = RobotMomentConfig::query()->where('public_id', $configId)->first();
+                if ($config !== null) {
+                    $this->guardMomentAccess($request, $config);
+                }
                 $query->where('moment_config_id', $config?->id ?? 0);
             })
+            // 代理仅能查看自己学校配置产生的记录，全站配置日志不可见。
+            ->when($this->isCampusAgent($request), fn ($query) => $query->whereHas(
+                'config',
+                fn ($configQuery) => $configQuery->whereIn('filter_rules->campus_id', $this->agentCampusPublicIds($request)),
+            ))
             ->when(filled($data['status'] ?? null), fn ($query) => $query->where('status', $data['status']))
             ->latest('id')
             ->limit((int) ($data['limit'] ?? 100))
@@ -529,6 +553,105 @@ class AdminRobotMomentController extends Controller
         $data['template_config']['images'] = $configuredImages;
 
         return $data;
+    }
+
+    /** @return array<int, string> 代理覆盖学校的 public_id 列表 */
+    private function agentCampusPublicIds(Request $request): array
+    {
+        return Campus::query()
+            ->whereIn('id', $this->agentCampusIds($request))
+            ->pluck('public_id')
+            ->all();
+    }
+
+    /** 朋友圈配置越权防护：代理只能操作自己学校范围内的配置，全站配置一律拒绝。 */
+    private function guardMomentAccess(Request $request, RobotMomentConfig $config): void
+    {
+        if (! $this->isCampusAgent($request)) {
+            return;
+        }
+        $campusId = (string) ($config->filter_rules['campus_id'] ?? '');
+        abort_if(
+            $campusId === '' || ! in_array($campusId, $this->agentCampusPublicIds($request), true),
+            403,
+            '无权操作其他学校的转发配置。'
+        );
+    }
+
+    /**
+     * 代理禁止把配置设为代理默认发圈账号，只有平台角色可以设置。
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function guardAgentShareDefault(Request $request, array &$data, bool $explicit = true): void
+    {
+        if (! $this->isCampusAgent($request)) {
+            return;
+        }
+        if ($explicit && (bool) ($data['agent_share_default'] ?? false)) {
+            throw ValidationException::withMessages(['agent_share_default' => '学校代理不能将配置设为代理默认发圈账号。']);
+        }
+        $data['agent_share_default'] = false;
+    }
+
+    /**
+     * 代理预览只能使用自己范围内的校区与已发布内容，禁止预览待审/驳回/隐藏内容。
+     *
+     * @param  array<string, mixed>  $filter
+     * @return array<string, mixed>
+     */
+    private function agentPreviewFilter(Request $request, array $filter): array
+    {
+        $campusIds = $this->agentCampusIds($request);
+        $campusPublicId = trim((string) ($filter['campus_id'] ?? ''));
+        if ($campusPublicId === '') {
+            if ($campusIds->count() === 1) {
+                $campusPublicId = (string) Campus::query()->whereKey($campusIds->first())->value('public_id');
+            }
+            if ($campusPublicId === '') {
+                throw ValidationException::withMessages([
+                    'filter_rules.campus_id' => '请选择自己负责的学校后再预览；负责多所学校时必须显式指定校区。',
+                ]);
+            }
+            $filter['campus_id'] = $campusPublicId;
+        } else {
+            $campus = Campus::query()->where('public_id', $campusPublicId)->first();
+            if ($campus === null || ! $campusIds->contains((int) $campus->id)) {
+                throw ValidationException::withMessages(['filter_rules.campus_id' => '只能预览自己负责学校的内容。']);
+            }
+        }
+
+        $contentType = ($filter['content_type'] ?? 'community_post') === 'task' ? 'task' : 'community_post';
+        $statusKey = $contentType === 'task' ? 'task_statuses' : 'post_statuses';
+        $statuses = array_values(array_unique(array_map(
+            fn ($status): string => (string) $status,
+            (array) ($filter[$statusKey] ?? ['published']),
+        )));
+        if ($statuses !== ['published']) {
+            throw ValidationException::withMessages(['filter_rules.'.$statusKey => '学校代理只能预览已发布内容。']);
+        }
+        $filter[$statusKey] = ['published'];
+
+        return $filter;
+    }
+
+    /** 代理只能查看/操作自己学校配置里已绑定的发圈账号。 */
+    private function guardMomentTarget(Request $request, string $deviceId, string $wxid): void
+    {
+        if (! $this->isCampusAgent($request)) {
+            return;
+        }
+        $configs = RobotMomentConfig::query()
+            ->whereIn('filter_rules->campus_id', $this->agentCampusPublicIds($request))
+            ->get(['moment_targets']);
+        foreach ($configs as $config) {
+            foreach ((array) ($config->moment_targets ?? []) as $target) {
+                if ((string) ($target['device_id'] ?? '') === $deviceId && (string) ($target['wxid'] ?? '') === $wxid) {
+                    return;
+                }
+            }
+        }
+        abort(403, '无权操作其他学校的发圈账号。');
     }
 
     private function xpFailure(XpRobotException $exception): JsonResponse

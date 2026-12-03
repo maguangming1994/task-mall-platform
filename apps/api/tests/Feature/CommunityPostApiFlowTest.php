@@ -76,6 +76,28 @@ class CommunityPostApiFlowTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
+    public function test_expired_login_state_does_not_block_guest_reading_published_post(): void
+    {
+        $author = User::factory()->create(['status' => 'active']);
+        $post = CommunityPost::query()->create([
+            'user_id' => $author->id,
+            'title' => '过期登录态下仍可浏览的帖子',
+            'content' => '这是一段用于验证游客浏览不受本地过期登录态影响的帖子正文。',
+            'category_code' => 'experience',
+            'status' => 'published',
+            'current_version_no' => 1,
+            'published_version_no' => 1,
+            'idempotency_key_hash' => hash('sha256', 'expired-login-guest-read'),
+            'published_at' => now(),
+        ]);
+
+        $this->withToken('expired-or-invalid-token')
+            ->getJson("/api/v1/community/posts/{$post->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.title', '过期登录态下仍可浏览的帖子')
+            ->assertJsonPath('data.liked_by_me', false);
+    }
+
     public function test_categories_publishing_rules_follow_the_latest_published_settings(): void
     {
         $this->publishSetting('community.post_title_min_length', 3);

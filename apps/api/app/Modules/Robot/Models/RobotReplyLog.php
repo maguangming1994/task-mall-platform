@@ -11,6 +11,8 @@ class RobotReplyLog extends Model
     protected $fillable = [
         'public_id',
         'msg_id',
+        'dedupe_key',
+        'device_id',
         'rule_id',
         'account_wxid',
         'talker',

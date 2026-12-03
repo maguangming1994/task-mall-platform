@@ -266,8 +266,17 @@ class AdminRobotBotController extends Controller
         return ApiResponse::success(['items' => $presented], 201, $scheduled ? '群发定时计划已保存。' : '群发消息已提交。');
     }
 
-    public function webhook(XpRobotSettingsService $settings): JsonResponse
+    public function webhook(Request $request, XpRobotSettingsService $settings): JsonResponse
     {
+        // 平台级回调令牌不允许学校/区域代理查看，避免代理伪造入站事件发送私信。
+        /** @var AdminUser|null $admin */
+        $admin = $request->user();
+        if ($admin instanceof AdminUser
+            && ! $admin->roles()->where('code', 'super_admin')->exists()
+            && $admin->roles()->whereIn('code', ['campus_agent', 'region_agent'])->exists()) {
+            abort(403, '学校代理无权查看平台机器人 Webhook。');
+        }
+
         $token = $settings->inboundToken();
         $url = rtrim((string) config('app.url'), '/').'/api/v1/robot/xp/inbound?token='.$token;
 

@@ -60,12 +60,16 @@ class CampusAgentMomentService
 
         $status = $this->classify((string) $record->status);
         $snsId = trim((string) ($record->payload['sns_id'] ?? ''));
-        $post->forceFill([
+        $attributes = [
             'moment_status' => $status,
-            'moment_shared_at' => now(),
             'moment_sns_id' => $snsId !== '' ? $snsId : null,
-            'moment_error' => $status === 'shared' ? null : $record->error_message,
-        ])->save();
+            'moment_error' => in_array($status, ['shared', 'submitted'], true) ? null : $record->error_message,
+        ];
+        // 异步 SUBMITTED 只代表已提交，不能视为已发圈；只有明确成功状态才记录发圈时间。
+        if ($status === 'shared') {
+            $attributes['moment_shared_at'] = now();
+        }
+        $post->forceFill($attributes)->save();
 
         return [
             'public_id' => $post->public_id,
@@ -104,14 +108,18 @@ class CampusAgentMomentService
 
     private function classify(string $status): string
     {
-        $status = strtoupper($status);
+        $status = strtoupper(trim($status));
         if (in_array($status, ['SUBMIT_FAILED', 'FAILED', 'FAIL', 'ERROR', 'CANCELED', 'SKIPPED'], true)) {
             return 'failed';
         }
-        if ($status === 'SUBMIT_UNKNOWN' || $status === '') {
-            return 'unknown';
+        // XP 朋友圈返回 SUBMITTED/INITIATED 仅表示已受理，需等待微信确认，不能直接算已发圈。
+        if (in_array($status, ['SUBMITTED', 'INITIATED', 'QUEUED', 'PROCESSING', 'PENDING', 'ACCEPTED'], true)) {
+            return 'submitted';
+        }
+        if (in_array($status, ['SUCCESS', 'SUCCEEDED', 'SENT', 'DELIVERED', 'PUBLISHED', 'SHARED', 'DONE', 'COMPLETED'], true)) {
+            return 'shared';
         }
 
-        return 'shared';
+        return 'unknown';
     }
 }

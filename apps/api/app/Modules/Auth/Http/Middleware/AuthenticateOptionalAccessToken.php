@@ -2,7 +2,6 @@
 
 namespace App\Modules\Auth\Http\Middleware;
 
-use App\Common\Support\ApiResponse;
 use App\Models\User;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
@@ -25,17 +24,21 @@ class AuthenticateOptionalAccessToken
         try {
             $payload = $this->tokens->decode($token);
         } catch (Throwable) {
-            return ApiResponse::error('AUTH_REQUIRED', '登录状态无效或已过期。', 401);
+            // 公开内容允许游客浏览：本地残留的过期/无效登录态不应阻断阅读，
+            // 按游客继续处理，写操作仍由 auth 中间件要求重新登录。
+            return $next($request);
         }
 
         $session = UserSession::query()->with(['user', 'device', 'identity'])->where('public_id', $payload['sid'])->first();
         if ($session === null
+            || $session->user === null
             || $session->user->public_id !== $payload['sub']
             || $session->revoked_at !== null
             || $session->expires_at->isPast()
+            || $session->device === null
             || $session->device->revoked_at !== null
             || $session->user->status !== 'active') {
-            return ApiResponse::error('AUTH_SESSION_REVOKED', '登录状态已失效。', 401);
+            return $next($request);
         }
 
         if ($session->user->phone_verified_at === null

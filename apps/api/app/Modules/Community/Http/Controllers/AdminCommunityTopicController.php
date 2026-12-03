@@ -4,12 +4,15 @@ namespace App\Modules\Community\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityTopic;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminCommunityTopicController extends Controller
 {
@@ -27,6 +30,7 @@ class AdminCommunityTopicController extends Controller
         $query = CommunityTopic::query()
             ->with('campus')
             ->withCount(['posts as published_posts_count' => fn ($query) => $query->where('status', 'published')])
+            ->when($this->isCampusAgent($request), fn ($query) => $query->whereIn('campus_id', $this->agentCampusIds($request)->all()))
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($data['campus_id'] ?? null, fn ($query, $campusId) => $query->where('campus_id', $campusId))
             ->when($data['keyword'] ?? null, fn ($query, $keyword) => $query->where('title', 'like', '%'.$keyword.'%'))
@@ -51,6 +55,7 @@ class AdminCommunityTopicController extends Controller
 
     public function update(Request $request, CommunityTopic $topic, AuditLogger $audit): JsonResponse
     {
+        $this->guardTopicAccess($request, $topic);
         $before = $this->present($topic);
         $topic->update($this->validateTopic($request));
         $audit->record($request->user(), 'community.topic.update', 'community_topic', $topic->public_id, $before, $this->present($topic->fresh('campus')));
@@ -60,6 +65,7 @@ class AdminCommunityTopicController extends Controller
 
     public function destroy(Request $request, CommunityTopic $topic, AuditLogger $audit): JsonResponse
     {
+        $this->guardTopicAccess($request, $topic);
         $before = $this->present($topic);
         $topic->delete();
         $audit->record($request->user(), 'community.topic.delete', 'community_topic', $before['id'], $before, null);
@@ -86,6 +92,17 @@ class AdminCommunityTopicController extends Controller
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
         ]);
 
+        // 校园/区域代理只能维护自己覆盖学校的话题，且不允许创建或改成全站话题。
+        if ($this->isCampusAgent($request)) {
+            $campusId = $data['campus_id'] ?? null;
+            if ($campusId === null) {
+                throw ValidationException::withMessages(['campus_id' => '校园代理只能创建本校话题，请选择所属学校。']);
+            }
+            if (! $this->agentCampusIds($request)->contains((int) $campusId)) {
+                throw ValidationException::withMessages(['campus_id' => '无权操作其他学校的话题。']);
+            }
+        }
+
         return [
             'title' => $data['title'],
             'cover_url' => $data['cover_url'] ?? null,
@@ -100,6 +117,50 @@ class AdminCommunityTopicController extends Controller
             'starts_at' => $data['starts_at'] ?? null,
             'ends_at' => $data['ends_at'] ?? null,
         ];
+    }
+
+    /** 后台话题的代理范围判定：超管不限，校园/区域代理按覆盖学校过滤。 */
+    private function isCampusAgent(Request $request): bool
+    {
+        $admin = $request->user();
+        if (! $admin instanceof AdminUser) {
+            return false;
+        }
+        if ($admin->roles()->where('code', 'super_admin')->exists()) {
+            return false;
+        }
+
+        return $admin->roles()->whereIn('code', ['campus_agent', 'region_agent'])->exists();
+    }
+
+    /** @return Collection<int, int> */
+    private function agentCampusIds(Request $request): Collection
+    {
+        $admin = $request->user();
+        if (! $admin instanceof AdminUser) {
+            return collect();
+        }
+
+        $campusIds = $admin->campuses()->pluck('campuses.id');
+        $regionalIds = $request->attributes->get('regional_campus_scope_ids');
+
+        return is_array($regionalIds)
+            ? $campusIds->merge($regionalIds)->map(fn ($id) => (int) $id)->unique()->values()
+            : $campusIds;
+    }
+
+    /** 代理越权防护：非本代理覆盖学校的今日话题一律拒绝。 */
+    private function guardTopicAccess(Request $request, CommunityTopic $topic): void
+    {
+        if (! $this->isCampusAgent($request)) {
+            return;
+        }
+
+        abort_unless(
+            $topic->campus_id !== null && $this->agentCampusIds($request)->contains((int) $topic->campus_id),
+            403,
+            '无权操作其他学校的今日话题。'
+        );
     }
 
     /** @return array<string,mixed> */

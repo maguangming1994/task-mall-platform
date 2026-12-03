@@ -141,8 +141,16 @@ export function CommunityTopicPage() {
     }
     const startsAt = values.starts_at?.trim()
     const endsAt = values.ends_at?.trim()
+    if (startsAt && endsAt) {
+      const startTime = Date.parse(startsAt.replace(' ', 'T'))
+      const endTime = Date.parse(endsAt.replace(' ', 'T'))
+      if (Number.isFinite(startTime) && Number.isFinite(endTime) && endTime < startTime) {
+        messageApi.warning('结束时间不能早于开始时间。')
+        return
+      }
+    }
     if (startsAt) payload.starts_at = startsAt
-    if (startsAt && endsAt) payload.ends_at = endsAt
+    if (endsAt) payload.ends_at = endsAt
 
     setSaving(true)
     try {

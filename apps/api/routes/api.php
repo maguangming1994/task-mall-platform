@@ -865,7 +865,7 @@ Route::prefix('admin')->group(function () {
             Route::post('/order-bots/test-connection', [AdminRobotOrderBotController::class, 'testConnection'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:20,1']);
             Route::post('/order-bots/external-options', [AdminRobotOrderBotController::class, 'scopeOptions'])
-                ->middleware(['admin.permission:robot.settings_manage', 'throttle:30,1']);
+                ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:30,1']);
             Route::get('/order-bots/{orderBot}', [AdminRobotOrderBotController::class, 'show'])->middleware('admin.permission:robot.view');
             Route::get('/order-bots/{orderBot}/messages', [AdminRobotOrderBotController::class, 'messages'])->middleware('admin.permission:robot.view');
             Route::post('/order-bots/{orderBot}/duplicate', [AdminRobotOrderBotController::class, 'duplicate'])
@@ -898,7 +898,8 @@ Route::prefix('admin')->group(function () {
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::post('/bot/broadcast', [AdminRobotBotController::class, 'broadcast'])
                 ->middleware(['admin.permission:robot.message_send', 'throttle:20,1']);
-            Route::get('/bot/webhook', [AdminRobotBotController::class, 'webhook'])->middleware('admin.permission:robot.view');
+            Route::get('/bot/webhook', [AdminRobotBotController::class, 'webhook'])
+                ->middleware('admin.permission:robot.settings_manage');
             Route::post('/bot/webhook/regenerate', [AdminRobotBotController::class, 'regenerateWebhook'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::get('/bot/reply-rules', [AdminRobotBotController::class, 'replyRules'])->middleware('admin.permission:robot.view');

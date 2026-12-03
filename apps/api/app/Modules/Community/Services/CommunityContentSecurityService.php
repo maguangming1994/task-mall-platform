@@ -107,7 +107,11 @@ class CommunityContentSecurityService
         $result['risk_labels'] = [...($result['risk_labels'] ?? []), 'ai:'.$judgement['label']];
         $result['source'] = ($result['source'] ?? 'aliyun').'+ai';
 
-        if ($judgement['label'] === 'safe' && (bool) config('services.ai.content_moderation.auto_pass', false)) {
+        // 只有阿里云本身风险等级为 none/low 且 AI 判定 safe 时才允许自动放行，避免中风险内容被复核放宽。
+        $aliyunRiskLevel = strtolower((string) ($result['risk_level'] ?? ''));
+        if ($judgement['label'] === 'safe'
+            && (bool) config('services.ai.content_moderation.auto_pass', false)
+            && in_array($aliyunRiskLevel, ['none', 'low'], true)) {
             $result['verdict'] = self::PASS;
             $result['risk_level'] = 'none';
         }

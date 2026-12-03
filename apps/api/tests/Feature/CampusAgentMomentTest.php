@@ -58,7 +58,8 @@ class CampusAgentMomentTest extends TestCase
             ->withHeaders(['Idempotency-Key' => 'campus-agent-moment-share-001'])
             ->postJson('/api/v1/campus-agent/posts/'.$post->public_id.'/moments')
             ->assertOk()
-            ->assertJsonPath('data.moment_status', 'shared')
+            ->assertJsonPath('data.moment_status', 'submitted')
+            ->assertJsonPath('data.moment_shared_at', null)
             ->assertJsonPath('data.moment_sns_id', '-3378791234434493939');
 
         $sent = null;
@@ -84,7 +85,8 @@ class CampusAgentMomentTest extends TestCase
             'trigger_type' => 'AGENT_MOMENT',
             'wxid' => 'wxid_agent_platform',
         ]);
-        $this->assertSame('shared', $post->fresh()->moment_status);
+        $this->assertSame('submitted', $post->fresh()->moment_status);
+        $this->assertNull($post->fresh()->moment_shared_at);
     }
 
     public function test_agent_post_without_images_falls_back_to_configured_images(): void
@@ -105,7 +107,7 @@ class CampusAgentMomentTest extends TestCase
             ->withHeaders(['Idempotency-Key' => 'campus-agent-moment-fallback-001'])
             ->postJson('/api/v1/campus-agent/posts/'.$post->public_id.'/moments')
             ->assertOk()
-            ->assertJsonPath('data.moment_status', 'shared');
+            ->assertJsonPath('data.moment_status', 'submitted');
 
         Http::assertSent(function ($request): bool {
             $data = $request->data();

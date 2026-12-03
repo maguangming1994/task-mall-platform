@@ -21,6 +21,21 @@ function shouldAutoAuthorize(): boolean {
   return true
 }
 
+/** 分享/短链直接落到内容详情页时先按游客浏览，登录只在评论、点赞等互动时触发。 */
+function launchedFromSharedDetail(): boolean {
+  let path = ''
+  try {
+    path = String(uni.getLaunchOptionsSync?.().path || '')
+  } catch {
+    // 部分运行时不支持同步获取启动参数，回退到 H5 地址判断。
+  }
+  // #ifdef H5
+  if (!path) path = window.location.hash.replace(/^#\/?/, '').split('?')[0]
+  // #endif
+
+  return /^pages\/community-detail\/index$/.test(path.replace(/^\//, '').split('?')[0])
+}
+
 async function autoAuthorizeWechat(): Promise<void> {
   try {
     const capabilities = await loadClientCapabilities()
@@ -46,8 +61,8 @@ onLaunch(() => {
     if (capturePendingH5Code()) {
       // 授权回跳：先暂存 code，引导到登录页完成换取
       setTimeout(() => { void uni.reLaunch({ url: '/pages/login/index' }) }, 0)
-    } else if (shouldAutoAuthorize()) {
-      // 公众号内未登录：自动弹出「获取昵称头像」授权
+    } else if (!launchedFromSharedDetail() && shouldAutoAuthorize()) {
+      // 公众号内未登录：除分享详情页外，自动弹出「获取昵称头像」授权
       setTimeout(() => { void autoAuthorizeWechat() }, 600)
     }
   }

@@ -64,53 +64,109 @@ class RobotMomentDispatchService
             return 0;
         }
 
+        $targets = array_values(array_filter((array) ($config->moment_targets ?? []), 'is_array'));
+        if ($targets === []) {
+            return 0;
+        }
+
         $message = $this->configs->render($config, $batch);
         $images = $this->configs->momentImages($batch, $config->template_config ?? []);
-        $sent = 0;
+        if ($images === []) {
+            // 无配图时 XP 会拒绝发圈：记录明确错误并保留游标，下轮重试。
+            foreach ($targets as $target) {
+                $this->logBatch($batch, $config, $target, null, '内容没有可用配图，XP 朋友圈要求至少 1 张图片，已跳过本次转发。');
+            }
+            $config->forceFill(['last_dispatch_at' => now()])->save();
 
-        foreach ($config->moment_targets ?? [] as $target) {
+            return 0;
+        }
+
+        $contentType = $batch->first() instanceof Task ? 'task' : 'community_post';
+        $contentIds = $batch->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $lastId = (int) $batch->last()->id;
+        $sent = 0;
+        $allSucceeded = true;
+
+        foreach ($targets as $target) {
             $wxid = trim((string) ($target['wxid'] ?? ''));
             $deviceId = trim((string) ($target['device_id'] ?? ''));
             if ($wxid === '' || $deviceId === '') {
-                continue;
-            }
-            if ($images === []) {
-                $this->logBatch($batch, $config, $target, null, '内容没有可用配图，XP 朋友圈要求至少 1 张图片，已跳过本次转发。');
+                $allSucceeded = false;
+                $this->logBatch($batch, $config, $target, null, '朋友圈目标账号未配置有效的设备与微信号。');
 
                 continue;
             }
-            $key = sprintf('auto-moment:%s:%d:%s', $config->public_id, (int) $batch->last()->id, $wxid);
-            $exists = RobotMessageRequest::query()->where('idempotency_key_hash', hash('sha256', $key))->exists();
+            if ($this->targetAlreadySucceeded($config, $target, $contentType, $contentIds)) {
+                // 重试时跳过已成功目标，避免重复发圈。
+                continue;
+            }
+
+            $key = sprintf('auto-moment:%s:%d:%s', $config->public_id, $lastId, $wxid);
             try {
-                $record = $this->messages->send($admin, [
-                    'channel' => 'moment',
-                    'device_id' => $deviceId,
-                    'wxid' => $wxid,
-                    'group_id' => 'moment',
-                    'group_name' => '朋友圈',
-                    'msg_type' => 'moment',
-                    'message' => $message,
-                    'payload' => ['images' => $images],
-                ], $key, ['trigger_type' => 'AUTO_MOMENT']);
-                if ($exists) {
-                    continue;
+                $record = RobotMessageRequest::query()->where('idempotency_key_hash', hash('sha256', $key))->first();
+                if ($record === null) {
+                    $record = $this->messages->send($admin, [
+                        'channel' => 'moment',
+                        'device_id' => $deviceId,
+                        'wxid' => $wxid,
+                        'group_id' => 'moment',
+                        'group_name' => '朋友圈',
+                        'msg_type' => 'moment',
+                        'message' => $message,
+                        'payload' => ['images' => $images],
+                    ], $key, ['trigger_type' => 'AUTO_MOMENT']);
+                } elseif ($this->shouldRetry($record)) {
+                    // 上次明确失败的目标重新提交，成功目标已在上方跳过。
+                    $record = $this->messages->dispatch($record);
                 }
-                $sent++;
+
+                $status = $this->classify($record);
+                if ($status === 'success') {
+                    $sent++;
+                } else {
+                    $allSucceeded = false;
+                }
                 $this->logBatch($batch, $config, $target, $record);
             } catch (Throwable $exception) {
-                if (! $exists) {
-                    $this->logBatch($batch, $config, $target, null, $exception->getMessage());
-                }
+                $allSucceeded = false;
+                $this->logBatch($batch, $config, $target, null, $exception->getMessage());
             }
         }
 
-        $config->forceFill([
-            'last_forwarded_post_id' => (int) $batch->last()->id,
-            'last_forwarded_at' => now(),
-            'last_dispatch_at' => now(),
-        ])->save();
+        $attributes = ['last_dispatch_at' => now()];
+        if ($allSucceeded) {
+            // 只有整批所有目标都发送成功才推进游标，否则下轮重试同一批。
+            $attributes['last_forwarded_post_id'] = $lastId;
+            $attributes['last_forwarded_at'] = now();
+        }
+        $config->forceFill($attributes)->save();
 
         return $sent;
+    }
+
+    /** 该目标是否已经成功发过这一批内容。 @param array<string, mixed> $target @param array<int, int> $contentIds */
+    private function targetAlreadySucceeded(RobotMomentConfig $config, array $target, string $contentType, array $contentIds): bool
+    {
+        if ($contentIds === []) {
+            return false;
+        }
+
+        return RobotMomentLog::query()
+            ->where('moment_config_id', $config->id)
+            ->where('device_id', (string) ($target['device_id'] ?? ''))
+            ->where('wxid', (string) ($target['wxid'] ?? ''))
+            ->where('content_type', $contentType)
+            ->whereIn('content_id', $contentIds)
+            ->where('status', 'success')
+            ->distinct()
+            ->count('content_id') >= count($contentIds);
+    }
+
+    private function shouldRetry(RobotMessageRequest $record): bool
+    {
+        return in_array(strtoupper((string) $record->status), [
+            'SUBMIT_FAILED', 'FAILED', 'FAIL', 'ERROR', 'CANCELED', 'SKIPPED',
+        ], true);
     }
 
     /** @param Collection<int, mixed> $items */
@@ -123,12 +179,14 @@ class RobotMomentDispatchService
         $now = now();
 
         foreach ($items as $item) {
-            RobotMomentLog::query()->create([
+            // 同一配置/内容/目标只保留一条日志，避免失败重试时无限堆积。
+            RobotMomentLog::query()->updateOrCreate([
                 'moment_config_id' => $config->id,
                 'content_type' => $contentType,
                 'content_id' => (int) $item->id,
                 'device_id' => (string) $target['device_id'],
                 'wxid' => (string) $target['wxid'],
+            ], [
                 'status' => $status,
                 'message_request_id' => $record?->id,
                 'sns_id' => is_string($snsId) && $snsId !== '' ? $snsId : null,

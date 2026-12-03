@@ -61,6 +61,15 @@
       </view>
 
       <view class="form-card">
+        <view v-if="currentTopic && !editingId" class="frow" @click="joinTopic = !joinTopic">
+          <view class="frow-ic green">题</view>
+          <view class="frow-main">
+            <text class="frow-val topic">参与今日话题 · {{ currentTopic.title }}</text>
+            <text class="frow-sub">发布后将关联到当前话题，可不参与</text>
+          </view>
+          <text class="spacer" />
+          <view :class="['topic-check', { on: joinTopic }]"><text v-if="joinTopic">✓</text></view>
+        </view>
         <view class="frow">
           <view class="frow-ic green">#</view>
           <text class="frow-val topic">#{{ selectedCategoryLabel }}</text>
@@ -129,12 +138,14 @@ import {
   createCommunityRequestKey,
   createCommunityPost,
   DEFAULT_COMMUNITY_PUBLISHING_RULES,
+  getCurrentCommunityTopic,
   listCommunityCategories,
   listMyCommunityPosts,
   updateCommunityPost,
   type CommunityCategory,
   type CommunityPostPayload,
   type CommunityPublishingRules,
+  type CommunityTopic,
   type CommunityVisibility,
 } from '@/api/community'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
@@ -159,6 +170,7 @@ interface SavedDraft {
   locationLongitude?: number | null
   visibility?: CommunityVisibility
   images?: EditableImage[]
+  joinTopic?: boolean
   requestKey?: string
 }
 interface TextareaEvent { detail?: { cursor?: number } }
@@ -191,6 +203,8 @@ watch(followEnabled, (enabled) => {
   if (!enabled && visibility.value === 'followers') visibility.value = 'public'
 }, { immediate: true })
 const categories = ref<CommunityCategory[]>(fallbackCategories)
+const currentTopic = ref<CommunityTopic | null>(null)
+const joinTopic = ref(true)
 const publishingRules = ref<CommunityPublishingRules>(DEFAULT_COMMUNITY_PUBLISHING_RULES)
 const postRewardPoints = ref(0)
 const images = ref<EditableImage[]>([])
@@ -224,8 +238,12 @@ onLoad(async (options?: Record<string, string | undefined>) => {
     publishingRules.value = DEFAULT_COMMUNITY_PUBLISHING_RULES
     postRewardPoints.value = 0
   }
-  if (editingId.value) await loadEditing()
-  else restoreDraft()
+  if (editingId.value) {
+    await loadEditing()
+  } else {
+    await loadCurrentTopic()
+    restoreDraft()
+  }
   if (!followEnabled.value && visibility.value === 'followers') visibility.value = 'public'
   if (requestedCategory && categories.value.some(item => item.code === requestedCategory)) categoryCode.value = requestedCategory as CommunityCategory['code']
 })
@@ -254,6 +272,16 @@ async function loadEditing() {
   finally { loading.value = false }
 }
 
+async function loadCurrentTopic() {
+  try {
+    const result = await getCurrentCommunityTopic()
+    currentTopic.value = result.topic
+    if (currentTopic.value) joinTopic.value = true
+  } catch {
+    currentTopic.value = null
+  }
+}
+
 function draftKey() { return `tm-community-compose-draft:${editingId.value || 'new'}` }
 function restoreDraft() {
   const draft = uni.getStorageSync(draftKey()) as SavedDraft | null
@@ -267,6 +295,7 @@ function restoreDraft() {
   locationLongitude.value = draft.locationLongitude === undefined ? locationLongitude.value : draft.locationLongitude
   visibility.value = draft.visibility ?? visibility.value
   images.value = Array.isArray(draft.images) ? draft.images : images.value
+  joinTopic.value = draft.joinTopic ?? joinTopic.value
   submitRequestKey.value = draft.requestKey || submitRequestKey.value
 }
 function validate() {
@@ -290,6 +319,7 @@ function persistDraft() {
     locationLongitude: locationLongitude.value,
     visibility: visibility.value,
     images: images.value,
+    joinTopic: joinTopic.value,
     requestKey: submitRequestKey.value,
     savedAt: Date.now(),
   })
@@ -385,6 +415,7 @@ async function submit() {
     title: title.value.trim(),
     content: content.value.trim(),
     category_code: categoryCode.value,
+    topic_id: !editingId.value && joinTopic.value && currentTopic.value ? currentTopic.value.id : null,
     location_name: locationName.value.trim() || null,
     visibility: visibility.value,
     location_latitude: locationLatitude.value,
@@ -472,6 +503,8 @@ function errorMessage(error: unknown) { return error instanceof Error ? error.me
 .spacer{flex:1}
 .frow-arrow{color:#AEB3BB;font-size:30rpx}
 .frow-clear{display:flex;align-items:center;justify-content:center;width:44rpx;height:44rpx;border-radius:50%;background:#F2F4F3;color:#767C85;font-size:26rpx}
+.topic-check{display:flex;align-items:center;justify-content:center;width:44rpx;height:44rpx;flex:none;border:2rpx solid #D7DBD8;border-radius:50%;background:#fff;color:#fff;font-size:26rpx;font-weight:900}
+.topic-check.on{border-color:#0BBF63;background:#0BBF63}
 .loc-edit{padding:0 0 20rpx;border-bottom:1rpx solid #F5F6F6}
 .loc-edit input{height:72rpx;padding:0 24rpx;border-radius:999rpx;background:#F4F8F5;font-size:26rpx}
 .reward-card{display:flex;align-items:center;gap:20rpx;margin:20rpx 24rpx 0;padding:24rpx 28rpx;border-radius:32rpx;background:#fff}

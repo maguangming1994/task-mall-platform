@@ -268,13 +268,22 @@ function ensureAuth() {
   uni.showModal({ title: '登录后参与社区', content: '登录后可以点赞、评论和举报内容。', confirmText: '去登录', success: (result) => { if (result.confirm) navigateToLogin() } })
   return false
 }
+/** 本地登录态已失效：清理后重新引导登录，避免互动按钮反复失败。 */
+function handleAuthExpired() {
+  auth.clear()
+  uni.showModal({ title: '登录状态已失效', content: '请重新登录后再参与互动。', confirmText: '去登录', success: (result) => { if (result.confirm) navigateToLogin() } })
+}
+function handleActionError(error: unknown) {
+  if (error instanceof ApiError && error.statusCode === 401) { handleAuthExpired(); return }
+  toast(error)
+}
 async function toggleLike() {
   if (!post.value || !ensureAuth() || !auth.accessToken) return
   try {
     const result = post.value.liked_by_me ? await unlikeCommunityPost(auth.accessToken, post.value.id) : await likeCommunityPost(auth.accessToken, post.value.id)
     post.value.liked_by_me = result.liked_by_me
     post.value.like_count = result.like_count
-  } catch (error) { toast(error) }
+  } catch (error) { handleActionError(error) }
 }
 function openCommentComposer(parent?: CommunityComment) {
   if (!post.value || !ensureAuth() || !auth.accessToken) return
@@ -308,7 +317,8 @@ async function submitComment(content: string) {
     await loadComments(post.value.id)
     post.value.comment_count = comments.value.length
   } catch (error) {
-    commentSubmitError.value = error instanceof Error ? error.message : '评论提交失败，请稍后重试。'
+    if (error instanceof ApiError && error.statusCode === 401) handleAuthExpired()
+    else commentSubmitError.value = error instanceof Error ? error.message : '评论提交失败，请稍后重试。'
   } finally {
     commentSubmitting.value = false
   }
@@ -322,14 +332,14 @@ async function removeComment(item: CommunityComment) {
     uni.showToast({ title: '已删除', icon: 'success' })
     await loadComments(post.value.id)
     post.value.comment_count = comments.value.length
-  } catch (error) { toast(error) }
+  } catch (error) { handleActionError(error) }
 }
 async function report(type: 'post' | 'comment', id: string) {
   if (!ensureAuth() || !auth.accessToken) return
   const result = await uni.showModal({ title: '举报内容', editable: true, placeholderText: '请说明具体问题，平台会保护你的隐私' })
   if (!result.confirm || !result.content?.trim()) return
   try { await reportCommunityContent(auth.accessToken, type, id, 'other', result.content.trim()); uni.showToast({ title: '举报已提交', icon: 'success' }) }
-  catch (error) { toast(error) }
+  catch (error) { handleActionError(error) }
 }
 function previewImages(index: number) { const urls = images.value.map(communityAttachmentUrl).filter(Boolean); if (urls.length) uni.previewImage({ urls, current: urls[index] }) }
 

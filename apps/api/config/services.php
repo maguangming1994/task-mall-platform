@@ -84,7 +84,11 @@ return [
                 'fail_mode' => 'open',
             ],
             'content_moderation' => [
-                'enabled' => true,
+                // 未显式配置时：只有主动配置了新版网关 AI_API_KEY 才启用；仅依赖旧 ROBOT_AI_* 的存量环境保持关闭。
+                'enabled' => filter_var(
+                    env('AI_MODERATION_ENABLED', (string) env('AI_API_KEY', '') !== ''),
+                    FILTER_VALIDATE_BOOL,
+                ),
                 'temperature' => 0,
                 'max_tokens' => 200,
                 'timeout' => (int) env('AI_MODERATION_TIMEOUT_SECONDS', 8),

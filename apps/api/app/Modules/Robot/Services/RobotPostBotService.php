@@ -87,6 +87,10 @@ class RobotPostBotService
                 'idempotency_key' => 'post-bot:'.$bot->public_id.':'.now()->format('YmdHi').':'.($sequence ?? (string) Str::ulid()),
             ]);
         } catch (Throwable $exception) {
+            // 发布失败时释放模板占用，避免模板被永久消耗。
+            if (! empty($content['template_id'])) {
+                RobotPostTemplate::query()->whereKey($content['template_id'])->update(['used_at' => null]);
+            }
             $bot->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 500)])->save();
 
             return null;
@@ -95,6 +99,11 @@ class RobotPostBotService
         // createPostAsAdmin 不写校区，机器人帖子必须落到目标学校，前台按校区展示才能命中。
         if ($post->campus_id !== $bot->campus_id) {
             $post->forceFill(['campus_id' => $bot->campus_id])->save();
+        }
+
+        // 发布成功后才消费帖子池模板；失败路径不会写 used_at，模板可继续重试。
+        if (! empty($content['template_id'])) {
+            RobotPostTemplate::query()->whereKey($content['template_id'])->update(['used_at' => now()]);
         }
 
         $today = now()->toDateString();
@@ -108,7 +117,7 @@ class RobotPostBotService
         return $post;
     }
 
-    /** @return array{title: string, content: string}|null */
+    /** @return array{title: string, content: string, template_id?: int}|null */
     private function resolveContent(RobotPostBot $bot): ?array
     {
         $content = match ($bot->content_source) {
@@ -128,7 +137,7 @@ class RobotPostBotService
         return null;
     }
 
-    /** @return array{title: string, content: string}|null */
+    /** @return array{title: string, content: string, template_id?: int}|null */
     private function fromPool(RobotPostBot $bot): ?array
     {
         $template = RobotPostTemplate::query()
@@ -143,9 +152,16 @@ class RobotPostBotService
             return null;
         }
 
-        $template->forceFill(['used_at' => now()])->save();
+        // 原子占用模板，避免并发轮询同时选中同一条；发布失败会在 publishOne 中释放。
+        $claimed = RobotPostTemplate::query()
+            ->whereKey($template->id)
+            ->whereNull('used_at')
+            ->update(['used_at' => now()]);
+        if ($claimed === 0) {
+            return null;
+        }
 
-        return $this->fillVariables($bot, $template->title, $template->content);
+        return $this->fillVariables($bot, $template->title, $template->content) + ['template_id' => (int) $template->id];
     }
 
     /** @return array{title: string, content: string}|null */
