@@ -50,10 +50,12 @@ class RobotMomentsAndBotTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.name', '朋友圈自动转发')
             ->assertJsonCount(1, 'data.moment_targets')
+            ->assertJsonPath('data.template_config.images.0', 'https://example.com/fixed-moment.jpg')
             ->json('data');
 
         $this->withToken($token)->getJson('/api/v1/admin/robot/moments/configs')
-            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $created['id']);
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $created['id'])
+            ->assertJsonPath('data.items.0.template_config.images.0', 'https://example.com/fixed-moment.jpg');
 
         $copiedMoment = $this->withToken($token)->postJson('/api/v1/admin/robot/moments/configs/'.$created['id'].'/duplicate')
             ->assertCreated()
@@ -62,6 +64,7 @@ class RobotMomentsAndBotTest extends TestCase
             ->json('data');
         $this->assertSame('朋友圈自动转发 · 副本', $copiedMoment['name']);
         $this->assertNotSame($created['moment_targets'][0]['target_id'], $copiedMoment['moment_targets'][0]['target_id']);
+        $this->assertSame('https://example.com/fixed-moment.jpg', $copiedMoment['template_config']['images'][0]);
 
         $this->withToken($token)->patchJson('/api/v1/admin/robot/moments/configs/'.$created['id'].'/status', ['enabled' => false])
             ->assertOk()->assertJsonPath('data.enabled', false);
@@ -391,6 +394,7 @@ class RobotMomentsAndBotTest extends TestCase
                 'content_max_length' => 200,
                 'link_format' => 'url_link',
                 'image_limit' => 9,
+                'images' => ['https://example.com/fixed-moment.jpg'],
             ],
             'moment_targets' => [[
                 'device_id' => 'dev-1',

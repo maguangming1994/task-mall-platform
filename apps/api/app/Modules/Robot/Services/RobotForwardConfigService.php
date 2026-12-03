@@ -102,6 +102,8 @@ class RobotForwardConfigService
             'keywords' => $this->stringList($template['keywords'] ?? []),
             'content_max_length' => (int) ($template['content_max_length'] ?? 0),
             'link_format' => $this->linkFormat($template),
+            // 朋友圈固定配图；转发配置不使用该字段，保留空数组不影响现有数据。
+            'images' => $this->stringList((array) ($template['images'] ?? [])),
         ];
     }
 
