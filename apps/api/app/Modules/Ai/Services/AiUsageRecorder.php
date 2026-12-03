@@ -17,6 +17,7 @@ class AiUsageRecorder
      *
      * @param  array<string,mixed>  $sceneConfig
      * @param  array<string,mixed>  $context
+     *
      * @throws AiQuotaExceededException
      */
     public function reserve(
