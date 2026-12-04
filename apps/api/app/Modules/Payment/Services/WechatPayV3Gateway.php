@@ -228,7 +228,7 @@ class WechatPayV3Gateway implements WechatPaymentGateway
      * 用微信支付平台证书验签。优先使用回调头 Wechatpay-Serial 指向的证书，
      * 其次使用后台配置的证书，最后回退到已下载的全部证书，以兼容平台证书轮换。
      *
-     * @param array<string,string|null> $headers
+     * @param  array<string,string|null>  $headers
      */
     private function verifySignature(array $headers, string $body): void
     {

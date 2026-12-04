@@ -114,7 +114,7 @@ class SaobeiPayV3GatewayTest extends TestCase
         ]);
         $payment->created_at = Carbon::parse('2026-12-04 12:00:00');
 
-        $result = $this->gateway()->prepare($payment, new User());
+        $result = $this->gateway()->prepare($payment, new User);
 
         $this->assertSame('https://pay.test/cashier/1', $result['pay_url']);
         Http::assertSent(fn (Request $request): bool => $request['terminal_time'] === '20261204120000'
