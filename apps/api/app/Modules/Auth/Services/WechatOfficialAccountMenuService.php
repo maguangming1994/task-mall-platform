@@ -89,23 +89,39 @@ class WechatOfficialAccountMenuService
     {
         try {
             $token = $this->tokens->token('official_account', $refreshed);
-            $response = Http::acceptJson()
+            $request = Http::acceptJson()
                 ->timeout(self::HTTP_TIMEOUT_SECONDS)
-                ->withQueryParameters(['access_token' => $token])
-                ->{$method}('https://api.weixin.qq.com'.$path, $body);
+                ->withQueryParameters(['access_token' => $token]);
+
+            // 微信要求菜单 JSON 使用原始 UTF-8 字符；默认 json_encode 会把中文转成 \uxxxx，
+            // 微信会以 40033「不合法的请求字符」拒绝，因此这里手动编码后作为原始 body 发送。
+            if ($method === 'post') {
+                $request = $request->withBody(
+                    (string) json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                    'application/json',
+                );
+            }
+
+            $response = $request->{$method}('https://api.weixin.qq.com'.$path);
         } catch (ConnectionException $exception) {
             throw new RuntimeException('公众号菜单接口连接失败，请稍后重试。', 0, $exception);
         }
         $payload = $response->json();
-        $code = is_array($payload) ? (int) ($payload['errcode'] ?? -1) : -1;
+        if (! is_array($payload)) {
+            throw new RuntimeException('公众号菜单接口返回了无法解析的内容。');
+        }
+        // 查询菜单成功时不返回 errcode，只有失败才带 errcode，因此缺失即视为成功。
+        $code = (int) ($payload['errcode'] ?? 0);
         if ($code === 0 || $code === 46003) {
-            return is_array($payload) ? $payload : [];
+            return $payload;
         }
         if (! $refreshed && in_array($code, [40001, 40014, 42001], true)) {
             return $this->request($method, $path, $body, true);
         }
 
-        throw new RuntimeException('公众号菜单接口调用失败（'.$code.'），请检查公众号凭据与接口权限。');
+        $message = trim((string) ($payload['errmsg'] ?? ''));
+
+        throw new RuntimeException('公众号菜单接口调用失败（'.$code.'）'.($message !== '' ? '：'.$message : '').'。');
     }
 
     private function assertConfigured(): void
