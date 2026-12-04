@@ -50,7 +50,7 @@ class ExpressPickupOrder extends Model
         'campus_address_node_id', 'campus_address_path',
         'expected_at', 'remark', 'idempotency_key_hash',
         'accepted_at', 'picked_up_at', 'delivered_at', 'completed_at',
-        'cancelled_at', 'cancel_reason', 'refunded_at', 'refund_no', 'refund_status',
+        'cancelled_at', 'cancel_reason', 'refunded_at', 'refund_no', 'refund_status', 'refund_requested_at',
         'settled_at', 'settlement_id', 'printed_at', 'print_status',
     ];
 
@@ -76,6 +76,7 @@ class ExpressPickupOrder extends Model
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'refund_requested_at' => 'datetime',
             'settled_at' => 'datetime',
             'printed_at' => 'datetime',
         ];

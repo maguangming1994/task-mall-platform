@@ -94,7 +94,6 @@ class PaymentService
             throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
         }
         $this->sceneChannels->assertAllowed('wallet_recharge', $channel);
-        $this->sceneChannels->assertAllowed('wallet_recharge', $channel);
         $hash = hash('sha256', 'wallet-recharge-payment:'.$idempotencyKey);
 
         return DB::transaction(function () use ($recharge, $user, $scene, $hash, $channel): Payment {
@@ -143,7 +142,6 @@ class PaymentService
         if (! in_array($channel, ['wechat', 'saobei'], true)) {
             throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
         }
-        $this->sceneChannels->assertAllowed('second_hand_order', $channel);
         $this->sceneChannels->assertAllowed('second_hand_order', $channel);
         $hash = hash('sha256', 'sh-order-payment:'.$idempotencyKey);
 
@@ -210,7 +208,6 @@ class PaymentService
             throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
         }
         $this->sceneChannels->assertAllowed('express_pickup', $channel);
-        $this->sceneChannels->assertAllowed('express_pickup', $channel);
         $hash = hash('sha256', 'ep-order-payment:'.$idempotencyKey);
 
         return DB::transaction(function () use ($order, $user, $scene, $hash, $channel): Payment {
@@ -276,7 +273,6 @@ class PaymentService
         if (! in_array($channel, ['wechat', 'saobei'], true)) {
             throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
         }
-        $this->sceneChannels->assertAllowed('course_enrollment', $channel);
         $this->sceneChannels->assertAllowed('course_enrollment', $channel);
         $hash = hash('sha256', 'course-enrollment-payment:'.$idempotencyKey);
 

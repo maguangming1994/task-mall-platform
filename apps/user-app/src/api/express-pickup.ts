@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/http'
+import { clientPlatform } from '@/platform/runtime'
 import { buildQueryString } from '@/utils/query'
 
 export type ExpressPickupStatus =
@@ -120,7 +121,7 @@ export function payExpressPickupOrder(token: string, id: string, method: 'wallet
     path: `/express-pickup/orders/${id}/payments`,
     method: 'POST',
     accessToken: token,
-    data: { method, scene: 'wechat-mini' },
+    data: { method, scene: clientPlatform },
     headers: { 'Idempotency-Key': idempotencyKey },
   })
 }

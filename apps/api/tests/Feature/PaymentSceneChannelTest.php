@@ -51,9 +51,10 @@ class PaymentSceneChannelTest extends TestCase
     public function test_admin_can_update_scene_copy_order_default_and_cashier_template(): void
     {
         $token = $this->adminToken('payment-center-owner');
-        $this->withToken($token)->getJson('/api/v1/admin/payment-center/scenes')
+        $catalog = $this->withToken($token)->getJson('/api/v1/admin/payment-center/scenes')
             ->assertOk()
             ->assertJsonCount(6, 'data.scenes');
+        $this->assertArrayHasKey('global_enabled', $catalog->json('data.scenes.0.channels.0'));
 
         $this->withToken($token)->putJson('/api/v1/admin/payment-center/scenes/mall_order', [
             'channels' => [

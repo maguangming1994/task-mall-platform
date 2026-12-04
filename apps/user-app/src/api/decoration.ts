@@ -4,6 +4,9 @@ export type PageDecorationKey = 'home' | 'community' | 'mall' | 'account'
 
 export type DecorationChannel = 'h5' | 'miniapp'
 
+/** 页面视觉风格：v1 经典版，v2 社区新版。由后台装修方案下发，切换方案即热更新。 */
+export type DecorationStyleVersion = 'v1' | 'v2'
+
 export interface DecorationSpacing {
   top: number
   right: number
@@ -54,6 +57,7 @@ export interface DecorationPageConfig {
   cover_url: string
   background_color: string
   background_url: string
+  style_version?: DecorationStyleVersion
   sections: DecorationSection[]
 }
 
@@ -71,6 +75,7 @@ export function emptyDecorationPage(): DecorationPageConfig {
     cover_url: '',
     background_color: '',
     background_url: '',
+    style_version: 'v1',
     sections: [],
   }
 }

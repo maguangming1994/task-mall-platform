@@ -34,6 +34,7 @@ class ExpressPickupRefundService
         $order->forceFill([
             'refund_no' => 'EPR'.$order->order_no,
             'refund_status' => ExpressPickupOrder::REFUND_STATUS_PENDING,
+            'refund_requested_at' => now(),
         ])->save();
     }
 
@@ -87,7 +88,7 @@ class ExpressPickupRefundService
     {
         $count = 0;
         ExpressPickupOrder::query()
-            ->where('payment_method', 'wechat')
+            ->whereIn('payment_method', ['wechat', 'saobei'])
             ->whereNotNull('refund_no')
             ->whereIn('refund_status', [ExpressPickupOrder::REFUND_STATUS_PENDING, ExpressPickupOrder::REFUND_STATUS_PROCESSING])
             ->orderBy('id')
@@ -191,10 +192,14 @@ class ExpressPickupRefundService
 
     private function transientRefund(ExpressPickupOrder $order, ?Payment $payment): Refund
     {
-        return new Refund([
+        $refund = new Refund([
             'refund_no' => (string) $order->refund_no,
             'refund_external_amount' => (int) ($order->paid_amount_cents ?? $payment?->cash_amount ?? $order->total_cents),
         ]);
+        // 扫呗退款查询要求与退款申请的 terminal_time 精确一致，这里固定为退款登记时间。
+        $refund->created_at = $order->refund_requested_at ?? $order->updated_at ?? now();
+
+        return $refund;
     }
 
     private function succeededPayment(ExpressPickupOrder $order): ?Payment

@@ -41,7 +41,8 @@ class ExpressPickupPaymentController extends Controller
             ], 200, '钱包支付成功，已通知跑腿接单。');
         }
 
-        $payment = $payments->createExpressPickupPayment($order, $user, $data['scene'] ?? 'wechat-mini', $key, $data['method']);
+        $scene = $data['scene'] ?? (string) $request->header('X-Client-Platform', 'wechat-mini');
+        $payment = $payments->createExpressPickupPayment($order, $user, $scene, $key, $data['method']);
 
         return ApiResponse::success([
             'order' => $orders->present($order->fresh(), false),

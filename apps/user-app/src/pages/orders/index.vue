@@ -198,7 +198,7 @@ async function invokeWechat(payment: Payment): Promise<boolean> {
   if (payload.kind === 'jsapi') await invokeWechatJsapiPayment(payload)
   // #endif
   // #ifdef MP-WEIXIN
-  await uni.requestPayment({ provider: 'wxpay', timeStamp: payload.timeStamp, nonceStr: payload.nonceStr, package: payload.package, signType: 'RSA', paySign: payload.paySign })
+  await uni.requestPayment({ provider: 'wxpay', timeStamp: payload.timeStamp, nonceStr: payload.nonceStr, package: payload.package, signType: payload.signType || 'RSA', paySign: payload.paySign })
   // #endif
   uni.showToast({ title: '支付结果确认中', icon: 'none' })
   return false

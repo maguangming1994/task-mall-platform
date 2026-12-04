@@ -53,7 +53,8 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
             'merchant_no' => (string) ($configuration['merchant_no'] ?? ''),
             'terminal_id' => (string) ($configuration['terminal_id'] ?? ''),
             'terminal_trace' => $payment->payment_no,
-            'terminal_time' => now()->format('YmdHis'),
+            // 与支付查询/退款/关单的 pay_time 使用同一时间源，保证接口间可精确匹配。
+            'terminal_time' => ($payment->created_at ?? now())->format('YmdHis'),
             'total_fee' => (string) $payment->cash_amount,
             'notify_url' => (string) ($configuration['notify_url'] ?? ''),
         ];
@@ -109,22 +110,21 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
         if ($payload === []) {
             abort(400, 'Invalid Saobei notification.');
         }
-        $signature = (string) ($payload['key_sign'] ?? '');
-        if ($signature !== '' && ! hash_equals($this->sign($payload, (string) ($this->settings->effective()['terminal_key'] ?? '')), $signature)) {
-            abort(401, 'Invalid Saobei signature.');
-        }
-        $success = ($payload['return_code'] ?? '') === '01'
-            && in_array((string) ($payload['result_code'] ?? '01'), ['01', 'SUCCESS', ''], true);
+        $this->assertSignature($payload);
+
+        $success = $this->isPaymentSuccess($payload);
         // 文档 4.10：pay_trace 才是支付时的终端流水号（本系统 payment_no），out_trade_no 是扫呗订单号。
         $paymentNo = (string) ($payload['pay_trace'] ?? $payload['terminal_trace'] ?? '');
+        $providerTradeNo = $payload['out_trade_no'] ?? $payload['transaction_id'] ?? null;
+        $tradeState = $success ? 'SUCCESS' : 'PAYERROR';
 
         return [
             'provider' => 'saobei',
-            'notification_id' => (string) ($payload['out_trade_no'] ?? $payload['transaction_id'] ?? hash('sha256', $paymentNo.'|'.($payload['terminal_time'] ?? $body))),
+            'notification_id' => (string) ($providerTradeNo ?? hash('sha256', $paymentNo.'|'.($payload['terminal_time'] ?? $body))).':'.$tradeState,
             'event_type' => 'TRANSACTION',
-            'trade_state' => $success ? 'SUCCESS' : 'PAYERROR',
+            'trade_state' => $tradeState,
             'payment_no' => $paymentNo,
-            'provider_trade_no' => $payload['out_trade_no'] ?? $payload['transaction_id'] ?? null,
+            'provider_trade_no' => $providerTradeNo,
             'cash_amount' => (int) ($payload['total_fee'] ?? 0),
             'success_time' => $payload['time_end'] ?? now()->toIso8601String(),
             'raw_resource' => $payload,
@@ -142,20 +142,23 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
             'terminal_id' => (string) ($configuration['terminal_id'] ?? ''),
             'pay_trace' => $payment->payment_no,
             'pay_time' => ($payment->created_at ?? now())->format('YmdHis'),
-        ], (int) ($configuration['timeout_seconds'] ?? 15));
-        // return_code=01 只代表查询成功，是否已支付要看 result_code / trade_state。
+        ], (int) ($configuration['timeout_seconds'] ?? 15), false);
+        // return_code=01 只代表查询成功，是否已支付必须以 trade_state 为准，不能只看 result_code。
         $resultCode = (string) ($result['result_code'] ?? '');
         $state = strtoupper((string) ($result['trade_state'] ?? ''));
         $success = ($result['return_code'] ?? '') === '01'
-            && ($resultCode === '01' || in_array($state, ['SUCCESS', 'TRADE_SUCCESS'], true));
+            && ($resultCode === '' || $resultCode === '01')
+            && in_array($state, ['SUCCESS', 'TRADE_SUCCESS'], true);
+        $tradeState = $success ? 'SUCCESS' : ($state !== '' ? $state : 'NOTPAY');
 
         return [
             'provider' => 'saobei',
-            'notification_id' => 'query:'.$payment->payment_no,
+            // 查询结果状态可能从 NOTPAY 变为 SUCCESS，事件号必须随状态变化，否则幂等会把后续成功结果丢弃。
+            'notification_id' => 'query:'.$payment->payment_no.':'.$tradeState,
             'event_type' => 'ACTIVE_QUERY',
-            'trade_state' => $success ? 'SUCCESS' : ($state !== '' ? $state : ($resultCode !== '' ? $resultCode : 'NOTPAY')),
+            'trade_state' => $tradeState,
             'payment_no' => $payment->payment_no,
-            'provider_trade_no' => $result['transaction_id'] ?? null,
+            'provider_trade_no' => $result['out_trade_no'] ?? $result['transaction_id'] ?? null,
             'cash_amount' => (int) ($result['total_fee'] ?? 0),
             'success_time' => $result['time_end'] ?? now()->toIso8601String(),
             'raw_resource' => $result,
@@ -170,6 +173,7 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
             'merchant_no' => (string) ($configuration['merchant_no'] ?? ''),
             'terminal_id' => (string) ($configuration['terminal_id'] ?? ''),
             'terminal_trace' => $payment->payment_no,
+            'terminal_time' => ($payment->created_at ?? now())->format('YmdHis'),
         ], (int) ($configuration['timeout_seconds'] ?? 15));
     }
 
@@ -184,16 +188,24 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
             'merchant_no' => (string) ($configuration['merchant_no'] ?? ''),
             'terminal_id' => (string) ($configuration['terminal_id'] ?? ''),
             'terminal_trace' => $refund->refund_no,
-            'terminal_time' => now()->format('YmdHis'),
+            'terminal_time' => ($refund->created_at ?? now())->format('YmdHis'),
             'pay_trace' => $payment->payment_no,
             'pay_time' => ($payment->created_at ?? now())->format('YmdHis'),
             'refund_fee' => (string) $refund->refund_external_amount,
         ], (int) ($configuration['timeout_seconds'] ?? 15));
 
+        $providerRefundNo = (string) ($result['out_refund_no'] ?? $result['refund_no'] ?? $refund->refund_no);
+
         return [
-            'status' => ($result['return_code'] ?? '') === '01' ? 'PROCESSING' : 'FAILED',
-            'refund_no' => $result['out_refund_no'] ?? $refund->refund_no,
-            'raw' => $result,
+            'provider' => 'saobei',
+            // 退款提交成功即进入处理中，后续状态由退款回调或主动查询推进。
+            'notification_id' => 'refund-submit:'.$refund->refund_no,
+            'event_type' => 'REFUND.SUBMIT',
+            'refund_no' => $refund->refund_no,
+            'provider_refund_no' => $providerRefundNo,
+            'refund_state' => 'PROCESSING',
+            'refund_amount' => (int) $refund->refund_external_amount,
+            'raw_resource' => $result,
         ];
     }
 
@@ -208,11 +220,25 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
             'terminal_id' => (string) ($configuration['terminal_id'] ?? ''),
             'pay_trace' => $refund->refund_no,
             'pay_time' => ($refund->created_at ?? now())->format('YmdHis'),
-        ], (int) ($configuration['timeout_seconds'] ?? 15));
+        ], (int) ($configuration['timeout_seconds'] ?? 15), false);
+
+        $state = strtoupper((string) ($result['refund_state'] ?? $result['refund_status'] ?? $result['trade_state'] ?? ''));
+        $refundState = match (true) {
+            in_array($state, ['SUCCESS', 'REFUND_SUCCESS', 'TRADE_SUCCESS'], true) => 'SUCCESS',
+            in_array($state, ['FAILED', 'CLOSED', 'ABNORMAL', 'REFUND_FAIL'], true) => 'FAILED',
+            default => 'PROCESSING',
+        };
+        $providerRefundNo = (string) ($result['out_refund_no'] ?? $result['refund_no'] ?? $refund->refund_no);
 
         return [
-            'status' => ($result['return_code'] ?? '') === '01' ? 'SUCCESS' : 'PROCESSING',
-            'raw' => $result,
+            'provider' => 'saobei',
+            'notification_id' => 'query-refund:'.$refund->refund_no.':'.$refundState,
+            'event_type' => 'REFUND.QUERY',
+            'refund_no' => $refund->refund_no,
+            'provider_refund_no' => $providerRefundNo,
+            'refund_state' => $refundState,
+            'refund_amount' => (int) $refund->refund_external_amount,
+            'raw_resource' => $result,
         ];
     }
 
@@ -223,20 +249,79 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
             $payload = [];
             parse_str($body, $payload);
         }
+        if ($payload === []) {
+            abort(400, 'Invalid Saobei refund notification.');
+        }
+        $this->assertSignature($payload);
+
+        $refundNo = (string) ($payload['pay_trace'] ?? $payload['out_refund_no'] ?? '');
+        $state = $this->refundNotificationState($payload);
+        $providerRefundNo = (string) ($payload['out_refund_no'] ?? $payload['refund_no'] ?? $refundNo);
 
         return [
             'provider' => 'saobei',
-            // 退款回调同样以 pay_trace 回传退款时的终端流水号，即本系统 refund_no。
-            'refund_no' => (string) ($payload['pay_trace'] ?? $payload['out_refund_no'] ?? ''),
-            'status' => ($payload['return_code'] ?? '') === '01' ? 'SUCCESS' : 'FAILED',
-            'raw' => $payload,
+            'notification_id' => 'refund-notify:'.$refundNo.':'.$state.':'.($payload['time_end'] ?? $payload['terminal_time'] ?? ''),
+            'event_type' => 'REFUND.NOTIFY',
+            'refund_no' => $refundNo,
+            'provider_refund_no' => $providerRefundNo,
+            'refund_state' => $state,
+            'refund_amount' => (int) ($payload['refund_fee'] ?? $payload['total_fee'] ?? 0),
+            'raw_resource' => $payload,
         ];
     }
 
-    /** @param array<string,mixed> $payload
+    /** @param array<string,mixed> $payload */
+    private function assertSignature(array $payload): void
+    {
+        $signature = (string) ($payload['key_sign'] ?? '');
+        $expected = $this->sign($payload, (string) ($this->settings->effective()['terminal_key'] ?? ''));
+        if ($signature === '' || ! hash_equals($expected, $signature)) {
+            abort(401, 'Invalid Saobei signature.');
+        }
+    }
+
+    /** @param array<string,mixed> $payload */
+    private function isPaymentSuccess(array $payload): bool
+    {
+        if ((string) ($payload['return_code'] ?? '') !== '01') {
+            return false;
+        }
+        $resultCode = (string) ($payload['result_code'] ?? '');
+        $tradeState = strtoupper((string) ($payload['trade_state'] ?? ''));
+
+        return $resultCode === '01'
+            || ($resultCode === '' && in_array($tradeState, ['SUCCESS', 'TRADE_SUCCESS'], true));
+    }
+
+    /**
+     * 退款回调状态：优先使用明确的退款状态字段，缺失时再回落到 result_code。
+     *
+     * @param  array<string,mixed>  $payload
+     */
+    private function refundNotificationState(array $payload): string
+    {
+        $state = strtoupper((string) ($payload['refund_state'] ?? $payload['refund_status'] ?? $payload['trade_state'] ?? ''));
+        if (in_array($state, ['SUCCESS', 'REFUND_SUCCESS'], true)) {
+            return 'SUCCESS';
+        }
+        if (in_array($state, ['FAILED', 'CLOSED', 'ABNORMAL', 'REFUND_FAIL'], true)) {
+            return 'FAILED';
+        }
+        if (($payload['return_code'] ?? '') === '01' && ($payload['result_code'] ?? '') === '01') {
+            return 'SUCCESS';
+        }
+        if (($payload['return_code'] ?? '') === '02' || ($payload['result_code'] ?? '') === '02') {
+            return 'FAILED';
+        }
+
+        return 'PROCESSING';
+    }
+
+    /**
+     * @param  array<string,mixed>  $payload
      * @return array<string,mixed>
      */
-    private function post(string $path, array $payload, int $timeout): array
+    private function post(string $path, array $payload, int $timeout, bool $requireBusinessSuccess = true): array
     {
         $payload['key_sign'] = $this->sign($payload, (string) ($this->settings->effective()['terminal_key'] ?? ''));
         try {
@@ -250,6 +335,10 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
         }
         if (($result['return_code'] ?? '') !== '01') {
             throw ValidationException::withMessages(['payment' => '扫呗支付失败：'.(string) ($result['return_msg'] ?? '未知错误')]);
+        }
+        // 文档 2.4：return_code 只代表通信成功，业务结果必须再看 result_code。
+        if ($requireBusinessSuccess && array_key_exists('result_code', $result) && (string) $result['result_code'] !== '01') {
+            throw ValidationException::withMessages(['payment' => '扫呗支付失败：'.(string) ($result['return_msg'] ?? '业务处理失败')]);
         }
 
         return $result;

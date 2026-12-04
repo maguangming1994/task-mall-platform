@@ -28,6 +28,7 @@ const EMPTY_PAGE: Omit<DecorationPageConfig, 'sections'> = {
   cover_url: '',
   background_color: '',
   background_url: '',
+  style_version: 'v1',
 }
 
 function clonePages(pages: PagesState): PagesState {

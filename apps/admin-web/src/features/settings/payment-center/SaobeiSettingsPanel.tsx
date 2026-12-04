@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Form, Input, InputNumber, Radio, Space, Switch, Typography, message } from 'antd'
+import { Alert, Button, Card, Form, Input, InputNumber, Radio, Select, Space, Switch, Typography, message } from 'antd'
 import { useEffect, useState } from 'react'
 import {
   getSaobeiSettings,
@@ -97,7 +97,7 @@ export function SaobeiSettingsPanel() {
       showIcon
       style={{ marginBottom: 16 }}
       message="扫呗支付尚未就绪"
-      description="请补全机构号、商户号、终端号与终端密钥；本地联调可临时使用 local 驱动。"
+      description="请补全机构号、商户号、终端号、终端密钥与支付回调地址；本地联调可临时使用 local 驱动。"
     />}
     {snapshot?.last_test_status && <Alert
       type={snapshot.last_test_status === 'ok' ? 'success' : 'error'}
@@ -109,7 +109,7 @@ export function SaobeiSettingsPanel() {
     <Card title="支付参数" loading={loading}>
       <Form form={form} layout="vertical" style={{ maxWidth: 760 }}>
         <Form.Item label="驱动" name="driver" rules={[{ required: true }]}>
-          <Input placeholder="saobei / local" />
+          <Select options={[{ value: 'saobei', label: '扫呗真实支付' }, { value: 'local', label: '本地模拟（仅开发）' }]} />
         </Form.Item>
         <Space size="large" wrap>
           <Form.Item label="机构号 inst_no" name="inst_no"><Input style={{ width: 220 }} /></Form.Item>

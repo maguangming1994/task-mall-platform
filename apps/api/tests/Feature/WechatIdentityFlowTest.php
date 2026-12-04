@@ -455,6 +455,17 @@ class WechatIdentityFlowTest extends TestCase
             ->assertJsonPath('data.wechat_payment_unavailable_message', '浏览器微信支付尚未配置完成，请改用余额支付或稍后再试。');
     }
 
+    public function test_capabilities_follow_the_wechat_payment_enabled_switch(): void
+    {
+        config()->set('wechat_payment.enabled', false);
+
+        $this->getJson('/api/v1/client-capabilities', $this->headers('wechat-mini', 'wechat-payment-disabled'))
+            ->assertOk()
+            ->assertJsonPath('data.wechat_payment_enabled', false)
+            ->assertJsonPath('data.wechat_payment_unavailable_message', '微信支付已由平台关闭，请选择其他支付方式。')
+            ->assertJsonPath('data.cash_payment_methods', ['wallet']);
+    }
+
     private function wechatLogin(string $channel, string $code)
     {
         $mini = $channel === 'mini';

@@ -1,4 +1,4 @@
-import { Button, Card, Form, InputNumber, Radio, Select, Space, Switch, Table, Typography, message } from 'antd'
+import { Button, Card, Form, InputNumber, Radio, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd'
 import { useEffect, useState } from 'react'
 import {
   getPaymentScenes,
@@ -70,6 +70,10 @@ export function SceneChannelMatrix() {
       setScenes((current) => current.map((scene) => scene.scene === updated.scene ? updated : scene))
       form.setFieldsValue({ reason: '', current_password: '', mfa_code: '' })
       messageApi.success(`「${updated.name}」支付渠道已保存。`)
+      const blocked = updated.channels.filter((channel) => channel.enabled && channel.global_enabled === false)
+      if (blocked.length) {
+        messageApi.warning(`以下渠道已在本场景开启，但全局未就绪，C 端不会展示：${blocked.map((channel) => channel.default_label || channel.channel).join('、')}`)
+      }
     } catch (error) {
       messageApi.error(error instanceof Error ? error.message : '支付渠道保存失败。')
     } finally {
@@ -110,6 +114,14 @@ export function SceneChannelMatrix() {
           render: (enabled: boolean, row) => <Switch checked={enabled} onChange={(checked) => updateChannel(row, { enabled: checked })} />,
         },
         {
+          title: '全局状态',
+          dataIndex: 'global_enabled',
+          width: 120,
+          render: (globalEnabled: boolean, row) => <Tooltip title={globalEnabled ? '全局通道已就绪' : (row.global_reason || '全局通道未就绪，场景开启也不会展示。')}>
+            <Tag color={globalEnabled ? 'success' : 'warning'}>{globalEnabled ? '已就绪' : '未就绪'}</Tag>
+          </Tooltip>,
+        },
+        {
           title: '默认渠道',
           dataIndex: 'is_default',
           width: 110,
@@ -123,6 +135,9 @@ export function SceneChannelMatrix() {
         },
       ]}
     />
+    <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
+      「全局状态」按微信小程序端判定；公众号 / H5 以对应端的能力为准。全局未就绪时，即使场景开关打开，C 端也不会展示该渠道。
+    </Typography.Paragraph>
     <Form form={form} layout="vertical" style={{ maxWidth: 760, marginTop: 16 }}>
       <PaymentRecentFields />
     </Form>

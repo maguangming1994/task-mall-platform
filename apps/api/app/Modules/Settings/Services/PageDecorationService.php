@@ -224,6 +224,7 @@ class PageDecorationService
                 'cover_url' => is_string($pageValue['cover_url'] ?? null) ? $pageValue['cover_url'] : '',
                 'background_color' => is_string($pageValue['background_color'] ?? null) ? $pageValue['background_color'] : '',
                 'background_url' => is_string($pageValue['background_url'] ?? null) ? $pageValue['background_url'] : '',
+                'style_version' => ($pageValue['style_version'] ?? 'v1') === 'v2' ? 'v2' : 'v1',
                 'sections' => array_values(array_filter(
                     $sections,
                     fn ($section) => is_array($section)
@@ -249,6 +250,7 @@ class PageDecorationService
             'cover_url' => '',
             'background_color' => '',
             'background_url' => '',
+            'style_version' => 'v1',
             'sections' => [],
         ];
     }

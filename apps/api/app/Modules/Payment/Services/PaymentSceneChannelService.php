@@ -36,6 +36,8 @@ class PaymentSceneChannelService
     public function scenePayload(string $scene): array
     {
         $this->assertScene($scene);
+        // 后台矩阵不区分端，统一按小程序端展示全局就绪状态，便于判断“场景开了但 C 端不显示”的原因。
+        $global = $this->capabilities->forPlatform('wechat-mini');
 
         return [
             'scene' => $scene,
@@ -49,6 +51,8 @@ class PaymentSceneChannelService
                 'subtitle' => $row['subtitle'],
                 'unavailable_reason' => $row['unavailable_reason'],
                 'default_label' => $this->defaultLabel($row['channel'], 'wechat-mini'),
+                'global_enabled' => (bool) ($global[$row['channel']]['enabled'] ?? false),
+                'global_reason' => $global[$row['channel']]['reason'] ?? null,
             ], $this->rows($scene)),
         ];
     }
@@ -201,7 +205,7 @@ class PaymentSceneChannelService
         return match ($channel) {
             'wallet' => '余额支付',
             'wechat' => '微信支付',
-            'saobei' => $platform === 'wechat-mini' ? '扫呗支付' : '扫呗支付（微信/支付宝）',
+            'saobei' => $platform === 'wechat-mini' || $platform === 'h5-wechat' ? '扫呗支付' : '扫呗支付（微信/支付宝）',
             default => $channel,
         };
     }

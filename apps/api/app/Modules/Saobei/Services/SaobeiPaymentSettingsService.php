@@ -70,6 +70,11 @@ class SaobeiPaymentSettingsService
         if (($data['driver'] ?? $setting->driver) === 'local' && ! app()->environment(['local', 'testing'])) {
             throw ValidationException::withMessages(['driver' => '生产环境不能使用本地模拟支付通道。']);
         }
+        // 只有真正启用真实通道时才强制要求回调地址；单纯关闭扫呗支付不应被拦截。
+        $willEnable = filter_var($data['enabled'] ?? $setting->enabled, FILTER_VALIDATE_BOOLEAN);
+        if (($data['driver'] ?? $setting->driver) === 'saobei' && $willEnable && ! filled($data['notify_url'] ?? $setting->notify_url)) {
+            throw ValidationException::withMessages(['notify_url' => '启用扫呗支付前需要先配置支付结果回调地址。']);
+        }
         // 分账模式必须配置平台 CBK 总户，否则保存后退化为普通收款，容易误判资金去向。
         if (($data['split_enabled'] ?? $setting->split_enabled)
             && ! filled($data['platform_account_no'] ?? $setting->platform_account_no)) {
@@ -122,12 +127,14 @@ class SaobeiPaymentSettingsService
         return filled($configuration['inst_no'] ?? null)
             && filled($configuration['merchant_no'] ?? null)
             && filled($configuration['terminal_id'] ?? null)
-            && filled($configuration['terminal_key'] ?? null);
+            && filled($configuration['terminal_key'] ?? null)
+            && filled($configuration['notify_url'] ?? null);
     }
 
     public function enabledFor(string $platform): bool
     {
-        return in_array($platform, ['wechat-mini', 'h5-wechat', 'h5-browser'], true)
+        // H5 浏览器收银台（wappay）的接口参数尚未按官方 WAP 章节确认，先不对外开放，避免出现支付到一半失败。
+        return in_array($platform, ['wechat-mini', 'h5-wechat'], true)
             && (bool) ($this->effective()['enabled'] ?? false)
             && $this->ready();
     }

@@ -1,5 +1,5 @@
 <template>
-  <view class="page" :style="topSafeAreaStyle">
+  <view class="page" :class="{ 'style-v2': isStyleV2 }" :style="topSafeAreaStyle">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -7,7 +7,7 @@
     </view>
     <template v-else>
     <view class="wall-head">
-      <text class="wall-title">校园墙</text>
+      <text class="wall-title">{{ isStyleV2 ? '校园圈' : '校园墙' }}</text>
       <view class="wall-actions">
         <button class="icon-action has-dot" aria-label="社区消息" @click="openTarget('messages')">
           <text class="bell-glyph">🔔</text>
@@ -374,6 +374,8 @@ const fallbackHome: CommunityHomeConfig = {
 const auth = useAuthStore()
 const home = ref<CommunityHomeConfig>(fallbackHome)
 const decoration = ref<DecorationPageConfig>(emptyDecorationPage())
+/** 后台装修方案下发的社区视觉风格：v1 经典版 / v2 社区新版。 */
+const isStyleV2 = computed(() => decoration.value.style_version === 'v2')
 const categories = ref<CommunityCategory[]>(fallbackCategories)
 const publishingRules = ref<CommunityPublishingRules>(DEFAULT_COMMUNITY_PUBLISHING_RULES)
 const posts = ref<CommunityPost[]>([])
@@ -989,6 +991,69 @@ text{box-sizing:border-box}
 
 /* 悬浮发布按钮 */
 .publish-fab{position:fixed;z-index:80;right:30rpx;bottom:calc(190rpx + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;width:104rpx;height:104rpx;margin:0;padding:0 0 6rpx;border:0;border-radius:50%;background:linear-gradient(135deg,#12D978,#08A152);box-shadow:0 14rpx 32rpx rgba(11,191,99,.35);color:#fff;font-size:44rpx;font-weight:400;line-height:1}
+
+/* ============================================================
+   风格二 · 社区新版（由后台装修方案 style_version = v2 开启）
+   仅覆盖视觉，不改动结构与交互；风格一保持原样。
+   ============================================================ */
+.page.style-v2{
+  --c-green:#16B364;--c-deep:#0B7A46;--c-soft:#DDF4E7;--c-softer:#F1FAF4;--c-line:#E9E6DC;
+  background:#F7F5EF;
+  color:#12211A;
+}
+.style-v2 .wall-head{padding:10rpx 2rpx 6rpx}
+.style-v2 .wall-title{font-size:23px;font-weight:900;letter-spacing:-.4rpx;color:#12211A}
+.style-v2 .icon-action{width:68rpx;height:68rpx;border:1rpx solid #ECEAE1;border-radius:22rpx;background:#fff;box-shadow:0 2rpx 8rpx rgba(18,33,26,.04)}
+.style-v2 .publish-btn{height:68rpx;border-radius:22rpx;background:linear-gradient(145deg,#19C078,#08713F);box-shadow:0 12rpx 24rpx -12rpx rgba(8,113,63,.6);font-size:13px;font-weight:800;line-height:68rpx}
+
+.style-v2 .search-panel{border:1rpx solid #ECEAE1;border-radius:24rpx;background:#fff;box-shadow:0 2rpx 8rpx rgba(18,33,26,.04)}
+
+.style-v2 .feed-tabs{gap:36rpx;margin:22rpx 4rpx 6rpx}
+.style-v2 .feed-tab{padding:8rpx 0;color:#63776B;font-size:15px;font-weight:600}
+.style-v2 .feed-tab.active{color:#12211A;font-size:19px;font-weight:800}
+.style-v2 .feed-tab.active::after{bottom:-8rpx;width:38rpx;height:7rpx;background:#0B7A46}
+.style-v2 .feed-tab.mine-tab{padding:9rpx 22rpx;border:1rpx solid #DDE7DF;border-radius:18rpx;background:#fff;color:#0B7A46;font-size:12px}
+.style-v2 .feed-tab.mine-tab.active{border-color:transparent;background:#04331F;color:#fff}
+
+.style-v2 .sticky-bar{background:rgba(247,245,239,.95)}
+.style-v2 .category-tab{padding:12rpx 26rpx;border:1rpx solid #ECEAE1;border-radius:18rpx;background:#fff;color:#63776B;font-weight:600;box-shadow:none}
+.style-v2 .category-tab.active{border-color:#04331F;background:#04331F;color:#fff;font-weight:700;box-shadow:0 10rpx 20rpx -12rpx rgba(4,51,31,.7)}
+
+.style-v2 .tool-chip{padding:14rpx 20rpx 14rpx 14rpx;border:1rpx solid #ECEAE1;border-radius:20rpx;background:#fff;box-shadow:0 2rpx 8rpx rgba(18,33,26,.04)}
+.style-v2 .guide-chip{background:linear-gradient(135deg,#F1FAF4,#fff);border-color:#DDF4E7}
+.style-v2 .chip-icon{border-radius:14rpx}
+.style-v2 .chip-title{font-weight:700;color:#12211A}
+.style-v2 .chip-sub{color:#93A49A}
+
+.style-v2 .feed-title{font-size:17px;font-weight:800}
+.style-v2 .feed-title::before{width:7rpx;border-radius:4rpx;background:#0B7A46}
+.style-v2 .feed-copy{color:#93A49A}
+.style-v2 .group-link{border:1rpx solid #DDF4E7;border-radius:14rpx;background:#F1FAF4;color:#0B7A46;font-weight:700}
+
+.style-v2 .post-card,.style-v2 .mine-card{margin-top:16rpx;padding:28rpx;border-radius:40rpx;background:#fff;box-shadow:0 2rpx 8rpx rgba(18,33,26,.04),0 18rpx 34rpx -22rpx rgba(18,33,26,.2)}
+.style-v2 .author-avatar{width:72rpx;height:72rpx;background:linear-gradient(145deg,#DDF4E7,#F1FAF4);color:#0B7A46}
+.style-v2 .author-name{font-size:14px;font-weight:800;color:#12211A}
+.style-v2 .verified-badge{border-radius:6rpx;background:#FEF4DC;color:#8A5A00}
+.style-v2 .post-time{color:#93A49A}
+.style-v2 .post-title{margin-top:20rpx;font-size:15px;font-weight:800;line-height:1.5;color:#12211A}
+.style-v2 .topic-prefix{color:#0B7A46}
+.style-v2 .post-content{margin-top:10rpx;color:#34473C;font-size:13px;line-height:1.75}
+.style-v2 .post-image{border-radius:18rpx}
+.style-v2 .loc-chip{border-radius:12rpx;background:#F4F2EB;color:#63776B}
+.style-v2 .post-meta{border-top:1rpx solid #F4F2EB;color:#93A49A}
+.style-v2 .post-pinned{border-color:#DDF4E7;background:linear-gradient(180deg,#F7FDF9,#fff)}
+.style-v2 .pin-flag{border-radius:6rpx;background:#DDF4E7;color:#0B7A46}
+.style-v2 .sponsored-card{border-color:#DDF4E7;border-radius:40rpx;background:linear-gradient(135deg,#F1FAF4,#fff);box-shadow:0 18rpx 34rpx -22rpx rgba(18,33,26,.2)}
+.style-v2 .sponsored-badge{border-radius:6rpx;background:#0B7A46}
+.style-v2 .sponsored-content{color:#34473C}
+
+.style-v2 .state-card{border-radius:40rpx;box-shadow:0 18rpx 34rpx -22rpx rgba(18,33,26,.2)}
+.style-v2 .state-card button,.style-v2 .load-more{background:linear-gradient(145deg,#19C078,#08713F);box-shadow:0 12rpx 24rpx -14rpx rgba(8,113,63,.6)}
+.style-v2 .publish-fab{border-radius:34rpx;background:linear-gradient(145deg,#19C078,#08713F);box-shadow:0 18rpx 34rpx -16rpx rgba(8,113,63,.6)}
+.style-v2 .publish-sheet,.style-v2 .pin-sheet{border-radius:40rpx 40rpx 0 0}
+.style-v2 .publish-primary{border-radius:24rpx;background:linear-gradient(135deg,#F1FAF4,#fff);border:1rpx solid #DDF4E7}
+.style-v2 .pin-package.on{border-color:#16B364;background:#F1FAF4}
+.style-v2 .pin-submit{background:linear-gradient(145deg,#19C078,#08713F);border-radius:24rpx}
 
 @media screen and (min-width:768px){.page{width:750rpx;margin:0 auto}}
 </style>

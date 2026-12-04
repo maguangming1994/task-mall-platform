@@ -1,4 +1,4 @@
-import { Input, Space, Typography } from 'antd'
+import { Input, Select, Space, Typography } from 'antd'
 import type { DecorationPageConfig } from '../../api/admin'
 import { MediaGalleryInput } from '../../components/MediaGalleryInput'
 
@@ -32,6 +32,21 @@ export function PageSettingsPanel({ page, onChange, coverHint, backgroundHint }:
         primaryLabel="页面封面"
         helperText={coverHint ?? '用于后台页面列表展示，可留空。'}
       />
+    </div>
+    <div>
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>页面视觉风格</Typography.Text>
+      <Select
+        value={page.style_version ?? 'v1'}
+        onChange={(value) => onChange({ style_version: value })}
+        style={{ width: '100%' }}
+        options={[
+          { value: 'v1', label: '风格一 · 经典版' },
+          { value: 'v2', label: '风格二 · 社区新版' },
+        ]}
+      />
+      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+        风格随装修方案一起保存。旧方案保持风格一；新建一套方案选风格二后在对应渠道启用，即可热切换、随时切回。
+      </Typography.Text>
     </div>
     <div>
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>页面背景色</Typography.Text>

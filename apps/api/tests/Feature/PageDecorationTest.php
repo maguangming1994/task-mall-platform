@@ -29,6 +29,35 @@ class PageDecorationTest extends TestCase
             ->assertJsonCount(0, 'data.pages.account.sections');
     }
 
+    public function test_page_style_version_is_saved_and_exposed(): void
+    {
+        [, $token] = $this->admin('decoration-style-version');
+
+        $this->withToken($token)->putJson('/api/v1/admin/page-decoration/draft', [
+            'value' => [
+                'schema_version' => 1,
+                'pages' => [
+                    'home' => ['style_version' => 'v2', 'sections' => []],
+                    'community' => ['style_version' => 'v2', 'sections' => []],
+                    'mall' => ['style_version' => 'unsupported', 'sections' => []],
+                    'account' => ['sections' => []],
+                ],
+            ],
+            'reason' => '首页与社区切换为风格二，商城与我的保持风格一。',
+        ])->assertOk();
+
+        $this->withToken($token)->postJson('/api/v1/admin/page-decoration/publish', [
+            'confirm_publish' => true,
+        ])->assertOk();
+
+        $this->getJson('/api/v1/page-decoration')
+            ->assertOk()
+            ->assertJsonPath('data.pages.home.style_version', 'v2')
+            ->assertJsonPath('data.pages.community.style_version', 'v2')
+            ->assertJsonPath('data.pages.mall.style_version', 'v1')
+            ->assertJsonPath('data.pages.account.style_version', 'v1');
+    }
+
     public function test_draft_publish_and_rollback_flow_keeps_public_page_isolated_until_publish(): void
     {
         [, $token] = $this->admin('decoration-owner');

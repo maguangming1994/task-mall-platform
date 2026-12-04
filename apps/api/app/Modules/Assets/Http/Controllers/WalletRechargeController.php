@@ -49,7 +49,7 @@ class WalletRechargeController extends Controller
     public function pay(Request $request, WalletRecharge $walletRecharge, PaymentService $payments): JsonResponse
     {
         $data = $request->validate([
-            'scene' => ['required', 'in:wechat-mini,wechat-h5,h5-browser'],
+            'scene' => ['required', 'in:wechat-mini,h5-wechat,h5-browser'],
             'payment_method' => ['nullable', 'in:wechat,saobei'],
         ]);
         /** @var User $user */ $user = $request->user();

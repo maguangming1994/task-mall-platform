@@ -126,7 +126,7 @@ const pay = async (method: 'wallet' | 'wechat' | 'saobei') => {
       await load()
       return
     }
-    const payload = result.payment?.client_payload as unknown as WechatJsapiPayParams & { kind?: string; pay_url?: string } | null
+    const payload = result.payment?.client_payload as unknown as WechatJsapiPayParams & { kind?: string; pay_url?: string; mweb_url?: string } | null
     if (!payload) {
       toast('未获取到支付参数')
       return
@@ -147,18 +147,26 @@ const pay = async (method: 'wallet' | 'wechat' | 'saobei') => {
       await load()
       return
     }
+    if (payload.kind === 'mweb' && payload.mweb_url) {
+      // #ifdef H5
+      const returnUrl = new URL(window.location.href)
+      const separator = payload.mweb_url.includes('?') ? '&' : '?'
+      window.location.assign(`${payload.mweb_url}${separator}redirect_url=${encodeURIComponent(returnUrl.toString())}`)
+      // #endif
+      return
+    }
     // #ifdef MP-WEIXIN
     await uni.requestPayment({
       provider: 'wxpay',
       timeStamp: String(payload.timeStamp ?? ''),
       nonceStr: String(payload.nonceStr ?? ''),
       package: String(payload.package ?? ''),
-      signType: 'RSA',
+      signType: String(payload.signType || 'RSA'),
       paySign: String(payload.paySign ?? ''),
     })
     // #endif
     // #ifdef H5
-    await invokeWechatJsapiPayment(payload)
+    if (payload.kind === 'jsapi') await invokeWechatJsapiPayment(payload)
     // #endif
     toast('支付结果确认中')
     await load()

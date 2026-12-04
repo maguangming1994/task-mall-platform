@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page" :class="{ 'style-v2': styleVersion === 'v2' }">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -155,6 +155,9 @@ import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
+import { useCommunityStyle } from '@/composables/useCommunityStyle'
+
+const { styleVersion, ensureStyle } = useCommunityStyle()
 
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_community'))
@@ -209,6 +212,7 @@ const posterPreviewStyle = computed(() => `width:${posterWidth.value}px;height:$
 const sharePath = computed(() => `/pages/community-detail/index?id=${encodeURIComponent(post.value?.id || postId.value)}`)
 
 onLoad(async (query) => {
+  void ensureStyle()
   await modules.ensureReady()
   if (!moduleEnabled.value) { loading.value = false; return }
   if (auth.accessToken) void primeCommunitySubscription(auth.accessToken, auth.user?.id)
@@ -680,4 +684,42 @@ function goCommunity() { uni.reLaunch({ url: '/pages/community/index' }) }
 .poster-save{background:linear-gradient(135deg,#12D978,#08A152);color:#fff}
 .poster-save[disabled]{background:#EDEFEF;color:#AEB3BB}
 @keyframes poster-spin{to{transform:rotate(360deg)}}
+
+/* ============================================================
+   风格二 · 社区新版（由后台装修方案 style_version = v2 开启）
+   ============================================================ */
+.page.style-v2{background:#F7F5EF;color:#12211A}
+.style-v2 .subnav{height:96rpx;background:transparent;padding:0 24rpx}
+.style-v2 .nav-back{width:72rpx;height:72rpx;border:1rpx solid #ECEAE1;border-radius:22rpx;background:#fff;box-shadow:0 2rpx 8rpx rgba(18,33,26,.04);color:#12211A;font-size:36rpx;line-height:68rpx}
+.style-v2 .nav-more{border:1rpx solid #ECEAE1;border-radius:22rpx;background:#fff;color:#84958C;box-shadow:0 2rpx 8rpx rgba(18,33,26,.04)}
+.style-v2 .card{margin:16rpx 24rpx 0;border-radius:40rpx;background:#fff;box-shadow:0 2rpx 8rpx rgba(18,33,26,.04),0 18rpx 34rpx -22rpx rgba(18,33,26,.2)}
+.style-v2 .post-card{padding-bottom:20rpx}
+.style-v2 .publisher{padding:30rpx 30rpx 14rpx}
+.style-v2 .avatar{width:84rpx;height:84rpx;background:linear-gradient(145deg,#DDF4E7,#F1FAF4);color:#0B7A46}
+.style-v2 .pub-name{font-size:28rpx;font-weight:800;color:#12211A}
+.style-v2 .pub-sub{color:#93A49A}
+.style-v2 .btn-follow{height:56rpx;border:1rpx solid #0B7A46;border-radius:20rpx;background:#fff;color:#0B7A46;font-size:23rpx;font-weight:700}
+.style-v2 .post-body{padding:10rpx 30rpx 0}
+.style-v2 .post-topic{padding:7rpx 16rpx;border:1rpx solid #DDF4E7;border-radius:10rpx;background:#F1FAF4;color:#0B7A46;font-size:21rpx;font-weight:700}
+.style-v2 .post-title{margin-top:18rpx;color:#12211A;font-size:36rpx;line-height:1.42;letter-spacing:-.3rpx}
+.style-v2 .post-content{margin-top:14rpx;color:#34473C;font-size:27rpx;line-height:1.82}
+.style-v2 .post-imgs{gap:10rpx;margin:16rpx 30rpx 0}
+.style-v2 .post-imgs image{border-radius:24rpx}
+.style-v2 .metrics{margin:22rpx 18rpx 0;padding:20rpx 0 0;border-top:1rpx solid #F4F2EB;color:#93A49A}
+.style-v2 .comment-bubble::after{background:#fff}
+.style-v2 .comments-card{padding-bottom:12rpx}
+.style-v2 .sec-head{padding:28rpx 30rpx 16rpx;font-size:30rpx;font-weight:800;color:#12211A}
+.style-v2 .cmt{border-top:1rpx solid #F4F2EB}
+.style-v2 .cmt-av{background:linear-gradient(145deg,#DDF4E7,#F1FAF4);color:#0B7A46}
+.style-v2 .cmt-nm{color:#63776B}
+.style-v2 .cmt-txt{color:#34473C;font-size:27rpx}
+.style-v2 .cmt-actions{color:#93A49A}
+.style-v2 .cmt-reply-target{color:#0B7A46}
+.style-v2 .cmt-reply-row{border-left-color:#DDF4E7}
+.style-v2 .cmt-bar{border-top:1rpx solid #ECEAE1;background:rgba(255,255,255,.97)}
+.style-v2 .cmt-input{height:70rpx;border-radius:20rpx;background:#F4F2EB;color:#93A49A}
+.style-v2 .state-card{border-radius:40rpx}
+.style-v2 .state-icon{background:#DDF4E7;color:#0B7A46}
+.style-v2 .btn-main{border-radius:20rpx;background:linear-gradient(145deg,#19C078,#08713F)}
+.style-v2 .loading-hero,.style-v2 .loading-comments{border-radius:40rpx}
 </style>

@@ -180,7 +180,7 @@ async function continueOnlinePayment() {
   onlinePaying.value = true
   try {
     if (!onlinePaymentKey.value || onlinePaymentId.value === '') onlinePaymentKey.value = `recharge-pay-${onlineRecharge.value.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    const payment = await createRechargePayment(auth.accessToken, onlineRecharge.value.id, clientPlatform === 'h5-wechat' ? 'wechat-h5' : clientPlatform, onlinePaymentKey.value, paymentMethod)
+    const payment = await createRechargePayment(auth.accessToken, onlineRecharge.value.id, clientPlatform, onlinePaymentKey.value, paymentMethod)
     onlinePaymentId.value = payment.id
     persistOnlineIntent(onlineRecharge.value.id, payment.id)
     if (['failed', 'closed', 'cancelled'].includes(payment.status)) {
@@ -211,7 +211,7 @@ async function continueOnlinePayment() {
     if (payload.kind === 'jsapi') await invokeWechatJsapiPayment(payload)
     /* #endif */
     /* #ifdef MP-WEIXIN */
-    await uni.requestPayment({ provider: 'wxpay', timeStamp: payload.timeStamp, nonceStr: payload.nonceStr, package: payload.package, signType: 'RSA', paySign: payload.paySign })
+    await uni.requestPayment({ provider: 'wxpay', timeStamp: payload.timeStamp, nonceStr: payload.nonceStr, package: payload.package, signType: payload.signType || 'RSA', paySign: payload.paySign })
     /* #endif */
     uni.showToast({ title: '支付结果确认中', icon: 'none' })
     await pollOnlineRecharge()

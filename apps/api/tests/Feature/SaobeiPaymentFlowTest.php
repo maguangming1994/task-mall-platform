@@ -197,6 +197,29 @@ class SaobeiPaymentFlowTest extends TestCase
         $this->assertSame('disabled', SaobeiAccount::query()->where('owner_type', SaobeiAccount::OWNER_PLATFORM)->value('status'));
     }
 
+    public function test_saobei_notify_url_is_required_only_when_enabling(): void
+    {
+        $admin = AdminUser::query()->create([
+            'account' => 'saobei-toggle-admin', 'display_name' => '开关管理员',
+            'password' => 'AdminPassword12345!', 'status' => 'active',
+        ]);
+        SaobeiSetting::current()->forceFill([
+            'driver' => 'saobei',
+            'enabled' => false,
+            'notify_url' => '',
+        ])->save();
+
+        try {
+            app(SaobeiPaymentSettingsService::class)->update(['enabled' => true], $admin);
+            $this->fail('启用扫呗时缺少回调地址应被拒绝。');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('notify_url', $exception->errors());
+        }
+
+        $snapshot = app(SaobeiPaymentSettingsService::class)->update(['enabled' => false], $admin);
+        $this->assertFalse((bool) $snapshot['enabled']);
+    }
+
     private function configureSaobei(): void
     {
         SaobeiSetting::query()->create([

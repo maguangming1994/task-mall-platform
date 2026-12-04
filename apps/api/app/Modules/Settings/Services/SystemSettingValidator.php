@@ -304,6 +304,7 @@ class SystemSettingValidator
                     (string) ($page['background_url'] ?? ''),
                     "页面 {$pageKey} 的背景图",
                 ),
+                'style_version' => ($page['style_version'] ?? 'v1') === 'v2' ? 'v2' : 'v1',
                 'sections' => $normalizedSections,
             ];
         }
@@ -452,6 +453,7 @@ class SystemSettingValidator
                     'cover_url' => $this->normalizeDecorationUrl($definition, (string) ($page['cover_url'] ?? ''), "{$label}的封面图"),
                     'background_color' => $this->normalizeDecorationColor($definition, (string) ($page['background_color'] ?? ''), "{$label}的背景色"),
                     'background_url' => $this->normalizeDecorationUrl($definition, (string) ($page['background_url'] ?? ''), "{$label}的背景图"),
+                    'style_version' => ($page['style_version'] ?? 'v1') === 'v2' ? 'v2' : 'v1',
                     'sections' => $normalizedSections,
                 ],
                 'created_at' => is_string($scheme['created_at'] ?? null) ? mb_substr($scheme['created_at'], 0, 40) : '',
@@ -688,6 +690,7 @@ class SystemSettingValidator
             'cover_url' => '',
             'background_color' => '',
             'background_url' => '',
+            'style_version' => 'v1',
             'sections' => [],
         ];
     }

@@ -401,12 +401,13 @@ class RefundService
             }
             throw ValidationException::withMessages(['refund' => '退款渠道结果对应的退款单不存在。']);
         }
+        $provider = (string) ($result['provider'] ?? 'wechat');
         $event = [
-            'provider' => 'wechat',
+            'provider' => $provider,
             'event_id' => $eventId,
             'refund_id' => $refund->id,
             'event_type' => (string) ($result['event_type'] ?? ''),
-            'provider_state' => strtoupper((string) ($result['refund_state'] ?? '')),
+            'provider_state' => strtoupper((string) ($result['refund_state'] ?? $result['status'] ?? '')),
             'provider_reference' => $result['provider_refund_no'] ?? null,
             'resource_hash' => hash('sha256', json_encode($result['raw_resource'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             'status' => 'received',
@@ -415,20 +416,20 @@ class RefundService
             'updated_at' => now(),
         ];
         if (DB::table('refund_provider_events')->insertOrIgnore($event) === 0) {
-            $existing = DB::table('refund_provider_events')->where(['provider' => 'wechat', 'event_id' => $eventId])->first();
+            $existing = DB::table('refund_provider_events')->where(['provider' => $provider, 'event_id' => $eventId])->first();
             if ($existing?->status === 'processed') {
                 return;
             }
             DB::table('refund_provider_events')->where('id', $existing->id)->update(['status' => 'received', 'error_message' => null, 'updated_at' => now()]);
         }
-        $eventDbId = DB::table('refund_provider_events')->where(['provider' => 'wechat', 'event_id' => $eventId])->value('id');
+        $eventDbId = DB::table('refund_provider_events')->where(['provider' => $provider, 'event_id' => $eventId])->value('id');
 
         try {
             $amount = (int) ($result['refund_amount'] ?? 0);
             if ($amount > 0 && $amount !== $refund->refund_external_amount) {
                 throw ValidationException::withMessages(['refund' => '退款渠道返回金额与本地退款单不一致。']);
             }
-            $state = strtoupper((string) ($result['refund_state'] ?? ''));
+            $state = strtoupper((string) ($result['refund_state'] ?? $result['status'] ?? ''));
             $reference = trim((string) ($result['provider_refund_no'] ?? ''));
             if ($state === 'SUCCESS') {
                 $this->completeProviderRefund($refund, $reference);

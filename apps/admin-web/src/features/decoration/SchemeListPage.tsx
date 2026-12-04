@@ -187,6 +187,13 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
           },
           { title: '页面类型', dataIndex: 'page_key', width: 110, render: (value: DecorationPageKey) => pageLabel(value) },
           {
+            title: '视觉风格',
+            width: 110,
+            render: (_: unknown, record: DecorationScheme) => record.page.style_version === 'v2'
+              ? <Tag color="green">风格二 · 新版</Tag>
+              : <Tag>风格一 · 经典</Tag>,
+          },
+          {
             title: '公众号页面状态',
             width: 130,
             render: (_: unknown, record: DecorationScheme) => <Switch

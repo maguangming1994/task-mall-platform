@@ -8,8 +8,10 @@ use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Refund\Models\Refund;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class WechatPayV3Gateway implements WechatPaymentGateway
 {
@@ -64,13 +66,7 @@ class WechatPayV3Gateway implements WechatPaymentGateway
     public function parseNotification(array $headers, string $body): array
     {
         $this->ensureConfigured();
-        $timestamp = (string) ($headers['timestamp'] ?? '');
-        $nonce = (string) ($headers['nonce'] ?? '');
-        $signature = base64_decode((string) ($headers['signature'] ?? ''), true);
-        $certificate = (string) $this->value('platform_certificate');
-        if (! ctype_digit($timestamp) || abs(time() - (int) $timestamp) > 300 || ! $signature || ! $certificate || openssl_verify("{$timestamp}\n{$nonce}\n{$body}\n", $signature, $certificate, OPENSSL_ALGO_SHA256) !== 1) {
-            abort(401, 'Invalid WeChat Pay signature.');
-        }
+        $this->verifySignature($headers, $body);
         $envelope = json_decode($body, true);
         $resource = $envelope['resource'] ?? null;
         abort_unless(is_array($envelope) && is_array($resource), 400, 'Invalid WeChat Pay notification.');
@@ -215,13 +211,7 @@ class WechatPayV3Gateway implements WechatPaymentGateway
      */
     private function decryptNotification(array $headers, string $body): array
     {
-        $timestamp = (string) ($headers['timestamp'] ?? '');
-        $nonce = (string) ($headers['nonce'] ?? '');
-        $signature = base64_decode((string) ($headers['signature'] ?? ''), true);
-        $certificate = (string) $this->value('platform_certificate');
-        if (! ctype_digit($timestamp) || abs(time() - (int) $timestamp) > 300 || ! $signature || ! $certificate || openssl_verify("{$timestamp}\n{$nonce}\n{$body}\n", $signature, $certificate, OPENSSL_ALGO_SHA256) !== 1) {
-            abort(401, 'Invalid WeChat Pay signature.');
-        }
+        $this->verifySignature($headers, $body);
         $envelope = json_decode($body, true);
         $encrypted = $envelope['resource'] ?? null;
         abort_unless(is_array($envelope) && is_array($encrypted), 400, 'Invalid WeChat Pay notification.');
@@ -232,6 +222,111 @@ class WechatPayV3Gateway implements WechatPaymentGateway
         abort_unless(is_array($resource), 400, 'WeChat Pay notification decryption failed.');
 
         return [$envelope, $resource];
+    }
+
+    /**
+     * 用微信支付平台证书验签。优先使用回调头 Wechatpay-Serial 指向的证书，
+     * 其次使用后台配置的证书，最后回退到已下载的全部证书，以兼容平台证书轮换。
+     *
+     * @param array<string,string|null> $headers
+     */
+    private function verifySignature(array $headers, string $body): void
+    {
+        $timestamp = (string) ($headers['timestamp'] ?? '');
+        $nonce = (string) ($headers['nonce'] ?? '');
+        $signature = base64_decode((string) ($headers['signature'] ?? ''), true);
+        if (! ctype_digit($timestamp) || abs(time() - (int) $timestamp) > 300 || ! $signature) {
+            abort(401, 'Invalid WeChat Pay signature.');
+        }
+        $message = "{$timestamp}\n{$nonce}\n{$body}\n";
+        foreach ($this->verificationCertificates((string) ($headers['serial'] ?? '')) as $certificate) {
+            if (openssl_verify($message, $signature, $certificate, OPENSSL_ALGO_SHA256) === 1) {
+                return;
+            }
+        }
+        abort(401, 'Invalid WeChat Pay signature.');
+    }
+
+    /** @return list<string> */
+    private function verificationCertificates(string $serial): array
+    {
+        $certificates = [];
+        $downloaded = $this->platformCertificates();
+        if ($serial !== '' && isset($downloaded[$serial])) {
+            $certificates[] = $downloaded[$serial];
+        }
+        $configured = (string) $this->value('platform_certificate');
+        if ($configured !== '') {
+            $certificates[] = $configured;
+        }
+        if ($serial === '' || ! isset($downloaded[$serial])) {
+            foreach ($downloaded as $certificate) {
+                $certificates[] = $certificate;
+            }
+        }
+
+        return array_values(array_unique($certificates));
+    }
+
+    /** @return array<string,string> serial_no => PEM 证书 */
+    private function platformCertificates(): array
+    {
+        try {
+            $cached = Cache::get('wechat-pay:platform-certificates');
+            if (is_array($cached) && $cached !== []) {
+                return $cached;
+            }
+            $downloaded = $this->downloadPlatformCertificates();
+            if ($downloaded !== []) {
+                Cache::put('wechat-pay:platform-certificates', $downloaded, now()->addHours(12));
+            }
+
+            return $downloaded;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * 主动拉取并解密平台证书列表。下载失败时返回空数组，回调验签仍回退到已配置证书。
+     *
+     * @return array<string,string>
+     */
+    private function downloadPlatformCertificates(): array
+    {
+        $path = '/v3/certificates';
+        try {
+            $response = Http::acceptJson()->withHeaders(['Authorization' => $this->authorization('GET', $path, ''), 'User-Agent' => 'task-mall-api/1.0'])
+                ->timeout((int) $this->value('timeout_seconds'))->get('https://api.mch.weixin.qq.com'.$path);
+        } catch (ConnectionException) {
+            return [];
+        }
+        if (! $response->successful()) {
+            return [];
+        }
+        $items = $response->json('data');
+        if (! is_array($items)) {
+            return [];
+        }
+        $apiV3Key = (string) $this->value('api_v3_key');
+        $certificates = [];
+        foreach ($items as $item) {
+            $serialNo = (string) ($item['serial_no'] ?? '');
+            $encrypted = $item['encrypt_certificate'] ?? null;
+            if ($serialNo === '' || ! is_array($encrypted)) {
+                continue;
+            }
+            $cipher = base64_decode((string) ($encrypted['ciphertext'] ?? ''), true);
+            if ($cipher === false || strlen($cipher) <= 16) {
+                continue;
+            }
+            $plain = openssl_decrypt(substr($cipher, 0, -16), 'aes-256-gcm', $apiV3Key, OPENSSL_RAW_DATA, (string) ($encrypted['nonce'] ?? ''), substr($cipher, -16), (string) ($encrypted['associated_data'] ?? ''));
+            if (is_string($plain) && $plain !== '' && openssl_x509_read($plain) !== false) {
+                $certificates[$serialNo] = $plain;
+            }
+        }
+
+        return $certificates;
     }
 
     private function clientPayload(string $appId, string $prepayId, string $scene): array
