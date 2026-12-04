@@ -32,7 +32,9 @@ class AdminWechatPaymentSettingsController extends Controller
         }
         $data = $request->validate([
             'reason' => ['required', 'string', 'min:4', 'max:500'],
+            'enabled' => ['sometimes', 'boolean'],
             'driver' => ['required', 'in:local,wechat'],
+            'api_version' => ['sometimes', 'in:v2,v3'],
             'merchant_id' => ['present', 'nullable', 'string', 'max:64'],
             'merchant_certificate_serial' => ['present', 'nullable', 'string', 'max:128'],
             'notify_url' => ['present', 'nullable', 'url:https', 'max:1000'],
@@ -55,23 +57,30 @@ class AdminWechatPaymentSettingsController extends Controller
         }
         $data = $request->validate([
             'reason' => ['required', 'string', 'min:4', 'max:500'],
+            'api_key' => ['sometimes', 'nullable', 'string', 'size:32'],
             'api_v3_key' => ['sometimes', 'nullable', 'string', 'size:32'],
+            'merchant_certificate' => ['sometimes', 'file', 'max:32', 'extensions:pem,cer,crt'],
             'merchant_private_key' => ['sometimes', 'file', 'max:16', 'extensions:pem,key'],
             'platform_certificate' => ['sometimes', 'file', 'max:32', 'extensions:pem,cer,crt'],
+            'clear_api_key' => ['sometimes', 'boolean'],
             'clear_api_v3_key' => ['sometimes', 'boolean'],
+            'clear_merchant_certificate' => ['sometimes', 'boolean'],
             'clear_merchant_private_key' => ['sometimes', 'boolean'],
             'clear_platform_certificate' => ['sometimes', 'boolean'],
         ]);
         $credentials = [];
+        if (filled($data['api_key'] ?? null)) {
+            $credentials['api_key'] = $data['api_key'];
+        }
         if (filled($data['api_v3_key'] ?? null)) {
             $credentials['api_v3_key'] = $data['api_v3_key'];
         }
-        foreach (['merchant_private_key', 'platform_certificate'] as $field) {
+        foreach (['merchant_certificate', 'merchant_private_key', 'platform_certificate'] as $field) {
             if (($data[$field] ?? null) instanceof UploadedFile) {
                 $credentials[$field] = file_get_contents($data[$field]->getRealPath());
             }
         }
-        foreach (['api_v3_key', 'merchant_private_key', 'platform_certificate'] as $field) {
+        foreach (['api_key', 'api_v3_key', 'merchant_certificate', 'merchant_private_key', 'platform_certificate'] as $field) {
             if (($data['clear_'.$field] ?? false) === true) {
                 if (array_key_exists($field, $credentials)) {
                     throw ValidationException::withMessages([$field => '不能同时上传新值并勾选清除。']);
@@ -86,7 +95,7 @@ class AdminWechatPaymentSettingsController extends Controller
         $admin = $request->user();
         $before = $settings->snapshot();
         $current = $settings->buildSettings(Arr::only($settings->effective(), [
-            'driver', 'merchant_id', 'merchant_certificate_serial', 'notify_url', 'refund_notify_url', 'timeout_seconds',
+            'enabled', 'driver', 'api_version', 'merchant_id', 'merchant_certificate_serial', 'notify_url', 'refund_notify_url', 'timeout_seconds',
         ]));
         $after = $settings->update($current, $credentials, $data['reason'], $admin);
         $audit->record($admin, 'wechat_payment.credentials.update', 'wechat_payment', 'wechat_pay_v3', $before, $after, $data['reason']);

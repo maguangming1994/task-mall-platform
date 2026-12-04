@@ -194,6 +194,9 @@ export type DecorationPageKey = 'home' | 'community' | 'mall' | 'account'
 
 export type DecorationChannel = 'h5' | 'miniapp'
 
+/** 页面视觉风格：v1 为经典版，v2 为社区新版；随装修方案一起保存，切换方案即可热更新。 */
+export type DecorationStyleVersion = 'v1' | 'v2'
+
 export interface DecorationSpacing {
   top: number
   right: number
@@ -244,6 +247,7 @@ export interface DecorationPageConfig {
   cover_url: string
   background_color: string
   background_url: string
+  style_version?: DecorationStyleVersion
   sections: DecorationSection[]
 }
 
@@ -717,13 +721,17 @@ export interface WechatSettingsBundle {
   verification_files: WechatVerificationFile[]
 }
 export interface WechatPaymentSettings {
+  enabled: boolean
   driver: WechatDriver
+  api_version: 'v2' | 'v3'
   merchant_id: string
   merchant_certificate_serial: string
   notify_url: string
   refund_notify_url: string
   timeout_seconds: number
+  api_key: SecureValueState
   api_v3_key: SecureValueState
+  merchant_certificate: SecureValueState
   merchant_private_key: SecureValueState
   platform_certificate: SecureValueState
   mini_app_id: string
@@ -1990,11 +1998,13 @@ export function saveWechatPaymentSettings(input: Record<string, unknown>): Promi
   return request('/admin/wechat-payment/settings', { method: 'PUT', body: JSON.stringify(input) })
 }
 
-export function saveWechatPaymentCredentials(input: { reason: string; apiV3Key?: string; privateKey?: File; platformCertificate?: File; clear?: string[] }): Promise<WechatPaymentSettings> {
+export function saveWechatPaymentCredentials(input: { reason: string; apiKey?: string; apiV3Key?: string; privateKey?: File; merchantCertificate?: File; platformCertificate?: File; clear?: string[] }): Promise<WechatPaymentSettings> {
   const body = new FormData()
   body.append('reason', input.reason)
+  if (input.apiKey) body.append('api_key', input.apiKey)
   if (input.apiV3Key) body.append('api_v3_key', input.apiV3Key)
   if (input.privateKey) body.append('merchant_private_key', input.privateKey)
+  if (input.merchantCertificate) body.append('merchant_certificate', input.merchantCertificate)
   if (input.platformCertificate) body.append('platform_certificate', input.platformCertificate)
   for (const field of input.clear ?? []) body.append(`clear_${field}`, '1')
   return request('/admin/wechat-payment/credentials', { method: 'POST', body })
@@ -4928,6 +4938,8 @@ export interface PaymentSceneChannel {
   subtitle: string
   unavailable_reason: string
   default_label: string
+  global_enabled?: boolean
+  global_reason?: string | null
 }
 
 export interface PaymentScene {

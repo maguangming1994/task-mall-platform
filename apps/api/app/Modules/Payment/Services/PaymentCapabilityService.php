@@ -54,6 +54,10 @@ class PaymentCapabilityService
         }
 
         $configuration = $this->wechatPaymentSettings->effective();
+        // 后台总开关优先：关闭后所有端都不再展示微信支付。
+        if (! filter_var($configuration['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            return false;
+        }
         if ($configuration['driver'] === 'local') {
             return app()->environment(['local', 'testing']);
         }
@@ -66,17 +70,27 @@ class PaymentCapabilityService
             ? $configuration['mini_app_id']
             : $configuration['official_account_app_id'];
 
-        return filled($configuration['merchant_id'])
-            && filled($configuration['merchant_certificate_serial'])
-            && openssl_pkey_get_private((string) $configuration['merchant_private_key']) !== false
-            && filled($configuration['api_v3_key'])
-            && openssl_x509_read((string) $configuration['platform_certificate']) !== false
-            && filled($configuration['notify_url'])
-            && filled($appId);
+        if (filled($appId) && filled($configuration['notify_url'])) {
+            if (($configuration['api_version'] ?? 'v3') === 'v2') {
+                return filled($configuration['merchant_id']) && filled($configuration['api_key']);
+            }
+
+            return filled($configuration['merchant_id'])
+                && filled($configuration['merchant_certificate_serial'])
+                && openssl_pkey_get_private((string) $configuration['merchant_private_key']) !== false
+                && filled($configuration['api_v3_key'])
+                && openssl_x509_read((string) $configuration['platform_certificate']) !== false;
+        }
+
+        return false;
     }
 
     public function wechatUnavailableReason(string $platform): string
     {
+        if (! filter_var($this->wechatPaymentSettings->effective()['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            return '微信支付已由平台关闭，请选择其他支付方式。';
+        }
+
         return match ($platform) {
             'wechat-mini' => '微信小程序支付尚未配置完成，请联系平台管理员或改用余额支付。',
             'h5-wechat' => '微信公众号内微信支付尚未配置完成，请联系平台管理员或改用余额支付。',

@@ -14,6 +14,7 @@ use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Services\LocalWechatPaymentGateway;
 use App\Modules\Payment\Services\WechatPaymentSettingsService;
+use App\Modules\Payment\Services\WechatPayV2Gateway;
 use App\Modules\Payment\Services\WechatPayV3Gateway;
 use App\Modules\Refund\Models\Refund;
 use App\Modules\Saobei\Contracts\SaobeiCbkGateway;
@@ -41,9 +42,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(WechatPaymentGateway::class, fn () => app(WechatPaymentSettingsService::class)->effective()['driver'] === 'wechat'
-            ? app(WechatPayV3Gateway::class)
-            : app(LocalWechatPaymentGateway::class));
+        $this->app->bind(WechatPaymentGateway::class, function (): WechatPaymentGateway {
+            $configuration = app(WechatPaymentSettingsService::class)->effective();
+            if ($configuration['driver'] !== 'wechat') {
+                return app(LocalWechatPaymentGateway::class);
+            }
+
+            return ($configuration['api_version'] ?? 'v3') === 'v2'
+                ? app(WechatPayV2Gateway::class)
+                : app(WechatPayV3Gateway::class);
+        });
         $this->app->bind(PayoutProvider::class, fn () => config('payout.driver') === 'http'
             ? app(HttpPayoutProvider::class)
             : app(LocalPayoutProvider::class));

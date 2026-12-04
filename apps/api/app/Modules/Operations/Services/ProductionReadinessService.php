@@ -190,6 +190,10 @@ class ProductionReadinessService
 
     private function wechatPaymentMerchantReady(): bool
     {
+        if (($this->wechatPaymentValue('api_version') ?? 'v3') === 'v2') {
+            return filled($this->wechatPaymentValue('merchant_id'))
+                && strlen((string) $this->wechatPaymentValue('api_key')) === 32;
+        }
         $privateKeyReady = filled($this->wechatPaymentValue('merchant_private_key'))
             ? openssl_pkey_get_private((string) $this->wechatPaymentValue('merchant_private_key')) !== false
             : filled(config('wechat_payment.merchant_private_key_path'));
@@ -201,6 +205,10 @@ class ProductionReadinessService
 
     private function wechatPaymentCallbackReady(): bool
     {
+        if (($this->wechatPaymentValue('api_version') ?? 'v3') === 'v2') {
+            return strlen((string) $this->wechatPaymentValue('api_key')) === 32
+                && str_starts_with((string) $this->wechatPaymentValue('notify_url'), 'https://');
+        }
         $certificateReady = (filled($this->wechatPaymentValue('platform_certificate'))
                 && openssl_x509_read((string) $this->wechatPaymentValue('platform_certificate')) !== false)
             || is_file((string) config('wechat_payment.platform_certificate_path'));

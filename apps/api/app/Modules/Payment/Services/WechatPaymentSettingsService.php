@@ -18,7 +18,7 @@ class WechatPaymentSettingsService
 {
     public const SETTING_KEY = 'payment.wechat';
 
-    private const SECRET_FIELDS = ['api_v3_key', 'merchant_private_key', 'platform_certificate'];
+    private const SECRET_FIELDS = ['api_key', 'api_v3_key', 'merchant_certificate', 'merchant_private_key', 'platform_certificate'];
 
     /** @var array<string,mixed>|null */
     private ?array $effectiveCache = null;
@@ -58,19 +58,23 @@ class WechatPaymentSettingsService
             $value = filled($stored) ? $stored : $fallback;
             $secretStates[$field] = [
                 'configured' => filled($value),
-                'masked' => $field === 'api_v3_key' ? $this->mask($value) : null,
+                'masked' => in_array($field, ['api_key', 'api_v3_key'], true) ? $this->mask($value) : null,
                 'source' => filled($stored) ? 'backend' : (filled($fallback) ? 'env' : 'none'),
             ];
         }
 
         return [
+            'enabled' => (bool) ($configuration['enabled'] ?? true),
             'driver' => $configuration['driver'],
+            'api_version' => $configuration['api_version'],
             'merchant_id' => $configuration['merchant_id'],
             'merchant_certificate_serial' => $configuration['merchant_certificate_serial'],
             'notify_url' => $configuration['notify_url'],
             'refund_notify_url' => $configuration['refund_notify_url'],
             'timeout_seconds' => $configuration['timeout_seconds'],
+            'api_key' => $secretStates['api_key'],
             'api_v3_key' => $secretStates['api_v3_key'],
+            'merchant_certificate' => $secretStates['merchant_certificate'],
             'merchant_private_key' => $secretStates['merchant_private_key'],
             'platform_certificate' => $secretStates['platform_certificate'],
             // 场景 AppID 绑定：自动取自小程序/公众号配置，无需重复填写。
@@ -88,7 +92,7 @@ class WechatPaymentSettingsService
      */
     public function buildSettings(array $input): array
     {
-        $fields = ['driver', 'merchant_id', 'merchant_certificate_serial', 'notify_url', 'refund_notify_url', 'timeout_seconds'];
+        $fields = ['enabled', 'driver', 'api_version', 'merchant_id', 'merchant_certificate_serial', 'notify_url', 'refund_notify_url', 'timeout_seconds'];
         $unknown = array_diff(array_keys($input), $fields);
         if ($unknown !== []) {
             throw ValidationException::withMessages(['settings' => '包含不支持的微信支付配置字段。']);
@@ -139,27 +143,18 @@ class WechatPaymentSettingsService
         if (! $this->isReady($config)) {
             throw ValidationException::withMessages(['payment' => '请先完整保存微信支付商户参数、密钥和证书。']);
         }
-        $path = '/v3/certificates';
-        $timestamp = (string) time();
-        $nonce = bin2hex(random_bytes(12));
-        $messageToSign = "GET\n{$path}\n{$timestamp}\n{$nonce}\n\n";
-        if (! openssl_sign($messageToSign, $signature, (string) $config['merchant_private_key'], OPENSSL_ALGO_SHA256)) {
-            throw ValidationException::withMessages(['merchant_private_key' => '商户私钥无法用于签名。']);
-        }
-        $authorization = sprintf(
-            'WECHATPAY2-SHA256-RSA2048 mchid="%s",nonce_str="%s",timestamp="%s",serial_no="%s",signature="%s"',
-            $config['merchant_id'], $nonce, $timestamp, $config['merchant_certificate_serial'], base64_encode($signature),
-        );
         $record = WechatPaymentCredential::query()->firstOrNew(['provider' => 'wechat_pay_v3']);
         try {
-            $response = Http::acceptJson()->withHeaders(['Authorization' => $authorization, 'User-Agent' => 'task-mall-api/1.0'])
-                ->timeout((int) $config['timeout_seconds'])->get('https://api.mch.weixin.qq.com'.$path);
-            if (! $response->successful()) {
-                throw new RuntimeException('Wechat Pay rejected the credentials.');
+            if (($config['api_version'] ?? 'v3') === 'v2') {
+                $this->testV2Credentials($config);
+            } else {
+                $this->testV3Credentials($config);
             }
         } catch (ConnectionException|RuntimeException $exception) {
             report($exception);
-            $message = '微信支付连接测试失败，请检查商户号、证书序列号、私钥和平台权限。';
+            $message = ($config['api_version'] ?? 'v3') === 'v2'
+                ? '微信支付 V2 连接测试失败，请检查商户号、APIKEY 与 AppID 绑定。'
+                : '微信支付连接测试失败，请检查商户号、证书序列号、私钥和平台权限。';
             $this->recordTest($record, 'failed', $message);
             throw ValidationException::withMessages(['payment' => $message]);
         }
@@ -169,11 +164,64 @@ class WechatPaymentSettingsService
         return ['accepted' => true, 'tested_at' => now()->toIso8601String(), 'message' => $message];
     }
 
+    /** @param array<string,mixed> $config */
+    private function testV3Credentials(array $config): void
+    {
+        $path = '/v3/certificates';
+        $timestamp = (string) time();
+        $nonce = bin2hex(random_bytes(12));
+        $messageToSign = "GET\n{$path}\n{$timestamp}\n{$nonce}\n\n";
+        if (! openssl_sign($messageToSign, $signature, (string) $config['merchant_private_key'], OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException('The merchant private key cannot sign.');
+        }
+        $authorization = sprintf(
+            'WECHATPAY2-SHA256-RSA2048 mchid="%s",nonce_str="%s",timestamp="%s",serial_no="%s",signature="%s"',
+            $config['merchant_id'], $nonce, $timestamp, $config['merchant_certificate_serial'], base64_encode($signature),
+        );
+        $response = Http::acceptJson()->withHeaders(['Authorization' => $authorization, 'User-Agent' => 'task-mall-api/1.0'])
+            ->timeout((int) $config['timeout_seconds'])->get('https://api.mch.weixin.qq.com'.$path);
+        if (! $response->successful()) {
+            throw new RuntimeException('Wechat Pay rejected the credentials.');
+        }
+    }
+
+    /** @param array<string,mixed> $config */
+    private function testV2Credentials(array $config): void
+    {
+        $appId = (string) ($config['mini_app_id'] ?: $config['official_account_app_id']);
+        if ($appId === '') {
+            throw new RuntimeException('Missing WeChat AppID.');
+        }
+        $params = [
+            'appid' => $appId,
+            'mch_id' => (string) $config['merchant_id'],
+            'nonce_str' => bin2hex(random_bytes(12)),
+            'out_trade_no' => 'TEST'.now()->format('YmdHis').random_int(1000, 9999),
+        ];
+        $params['sign'] = $this->v2Sign($params, (string) $config['api_key']);
+        $response = Http::timeout((int) $config['timeout_seconds'])
+            ->withBody($this->v2Xml($params), 'text/xml')
+            ->post('https://api.mch.weixin.qq.com/pay/orderquery');
+        if (! $response->successful()) {
+            throw new RuntimeException('Wechat Pay rejected the request.');
+        }
+        $data = $this->v2XmlArray($response->body());
+        if (($data['return_code'] ?? '') !== 'SUCCESS') {
+            throw new RuntimeException((string) ($data['return_msg'] ?? 'Wechat Pay rejected the credentials.'));
+        }
+        // 订单不存在也说明商户号与 APIKEY 已被渠道接受；签名错误会返回 FAIL。
+        if (($data['result_code'] ?? '') !== 'SUCCESS' && ($data['err_code'] ?? '') !== 'ORDERNOTEXIST') {
+            throw new RuntimeException((string) ($data['err_code_des'] ?? 'Wechat Pay rejected the credentials.'));
+        }
+    }
+
     /** @return array{configuration:array<string,mixed>,source:string} */
     private function resolvedConfiguration(): array
     {
         $environment = [
+            'enabled' => filter_var(config('wechat_payment.enabled', true), FILTER_VALIDATE_BOOLEAN),
             'driver' => (string) config('wechat_payment.driver', 'local'),
+            'api_version' => (string) config('wechat_payment.api_version', 'v3'),
             'merchant_id' => (string) config('wechat_payment.merchant_id', ''),
             'merchant_certificate_serial' => (string) config('wechat_payment.merchant_certificate_serial', ''),
             'notify_url' => (string) config('wechat_payment.notify_url', ''),
@@ -210,7 +258,9 @@ class WechatPaymentSettingsService
     private function environmentCredentials(): array
     {
         return [
+            'api_key' => $this->nullableString(config('wechat_payment.api_key')),
             'api_v3_key' => $this->nullableString(config('wechat_payment.api_v3_key')),
+            'merchant_certificate' => $this->readEnvironmentFile(config('wechat_payment.merchant_certificate_path')),
             'merchant_private_key' => $this->readEnvironmentFile(config('wechat_payment.merchant_private_key_path')),
             'platform_certificate' => $this->readEnvironmentFile(config('wechat_payment.platform_certificate_path')),
         ];
@@ -222,8 +272,13 @@ class WechatPaymentSettingsService
     private function validateSettings(array $settings): array
     {
         $driver = (string) ($settings['driver'] ?? '');
+        $apiVersion = (string) ($settings['api_version'] ?? 'v3');
+        $settings['enabled'] = filter_var($settings['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
         if (! in_array($driver, ['local', 'wechat'], true)) {
             throw ValidationException::withMessages(['driver' => '支付驱动只能为本地模拟或真实微信。']);
+        }
+        if (! in_array($apiVersion, ['v2', 'v3'], true)) {
+            throw ValidationException::withMessages(['api_version' => '微信支付接口版本只能为 V2 或 V3。']);
         }
         foreach (['merchant_id', 'merchant_certificate_serial'] as $field) {
             $settings[$field] = trim((string) ($settings[$field] ?? ''));
@@ -241,16 +296,22 @@ class WechatPaymentSettingsService
             throw ValidationException::withMessages(['timeout_seconds' => '请求超时必须为 1 至 30 秒的整数。']);
         }
 
-        return Arr::only(['driver' => $driver, ...$settings], [
-            'driver', 'merchant_id', 'merchant_certificate_serial', 'notify_url', 'refund_notify_url', 'timeout_seconds',
+        return Arr::only(['enabled' => $settings['enabled'], 'driver' => $driver, 'api_version' => $apiVersion, ...$settings], [
+            'enabled', 'driver', 'api_version', 'merchant_id', 'merchant_certificate_serial', 'notify_url', 'refund_notify_url', 'timeout_seconds',
         ]);
     }
 
     /** @param array<string, mixed> $credentials */
     private function validateCredentials(array $credentials): void
     {
+        if (filled($credentials['api_key'] ?? null) && strlen((string) $credentials['api_key']) !== 32) {
+            throw ValidationException::withMessages(['api_key' => 'APIKEY 必须正好为 32 个字节。']);
+        }
         if (filled($credentials['api_v3_key'] ?? null) && strlen((string) $credentials['api_v3_key']) !== 32) {
             throw ValidationException::withMessages(['api_v3_key' => 'APIv3 密钥必须正好为 32 个字节。']);
+        }
+        if (filled($credentials['merchant_certificate'] ?? null) && openssl_x509_read((string) $credentials['merchant_certificate']) === false) {
+            throw ValidationException::withMessages(['merchant_certificate' => '上传内容不是有效的 PEM 商户证书。']);
         }
         if (filled($credentials['merchant_private_key'] ?? null) && openssl_pkey_get_private((string) $credentials['merchant_private_key']) === false) {
             throw ValidationException::withMessages(['merchant_private_key' => '上传内容不是有效的 PEM 商户私钥。']);
@@ -269,6 +330,9 @@ class WechatPaymentSettingsService
      */
     private function assertEnabledConfigurationComplete(array $settings, array $credentials): void
     {
+        if (! filter_var($settings['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            return;
+        }
         if (($settings['driver'] ?? '') !== 'wechat') {
             return;
         }
@@ -278,14 +342,20 @@ class WechatPaymentSettingsService
                 $merged[$field] = $credentials[$field];
             }
         }
-        $required = [
-            'merchant_id' => '商户号',
-            'merchant_certificate_serial' => '商户证书序列号',
-            'api_v3_key' => 'APIv3 密钥',
-            'merchant_private_key' => '商户私钥',
-            'platform_certificate' => '微信支付平台证书',
-            'notify_url' => '支付回调地址',
-        ];
+        $required = ($settings['api_version'] ?? 'v3') === 'v2'
+            ? [
+                'merchant_id' => '商户号',
+                'api_key' => 'APIKEY',
+                'notify_url' => '支付回调地址',
+            ]
+            : [
+                'merchant_id' => '商户号',
+                'merchant_certificate_serial' => '商户证书序列号',
+                'api_v3_key' => 'APIv3 密钥',
+                'merchant_private_key' => '商户私钥',
+                'platform_certificate' => '微信支付平台证书',
+                'notify_url' => '支付回调地址',
+            ];
         $missing = [];
         foreach ($required as $field => $label) {
             if (blank($merged[$field] ?? null)) {
@@ -306,13 +376,64 @@ class WechatPaymentSettingsService
     /** @param array<string, mixed> $config */
     private function isReady(array $config): bool
     {
-        return $config['driver'] === 'wechat'
-            && filled($config['merchant_id'])
+        if ($config['driver'] !== 'wechat') {
+            return false;
+        }
+        if (($config['api_version'] ?? 'v3') === 'v2') {
+            return filled($config['merchant_id'])
+                && filled($config['api_key'])
+                && filled($config['notify_url']);
+        }
+
+        return filled($config['merchant_id'])
             && filled($config['merchant_certificate_serial'])
             && filled($config['api_v3_key'])
             && filled($config['merchant_private_key'])
             && filled($config['platform_certificate'])
             && filled($config['notify_url']);
+    }
+
+    /** @param array<string, scalar|null> $params */
+    private function v2Sign(array $params, string $apiKey): string
+    {
+        unset($params['sign']);
+        $params = array_filter($params, fn ($value) => $value !== '' && $value !== null);
+        ksort($params);
+        $pairs = [];
+        foreach ($params as $key => $value) {
+            $pairs[] = $key.'='.$value;
+        }
+
+        return strtoupper(md5(implode('&', $pairs).'&key='.$apiKey));
+    }
+
+    /** @param array<string, scalar|null> $params */
+    private function v2Xml(array $params): string
+    {
+        $xml = '<xml>';
+        foreach ($params as $key => $value) {
+            $xml .= '<'.$key.'><![CDATA['.$value.']]></'.$key.'>';
+        }
+
+        return $xml.'</xml>';
+    }
+
+    /** @return array<string,string> */
+    private function v2XmlArray(string $xml): array
+    {
+        $previous = libxml_use_internal_errors(true);
+        $element = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NOCDATA);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if ($element === false) {
+            throw new RuntimeException('Wechat Pay returned invalid XML.');
+        }
+        $data = [];
+        foreach ($element->children() as $node) {
+            $data[$node->getName()] = (string) $node;
+        }
+
+        return $data;
     }
 
     private function storedValue(?WechatPaymentCredential $record, string $field): ?string
