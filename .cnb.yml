@@ -13,6 +13,8 @@ main:
       # 等价 GitHub Actions 的 concurrency group：同一时刻只允许一条 main 流水线执行镜像构建，
       # 避免并发推送争抢 :buildcache 标签与带宽。
       lock:
+        # 换用新锁 key：旧 key task-mall-release 被早期卡住的构建变成孤儿锁（expires 2h 未释放），
+        # 导致新构建的 images 阶段死等。换 key 绕过孤儿锁，让 images 能真正开始构建。
         key: task-mall-release-v2
         wait: true
         cancel-in-progress: false
@@ -109,12 +111,12 @@ main:
             build-api:
               image: node:20
               script: |
-                set -euo pipefail
+                set -eu
                 docker buildx create --driver docker-container --name task-mall-ci 2>/dev/null || true
                 docker buildx use task-mall-ci 2>/dev/null || true
                 node scripts/restore-campus-emblems.mjs
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
-                image="${IMAGE_PREFIX,,}-api"
+                image="$(printf '%s' "$IMAGE_PREFIX" | tr 'A-Z' 'a-z')-api"
                 if docker manifest inspect "$image:$CNB_COMMIT" >/dev/null 2>&1; then
                   echo "Reusing published commit image: $image:$CNB_COMMIT"
                   exit 0
@@ -133,12 +135,12 @@ main:
             build-web:
               image: node:20
               script: |
-                set -euo pipefail
+                set -eu
                 docker buildx create --driver docker-container --name task-mall-ci 2>/dev/null || true
                 docker buildx use task-mall-ci 2>/dev/null || true
                 node scripts/restore-campus-emblems.mjs
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
-                image="${IMAGE_PREFIX,,}-web"
+                image="$(printf '%s' "$IMAGE_PREFIX" | tr 'A-Z' 'a-z')-web"
                 if docker manifest inspect "$image:$CNB_COMMIT" >/dev/null 2>&1; then
                   echo "Reusing published commit image: $image:$CNB_COMMIT"
                   exit 0
@@ -165,7 +167,7 @@ main:
         - name: deploy
           image: alpine
           script: |
-            set -euo pipefail
+            set -eu
             apk add --no-cache git openssh-client curl jq bash
             # 确保有完整历史（CNB 可能浅克隆），增量 bundle 需要 BASE_SHA 与 RELEASE_SHA 都在本地
             git fetch --unshallow 2>/dev/null || true
