@@ -107,8 +107,11 @@ main:
         - name: images
           jobs:
             build-api:
-              script: |
+                image: node:20
+                script: |
                 set -euo pipefail
+                docker buildx create --driver docker-container --name task-mall-ci 2>/dev/null || true
+                docker buildx use task-mall-ci 2>/dev/null || true
                 node scripts/restore-campus-emblems.mjs
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="${IMAGE_PREFIX,,}-api"
@@ -127,7 +130,7 @@ main:
                   --tag "$image:$CNB_COMMIT" --push .
                 docker buildx imagetools create -t "$image:buildcache" "$image:$CNB_COMMIT"
 
-            build-web:
+                        build-web:
               script: |
                 set -euo pipefail
                 node scripts/restore-campus-emblems.mjs
