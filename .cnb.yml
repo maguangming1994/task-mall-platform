@@ -77,8 +77,8 @@ main:
                 bash tests/deployment/deploy-production.test.sh
                 bash tests/deployment/create-release-bundle.test.sh
                 # 校验生产 compose（占位密钥，仅做 config 语法校验）
-                install -d "$RUNNER_TEMP/task-mall-ci-secrets" 2>/dev/null || install -d "/tmp/task-mall-ci-secrets"
-                SECRETS_DIR="${RUNNER_TEMP:-/tmp}/task-mall-ci-secrets"
+                                SECRETS_DIR="${RUNNER_TEMP:-/tmp}/task-mall-ci-secrets"
+                install -d "$SECRETS_DIR"
                 touch "$SECRETS_DIR/merchant.pem" "$SECRETS_DIR/platform.pem"
                 cat > "/tmp/task-mall-ci.env" <<EOF
                 DB_DATABASE=task_mall_ci
