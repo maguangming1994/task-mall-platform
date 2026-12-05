@@ -1,3 +1,4 @@
+# speed-test trigger
 # CNB 云原生构建流水线 —— 复刻 GitHub Actions ci.yml 的门禁 + 镜像构建推送 + 部署
 #
 # 触发规则：
