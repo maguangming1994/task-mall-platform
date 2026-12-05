@@ -24,7 +24,9 @@ type PaymentFormValues = RecentValues & {
 }
 
 function errorText(error: unknown, fallback: string) {
-  return error instanceof ApiError ? error.message : fallback
+  if (error instanceof ApiError) return error.message
+  if (error instanceof Error && error.message) return `${fallback}（${error.message}）`
+  return fallback
 }
 
 function secretTag(state: SecureValueState) {
@@ -96,16 +98,17 @@ export function WechatPaymentPanel() {
   const savePayment = async () => {
     try {
       const values = await paymentForm.validateFields(); setBusy('payment-save'); await verifyRecent(values)
+      const text = (value: unknown) => String(value ?? '').trim()
       let updated = await saveWechatPaymentSettings({
-        reason: values.reason.trim(), enabled: values.enabled, driver: values.driver, api_version: values.api_version,
-        merchant_id: values.merchant_id.trim(),
-        merchant_certificate_serial: values.merchant_certificate_serial.trim(), notify_url: values.notify_url.trim(),
-        refund_notify_url: values.refund_notify_url.trim(), timeout_seconds: Number(values.timeout_seconds),
+        reason: text(values.reason), enabled: values.enabled, driver: values.driver, api_version: values.api_version,
+        merchant_id: text(values.merchant_id),
+        merchant_certificate_serial: text(values.merchant_certificate_serial), notify_url: text(values.notify_url),
+        refund_notify_url: text(values.refund_notify_url), timeout_seconds: Number(values.timeout_seconds),
       })
       const clears = ['api_key', 'api_v3_key', 'merchant_certificate', 'merchant_private_key', 'platform_certificate'].filter((field) => values[`clear_${field}` as keyof PaymentFormValues])
       if (values.api_key || values.api_v3_key || privateKey?.originFileObj || merchantCertificate?.originFileObj || platformCertificate?.originFileObj || clears.length) {
         updated = await saveWechatPaymentCredentials({
-          reason: values.reason.trim(), apiKey: values.api_key.trim() || undefined, apiV3Key: values.api_v3_key.trim() || undefined,
+          reason: text(values.reason), apiKey: text(values.api_key) || undefined, apiV3Key: text(values.api_v3_key) || undefined,
           privateKey: privateKey?.originFileObj, merchantCertificate: merchantCertificate?.originFileObj,
           platformCertificate: platformCertificate?.originFileObj, clear: clears,
         })
