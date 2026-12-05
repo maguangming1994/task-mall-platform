@@ -116,6 +116,7 @@ class WechatPaymentSettingsService
         $settings = $this->validateSettings($settings);
         $credentials = Arr::only($credentials, self::SECRET_FIELDS);
         $this->validateCredentials($credentials);
+        $previous = $this->effective();
 
         DB::transaction(function () use ($settings, $credentials, $reason, $actor): void {
             $this->systemSettings->saveDraft(self::SETTING_KEY, $settings, $reason, $actor);
@@ -131,8 +132,32 @@ class WechatPaymentSettingsService
             }
         });
         $this->effectiveCache = null;
+        $this->closeStalePayments($previous, $settings, $credentials);
 
         return $this->snapshot();
+    }
+
+    /**
+     * 商户号、接口版本、回调地址或签名密钥变化后，旧支付单里的 prepay_id 与签名会失效，
+     * 继续复用会导致小程序调起失败且没有提示，因此保存后直接作废旧单，让用户重新下单。
+     */
+    private function closeStalePayments(array $previous, array $settings, array $credentials): void
+    {
+        $changed = array_intersect_key($credentials, array_flip(['api_key', 'api_v3_key', 'merchant_private_key'])) !== [];
+        foreach (['driver', 'api_version', 'merchant_id', 'notify_url'] as $field) {
+            if (($previous[$field] ?? null) !== ($settings[$field] ?? null)) {
+                $changed = true;
+                break;
+            }
+        }
+        if (! $changed) {
+            return;
+        }
+        try {
+            app(PaymentService::class)->closePendingForChannel('wechat');
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /** @return array{accepted:bool,tested_at:string,message:string} */

@@ -9,6 +9,7 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\SecondHand\Models\SecondHandOrder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -46,8 +47,11 @@ class PaymentService
                 if ($active->scene !== $scene) {
                     throw ValidationException::withMessages(['payment' => '该订单已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
                 }
-
-                return $active;
+                if (! $this->clientPayloadExpired($active)) {
+                    return $active;
+                }
+                // 调起参数已过期：作废旧单并重新下单。
+                $this->closeStale($active);
             }
 
             if ($lockedOrder->status !== 'pending_payment' || $lockedOrder->payable_cash_amount < 1 || $lockedOrder->expires_at?->isPast()) {
@@ -75,7 +79,7 @@ class PaymentService
             $payment = $this->newPayment($lockedOrder, $user, $channel, $scene, $hash);
             try {
                 $payload = $this->gateways->for($channel)->prepare($payment->load('order'), $user);
-                $payment->update(['client_payload' => $payload]);
+                $payment->update(['client_payload' => $this->stampPayload($payload)]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
                 $payment->update(['status' => 'failed']);
@@ -113,12 +117,15 @@ class PaymentService
             }
             $active = Payment::query()->where('wallet_recharge_id', $locked->id)->whereIn('status', ['pending', 'processing'])->latest('id')->first();
             if ($active) {
-                return $active;
+                if (! $this->clientPayloadExpired($active)) {
+                    return $active;
+                }
+                $this->closeStale($active);
             }
             $payment = Payment::query()->create(['payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)), 'wallet_recharge_id' => $locked->id, 'user_id' => $user->id, 'channel' => $channel, 'scene' => $scene, 'cash_amount' => $locked->amount_cents, 'status' => 'pending', 'idempotency_key_hash' => $hash, 'expires_at' => $locked->expires_at]);
             try {
                 $payload = $this->gateways->for($channel)->prepare($payment->load('walletRecharge'), $user);
-                $payment->update(['client_payload' => $payload]);
+                $payment->update(['client_payload' => $this->stampPayload($payload)]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'recharge_no' => $locked->recharge_no], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
                 $payment->update(['status' => 'failed']);
@@ -163,8 +170,10 @@ class PaymentService
                 if ($active->scene !== $scene) {
                     throw ValidationException::withMessages(['payment' => '该订单已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
                 }
-
-                return $active;
+                if (! $this->clientPayloadExpired($active)) {
+                    return $active;
+                }
+                $this->closeStale($active);
             }
 
             if ($lockedOrder->status !== 'pending_payment') {
@@ -189,7 +198,7 @@ class PaymentService
 
             try {
                 $payload = $this->gateways->for($channel)->prepare($payment->load('secondHandOrder'), $user);
-                $payment->update(['client_payload' => $payload]);
+                $payment->update(['client_payload' => $this->stampPayload($payload)]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
                 $payment->update(['status' => 'failed']);
@@ -228,8 +237,10 @@ class PaymentService
                 if ($active->scene !== $scene) {
                     throw ValidationException::withMessages(['payment' => '该代取单已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
                 }
-
-                return $active;
+                if (! $this->clientPayloadExpired($active)) {
+                    return $active;
+                }
+                $this->closeStale($active);
             }
 
             if ($lockedOrder->status !== ExpressPickupOrder::STATUS_PENDING_PAYMENT) {
@@ -255,7 +266,7 @@ class PaymentService
 
             try {
                 $payload = $this->gateways->for($channel)->prepare($payment->load('expressPickupOrder'), $user);
-                $payment->update(['client_payload' => $payload]);
+                $payment->update(['client_payload' => $this->stampPayload($payload)]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
                 $payment->update(['status' => 'failed']);
@@ -294,8 +305,10 @@ class PaymentService
                 if ($active->scene !== $scene) {
                     throw ValidationException::withMessages(['payment' => '该课程已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
                 }
-
-                return $active;
+                if (! $this->clientPayloadExpired($active)) {
+                    return $active;
+                }
+                $this->closeStale($active);
             }
 
             if ($locked->status !== CourseEnrollment::STATUS_PENDING_PAYMENT || $locked->price_cents < 1) {
@@ -321,7 +334,7 @@ class PaymentService
 
             try {
                 $payload = $this->gateways->for($channel)->prepare($payment->load('courseEnrollment'), $user);
-                $payment->update(['client_payload' => $payload]);
+                $payment->update(['client_payload' => $this->stampPayload($payload)]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {
                 $payment->update(['status' => 'failed']);
@@ -331,6 +344,63 @@ class PaymentService
 
             return $payment->fresh();
         });
+    }
+
+    /** 调起参数写入生成时间，用于复用时判断是否过期。 */
+    private function stampPayload(array $payload): array
+    {
+        return array_merge($payload, ['generated_at' => now()->toIso8601String()]);
+    }
+
+    /**
+     * 微信 prepay_id 有效期 2 小时，这里预留 20 分钟余量。
+     * 过期后继续复用会导致小程序调起失败且没有任何提示。
+     */
+    private function clientPayloadExpired(Payment $payment): bool
+    {
+        $payload = $payment->client_payload;
+        if (! is_array($payload) || $payload === [] || ($payload['sandbox'] ?? false) === true) {
+            return false;
+        }
+        $generatedAt = $payload['generated_at'] ?? null;
+        if (! is_string($generatedAt) || $generatedAt === '') {
+            // 历史支付单没有生成时间，退化为按下单时间判断。
+            return $payment->created_at?->copy()->addMinutes(100)->isPast() ?? false;
+        }
+        try {
+            return Carbon::parse($generatedAt)->addMinutes(100)->isPast();
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /** 作废旧支付单：先尝试渠道关单，再本地关闭，保证后续可以重新下单。 */
+    private function closeStale(Payment $payment): void
+    {
+        try {
+            $this->gateways->for($payment->channel)->close($payment);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+        $payment->update(['status' => 'closed']);
+        $this->attempt($payment, 'closed', ['reason' => 'client_payload_expired'], null);
+    }
+
+    /** 支付配置或密钥变更后，关闭旧的待支付单，避免复用失效的调起参数。 */
+    public function closePendingForChannel(string $channel): int
+    {
+        $payments = Payment::query()
+            ->where('channel', $channel)
+            ->where('status', 'pending')
+            ->whereNotNull('client_payload')
+            ->latest('id')
+            ->limit(50)
+            ->get();
+        foreach ($payments as $payment) {
+            $this->closeStale($payment);
+        }
+
+        return $payments->count();
     }
 
     private function newPayment(Order $order, User $user, string $channel, string $scene, string $hash): Payment
