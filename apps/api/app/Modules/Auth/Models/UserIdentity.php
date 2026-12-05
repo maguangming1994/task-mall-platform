@@ -47,13 +47,13 @@ class UserIdentity extends Model
     }
 
     /**
-     * 支付下单使用的微信身份。
+     * 需要真实 openid 的微信接口（支付下单、内容安全检测等）使用的身份。
      *
      * 同一用户可能残留多条历史身份（旧小程序、本地开发模拟数据），
      * 盲目取第一条会把 mini-dev- 占位 openid 发给微信导致下单失败，
      * 因此跳过模拟值，并优先取最近登录的一条。
      */
-    public static function forPayment(int $userId, string $provider): ?self
+    public static function forWechatApi(int $userId, string $provider): ?self
     {
         return self::query()
             ->where('user_id', $userId)

@@ -60,12 +60,9 @@ class SaobeiPayV3Gateway implements SaobeiPayGateway
         ];
         if ($payment->scene !== 'h5-browser') {
             $provider = $payment->scene === 'wechat-mini' ? 'wechat_mini' : 'wechat_oa';
-            $identity = UserIdentity::query()
-                ->where('user_id', $user->id)
-                ->where('provider', $provider)
-                ->first();
+            $identity = UserIdentity::forWechatApi($user->id, $provider);
             if (! $identity) {
-                throw ValidationException::withMessages(['payment' => '当前账号缺少对应微信身份，请先使用微信登录。']);
+                throw ValidationException::withMessages(['payment' => '当前账号缺少有效微信身份，请使用微信授权登录后再支付。']);
             }
             $payload['open_id'] = $identity->provider_user_value;
             $payload['sub_appid'] = (string) ($this->wechatSettings->effective($payment->scene === 'wechat-mini' ? 'mini' : 'official_account')['app_id'] ?? '');

@@ -36,7 +36,7 @@ class UserIdentityForPaymentTest extends TestCase
             'last_login_at' => now(),
         ]);
 
-        $this->assertSame($current->id, UserIdentity::forPayment($user->id, 'wechat_mini')?->id);
+        $this->assertSame($current->id, UserIdentity::forWechatApi($user->id, 'wechat_mini')?->id);
     }
 
     public function test_it_returns_null_when_only_dev_placeholder_exists(): void
@@ -49,6 +49,6 @@ class UserIdentityForPaymentTest extends TestCase
             'provider_user_value' => 'mini-dev-only',
         ]);
 
-        $this->assertNull(UserIdentity::forPayment($user->id, 'wechat_mini'));
+        $this->assertNull(UserIdentity::forWechatApi($user->id, 'wechat_mini'));
     }
 }

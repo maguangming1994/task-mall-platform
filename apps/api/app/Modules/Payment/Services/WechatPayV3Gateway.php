@@ -38,7 +38,7 @@ class WechatPayV3Gateway implements WechatPaymentGateway
             $body['scene_info'] = ['payer_client_ip' => request()->ip() ?: '127.0.0.1', 'h5_info' => ['type' => 'Wap']];
         } else {
             $provider = $payment->scene === 'wechat-mini' ? 'wechat_mini' : 'wechat_oa';
-            $identity = UserIdentity::forPayment($user->id, $provider);
+            $identity = UserIdentity::forWechatApi($user->id, $provider);
             if (! $identity) {
                 throw ValidationException::withMessages(['payment' => '当前账号缺少有效微信身份，请使用微信授权登录后再支付。']);
             }
