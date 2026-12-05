@@ -51,9 +51,9 @@ class WechatPayV2Gateway implements WechatPaymentGateway
             $params['scene_info'] = (string) json_encode(['h5_info' => ['type' => 'Wap']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         } else {
             $provider = $payment->scene === 'wechat-mini' ? 'wechat_mini' : 'wechat_oa';
-            $identity = UserIdentity::query()->where('user_id', $user->id)->where('provider', $provider)->first();
+            $identity = UserIdentity::forPayment($user->id, $provider);
             if (! $identity) {
-                throw ValidationException::withMessages(['payment' => '当前账号缺少对应微信身份，请先使用微信登录。']);
+                throw ValidationException::withMessages(['payment' => '当前账号缺少有效微信身份，请使用微信授权登录后再支付。']);
             }
             $params['openid'] = (string) $identity->provider_user_value;
         }
