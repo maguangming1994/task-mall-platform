@@ -21,8 +21,18 @@ for (const item of manifest.items) {
   try { bytes = await readFile(filename) } catch (error) {
     if (error.code !== 'ENOENT' || process.argv.includes('--verify-only')) throw error
     if (!fetched) {
-      try { git(['cat-file', '-e', `${manifest.asset_commit}^{commit}`]) } catch {
-        git(['fetch', '--no-tags', '--depth=1', 'origin', manifest.asset_commit])
+      const haveLocal = (() => {
+        try { git(['cat-file', '-e', `${manifest.asset_commit}^{commit}`]); return true } catch { return false }
+      })()
+      if (!haveLocal) {
+        // 优先从 origin 拉；CNB（GitLab 系）不允许按不可达 SHA 拉取且可能没有该对象，
+        // 回退到 GitHub（保留所有推送过的对象且允许任意 SHA fetch）。
+        const sources = ['origin', 'https://github.com/maguangming1994/task-mall-platform.git']
+        let fetchedOk = false
+        for (const src of sources) {
+          try { git(['fetch', '--no-tags', '--depth=1', src, manifest.asset_commit]); fetchedOk = true; break } catch {}
+        }
+        if (!fetchedOk) throw new Error(`Unable to fetch asset commit ${manifest.asset_commit} from origin or GitHub`)
       }
       fetched = true
     }
