@@ -1954,6 +1954,193 @@ export async function sendSmsServiceTest(phone: string): Promise<SmsServiceTestR
   })
 }
 
+export interface YunlabaSettings {
+  enabled: boolean
+  source: string
+  app_id: string
+  app_secret: SecureValueState
+  base_url: string
+  timeout_seconds: number
+  retry_limit: number
+  ready: boolean
+  authorize_url: string
+  callback_url: string
+}
+
+export function getYunlabaSettings(): Promise<YunlabaSettings> {
+  return request('/admin/yunlaba/settings')
+}
+
+export function saveYunlabaSettings(input: Record<string, unknown>): Promise<YunlabaSettings> {
+  return request('/admin/yunlaba/settings', { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export type YunlabaMappingKind = 'store' | 'campus'
+export type YunlabaMappingStatus = 'pending' | 'active' | 'revoked'
+export type YunlabaDeliveryStatus = 'pending' | 'awaiting_confirmation' | 'accepted' | 'delivering' | 'delivered' | 'cancelled'
+export type YunlabaBusinessType = 'express_pickup' | 'store_order'
+export type YunlabaPushStatus = 'pending' | 'processing' | 'retrying' | 'succeeded' | 'failed'
+export type YunlabaPushAction = 'create' | 'urge' | 'cancel'
+export type YunlabaPayload = Record<string, unknown>
+
+export interface YunlabaPagination {
+  page: number
+  page_size: number
+  total: number
+  last_page: number
+}
+
+export interface YunlabaList<T> {
+  items: T[]
+  pagination: YunlabaPagination
+}
+
+export interface YunlabaStoreMapping {
+  id: string
+  kind: YunlabaMappingKind
+  store_id: string | null
+  campus_id: string | null
+  store_name: string | null
+  campus_name: string | null
+  source: string
+  uuid: string | null
+  external_shop_id: string | null
+  status: YunlabaMappingStatus
+  authorized_by: string | null
+  authorized_at: string | null
+  authorization: YunlabaPayload | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface YunlabaMappingFilters {
+  status?: YunlabaMappingStatus
+  kind?: YunlabaMappingKind
+  keyword?: string
+  page?: number
+  page_size?: number
+}
+
+export interface YunlabaDeliveryItem {
+  id?: string
+  name: string
+  sku_name?: string | null
+  quantity: number
+  amount?: number
+}
+
+export interface YunlabaPushRecord {
+  id: number
+  action: YunlabaPushAction
+  status: YunlabaPushStatus
+  attempts: number
+  next_retry_at: string | null
+  last_error: string | null
+  dispatched_at: string | null
+  succeeded_at: string | null
+  created_at: string | null
+}
+
+export interface YunlabaPushRecordDetail extends YunlabaPushRecord {
+  idempotency_key: string
+  payload: YunlabaPayload
+  response: YunlabaPayload
+}
+
+export interface YunlabaCallbackLog {
+  id: number
+  event_hash: string
+  signature_valid: boolean
+  payload: YunlabaPayload
+  result: string
+  message: string | null
+  created_at: string | null
+}
+
+export interface YunlabaDelivery {
+  id: string
+  business_type: YunlabaBusinessType
+  status: YunlabaDeliveryStatus
+  external_order_no: string | null
+  order_no: string | null
+  store: { id: string; name: string } | null
+  campus: { id: string; name: string } | null
+  mapping: { id: string; status: YunlabaMappingStatus; external_shop_id: string | null } | null
+  items: YunlabaDeliveryItem[]
+  receiver: { name: string | null; phone: string | null; address: string | null }
+  rider: { name: string | null; phone: string | null; latitude: string | null; longitude: string | null }
+  last_event_at: string | null
+  latest_push: YunlabaPushRecord | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface YunlabaDeliveryDetail extends YunlabaDelivery {
+  push_records: YunlabaPushRecordDetail[]
+  callback_logs: YunlabaCallbackLog[]
+}
+
+export interface YunlabaDeliveryFilters {
+  status?: YunlabaDeliveryStatus
+  push_status?: YunlabaPushStatus
+  business_type?: YunlabaBusinessType
+  keyword?: string
+  page?: number
+  page_size?: number
+}
+
+export function listYunlabaMappings(filters: YunlabaMappingFilters = {}): Promise<YunlabaList<YunlabaStoreMapping>> {
+  const query = new URLSearchParams()
+  if (filters.status) query.set('status', filters.status)
+  if (filters.kind) query.set('kind', filters.kind)
+  if (filters.keyword?.trim()) query.set('keyword', filters.keyword.trim())
+  if (filters.page) query.set('page', String(filters.page))
+  if (filters.page_size) query.set('page_size', String(filters.page_size))
+  const suffix = query.size ? `?${query.toString()}` : ''
+  return request(`/admin/yunlaba/mappings${suffix}`)
+}
+
+export function getYunlabaMapping(publicId: string): Promise<YunlabaStoreMapping> {
+  return request(`/admin/yunlaba/mappings/${encodeURIComponent(publicId)}`)
+}
+
+export function listYunlabaDeliveries(filters: YunlabaDeliveryFilters = {}): Promise<YunlabaList<YunlabaDelivery>> {
+  const query = new URLSearchParams()
+  if (filters.status) query.set('status', filters.status)
+  if (filters.push_status) query.set('push_status', filters.push_status)
+  if (filters.business_type) query.set('business_type', filters.business_type)
+  if (filters.keyword?.trim()) query.set('keyword', filters.keyword.trim())
+  if (filters.page) query.set('page', String(filters.page))
+  if (filters.page_size) query.set('page_size', String(filters.page_size))
+  const suffix = query.size ? `?${query.toString()}` : ''
+  return request(`/admin/yunlaba/deliveries${suffix}`)
+}
+
+export function getYunlabaDelivery(publicId: string): Promise<YunlabaDeliveryDetail> {
+  return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}`)
+}
+
+export function pushYunlabaDelivery(publicId: string, reason: string): Promise<{ delivery: YunlabaDelivery; push_record: YunlabaPushRecord }> {
+  return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}/push`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export function retryYunlabaPushRecord(numericId: number, reason: string): Promise<YunlabaPushRecordDetail> {
+  return request(`/admin/yunlaba/push-records/${numericId}/retry`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export function authorizeYunlabaCampus(input: { campus_id: string; uuid: string; reason: string }): Promise<YunlabaStoreMapping> {
+  return request('/admin/yunlaba/mappings/campus-authorize', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
 export function getWechatSettings(): Promise<WechatSettingsBundle> {
   return request('/admin/wechat/settings')
 }

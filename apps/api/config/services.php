@@ -41,6 +41,16 @@ return [
         'timeout_seconds' => (int) env('XP_TIMEOUT_SECONDS', 35),
     ],
 
+    'yunlaba' => [
+        'enabled' => filter_var(env('YUNLABA_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'source' => env('YUNLABA_SOURCE', ''),
+        'app_id' => env('YUNLABA_APP_ID', ''),
+        'app_secret' => env('YUNLABA_APP_SECRET', ''),
+        'base_url' => env('YUNLABA_BASE_URL', 'https://pao.ylb.io'),
+        'timeout_seconds' => (int) env('YUNLABA_TIMEOUT_SECONDS', 15),
+        'retry_limit' => (int) env('YUNLABA_RETRY_LIMIT', 8),
+    ],
+
     'green' => [
         'access_key_id' => env('GREEN_ACCESS_KEY_ID'),
         'access_key_secret' => env('GREEN_ACCESS_KEY_SECRET'),

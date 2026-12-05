@@ -827,6 +827,12 @@
           }
         },
         {
+          "path": "yunlaba-authorize",
+          "style": {
+            "navigationBarTitleText": "云喇叭店铺授权"
+          }
+        },
+        {
           "path": "settlements",
           "style": {
             "navigationBarTitleText": "结算账单"

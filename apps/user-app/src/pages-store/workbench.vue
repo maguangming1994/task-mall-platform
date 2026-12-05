@@ -65,6 +65,7 @@ import {
   type StoreManagerProfile,
   type StoreOverview,
 } from '@/api/stores'
+import { listManagerYunlabaDeliveries } from '@/api/yunlaba'
 import { useAuthStore } from '@/stores/auth'
 import {
   clearStoreSession,
@@ -78,6 +79,7 @@ const auth = useAuthStore()
 const session = ref(getStoreSession())
 const overview = ref<StoreOverview | null>(null)
 const profile = ref<StoreManagerProfile | null>(null)
+const pendingDeliveries = ref(0)
 const campus = ref<StoreCampus | null>(session.value ? getSelectedStoreCampus(session.value.storeId) : null)
 const campuses = computed(() => profile.value?.store.campuses || session.value?.campuses || [])
 const campusNames = computed(() => campuses.value.map((item) => item.campus_name))
@@ -85,8 +87,23 @@ const campusIndex = computed(() => Math.max(0, campuses.value.findIndex((item) =
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
+const loadDeliveryCount = async () => {
+  if (!session.value) return
+  try {
+    const result = await listManagerYunlabaDeliveries(session.value.token, {
+      status: 'awaiting_confirmation',
+      campus_id: campus.value?.campus_id,
+      page: 1,
+      page_size: 1,
+    })
+    pendingDeliveries.value = result.pagination.total
+  } catch {
+    pendingDeliveries.value = 0
+  }
+}
 
 const entries = computed(() => [
+  { mark: '配', label: '配送接单', note: pendingDeliveries.value ? `${pendingDeliveries.value} 单待确认` : '云喇叭配送', action: () => uni.navigateTo({ url: '/pages-store/orders' }) },
   { mark: '品', label: '商品管理', note: '上下架与编辑', action: () => uni.navigateTo({ url: '/pages-store/products' }) },
   { mark: '云', label: '云商品库', note: '选品一键导入', action: () => uni.navigateTo({ url: '/pages-store/cloud-products' }) },
   { mark: '库', label: '库存管理', note: '补货与预警', action: () => uni.navigateTo({ url: '/pages-store/inventory' }) },
@@ -108,6 +125,7 @@ const load = async () => {
     profile.value = profileData
     campus.value = syncStoreCampuses(session.value.storeId, profileData.store.campuses || [])
     overview.value = await getStoreOverview(session.value.token, campus.value?.campus_id)
+    await loadDeliveryCount()
   } catch (error) {
     toast(error instanceof Error ? error.message : '加载失败')
     if (error instanceof Error && /登录已过期|重新进入/.test(error.message)) {
@@ -127,6 +145,7 @@ const onCampusChange = async (event: any) => {
   campus.value = selected
   try {
     overview.value = await getStoreOverview(session.value.token, selected.campus_id)
+    await loadDeliveryCount()
   } catch (error) {
     toast(error instanceof Error ? error.message : '校区切换失败')
   }

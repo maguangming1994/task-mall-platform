@@ -1,0 +1,692 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Role;
+use App\Modules\Auth\Models\UserDevice;
+use App\Modules\Auth\Models\UserSession;
+use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Campus\Models\Campus;
+use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
+use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
+use App\Modules\Fulfillment\Models\Fulfillment;
+use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderItem;
+use App\Modules\Store\Models\Store;
+use App\Modules\Store\Models\StoreMember;
+use App\Modules\Yunlaba\Jobs\PushYunlabaRecordJob;
+use App\Modules\Yunlaba\Models\YunlabaCallbackLog;
+use App\Modules\Yunlaba\Models\YunlabaDelivery;
+use App\Modules\Yunlaba\Models\YunlabaPushRecord;
+use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Tests\TestCase;
+
+class YunlabaIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Campus $campus;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->seed(DatabaseSeeder::class);
+        $this->campus = Campus::query()->firstOrFail();
+        $this->user = User::factory()->create(['campus_id' => $this->campus->id]);
+        config()->set('services.yunlaba', [
+            'enabled' => true,
+            'source' => 'source-test',
+            'app_id' => 'app-test',
+            'app_secret' => 'secret-test',
+            'base_url' => 'https://pao.ylb.io',
+            'timeout_seconds' => 5,
+            'retry_limit' => 2,
+        ]);
+    }
+
+    public function test_express_payment_queues_create_once(): void
+    {
+        $this->campusMapping();
+        $order = $this->expressOrder('EP-YUN-PAY-001', ExpressPickupOrder::STATUS_PENDING_PAYMENT);
+        Queue::fake();
+
+        $paid = app(ExpressPickupOrderService::class)->markPaidInTransaction($order, 'wallet', 600);
+
+        $this->assertSame(ExpressPickupOrder::STATUS_PENDING_ACCEPT, $paid->status);
+        $this->assertSame(1, YunlabaDelivery::query()->count());
+        $this->assertSame(1, YunlabaPushRecord::query()->where('action', 'create')->count());
+        Queue::assertPushed(PushYunlabaRecordJob::class, 1);
+
+        app(ExpressPickupOrderService::class)->markPaidInTransaction($paid, 'wallet', 600);
+        $this->assertSame(1, YunlabaPushRecord::query()->count());
+        Queue::assertPushed(PushYunlabaRecordJob::class, 1);
+    }
+
+    public function test_transaction_rollback_dispatches_no_job_or_http(): void
+    {
+        $this->campusMapping();
+        $order = $this->expressOrder('EP-YUN-ROLLBACK-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        Queue::fake();
+        Http::fake();
+
+        try {
+            DB::transaction(function () use ($order): void {
+                app(YunlabaPushService::class)->queueExpressCreate($order);
+                throw new RuntimeException('force rollback');
+            });
+        } catch (RuntimeException $exception) {
+            $this->assertSame('force rollback', $exception->getMessage());
+        }
+
+        $this->assertSame(0, YunlabaPushRecord::query()->count());
+        Queue::assertNothingPushed();
+        Http::assertNothingSent();
+    }
+
+    public function test_store_deliveries_split_by_store_and_wait_for_confirmation(): void
+    {
+        Queue::fake();
+        [$order, $firstStore] = $this->storeOrder('O-YUN-STORE-001', '门店一');
+        $secondStore = $this->store('门店二');
+        $this->storeItem($order, $secondStore, 1);
+        $order->load('items');
+        $this->storeMapping($firstStore, 'shop-one');
+        $this->storeMapping($secondStore, 'shop-two');
+
+        $deliveries = app(YunlabaPushService::class)->prepareStoreDeliveries($order);
+
+        $this->assertCount(2, $deliveries);
+        $this->assertSame(2, YunlabaDelivery::query()->where('status', 'awaiting_confirmation')->count());
+        $this->assertSame(0, YunlabaPushRecord::query()->count());
+        Queue::assertNothingPushed();
+
+        app(YunlabaPushService::class)->confirmStoreDelivery($deliveries->first());
+        $this->assertSame(1, YunlabaPushRecord::query()->count());
+        $this->assertSame(1, YunlabaDelivery::query()->where('status', 'awaiting_confirmation')->count());
+        Queue::assertPushed(PushYunlabaRecordJob::class, 1);
+    }
+
+    public function test_push_automatically_uses_mapping_authorized_after_payment(): void
+    {
+        $order = $this->expressOrder('EP-YUN-LATE-MAPPING-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        Queue::fake();
+        Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response(['body' => ['code' => 0, 'order_id' => $order->order_no]])]);
+        $service = app(YunlabaPushService::class);
+        $record = $service->queueExpressCreate($order);
+
+        $service->dispatch($record->id);
+        $this->assertSame(YunlabaPushRecord::STATUS_RETRYING, $record->fresh()->status);
+        Http::assertNothingSent();
+
+        $mapping = $this->campusMapping();
+        $service->dispatch($record->id);
+        $this->assertSame(YunlabaPushRecord::STATUS_SUCCEEDED, $record->fresh()->status);
+        $this->assertSame($mapping->id, $record->delivery->fresh()->mapping_id);
+        Http::assertSentCount(1);
+    }
+
+    public function test_retry_keeps_idempotency_key_and_manual_retry_resets_limit(): void
+    {
+        $this->campusMapping();
+        $order = $this->expressOrder('EP-YUN-RETRY-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        Queue::fake();
+        $service = app(YunlabaPushService::class);
+        $record = $service->queueExpressCreate($order);
+        $key = $record->idempotency_key;
+        Http::fakeSequence('https://pao.ylb.io/shop/message/open')
+            ->push(['body' => ['code' => 500, 'errMsg' => 'busy']], 500)
+            ->push(['body' => ['code' => 500, 'errMsg' => 'busy']], 500)
+            ->push(['body' => ['code' => 0, 'order_id' => $order->order_no]]);
+
+        $service->dispatch($record->id);
+        $record->refresh();
+        $this->assertSame(YunlabaPushRecord::STATUS_RETRYING, $record->status);
+        $this->assertSame(1, $record->attempts);
+
+        $this->travel(61)->seconds();
+        $this->assertSame(1, $service->retryDue());
+        $service->dispatch($record->id);
+        $record->refresh();
+        $this->assertSame(YunlabaPushRecord::STATUS_FAILED, $record->status);
+        $this->assertSame(2, $record->attempts);
+        $this->assertSame($key, $record->idempotency_key);
+
+        $service->retryNow($record);
+        $service->dispatch($record->id);
+        $record->refresh();
+        $this->assertSame(YunlabaPushRecord::STATUS_SUCCEEDED, $record->status);
+        $this->assertSame(1, $record->attempts);
+        $this->assertSame($key, $record->idempotency_key);
+    }
+
+    public function test_express_callback_verifies_signature_deduplicates_and_rejects_stale_events(): void
+    {
+        $order = $this->expressOrder('EP-YUN-CALLBACK-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $delivery = YunlabaDelivery::query()->create([
+            'express_pickup_order_id' => $order->id,
+            'external_order_no' => $order->order_no,
+            'status' => YunlabaDelivery::STATUS_PENDING,
+        ]);
+        $receivedAt = now()->subMinutes(10)->startOfSecond();
+        $deliveringAt = $receivedAt->copy()->addMinutes(2);
+        $invalid = $this->signedCallback($order->order_no, 'received', $receivedAt->toIso8601String());
+        $invalid['sign'] = 'invalid';
+        $this->postJson('/api/v1/yunlaba/callback', $invalid)->assertUnauthorized();
+
+        $received = $this->signedCallback($order->order_no, 'received', $receivedAt->toIso8601String());
+        $this->postJson('/api/v1/yunlaba/callback', $received)
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(ExpressPickupOrder::STATUS_ACCEPTED, $order->fresh()->status);
+        $this->assertSame('骑手张三', $delivery->fresh()->rider_name);
+
+        $delivering = $this->signedCallback($order->order_no, 'delivering', $deliveringAt->toIso8601String());
+        $this->postJson('/api/v1/yunlaba/callback', $delivering)
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(ExpressPickupOrder::STATUS_PICKED_UP, $order->fresh()->status);
+
+        $this->postJson('/api/v1/yunlaba/callback', $delivering)
+            ->assertOk()->assertJsonPath('data.result', 'duplicate');
+        $stale = $this->signedCallback($order->order_no, 'received', $receivedAt->copy()->addMinute()->toIso8601String());
+        $this->postJson('/api/v1/yunlaba/callback', $stale)
+            ->assertOk()->assertJsonPath('data.result', 'stale');
+        $this->assertSame(ExpressPickupOrder::STATUS_PICKED_UP, $order->fresh()->status);
+        $this->assertSame(4, YunlabaCallbackLog::query()->count());
+    }
+
+    public function test_store_callback_creates_and_delivers_fulfillment(): void
+    {
+        AdminUser::query()->create([
+            'account' => 'yunlaba-system',
+            'display_name' => '云喇叭系统操作人',
+            'password' => 'test-password',
+            'status' => 'active',
+        ]);
+        [$order, $store] = $this->storeOrder('O-YUN-CALLBACK-001', '回调门店');
+        $this->storeMapping($store, 'shop-callback');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $receivedAt = now()->subMinutes(5)->startOfSecond();
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback(
+            $delivery->external_order_no,
+            'received',
+            $receivedAt->toIso8601String(),
+        ))->assertOk()->assertJsonPath('data.result', 'processed');
+
+        $fulfillment = Fulfillment::query()->firstOrFail();
+        $this->assertSame('shipped', $fulfillment->status);
+        $this->assertSame('云喇叭', $fulfillment->carrier_name);
+        $this->assertSame('fulfilled', $order->fresh()->status);
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback(
+            $delivery->external_order_no,
+            'delivering',
+            $receivedAt->copy()->addMinute()->toIso8601String(),
+        ))->assertOk();
+        $this->assertSame(1, Fulfillment::query()->count());
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback(
+            $delivery->external_order_no,
+            'delivered',
+            $receivedAt->copy()->addMinutes(2)->toIso8601String(),
+        ))->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame('delivered', $fulfillment->fresh()->status);
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERED, $delivery->fresh()->status);
+    }
+
+    public function test_store_authorization_checks_identity_and_is_idempotent(): void
+    {
+        $store = $this->store('授权门店');
+        $ownerToken = $this->userToken($this->user);
+        $other = User::factory()->create(['campus_id' => $this->campus->id]);
+        StoreMember::query()->create([
+            'store_id' => $store->id,
+            'user_id' => $other->id,
+            'role' => StoreMember::ROLE_STAFF,
+            'status' => 'active',
+        ]);
+        $staffToken = $this->userToken($other);
+        $query = http_build_query(['source' => 'source-test', 'uuid' => 'uuid-test']);
+        Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response(['body' => ['code' => 0, 'shop_id' => 'cloud-shop-001']])]);
+
+        $this->withToken($ownerToken)->getJson('/api/v1/yunlaba/authorize/context?'.http_build_query(['source' => 'wrong', 'uuid' => 'uuid-test']))
+            ->assertUnprocessable();
+        $this->withToken($ownerToken)->getJson('/api/v1/yunlaba/authorize/context?'.$query)
+            ->assertOk()->assertJsonCount(1, 'data.stores')->assertJsonPath('data.stores.0.id', $store->public_id);
+        $this->withToken($staffToken)->getJson('/api/v1/yunlaba/authorize/context?'.$query)
+            ->assertOk()->assertJsonCount(0, 'data.stores');
+        $payload = ['source' => 'source-test', 'uuid' => 'uuid-test', 'store_id' => $store->public_id];
+        $this->withToken($staffToken)->postJson('/api/v1/yunlaba/authorize', $payload)->assertUnprocessable();
+
+        $this->withToken($ownerToken)->postJson('/api/v1/yunlaba/authorize', $payload)
+            ->assertOk()->assertJsonPath('data.status', 'active')->assertJsonPath('data.already_authorized', false);
+        $mapping = YunlabaStoreMapping::query()->where('store_id', $store->id)->firstOrFail();
+        $this->assertSame('cloud-shop-001', $mapping->external_shop_id);
+        $this->assertSame($this->user->id, $mapping->authorized_by_user_id);
+        $this->assertSame(1, YunlabaStoreMapping::query()->count());
+
+        $this->withToken($ownerToken)->postJson('/api/v1/yunlaba/authorize', $payload)
+            ->assertOk()->assertJsonPath('data.already_authorized', true);
+        Http::assertSentCount(1);
+    }
+
+    public function test_store_authorization_failure_can_retry_and_processing_returns_202(): void
+    {
+        $store = $this->store('重试授权门店');
+        $token = $this->userToken($this->user);
+        $payload = ['source' => 'source-test', 'uuid' => 'uuid-retry', 'store_id' => $store->public_id];
+        Http::fakeSequence('https://pao.ylb.io/shop/message/open')
+            ->push(['body' => ['code' => 500, 'errMsg' => 'busy']], 500)
+            ->push(['body' => ['code' => 0, 'shop_id' => 'cloud-shop-retry']]);
+
+        $this->withToken($token)->postJson('/api/v1/yunlaba/authorize', $payload)->assertUnprocessable();
+        $mapping = YunlabaStoreMapping::query()->where('store_id', $store->id)->firstOrFail();
+        $this->assertSame(YunlabaStoreMapping::STATUS_PENDING, $mapping->status);
+        $this->assertSame('failed', $mapping->payload['authorization']['status']);
+
+        $this->withToken($token)->postJson('/api/v1/yunlaba/authorize', $payload)
+            ->assertOk()->assertJsonPath('data.status', 'active');
+        $this->assertSame('cloud-shop-retry', $mapping->fresh()->external_shop_id);
+
+        $second = $this->store('处理中门店');
+        $processing = YunlabaStoreMapping::query()->create([
+            'kind' => YunlabaStoreMapping::KIND_STORE,
+            'store_id' => $second->id,
+            'campus_id' => $this->campus->id,
+            'source' => 'source-test',
+            'uuid' => 'uuid-processing',
+            'status' => YunlabaStoreMapping::STATUS_PENDING,
+            'payload' => ['authorization' => ['status' => 'processing', 'attempt' => 'existing-attempt', 'started_at' => now()->toIso8601String()]],
+        ]);
+        $this->withToken($token)->postJson('/api/v1/yunlaba/authorize', [
+            'source' => 'source-test', 'uuid' => 'uuid-processing', 'store_id' => $second->public_id,
+        ])->assertStatus(202)->assertJsonPath('data.id', $processing->public_id);
+        Http::assertSentCount(2);
+    }
+
+    public function test_store_manager_can_confirm_once_but_staff_is_read_only(): void
+    {
+        Queue::fake();
+        [$order, $store] = $this->storeOrder('O-YUN-MANAGER-001', '店长配送门店');
+        $this->storeMapping($store, 'manager-shop');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $managerToken = $this->managerToken($this->user, $store);
+
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/yunlaba/deliveries?status=awaiting_confirmation')
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $delivery->public_id);
+        $this->withToken($managerToken)->postJson("/api/v1/store-manager/yunlaba/deliveries/{$delivery->public_id}/confirm")
+            ->assertOk()->assertJsonPath('data.delivery.status', 'pending')->assertJsonPath('data.already_confirmed', false);
+        $this->withToken($managerToken)->postJson("/api/v1/store-manager/yunlaba/deliveries/{$delivery->public_id}/confirm")
+            ->assertOk()->assertJsonPath('data.already_confirmed', true);
+        $this->assertSame(1, YunlabaPushRecord::query()->count());
+        Queue::assertPushed(PushYunlabaRecordJob::class, 1);
+        $this->assertSame($this->user->id, $delivery->fresh()->payload['confirmation']['confirmed_by_user_id']);
+
+        $staff = User::factory()->create(['campus_id' => $this->campus->id]);
+        StoreMember::query()->create([
+            'store_id' => $store->id,
+            'user_id' => $staff->id,
+            'role' => StoreMember::ROLE_STAFF,
+            'status' => 'active',
+        ]);
+        $staffToken = $this->managerToken($staff, $store);
+        $this->withToken($staffToken)->getJson('/api/v1/store-manager/yunlaba/deliveries')
+            ->assertOk()->assertJsonCount(1, 'data.items');
+        $this->withToken($staffToken)->postJson("/api/v1/store-manager/yunlaba/deliveries/{$delivery->public_id}/confirm")
+            ->assertUnprocessable();
+        $this->assertSame(1, YunlabaPushRecord::query()->count());
+    }
+
+    public function test_admin_can_view_push_retry_and_audit_yunlaba_deliveries(): void
+    {
+        Queue::fake();
+        [$order, $store] = $this->storeOrder('O-YUN-ADMIN-001', '后台配送门店');
+        $this->storeMapping($store, 'admin-shop');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $token = $this->adminToken('operations_admin', 'yunlaba-admin');
+        $recent = ['X-Admin-Recent-Verification' => base64_encode('yunlaba-admin:AdminPassword12345!:'.time())];
+
+        $this->withToken($token)->getJson('/api/v1/admin/yunlaba/mappings')
+            ->assertOk()->assertJsonCount(1, 'data.items');
+        $this->withToken($token)->getJson('/api/v1/admin/yunlaba/deliveries?business_type=store_order')
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $delivery->public_id);
+        $this->withToken($token)->withHeaders($recent)->postJson("/api/v1/admin/yunlaba/deliveries/{$delivery->public_id}/push", [
+            'reason' => '测试人工确认推送',
+        ])->assertOk()->assertJsonPath('data.push_record.status', 'pending');
+        $record = YunlabaPushRecord::query()->firstOrFail();
+        $key = $record->idempotency_key;
+        $record->update(['status' => 'failed', 'attempts' => 2, 'last_error' => '测试失败']);
+
+        $this->withToken($token)->withHeaders($recent)->postJson("/api/v1/admin/yunlaba/push-records/{$record->id}/retry", [
+            'reason' => '测试失败人工重试',
+        ])->assertOk()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.attempts', 0);
+        $this->assertSame($key, $record->fresh()->idempotency_key);
+        $this->assertDatabaseHas('operation_logs', ['action' => 'yunlaba.delivery.manual_push', 'subject_id' => $delivery->public_id]);
+        $this->assertDatabaseHas('operation_logs', ['action' => 'yunlaba.push.retry', 'subject_id' => (string) $record->id]);
+
+        $forbidden = $this->adminToken('customer_service', 'yunlaba-viewer');
+        $this->withToken($forbidden)->getJson('/api/v1/admin/yunlaba/deliveries')->assertForbidden();
+    }
+
+    public function test_campus_agent_can_authorize_campus_virtual_store(): void
+    {
+        Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response(['body' => ['code' => 0, 'shop_id' => 'campus-cloud-001']])]);
+
+        $admin = AdminUser::query()->create([
+            'account' => 'campus-agent-01',
+            'display_name' => '校区代理',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+        $admin->roles()->attach(Role::query()->where('code', 'campus_agent')->value('id'));
+        $admin->campuses()->attach($this->campus->id);
+
+        $token = $this->postJson('/api/v1/admin/auth/login', [
+            'account' => 'campus-agent-01',
+            'password' => 'AdminPassword12345!',
+        ])->assertOk()->json('data.access_token');
+        $recent = ['X-Admin-Recent-Verification' => base64_encode('campus-agent-01:AdminPassword12345!:'.time())];
+
+        $this->withToken($token)->withHeaders($recent)
+            ->postJson('/api/v1/admin/yunlaba/mappings/campus-authorize', [
+                'campus_id' => $this->campus->public_id,
+                'uuid' => 'campus-cloud-001',
+                'reason' => '开通校区快递代取云喇叭配送',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.kind', 'campus')
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.external_shop_id', 'campus-cloud-001')
+            ->assertJsonPath('data.campus_id', $this->campus->public_id);
+
+        $this->assertDatabaseHas('yunlaba_store_mappings', [
+            'kind' => 'campus',
+            'campus_id' => $this->campus->id,
+            'status' => 'active',
+            'external_shop_id' => 'campus-cloud-001',
+        ]);
+        $this->assertDatabaseHas('operation_logs', ['action' => 'yunlaba.campus.authorize']);
+
+        // 重复授权幂等，不重复调用外部接口
+        $this->withToken($token)->withHeaders($recent)
+            ->postJson('/api/v1/admin/yunlaba/mappings/campus-authorize', [
+                'campus_id' => $this->campus->public_id,
+                'uuid' => 'campus-cloud-001',
+                'reason' => '重复授权验证',
+            ])->assertOk()->assertJsonPath('data.already_authorized', true);
+        Http::assertSentCount(1);
+    }
+
+    public function test_campus_agent_cannot_authorize_other_campus(): void
+    {
+        $other = Campus::query()->create([
+            'code' => 'C-OTHER', 'name' => '其他校区', 'province' => '江西', 'city' => '赣州',
+            'district' => '章贡', 'address' => '其他校区地址', 'status' => 'active',
+        ]);
+        $admin = AdminUser::query()->create([
+            'account' => 'campus-agent-02',
+            'display_name' => '校区代理B',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+        $admin->roles()->attach(Role::query()->where('code', 'campus_agent')->value('id'));
+        $admin->campuses()->attach($this->campus->id);
+
+        $token = $this->postJson('/api/v1/admin/auth/login', [
+            'account' => 'campus-agent-02',
+            'password' => 'AdminPassword12345!',
+        ])->assertOk()->json('data.access_token');
+        $recent = ['X-Admin-Recent-Verification' => base64_encode('campus-agent-02:AdminPassword12345!:'.time())];
+
+        $this->withToken($token)->withHeaders($recent)
+            ->postJson('/api/v1/admin/yunlaba/mappings/campus-authorize', [
+                'campus_id' => $other->public_id,
+                'uuid' => 'should-fail',
+                'reason' => '越权授权测试',
+            ])->assertStatus(422);
+    }
+
+    private function userToken(User $user): string
+    {
+        $device = UserDevice::query()->create([
+            'user_id' => $user->id,
+            'device_fingerprint_hash' => hash('sha256', 'yunlaba-device-'.$user->id),
+            'client_platform' => 'h5-browser',
+            'last_active_at' => now(),
+        ]);
+        $session = UserSession::query()->create([
+            'user_id' => $user->id,
+            'user_device_id' => $device->id,
+            'refresh_token_hash' => hash('sha256', 'yunlaba-refresh-'.$user->id),
+            'issued_at' => now(),
+            'expires_at' => now()->addDay(),
+        ]);
+
+        return app(AccessTokenService::class)->issue($user, $session)['token'];
+    }
+
+    private function managerToken(User $user, Store $store): string
+    {
+        return $this->withToken($this->userToken($user))
+            ->postJson("/api/v1/me/stores/{$store->public_id}/manager-session")
+            ->assertCreated()->json('data.access_token');
+    }
+
+    private function adminToken(string $role, string $account): string
+    {
+        $admin = AdminUser::query()->create([
+            'account' => $account,
+            'display_name' => $account,
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+        $admin->roles()->attach(Role::query()->where('code', $role)->value('id'));
+
+        return $this->postJson('/api/v1/admin/auth/login', [
+            'account' => $account,
+            'password' => 'AdminPassword12345!',
+        ])->assertOk()->json('data.access_token');
+    }
+
+    private function campusMapping(): YunlabaStoreMapping
+    {
+        return YunlabaStoreMapping::query()->create([
+            'kind' => YunlabaStoreMapping::KIND_CAMPUS,
+            'campus_id' => $this->campus->id,
+            'source' => 'source-test',
+            'uuid' => 'campus-uuid',
+            'external_shop_id' => 'campus-shop',
+            'status' => YunlabaStoreMapping::STATUS_ACTIVE,
+        ]);
+    }
+
+    private function storeMapping(Store $store, string $externalId): YunlabaStoreMapping
+    {
+        return YunlabaStoreMapping::query()->create([
+            'kind' => YunlabaStoreMapping::KIND_STORE,
+            'store_id' => $store->id,
+            'campus_id' => $this->campus->id,
+            'source' => 'source-test',
+            'uuid' => $externalId.'-uuid',
+            'external_shop_id' => $externalId,
+            'status' => YunlabaStoreMapping::STATUS_ACTIVE,
+        ]);
+    }
+
+    private function expressOrder(string $orderNo, string $status): ExpressPickupOrder
+    {
+        return ExpressPickupOrder::query()->create([
+            'order_no' => $orderNo,
+            'campus_id' => $this->campus->id,
+            'user_id' => $this->user->id,
+            'status' => $status,
+            'pickup_site' => '菜鸟驿站',
+            'pickup_code' => '8-2-3021',
+            'package_info' => '纸箱小件',
+            'package_count' => 1,
+            'deliver_building' => '学生公寓 3 号楼',
+            'deliver_address' => '3-412',
+            'contact_name' => '张同学',
+            'contact_phone' => '13800000000',
+            'reward_cents' => 600,
+            'total_cents' => 600,
+            'paid_at' => $status === ExpressPickupOrder::STATUS_PENDING_PAYMENT ? null : now(),
+            'paid_amount_cents' => $status === ExpressPickupOrder::STATUS_PENDING_PAYMENT ? null : 600,
+        ]);
+    }
+
+    /** @return array{Order, Store} */
+    private function storeOrder(string $orderNo, string $storeName): array
+    {
+        $previewId = DB::table('checkout_previews')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'user_id' => $this->user->id,
+            'token_hash' => hash('sha256', $orderNo.'-token'),
+            'request_hash' => hash('sha256', $orderNo.'-request'),
+            'request_snapshot' => '{}',
+            'pricing_snapshot' => '{}',
+            'expires_at' => now()->addMinutes(5),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $batchId = DB::table('order_batches')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'batch_no' => 'B-'.$orderNo,
+            'user_id' => $this->user->id,
+            'client_platform' => 'h5',
+            'capability_version' => 1,
+            'status' => 'active',
+            'idempotency_key_hash' => hash('sha256', $orderNo.'-batch'),
+            'checkout_preview_id' => $previewId,
+            'items_cash_amount' => 1000,
+            'items_points' => 0,
+            'cash_discount_amount' => 0,
+            'points_discount' => 0,
+            'shipping_amount' => 0,
+            'payable_cash_amount' => 1000,
+            'payable_points' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $order = Order::query()->create([
+            'campus_id' => $this->campus->id,
+            'order_no' => $orderNo,
+            'order_batch_id' => $batchId,
+            'user_id' => $this->user->id,
+            'fulfillment_type' => 'logistics',
+            'status' => 'pending_fulfillment',
+            'cash_payment_method' => 'wallet',
+            'store_fulfillment_mode' => 'delivery',
+            'address_snapshot' => [
+                'recipient_name' => '张同学',
+                'phone' => '13800000000',
+                'province' => '江西省',
+                'city' => '赣州市',
+                'detail' => '学生公寓 3 号楼',
+            ],
+            'items_cash_amount' => 1000,
+            'items_points' => 0,
+            'cash_discount_amount' => 0,
+            'points_discount' => 0,
+            'shipping_amount' => 0,
+            'payable_cash_amount' => 1000,
+            'payable_points' => 0,
+            'paid_wallet_amount' => 1000,
+            'paid_external_amount' => 0,
+            'paid_points' => 0,
+            'paid_at' => now(),
+        ]);
+        $store = $this->store($storeName);
+        $this->storeItem($order, $store, 1);
+
+        return [$order->fresh('items'), $store];
+    }
+
+    private function store(string $name): Store
+    {
+        $store = Store::query()->create([
+            'owner_user_id' => $this->user->id,
+            'campus_id' => $this->campus->id,
+            'name' => $name,
+            'contact_phone' => '13800000000',
+            'address' => '东区生活广场',
+            'status' => Store::STATUS_ACTIVE,
+            'support_delivery' => true,
+        ]);
+        StoreMember::query()->create([
+            'store_id' => $store->id,
+            'user_id' => $this->user->id,
+            'role' => StoreMember::ROLE_OWNER,
+            'status' => 'active',
+        ]);
+
+        return $store;
+    }
+
+    private function storeItem(Order $order, Store $store, int $quantity): OrderItem
+    {
+        return OrderItem::query()->create([
+            'order_id' => $order->id,
+            'store_id' => $store->id,
+            'store_name' => $store->name,
+            'product_public_id' => (string) Str::ulid(),
+            'sku_public_id' => (string) Str::ulid(),
+            'product_name' => $store->name.'商品',
+            'sku_name' => '标准款',
+            'specs_snapshot' => [],
+            'purchase_mode' => 'cash',
+            'fulfillment_type' => 'logistics',
+            'quantity' => $quantity,
+            'unit_cash_amount' => 1000,
+            'unit_points' => 0,
+            'cash_subtotal' => 1000 * $quantity,
+            'points_subtotal' => 0,
+            'paid_cash_amount' => 1000 * $quantity,
+            'paid_points' => 0,
+            'purchase_limit_snapshot' => [],
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function signedCallback(string $orderNo, string $status, string $eventTime): array
+    {
+        $body = json_encode([
+            'order_id' => $orderNo,
+            'delivery_status' => $status,
+            'event_time' => $eventTime,
+            'rider_name' => '骑手张三',
+            'rider_phone' => '13811112222',
+            'latitude' => '25.1234567',
+            'longitude' => '114.1234567',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $envelope = [
+            'source' => 'source-test',
+            'cmd' => 'order.DeliveryStateSync',
+            'version' => 'v1.0',
+            'timestamp' => (string) time(),
+            'body' => $body,
+        ];
+        ksort($envelope);
+        $canonical = implode('&', array_map(
+            static fn (string $key, mixed $value): string => $key.'='.(string) $value,
+            array_keys($envelope),
+            array_values($envelope),
+        ));
+        $envelope['sign'] = strtoupper(md5($canonical.'secret-test'));
+
+        return $envelope;
+    }
+}

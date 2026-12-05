@@ -36,6 +36,7 @@ class ExpressPickupOrderFlowTest extends TestCase
         $this->withoutMiddleware(ThrottleRequests::class);
         $this->seed(DatabaseSeeder::class);
         $this->campus = Campus::query()->firstOrFail();
+        config()->set('services.yunlaba.enabled', false);
         Http::fake(fn () => Http::response($this->feieResponse));
     }
 

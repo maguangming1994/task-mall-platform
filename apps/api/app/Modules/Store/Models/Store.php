@@ -3,6 +3,7 @@
 namespace App\Modules\Store\Models;
 
 use App\Models\User;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Campus\Models\Concerns\BelongsToCampus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -113,6 +114,11 @@ class Store extends Model
     public function getRouteKeyName(): string
     {
         return 'public_id';
+    }
+
+    public function campus(): BelongsTo
+    {
+        return $this->belongsTo(Campus::class);
     }
 
     public function owner(): BelongsTo

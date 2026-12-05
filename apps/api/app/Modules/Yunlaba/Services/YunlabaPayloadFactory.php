@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Modules\Yunlaba\Services;
+
+use App\Modules\Yunlaba\DTO\CallbackData;
+use App\Modules\Yunlaba\DTO\DeliveryOrderData;
+use App\Modules\Yunlaba\DTO\StoreMappingData;
+use Carbon\Carbon;
+use UnexpectedValueException;
+
+/**
+ * 云喇叭报文工厂（真实协议）。
+ * 下单字段对齐 order.create，门店绑定对齐 shop.bind.msg，回调对齐 order.DeliveryStateSync。
+ */
+class YunlabaPayloadFactory
+{
+    /** 我方平台在云喇叭侧的来源名称（body.source，区别于全局开发者 source）。 */
+    private const PLATFORM_SOURCE = '校园任务商城';
+
+    /** @return array<string, mixed> */
+    public function storeMapping(StoreMappingData $mapping): array
+    {
+        return [
+            'shopId' => $mapping->uuid,
+            'name' => $mapping->name,
+            'state' => '1',
+            'shop_address' => $mapping->address,
+            'shop_phone' => $mapping->contactPhone,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function create(DeliveryOrderData $order): array
+    {
+        $totalQuantity = array_sum(array_map(static fn (array $item): int => (int) ($item['quantity'] ?? 1), $order->items));
+        $priceYuan = number_format($order->amountCents / 100, 2, '.', '');
+
+        return [
+            'source' => self::PLATFORM_SOURCE,
+            'shop_id' => $order->externalShopId,
+            'shop_name' => $order->pickupName,
+            'shop_address' => $order->pickupAddress,
+            'shop_phone' => $order->pickupPhone,
+            'recipient_name' => $order->receiverName,
+            'recipient_phone' => $order->receiverPhone,
+            'recipient_address' => $order->receiverAddress,
+            'order_id' => $order->orderNo,
+            'created_time' => time(),
+            'estimate_arrival_time' => $order->expectedAt !== null ? (int) strtotime($order->expectedAt) : time() + 1800,
+            'original_price' => $priceYuan,
+            'paid_price' => $priceYuan,
+            'quantity' => $totalQuantity,
+            'remarks' => $order->remark ?? '',
+            'delivery_time' => 0,
+            'notify_url' => rtrim((string) config('app.url'), '/').'/api/v1/yunlaba/callback',
+            'foods' => array_map(static function (array $item): array {
+                $unitCents = (int) ($item['unit_cash_amount'] ?? $item['price_cents'] ?? 0);
+
+                return [
+                    'name' => (string) ($item['name'] ?? $item['product_name'] ?? '商品'),
+                    'quantity' => (int) ($item['quantity'] ?? 1),
+                    'price' => number_format($unitCents / 100, 2, '.', ''),
+                    'box_num' => 1,
+                    'box_price' => '0.00',
+                ];
+            }, $order->items),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function urge(string $orderNo): array
+    {
+        return ['order_id' => $orderNo];
+    }
+
+    /** @return array<string, mixed> */
+    public function cancel(string $orderNo, string $reason): array
+    {
+        return ['order_id' => $orderNo, 'reason' => $reason];
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function callback(array $payload): CallbackData
+    {
+        $body = $payload['body'] ?? null;
+        if (is_string($body)) {
+            $body = json_decode($body, true) ?: [];
+        } elseif (! is_array($body)) {
+            $body = $payload;
+        }
+        $orderNo = trim((string) ($body['order_id'] ?? $body['extra_platform_order_id'] ?? ''));
+        if ($orderNo === '') {
+            throw new UnexpectedValueException('回调缺少 order_id。');
+        }
+
+        $rawStatus = strtolower(trim((string) ($body['delivery_status'] ?? $body['status'] ?? '')));
+        $status = match ($rawStatus) {
+            'received', 'accepted', '骑手已收餐', '已接单' => 'received',
+            'delivering', '配送中', '骑手配送中' => 'delivering',
+            'delivered', 'completed', '已送达', '骑手已送达' => 'delivered',
+            default => throw new UnexpectedValueException('不支持的配送状态：'.$rawStatus),
+        };
+        $occurredAt = filled($body['event_time'] ?? null)
+            ? Carbon::parse((string) $body['event_time'])
+            : now();
+
+        return new CallbackData(
+            $orderNo,
+            $status,
+            $occurredAt,
+            $this->nullableString($body['rider_name'] ?? null),
+            $this->nullableString($body['rider_phone'] ?? null),
+            $this->nullableString($body['latitude'] ?? null),
+            $this->nullableString($body['longitude'] ?? null),
+            $payload,
+        );
+    }
+
+    private function nullableString(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+}

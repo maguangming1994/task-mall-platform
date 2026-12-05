@@ -21,6 +21,7 @@ import {
 } from '../../api/admin'
 import { SmsManagementPanel } from './SmsManagementPanel'
 import { WechatPaymentPanel } from './WechatPaymentPanel'
+import { YunlabaSettingsPanel } from './YunlabaSettingsPanel'
 
 type RecentValues = { reason: string; current_password: string; mfa_code?: string }
 type WechatFormValues = RecentValues & {
@@ -316,6 +317,7 @@ export function ThirdPartyServicesPanel() {
     <Tabs items={[
       { key: 'wechat', label: '微信应用', children: wechatTab },
       { key: 'payment', label: '微信支付', children: <WechatPaymentPanel /> },
+      { key: 'yunlaba', label: '云喇叭', children: <YunlabaSettingsPanel /> },
       { key: 'sms', label: '短信服务', children: <SmsManagementPanel /> },
       { key: 'identity', label: '实名认证', children: identityTab },
     ]} />

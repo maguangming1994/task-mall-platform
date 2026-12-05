@@ -48,6 +48,7 @@ class ExpressPickupRunnerController extends Controller
         $items = ExpressPickupOrder::query()
             ->where('campus_id', (int) $user->campus_id)
             ->where('status', ExpressPickupOrder::STATUS_PENDING_ACCEPT)
+            ->whereDoesntHave('yunlabaDelivery')
             ->where('user_id', '!=', $user->id)
             ->latest('id')
             ->limit(50)

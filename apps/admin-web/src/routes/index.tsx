@@ -126,6 +126,7 @@ const PosterTemplatePage = lazyOf(() => import('../features/settings/PosterTempl
 const DecorationPage = lazyOf(() => import('../features/decoration/DecorationPage'), 'DecorationPage')
 const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage')
 const ExpressPickupPage = lazyOf(() => import('../features/express-pickup/ExpressPickupPage'), 'ExpressPickupPage')
+const YunlabaDeliveryPage = lazyOf(() => import('../features/yunlaba/YunlabaDeliveryPage'), 'YunlabaDeliveryPage')
 const StoresPage = lazyOf(() => import('../features/stores/StoresPage'), 'StoresPage')
 const CloudProductsPage = lazyOf(() => import('../features/cloud-products/CloudProductsPage'), 'CloudProductsPage')
 const PostManagePage = lazyOf(() => import('../features/content-audit/PostManagePage'), 'PostManagePage')
@@ -213,6 +214,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/stores', title: '门店管理', navCode: 'stores', description: '维护合作门店资料与营业状态。', icon: <ShopOutlined />, element: StoresPage },
     { path: '/stores/cloud-products', title: '云商品库', navCode: 'cloud_products', description: '维护可被门店一键导入的商品资料模板。', icon: <DatabaseOutlined />, element: CloudProductsPage },
     { path: '/express-pickup', title: '快递代取', navCode: 'express_pickup', description: '管理代取订单与配送状态。', icon: <CarOutlined />, element: ExpressPickupPage },
+    { path: '/yunlaba/deliveries', title: '云喇叭配送', navCode: 'yunlaba', description: '查询店铺授权映射、配送单与推送回调记录。', icon: <CarOutlined />, element: YunlabaDeliveryPage },
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
     { path: '/config', title: '配置中心', navCode: 'settings', description: '平台参数、支付与三方服务配置。', icon: <SettingOutlined />, element: SettingsPage },

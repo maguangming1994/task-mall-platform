@@ -25,6 +25,7 @@ use App\Modules\Task\Services\TaskAppealService;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Services\TaskDefinitionService;
 use App\Modules\Task\Services\TaskRewardDeliveryService;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -169,6 +170,11 @@ Artisan::command('robot:order-bots {--limit=20} {--bot=}', function (RobotOrderB
     $this->info('Checked order bots: '.$result['bots'].', dispatched messages: '.$result['dispatched']);
 })->purpose('Poll external order databases and forward new orders to XP robot groups');
 
+Artisan::command('yunlaba:retry-pushes {--limit=50}', function (YunlabaPushService $service) {
+    $count = $service->retryDue((int) $this->option('limit'));
+    $this->info('Dispatched due Yunlaba pushes: '.$count);
+})->purpose('Retry due Yunlaba pushes with their original idempotency keys');
+
 Artisan::command('payments:saobei-split-retry {--limit=50}', function (SaobeiSplitPlanService $splits) {
     $count = $splits->retryDue();
     $this->info('Retried Saobei split plans: '.$count);
@@ -212,4 +218,5 @@ Schedule::command('robot:forward-posts --limit=20')->everyMinute()->withoutOverl
 Schedule::command('robot:forward-moments --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:post-bots --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:order-bots --limit=20')->everyTenSeconds()->withoutOverlapping();
+Schedule::command('yunlaba:retry-pushes --limit=50')->everyMinute()->withoutOverlapping();
 Schedule::command('system:consistency-audit --strict')->dailyAt('04:10')->withoutOverlapping();

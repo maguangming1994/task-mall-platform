@@ -1,0 +1,395 @@
+<?php
+
+namespace App\Modules\Yunlaba\Services;
+
+use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
+use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderItem;
+use App\Modules\Yunlaba\DTO\DeliveryOrderData;
+use App\Modules\Yunlaba\Jobs\PushYunlabaRecordJob;
+use App\Modules\Yunlaba\Models\YunlabaDelivery;
+use App\Modules\Yunlaba\Models\YunlabaPushRecord;
+use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
+
+class YunlabaPushService
+{
+    public function __construct(
+        private readonly YunlabaClient $client,
+        private readonly YunlabaPayloadFactory $payloads,
+        private readonly YunlabaSettingsService $settings,
+    ) {}
+
+    public function queueExpressCreate(ExpressPickupOrder $order): ?YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            return null;
+        }
+        $mapping = YunlabaStoreMapping::query()
+            ->where('kind', YunlabaStoreMapping::KIND_CAMPUS)
+            ->where('campus_id', $order->campus_id)
+            ->where('status', YunlabaStoreMapping::STATUS_ACTIVE)
+            ->first();
+        $delivery = YunlabaDelivery::query()->firstOrCreate(
+            ['express_pickup_order_id' => $order->id],
+            [
+                'mapping_id' => $mapping?->id,
+                'external_order_no' => $order->order_no,
+                'status' => YunlabaDelivery::STATUS_PENDING,
+            ],
+        );
+        if ($delivery->mapping_id === null && $mapping !== null) {
+            $delivery->update(['mapping_id' => $mapping->id]);
+        }
+
+        return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
+    }
+
+    public function isExpressDispatched(ExpressPickupOrder $order): bool
+    {
+        return YunlabaDelivery::query()->where('express_pickup_order_id', $order->id)->exists();
+    }
+
+    public function queueExpressCancel(ExpressPickupOrder $order, string $reason): ?YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            return null;
+        }
+        $delivery = YunlabaDelivery::query()->where('express_pickup_order_id', $order->id)->first();
+        if ($delivery === null) {
+            return null;
+        }
+
+        return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CANCEL, 'cancel', $reason);
+    }
+
+    /** @return Collection<int, YunlabaDelivery> */
+    public function prepareStoreDeliveries(Order $order): Collection
+    {
+        if (! $this->enabled()
+            || $order->fulfillment_type !== 'logistics'
+            || $order->store_fulfillment_mode !== 'delivery'
+            || $order->paid_at === null) {
+            return new Collection;
+        }
+
+        $order->loadMissing('items');
+        $deliveries = new Collection;
+        foreach ($order->items->whereNotNull('store_id')->groupBy('store_id') as $storeId => $items) {
+            $mapping = YunlabaStoreMapping::query()
+                ->where('kind', YunlabaStoreMapping::KIND_STORE)
+                ->where('store_id', $storeId)
+                ->where('status', YunlabaStoreMapping::STATUS_ACTIVE)
+                ->first();
+            $delivery = YunlabaDelivery::query()->firstOrCreate(
+                ['order_id' => $order->id, 'store_id' => $storeId],
+                [
+                    'mapping_id' => $mapping?->id,
+                    'external_order_no' => $order->order_no.'-'.$items->first()->store->public_id,
+                    'status' => 'awaiting_confirmation',
+                ],
+            );
+            if ($delivery->mapping_id === null && $mapping !== null) {
+                $delivery->update(['mapping_id' => $mapping->id]);
+            }
+            $deliveries->push($delivery);
+        }
+
+        return $deliveries;
+    }
+
+    public function confirmStoreDelivery(YunlabaDelivery $delivery): YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            throw ValidationException::withMessages(['delivery' => '云喇叭配送尚未启用。']);
+        }
+        if ($delivery->order_id === null || $delivery->store_id === null) {
+            throw ValidationException::withMessages(['delivery' => '该配送单不是商城门店配送单。']);
+        }
+        if (! in_array($delivery->status, ['awaiting_confirmation', YunlabaDelivery::STATUS_PENDING], true)) {
+            throw ValidationException::withMessages(['delivery' => '配送单当前不可确认接单。']);
+        }
+        $delivery->update(['status' => YunlabaDelivery::STATUS_PENDING]);
+
+        return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
+    }
+
+    public function pushDelivery(YunlabaDelivery $delivery): YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            throw ValidationException::withMessages(['delivery' => '云喇叭配送尚未启用。']);
+        }
+        if (! in_array($delivery->status, [YunlabaDelivery::STATUS_AWAITING_CONFIRMATION, YunlabaDelivery::STATUS_PENDING], true)) {
+            throw ValidationException::withMessages(['delivery' => '配送单当前不可执行创建推送。']);
+        }
+        $record = $delivery->pushRecords()->where('action', YunlabaPushRecord::ACTION_CREATE)->latest('id')->first();
+        if ($record !== null) {
+            if ($record->status === YunlabaPushRecord::STATUS_SUCCEEDED) {
+                throw ValidationException::withMessages(['delivery' => '创建订单已成功推送，不能重复执行。']);
+            }
+            if ($delivery->status === YunlabaDelivery::STATUS_AWAITING_CONFIRMATION) {
+                $delivery->update(['status' => YunlabaDelivery::STATUS_PENDING]);
+            }
+            $this->retryNow($record);
+
+            return $record->fresh();
+        }
+        if ($delivery->order_id !== null) {
+            return $this->confirmStoreDelivery($delivery);
+        }
+
+        return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
+    }
+
+    public function urge(YunlabaDelivery $delivery, string $eventKey): YunlabaPushRecord
+    {
+        return $this->enqueue($delivery, YunlabaPushRecord::ACTION_URGE, 'urge:'.$eventKey);
+    }
+
+    public function dispatch(int $recordId): void
+    {
+        $record = DB::transaction(function () use ($recordId): ?YunlabaPushRecord {
+            $locked = YunlabaPushRecord::query()->lockForUpdate()->find($recordId);
+            if ($locked === null || in_array($locked->status, [YunlabaPushRecord::STATUS_SUCCEEDED, YunlabaPushRecord::STATUS_FAILED], true)) {
+                return null;
+            }
+            if ($locked->status === YunlabaPushRecord::STATUS_PROCESSING && $locked->dispatched_at?->greaterThan(now()->subMinutes(5))) {
+                return null;
+            }
+            if ($locked->attempts >= (int) $this->settings->effective()['retry_limit']) {
+                $locked->update(['status' => YunlabaPushRecord::STATUS_FAILED, 'last_error' => '已达到自动重试上限，请人工处理。']);
+
+                return null;
+            }
+            $locked->update([
+                'attempts' => $locked->attempts + 1,
+                'status' => YunlabaPushRecord::STATUS_PROCESSING,
+                'dispatched_at' => now(),
+                'next_retry_at' => now()->addMinutes(5),
+                'last_error' => null,
+            ]);
+
+            return $locked->fresh(['delivery.mapping.store', 'delivery.mapping.campus', 'delivery.expressPickupOrder', 'delivery.order.items.store', 'delivery.store']);
+        });
+        if ($record === null) {
+            return;
+        }
+
+        try {
+            $payload = $this->payloadFor($record);
+            $response = match ($record->action) {
+                YunlabaPushRecord::ACTION_CREATE => $this->client->createOrder($payload),
+                YunlabaPushRecord::ACTION_URGE => $this->client->urgeOrder($payload),
+                YunlabaPushRecord::ACTION_CANCEL => $this->client->cancelOrder($payload),
+                default => throw new RuntimeException('不支持的云喇叭推送动作。'),
+            };
+            DB::transaction(function () use ($record, $payload, $response): void {
+                $locked = YunlabaPushRecord::query()->lockForUpdate()->findOrFail($record->id);
+                $locked->update([
+                    'payload' => $payload,
+                    'response' => $response,
+                    'status' => YunlabaPushRecord::STATUS_SUCCEEDED,
+                    'next_retry_at' => null,
+                    'succeeded_at' => now(),
+                    'last_error' => null,
+                ]);
+                if ($locked->action === YunlabaPushRecord::ACTION_CREATE && $locked->delivery !== null) {
+                    $externalOrderNo = $this->client->externalOrderNo($response, (string) $locked->delivery->external_order_no);
+                    $locked->delivery->update(['external_order_no' => $externalOrderNo]);
+                }
+            });
+        } catch (Throwable $exception) {
+            $this->recordFailure($record->id, $exception);
+        }
+    }
+
+    public function retryDue(int $limit = 50): int
+    {
+        $ids = YunlabaPushRecord::query()
+            ->whereIn('status', [YunlabaPushRecord::STATUS_PENDING, YunlabaPushRecord::STATUS_RETRYING, YunlabaPushRecord::STATUS_PROCESSING])
+            ->whereNotNull('next_retry_at')
+            ->where('next_retry_at', '<=', now())
+            ->oldest('next_retry_at')
+            ->limit($limit)
+            ->pluck('id');
+        foreach ($ids as $id) {
+            PushYunlabaRecordJob::dispatch((int) $id);
+        }
+
+        return $ids->count();
+    }
+
+    public function retryNow(YunlabaPushRecord $record): void
+    {
+        $record->update([
+            'attempts' => 0,
+            'status' => YunlabaPushRecord::STATUS_PENDING,
+            'next_retry_at' => now(),
+            'last_error' => null,
+            'response' => null,
+            'dispatched_at' => null,
+            'succeeded_at' => null,
+        ]);
+        $this->dispatchAfterCommit($record->id);
+    }
+
+    private function enqueue(YunlabaDelivery $delivery, string $action, string $eventKey, string $reason = ''): YunlabaPushRecord
+    {
+        $key = 'yunlaba:'.$action.':'.$delivery->public_id.':'.hash('sha256', $eventKey);
+        $record = YunlabaPushRecord::query()->firstOrCreate(
+            ['idempotency_key' => $key],
+            [
+                'delivery_id' => $delivery->id,
+                'action' => $action,
+                'payload' => $action === YunlabaPushRecord::ACTION_CANCEL ? ['reason' => $reason] : null,
+                'status' => YunlabaPushRecord::STATUS_PENDING,
+                'next_retry_at' => now(),
+            ],
+        );
+        if ($record->wasRecentlyCreated) {
+            $this->dispatchAfterCommit($record->id);
+        }
+
+        return $record;
+    }
+
+    private function dispatchAfterCommit(int $recordId): void
+    {
+        DB::afterCommit(fn () => PushYunlabaRecordJob::dispatch($recordId));
+    }
+
+    /** @return array<string, mixed> */
+    private function payloadFor(YunlabaPushRecord $record): array
+    {
+        $delivery = $record->delivery;
+        if ($delivery === null || ! filled($delivery->external_order_no)) {
+            throw new RuntimeException('云喇叭配送单不存在或缺少订单号。');
+        }
+
+        return match ($record->action) {
+            YunlabaPushRecord::ACTION_CREATE => $this->payloads->create($this->deliveryData($delivery)),
+            YunlabaPushRecord::ACTION_URGE => $this->payloads->urge((string) $delivery->external_order_no),
+            YunlabaPushRecord::ACTION_CANCEL => $this->payloads->cancel(
+                (string) $delivery->external_order_no,
+                (string) ($record->payload['reason'] ?? '商家取消订单'),
+            ),
+            default => throw new RuntimeException('不支持的云喇叭推送动作。'),
+        };
+    }
+
+    private function deliveryData(YunlabaDelivery $delivery): DeliveryOrderData
+    {
+        $mapping = $this->resolveMapping($delivery);
+
+        if ($delivery->expressPickupOrder !== null) {
+            $order = $delivery->expressPickupOrder;
+
+            return new DeliveryOrderData(
+                'express_pickup',
+                (string) $delivery->external_order_no,
+                (string) $mapping->external_shop_id,
+                $order->pickup_site,
+                $order->pickup_site,
+                $order->contact_phone,
+                $order->contact_name,
+                $order->contact_phone,
+                $order->deliver_building.' '.$order->deliver_address,
+                [[
+                    'name' => $order->package_info ?: '快递包裹',
+                    'quantity' => $order->package_count,
+                    'pickup_code' => $order->pickup_code,
+                ]],
+                $order->total_cents,
+                $order->expected_at?->toIso8601String(),
+                $order->remark,
+            );
+        }
+
+        $order = $delivery->order;
+        $store = $delivery->store;
+        if ($order === null || $store === null) {
+            throw new RuntimeException('商城配送单关联数据不完整。');
+        }
+        $address = $order->address_snapshot ?? [];
+        $items = $order->items->where('store_id', $delivery->store_id)->values();
+
+        return new DeliveryOrderData(
+            'store_order',
+            (string) $delivery->external_order_no,
+            (string) $mapping->external_shop_id,
+            $store->name,
+            (string) $store->address,
+            (string) ($store->service_phone ?: $store->contact_phone),
+            (string) ($address['recipient_name'] ?? ''),
+            (string) ($address['phone'] ?? ''),
+            $this->receiverAddress($address),
+            $items->map(fn (OrderItem $item): array => [
+                'name' => $item->product_name.' '.$item->sku_name,
+                'quantity' => $item->quantity,
+            ])->all(),
+            $items->sum('paid_cash_amount') + $items->sum('shipping_allocated'),
+            $order->fulfill_by?->toIso8601String(),
+            $order->remark,
+        );
+    }
+
+    private function resolveMapping(YunlabaDelivery $delivery): YunlabaStoreMapping
+    {
+        $mapping = $delivery->mapping;
+        if ($mapping !== null && $mapping->status === YunlabaStoreMapping::STATUS_ACTIVE && filled($mapping->external_shop_id)) {
+            return $mapping;
+        }
+
+        $mapping = YunlabaStoreMapping::query()
+            ->where('status', YunlabaStoreMapping::STATUS_ACTIVE)
+            ->whereNotNull('external_shop_id')
+            ->when(
+                $delivery->expressPickupOrder !== null,
+                fn ($query) => $query->where('kind', YunlabaStoreMapping::KIND_CAMPUS)
+                    ->where('campus_id', $delivery->expressPickupOrder->campus_id),
+                fn ($query) => $query->where('kind', YunlabaStoreMapping::KIND_STORE)
+                    ->where('store_id', $delivery->store_id),
+            )
+            ->first();
+        if ($mapping === null) {
+            throw new RuntimeException('云喇叭店铺尚未完成授权映射。');
+        }
+        $delivery->update(['mapping_id' => $mapping->id]);
+        $delivery->setRelation('mapping', $mapping);
+
+        return $mapping;
+    }
+
+    /** @param array<string, mixed> $address */
+    private function receiverAddress(array $address): string
+    {
+        return collect([
+            $address['province'] ?? null,
+            $address['city'] ?? null,
+            $address['district'] ?? null,
+            $address['campus_address_path'] ?? null,
+            $address['detail'] ?? null,
+        ])->filter(fn ($value) => filled($value))->implode(' ');
+    }
+
+    private function recordFailure(int $recordId, Throwable $exception): void
+    {
+        $record = YunlabaPushRecord::query()->findOrFail($recordId);
+        $failed = $record->attempts >= (int) $this->settings->effective()['retry_limit'];
+        $delay = min(3600, 60 * (2 ** max(0, $record->attempts - 1)));
+        $record->update([
+            'status' => $failed ? YunlabaPushRecord::STATUS_FAILED : YunlabaPushRecord::STATUS_RETRYING,
+            'next_retry_at' => $failed ? null : now()->addSeconds($delay),
+            'last_error' => mb_substr($exception->getMessage(), 0, 2000),
+        ]);
+    }
+
+    private function enabled(): bool
+    {
+        return (bool) $this->settings->effective()['enabled'];
+    }
+}

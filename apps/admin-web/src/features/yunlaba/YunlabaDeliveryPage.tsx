@@ -1,0 +1,713 @@
+import { EyeOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons'
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Drawer,
+  Empty,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tabs,
+  Tag,
+  Timeline,
+  Typography,
+  message,
+} from 'antd'
+import type { MessageInstance } from 'antd/es/message/interface'
+import type { ColumnsType } from 'antd/es/table'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ApiError,
+  authorizeYunlabaCampus,
+  getYunlabaDelivery,
+  getYunlabaMapping,
+  listManagedCampuses,
+  listYunlabaDeliveries,
+  listYunlabaMappings,
+  pushYunlabaDelivery,
+  retryYunlabaPushRecord,
+  verifyAdminRecent,
+  type ManagedCampus,
+  type YunlabaBusinessType,
+  type YunlabaCallbackLog,
+  type YunlabaDelivery,
+  type YunlabaDeliveryDetail,
+  type YunlabaDeliveryFilters,
+  type YunlabaDeliveryItem,
+  type YunlabaDeliveryStatus,
+  type YunlabaList,
+  type YunlabaMappingFilters,
+  type YunlabaMappingKind,
+  type YunlabaMappingStatus,
+  type YunlabaPushAction,
+  type YunlabaPushRecordDetail,
+  type YunlabaPushStatus,
+  type YunlabaStoreMapping,
+} from '../../api/admin'
+import { PageHead, Pill } from '../../components/xq'
+import { useAdminAuth } from '../auth/AdminAuthContext'
+
+interface TagMeta {
+  label: string
+  color: string
+}
+
+const mappingStatusMeta = {
+  pending: { label: '待授权', color: 'warning' },
+  active: { label: '已授权', color: 'success' },
+  revoked: { label: '已解绑', color: 'default' },
+} satisfies Record<YunlabaMappingStatus, TagMeta>
+
+const mappingKindMeta = {
+  store: { label: '门店', color: 'blue' },
+  campus: { label: '校区', color: 'purple' },
+} satisfies Record<YunlabaMappingKind, TagMeta>
+
+const deliveryStatusMeta = {
+  pending: { label: '待推送', color: 'warning' },
+  awaiting_confirmation: { label: '待门店确认', color: 'gold' },
+  accepted: { label: '已接单', color: 'processing' },
+  delivering: { label: '配送中', color: 'blue' },
+  delivered: { label: '已送达', color: 'success' },
+  cancelled: { label: '已取消', color: 'default' },
+} satisfies Record<YunlabaDeliveryStatus, TagMeta>
+
+const businessTypeMeta = {
+  express_pickup: { label: '快递代取', color: 'cyan' },
+  store_order: { label: '门店订单', color: 'geekblue' },
+} satisfies Record<YunlabaBusinessType, TagMeta>
+
+const pushStatusMeta = {
+  pending: { label: '待处理', color: 'default' },
+  processing: { label: '推送中', color: 'processing' },
+  retrying: { label: '待重试', color: 'warning' },
+  succeeded: { label: '推送成功', color: 'success' },
+  failed: { label: '推送失败', color: 'error' },
+} satisfies Record<YunlabaPushStatus, TagMeta>
+
+const pushActionMeta = {
+  create: { label: '创建配送', color: 'blue' },
+  urge: { label: '催单', color: 'orange' },
+  cancel: { label: '取消配送', color: 'default' },
+} satisfies Record<YunlabaPushAction, TagMeta>
+
+const callbackResultMeta: Record<string, TagMeta> = {
+  processed: { label: '已处理', color: 'success' },
+  duplicate: { label: '重复回调', color: 'default' },
+  ignored: { label: '已忽略', color: 'warning' },
+  received: { label: '已接收', color: 'processing' },
+}
+
+const timeText = (value: string | null | undefined) => value
+  ? new Date(value).toLocaleString('zh-CN', { hour12: false })
+  : '—'
+
+const failText = (error: unknown, fallback: string) => error instanceof ApiError ? error.message : fallback
+const canManualPush = (delivery: YunlabaDelivery) => ['pending', 'awaiting_confirmation'].includes(delivery.status)
+
+function LabelTag<T extends string>({ value, meta }: { value: T; meta: Record<T, TagMeta> }) {
+  const current = meta[value] ?? { label: value, color: 'default' }
+  return <Tag color={current.color}>{current.label}</Tag>
+}
+
+function JsonBlock({ title, value }: { title: string; value: unknown }) {
+  return <div style={{ marginTop: 8 }}>
+    <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 4, fontSize: 12 }}>{title}（只读 JSON）</Typography.Text>
+    <Input.TextArea
+      readOnly
+      autoSize={{ minRows: 3, maxRows: 12 }}
+      value={JSON.stringify(value ?? null, null, 2)}
+      style={{ fontFamily: 'monospace', fontSize: 12, background: '#fafafa' }}
+    />
+  </div>
+}
+
+export function YunlabaDeliveryPage() {
+  const { admin } = useAdminAuth()
+  const [messageApi, contextHolder] = message.useMessage()
+  const canManage = admin?.permissions.includes('yunlaba.manage') ?? false
+
+  return <div className="xq-page">
+    {contextHolder}
+    <PageHead title="云喇叭配送" extra={<Pill tone="blue">店铺授权 · 配送推送 · 状态回调</Pill>} />
+    <Tabs
+      defaultActiveKey="mappings"
+      items={[
+        { key: 'mappings', label: '店铺映射', children: <MappingsTab messageApi={messageApi} canManage={canManage} requiresMfa={admin?.requires_mfa ?? false} /> },
+        { key: 'deliveries', label: '配送单', children: <DeliveriesTab messageApi={messageApi} canManage={canManage} requiresMfa={admin?.requires_mfa ?? false} /> },
+      ]}
+    />
+  </div>
+}
+
+function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: MessageInstance; canManage: boolean; requiresMfa: boolean }) {
+  const [data, setData] = useState<YunlabaList<YunlabaStoreMapping> | null>(null)
+  const [keyword, setKeyword] = useState('')
+  const [filters, setFilters] = useState<YunlabaMappingFilters>({ page: 1, page_size: 20 })
+  const [loading, setLoading] = useState(false)
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<YunlabaStoreMapping | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [campusOpen, setCampusOpen] = useState(false)
+  const [campuses, setCampuses] = useState<ManagedCampus[]>([])
+  const [campusLoading, setCampusLoading] = useState(false)
+  const [campusSubmitting, setCampusSubmitting] = useState(false)
+  const [campusForm] = Form.useForm()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      setData(await listYunlabaMappings(filters))
+    } catch (error) {
+      messageApi.error(failText(error, '店铺映射加载失败。'))
+    } finally {
+      setLoading(false)
+    }
+  }, [filters, messageApi])
+
+  useEffect(() => { void load() }, [load])
+
+  const openCampusModal = async () => {
+    campusForm.resetFields()
+    setCampusOpen(true)
+    setCampusLoading(true)
+    try {
+      const result = await listManagedCampuses({ status: 'active', page_size: 200 })
+      setCampuses(result.items)
+    } catch (error) {
+      messageApi.error(failText(error, '校区列表加载失败。'))
+    } finally {
+      setCampusLoading(false)
+    }
+  }
+
+  const submitCampus = async (values: { campus_id: string; uuid: string; reason: string; current_password: string; mfa_code?: string }) => {
+    setCampusSubmitting(true)
+    try {
+      await verifyAdminRecent(values.current_password, values.mfa_code?.trim() || undefined)
+      await authorizeYunlabaCampus({ campus_id: values.campus_id, uuid: values.uuid.trim(), reason: values.reason.trim() })
+      messageApi.success('校区授权成功。')
+      setCampusOpen(false)
+      campusForm.resetFields()
+      await load()
+    } catch (error) {
+      messageApi.error(failText(error, '校区授权失败。'))
+    } finally {
+      setCampusSubmitting(false)
+    }
+  }
+
+  const openDetail = async (record: YunlabaStoreMapping) => {
+    setDetailId(record.id)
+    setDetail(null)
+    setDetailLoading(true)
+    try {
+      setDetail(await getYunlabaMapping(record.id))
+    } catch (error) {
+      messageApi.error(failText(error, '店铺映射详情加载失败。'))
+    } finally {
+      setDetailLoading(false)
+    }
+  }
+
+  const columns: ColumnsType<YunlabaStoreMapping> = [
+    { title: '类型', width: 90, render: (_, record) => <LabelTag value={record.kind} meta={mappingKindMeta} /> },
+    {
+      title: '门店 / 校区', width: 220,
+      render: (_, record) => <div>
+        <Typography.Text strong>{record.store_name ?? '—'}</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.campus_name ?? '—'}</Typography.Text>
+      </div>,
+    },
+    {
+      title: '授权账号 / UUID', width: 230,
+      render: (_, record) => <div>
+        <Typography.Text>{record.source}</Typography.Text>
+        <Typography.Text type="secondary" ellipsis style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.uuid ?? '—'}</Typography.Text>
+      </div>,
+    },
+    { title: '外部店铺 ID', dataIndex: 'external_shop_id', width: 180, ellipsis: true, render: (value: string | null) => value ?? '—' },
+    { title: '状态', width: 100, render: (_, record) => <LabelTag value={record.status} meta={mappingStatusMeta} /> },
+    {
+      title: '授权人 / 时间', width: 200,
+      render: (_, record) => <div>
+        <Typography.Text>{record.authorized_by ?? '—'}</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{timeText(record.authorized_at)}</Typography.Text>
+      </div>,
+    },
+    { title: '创建时间', width: 180, render: (_, record) => timeText(record.created_at) },
+    { title: '操作', width: 90, fixed: 'right', render: (_, record) => <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>详情</Button> },
+  ]
+
+  return <>
+    <Space wrap style={{ marginBottom: 12 }}>
+      <Select<YunlabaMappingStatus>
+        allowClear
+        placeholder="全部状态"
+        style={{ width: 140 }}
+        value={filters.status}
+        onChange={(status) => setFilters((current) => ({ ...current, status, page: 1 }))}
+        options={Object.entries(mappingStatusMeta).map(([value, item]) => ({ value, label: item.label }))}
+      />
+      <Select<YunlabaMappingKind>
+        allowClear
+        placeholder="全部类型"
+        style={{ width: 130 }}
+        value={filters.kind}
+        onChange={(kind) => setFilters((current) => ({ ...current, kind, page: 1 }))}
+        options={Object.entries(mappingKindMeta).map(([value, item]) => ({ value, label: item.label }))}
+      />
+      <Input.Search
+        allowClear
+        placeholder="门店 / UUID / 外部店铺 ID"
+        style={{ width: 280 }}
+        value={keyword}
+        onChange={(event) => setKeyword(event.target.value)}
+        onSearch={(value) => setFilters((current) => ({ ...current, keyword: value.trim(), page: 1 }))}
+      />
+      <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      <Button onClick={() => { setKeyword(''); setFilters({ page: 1, page_size: 20 }) }}>重置</Button>
+      {canManage && <Button type="primary" icon={<PlusOutlined />} onClick={() => void openCampusModal()}>授权校区</Button>}
+    </Space>
+    <Table
+      rowKey="id"
+      size="small"
+      loading={loading}
+      columns={columns}
+      dataSource={data?.items ?? []}
+      scroll={{ x: 1360 }}
+      pagination={{
+        current: data?.pagination.page ?? filters.page,
+        pageSize: data?.pagination.page_size ?? filters.page_size,
+        total: data?.pagination.total ?? 0,
+        showSizeChanger: true,
+        pageSizeOptions: [10, 20, 50],
+        showTotal: (total) => `共 ${total} 条映射`,
+        onChange: (page, pageSize) => setFilters((current) => ({ ...current, page, page_size: pageSize })),
+      }}
+    />
+
+    <Drawer
+      open={detailId !== null}
+      width={680}
+      title={detail?.store_name ? `店铺映射 · ${detail.store_name}` : '店铺映射详情'}
+      loading={detailLoading}
+      onClose={() => { setDetailId(null); setDetail(null) }}
+    >
+      {detail ? <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <Descriptions
+          column={1}
+          size="small"
+          bordered
+          items={[
+            { key: 'id', label: '映射 ID', children: <Typography.Text copyable>{detail.id}</Typography.Text> },
+            { key: 'kind', label: '映射类型', children: <LabelTag value={detail.kind} meta={mappingKindMeta} /> },
+            { key: 'store', label: '门店', children: detail.store_name ?? '—' },
+            { key: 'campus', label: '校区', children: detail.campus_name ?? '—' },
+            { key: 'source', label: '开发者账号', children: detail.source },
+            { key: 'uuid', label: 'UUID', children: detail.uuid ?? '—' },
+            { key: 'external', label: '外部店铺 ID', children: detail.external_shop_id ?? '—' },
+            { key: 'status', label: '状态', children: <LabelTag value={detail.status} meta={mappingStatusMeta} /> },
+            { key: 'authorized_by', label: '授权人', children: detail.authorized_by ?? '—' },
+            { key: 'authorized_at', label: '授权时间', children: timeText(detail.authorized_at) },
+            { key: 'created_at', label: '创建时间', children: timeText(detail.created_at) },
+          ]}
+        />
+        <div>
+          <Typography.Title level={5}>授权过程</Typography.Title>
+          <JsonBlock title="授权记录" value={detail.authorization} />
+        </div>
+      </Space> : null}
+    </Drawer>
+
+    <Modal
+      title="授权校区虚拟店"
+      open={campusOpen}
+      confirmLoading={campusSubmitting}
+      onCancel={() => setCampusOpen(false)}
+      onOk={() => void campusForm.submit()}
+      width={520}
+    >
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="校区虚拟店用于快递代取订单的云喇叭配送。授权后，该校区的新快递代取订单将自动推送给云喇叭。"
+      />
+      <Form
+        form={campusForm}
+        layout="vertical"
+        onFinish={(values) => void submitCampus(values)}
+        disabled={campusLoading}
+      >
+        <Form.Item name="campus_id" label="选择校区" rules={[{ required: true, message: '请选择校区' }]}>
+          <Select
+            showSearch
+            optionFilterProp="label"
+            placeholder={campusLoading ? '加载校区中…' : '请选择需要授权的校区'}
+            loading={campusLoading}
+            options={campuses.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        </Form.Item>
+        <Form.Item name="uuid" label="云喇叭店铺 ID" rules={[{ required: true, message: '请输入云喇叭侧的店铺 ID' }]}>
+          <Input placeholder="云喇叭平台分配的校区虚拟店 shopId" />
+        </Form.Item>
+        <Form.Item name="reason" label="操作原因" rules={[{ required: true, min: 4, message: '请填写操作原因（至少 4 个字）' }]}>
+          <Input.TextArea rows={2} placeholder="例如：开通 2026 春季学期快递代取云喇叭配送" />
+        </Form.Item>
+        <Form.Item name="current_password" label="当前密码" rules={[{ required: true, message: '请输入当前登录密码以二次确认' }]}>
+          <Input.Password placeholder="当前管理员密码" />
+        </Form.Item>
+        {requiresMfa && (
+          <Form.Item name="mfa_code" label="MFA 动态码" rules={[{ required: true, message: '请输入 MFA 动态码' }]}>
+            <Input placeholder="6 位动态码" maxLength={6} />
+          </Form.Item>
+        )}
+      </Form>
+    </Modal>
+  </>
+}
+
+type WriteTarget = {
+  kind: 'push'
+  deliveryId: string
+  orderLabel: string
+} | {
+  kind: 'retry'
+  recordId: number
+  deliveryId: string
+  orderLabel: string
+}
+
+interface WriteFormValues {
+  reason: string
+  current_password: string
+  mfa_code?: string
+}
+
+function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: MessageInstance; canManage: boolean; requiresMfa: boolean }) {
+  const [data, setData] = useState<YunlabaList<YunlabaDelivery> | null>(null)
+  const [keyword, setKeyword] = useState('')
+  const [filters, setFilters] = useState<YunlabaDeliveryFilters>({ page: 1, page_size: 20 })
+  const [loading, setLoading] = useState(false)
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<YunlabaDeliveryDetail | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [writeTarget, setWriteTarget] = useState<WriteTarget | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [form] = Form.useForm<WriteFormValues>()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      setData(await listYunlabaDeliveries(filters))
+    } catch (error) {
+      messageApi.error(failText(error, '云喇叭配送单加载失败。'))
+    } finally {
+      setLoading(false)
+    }
+  }, [filters, messageApi])
+
+  const loadDetail = useCallback(async (publicId: string) => {
+    setDetailLoading(true)
+    try {
+      setDetail(await getYunlabaDelivery(publicId))
+    } catch (error) {
+      setDetail(null)
+      messageApi.error(failText(error, '配送详情加载失败。'))
+    } finally {
+      setDetailLoading(false)
+    }
+  }, [messageApi])
+
+  useEffect(() => { void load() }, [load])
+
+  const openDetail = (record: YunlabaDelivery) => {
+    setDetailId(record.id)
+    setDetail(null)
+    void loadDetail(record.id)
+  }
+
+  const openWrite = (target: WriteTarget) => {
+    form.resetFields()
+    setWriteTarget(target)
+  }
+
+  const closeWrite = () => {
+    if (submitting) return
+    setWriteTarget(null)
+    form.resetFields()
+  }
+
+  const submitWrite = async (values: WriteFormValues) => {
+    if (!writeTarget) return
+    setSubmitting(true)
+    try {
+      await verifyAdminRecent(values.current_password, values.mfa_code?.trim() || undefined)
+      const reason = values.reason.trim()
+      if (writeTarget.kind === 'push') await pushYunlabaDelivery(writeTarget.deliveryId, reason)
+      else await retryYunlabaPushRecord(writeTarget.recordId, reason)
+      messageApi.success(writeTarget.kind === 'push' ? '已受理人工推送。' : '已重新加入推送队列。')
+      setWriteTarget(null)
+      form.resetFields()
+      await load()
+      if (detailId) await loadDetail(detailId)
+    } catch (error) {
+      messageApi.error(failText(error, writeTarget.kind === 'push' ? '人工推送失败。' : '失败重试提交失败。'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const columns: ColumnsType<YunlabaDelivery> = [
+    {
+      title: '业务订单 / 配送单', width: 240,
+      render: (_, record) => <div>
+        <Typography.Text strong>{record.order_no ?? '—'}</Typography.Text>
+        <Typography.Text type="secondary" copyable={{ text: record.id }} style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.id}</Typography.Text>
+      </div>,
+    },
+    { title: '业务', width: 110, render: (_, record) => <LabelTag value={record.business_type} meta={businessTypeMeta} /> },
+    { title: '配送状态', width: 120, render: (_, record) => <LabelTag value={record.status} meta={deliveryStatusMeta} /> },
+    {
+      title: '门店 / 校区', width: 200,
+      render: (_, record) => <div>
+        <Typography.Text>{record.store?.name ?? '—'}</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.campus?.name ?? '—'}</Typography.Text>
+      </div>,
+    },
+    {
+      title: '商品 / 收件人', width: 220,
+      render: (_, record) => <div>
+        <Typography.Text ellipsis style={{ display: 'block' }}>{record.items[0] ? `${record.items[0].name} × ${record.items[0].quantity}${record.items.length > 1 ? ` 等 ${record.items.length} 项` : ''}` : '—'}</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{record.receiver.name ?? '—'} {record.receiver.phone ?? ''}</Typography.Text>
+      </div>,
+    },
+    {
+      title: '最近推送', width: 150,
+      render: (_, record) => record.latest_push ? <Space size={4} direction="vertical">
+        <LabelTag value={record.latest_push.status} meta={pushStatusMeta} />
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>第 {record.latest_push.attempts} 次尝试</Typography.Text>
+      </Space> : <Typography.Text type="secondary">暂无推送</Typography.Text>,
+    },
+    {
+      title: '骑手 / 最近事件', width: 190,
+      render: (_, record) => <div>
+        <Typography.Text>{record.rider.name ?? '—'}</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{timeText(record.last_event_at)}</Typography.Text>
+      </div>,
+    },
+    { title: '创建时间', width: 180, render: (_, record) => timeText(record.created_at) },
+    {
+      title: '操作', width: 250, fixed: 'right',
+      render: (_, record) => <Space size={0} wrap>
+        <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => openDetail(record)}>详情</Button>
+        <Button type="link" size="small" icon={<SendOutlined />} disabled={!canManage || !canManualPush(record)} onClick={() => openWrite({ kind: 'push', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>人工推送</Button>
+        {record.latest_push?.status === 'failed' ? <Button type="link" size="small" icon={<RedoOutlined />} disabled={!canManage} onClick={() => openWrite({ kind: 'retry', recordId: record.latest_push!.id, deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>失败重试</Button> : null}
+      </Space>,
+    },
+  ]
+
+  return <>
+    <Space wrap style={{ marginBottom: 12 }}>
+      <Select<YunlabaDeliveryStatus>
+        allowClear
+        placeholder="全部配送状态"
+        style={{ width: 160 }}
+        value={filters.status}
+        onChange={(status) => setFilters((current) => ({ ...current, status, page: 1 }))}
+        options={Object.entries(deliveryStatusMeta).map(([value, item]) => ({ value, label: item.label }))}
+      />
+      <Select<YunlabaPushStatus>
+        allowClear
+        placeholder="全部推送状态"
+        style={{ width: 150 }}
+        value={filters.push_status}
+        onChange={(push_status) => setFilters((current) => ({ ...current, push_status, page: 1 }))}
+        options={Object.entries(pushStatusMeta).map(([value, item]) => ({ value, label: item.label }))}
+      />
+      <Select<YunlabaBusinessType>
+        allowClear
+        placeholder="全部业务"
+        style={{ width: 140 }}
+        value={filters.business_type}
+        onChange={(business_type) => setFilters((current) => ({ ...current, business_type, page: 1 }))}
+        options={Object.entries(businessTypeMeta).map(([value, item]) => ({ value, label: item.label }))}
+      />
+      <Input.Search
+        allowClear
+        placeholder="业务订单号 / 外部配送单号"
+        style={{ width: 270 }}
+        value={keyword}
+        onChange={(event) => setKeyword(event.target.value)}
+        onSearch={(value) => setFilters((current) => ({ ...current, keyword: value.trim(), page: 1 }))}
+      />
+      <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      <Button onClick={() => { setKeyword(''); setFilters({ page: 1, page_size: 20 }) }}>重置</Button>
+    </Space>
+    <Table
+      rowKey="id"
+      size="small"
+      loading={loading}
+      columns={columns}
+      dataSource={data?.items ?? []}
+      scroll={{ x: 1660 }}
+      pagination={{
+        current: data?.pagination.page ?? filters.page,
+        pageSize: data?.pagination.page_size ?? filters.page_size,
+        total: data?.pagination.total ?? 0,
+        showSizeChanger: true,
+        pageSizeOptions: [10, 20, 50],
+        showTotal: (total) => `共 ${total} 张配送单`,
+        onChange: (page, pageSize) => setFilters((current) => ({ ...current, page, page_size: pageSize })),
+      }}
+    />
+
+    <Drawer
+      open={detailId !== null}
+      width={920}
+      title={detail ? `配送详情 · ${detail.order_no ?? detail.id}` : '配送详情'}
+      loading={detailLoading}
+      onClose={() => { setDetailId(null); setDetail(null) }}
+      extra={detail ? <Button type="primary" size="small" icon={<SendOutlined />} disabled={!canManage || !canManualPush(detail)} onClick={() => openWrite({ kind: 'push', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>人工推送</Button> : null}
+    >
+      {detail ? <Space direction="vertical" size={20} style={{ width: '100%' }}>
+        <Descriptions
+          column={2}
+          size="small"
+          bordered
+          items={[
+            { key: 'id', label: '配送单 ID', children: <Typography.Text copyable>{detail.id}</Typography.Text> },
+            { key: 'order_no', label: '业务订单号', children: detail.order_no ?? '—' },
+            { key: 'external', label: '外部配送单号', children: detail.external_order_no ?? '—' },
+            { key: 'business', label: '业务类型', children: <LabelTag value={detail.business_type} meta={businessTypeMeta} /> },
+            { key: 'status', label: '配送状态', children: <LabelTag value={detail.status} meta={deliveryStatusMeta} /> },
+            { key: 'store', label: '门店 / 校区', children: `${detail.store?.name ?? '—'} / ${detail.campus?.name ?? '—'}` },
+            { key: 'mapping', label: '店铺映射', children: detail.mapping ? <Space size={4} wrap><LabelTag value={detail.mapping.status} meta={mappingStatusMeta} /><Typography.Text>{detail.mapping.external_shop_id ?? detail.mapping.id}</Typography.Text></Space> : '—' },
+            { key: 'latest_push', label: '最近推送', children: detail.latest_push ? <Space size={4}><LabelTag value={detail.latest_push.status} meta={pushStatusMeta} /><Typography.Text type="secondary">尝试 {detail.latest_push.attempts} 次</Typography.Text></Space> : '—' },
+            { key: 'created', label: '创建时间', children: timeText(detail.created_at) },
+            { key: 'last_event', label: '最近事件', children: timeText(detail.last_event_at) },
+          ]}
+        />
+
+        <div>
+          <Typography.Title level={5}>商品 / 包裹</Typography.Title>
+          <Table<YunlabaDeliveryItem>
+            rowKey={(item, index) => item.id ?? `${item.name}-${index ?? 0}`}
+            size="small"
+            pagination={false}
+            dataSource={detail.items}
+            columns={[
+              { title: '名称', dataIndex: 'name' },
+              { title: '规格', dataIndex: 'sku_name', width: 180, render: (value: string | null | undefined) => value ?? '—' },
+              { title: '数量', dataIndex: 'quantity', width: 90 },
+              { title: '金额', dataIndex: 'amount', width: 120, render: (value: number | undefined) => value === undefined ? '—' : `¥${(value / 100).toFixed(2)}` },
+            ]}
+          />
+        </div>
+
+        <div>
+          <Typography.Title level={5}>收件与骑手</Typography.Title>
+          <Descriptions
+            column={1}
+            size="small"
+            bordered
+            items={[
+              { key: 'receiver', label: '收件人', children: `${detail.receiver.name ?? '—'} ${detail.receiver.phone ?? ''}` },
+              { key: 'address', label: '收件地址', children: detail.receiver.address || '—' },
+              { key: 'rider', label: '骑手', children: `${detail.rider.name ?? '—'} ${detail.rider.phone ?? ''}` },
+              { key: 'location', label: '骑手位置', children: detail.rider.latitude && detail.rider.longitude ? `${detail.rider.latitude}, ${detail.rider.longitude}` : '—' },
+            ]}
+          />
+        </div>
+
+        <PushTimeline
+          records={detail.push_records}
+          canManage={canManage}
+          onRetry={(record) => openWrite({ kind: 'retry', recordId: record.id, deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}
+        />
+        <CallbackTimeline logs={detail.callback_logs} />
+      </Space> : null}
+    </Drawer>
+
+    <Modal
+      open={writeTarget !== null}
+      title={writeTarget?.kind === 'push' ? `人工推送 · ${writeTarget.orderLabel}` : `失败重试 · ${writeTarget?.orderLabel ?? ''}`}
+      okText={writeTarget?.kind === 'push' ? '验证并推送' : '验证并重试'}
+      confirmLoading={submitting}
+      cancelButtonProps={{ disabled: submitting }}
+      maskClosable={!submitting}
+      onCancel={closeWrite}
+      onOk={() => form.submit()}
+      destroyOnHidden
+    >
+      <Alert
+        showIcon
+        type="warning"
+        message={writeTarget?.kind === 'push' ? '将按配送单当前状态提交创建推送，操作会写入审计日志。' : '将重新加入失败推送的队列，操作会写入审计日志。'}
+        style={{ marginBottom: 16 }}
+      />
+      <Form<WriteFormValues> form={form} layout="vertical" onFinish={(values) => void submitWrite(values)}>
+        <Form.Item name="reason" label="操作原因" rules={[{ required: true, message: '请填写操作原因。' }, { min: 4, max: 500, message: '操作原因需为 4 至 500 个字符。' }]}>
+          <Input.TextArea rows={3} maxLength={500} showCount placeholder="请说明人工处理原因" />
+        </Form.Item>
+        <Form.Item name="current_password" label="当前管理员密码" rules={[{ required: true, message: '请输入当前管理员密码。' }]}>
+          <Input.Password autoComplete="current-password" />
+        </Form.Item>
+        <Form.Item name="mfa_code" label="MFA 验证码（已启用时必填）" rules={[{ required: requiresMfa, message: '请输入动态验证码或恢复码。' }]}>
+          <Input autoComplete="one-time-code" maxLength={32} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  </>
+}
+
+function PushTimeline({ records, canManage, onRetry }: { records: YunlabaPushRecordDetail[]; canManage: boolean; onRetry: (record: YunlabaPushRecordDetail) => void }) {
+  return <div>
+    <Typography.Title level={5}>推送时间线</Typography.Title>
+    {records.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无推送记录" /> : <Timeline
+      items={records.map((record) => ({
+        key: record.id,
+        color: record.status === 'succeeded' ? 'green' : record.status === 'failed' ? 'red' : 'blue',
+        children: <div>
+          <Space size={8} wrap>
+            <LabelTag value={record.action} meta={pushActionMeta} />
+            <LabelTag value={record.status} meta={pushStatusMeta} />
+            <Typography.Text type="secondary">记录 #{record.id} · 尝试 {record.attempts} 次</Typography.Text>
+            {record.status === 'failed' ? <Button size="small" icon={<RedoOutlined />} disabled={!canManage} onClick={() => onRetry(record)}>失败重试</Button> : null}
+          </Space>
+          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>创建：{timeText(record.created_at)} · 发送：{timeText(record.dispatched_at)} · 成功：{timeText(record.succeeded_at)}</Typography.Text>
+          {record.next_retry_at ? <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>下次自动重试：{timeText(record.next_retry_at)}</Typography.Text> : null}
+          {record.last_error ? <Alert type="error" showIcon message={record.last_error} style={{ marginTop: 8 }} /> : null}
+          <JsonBlock title="请求报文" value={record.payload} />
+          <JsonBlock title="响应报文" value={record.response} />
+        </div>,
+      }))}
+    />}
+  </div>
+}
+
+function CallbackTimeline({ logs }: { logs: YunlabaCallbackLog[] }) {
+  return <div>
+    <Typography.Title level={5}>回调时间线</Typography.Title>
+    {logs.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无回调记录" /> : <Timeline
+      items={logs.map((log) => ({
+        key: log.id,
+        color: log.signature_valid ? 'green' : 'red',
+        children: <div>
+          <Space size={8} wrap>
+            <LabelTag value={log.result} meta={callbackResultMeta} />
+            <Tag color={log.signature_valid ? 'success' : 'error'}>{log.signature_valid ? '签名有效' : '签名无效'}</Tag>
+            <Typography.Text type="secondary">{timeText(log.created_at)}</Typography.Text>
+          </Space>
+          {log.message ? <Typography.Text type="secondary" style={{ display: 'block', marginTop: 6 }}>{log.message}</Typography.Text> : null}
+          <JsonBlock title="回调报文" value={log.payload} />
+        </div>,
+      }))}
+    />}
+  </div>
+}

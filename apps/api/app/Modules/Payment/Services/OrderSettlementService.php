@@ -14,11 +14,14 @@ use App\Modules\Inventory\Models\InventoryTransaction;
 use App\Modules\Order\Models\Order;
 use App\Modules\Store\Models\StoreInventory;
 use App\Modules\Store\Models\StoreInventoryTransaction;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class OrderSettlementService
 {
+    public function __construct(private readonly YunlabaPushService $yunlaba) {}
+
     public function settleWallet(Order $order, User $user): Order
     {
         return DB::transaction(function () use ($order, $user) {
@@ -38,8 +41,10 @@ class OrderSettlementService
             $this->consumeReservedResources($locked, $user);
             $locked->update(['status' => 'pending_fulfillment', 'paid_wallet_amount' => $locked->payable_cash_amount, 'paid_points' => $locked->payable_points, 'paid_at' => now()]);
             DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => 'pending_payment', 'to_status' => 'pending_fulfillment', 'event' => 'wallet_payment_succeeded', 'reason' => '余额全额扣款并完成资源结算。', 'created_at' => now(), 'updated_at' => now()]);
+            $paid = $locked->fresh('items');
+            $this->yunlaba->prepareStoreDeliveries($paid);
 
-            return $locked->fresh('items');
+            return $paid;
         });
     }
 
@@ -58,8 +63,10 @@ class OrderSettlementService
             $event = $locked->cash_payment_method === 'saobei' ? 'saobei_payment_succeeded' : 'wechat_payment_succeeded';
             $reason = $locked->cash_payment_method === 'saobei' ? '可信扫呗支付结果完成资源结算。' : '可信微信支付结果完成资源结算。';
             DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => 'pending_payment', 'to_status' => 'pending_fulfillment', 'event' => $event, 'reason' => $reason, 'created_at' => now(), 'updated_at' => now()]);
+            $paid = $locked->fresh('items');
+            $this->yunlaba->prepareStoreDeliveries($paid);
 
-            return $locked->fresh('items');
+            return $paid;
         });
     }
 

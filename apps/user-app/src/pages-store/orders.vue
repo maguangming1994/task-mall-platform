@@ -1,6 +1,47 @@
 <template>
   <view class="page">
     <view v-if="campus" class="campus-bar"><text>当前校区</text><text class="campus-name">{{ campus.campus_name }}</text></view>
+
+    <view class="delivery-zone">
+      <view class="delivery-heading">
+        <view><text class="delivery-title">云喇叭配送</text><text class="delivery-caption">门店配送单确认后才会推送给骑手</text></view>
+        <text v-if="deliveryStatus === 'awaiting_confirmation' && deliveries.length" class="pending-badge">{{ deliveries.length }} 单待确认</text>
+      </view>
+      <scroll-view scroll-x class="chips delivery-chips">
+        <view v-for="item in deliveryFilters" :key="item.value" class="chip" :class="{ active: deliveryStatus === item.value }" @tap="selectDeliveryStatus(item.value)">{{ item.label }}</view>
+      </scroll-view>
+      <view v-if="deliveryLoading" class="delivery-empty">配送单加载中…</view>
+      <view v-else-if="deliveries.length === 0" class="delivery-empty">{{ deliveryStatus === 'awaiting_confirmation' ? '当前没有待确认配送单。' : '暂无对应配送单。' }}</view>
+      <view v-else class="delivery-list">
+        <view v-for="delivery in deliveries" :key="delivery.id" class="delivery-card">
+          <view class="card-top">
+            <text class="no">{{ delivery.order_no || delivery.external_order_no }}</text>
+            <text class="status" :class="delivery.status">{{ yunlabaDeliveryStatusLabel(delivery.status) }}</text>
+          </view>
+          <view class="delivery-items">
+            <view v-for="(item, index) in delivery.items" :key="item.id || index" class="delivery-item">
+              <text>{{ item.name }}<text v-if="item.sku_name"> · {{ item.sku_name }}</text></text><text>×{{ item.quantity }}</text>
+            </view>
+          </view>
+          <text class="delivery-address">{{ delivery.receiver.name || '收货人' }} · {{ delivery.receiver.address || '地址待确认' }}</text>
+          <view v-if="delivery.latest_push" class="push-row">
+            <text>创建推送：{{ yunlabaPushStatusLabel(delivery.latest_push.status) }}<text v-if="delivery.latest_push.attempts">（{{ delivery.latest_push.attempts }} 次）</text></text>
+            <text v-if="delivery.latest_push.next_retry_at">将于 {{ delivery.latest_push.next_retry_at.slice(0, 16).replace('T', ' ') }} 重试</text>
+          </view>
+          <text v-if="delivery.latest_push?.last_error" class="push-error">{{ delivery.latest_push.last_error }}</text>
+          <view v-if="delivery.rider.name" class="rider-row"><text>骑手</text><text>{{ delivery.rider.name }} · {{ delivery.rider.phone || '电话待更新' }}</text></view>
+          <button
+            v-if="delivery.status === 'awaiting_confirmation'"
+            class="confirm"
+            :loading="confirmingId === delivery.id"
+            :disabled="!session?.canManage || confirmingId !== ''"
+            @tap="confirmDelivery(delivery)"
+          >{{ session?.canManage ? '确认接单并推送' : '仅店长可确认' }}</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="order-heading">商城订单</view>
     <scroll-view scroll-x class="chips">
       <view v-for="item in filters" :key="item.value" class="chip" :class="{ active: status === item.value }" @tap="selectStatus(item.value)">{{ item.label }}</view>
     </scroll-view>
@@ -41,6 +82,13 @@
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
 import { listManagerOrders, storeOrderStatusLabel, type StoreCampus, type StoreOrderView } from '@/api/stores'
+import {
+  confirmManagerYunlabaDelivery,
+  listManagerYunlabaDeliveries,
+  yunlabaDeliveryStatusLabel,
+  yunlabaPushStatusLabel,
+  type YunlabaDeliveryView,
+} from '@/api/yunlaba'
 import { getSelectedStoreCampus, requireStoreSession } from '@/utils/storeSession'
 
 const session = requireStoreSession()
@@ -50,6 +98,16 @@ const loading = ref(false)
 const status = ref('')
 const page = ref(1)
 const hasMore = ref(false)
+const deliveries = ref<YunlabaDeliveryView[]>([])
+const deliveryStatus = ref('awaiting_confirmation')
+const deliveryLoading = ref(false)
+const confirmingId = ref('')
+const deliveryFilters = [
+  { value: 'awaiting_confirmation', label: '待确认配送' },
+  { value: 'pending', label: '待推送' },
+  { value: 'delivering', label: '配送中' },
+  { value: '', label: '全部配送' },
+]
 const filters = [
   { value: '', label: '全部' },
   { value: 'pending_payment', label: '待支付' },
@@ -78,9 +136,50 @@ const load = async (reset = true) => {
 const selectStatus = (value: string) => { status.value = value; void load(true) }
 const loadMore = () => { page.value += 1; void load(false) }
 
+const loadDeliveries = async () => {
+  if (!session) return
+  deliveryLoading.value = true
+  try {
+    const result = await listManagerYunlabaDeliveries(session.token, {
+      status: deliveryStatus.value,
+      campus_id: campus.value?.campus_id,
+      page: 1,
+      page_size: 20,
+    })
+    deliveries.value = result.items
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '配送单加载失败')
+  } finally {
+    deliveryLoading.value = false
+  }
+}
+const selectDeliveryStatus = (value: string) => { deliveryStatus.value = value; void loadDeliveries() }
+const confirmDelivery = (delivery: YunlabaDeliveryView) => {
+  if (!session?.canManage || confirmingId.value) return
+  uni.showModal({
+    title: '确认门店配送',
+    content: `确认将订单 ${delivery.order_no || delivery.external_order_no} 推送给云喇叭骑手？`,
+    confirmText: '确认接单',
+    success: async result => {
+      if (!result.confirm || !session) return
+      confirmingId.value = delivery.id
+      try {
+        await confirmManagerYunlabaDelivery(session.token, delivery.id, `yunlaba-confirm-${delivery.id}-${Date.now()}`)
+        toast('已确认接单，等待云喇叭创建订单')
+        await loadDeliveries()
+      } catch (error) {
+        toast(error instanceof Error ? error.message : '确认接单失败')
+      } finally {
+        confirmingId.value = ''
+      }
+    },
+  })
+}
+
 onShow(() => {
   if (session) campus.value = getSelectedStoreCampus(session.storeId)
   void load(true)
+  void loadDeliveries()
 })
 </script>
 
@@ -88,6 +187,28 @@ onShow(() => {
 .page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .campus-bar { display: flex; gap: 12rpx; margin-bottom: 16rpx; padding: 0 4rpx; font-size: 22rpx; color: #6b7280; }
 .campus-name { color: #2f6bff; font-weight: 600; }
+.delivery-zone { padding: 22rpx; border-radius: 22rpx; background: #eef3fa; }
+.delivery-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; }
+.delivery-title { display: block; color: #173f73; font-size: 29rpx; font-weight: 700; }
+.delivery-caption { display: block; margin-top: 5rpx; color: #718096; font-size: 20rpx; }
+.pending-badge { flex-shrink: 0; padding: 6rpx 12rpx; border-radius: 999rpx; background: #173f73; color: #fff; font-size: 19rpx; }
+.delivery-chips { margin: 18rpx 0 4rpx; }
+.delivery-empty { padding: 32rpx 0 22rpx; text-align: center; color: #8a96a8; font-size: 23rpx; }
+.delivery-list { margin-top: 12rpx; }
+.delivery-card { padding: 20rpx; margin-top: 14rpx; border-radius: 18rpx; background: #fff; }
+.delivery-card .status.awaiting_confirmation { background: #fff4df; color: #9b6114; }
+.delivery-card .status.delivering, .delivery-card .status.accepted { background: #e7f2ff; color: #245d94; }
+.delivery-card .status.delivered { background: #e5f6ed; color: #217a4b; }
+.delivery-items { margin-top: 16rpx; padding: 12rpx 0; border-top: 1rpx solid #f0f3f7; border-bottom: 1rpx solid #f0f3f7; }
+.delivery-item { display: flex; justify-content: space-between; gap: 16rpx; padding: 5rpx 0; color: #34445c; font-size: 23rpx; }
+.delivery-address { display: block; margin-top: 12rpx; color: #718096; font-size: 21rpx; line-height: 1.55; }
+.push-row, .rider-row { display: flex; justify-content: space-between; gap: 16rpx; margin-top: 12rpx; color: #7b899b; font-size: 20rpx; }
+.push-row text:last-child, .rider-row text:last-child { text-align: right; }
+.push-error { display: block; margin-top: 10rpx; color: #b25b33; font-size: 20rpx; line-height: 1.5; }
+.confirm { margin-top: 18rpx; border-radius: 14rpx; background: #173f73; color: #fff; font-size: 24rpx; }
+.confirm::after { border: 0; }
+.confirm[disabled] { background: #c5cfda; color: #f4f6f8; }
+.order-heading { margin: 28rpx 4rpx 16rpx; color: #374151; font-size: 28rpx; font-weight: 650; }
 .chips { white-space: nowrap; }
 .chip { display: inline-block; padding: 10rpx 26rpx; border-radius: 999rpx; background: #fff; color: #6b7280; font-size: 24rpx; margin-right: 12rpx; }
 .chip.active { background: #2f6bff; color: #fff; }

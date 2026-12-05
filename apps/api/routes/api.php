@@ -186,6 +186,11 @@ use App\Modules\Task\Http\Controllers\TaskRiskController;
 use App\Modules\Task\Http\Controllers\UserTaskSubmissionController;
 use App\Modules\Upload\Http\Controllers\UploadController;
 use App\Modules\Wallet\Http\Controllers\UserBankCardController;
+use App\Modules\Yunlaba\Http\Controllers\AdminYunlabaDeliveryController;
+use App\Modules\Yunlaba\Http\Controllers\AdminYunlabaSettingsController;
+use App\Modules\Yunlaba\Http\Controllers\StoreManagerYunlabaDeliveryController;
+use App\Modules\Yunlaba\Http\Controllers\YunlabaAuthorizeController;
+use App\Modules\Yunlaba\Http\Controllers\YunlabaCallbackController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
@@ -285,6 +290,7 @@ Route::post('/payment-notifications/saobei', [SaobeiPaymentNotificationControlle
 Route::post('/refund-notifications/saobei', [SaobeiRefundNotificationController::class, 'store'])->middleware('throttle:120,1');
 Route::post('/payout-notifications', [PayoutNotificationController::class, 'store'])->middleware('throttle:120,1');
 Route::post('/robot/xp/inbound', [RobotXpWebhookController::class, 'inbound'])->middleware('throttle:120,1');
+Route::post('/yunlaba/callback', [YunlabaCallbackController::class, 'store'])->middleware('throttle:120,1');
 
 Route::prefix('auth')->group(function () {
     Route::post('/wechat-mini/login', [WechatAuthController::class, 'mini'])->middleware('throttle:10,1');
@@ -335,6 +341,9 @@ Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
     Route::post('/inventory/{storeSku}/adjust', [StoreManagerInventoryController::class, 'adjust']);
     Route::get('/orders', [StoreManagerOrderController::class, 'index']);
     Route::get('/orders/{order}', [StoreManagerOrderController::class, 'show']);
+    Route::get('/yunlaba/deliveries', [StoreManagerYunlabaDeliveryController::class, 'index']);
+    Route::get('/yunlaba/deliveries/{delivery}', [StoreManagerYunlabaDeliveryController::class, 'show']);
+    Route::post('/yunlaba/deliveries/{delivery}/confirm', [StoreManagerYunlabaDeliveryController::class, 'confirm'])->middleware('throttle:30,1');
     Route::get('/settlements', [StoreManagerSettlementController::class, 'index']);
     Route::get('/settlements/{settlement}', [StoreManagerSettlementController::class, 'show']);
     Route::get('/members', [StoreManagerMemberController::class, 'index']);
@@ -351,6 +360,8 @@ Route::middleware('auth.access')->group(function () {
     Route::put('/me/stores/{store}', [StoreApplicationController::class, 'update']);
     Route::post('/me/stores/{store}/resubmit', [StoreApplicationController::class, 'resubmit'])->middleware('throttle:5,60');
     Route::post('/me/stores/{store}/manager-session', [StoreManagerSessionController::class, 'store'])->middleware('throttle:20,1');
+    Route::get('/yunlaba/authorize/context', [YunlabaAuthorizeController::class, 'context'])->middleware('throttle:30,1');
+    Route::post('/yunlaba/authorize', [YunlabaAuthorizeController::class, 'store'])->middleware('throttle:20,1');
     // 多门店：门店评价（订单完成后）
     Route::post('/store-reviews', [StoreReviewController::class, 'store'])->middleware('throttle:20,1');
     Route::post('/store-reviews/images', [StoreReviewController::class, 'upload'])->middleware('throttle:30,1');
@@ -1140,6 +1151,24 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::post('/saobei/settings/test', [AdminSaobeiSettingsController::class, 'test'])
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
+        Route::get('/yunlaba/settings', [AdminYunlabaSettingsController::class, 'show'])
+            ->middleware('admin.permission:settings.manage');
+        Route::put('/yunlaba/settings', [AdminYunlabaSettingsController::class, 'update'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::get('/yunlaba/mappings', [AdminYunlabaDeliveryController::class, 'mappings'])
+            ->middleware('admin.permission:yunlaba.view');
+        Route::get('/yunlaba/mappings/{mapping}', [AdminYunlabaDeliveryController::class, 'mapping'])
+            ->middleware('admin.permission:yunlaba.view');
+        Route::post('/yunlaba/mappings/campus-authorize', [AdminYunlabaDeliveryController::class, 'authorizeCampus'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::get('/yunlaba/deliveries', [AdminYunlabaDeliveryController::class, 'index'])
+            ->middleware('admin.permission:yunlaba.view');
+        Route::get('/yunlaba/deliveries/{delivery}', [AdminYunlabaDeliveryController::class, 'show'])
+            ->middleware('admin.permission:yunlaba.view');
+        Route::post('/yunlaba/deliveries/{delivery}/push', [AdminYunlabaDeliveryController::class, 'push'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/yunlaba/push-records/{record}/retry', [AdminYunlabaDeliveryController::class, 'retry'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::get('/saobei/accounts', [AdminSaobeiAccountController::class, 'index'])
             ->middleware('admin.permission:finance.manage');
         Route::post('/saobei/accounts', [AdminSaobeiAccountController::class, 'store'])

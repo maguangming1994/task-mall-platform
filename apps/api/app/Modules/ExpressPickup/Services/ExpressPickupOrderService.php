@@ -10,6 +10,7 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrderEvent;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +29,7 @@ class ExpressPickupOrderService
         private readonly ExpressPickupRefundService $refunds,
         private readonly CampusAddressService $campusAddresses,
         private readonly SaobeiSplitPlanService $saobeiSplits,
+        private readonly YunlabaPushService $yunlaba,
     ) {}
 
     /**
@@ -187,6 +189,9 @@ class ExpressPickupOrderService
 
     public function accept(User $runner, ExpressPickupOrder $order): ExpressPickupOrder
     {
+        if ($this->yunlaba->isExpressDispatched($order)) {
+            throw ValidationException::withMessages(['order' => ['该订单已交由云喇叭骑手配送，本校跑腿不可重复接单。']]);
+        }
         $this->assertActiveRunner($runner, (int) $order->campus_id);
         if ($order->user_id === $runner->id) {
             throw ValidationException::withMessages(['order' => ['不能接自己发布的代取单。']]);
@@ -414,6 +419,7 @@ class ExpressPickupOrderService
             'paid_at' => now(),
             'paid_amount_cents' => $amount,
         ])->save();
+        $this->yunlaba->queueExpressCreate($locked);
 
         return $locked->fresh();
     }
@@ -435,6 +441,7 @@ class ExpressPickupOrderService
                 $this->refundLocked($locked);
             }
         }
+        $this->yunlaba->queueExpressCancel($locked, $reason);
     }
 
     private function refundLocked(ExpressPickupOrder $locked): void

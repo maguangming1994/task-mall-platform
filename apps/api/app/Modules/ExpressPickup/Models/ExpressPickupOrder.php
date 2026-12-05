@@ -5,9 +5,11 @@ namespace App\Modules\ExpressPickup\Models;
 use App\Models\User;
 use App\Modules\Campus\Models\Concerns\BelongsToCampus;
 use App\Modules\CampusAddress\Models\CampusAddressNode;
+use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class ExpressPickupOrder extends Model
@@ -105,5 +107,10 @@ class ExpressPickupOrder extends Model
     public function events(): HasMany
     {
         return $this->hasMany(ExpressPickupOrderEvent::class, 'order_id')->latest('id');
+    }
+
+    public function yunlabaDelivery(): HasOne
+    {
+        return $this->hasOne(YunlabaDelivery::class);
     }
 }
