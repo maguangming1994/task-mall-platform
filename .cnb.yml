@@ -49,8 +49,9 @@ main:
               image: php:8.5-cli-alpine
               script: |
                 set -e
-                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev
-                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip
+                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev libpng-dev libjpeg-turbo-dev freetype-dev
+                docker-php-ext-configure gd --with-freetype --with-jpeg
+                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip gd
                 # 安装 composer
                 php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
                 php composer-setup.php --install-dir=/usr/local/bin --filename=composer
@@ -76,8 +77,9 @@ main:
                 bash tests/deployment/deploy-production.test.sh
                 bash tests/deployment/create-release-bundle.test.sh
                 # 校验生产 compose（占位密钥，仅做 config 语法校验）
-                install -d "$RUNNER_TEMP/task-mall-ci-secrets" 2>/dev/null || install -d "/tmp/task-mall-ci-secrets"
+                # RUNNER_TEMP 为 GitHub 专属变量；CNB 未设置时回退到 /tmp，目录必须与 SECRETS_DIR 一致
                 SECRETS_DIR="${RUNNER_TEMP:-/tmp}/task-mall-ci-secrets"
+                install -d "$SECRETS_DIR"
                 touch "$SECRETS_DIR/merchant.pem" "$SECRETS_DIR/platform.pem"
                 cat > "/tmp/task-mall-ci.env" <<EOF
                 DB_DATABASE=task_mall_ci
@@ -105,8 +107,11 @@ main:
         - name: images
           jobs:
             build-api:
+              image: node:20
               script: |
                 set -euo pipefail
+                docker buildx create --driver docker-container --name task-mall-ci 2>/dev/null || true
+                docker buildx use task-mall-ci 2>/dev/null || true
                 node scripts/restore-campus-emblems.mjs
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="${IMAGE_PREFIX,,}-api"
@@ -126,8 +131,11 @@ main:
                 docker buildx imagetools create -t "$image:buildcache" "$image:$CNB_COMMIT"
 
             build-web:
+              image: node:20
               script: |
                 set -euo pipefail
+                docker buildx create --driver docker-container --name task-mall-ci 2>/dev/null || true
+                docker buildx use task-mall-ci 2>/dev/null || true
                 node scripts/restore-campus-emblems.mjs
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="${IMAGE_PREFIX,,}-web"
@@ -221,8 +229,9 @@ $:
               image: php:8.5-cli-alpine
               script: |
                 set -e
-                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev
-                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip
+                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev libpng-dev libjpeg-turbo-dev freetype-dev
+                docker-php-ext-configure gd --with-freetype --with-jpeg
+                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip gd
                 php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
                 php composer-setup.php --install-dir=/usr/local/bin --filename=composer
                 php -r "unlink('composer-setup.php');"
