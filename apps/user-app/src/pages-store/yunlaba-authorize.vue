@@ -139,7 +139,8 @@ const goMyStores = () => uni.redirectTo({ url: '/pages-store/index' })
 
 onLoad(options => {
   source.value = String(options?.source || '').trim()
-  uuid.value = String(options?.uuid || '').trim()
+  // 云喇叭实际跳转把店铺 uuid 放在 state 参数（另带 timestamp/sign），兼容两种参数名
+  uuid.value = String(options?.uuid || options?.state || '').trim()
   selectedId.value = String(options?.store_id || '').trim()
   if (!source.value || !uuid.value) {
     error.value = '授权链接缺少 source 或 uuid，请从云喇叭商家小程序重新进入。'
