@@ -80,6 +80,9 @@ export function DecorationWorkbench({
           {pageHint ? <Typography.Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{pageHint}</Typography.Text> : null}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Tag color={page.style_version === 'v2' ? 'green' : undefined} style={{ marginInlineEnd: 0 }}>
+            {page.style_version === 'v2' ? '风格二 · 社区新版' : '风格一 · 经典版'}
+          </Tag>
           <Tag style={{ marginInlineEnd: 0 }}>{page.sections.length} 个区块</Tag>
           <Tag color="blue" style={{ marginInlineEnd: 0 }}>{pageLabel}</Tag>
         </div>

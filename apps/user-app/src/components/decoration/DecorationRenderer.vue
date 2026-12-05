@@ -215,7 +215,7 @@
         </view>
       </view>
 
-      <view v-else-if="section.type === 'post_list'" class="deco-list">
+      <view v-else-if="section.type === 'post_list'" class="deco-list deco-postlist">
         <view class="deco-list-head">
           <text class="deco-list-title">{{ stringValue(section.props.title) || '社区热帖' }}</text>
           <text class="deco-list-more" @click="navigate('community')">进入社区 ›</text>
@@ -224,17 +224,36 @@
           v-for="post in postsFor(section).slice(0, numberValue(section.props.limit, 6))"
           :key="post.id"
           class="deco-post"
-          :class="{ 'is-card': stringValue(section.props.layout) !== 'list' }"
           @click="openPost(post.id)"
         >
-          <template v-if="section.props.show_avatar !== false">
-            <image v-if="post.author?.avatar_url" :src="assetUrl(post.author.avatar_url)" mode="aspectFill" class="deco-post-avatar" />
-            <view v-else class="deco-post-avatar deco-post-avatar-mark">{{ (post.author?.nickname || '同').slice(0, 1) }}</view>
-          </template>
-          <view class="deco-post-main">
-            <text class="deco-post-title">{{ post.title }}</text>
-            <text v-if="section.props.show_excerpt === true" class="deco-post-excerpt">{{ postExcerpt(post) }}</text>
-            <text v-if="section.props.show_stats !== false" class="deco-post-meta">{{ post.author?.nickname || '同学' }} · {{ post.comment_count }} 条评论</text>
+          <view class="deco-post-head">
+            <template v-if="section.props.show_avatar !== false">
+              <image v-if="post.author?.avatar_url" class="deco-post-avatar" :src="assetUrl(post.author.avatar_url)" mode="aspectFill" />
+              <view v-else class="deco-post-avatar deco-post-avatar-mark">{{ (post.author?.nickname || '同').slice(0, 1) }}</view>
+            </template>
+            <view class="deco-post-author">
+              <view class="deco-post-name-row">
+                <text class="deco-post-name">{{ post.author?.nickname || '同学' }}</text>
+                <text v-if="post.category_label" class="deco-post-tag">{{ post.category_label }}</text>
+              </view>
+              <text class="deco-post-time">{{ formatPostTime(post.published_at || post.created_at) }}<text v-if="post.author?.campus_name"> · {{ post.author.campus_name }}</text></text>
+            </view>
+          </view>
+          <text class="deco-post-title">{{ post.title }}</text>
+          <text v-if="section.props.show_excerpt === true" class="deco-post-excerpt">{{ postExcerpt(post) }}</text>
+          <view v-if="postImages(post).length" class="deco-post-media">
+            <image
+              v-for="(attachment, imageIndex) in postImages(post).slice(0, 3)"
+              :key="attachment.file_id || imageIndex"
+              class="deco-post-media-img"
+              :src="communityAttachmentUrl(attachment)"
+              mode="aspectFill"
+            />
+          </view>
+          <view v-if="section.props.show_stats !== false" class="deco-post-stats">
+            <text class="deco-post-stat">♡ {{ post.like_count || 0 }}</text>
+            <text class="deco-post-stat">💬 {{ post.comment_count || 0 }}</text>
+            <text class="deco-post-stat deco-post-stat-share">↗</text>
           </view>
         </view>
       </view>
@@ -689,7 +708,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { resolveApiAssetUrl } from '@/api/http'
 import { listProductCategories, listProducts, type MallProduct, type ProductCategory } from '@/api/products'
-import { getCurrentCommunityTopic, listCommunityPosts, type CommunityCategory, type CommunityPost, type CommunityTopic } from '@/api/community'
+import { communityAttachmentUrl, getCurrentCommunityTopic, listCommunityPosts, type CommunityCategory, type CommunityPost, type CommunityTopic } from '@/api/community'
 import { listHallTasks, type HallTask } from '@/api/tasks'
 import { claimCoupon, listCouponCenter, getPointAccount, type CouponCenterItem } from '@/api/assets'
 import { getDailyCheckIn } from '@/api/growth'
@@ -806,6 +825,24 @@ function videoStyle(section: DecorationSection): Record<string, string> {
 function postExcerpt(post: CommunityPost): string {
   const source = post.latest_version?.content || post.content || ''
   return source.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
+}
+
+function postImages(post: CommunityPost) {
+  return (post.attachments || []).filter((item) => item.type === 'image')
+}
+
+function formatPostTime(value?: string | null): string {
+  if (!value) return ''
+  const timestamp = Date.parse(value)
+  if (Number.isNaN(timestamp)) return ''
+  const minutes = Math.floor((Date.now() - timestamp) / 60000)
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${minutes} 分钟前`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} 小时前`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days} 天前`
+  return value.slice(0, 10)
 }
 
 function escapeHtml(value: string): string {
@@ -1347,15 +1384,26 @@ function openTask(id: string) { uni.navigateTo({ url: `/pages/task-detail/index?
 .deco-product-price { font-size: 26rpx; font-weight: 700; color: #f2620a; }
 .deco-product-tag { font-size: 18rpx; color: #2f67df; background: #eaf1ff; border-radius: 6rpx; padding: 2rpx 8rpx; }
 .deco-coupon-btn.is-disabled { color: #b9a08f; border-color: #d9c8bb; }
-.deco-post, .deco-task { display: flex; flex-direction: column; gap: 6rpx; padding: 16rpx 0; border-top: 1rpx solid #f0f2f7; }
-.deco-post { flex-direction: row; align-items: flex-start; gap: 16rpx; }
-.deco-post.is-card { background: #f8fafd; border-top: 0; border-radius: 16rpx; padding: 16rpx; margin-bottom: 12rpx; }
-.deco-post-avatar { width: 56rpx; height: 56rpx; border-radius: 999rpx; flex-shrink: 0; }
-.deco-post-avatar-mark { display: flex; align-items: center; justify-content: center; background: #eaf1ff; color: #2f67df; font-size: 24rpx; font-weight: 700; }
-.deco-post-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
-.deco-post-title, .deco-task-title { font-size: 28rpx; color: #1f2937; font-weight: 600; }
-.deco-post-excerpt { font-size: 22rpx; color: #8b95a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deco-post-meta, .deco-task-desc { font-size: 24rpx; color: #7a859b; }
+.deco-task { display: flex; flex-direction: column; gap: 6rpx; padding: 16rpx 0; border-top: 1rpx solid #f0f2f7; }
+.deco-postlist { background: transparent; padding: 0; }
+.deco-postlist .deco-list-head { padding: 0 8rpx; }
+.deco-post { display: flex; flex-direction: column; gap: 14rpx; padding: 26rpx; margin-bottom: 16rpx; background: #fff; border-radius: 30rpx; box-shadow: 0 2rpx 8rpx rgba(18,33,26,.04), 0 18rpx 34rpx -26rpx rgba(18,33,26,.28); }
+.deco-post-head { display: flex; align-items: center; gap: 16rpx; }
+.deco-post-avatar { width: 72rpx; height: 72rpx; border-radius: 999rpx; flex-shrink: 0; background: #eef4f0; }
+.deco-post-avatar-mark { display: flex; align-items: center; justify-content: center; color: #067A46; font-size: 26rpx; font-weight: 700; }
+.deco-post-author { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.deco-post-name-row { display: flex; align-items: center; gap: 10rpx; min-width: 0; }
+.deco-post-name { font-size: 28rpx; font-weight: 600; color: #0E1F17; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deco-post-tag { flex-shrink: 0; font-size: 20rpx; font-weight: 500; color: #067A46; background: #DFF5E9; padding: 4rpx 12rpx; border-radius: 999rpx; }
+.deco-post-time { font-size: 22rpx; color: #84958C; }
+.deco-post-title { font-size: 30rpx; font-weight: 600; line-height: 1.5; color: #0E1F17; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.deco-post-excerpt { font-size: 24rpx; line-height: 1.6; color: #5C6E65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.deco-post-media { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8rpx; }
+.deco-post-media-img { width: 100%; height: 196rpx; border-radius: 16rpx; background: #eef4f0; }
+.deco-post-stats { display: flex; align-items: center; gap: 36rpx; font-size: 22rpx; color: #84958C; }
+.deco-post-stat-share { margin-left: auto; font-size: 26rpx; }
+.deco-task-title { font-size: 28rpx; color: #1f2937; font-weight: 600; }
+.deco-task-desc { font-size: 24rpx; color: #7a859b; }
 /* 首页任务流富卡片（装修 task_list 接管时与首页外观对齐） */
 .deco-task-card { display: flex; flex-direction: column; gap: 12rpx; padding: 22rpx 0; border-top: 1rpx solid #f0f2f7; }
 .deco-task-head { display: flex; align-items: center; gap: 16rpx; }

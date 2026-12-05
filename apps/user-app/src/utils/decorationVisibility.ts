@@ -8,7 +8,7 @@ export const DECORATION_RENDERABLE_TYPES = [
   'divider', 'activity_group', 'member_card', 'cart_entry', 'qr_code', 'location_search',
   'order_marquee', 'video', 'tab_nav', 'ad_banner', 'image_showcase', 'notice_bar', 'hot_tags',
   'title_bar', 'tile_ad', 'popup', 'brand_card', 'point_card', 'recommendation_card',
-  'product_section', 'trust_card',
+  'product_section', 'trust_card', 'today_topic', 'category_grid', 'hot_list',
 ]
 
 export type DecorationChannelName = 'h5' | 'miniapp'

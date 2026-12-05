@@ -47,6 +47,9 @@ export function PageSettingsPanel({ page, onChange, coverHint, backgroundHint }:
       <Typography.Text type="secondary" style={{ fontSize: 11 }}>
         风格随装修方案一起保存。旧方案保持风格一；新建一套方案选风格二后在对应渠道启用，即可热切换、随时切回。
       </Typography.Text>
+      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 11 }}>
+        画布只预览区块结构，不渲染皮肤；风格二的实际效果请以用户端页面为准（当前仅社区首页与帖子详情支持）。
+      </Typography.Text>
     </div>
     <div>
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>页面背景色</Typography.Text>

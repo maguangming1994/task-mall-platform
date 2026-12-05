@@ -42,6 +42,21 @@ export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
     setSelectedId(section.id)
   }
 
+  /** 一键把「今日话题」首页模板放进当前方案：今日话题横幅 + 分类宫格 + 校园热榜。 */
+  const applyTopicTemplate = () => {
+    const existing = new Set(page.sections.map((section) => section.type))
+    const additions = ['today_topic', 'category_grid', 'hot_list']
+      .filter((type) => !existing.has(type))
+      .map((type) => createDecorationSection(type))
+    if (!additions.length) {
+      messageApi.info('当前方案已包含今日话题模板区块。')
+      return
+    }
+    updateSections([...additions, ...page.sections])
+    setSelectedId(additions[0]?.id ?? null)
+    messageApi.success('已套用今日话题模板，保存方案后生效。')
+  }
+
   const save = async (): Promise<boolean> => {
     if (name.trim() === '') {
       messageApi.warning('请填写页面名称。')
@@ -81,6 +96,7 @@ export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} style={{ width: 240 }} placeholder="页面方案名称" />
       </Space>
       <Space wrap>
+        {pageLabel === '首页' ? <Button onClick={applyTopicTemplate}>套用今日话题模板</Button> : null}
         <Input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} placeholder="修改说明（可留空）" style={{ width: 200 }} />
         <Button icon={<SaveOutlined />} loading={saving} onClick={() => void save()}>保存方案</Button>
         <Button type="primary" icon={<CheckCircleOutlined />} loading={activating} onClick={() => void activate()}>设为公众号生效</Button>

@@ -212,20 +212,30 @@ export function SectionPreview({ section }: { section: DecorationSection }) {
       </div>
     }
     case 'post_list': {
-      const listMode = stringValue(props, 'layout') === 'list'
-      return <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+      const limit = Math.min(numberValue(props, 'limit', 6), 3)
+      return <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2px', marginBottom: 10 }}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>{stringValue(props, 'title') || '社区热帖'}</span>
           <span style={{ fontSize: 11, color: '#7A859B' }}>进入社区 ›</span>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: listMode ? 6 : 10 }}>
-          {Array.from({ length: Math.min(numberValue(props, 'limit', 6), 4) }).map((_, index) => <div key={index} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: listMode ? '4px 8px' : 0 }}>
-            {props.show_avatar !== false ? <span style={{ width: 26, height: 26, borderRadius: 999, flexShrink: 0, background: 'linear-gradient(135deg, #DDE8FA, #C9DAF6)', color: '#5B719A', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>同</span> : null}
-            <div style={{ minWidth: 0, flex: 1, background: listMode ? 'transparent' : '#F8FAFD', borderRadius: 8, padding: listMode ? 0 : '6px 8px' }}>
-              <div style={{ fontSize: 11.5, fontWeight: 600 }}>校园二手交易经验分享 {index + 1}</div>
-              {props.show_excerpt === true ? <div style={{ fontSize: 10, color: '#8B95A6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>整理了一些实操心得，欢迎一起交流～</div> : null}
-              {props.show_stats !== false ? <div style={{ fontSize: 9.5, color: '#9AA6BC' }}>同学 · {index + 2} 条评论 · {index + 3} 赞</div> : null}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {Array.from({ length: limit }).map((_, index) => <div key={index} style={{ background: '#fff', borderRadius: 14, padding: 12, boxShadow: '0 6px 16px -12px rgba(18,33,26,.35)' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {props.show_avatar !== false ? <span style={{ width: 28, height: 28, borderRadius: 999, flexShrink: 0, background: 'linear-gradient(135deg, #DFF5E9, #BEEBCF)', color: '#067A46', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>同</span> : null}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600 }}>校园同学 {index + 1}</span>
+                  <span style={{ fontSize: 9.5, color: '#067A46', background: '#DFF5E9', padding: '1px 6px', borderRadius: 999 }}>经验分享</span>
+                </div>
+                <div style={{ fontSize: 9.5, color: '#84958C', marginTop: 2 }}>{index + 1} 小时前 · 中南大学</div>
+              </div>
             </div>
+            <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.5, marginTop: 8 }}>{props.show_excerpt === true ? '整理了一些实操心得，欢迎一起交流～' : `校园二手交易经验分享 ${index + 1}`}</div>
+            {props.show_stats !== false ? <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 9.5, color: '#84958C', marginTop: 8 }}>
+              <span>♡ {index + 3}</span>
+              <span>💬 {index + 2}</span>
+              <span style={{ marginLeft: 'auto' }}>↗</span>
+            </div> : null}
           </div>)}
         </div>
       </div>

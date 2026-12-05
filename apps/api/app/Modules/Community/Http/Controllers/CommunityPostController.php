@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Auth\Models\UserIdentity;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostFavorite;
@@ -606,13 +607,30 @@ class CommunityPostController extends Controller
             ->whereIn('id', $users->pluck('campus_id')->filter()->unique()->all())
             ->pluck('name', 'id');
 
+        // 未上传头像时回退到公众号 / 小程序授权时同步的微信头像。
+        $wechatAvatars = [];
+        $identities = UserIdentity::query()
+            ->whereIn('user_id', $userIds)
+            ->whereIn('provider', UserIdentity::WECHAT_PROVIDERS)
+            ->get(['user_id', 'metadata']);
+        foreach ($identities as $identity) {
+            $profile = is_array($identity->metadata) ? ($identity->metadata['wechat_profile'] ?? null) : null;
+            $headimg = is_array($profile) ? ($profile['headimgurl'] ?? null) : null;
+            if (is_string($headimg) && trim($headimg) !== '' && ! isset($wechatAvatars[(int) $identity->user_id])) {
+                $wechatAvatars[(int) $identity->user_id] = $headimg;
+            }
+        }
+
         $authors = [];
         foreach ($users as $user) {
             $avatar = $avatarFiles->firstWhere('id', $user->avatar_file_id);
+            $avatarUrl = $avatar === null
+                ? null
+                : rtrim((string) config('app.url'), '/').route('user-avatars.show', ['file' => $avatar], false);
             $authors[(int) $user->id] = [
                 'id' => $user->public_id,
                 'nickname' => $user->nickname ?: '社区用户',
-                'avatar_url' => $avatar === null ? null : rtrim((string) config('app.url'), '/').route('user-avatars.show', ['file' => $avatar], false),
+                'avatar_url' => $avatarUrl ?? ($wechatAvatars[(int) $user->id] ?? null),
                 'campus_name' => $user->campus_id !== null ? ($campusNames[$user->campus_id] ?? null) : null,
                 'verified' => in_array($user->id, $verifiedUserIds, true),
                 'is_followed' => in_array($user->id, $followedIds, true),
