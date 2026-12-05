@@ -1,0 +1,269 @@
+# CNB 云原生构建流水线 —— 复刻 GitHub Actions ci.yml 的门禁 + 镜像构建推送 + 部署
+#
+# 触发规则：
+#   main 分支 push  → 全流程：门禁 → 构建推送镜像 → 部署生产
+#   其他分支 push   → 仅门禁（不构建不部署）
+#
+# 迁移说明：把 <CNB_ORG> 全部替换为你的 CNB 组织名（imports 指向的密钥仓库地址）。
+# 密钥放在独立的私有密钥仓库 task-mall-secrets 中，见 .trae/documents/cnb-migration_plan.md 阶段 3。
+
+main:
+  push:
+    - name: release-pipeline
+      # 等价 GitHub Actions 的 concurrency group：同一时刻只允许一条 main 流水线执行镜像构建，
+      # 避免并发推送争抢 :buildcache 标签与带宽。
+      lock:
+        key: task-mall-release
+        wait: true
+        cancel-in-progress: false
+        expires: 7200
+      services:
+        - docker
+      env:
+        IMAGE_PREFIX: ccr.ccs.tencentyun.com/task-mall-platform/task-mall-release
+      imports:
+        - https://cnb.cool/task-mall/task-mall-secrets/-/blob/main/tcr.yml
+        - https://cnb.cool/task-mall/task-mall-secrets/-/blob/main/env.yml
+      stages:
+        # ── 先恢复校徽（2104 个 / 64MB），后续门禁与构建都依赖这些文件 ──
+        - name: restore-emblems
+          image: node:20
+          script: node scripts/restore-campus-emblems.mjs
+
+        # ── 门禁：frontend / api / deployment-config 并行 ──
+        - name: gates
+          jobs:
+            frontend:
+              image: node:24
+              script: |
+                set -e
+                corepack enable
+                corepack prepare pnpm@11.9.0 --activate
+                pnpm install --frozen-lockfile
+                pnpm run typecheck
+                pnpm --dir apps/user-app test:unit
+                pnpm run lint
+                pnpm run build
+
+            api:
+              image: php:8.5-cli-alpine
+              script: |
+                set -e
+                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev
+                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip
+                # 安装 composer
+                php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+                php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+                php -r "unlink('composer-setup.php');"
+                composer config -g repo.packagist composer https://mirrors.aliyun.com/composer/
+                cd apps/api
+                composer install --no-interaction --prefer-dist
+                cp .env.example .env
+                php artisan key:generate
+                php artisan test
+                php vendor/bin/pint --test
+
+            deployment-config:
+              script: |
+                set -e
+                bash -n scripts/deploy-production.sh
+                bash -n scripts/create-release-bundle.sh
+                bash -n scripts/pull-production-images.sh
+                bash -n scripts/server/task-mall-receive.sh
+                bash -n scripts/server/configure-ghcr.sh
+                bash -n scripts/server/configure-tcr.sh
+                bash tests/deployment/pull-production-images.test.sh
+                bash tests/deployment/deploy-production.test.sh
+                bash tests/deployment/create-release-bundle.test.sh
+                # 校验生产 compose（占位密钥，仅做 config 语法校验）
+                install -d "$RUNNER_TEMP/task-mall-ci-secrets" 2>/dev/null || install -d "/tmp/task-mall-ci-secrets"
+                SECRETS_DIR="${RUNNER_TEMP:-/tmp}/task-mall-ci-secrets"
+                touch "$SECRETS_DIR/merchant.pem" "$SECRETS_DIR/platform.pem"
+                cat > "/tmp/task-mall-ci.env" <<EOF
+                DB_DATABASE=task_mall_ci
+                DB_USERNAME=task_mall_ci
+                DB_PASSWORD=ci-only-placeholder
+                REDIS_PASSWORD=ci-only-placeholder
+                WECHAT_PAYMENT_PRIVATE_KEY_FILE=$SECRETS_DIR/merchant.pem
+                WECHAT_PAYMENT_PLATFORM_CERT_FILE=$SECRETS_DIR/platform.pem
+                EOF
+                PRODUCTION_ENV_FILE=/tmp/task-mall-ci.env \
+                RELEASE_VERSION=0000000000000000000000000000000000000000 \
+                  docker compose --env-file /tmp/task-mall-ci.env -f infra/compose.production.yaml config --quiet
+                # 校验 nginx 配置
+                docker run --rm \
+                  --add-host api:127.0.0.1 --add-host reverb:127.0.0.1 \
+                  --volume "$PWD/infra/nginx/task-mall.conf:/etc/nginx/conf.d/default.conf:ro" \
+                  nginx:1.27-alpine nginx -t
+                # 构建一次生产 api 镜像（验证 Dockerfile 可构建）
+                docker build --pull \
+                  --build-arg ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine \
+                  --file infra/docker/api.Dockerfile \
+                  --tag task-mall-api:ci .
+
+        # ── 构建并推送镜像到 TCR：api / web 并行 ──
+        - name: images
+          jobs:
+            build-api:
+              script: |
+                set -euo pipefail
+                node scripts/restore-campus-emblems.mjs
+                printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
+                image="${IMAGE_PREFIX,,}-api"
+                if docker manifest inspect "$image:$CNB_COMMIT" >/dev/null 2>&1; then
+                  echo "Reusing published commit image: $image:$CNB_COMMIT"
+                  exit 0
+                fi
+                docker buildx build --progress plain --platform linux/amd64 \
+                  --provenance=false --sbom=false \
+                  --build-arg ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine \
+                  --label "org.opencontainers.image.source=https://cnb.cool/${CNB_REPO_SLUG}" \
+                  --label "org.opencontainers.image.revision=$CNB_COMMIT" \
+                  --cache-from "type=registry,ref=$image:buildcache" \
+                  --cache-to type=inline \
+                  --file infra/docker/api.Dockerfile \
+                  --tag "$image:$CNB_COMMIT" --push .
+                docker buildx imagetools create -t "$image:buildcache" "$image:$CNB_COMMIT"
+
+            build-web:
+              script: |
+                set -euo pipefail
+                node scripts/restore-campus-emblems.mjs
+                printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
+                image="${IMAGE_PREFIX,,}-web"
+                if docker manifest inspect "$image:$CNB_COMMIT" >/dev/null 2>&1; then
+                  echo "Reusing published commit image: $image:$CNB_COMMIT"
+                  exit 0
+                fi
+                docker buildx build --progress plain --platform linux/amd64 \
+                  --provenance=false --sbom=false \
+                  --build-arg VITE_API_BASE_URL=/api/v1 \
+                  --build-arg "VITE_H5_PUBLIC_URL=$VITE_H5_PUBLIC_URL" \
+                  --build-arg "VITE_WECHAT_OA_APP_ID=$VITE_WECHAT_OA_APP_ID" \
+                  --build-arg "VITE_REVERB_APP_KEY=$VITE_REVERB_APP_KEY" \
+                  --build-arg "VITE_REVERB_HOST=$VITE_REVERB_HOST" \
+                  --build-arg "VITE_REVERB_PORT=$VITE_REVERB_PORT" \
+                  --build-arg "VITE_REVERB_SCHEME=$VITE_REVERB_SCHEME" \
+                  --build-arg "RELEASE_VERSION=$CNB_COMMIT" \
+                  --label "org.opencontainers.image.source=https://cnb.cool/${CNB_REPO_SLUG}" \
+                  --label "org.opencontainers.image.revision=$CNB_COMMIT" \
+                  --cache-from "type=registry,ref=$image:buildcache" \
+                  --cache-to type=inline \
+                  --file infra/docker/web.Dockerfile \
+                  --tag "$image:$CNB_COMMIT" --push .
+                docker buildx imagetools create -t "$image:buildcache" "$image:$CNB_COMMIT"
+
+        # ── 部署：增量 bundle 走 SSH → 生产机 deploy → 校验 ──
+        - name: deploy
+          image: alpine
+          script: |
+            set -euo pipefail
+            apk add --no-cache git openssh-client curl jq bash
+            # 确保有完整历史（CNB 可能浅克隆），增量 bundle 需要 BASE_SHA 与 RELEASE_SHA 都在本地
+            git fetch --unshallow 2>/dev/null || true
+            # 取线上当前版本作为增量基准
+            BASE_SHA=$(curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
+              "https://rwsc.jxgxnxs.cn/release.json?bundle=$CNB_COMMIT" | jq -er '.release')
+            export BASE_SHA RELEASE_SHA="$CNB_COMMIT"
+            bash scripts/create-release-bundle.sh /tmp/task-mall.bundle
+            # 配置 SSH
+            install -d -m 700 "$HOME/.ssh"
+            printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/task-mall-deploy"
+            printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+            chmod 600 "$HOME/.ssh/task-mall-deploy" "$HOME/.ssh/known_hosts"
+            ssh-keygen -y -f "$HOME/.ssh/task-mall-deploy" >/dev/null
+            # 传输 bundle 并触发部署
+            echo "Transferring $(wc -c < /tmp/task-mall.bundle) bytes"
+            dd if=/tmp/task-mall.bundle bs=64K | ssh \
+              -T -C \
+              -i "$HOME/.ssh/task-mall-deploy" \
+              -p "$DEPLOY_PORT" \
+              -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+              "$DEPLOY_USER@$DEPLOY_HOST" "deploy $CNB_COMMIT"
+            # 校验公网端点
+            curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors \
+              https://rwsc.jxgxnxs.cn/api/v1/health/ready >/dev/null
+            curl --fail --silent --show-error --retry 3 --retry-delay 3 --retry-all-errors \
+              https://rwsc.jxgxnxs.cn/ >/dev/null
+            curl --fail --silent --show-error --retry 3 --retry-delay 3 --retry-all-errors \
+              https://rwsc.jxgxnxs.cn/admin/ >/dev/null
+            # 校验部署的 commit
+            curl --fail --silent --show-error --max-time 30 \
+              "https://rwsc.jxgxnxs.cn/release.json?commit=$CNB_COMMIT" \
+              | jq -e --arg sha "$CNB_COMMIT" '.release == $sha'
+
+# 非 main 分支：仅跑门禁，不构建不部署
+$:
+  push:
+    - name: gates-pipeline
+      services:
+        - docker
+      stages:
+        - name: restore-emblems
+          image: node:20
+          script: node scripts/restore-campus-emblems.mjs
+        - name: gates
+          jobs:
+            frontend:
+              image: node:24
+              script: |
+                set -e
+                corepack enable
+                corepack prepare pnpm@11.9.0 --activate
+                pnpm install --frozen-lockfile
+                pnpm run typecheck
+                pnpm --dir apps/user-app test:unit
+                pnpm run lint
+                pnpm run build
+            api:
+              image: php:8.5-cli-alpine
+              script: |
+                set -e
+                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev
+                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip
+                php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+                php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+                php -r "unlink('composer-setup.php');"
+                composer config -g repo.packagist composer https://mirrors.aliyun.com/composer/
+                cd apps/api
+                composer install --no-interaction --prefer-dist
+                cp .env.example .env
+                php artisan key:generate
+                php artisan test
+                php vendor/bin/pint --test
+            deployment-config:
+              script: |
+                set -e
+                bash -n scripts/deploy-production.sh
+                bash -n scripts/create-release-bundle.sh
+                bash -n scripts/pull-production-images.sh
+                bash -n scripts/server/task-mall-receive.sh
+                bash -n scripts/server/configure-ghcr.sh
+                bash -n scripts/server/configure-tcr.sh
+                bash tests/deployment/pull-production-images.test.sh
+                bash tests/deployment/deploy-production.test.sh
+                bash tests/deployment/create-release-bundle.test.sh
+                SECRETS_DIR="/tmp/task-mall-ci-secrets"
+                install -d "$SECRETS_DIR"
+                touch "$SECRETS_DIR/merchant.pem" "$SECRETS_DIR/platform.pem"
+                cat > "/tmp/task-mall-ci.env" <<EOF
+                DB_DATABASE=task_mall_ci
+                DB_USERNAME=task_mall_ci
+                DB_PASSWORD=ci-only-placeholder
+                REDIS_PASSWORD=ci-only-placeholder
+                WECHAT_PAYMENT_PRIVATE_KEY_FILE=$SECRETS_DIR/merchant.pem
+                WECHAT_PAYMENT_PLATFORM_CERT_FILE=$SECRETS_DIR/platform.pem
+                EOF
+                PRODUCTION_ENV_FILE=/tmp/task-mall-ci.env \
+                RELEASE_VERSION=0000000000000000000000000000000000000000 \
+                  docker compose --env-file /tmp/task-mall-ci.env -f infra/compose.production.yaml config --quiet
+                docker run --rm \
+                  --add-host api:127.0.0.1 --add-host reverb:127.0.0.1 \
+                  --volume "$PWD/infra/nginx/task-mall.conf:/etc/nginx/conf.d/default.conf:ro" \
+                  nginx:1.27-alpine nginx -t
+                docker build --pull \
+                  --build-arg ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine \
+                  --file infra/docker/api.Dockerfile \
+                  --tag task-mall-api:ci .
