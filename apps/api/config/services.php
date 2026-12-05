@@ -49,6 +49,7 @@ return [
         'base_url' => env('YUNLABA_BASE_URL', 'https://pao.ylb.io'),
         'timeout_seconds' => (int) env('YUNLABA_TIMEOUT_SECONDS', 15),
         'retry_limit' => (int) env('YUNLABA_RETRY_LIMIT', 8),
+        'urge_cooldown_seconds' => (int) env('YUNLABA_URGE_COOLDOWN_SECONDS', 300),
     ],
 
     'green' => [

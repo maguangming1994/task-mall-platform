@@ -188,6 +188,7 @@ use App\Modules\Upload\Http\Controllers\UploadController;
 use App\Modules\Wallet\Http\Controllers\UserBankCardController;
 use App\Modules\Yunlaba\Http\Controllers\AdminYunlabaDeliveryController;
 use App\Modules\Yunlaba\Http\Controllers\AdminYunlabaSettingsController;
+use App\Modules\Yunlaba\Http\Controllers\BuyerYunlabaDeliveryController;
 use App\Modules\Yunlaba\Http\Controllers\StoreManagerYunlabaDeliveryController;
 use App\Modules\Yunlaba\Http\Controllers\YunlabaAuthorizeController;
 use App\Modules\Yunlaba\Http\Controllers\YunlabaCallbackController;
@@ -319,6 +320,10 @@ Route::middleware(['auth.publisher', 'module.gate:module_task_publish'])->prefix
     Route::post('/tasks/{task}/status', [TaskPublisherTaskController::class, 'status']);
 });
 
+// 买家云喇叭配送进度：注册在 store-manager 的 {delivery} 参数路由之前，确保字面路由优先匹配
+Route::get('/yunlaba/deliveries/by-order', [BuyerYunlabaDeliveryController::class, 'show'])
+    ->middleware(['auth.access', 'throttle:30,1']);
+
 Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
     Route::delete('/session', [StoreManagerSessionController::class, 'destroy']);
     Route::get('/profile', [StoreManagerSessionController::class, 'profile']);
@@ -344,6 +349,7 @@ Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
     Route::get('/yunlaba/deliveries', [StoreManagerYunlabaDeliveryController::class, 'index']);
     Route::get('/yunlaba/deliveries/{delivery}', [StoreManagerYunlabaDeliveryController::class, 'show']);
     Route::post('/yunlaba/deliveries/{delivery}/confirm', [StoreManagerYunlabaDeliveryController::class, 'confirm'])->middleware('throttle:30,1');
+    Route::post('/yunlaba/deliveries/{delivery}/urge', [StoreManagerYunlabaDeliveryController::class, 'urge'])->middleware('throttle:30,1');
     Route::get('/settlements', [StoreManagerSettlementController::class, 'index']);
     Route::get('/settlements/{settlement}', [StoreManagerSettlementController::class, 'show']);
     Route::get('/members', [StoreManagerMemberController::class, 'index']);

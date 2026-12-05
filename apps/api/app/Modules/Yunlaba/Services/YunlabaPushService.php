@@ -5,6 +5,7 @@ namespace App\Modules\Yunlaba\Services;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
+use App\Modules\Store\Models\Store;
 use App\Modules\Yunlaba\DTO\DeliveryOrderData;
 use App\Modules\Yunlaba\Jobs\PushYunlabaRecordJob;
 use App\Modules\Yunlaba\Models\YunlabaDelivery;
@@ -148,6 +149,63 @@ class YunlabaPushService
     public function urge(YunlabaDelivery $delivery, string $eventKey): YunlabaPushRecord
     {
         return $this->enqueue($delivery, YunlabaPushRecord::ACTION_URGE, 'urge:'.$eventKey);
+    }
+
+    /**
+     * 店长催单：归属校验 + 状态校验 + 创建推送成功校验 + 限频幂等。
+     * 限频通过「时间桶」幂等键实现：同一 cooldown 窗口内重复调用命中同一 push_record，不再派发。
+     *
+     * @return array{delivery: YunlabaDelivery, push_record: YunlabaPushRecord}
+     */
+    public function urgeForStoreManager(Store $store, string $publicId): array
+    {
+        if (! $this->enabled()) {
+            throw ValidationException::withMessages(['delivery' => '云喇叭配送尚未启用。']);
+        }
+
+        return DB::transaction(function () use ($store, $publicId): array {
+            $delivery = YunlabaDelivery::query()
+                ->where('store_id', $store->id)
+                ->where('public_id', $publicId)
+                ->lockForUpdate()
+                ->first();
+            if ($delivery === null || $delivery->order_id === null) {
+                throw ValidationException::withMessages(['delivery' => '配送单不存在。']);
+            }
+
+            $urgeable = [
+                YunlabaDelivery::STATUS_ACCEPTED,
+                YunlabaDelivery::STATUS_ARRIVED,
+                YunlabaDelivery::STATUS_PICKED_UP,
+                YunlabaDelivery::STATUS_DELIVERING,
+            ];
+            if (! in_array($delivery->status, $urgeable, true)) {
+                throw ValidationException::withMessages(['delivery' => '配送单当前状态不可催单。']);
+            }
+
+            $createSucceeded = $delivery->pushRecords()
+                ->where('action', YunlabaPushRecord::ACTION_CREATE)
+                ->where('status', YunlabaPushRecord::STATUS_SUCCEEDED)
+                ->exists();
+            if (! $createSucceeded) {
+                throw ValidationException::withMessages(['delivery' => '订单尚未推送成功，暂不能催单。']);
+            }
+
+            $cooldown = max(0, (int) ($this->settings->effective()['urge_cooldown_seconds'] ?? 300));
+            $timestamp = now()->timestamp;
+            $bucket = $cooldown > 0 ? (string) floor($timestamp / $cooldown) : (string) $timestamp;
+            $record = $this->urge($delivery, 'store-manager:'.$delivery->public_id.':'.$bucket);
+            if (! $record->wasRecentlyCreated) {
+                throw ValidationException::withMessages([
+                    'delivery' => '催单过于频繁，请于 '.now()->addSeconds($cooldown > 0 ? $cooldown : 1)->toDateTimeString().' 后再试。',
+                ]);
+            }
+
+            return [
+                'delivery' => $delivery->fresh(),
+                'push_record' => $record,
+            ];
+        });
     }
 
     public function dispatch(int $recordId): void

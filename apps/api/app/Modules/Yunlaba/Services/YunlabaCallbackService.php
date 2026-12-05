@@ -34,7 +34,7 @@ class YunlabaCallbackService
             ['event_hash' => $eventHash],
             ['payload' => $payload, 'signature_valid' => false, 'result' => 'received'],
         );
-        if (! $log->wasRecentlyCreated && in_array($log->result, ['processed', 'stale'], true)) {
+        if (! $log->wasRecentlyCreated && in_array($log->result, ['processed', 'stale', 'ignored_unknown'], true)) {
             return $this->result(true, 'duplicate', '重复回调已忽略。');
         }
         if (! $log->wasRecentlyCreated && $log->result === 'rejected') {
@@ -63,6 +63,17 @@ class YunlabaCallbackService
             $log->update(['result' => 'not_found', 'message' => $message]);
 
             return $this->result(false, 'not_found', $message, 404);
+        }
+
+        // 未识别的配送状态：2xx 确认并记日志，不推进状态，避免平台重试失败
+        if ($data->isUnknown()) {
+            $log->update([
+                'result' => 'ignored_unknown',
+                'message' => '未识别的配送状态已忽略：'.mb_substr($data->rawStatus, 0, 120),
+                'delivery_id' => $delivery->id,
+            ]);
+
+            return $this->result(true, 'ignored_unknown', '未识别的配送状态已忽略。');
         }
 
         try {
@@ -107,20 +118,30 @@ class YunlabaCallbackService
     private function applyExpressCallback(YunlabaDelivery $delivery, CallbackData $data): void
     {
         $order = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($delivery->express_pickup_order_id);
+        // 已送达/已完成的订单不再被后续回调回退
+        if (in_array($order->status, [ExpressPickupOrder::STATUS_DELIVERED, ExpressPickupOrder::STATUS_COMPLETED], true)) {
+            return;
+        }
         $nextStatus = $this->states->expressStatus($data->status);
         if ($this->states->rank($nextStatus) < $this->states->rank($order->status)) {
             throw new RuntimeException('快递代取订单已处于更靠后的状态。');
         }
         $from = $order->status;
-        $timestampField = [
+        $attributes = ['status' => $nextStatus];
+        $timestampField = match ($nextStatus) {
             ExpressPickupOrder::STATUS_ACCEPTED => 'accepted_at',
             ExpressPickupOrder::STATUS_PICKED_UP => 'picked_up_at',
             ExpressPickupOrder::STATUS_DELIVERED => 'delivered_at',
-        ][$nextStatus];
-        $order->forceFill([
-            'status' => $nextStatus,
-            $timestampField => $order->{$timestampField} ?? $data->occurredAt,
-        ])->save();
+            ExpressPickupOrder::STATUS_CANCELLED => 'cancelled_at',
+            default => null,
+        };
+        if ($timestampField !== null) {
+            $attributes[$timestampField] = $order->{$timestampField} ?? $data->occurredAt;
+        }
+        if ($nextStatus === ExpressPickupOrder::STATUS_CANCELLED) {
+            $attributes['cancel_reason'] = $order->cancel_reason ?? ('云喇叭配送回调：'.$data->rawStatus);
+        }
+        $order->forceFill($attributes)->save();
         if ($from !== $nextStatus) {
             ExpressPickupOrderEvent::query()->create([
                 'order_id' => $order->id,
@@ -136,18 +157,12 @@ class YunlabaCallbackService
 
     private function applyStoreCallback(YunlabaDelivery $delivery, CallbackData $data): void
     {
-        if ($data->status === 'delivering') {
+        // 中间态：仅更新配送单状态与骑手信息（handle() 统一写入），不动履约
+        if (in_array($data->status, ['arrived', 'picked_up', 'delivering'], true)) {
             return;
         }
         if ($data->status === 'delivered') {
-            $fulfillmentId = $delivery->payload['fulfillment_id'] ?? null;
-            $fulfillment = $fulfillmentId !== null
-                ? Fulfillment::query()->find($fulfillmentId)
-                : Fulfillment::query()
-                    ->where('order_id', $delivery->order_id)
-                    ->where('carrier_code', 'yunlaba')
-                    ->where('tracking_no', $delivery->external_order_no)
-                    ->first();
+            $fulfillment = $this->resolveFulfillment($delivery);
             if ($fulfillment === null) {
                 throw new RuntimeException('商城订单尚未创建云喇叭履约记录。');
             }
@@ -155,7 +170,20 @@ class YunlabaCallbackService
 
             return;
         }
+        // 逆向终态：履约标记异常，不再标记已送达
+        if (in_array($data->status, ['cancelled', 'exception', 'refunded', 'timeout'], true)) {
+            $fulfillment = $this->resolveFulfillment($delivery);
+            if ($fulfillment !== null) {
+                $fulfillment->update(['status' => 'exception']);
+            }
 
+            return;
+        }
+
+        // accepted / received：创建履约（若尚不存在），防止重复回调重复创建
+        if ($this->resolveFulfillment($delivery) !== null) {
+            return;
+        }
         $order = Order::query()->with('items')->findOrFail($delivery->order_id);
         $items = $order->items->where('store_id', $delivery->store_id)->values();
         if ($items->isEmpty()) {
@@ -174,6 +202,20 @@ class YunlabaCallbackService
         $snapshot = $delivery->payload ?? [];
         $snapshot['fulfillment_id'] = $fulfillment->id;
         $delivery->payload = $snapshot;
+    }
+
+    private function resolveFulfillment(YunlabaDelivery $delivery): ?Fulfillment
+    {
+        $fulfillmentId = $delivery->payload['fulfillment_id'] ?? null;
+        if ($fulfillmentId !== null) {
+            return Fulfillment::query()->find($fulfillmentId);
+        }
+
+        return Fulfillment::query()
+            ->where('order_id', $delivery->order_id)
+            ->where('carrier_code', 'yunlaba')
+            ->where('tracking_no', $delivery->external_order_no)
+            ->first();
     }
 
     private function actor(): AdminUser

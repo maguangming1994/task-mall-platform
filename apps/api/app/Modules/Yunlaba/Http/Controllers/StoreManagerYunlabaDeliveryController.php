@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Store\Http\Controllers\Concerns\ResolvesStoreContext;
 use App\Modules\Yunlaba\Services\YunlabaDeliveryService;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -46,5 +47,16 @@ class StoreManagerYunlabaDeliveryController extends Controller
             'push_record' => $service->presentPush($result['push_record']),
             'already_confirmed' => $result['already_confirmed'],
         ], 200, $result['already_confirmed'] ? '配送单已确认，未重复创建推送。' : '已确认接单，等待云喇叭创建配送订单。');
+    }
+
+    public function urge(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaPushService $push): JsonResponse
+    {
+        $this->assertCanManage($request);
+        $result = $push->urgeForStoreManager($this->currentStore($request), $delivery);
+
+        return ApiResponse::success([
+            'delivery' => $service->present($result['delivery']),
+            'push_record' => $service->presentPush($result['push_record']),
+        ], 200, '已发起催单，等待云喇叭处理。');
     }
 }

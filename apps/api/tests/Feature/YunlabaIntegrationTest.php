@@ -22,6 +22,7 @@ use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
 use App\Modules\Yunlaba\Services\YunlabaPushService;
+use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -457,6 +458,243 @@ class YunlabaIntegrationTest extends TestCase
                 'uuid' => 'should-fail',
                 'reason' => '越权授权测试',
             ])->assertStatus(422);
+    }
+
+    public function test_unknown_callback_status_is_acknowledged_and_ignored(): void
+    {
+        $order = $this->expressOrder('EP-YUN-UNKNOWN-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $delivery = YunlabaDelivery::query()->create([
+            'express_pickup_order_id' => $order->id,
+            'external_order_no' => $order->order_no,
+            'status' => YunlabaDelivery::STATUS_PENDING,
+        ]);
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($order->order_no, 'mystery_status_xyz', now()->toIso8601String()))
+            ->assertOk()
+            ->assertJsonPath('data.result', 'ignored_unknown');
+
+        $this->assertSame(YunlabaDelivery::STATUS_PENDING, $delivery->fresh()->status);
+        $this->assertSame(ExpressPickupOrder::STATUS_PENDING_ACCEPT, $order->fresh()->status);
+        $this->assertSame(1, YunlabaCallbackLog::query()->where('result', 'ignored_unknown')->count());
+    }
+
+    public function test_express_callback_full_lifecycle_with_variants_and_rejects_regression(): void
+    {
+        $order = $this->expressOrder('EP-YUN-LIFE-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $delivery = YunlabaDelivery::query()->create([
+            'express_pickup_order_id' => $order->id,
+            'external_order_no' => $order->order_no,
+            'status' => YunlabaDelivery::STATUS_PENDING,
+        ]);
+        $base = now()->subMinutes(20)->startOfSecond();
+        // 覆盖英文 / 中文 / 数字三种变体
+        $sequence = [
+            ['accepted', YunlabaDelivery::STATUS_ACCEPTED, ExpressPickupOrder::STATUS_ACCEPTED],
+            ['骑手到店', YunlabaDelivery::STATUS_ARRIVED, ExpressPickupOrder::STATUS_ACCEPTED],
+            ['202', YunlabaDelivery::STATUS_PICKED_UP, ExpressPickupOrder::STATUS_PICKED_UP],
+            ['配送中', YunlabaDelivery::STATUS_DELIVERING, ExpressPickupOrder::STATUS_PICKED_UP],
+            ['302', YunlabaDelivery::STATUS_DELIVERED, ExpressPickupOrder::STATUS_DELIVERED],
+        ];
+        foreach ($sequence as $i => [$raw, $deliveryStatus, $expressStatus]) {
+            $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($order->order_no, $raw, $base->copy()->addMinutes($i)->toIso8601String()))
+                ->assertOk()->assertJsonPath('data.result', 'processed');
+            $this->assertSame($deliveryStatus, $delivery->fresh()->status);
+            $this->assertSame($expressStatus, $order->fresh()->status);
+        }
+        $this->assertSame(3, $order->events()->count());
+        $this->assertTrue($order->events()->where('event', 'yunlaba_delivered')->exists());
+
+        // 状态倒退被拒
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($order->order_no, 'accepted', $base->copy()->addMinute()->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'stale');
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERED, $delivery->fresh()->status);
+    }
+
+    public function test_store_callback_full_lifecycle_does_not_duplicate_fulfillment(): void
+    {
+        AdminUser::query()->create([
+            'account' => 'yunlaba-system-life',
+            'display_name' => '云喇叭系统操作人',
+            'password' => 'test-password',
+            'status' => 'active',
+        ]);
+        [$order, $store] = $this->storeOrder('O-YUN-LIFE-001', '全生命周期门店');
+        $this->storeMapping($store, 'shop-life');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $base = now()->subMinutes(20)->startOfSecond();
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, 'received', $base->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(YunlabaDelivery::STATUS_ACCEPTED, $delivery->fresh()->status);
+        $fulfillment = Fulfillment::query()->firstOrFail();
+        $this->assertSame('shipped', $fulfillment->status);
+
+        foreach (['arrived', 'picked_up', 'delivering'] as $i => $raw) {
+            $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, $raw, $base->copy()->addMinutes($i + 1)->toIso8601String()))
+                ->assertOk()->assertJsonPath('data.result', 'processed');
+        }
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERING, $delivery->fresh()->status);
+        $this->assertSame(1, Fulfillment::query()->count());
+        $this->assertSame('shipped', $fulfillment->fresh()->status);
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, 'delivered', $base->copy()->addMinutes(5)->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERED, $delivery->fresh()->status);
+        $this->assertSame('delivered', $fulfillment->fresh()->status);
+
+        // 状态倒退被拒（使用未出现过的时间戳，避免被去重判定为 duplicate）
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, 'arrived', $base->copy()->addMinutes(4)->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'stale');
+    }
+
+    public function test_callback_terminal_states_advance_delivery_and_business(): void
+    {
+        // 快递代取：accepted -> exception => 配送单异常、订单取消
+        $express = $this->expressOrder('EP-YUN-TERM-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $expressDelivery = YunlabaDelivery::query()->create([
+            'express_pickup_order_id' => $express->id,
+            'external_order_no' => $express->order_no,
+            'status' => YunlabaDelivery::STATUS_PENDING,
+        ]);
+        $base = now()->subMinutes(10)->startOfSecond();
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($express->order_no, 'accepted', $base->toIso8601String()))
+            ->assertOk();
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($express->order_no, 'exception', $base->copy()->addMinute()->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(YunlabaDelivery::STATUS_EXCEPTION, $expressDelivery->fresh()->status);
+        $this->assertSame(ExpressPickupOrder::STATUS_CANCELLED, $express->fresh()->status);
+        $this->assertNotNull($express->fresh()->cancelled_at);
+
+        // 商城门店：received -> cancelled => 履约标记异常而非已送达
+        AdminUser::query()->create([
+            'account' => 'yunlaba-system-term',
+            'display_name' => '云喇叭系统操作人',
+            'password' => 'test-password',
+            'status' => 'active',
+        ]);
+        [$storeOrder, $store] = $this->storeOrder('O-YUN-TERM-001', '终态门店');
+        $this->storeMapping($store, 'shop-term');
+        $storeDelivery = app(YunlabaPushService::class)->prepareStoreDeliveries($storeOrder)->firstOrFail();
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($storeDelivery->external_order_no, 'received', $base->toIso8601String()))
+            ->assertOk();
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($storeDelivery->external_order_no, 'cancelled', $base->copy()->addMinute()->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(YunlabaDelivery::STATUS_CANCELLED, $storeDelivery->fresh()->status);
+        $this->assertSame('exception', Fulfillment::query()->firstOrFail()->status);
+    }
+
+    public function test_buyer_can_view_own_delivery_progress_but_not_others(): void
+    {
+        // 归属用户 A（$this->user）的快递代取配送单
+        $order = $this->expressOrder('EP-YUN-BUYER-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        YunlabaDelivery::query()->create([
+            'express_pickup_order_id' => $order->id,
+            'external_order_no' => $order->order_no,
+            'status' => YunlabaDelivery::STATUS_DELIVERING,
+            'rider_name' => '李骑手',
+            'rider_phone' => '13900000000',
+        ]);
+        $tokenA = $this->userToken($this->user);
+        $userB = User::factory()->create(['campus_id' => $this->campus->id]);
+        $tokenB = $this->userToken($userB);
+
+        // TR-2.3 未登录返回 401（放在任何 withToken 之前，避免测试默认头持久化携带 token）
+        $this->getJson('/api/v1/yunlaba/deliveries/by-order?business_type=express_pickup&order_no='.$order->order_no)
+            ->assertStatus(401);
+
+        // TR-2.1 买家查询自己的配送进度
+        $this->withToken($tokenA)
+            ->getJson('/api/v1/yunlaba/deliveries/by-order?business_type=express_pickup&order_no='.$order->order_no)
+            ->assertOk()
+            ->assertJsonPath('data.business_type', 'express_pickup')
+            ->assertJsonPath('data.status', YunlabaDelivery::STATUS_DELIVERING)
+            ->assertJsonPath('data.rider.name', '李骑手')
+            ->assertJsonPath('data.rider.phone', '13900000000')
+            ->assertJsonCount(5, 'data.timeline')
+            ->assertJsonPath('data.timeline.0.status', 'accepted')
+            ->assertJsonPath('data.timeline.0.done', true);
+
+        // TR-2.2 越权：买家 B 查询 A 的订单返回 404
+        $this->withToken($tokenB)
+            ->getJson('/api/v1/yunlaba/deliveries/by-order?business_type=express_pickup&order_no='.$order->order_no)
+            ->assertNotFound();
+
+        // 商城订单归属校验
+        [$storeOrder, $store] = $this->storeOrder('O-YUN-BUYER-001', '买家进度门店');
+        $this->storeMapping($store, 'shop-buyer');
+        app(YunlabaPushService::class)->prepareStoreDeliveries($storeOrder);
+        $this->withToken($tokenA)
+            ->getJson('/api/v1/yunlaba/deliveries/by-order?business_type=store_order&order_no='.$storeOrder->order_no)
+            ->assertOk()
+            ->assertJsonPath('data.business_type', 'store_order');
+        $this->withToken($tokenB)
+            ->getJson('/api/v1/yunlaba/deliveries/by-order?business_type=store_order&order_no='.$storeOrder->order_no)
+            ->assertNotFound();
+    }
+
+    public function test_store_manager_urge_is_rate_limited_and_state_gated(): void
+    {
+        Queue::fake();
+        config()->set('services.yunlaba.urge_cooldown_seconds', 60);
+
+        [$order, $store] = $this->storeOrder('O-YUN-URGE-001', '催单门店');
+        $this->storeMapping($store, 'shop-urge');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $managerToken = $this->managerToken($this->user, $store);
+        $url = "/api/v1/store-manager/yunlaba/deliveries/{$delivery->public_id}/urge";
+
+        // 未推送成功 / 状态未推进前不可催
+        $this->withToken($managerToken)->postJson($url)->assertUnprocessable();
+
+        // 推进到可催状态：确认创建推送并标记成功
+        $this->withToken($managerToken)
+            ->postJson("/api/v1/store-manager/yunlaba/deliveries/{$delivery->public_id}/confirm")
+            ->assertOk();
+        $createRecord = $delivery->pushRecords()->where('action', YunlabaPushRecord::ACTION_CREATE)->firstOrFail();
+        $createRecord->update([
+            'status' => YunlabaPushRecord::STATUS_SUCCEEDED,
+            'succeeded_at' => now(),
+            'response' => ['order_id' => 'YL-URGE-001'],
+        ]);
+        $delivery->update(['status' => YunlabaDelivery::STATUS_ACCEPTED]);
+
+        try {
+            // TR-3.1 首次催单成功
+            $this->withToken($managerToken)->postJson($url)
+                ->assertOk()
+                ->assertJsonPath('data.push_record.action', YunlabaPushRecord::ACTION_URGE);
+            $this->assertSame(1, $delivery->pushRecords()->where('action', YunlabaPushRecord::ACTION_URGE)->count());
+
+            // TR-3.2 冷却窗口内重复催单被拒绝，且不新增记录
+            $countBefore = YunlabaPushRecord::query()->count();
+            $this->withToken($managerToken)->postJson($url)->assertUnprocessable();
+            $this->assertSame($countBefore, YunlabaPushRecord::query()->count());
+
+            // 窗口过后可再次催单
+            Carbon::setTestNow(now()->addSeconds(61));
+            $this->withToken($managerToken)->postJson($url)
+                ->assertOk()
+                ->assertJsonPath('data.push_record.action', YunlabaPushRecord::ACTION_URGE);
+            $this->assertSame(2, $delivery->pushRecords()->where('action', YunlabaPushRecord::ACTION_URGE)->count());
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        // TR-3.3 终态不可催
+        $delivery->update(['status' => YunlabaDelivery::STATUS_DELIVERED]);
+        $this->withToken($managerToken)->postJson($url)->assertUnprocessable();
+
+        // TR-3.4 越权门店：B 门店店长会话无法操作 A 门店配送单
+        [, $otherStore] = $this->storeOrder('O-YUN-URGE-002', '催单门店B');
+        $otherManager = User::factory()->create(['campus_id' => $this->campus->id]);
+        StoreMember::query()->create([
+            'store_id' => $otherStore->id,
+            'user_id' => $otherManager->id,
+            'role' => StoreMember::ROLE_OWNER,
+            'status' => 'active',
+        ]);
+        $otherToken = $this->managerToken($otherManager, $otherStore);
+        $this->withToken($otherToken)->postJson($url)->assertUnprocessable();
     }
 
     private function userToken(User $user): string

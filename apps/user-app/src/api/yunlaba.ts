@@ -3,7 +3,26 @@ import type { Pagination } from '@/api/stores'
 import { buildQueryString } from '@/utils/query'
 
 export type YunlabaMappingStatus = 'pending' | 'active' | 'revoked'
-export type YunlabaDeliveryStatus = 'awaiting_confirmation' | 'pending' | 'accepted' | 'delivering' | 'delivered' | 'cancelled'
+export type YunlabaDeliveryStatus =
+  | 'awaiting_confirmation'
+  | 'pending'
+  | 'accepted'
+  | 'arrived'
+  | 'picked_up'
+  | 'delivering'
+  | 'delivered'
+  | 'cancelled'
+  | 'exception'
+  | 'refunded'
+  | 'timeout'
+
+export interface YunlabaTimelineNode {
+  status: YunlabaDeliveryStatus
+  label: string
+  at: string | null
+  done: boolean
+  current: boolean
+}
 
 export interface YunlabaMappingView {
   id: string
@@ -67,6 +86,7 @@ export interface YunlabaDeliveryView {
   created_at: string | null
   updated_at: string | null
   push_records?: YunlabaPushView[]
+  timeline: YunlabaTimelineNode[]
 }
 
 export function getYunlabaAuthorizationContext(accessToken: string, source: string, uuid: string) {
@@ -102,14 +122,36 @@ export function confirmManagerYunlabaDelivery(managerToken: string, deliveryId: 
   })
 }
 
+export function urgeDelivery(managerToken: string, deliveryId: string) {
+  return apiRequest<{ delivery: YunlabaDeliveryView; push_record: YunlabaPushView }>({
+    path: `/store-manager/yunlaba/deliveries/${deliveryId}/urge`,
+    method: 'POST',
+    accessToken: managerToken,
+  })
+}
+
+export function fetchBuyerDeliveryByOrder(
+  accessToken: string,
+  businessType: 'express_pickup' | 'store_order',
+  orderNo: string,
+) {
+  const query = buildQueryString({ business_type: businessType, order_no: orderNo })
+  return apiRequest<YunlabaDeliveryView>({ path: `/yunlaba/deliveries/by-order?${query}`, accessToken })
+}
+
 export function yunlabaDeliveryStatusLabel(status: YunlabaDeliveryStatus) {
   const labels: Record<YunlabaDeliveryStatus, string> = {
     awaiting_confirmation: '待确认',
     pending: '待推送',
-    accepted: '骑手已收餐',
+    accepted: '骑手已接单',
+    arrived: '骑手已到店',
+    picked_up: '骑手已取货',
     delivering: '配送中',
     delivered: '已送达',
     cancelled: '已取消',
+    exception: '配送异常',
+    refunded: '已退款',
+    timeout: '配送超时',
   }
   return labels[status]
 }

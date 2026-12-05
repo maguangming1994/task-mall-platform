@@ -10,12 +10,15 @@ use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class YunlabaDeliveryService
 {
     public function __construct(
         private readonly StoreCampusService $campuses,
         private readonly YunlabaPushService $pushes,
+        private readonly YunlabaStateMapper $stateMapper,
+        private readonly YunlabaPayloadFactory $payloads,
     ) {}
 
     /** @return LengthAwarePaginator<int, YunlabaDelivery> */
@@ -53,6 +56,26 @@ class YunlabaDeliveryService
             ->where('public_id', $publicId)
             ->with($this->relations())
             ->firstOrFail();
+    }
+
+    /** 按订单归属查询买家可见的配送单；越权或无配送单时返回 null。 */
+    public function findForBuyer(int $userId, string $businessType, string $orderNo): ?YunlabaDelivery
+    {
+        return YunlabaDelivery::query()
+            ->with($this->relations())
+            ->when($businessType === 'express_pickup', function ($query) use ($userId, $orderNo): void {
+                $query->whereHas('expressPickupOrder', fn ($inner) => $inner
+                    ->withoutGlobalScope('campus_context')
+                    ->where('user_id', $userId)
+                    ->where('order_no', $orderNo));
+            }, function ($query) use ($userId, $orderNo): void {
+                $query->whereHas('order', fn ($inner) => $inner
+                    ->withoutGlobalScope('campus_context')
+                    ->where('user_id', $userId)
+                    ->where('order_no', $orderNo));
+            })
+            ->latest('id')
+            ->first();
     }
 
     /** @return array{delivery:YunlabaDelivery,push_record:YunlabaPushRecord,already_confirmed:bool} */
@@ -138,6 +161,7 @@ class YunlabaDeliveryService
             'latest_push' => $latestPush === null ? null : $this->presentPush($latestPush),
             'created_at' => $delivery->created_at?->toIso8601String(),
             'updated_at' => $delivery->updated_at?->toIso8601String(),
+            'timeline' => $this->timeline($delivery),
         ];
         if ($detailed) {
             $result['push_records'] = $delivery->pushRecords->sortByDesc('id')->values()
@@ -178,6 +202,87 @@ class YunlabaDeliveryService
         }
 
         return $result;
+    }
+
+    /**
+     * 由回调日志构建配送时间线：按生命周期顺序输出每个节点，
+     * 标注已到达（done）与当前节点（current），供前端直接渲染。
+     *
+     * @return array<int, array{status: string, label: string, at: ?string, done: bool, current: bool}>
+     */
+    private function timeline(YunlabaDelivery $delivery): array
+    {
+        $statuses = [];
+        foreach ($delivery->callbackLogs->sortBy('id') as $log) {
+            if (! $log->signature_valid) {
+                continue;
+            }
+            try {
+                $data = $this->payloads->callback(is_array($log->payload) ? $log->payload : []);
+            } catch (Throwable) {
+                continue;
+            }
+            if ($data->isUnknown() || isset($statuses[$data->deliveryStatus])) {
+                continue;
+            }
+            $statuses[$data->deliveryStatus] = ($log->created_at ?? $data->occurredAt)?->toIso8601String();
+        }
+
+        $current = (string) $delivery->status;
+        $currentRank = $this->stateMapper->rank($current);
+        $forward = $currentRank >= 0 && $currentRank < 99;
+        $ordered = [
+            YunlabaDelivery::STATUS_ACCEPTED,
+            YunlabaDelivery::STATUS_ARRIVED,
+            YunlabaDelivery::STATUS_PICKED_UP,
+            YunlabaDelivery::STATUS_DELIVERING,
+            YunlabaDelivery::STATUS_DELIVERED,
+        ];
+        $timeline = [];
+        foreach ($ordered as $status) {
+            $reached = isset($statuses[$status]);
+            $timeline[] = [
+                'status' => $status,
+                'label' => $this->statusLabel($status),
+                'at' => $statuses[$status] ?? null,
+                'done' => $reached || ($forward && $currentRank >= $this->stateMapper->rank($status)),
+                'current' => $current === $status,
+            ];
+        }
+        if (in_array($current, [
+            YunlabaDelivery::STATUS_CANCELLED,
+            YunlabaDelivery::STATUS_EXCEPTION,
+            YunlabaDelivery::STATUS_REFUNDED,
+            YunlabaDelivery::STATUS_TIMEOUT,
+        ], true)) {
+            $timeline[] = [
+                'status' => $current,
+                'label' => $this->statusLabel($current),
+                'at' => $statuses[$current] ?? $delivery->last_event_at?->toIso8601String(),
+                'done' => true,
+                'current' => true,
+            ];
+        }
+
+        return $timeline;
+    }
+
+    private function statusLabel(string $status): string
+    {
+        return match ($status) {
+            YunlabaDelivery::STATUS_AWAITING_CONFIRMATION => '待确认',
+            YunlabaDelivery::STATUS_PENDING => '待推送',
+            YunlabaDelivery::STATUS_ACCEPTED => '骑手已接单',
+            YunlabaDelivery::STATUS_ARRIVED => '骑手已到店',
+            YunlabaDelivery::STATUS_PICKED_UP => '骑手已取货',
+            YunlabaDelivery::STATUS_DELIVERING => '配送中',
+            YunlabaDelivery::STATUS_DELIVERED => '已送达',
+            YunlabaDelivery::STATUS_CANCELLED => '已取消',
+            YunlabaDelivery::STATUS_EXCEPTION => '配送异常',
+            YunlabaDelivery::STATUS_REFUNDED => '已退款',
+            YunlabaDelivery::STATUS_TIMEOUT => '配送超时',
+            default => $status,
+        };
     }
 
     /** @return array<string, mixed> */

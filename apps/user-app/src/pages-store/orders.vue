@@ -37,6 +37,13 @@
             :disabled="!session?.canManage || confirmingId !== ''"
             @tap="confirmDelivery(delivery)"
           >{{ session?.canManage ? '确认接单并推送' : '仅店长可确认' }}</button>
+          <button
+            v-if="urgeableStatuses.has(delivery.status)"
+            class="urge"
+            :loading="urgingId === delivery.id"
+            :disabled="!session?.canManage || urgingId !== '' || inCooldown(delivery.id)"
+            @tap="urge(delivery)"
+          >{{ inCooldown(delivery.id) ? '催单冷却中' : '催单' }}</button>
         </view>
       </view>
     </view>
@@ -85,6 +92,7 @@ import { listManagerOrders, storeOrderStatusLabel, type StoreCampus, type StoreO
 import {
   confirmManagerYunlabaDelivery,
   listManagerYunlabaDeliveries,
+  urgeDelivery,
   yunlabaDeliveryStatusLabel,
   yunlabaPushStatusLabel,
   type YunlabaDeliveryView,
@@ -102,6 +110,11 @@ const deliveries = ref<YunlabaDeliveryView[]>([])
 const deliveryStatus = ref('awaiting_confirmation')
 const deliveryLoading = ref(false)
 const confirmingId = ref('')
+const urgingId = ref('')
+const urgeCooldownUntil = ref<Record<string, number>>({})
+const URGE_COOLDOWN_MS = 300_000
+const urgeableStatuses = new Set(['accepted', 'arrived', 'picked_up', 'delivering'])
+const inCooldown = (id: string) => (urgeCooldownUntil.value[id] ?? 0) > Date.now()
 const deliveryFilters = [
   { value: 'awaiting_confirmation', label: '待确认配送' },
   { value: 'pending', label: '待推送' },
@@ -175,6 +188,24 @@ const confirmDelivery = (delivery: YunlabaDeliveryView) => {
     },
   })
 }
+const urge = async (delivery: YunlabaDeliveryView) => {
+  if (!session?.canManage || urgingId.value || inCooldown(delivery.id)) return
+  urgingId.value = delivery.id
+  try {
+    await urgeDelivery(session.token, delivery.id)
+    urgeCooldownUntil.value = { ...urgeCooldownUntil.value, [delivery.id]: Date.now() + URGE_COOLDOWN_MS }
+    toast('已发起催单，等待骑手处理')
+    await loadDeliveries()
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : '催单失败'
+    if (msg.includes('频繁') || msg.includes('稍后再试')) {
+      urgeCooldownUntil.value = { ...urgeCooldownUntil.value, [delivery.id]: Date.now() + URGE_COOLDOWN_MS }
+    }
+    toast(msg)
+  } finally {
+    urgingId.value = ''
+  }
+}
 
 onShow(() => {
   if (session) campus.value = getSelectedStoreCampus(session.storeId)
@@ -208,6 +239,9 @@ onShow(() => {
 .confirm { margin-top: 18rpx; border-radius: 14rpx; background: #173f73; color: #fff; font-size: 24rpx; }
 .confirm::after { border: 0; }
 .confirm[disabled] { background: #c5cfda; color: #f4f6f8; }
+.urge { margin-top: 12rpx; border-radius: 14rpx; background: #fff; color: #2f6bff; border: 1rpx solid #2f6bff; font-size: 24rpx; }
+.urge::after { border: 0; }
+.urge[disabled] { background: #f3f4f6; color: #9ca3af; border-color: #e5e7eb; }
 .order-heading { margin: 28rpx 4rpx 16rpx; color: #374151; font-size: 28rpx; font-weight: 650; }
 .chips { white-space: nowrap; }
 .chip { display: inline-block; padding: 10rpx 26rpx; border-radius: 999rpx; background: #fff; color: #6b7280; font-size: 24rpx; margin-right: 12rpx; }

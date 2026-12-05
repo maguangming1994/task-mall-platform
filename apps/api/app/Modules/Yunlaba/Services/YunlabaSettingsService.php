@@ -11,7 +11,7 @@ class YunlabaSettingsService
     private const PROVIDER = 'yunlaba';
 
     private const FIELDS = [
-        'enabled', 'source', 'app_id', 'app_secret', 'base_url', 'timeout_seconds', 'retry_limit',
+        'enabled', 'source', 'app_id', 'app_secret', 'base_url', 'timeout_seconds', 'retry_limit', 'urge_cooldown_seconds',
     ];
 
     /** @return array<string, mixed> */
@@ -28,6 +28,7 @@ class YunlabaSettingsService
             'base_url' => rtrim((string) ($stored['base_url'] ?? $defaults['base_url'] ?? 'https://pao.ylb.io'), '/'),
             'timeout_seconds' => max(1, min(120, (int) ($stored['timeout_seconds'] ?? $defaults['timeout_seconds'] ?? 15))),
             'retry_limit' => max(1, min(30, (int) ($stored['retry_limit'] ?? $defaults['retry_limit'] ?? 8))),
+            'urge_cooldown_seconds' => max(0, min(3600, (int) ($stored['urge_cooldown_seconds'] ?? $defaults['urge_cooldown_seconds'] ?? 300))),
         ];
     }
 
@@ -71,6 +72,7 @@ class YunlabaSettingsService
         $next['enabled'] = filter_var($next['enabled'], FILTER_VALIDATE_BOOL);
         $next['timeout_seconds'] = max(1, min(120, (int) $next['timeout_seconds']));
         $next['retry_limit'] = max(1, min(30, (int) $next['retry_limit']));
+        $next['urge_cooldown_seconds'] = max(0, min(3600, (int) $next['urge_cooldown_seconds']));
         if ($next['enabled'] && (! filled($next['source']) || ! filled($next['app_id']) || ! filled($next['app_secret']))) {
             throw ValidationException::withMessages(['settings' => '启用云喇叭前需要完整配置 source、AppId 和 Secret。']);
         }

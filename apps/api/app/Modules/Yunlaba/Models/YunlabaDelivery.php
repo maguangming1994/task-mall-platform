@@ -22,7 +22,20 @@ class YunlabaDelivery extends Model
 
     public const STATUS_DELIVERED = 'delivered';
 
+    public const STATUS_ARRIVED = 'arrived';
+
+    public const STATUS_PICKED_UP = 'picked_up';
+
     public const STATUS_CANCELLED = 'cancelled';
+
+    public const STATUS_EXCEPTION = 'exception';
+
+    public const STATUS_REFUNDED = 'refunded';
+
+    public const STATUS_TIMEOUT = 'timeout';
+
+    /** 回调解析器无法识别的状态（不入库、仅用于回调处理短路）。 */
+    public const CALLBACK_STATUS_UNKNOWN = 'unknown';
 
     protected $fillable = [
         'public_id', 'mapping_id', 'express_pickup_order_id', 'order_id', 'store_id',

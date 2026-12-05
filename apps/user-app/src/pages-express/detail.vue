@@ -22,6 +22,19 @@
         <view class="row" v-if="order.runner_name"><text class="label">跑腿</text><text class="value">{{ order.runner_name }}</text></view>
       </view>
 
+      <view v-if="delivery" class="section">
+        <text class="section-title">云喇叭配送</text>
+        <view v-if="delivery.rider.name || delivery.rider.phone" class="rider-card">
+          <view class="rider-avatar">骑</view>
+          <view class="rider-main"><text class="rider-name">{{ delivery.rider.name || '骑手' }}</text><text class="rider-meta">{{ delivery.last_event_at ? `最近更新 ${delivery.last_event_at}` : '正在为你配送' }}</text></view>
+          <button v-if="delivery.rider.phone" class="rider-call" @click="callRider">联系骑手</button>
+        </view>
+        <view v-for="node in delivery.timeline" :key="node.status" class="tl-row" :class="{ done: node.done, current: node.current }">
+          <view class="tl-dot" />
+          <view class="tl-content"><text class="tl-label">{{ node.label }}</text><text v-if="node.at" class="tl-time">{{ node.at }}</text></view>
+        </view>
+      </view>
+
       <view class="section" v-if="order.events && order.events.length">
         <text class="section-title">流转记录</text>
         <view v-for="(event, index) in order.events" :key="index" class="event">
@@ -65,6 +78,7 @@ import {
   payExpressPickupOrder,
   type ExpressPickupOrderDetail,
 } from '@/api/express-pickup'
+import { fetchBuyerDeliveryByOrder, type YunlabaDeliveryView } from '@/api/yunlaba'
 import { useAuthStore } from '@/stores/auth'
 import { invokeWechatJsapiPayment, type WechatJsapiPayParams } from '@/platform/wechatPay'
 import { invokeSaobeiPayment } from '@/platform/saobeiPay'
@@ -77,6 +91,7 @@ const modules = useModulesStore()
 const auth = useAuthStore()
 const orderId = ref('')
 const order = ref<ExpressPickupOrderDetail | null>(null)
+const delivery = ref<YunlabaDeliveryView | null>(null)
 const loading = ref(false)
 const paying = ref(false)
 const busy = ref(false)
@@ -99,13 +114,30 @@ const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 const load = async () => {
   if (!auth.accessToken || !orderId.value) return
   loading.value = true
+  delivery.value = null
   try {
     order.value = await getExpressPickupOrder(auth.accessToken, orderId.value)
+    await loadDelivery()
   } catch (error) {
     toast(error instanceof Error ? error.message : '订单加载失败')
   } finally {
     loading.value = false
   }
+}
+
+const loadDelivery = async () => {
+  if (!auth.accessToken || !order.value) { delivery.value = null; return }
+  try {
+    delivery.value = await fetchBuyerDeliveryByOrder(auth.accessToken, 'express_pickup', order.value.order_no)
+  } catch {
+    // 404 表示该快递代取单暂无云喇叭配送；其余错误静默降级
+    delivery.value = null
+  }
+}
+
+const callRider = () => {
+  const phone = delivery.value?.rider.phone
+  if (phone) uni.makePhoneCall({ phoneNumber: phone })
 }
 
 const selectPayment = (item: ScenePaymentChannel) => {
@@ -242,4 +274,5 @@ onShow(() => { void load() })
 .btn.primary { background: #2f6bff; color: #fff; }
 .btn.plain { background: #eef2ff; color: #2f6bff; }
 .btn.ghost { background: #f3f4f6; color: #6b7280; }
+.rider-card{display:flex;align-items:center;gap:18rpx;padding:20rpx;border-radius:20rpx;background:#eef2ff;margin-top:12rpx}.rider-avatar{display:flex;align-items:center;justify-content:center;width:72rpx;height:72rpx;border-radius:22rpx;background:linear-gradient(135deg,#2f6bff,#5b8dff);color:#fff;font-size:20px;font-weight:700;flex:none}.rider-main{min-width:0;flex:1}.rider-name,.rider-meta{display:block}.rider-name{font-size:28rpx;font-weight:700;color:#111827}.rider-meta{margin-top:6rpx;color:#6b7280;font-size:24rpx}.rider-call{height:64rpx;margin:0;padding:0 24rpx;border:1rpx solid #2f6bff;border-radius:999rpx;background:#fff;color:#2f6bff;font-size:26rpx;line-height:62rpx;flex:none}.tl-row{display:flex;gap:18rpx;padding-top:20rpx}.tl-row:first-of-type{padding-top:16rpx}.tl-dot{width:18rpx;height:18rpx;margin-top:9rpx;border-radius:50%;background:#d1d5db;box-shadow:0 0 0 4rpx #fff;flex:none}.tl-row.done .tl-dot{background:#2f6bff;box-shadow:0 0 0 4rpx #eef2ff}.tl-row.current .tl-dot{background:#2f6bff;box-shadow:0 0 0 6rpx rgba(47,107,255,.2)}.tl-content{min-width:0;flex:1}.tl-label,.tl-time{display:block}.tl-label{font-size:26rpx;color:#9ca3af}.tl-row.done .tl-label{color:#111827;font-weight:600}.tl-row.current .tl-label{color:#2f6bff;font-weight:700}.tl-time{margin-top:4rpx;color:#9ca3af;font-size:22rpx}
 </style>

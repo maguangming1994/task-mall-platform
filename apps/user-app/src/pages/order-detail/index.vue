@@ -35,6 +35,19 @@
         </view>
       </view>
 
+      <view v-if="delivery" class="section tm-panel">
+        <view class="section-head"><text>云喇叭配送</text><text>{{ yunlabaDeliveryStatusLabel(delivery.status) }}</text></view>
+        <view v-if="delivery.rider.name || delivery.rider.phone" class="rider-card">
+          <view class="rider-avatar">骑</view>
+          <view class="rider-main"><text class="rider-name">{{ delivery.rider.name || '骑手' }}</text><text class="rider-meta">{{ delivery.last_event_at ? `最近更新 ${formatTime(delivery.last_event_at)}` : '正在为你配送' }}</text></view>
+          <button v-if="delivery.rider.phone" class="rider-call" @click="callRider">联系骑手</button>
+        </view>
+        <view v-for="node in delivery.timeline" :key="node.status" class="tl-row" :class="{ done: node.done, current: node.current }">
+          <view class="tl-dot" />
+          <view class="tl-content"><text class="tl-label">{{ node.label }}</text><text v-if="node.at" class="tl-time">{{ formatTime(node.at) }}</text></view>
+        </view>
+      </view>
+
       <view class="section tm-panel">
         <view class="section-head"><text>费用明细</text><text>运费仅收现金</text></view>
         <view class="kv"><text>商品现金</text><text>¥{{ money(order.items_cash_amount || 0) }}</text></view>
@@ -65,6 +78,7 @@ import { formatDateTime as formatTime } from '@/utils/dateTime'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { completeOrder, createPayment, getOrder, getPayment, type Order, type OrderItem, type Payment } from '@/api/orders'
+import { fetchBuyerDeliveryByOrder, yunlabaDeliveryStatusLabel, type YunlabaDeliveryView } from '@/api/yunlaba'
 import { useAuthStore } from '@/stores/auth'
 import { redirectToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -77,6 +91,7 @@ const moduleEnabled = computed(() => modules.isEnabled('module_mall_trade'))
 
 const auth = useAuthStore()
 const order = ref<Order | null>(null)
+const delivery = ref<YunlabaDeliveryView | null>(null)
 const loading = ref(true)
 const loadError = ref('')
 const orderId = ref('')
@@ -107,10 +122,29 @@ async function load() {
   loading.value = true
   loadError.value = ''
   order.value = null
+  delivery.value = null
   if (!orderId.value) { loading.value = false; loadError.value = '缺少订单编号。'; return }
-  try { order.value = await getOrder(auth.accessToken, orderId.value) }
+  try {
+    order.value = await getOrder(auth.accessToken, orderId.value)
+    await loadDelivery()
+  }
   catch (error) { loadError.value = error instanceof Error ? error.message : '订单加载失败，请稍后重试'; uni.showToast({ title: loadError.value, icon: 'none' }) }
   finally { loading.value = false }
+}
+
+async function loadDelivery() {
+  if (!auth.accessToken || !order.value) { delivery.value = null; return }
+  try {
+    delivery.value = await fetchBuyerDeliveryByOrder(auth.accessToken, 'store_order', order.value.order_no)
+  } catch {
+    // 404 表示该订单暂无云喇叭配送；其余错误静默降级，不影响订单详情主流程
+    delivery.value = null
+  }
+}
+
+function callRider() {
+  const phone = delivery.value?.rider.phone
+  if (phone) uni.makePhoneCall({ phoneNumber: phone })
 }
 
 async function payOrder() {
@@ -183,6 +217,7 @@ async function pollPayment(paymentId: string, targetOrderId: string) {
     try {
       const payment = await getPayment(auth.accessToken, paymentId)
       order.value = await getOrder(auth.accessToken, targetOrderId)
+      await loadDelivery()
       if (payment.status === 'succeeded') {
         clearPendingPayment(targetOrderId)
         return openPaymentResult(payment)
@@ -229,4 +264,5 @@ function openPaymentResult(payment: Payment) { uni.navigateTo({ url: `/pages/pay
 .bottom-actions{z-index:var(--tm-z-bottom-action);border-top:1rpx solid var(--tm-line);background:rgba(255,255,255,.96);box-shadow:0 -8rpx 24rpx rgba(7,26,51,.06);padding-bottom:calc(18rpx + env(safe-area-inset-bottom))}
 .bottom-actions button{border:1rpx solid transparent;box-shadow:none}.secondary{border-color:transparent;background:#F2F4F3;color:#767C85}.primary{background:linear-gradient(135deg,#12D978,#08A152);color:#fff}.primary[disabled],.mini-action[disabled]{opacity:.46;filter:saturate(.55)}
 .error-card{border-color:rgba(255,59,48,.2);background:#FFEEEA}.error-card small{display:block;margin:10rpx 0 20rpx;color:#767C85;font-size:13px}
+.rider-card{display:flex;align-items:center;gap:18rpx;margin-top:8rpx;padding:20rpx;border-radius:20rpx;background:#F2FBF6}.rider-avatar{display:flex;align-items:center;justify-content:center;width:72rpx;height:72rpx;border-radius:22rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:20px;font-weight:900;flex:none}.rider-main{min-width:0;flex:1}.rider-name,.rider-meta{display:block}.rider-name{font-size:15px;font-weight:900}.rider-meta{margin-top:6rpx;color:var(--tm-ink-500);font-size:12px}.rider-call{height:60rpx;margin:0;padding:0 22rpx;border:1rpx solid #0BBF63;border-radius:999rpx;background:#fff;color:#08A152;font-size:13px;line-height:58rpx;flex:none}.tl-row{display:flex;gap:18rpx;padding-top:22rpx}.tl-row:first-of-type{padding-top:24rpx}.tl-dot{width:18rpx;height:18rpx;margin-top:9rpx;border:5rpx solid var(--tm-surface);border-radius:50%;background:#C9CDD3;box-shadow:0 0 0 2rpx #C9CDD3;flex:none}.tl-row.done .tl-dot{background:#0BBF63;box-shadow:0 0 0 2rpx #0BBF63}.tl-row.current .tl-dot{background:#08A152;box-shadow:0 0 0 2rpx #08A152,0 0 0 6rpx rgba(8,161,82,.18)}.tl-content{min-width:0;flex:1}.tl-label,.tl-time{display:block}.tl-label{font-size:14px;font-weight:800;color:var(--tm-ink-500)}.tl-row.done .tl-label{color:var(--tm-ink-900)}.tl-row.current .tl-label{color:#08A152}.tl-time{margin-top:5rpx;color:var(--tm-ink-500);font-size:12px}
 </style>

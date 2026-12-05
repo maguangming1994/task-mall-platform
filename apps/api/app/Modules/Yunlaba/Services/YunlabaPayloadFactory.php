@@ -5,6 +5,7 @@ namespace App\Modules\Yunlaba\Services;
 use App\Modules\Yunlaba\DTO\CallbackData;
 use App\Modules\Yunlaba\DTO\DeliveryOrderData;
 use App\Modules\Yunlaba\DTO\StoreMappingData;
+use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use Carbon\Carbon;
 use UnexpectedValueException;
 
@@ -93,13 +94,8 @@ class YunlabaPayloadFactory
             throw new UnexpectedValueException('回调缺少 order_id。');
         }
 
-        $rawStatus = strtolower(trim((string) ($body['delivery_status'] ?? $body['status'] ?? '')));
-        $status = match ($rawStatus) {
-            'received', 'accepted', '骑手已收餐', '已接单' => 'received',
-            'delivering', '配送中', '骑手配送中' => 'delivering',
-            'delivered', 'completed', '已送达', '骑手已送达' => 'delivered',
-            default => throw new UnexpectedValueException('不支持的配送状态：'.$rawStatus),
-        };
+        $rawStatus = trim((string) ($body['delivery_status'] ?? $body['status'] ?? ''));
+        $status = $this->normalizeStatus($rawStatus);
         $occurredAt = filled($body['event_time'] ?? null)
             ? Carbon::parse((string) $body['event_time'])
             : now();
@@ -107,6 +103,7 @@ class YunlabaPayloadFactory
         return new CallbackData(
             $orderNo,
             $status,
+            $rawStatus,
             $occurredAt,
             $this->nullableString($body['rider_name'] ?? null),
             $this->nullableString($body['rider_phone'] ?? null),
@@ -114,6 +111,63 @@ class YunlabaPayloadFactory
             $this->nullableString($body['longitude'] ?? null),
             $payload,
         );
+    }
+
+    /**
+     * 将云喇叭回调的原始配送状态归一化为内部 canonical 状态。
+     * 覆盖完整配送生命周期（含中英文/数字变体）；无法识别时返回 unknown，
+     * 由回调服务记日志并 2xx 确认，避免平台因未知状态重试失败。
+     */
+    private function normalizeStatus(string $rawStatus): string
+    {
+        $raw = strtolower(trim($rawStatus));
+        if ($raw === '') {
+            return YunlabaDelivery::CALLBACK_STATUS_UNKNOWN;
+        }
+
+        $exact = [
+            // 骑手接单
+            'received' => 'accepted', 'accepted' => 'accepted', '接单' => 'accepted',
+            '已接单' => 'accepted', '骑手已接单' => 'accepted', '骑手接单' => 'accepted',
+            '102' => 'accepted', '10' => 'accepted', '5' => 'accepted',
+            // 骑手到店
+            'arrived' => 'arrived', 'arrive' => 'arrived', 'arrive_store' => 'arrived',
+            '到店' => 'arrived', '骑手到店' => 'arrived', '已到店' => 'arrived', '到店取货' => 'arrived',
+            '201' => 'arrived',
+            // 骑手取货
+            'picked_up' => 'picked_up', 'pickup' => 'picked_up', '取货' => 'picked_up',
+            '已取货' => 'picked_up', '取餐' => 'picked_up', '已取餐' => 'picked_up',
+            '骑手已取货' => 'picked_up', '骑手取货中' => 'picked_up', '202' => 'picked_up',
+            // 配送中
+            'delivering' => 'delivering', '配送中' => 'delivering',
+            '骑手配送中' => 'delivering', '送货中' => 'delivering', '203' => 'delivering',
+            // 已送达
+            'delivered' => 'delivered', 'completed' => 'delivered', '送达' => 'delivered',
+            '已送达' => 'delivered', '骑手已送达' => 'delivered', '完成' => 'delivered', '302' => 'delivered',
+            // 取消
+            'cancelled' => 'cancelled', 'cancel' => 'cancelled', '取消' => 'cancelled',
+            '已取消' => 'cancelled', '商家取消' => 'cancelled', '取消订单' => 'cancelled', '103' => 'cancelled',
+            // 异常
+            'exception' => 'exception', 'abnormal' => 'exception', '异常' => 'exception', '配送异常' => 'exception',
+            // 退款
+            'refunded' => 'refunded', 'refund' => 'refunded', '退款' => 'refunded',
+            '已退款' => 'refunded', '退款成功' => 'refunded', '204' => 'refunded',
+            // 超时
+            'timeout' => 'timeout', 'overtime' => 'timeout', '超时' => 'timeout',
+            '配送超时' => 'timeout', '已超时' => 'timeout', '205' => 'timeout',
+        ];
+        if (isset($exact[$raw])) {
+            return $exact[$raw];
+        }
+
+        // 关键字兜底：按优先级从后往前匹配（终态优先于中间态）
+        foreach (['超时' => 'timeout', '退款' => 'refunded', '异常' => 'exception', '取消' => 'cancelled', '送达' => 'delivered', '取货' => 'picked_up', '取餐' => 'picked_up', '配送中' => 'delivering', '到店' => 'arrived', '接单' => 'accepted'] as $keyword => $canonical) {
+            if (str_contains($raw, $keyword)) {
+                return $canonical;
+            }
+        }
+
+        return YunlabaDelivery::CALLBACK_STATUS_UNKNOWN;
     }
 
     private function nullableString(mixed $value): ?string
