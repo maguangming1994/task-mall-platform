@@ -13,7 +13,7 @@ main:
       # 等价 GitHub Actions 的 concurrency group：同一时刻只允许一条 main 流水线执行镜像构建，
       # 避免并发推送争抢 :buildcache 标签与带宽。
       lock:
-        key: task-mall-release
+        key: task-mall-release-v2
         wait: true
         cancel-in-progress: false
         expires: 7200
