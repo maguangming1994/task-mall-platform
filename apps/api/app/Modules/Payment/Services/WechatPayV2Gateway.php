@@ -10,6 +10,7 @@ use App\Modules\Refund\Models\Refund;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -276,17 +277,36 @@ class WechatPayV2Gateway implements WechatPaymentGateway
             }
         }
         if (! $response->successful()) {
+            Log::warning('wechat_pay_v2.http_error', ['path' => $path, 'status' => $response->status(), 'body' => mb_substr($response->body(), 0, 500)]);
             throw ValidationException::withMessages([$errorField => $errorMessage]);
         }
         $data = $this->parseXml($response->body());
-        if (($data['return_code'] ?? '') !== 'SUCCESS') {
-            throw ValidationException::withMessages([$errorField => $errorMessage]);
-        }
-        if (($data['result_code'] ?? '') !== 'SUCCESS') {
-            throw ValidationException::withMessages([$errorField => $errorMessage]);
+        if (($data['return_code'] ?? '') !== 'SUCCESS' || ($data['result_code'] ?? '') !== 'SUCCESS') {
+            $this->logChannelError($path, $data);
+            throw ValidationException::withMessages([$errorField => $this->errorWithDetail($errorMessage, $data)]);
         }
 
         return $data;
+    }
+
+    /** 记录微信原始错误，避免排障时只有笼统提示。 */
+    private function logChannelError(string $path, array $data): void
+    {
+        Log::warning('wechat_pay_v2.channel_error', [
+            'path' => $path,
+            'return_code' => $data['return_code'] ?? null,
+            'return_msg' => $data['return_msg'] ?? null,
+            'err_code' => $data['err_code'] ?? null,
+            'err_code_des' => $data['err_code_des'] ?? null,
+        ]);
+    }
+
+    /** @param array<string,string> $data */
+    private function errorWithDetail(string $errorMessage, array $data): string
+    {
+        $detail = trim((string) ($data['err_code_des'] ?? $data['return_msg'] ?? ''));
+
+        return $detail === '' ? $errorMessage : $errorMessage.'（微信返回：'.$detail.'）';
     }
 
     /** @return array{0:string,1:string} */
