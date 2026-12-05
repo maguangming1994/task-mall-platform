@@ -11,6 +11,7 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostVersion;
 use App\Modules\Robot\Models\RobotPostBot;
+use App\Modules\Robot\Services\RobotPostAiService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -318,6 +319,79 @@ class RobotPostBotTest extends TestCase
         $this->assertSame(2, $bot->templates()->count(), '重复标题不重复导入帖子池');
     }
 
+    public function test_admin_ai_generation_avoids_pool_titles_and_filters_near_duplicates(): void
+    {
+        config()->set('services.robot_ai', ['base_url' => 'https://ai.example.com/v1', 'api_key' => 'ai-secret', 'model' => 'demo-model']);
+        $requests = [];
+        Http::fake([
+            'https://ai.example.com/v1/chat/completions' => function ($request) use (&$requests) {
+                $requests[] = $request->data();
+
+                return Http::response(['choices' => [['message' => ['content' => json_encode(['items' => [
+                    ['title' => '图书馆占座小技巧', 'content' => '图书馆座位紧张的时候，可以提前看一下空位再去，避开高峰期体验会好一些。'],
+                    ['title' => '图书馆抢座小技巧，亲测有效！', 'content' => '图书馆座位紧张的时候，可以提前看一下空位再去，避开高峰期体验会好一些。'],
+                    ['title' => '食堂新窗口探店', 'content' => '一食堂二楼新开了一个窗口，菜品不算多，分量和价格都比较适合学生，饭点人会多一些。'],
+                    ['title' => '食堂新窗口探店体验', 'content' => '另一条内容完全不同的正文，用来验证标题高度相似时会被过滤掉，不会写进候选列表。'],
+                    ['title' => '社团招新怎么选', 'content' => '社团招新时可以先去体验一次活动，看看时间安排和氛围是否适合自己，再决定要不要报名。'],
+                ]], JSON_UNESCAPED_UNICODE)]]]]);
+            },
+        ]);
+        [, $token] = $this->adminWithPermissions('post-bot-ai-dup', ['robot.view', 'robot.settings_manage']);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
+        $this->verify($token);
+        $bot = $this->bot($this->campus());
+        $bot->templates()->create([
+            'title' => '图书馆占座小技巧',
+            'content' => '帖子池已有内容，用于验证 AI 生成会避开已有标题。',
+            'enabled' => true,
+            'sort' => 0,
+        ]);
+
+        $items = $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/templates/ai-generate', [
+            'count' => 5,
+        ])->assertOk()->json('data.items');
+
+        $this->assertSame(['食堂新窗口探店', '社团招新怎么选'], array_column($items, 'title'), '已有标题、近似标题和重复正文都应被过滤');
+
+        $prompt = json_encode($requests[0]['messages'] ?? [], JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('图书馆占座小技巧', $prompt, '帖子池已有标题应进入避让清单');
+        $this->assertStringContainsString('实训、实习、兼职等单一主题最多出现一条', $prompt);
+        $this->assertStringContainsString('禁止使用', $prompt);
+    }
+
+    public function test_ai_single_post_rotates_angle_between_runs_in_same_day(): void
+    {
+        config()->set('services.robot_ai', ['base_url' => 'https://ai.example.com/v1', 'api_key' => 'ai-secret', 'model' => 'demo-model']);
+        $prompts = [];
+        Http::fake([
+            'https://ai.example.com/v1/chat/completions' => function ($request) use (&$prompts) {
+                $payload = $request->data();
+                $prompts[] = (string) ($payload['messages'][1]['content'] ?? '');
+                $index = count($prompts);
+
+                return Http::response(['choices' => [['message' => ['content' => json_encode([
+                    'title' => '角度轮换测试帖子'.$index,
+                    'content' => '这是用于验证单条生成时角度会随当日已发数量轮换的正文，第'.$index.'条，长度满足社区发帖要求。',
+                ], JSON_UNESCAPED_UNICODE)]]]]);
+            },
+        ]);
+        $bot = $this->bot($this->campus(), ['content_source' => 'ai']);
+        $service = app(RobotPostAiService::class);
+
+        $bot->forceFill(['posted_date' => now()->toDateString(), 'posted_today' => 0])->save();
+        $service->generate($bot, 1);
+        $bot->forceFill(['posted_today' => 1])->save();
+        $service->generate($bot, 1);
+
+        $this->assertCount(2, $prompts);
+        $this->assertNotSame('', $this->firstAngleLine($prompts[0]));
+        $this->assertNotSame(
+            $this->firstAngleLine($prompts[0]),
+            $this->firstAngleLine($prompts[1]),
+            '同一天连续生成单条帖子也要轮换主题角度，不能总是实训',
+        );
+    }
+
     public function test_ai_generation_reports_missing_configuration_without_calling_upstream(): void
     {
         config()->set('services.robot_ai', ['base_url' => '', 'api_key' => '', 'model' => '']);
@@ -332,6 +406,11 @@ class RobotPostBotTest extends TestCase
             ->assertJsonPath('code', 'ROBOT_AI_GENERATE_FAILED');
         Http::assertNothingSent();
         $this->assertSame(0, $bot->templates()->count());
+    }
+
+    private function firstAngleLine(string $prompt): string
+    {
+        return preg_match('/【逐条角度】[^\n]*\n1\. ([^\n]+)/u', $prompt, $matches) === 1 ? trim($matches[1]) : '';
     }
 
     private function campus(): Campus

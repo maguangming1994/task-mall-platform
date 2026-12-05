@@ -240,7 +240,7 @@ class AdminRobotPostBotController extends Controller
         ]);
 
         try {
-            $items = $ai->generate($bot, (int) ($data['count'] ?? 5), $data['instruction'] ?? null);
+            $items = $ai->generate($bot, (int) ($data['count'] ?? 5), $data['instruction'] ?? null, [], random_int(0, 9999));
         } catch (Throwable $exception) {
             return ApiResponse::error('ROBOT_AI_GENERATE_FAILED', mb_substr($exception->getMessage(), 0, 500), 422);
         }

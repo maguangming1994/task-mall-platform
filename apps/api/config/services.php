@@ -88,7 +88,7 @@ return [
             'robot_post_generate' => [
                 'enabled' => true,
                 'temperature' => 0.9,
-                'max_tokens' => 2000,
+                'max_tokens' => 3200,
                 'timeout' => 45,
                 'daily_calls' => (int) env('AI_SCENE_ROBOT_POST_DAILY_CALLS', 500),
                 'fail_mode' => 'open',

@@ -518,8 +518,8 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
       >
         <Alert
           type="info" showIcon style={{ marginBottom: 16 }}
-          message="按该机器人的学校与分类生成候选内容，预览确认后再写入帖子池。"
-          description="需要服务端配置 ROBOT_AI_BASE_URL / ROBOT_AI_API_KEY / ROBOT_AI_MODEL。生成内容可直接在帖子池中继续编辑。"
+          message="按该机器人的学校与分类生成候选内容，默认覆盖食堂、图书馆、社团等多个校园场景，预览确认后再写入帖子池。"
+          description="生成时会避开帖子池已有标题，并过滤高度相似或重复结尾的文案。需要服务端配置 ROBOT_AI_BASE_URL / ROBOT_AI_API_KEY / ROBOT_AI_MODEL。"
         />
         <Space size={12} align="start" style={{ marginBottom: 16 }}>
           <div>
@@ -532,7 +532,7 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
         <Input.TextArea
           rows={3} maxLength={1000} showCount value={aiInstruction} disabled={aiGenerating || aiSaving}
           onChange={(event) => setAiInstruction(event.target.value)}
-          placeholder="例如：围绕食堂、图书馆、选课、社团招新等校园话题，语气自然，避免广告。"
+          placeholder="例如：多写食堂、图书馆、社团、宿舍等不同场景，语气像普通学生，避免营销腔和套话。"
           style={{ marginBottom: aiDrafts.length ? 16 : 0 }}
         />
         {aiDrafts.length ? (
