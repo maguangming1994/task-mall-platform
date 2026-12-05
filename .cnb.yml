@@ -50,8 +50,9 @@ main:
               image: php:8.5-cli-alpine
               script: |
                 set -e
-                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev
-                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip
+                                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev libpng-dev libjpeg-turbo-dev freetype-dev
+                docker-php-ext-configure gd --with-freetype --with-jpeg
+                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip gd
                 # 安装 composer
                 php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
                 php composer-setup.php --install-dir=/usr/local/bin --filename=composer
@@ -222,8 +223,9 @@ $:
               image: php:8.5-cli-alpine
               script: |
                 set -e
-                apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev
-                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip
+                               apk add --no-cache git curl-dev icu-dev libxml2-dev libzip-dev oniguruma-dev sqlite-dev postgresql-dev libpng-dev libjpeg-turbo-dev freetype-dev
+                docker-php-ext-configure gd --with-freetype --with-jpeg
+                docker-php-ext-install curl intl mbstring pdo_mysql pdo_pgsql pdo_sqlite zip gd
                 php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
                 php composer-setup.php --install-dir=/usr/local/bin --filename=composer
                 php -r "unlink('composer-setup.php');"
