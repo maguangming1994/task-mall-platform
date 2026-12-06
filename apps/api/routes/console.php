@@ -219,4 +219,5 @@ Schedule::command('robot:forward-moments --limit=20')->everyMinute()->withoutOve
 Schedule::command('robot:post-bots --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:order-bots --limit=20')->everyTenSeconds()->withoutOverlapping();
 Schedule::command('yunlaba:retry-pushes --limit=50')->everyMinute()->withoutOverlapping();
+Schedule::command('yunlaba:reconcile-deliveries --hours=6 --limit=200')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('system:consistency-audit --strict')->dailyAt('04:10')->withoutOverlapping();

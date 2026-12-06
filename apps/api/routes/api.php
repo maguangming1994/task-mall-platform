@@ -1175,6 +1175,10 @@ Route::prefix('admin')->group(function () {
             ->middleware('admin.permission:yunlaba.view');
         Route::post('/yunlaba/deliveries/{delivery}/push', [AdminYunlabaDeliveryController::class, 'push'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/yunlaba/deliveries/{delivery}/cancel', [AdminYunlabaDeliveryController::class, 'cancel'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/yunlaba/deliveries/{delivery}/urge', [AdminYunlabaDeliveryController::class, 'urge'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/push-records/{record}/retry', [AdminYunlabaDeliveryController::class, 'retry'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::get('/saobei/accounts', [AdminSaobeiAccountController::class, 'index'])

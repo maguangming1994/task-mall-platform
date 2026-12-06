@@ -38,6 +38,12 @@ class YunlabaPushService
             ->where('campus_id', $order->campus_id)
             ->where('status', YunlabaStoreMapping::STATUS_ACTIVE)
             ->first();
+        if ($mapping === null) {
+            Log::warning('yunlaba express delivery created without active campus mapping', [
+                'express_pickup_order_id' => $order->id,
+                'campus_id' => $order->campus_id,
+            ]);
+        }
         $delivery = YunlabaDelivery::query()->firstOrCreate(
             ['express_pickup_order_id' => $order->id],
             [
@@ -65,6 +71,14 @@ class YunlabaPushService
         }
         $delivery = YunlabaDelivery::query()->where('express_pickup_order_id', $order->id)->first();
         if ($delivery === null) {
+            return null;
+        }
+        // 仅在创建推送已成功时才撤单，避免对云喇叭不存在的订单下发 order.cancel.push。
+        $createSucceeded = $delivery->pushRecords()
+            ->where('action', YunlabaPushRecord::ACTION_CREATE)
+            ->where('status', YunlabaPushRecord::STATUS_SUCCEEDED)
+            ->exists();
+        if (! $createSucceeded) {
             return null;
         }
 
@@ -297,6 +311,78 @@ class YunlabaPushService
         });
     }
 
+    /**
+     * 管理端人工撤单：要求创建推送已成功且配送未终结；重复提交幂等复用最近一条撤单记录。
+     */
+    public function cancelForAdmin(YunlabaDelivery $delivery, string $reason): YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            throw ValidationException::withMessages(['delivery' => '云喇叭配送尚未启用。']);
+        }
+        $terminal = [
+            YunlabaDelivery::STATUS_DELIVERED,
+            YunlabaDelivery::STATUS_CANCELLED,
+            YunlabaDelivery::STATUS_REFUNDED,
+            YunlabaDelivery::STATUS_TIMEOUT,
+        ];
+        if (in_array($delivery->status, $terminal, true)) {
+            throw ValidationException::withMessages(['delivery' => '配送单已终结，不能撤销。']);
+        }
+        $createSucceeded = $delivery->pushRecords()
+            ->where('action', YunlabaPushRecord::ACTION_CREATE)
+            ->where('status', YunlabaPushRecord::STATUS_SUCCEEDED)
+            ->exists();
+        if (! $createSucceeded) {
+            throw ValidationException::withMessages(['delivery' => '订单尚未推送成功，暂不能撤销。']);
+        }
+
+        $existing = $delivery->pushRecords()
+            ->where('action', YunlabaPushRecord::ACTION_CANCEL)
+            ->latest('id')
+            ->first();
+        if ($existing !== null && $existing->status !== YunlabaPushRecord::STATUS_FAILED) {
+            return $existing;
+        }
+        if ($existing !== null) {
+            $this->retryNow($existing);
+
+            return $existing->fresh();
+        }
+
+        return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CANCEL, 'cancel:admin', $reason);
+    }
+
+    /**
+     * 管理端人工催单：状态与创建成功校验同店长催单，按冷却窗口幂等。
+     */
+    public function urgeForAdmin(YunlabaDelivery $delivery): YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            throw ValidationException::withMessages(['delivery' => '云喇叭配送尚未启用。']);
+        }
+        $urgeable = [
+            YunlabaDelivery::STATUS_ACCEPTED,
+            YunlabaDelivery::STATUS_ARRIVED,
+            YunlabaDelivery::STATUS_PICKED_UP,
+            YunlabaDelivery::STATUS_DELIVERING,
+        ];
+        if (! in_array($delivery->status, $urgeable, true)) {
+            throw ValidationException::withMessages(['delivery' => '配送单当前状态不可催单。']);
+        }
+        $createSucceeded = $delivery->pushRecords()
+            ->where('action', YunlabaPushRecord::ACTION_CREATE)
+            ->where('status', YunlabaPushRecord::STATUS_SUCCEEDED)
+            ->exists();
+        if (! $createSucceeded) {
+            throw ValidationException::withMessages(['delivery' => '订单尚未推送成功，暂不能催单。']);
+        }
+
+        $cooldown = max(0, (int) ($this->settings->effective()['urge_cooldown_seconds'] ?? 300));
+        $bucket = $cooldown > 0 ? (string) floor(now()->timestamp / $cooldown) : (string) now()->timestamp;
+
+        return $this->urge($delivery, 'admin:'.$delivery->public_id.':'.$bucket);
+    }
+
     public function dispatch(int $recordId): void
     {
         $record = DB::transaction(function () use ($recordId): ?YunlabaPushRecord {
@@ -461,6 +547,7 @@ class YunlabaPushService
                 $order->total_cents,
                 $order->expected_at?->toIso8601String(),
                 $order->remark,
+                $this->daySequence($delivery, $mapping),
                 (int) $order->id,
                 (string) $order->order_no,
                 $latitude,
@@ -494,6 +581,7 @@ class YunlabaPushService
             $items->sum('paid_cash_amount') + $items->sum('shipping_allocated'),
             $order->fulfill_by?->toIso8601String(),
             $order->remark,
+            $this->daySequence($delivery, $mapping),
             (int) $order->id,
             (string) $order->order_no,
             $latitude,
@@ -541,6 +629,30 @@ class YunlabaPushService
     }
 
     /**
+     * 店铺当日订单序号：按映射（店铺）维度、配送单创建日统计，供官方 order.create.day_seq 使用。
+     */
+    private function daySequence(YunlabaDelivery $delivery, YunlabaStoreMapping $mapping): int
+    {
+        $createdAt = $delivery->created_at ?? now();
+        $sequence = YunlabaDelivery::query()
+            ->where('mapping_id', $mapping->id)
+            ->where('id', '<=', $delivery->id)
+            ->whereBetween('created_at', [$createdAt->copy()->startOfDay(), $createdAt->copy()->endOfDay()])
+            ->count();
+        $sequence = max(1, $sequence);
+        if ($sequence > 999) {
+            Log::warning('yunlaba day_seq exceeded expected daily range', [
+                'delivery' => $delivery->public_id,
+                'mapping' => $mapping->public_id,
+                'day_seq' => $sequence,
+                'date' => $createdAt->toDateString(),
+            ]);
+        }
+
+        return $sequence;
+    }
+
+    /**
      * 收餐地址经纬度：优先取地址快照，缺失时回退到订单所属校区坐标。
      * 官方 order.create 要求 recipient_latitude/recipient_longitude。
      *
@@ -558,9 +670,20 @@ class YunlabaPushService
         $campusId = $delivery->order?->campus_id ?? $delivery->expressPickupOrder?->campus_id;
         $campus = $campusId === null ? null : Campus::query()->find($campusId);
         if ($campus === null) {
+            Log::warning('yunlaba recipient coordinates missing and campus not found', [
+                'delivery' => $delivery->public_id,
+                'campus_id' => $campusId,
+            ]);
+
             return [null, null];
         }
         $coordinates = app(CampusLocationResolver::class)->resolve($campus);
+        if ($coordinates['latitude'] === null || $coordinates['longitude'] === null) {
+            Log::warning('yunlaba recipient coordinates unresolved from campus fallback', [
+                'delivery' => $delivery->public_id,
+                'campus_id' => $campusId,
+            ]);
+        }
 
         return [
             $coordinates['latitude'] === null ? null : (string) $coordinates['latitude'],

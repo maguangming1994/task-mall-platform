@@ -10,6 +10,7 @@ use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class YunlabaDeliveryService
@@ -76,6 +77,48 @@ class YunlabaDeliveryService
             })
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * 将长时间无回调进展的进行中配送单标记为超时，避免配送单长期悬挂。
+     * 仅更新配送单状态并写告警日志，不自动变更业务订单。
+     */
+    public function markStaleTimeout(int $hours = 6, int $limit = 200): int
+    {
+        $threshold = now()->subHours(max(1, $hours));
+        $active = [
+            YunlabaDelivery::STATUS_ACCEPTED,
+            YunlabaDelivery::STATUS_ARRIVED,
+            YunlabaDelivery::STATUS_PICKED_UP,
+            YunlabaDelivery::STATUS_DELIVERING,
+        ];
+        $ids = YunlabaDelivery::query()
+            ->whereIn('status', $active)
+            ->where(function ($query) use ($threshold): void {
+                $query->where('last_event_at', '<=', $threshold)
+                    ->orWhere(fn ($inner) => $inner->whereNull('last_event_at')->where('updated_at', '<=', $threshold));
+            })
+            ->oldest('id')
+            ->limit(max(1, $limit))
+            ->pluck('id');
+
+        $count = 0;
+        foreach ($ids as $id) {
+            $delivery = YunlabaDelivery::query()->find($id);
+            if ($delivery === null || ! in_array($delivery->status, $active, true)) {
+                continue;
+            }
+            $delivery->update(['status' => YunlabaDelivery::STATUS_TIMEOUT]);
+            Log::warning('yunlaba delivery marked timeout', [
+                'delivery' => $delivery->public_id,
+                'external_order_no' => $delivery->external_order_no,
+                'last_event_at' => $delivery->last_event_at?->toIso8601String(),
+                'timeout_hours' => $hours,
+            ]);
+            $count++;
+        }
+
+        return $count;
     }
 
     /** @return array{delivery:YunlabaDelivery,push_record:YunlabaPushRecord,already_confirmed:bool} */

@@ -2145,6 +2145,20 @@ export function retryYunlabaPushRecord(numericId: number, reason: string): Promi
   })
 }
 
+export function cancelYunlabaDelivery(publicId: string, reason: string): Promise<{ delivery: YunlabaDelivery; push_record: YunlabaPushRecord }> {
+  return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export function urgeYunlabaDelivery(publicId: string, reason: string): Promise<{ delivery: YunlabaDelivery; push_record: YunlabaPushRecord }> {
+  return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}/urge`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
 export function authorizeYunlabaCampus(input: { campus_id: string; uuid: string; reason: string }): Promise<YunlabaStoreMapping> {
   return request('/admin/yunlaba/mappings/campus-authorize', {
     method: 'POST',

@@ -17,6 +17,7 @@ use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreMember;
 use App\Modules\Yunlaba\Jobs\PushYunlabaRecordJob;
+use App\Modules\Yunlaba\Jobs\SyncYunlabaStoreInfoJob;
 use App\Modules\Yunlaba\Models\YunlabaCallbackLog;
 use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
@@ -892,6 +893,146 @@ class YunlabaIntegrationTest extends TestCase
         ]);
         $otherToken = $this->managerToken($otherManager, $otherStore);
         $this->withToken($otherToken)->postJson($url)->assertUnprocessable();
+    }
+
+    public function test_express_cancel_only_queues_after_succeeded_create_push(): void
+    {
+        $this->campusMapping();
+        $order = $this->expressOrder('EP-YUN-CANCEL-GUARD-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $delivery = YunlabaDelivery::query()->create([
+            'express_pickup_order_id' => $order->id,
+            'external_order_no' => $order->order_no,
+            'status' => YunlabaDelivery::STATUS_PENDING,
+        ]);
+        Queue::fake();
+
+        // 创建推送尚未成功时，不得向云喇叭下发撤单
+        $this->assertNull(app(YunlabaPushService::class)->queueExpressCancel($order, '用户取消'));
+        $this->assertSame(0, YunlabaPushRecord::query()->count());
+        Queue::assertNothingPushed();
+
+        $delivery->pushRecords()->create([
+            'idempotency_key' => 'yunlaba:create:'.$delivery->public_id.':guard-test',
+            'action' => YunlabaPushRecord::ACTION_CREATE,
+            'status' => YunlabaPushRecord::STATUS_SUCCEEDED,
+        ]);
+        $record = app(YunlabaPushService::class)->queueExpressCancel($order, '用户取消');
+        $this->assertNotNull($record);
+        $this->assertSame(YunlabaPushRecord::ACTION_CANCEL, $record->action);
+        Queue::assertPushed(PushYunlabaRecordJob::class, 1);
+    }
+
+    public function test_admin_can_manually_cancel_and_urge_delivery(): void
+    {
+        Queue::fake();
+        config()->set('services.yunlaba.urge_cooldown_seconds', 60);
+        [$order, $store] = $this->storeOrder('O-YUN-ADMIN-ACT-001', '后台操作门店');
+        $this->storeMapping($store, 'admin-act-shop');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $delivery->pushRecords()->create([
+            'idempotency_key' => 'yunlaba:create:'.$delivery->public_id.':admin-act',
+            'action' => YunlabaPushRecord::ACTION_CREATE,
+            'status' => YunlabaPushRecord::STATUS_SUCCEEDED,
+        ]);
+        $token = $this->adminToken('operations_admin', 'yunlaba-operator');
+        $recent = ['X-Admin-Recent-Verification' => base64_encode('yunlaba-operator:AdminPassword12345!:'.time())];
+        $urgeUrl = "/api/v1/admin/yunlaba/deliveries/{$delivery->public_id}/urge";
+
+        // 待确认状态不可催单
+        $this->withToken($token)->withHeaders($recent)->postJson($urgeUrl, ['reason' => '人工催单测试'])
+            ->assertStatus(422);
+
+        $delivery->update(['status' => YunlabaDelivery::STATUS_ACCEPTED]);
+        $this->withToken($token)->withHeaders($recent)->postJson($urgeUrl, ['reason' => '人工催单测试'])
+            ->assertOk()->assertJsonPath('data.push_record.action', YunlabaPushRecord::ACTION_URGE);
+
+        // 冷却窗口内重复催单复用同一推送记录
+        $this->withToken($token)->withHeaders($recent)->postJson($urgeUrl, ['reason' => '人工重复催单测试'])
+            ->assertOk();
+        $this->assertSame(1, $delivery->pushRecords()->where('action', YunlabaPushRecord::ACTION_URGE)->count());
+
+        $this->withToken($token)->withHeaders($recent)->postJson("/api/v1/admin/yunlaba/deliveries/{$delivery->public_id}/cancel", [
+            'reason' => '人工撤单测试',
+        ])->assertOk()->assertJsonPath('data.push_record.action', YunlabaPushRecord::ACTION_CANCEL);
+
+        $this->assertDatabaseHas('operation_logs', ['action' => 'yunlaba.delivery.manual_urge', 'subject_id' => $delivery->public_id]);
+        $this->assertDatabaseHas('operation_logs', ['action' => 'yunlaba.delivery.manual_cancel', 'subject_id' => $delivery->public_id]);
+    }
+
+    public function test_reconcile_command_marks_only_stale_active_deliveries_timeout(): void
+    {
+        $mapping = $this->campusMapping();
+        $staleOrder = $this->expressOrder('EP-YUN-STALE-001', ExpressPickupOrder::STATUS_PICKED_UP);
+        $stale = YunlabaDelivery::query()->create([
+            'mapping_id' => $mapping->id,
+            'express_pickup_order_id' => $staleOrder->id,
+            'external_order_no' => $staleOrder->order_no,
+            'status' => YunlabaDelivery::STATUS_DELIVERING,
+            'last_event_at' => now()->subHours(10),
+        ]);
+        $freshOrder = $this->expressOrder('EP-YUN-FRESH-001', ExpressPickupOrder::STATUS_PICKED_UP);
+        $fresh = YunlabaDelivery::query()->create([
+            'mapping_id' => $mapping->id,
+            'express_pickup_order_id' => $freshOrder->id,
+            'external_order_no' => $freshOrder->order_no,
+            'status' => YunlabaDelivery::STATUS_DELIVERING,
+            'last_event_at' => now()->subMinutes(5),
+        ]);
+        $pendingOrder = $this->expressOrder('EP-YUN-PENDING-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $pending = YunlabaDelivery::query()->create([
+            'mapping_id' => $mapping->id,
+            'express_pickup_order_id' => $pendingOrder->id,
+            'external_order_no' => $pendingOrder->order_no,
+            'status' => YunlabaDelivery::STATUS_PENDING,
+        ]);
+
+        $this->artisan('yunlaba:reconcile-deliveries', ['--hours' => 6])->assertSuccessful();
+
+        $this->assertSame(YunlabaDelivery::STATUS_TIMEOUT, $stale->fresh()->status);
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERING, $fresh->fresh()->status);
+        $this->assertSame(YunlabaDelivery::STATUS_PENDING, $pending->fresh()->status);
+    }
+
+    public function test_store_update_dispatches_async_yunlaba_sync_job(): void
+    {
+        [, $store] = $this->storeOrder('O-YUN-SYNC-JOB-001', '异步同步门店');
+        $managerToken = $this->managerToken($this->user, $store);
+        Queue::fake();
+
+        $this->withToken($managerToken)->putJson('/api/v1/store-manager/store', [
+            'description' => '异步同步门店资料测试',
+        ])->assertOk();
+
+        Queue::assertPushed(
+            SyncYunlabaStoreInfoJob::class,
+            fn (SyncYunlabaStoreInfoJob $job): bool => $job->storeId === $store->id,
+        );
+    }
+
+    public function test_create_payload_uses_daily_sequence_per_mapping(): void
+    {
+        $this->campusMapping();
+        $first = $this->expressOrder('EP-YUN-SEQ-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $second = $this->expressOrder('EP-YUN-SEQ-002', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        Queue::fake();
+        Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response(['body' => ['code' => 0]])]);
+        $service = app(YunlabaPushService::class);
+        $firstRecord = $service->queueExpressCreate($first);
+        $secondRecord = $service->queueExpressCreate($second);
+
+        $service->dispatch($firstRecord->id);
+        $service->dispatch($secondRecord->id);
+
+        $sequences = [];
+        Http::assertSent(function ($request) use (&$sequences): bool {
+            $body = json_decode((string) ($request['body'] ?? ''), true);
+            if (is_array($body)) {
+                $sequences[] = $body['day_seq'] ?? null;
+            }
+
+            return true;
+        });
+        $this->assertSame([1, 2], $sequences);
     }
 
     private function userToken(User $user): string

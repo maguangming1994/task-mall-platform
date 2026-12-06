@@ -151,6 +151,40 @@ class AdminYunlabaDeliveryController extends Controller
         ], 200, '已受理人工推送。');
     }
 
+    public function cancel(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $model = $this->findDelivery($request, $delivery);
+        $before = $service->present($model, false, false);
+        $record = $pushes->cancelForAdmin($model, $data['reason']);
+        $after = $service->present($model->fresh(), false, false);
+        $audit->record($admin, 'yunlaba.delivery.manual_cancel', 'yunlaba_delivery', $model->public_id, $before, $after, $data['reason']);
+
+        return ApiResponse::success([
+            'delivery' => $after,
+            'push_record' => $service->presentPush($record),
+        ], 200, '已受理人工撤单。');
+    }
+
+    public function urge(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $model = $this->findDelivery($request, $delivery);
+        $before = $service->present($model, false, false);
+        $record = $pushes->urgeForAdmin($model);
+        $after = $service->present($model->fresh(), false, false);
+        $audit->record($admin, 'yunlaba.delivery.manual_urge', 'yunlaba_delivery', $model->public_id, $before, $after, $data['reason']);
+
+        return ApiResponse::success([
+            'delivery' => $after,
+            'push_record' => $service->presentPush($record),
+        ], 200, '已受理人工催单。');
+    }
+
     public function retry(Request $request, int $record, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);

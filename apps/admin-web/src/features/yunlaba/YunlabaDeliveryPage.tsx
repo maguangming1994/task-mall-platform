@@ -1,4 +1,4 @@
-import { EyeOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons'
+import { BellOutlined, CloseCircleOutlined, EyeOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons'
 import {
   Alert,
   Button,
@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   authorizeYunlabaCampus,
+  cancelYunlabaDelivery,
   getYunlabaDelivery,
   getYunlabaMapping,
   listManagedCampuses,
@@ -31,6 +32,7 @@ import {
   pushYunlabaDelivery,
   retryYunlabaPushRecord,
   revokeYunlabaMapping,
+  urgeYunlabaDelivery,
   verifyAdminRecent,
   type ManagedCampus,
   type YunlabaBusinessType,
@@ -120,6 +122,8 @@ const timeText = (value: string | null | undefined) => value
 
 const failText = (error: unknown, fallback: string) => error instanceof ApiError ? error.message : fallback
 const canManualPush = (delivery: YunlabaDelivery) => ['pending', 'awaiting_confirmation'].includes(delivery.status)
+const canUrge = (delivery: YunlabaDelivery) => ['accepted', 'arrived', 'picked_up', 'delivering'].includes(delivery.status)
+const canCancel = (delivery: YunlabaDelivery) => !['delivered', 'cancelled', 'refunded', 'timeout'].includes(delivery.status)
 
 function LabelTag<T extends string>({ value, meta }: { value: T; meta: Record<T, TagMeta> }) {
   const current = meta[value] ?? { label: value, color: 'default' }
@@ -444,15 +448,41 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
   </>
 }
 
-type WriteTarget = {
-  kind: 'push'
-  deliveryId: string
-  orderLabel: string
-} | {
-  kind: 'retry'
-  recordId: number
-  deliveryId: string
-  orderLabel: string
+type WriteTarget =
+  | { kind: 'push'; deliveryId: string; orderLabel: string }
+  | { kind: 'cancel'; deliveryId: string; orderLabel: string }
+  | { kind: 'urge'; deliveryId: string; orderLabel: string }
+  | { kind: 'retry'; recordId: number; deliveryId: string; orderLabel: string }
+
+const writeActionMeta: Record<WriteTarget['kind'], { title: string; okText: string; alert: string; success: string; fail: string }> = {
+  push: {
+    title: '人工推送',
+    okText: '验证并推送',
+    alert: '将按配送单当前状态提交创建推送，操作会写入审计日志。',
+    success: '已受理人工推送。',
+    fail: '人工推送失败。',
+  },
+  cancel: {
+    title: '人工撤单',
+    okText: '验证并撤单',
+    alert: '将向云喇叭下发撤单指令，操作会写入审计日志。',
+    success: '已受理人工撤单。',
+    fail: '人工撤单失败。',
+  },
+  urge: {
+    title: '人工催单',
+    okText: '验证并催单',
+    alert: '将向云喇叭下发催单指令，同一次冷却窗口内只生效一次。',
+    success: '已受理人工催单。',
+    fail: '人工催单失败。',
+  },
+  retry: {
+    title: '失败重试',
+    okText: '验证并重试',
+    alert: '将重新加入失败推送的队列，操作会写入审计日志。',
+    success: '已重新加入推送队列。',
+    fail: '失败重试提交失败。',
+  },
 }
 
 interface WriteFormValues {
@@ -517,19 +547,22 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
 
   const submitWrite = async (values: WriteFormValues) => {
     if (!writeTarget) return
+    const meta = writeActionMeta[writeTarget.kind]
     setSubmitting(true)
     try {
       await verifyAdminRecent(values.current_password, values.mfa_code?.trim() || undefined)
       const reason = values.reason.trim()
       if (writeTarget.kind === 'push') await pushYunlabaDelivery(writeTarget.deliveryId, reason)
+      else if (writeTarget.kind === 'cancel') await cancelYunlabaDelivery(writeTarget.deliveryId, reason)
+      else if (writeTarget.kind === 'urge') await urgeYunlabaDelivery(writeTarget.deliveryId, reason)
       else await retryYunlabaPushRecord(writeTarget.recordId, reason)
-      messageApi.success(writeTarget.kind === 'push' ? '已受理人工推送。' : '已重新加入推送队列。')
+      messageApi.success(meta.success)
       setWriteTarget(null)
       form.resetFields()
       await load()
       if (detailId) await loadDetail(detailId)
     } catch (error) {
-      messageApi.error(failText(error, writeTarget.kind === 'push' ? '人工推送失败。' : '失败重试提交失败。'))
+      messageApi.error(failText(error, meta.fail))
     } finally {
       setSubmitting(false)
     }
@@ -575,10 +608,12 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
     },
     { title: '创建时间', width: 180, render: (_, record) => timeText(record.created_at) },
     {
-      title: '操作', width: 250, fixed: 'right',
+      title: '操作', width: 360, fixed: 'right',
       render: (_, record) => <Space size={0} wrap>
         <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => openDetail(record)}>详情</Button>
         <Button type="link" size="small" icon={<SendOutlined />} disabled={!canManage || !canManualPush(record)} onClick={() => openWrite({ kind: 'push', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>人工推送</Button>
+        <Button type="link" size="small" icon={<BellOutlined />} disabled={!canManage || !canUrge(record)} onClick={() => openWrite({ kind: 'urge', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>催单</Button>
+        <Button type="link" size="small" danger icon={<CloseCircleOutlined />} disabled={!canManage || !canCancel(record)} onClick={() => openWrite({ kind: 'cancel', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>撤单</Button>
         {record.latest_push?.status === 'failed' ? <Button type="link" size="small" icon={<RedoOutlined />} disabled={!canManage} onClick={() => openWrite({ kind: 'retry', recordId: record.latest_push!.id, deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>失败重试</Button> : null}
       </Space>,
     },
@@ -645,7 +680,11 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
       title={detail ? `配送详情 · ${detail.order_no ?? detail.id}` : '配送详情'}
       loading={detailLoading}
       onClose={() => { setDetailId(null); setDetail(null) }}
-      extra={detail ? <Button type="primary" size="small" icon={<SendOutlined />} disabled={!canManage || !canManualPush(detail)} onClick={() => openWrite({ kind: 'push', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>人工推送</Button> : null}
+      extra={detail ? <Space size={4}>
+        <Button size="small" type="primary" icon={<SendOutlined />} disabled={!canManage || !canManualPush(detail)} onClick={() => openWrite({ kind: 'push', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>人工推送</Button>
+        <Button size="small" icon={<BellOutlined />} disabled={!canManage || !canUrge(detail)} onClick={() => openWrite({ kind: 'urge', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>催单</Button>
+        <Button size="small" danger icon={<CloseCircleOutlined />} disabled={!canManage || !canCancel(detail)} onClick={() => openWrite({ kind: 'cancel', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>撤单</Button>
+      </Space> : null}
     >
       {detail ? <Space direction="vertical" size={20} style={{ width: '100%' }}>
         <Descriptions
@@ -708,8 +747,8 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
 
     <Modal
       open={writeTarget !== null}
-      title={writeTarget?.kind === 'push' ? `人工推送 · ${writeTarget.orderLabel}` : `失败重试 · ${writeTarget?.orderLabel ?? ''}`}
-      okText={writeTarget?.kind === 'push' ? '验证并推送' : '验证并重试'}
+      title={writeTarget ? `${writeActionMeta[writeTarget.kind].title} · ${writeTarget.orderLabel}` : ''}
+      okText={writeTarget ? writeActionMeta[writeTarget.kind].okText : undefined}
       confirmLoading={submitting}
       cancelButtonProps={{ disabled: submitting }}
       maskClosable={!submitting}
@@ -720,7 +759,7 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
       <Alert
         showIcon
         type="warning"
-        message={writeTarget?.kind === 'push' ? '将按配送单当前状态提交创建推送，操作会写入审计日志。' : '将重新加入失败推送的队列，操作会写入审计日志。'}
+        message={writeTarget ? writeActionMeta[writeTarget.kind].alert : ''}
         style={{ marginBottom: 16 }}
       />
       <Form<WriteFormValues> form={form} layout="vertical" onFinish={(values) => void submitWrite(values)}>

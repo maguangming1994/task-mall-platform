@@ -13,7 +13,7 @@ use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
 use App\Modules\Store\Services\StoreSettlementService;
 use App\Modules\Store\Services\StoreStatsService;
-use App\Modules\Yunlaba\Services\YunlabaPushService;
+use App\Modules\Yunlaba\Jobs\SyncYunlabaStoreInfoJob;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -172,7 +172,7 @@ class AdminStoreController extends Controller
             'food_license_expire_at' => ['sometimes', 'nullable', 'date'],
         ]);
         $store->update($data);
-        app(YunlabaPushService::class)->syncStoreInfo($store->fresh('owner'));
+        SyncYunlabaStoreInfoJob::dispatch($store->id);
 
         return ApiResponse::success($this->present($store->fresh('owner')));
     }
