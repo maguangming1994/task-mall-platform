@@ -94,20 +94,12 @@ a{text-decoration:none;color:inherit}
 .shot .pic img{width:100%;height:100%;object-fit:cover;object-position:top;transition:.3s}
 .shot:hover .pic img{transform:scale(1.03)}
 .shot.pc .pic{aspect-ratio:1440/900}
+.grid .shot.pc{align-self:start}
 .grid-pc{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .shot .cap{padding:11px 13px 13px;display:flex;align-items:center;gap:8px}
 .shot .no{width:24px;height:24px;border-radius:8px;background:var(--green-soft);color:var(--green-deep);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
 .shot b{font-size:13px;font-weight:700}
 .shot .cap span{font-size:10px;color:var(--t3);margin-left:auto}
-/* 线上已实现、设计稿待补的占位卡（2026-11-29 幸运大转盘） */
-.grid-new{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
-.shot.pending{cursor:default}
-.shot.pending:hover{transform:none;box-shadow:0 1px 2px rgba(23,26,23,.04),0 8px 22px rgba(23,26,23,.06)}
-.shot.pending .pic{aspect-ratio:4/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:20px;background:linear-gradient(160deg,#F1FBF5,#E2F2E9)}
-.shot.pending .ph-ico{font-size:32px;line-height:1}
-.shot.pending .ph-t{font-size:12.5px;font-weight:800;color:var(--green-deep);text-align:center;line-height:1.5}
-.shot.pending .ph-s{font-size:10.5px;color:var(--t2);text-align:center;line-height:1.65}
-.shot.pending .ph-tag{font-size:10px;font-weight:700;border-radius:8px;padding:2px 9px;background:#fff;color:var(--orange-deep);border:1px solid #FFE1C6}
 
 /* ===== LIGHTBOX ===== */
 .lb{position:fixed;inset:0;background:rgba(15,18,16,.92);z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column}
@@ -159,13 +151,13 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <div class="wrap">
     <span class="badge">🎨 校圈 v13 绿色商业风 · 2026-11-29 三次补录</span>
     <h1>校园任务商城 · UI 全览（小程序 + 管理端）</h1>
-    <p>校园互助任务 + 积分商城 + 校园社区 + 校园闲置 + 资料共享 + IM 私信 + 地推模块 + 校区强隔离 + 机器人转发 + 幸运大转盘 + 快递代取 + 校园门店 + 在线课程 + 商品分销 + 校区代理 + 移动审核台，共 <b>134</b> 张设计图、<b>40</b> 条核心业务流程。<b>上方集中展示移动端（89 屏设计稿，本次补录 61 屏）</b>，<b>下方集中展示后台端（45 屏设计稿，本次补录 21 屏）</b>，各模块按业务归类；38 条流程与核对表默认收起，点顶部导航或标题即可展开。<b style="color:#08A152">2026-11-29 增量：幸运大转盘双端 2 屏已上线；二次补录新增 82 屏（14 个 C 端模块 + 13 个后台模块），设计稿待补，以线上实现为准。三次补录：社区付费置顶 + 多校广告投放（C 端 3 屏 + 后台 1 页），新增流程 39–40。</b></p>
+    <p>校园互助任务 + 积分商城 + 校园社区 + 校园闲置 + 资料共享 + IM 私信 + 地推模块 + 校区强隔离 + 机器人转发 + 幸运大转盘 + 快递代取 + 校园门店 + 在线课程 + 商品分销 + 校区代理 + 移动审核台，共 <b>222</b> 张设计图、<b>40</b> 条核心业务流程。<b>上方集中展示移动端（154 屏设计稿，含本次补录 61 屏）</b>，<b>下方集中展示后台端（68 屏设计稿，含本次补录 21 屏）</b>，各模块按业务归类；38 条流程与核对表默认收起，点顶部导航或标题即可展开。<b style="color:#08A152">2026-11-29 增量：幸运大转盘双端 2 屏已上线；二次补录新增 82 屏（14 个 C 端模块 + 13 个后台模块），设计稿已补（2026-12-06）。三次补录：社区付费置顶 + 多校广告投放（C 端 3 屏 + 后台 1 页），新增流程 39–40。</b></p>
     <div class="stats">
-      <div class="stat"><b>134</b><span>设计图总数</span></div>
-      <div class="stat"><b>89</b><span>C 端设计稿</span></div>
-      <div class="stat"><b>45</b><span>后台设计稿</span></div>
+      <div class="stat"><b>222</b><span>设计图总数</span></div>
+      <div class="stat"><b>154</b><span>C 端设计稿</span></div>
+      <div class="stat"><b>68</b><span>后台设计稿</span></div>
       <div class="stat"><b>40</b><span>核心流程</span></div>
-      <div class="stat"><b>86</b><span>本次补录 · 待补稿</span></div>
+      <div class="stat"><b>0</b><span>本次补录 · 待补稿</span></div>
     </div>
   </div>
 </header>
@@ -189,174 +181,26 @@ details.fold .audit{margin-left:20px;margin-right:20px}
     <a href="decoration-capability-analysis.html">装修组件能力分析</a>
   </nav>
 
-  <div class="sec-h" id="mobile"><i></i><h2>移动端（C 端 · 小程序 / H5）</h2><span class="sub">按模块归类 · 点击放大 · ← → 键翻页 · 页面稿：<a href="sub-screens.html">C 端 89 屏设计稿</a> · 本次补录 61 屏线上实现 · 三次补录 3 屏</span></div>
+  <div class="sec-h" id="mobile"><i></i><h2>移动端（C 端 · 小程序 / H5）</h2><span class="sub">按模块归类 · 点击放大 · ← → 键翻页 · 页面稿：<a href="sub-screens.html">C 端 154 屏设计稿</a> · 本次补录 61 屏已出稿 · 三次补录 3 屏</span></div>
 
   <div class="group" id="new-1129">
-    <div class="group-title"><h3>本轮新增 · 幸运大转盘（2026-11-29）</h3><span>2 屏 · 线上已实现，设计稿待补 · 详见 <a href="#update-1129" style="color:#08A152;font-weight:700">增量说明</a> 与 <a href="#flows-main" style="color:#08A152;font-weight:700">流程 33</a></span></div>
-    <div class="grid-new">
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🎡</span>
-          <span class="ph-t">幸运大转盘</span>
-          <span class="ph-s">C 端 · <code>pages/lottery/index</code><br>每日免费 / 积分抽奖 · 中奖记录 · 填收货地址 · 确认收货</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">新</span><b>幸运大转盘（C 端）</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🎛️</span>
-          <span class="ph-t">幸运大转盘 · 管理端</span>
-          <span class="ph-s">运营与消息 · <code>/operations/lottery</code><br>奖项管理 · 活动配置 · 中奖记录与实物发货</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">新</span><b>幸运大转盘（管理端）</b><span>admin-web</span></div>
-      </div>
-    </div>
+    <div class="group-title"><h3>本轮新增 · 幸运大转盘（2026-11-29）</h3><span>2 屏 · 设计稿已补（2026-12-06）· 点击卡片查看</span></div>
+    <div class="grid" id="g22"></div>
   </div>
 
   <div class="group" id="new-1129-c">
-    <div class="group-title"><h3>本轮补录 · 快递代取与校园门店（2026-11-29）</h3><span>22 屏 · 线上已实现，设计稿待补 · 详见 <a href="#update-1129-2" style="color:#08A152;font-weight:700">二次补录说明</a> 与 <a href="#flows-main" style="color:#08A152;font-weight:700">流程 34 / 35</a></span></div>
-    <div class="grid-new">
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📦</span>
-          <span class="ph-t">快递代取（6 屏）</span>
-          <span class="ph-s"><code>pages-express/*</code> · <code>module_express_pickup</code> 控制<br>代取首页 / 发布代取 / 订单详情 / 跑腿大厅 / 接单申请 / 跑腿中心</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>快递代取</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🏪</span>
-          <span class="ph-t">校园门店 · 用户端（7 屏）</span>
-          <span class="ph-s"><code>pages-store/*</code> · 用户购物与门店入口<br>我的门店 / 门店列表 / 门店主页 / 商品详情 / 确认下单 / 评价 / 写评价</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>校园门店 · 用户端</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🧑‍🍳</span>
-          <span class="ph-t">校园门店 · 商家工作台（9 屏）</span>
-          <span class="ph-s"><code>pages-store/*</code> · 店主 / 店员会话<br>入驻申请 / 工作台 / 商品 / 云商品库 / 编辑 / 库存 / 订单 / 结算 / 设置</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>校园门店 · 商家端</b><span>小程序 / H5</span></div>
-      </div>
-    </div>
+    <div class="group-title"><h3>本轮补录 · 快递代取与校园门店（2026-11-29）</h3><span>22 屏 · 设计稿已补（2026-12-06）· 点击卡片查看</span></div>
+    <div class="grid" id="g23"></div>
   </div>
 
   <div class="group" id="new-1129-c2">
-    <div class="group-title"><h3>本轮补录 · 在线课程 / 商品分销 / 校区代理</h3><span>12 屏 · 课程与分销由模块开关控制 · 校区代理入口在「我的」</span></div>
-    <div class="grid-new">
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🎓</span>
-          <span class="ph-t">在线课程 · 学习端（5 屏）</span>
-          <span class="ph-s"><code>pages-course/*</code> · <code>module_course</code><br>课程首页 / 课程详情 / 我的课程 / 学习页 / 导师认证申请</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>在线课程 · 学</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🧑‍🏫</span>
-          <span class="ph-t">在线课程 · 导师端（3 屏）</span>
-          <span class="ph-s"><code>pages-course/tutor-*</code> · <code>module_course_tutor</code><br>导师工作台 / 我的课程 / 课程编辑</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>在线课程 · 授</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">💸</span>
-          <span class="ph-t">商品分销中心（1 屏）</span>
-          <span class="ph-s"><code>pages/distribution/index</code> · <code>module_distribution</code><br>累计净佣金 / 一级二级佣金 / 已入钱包 / 冲回与待回收 / 佣金明细</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>商品分销</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🗣️</span>
-          <span class="ph-t">校区代理交流板（3 屏）</span>
-          <span class="ph-s"><code>pages/campus-agent/*</code> · 我的 → 校区代理入口<br>交流板列表 / 发布 / 详情</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>校区代理交流板</b><span>小程序 / H5</span></div>
-      </div>
-    </div>
+    <div class="group-title"><h3>本轮补录 · 在线课程 / 商品分销 / 校区代理</h3><span>12 屏 · 设计稿已补（2026-12-06）· 点击卡片查看</span></div>
+    <div class="grid" id="g24"></div>
   </div>
 
   <div class="group" id="new-1129-c3">
-    <div class="group-title"><h3>本轮补录 · 小程序内审核台与通用页</h3><span>27 屏 · 管理员移动审核 + 通用能力页</span></div>
-    <div class="grid-new">
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🗂️</span>
-          <span class="ph-t">移动审核台（20 屏）</span>
-          <span class="ph-s"><code>pages/admin/*</code> 分包 · 管理员身份校验<br>登录 / 任务审核 / 闲置审核 / 社区 / 实名 / 资料 / 退款 / 地推交单 / 活动 / 身份冲突</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>移动审核台</b><span>小程序分包</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📝</span>
-          <span class="ph-t">任务发布中心（2 屏）</span>
-          <span class="ph-s"><code>pages/publisher/*</code> · <code>module_task_publish</code><br>我发布的任务 / 发布任务详情（编辑、下架、验收）</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>任务发布中心</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📤</span>
-          <span class="ph-t">任务提交（1 屏）</span>
-          <span class="ph-s"><code>pages/task-claim/index</code><br>接单后提交完成凭证 / 图片 / 说明</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>任务提交</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">✅</span>
-          <span class="ph-t">支付结果（1 屏）</span>
-          <span class="ph-s"><code>pages/payment-result/index</code><br>支付成功 / 失败 / 处理中回跳与订单入口</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>支付结果</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🔔</span>
-          <span class="ph-t">订阅消息提醒（1 屏）</span>
-          <span class="ph-s"><code>pages/wechat-subscribe/index</code><br>审核结果 / 订单状态订阅授权与说明</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>订阅消息提醒</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📱</span>
-          <span class="ph-t">更换手机号（1 屏）</span>
-          <span class="ph-s"><code>pages/phone-change/index</code><br>原号校验 / 新号授权 / 换绑结果</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>更换手机号</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🌐</span>
-          <span class="ph-t">网页详情（1 屏）</span>
-          <span class="ph-s"><code>pages/webview/index</code><br>协议 / 帮助 / 外部 H5 的内嵌承载页</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>网页详情</b><span>小程序 / H5</span></div>
-      </div>
-    </div>
+    <div class="group-title"><h3>本轮补录 · 小程序内审核台与通用页</h3><span>27 屏 · 设计稿已补（2026-12-06）· 点击卡片查看</span></div>
+    <div class="grid" id="g25"></div>
   </div>
 
   <div class="group">
@@ -435,161 +279,15 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   </div>
 
   <div class="group" id="new-1129-promo">
-    <div class="group-title"><h3>本轮新增 · 社区付费置顶与多校广告投放（2026-11-29 三次补录）</h3><span>C 端 3 屏 · 线上已实现，设计稿待补 · 置顶入口在「社区 → 我的发布」每条帖子操作区 · 详见 <a href="#update-1129-3" style="color:#08A152;font-weight:700">三次补录说明</a> 与 <a href="#flows-main" style="color:#08A152;font-weight:700">流程 39 / 40</a></span></div>
-    <div class="grid-new">
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📣</span>
-          <span class="ph-t">社区广告投放</span>
-          <span class="ph-s">C 端 · <code>pages/community-ad/index</code><br>版块 / 文案 / 图片 / 投放天数 / 支付方式（钱包 · 微信支付）<br>按校计价汇总与提交审核</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">新</span><b>社区广告投放</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🏫</span>
-          <span class="ph-t">选择投放学校</span>
-          <span class="ph-s">C 端 · <code>pages/community-ad-schools/index</code><br>按省份 / 校名搜索、多校勾选、按校设置天数<br>已选学校与合计金额实时计算</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">新</span><b>选择投放学校</b><span>小程序 / H5</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📊</span>
-          <span class="ph-t">我的广告投放</span>
-          <span class="ph-s">C 端 · <code>pages/community-ad-history/index</code><br>待支付 / 待审核 / 排队中 / 投放中 / 已结束 / 已驳回<br>多校明细、驳回原因、未开始可取消</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">新</span><b>我的广告投放</b><span>小程序 / H5</span></div>
-      </div>
-    </div>
+    <div class="group-title"><h3>本轮新增 · 社区付费置顶与多校广告投放（2026-11-29 三次补录）</h3><span>C 端 3 屏 · 设计稿已补（2026-12-06）· 点击卡片查看</span></div>
+    <div class="grid" id="g26"></div>
   </div>
 
-  <div class="sec-h" id="admin"><i></i><h2>后台端（管理端 · 1440 × 900）</h2><span class="sub">按模块归类 · 页面稿：<a href="admin-screens.html">后台 45 屏设计稿</a> · 本次补录 21 屏线上实现 · 三次补录 1 页</span></div>
+  <div class="sec-h" id="admin"><i></i><h2>后台端（管理端 · 1440 × 900）</h2><span class="sub">按模块归类 · 页面稿：<a href="admin-screens.html">后台 68 屏设计稿</a> · 本次补录 21 屏已出稿 · 三次补录 1 页</span></div>
 
   <div class="group" id="new-1129-a">
-    <div class="group-title"><h3>本轮补录 · 后台端 21 屏（2026-11-29）</h3><span>线上已实现 · 设计稿待补 · 路由见 <code>apps/admin-web/src/routes/index.tsx</code></span></div>
-    <div class="grid-new">
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🧩</span>
-          <span class="ph-t">应用中心（1 屏）</span>
-          <span class="ph-s"><code>/apps</code><br>后台应用聚合入口 / 按权限展示可进入模块</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>应用中心</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🛍️</span>
-          <span class="ph-t">商品分销（1 屏）</span>
-          <span class="ph-s"><code>/mall/distribution</code><br>分销商品与佣金比例配置 / 分销订单</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>商品分销</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🚚</span>
-          <span class="ph-t">经销商进货（2 屏）</span>
-          <span class="ph-s"><code>/dealer/procurement</code> · <code>/dealer/orders</code><br>经销商进货申请 / 进货单与状态跟踪</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>经销商进货</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🗺️</span>
-          <span class="ph-t">省市区经销商（1 屏）</span>
-          <span class="ph-s"><code>/security/region-agents</code><br>区域经销商授权 / 区域范围与层级</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>省市区经销商</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🤝</span>
-          <span class="ph-t">校园代理绑定（1 屏）</span>
-          <span class="ph-s"><code>/security/campus-agent-bindings</code><br>代理与校区 / 用户绑定关系管理</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>校园代理绑定</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📍</span>
-          <span class="ph-t">特定地址与费用（1 屏）</span>
-          <span class="ph-s"><code>/security/campus-addresses</code><br>校区地址白名单 / 配送范围与附加费用</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>特定地址与费用</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📮</span>
-          <span class="ph-t">快递代取（1 屏）</span>
-          <span class="ph-s"><code>/express-pickup</code><br>代取订单调度 / 跑腿接单与异常处理</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>快递代取</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🏬</span>
-          <span class="ph-t">门店管理（2 屏）</span>
-          <span class="ph-s"><code>/stores</code> · <code>/stores/cloud-products</code><br>门店审核与经营状态 / 云商品库统一维护</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>门店管理</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🎓</span>
-          <span class="ph-t">在线课程（4 屏）</span>
-          <span class="ph-s"><code>/course/list|review|categories|applications</code><br>课程管理 / 课程审核 / 分类 / 导师认证申请</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>在线课程</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🛡️</span>
-          <span class="ph-t">内容审核（4 屏）</span>
-          <span class="ph-s"><code>/content-audit/posts|comments|config|records</code><br>帖子审核 / 评论审核 / 审核配置 / 审核记录</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>内容审核</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🚦</span>
-          <span class="ph-t">上线检查（1 屏）</span>
-          <span class="ph-s"><code>/config/readiness</code><br>模块开关 / 依赖 / 健康检查的就绪清单</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>上线检查</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🔐</span>
-          <span class="ph-t">隐私与合规（1 屏）</span>
-          <span class="ph-s"><code>/config/privacy</code><br>隐私协议版本 / 授权项 / 合规开关</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>隐私与合规</b><span>admin-web</span></div>
-      </div>
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">📡</span>
-          <span class="ph-t">功能灰度发布（完整页 · 1 屏）</span>
-          <span class="ph-s"><code>/operations/release-control</code><br>按端 / 按校区灰度、模块开关与审核模式（a44 设计稿仅覆盖审核模式）</span>
-          <span class="ph-tag">部分设计稿 · 待补完整页</span>
-        </div>
-        <div class="cap"><span class="no">补</span><b>功能灰度发布</b><span>admin-web</span></div>
-      </div>
-    </div>
+    <div class="group-title"><h3>本轮补录 · 后台端 21 屏（2026-11-29）</h3><span>21 屏 · 设计稿已补（2026-12-06）· 点击卡片查看</span></div>
+    <div class="grid grid-pc" id="g27"></div>
   </div>
 
   <div class="group">
@@ -623,22 +321,12 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   </div>
 
   <div class="group" id="new-1129-promo-admin">
-    <div class="group-title"><h3>本轮新增 · 社区推广（2026-11-29 三次补录）</h3><span>1 页 · 线上已实现，设计稿待补 · 路由 <code>/community/promotion</code> · 菜单「社区推广」</span></div>
-    <div class="grid-new">
-      <div class="shot pending">
-        <div class="pic">
-          <span class="ph-ico">🛒</span>
-          <span class="ph-t">社区推广 · 管理端</span>
-          <span class="ph-s">admin-web · <code>/community/promotion</code><br>置顶套餐与广告套餐配置（场景 / 天数 / 价格 / 启停 / 排序）<br>帖子置顶审核 · 多校广告投放审核（校区明细 / 驳回退款）</span>
-          <span class="ph-tag">线上实现 · 待补设计稿</span>
-        </div>
-        <div class="cap"><span class="no">新</span><b>社区推广</b><span>admin-web</span></div>
-      </div>
-    </div>
+    <div class="group-title"><h3>本轮新增 · 社区推广（2026-11-29 三次补录）</h3><span>1 页 · 设计稿已补（2026-12-06）· 点击卡片查看 · 路由 <code>/community/promotion</code></span></div>
+    <div class="grid grid-pc" id="g28"></div>
   </div>
 
   <details class="fold" id="flowsFold">
-    <summary>业务流程与核对明细（40 条流程 + 134 屏设计稿 + 本次补录 86 屏核对表）<span>点击展开</span></summary>
+    <summary>业务流程与核对明细（40 条流程 + 222 屏设计稿核对表）<span>点击展开</span></summary>
 
   <!-- ========== 核心流程 ========== -->
   <div class="sec-h" id="flows-main"><i></i><h2>核心业务流程（40 条）</h2><span class="sub">点击流程节点可直达对应页面图 · <b style="color:#08A152">2026-11-29 更新：新增流程 33「幸运大转盘抽奖与实物履约」，二次补录新增流程 34–38（快递代取 / 校园门店 / 在线课程 / 分销与经销商 / 内容审核），三次补录新增流程 39–40（帖子付费置顶 / 多校社区广告投放），模块默认关闭时入口不可见</b> · <b style="color:#08A152">2026-11-26：新增 7 屏（社区发布/个人主页/绑校专业/手机号登录 + 机器人转发/审核模式/账号菜单），红/橙标记保持清零</b></span></div>
@@ -1322,23 +1010,23 @@ details.fold .audit{margin-left:20px;margin-right:20px}
       <tr><td><b>校区强隔离</b> 74-84 + a38-a41</td><td><span class="pill ok">✓ 15 屏已出图</span></td><td><span class="pill ok">✓ 选校门禁/换校/平台任务</span></td><td><span class="pill ok">✓ 校区作用域与回填</span></td><td><span class="pill ok">已闭环</span> 未绑校写操作拦截、历史归属、严格空态</td></tr>
       <tr><td><b>资料获取记录</b> 85-material-fetches</td><td><span class="pill ok">✓ 已出图</span></td><td><span class="pill ok">✓ 获取记录/额度/失效</span></td><td><span class="pill ok">✓ material-fetches</span></td><td><span class="pill ok">已闭环</span> 每日额度与 30 天记录保留</td></tr>
       <tr><td><b>海报模板管理</b> a42-poster</td><td><span class="pill ok">✓ 已出图</span></td><td><span class="pill ok">✓ 模板预览与场景启用</span></td><td><span class="pill ok">✓ 模板配置 API</span></td><td><span class="pill ok">已闭环</span> 单场景唯一启用 + 停用回退默认</td></tr>
-      <tr><td><b>PC 管理后台 45 屏</b>（工作台/审核/商城/财务/运营/配置/权限/地推/校区/海报/机器人）</td><td><span class="pill ok">✓ a01-a45 已出图</span></td><td><span class="pill ok">✓ admin-web 已实现对应模块</span></td><td><span class="pill ok">✓ admin API 就绪</span></td><td>管理端设计闭环，可作为前端开发基准</td></tr>
+      <tr><td><b>PC 管理后台 68 屏</b>（工作台/审核/商城/财务/运营/配置/权限/地推/校区/海报/机器人/应用中心/分销/经销商/门店/课程/内容审核/灰度）</td><td><span class="pill ok">✓ a01-a68 已出图</span></td><td><span class="pill ok">✓ admin-web 已实现对应模块</span></td><td><span class="pill ok">✓ admin API 就绪</span></td><td>管理端设计闭环，可作为前端开发基准</td></tr>
       <tr><td><b>社区发布与个人主页</b> 86-87</td><td><span class="pill ok">✓ 2 屏已出图</span></td><td><span class="pill ok">✓ 发布/订阅授权/个人主页</span></td><td><span class="pill ok">✓ community + 订阅通知</span></td><td><span class="pill ok">已闭环</span> 公开主页支持跨校区查看详情，关注后刷新；详情页移除重复标题与返回键</td></tr>
       <tr><td><b>绑校与专业对照</b> 88-bind-school</td><td><span class="pill ok">✓ 已出图</span></td><td><span class="pill ok">✓ 校徽列表 + 本校专业</span></td><td><span class="pill ok">✓ 学校-专业对照数据</span></td><td><span class="pill ok">已闭环</span> 选校弹窗省份点击不再误关闭，列表可滚动且不透传底层页面</td></tr>
       <tr><td><b>手机号快捷登录</b> 89-login-phone</td><td><span class="pill ok">✓ 已出图</span></td><td><span class="pill ok">✓ 一键授权手机号</span></td><td><span class="pill ok">✓ 登录与协议校验</span></td><td><span class="pill ok">已闭环</span> 全站统一手机号快捷登录口径，移除微信字样与类微信标识</td></tr>
       <tr><td><b>机器人转发配置</b> a43-robot-forward</td><td><span class="pill ok">✓ 已出图</span></td><td><span class="pill na">—</span></td><td><span class="pill ok">✓ Robot 转发/短链/调度</span></td><td><span class="pill ok">已闭环</span> 内容源支持社区帖子与校园任务，任务分类/状态/关键词筛选，URL Link 优先、Short Link 回退 H5，支持手动转发与转发日志</td></tr>
       <tr><td><b>灰度发布 · 审核模式</b> a44-release-review</td><td><span class="pill ok">✓ 已出图</span></td><td><span class="pill ok">✓ 审核期静默隐藏钱包</span></td><td><span class="pill ok">✓ review_in_progress 开关</span></td><td><span class="pill ok">已闭环</span> 功能灰度发布页一键切换审核模式，按端 H5/小程序覆盖保持有效</td></tr>
       <tr><td><b>账号菜单</b> a45-account-menu</td><td><span class="pill ok">✓ 已出图</span></td><td><span class="pill na">—</span></td><td><span class="pill ok">✓ 修改密码/退出登录</span></td><td><span class="pill ok">已闭环</span> 顶部用户名下拉含 UID、修改密码、退出登录；移动端抽屉导航与 PC 侧栏配色统一</td></tr>
-      <tr><td><b>幸运大转盘</b>（C 端 <code>pages/lottery/index</code> + 管理端 <code>/operations/lottery</code>）</td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 转盘页 + 首页金刚区/我的入口</span></td><td><span class="pill ok">✓ growth/lottery + admin/lottery</span></td><td><span class="pill ok">已闭环</span> 每日免费次数与积分单价可配；四类奖项（积分/优惠券/实物/谢谢参与）服务端加权后判定，客户端仅做落点动画；实物走「待填地址 → 待发货 → 已发货 → 已完成」，管理端登记物流发货。<b>模块默认双端关闭</b>，关闭时接口 403 且入口隐藏</td></tr>
-      <tr><td><b>快递代取</b> <code>pages-express/*</code> 6 屏 + <code>/express-pickup</code></td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 代取首页/发布/详情/跑腿大厅/接单/跑腿中心</span></td><td><span class="pill ok">✓ express 订单与派单</span></td><td><span class="pill ok">已闭环</span> 取件点、送达楼栋、费用与状态流转（待支付 → 待接单 → 进行中 → 完成）；受 <code>module_express_pickup</code> 控制，关闭时入口隐藏</td></tr>
-      <tr><td><b>校园门店</b> <code>pages-store/*</code> 16 屏 + 后台 <code>/stores</code>、<code>/stores/cloud-products</code></td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 用户端 7 屏 + 商家 9 屏</span></td><td><span class="pill ok">✓ 门店/商品/云商品/库存/结算</span></td><td><span class="pill ok">已闭环</span> 用户端支持门店列表、门店主页、下单、评价；商家端支持入驻、工作台、商品与云商品库、库存、订单、结算与设置</td></tr>
-      <tr><td><b>在线课程</b> <code>pages-course/*</code> 8 屏 + 后台 <code>/course/*</code> 4 屏</td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 课程首页/详情/学习/我的课程/导师认证与工作台</span></td><td><span class="pill ok">✓ 课程、章节、报名与导师</span></td><td><span class="pill ok">已闭环</span> 学端与导师端分离，受 <code>module_course</code> / <code>module_course_apply</code> / <code>module_course_tutor</code> 控制</td></tr>
-      <tr><td><b>商品分销与校区代理</b> <code>pages/distribution/index</code> + <code>pages/campus-agent/*</code> 4 屏 + 后台分销/经销商/绑定/地址 5 屏</td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 分销中心 + 交流板</span></td><td><span class="pill ok">✓ 佣金、经销商进货、区域授权</span></td><td><span class="pill ok">已闭环</span> 分销展示一级/二级佣金、已入钱包、冲回与待回收；经销商进货单与省市区授权在后台；校区代理绑定、特定地址与费用单独配置</td></tr>
-      <tr><td><b>移动审核台</b> <code>pages/admin/*</code> 20 屏</td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 分包 20 屏</span></td><td><span class="pill ok">✓ 复用 admin 审核接口</span></td><td><span class="pill ok">已闭环</span> 管理员在微信内完成任务/闲置/社区/实名/资料/退款/地推交单/活动/身份冲突审核与详情处理</td></tr>
-      <tr><td><b>后台补录 21 屏</b>（应用中心/商品分销/经销商/区域/绑定/地址/快递/门店/课程/内容审核/就绪/隐私/灰度）</td><td><span class="pill na">△ 20 屏待补，灰度页部分覆盖</span></td><td><span class="pill na">—</span></td><td><span class="pill ok">✓ admin-web 路由已就绪</span></td><td><span class="pill ok">已闭环</span> 对应 <code>apps/admin-web/src/routes/index.tsx</code> 实际路由；其中 <code>/operations/release-control</code> 仅有 a44「审核模式」设计稿</td></tr>
-      <tr><td><b>通用能力页</b> 7 屏（任务发布中心/详情、任务提交、支付结果、订阅消息、换手机号、网页详情）</td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 均已实现</span></td><td><span class="pill ok">✓ 复用现有接口</span></td><td><span class="pill ok">已闭环</span> 任务发布中心支持编辑/下架/验收；支付与订阅回跳、换绑手机号、内嵌 H5 承载页齐备</td></tr>
-      <tr><td><b>帖子付费置顶</b>（社区 → 我的发布 · 每条帖子「置顶」入口）</td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 套餐选择 + 钱包/微信支付</span></td><td><span class="pill ok">✓ community/posts/{post}/pin · my-pins</span></td><td><span class="pill ok">已闭环</span> 套餐后台可配（默认 1/3/7 天 ¥5/¥12/¥25）；付款后进入人工审核，通过后本校发现流置顶（最多 3 条），到期由 <code>community:expire-promotions</code> 每 5 分钟收口；驳回钱包原路退款、微信支付转人工处理</td></tr>
-      <tr><td><b>多校社区广告投放</b>（投放页 / 选择投放学校 / 我的广告投放 + 后台社区推广）</td><td><span class="pill na">△ 待补设计稿</span></td><td><span class="pill ok">✓ 3 屏已实现</span></td><td><span class="pill ok">✓ ad-campaigns · admin/community/*</span></td><td><span class="pill ok">已闭环</span> 选校支持 public_id / 学校代码，按校天数计价（默认 1/3/5/7 天 ¥80/¥210/¥320/¥420，后台可改）；审核通过按校区排队，投放中在对应校区社区展示 sponsored；驳回退款、未开始可取消</td></tr>
+      <tr><td><b>幸运大转盘</b>（C 端 <code>pages/lottery/index</code> + 管理端 <code>/operations/lottery</code>）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 转盘页 + 首页金刚区/我的入口</span></td><td><span class="pill ok">✓ growth/lottery + admin/lottery</span></td><td><span class="pill ok">已闭环</span> 每日免费次数与积分单价可配；四类奖项（积分/优惠券/实物/谢谢参与）服务端加权后判定，客户端仅做落点动画；实物走「待填地址 → 待发货 → 已发货 → 已完成」，管理端登记物流发货。<b>模块默认双端关闭</b>，关闭时接口 403 且入口隐藏</td></tr>
+      <tr><td><b>快递代取</b> <code>pages-express/*</code> 6 屏 + <code>/express-pickup</code></td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 代取首页/发布/详情/跑腿大厅/接单/跑腿中心</span></td><td><span class="pill ok">✓ express 订单与派单</span></td><td><span class="pill ok">已闭环</span> 取件点、送达楼栋、费用与状态流转（待支付 → 待接单 → 进行中 → 完成）；受 <code>module_express_pickup</code> 控制，关闭时入口隐藏</td></tr>
+      <tr><td><b>校园门店</b> <code>pages-store/*</code> 16 屏 + 后台 <code>/stores</code>、<code>/stores/cloud-products</code></td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 用户端 7 屏 + 商家 9 屏</span></td><td><span class="pill ok">✓ 门店/商品/云商品/库存/结算</span></td><td><span class="pill ok">已闭环</span> 用户端支持门店列表、门店主页、下单、评价；商家端支持入驻、工作台、商品与云商品库、库存、订单、结算与设置</td></tr>
+      <tr><td><b>在线课程</b> <code>pages-course/*</code> 8 屏 + 后台 <code>/course/*</code> 4 屏</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 课程首页/详情/学习/我的课程/导师认证与工作台</span></td><td><span class="pill ok">✓ 课程、章节、报名与导师</span></td><td><span class="pill ok">已闭环</span> 学端与导师端分离，受 <code>module_course</code> / <code>module_course_apply</code> / <code>module_course_tutor</code> 控制</td></tr>
+      <tr><td><b>商品分销与校区代理</b> <code>pages/distribution/index</code> + <code>pages/campus-agent/*</code> 4 屏 + 后台分销/经销商/绑定/地址 5 屏</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 分销中心 + 交流板</span></td><td><span class="pill ok">✓ 佣金、经销商进货、区域授权</span></td><td><span class="pill ok">已闭环</span> 分销展示一级/二级佣金、已入钱包、冲回与待回收；经销商进货单与省市区授权在后台；校区代理绑定、特定地址与费用单独配置</td></tr>
+      <tr><td><b>移动审核台</b> <code>pages/admin/*</code> 20 屏</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 分包 20 屏</span></td><td><span class="pill ok">✓ 复用 admin 审核接口</span></td><td><span class="pill ok">已闭环</span> 管理员在微信内完成任务/闲置/社区/实名/资料/退款/地推交单/活动/身份冲突审核与详情处理</td></tr>
+      <tr><td><b>后台补录 21 屏</b>（应用中心/商品分销/经销商/区域/绑定/地址/快递/门店/课程/内容审核/就绪/隐私/灰度）</td><td><span class="pill ok">✓ 21 屏已出图（2026-12-06）</span></td><td><span class="pill na">—</span></td><td><span class="pill ok">✓ admin-web 路由已就绪</span></td><td><span class="pill ok">已闭环</span> 对应 <code>apps/admin-web/src/routes/index.tsx</code> 实际路由；其中 <code>/operations/release-control</code> 仅有 a44「审核模式」设计稿</td></tr>
+      <tr><td><b>通用能力页</b> 7 屏（任务发布中心/详情、任务提交、支付结果、订阅消息、换手机号、网页详情）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 均已实现</span></td><td><span class="pill ok">✓ 复用现有接口</span></td><td><span class="pill ok">已闭环</span> 任务发布中心支持编辑/下架/验收；支付与订阅回跳、换绑手机号、内嵌 H5 承载页齐备</td></tr>
+      <tr><td><b>帖子付费置顶</b>（社区 → 我的发布 · 每条帖子「置顶」入口）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 套餐选择 + 钱包/微信支付</span></td><td><span class="pill ok">✓ community/posts/{post}/pin · my-pins</span></td><td><span class="pill ok">已闭环</span> 套餐后台可配（默认 1/3/7 天 ¥5/¥12/¥25）；付款后进入人工审核，通过后本校发现流置顶（最多 3 条），到期由 <code>community:expire-promotions</code> 每 5 分钟收口；驳回钱包原路退款、微信支付转人工处理</td></tr>
+      <tr><td><b>多校社区广告投放</b>（投放页 / 选择投放学校 / 我的广告投放 + 后台社区推广）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 3 屏已实现</span></td><td><span class="pill ok">✓ ad-campaigns · admin/community/*</span></td><td><span class="pill ok">已闭环</span> 选校支持 public_id / 学校代码，按校天数计价（默认 1/3/5/7 天 ¥80/¥210/¥320/¥420，后台可改）；审核通过按校区排队，投放中在对应校区社区展示 sponsored；驳回退款、未开始可取消</td></tr>
     </table>
   </div>
 
@@ -1348,14 +1036,14 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <div class="audit">
     <table style="min-width:1060px">
       <tr><th>更新项</th><th>类型</th><th>说明</th></tr>
-      <tr><td><b>幸运大转盘模块</b></td><td><span class="pill ok">新功能</span></td><td>成长模块新增抽奖活动：后端三表（奖项 <code>lottery_prizes</code> / 活动配置 <code>lottery_activity_configs</code> / 中奖记录 <code>lottery_records</code>）与两组接口 <code>growth/lottery</code>、<code>admin/lottery</code>；C 端新增转盘页 <code>pages/lottery/index</code>，管理端新增「运营与消息 → 幸运大转盘」（奖项管理 / 活动配置 / 中奖记录）。<b>设计稿待补，当前以线上实现为基准</b></td></tr>
+      <tr><td><b>幸运大转盘模块</b></td><td><span class="pill ok">新功能</span></td><td>成长模块新增抽奖活动：后端三表（奖项 <code>lottery_prizes</code> / 活动配置 <code>lottery_activity_configs</code> / 中奖记录 <code>lottery_records</code>）与两组接口 <code>growth/lottery</code>、<code>admin/lottery</code>；C 端新增转盘页 <code>pages/lottery/index</code>，管理端新增「运营与消息 → 幸运大转盘」（奖项管理 / 活动配置 / 中奖记录）。<b>设计稿已补（2026-12-06）</b></td></tr>
       <tr><td><b>抽奖消耗与发奖规则</b></td><td><span class="pill ok">新功能</span></td><td>每日免费抽奖次数（默认 3 次）+ 用完后按积分单价（默认 20 积分/次）扣积分；四类奖项：积分、优惠券、实物、谢谢参与。权重、库存、启停与活动时间后台可配；中奖结果由服务端加权随机决定并落记录，<b>不采信客户端传入的奖项</b>，客户端仅做转盘落点动画</td></tr>
       <tr><td><b>实物奖品履约闭环</b></td><td><span class="pill ok">流程调整</span></td><td>中奖后进入「待填地址 → 待发货 → 已发货 → 已完成」：用户在转盘页填写/修改收货地址，管理端登记物流公司与单号完成发货，用户确认收货收口；本期不接第三方物流接口、不做退货</td></tr>
       <tr><td><b>模块开关与入口显隐</b></td><td><span class="pill ok">流程调整</span></td><td><code>module_lottery</code> 默认 <b>H5 与小程序均关闭</b>（fail-close）；开启后首页金刚区与「我的 → 我的服务」入口才出现，未开启时抽奖接口返回 403、转盘页展示模块占位。入口与文案不含「微信」字样，满足审核期要求</td></tr>
       <tr><td><b>权限、验证与限流</b></td><td><span class="pill ok">流程调整</span></td><td>管理端页面复用「运营与消息」导航与 <code>operations.manage</code> 权限，奖项/配置/发货等写操作带近期身份验证并写入审计日志；至少保留一个启用奖项，删除/停用最后一个启用奖项会被服务端拒绝；用户端抽奖接口限流 20 次/分钟</td></tr>
     </table>
     <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7">
-      <b style="color:var(--t1)">结论：</b>转盘的主链路（抽奖 → 发奖 → 实物履约）已闭环并有自动化测试覆盖；页面已按 v13 绿色商业风实现，但<b>尚未出设计稿</b>，本轮以线上实现与 <a href="#flows-main" style="color:#08A152;font-weight:700">流程 33</a> 作为基线。上线前需在发布控制中按端开启模块，并先配置奖项与活动参数。
+      <b style="color:var(--t1)">结论：</b>转盘的主链路（抽奖 → 发奖 → 实物履约）已闭环并有自动化测试覆盖；页面已按 v13 绿色商业风实现，设计稿已补（2026-12-06），见上方「本轮新增」卡片。上线前需在发布控制中按端开启模块，并先配置奖项与活动参数。
     </p>
   </div>
 
@@ -1391,10 +1079,10 @@ details.fold .audit{margin-left:20px;margin-right:20px}
       <tr><td><b>内容审核（后台）</b></td><td><span class="pill na">后台</span></td><td>4</td><td><code>/content-audit/posts|comments|config|records</code></td><td>帖子审核、评论审核、审核配置、审核记录</td></tr>
       <tr><td><b>上线检查</b></td><td><span class="pill na">后台</span></td><td>1</td><td><code>/config/readiness</code></td><td>模块开关、依赖与健康检查的就绪清单</td></tr>
       <tr><td><b>隐私与合规</b></td><td><span class="pill na">后台</span></td><td>1</td><td><code>/config/privacy</code></td><td>隐私协议版本、授权项与合规开关</td></tr>
-      <tr><td><b>功能灰度发布</b></td><td><span class="pill na">后台</span></td><td>1</td><td><code>/operations/release-control</code></td><td>按端 / 按校区灰度、模块开关与审核模式；目前仅有 a44「审核模式」设计稿，整页待补</td></tr>
+      <tr><td><b>功能灰度发布</b></td><td><span class="pill na">后台</span></td><td>1</td><td><code>/operations/release-control</code></td><td>按端 / 按校区灰度、模块开关与审核模式；设计稿已补（2026-12-06）</td></tr>
     </table>
     <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7">
-      <b style="color:var(--t1)">结论：</b>本表 14 个 C 端模块（61 屏）+ 13 个后台模块（21 屏）均已在代码中实现并可从页面入口进入，但<b>没有对应的设计稿 PNG</b>，因此不并入 <code>PAGES</code> 画廊（避免 404），统一用上方「本轮补录」的占位卡呈现，并以「线上实现」作为当前视觉基线。本表 82 屏为本次补录新增，另有幸运大转盘双端 2 屏；当前共 29 张待补设计稿占位卡。后续按本表逐项出图，再将占位卡替换为 <code>images/{name}.png</code> 实体卡，并同步更新统计与核对状态。完整记录见 <a href="2026-11-29-二次补录-变更摘要.md" style="color:#08A152;font-weight:700">本次补录变更摘要</a>。
+      <b style="color:var(--t1)">结论：</b>本表 14 个 C 端模块（61 屏）+ 13 个后台模块（21 屏）均已在代码中实现并可从页面入口进入，设计稿已于 2026-12-06 全部补齐并生成 PNG（<code>images/{name}.png</code>），已并入 <code>PAGES</code> 画廊，与其余页面卡统一呈现。另有幸运大转盘双端 2 屏；当前设计图共 222 屏、待补 0 屏。完整记录见 <a href="2026-11-29-二次补录-变更摘要.md" style="color:#08A152;font-weight:700">本次补录变更摘要</a>。
     </p>
   </div>
 
@@ -1472,12 +1160,12 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <div class="audit">
     <table style="min-width:1060px">
       <tr><th>核对项</th><th>当前结果</th><th>说明</th></tr>
-      <tr><td><b>设计图总数</b></td><td><span class="pill ok">✓ 134 屏全部出图</span></td><td>C 端 89 屏 + 管理端 45 屏，页面条目与 images 目录一一对应，无缺图、无重复</td></tr>
+      <tr><td><b>设计图总数</b></td><td><span class="pill ok">✓ 222 屏全部出图</span></td><td>C 端 154 屏 + 管理端 68 屏，页面条目与 images 目录一一对应，无缺图、无重复</td></tr>
       <tr><td><b>新增模块</b></td><td><span class="pill ok">✓ 44 屏已并入</span></td><td>地推 20 屏、校区强隔离 15 屏、资料获取记录 1 屏、海报模板管理 1 屏、2026-11-26 新增 7 屏（社区 2、绑校 1、登录 1、后台 3）</td></tr>
       <tr><td><b>生产版本</b></td><td><span class="pill ok">✓ 3c46fee</span></td><td>健康检查 ready，数据库/缓存/存储/迁移四项通过</td></tr>
       <tr><td><b>端能力开关</b></td><td><span class="pill ok">✓ 按端独立生效</span></td><td>H5 已全量开放（提现除外）；小程序保持原有状态；校区显式关闭仍最高优先</td></tr>
       <tr><td><b>核心交易链路</b></td><td><span class="pill ok">✓ 闭环</span></td><td>任务、商城、闲置、售后、钱包、结算全链路可用</td></tr>
-      <tr><td><b>已知待办</b></td><td><span class="pill warn">△ 4 项</span></td><td>① 闲置邮寄为包邮简化版，缺运费与发货履约；② 微信登录/支付/分享需真机再验收；③ 本轮地推五轮加固代码尚未提交并部署至生产；④ 后台地推团长字段仍为自由文本用户 ID，建议改为成员检索选择（体验优化）</td></tr>
+      <tr><td><b>已知待办</b></td><td><span class="pill warn">△ 2 项</span></td><td>① 微信登录/支付/分享需真机再验收；② 后台地推团长字段仍为自由文本用户 ID，建议改为成员检索选择（体验优化）。<br>2026-12-06 已补齐：门店餐盒费/打包费进入结算与统计、闲置邮寄运费与物流发货、门店商品会员价标识，待部署与真机验证。</td></tr>
     </table>
     <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7">
       <b style="color:var(--t1)">结论：</b>设计与实现的主体框架已稳定，新增的地推、资料共享与校区隔离均已出图并接入页面稿；地推模块边界交互已加固并通过自动化回归，首页金刚区「地推中心 / 资料共享」入口已在生产验证可见。当前剩余事项集中在交易履约细节、地推加固代码上线部署与后台团长选择器体验优化，不影响核心链路测试。
@@ -1554,7 +1242,7 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <p class="footer">
     校圈 · 校园任务商城 · UI v13 绿色商业风全套设计稿（小程序 + 管理端）<br>
     小程序图 390 × 844（iPhone 14 逻辑分辨率）· 管理端图 1440 × 900 · 唯一设计基准目录：design/在线UI-1<br>
-    统一入口：40 条流程 + 134 屏设计稿 + 本次补录 86 屏线上实现（C 端 64 屏、后台 22 屏，设计稿待补；另有幸运大转盘双端 2 屏）· 页面源 sub-screens.html（C 端 89 屏）/ admin-screens.html（后台 45 屏）· 地推 20 屏与校区隔离 15 屏已就地并入两端页面稿 · 二次补录模块清单见「2026-11-29 二次补录」· 付费置顶与多校广告投放见「2026-11-29 三次补录」
+    统一入口：40 条流程 + 222 屏设计稿 + 本次补录 0 屏待补（C 端 154 屏、后台 68 屏，设计稿已清零）· 页面源 sub-screens.html（C 端 154 屏）/ admin-screens.html（后台 68 屏）· 地推 20 屏与校区隔离 15 屏已就地并入两端页面稿 · 二次补录模块清单见「2026-11-29 二次补录」· 付费置顶与多校广告投放见「2026-11-29 三次补录」
   </p>
 </div>
 
@@ -1704,9 +1392,98 @@ var PAGES = [
   {f:'89-login-phone',n:'手机号快捷登录'},
   {f:'a43-robot-forward',n:'机器人转发配置',pc:1},
   {f:'a44-release-review',n:'灰度发布 · 审核模式',pc:1},
-  {f:'a45-account-menu',n:'账号菜单 · 修改密码与退出',pc:1}
+  {f:'a45-account-menu',n:'账号菜单 · 修改密码与退出',pc:1},
+  {f:'90-lottery',n:'幸运大转盘'},
+  {f:'91-ex-home',n:'快递代取首页'},
+  {f:'92-ex-publish',n:'发布快递代取'},
+  {f:'93-ex-detail',n:'代取订单详情'},
+  {f:'94-ex-hall',n:'跑腿大厅'},
+  {f:'95-ex-apply',n:'跑腿接单申请'},
+  {f:'96-ex-center',n:'跑腿中心'},
+  {f:'97-st-my',n:'我的门店'},
+  {f:'98-st-list',n:'门店列表'},
+  {f:'99-st-home',n:'门店主页'},
+  {f:'100-st-product',n:'门店商品详情'},
+  {f:'101-st-checkout',n:'门店确认下单'},
+  {f:'102-st-reviews',n:'门店评价列表'},
+  {f:'103-st-review-write',n:'写门店评价'},
+  {f:'104-sm-apply',n:'门店入驻申请'},
+  {f:'105-sm-workbench',n:'商家工作台'},
+  {f:'106-sm-products',n:'商品管理'},
+  {f:'107-sm-cloud',n:'云商品库'},
+  {f:'108-sm-edit',n:'编辑商品'},
+  {f:'109-sm-stock',n:'库存管理'},
+  {f:'110-sm-orders',n:'门店订单管理'},
+  {f:'111-sm-settlements',n:'门店结算'},
+  {f:'112-sm-settings',n:'店铺设置'},
+  {f:'113-co-home',n:'课程首页'},
+  {f:'114-co-detail',n:'课程详情'},
+  {f:'115-co-my',n:'我的课程'},
+  {f:'116-co-learn',n:'课程学习'},
+  {f:'117-co-apply',n:'导师认证申请'},
+  {f:'118-ct-dashboard',n:'导师工作台'},
+  {f:'119-ct-courses',n:'导师我的课程'},
+  {f:'120-ct-edit',n:'课程编辑'},
+  {f:'121-dist',n:'商品分销中心'},
+  {f:'122-ca-list',n:'校区代理交流板'},
+  {f:'123-ca-compose',n:'发布代理交流'},
+  {f:'124-ca-detail',n:'代理交流详情'},
+  {f:'125-ar-login',n:'审核台登录'},
+  {f:'126-ar-review',n:'审核总览'},
+  {f:'127-ar-tasks',n:'任务审核'},
+  {f:'128-ar-task-detail',n:'提交审核详情'},
+  {f:'129-ar-second-hand',n:'闲置审核'},
+  {f:'130-ar-second-hand-detail',n:'商品审核详情'},
+  {f:'131-ar-community',n:'社区审核'},
+  {f:'132-ar-verify',n:'身份验证'},
+  {f:'133-ar-identity',n:'实名认证审核'},
+  {f:'134-ar-identity-detail',n:'实名认证详情'},
+  {f:'135-ar-materials',n:'资料共享审核'},
+  {f:'136-ar-material-detail',n:'资料详情'},
+  {f:'137-ar-refunds',n:'售后与退款'},
+  {f:'138-ar-refund-detail',n:'售后详情'},
+  {f:'139-ar-task-cases',n:'申诉与风险处置'},
+  {f:'140-ar-activities',n:'组团活动审核'},
+  {f:'141-ar-activity-detail',n:'活动详情'},
+  {f:'142-ar-push-reviews',n:'地推申请与交单'},
+  {f:'143-ar-push-submission',n:'地推交单详情'},
+  {f:'144-ar-identity-conflicts',n:'身份冲突处理'},
+  {f:'145-pub-tasks',n:'我发布的任务'},
+  {f:'146-pub-task-detail',n:'发布任务详情'},
+  {f:'147-task-submit',n:'任务提交'},
+  {f:'148-pay-result',n:'支付结果'},
+  {f:'149-subscribe',n:'订阅消息提醒'},
+  {f:'150-phone-change',n:'更换手机号'},
+  {f:'151-webview',n:'网页详情'},
+  {f:'152-ad-create',n:'社区广告投放'},
+  {f:'153-ad-schools',n:'选择投放学校'},
+  {f:'154-ad-history',n:'我的广告投放'},
+  {f:'a46-apps',n:'应用中心',pc:1},
+  {f:'a47-dist',n:'商品分销',pc:1},
+  {f:'a48-dealer-procurement',n:'经销商进货申请',pc:1},
+  {f:'a49-dealer-orders',n:'进货单与状态跟踪',pc:1},
+  {f:'a50-region-agents',n:'省市区经销商',pc:1},
+  {f:'a51-campus-agents',n:'校园代理绑定',pc:1},
+  {f:'a52-campus-addresses',n:'特定地址与费用',pc:1},
+  {f:'a53-express',n:'快递代取调度',pc:1},
+  {f:'a54-stores',n:'门店管理',pc:1},
+  {f:'a55-cloud-products',n:'云商品库',pc:1},
+  {f:'a56-course-list',n:'课程管理',pc:1},
+  {f:'a57-course-review',n:'课程审核',pc:1},
+  {f:'a58-course-categories',n:'课程分类',pc:1},
+  {f:'a59-course-applications',n:'导师认证申请',pc:1},
+  {f:'a60-audit-posts',n:'帖子审核',pc:1},
+  {f:'a61-audit-comments',n:'评论审核',pc:1},
+  {f:'a62-audit-config',n:'审核配置',pc:1},
+  {f:'a63-audit-records',n:'审核记录',pc:1},
+  {f:'a64-readiness',n:'上线检查',pc:1},
+  {f:'a65-privacy',n:'隐私与合规',pc:1},
+  {f:'a66-release-control',n:'功能灰度发布',pc:1},
+  {f:'a67-community-promo',n:'社区推广',pc:1},
+  {f:'a68-lottery',n:'幸运大转盘 · 管理端',pc:1}
 ];
-var GROUPS = {g1:[0,1,2,3,4], g2:[5,6,7,8,51], g3:[9,10,11,80], g4:[12,13], g5:[14,15,16,17,18,19,33,34,35,36,52,53,81], g6:[20,21,22,23,24,27,28,29,30,31,32,37], g7:[25,26], g8:[80,38,39,40,49], g9:[41,42,43], g10:[82,44,45,46,47,48,50], g11:[54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79], g12:[83,84,85,86], g13:[87,88,89], g14:[90,91,92,93,94,95,96,97,98,99,100,101], g15:[102,103,104,105,106,107,108,109,110,111,112], g16:[113], g17:[114,115,116,117,118,119,120,121], g18:[122,123,124,125], g19:[126], g20:[127,128,129,130], g21:[131,132,133]};
+var GROUPS = {g1:[0,1,2,3,4], g2:[5,6,7,8,51], g3:[9,10,11,80], g4:[12,13], g5:[14,15,16,17,18,19,33,34,35,36,52,53,81], g6:[20,21,22,23,24,27,28,29,30,31,32,37], g7:[25,26], g8:[80,38,39,40,49], g9:[41,42,43], g10:[82,44,45,46,47,48,50], g11:[54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79], g12:[83,84,85,86], g13:[87,88,89], g14:[90,91,92,93,94,95,96,97,98,99,100,101], g15:[102,103,104,105,106,107,108,109,110,111,112], g16:[113], g17:[114,115,116,117,118,119,120,121], g18:[122,123,124,125], g19:[126], g20:[127,128,129,130], g21:[131,132,133],
+  g22:[134,221], g23:[135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156], g24:[157,158,159,160,161,162,163,164,165,166,167,168], g25:[169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195], g26:[196,197,198], g27:[199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219], g28:[220]};
 
 function card(i){
   var p = PAGES[i];

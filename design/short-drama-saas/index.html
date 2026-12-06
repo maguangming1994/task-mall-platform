@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校园 Admin · 短剧工场</title>
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<svg class="svg-sprite" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c.5-3.5 2.6-5.5 5.5-5.5s5 2 5.5 5.5"/><circle cx="17" cy="9" r="2.2"/><path d="M15.5 14.4c2.8-.2 4.6 1.6 5 4.6"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 9h18M16.5 13.5h.01"/><path d="M6 6V4.5A1.5 1.5 0 0 1 7.5 3H18"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.5-3 7.5-7 9.5-4-2-7-5-7-9.5V6l7-3Z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.2-6 4.2 12 2.2-6H21"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5L21 21"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 9l5 5 5-5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M9 6.5l9 5.5-9 5.5v-11Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M4 18v2h16v-2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 17H3L12 3Z"/><path d="M12 9v4.5M12 17h.01"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.5 8.5L20 19M8.5 15.5L20 5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M3 17l5-5 4 4 3-3 6 6"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.8-7.9A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1-.5 9H7Z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="3.5"/><path d="M10.5 12.5L20 3M16 7l3 3M18 5l2 2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M18.5 11a7 7 0 0 0-12-4.5L4 9M5.5 13a7 7 0 0 0 12 4.5L20 15"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5Z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M9.2 9.5h5.6M9.2 14.5h5.6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">校</div>
+      <div class="brand-copy">
+        <strong>校园 Admin</strong>
+        <span>短剧工场 <i>ShortDrama</i></span>
+      </div>
+    </div>
+
+    <div class="tenant-switch" id="tenantSwitch">
+      <div class="tenant-avatar">星</div>
+      <div class="tenant-copy">
+        <small>当前工作空间</small>
+        <strong>星幕传媒 · 代理商</strong>
+      </div>
+      <svg class="icon"><use href="#i-chev"></use></svg>
+      <div class="tenant-menu" id="tenantMenu">
+        <button class="tenant-option active"><span class="tenant-avatar small">星</span><span><strong>星幕传媒</strong><small>代理商 · 12 个租户</small></span></button>
+        <button class="tenant-option"><span class="tenant-avatar small alt">青</span><span><strong>青禾校园</strong><small>租户 · 直营</small></span></button>
+        <button class="tenant-option"><span class="tenant-avatar small dark">平</span><span><strong>平台直营</strong><small>内部生产空间</small></span></button>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-group">
+        <span class="nav-label">短剧生产</span>
+        <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-grid"></use></svg><span>工作台</span></button>
+        <button class="nav-item" data-view="create"><svg class="icon"><use href="#i-spark"></use></svg><span>一键创作</span><em class="nav-badge">AI</em></button>
+        <button class="nav-item" data-view="projects"><svg class="icon"><use href="#i-film"></use></svg><span>项目中心</span><span class="nav-count">128</span></button>
+        <button class="nav-item" data-view="library"><svg class="icon"><use href="#i-library"></use></svg><span>成片库</span></button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">SaaS 运营</span>
+        <button class="nav-item" data-view="tenants"><svg class="icon"><use href="#i-users"></use></svg><span>代理商 / 租户</span></button>
+        <button class="nav-item" data-view="billing"><svg class="icon"><use href="#i-wallet"></use></svg><span>计费与配额</span></button>
+        <button class="nav-item" data-view="models"><svg class="icon"><use href="#i-server"></use></svg><span>模型与供应商</span></button>
+        <button class="nav-item" data-view="review"><svg class="icon"><use href="#i-shield"></use></svg><span>内容审核</span><i class="nav-dot"></i></button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">系统</span>
+        <button class="nav-item" data-view="jobs"><svg class="icon"><use href="#i-activity"></use></svg><span>任务监控</span><span class="nav-live">6</span></button>
+      </div>
+    </nav>
+
+    <div class="engine-card">
+      <div class="engine-head"><i class="pulse"></i> Jellyfish 引擎在线</div>
+      <div class="engine-meta"><span>并发 8 / 20</span><span>P95 2.4s</span></div>
+      <div class="engine-bar"><i style="width:40%"></i></div>
+    </div>
+    <div class="sidebar-foot">v1.0 · 短剧工场 Demo</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumbs"><span>短剧工场</span><b>/</b><strong id="pageTitle">工作台</strong></div>
+      <div class="top-actions">
+        <button class="search-btn" data-toast="搜索面板为演示占位，可接项目、租户、任务全局搜索。"><svg class="icon"><use href="#i-search"></use></svg><span>搜索项目、租户、任务</span><kbd>⌘ K</kbd></button>
+        <button class="icon-btn" data-toast="3 条待处理通知：2 个生成失败、1 个成片待审核。"><svg class="icon"><use href="#i-bell"></use></svg><i class="dot"></i></button>
+        <div class="top-user"><span class="avatar">预</span><span class="user-copy"><strong>预览管理员</strong><small>平台管理员</small></span></div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- 工作台 -->
+      <section class="view active" id="view-dashboard">
+        <div class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow">AIGC SHORT DRAMA STUDIO</span>
+            <h1>把一部小说，<br /><em>交给一个 AI 剧组。</em></h1>
+            <p>从剧本、角色、分镜到成片，一条流水线完成。代理商和用户只需要输入故事，剩下的交给平台。</p>
+            <div class="hero-actions">
+              <button class="btn primary" data-action="create">一键创作短剧<svg class="icon"><use href="#i-arrow"></use></svg></button>
+              <button class="btn dark-ghost" data-action="case">查看案例流程<svg class="icon"><use href="#i-play"></use></svg></button>
+            </div>
+            <div class="hero-stats">
+              <div><strong>128</strong><span>本月成片</span></div>
+              <div><strong>96.8%</strong><span>生成成功率</span></div>
+              <div><strong>18:32</strong><span>平均成片时长</span></div>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="poster hero-poster">
+              <div class="poster-art">
+                <span class="poster-watermark">逆</span>
+                <span class="poster-window"></span>
+                <span class="poster-figure"></span>
+                <span class="poster-grain"></span>
+                <div class="poster-caption">
+                  <small>CASE 001 · 已完成</small>
+                  <strong>逆袭吧，实习生</strong>
+                  <span>6 集 · 18:32 · 96% 一致性</span>
+                </div>
+              </div>
+            </div>
+            <div class="floating-card">
+              <div class="floating-head"><span class="live-dot"></span> 案例流水线</div>
+              <div class="floating-steps">
+                <span class="done">剧本</span><span class="done">资产</span><span class="done">分镜</span><span class="done">视频</span><span class="done">合成</span>
+              </div>
+              <div class="floating-progress"><i style="width:100%"></i></div>
+              <div class="floating-foot"><span>72 镜头全部完成</span><strong>1,280 积分</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span>本月生成短剧</span><span class="kpi-icon green"><svg class="icon"><use href="#i-film"></use></svg></span></div>
+            <strong class="kpi-value">128</strong>
+            <div class="kpi-foot"><span class="delta up">+12.4%</span><span>较上月</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>正在生成</span><span class="kpi-icon amber"><svg class="icon"><use href="#i-activity"></use></svg></span></div>
+            <strong class="kpi-value">6</strong>
+            <div class="kpi-foot"><span class="delta">8 个队列任务</span><span>预计 12 分钟</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>生成成功率</span><span class="kpi-icon teal"><svg class="icon"><use href="#i-check"></use></svg></span></div>
+            <strong class="kpi-value">96.8<span>%</span></strong>
+            <div class="kpi-foot"><span class="delta up">+1.6%</span><span>近 7 天</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>本月消耗积分</span><span class="kpi-icon coral"><svg class="icon"><use href="#i-coin"></use></svg></span></div>
+            <strong class="kpi-value">42,680</strong>
+            <div class="kpi-foot"><span class="delta up">+8.2%</span><span>预算使用 68%</span></div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card case-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">CASE FLOW</span>
+                <h3>一句话，到一部成片</h3>
+              </div>
+              <button class="btn tiny ghost" data-action="case">播放案例<svg class="icon"><use href="#i-play"></use></svg></button>
+            </div>
+            <div class="case-strip">
+              <div class="case-stage done"><i>01</i><strong>剧本</strong><span>6 集 · 48 场</span></div>
+              <div class="case-stage done"><i>02</i><strong>资产</strong><span>3 角色 · 4 场景</span></div>
+              <div class="case-stage done"><i>03</i><strong>分镜</strong><span>72 镜头</span></div>
+              <div class="case-stage done"><i>04</i><strong>首帧</strong><span>72 / 72</span></div>
+              <div class="case-stage done"><i>05</i><strong>视频</strong><span>72 / 72</span></div>
+              <div class="case-stage done"><i>06</i><strong>配音</strong><span>6 集</span></div>
+              <div class="case-stage done"><i>07</i><strong>合成</strong><span>18:32</span></div>
+            </div>
+            <div class="case-bottom">
+              <div class="case-poster-mini">
+                <div class="poster-art small"><span class="poster-watermark">逆</span><span class="poster-figure"></span><span class="poster-grain"></span></div>
+              </div>
+              <div class="case-bottom-copy">
+                <strong>《逆袭吧，实习生》</strong>
+                <span>都市逆袭 · 6 集 · 竖屏 9:16</span>
+                <div class="mini-progress"><i style="width:100%"></i></div>
+                <small>耗时 29 分钟 · 1,280 积分 · 96% 角色一致性</small>
+              </div>
+              <button class="btn small primary" data-action="project">看成片<svg class="icon"><use href="#i-arrow"></use></svg></button>
+            </div>
+          </div>
+
+          <div class="card todo-card">
+            <div class="card-head"><div><span class="eyebrow">TODAY</span><h3>待办事项</h3></div><span class="pill amber">7 项</span></div>
+            <div class="todo-list">
+              <button class="todo-item" data-toast="已进入分镜确认队列。"><span class="todo-icon amber"><svg class="icon"><use href="#i-layers"></use></svg></span><span><strong>分镜待确认</strong><small>《逆袭吧，实习生》第 3 集</small></span><b>3</b></button>
+              <button class="todo-item" data-toast="已进入内容审核队列。"><span class="todo-icon coral"><svg class="icon"><use href="#i-shield"></use></svg></span><span><strong>成片待审核</strong><small>代理商「青禾校园」提交</small></span><b>1</b></button>
+              <button class="todo-item" data-toast="已打开失败任务。"><span class="todo-icon teal"><svg class="icon"><use href="#i-refresh"></use></svg></span><span><strong>生成失败待重试</strong><small>镜头 18 · 视频供应商超时</small></span><b>2</b></button>
+              <button class="todo-item" data-toast="已打开配额预警。"><span class="todo-icon blue"><svg class="icon"><use href="#i-wallet"></use></svg></span><span><strong>配额预警</strong><small>星幕传媒已使用 82%</small></span><b>1</b></button>
+            </div>
+            <div class="todo-foot"><span>本周自动处理 96 项</span><button class="link-btn" data-view-jump="jobs">查看任务监控<svg class="icon"><use href="#i-arrow"></use></svg></button></div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid lower">
+          <div class="card projects-card">
+            <div class="card-head"><div><span class="eyebrow">RECENT</span><h3>最近项目</h3></div><button class="link-btn" data-view-jump="projects">全部项目<svg class="icon"><use href="#i-arrow"></use></svg></button></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>项目</th><th>租户 / 代理商</th><th>集数</th><th>状态</th><th>进度</th><th>消耗</th><th></th></tr></thead>
+                <tbody>
+                  <tr data-project="1">
+                    <td><div class="project-cell"><span class="mini-poster p1">逆</span><span><strong>逆袭吧，实习生</strong><small>都市逆袭 · 竖屏</small></span></div></td>
+                    <td><span class="tenant-tag">星幕传媒</span></td><td>6 集</td>
+                    <td><span class="status done">已完成</span></td>
+                    <td><div class="row-progress"><i style="width:100%"></i><span>100%</span></div></td>
+                    <td>1,280</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td>
+                  </tr>
+                  <tr data-project="2">
+                    <td><div class="project-cell"><span class="mini-poster p2">天</span><span><strong>天台上的告白</strong><small>校园甜宠 · 竖屏</small></span></div></td>
+                    <td><span class="tenant-tag">青禾校园</span></td><td>4 集</td>
+                    <td><span class="status running">生成中</span></td>
+                    <td><div class="row-progress running"><i style="width:68%"></i><span>68%</span></div></td>
+                    <td>860</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td>
+                  </tr>
+                  <tr data-project="3">
+                    <td><div class="project-cell"><span class="mini-poster p3">雨</span><span><strong>雨夜替身</strong><small>悬疑 · 横屏</small></span></div></td>
+                    <td><span class="tenant-tag">平台直营</span></td><td>8 集</td>
+                    <td><span class="status warning">待审核</span></td>
+                    <td><div class="row-progress"><i style="width:100%"></i><span>100%</span></div></td>
+                    <td>2,140</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td>
+                  </tr>
+                  <tr data-project="4">
+                    <td><div class="project-cell"><span class="mini-poster p4">发</span><span><strong>发布会之前</strong><small>商战 · 竖屏</small></span></div></td>
+                    <td><span class="tenant-tag">星幕传媒</span></td><td>5 集</td>
+                    <td><span class="status failed">失败</span></td>
+                    <td><div class="row-progress failed"><i style="width:42%"></i><span>42%</span></div></td>
+                    <td>540</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="side-stack">
+            <div class="card cost-card">
+              <div class="card-head"><div><span class="eyebrow">COST</span><h3>成本趋势</h3></div><span class="pill">近 7 天</span></div>
+              <div class="bar-chart">
+                <div class="bar"><i style="height:42%"></i><span>11/29</span></div>
+                <div class="bar"><i style="height:58%"></i><span>11/30</span></div>
+                <div class="bar"><i style="height:48%"></i><span>12/01</span></div>
+                <div class="bar"><i style="height:72%"></i><span>12/02</span></div>
+                <div class="bar"><i style="height:64%"></i><span>12/03</span></div>
+                <div class="bar"><i style="height:88%"></i><span>12/04</span></div>
+                <div class="bar"><i class="today" style="height:76%"></i><span>12/05</span></div>
+              </div>
+              <div class="cost-foot"><span>今日消耗 <strong>2,860</strong> 积分</span><span class="delta up">-6.2%</span></div>
+            </div>
+            <div class="card agent-card">
+              <div class="agent-head"><span class="agent-mark"><svg class="icon"><use href="#i-cpu"></use></svg></span><div><strong>Agent / API 接入</strong><small>让代理和外部系统直接调用</small></div><span class="pill green">在线</span></div>
+              <div class="agent-stats"><div><strong>1,284</strong><span>今日调用</span></div><div><strong>99.2%</strong><span>成功率</span></div><div><strong>2.1s</strong><span>平均耗时</span></div></div>
+              <div class="agent-code"><span>POST</span> /api/v1/drama/one-click</div>
+              <button class="btn small ghost full" data-toast="已复制 API 示例请求。">查看接入文档<svg class="icon"><use href="#i-external"></use></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 一键创作 -->
+      <section class="view" id="view-create">
+        <div class="page-head">
+          <div><span class="eyebrow">ONE-CLICK STUDIO</span><h2>一键创作</h2><p>输入一个故事，平台自动完成剧本、分镜、视频、配音和合成。</p></div>
+          <button class="btn ghost" id="fillSample"><svg class="icon"><use href="#i-spark"></use></svg>填入案例《逆袭吧，实习生》</button>
+        </div>
+
+        <div class="wizard">
+          <div class="stepper">
+            <div class="step active" data-step="1"><i>1</i><span><strong>故事输入</strong><small>一句话或整本小说</small></span></div>
+            <div class="step" data-step="2"><i>2</i><span><strong>风格与参数</strong><small>类型、比例、集数</small></span></div>
+            <div class="step" data-step="3"><i>3</i><span><strong>确认生成</strong><small>预估成本与模型</small></span></div>
+          </div>
+
+          <div class="wizard-body">
+            <div class="wizard-main">
+              <div class="wizard-panel active" id="step-1">
+                <div class="field"><label>项目名称</label><input id="dramaTitle" class="input" value="逆袭吧，实习生" placeholder="给这部短剧起个名字" /></div>
+                <div class="field"><label>故事内容 <span>支持一句话、大纲或整本小说</span></label><textarea id="dramaStory" class="textarea" rows="9" placeholder="例如：实习生林夏被总监当众羞辱，在天台遇到神秘学长周屿。她决定用一场发布会证明自己……">实习生林夏在星海集团实习的第三天，被陈总监当众否定了方案。她躲到天台，遇到神秘学长周屿。周屿递给她一张空白名片，说：“想赢，就别按他们的规则来。”三个月后，林夏站在发布会台上，面对所有曾轻视她的人。</textarea></div>
+                <div class="upload-zone"><span class="upload-icon"><svg class="icon"><use href="#i-cloud"></use></svg></span><div><strong>上传小说 / 剧本文件</strong><small>支持 TXT、DOCX、PDF，最大 20MB</small></div><button class="btn small ghost" data-toast="文件上传为演示占位。">选择文件</button></div>
+                <div class="field-row"><div class="field"><label>创作类型</label><div class="segmented"><button class="seg active">剧情演绎</button><button class="seg">旁白解说</button><button class="seg">广告短片</button></div></div><div class="field"><label>目标平台</label><div class="segmented"><button class="seg active">抖音 / 快手</button><button class="seg">B站 / YouTube</button></div></div></div>
+              </div>
+
+              <div class="wizard-panel" id="step-2">
+                <div class="field"><label>内容风格</label><div class="style-grid"><button class="style-card active"><span class="style-swatch s1">逆</span><strong>都市逆袭</strong><small>强冲突 · 快节奏</small></button><button class="style-card"><span class="style-swatch s2">甜</span><strong>校园甜宠</strong><small>轻喜 · 高糖</small></button><button class="style-card"><span class="style-swatch s3">悬</span><strong>悬疑反转</strong><small>冷色 · 压迫感</small></button><button class="style-card"><span class="style-swatch s4">古</span><strong>古风权谋</strong><small>东方 · 电影感</small></button></div></div>
+                <div class="field-row"><div class="field"><label>画面比例</label><div class="segmented"><button class="seg active">9:16 竖屏</button><button class="seg">16:9 横屏</button></div></div><div class="field"><label>集数</label><select class="input"><option>6 集（推荐）</option><option>4 集</option><option>8 集</option><option>12 集</option></select></div></div>
+                <div class="field-row"><div class="field"><label>单集时长</label><select class="input"><option>2-3 分钟</option><option>1 分钟以内</option><option>3-5 分钟</option></select></div><div class="field"><label>配音</label><select class="input"><option>多角色 AI 配音（推荐）</option><option>单 narrator 旁白</option><option>不配音</option></select></div></div>
+                <div class="field-row"><div class="field"><label>视频模型</label><select class="input"><option>Seedance 2.0 · 自动路由</option><option>Wan 3.0</option><option>MiniMax H3</option><option>可灵 3.0</option></select></div><div class="field"><label>字幕</label><select class="input"><option>自动生成 · 烧录</option><option>自动生成 · 外挂</option><option>不生成</option></select></div></div>
+                <div class="notice"><svg class="icon"><use href="#i-spark"></use></svg><span>平台会自动保持角色、场景和道具一致性；你只需要在角色设定、分镜和成片三个节点确认。</span></div>
+              </div>
+
+              <div class="wizard-panel" id="step-3">
+                <div class="confirm-grid">
+                  <div class="confirm-card"><span>项目名称</span><strong>逆袭吧，实习生</strong><small>剧情演绎 · 都市逆袭</small></div>
+                  <div class="confirm-card"><span>规格</span><strong>6 集 · 9:16</strong><small>单集 2-3 分钟 · 烧录字幕</small></div>
+                  <div class="confirm-card"><span>预计镜头</span><strong>72 个</strong><small>约 18 分钟成片</small></div>
+                  <div class="confirm-card"><span>模型</span><strong>Seedance 2.0</strong><small>自动降级 Wan 3.0</small></div>
+                </div>
+                <div class="pipeline-preview">
+                  <div class="pipeline-preview-head"><strong>生成流程</strong><span>全程自动，可随时暂停</span></div>
+                  <div class="pipeline-preview-steps"><span>剧本拆解</span><i></i><span>角色资产</span><i></i><span>分镜</span><i></i><span>首帧</span><i></i><span>视频</span><i></i><span>配音</span><i></i><span>合成</span></div>
+                </div>
+                <div class="notice warn"><svg class="icon"><use href="#i-alert"></use></svg><span>生成会消耗 1,280 积分（预估价）。失败镜头自动重试 2 次，最终失败会退回对应积分。</span></div>
+              </div>
+            </div>
+
+            <aside class="wizard-side">
+              <div class="estimate-card">
+                <span class="eyebrow">ESTIMATE</span>
+                <h3>成本预估</h3>
+                <div class="estimate-main"><strong>1,280</strong><span>积分</span><small>≈ ¥128.00</small></div>
+                <div class="estimate-list"><div><span>剧本 / 分镜</span><b>120</b></div><div><span>图像生成</span><b>320</b></div><div><span>视频生成</span><b>760</b></div><div><span>配音 / 字幕</span><b>80</b></div></div>
+                <div class="estimate-bar"><i style="width:68%"></i></div>
+                <div class="estimate-foot"><span>租户余额 42,680</span><span>可使用 33 次</span></div>
+              </div>
+              <div class="side-note"><svg class="icon"><use href="#i-shield"></use></svg><div><strong>内容安全已开启</strong><span>提示词、图像、视频三阶段审核；成片自动加 AI 生成标识。</span></div></div>
+              <div class="side-note"><svg class="icon"><use href="#i-lock"></use></svg><div><strong>租户数据隔离</strong><span>项目、素材、成片、模型 Key 均按租户隔离。</span></div></div>
+            </aside>
+          </div>
+
+          <div class="wizard-foot">
+            <button class="btn ghost" id="wizardBack" disabled>上一步</button>
+            <div class="wizard-hint" id="wizardHint">第 1 步，共 3 步</div>
+            <button class="btn primary" id="wizardNext">下一步<svg class="icon"><use href="#i-arrow"></use></svg></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 项目中心 -->
+      <section class="view" id="view-projects">
+        <div class="page-head"><div><span class="eyebrow">PROJECTS</span><h2>项目中心</h2><p>统一管理租户、代理商和平台直营的短剧项目。</p></div><button class="btn primary" data-action="create"><svg class="icon"><use href="#i-plus"></use></svg>新建项目</button></div>
+        <div class="kpi-grid compact">
+          <div class="kpi-card"><div class="kpi-top"><span>全部项目</span><span class="kpi-icon green"><svg class="icon"><use href="#i-film"></use></svg></span></div><strong class="kpi-value">128</strong><div class="kpi-foot"><span class="delta up">+12</span><span>本月新增</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>生成中</span><span class="kpi-icon amber"><svg class="icon"><use href="#i-activity"></use></svg></span></div><strong class="kpi-value">6</strong><div class="kpi-foot"><span class="delta">8 个任务</span><span>队列正常</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>已完成</span><span class="kpi-icon teal"><svg class="icon"><use href="#i-check"></use></svg></span></div><strong class="kpi-value">112</strong><div class="kpi-foot"><span class="delta up">87.5%</span><span>完成率</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>失败 / 待处理</span><span class="kpi-icon coral"><svg class="icon"><use href="#i-alert"></use></svg></span></div><strong class="kpi-value">10</strong><div class="kpi-foot"><span class="delta down">2 个待重试</span><span>需关注</span></div></div>
+        </div>
+        <div class="card filter-card">
+          <div class="filter-row"><div class="segmented small"><button class="seg active">全部状态</button><button class="seg">生成中</button><button class="seg">已完成</button><button class="seg">失败</button></div><select class="input slim"><option>全部租户</option><option>星幕传媒</option><option>青禾校园</option><option>平台直营</option></select><select class="input slim"><option>全部类型</option><option>都市逆袭</option><option>校园甜宠</option><option>悬疑</option></select><button class="btn small ghost"><svg class="icon"><use href="#i-search"></use></svg>筛选</button><span class="filter-count">共 128 个项目</span></div>
+        </div>
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="table projects-table">
+              <thead><tr><th>项目</th><th>租户 / 代理商</th><th>规格</th><th>状态</th><th>进度</th><th>成本</th><th>更新时间</th><th></th></tr></thead>
+              <tbody>
+                <tr data-project="1"><td><div class="project-cell"><span class="mini-poster p1">逆</span><span><strong>逆袭吧，实习生</strong><small>都市逆袭 · 6 集</small></span></div></td><td><span class="tenant-tag">星幕传媒</span></td><td>9:16 · 18:32</td><td><span class="status done">已完成</span></td><td><div class="row-progress"><i style="width:100%"></i><span>100%</span></div></td><td>1,280</td><td>12-05 10:31</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td></tr>
+                <tr data-project="2"><td><div class="project-cell"><span class="mini-poster p2">天</span><span><strong>天台上的告白</strong><small>校园甜宠 · 4 集</small></span></div></td><td><span class="tenant-tag">青禾校园</span></td><td>9:16 · 08:20</td><td><span class="status running">生成中</span></td><td><div class="row-progress running"><i style="width:68%"></i><span>68%</span></div></td><td>860</td><td>12-05 10:22</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td></tr>
+                <tr data-project="3"><td><div class="project-cell"><span class="mini-poster p3">雨</span><span><strong>雨夜替身</strong><small>悬疑 · 8 集</small></span></div></td><td><span class="tenant-tag">平台直营</span></td><td>16:9 · 24:10</td><td><span class="status warning">待审核</span></td><td><div class="row-progress"><i style="width:100%"></i><span>100%</span></div></td><td>2,140</td><td>12-05 09:48</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td></tr>
+                <tr data-project="4"><td><div class="project-cell"><span class="mini-poster p4">发</span><span><strong>发布会之前</strong><small>商战 · 5 集</small></span></div></td><td><span class="tenant-tag">星幕传媒</span></td><td>9:16 · 15:06</td><td><span class="status failed">失败</span></td><td><div class="row-progress failed"><i style="width:42%"></i><span>42%</span></div></td><td>540</td><td>12-04 18:12</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td></tr>
+                <tr data-project="1"><td><div class="project-cell"><span class="mini-poster p5">夏</span><span><strong>夏日限定心动</strong><small>校园甜宠 · 3 集</small></span></div></td><td><span class="tenant-tag">青禾校园</span></td><td>9:16 · 06:40</td><td><span class="status done">已完成</span></td><td><div class="row-progress"><i style="width:100%"></i><span>100%</span></div></td><td>620</td><td>12-04 16:30</td><td><button class="row-more"><svg class="icon"><use href="#i-more"></use></svg></button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 项目详情 -->
+      <section class="view" id="view-project">
+        <div class="project-head">
+          <div class="project-title">
+            <div class="project-badges"><span class="status done" id="projectStatus">已完成</span><span class="pill">案例项目</span></div>
+            <h2>《逆袭吧，实习生》</h2>
+            <p>星幕传媒 · 都市逆袭 · 6 集 · 72 镜头 · 18:32</p>
+          </div>
+          <div class="project-actions"><button class="btn ghost" data-toast="已导出剪映草稿，可在剪映中继续精剪。"><svg class="icon"><use href="#i-scissors"></use></svg>导出剪映</button><button class="btn ghost" data-toast="已下载 1080P 成片。"><svg class="icon"><use href="#i-download"></use></svg>导出成片</button><button class="btn primary" data-action="case"><svg class="icon"><use href="#i-play"></use></svg>播放案例流程</button></div>
+        </div>
+
+        <div class="pipeline card" id="projectPipeline">
+          <div class="stage done"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>剧本</strong><small>6 集 · 48 场</small></div>
+          <div class="stage done"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>角色资产</strong><small>3 角色 · 4 场景</small></div>
+          <div class="stage done"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>分镜</strong><small>72 镜头</small></div>
+          <div class="stage done"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>首帧</strong><small>72 / 72</small></div>
+          <div class="stage done"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>视频</strong><small>72 / 72</small></div>
+          <div class="stage done"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>配音</strong><small>6 集</small></div>
+          <div class="stage done"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>合成</strong><small>18:32</small></div>
+          <div class="stage done current"><i><svg class="icon"><use href="#i-check"></use></svg></i><strong>完成</strong><small>10:31</small></div>
+        </div>
+
+        <div class="project-grid">
+          <div class="project-main">
+            <div class="card preview-card">
+              <div class="preview-screen" id="previewScreen">
+                <div class="preview-art">
+                  <span class="poster-watermark">逆</span>
+                  <span class="preview-window"></span>
+                  <span class="preview-figure"></span>
+                  <span class="poster-grain"></span>
+                </div>
+                <div class="preview-top"><span class="live-badge"><i></i> 成片预览</span><span class="preview-quality">1080P · 9:16</span></div>
+                <div class="preview-center"><button class="play-big" id="previewPlay"><svg class="icon"><use href="#i-play"></use></svg></button></div>
+                <div class="preview-caption"><span class="subtitle">林夏，你被录用了。</span><div class="preview-timeline"><i id="previewProgress"></i></div><div class="preview-meta"><span>第 6 集 · 03:12 / 18:32</span><span>Seedance 2.0</span></div></div>
+              </div>
+              <div class="preview-bar"><div class="preview-bar-left"><strong>《逆袭吧，实习生》</strong><span>第 6 集 · 大结局</span></div><div class="preview-bar-right"><button class="icon-btn small" data-toast="已收藏到成片库。"><svg class="icon"><use href="#i-library"></use></svg></button><button class="icon-btn small" data-toast="已生成分享链接。"><svg class="icon"><use href="#i-external"></use></svg></button><button class="icon-btn small" data-toast="已打开更多操作。"><svg class="icon"><use href="#i-more"></use></svg></button></div></div>
+            </div>
+
+            <div class="card shots-card">
+              <div class="card-head"><div><span class="eyebrow">STORYBOARD</span><h3>分镜与镜头</h3></div><div class="head-actions"><span class="pill green">72 / 72 完成</span><button class="btn tiny ghost" data-toast="已打开专业分镜画布（演示）。"><svg class="icon"><use href="#i-layers"></use></svg>专业画布</button></div></div>
+              <div class="tabs" data-tabs>
+                <button class="tab active" data-tab="shots">分镜 <span>72</span></button>
+                <button class="tab" data-tab="characters">角色 <span>3</span></button>
+                <button class="tab" data-tab="scenes">场景 <span>4</span></button>
+                <button class="tab" data-tab="logs">生成日志</button>
+                <button class="tab" data-tab="cost">成本</button>
+              </div>
+
+              <div class="tab-panel active" data-panel="shots">
+                <div class="shot-grid">
+                  <article class="shot-card"><div class="shot-thumb t1"><span class="shot-no">SHOT 01</span><span class="shot-char">办</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:04</span></div><div class="shot-meta"><strong>办公室 · 日</strong><span>林夏被当众否定</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">4.2s</span></div></div></article>
+                  <article class="shot-card"><div class="shot-thumb t2"><span class="shot-no">SHOT 02</span><span class="shot-char">天</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:05</span></div><div class="shot-meta"><strong>天台 · 黄昏</strong><span>周屿递出空白名片</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">5.1s</span></div></div></article>
+                  <article class="shot-card"><div class="shot-thumb t3"><span class="shot-no">SHOT 03</span><span class="shot-char">雨</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:03</span></div><div class="shot-meta"><strong>雨夜街头</strong><span>林夏撕掉旧方案</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">3.8s</span></div></div></article>
+                  <article class="shot-card"><div class="shot-thumb t4"><span class="shot-no">SHOT 04</span><span class="shot-char">发</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:06</span></div><div class="shot-meta"><strong>发布会 · 夜</strong><span>林夏上台逆袭</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">6.0s</span></div></div></article>
+                  <article class="shot-card"><div class="shot-thumb t5"><span class="shot-no">SHOT 05</span><span class="shot-char">台</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:04</span></div><div class="shot-meta"><strong>发布会后台</strong><span>陈总监表情失控</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">4.4s</span></div></div></article>
+                  <article class="shot-card"><div class="shot-thumb t6"><span class="shot-no">SHOT 06</span><span class="shot-char">光</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:05</span></div><div class="shot-meta"><strong>天台 · 夜</strong><span>两人并肩看城市</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">5.2s</span></div></div></article>
+                  <article class="shot-card"><div class="shot-thumb t7"><span class="shot-no">SHOT 07</span><span class="shot-char">门</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:03</span></div><div class="shot-meta"><strong>办公室 · 晨</strong><span>新的工牌放在桌上</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">3.5s</span></div></div></article>
+                  <article class="shot-card"><div class="shot-thumb t8"><span class="shot-no">SHOT 08</span><span class="shot-char">笑</span><span class="shot-grain"></span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="shot-dur">00:04</span></div><div class="shot-meta"><strong>大堂 · 日</strong><span>林夏转身走向镜头</span><div class="shot-tags"><span class="tag green">已完成</span><span class="tag">4.0s</span></div></div></article>
+                </div>
+                <div class="shots-foot"><span>显示第 1-8 个镜头，共 72 个</span><button class="link-btn" data-toast="已加载更多镜头（演示）。">加载更多<svg class="icon"><use href="#i-arrow"></use></svg></button></div>
+              </div>
+
+              <div class="tab-panel" data-panel="characters">
+                <div class="asset-grid">
+                  <article class="asset-card"><div class="asset-avatar a1">林</div><div><strong>林夏</strong><span>女主角 · 实习生</span><small>角色一致性 96%</small></div><span class="tag green">已锁定</span></article>
+                  <article class="asset-card"><div class="asset-avatar a2">周</div><div><strong>周屿</strong><span>男主角 · 神秘学长</span><small>角色一致性 94%</small></div><span class="tag green">已锁定</span></article>
+                  <article class="asset-card"><div class="asset-avatar a3">陈</div><div><strong>陈总监</strong><span>反派 · 市场总监</span><small>角色一致性 92%</small></div><span class="tag green">已锁定</span></article>
+                </div>
+              </div>
+
+              <div class="tab-panel" data-panel="scenes">
+                <div class="scene-grid">
+                  <article class="scene-card"><div class="scene-thumb s1">办</div><strong>星海集团 · 办公室</strong><span>日景 · 玻璃幕墙 · 冷调</span></article>
+                  <article class="scene-card"><div class="scene-thumb s2">天</div><strong>集团天台</strong><span>黄昏 · 城市天际线 · 暖调</span></article>
+                  <article class="scene-card"><div class="scene-thumb s3">雨</div><strong>雨夜街头</strong><span>夜景 · 霓虹 · 高对比</span></article>
+                  <article class="scene-card"><div class="scene-thumb s4">发</div><strong>发布会大厅</strong><span>夜景 · 舞台光 · 电影感</span></article>
+                </div>
+              </div>
+
+              <div class="tab-panel" data-panel="logs">
+                <div class="log-list">
+                  <div class="log-item"><span class="log-dot green"></span><div><strong>10:31 合成完成</strong><p>6 集全部合成，输出 1080P 竖屏成片，时长 18:32。</p></div><span class="tag green">成功</span></div>
+                  <div class="log-item"><span class="log-dot green"></span><div><strong>10:26 配音与字幕完成</strong><p>3 个角色声线匹配，字幕烧录完成，错字率 0.3%。</p></div><span class="tag green">成功</span></div>
+                  <div class="log-item"><span class="log-dot amber"></span><div><strong>10:20 视频生成完成</strong><p>72 个镜头完成，其中 3 个镜头自动重试 1 次。</p></div><span class="tag amber">重试 3</span></div>
+                  <div class="log-item"><span class="log-dot green"></span><div><strong>10:12 首帧全部生成</strong><p>72 / 72 张首帧完成，角色一致性校验通过。</p></div><span class="tag green">成功</span></div>
+                  <div class="log-item"><span class="log-dot green"></span><div><strong>10:02 剧本与分镜完成</strong><p>小说拆解为 6 集、48 场、72 个镜头。</p></div><span class="tag green">成功</span></div>
+                </div>
+              </div>
+
+              <div class="tab-panel" data-panel="cost">
+                <div class="cost-table">
+                  <div class="cost-row head"><span>项目</span><span>用量</span><span>积分</span></div>
+                  <div class="cost-row"><span>剧本 / 分镜</span><span>6 集 · 72 镜头</span><strong>120</strong></div>
+                  <div class="cost-row"><span>角色 / 场景 / 道具图像</span><span>38 张</span><strong>320</strong></div>
+                  <div class="cost-row"><span>分镜首帧</span><span>72 张</span><strong>240</strong></div>
+                  <div class="cost-row"><span>视频生成</span><span>72 镜头 · 18:32</span><strong>520</strong></div>
+                  <div class="cost-row"><span>配音 / 字幕</span><span>6 集</span><strong>80</strong></div>
+                  <div class="cost-row total"><span>合计</span><span>预扣 1,280 · 实际 1,280</span><strong>1,280</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="project-side">
+            <div class="card overview-card">
+              <div class="card-head"><div><span class="eyebrow">OVERVIEW</span><h3>项目概览</h3></div><button class="icon-btn small" data-toast="已打开项目设置。"><svg class="icon"><use href="#i-settings"></use></svg></button></div>
+              <div class="overview-grid"><div><span>创作类型</span><strong>剧情演绎</strong></div><div><span>画面比例</span><strong>9:16 竖屏</strong></div><div><span>集数</span><strong>6 集</strong></div><div><span>镜头数</span><strong>72</strong></div><div><span>成片时长</span><strong>18:32</strong></div><div><span>角色一致性</span><strong class="green-text">96%</strong></div></div>
+              <div class="consistency"><div class="consistency-head"><span>角色一致性</span><strong>96%</strong></div><div class="consistency-bar"><i style="width:96%"></i></div><small>林夏 96% · 周屿 94% · 陈总监 92%</small></div>
+            </div>
+            <div class="card cost-summary">
+              <div class="card-head"><div><span class="eyebrow">COST</span><h3>成本</h3></div><span class="pill green">已结算</span></div>
+              <div class="cost-main"><strong>1,280</strong><span>积分</span><small>≈ ¥128.00</small></div>
+              <div class="cost-breakdown"><div><span>视频生成</span><b>520</b></div><div><span>图像生成</span><b>560</b></div><div><span>文本 / 配音</span><b>200</b></div></div>
+              <button class="btn small ghost full" data-toast="已打开成本明细。">查看明细<svg class="icon"><use href="#i-arrow"></use></svg></button>
+            </div>
+            <div class="card agent-log">
+              <div class="card-head"><div><span class="eyebrow">AGENT</span><h3>Agent 记录</h3></div><span class="pill">自动</span></div>
+              <div class="agent-log-list">
+                <div><span class="log-dot green"></span><p><strong>导演 Agent</strong> 已确认第 6 集成片节奏。</p><small>10:31</small></div>
+                <div><span class="log-dot green"></span><p><strong>一致性 Agent</strong> 校验 72 个镜头角色特征。</p><small>10:20</small></div>
+                <div><span class="log-dot amber"></span><p><strong>质检 Agent</strong> 标记 2 个镜头构图偏暗，已重生成。</p><small>10:14</small></div>
+                <div><span class="log-dot green"></span><p><strong>编剧 Agent</strong> 完成 6 集剧本与台词润色。</p><small>10:02</small></div>
+              </div>
+            </div>
+            <div class="card publish-card">
+              <div class="publish-head"><span class="publish-icon"><svg class="icon"><use href="#i-shield"></use></svg></span><div><strong>审核状态</strong><span>内容安全审核已通过</span></div></div>
+              <div class="publish-checks"><span><svg class="icon"><use href="#i-check"></use></svg> 敏感词</span><span><svg class="icon"><use href="#i-check"></use></svg> 图像审核</span><span><svg class="icon"><use href="#i-check"></use></svg> 版权提示</span></div>
+              <button class="btn small primary full" data-toast="已提交发布任务（演示）。">发布到成片库<svg class="icon"><use href="#i-arrow"></use></svg></button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 成片库 -->
+      <section class="view" id="view-library">
+        <div class="page-head"><div><span class="eyebrow">LIBRARY</span><h2>成片库</h2><p>按租户、代理商和类型管理已完成的短剧成片。</p></div><button class="btn ghost" data-toast="已导出成片清单。"><svg class="icon"><use href="#i-download"></use></svg>导出清单</button></div>
+        <div class="library-feature">
+          <div class="library-feature-copy"><span class="eyebrow">FEATURED</span><h3>《逆袭吧，实习生》</h3><p>6 集 · 18:32 · 96% 角色一致性 · 星幕传媒</p><div class="library-feature-actions"><button class="btn primary small" data-action="project"><svg class="icon"><use href="#i-play"></use></svg>预览成片</button><button class="btn dark-ghost small" data-toast="已下载成片。"><svg class="icon"><use href="#i-download"></use></svg>下载</button></div></div>
+          <div class="library-feature-poster"><div class="poster-art"><span class="poster-watermark">逆</span><span class="poster-figure"></span><span class="poster-grain"></span><span class="poster-caption"><small>1080P · 竖屏</small><strong>逆袭吧，实习生</strong></span></div></div>
+        </div>
+        <div class="library-grid">
+          <article class="video-card"><div class="video-thumb t1"><span class="video-badge">6 集</span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="video-dur">18:32</span></div><strong>逆袭吧，实习生</strong><span>星幕传媒 · 都市逆袭</span><div class="video-foot"><span>1,280 积分</span><button class="link-btn" data-action="project">查看<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="video-card"><div class="video-thumb t2"><span class="video-badge">4 集</span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="video-dur">08:20</span></div><strong>天台上的告白</strong><span>青禾校园 · 校园甜宠</span><div class="video-foot"><span>860 积分</span><button class="link-btn" data-toast="已打开成片详情（演示）。">查看<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="video-card"><div class="video-thumb t3"><span class="video-badge">8 集</span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="video-dur">24:10</span></div><strong>雨夜替身</strong><span>平台直营 · 悬疑</span><div class="video-foot"><span>2,140 积分</span><button class="link-btn" data-toast="已打开成片详情（演示）。">查看<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="video-card"><div class="video-thumb t4"><span class="video-badge">3 集</span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="video-dur">06:40</span></div><strong>夏日限定心动</strong><span>青禾校园 · 校园甜宠</span><div class="video-foot"><span>620 积分</span><button class="link-btn" data-toast="已打开成片详情（演示）。">查看<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="video-card"><div class="video-thumb t5"><span class="video-badge">5 集</span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="video-dur">15:06</span></div><strong>发布会之前</strong><span>星幕传媒 · 商战</span><div class="video-foot"><span>540 积分</span><button class="link-btn" data-toast="已打开成片详情（演示）。">查看<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="video-card"><div class="video-thumb t6"><span class="video-badge">6 集</span><i class="shot-play"><svg class="icon"><use href="#i-play"></use></svg></i><span class="video-dur">17:12</span></div><strong>月光快递</strong><span>平台直营 · 奇幻</span><div class="video-foot"><span>1,180 积分</span><button class="link-btn" data-toast="已打开成片详情（演示）。">查看<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+        </div>
+      </section>
+
+      <!-- 代理商 / 租户 -->
+      <section class="view" id="view-tenants">
+        <div class="page-head"><div><span class="eyebrow">SAAS</span><h2>代理商 / 租户</h2><p>平台 → 代理商 → 租户 → 用户，四级隔离与配额管理。</p></div><button class="btn primary" data-toast="已打开新增代理商表单（演示）。"><svg class="icon"><use href="#i-plus"></use></svg>新增代理商</button></div>
+        <div class="kpi-grid compact">
+          <div class="kpi-card"><div class="kpi-top"><span>代理商</span><span class="kpi-icon green"><svg class="icon"><use href="#i-users"></use></svg></span></div><strong class="kpi-value">12</strong><div class="kpi-foot"><span class="delta up">+2</span><span>本月新增</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>租户</span><span class="kpi-icon teal"><svg class="icon"><use href="#i-layers"></use></svg></span></div><strong class="kpi-value">86</strong><div class="kpi-foot"><span class="delta up">+8</span><span>本月新增</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>本月消耗</span><span class="kpi-icon amber"><svg class="icon"><use href="#i-coin"></use></svg></span></div><strong class="kpi-value">42,680</strong><div class="kpi-foot"><span class="delta">68%</span><span>配额使用</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>代理商分成</span><span class="kpi-icon coral"><svg class="icon"><use href="#i-wallet"></use></svg></span></div><strong class="kpi-value">¥18,420</strong><div class="kpi-foot"><span class="delta up">+11.2%</span><span>本月预估</span></div></div>
+        </div>
+        <div class="tenant-layout">
+          <div class="card table-card">
+            <div class="card-head"><div><span class="eyebrow">TENANTS</span><h3>租户列表</h3></div><div class="segmented small"><button class="seg active">全部</button><button class="seg">代理商</button><button class="seg">直营</button></div></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>名称</th><th>类型</th><th>项目数</th><th>本月消耗</th><th>配额</th><th>状态</th><th>分成</th></tr></thead>
+                <tbody>
+                  <tr><td><div class="tenant-cell"><span class="tenant-avatar small">星</span><span><strong>星幕传媒</strong><small>12 个租户 · 华东</small></span></div></td><td><span class="tag blue">代理商</span></td><td>62</td><td>18,420</td><td><div class="quota"><i style="width:82%"></i><span>82%</span></div></td><td><span class="status done">正常</span></td><td>¥6,880</td></tr>
+                  <tr><td><div class="tenant-cell"><span class="tenant-avatar small alt">青</span><span><strong>青禾校园</strong><small>直营租户 · 华南</small></span></div></td><td><span class="tag green">租户</span></td><td>28</td><td>9,860</td><td><div class="quota"><i style="width:56%"></i><span>56%</span></div></td><td><span class="status done">正常</span></td><td>—</td></tr>
+                  <tr><td><div class="tenant-cell"><span class="tenant-avatar small dark">平</span><span><strong>平台直营</strong><small>内部生产空间</small></span></div></td><td><span class="tag">直营</span></td><td>38</td><td>14,400</td><td><div class="quota"><i style="width:71%"></i><span>71%</span></div></td><td><span class="status done">正常</span></td><td>—</td></tr>
+                  <tr><td><div class="tenant-cell"><span class="tenant-avatar small violet">光</span><span><strong>光影工坊</strong><small>3 个租户 · 华北</small></span></div></td><td><span class="tag blue">代理商</span></td><td>16</td><td>4,200</td><td><div class="quota warn"><i style="width:94%"></i><span>94%</span></div></td><td><span class="status warning">配额预警</span></td><td>¥1,560</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <aside class="tenant-side">
+            <div class="card"><div class="card-head"><div><span class="eyebrow">ISOLATION</span><h3>租户隔离策略</h3></div></div><div class="policy-list"><div><span class="policy-icon"><svg class="icon"><use href="#i-lock"></use></svg></span><div><strong>数据隔离</strong><small>项目、素材、成片按 tenant_id 隔离；大客户独立数据库。</small></div></div><div><span class="policy-icon"><svg class="icon"><use href="#i-key"></use></svg></span><div><strong>模型 Key 隔离</strong><small>每个租户独立配置供应商 Key 与用量上限。</small></div></div><div><span class="policy-icon"><svg class="icon"><use href="#i-server"></use></svg></span><div><strong>队列隔离</strong><small>高优租户独立队列，避免互相挤占。</small></div></div></div></div>
+            <div class="card"><div class="card-head"><div><span class="eyebrow">AGENT</span><h3>代理接入</h3></div><span class="pill green">API / MCP</span></div><p class="muted-copy">代理商或 AI Agent 可通过 OpenAPI 创建项目、启动生成、查询状态、导出成片。</p><div class="agent-code"><span>POST</span> /api/v1/drama/one-click</div><button class="btn small ghost full" data-toast="已复制 API Key（演示）。"><svg class="icon"><use href="#i-key"></use></svg>管理 API Key</button></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 计费与配额 -->
+      <section class="view" id="view-billing">
+        <div class="page-head"><div><span class="eyebrow">BILLING</span><h2>计费与配额</h2><p>预估价、预扣、失败退款和供应商成本对账。</p></div><button class="btn ghost" data-toast="已导出本月账单。"><svg class="icon"><use href="#i-download"></use></svg>导出账单</button></div>
+        <div class="kpi-grid compact">
+          <div class="kpi-card"><div class="kpi-top"><span>本月消耗</span><span class="kpi-icon green"><svg class="icon"><use href="#i-coin"></use></svg></span></div><strong class="kpi-value">42,680</strong><div class="kpi-foot"><span class="delta up">+8.2%</span><span>环比</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>已预扣</span><span class="kpi-icon amber"><svg class="icon"><use href="#i-clock"></use></svg></span></div><strong class="kpi-value">6,240</strong><div class="kpi-foot"><span class="delta">18 个任务</span><span>生成中</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>失败退款</span><span class="kpi-icon coral"><svg class="icon"><use href="#i-refresh"></use></svg></span></div><strong class="kpi-value">380</strong><div class="kpi-foot"><span class="delta down">-12%</span><span>较上月</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>毛利</span><span class="kpi-icon teal"><svg class="icon"><use href="#i-chart"></use></svg></span></div><strong class="kpi-value">¥26,480</strong><div class="kpi-foot"><span class="delta up">62%</span><span>毛利率</span></div></div>
+        </div>
+        <div class="billing-layout">
+          <div class="card table-card"><div class="card-head"><div><span class="eyebrow">LEDGER</span><h3>用量流水</h3></div><span class="pill">2026-12</span></div><div class="table-wrap"><table class="table"><thead><tr><th>时间</th><th>租户</th><th>项目</th><th>类型</th><th>用量</th><th>积分</th><th>状态</th></tr></thead><tbody><tr><td>12-05 10:31</td><td>星幕传媒</td><td>逆袭吧，实习生</td><td>视频生成</td><td>72 镜头</td><td>520</td><td><span class="status done">已结算</span></td></tr><tr><td>12-05 10:22</td><td>青禾校园</td><td>天台上的告白</td><td>首帧生成</td><td>48 张</td><td>160</td><td><span class="status running">预扣中</span></td></tr><tr><td>12-05 09:48</td><td>平台直营</td><td>雨夜替身</td><td>配音</td><td>8 集</td><td>120</td><td><span class="status done">已结算</span></td></tr><tr><td>12-04 18:12</td><td>星幕传媒</td><td>发布会之前</td><td>视频生成</td><td>失败退款</td><td>-180</td><td><span class="status warning">已退款</span></td></tr></tbody></table></div></div>
+          <aside class="billing-side"><div class="card"><div class="card-head"><div><span class="eyebrow">PACKAGE</span><h3>套餐与配额</h3></div></div><div class="package-list"><div class="package active"><div><strong>专业版</strong><span>适合代理商</span></div><b>50,000 积分</b><small>¥5,000 / 月 · 当前使用 82%</small></div><div class="package"><div><strong>标准版</strong><span>适合中小租户</span></div><b>20,000 积分</b><small>¥2,200 / 月</small></div><div class="package"><div><strong>按量付费</strong><span>适合试水</span></div><b>0.1 元 / 积分</b><small>无月费 · 阶梯折扣</small></div></div></div><div class="card"><div class="card-head"><div><span class="eyebrow">ALERT</span><h3>配额预警</h3></div></div><div class="alert-row"><span class="todo-icon amber"><svg class="icon"><use href="#i-alert"></use></svg></span><div><strong>光影工坊</strong><small>已使用 94%，预计 2 天后耗尽</small></div><button class="btn tiny ghost" data-toast="已发送配额提醒。">提醒</button></div></div></aside>
+        </div>
+      </section>
+
+      <!-- 模型与供应商 -->
+      <section class="view" id="view-models">
+        <div class="page-head"><div><span class="eyebrow">MODELS</span><h2>模型与供应商</h2><p>文本、图像、视频、配音四类模型统一配置，按租户路由。</p></div><button class="btn primary" data-toast="已打开新增供应商表单（演示）。"><svg class="icon"><use href="#i-plus"></use></svg>新增供应商</button></div>
+        <div class="provider-grid">
+          <article class="provider-card"><div class="provider-head"><span class="provider-logo seedance">S</span><div><strong>Seedance 2.0</strong><span>火山引擎</span></div><span class="status done">在线</span></div><div class="provider-meta"><div><span>类型</span><b>视频</b></div><div><span>延迟</span><b>1.8s</b></div><div><span>单价</span><b>0.09 元/秒</b></div></div><div class="provider-bar"><i style="width:86%"></i></div><div class="provider-foot"><span>本月调用 18,420 次</span><button class="link-btn" data-toast="已打开供应商配置。">配置<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="provider-card"><div class="provider-head"><span class="provider-logo wan">W</span><div><strong>Wan 3.0</strong><span>阿里云百炼</span></div><span class="status done">在线</span></div><div class="provider-meta"><div><span>类型</span><b>视频</b></div><div><span>延迟</span><b>2.4s</b></div><div><span>单价</span><b>0.08 元/秒</b></div></div><div class="provider-bar"><i style="width:64%"></i></div><div class="provider-foot"><span>本月调用 9,860 次</span><button class="link-btn" data-toast="已打开供应商配置。">配置<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="provider-card"><div class="provider-head"><span class="provider-logo minimax">M</span><div><strong>MiniMax H3</strong><span>MiniMax</span></div><span class="status done">在线</span></div><div class="provider-meta"><div><span>类型</span><b>视频</b></div><div><span>延迟</span><b>2.1s</b></div><div><span>单价</span><b>0.12 元/秒</b></div></div><div class="provider-bar"><i style="width:48%"></i></div><div class="provider-foot"><span>本月调用 6,200 次</span><button class="link-btn" data-toast="已打开供应商配置。">配置<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="provider-card"><div class="provider-head"><span class="provider-logo kling">K</span><div><strong>可灵 3.0</strong><span>快手</span></div><span class="status warning">降级备用</span></div><div class="provider-meta"><div><span>类型</span><b>视频</b></div><div><span>延迟</span><b>3.2s</b></div><div><span>单价</span><b>0.15 元/秒</b></div></div><div class="provider-bar warn"><i style="width:32%"></i></div><div class="provider-foot"><span>本月调用 2,840 次</span><button class="link-btn" data-toast="已打开供应商配置。">配置<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="provider-card"><div class="provider-head"><span class="provider-logo image">G</span><div><strong>GPT-Image 2</strong><span>OpenAI</span></div><span class="status done">在线</span></div><div class="provider-meta"><div><span>类型</span><b>图像</b></div><div><span>延迟</span><b>4.6s</b></div><div><span>单价</span><b>$0.006 / 张</b></div></div><div class="provider-bar"><i style="width:72%"></i></div><div class="provider-foot"><span>本月调用 12,080 次</span><button class="link-btn" data-toast="已打开供应商配置。">配置<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+          <article class="provider-card"><div class="provider-head"><span class="provider-logo voice">V</span><div><strong>CosyVoice 3</strong><span>阿里 FunAudioLLM</span></div><span class="status done">在线</span></div><div class="provider-meta"><div><span>类型</span><b>配音</b></div><div><span>延迟</span><b>0.9s</b></div><div><span>单价</span><b>0.02 元/百字</b></div></div><div class="provider-bar"><i style="width:58%"></i></div><div class="provider-foot"><span>本月调用 8,640 次</span><button class="link-btn" data-toast="已打开供应商配置。">配置<svg class="icon"><use href="#i-arrow"></use></svg></button></div></article>
+        </div>
+        <div class="models-bottom"><div class="card"><div class="card-head"><div><span class="eyebrow">ROUTING</span><h3>默认路由策略</h3></div><span class="pill green">已启用</span></div><div class="routing-row"><div class="routing-item"><span class="routing-no">01</span><div><strong>默认视频模型</strong><span>Seedance 2.0 → Wan 3.0 → 可灵 3.0</span></div><span class="tag green">自动降级</span></div><div class="routing-item"><span class="routing-no">02</span><div><strong>租户级覆盖</strong><span>星幕传媒强制使用 MiniMax H3</span></div><span class="tag blue">已配置</span></div><div class="routing-item"><span class="routing-no">03</span><div><strong>失败重试</strong><span>单镜头最多 2 次，仍失败则退回积分</span></div><span class="tag amber">2 次</span></div></div></div><div class="card"><div class="card-head"><div><span class="eyebrow">HEALTH</span><h3>供应商健康度</h3></div></div><div class="health-list"><div><span>Seedance 2.0</span><div class="health-bar"><i style="width:98%"></i></div><b>98%</b></div><div><span>Wan 3.0</span><div class="health-bar"><i style="width:95%"></i></div><b>95%</b></div><div><span>MiniMax H3</span><div class="health-bar"><i style="width:92%"></i></div><b>92%</b></div><div><span>可灵 3.0</span><div class="health-bar warn"><i style="width:78%"></i></div><b>78%</b></div></div></div></div>
+      </section>
+
+      <!-- 内容审核 -->
+      <section class="view" id="view-review">
+        <div class="page-head"><div><span class="eyebrow">SAFETY</span><h2>内容审核</h2><p>提示词、图像、视频三阶段审核，支持租户级规则。</p></div><button class="btn ghost" data-toast="已打开审核规则配置（演示）。"><svg class="icon"><use href="#i-shield"></use></svg>审核规则</button></div>
+        <div class="kpi-grid compact">
+          <div class="kpi-card"><div class="kpi-top"><span>待审核</span><span class="kpi-icon amber"><svg class="icon"><use href="#i-clock"></use></svg></span></div><strong class="kpi-value">7</strong><div class="kpi-foot"><span class="delta">3 个成片</span><span>4 个镜头</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>今日通过</span><span class="kpi-icon teal"><svg class="icon"><use href="#i-check"></use></svg></span></div><strong class="kpi-value">126</strong><div class="kpi-foot"><span class="delta up">98.4%</span><span>通过率</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>需人工复核</span><span class="kpi-icon coral"><svg class="icon"><use href="#i-alert"></use></svg></span></div><strong class="kpi-value">2</strong><div class="kpi-foot"><span class="delta down">1 个高风险</span><span>需处理</span></div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>平均审核耗时</span><span class="kpi-icon green"><svg class="icon"><use href="#i-activity"></use></svg></span></div><strong class="kpi-value">1.2s</strong><div class="kpi-foot"><span class="delta">自动审核</span><span>三阶段</span></div></div>
+        </div>
+        <div class="card review-card"><div class="card-head"><div><span class="eyebrow">QUEUE</span><h3>审核队列</h3></div><div class="segmented small"><button class="seg active">全部</button><button class="seg">高风险</button><button class="seg">待复核</button></div></div><div class="review-list"><div class="review-item"><div class="review-thumb t1">逆</div><div class="review-copy"><strong>《逆袭吧，实习生》第 6 集</strong><span>星幕传媒 · 成片 · 18:32</span><div class="review-tags"><span class="tag green">敏感词通过</span><span class="tag green">图像通过</span><span class="tag amber">台词含职场冲突</span></div></div><div class="review-actions"><button class="btn tiny ghost" data-toast="已通过审核。">通过</button><button class="btn tiny ghost" data-toast="已驳回并通知租户。">驳回</button></div></div><div class="review-item"><div class="review-thumb t2">天</div><div class="review-copy"><strong>《天台上的告白》第 2 集 · 镜头 18</strong><span>青禾校园 · 镜头 · 5.1s</span><div class="review-tags"><span class="tag green">图像通过</span><span class="tag amber">人物服装需复核</span></div></div><div class="review-actions"><button class="btn tiny ghost" data-toast="已通过审核。">通过</button><button class="btn tiny ghost" data-toast="已驳回并通知租户。">驳回</button></div></div><div class="review-item"><div class="review-thumb t3">雨</div><div class="review-copy"><strong>《雨夜替身》预告片</strong><span>平台直营 · 成片 · 01:20</span><div class="review-tags"><span class="tag green">敏感词通过</span><span class="tag green">图像通过</span><span class="tag green">版权提示已加</span></div></div><div class="review-actions"><button class="btn tiny ghost" data-toast="已通过审核。">通过</button><button class="btn tiny ghost" data-toast="已驳回并通知租户。">驳回</button></div></div></div></div>
+      </section>
+
+      <!-- 任务监控 -->
+      <section class="view" id="view-jobs">
+        <div class="page-head"><div><span class="eyebrow">OPERATIONS</span><h2>任务监控</h2><p>实时查看队列、镜头生成进度、失败重试和供应商耗时。</p></div><button class="btn ghost" data-toast="已刷新任务状态。"><svg class="icon"><use href="#i-refresh"></use></svg>刷新</button></div>
+        <div class="job-layout">
+          <div class="card table-card"><div class="card-head"><div><span class="eyebrow">RUNNING</span><h3>运行中的任务</h3></div><span class="pill amber">6 个</span></div><div class="job-list"><div class="job-item"><div class="job-head"><strong>《天台上的告白》第 2 集</strong><span class="status running">生成中</span></div><div class="job-meta"><span>青禾校园 · 32 / 48 镜头</span><span>Seedance 2.0 · 1.8s/镜头</span></div><div class="job-progress"><i style="width:68%"></i></div></div><div class="job-item"><div class="job-head"><strong>《逆袭吧，实习生》第 5 集</strong><span class="status running">配音中</span></div><div class="job-meta"><span>星幕传媒 · 6 集 · 第 5 集</span><span>CosyVoice 3 · 0.9s/句</span></div><div class="job-progress"><i style="width:84%"></i></div></div><div class="job-item"><div class="job-head"><strong>《发布会之前》镜头 18</strong><span class="status failed">等待重试</span></div><div class="job-meta"><span>星幕传媒 · 视频生成失败</span><span>供应商超时 · 2 次重试</span></div><div class="job-progress failed"><i style="width:42%"></i></div><button class="btn tiny ghost retry-btn" data-toast="已重新提交镜头 18。"><svg class="icon"><use href="#i-refresh"></use></svg>重试</button></div></div></div>
+          <aside class="job-side"><div class="card"><div class="card-head"><div><span class="eyebrow">QUEUE</span><h3>队列状态</h3></div><span class="status done">健康</span></div><div class="queue-list"><div><span>默认队列</span><b>3</b><small>等待 0</small></div><div><span>高优队列</span><b>2</b><small>等待 0</small></div><div><span>重试队列</span><b>1</b><small>等待 1</small></div><div><span>合成队列</span><b>0</b><small>空闲</small></div></div></div><div class="card"><div class="card-head"><div><span class="eyebrow">LOG</span><h3>实时日志</h3></div></div><div class="live-log"><div><span class="log-time">10:32:18</span><span>job#A1028</span><b>镜头 32 完成</b></div><div><span class="log-time">10:32:16</span><span>job#A1028</span><b>调用 Seedance 2.0</b></div><div><span class="log-time">10:32:12</span><span>job#A1027</span><b>重试镜头 18</b></div><div><span class="log-time">10:32:08</span><span>job#A1026</span><b>合成完成</b></div><div><span class="log-time">10:32:02</span><span>job#A1028</span><b>角色一致性校验通过</b></div></div></div></aside>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- 案例流程弹窗 -->
+<div class="modal" id="caseModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><span class="eyebrow">CASE FLOW · 2026-12-05</span><h3>《逆袭吧，实习生》从 0 到成片</h3></div>
+      <button class="modal-close" data-close><svg class="icon"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="case-hero">
+      <div class="case-poster"><div class="poster-art"><span class="poster-watermark">逆</span><span class="poster-figure"></span><span class="poster-grain"></span><div class="poster-caption"><small>CASE 001</small><strong>逆袭吧，实习生</strong></div></div></div>
+      <div class="case-summary">
+        <div class="case-summary-top"><span class="status done" id="caseStatus">已完成 · 18:32</span><span class="pill">6 集 / 72 镜头</span></div>
+        <div class="case-progress"><i id="caseProgress"></i></div>
+        <div class="case-summary-grid"><div><span>总耗时</span><strong>29 分钟</strong></div><div><span>消耗</span><strong>1,280 积分</strong></div><div><span>一致性</span><strong>96%</strong></div><div><span>重试</span><strong>3 个镜头</strong></div></div>
+      </div>
+    </div>
+    <div class="case-timeline" id="caseTimeline">
+      <div class="case-item" data-stage="0"><span class="case-time">10:02</span><span class="case-dot"></span><div><strong>上传小说，自动拆解剧本</strong><p>6 集 / 48 场，识别主要角色与冲突线。</p></div><span class="tag green">完成</span></div>
+      <div class="case-item" data-stage="1"><span class="case-time">10:05</span><span class="case-dot"></span><div><strong>建立角色、场景、道具资产</strong><p>林夏、周屿、陈总监；办公室、天台、雨夜街头、发布会。</p></div><span class="tag green">完成</span></div>
+      <div class="case-item" data-stage="2"><span class="case-time">10:08</span><span class="case-dot"></span><div><strong>生成 72 个分镜</strong><p>景别、构图、光线、镜头运动全部结构化，等待确认。</p></div><span class="tag green">完成</span></div>
+      <div class="case-item" data-stage="3"><span class="case-time">10:12</span><span class="case-dot"></span><div><strong>批量生成首帧</strong><p>72 / 72 张首帧完成，角色一致性校验通过。</p></div><span class="tag green">完成</span></div>
+      <div class="case-item" data-stage="4"><span class="case-time">10:20</span><span class="case-dot"></span><div><strong>逐镜头生成视频</strong><p>72 / 72 完成；3 个镜头自动重试 1 次。</p></div><span class="tag amber">重试 3</span></div>
+      <div class="case-item" data-stage="5"><span class="case-time">10:26</span><span class="case-dot"></span><div><strong>配音、字幕与音效</strong><p>3 个角色声线匹配，字幕烧录，错字率 0.3%。</p></div><span class="tag green">完成</span></div>
+      <div class="case-item" data-stage="6"><span class="case-time">10:31</span><span class="case-dot"></span><div><strong>合成完整成片</strong><p>6 集成片，1080P 竖屏，时长 18:32，可导出剪映草稿。</p></div><span class="tag green">完成</span></div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" id="playCase"><svg class="icon"><use href="#i-play"></use></svg>播放案例流程</button><button class="btn ghost" data-close>关闭</button><span class="modal-note">这是一个演示案例，所有数据为模拟。</span></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="./app.js"></script>
+</body>
+</html>

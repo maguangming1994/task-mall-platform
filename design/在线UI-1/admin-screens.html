@@ -3158,5 +3158,422 @@ body[data-screen="admin-account-menu"] .screen[data-screen="admin-account-menu"]
 </div>
 </div>
 
+<style>
+/* ===== 2026-12-06 补稿：后台 22 屏 ===== */
+body[data-screen="admin-apps"] .screen[data-screen="admin-apps"],
+body[data-screen="admin-lottery"] .screen[data-screen="admin-lottery"],
+body[data-screen="admin-dist"] .screen[data-screen="admin-dist"],
+body[data-screen="admin-dealer-procurement"] .screen[data-screen="admin-dealer-procurement"],
+body[data-screen="admin-dealer-orders"] .screen[data-screen="admin-dealer-orders"],
+body[data-screen="admin-region-agents"] .screen[data-screen="admin-region-agents"],
+body[data-screen="admin-campus-agents"] .screen[data-screen="admin-campus-agents"],
+body[data-screen="admin-campus-addresses"] .screen[data-screen="admin-campus-addresses"],
+body[data-screen="admin-express"] .screen[data-screen="admin-express"],
+body[data-screen="admin-stores"] .screen[data-screen="admin-stores"],
+body[data-screen="admin-cloud-products"] .screen[data-screen="admin-cloud-products"],
+body[data-screen="admin-course-list"] .screen[data-screen="admin-course-list"],
+body[data-screen="admin-course-review"] .screen[data-screen="admin-course-review"],
+body[data-screen="admin-course-categories"] .screen[data-screen="admin-course-categories"],
+body[data-screen="admin-course-applications"] .screen[data-screen="admin-course-applications"],
+body[data-screen="admin-audit-posts"] .screen[data-screen="admin-audit-posts"],
+body[data-screen="admin-audit-comments"] .screen[data-screen="admin-audit-comments"],
+body[data-screen="admin-audit-config"] .screen[data-screen="admin-audit-config"],
+body[data-screen="admin-audit-records"] .screen[data-screen="admin-audit-records"],
+body[data-screen="admin-readiness"] .screen[data-screen="admin-readiness"],
+body[data-screen="admin-privacy"] .screen[data-screen="admin-privacy"],
+body[data-screen="admin-release-control"] .screen[data-screen="admin-release-control"],
+body[data-screen="admin-community-promo"] .screen[data-screen="admin-community-promo"]{display:flex}
+.app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.app-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.app-card .ic{width:38px;height:38px;border-radius:10px;background:var(--green-soft);display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:10px}
+.app-card h3{font-size:14px;font-weight:800}
+.app-card p{font-size:11.5px;color:var(--t2);line-height:1.6;margin-top:6px}
+.app-card .link{font-size:12px;color:var(--green-deep);font-weight:700;margin-top:10px}
+.check-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+.check-row:last-child{border-bottom:0}
+.check-row .ok{width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+.check-row .warn{background:var(--orange-soft);color:var(--orange-deep)}
+.check-row .sp{flex:1}
+.release-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.release-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.release-card h4{font-size:13px;font-weight:800}
+.release-card .meta{font-size:11px;color:var(--t3);margin-top:5px;line-height:1.6}
+</style>
+
+<div class="screen" data-screen="admin-apps">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu">
+    <div class="sb-item on"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div>
+  </div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">首页 <b>/ 应用中心</b></div><div class="tbr"><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">应用中心</div>
+      <div class="filter-bar"><input class="inp" placeholder="搜索应用 / 模块"><button class="btn">搜索</button><button class="btn ghost">按权限筛选</button></div>
+      <div class="app-grid">
+        <div class="app-card"><div class="ic">📋</div><h3>任务审核</h3><p>任务发布、提交凭证与申诉处理</p><div class="link">进入应用 ›</div></div>
+        <div class="app-card"><div class="ic">🛍️</div><h3>闲置审核</h3><p>闲置商品上架审核与违规下架</p><div class="link">进入应用 ›</div></div>
+        <div class="app-card"><div class="ic">🏬</div><h3>门店管理</h3><p>门店审核、经营状态与云商品库</p><div class="link">进入应用 ›</div></div>
+        <div class="app-card"><div class="ic">📮</div><h3>快递代取</h3><p>代取订单调度、跑腿接单与异常</p><div class="link">进入应用 ›</div></div>
+        <div class="app-card"><div class="ic">🎓</div><h3>在线课程</h3><p>课程管理、审核、分类与导师认证</p><div class="link">进入应用 ›</div></div>
+        <div class="app-card"><div class="ic">💸</div><h3>商品分销</h3><p>分销商品、佣金比例与分销订单</p><div class="link">进入应用 ›</div></div>
+        <div class="app-card"><div class="ic">🚚</div><h3>经销商</h3><p>进货申请、进货单与区域授权</p><div class="link">进入应用 ›</div></div>
+        <div class="app-card"><div class="ic">📡</div><h3>运营发布</h3><p>灰度发布、模块开关与审核模式</p><div class="link">进入应用 ›</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-dist">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 商品分销</b></div><div class="tbr"><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">商品分销</div>
+      <div class="row"><div class="stat-card"><div class="lab">分销商品</div><div class="num">86</div><div class="chg up">↑ 6 本周新增</div></div><div class="stat-card"><div class="lab">分销订单</div><div class="num">1,286</div><div class="chg up">↑ 12% 较上周</div></div><div class="stat-card"><div class="lab">佣金支出</div><div class="num">¥8,620</div><div class="chg up">一级 + 二级</div></div><div class="stat-card"><div class="lab">待结算佣金</div><div class="num" style="color:var(--orange-deep)">¥1,286</div><div class="chg down">T+7 结算</div></div></div>
+      <div class="tabs"><div class="tab on">分销商品</div><div class="tab">分销订单</div></div>
+      <div class="table-wrap"><table><thead><tr><th>商品</th><th>佣金比例</th><th>分销员</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td><div class="goods"><div class="gimg">🍪</div><div class="ginfo"><b>手工曲奇饼干</b><span>门店商品</span></div></div></td><td>一级 8% / 二级 3%</td><td>32</td><td><span class="tag green">分销中</span></td><td><div class="act"><a>编辑</a><a class="danger">停止</a></div></td></tr>
+        <tr><td><div class="goods"><div class="gimg">🥤</div><div class="ginfo"><b>冰镇可乐 500ml</b><span>门店商品</span></div></div></td><td>一级 6% / 二级 2%</td><td>28</td><td><span class="tag green">分销中</span></td><td><div class="act"><a>编辑</a><a class="danger">停止</a></div></td></tr>
+        <tr><td><div class="goods"><div class="gimg">🎓</div><div class="ginfo"><b>高等数学冲刺课</b><span>课程商品</span></div></div></td><td>一级 10% / 二级 4%</td><td>16</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>编辑</a><a>审核</a></div></td></tr>
+      </tbody></table><div class="pager"><span>共 86 条</span><span class="pbtn on">1</span><span class="pbtn">2</span><span class="pbtn">›</span></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-dealer-procurement">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 经销商进货</b></div><div class="tbr"><button class="btn primary">新建进货单</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">经销商进货申请</div>
+      <div class="row"><div class="stat-card"><div class="lab">待审进货单</div><div class="num" style="color:var(--orange-deep)">8</div><div class="chg down">需处理</div></div><div class="stat-card"><div class="lab">本月进货额</div><div class="num">¥126,800</div><div class="chg up">↑ 18%</div></div><div class="stat-card"><div class="lab">合作经销商</div><div class="num">42</div><div class="chg up">覆盖 12 省</div></div></div>
+      <div class="filter-bar"><input class="inp" placeholder="进货单号 / 经销商"><select class="sel"><option>全部状态</option><option>待审核</option><option>已通过</option></select><button class="btn">查询</button><button class="btn ghost">导出</button></div>
+      <div class="table-wrap"><table><thead><tr><th>进货单号</th><th>经销商</th><th>商品数</th><th>进货金额</th><th>提交时间</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>PO20261206001</td><td>华南经销商 · 陈先生</td><td>12</td><td>¥8,620</td><td>12-06 10:20</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>审核</a><a>明细</a></div></td></tr>
+        <tr><td>PO20261205008</td><td>华中经销商 · 李女士</td><td>8</td><td>¥5,280</td><td>12-05 16:40</td><td><span class="tag green">已通过</span></td><td><div class="act"><a>明细</a></div></td></tr>
+        <tr><td>PO20261205003</td><td>华东经销商 · 王先生</td><td>20</td><td>¥16,400</td><td>12-05 09:12</td><td><span class="tag blue">已发货</span></td><td><div class="act"><a>物流</a><a>明细</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-dealer-orders">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 进货单状态</b></div><div class="tbr"><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">进货单与状态跟踪</div>
+      <div class="tabs"><div class="tab on">全部</div><div class="tab">待发货</div><div class="tab">已发货</div><div class="tab">已收货</div></div>
+      <div class="table-wrap"><table><thead><tr><th>进货单</th><th>经销商</th><th>状态</th><th>物流</th><th>预计到货</th><th>操作</th></tr></thead><tbody>
+        <tr><td>PO20261206001</td><td>华南经销商</td><td><span class="tag orange">待发货</span></td><td>—</td><td>12-08</td><td><div class="act"><a>发货</a><a>明细</a></div></td></tr>
+        <tr><td>PO20261205008</td><td>华中经销商</td><td><span class="tag blue">已发货</span></td><td>顺丰 SF1234567890</td><td>12-07</td><td><div class="act"><a>物流</a></div></td></tr>
+        <tr><td>PO20261205003</td><td>华东经销商</td><td><span class="tag green">已收货</span></td><td>中通 ZT9876543210</td><td>已签收</td><td><div class="act"><a>明细</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-region-agents">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 省市区经销商</b></div><div class="tbr"><button class="btn primary">授权经销商</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">省市区经销商</div>
+      <div class="row"><div class="stat-card"><div class="lab">区域经销商</div><div class="num">42</div><div class="chg up">省级 8 · 市级 16 · 区级 18</div></div><div class="stat-card"><div class="lab">覆盖校区</div><div class="num">128</div><div class="chg up">↑ 6 本月新增</div></div><div class="stat-card"><div class="lab">待审核授权</div><div class="num" style="color:var(--orange-deep)">3</div><div class="chg down">需处理</div></div></div>
+      <div class="table-wrap"><table><thead><tr><th>区域</th><th>层级</th><th>经销商</th><th>覆盖校区</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>广东省</td><td><span class="tag blue">省级</span></td><td>华南经销商 · 陈先生</td><td>32</td><td><span class="tag green">已授权</span></td><td><div class="act"><a>编辑</a><a class="danger">解绑</a></div></td></tr>
+        <tr><td>深圳市</td><td><span class="tag blue">市级</span></td><td>深圳经销商 · 李女士</td><td>12</td><td><span class="tag green">已授权</span></td><td><div class="act"><a>编辑</a><a class="danger">解绑</a></div></td></tr>
+        <tr><td>南山区</td><td><span class="tag">区级</span></td><td>南山经销商 · 王先生</td><td>6</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>审核</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-campus-agents">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 校园代理绑定</b></div><div class="tbr"><button class="btn primary">新增绑定</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">校园代理绑定</div>
+      <div class="filter-bar"><input class="inp" placeholder="代理 / 校区 / 用户"><select class="sel"><option>全部校区</option><option>滨江校区</option></select><button class="btn">查询</button></div>
+      <div class="table-wrap"><table><thead><tr><th>代理</th><th>校区</th><th>绑定用户</th><th>绑定时间</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>王队长</td><td>滨江校区</td><td>李同学 · 138****8000</td><td>12-01 09:20</td><td><span class="tag green">生效中</span></td><td><div class="act"><a>查看</a><a class="danger">解绑</a></div></td></tr>
+        <tr><td>李队长</td><td>南山校区</td><td>赵同学 · 139****1234</td><td>11-28 14:10</td><td><span class="tag green">生效中</span></td><td><div class="act"><a>查看</a><a class="danger">解绑</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-campus-addresses">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 特定地址与费用</b></div><div class="tbr"><button class="btn primary">新增地址</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">特定地址与费用</div>
+      <div class="table-wrap"><table><thead><tr><th>校区</th><th>地址</th><th>配送范围</th><th>附加费用</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>滨江校区</td><td>3 号宿舍楼</td><td>楼内配送</td><td>+¥2.00</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>滨江校区</td><td>教师公寓</td><td>门口自取</td><td>+¥0.00</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>南山校区</td><td>实验楼 A 座</td><td>一层大厅</td><td>+¥3.00</td><td><span class="tag gray">停用</span></td><td><div class="act"><a>编辑</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-express">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item on"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">运营中心 <b>/ 快递代取</b></div><div class="tbr"><button class="btn ghost">异常处理</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">快递代取调度</div>
+      <div class="row"><div class="stat-card"><div class="lab">今日代取</div><div class="num">128</div><div class="chg up">↑ 12%</div></div><div class="stat-card"><div class="lab">待接单</div><div class="num" style="color:var(--orange-deep)">6</div><div class="chg down">需调度</div></div><div class="stat-card"><div class="lab">配送中</div><div class="num">18</div><div class="chg up">正常</div></div><div class="stat-card"><div class="lab">异常订单</div><div class="num" style="color:var(--red)">2</div><div class="chg down">超时 / 丢件</div></div></div>
+      <div class="tabs"><div class="tab on">全部</div><div class="tab">待接单</div><div class="tab">配送中</div><div class="tab">已完成</div><div class="tab">异常</div></div>
+      <div class="table-wrap"><table><thead><tr><th>订单号</th><th>取件驿站</th><th>送达地址</th><th>跑腿员</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>DD202612061230</td><td>菜鸟驿站（南门）</td><td>3 号宿舍楼 402</td><td>小李</td><td><span class="tag blue">配送中</span></td><td><div class="act"><a>跟踪</a><a>联系</a></div></td></tr>
+        <tr><td>DD202612061215</td><td>京东快递（北门）</td><td>图书馆一楼</td><td>—</td><td><span class="tag orange">待接单</span></td><td><div class="act"><a>调度</a><a>加价</a></div></td></tr>
+        <tr><td>DD202612061203</td><td>顺丰驿站（东门）</td><td>教师公寓 2 栋</td><td>小王</td><td><span class="tag red">超时</span></td><td><div class="act"><a>异常处理</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-stores">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 门店管理</b></div><div class="tbr"><button class="btn primary">新增门店</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">门店管理</div>
+      <div class="row"><div class="stat-card"><div class="lab">门店总数</div><div class="num">32</div><div class="chg up">↑ 2 本月新增</div></div><div class="stat-card"><div class="lab">营业中</div><div class="num">26</div><div class="chg up">正常</div></div><div class="stat-card"><div class="lab">待审核</div><div class="num" style="color:var(--orange-deep)">4</div><div class="chg down">需处理</div></div><div class="stat-card"><div class="lab">今日订单</div><div class="num">286</div><div class="chg up">↑ 8%</div></div></div>
+      <div class="filter-bar"><input class="inp" placeholder="门店 / 店主 / 校区"><select class="sel"><option>全部状态</option><option>营业中</option><option>休息中</option></select><button class="btn">查询</button></div>
+      <div class="table-wrap"><table><thead><tr><th>门店</th><th>校区</th><th>店主</th><th>状态</th><th>评分</th><th>今日订单</th><th>操作</th></tr></thead><tbody>
+        <tr><td><div class="u"><div class="uav">便</div><div class="uinfo"><b>校圈便利店</b><span>便利店</span></div></div></td><td>滨江校区</td><td>李店主</td><td><span class="tag green">营业中</span></td><td>4.9</td><td>126</td><td><div class="act"><a>查看</a><a>设置</a></div></td></tr>
+        <tr><td><div class="u"><div class="uav">咖</div><div class="uinfo"><b>校园咖啡站</b><span>咖啡</span></div></div></td><td>滨江校区</td><td>王店主</td><td><span class="tag green">营业中</span></td><td>4.8</td><td>86</td><td><div class="act"><a>查看</a><a>设置</a></div></td></tr>
+        <tr><td><div class="u"><div class="uav">食</div><div class="uinfo"><b>南门小食堂</b><span>餐饮</span></div></div></td><td>南山校区</td><td>赵店主</td><td><span class="tag orange">待审核</span></td><td>—</td><td>—</td><td><div class="act"><a>审核</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-cloud-products">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item on"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">商城中心 <b>/ 云商品库</b></div><div class="tbr"><button class="btn primary">新增云商品</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">云商品库</div>
+      <div class="filter-bar"><input class="inp" placeholder="商品名称 / 条码"><select class="sel"><option>全部分类</option><option>零食</option><option>饮料</option></select><button class="btn">查询</button><button class="btn ghost">批量导入</button></div>
+      <div class="table-wrap"><table><thead><tr><th>商品</th><th>分类</th><th>建议售价</th><th>引用门店</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td><div class="goods"><div class="gimg">🍪</div><div class="ginfo"><b>手工曲奇饼干</b><span>200g / 原味</span></div></div></td><td>零食</td><td>¥12.90</td><td>18</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">下架</a></div></td></tr>
+        <tr><td><div class="goods"><div class="gimg">🥤</div><div class="ginfo"><b>冰镇可乐 500ml</b><span>标准规格</span></div></div></td><td>饮料</td><td>¥3.50</td><td>26</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">下架</a></div></td></tr>
+        <tr><td><div class="goods"><div class="gimg">🧻</div><div class="ginfo"><b>抽纸 3 包装</b><span>日用</span></div></div></td><td>日用品</td><td>¥9.90</td><td>12</td><td><span class="tag gray">停用</span></td><td><div class="act"><a>编辑</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-course-list">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item on"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">运营中心 <b>/ 在线课程</b></div><div class="tbr"><button class="btn primary">新建课程</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">课程管理</div>
+      <div class="row"><div class="stat-card"><div class="lab">课程总数</div><div class="num">26</div><div class="chg up">↑ 3 本月新增</div></div><div class="stat-card"><div class="lab">学习中</div><div class="num">1,286</div><div class="chg up">↑ 12%</div></div><div class="stat-card"><div class="lab">今日新增学员</div><div class="num">36</div><div class="chg up">↑ 8%</div></div><div class="stat-card"><div class="lab">课程营收</div><div class="num">¥86,420</div><div class="chg up">↑ 18%</div></div></div>
+      <div class="tabs"><div class="tab on">全部课程</div><div class="tab">已发布</div><div class="tab">审核中</div><div class="tab">草稿</div></div>
+      <div class="table-wrap"><table><thead><tr><th>课程</th><th>导师</th><th>价格</th><th>学员</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td><div class="goods"><div class="gimg">📐</div><div class="ginfo"><b>高等数学期末冲刺 12 讲</b><span>12 讲</span></div></div></td><td>王老师</td><td>¥99</td><td>286</td><td><span class="tag green">已发布</span></td><td><div class="act"><a>查看</a><a>下架</a></div></td></tr>
+        <tr><td><div class="goods"><div class="gimg">💻</div><div class="ginfo"><b>Python 数据分析入门</b><span>10 讲</span></div></div></td><td>李老师</td><td>¥129</td><td>162</td><td><span class="tag green">已发布</span></td><td><div class="act"><a>查看</a><a>下架</a></div></td></tr>
+        <tr><td><div class="goods"><div class="gimg">⚙️</div><div class="ginfo"><b>线性代数速成 6 讲</b><span>6 讲</span></div></div></td><td>张老师</td><td>¥69</td><td>—</td><td><span class="tag orange">审核中</span></td><td><div class="act"><a>审核</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-course-review">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item on"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">审核中心 <b>/ 课程审核</b></div><div class="tbr"><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">课程审核</div>
+      <div class="tabs"><div class="tab on">待审核 3</div><div class="tab">已通过</div><div class="tab">已驳回</div></div>
+      <div class="table-wrap"><table><thead><tr><th>课程</th><th>导师</th><th>章节</th><th>提交时间</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td><div class="goods"><div class="gimg">⚙️</div><div class="ginfo"><b>线性代数速成 6 讲</b><span>¥69</span></div></div></td><td>张老师</td><td>6</td><td>12-06 10:12</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>查看</a><a>通过</a><a class="danger">驳回</a></div></td></tr>
+        <tr><td><div class="goods"><div class="gimg">🎤</div><div class="ginfo"><b>英语口语训练营</b><span>¥69</span></div></div></td><td>Amy</td><td>8</td><td>12-05 16:20</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>查看</a><a>通过</a><a class="danger">驳回</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-course-categories">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item on"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">运营中心 <b>/ 课程分类</b></div><div class="tbr"><button class="btn primary">新增分类</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">课程分类</div>
+      <div class="table-wrap"><table><thead><tr><th>分类</th><th>课程数</th><th>排序</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>考研 / 数学</td><td>8</td><td>1</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>技能 / 编程</td><td>6</td><td>2</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>外语 / 口语</td><td>4</td><td>3</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>兴趣 / 摄影</td><td>3</td><td>4</td><td><span class="tag gray">停用</span></td><td><div class="act"><a>编辑</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-course-applications">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item on"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">审核中心 <b>/ 导师认证</b></div><div class="tbr"><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">导师认证申请</div>
+      <div class="table-wrap"><table><thead><tr><th>申请人</th><th>学校</th><th>方向</th><th>资质</th><th>提交时间</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td><div class="u"><div class="uav">李</div><div class="uinfo"><b>李老师</b><span>138****8000</span></div></div></td><td>滨江校区</td><td>高等数学</td><td><span class="tag blue">已上传</span></td><td>12-06 10:20</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>查看</a><a>通过</a><a class="danger">驳回</a></div></td></tr>
+        <tr><td><div class="u"><div class="uav">王</div><div class="uinfo"><b>王老师</b><span>139****1234</span></div></div></td><td>南山校区</td><td>Python</td><td><span class="tag blue">已上传</span></td><td>12-05 15:40</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>查看</a><a>通过</a><a class="danger">驳回</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-audit-posts">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item on"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">审核中心 <b>/ 帖子审核</b></div><div class="tbr"><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">帖子审核</div>
+      <div class="tabs"><div class="tab on">待审核 12</div><div class="tab">被举报 6</div><div class="tab">已处理</div></div>
+      <div class="table-wrap"><table><thead><tr><th>内容</th><th>作者</th><th>校区</th><th>举报</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>操场今晚有一起跑步的吗？</td><td>赵同学</td><td>滨江校区</td><td>0</td><td><span class="tag orange">待审核</span></td><td><div class="act"><a>查看</a><a>通过</a><a class="danger">下架</a></div></td></tr>
+        <tr><td>二手交易群广告刷屏</td><td>王同学</td><td>滨江校区</td><td>3</td><td><span class="tag red">被举报</span></td><td><div class="act"><a>查看</a><a class="danger">下架</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-audit-comments">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item on"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">审核中心 <b>/ 评论审核</b></div><div class="tbr"><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">评论审核</div>
+      <div class="table-wrap"><table><thead><tr><th>评论内容</th><th>作者</th><th>所属帖子</th><th>举报</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>这款 iPad 还在吗？</td><td>李同学</td><td>iPad Air 5 转让</td><td>0</td><td><span class="tag green">正常</span></td><td><div class="act"><a>查看</a><a class="danger">删除</a></div></td></tr>
+        <tr><td>加微信 xxx 低价代购</td><td>小王</td><td>考研资料分享</td><td>5</td><td><span class="tag red">违规</span></td><td><div class="act"><a>查看</a><a class="danger">删除</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-audit-config">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item on"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">审核中心 <b>/ 审核配置</b></div><div class="tbr"><button class="btn primary">保存配置</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">审核配置</div>
+      <div class="row"><div class="pcard" style="flex:1"><h3>发布策略</h3><div class="list-item">帖子先审后发<span class="meta"><span class="sw on"></span></span></div><div class="list-item">评论先审后发<span class="meta"><span class="sw"></span></span></div><div class="list-item">闲置先审后上架<span class="meta"><span class="sw on"></span></span></div><div class="list-item">课程先审后发布<span class="meta"><span class="sw on"></span></span></div></div>
+      <div class="pcard" style="flex:1"><h3>风控规则</h3><div class="list-item">敏感词自动拦截<span class="meta"><span class="sw on"></span></span></div><div class="list-item">举报阈值自动下架<span class="meta">3 次</span></div><div class="list-item">审核超时提醒<span class="meta">24 小时</span></div><div class="list-item">机器审核兜底<span class="meta"><span class="sw on"></span></span></div></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-audit-records">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item on"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">审核中心 <b>/ 审核记录</b></div><div class="tbr"><button class="btn ghost">导出</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">审核记录</div>
+      <div class="filter-bar"><input class="inp" placeholder="审核对象 / 审核人"><select class="sel"><option>全部类型</option><option>帖子</option><option>闲置</option><option>课程</option></select><select class="sel"><option>全部结果</option><option>通过</option><option>驳回</option></select><button class="btn">查询</button></div>
+      <div class="table-wrap"><table><thead><tr><th>时间</th><th>审核对象</th><th>类型</th><th>操作</th><th>审核人</th><th>结果</th></tr></thead><tbody>
+        <tr><td>12-06 10:24</td><td>任务「代取南门快递」</td><td>任务</td><td>通过</td><td>王老师</td><td><span class="tag green">通过</span></td></tr>
+        <tr><td>12-06 10:12</td><td>闲置「iPad Air 5」</td><td>闲置</td><td>上架</td><td>李老师</td><td><span class="tag green">通过</span></td></tr>
+        <tr><td>12-06 09:58</td><td>帖子「广告刷屏」</td><td>社区</td><td>下架</td><td>王老师</td><td><span class="tag red">驳回</span></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-readiness">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item on"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">配置中心 <b>/ 上线检查</b></div><div class="tbr"><button class="btn primary">一键检查</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">上线检查</div>
+      <div class="row"><div class="stat-card"><div class="lab">检查项</div><div class="num">18</div><div class="chg up">16 正常</div></div><div class="stat-card"><div class="lab">警告</div><div class="num" style="color:var(--orange-deep)">1</div><div class="chg down">需确认</div></div><div class="stat-card"><div class="lab">失败</div><div class="num" style="color:var(--red)">1</div><div class="chg down">需处理</div></div><div class="stat-card"><div class="lab">最近检查</div><div class="num" style="font-size:18px">12-06 10:30</div><div class="chg up">自动</div></div></div>
+      <div class="row"><div class="pcard" style="flex:1"><h3>模块开关</h3><div class="check-row"><span class="ok">✓</span> 校园门店<span class="sp"></span><span class="tag green">已开启</span></div><div class="check-row"><span class="ok">✓</span> 快递代取<span class="sp"></span><span class="tag green">已开启</span></div><div class="check-row"><span class="ok">✓</span> 在线课程<span class="sp"></span><span class="tag green">已开启</span></div><div class="check-row"><span class="ok warn">!</span> 社区广告<span class="sp"></span><span class="tag orange">未配置价格</span></div></div>
+      <div class="pcard" style="flex:1"><h3>依赖与健康</h3><div class="check-row"><span class="ok">✓</span> 数据库连接<span class="sp"></span><span class="tag green">正常</span></div><div class="check-row"><span class="ok">✓</span> Redis / 队列<span class="sp"></span><span class="tag green">正常</span></div><div class="check-row"><span class="ok">✓</span> 微信支付<span class="sp"></span><span class="tag green">正常</span></div><div class="check-row"><span class="ok warn">!</span> 云喇叭回调<span class="sp"></span><span class="tag red">未验证</span></div></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-privacy">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item"><span class="ic">📢</span> 运营中心</div><div class="sb-item on"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">配置中心 <b>/ 隐私与合规</b></div><div class="tbr"><button class="btn primary">保存</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">隐私与合规</div>
+      <div class="row"><div class="pcard" style="flex:1"><h3>协议版本</h3><div class="list-item">用户协议<span class="meta">v3.2 · 2026-11-01</span></div><div class="list-item">隐私政策<span class="meta">v3.2 · 2026-11-01</span></div><div class="list-item">未成年人保护<span class="meta"><span class="sw on"></span></span></div><div class="list-item">数据导出申请入口<span class="meta"><span class="sw on"></span></span></div></div>
+      <div class="pcard" style="flex:1"><h3>授权项</h3><div class="list-item">手机号登录<span class="meta"><span class="sw on"></span></span></div><div class="list-item">位置 / 校区定位<span class="meta"><span class="sw on"></span></span></div><div class="list-item">相册 / 相机<span class="meta"><span class="sw on"></span></span></div><div class="list-item">剪贴板<span class="meta"><span class="sw"></span></span></div></div></div>
+      <div class="pcard" style="margin-top:16px"><h3>合规提示</h3><div class="list-item"><span class="dot orange"></span> 隐私政策更新后需重新引导用户同意<span class="meta">小程序 · App</span></div><div class="list-item"><span class="dot"></span> 审核期间建议关闭未开放模块的授权入口<span class="meta">运营</span></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-release-control">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item on"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">运营中心 <b>/ 功能灰度发布</b></div><div class="tbr"><button class="btn primary">发布</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">功能灰度发布</div>
+      <div class="tabs"><div class="tab on">模块开关</div><div class="tab">灰度策略</div><div class="tab">审核模式</div></div>
+      <div class="release-grid">
+        <div class="release-card"><h4>校园门店</h4><div class="meta">端：小程序 / H5<br>状态：全量</div><div style="margin-top:10px"><span class="sw on"></span></div></div>
+        <div class="release-card"><h4>在线课程</h4><div class="meta">端：小程序 / H5<br>状态：灰度 50%</div><div style="margin-top:10px"><span class="sw on"></span></div></div>
+        <div class="release-card"><h4>商品分销</h4><div class="meta">端：小程序<br>状态：指定校区</div><div style="margin-top:10px"><span class="sw on"></span></div></div>
+      </div>
+      <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>模块</th><th>端</th><th>校区范围</th><th>灰度比例</th><th>审核模式</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>校园门店</td><td>小程序 / H5</td><td>全部校区</td><td>100%</td><td>先审后发</td><td><span class="tag green">已发布</span></td><td><div class="act"><a>调整</a><a class="danger">下线</a></div></td></tr>
+        <tr><td>在线课程</td><td>小程序 / H5</td><td>滨江校区 / 南山校区</td><td>50%</td><td>先审后发</td><td><span class="tag blue">灰度中</span></td><td><div class="act"><a>调整</a><a class="danger">下线</a></div></td></tr>
+        <tr><td>商品分销</td><td>小程序</td><td>滨江校区</td><td>100%</td><td>自动审核</td><td><span class="tag orange">待发布</span></td><td><div class="act"><a>发布</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-community-promo">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item on"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">运营中心 <b>/ 社区推广</b></div><div class="tbr"><button class="btn ghost">价格配置</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">社区推广</div>
+      <div class="row"><div class="stat-card"><div class="lab">投放中</div><div class="num">12</div><div class="chg up">覆盖 28 所学校</div></div><div class="stat-card"><div class="lab">待审核</div><div class="num" style="color:var(--orange-deep)">4</div><div class="chg down">需处理</div></div><div class="stat-card"><div class="lab">今日曝光</div><div class="num">18,620</div><div class="chg up">↑ 12%</div></div><div class="stat-card"><div class="lab">今日消耗</div><div class="num">¥1,286</div><div class="chg up">预算内</div></div></div>
+      <div class="table-wrap"><table><thead><tr><th>广告</th><th>投放学校</th><th>天数</th><th>状态</th><th>曝光 / 点击</th><th>操作</th></tr></thead><tbody>
+        <tr><td>校园跑腿业务推广</td><td>滨江学院 等 2 所</td><td>7</td><td><span class="tag green">投放中</span></td><td>8,620 / 426</td><td><div class="act"><a>数据</a><a class="danger">暂停</a></div></td></tr>
+        <tr><td>考研自习室招新</td><td>南方科技大学</td><td>3</td><td><span class="tag orange">待审核</span></td><td>—</td><td><div class="act"><a>审核</a><a class="danger">驳回</a></div></td></tr>
+        <tr><td>校园咖啡新品推广</td><td>深圳大学 等 3 所</td><td>5</td><td><span class="tag gray">已结束</span></td><td>12,860 / 642</td><td><div class="act"><a>数据</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="screen" data-screen="admin-lottery">
+<div class="pc-wrap">
+  <aside class="sidebar"><div class="sb-brand"><span class="logo">校</span> 校圈 Admin</div><div class="sb-menu"><div class="sb-item"><span class="ic">▦</span> 工作台</div><div class="sb-item"><span class="ic">🛡️</span> 审核中心</div><div class="sb-item"><span class="ic">🛒</span> 商城中心</div><div class="sb-item on"><span class="ic">📢</span> 运营中心</div><div class="sb-item"><span class="ic">⚙️</span> 配置中心</div><div class="sb-item"><span class="ic">🔐</span> 权限审计</div></div><div class="sb-foot">校圈 v3.2.0 · build 20261206</div></aside>
+  <div class="main"><div class="topbar"><div class="bread">运营中心 <b>/ 幸运大转盘</b></div><div class="tbr"><button class="btn primary">新增奖项</button><div class="icon">🔔</div><div class="user"><span class="av">A</span> 超级管理员</div></div></div>
+    <div class="content"><div class="page-title">幸运大转盘</div>
+      <div class="row"><div class="stat-card"><div class="lab">参与人次</div><div class="num">18,620</div><div class="chg up">↑ 12%</div></div><div class="stat-card"><div class="lab">中奖次数</div><div class="num">6,286</div><div class="chg up">中奖率 33.8%</div></div><div class="stat-card"><div class="lab">待发货</div><div class="num" style="color:var(--orange-deep)">18</div><div class="chg down">实物奖品</div></div><div class="stat-card"><div class="lab">奖品库存</div><div class="num">2,860</div><div class="chg up">充足</div></div></div>
+      <div class="tabs"><div class="tab on">奖项配置</div><div class="tab">中奖记录</div><div class="tab">活动设置</div></div>
+      <div class="table-wrap"><table><thead><tr><th>奖项</th><th>类型</th><th>中奖概率</th><th>库存</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        <tr><td>¥5 无门槛券</td><td><span class="tag green">优惠券</span></td><td>15%</td><td>1,286</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>50 积分</td><td><span class="tag blue">积分</span></td><td>10%</td><td>无限</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>校园咖啡券</td><td><span class="tag orange">实物 / 券</span></td><td>5%</td><td>86</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a><a class="danger">停用</a></div></td></tr>
+        <tr><td>谢谢参与</td><td><span class="tag gray">兜底</span></td><td>70%</td><td>—</td><td><span class="tag green">启用</span></td><td><div class="act"><a>编辑</a></div></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+(function () {
+  var screen = new URLSearchParams(location.search).get('screen') || location.hash.replace(/^#\/?/, '');
+  if (screen) document.body.setAttribute('data-screen', screen);
+})();
+</script>
 </body>
 </html>
