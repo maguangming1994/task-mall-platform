@@ -1037,6 +1037,37 @@ class YunlabaIntegrationTest extends TestCase
         $this->assertSame([1, 2], $sequences);
     }
 
+    public function test_create_payload_uses_recipient_coordinates_and_platform_order_id(): void
+    {
+        [, $store] = $this->storeOrder('O-YUN-PAYLOAD-001', '载荷门店');
+        $order = Order::query()->where('order_no', 'O-YUN-PAYLOAD-001')->firstOrFail();
+        $order->update(['address_snapshot' => [
+            'recipient_name' => '张同学',
+            'phone' => '13800000000',
+            'province' => '江西省',
+            'city' => '赣州市',
+            'detail' => '学生公寓 3 号楼',
+            'latitude' => '30.123456',
+            'longitude' => '120.654321',
+        ]]);
+        $this->storeMapping($store, 'payload-shop');
+        Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response(['body' => ['code' => 0]])]);
+        $service = app(YunlabaPushService::class);
+        $delivery = $service->prepareStoreDeliveries($order->fresh('items'))->firstOrFail();
+        $record = $delivery->pushRecords()->where('action', YunlabaPushRecord::ACTION_CREATE)->firstOrFail();
+        $service->dispatch($record->id);
+
+        Http::assertSent(function ($request) use ($order): bool {
+            $body = json_decode((string) ($request['body'] ?? ''), true);
+
+            return is_array($body)
+                && ($body['shop_id'] ?? null) === 'payload-shop'
+                && ($body['extra_platform_order_id'] ?? null) === $order->order_no
+                && ($body['recipient_latitude'] ?? null) === '30.123456'
+                && ($body['recipient_longitude'] ?? null) === '120.654321';
+        });
+    }
+
     private function userToken(User $user): string
     {
         $device = UserDevice::query()->create([
