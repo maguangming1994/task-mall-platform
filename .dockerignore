@@ -19,3 +19,5 @@
 **/storage/logs/*
 backups
 xmind/*.zip
+# 本地设计参考与调研产物，不参与线上镜像构建
+design/references/huaban-community-ui

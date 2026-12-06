@@ -1,0 +1,1351 @@
+{
+  "schemaVersion": "1.0",
+  "skillProvenance": {
+    "schema_version": "1.0",
+    "name": "solo-design",
+    "version": "2026.10.13.09.48.16",
+    "version_source": "skill-release-manifest.json",
+    "release": "canonical-image-node-append-plugin-0.1.3",
+    "read_status": "loaded"
+  },
+  "project": {
+    "resolvedLane": "complex_html_page",
+    "operation": "create",
+    "intentProfile": {
+      "caseFamily": "free_exploration",
+      "sourceType": "text+existing_design_draft",
+      "complexity": "complex_html_page",
+      "multiDeviceProject": false
+    },
+    "selectedIntentWorkflowRead": true,
+    "contextRequirementsLoaded": [
+      {
+        "path": "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/page-rendering-quality-gate.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/design-artifact-validation.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/delivery-evidence-contract.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "visual-experience/visual-experience-guidelines.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "visual-experience/visual-checkpoint-protocol.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      }
+    ],
+    "contextReadScope": "solo-design intent-project-complex-build lane + declared shared-runtime / delivery-quality / visual-experience context only; reference analysis reused from design/references and design/ui-redesign-v1",
+    "readScopeLedger": [
+      {
+        "path": "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/page-rendering-quality-gate.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/design-artifact-validation.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/delivery-evidence-contract.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "visual-experience/visual-experience-guidelines.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "visual-experience/visual-checkpoint-protocol.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "actor": "page-sub-agent",
+        "lane": "complex_html_page",
+        "path": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "reason": "page runtime guide",
+        "scopeClass": "page-runtime",
+        "declaredBeforeRead": true,
+        "recordedAt": "2026-12-06T16:48:40.234Z",
+        "nodeId": "page-home",
+        "htmlSrc": "pages/home.html"
+      },
+      {
+        "actor": "page-sub-agent",
+        "lane": "complex_html_page",
+        "path": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md",
+        "reason": "dispatch contract",
+        "scopeClass": "dispatch-contract",
+        "declaredBeforeRead": true,
+        "recordedAt": "2026-12-06T16:48:40.234Z",
+        "nodeId": "page-home",
+        "htmlSrc": "pages/home.html"
+      }
+    ],
+    "deviceType": "mobile",
+    "language": "zh-CN",
+    "operatingMode": "free-explore",
+    "designRead": "校园任务商城 / 大学生 / 可信赖且轻快 / 中高信息密度 / 避免多色渐变堆叠与装饰性插画抢焦点",
+    "designDials": {
+      "layoutVariance": 3,
+      "motionIntensity": 1,
+      "visualDensity": 4
+    },
+    "styleDefinitionBrief": "品牌绿 #08A152，白卡 + 浅绿底，圆角 16px 克制，奖励用橙色，列表密度中高",
+    "sharedProjectShellContract": {
+      "radiusScale": {
+        "sm": "8px",
+        "md": "12px",
+        "lg": "16px",
+        "full": "9999px"
+      },
+      "surfaceDepthModel": "static surfaces border-led; shadow alpha <= 0.05; deeper elevation only for floating layers",
+      "typographySystem": {
+        "title": "-apple-system, \"PingFang SC\", \"Microsoft YaHei\", sans-serif / 800",
+        "body": "-apple-system, \"PingFang SC\", \"Microsoft YaHei\", sans-serif / 400-700"
+      },
+      "mobileNavigation": {
+        "applies": true,
+        "type": "bottom-tab",
+        "items": [
+          {
+            "key": "home",
+            "label": "首页",
+            "icon": "home"
+          },
+          {
+            "key": "tasks",
+            "label": "任务",
+            "icon": "check-square"
+          },
+          {
+            "key": "products",
+            "label": "商城",
+            "icon": "shopping-bag"
+          },
+          {
+            "key": "community",
+            "label": "社区",
+            "icon": "message-circle"
+          },
+          {
+            "key": "account",
+            "label": "我的",
+            "icon": "user"
+          }
+        ],
+        "heightPx": 64,
+        "position": "sticky-bottom",
+        "activeState": "primary icon+label color only; geometry stays identical",
+        "structure": {
+          "navTag": "nav",
+          "navClass": "app-tabbar sticky bottom-0 z-40 w-full h-[64px]",
+          "innerClass": "app-tabbar-inner w-full max-w-md mx-auto grid grid-cols-5 h-full",
+          "itemTag": "a",
+          "itemClass": "app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full",
+          "iconClass": "app-tab-icon w-5 h-5 shrink-0",
+          "labelClass": "app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate",
+          "activeRule": "only color/font-weight/data-active may change; no class changes that affect layout",
+          "markerAttr": "data-mobile-nav=\"global\"",
+          "canonicalHtmlByKey": {
+            "home": "<nav class=\"app-tabbar sticky bottom-0 z-40 w-full h-[64px]\" data-mobile-nav=\"global\" aria-label=\"主导航\">\n    <div class=\"app-tabbar-inner w-full max-w-md mx-auto grid grid-cols-5 h-full\">\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"home\" data-active=\"true\" aria-current=\"page\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 10.5 9-7.5 9 7.5\"/><path d=\"M5.5 9.5V21h13V9.5\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">首页</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"tasks\" data-dom-id=\"nav-tasks\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"17\" rx=\"3\"/><path d=\"M8 9h8M8 13h5\"/><path d=\"m8.5 17 1.8 1.8L14 15\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">任务</span>\n      </a>\n      <a href=\"#\" class=\"app-tab app-tab--center relative min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"products\" data-dom-id=\"nav-products\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M5 8h14l-1.2 12H6.2L5 8Z\"/><path d=\"M8.5 8V6a3.5 3.5 0 0 1 7 0v2\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">商城</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"community\" data-dom-id=\"nav-community\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z\"/><path d=\"M8.5 10h7M8.5 13.5h4\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">社区</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"account\" data-dom-id=\"nav-account\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"8\" r=\"3.6\"/><path d=\"M4.5 20a7.5 7.5 0 0 1 15 0\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">我的</span>\n      </a>\n    </div>\n  </nav>",
+            "tasks": "<nav class=\"app-tabbar sticky bottom-0 z-40 w-full h-[64px]\" data-mobile-nav=\"global\" aria-label=\"主导航\">\n    <div class=\"app-tabbar-inner w-full max-w-md mx-auto grid grid-cols-5 h-full\">\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"home\" data-dom-id=\"nav-home\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 10.5 9-7.5 9 7.5\"/><path d=\"M5.5 9.5V21h13V9.5\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">首页</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"tasks\" data-active=\"true\" aria-current=\"page\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"17\" rx=\"3\"/><path d=\"M8 9h8M8 13h5\"/><path d=\"m8.5 17 1.8 1.8L14 15\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">任务</span>\n      </a>\n      <a href=\"#\" class=\"app-tab app-tab--center relative min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"products\" data-dom-id=\"nav-products\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M5 8h14l-1.2 12H6.2L5 8Z\"/><path d=\"M8.5 8V6a3.5 3.5 0 0 1 7 0v2\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">商城</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"community\" data-dom-id=\"nav-community\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z\"/><path d=\"M8.5 10h7M8.5 13.5h4\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">社区</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"account\" data-dom-id=\"nav-account\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"8\" r=\"3.6\"/><path d=\"M4.5 20a7.5 7.5 0 0 1 15 0\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">我的</span>\n      </a>\n    </div>\n  </nav>",
+            "products": "<nav class=\"app-tabbar sticky bottom-0 z-40 w-full h-[64px]\" data-mobile-nav=\"global\" aria-label=\"主导航\">\n    <div class=\"app-tabbar-inner w-full max-w-md mx-auto grid grid-cols-5 h-full\">\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"home\" data-dom-id=\"nav-home\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 10.5 9-7.5 9 7.5\"/><path d=\"M5.5 9.5V21h13V9.5\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">首页</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"tasks\" data-dom-id=\"nav-tasks\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"17\" rx=\"3\"/><path d=\"M8 9h8M8 13h5\"/><path d=\"m8.5 17 1.8 1.8L14 15\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">任务</span>\n      </a>\n      <a href=\"#\" class=\"app-tab app-tab--center relative min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"products\" data-active=\"true\" aria-current=\"page\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M5 8h14l-1.2 12H6.2L5 8Z\"/><path d=\"M8.5 8V6a3.5 3.5 0 0 1 7 0v2\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">商城</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"community\" data-dom-id=\"nav-community\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z\"/><path d=\"M8.5 10h7M8.5 13.5h4\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">社区</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"account\" data-dom-id=\"nav-account\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"8\" r=\"3.6\"/><path d=\"M4.5 20a7.5 7.5 0 0 1 15 0\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">我的</span>\n      </a>\n    </div>\n  </nav>",
+            "community": "<nav class=\"app-tabbar sticky bottom-0 z-40 w-full h-[64px]\" data-mobile-nav=\"global\" aria-label=\"主导航\">\n    <div class=\"app-tabbar-inner w-full max-w-md mx-auto grid grid-cols-5 h-full\">\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"home\" data-dom-id=\"nav-home\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 10.5 9-7.5 9 7.5\"/><path d=\"M5.5 9.5V21h13V9.5\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">首页</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"tasks\" data-dom-id=\"nav-tasks\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"17\" rx=\"3\"/><path d=\"M8 9h8M8 13h5\"/><path d=\"m8.5 17 1.8 1.8L14 15\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">任务</span>\n      </a>\n      <a href=\"#\" class=\"app-tab app-tab--center relative min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"products\" data-dom-id=\"nav-products\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M5 8h14l-1.2 12H6.2L5 8Z\"/><path d=\"M8.5 8V6a3.5 3.5 0 0 1 7 0v2\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">商城</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"community\" data-active=\"true\" aria-current=\"page\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z\"/><path d=\"M8.5 10h7M8.5 13.5h4\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">社区</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"account\" data-dom-id=\"nav-account\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"8\" r=\"3.6\"/><path d=\"M4.5 20a7.5 7.5 0 0 1 15 0\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">我的</span>\n      </a>\n    </div>\n  </nav>",
+            "account": "<nav class=\"app-tabbar sticky bottom-0 z-40 w-full h-[64px]\" data-mobile-nav=\"global\" aria-label=\"主导航\">\n    <div class=\"app-tabbar-inner w-full max-w-md mx-auto grid grid-cols-5 h-full\">\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"home\" data-dom-id=\"nav-home\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 10.5 9-7.5 9 7.5\"/><path d=\"M5.5 9.5V21h13V9.5\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">首页</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"tasks\" data-dom-id=\"nav-tasks\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"17\" rx=\"3\"/><path d=\"M8 9h8M8 13h5\"/><path d=\"m8.5 17 1.8 1.8L14 15\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">任务</span>\n      </a>\n      <a href=\"#\" class=\"app-tab app-tab--center relative min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"products\" data-dom-id=\"nav-products\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M5 8h14l-1.2 12H6.2L5 8Z\"/><path d=\"M8.5 8V6a3.5 3.5 0 0 1 7 0v2\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">商城</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"community\" data-dom-id=\"nav-community\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z\"/><path d=\"M8.5 10h7M8.5 13.5h4\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">社区</span>\n      </a>\n      <a href=\"#\" class=\"app-tab min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 h-full\" data-nav-key=\"account\" data-active=\"true\" aria-current=\"page\">\n        <svg class=\"app-tab-icon w-5 h-5 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"8\" r=\"3.6\"/><path d=\"M4.5 20a7.5 7.5 0 0 1 15 0\"/></svg>\n        <span class=\"app-tab-label text-[11px] leading-none whitespace-nowrap max-w-full truncate\">我的</span>\n      </a>\n    </div>\n  </nav>"
+          }
+        }
+      }
+    },
+    "generationTree": {
+      "root": {
+        "nodeId": "gen-project-shell",
+        "kind": "project-shell",
+        "pageIds": [
+          "page-home",
+          "page-tasks",
+          "page-products",
+          "page-community",
+          "page-account"
+        ],
+        "output": "partials/project-shell.html",
+        "sharedRegions": [
+          "状态栏",
+          "底部五 Tab 导航",
+          "品牌 tokens 与页面背景"
+        ],
+        "privateRegions": [],
+        "mutableSlots": [
+          "pageContent",
+          "activeNavKey"
+        ],
+        "status": "generated",
+        "children": [
+          {
+            "nodeId": "gen-page-home",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-home"
+            ],
+            "output": "pages/home.html",
+            "sharedRegions": [
+              "状态栏",
+              "底部五 Tab 导航"
+            ],
+            "privateRegions": [
+              "页面主内容区"
+            ],
+            "mutableSlots": [],
+            "status": "generated",
+            "children": []
+          },
+          {
+            "nodeId": "gen-page-tasks",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-tasks"
+            ],
+            "output": "pages/tasks.html",
+            "sharedRegions": [
+              "状态栏",
+              "底部五 Tab 导航"
+            ],
+            "privateRegions": [
+              "页面主内容区"
+            ],
+            "mutableSlots": [],
+            "status": "generated",
+            "children": []
+          },
+          {
+            "nodeId": "gen-page-products",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-products"
+            ],
+            "output": "pages/products.html",
+            "sharedRegions": [
+              "状态栏",
+              "底部五 Tab 导航"
+            ],
+            "privateRegions": [
+              "页面主内容区"
+            ],
+            "mutableSlots": [],
+            "status": "generated",
+            "children": []
+          },
+          {
+            "nodeId": "gen-page-community",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-community"
+            ],
+            "output": "pages/community.html",
+            "sharedRegions": [
+              "状态栏",
+              "底部五 Tab 导航"
+            ],
+            "privateRegions": [
+              "页面主内容区"
+            ],
+            "mutableSlots": [],
+            "status": "generated",
+            "children": []
+          },
+          {
+            "nodeId": "gen-page-account",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-account"
+            ],
+            "output": "pages/account.html",
+            "sharedRegions": [
+              "状态栏",
+              "底部五 Tab 导航"
+            ],
+            "privateRegions": [
+              "页面主内容区"
+            ],
+            "mutableSlots": [],
+            "status": "generated",
+            "children": []
+          }
+        ]
+      }
+    },
+    "cssPreflightEvidence": {
+      "status": "passed",
+      "exitCode": 0,
+      "command": "node <SKILL_DIR>/shared-runtime/deterministic-tooling/apply-html-head-contract.mjs colors_and_type.css .preflight/preflight.html --title=Preflight --lang=zh-CN --prefix=xq",
+      "outputPath": ".preflight/preflight.html",
+      "prefixMode": "prefix",
+      "brandPrefix": "xq",
+      "themeVarsPresent": true,
+      "themeInlinePresent": true,
+      "semanticFallbackPresent": true,
+      "themeClass": "light",
+      "checkedAt": "2026-12-06T16:48:36.404Z"
+    },
+    "validationRunDiscipline": {
+      "maxFullValidationRuns": 2,
+      "softWarningsTriggerRepair": false,
+      "blockingRepairMode": "targeted-once",
+      "forbiddenRepairTriggers": [
+        "soft-warning-only",
+        "provenance-warning-only",
+        "style-warning-only"
+      ]
+    },
+    "lowValueCallWatchdog": {
+      "applies": true,
+      "noProgressNextAction": "enter_readiness_or_blocked_summary"
+    },
+    "dispatchPreflightManifest": [
+      {
+        "recorded_at": "2026-12-06T16:48:40.234Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-home",
+        "htmlSrc": "pages/home.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/home.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/home.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\" --node-id=\"page-home\" --html-src=\"pages/home.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css",
+        "htmlFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\home.html",
+        "brandPrefix": "xq",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\home.html\" --title=\"首页\" --lang=\"zh-CN\" --prefix=\"xq\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": "document-scroll",
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "xiaoquan-ui.design": "c97dda31cd9f66496eb4640256f2f6e7e453ebdc912d69475780ffc7b8f79ca6"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": true,
+          "appliesToThisPage": true,
+          "activeKey": "home",
+          "contractPresent": true,
+          "structurePresent": true,
+          "canonicalHtmlIncluded": true,
+          "canonicalHtmlSource": "sharedProjectShellContract.mobileNavigation.structure.canonicalHtmlByKey.home",
+          "structureHash": "0d6f6b4fa1514688bb062676c5c240d0189db3686e11f6afbb4b59d97170aa8b",
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-12-06T16:48:40.234Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-tasks",
+        "htmlSrc": "pages/tasks.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/tasks.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/tasks.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\" --node-id=\"page-tasks\" --html-src=\"pages/tasks.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css",
+        "htmlFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\tasks.html",
+        "brandPrefix": "xq",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\tasks.html\" --title=\"任务大厅\" --lang=\"zh-CN\" --prefix=\"xq\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": "document-scroll",
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "xiaoquan-ui.design": "c97dda31cd9f66496eb4640256f2f6e7e453ebdc912d69475780ffc7b8f79ca6"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": true,
+          "appliesToThisPage": true,
+          "activeKey": "tasks",
+          "contractPresent": true,
+          "structurePresent": true,
+          "canonicalHtmlIncluded": true,
+          "canonicalHtmlSource": "sharedProjectShellContract.mobileNavigation.structure.canonicalHtmlByKey.tasks",
+          "structureHash": "0d6f6b4fa1514688bb062676c5c240d0189db3686e11f6afbb4b59d97170aa8b",
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-12-06T16:48:40.234Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-products",
+        "htmlSrc": "pages/products.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/products.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/products.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\" --node-id=\"page-products\" --html-src=\"pages/products.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css",
+        "htmlFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\products.html",
+        "brandPrefix": "xq",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\products.html\" --title=\"积分商城\" --lang=\"zh-CN\" --prefix=\"xq\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": "document-scroll",
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "xiaoquan-ui.design": "c97dda31cd9f66496eb4640256f2f6e7e453ebdc912d69475780ffc7b8f79ca6"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": true,
+          "appliesToThisPage": true,
+          "activeKey": "products",
+          "contractPresent": true,
+          "structurePresent": true,
+          "canonicalHtmlIncluded": true,
+          "canonicalHtmlSource": "sharedProjectShellContract.mobileNavigation.structure.canonicalHtmlByKey.products",
+          "structureHash": "0d6f6b4fa1514688bb062676c5c240d0189db3686e11f6afbb4b59d97170aa8b",
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-12-06T16:48:40.234Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-community",
+        "htmlSrc": "pages/community.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/community.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/community.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\" --node-id=\"page-community\" --html-src=\"pages/community.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css",
+        "htmlFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\community.html",
+        "brandPrefix": "xq",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\community.html\" --title=\"校园圈\" --lang=\"zh-CN\" --prefix=\"xq\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": "document-scroll",
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "xiaoquan-ui.design": "c97dda31cd9f66496eb4640256f2f6e7e453ebdc912d69475780ffc7b8f79ca6"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": true,
+          "appliesToThisPage": true,
+          "activeKey": "community",
+          "contractPresent": true,
+          "structurePresent": true,
+          "canonicalHtmlIncluded": true,
+          "canonicalHtmlSource": "sharedProjectShellContract.mobileNavigation.structure.canonicalHtmlByKey.community",
+          "structureHash": "0d6f6b4fa1514688bb062676c5c240d0189db3686e11f6afbb4b59d97170aa8b",
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-12-06T16:48:40.234Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-account",
+        "htmlSrc": "pages/account.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/account.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/account.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\" --node-id=\"page-account\" --html-src=\"pages/account.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css",
+        "htmlFilePath": "c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\account.html",
+        "brandPrefix": "xq",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"C:\\Users\\Administrator\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\colors_and_type.css\" \"c:\\Users\\Administrator\\Desktop\\trae\\task-mall-platform\\design\\xiaoquan-ui\\pages\\account.html\" --title=\"我的\" --lang=\"zh-CN\" --prefix=\"xq\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": "document-scroll",
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "xiaoquan-ui.design": "c97dda31cd9f66496eb4640256f2f6e7e453ebdc912d69475780ffc7b8f79ca6"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": true,
+          "appliesToThisPage": true,
+          "activeKey": "account",
+          "contractPresent": true,
+          "structurePresent": true,
+          "canonicalHtmlIncluded": true,
+          "canonicalHtmlSource": "sharedProjectShellContract.mobileNavigation.structure.canonicalHtmlByKey.account",
+          "structureHash": "0d6f6b4fa1514688bb062676c5c240d0189db3686e11f6afbb4b59d97170aa8b",
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      }
+    ],
+    "validationHistory": [
+      {
+        "reportPath": "validation-report.json",
+        "checkedAt": "2026-12-06T16:50:05.217Z",
+        "success": true,
+        "exitCode": 0,
+        "renderBlockingErrorCount": 0,
+        "repairPlanHints": []
+      }
+    ],
+    "validationRepairLedger": [],
+    "validationSnapshot": {},
+    "artifactReadinessEvidence": {
+      "validationReportPath": "validation-report.json",
+      "validationSuccess": true,
+      "checkedAt": "2026-12-06T16:50:05.217Z",
+      "expectedPages": 5,
+      "registeredImageNodes": 2,
+      "interactionsRegistered": 24
+    },
+    "wiringRegistrationEvidence": {
+      "expectedDomIds": [
+        "nav-tasks:home.html",
+        "nav-products:home.html",
+        "nav-community:home.html",
+        "nav-account:home.html",
+        "cta-tasks:home.html",
+        "nav-home:tasks.html",
+        "nav-products:tasks.html",
+        "nav-community:tasks.html",
+        "nav-account:tasks.html",
+        "cta-products:tasks.html",
+        "nav-home:products.html",
+        "nav-tasks:products.html",
+        "nav-community:products.html",
+        "nav-account:products.html",
+        "cta-community:products.html",
+        "nav-home:community.html",
+        "nav-tasks:community.html",
+        "nav-products:community.html",
+        "nav-account:community.html",
+        "cta-account:community.html",
+        "nav-home:account.html",
+        "nav-tasks:account.html",
+        "nav-products:account.html",
+        "nav-community:account.html"
+      ],
+      "allExpectedDomIdsRegistered": true,
+      "missingDomIds": []
+    },
+    "expectedDispatches": [
+      {
+        "nodeId": "page-home",
+        "pageId": "page-home",
+        "targetPageId": "page-home",
+        "htmlSrc": "pages/home.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/home.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "d45a36e5d64ae70eccc4ee950aa822b97c05b9f1d4f564b0f00130fb2ebaf6c2",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-12-06T16:49:59.618Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-tasks",
+        "pageId": "page-tasks",
+        "targetPageId": "page-tasks",
+        "htmlSrc": "pages/tasks.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/tasks.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "99c49822c471db301623280d1f594a6cab7a4233f7366df8b3b93d632c555152",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-12-06T16:49:59.726Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-products",
+        "pageId": "page-products",
+        "targetPageId": "page-products",
+        "htmlSrc": "pages/products.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/products.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "ebabcd79a392fde2f99ae15098e1c6e11f28aba11d9e00e44e12cb944d356b41",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-12-06T16:49:59.828Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-community",
+        "pageId": "page-community",
+        "targetPageId": "page-community",
+        "htmlSrc": "pages/community.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/community.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "b18c0e57c44ea9d877cfbdee0995f0c45907e1e91dfbc142f9e00fdbd6052fac",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-12-06T16:49:59.934Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-account",
+        "pageId": "page-account",
+        "targetPageId": "page-account",
+        "htmlSrc": "pages/account.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/account.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "86325ce4aaac7551ec154bd1efc645bb9596327a9095b1c877561879e97a0e7b",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-12-06T16:50:00.032Z",
+        "source": "record-dispatch-completion.mjs"
+      }
+    ],
+    "mainAgentPostDispatchMutations": [
+      {
+        "path": "colors_and_type.css",
+        "reason": "补充底部导航静态布局回退样式",
+        "owner": "main-agent",
+        "recordedAt": "2026-12-06T16:49:59.618Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "path": "pages/home.html",
+        "reason": "按新样式刷新内联 head",
+        "owner": "main-agent",
+        "recordedAt": "2026-12-06T16:49:59.618Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "path": "pages/tasks.html",
+        "reason": "按新样式刷新内联 head",
+        "owner": "main-agent",
+        "recordedAt": "2026-12-06T16:49:59.726Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "path": "pages/products.html",
+        "reason": "按新样式刷新内联 head",
+        "owner": "main-agent",
+        "recordedAt": "2026-12-06T16:49:59.828Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "path": "pages/community.html",
+        "reason": "按新样式刷新内联 head",
+        "owner": "main-agent",
+        "recordedAt": "2026-12-06T16:49:59.934Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "path": "pages/account.html",
+        "reason": "按新样式刷新内联 head",
+        "owner": "main-agent",
+        "recordedAt": "2026-12-06T16:50:00.032Z",
+        "source": "record-dispatch-completion.mjs"
+      }
+    ]
+  },
+  "designSource": {
+    "operatingMode": "free-explore",
+    "cssFilePath": "colors_and_type.css",
+    "brandPrefix": "xq",
+    "libraryIdentity": null,
+    "styleConstraints": {
+      "radiusMax": 16,
+      "staticShadowAlphaMax": 0.05,
+      "primaryHueOnly": true
+    }
+  },
+  "pages": [
+    {
+      "nodeId": "page-home",
+      "htmlSrc": "pages/home.html",
+      "title": "首页",
+      "pageIndex": 1,
+      "pageType": "task-driven",
+      "deviceType": "mobile",
+      "viewportMode": "document-scroll",
+      "miniProgramStyle": false,
+      "mobileNavigationActiveKey": "home",
+      "pageRequirement": "校区身份 + 积分卡 + 八宫格服务 + 本校热榜任务流",
+      "visualNorthStar": "让校园身份、可信信息与奖励数字在第一屏可读；绿色只做身份与动作，橙色只做奖励与时效",
+      "compositionPattern": "垂直信息流：身份/资产 → 快捷入口 → 频道筛选 → 卡片列表 → 底部导航",
+      "continuityAnchors": [
+        "品牌主色 #08A152 + 浅绿底 #F2F6F3 的全页面统一表面层",
+        "卡片圆角 16px、1px 描边优先、静态阴影透明度 <= 0.05",
+        "底部五 Tab 同一结构：data-nav-key 顺序固定，激活态只改颜色",
+        "任务/商品/帖子卡统一三段式：标签 → 元信息 → 价格或奖励与动作"
+      ],
+      "componentPlan": [
+        "身份头图",
+        "积分/资产数字卡",
+        "频道 tabs",
+        "筛选 chips",
+        "任务卡",
+        "商品卡",
+        "帖子卡",
+        "底部五 Tab 导航"
+      ],
+      "imagePlan": [
+        "../assets/mascot-main.jpg 品牌头像"
+      ],
+      "chartsRequired": false,
+      "qualityRisks": [
+        "中文标签换行",
+        "窄屏横向溢出",
+        "底部导航与内容重叠"
+      ],
+      "allowedWritePaths": [
+        "pages/home.html"
+      ],
+      "supplementaryReads": []
+    },
+    {
+      "nodeId": "page-tasks",
+      "htmlSrc": "pages/tasks.html",
+      "title": "任务大厅",
+      "pageIndex": 2,
+      "pageType": "task-driven",
+      "deviceType": "mobile",
+      "viewportMode": "document-scroll",
+      "miniProgramStyle": false,
+      "mobileNavigationActiveKey": "tasks",
+      "pageRequirement": "状态数字卡 + 频道筛选 + 任务卡三段式（标签/发布者与距离/奖励与动作）",
+      "visualNorthStar": "让校园身份、可信信息与奖励数字在第一屏可读；绿色只做身份与动作，橙色只做奖励与时效",
+      "compositionPattern": "垂直信息流：身份/资产 → 快捷入口 → 频道筛选 → 卡片列表 → 底部导航",
+      "continuityAnchors": [
+        "品牌主色 #08A152 + 浅绿底 #F2F6F3 的全页面统一表面层",
+        "卡片圆角 16px、1px 描边优先、静态阴影透明度 <= 0.05",
+        "底部五 Tab 同一结构：data-nav-key 顺序固定，激活态只改颜色",
+        "任务/商品/帖子卡统一三段式：标签 → 元信息 → 价格或奖励与动作"
+      ],
+      "componentPlan": [
+        "身份头图",
+        "积分/资产数字卡",
+        "频道 tabs",
+        "筛选 chips",
+        "任务卡",
+        "商品卡",
+        "帖子卡",
+        "底部五 Tab 导航"
+      ],
+      "imagePlan": [],
+      "chartsRequired": false,
+      "qualityRisks": [
+        "中文标签换行",
+        "窄屏横向溢出",
+        "底部导航与内容重叠"
+      ],
+      "allowedWritePaths": [
+        "pages/tasks.html"
+      ],
+      "supplementaryReads": []
+    },
+    {
+      "nodeId": "page-products",
+      "htmlSrc": "pages/products.html",
+      "title": "积分商城",
+      "pageIndex": 3,
+      "pageType": "task-driven",
+      "deviceType": "mobile",
+      "viewportMode": "document-scroll",
+      "miniProgramStyle": false,
+      "mobileNavigationActiveKey": "products",
+      "pageRequirement": "积分资产卡 + 分类 chips + 限时秒杀 + 精选兑换双列商品卡",
+      "visualNorthStar": "让校园身份、可信信息与奖励数字在第一屏可读；绿色只做身份与动作，橙色只做奖励与时效",
+      "compositionPattern": "垂直信息流：身份/资产 → 快捷入口 → 频道筛选 → 卡片列表 → 底部导航",
+      "continuityAnchors": [
+        "品牌主色 #08A152 + 浅绿底 #F2F6F3 的全页面统一表面层",
+        "卡片圆角 16px、1px 描边优先、静态阴影透明度 <= 0.05",
+        "底部五 Tab 同一结构：data-nav-key 顺序固定，激活态只改颜色",
+        "任务/商品/帖子卡统一三段式：标签 → 元信息 → 价格或奖励与动作"
+      ],
+      "componentPlan": [
+        "身份头图",
+        "积分/资产数字卡",
+        "频道 tabs",
+        "筛选 chips",
+        "任务卡",
+        "商品卡",
+        "帖子卡",
+        "底部五 Tab 导航"
+      ],
+      "imagePlan": [],
+      "chartsRequired": false,
+      "qualityRisks": [
+        "中文标签换行",
+        "窄屏横向溢出",
+        "底部导航与内容重叠"
+      ],
+      "allowedWritePaths": [
+        "pages/products.html"
+      ],
+      "supplementaryReads": []
+    },
+    {
+      "nodeId": "page-community",
+      "htmlSrc": "pages/community.html",
+      "title": "校园圈",
+      "pageIndex": 4,
+      "pageType": "task-driven",
+      "deviceType": "mobile",
+      "viewportMode": "document-scroll",
+      "miniProgramStyle": false,
+      "mobileNavigationActiveKey": "community",
+      "pageRequirement": "广场/本校圈子双层层级 + 话题 chips + 帖子卡 + 本周热议",
+      "visualNorthStar": "让校园身份、可信信息与奖励数字在第一屏可读；绿色只做身份与动作，橙色只做奖励与时效",
+      "compositionPattern": "垂直信息流：身份/资产 → 快捷入口 → 频道筛选 → 卡片列表 → 底部导航",
+      "continuityAnchors": [
+        "品牌主色 #08A152 + 浅绿底 #F2F6F3 的全页面统一表面层",
+        "卡片圆角 16px、1px 描边优先、静态阴影透明度 <= 0.05",
+        "底部五 Tab 同一结构：data-nav-key 顺序固定，激活态只改颜色",
+        "任务/商品/帖子卡统一三段式：标签 → 元信息 → 价格或奖励与动作"
+      ],
+      "componentPlan": [
+        "身份头图",
+        "积分/资产数字卡",
+        "频道 tabs",
+        "筛选 chips",
+        "任务卡",
+        "商品卡",
+        "帖子卡",
+        "底部五 Tab 导航"
+      ],
+      "imagePlan": [],
+      "chartsRequired": false,
+      "qualityRisks": [
+        "中文标签换行",
+        "窄屏横向溢出",
+        "底部导航与内容重叠"
+      ],
+      "allowedWritePaths": [
+        "pages/community.html"
+      ],
+      "supplementaryReads": []
+    },
+    {
+      "nodeId": "page-account",
+      "htmlSrc": "pages/account.html",
+      "title": "我的",
+      "pageIndex": 5,
+      "pageType": "task-driven",
+      "deviceType": "mobile",
+      "viewportMode": "document-scroll",
+      "miniProgramStyle": false,
+      "mobileNavigationActiveKey": "account",
+      "pageRequirement": "绿色身份头图 + 数字卡直达筛选 + 会员卡（吉祥物）+ 设置列表",
+      "visualNorthStar": "让校园身份、可信信息与奖励数字在第一屏可读；绿色只做身份与动作，橙色只做奖励与时效",
+      "compositionPattern": "垂直信息流：身份/资产 → 快捷入口 → 频道筛选 → 卡片列表 → 底部导航",
+      "continuityAnchors": [
+        "品牌主色 #08A152 + 浅绿底 #F2F6F3 的全页面统一表面层",
+        "卡片圆角 16px、1px 描边优先、静态阴影透明度 <= 0.05",
+        "底部五 Tab 同一结构：data-nav-key 顺序固定，激活态只改颜色",
+        "任务/商品/帖子卡统一三段式：标签 → 元信息 → 价格或奖励与动作"
+      ],
+      "componentPlan": [
+        "身份头图",
+        "积分/资产数字卡",
+        "频道 tabs",
+        "筛选 chips",
+        "任务卡",
+        "商品卡",
+        "帖子卡",
+        "底部五 Tab 导航"
+      ],
+      "imagePlan": [
+        "../assets/mascot-wave.jpg 会员卡插画"
+      ],
+      "chartsRequired": false,
+      "qualityRisks": [
+        "中文标签换行",
+        "窄屏横向溢出",
+        "底部导航与内容重叠"
+      ],
+      "allowedWritePaths": [
+        "pages/account.html"
+      ],
+      "supplementaryReads": []
+    }
+  ],
+  "assets": [
+    {
+      "file": "assets/mascot-main.jpg",
+      "kind": "image",
+      "title": "吉祥物主形象 · 小绿狐抱书",
+      "usedBy": [
+        "pages/home.html"
+      ]
+    },
+    {
+      "file": "assets/mascot-wave.jpg",
+      "kind": "image",
+      "title": "吉祥物互动形象 · 小绿狐点赞",
+      "usedBy": [
+        "pages/account.html"
+      ]
+    }
+  ]
+}

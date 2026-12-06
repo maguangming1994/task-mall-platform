@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校圈 · C 端主 Tab 高保真改稿 v1</title>
+<style>
+:root{
+  --brand:#08A152; --brand-2:#12D978; --brand-soft:#E7F6EE; --brand-ink:#0A3D26;
+  --bg:#F2F6F3; --card:#FFFFFF; --ink:#15211A; --ink-2:#566A5F; --ink-3:#8B9C92;
+  --line:#E4ECE7; --orange:#F97316; --orange-soft:#FFF1E6; --gold:#C98A12;
+  --radius:20px; --shadow:0 1px 2px rgba(16,32,24,.04),0 12px 32px rgba(16,32,24,.07);
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:var(--font);color:var(--ink);line-height:1.55;
+  background:
+    radial-gradient(900px 500px at 8% -10%,rgba(18,217,120,.10),transparent 60%),
+    radial-gradient(800px 480px at 96% 0%,rgba(8,161,82,.08),transparent 58%),
+    #EEF3EF;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1320px;margin:0 auto;padding:0 32px 80px}
+.hero{padding:64px 0 30px}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+.kicker::before{content:"";width:26px;height:2px;background:var(--brand)}
+h1{margin:16px 0 12px;font-size:clamp(32px,4.4vw,56px);line-height:1.08;letter-spacing:-.03em;font-weight:800}
+h1 em{font-style:normal;color:var(--brand)}
+.lede{max-width:820px;color:var(--ink-2);font-size:15px}
+.meta-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.meta-pill{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:600;color:var(--ink-2);box-shadow:var(--shadow)}
+.meta-pill b{color:var(--brand);font-weight:800}
+.principle{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:34px 0 10px}
+.pr{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;box-shadow:var(--shadow)}
+.pr .n{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--brand);text-transform:uppercase}
+.pr h3{font-size:15px;margin:6px 0 4px;letter-spacing:-.01em}
+.pr p{font-size:12.5px;color:var(--ink-2);line-height:1.65}
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(410px,1fr));gap:54px 44px;margin-top:44px;justify-items:center}
+.shot{width:100%;max-width:430px}
+.phone{
+  position:relative;width:390px;height:844px;margin:0 auto;border-radius:48px;overflow:hidden;
+  background:var(--bg);box-shadow:0 0 0 10px #101511,0 0 0 12px #2B322D,0 34px 80px rgba(15,25,19,.28);
+}
+.phone::after{content:"";position:absolute;left:50%;bottom:9px;transform:translateX(-50%);width:132px;height:5px;border-radius:3px;background:rgba(21,33,26,.14);z-index:60}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:118px;height:26px;border-radius:16px;background:#101511;z-index:55}
+.statusbar{position:relative;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:14px 24px 6px;font-size:13px;font-weight:700;color:var(--ink)}
+.statusbar .right{display:flex;align-items:center;gap:6px}
+.sig{display:flex;align-items:flex-end;gap:2px;height:11px}
+.sig i{display:block;width:3px;border-radius:1px;background:var(--ink)}
+.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:11px}
+.batt{width:22px;height:11px;border:1.5px solid var(--ink);border-radius:3px;position:relative}
+.batt::after{content:"";position:absolute;inset:2px;right:7px;background:var(--ink);border-radius:1px}
+.scroll{position:absolute;inset:0;bottom:0;overflow:hidden;padding:0 16px 110px;z-index:10}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 12px}
+.head-title{font-size:25px;font-weight:800;letter-spacing:-.02em}
+.head-title small{display:block;font-size:11px;font-weight:600;color:var(--ink-3);letter-spacing:.02em;margin-top:1px}
+.campus{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:700;color:var(--ink);box-shadow:0 6px 18px rgba(16,32,24,.06)}
+.campus .dot{width:6px;height:6px;border-radius:50%;background:var(--brand-2);box-shadow:0 0 0 3px rgba(18,217,120,.18)}
+.chev{width:7px;height:7px;border-right:1.6px solid var(--ink-3);border-bottom:1.6px solid var(--ink-3);transform:rotate(45deg);margin-top:-3px}
+.icon-btn{position:relative;width:36px;height:36px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;box-shadow:0 6px 18px rgba(16,32,24,.06)}
+.icon-btn svg{width:18px;height:18px}
+.red-dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:#F04438;border:2px solid #fff}
+.search{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 13px;font-size:13px;color:var(--ink-3);box-shadow:0 6px 18px rgba(16,32,24,.05);margin:2px 0 14px}
+.search svg{width:16px;height:16px;flex:none}
+.row{display:flex;align-items:center}
+.post{padding:14px}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none;color:#fff}
+.av-a{background:linear-gradient(140deg,#34D399,#059669)}.av-b{background:#EEF2EF;color:#62746A;font-size:13px}
+.pname{font-size:13.5px;font-weight:800}
+.psub{font-size:10.5px;color:var(--ink-3)}
+.ptext{font-size:13.5px;line-height:1.72;margin:10px 0 8px;color:var(--ink)}
+.imgs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.img2{height:98px;border-radius:12px;position:relative;overflow:hidden}
+.img2 span{position:absolute;left:12px;bottom:10px;font-size:10px;font-weight:800}
+.img2.a{background:linear-gradient(135deg,#FDE68A,#F59E0B)}.img2.a span{color:#7C2D12}
+.img2.b{background:linear-gradient(135deg,#A7F3D0,#10B981)}.img2.b span{color:#064E3B}
+.inter{display:flex;align-items:center;gap:18px;margin-top:11px;font-size:11px;color:var(--ink-3);font-weight:600}
+.chip{font-size:11.5px;padding:6px 12px;border-radius:999px;background:#fff;color:var(--ink-2);border:1px solid var(--line);font-weight:700;white-space:nowrap}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.assets{display:grid;grid-template-columns:1.35fr 1fr 1fr;padding:14px 6px;text-align:center}
+.assets b{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.assets b small{font-size:10px;font-weight:700;color:var(--ink-3)}
+.assets span{display:block;font-size:10.5px;color:var(--ink-3);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.product{padding:9px}
+.pimg{height:104px;border-radius:13px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;margin-bottom:8px}
+.pname2{font-size:12.5px;font-weight:700;line-height:1.45;height:36px;overflow:hidden}
+.pprice{display:flex;align-items:baseline;gap:4px;margin-top:4px}
+.pprice b{color:var(--orange);font-size:15px;font-weight:800}
+.pprice em{font-style:normal;font-size:9.5px;color:var(--ink-3)}
+.pmeta{font-size:9.5px;color:var(--ink-3);margin-top:2px}
+.brand-ava{width:34px;height:34px;border-radius:50%;overflow:hidden;background:#fff;border:1px solid var(--line);flex:none}
+.brand-ava img{width:100%;height:100%;object-fit:cover;object-position:50% 16%;mix-blend-mode:multiply}
+.acc{margin:2px 0 14px;border-radius:24px;padding:16px;color:#fff;background:linear-gradient(135deg,#0BA55A,#067A41);position:relative;overflow:hidden}
+.acc::before{content:"";position:absolute;right:-50px;top:-60px;width:170px;height:170px;border-radius:50%;border:28px solid rgba(255,255,255,.12)}
+.acc .top{display:flex;justify-content:flex-end;gap:8px;position:relative;z-index:2}
+.acc .glass{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);display:grid;place-items:center;font-size:13px}
+.acc .user{display:flex;gap:12px;align-items:center;margin-top:6px;position:relative;z-index:2}
+.acc .ava{width:58px;height:58px;border-radius:50%;background:#fff;color:var(--brand);display:grid;place-items:center;font-size:20px;font-weight:800;border:2px solid rgba(255,255,255,.75);flex:none}
+.acc .nm{font-size:19px;font-weight:800;display:flex;align-items:center;gap:6px}
+.acc .lv{font-size:9.5px;font-weight:800;background:#FFE9A8;color:#7A4C00;border-radius:999px;padding:2px 7px}
+.acc .sub{font-size:11px;opacity:.86;margin-top:2px}
+.acc .stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px;text-align:center;position:relative;z-index:2}
+.acc .stats b{display:block;font-size:17px;font-weight:800;line-height:1.2}
+.acc .stats span{font-size:9.5px;opacity:.82}
+.acc .stats .s{border-left:1px solid rgba(255,255,255,.2)}
+.vip{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:12px;background:linear-gradient(100deg,#FFF8E6,#FFEFC2);border:1px solid #F5DFA3}
+.vip .vmain{flex:1;min-width:0}
+.vip h5{font-size:13px;font-weight:800;color:#6B4300}
+.vip p{font-size:10.5px;color:#9A6A1F;margin-top:1px}
+.vip img{width:62px;height:62px;object-fit:cover;object-position:50% 20%;mix-blend-mode:multiply;flex:none}
+.vip .vbtn{font-size:11px;font-weight:800;color:#fff;background:#B7791F;border-radius:999px;padding:6px 11px;flex:none}
+.ordgrid{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 6px;text-align:center}
+.ordgrid b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.ordgrid span{font-size:10px;color:var(--ink-3);font-weight:600}
+.list{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:12px}
+.li{display:flex;align-items:center;gap:11px;padding:13px 14px;border-bottom:1px solid #F0F4F1;font-size:13px;font-weight:700}
+.li:last-child{border-bottom:0}
+.li .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.li .arrow{margin-left:auto;color:var(--ink-3);font-weight:800}
+.li .hint{font-size:10.5px;color:var(--ink-3);font-weight:600;margin-left:auto}
+.mascot-sec{margin-top:30px;background:#fff;border:1px solid var(--line);border-radius:24px;padding:26px 28px;box-shadow:var(--shadow)}
+.mascot-sec h2{font-size:20px;letter-spacing:-.02em}
+.mascot-sec .sub{font-size:12.5px;color:var(--ink-2);margin-top:4px}
+.mascot-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;margin-top:18px}
+.mshot{border-radius:18px;overflow:hidden;background:#F3F8F5;border:1px solid var(--line);padding:8px}
+.mshot img{width:100%;height:auto;display:block;mix-blend-mode:multiply;clip-path:inset(0 0 3.2% 0)}
+.mcol{display:flex;flex-direction:column;gap:12px}
+.mcard{background:#F7FAF8;border:1px solid var(--line);border-radius:16px;padding:14px 16px;flex:1}
+.mcard h3{font-size:13.5px;margin-bottom:6px}
+.mcard p{font-size:12px;color:var(--ink-2);line-height:1.7}
+.mswatch{display:flex;gap:6px;margin-top:8px}
+.mswatch i{height:22px;flex:1;border-radius:7px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}
+.sec h4{font-size:15px;font-weight:800;letter-spacing:-.01em}
+.sec .more{font-size:11.5px;color:var(--ink-3);font-weight:600}
+.sec .more b{color:var(--brand)}
+.points{position:relative;overflow:hidden;border-radius:22px;padding:17px 18px;color:#fff;background:linear-gradient(135deg,#12D978 0%,#08A152 62%,#068045 100%);box-shadow:0 16px 34px rgba(8,161,82,.26)}
+.points::before{content:"";position:absolute;right:-42px;top:-52px;width:150px;height:150px;border-radius:50%;border:26px solid rgba(255,255,255,.14)}
+.points::after{content:"";position:absolute;right:16px;bottom:-58px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.10)}
+.points .top{display:flex;align-items:flex-start;justify-content:space-between;position:relative;z-index:2}
+.points .label{font-size:11.5px;font-weight:600;opacity:.9}
+.points .num{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin-top:2px}
+.points .num small{font-size:12px;font-weight:600;opacity:.85;margin-left:6px}
+.points .sign{border:0;background:#fff;color:var(--brand-ink);font-size:12px;font-weight:800;padding:8px 14px;border-radius:999px;font-family:inherit;box-shadow:0 8px 18px rgba(0,0,0,.12)}
+.points .sign.off{background:rgba(255,255,255,.2);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.45)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px;position:relative;z-index:2}
+.day{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;opacity:.92}
+.day .b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:800;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.4)}
+.day.done .b{background:#fff;color:var(--brand);border-color:#fff}
+.day.today .b{background:#FFE9A8;color:#7A4C00;border-color:#FFE9A8}
+.king{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding:16px 10px 14px}
+.king a{display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;color:var(--ink)}
+.king .k{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:12.5px;font-weight:800;letter-spacing:.02em}
+.king .k svg{width:21px;height:21px}
+.king span{font-size:10.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.k1{background:var(--brand-soft);color:var(--brand)}.k2{background:#FFF1E6;color:#E8640C}.k3{background:#EAF1FF;color:#2F6BDF}.k4{background:#FFF7D9;color:#A97A00}
+.k5{background:#F3EDFF;color:#6D46D9}.k6{background:#E9F7F5;color:#0E8C80}.k7{background:#FFECEC;color:#D14343}.k8{background:#EEF2EF;color:#5C6B62}
+.promo{position:relative;overflow:hidden;border-radius:18px;padding:15px 17px;background:linear-gradient(100deg,#FFF3E6,#FFE3C7);border:1px solid #FFD9B0;margin-top:12px}
+.promo .tag{display:inline-block;font-size:10px;font-weight:800;color:#C2410C;background:#FFDFC4;border-radius:999px;padding:2px 8px;letter-spacing:.04em}
+.promo h5{font-size:15px;font-weight:800;color:#7C2D12;margin:6px 0 2px}
+.promo p{font-size:11.5px;color:#9A5B2E}
+.promo .btn{position:absolute;right:15px;bottom:14px;background:#F97316;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:6px 12px}
+.tabs{display:flex;align-items:center;gap:16px;padding:2px 2px 0}
+.tabs .t{font-size:13px;font-weight:700;color:var(--ink-3);position:relative;padding-bottom:7px}
+.tabs .t.on{color:var(--ink);font-size:14.5px}
+.tabs .t.on::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:18px;height:3px;border-radius:2px;background:var(--brand)}
+.tabs .spacer{flex:1}
+.tabs .loc{font-size:11px;color:var(--ink-3)}
+.tcard{display:flex;gap:12px;padding:12px;margin-top:10px}
+.tcard .thumb{width:78px;height:78px;border-radius:14px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:800;letter-spacing:.04em;color:#fff}
+.th-a{background:linear-gradient(140deg,#34D399,#059669)}.th-b{background:linear-gradient(140deg,#60A5FA,#2563EB)}
+.th-c{background:linear-gradient(140deg,#FBBF24,#D97706)}.th-d{background:linear-gradient(140deg,#A78BFA,#6D28D9)}
+.tcard .body{min-width:0;flex:1;display:flex;flex-direction:column}
+.tcard h5{font-size:14px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 4px}
+.tag{font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:5px;line-height:1.4;white-space:nowrap}
+.tag.green{background:var(--brand-soft);color:#067A41}.tag.orange{background:var(--orange-soft);color:#C2410C}
+.tag.blue{background:#EAF1FF;color:#2563EB}.tag.gray{background:#F0F3F1;color:#62746A}
+.meta{font-size:10.5px;color:var(--ink-3);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.meta i{width:3px;height:3px;border-radius:50%;background:#C3CFC8}
+.tfoot{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:6px}
+.reward{font-size:16px;font-weight:800;color:var(--orange);letter-spacing:-.02em}
+.reward small{font-size:10px;font-weight:700}
+.go{background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:11.5px;font-weight:800;border-radius:999px;padding:6px 14px;box-shadow:0 6px 14px rgba(8,161,82,.24)}
+.go.ghost{background:#F1F5F2;color:var(--ink-2);box-shadow:none}
+.tabbar{position:absolute;left:12px;right:12px;bottom:12px;height:64px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:22px;box-shadow:0 14px 34px rgba(16,32,24,.14);backdrop-filter:blur(14px);display:flex;align-items:center;z-index:40}
+.tb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:100%;color:var(--ink-3);font-size:9.5px;font-weight:700}
+.tb svg{width:20px;height:20px}
+.tb.on{color:var(--brand)}
+.tb.center{position:relative}
+.tb.center .orb{position:absolute;top:-24px;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#12D978,#08A152);border:4px solid #fff;box-shadow:0 10px 24px rgba(8,161,82,.36);display:grid;place-items:center;color:#fff}
+.tb.center .orb svg{width:24px;height:24px}
+.tb.center span{margin-top:30px}
+.caption{margin-top:20px;padding:0 6px}
+.caption b{display:block;font-size:13.5px;font-weight:800;margin-bottom:4px}
+.caption p{font-size:12px;color:var(--ink-2);line-height:1.7}
+.caption .src{display:inline-block;margin-top:7px;font-size:10.5px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:3px 9px}
+.concl{margin-top:30px;background:#fff;border:1px solid var(--line);border-radius:24px;padding:26px 28px;box-shadow:var(--shadow)}
+.concl h2{font-size:20px;letter-spacing:-.02em}
+.concl .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:16px}
+.concl .c{border-left:3px solid var(--brand);padding-left:14px}
+.concl .c h3{font-size:13.5px;margin-bottom:4px}
+.concl .c p{font-size:12px;color:var(--ink-2);line-height:1.7}
+.foot{margin-top:26px;font-size:11.5px;color:var(--ink-3);text-align:center}
+@media (max-width:520px){
+  .wrap{padding:0 16px 60px}
+  .principle{grid-template-columns:1fr 1fr}
+  .screens{grid-template-columns:1fr}
+  .phone{transform:scale(.88);transform-origin:top center;margin-bottom:-100px}
+  .concl .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="kicker">Campus Task Mall · UI Redesign v1</div>
+    <h1>校圈 · <em>C 端主 Tab</em> 高保真改稿</h1>
+    <p class="lede">基于设计参考库中 19 套论坛 / 同城 / 校园移动端 UI 的逐套拆解，沿用现有绿色品牌（#08A152 / #12D978），重构首页、任务、商城、社区、我的五个主 Tab 的信息层级与核心组件。</p>
+    <div class="meta-row">
+      <span class="meta-pill">品牌主色 <b>#08A152</b></span>
+      <span class="meta-pill">画布 <b>390 × 844</b></span>
+      <span class="meta-pill">参考来源 <b>19 套移动端 UI</b></span>
+      <span class="meta-pill">交付 <b>可预览设计稿</b></span>
+    </div>
+  </header>
+
+  <section class="principle">
+    <div class="pr"><div class="n">01 · 身份锚点</div><h3>先给学校，再给内容</h3><p>首页与社区第一屏固定「学校 / 校区」身份，切换即切换整页内容，与现有校区隔离能力天然对齐。</p></div>
+    <div class="pr"><div class="n">02 · 列表三件套</div><h3>频道 → 筛选 → 卡片</h3><p>任务、社区、商城统一使用频道横滑、筛选 chips、内容卡三层结构，只替换卡片主体。</p></div>
+    <div class="pr"><div class="n">03 · 状态数字卡</div><h3>进度一眼可见</h3><p>把待接、进行中、已完成做成顶部数字卡，点击直达对应筛选，而不是让用户自己找入口。</p></div>
+    <div class="pr"><div class="n">04 · 信任可视化</div><h3>信用与贡献可读</h3><p>任务奖励用橙色强调，发布者、名额、距离、信用标签前置，降低接单与交易的不确定感。</p></div>
+  </section>
+
+  <main class="screens">
+<section class="shot">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><div class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div></div>
+      <div class="scroll">
+        <div class="head">
+          <div class="row" style="gap:9px">
+            <div class="brand-ava"><img src="assets/mascot-main.jpg" alt="校圈吉祥物" /></div>
+            <div class="head-title">校圈<small>江西工程学院 · 本部</small></div>
+          </div>
+          <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="#15211A" stroke-width="1.7" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="red-dot"></span></div>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#8B9C92" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          搜任务 / 搜商品 / 搜帖子
+        </div>
+        <div class="points">
+          <div class="top">
+            <div>
+              <div class="label">我的积分 ›</div>
+              <div class="num">1,280 <small>今日已赚 +35</small></div>
+            </div>
+            <button class="sign">每日签到 +5</button>
+          </div>
+          <div class="week">
+            <div class="day done"><div class="b">✓</div>周一</div>
+            <div class="day done"><div class="b">✓</div>周二</div>
+            <div class="day done"><div class="b">✓</div>周三</div>
+            <div class="day today"><div class="b">+5</div>今天</div>
+            <div class="day"><div class="b">+5</div>周五</div>
+            <div class="day"><div class="b">+8</div>周六</div>
+            <div class="day"><div class="b">+8</div>周日</div>
+          </div>
+        </div>
+        <div class="card king">
+          <a href="#"><span class="k k1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16v13H4z"/><path d="M8 7V5h8v2"/><path d="m9 13 2 2 4-4"/></svg></span><span>任务大厅</span></a>
+          <a href="#"><span class="k k2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span>积分商城</span></a>
+          <a href="#"><span class="k k3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17h2l2-9h11l2 9h1"/><circle cx="8" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg></span><span>校园跑腿</span></a>
+          <a href="#"><span class="k k4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14l-1 13H6L5 7Z"/><path d="M9 7V5h6v2"/><path d="M9 12h6"/></svg></span><span>二手闲置</span></a>
+          <a href="#"><span class="k k5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h7v14H4z"/><path d="M13 5h7v14h-7z"/><path d="M7 9h1M16 9h1M7 13h1M16 13h1"/></svg></span><span>资料共享</span></a>
+          <a href="#"><span class="k k6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h10v9H4z"/><path d="M14 11h3l3 3v3h-6z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/></svg></span><span>快递代取</span></a>
+          <a href="#"><span class="k k7"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg></span><span>幸运抽奖</span></a>
+          <a href="#"><span class="k k8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg></span><span>全部服务</span></a>
+        </div>
+        <div class="promo">
+          <span class="tag">开学季 · 限时</span>
+          <h5>完成任务积分翻倍</h5>
+          <p>9 月 1 日 — 9 月 15 日 · 本校任务专享</p>
+          <span class="btn">去看看</span>
+        </div>
+        <div class="sec"><h4>本校热榜</h4><span class="more">全部任务 <b>›</b></span></div>
+        <div class="tabs">
+          <span class="t on">推荐</span><span class="t">最新</span><span class="t">悬赏</span><span class="t">跑腿</span>
+          <span class="spacer"></span><span class="loc">本部 · 3km 内</span>
+        </div>
+        <div class="card tcard">
+          <div class="thumb th-a">代取</div>
+          <div class="body">
+            <h5>帮取菜鸟驿站快递送到东区 3 栋</h5>
+            <div class="tags"><span class="tag green">本校</span><span class="tag orange">加急</span><span class="tag gray">30 分钟内</span></div>
+            <div class="meta">校园跑腿侠 <i></i> 12 分钟前 <i></i> 剩 2 名</div>
+            <div class="tfoot"><span class="reward">8 <small>元</small></span><span class="go">立即接单</span></div>
+          </div>
+        </div>
+        <div class="card tcard">
+          <div class="thumb th-b">技能</div>
+          <div class="body">
+            <h5>帮忙做一份大二高数期中复习提纲</h5>
+            <div class="tags"><span class="tag green">本校</span><span class="tag blue">可线上</span><span class="tag gray">3 天</span></div>
+            <div class="meta">李同学 <i></i> 1 小时前 <i></i> 信用 98</div>
+            <div class="tfoot"><span class="reward">120 <small>积分</small></span><span class="go ghost">查看详情</span></div>
+          </div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <div class="tb on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg><span>首页</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 9h8M8 13h5"/><path d="m8.5 17 1.8 1.8L14 15"/></svg><span>任务</span></div>
+        <div class="tb center"><span class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></span><span>商城</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>社区</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>我的</span></div>
+      </nav>
+    </div>
+    <div class="caption">
+      <b>01 · 首页</b>
+      <p>保留绿色积分卡，但把「校区身份 → 积分 → 服务宫格 → 内容」重新排成一条清晰动线；任务流前置奖励与名额。</p>
+      <span class="src">借鉴：在校无忧身份卡 · 教师工作台数字卡 · 校园跑腿时效标签</span>
+    </div>
+  </section>
+  <section class="shot">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><div class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div></div>
+      <div class="scroll">
+        <div class="head">
+          <div class="head-title">任务大厅<small>本校 36 个新任务 · 3km 内</small></div>
+          <span class="go" style="padding:8px 14px;font-size:12px">＋ 发布</span>
+        </div>
+        <div class="tabs" style="padding:0 0 10px">
+          <span class="t on">任务大厅</span><span class="t">我的任务</span>
+          <span class="spacer"></span><span class="loc">按校区隔离</span>
+        </div>
+        <div class="card" style="display:grid;grid-template-columns:repeat(3,1fr);padding:14px 6px;text-align:center">
+          <div><div style="font-size:22px;font-weight:800;letter-spacing:-.03em">12</div><div style="font-size:10.5px;color:var(--ink-3);font-weight:600">待接单</div></div>
+          <div style="border-left:1px solid var(--line);border-right:1px solid var(--line)"><div style="font-size:22px;font-weight:800;letter-spacing:-.03em;color:var(--brand)">2</div><div style="font-size:10.5px;color:var(--ink-3);font-weight:600">进行中</div></div>
+          <div><div style="font-size:22px;font-weight:800;letter-spacing:-.03em">26</div><div style="font-size:10.5px;color:var(--ink-3);font-weight:600">已完成</div></div>
+        </div>
+        <div class="search" style="margin:12px 0 10px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#8B9C92" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          搜索任务，如「取快递」「带饭」
+        </div>
+        <div class="tabs" style="gap:8px;overflow:hidden">
+          <span class="tag" style="font-size:11.5px;padding:6px 12px;border-radius:999px;background:var(--brand);color:#fff">全部</span>
+          <span class="tag" style="font-size:11.5px;padding:6px 12px;border-radius:999px;background:#fff;color:var(--ink-2);border:1px solid var(--line)">跑腿</span>
+          <span class="tag" style="font-size:11.5px;padding:6px 12px;border-radius:999px;background:#fff;color:var(--ink-2);border:1px solid var(--line)">代取</span>
+          <span class="tag" style="font-size:11.5px;padding:6px 12px;border-radius:999px;background:#fff;color:var(--ink-2);border:1px solid var(--line)">技能</span>
+          <span class="tag" style="font-size:11.5px;padding:6px 12px;border-radius:999px;background:#fff;color:var(--ink-2);border:1px solid var(--line)">兼职</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;margin:13px 2px 2px;font-size:11.5px;font-weight:700;color:var(--ink-3)">
+          <span style="color:var(--ink)">综合排序</span><span>积分最高</span><span>距离最近</span>
+          <span style="flex:1"></span><span>筛选 ⌄</span>
+        </div>
+        <div class="card tcard">
+          <div class="thumb th-a">代取</div>
+          <div class="body">
+            <h5>菜鸟驿站 6 件快递送到东区 3 栋</h5>
+            <div class="tags"><span class="tag green">本校</span><span class="tag orange">加急</span><span class="tag gray">30 分钟</span></div>
+            <div class="meta">校园跑腿侠 <i></i> 12 分钟前 <i></i> 距你 400m</div>
+            <div class="tfoot"><span class="reward">8 <small>元</small></span><span class="go">立即接单</span></div>
+          </div>
+        </div>
+        <div class="card tcard">
+          <div class="thumb th-c">兼职</div>
+          <div class="body">
+            <h5>图书馆整理书架 · 周六下午 2 小时</h5>
+            <div class="tags"><span class="tag green">本校</span><span class="tag blue">日结</span><span class="tag gray">招 4 人</span></div>
+            <div class="meta">图书馆勤工助学 <i></i> 1 小时前 <i></i> 剩 2 名</div>
+            <div class="tfoot"><span class="reward">60 <small>积分 + 30 元</small></span><span class="go ghost">查看详情</span></div>
+          </div>
+        </div>
+        <div class="card tcard">
+          <div class="thumb th-d">问卷</div>
+          <div class="body">
+            <h5>校园食堂满意度问卷 · 约 5 分钟</h5>
+            <div class="tags"><span class="tag green">本校</span><span class="tag blue">线上</span><span class="tag gray">还剩 18 份</span></div>
+            <div class="meta">校学生会 <i></i> 2 小时前 <i></i> 信用 100</div>
+            <div class="tfoot"><span class="reward">15 <small>积分</small></span><span class="go">去填写</span></div>
+          </div>
+        </div>
+        <div class="card tcard">
+          <div class="thumb th-b">技能</div>
+          <div class="body">
+            <h5>求一位同学帮忙拍摄 3 分钟课程作业</h5>
+            <div class="tags"><span class="tag green">本校</span><span class="tag orange">悬赏</span><span class="tag gray">本周内</span></div>
+            <div class="meta">王同学 <i></i> 3 小时前 <i></i> 可协商时间</div>
+            <div class="tfoot"><span class="reward">100 <small>积分</small></span><span class="go ghost">查看详情</span></div>
+          </div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg><span>首页</span></div>
+        <div class="tb on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 9h8M8 13h5"/><path d="m8.5 17 1.8 1.8L14 15"/></svg><span>任务</span></div>
+        <div class="tb center"><span class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></span><span>商城</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>社区</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>我的</span></div>
+      </nav>
+    </div>
+    <div class="caption">
+      <b>02 · 任务</b>
+      <p>把「待接 / 进行中 / 已完成」做成顶部数字卡，任务卡统一「标签 → 发布者与距离 → 奖励与动作」三段式。</p>
+      <span class="src">借鉴：教师工作台待办数字卡 · 58 同城服务卡 · 校园跑腿时效承诺</span>
+    </div>
+  </section>
+<section class="shot">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><div class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div></div>
+      <div class="scroll">
+        <div class="head">
+          <div class="head-title">校园圈<small>江西工程学院 · 本校 2,318 人</small></div>
+          <div class="row" style="gap:8px">
+            <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="#15211A" stroke-width="1.7" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="red-dot"></span></div>
+            <span class="go" style="padding:8px 13px;font-size:12px">＋ 发布</span>
+          </div>
+        </div>
+        <div class="tabs" style="padding:0 0 12px">
+          <span class="t on">广场</span><span class="t">本校圈子</span><span class="t">关注</span><span class="t">我的</span>
+          <span class="spacer"></span><span class="loc">热榜 ›</span>
+        </div>
+        <div class="row" style="gap:8px;overflow:hidden;padding-bottom:12px">
+          <span class="chip" style="background:var(--brand-soft);color:#067A41;border-color:transparent">✓ 文明公约</span>
+          <span class="chip"># 新生问答</span><span class="chip"># 失物招领</span><span class="chip"># 找搭子</span>
+        </div>
+        <div class="card post">
+          <div class="row" style="gap:9px">
+            <div class="avatar av-a">林</div>
+            <div style="min-width:0;flex:1">
+              <div class="pname">林同学 <span class="tag green" style="margin-left:4px">本校圈子</span></div>
+              <div class="psub">计算机 · 大二 · 18 分钟前</div>
+            </div>
+            <span style="color:var(--ink-3);font-weight:800;letter-spacing:.1em">···</span>
+          </div>
+          <p class="ptext">东区食堂二楼新开的螺蛳粉窗口真的绝了，加辣加腐竹才 12 块，排队大概 10 分钟。有一起去的同学吗？</p>
+          <div class="imgs">
+            <div class="img2 a"><span>食堂实拍</span></div>
+            <div class="img2 b"><span>12 元套餐</span></div>
+          </div>
+          <div class="inter"><span style="color:#2563EB">分享</span><span>评论 26</span><span>赞 128</span><span style="margin-left:auto;color:var(--brand)"># 校园美食</span></div>
+        </div>
+        <div class="card post" style="margin-top:10px">
+          <div class="row" style="gap:9px">
+            <div class="avatar av-b">匿</div>
+            <div style="min-width:0;flex:1">
+              <div class="pname">匿名同学</div>
+              <div class="psub">40 分钟前 · 仅本校可见</div>
+            </div>
+            <span class="tag orange">失物招领</span>
+          </div>
+          <p class="ptext">在图书馆三楼靠窗位置捡到一个黑色耳机盒，已经交给一楼服务台，失主可以带学生证去认领。</p>
+          <div class="inter"><span>评论 8</span><span>赞 45</span><span style="margin-left:auto">已置顶 · 校务处</span></div>
+        </div>
+        <div class="card" style="padding:13px 14px;margin-top:10px">
+          <div class="row" style="gap:10px">
+            <div style="width:34px;height:34px;border-radius:10px;background:#FFF1E6;color:#E8640C;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none">热</div>
+            <div style="min-width:0;flex:1">
+              <div style="font-size:12.5px;font-weight:800">本周热议：宿舍熄灯后该不该断网</div>
+              <div class="psub">326 人参与 · 今日新增 48 条</div>
+            </div>
+            <span style="font-size:11px;font-weight:800;color:var(--brand)">去围观 ›</span>
+          </div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg><span>首页</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 9h8M8 13h5"/><path d="m8.5 17 1.8 1.8L14 15"/></svg><span>任务</span></div>
+        <div class="tb center"><span class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></span><span>商城</span></div>
+        <div class="tb on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>社区</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>我的</span></div>
+      </nav>
+    </div>
+    <div class="caption">
+      <b>03 · 社区</b>
+      <p>双层层级落在同一屏：广场 / 本校圈子 / 关注并列，话题 chips 与热榜把「先给空间锚点」做实，帖子卡统一来源、正文、图、互动四段。</p>
+      <span class="src">借鉴：在校无忧双层社区 · 次遇圈子 · 话题社区楼层结构</span>
+    </div>
+  </section>
+<section class="shot">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><div class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div></div>
+      <div class="scroll">
+        <div class="head">
+          <div class="head-title">积分商城<small>本校可兑 · 今日上新 6 件</small></div>
+          <div class="icon-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#15211A" stroke-width="1.7" stroke-linecap="round"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg>
+            <span style="position:absolute;top:-4px;right:-4px;background:#F04438;color:#fff;font-size:9px;font-weight:800;border-radius:999px;padding:1px 5px;border:2px solid #fff">2</span>
+          </div>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#8B9C92" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          搜索商品，如「柠檬茶」「键盘」
+        </div>
+        <div class="card assets">
+          <div style="border-right:1px solid var(--line)"><b style="color:var(--brand)">1,280</b><span>我的积分</span></div>
+          <div style="border-right:1px solid var(--line)"><b>3 <small>张</small></b><span>优惠券</span></div>
+          <div><b>12</b><span>兑换记录</span></div>
+        </div>
+        <div class="row" style="gap:8px;overflow:hidden;margin:14px 0 4px">
+          <span class="chip on">全部</span><span class="chip">零食</span><span class="chip">数码</span><span class="chip">日用</span><span class="chip">券卡</span>
+        </div>
+        <div class="sec"><h4>限时秒杀</h4><span class="more" style="color:#C2410C;background:var(--orange-soft);padding:3px 8px;border-radius:999px">距结束 02:18:36</span></div>
+        <div class="grid2">
+          <div class="card product">
+            <div class="pimg" style="background:linear-gradient(135deg,#FDE68A,#F59E0B)">宿舍小台灯</div>
+            <div class="pname2">护眼宿舍小台灯 · 三档调光</div>
+            <div class="pprice"><b>899</b><em>积分</em><em style="margin-left:auto">+ ¥19.9</em></div>
+            <div class="pmeta">已兑 86 · 剩 14 件</div>
+          </div>
+          <div class="card product">
+            <div class="pimg" style="background:linear-gradient(135deg,#A7F3D0,#10B981)">冰镇柠檬茶</div>
+            <div class="pname2">冰镇柠檬茶 500ml · 食堂自提</div>
+            <div class="pprice"><b>120</b><em>积分</em></div>
+            <div class="pmeta">已兑 320 · 今日还剩 26</div>
+          </div>
+        </div>
+        <div class="sec"><h4>精选兑换</h4><span class="more">全部商品 <b>›</b></span></div>
+        <div class="grid2">
+          <div class="card product">
+            <div class="pimg" style="background:linear-gradient(135deg,#BFDBFE,#3B82F6);height:88px">洗衣液</div>
+            <div class="pname2">校园超市洗衣液 2L</div>
+            <div class="pprice"><b>260</b><em>积分</em></div>
+            <div class="pmeta">已兑 152</div>
+          </div>
+          <div class="card product">
+            <div class="pimg" style="background:linear-gradient(135deg,#C4B5FD,#7C3AED);height:88px">机械键盘</div>
+            <div class="pname2">热插拔机械键盘 · 青轴</div>
+            <div class="pprice"><b>1,680</b><em>积分</em></div>
+            <div class="pmeta">已兑 23</div>
+          </div>
+          <div class="card product">
+            <div class="pimg" style="background:linear-gradient(135deg,#FED7AA,#F97316);height:88px">帆布包</div>
+            <div class="pname2">校圈限定帆布托特包</div>
+            <div class="pprice"><b>480</b><em>积分</em></div>
+            <div class="pmeta">已兑 67</div>
+          </div>
+          <div class="card product">
+            <div class="pimg" style="background:linear-gradient(135deg,#99F6E4,#0D9488);height:88px">会员月卡</div>
+            <div class="pname2">视频会员月卡 · 直充</div>
+            <div class="pprice"><b>300</b><em>积分</em></div>
+            <div class="pmeta">已兑 210</div>
+          </div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg><span>首页</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 9h8M8 13h5"/><path d="m8.5 17 1.8 1.8L14 15"/></svg><span>任务</span></div>
+        <div class="tb center on"><span class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></span><span>商城</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>社区</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>我的</span></div>
+      </nav>
+    </div>
+    <div class="caption">
+      <b>04 · 商城</b>
+      <p>积分余额、优惠券、兑换记录提级到首屏；分类只保留五个高频入口，限时秒杀与精选兑换形成「先抢再逛」的节奏。</p>
+      <span class="src">借鉴：生活服务小程序双排宫格 · 58 同城价格卡 · 校园跑腿服务卡</span>
+    </div>
+  </section>
+<section class="shot">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="statusbar"><span>9:41</span><div class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div></div>
+      <div class="scroll">
+        <div class="acc">
+          <div class="top">
+            <span class="glass">◔</span><span class="glass">⚙</span>
+          </div>
+          <div class="user">
+            <div class="ava">林</div>
+            <div style="min-width:0;flex:1">
+              <div class="nm">林同学 <span class="lv">校园 LV.4</span></div>
+              <div class="sub">江西工程学院 · 计算机学院 · 大二</div>
+            </div>
+            <span style="font-size:11px;font-weight:700;opacity:.9">编辑 ›</span>
+          </div>
+          <div class="stats">
+            <div><b>32</b><span>关注</span></div>
+            <div class="s"><b>18</b><span>粉丝</span></div>
+            <div class="s"><b>98</b><span>信用分</span></div>
+            <div class="s"><b>1,280</b><span>积分</span></div>
+          </div>
+        </div>
+        <div class="card" style="display:grid;grid-template-columns:repeat(4,1fr);padding:14px 6px;text-align:center">
+          <div><b style="display:block;font-size:17px;font-weight:800">¥86.5</b><span style="font-size:10px;color:var(--ink-3);font-weight:600">钱包</span></div>
+          <div><b style="display:block;font-size:17px;font-weight:800">3</b><span style="font-size:10px;color:var(--ink-3);font-weight:600">优惠券</span></div>
+          <div><b style="display:block;font-size:17px;font-weight:800">12</b><span style="font-size:10px;color:var(--ink-3);font-weight:600">收藏</span></div>
+          <div><b style="display:block;font-size:17px;font-weight:800">46</b><span style="font-size:10px;color:var(--ink-3);font-weight:600">足迹</span></div>
+        </div>
+        <div class="vip card">
+          <div class="vmain">
+            <h5>校园 PLUS 会员</h5>
+            <p>兑换 9 折起 · 每月领 50 积分券包</p>
+          </div>
+          <img src="assets/mascot-wave.jpg" alt="校圈吉祥物" />
+          <span class="vbtn">立即开通</span>
+        </div>
+        <div class="sec"><h4>我的任务</h4><span class="more">全部记录 <b>›</b></span></div>
+        <div class="card ordgrid">
+          <div><b>5</b><span>我发布的</span></div>
+          <div><b style="color:var(--brand)">8</b><span>我接的单</span></div>
+          <div><b style="color:#C2410C">2</b><span>待审核</span></div>
+          <div><b>26</b><span>已完成</span></div>
+        </div>
+        <div class="sec"><h4>我的订单</h4><span class="more">全部订单 <b>›</b></span></div>
+        <div class="card ordgrid">
+          <div><b>1</b><span>待付款</span></div>
+          <div><b>2</b><span>待发货</span></div>
+          <div><b>0</b><span>待收货</span></div>
+          <div><b>0</b><span>售后</span></div>
+        </div>
+        <div class="list">
+          <div class="li"><span class="ic" style="background:var(--brand-soft);color:#067A41">认</span>校园身份认证<span class="hint">已认证 ›</span></div>
+          <div class="li"><span class="ic" style="background:#FFF1E6;color:#E8640C">PLUS</span>校园 PLUS 会员<span class="arrow">›</span></div>
+          <div class="li"><span class="ic" style="background:#EAF1FF;color:#2F6BDF">分</span>分销中心<span class="arrow">›</span></div>
+          <div class="li"><span class="ic" style="background:#F3EDFF;color:#6D46D9">客</span>客服与反馈<span class="arrow">›</span></div>
+          <div class="li"><span class="ic" style="background:#EEF2EF;color:#5C6B62">设</span>设置<span class="arrow">›</span></div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg><span>首页</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 9h8M8 13h5"/><path d="m8.5 17 1.8 1.8L14 15"/></svg><span>任务</span></div>
+        <div class="tb center"><span class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></span><span>商城</span></div>
+        <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>社区</span></div>
+        <div class="tb on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>我的</span></div>
+      </nav>
+    </div>
+    <div class="caption">
+      <b>05 · 我的</b>
+      <p>绿色身份头图承载学校、年级、信用与积分；任务与订单都用数字卡直达筛选，吉祥物只出现在会员卡，不抢用户信息的焦点。</p>
+      <span class="src">借鉴：邻里+身份卡 · 智慧管家工单闭环 · 校园跑腿个人中心</span>
+    </div>
+  </section>
+</main>
+
+  <section class="mascot-sec">
+    <h2>吉祥物 · 校圈小绿狐</h2>
+    <p class="sub">以你提供的蓝色狐狸为参考，保留 3D 软塑质感、棒球校服、书本道具与大眼萌表情，主色改为品牌绿 #08A152；胸前的叶形标对应「校圈」的校园成长与任务完成。</p>
+    <div class="mascot-grid">
+      <div class="mshot"><img src="assets/mascot-main.jpg" alt="校圈吉祥物主形象" /></div>
+      <div class="mcol">
+        <div class="mcard"><h3>主形象</h3><p>全身站立、手抱书本，用于首页品牌位、启动页、会员卡与活动头图。四周留白不少于 1/4 身高，不裁切耳朵和尾巴。</p></div>
+        <div class="mcard"><h3>表情与动作</h3><p>点赞眨眼用于空状态、任务完成、提交成功；后续可扩展「加油 / 思考 / 抱歉 / 惊喜」四态，保持同一套比例与材质。</p></div>
+        <div class="mcard"><h3>品牌色与禁用</h3><p>主色沿用 #08A152，辅以 #12D978 高光和白色口鼻、校服。禁止改成荧光色、渐变紫，也禁止拉伸、加描边或替换胸标文字。</p>
+          <div class="mswatch"><i style="background:#08A152"></i><i style="background:#12D978"></i><i style="background:#E7F6EE"></i><i style="background:#fff;border:1px solid var(--line)"></i><i style="background:#15211A"></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="concl">
+    <h2>这一版改了什么</h2>
+    <div class="grid">
+      <div class="c"><h3>结构</h3><p>把「打开就是混合信息流」改成「身份 → 频道 → 筛选 → 卡片」，五个 Tab 共享同一套列表语法。</p></div>
+      <div class="c"><h3>视觉</h3><p>保留绿色品牌，渐变只用于积分卡与主按钮；奖励统一橙色，页面底色回到浅灰绿，减少彩色噪音。</p></div>
+      <div class="c"><h3>转化</h3><p>任务卡把奖励、名额、距离、发布者前置；商城把积分余额与限时兑换提级；社区把本校圈子与话题前置。</p></div>
+    </div>
+  </section>
+
+  <p class="foot">仅用于 task-mall-platform 内部设计研究，参考结构来自 design/references 已归档的 19 套移动端 UI。</p>
+</div>
+</body>
+</html>

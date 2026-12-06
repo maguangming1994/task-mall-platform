@@ -1,0 +1,306 @@
+{
+  "data": [
+    {
+      "id": "page-home",
+      "title": "首页",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796575468690,
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 1065,
+          "viewportWidth": 375,
+          "sourceHash": "fnv1a-d81d4161",
+          "measuredAt": 1796576056647
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/home.html",
+        "interactions": [
+          {
+            "domId": "nav-tasks",
+            "targetPageId": "page-tasks",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 任务"
+          },
+          {
+            "domId": "nav-products",
+            "targetPageId": "page-products",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 商城"
+          },
+          {
+            "domId": "nav-community",
+            "targetPageId": "page-community",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 社区"
+          },
+          {
+            "domId": "nav-account",
+            "targetPageId": "page-account",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 我的"
+          },
+          {
+            "domId": "cta-tasks",
+            "targetPageId": "page-tasks",
+            "transitionLabel": "查看全部任务"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-tasks",
+      "title": "任务大厅",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796575468690,
+      "canvasData": {
+        "x": 169,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 1069,
+          "viewportWidth": 375,
+          "sourceHash": "fnv1a-dfa37010",
+          "measuredAt": 1796576056647
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/tasks.html",
+        "interactions": [
+          {
+            "domId": "nav-home",
+            "targetPageId": "page-home",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 首页"
+          },
+          {
+            "domId": "nav-products",
+            "targetPageId": "page-products",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 商城"
+          },
+          {
+            "domId": "nav-community",
+            "targetPageId": "page-community",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 社区"
+          },
+          {
+            "domId": "nav-account",
+            "targetPageId": "page-account",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 我的"
+          },
+          {
+            "domId": "cta-products",
+            "targetPageId": "page-products",
+            "transitionLabel": "积分去商城兑换"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-products",
+      "title": "积分商城",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796575468690,
+      "canvasData": {
+        "x": 338,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 1174,
+          "viewportWidth": 375,
+          "sourceHash": "fnv1a-d76ba30c",
+          "measuredAt": 1796576056647
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/products.html",
+        "interactions": [
+          {
+            "domId": "nav-home",
+            "targetPageId": "page-home",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 首页"
+          },
+          {
+            "domId": "nav-tasks",
+            "targetPageId": "page-tasks",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 任务"
+          },
+          {
+            "domId": "nav-community",
+            "targetPageId": "page-community",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 社区"
+          },
+          {
+            "domId": "nav-account",
+            "targetPageId": "page-account",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 我的"
+          },
+          {
+            "domId": "cta-community",
+            "targetPageId": "page-community",
+            "transitionLabel": "去社区看晒单"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-community",
+      "title": "校园圈",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796575468690,
+      "canvasData": {
+        "x": 507,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 375,
+          "sourceHash": "fnv1a-31eab8ba",
+          "measuredAt": 1796576056647
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/community.html",
+        "interactions": [
+          {
+            "domId": "nav-home",
+            "targetPageId": "page-home",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 首页"
+          },
+          {
+            "domId": "nav-tasks",
+            "targetPageId": "page-tasks",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 任务"
+          },
+          {
+            "domId": "nav-products",
+            "targetPageId": "page-products",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 商城"
+          },
+          {
+            "domId": "nav-account",
+            "targetPageId": "page-account",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 我的"
+          },
+          {
+            "domId": "cta-account",
+            "targetPageId": "page-account",
+            "transitionLabel": "查看我的校园身份"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-account",
+      "title": "我的",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796575468690,
+      "canvasData": {
+        "x": 676,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 1080,
+          "viewportWidth": 375,
+          "sourceHash": "fnv1a-94d86d3f",
+          "measuredAt": 1796576056647
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/account.html",
+        "interactions": [
+          {
+            "domId": "nav-home",
+            "targetPageId": "page-home",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 首页"
+          },
+          {
+            "domId": "nav-tasks",
+            "targetPageId": "page-tasks",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 任务"
+          },
+          {
+            "domId": "nav-products",
+            "targetPageId": "page-products",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 商城"
+          },
+          {
+            "domId": "nav-community",
+            "targetPageId": "page-community",
+            "hideEdge": true,
+            "transitionLabel": "底部导航 · 社区"
+          }
+        ]
+      }
+    },
+    {
+      "id": "image-001",
+      "title": "吉祥物主形象 · 小绿狐抱书",
+      "type": "image",
+      "version": 1,
+      "createdAt": 1796575685961,
+      "canvasData": {
+        "x": 0,
+        "y": 346,
+        "naturalSize": {
+          "width": 1920,
+          "height": 1920
+        }
+      },
+      "devMetadata": {
+        "imageSrc": "assets/mascot-main.jpg"
+      }
+    },
+    {
+      "id": "image-002",
+      "title": "吉祥物互动形象 · 小绿狐点赞",
+      "type": "image",
+      "version": 1,
+      "createdAt": 1796575685962,
+      "canvasData": {
+        "x": 169,
+        "y": 346,
+        "naturalSize": {
+          "width": 1920,
+          "height": 1920
+        }
+      },
+      "devMetadata": {
+        "imageSrc": "assets/mascot-wave.jpg"
+      }
+    }
+  ],
+  "config": {
+    "autoLayout": true,
+    "deviceType": "mobile",
+    "projectName": "校圈 C 端主 Tab 设计稿",
+    "designLibrary": null
+  }
+}

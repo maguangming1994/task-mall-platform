@@ -68,6 +68,9 @@ preview-qrcode-*.png
 scripts/order-group-notify.json
 scripts/order-group-notify.state.json
 
+# 社区 UI 参考与调研产物（仅本地参考，不纳入版本控制）
+design/references/huaban-community-ui/
+
 # spec-mode 本地工作笔记
 /spec.md
 /tasks.md

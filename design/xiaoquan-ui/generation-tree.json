@@ -1,0 +1,117 @@
+{
+  "root": {
+    "nodeId": "gen-project-shell",
+    "kind": "project-shell",
+    "pageIds": [
+      "page-home",
+      "page-tasks",
+      "page-products",
+      "page-community",
+      "page-account"
+    ],
+    "output": "partials/project-shell.html",
+    "sharedRegions": [
+      "状态栏",
+      "底部五 Tab 导航",
+      "品牌 tokens 与页面背景"
+    ],
+    "privateRegions": [],
+    "mutableSlots": [
+      "pageContent",
+      "activeNavKey"
+    ],
+    "status": "generated",
+    "children": [
+      {
+        "nodeId": "gen-page-home",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-home"
+        ],
+        "output": "pages/home.html",
+        "sharedRegions": [
+          "状态栏",
+          "底部五 Tab 导航"
+        ],
+        "privateRegions": [
+          "页面主内容区"
+        ],
+        "mutableSlots": [],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-tasks",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-tasks"
+        ],
+        "output": "pages/tasks.html",
+        "sharedRegions": [
+          "状态栏",
+          "底部五 Tab 导航"
+        ],
+        "privateRegions": [
+          "页面主内容区"
+        ],
+        "mutableSlots": [],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-products",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-products"
+        ],
+        "output": "pages/products.html",
+        "sharedRegions": [
+          "状态栏",
+          "底部五 Tab 导航"
+        ],
+        "privateRegions": [
+          "页面主内容区"
+        ],
+        "mutableSlots": [],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-community",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-community"
+        ],
+        "output": "pages/community.html",
+        "sharedRegions": [
+          "状态栏",
+          "底部五 Tab 导航"
+        ],
+        "privateRegions": [
+          "页面主内容区"
+        ],
+        "mutableSlots": [],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-account",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-account"
+        ],
+        "output": "pages/account.html",
+        "sharedRegions": [
+          "状态栏",
+          "底部五 Tab 导航"
+        ],
+        "privateRegions": [
+          "页面主内容区"
+        ],
+        "mutableSlots": [],
+        "status": "generated",
+        "children": []
+      }
+    ]
+  }
+}
