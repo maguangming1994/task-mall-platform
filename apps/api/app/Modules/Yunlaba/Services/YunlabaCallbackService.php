@@ -64,7 +64,10 @@ class YunlabaCallbackService
             return $this->result(false, 'rejected', $exception->getMessage(), 422);
         }
 
-        $delivery = YunlabaDelivery::query()->where('external_order_no', $data->orderNo)->first();
+        $delivery = YunlabaDelivery::query()
+            ->where('external_order_id', $data->orderNo)
+            ->orWhere('external_order_no', $data->orderNo)
+            ->first();
         $log->update(['delivery_id' => $delivery?->id]);
         if ($delivery === null) {
             $message = '找不到对应的云喇叭配送单。';

@@ -39,7 +39,7 @@ class YunlabaDelivery extends Model
 
     protected $fillable = [
         'public_id', 'mapping_id', 'express_pickup_order_id', 'order_id', 'store_id',
-        'external_order_no', 'status', 'rider_name', 'rider_phone', 'rider_latitude',
+        'external_order_no', 'external_order_id', 'status', 'rider_name', 'rider_phone', 'rider_latitude',
         'rider_longitude', 'last_event_at', 'payload',
     ];
 

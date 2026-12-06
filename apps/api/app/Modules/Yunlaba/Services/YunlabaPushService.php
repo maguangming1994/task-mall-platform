@@ -512,20 +512,33 @@ class YunlabaPushService
         }
 
         if ($record->action === YunlabaPushRecord::ACTION_CREATE) {
+            $this->ensureExternalOrderId($delivery);
+
             return $this->payloads->create($this->deliveryData($delivery));
         }
         // 催单/取消均需携带 source 与 shop_id（官方文档要求）
         $shopId = (string) $this->resolveMapping($delivery)->external_shop_id;
+        $cloudOrderId = (string) ($delivery->external_order_id ?: $delivery->external_order_no);
 
         return match ($record->action) {
-            YunlabaPushRecord::ACTION_URGE => $this->payloads->urge((string) $delivery->external_order_no, $shopId),
+            YunlabaPushRecord::ACTION_URGE => $this->payloads->urge($cloudOrderId, $shopId),
             YunlabaPushRecord::ACTION_CANCEL => $this->payloads->cancel(
-                (string) $delivery->external_order_no,
+                $cloudOrderId,
                 (string) ($record->payload['reason'] ?? '商家取消订单'),
                 $shopId,
             ),
             default => throw new RuntimeException('不支持的云喇叭推送动作。'),
         };
+    }
+
+    /**
+     * 云喇叭 order.create 的 order_id 必须是纯数字字符串，使用配送单自增 ID。
+     */
+    private function ensureExternalOrderId(YunlabaDelivery $delivery): void
+    {
+        if (! filled($delivery->external_order_id)) {
+            $delivery->update(['external_order_id' => (string) $delivery->id]);
+        }
     }
 
     private function deliveryData(YunlabaDelivery $delivery): DeliveryOrderData
@@ -539,6 +552,7 @@ class YunlabaPushService
             return new DeliveryOrderData(
                 'express_pickup',
                 (string) $delivery->external_order_no,
+                (string) ($delivery->external_order_id ?: $delivery->external_order_no),
                 (string) $mapping->external_shop_id,
                 $order->pickup_site,
                 $order->pickup_site,
@@ -573,6 +587,7 @@ class YunlabaPushService
         return new DeliveryOrderData(
             'store_order',
             (string) $delivery->external_order_no,
+            (string) ($delivery->external_order_id ?: $delivery->external_order_no),
             (string) $mapping->external_shop_id,
             $store->name,
             (string) $store->address,

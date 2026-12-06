@@ -8,6 +8,7 @@ class DeliveryOrderData
     public function __construct(
         public readonly string $businessType,
         public readonly string $orderNo,
+        public readonly ?string $orderId,
         public readonly string $externalShopId,
         public readonly string $pickupName,
         public readonly string $pickupAddress,

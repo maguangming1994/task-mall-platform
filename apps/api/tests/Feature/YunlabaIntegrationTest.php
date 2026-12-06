@@ -1057,11 +1057,14 @@ class YunlabaIntegrationTest extends TestCase
         $record = $delivery->pushRecords()->where('action', YunlabaPushRecord::ACTION_CREATE)->firstOrFail();
         $service->dispatch($record->id);
 
-        Http::assertSent(function ($request) use ($order): bool {
+        Http::assertSent(function ($request) use ($order, $delivery): bool {
             $body = json_decode((string) ($request['body'] ?? ''), true);
 
             return is_array($body)
                 && ($body['shop_id'] ?? null) === 'payload-shop'
+                && ($body['order_id'] ?? null) === (string) $delivery->id
+                && ctype_digit((string) ($body['order_id'] ?? ''))
+                && is_string($body['created_time'] ?? null)
                 && ($body['extra_platform_order_id'] ?? null) === $order->order_no
                 && ($body['recipient_latitude'] ?? null) === '30.123456'
                 && ($body['recipient_longitude'] ?? null) === '120.654321';
