@@ -21,6 +21,7 @@ use App\Modules\Yunlaba\Models\YunlabaCallbackLog;
 use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
+use App\Modules\Yunlaba\Services\YunlabaDeliveryService;
 use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
@@ -541,6 +542,14 @@ class YunlabaIntegrationTest extends TestCase
             ->assertOk()->assertJsonPath('data.result', 'processed');
         $this->assertSame(YunlabaDelivery::STATUS_DELIVERED, $delivery->fresh()->status);
         $this->assertSame('delivered', $fulfillment->fresh()->status);
+
+        // 回归：存在有效回调日志时，present() 时间线不能因引用未定义属性抛错
+        $presented = app(YunlabaDeliveryService::class)->present($delivery->fresh(), true);
+        $timeline = collect($presented['timeline'])->keyBy('status');
+        foreach (['accepted', 'arrived', 'picked_up', 'delivering', 'delivered'] as $status) {
+            $this->assertTrue($timeline[$status]['done'], $status.' 应标记为已完成');
+        }
+        $this->assertTrue($timeline['delivered']['current']);
 
         // 状态倒退被拒（使用未出现过的时间戳，避免被去重判定为 duplicate）
         $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, 'arrived', $base->copy()->addMinutes(4)->toIso8601String()))

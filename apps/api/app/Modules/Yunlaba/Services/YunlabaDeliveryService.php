@@ -222,10 +222,10 @@ class YunlabaDeliveryService
             } catch (Throwable) {
                 continue;
             }
-            if ($data->isUnknown() || isset($statuses[$data->deliveryStatus])) {
+            if ($data->isUnknown() || isset($statuses[$data->status])) {
                 continue;
             }
-            $statuses[$data->deliveryStatus] = ($log->created_at ?? $data->occurredAt)?->toIso8601String();
+            $statuses[$data->status] = ($log->created_at ?? $data->occurredAt)?->toIso8601String();
         }
 
         $current = (string) $delivery->status;
