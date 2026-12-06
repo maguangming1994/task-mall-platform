@@ -11,7 +11,7 @@ class SecondHandOrder extends Model
 {
     protected $fillable = [
         'public_id', 'order_no', 'buyer_user_id', 'seller_user_id', 'item_id',
-        'title_snapshot', 'cover_snapshot', 'price', 'trade_type',
+        'title_snapshot', 'cover_snapshot', 'price', 'shipping_fee', 'trade_type', 'logistics_company', 'tracking_no',
         'address_snapshot', 'buyer_message', 'status', 'cash_payment_method', 'paid_amount',
         'idempotency_key_hash', 'paid_at', 'shipped_at', 'completed_at', 'cancelled_at',
     ];
@@ -19,6 +19,7 @@ class SecondHandOrder extends Model
     protected $casts = [
         'address_snapshot' => 'array',
         'price' => 'integer',
+        'shipping_fee' => 'integer',
         'paid_amount' => 'integer',
         'paid_at' => 'datetime',
         'shipped_at' => 'datetime',

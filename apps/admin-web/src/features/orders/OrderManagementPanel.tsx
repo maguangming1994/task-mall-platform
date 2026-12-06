@@ -172,6 +172,9 @@ export function OrderManagementPanel() {
           { key: 'paid', label: '实付拆分', span: 2, children: `余额 ${formatMoney(selected.paid_wallet_amount)} · 微信 ${formatMoney(selected.paid_external_amount)} · 积分 ${selected.paid_points}` },
           { key: 'refund', label: '累计退款', span: 2, children: `余额 ${formatMoney(selected.refunded_wallet_amount)} · 微信 ${formatMoney(selected.refunded_external_amount)} · 积分 ${selected.refunded_points}` },
           { key: 'shipping', label: '原运费', children: formatMoney(selected.shipping_amount) },
+          { key: 'packing', label: '打包费', children: formatMoney(selected.packing_fee_amount) },
+          { key: 'package', label: '餐盒费', children: formatMoney(selected.package_fee_amount) },
+          { key: 'fee_discount', label: '费用优惠', children: formatMoney(selected.fee_discount_amount) },
           { key: 'user', label: '下单用户', children: `${selected.user.nickname} · ${selected.user.phone_masked ?? selected.user.id}` },
           { key: 'address', label: '收货信息', span: 2, children: orderAddress(selected) },
         ]} />

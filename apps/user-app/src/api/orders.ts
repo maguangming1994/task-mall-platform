@@ -33,7 +33,10 @@ export interface CheckoutGroup {
   fulfillment_type: FulfillmentType
   items_cash_amount: number
   items_points: number
+  package_fee_amount: number
+  packing_fee_amount: number
   cash_discount_amount: number
+  fee_discount_amount: number
   points_discount: number
   shipping_amount: number
   payable_cash_amount: number
@@ -66,7 +69,10 @@ export interface CheckoutPreview {
   groups: CheckoutGroup[]
   items_cash_amount: number
   items_points: number
+  package_fee_amount: number
+  packing_fee_amount: number
   cash_discount_amount: number
+  fee_discount_amount: number
   points_discount: number
   shipping_amount: number
   payable_cash_amount: number
@@ -83,6 +89,7 @@ export interface OrderItem {
   options?: Array<{ type: 'attribute' | 'topping'; group_name: string; selection: 'single' | 'multi'; option: string; cash_amount: number }>
   options_text?: string
   option_amount?: number
+  packing_fee_amount?: number
   purchase_mode: PurchaseMode
   fulfillment_type: FulfillmentType
   quantity: number
@@ -133,7 +140,10 @@ export interface Order {
   address?: Record<string, unknown> | null
   items_cash_amount?: number
   items_points?: number
+  package_fee_amount?: number
+  packing_fee_amount?: number
   cash_discount_amount?: number
+  fee_discount_amount?: number
   points_discount?: number
   payable_cash_amount: number
   payable_points: number

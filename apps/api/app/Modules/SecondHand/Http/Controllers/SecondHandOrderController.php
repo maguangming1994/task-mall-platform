@@ -89,6 +89,15 @@ class SecondHandOrderController extends Controller
         }
 
         $order = DB::transaction(function () use ($item, $buyer, $data, $request, $addressSnapshot) {
+            $tradeType = $data['trade_type'] ?? ($item->trade_type === 'mail' ? 'mail' : 'meetup');
+            if ($item->trade_type === 'mail') {
+                $tradeType = 'mail';
+            } elseif ($item->trade_type === 'meetup') {
+                $tradeType = 'meetup';
+            }
+            abort_if($tradeType === 'mail' && $addressSnapshot === null, 422, '邮寄订单请选择收货地址。');
+            $shippingFee = $tradeType === 'mail' ? (int) $item->shipping_fee : 0;
+
             $order = SecondHandOrder::create([
                 'buyer_user_id' => $buyer->id,
                 'seller_user_id' => $item->seller_user_id,
@@ -96,7 +105,8 @@ class SecondHandOrderController extends Controller
                 'title_snapshot' => $item->title,
                 'cover_snapshot' => $item->cover_file_public_id,
                 'price' => $item->price,
-                'trade_type' => $data['trade_type'] ?? $item->trade_type === 'both' ? 'meetup' : ($item->trade_type === 'mail' ? 'mail' : $item->trade_type),
+                'shipping_fee' => $shippingFee,
+                'trade_type' => $tradeType,
                 'address_snapshot' => $addressSnapshot,
                 'buyer_message' => isset($data['buyer_message']) ? (trim($data['buyer_message']) ?: null) : null,
                 'status' => 'pending_payment',
@@ -141,11 +151,12 @@ class SecondHandOrderController extends Controller
         DB::transaction(function () use ($order, $user, $data) {
             $locked = SecondHandOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             abort_unless($locked->status === 'pending_payment', 409, '订单状态不允许支付');
+            $amount = (int) $locked->price + (int) $locked->shipping_fee;
 
             // 钱包余额扣款（余额不足时抛出 ValidationException，由全局异常处理器返回 422）
             $this->ledger->changeWallet(
                 $user,
-                -$locked->price,
+                -$amount,
                 '二手闲置订单支付',
                 'second-hand-order-payment:'.$locked->public_id,
                 null,
@@ -154,7 +165,7 @@ class SecondHandOrderController extends Controller
 
             $locked->update([
                 'status' => 'paid',
-                'paid_amount' => $locked->price,
+                'paid_amount' => $amount,
                 'paid_at' => now(),
                 'cash_payment_method' => $data['payment_method'] ?? 'wallet',
             ]);
@@ -172,7 +183,20 @@ class SecondHandOrderController extends Controller
         abort_unless($order->seller_user_id === $user->id, 403);
         abort_unless($order->status === 'paid', 409, '订单状态不允许发货');
 
-        $order->update(['status' => 'shipped', 'shipped_at' => now()]);
+        $data = $request->validate([
+            'logistics_company' => ['nullable', 'string', 'max:50'],
+            'tracking_no' => ['nullable', 'string', 'max:100'],
+        ]);
+        if ($order->trade_type === 'mail') {
+            abort_if(blank($data['logistics_company'] ?? null) || blank($data['tracking_no'] ?? null), 422, '邮寄订单请填写物流公司和运单号。');
+        }
+
+        $order->update([
+            'status' => 'shipped',
+            'shipped_at' => now(),
+            'logistics_company' => $data['logistics_company'] ?? null,
+            'tracking_no' => $data['tracking_no'] ?? null,
+        ]);
         $this->notify->orderShipped($order);
 
         return ApiResponse::success($this->present($order, $user->id, true));
@@ -257,7 +281,11 @@ class SecondHandOrderController extends Controller
             'title' => $order->title_snapshot,
             'cover' => $order->cover_snapshot,
             'price' => round($order->price / 100, 2),
+            'shipping_fee' => round($order->shipping_fee / 100, 2),
+            'total_amount' => round(($order->price + $order->shipping_fee) / 100, 2),
             'trade_type' => $order->trade_type,
+            'logistics_company' => $order->logistics_company,
+            'tracking_no' => $order->tracking_no,
             'item_id' => $order->item?->public_id,
             'counterparty' => $role === 'buyer' ? $this->presentUser($order->seller) : $this->presentUser($order->buyer),
             'created_at' => $order->created_at?->toIso8601String(),

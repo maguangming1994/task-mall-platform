@@ -37,6 +37,11 @@
     <view class="info-card">
       <view class="row"><text class="k">订单编号</text><text class="v">{{ order.order_no }}</text></view>
       <view class="row"><text class="k">交易方式</text><text class="v">{{ tradeTypeText }}</text></view>
+      <view class="row"><text class="k">商品金额</text><text class="v">¥{{ order.price }}</text></view>
+      <view v-if="order.trade_type === 'mail'" class="row"><text class="k">邮寄运费</text><text class="v">{{ order.shipping_fee > 0 ? `¥${order.shipping_fee}` : '包邮' }}</text></view>
+      <view class="row"><text class="k">合计</text><text class="v">¥{{ order.total_amount }}</text></view>
+      <view v-if="order.logistics_company" class="row"><text class="k">物流公司</text><text class="v">{{ order.logistics_company }}</text></view>
+      <view v-if="order.tracking_no" class="row"><text class="k">运单号</text><text class="v">{{ order.tracking_no }}</text></view>
       <view v-if="order.buyer_message" class="row"><text class="k">买家留言</text><text class="v">{{ order.buyer_message }}</text></view>
       <view class="row"><text class="k">下单时间</text><text class="v">{{ formatTime(order.created_at) }}</text></view>
       <view v-if="order.paid_at" class="row"><text class="k">付款时间</text><text class="v">{{ formatTime(order.paid_at) }}</text></view>

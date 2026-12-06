@@ -4,7 +4,9 @@
     <view class="summary">
       <text class="summary-label">待结算金额</text>
       <text class="summary-value">{{ money(unbilled?.net_amount || 0) }}</text>
-      <text class="summary-sub">{{ unbilled?.item_count || 0 }} 笔订单 · 商品金额 {{ money(unbilled?.gross_amount || 0) }}</text>
+      <text class="summary-sub">{{ unbilled?.item_count || 0 }} 笔订单 · 商品金额 {{ money(unbilled?.goods_amount || 0) }}</text>
+      <text class="summary-sub">餐盒费 {{ money(unbilled?.package_fee_amount || 0) }} · 打包费 {{ money(unbilled?.packing_fee_amount || 0) }} · 费用优惠 -{{ money(unbilled?.fee_discount_amount || 0) }}</text>
+      <text class="summary-sub">退款 {{ money(unbilled?.refunded_amount || 0) }}（含费用退款 {{ money(unbilled?.fee_refunded_amount || 0) }}）</text>
       <text class="summary-sub">平台抽成 {{ money(unbilled?.commission_amount || 0) }} · 分销佣金 {{ money(unbilled?.distribution_amount || 0) }}</text>
     </view>
 
@@ -21,9 +23,10 @@
           <text class="status" :class="settlement.status">{{ storeSettlementStatusLabel(settlement.status) }}</text>
         </view>
         <text class="period"><text v-if="settlement.campus_name">校区 {{ settlement.campus_name }} · </text>结算周期 {{ settlement.period_start }} 至 {{ settlement.period_end }}</text>
+        <text class="fee-line">餐盒费 {{ money(settlement.package_fee_amount) }} · 打包费 {{ money(settlement.packing_fee_amount) }} · 费用优惠 -{{ money(settlement.fee_discount_amount) }}</text>
         <view class="numbers">
-          <view class="number"><text class="value">{{ money(settlement.gross_amount) }}</text><text class="label">商品金额</text></view>
-          <view class="number"><text class="value">{{ money(settlement.refunded_amount) }}</text><text class="label">退款</text></view>
+          <view class="number"><text class="value">{{ money(settlement.goods_amount) }}</text><text class="label">商品金额</text></view>
+          <view class="number"><text class="value">{{ money(settlement.refunded_amount) }}</text><text class="label">退款（含费用）</text></view>
           <view class="number"><text class="value">{{ money(settlement.commission_amount) }}</text><text class="label">平台抽成</text></view>
           <view class="number"><text class="value">{{ money(settlement.distribution_amount) }}</text><text class="label">分销佣金</text></view>
           <view class="number"><text class="value highlight">{{ money(settlement.net_amount) }}</text><text class="label">应结金额</text></view>
@@ -47,7 +50,7 @@ import { getSelectedStoreCampus, requireStoreSession } from '@/utils/storeSessio
 const session = requireStoreSession()
 const campus = ref<StoreCampus | null>(null)
 const settlements = ref<StoreSettlementView[]>([])
-const unbilled = ref<{ item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number } | null>(null)
+const unbilled = ref<{ item_count: number; goods_amount: number; package_fee_amount: number; packing_fee_amount: number; fee_discount_amount: number; fee_refunded_amount: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number } | null>(null)
 const loading = ref(false)
 const status = ref('')
 const page = ref(1)
@@ -106,6 +109,7 @@ onShow(() => {
 .status.confirmed { background: #eef2ff; color: #2f6bff; }
 .status.paid { background: #ecfdf5; color: #059669; }
 .period { display: block; margin-top: 8rpx; font-size: 21rpx; color: #9ca3af; }
+.fee-line { display: block; margin-top: 6rpx; font-size: 20rpx; color: #6b7280; }
 .numbers { display: flex; margin-top: 20rpx; }
 .number { flex: 1; }
 .number .value { display: block; font-size: 24rpx; font-weight: 600; color: #374151; }

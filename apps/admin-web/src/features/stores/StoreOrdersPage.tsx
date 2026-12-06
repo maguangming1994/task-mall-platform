@@ -206,6 +206,8 @@ export function StoreOrdersPage() {
                 { key: 'buyer', label: '买家', children: detail.user.id ? `${detail.user.nickname || '用户'}（ID:${detail.user.id}）` : (detail.user.nickname || '用户') },
                 { key: 'fulfillment', label: '履约方式', children: businessLabel(fulfillmentTypeLabels, detail.fulfillment_type) },
                 { key: 'amount', label: '门店实付金额', children: money(detail.store_amount) },
+                { key: 'package', label: '餐盒费', children: money(detail.package_fee_amount) },
+                { key: 'packing', label: '打包费', children: money(detail.packing_fee_amount) },
                 { key: 'refunded', label: '门店已退金额', children: money(detail.store_refunded_amount) },
                 { key: 'created', label: '下单时间', children: formatDate(detail.created_at) },
                 { key: 'paid', label: '支付时间', children: formatDate(detail.paid_at) },

@@ -45,8 +45,9 @@
       </view>
 
       <view class="card">
-        <view class="amount-row"><text>商品金额</text><text>{{ money(subtotal) }}</text></view>
-        <view class="amount-row"><text>打包费</text><text>{{ money(packagingFee) }}</text></view>
+        <view class="amount-row"><text>商品小计</text><text>{{ money(subtotal) }}</text></view>
+        <view class="amount-row"><text>打包费</text><text>{{ money(packingFee) }}</text></view>
+        <view class="amount-row"><text>餐盒费</text><text>{{ money(packageFee) }}</text></view>
         <view v-if="deliveryMode === 'delivery'" class="amount-row">
           <text>配送费</text>
           <text>{{ freeShipping ? '已免配送费' : money(deliveryFee) }}</text>
@@ -121,16 +122,17 @@ const paymentOptions = computed(() => scenePaymentOptions('mall_order'))
 const cashierCopy = computed(() => sceneCashierCopy())
 
 const subtotal = computed(() => storeItems.value.reduce((sum, item) => sum + (item.unit_cash_amount ?? 0) * item.quantity, 0))
-const packagingFee = computed(() => store.value?.packaging_fee_amount ?? 0)
+const packingFee = computed(() => storeItems.value.reduce((sum, item) => sum + (item.packing_fee_amount || 0), 0))
+const packageFee = computed(() => store.value?.package_fee_amount ?? 0)
 const freeShipping = computed(() => {
   if (!store.value) return true
-  return store.value.free_shipping_threshold !== null && subtotal.value >= store.value.free_shipping_threshold
+  return store.value.free_shipping_threshold !== null && subtotal.value + packingFee.value + packageFee.value >= store.value.free_shipping_threshold
 })
 const deliveryFee = computed(() => {
   if (!store.value || deliveryMode.value === 'pickup') return 0
   return freeShipping.value ? 0 : store.value.delivery_fee_amount
 })
-const total = computed(() => subtotal.value + packagingFee.value + deliveryFee.value)
+const total = computed(() => subtotal.value + packingFee.value + packageFee.value + deliveryFee.value)
 const canSubmit = computed(() => {
   if (!store.value || storeItems.value.length === 0) return false
   if (store.value.business_status === 'resting') return false

@@ -26,7 +26,7 @@ export interface StoreSummary {
   address: string | null
   business_hours: string | null
   min_order_amount: number
-  packaging_fee_amount: number
+  package_fee_amount: number
   delivery_fee_amount: number
   free_shipping_threshold: number | null
   delivery_minutes: number
@@ -80,6 +80,7 @@ export interface StoreProductCard {
   category: StoreCategoryRef | null
   price_from: number | null
   price_to: number | null
+  original_price_from: number | null
   sku_count: number
   has_options: boolean
   default_sku_id: string | null
@@ -95,6 +96,7 @@ export interface StoreSku {
   fulfillment_type: 'logistics' | 'no_logistics'
   weight_grams: number | null
   cash_amount: number
+  sale_cash_amount: number
   limit_per_order: number | null
   status: 'active' | 'inactive'
   version: number
@@ -224,6 +226,7 @@ export interface StoreProfile {
   reject_reason: string | null
   commission_rate_bps: number
   shipping_fee_amount: number
+  package_fee_amount: number
   free_shipping_threshold: number | null
   applied_at: string | null
   reviewed_at: string | null
@@ -259,7 +262,7 @@ export interface StoreOverview {
   pending_fulfillment_count: number
   product_counts: { total: number; on_sale: number; draft: number; off_shelf: number }
   low_stock_sku_count: number
-  unbilled: { item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }
+  unbilled: { item_count: number; goods_amount: number; package_fee_amount: number; packing_fee_amount: number; fee_discount_amount: number; fee_refunded_amount: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }
 }
 
 export interface StoreInventoryItem {
@@ -284,6 +287,8 @@ export interface StoreOrderItemView {
   image_file_public_id: string | null
   quantity: number
   unit_cash_amount: number
+  packing_fee_amount: number
+  package_fee_amount: number
   paid_cash_amount: number
   refunded_cash_amount: number
   refunded_quantity: number
@@ -301,6 +306,8 @@ export interface StoreOrderView {
   completed_at: string | null
   store_gross_amount: number
   store_refunded_amount: number
+  package_fee_amount: number
+  packing_fee_amount: number
   shipping_amount: number
   items: StoreOrderItemView[]
 }
@@ -313,6 +320,11 @@ export interface StoreSettlementView {
   campus_name: string | null
   period_start: string
   period_end: string
+  goods_amount: number
+  package_fee_amount: number
+  packing_fee_amount: number
+  fee_discount_amount: number
+  fee_refunded_amount: number
   gross_amount: number
   refunded_amount: number
   commission_amount: number
@@ -638,13 +650,13 @@ export function getManagerOrder(managerToken: string, orderId: string, campusId?
 export function listManagerSettlements(managerToken: string, params: { status?: string; campus_id?: string; page?: number; page_size?: number } = {}) {
   return apiRequest<{
     items: StoreSettlementView[]
-    unbilled: { item_count: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }
+    unbilled: { item_count: number; goods_amount: number; package_fee_amount: number; packing_fee_amount: number; fee_discount_amount: number; fee_refunded_amount: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }
     pagination: Pagination
   }>({ path: `/store-manager/settlements?${buildQueryString(params)}`, accessToken: managerToken })
 }
 
 export function getManagerSettlement(managerToken: string, settlementId: string) {
-  return apiRequest<StoreSettlementView & { items: Array<{ order_item_id: number; order_id: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }> }>(
+  return apiRequest<StoreSettlementView & { items: Array<{ order_item_id: number; order_id: number; goods_amount: number; package_fee_amount: number; packing_fee_amount: number; fee_discount_amount: number; fee_refunded_amount: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }> }>(
     { path: `/store-manager/settlements/${settlementId}`, accessToken: managerToken },
   )
 }

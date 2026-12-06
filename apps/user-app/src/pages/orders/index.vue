@@ -39,6 +39,7 @@
         </view>
       </view>
       <view class="total"><text>应付</text><text class="total-val">{{ amountText(order.payable_cash_amount, order.payable_points) }}</text></view>
+      <text v-if="order.package_fee_amount || order.packing_fee_amount" class="shipping">含餐盒费 ¥{{ money(order.package_fee_amount || 0) }} · 打包费 ¥{{ money(order.packing_fee_amount || 0) }}</text>
       <text v-if="order.shipping_amount" class="shipping">含现金运费 ¥{{ money(order.shipping_amount) }}</text>
       <view v-for="fulfillment in order.fulfillments || []" :key="fulfillment.id" class="delivery">
         <text class="delivery-title">{{ fulfillmentText(fulfillment.method) }}</text>

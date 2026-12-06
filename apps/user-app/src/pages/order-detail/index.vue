@@ -52,7 +52,10 @@
         <view class="section-head"><text>费用明细</text><text>运费仅收现金</text></view>
         <view class="kv"><text>商品现金</text><text>¥{{ money(order.items_cash_amount || 0) }}</text></view>
         <view class="kv"><text>商品积分</text><text>{{ order.items_points || 0 }} 积分</text></view>
+        <view v-if="order.packing_fee_amount" class="kv"><text>打包费</text><text>¥{{ money(order.packing_fee_amount) }}</text></view>
+        <view v-if="order.package_fee_amount" class="kv"><text>餐盒费</text><text>¥{{ money(order.package_fee_amount) }}</text></view>
         <view v-if="order.cash_discount_amount" class="kv discount"><text>优惠券抵扣现金</text><text>-¥{{ money(order.cash_discount_amount) }}</text></view>
+        <view v-if="order.fee_discount_amount" class="kv discount"><text>优惠券抵扣费用</text><text>-¥{{ money(order.fee_discount_amount) }}</text></view>
         <view v-if="order.points_discount" class="kv discount"><text>优惠券抵扣积分</text><text>-{{ order.points_discount }} 积分</text></view>
         <view class="kv"><text>现金运费</text><text>¥{{ money(order.shipping_amount) }}</text></view>
         <view class="kv total"><text>实付 / 应付</text><text>{{ amountText(order.paid_wallet_amount + order.paid_external_amount || order.payable_cash_amount, order.paid_points || order.payable_points) }}</text></view>

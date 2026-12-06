@@ -14,6 +14,7 @@
     <view class="section">
       <text class="section-title">履约与结算</text>
       <view class="field"><text class="label">门店运费（元）</text><input v-model="shippingFeeYuan" class="input" type="digit" placeholder="0.00" /></view>
+      <view class="field"><text class="label">餐盒费（元/单）</text><input v-model="packageFeeYuan" class="input" type="digit" placeholder="0.00" /></view>
       <view class="field"><text class="label">包邮门槛（元）</text><input v-model="freeShippingYuan" class="input" type="digit" placeholder="不设置则留空" /></view>
       <text class="hint">平台统一收款，按门店商品实付金额扣除平台抽成后结算。</text>
     </view>
@@ -66,6 +67,7 @@ const session = requireStoreSession()
 const canManageIdentity = ref(false)
 const form = reactive({ name: '', contact_phone: '', description: '', address: '', business_hours: '', logo_url: '' })
 const shippingFeeYuan = ref('')
+const packageFeeYuan = ref('')
 const freeShippingYuan = ref('')
 const members = ref<StoreMemberView[]>([])
 const saving = ref(false)
@@ -89,6 +91,7 @@ const load = async () => {
     form.business_hours = profile.store.business_hours || ''
     form.logo_url = profile.store.logo_url || ''
     shippingFeeYuan.value = (profile.store.shipping_fee_amount / 100).toFixed(2)
+    packageFeeYuan.value = ((profile.store.package_fee_amount || 0) / 100).toFixed(2)
     freeShippingYuan.value = profile.store.free_shipping_threshold === null ? '' : (profile.store.free_shipping_threshold / 100).toFixed(2)
     members.value = memberList.items
   } catch (error) {
@@ -123,6 +126,7 @@ const save = async () => {
     business_hours: form.business_hours.trim() || null,
     logo_url: form.logo_url.trim() || null,
     shipping_fee_amount: Math.round(Number(shippingFeeYuan.value || 0) * 100),
+    package_fee_amount: Math.round(Number(packageFeeYuan.value || 0) * 100),
     free_shipping_threshold: freeShippingYuan.value.trim() === '' ? null : Math.round(Number(freeShippingYuan.value) * 100),
   }
   if (canManageIdentity.value) {

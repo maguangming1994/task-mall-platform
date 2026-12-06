@@ -16,7 +16,7 @@ class SecondHandItem extends Model
 
     protected $fillable = [
         'public_id', 'campus_id', 'seller_user_id', 'category_id',
-        'title', 'description', 'price', 'condition', 'cover_file_public_id',
+        'title', 'description', 'price', 'shipping_fee', 'condition', 'cover_file_public_id',
         'images', 'trade_type', 'location', 'status', 'audit_status', 'rejected_reason',
         'reviewed_by', 'reviewed_at',
         'view_count', 'favorite_count',
@@ -26,6 +26,7 @@ class SecondHandItem extends Model
     protected $casts = [
         'images' => 'array',
         'price' => 'integer',
+        'shipping_fee' => 'integer',
         'view_count' => 'integer',
         'favorite_count' => 'integer',
         'reviewed_at' => 'datetime',

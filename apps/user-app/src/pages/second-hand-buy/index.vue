@@ -82,6 +82,14 @@
       <!-- 支付与留言 -->
       <view class="card form-card">
         <view class="frow">
+          <text class="label">商品金额</text>
+          <text class="value">¥{{ item.price }}</text>
+        </view>
+        <view v-if="tradeType === 'mail'" class="frow">
+          <text class="label">邮寄运费</text>
+          <text class="value">{{ item.shipping_fee > 0 ? `¥${item.shipping_fee}` : '包邮' }}</text>
+        </view>
+        <view class="frow">
           <text class="label">支付方式</text>
           <text class="spacer" />
           <text class="value wallet">账户余额 {{ wallet ? `¥${(wallet.available_amount / 100).toFixed(2)}` : '读取中' }}</text>
@@ -103,7 +111,7 @@
       <view class="action-bar">
         <view class="total-box">
           <text class="total-label">合计</text>
-          <text class="total-price">¥{{ item.price }}</text>
+          <text class="total-price">¥{{ totalAmount }}</text>
         </view>
         <button class="pay-btn" :loading="submitting" :disabled="submitting || !canSubmit" @click="submit">确认支付</button>
       </view>
@@ -157,7 +165,12 @@ const tradeOptions = computed<Array<{ value: TradeChoice; label: string }>>(() =
     { value: 'mail', label: '快递发货' },
   ]
 })
-const tradeLabel = computed(() => (tradeType.value === 'meetup' ? '校内面交' : '快递包邮'))
+const tradeLabel = computed(() => (tradeType.value === 'meetup' ? '校内面交' : (item.value?.shipping_fee ? `快递发货 · 运费 ¥${item.value.shipping_fee}` : '快递包邮')))
+const totalAmount = computed(() => {
+  const price = Number(item.value?.price || 0)
+  const shipping = tradeType.value === 'mail' ? Number(item.value?.shipping_fee || 0) : 0
+  return (price + shipping).toFixed(2)
+})
 const canSubmit = computed(() => {
   if (!item.value || submitting.value) return false
   if (tradeType.value === 'mail' && !selectedAddress.value) return false

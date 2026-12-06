@@ -26,6 +26,7 @@ class StoreManagerStoreController extends Controller
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'business_hours' => ['sometimes', 'nullable', 'string', 'max:60'],
             'shipping_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'package_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'free_shipping_threshold' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
         ]);
         $identityFields = ['name', 'contact_phone'];

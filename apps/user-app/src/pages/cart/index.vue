@@ -27,6 +27,7 @@
       </view>
       <view class="cart-extra">
         <text v-if="!item.valid" class="warning">当前不可结算：{{ reasonText(item.invalid_reason) }}</text>
+        <text v-if="item.source === 'store' && (item.packing_fee_amount || 0) > 0" class="packing-fee">打包费 ¥{{ ((item.packing_fee_amount || 0) / 100).toFixed(2) }}</text>
         <text v-if="item.source === 'store' && item.has_options" class="option-link" @click="openOptionEditor(item)">修改选项</text>
         <text class="delete-link" @click="remove(item)">删除</text>
       </view>
@@ -339,6 +340,7 @@ function openCheckout() {
 .qnum{min-width:44rpx;text-align:center;font-size:28rpx;font-weight:600;color:#191B1F}
 .cart-extra{display:flex;align-items:center;gap:16rpx;padding:0 24rpx 22rpx}
 .cart-extra .warning{margin:0;color:#FF2442;font-size:22rpx}
+.packing-fee{color:#AEB3BB;font-size:22rpx}
 .delete-link{margin-left:auto;color:#AEB3BB;font-size:22rpx}
 .cart-extra .option-link{margin-left:auto;color:#08A152;font-size:22rpx;font-weight:600}
 .cart-extra .option-link ~ .delete-link{margin-left:18rpx}

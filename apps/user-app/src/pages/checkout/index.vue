@@ -109,7 +109,10 @@
     <view class="card amount-card">
       <view class="amount-row"><text>商品现金</text><text>¥{{ money(itemsCashAmount) }}</text></view>
       <view class="amount-row"><text>商品积分</text><text>{{ itemsPoints.toLocaleString() }} 积分</text></view>
+      <view v-if="preview?.packing_fee_amount" class="amount-row"><text>打包费</text><text>¥{{ money(preview.packing_fee_amount) }}</text></view>
+      <view v-if="preview?.package_fee_amount" class="amount-row"><text>餐盒费</text><text>¥{{ money(preview.package_fee_amount) }}</text></view>
       <view v-if="preview?.cash_discount_amount" class="amount-row discount"><text>优惠券抵扣现金</text><text>-¥{{ money(preview.cash_discount_amount) }}</text></view>
+      <view v-if="preview?.fee_discount_amount" class="amount-row discount"><text>优惠券抵扣费用</text><text>-¥{{ money(preview.fee_discount_amount) }}</text></view>
       <view v-if="preview?.points_discount" class="amount-row discount"><text>优惠券抵扣积分</text><text>-{{ preview.points_discount.toLocaleString() }} 积分</text></view>
       <view class="amount-row"><text>现金运费</text><text>{{ quoteError ? '试算失败' : `¥${money(preview?.shipping_amount || quote?.shipping_cash_amount || 0)}` }}</text></view>
       <view class="amount-row total"><text>应付合计</text><text class="total-val">{{ preview ? amountText(preview.payable_cash_amount, preview.payable_points) : amountText(itemsCashAmount + (quote?.shipping_cash_amount || 0), itemsPoints) }}</text></view>
@@ -386,7 +389,7 @@ function chooseCoupon(group: FulfillmentType, coupon: CheckoutCouponOption | nul
 }
 function usedByOtherGroup(couponId: string, current: FulfillmentType) { return Object.entries(selectedCoupons.value).some(([group, id]) => group !== current && id === couponId) }
 function fulfillmentText(type: FulfillmentType) { return ({ logistics: '物流配送商品', no_logistics: '无需物流商品', virtual_delivery: '虚拟交付商品' } as Record<FulfillmentType, string>)[type] }
-function groupCouponSummary(group: CheckoutGroup) { return group.selected_coupon_id ? `已抵扣 ${amountText(group.cash_discount_amount, group.points_discount)}` : '未使用优惠券' }
+function groupCouponSummary(group: CheckoutGroup) { return group.selected_coupon_id ? `已抵扣 ${amountText(group.cash_discount_amount + (group.fee_discount_amount || 0), group.points_discount)}` : '未使用优惠券' }
 function couponValueText(coupon: CheckoutCouponOption) { return amountText(coupon.cash_discount_amount, coupon.points_discount) }
 function couponEstimatedText(coupon: CheckoutCouponOption) { return amountText(coupon.estimated_cash_discount, coupon.estimated_points_discount) }
 function couponThresholdText(coupon: CheckoutCouponOption) { const parts = [coupon.minimum_cash_amount ? `现金满 ¥${money(coupon.minimum_cash_amount)}` : '', coupon.minimum_points ? `积分满 ${coupon.minimum_points}` : ''].filter(Boolean); return parts.join(' 且 ') || '无门槛' }

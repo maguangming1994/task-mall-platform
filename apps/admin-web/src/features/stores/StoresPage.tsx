@@ -133,7 +133,7 @@ interface StoreSettingsForm {
   heat: number
   sort_weight: number
   min_order: number
-  packaging_fee: number
+  package_fee: number
   delivery_minutes: number
   delivery_radius: number
   support_delivery: boolean
@@ -248,7 +248,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
       heat: editTarget.heat,
       sort_weight: editTarget.sort_weight,
       min_order: editTarget.min_order_amount / 100,
-      packaging_fee: editTarget.packaging_fee_amount / 100,
+      package_fee: editTarget.package_fee_amount / 100,
       delivery_minutes: editTarget.delivery_minutes,
       delivery_radius: editTarget.delivery_radius_meters,
       support_delivery: editTarget.support_delivery,
@@ -407,7 +407,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         heat: values.heat,
         sort_weight: values.sort_weight,
         min_order_amount: Math.round(values.min_order * 100),
-        packaging_fee_amount: Math.round(values.packaging_fee * 100),
+        package_fee_amount: Math.round(values.package_fee * 100),
         delivery_minutes: values.delivery_minutes,
         delivery_radius_meters: values.delivery_radius,
         support_delivery: values.support_delivery,
@@ -608,6 +608,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
                 ]} />
                 <Descriptions title="近 7 天经营" column={3} size="small" bordered items={[
                   { key: 'gross', label: '营业额', children: money(detail.stats.gross_amount) },
+                  { key: 'fee', label: '费用收入', children: money(detail.stats.fee_amount) },
                   { key: 'net', label: '净收入', children: money(detail.stats.net_amount) },
                   { key: 'income', label: '商户实收', children: money(detail.stats.merchant_income) },
                   { key: 'valid', label: '有效订单', children: detail.stats.valid_order_count },
@@ -626,7 +627,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
                 { key: 'business', label: '营业状态', children: businessStatusText(detail.business_status) },
                 { key: 'announcement', label: '店铺公告', children: detail.announcement || '—' },
                 { key: 'min', label: '起送金额', children: money(detail.min_order_amount) },
-                { key: 'packaging', label: '打包费', children: money(detail.packaging_fee_amount) },
+                { key: 'packaging', label: '餐盒费', children: money(detail.package_fee_amount) },
                 { key: 'delivery', label: '配送费 / 包邮门槛', children: `${money(detail.shipping_fee_amount)} / ${detail.free_shipping_threshold === null ? '未设置' : money(detail.free_shipping_threshold)}` },
                 { key: 'minutes', label: '预计送达', children: `${detail.delivery_minutes} 分钟` },
                 { key: 'radius', label: '配送范围', children: `${detail.delivery_radius_meters} 米` },
@@ -656,7 +657,11 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
                   <Typography.Text strong>主校区未结算汇总</Typography.Text>
                   <Descriptions column={2} size="small" bordered style={{ marginTop: 8 }} items={[
                     { key: 'count', label: '待结算笔数', children: detail.unbilled.item_count },
-                    { key: 'gross', label: '商品金额', children: money(detail.unbilled.gross_amount) },
+                    { key: 'goods', label: '商品金额', children: money(detail.unbilled.goods_amount) },
+                    { key: 'package', label: '餐盒费', children: money(detail.unbilled.package_fee_amount) },
+                    { key: 'packing', label: '打包费', children: money(detail.unbilled.packing_fee_amount) },
+                    { key: 'feeDiscount', label: '费用优惠', children: `-${money(detail.unbilled.fee_discount_amount)}` },
+                    { key: 'feeRefunded', label: '费用退款', children: money(detail.unbilled.fee_refunded_amount) },
                     { key: 'refunded', label: '退款金额', children: money(detail.unbilled.refunded_amount) },
                     { key: 'commission', label: '平台抽成', children: money(detail.unbilled.commission_amount) },
                     { key: 'distribution', label: '分销佣金', children: money(detail.unbilled.distribution_amount) },
@@ -802,7 +807,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
             <Form.Item name="min_order" label="起送金额（元）" rules={[{ required: true }]}>
               <InputNumber min={0} max={100000} step={1} precision={2} addonBefore="¥" />
             </Form.Item>
-            <Form.Item name="packaging_fee" label="打包费（元/单）" rules={[{ required: true }]}>
+            <Form.Item name="package_fee" label="餐盒费（元/单）" rules={[{ required: true }]}>
               <InputNumber min={0} max={1000} step={1} precision={2} addonBefore="¥" />
             </Form.Item>
             <Form.Item name="shipping_fee" label="配送费（元）" rules={[{ required: true }]}>
@@ -1244,7 +1249,8 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
     { title: '门店', width: 160, render: (_, record) => record.store?.name ?? '—' },
     { title: '校区', width: 140, render: (_, record) => record.campus_name ?? '—' },
     { title: '结算周期', width: 200, render: (_, record) => `${record.period_start} ~ ${record.period_end}` },
-    { title: '商品金额', width: 120, render: (_, record) => money(record.gross_amount) },
+    { title: '商品金额', width: 120, render: (_, record) => money(record.goods_amount) },
+    { title: '费用', width: 160, render: (_, record) => `餐盒 ${money(record.package_fee_amount)} / 打包 ${money(record.packing_fee_amount)}` },
     { title: '退款', width: 110, render: (_, record) => money(record.refunded_amount) },
     { title: '平台抽成', width: 120, render: (_, record) => money(record.commission_amount) },
     { title: '分销佣金', width: 120, render: (_, record) => money(record.distribution_amount) },
@@ -1279,7 +1285,10 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
   const detailItemColumns: ColumnsType<AdminStoreSettlementDetail['items'][number]> = [
     { title: '订单明细 ID', width: 130, render: (_, record) => record.order_item_id },
     { title: '订单 ID', width: 130, render: (_, record) => record.order_id },
-    { title: '商品金额', width: 110, render: (_, record) => money(record.gross_amount) },
+    { title: '商品金额', width: 110, render: (_, record) => money(record.goods_amount) },
+    { title: '餐盒费', width: 100, render: (_, record) => money(record.package_fee_amount) },
+    { title: '打包费', width: 100, render: (_, record) => money(record.packing_fee_amount) },
+    { title: '费用优惠', width: 100, render: (_, record) => `-${money(record.fee_discount_amount)}` },
     { title: '退款', width: 100, render: (_, record) => money(record.refunded_amount) },
     { title: '平台抽成', width: 110, render: (_, record) => money(record.commission_amount) },
     { title: '分销佣金', width: 110, render: (_, record) => money(record.distribution_amount) },
@@ -1391,7 +1400,11 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
               { key: 'campus', label: '结算校区', children: preview.campus_name },
               { key: 'rate', label: '抽成比例', children: percentText(preview.commission_rate_bps) },
               { key: 'count', label: '待结算笔数', children: preview.item_count },
-              { key: 'gross', label: '商品金额', children: money(preview.gross_amount) },
+              { key: 'goods', label: '商品金额', children: money(preview.goods_amount) },
+              { key: 'package', label: '餐盒费', children: money(preview.package_fee_amount) },
+              { key: 'packing', label: '打包费', children: money(preview.packing_fee_amount) },
+              { key: 'feeDiscount', label: '费用优惠', children: `-${money(preview.fee_discount_amount)}` },
+              { key: 'feeRefunded', label: '费用退款', children: money(preview.fee_refunded_amount) },
               { key: 'refunded', label: '退款金额', children: money(preview.refunded_amount) },
               { key: 'commission', label: '平台抽成', children: money(preview.commission_amount) },
               { key: 'distribution', label: '分销佣金', children: money(preview.distribution_amount) },
@@ -1415,7 +1428,11 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
             { key: 'status', label: '状态', children: <SettlementStatusTag status={detail.status} /> },
             { key: 'period', label: '结算周期', children: `${detail.period_start} ~ ${detail.period_end}` },
             { key: 'count', label: '结算笔数', children: detail.item_count },
-            { key: 'gross', label: '商品金额', children: money(detail.gross_amount) },
+            { key: 'goods', label: '商品金额', children: money(detail.goods_amount) },
+            { key: 'package', label: '餐盒费', children: money(detail.package_fee_amount) },
+            { key: 'packing', label: '打包费', children: money(detail.packing_fee_amount) },
+            { key: 'feeDiscount', label: '费用优惠', children: `-${money(detail.fee_discount_amount)}` },
+            { key: 'feeRefunded', label: '费用退款', children: money(detail.fee_refunded_amount) },
             { key: 'refunded', label: '退款金额', children: money(detail.refunded_amount) },
             { key: 'commission', label: '平台抽成', children: money(detail.commission_amount) },
             { key: 'distribution', label: '分销佣金', children: money(detail.distribution_amount) },

@@ -63,6 +63,11 @@
           <text :class="['chip', { on: form.trade_type === 'both' }]" @click="form.trade_type = 'both'">均可</text>
         </view>
       </view>
+      <view v-if="form.trade_type !== 'meetup'" class="frow">
+        <text class="frow-label">邮寄运费</text>
+        <text class="price-symbol">¥</text>
+        <input v-model="form.shipping_fee" class="frow-input price-input" type="digit" placeholder="0.00，0 为包邮" />
+      </view>
       <view class="frow">
         <text class="frow-label">交易地点</text>
         <input v-model="form.location" class="frow-input" placeholder="如：3号宿舍楼下" maxlength="120" />
@@ -112,6 +117,7 @@ const form = reactive<{
   title: string
   description: string
   price: string
+  shipping_fee: string
   condition: SecondHandCondition
   category_id: string
   category_index: number
@@ -121,6 +127,7 @@ const form = reactive<{
   title: '',
   description: '',
   price: '',
+  shipping_fee: '',
   condition: 'like_new',
   category_id: '',
   category_index: 0,
@@ -155,6 +162,7 @@ async function loadEditingItem() {
     form.title = item.title
     form.description = item.description || ''
     form.price = String(item.price)
+    form.shipping_fee = item.shipping_fee ? String(item.shipping_fee) : ''
     form.condition = item.condition
     form.trade_type = item.trade_type
     form.location = item.location || ''
@@ -210,6 +218,7 @@ async function submit() {
       title: form.title,
       description: form.description || undefined,
       price: Number(form.price),
+      shipping_fee: Number(form.shipping_fee || 0),
       condition: form.condition,
       category_id: form.category_id || undefined,
       cover: cover || undefined,

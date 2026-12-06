@@ -18,7 +18,7 @@ use Throwable;
 class StoreProductImportService
 {
     public const HEADERS = [
-        '商品名称', '所属分类', '单位(份)', '价格(元)', '餐盒费(元)', '标签', '总库存', '已卖出',
+        '商品名称', '所属分类', '单位(份)', '价格(元)', '打包费(元)', '标签', '总库存', '已卖出',
         '商品图片路径', '排序', '商品详情', '商品规格', '商品属性', '编号', '商品类型', '店内价格',
         '商品简单描述', '商品原价', '超级会员价格', '采购价', '商品加料', '商品重量(克)', '商品加价', '是否热销',
     ];
@@ -134,7 +134,7 @@ class StoreProductImportService
         $product = $this->catalog->create($store, $actor, $data, $campusId);
         $product->update([
             'unit' => $unit !== '' ? $unit : null,
-            'package_fee_amount' => $this->money($this->value($row, ['餐盒费'])) ?? 0,
+            'package_fee_amount' => $this->money($this->value($row, ['打包费', '餐盒费'])) ?? 0,
             'tags' => $tags,
             'attributes' => $this->optionGroupsToJson($this->parseOptionGroups($this->value($row, ['商品属性']))),
             'toppings' => $this->optionGroupsToJson($this->parseOptionGroups($this->value($row, ['商品加料']))),
@@ -447,7 +447,7 @@ class StoreProductImportService
             ['所属分类', '选填', '填写门店直接分类名称，例如“特色菜”；多级分类用冒号分隔时会取最后一级。'],
             ['单位(份)', '选填', '例如：份、杯、盘。'],
             ['价格(元)', '必填', '商品基准价格，例如 17 或 17.50。'],
-            ['餐盒费(元)', '选填', '每份商品收取的餐盒费，默认 0。'],
+            ['打包费(元)', '选填', '每份商品收取的打包费，默认 0。'],
             ['标签', '选填', '多个标签用逗号分隔，例如：热销,新品,爆款。'],
             ['总库存', '选填', '填写 -1 表示不限库存（导入后按 0 处理，可在库存管理补货）；其他整数为当前校区库存。'],
             ['已卖出', '选填', '历史销量，默认 0。'],

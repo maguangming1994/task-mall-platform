@@ -227,9 +227,9 @@ class StoreMultiTenantFlowTest extends TestCase
             'action' => 'approve', 'commission_rate_bps' => 800,
         ])->assertOk();
         $this->withToken($operationsToken)->putJson("/api/v1/admin/stores/{$storeId}", [
-            'announcement' => '自提立减，欢迎光临', 'support_pickup' => true, 'packaging_fee_amount' => 200,
+            'announcement' => '自提立减，欢迎光临', 'support_pickup' => true, 'package_fee_amount' => 200,
             'min_order_amount' => 1000, 'business_status' => 'open', 'tags' => ['校园推荐', '轻食'],
-        ])->assertOk()->assertJsonPath('data.support_pickup', true)->assertJsonPath('data.packaging_fee_amount', 200);
+        ])->assertOk()->assertJsonPath('data.support_pickup', true)->assertJsonPath('data.package_fee_amount', 200);
 
         $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")->assertCreated()->json('data.access_token');
         $product = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
@@ -249,7 +249,7 @@ class StoreMultiTenantFlowTest extends TestCase
             'remark' => '多加餐具',
         ];
         $preview = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $request)
-            ->assertOk()->assertJsonPath('data.shipping_amount', 200)->assertJsonPath('data.payable_cash_amount', 3190);
+            ->assertOk()->assertJsonPath('data.shipping_amount', 0)->assertJsonPath('data.package_fee_amount', 200)->assertJsonPath('data.payable_cash_amount', 3190);
         $request['preview_token'] = $preview->json('data.preview_token');
         $created = $this->userRequest($buyerToken, ['Idempotency-Key' => 'store-pickup-review-01'])
             ->postJson('/api/v1/orders', $request)->assertCreated()
@@ -299,7 +299,9 @@ class StoreMultiTenantFlowTest extends TestCase
 
         $this->withToken($operationsToken)->getJson("/api/v1/admin/stores/{$storeId}/stats?range=7")
             ->assertOk()->assertJsonPath('data.summary.valid_order_count', 1)
-            ->assertJsonPath('data.summary.gross_amount', 2990);
+            ->assertJsonPath('data.summary.gross_amount', 3190)
+            ->assertJsonPath('data.summary.fee_amount', 200)
+            ->assertJsonPath('data.summary.net_amount', 3190);
         $this->withToken($operationsToken)->getJson("/api/v1/admin/stores/{$storeId}/customers")
             ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.order_count', 1)
             ->assertJsonPath('data.items.0.level', 'normal');

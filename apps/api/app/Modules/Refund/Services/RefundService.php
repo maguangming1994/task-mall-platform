@@ -9,6 +9,7 @@ use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Distribution\Services\DistributionCommissionService;
 use App\Modules\ExpressPickup\Services\ExpressPickupRefundService;
 use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderItem;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentGatewayManager;
 use App\Modules\Refund\Exceptions\RefundException;
@@ -20,6 +21,7 @@ use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Upload\Models\UploadedFile;
 use App\Modules\Yunlaba\Services\YunlabaPushService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -715,6 +717,9 @@ class RefundService
         $cash = 0;
         $points = 0;
         $rows = [];
+        $requestedQuantities = collect($items)
+            ->groupBy('order_item_id')
+            ->map(fn (Collection $rows): int => (int) $rows->sum('quantity'));
         foreach ($items as $row) {
             $item = $order->items->firstWhere('public_id', $row['order_item_id']);
             if (! $item) {
@@ -744,6 +749,28 @@ class RefundService
             $cash += $itemCash;
             $points += $itemPoints;
             $rows[] = [$item, $row['quantity'], $itemCash, $itemPoints, $remaining];
+        }
+
+        // 餐盒费/打包费仅整单全部商品最终退完时一并退还，部分退款不退
+        $itemIds = $order->items->pluck('id');
+        $pendingQuantities = DB::table('refund_items')->join('refunds', 'refunds.id', '=', 'refund_items.refund_id')
+            ->whereIn('order_item_id', $itemIds)
+            ->whereIn('refunds.status', ['submitted', 'awaiting_return', 'return_in_transit', 'processing'])
+            ->selectRaw('order_item_id, SUM(quantity) AS quantity')
+            ->groupBy('order_item_id')->pluck('quantity', 'order_item_id');
+        $activeExchangeQuantities = DB::table('exchanges')->whereIn('order_item_id', $itemIds)
+            ->whereNotIn('status', ['rejected', 'closed', 'cancelled'])
+            ->selectRaw('order_item_id, SUM(quantity) AS quantity')
+            ->groupBy('order_item_id')->pluck('quantity', 'order_item_id');
+        $allItemsRefunded = $order->items->isNotEmpty() && $order->items->every(function (OrderItem $item) use ($pendingQuantities, $activeExchangeQuantities, $requestedQuantities): bool {
+            $covered = (int) $item->refunded_quantity
+                + (int) ($pendingQuantities->get($item->id) ?? 0)
+                + (int) ($requestedQuantities->get($item->public_id) ?? 0);
+
+            return (int) ($activeExchangeQuantities->get($item->id) ?? 0) === 0 && $covered >= (int) $item->quantity;
+        });
+        if ($allItemsRefunded) {
+            $cash += max(0, (int) $order->package_fee_amount + (int) $order->packing_fee_amount - (int) $order->fee_discount_amount);
         }
 
         return [$cash, $points, $rows];

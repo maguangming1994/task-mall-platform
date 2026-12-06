@@ -46,6 +46,7 @@ class StoreOrderService
             'image_file_public_id' => $item->image_file_public_id,
             'quantity' => (int) $item->quantity,
             'unit_cash_amount' => (int) $item->unit_cash_amount,
+            'packing_fee_amount' => (int) $item->packing_fee_amount,
             'paid_cash_amount' => (int) $item->paid_cash_amount,
             'refunded_cash_amount' => (int) $item->refunded_cash_amount,
             'refunded_quantity' => (int) $item->refunded_quantity,
@@ -63,6 +64,8 @@ class StoreOrderService
             'completed_at' => $order->completed_at?->toIso8601String(),
             'store_gross_amount' => (int) $items->sum('paid_cash_amount'),
             'store_refunded_amount' => (int) $items->sum('refunded_cash_amount'),
+            'package_fee_amount' => (int) $order->package_fee_amount,
+            'packing_fee_amount' => (int) $order->packing_fee_amount,
             'shipping_amount' => (int) $order->shipping_amount,
             'items' => $items->all(),
         ];

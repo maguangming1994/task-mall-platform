@@ -196,7 +196,7 @@ class StoreBrowseController extends Controller
             'address' => $store->address,
             'business_hours' => $store->business_hours,
             'min_order_amount' => (int) $store->min_order_amount,
-            'packaging_fee_amount' => (int) $store->packaging_fee_amount,
+            'package_fee_amount' => (int) $store->package_fee_amount,
             'delivery_fee_amount' => (int) $store->shipping_fee_amount,
             'free_shipping_threshold' => $store->free_shipping_threshold === null ? null : (int) $store->free_shipping_threshold,
             'delivery_minutes' => (int) $store->delivery_minutes,
@@ -217,7 +217,8 @@ class StoreBrowseController extends Controller
     private function presentProductCard(StoreProduct $product, ?int $campusId): array
     {
         $skus = $product->skus->where('status', 'active')->values();
-        $prices = $skus->pluck('cash_amount')->filter(fn ($amount) => (int) $amount > 0);
+        $prices = $skus->map(fn (StoreProductSku $sku): int => $product->salePriceAmount((int) $sku->cash_amount))
+            ->filter(fn ($amount) => (int) $amount > 0);
         $defaultSku = $skus->first(function (StoreProductSku $sku) use ($campusId): bool {
             $inventory = $sku->inventoryForCampus($campusId);
 
@@ -232,6 +233,9 @@ class StoreBrowseController extends Controller
             'category' => $product->category === null ? null : ['id' => $product->category->public_id, 'name' => $product->category->name],
             'price_from' => $prices->isEmpty() ? null : (int) $prices->min(),
             'price_to' => $prices->isEmpty() ? null : (int) $prices->max(),
+            'original_price_from' => $product->original_price_amount !== null && (int) $product->original_price_amount > 0
+                ? (int) $product->original_price_amount
+                : ($skus->isEmpty() ? null : (int) $skus->min('cash_amount')),
             'sku_count' => $skus->count(),
             'has_options' => ($product->attributes ?? []) !== [] || ($product->toppings ?? []) !== [],
             'default_sku_id' => $defaultSku?->public_id,

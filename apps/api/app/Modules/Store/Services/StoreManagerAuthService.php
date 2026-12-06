@@ -83,6 +83,7 @@ class StoreManagerAuthService
             'reject_reason' => $store->reject_reason,
             'commission_rate_bps' => (int) $store->commission_rate_bps,
             'shipping_fee_amount' => (int) $store->shipping_fee_amount,
+            'package_fee_amount' => (int) $store->package_fee_amount,
             'free_shipping_threshold' => $store->free_shipping_threshold === null ? null : (int) $store->free_shipping_threshold,
             // 门店开通校区（仅生效中），工作台按校区管理库存、订单与结算
             'campuses' => $this->campuses->links($store, true)->map(fn ($link): array => $this->campuses->present($link, $store))->values()->all(),

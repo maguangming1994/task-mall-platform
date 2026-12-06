@@ -26,15 +26,20 @@
       <view v-if="addressText" class="kv"><text class="k">收货地址</text><text class="v">{{ addressText }}</text></view>
     </view>
 
+    <view v-if="order.trade_type !== 'meetup'" class="card">
+      <view class="kv"><text class="k">物流公司</text><input v-model="logisticsCompany" class="input" maxlength="50" placeholder="如：顺丰 / 中通 / 京东" /></view>
+      <view class="kv"><text class="k">运单号</text><input v-model="trackingNo" class="input" maxlength="100" placeholder="填写快递运单号" /></view>
+    </view>
+
     <!-- 结算提示 -->
     <view class="tip">
       <view class="tip-ic"><text>✓</text></view>
-      <text class="tip-text">买家确认收货后，货款 ¥{{ order.price }} 将立即结算到你的账户余额。</text>
+      <text class="tip-text">买家确认收货后，订单金额 ¥{{ order.total_amount }} 将立即结算到你的账户余额。</text>
     </view>
 
     <view class="action-bar">
       <button class="ab-ghost" :disabled="submitting" @click="contact">联系买家</button>
-      <button class="ab-main" :disabled="submitting" @click="confirmShip">{{ order.trade_type === 'meetup' ? '确认交付' : '确认发货' }}</button>
+      <button class="ab-main" :disabled="submitting || needLogistics" @click="confirmShip">{{ order.trade_type === 'meetup' ? '确认交付' : '确认发货' }}</button>
     </view>
   </view>
     </template>
@@ -58,6 +63,9 @@ const auth = useAuthStore()
 const order = ref<SecondHandOrder | null>(null)
 const orderId = ref('')
 const submitting = ref(false)
+const logisticsCompany = ref('')
+const trackingNo = ref('')
+const needLogistics = computed(() => order.value?.trade_type === 'mail' && (!logisticsCompany.value.trim() || !trackingNo.value.trim()))
 
 const tradeTypeText = computed(() => ({ meetup: '校内面交', mail: '邮寄快递', both: '面交/邮寄' }[order.value?.trade_type || ''] || order.value?.trade_type))
 const addressText = computed(() => {
@@ -98,7 +106,7 @@ async function contact() {
 }
 
 function confirmShip() {
-  if (!order.value || submitting.value) return
+  if (!order.value || submitting.value || needLogistics.value) return
   const meetup = order.value.trade_type === 'meetup'
   uni.showModal({
     title: meetup ? '确认交付' : '确认发货',
@@ -107,7 +115,10 @@ function confirmShip() {
       if (!r.confirm || !order.value) return
       submitting.value = true
       try {
-        await shipSecondHandOrder(auth.accessToken, order.value.id)
+        await shipSecondHandOrder(auth.accessToken, order.value.id, meetup ? {} : {
+          logistics_company: logisticsCompany.value.trim(),
+          tracking_no: trackingNo.value.trim(),
+        })
         uni.showToast({ title: meetup ? '已确认交付' : '已发货', icon: 'success' })
         setTimeout(() => uni.navigateBack(), 600)
       } catch (e: any) { uni.showToast({ title: e.message || '操作失败', icon: 'none' }); submitting.value = false }
@@ -132,6 +143,7 @@ function confirmShip() {
 .kv { display:flex; justify-content:space-between; gap:24rpx; border-top:2rpx solid #F5F6F6; padding:22rpx 0; font-size:24rpx; }
 .k { color:var(--t2); flex:none; }
 .v { color:var(--t1); text-align:right; flex:1; }
+.input { flex:1; text-align:right; font-size:24rpx; color:var(--t1); }
 .tip { display:flex; align-items:center; gap:18rpx; background:var(--green-soft); border-radius:24rpx; margin:20rpx 24rpx 0; padding:24rpx 28rpx; }
 .tip-ic { width:60rpx; height:60rpx; border-radius:18rpx; background:var(--green); color:#fff; display:flex; align-items:center; justify-content:center; font-size:30rpx; flex:none; }
 .tip-text { font-size:22rpx; color:var(--green-deep); line-height:1.5; }

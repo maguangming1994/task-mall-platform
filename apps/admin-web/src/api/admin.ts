@@ -1211,6 +1211,9 @@ export interface ManagedOrder {
   refunded_wallet_amount: number
   refunded_external_amount: number
   refunded_points: number
+  package_fee_amount: number
+  packing_fee_amount: number
+  fee_discount_amount: number
   shipping_amount: number
   user: { id: string; nickname: string; phone_masked: string | null }
   items: ManagedOrderItem[]
@@ -4788,7 +4791,7 @@ export interface AdminStore {
   business_status: 'open' | 'resting'
   announcement: string | null
   min_order_amount: number
-  packaging_fee_amount: number
+  package_fee_amount: number
   delivery_minutes: number
   delivery_radius_meters: number
   support_delivery: boolean
@@ -4822,6 +4825,7 @@ export interface AdminStore {
 export interface AdminStoreStatsSummary {
   gross_amount: number
   refunded_amount: number
+  fee_amount: number
   net_amount: number
   valid_order_count: number
   invalid_order_count: number
@@ -4885,6 +4889,11 @@ export interface AdminStoreMember {
 
 export interface AdminStoreUnbilled {
   item_count: number
+  goods_amount: number
+  package_fee_amount: number
+  packing_fee_amount: number
+  fee_discount_amount: number
+  fee_refunded_amount: number
   gross_amount: number
   refunded_amount: number
   commission_amount: number
@@ -4921,6 +4930,7 @@ export interface AdminStoreOrderItem {
   options_text?: string
   quantity: number
   paid_cash_amount: number
+  packing_fee_amount: number
   refunded_cash_amount: number
 }
 
@@ -4935,6 +4945,8 @@ export interface AdminStoreOrder {
   store_names: string[]
   store_amount: number
   store_refunded_amount: number
+  package_fee_amount: number
+  packing_fee_amount: number
   item_quantity: number
   items: AdminStoreOrderItem[]
 }
@@ -5067,6 +5079,11 @@ export interface AdminStoreSettlement {
   campus_name: string
   period_start: string
   period_end: string
+  goods_amount: number
+  package_fee_amount: number
+  packing_fee_amount: number
+  fee_discount_amount: number
+  fee_refunded_amount: number
   gross_amount: number
   refunded_amount: number
   commission_amount: number
@@ -5084,6 +5101,11 @@ export interface AdminStoreSettlementItem {
   id: number
   order_item_id: number
   order_id: number
+  goods_amount: number
+  package_fee_amount: number
+  packing_fee_amount: number
+  fee_discount_amount: number
+  fee_refunded_amount: number
   gross_amount: number
   refunded_amount: number
   commission_amount: number
@@ -5103,6 +5125,11 @@ export interface AdminStoreSettlementPreview {
   period_end: string
   commission_rate_bps: number
   item_count: number
+  goods_amount: number
+  package_fee_amount: number
+  packing_fee_amount: number
+  fee_discount_amount: number
+  fee_refunded_amount: number
   gross_amount: number
   refunded_amount: number
   commission_amount: number

@@ -69,7 +69,7 @@ class PaymentNotificationService
                         if ($shOrder->status === 'pending_payment') {
                             $shOrder->update([
                                 'status' => 'paid',
-                                'paid_amount' => $shOrder->price,
+                                'paid_amount' => (int) $shOrder->price + (int) $shOrder->shipping_fee,
                                 'paid_at' => now(),
                                 'cash_payment_method' => $locked->channel,
                             ]);

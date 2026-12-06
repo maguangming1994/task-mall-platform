@@ -3,6 +3,7 @@
 namespace App\Modules\Store\Services;
 
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreSettlement;
@@ -14,22 +15,30 @@ use Illuminate\Validation\ValidationException;
 
 class StoreSettlementService
 {
-    public function __construct(private readonly StoreCampusService $campuses) {}
+    public function __construct(
+        private readonly StoreCampusService $campuses,
+        private readonly StoreFeeService $fees,
+    ) {}
 
     /** @return array<string, mixed> */
     public function unbilled(Store $store, ?int $campusId = null): array
     {
         $campusId ??= $store->campus_id === null ? null : (int) $store->campus_id;
         $items = $this->pendingItems($store, $campusId, null, null);
-        [$gross, $refunded, $commission, $distribution, $net] = $this->totals($items, (int) $store->commission_rate_bps);
+        $totals = $this->totals($items, (int) $store->commission_rate_bps, (int) $store->id);
 
         return [
             'item_count' => $items->count(),
-            'gross_amount' => $gross,
-            'refunded_amount' => $refunded,
-            'commission_amount' => $commission,
-            'distribution_amount' => $distribution,
-            'net_amount' => $net,
+            'goods_amount' => $totals['goods'],
+            'package_fee_amount' => $totals['package'],
+            'packing_fee_amount' => $totals['packing'],
+            'fee_discount_amount' => $totals['discount'],
+            'fee_refunded_amount' => $totals['fee_refunded'],
+            'gross_amount' => $totals['gross'],
+            'refunded_amount' => $totals['refunded'],
+            'commission_amount' => $totals['commission'],
+            'distribution_amount' => $totals['distribution'],
+            'net_amount' => $totals['net'],
         ];
     }
 
@@ -39,7 +48,7 @@ class StoreSettlementService
         $this->assertPeriod($periodStart, $periodEnd);
         $campusId ??= $store->campus_id === null ? null : (int) $store->campus_id;
         $items = $this->pendingItems($store, $campusId, $periodStart, $periodEnd);
-        [$gross, $refunded, $commission, $distribution, $net] = $this->totals($items, (int) $store->commission_rate_bps);
+        $totals = $this->totals($items, (int) $store->commission_rate_bps, (int) $store->id);
         $campus = $campusId === null ? null : Campus::query()->find($campusId);
 
         return [
@@ -50,11 +59,16 @@ class StoreSettlementService
             'period_end' => $periodEnd,
             'commission_rate_bps' => (int) $store->commission_rate_bps,
             'item_count' => $items->count(),
-            'gross_amount' => $gross,
-            'refunded_amount' => $refunded,
-            'commission_amount' => $commission,
-            'distribution_amount' => $distribution,
-            'net_amount' => $net,
+            'goods_amount' => $totals['goods'],
+            'package_fee_amount' => $totals['package'],
+            'packing_fee_amount' => $totals['packing'],
+            'fee_discount_amount' => $totals['discount'],
+            'fee_refunded_amount' => $totals['fee_refunded'],
+            'gross_amount' => $totals['gross'],
+            'refunded_amount' => $totals['refunded'],
+            'commission_amount' => $totals['commission'],
+            'distribution_amount' => $totals['distribution'],
+            'net_amount' => $totals['net'],
         ];
     }
 
@@ -79,36 +93,47 @@ class StoreSettlementService
             if ($items->isEmpty()) {
                 throw ValidationException::withMessages(['period' => ['所选周期内该校区没有待结算的门店订单。']]);
             }
-            [$gross, $refunded, $commission, $distribution, $net] = $this->totals($items, (int) $store->commission_rate_bps);
+            $totals = $this->totals($items, (int) $store->commission_rate_bps, (int) $store->id);
             $settlement = StoreSettlement::query()->create([
                 'store_id' => $store->id,
                 'campus_id' => $campusId,
                 'batch_no' => 'ST'.now()->format('YmdHis').strtoupper(Str::random(5)),
                 'period_start' => $periodStart,
                 'period_end' => $periodEnd,
-                'gross_amount' => $gross,
-                'refunded_amount' => $refunded,
-                'commission_amount' => $commission,
-                'distribution_amount' => $distribution,
-                'net_amount' => $net,
+                'gross_amount' => $totals['gross'],
+                'refunded_amount' => $totals['refunded'],
+                'package_fee_amount' => $totals['package'],
+                'packing_fee_amount' => $totals['packing'],
+                'fee_discount_amount' => $totals['discount'],
+                'fee_refunded_amount' => $totals['fee_refunded'],
+                'commission_amount' => $totals['commission'],
+                'distribution_amount' => $totals['distribution'],
+                'net_amount' => $totals['net'],
                 'item_count' => $items->count(),
                 'status' => 'pending',
                 'remark' => $remark,
                 'created_by_admin_id' => $adminId,
             ]);
+            $feeRows = $this->itemFeeRows($items, $store);
             foreach ($items as $item) {
-                $netBase = max(0, (int) $item->paid_cash_amount - (int) $item->refunded_cash_amount);
-                $commissionAmount = (int) round($netBase * (int) $store->commission_rate_bps / 10000);
+                $fee = $feeRows[$item->id] ?? ['package' => 0, 'packing' => 0, 'discount' => 0, 'refunded' => 0];
+                $goodsNet = max(0, (int) $item->paid_cash_amount - (int) $item->refunded_cash_amount);
+                $commissionAmount = (int) round($goodsNet * (int) $store->commission_rate_bps / 10000);
                 $distributionAmount = $this->distributionAmount($item);
+                $feeNet = max(0, $fee['package'] + $fee['packing'] - $fee['discount'] - $fee['refunded']);
                 StoreSettlementItem::query()->create([
                     'store_settlement_id' => $settlement->id,
                     'order_item_id' => $item->id,
                     'order_id' => $item->order_id,
-                    'gross_amount' => (int) $item->paid_cash_amount,
-                    'refunded_amount' => (int) $item->refunded_cash_amount,
+                    'gross_amount' => (int) $item->paid_cash_amount + $fee['package'] + $fee['packing'],
+                    'refunded_amount' => (int) $item->refunded_cash_amount + $fee['refunded'],
+                    'package_fee_amount' => $fee['package'],
+                    'packing_fee_amount' => $fee['packing'],
+                    'fee_discount_amount' => $fee['discount'],
+                    'fee_refunded_amount' => $fee['refunded'],
                     'commission_amount' => $commissionAmount,
                     'distribution_amount' => $distributionAmount,
-                    'net_amount' => max(0, $netBase - $commissionAmount - $distributionAmount),
+                    'net_amount' => max(0, $goodsNet - $commissionAmount - $distributionAmount) + $feeNet,
                 ]);
             }
 
@@ -154,6 +179,11 @@ class StoreSettlementService
             'campus_name' => $settlement->campus?->name,
             'period_start' => $settlement->period_start?->toDateString(),
             'period_end' => $settlement->period_end?->toDateString(),
+            'goods_amount' => (int) $settlement->gross_amount - (int) $settlement->package_fee_amount - (int) $settlement->packing_fee_amount,
+            'package_fee_amount' => (int) $settlement->package_fee_amount,
+            'packing_fee_amount' => (int) $settlement->packing_fee_amount,
+            'fee_discount_amount' => (int) $settlement->fee_discount_amount,
+            'fee_refunded_amount' => (int) $settlement->fee_refunded_amount,
             'gross_amount' => (int) $settlement->gross_amount,
             'refunded_amount' => (int) $settlement->refunded_amount,
             'commission_amount' => (int) $settlement->commission_amount,
@@ -171,6 +201,11 @@ class StoreSettlementService
                 'id' => $item->id,
                 'order_item_id' => $item->order_item_id,
                 'order_id' => $item->order_id,
+                'goods_amount' => (int) $item->gross_amount - (int) $item->package_fee_amount - (int) $item->packing_fee_amount,
+                'package_fee_amount' => (int) $item->package_fee_amount,
+                'packing_fee_amount' => (int) $item->packing_fee_amount,
+                'fee_discount_amount' => (int) $item->fee_discount_amount,
+                'fee_refunded_amount' => (int) $item->fee_refunded_amount,
                 'gross_amount' => (int) $item->gross_amount,
                 'refunded_amount' => (int) $item->refunded_amount,
                 'commission_amount' => (int) $item->commission_amount,
@@ -204,16 +239,125 @@ class StoreSettlementService
             ->get();
     }
 
-    /** @return array{0:int,1:int,2:int,3:int,4:int} */
-    private function totals(Collection $items, int $rateBps): array
+    /** @return Collection<int, Order> */
+    private function ordersFor(Collection $items): Collection
     {
-        $gross = (int) $items->sum(fn (OrderItem $item) => (int) $item->paid_cash_amount);
-        $refunded = (int) $items->sum(fn (OrderItem $item) => (int) $item->refunded_cash_amount);
-        $netBase = max(0, $gross - $refunded);
-        $commission = (int) round($netBase * $rateBps / 10000);
-        $distribution = (int) $items->sum(fn (OrderItem $item) => $this->distributionAmount($item));
+        $orderIds = $items->pluck('order_id')->unique()->values();
+        if ($orderIds->isEmpty()) {
+            return collect();
+        }
 
-        return [$gross, $refunded, $commission, $distribution, max(0, $netBase - $commission - $distribution)];
+        return Order::query()
+            ->withoutGlobalScope('campus_context')
+            ->whereIn('id', $orderIds->all())
+            ->with(['items' => fn ($query) => $query->select([
+                'id', 'order_id', 'store_id', 'quantity', 'refunded_quantity',
+                'paid_cash_amount', 'refunded_cash_amount', 'packing_fee_amount', 'package_fee_amount',
+            ])])
+            ->get(['id', 'package_fee_amount', 'packing_fee_amount', 'fee_discount_amount']);
+    }
+
+    /**
+     * @return array{goods:int,package:int,packing:int,discount:int,fee_refunded:int,gross:int,refunded:int,commission:int,distribution:int,net:int}
+     */
+    private function totals(Collection $items, int $rateBps, int $storeId): array
+    {
+        $goods = (int) $items->sum(fn (OrderItem $item) => (int) $item->paid_cash_amount);
+        $goodsRefunded = (int) $items->sum(fn (OrderItem $item) => (int) $item->refunded_cash_amount);
+        $package = 0;
+        $packing = 0;
+        $discount = 0;
+        $feeRefunded = 0;
+        foreach ($this->ordersFor($items) as $order) {
+            $fee = $this->fees->forOrder($order, $storeId);
+            $package += $fee['package'];
+            $packing += $fee['packing'];
+            $discount += $fee['discount'];
+            $feeRefunded += $fee['refunded'];
+        }
+
+        $goodsNet = max(0, $goods - $goodsRefunded);
+        $commission = (int) round($goodsNet * $rateBps / 10000);
+        $distribution = (int) $items->sum(fn (OrderItem $item) => $this->distributionAmount($item));
+        $feeNet = max(0, $package + $packing - $discount);
+
+        return [
+            'goods' => $goods,
+            'package' => $package,
+            'packing' => $packing,
+            'discount' => $discount,
+            'fee_refunded' => $feeRefunded,
+            'gross' => $goods + $package + $packing,
+            'refunded' => $goodsRefunded + $feeRefunded,
+            'commission' => $commission,
+            'distribution' => $distribution,
+            'net' => max(0, $goodsNet - $commission - $distribution) + max(0, $feeNet - $feeRefunded),
+        ];
+    }
+
+    /**
+     * 将订单级餐盒费、费用优惠与费用退款分摊到每个待结算商品。
+     *
+     * @return array<int, array{package:int,packing:int,discount:int,refunded:int}>
+     */
+    private function itemFeeRows(Collection $items, Store $store): array
+    {
+        $rows = [];
+        $orders = $this->ordersFor($items)->keyBy('id');
+        foreach ($items->groupBy('order_id') as $orderId => $orderItems) {
+            $order = $orders->get((int) $orderId);
+            if ($order === null) {
+                continue;
+            }
+            $fee = $this->fees->forOrder($order, (int) $store->id);
+            $weights = [];
+            foreach ($orderItems as $item) {
+                $weights[$item->id] = max(1, (int) $item->paid_cash_amount);
+            }
+            $packageShares = $this->allocate($fee['package'], $weights);
+            $discountShares = $this->allocate($fee['discount'], $weights);
+            $refundShares = $this->allocate($fee['refunded'], $weights);
+            foreach ($orderItems as $item) {
+                $rows[$item->id] = [
+                    'package' => $packageShares[$item->id] ?? 0,
+                    'packing' => (int) $item->packing_fee_amount,
+                    'discount' => $discountShares[$item->id] ?? 0,
+                    'refunded' => $refundShares[$item->id] ?? 0,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @param array<int, int> $weights @return array<int, int> */
+    private function allocate(int $amount, array $weights): array
+    {
+        $amount = max(0, $amount);
+        $result = array_fill_keys(array_keys($weights), 0);
+        $total = array_sum($weights);
+        if ($weights === []) {
+            return $result;
+        }
+        if ($total <= 0) {
+            $result[array_key_first($weights)] = $amount;
+
+            return $result;
+        }
+        $remaining = $amount;
+        $keys = array_keys($weights);
+        $last = end($keys);
+        foreach ($weights as $key => $weight) {
+            if ($key === $last) {
+                $result[$key] = $remaining;
+                break;
+            }
+            $share = (int) floor($amount * $weight / $total);
+            $result[$key] = $share;
+            $remaining -= $share;
+        }
+
+        return $result;
     }
 
     private function distributionAmount(OrderItem $item): int

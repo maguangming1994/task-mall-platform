@@ -160,7 +160,7 @@ class AdminStoreController extends Controller
             'heat' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             'sort_weight' => ['sometimes', 'integer', 'min:-100000', 'max:100000'],
             'min_order_amount' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
-            'packaging_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'package_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'delivery_minutes' => ['sometimes', 'integer', 'min:1', 'max:240'],
             'delivery_radius_meters' => ['sometimes', 'integer', 'min:100', 'max:50000'],
             'support_delivery' => ['sometimes', 'boolean'],
@@ -311,6 +311,7 @@ class AdminStoreController extends Controller
                 ->implode('；'),
             'quantity' => (int) $item->quantity,
             'paid_cash_amount' => (int) $item->paid_cash_amount,
+            'packing_fee_amount' => (int) $item->packing_fee_amount,
             'refunded_cash_amount' => (int) $item->refunded_cash_amount,
         ]);
 
@@ -328,6 +329,8 @@ class AdminStoreController extends Controller
             'store_names' => $items->pluck('store.name')->filter()->unique()->values()->all(),
             'store_amount' => (int) $items->sum('paid_cash_amount'),
             'store_refunded_amount' => (int) $items->sum('refunded_cash_amount'),
+            'package_fee_amount' => (int) $order->package_fee_amount,
+            'packing_fee_amount' => (int) $order->packing_fee_amount,
             'item_quantity' => (int) $items->sum('quantity'),
             'items' => $items->all(),
         ];
@@ -348,7 +351,7 @@ class AdminStoreController extends Controller
             'business_status' => $store->business_status,
             'announcement' => $store->announcement,
             'min_order_amount' => (int) $store->min_order_amount,
-            'packaging_fee_amount' => (int) $store->packaging_fee_amount,
+            'package_fee_amount' => (int) $store->package_fee_amount,
             'delivery_minutes' => (int) $store->delivery_minutes,
             'delivery_radius_meters' => (int) $store->delivery_radius_meters,
             'support_delivery' => (bool) $store->support_delivery,

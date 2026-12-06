@@ -21,6 +21,7 @@ class StoreCatalogService
     public function presentProduct(StoreProduct $product, bool $detail = true, ?int $campusId = null): array
     {
         $product->loadMissing(['store', 'category', 'skus.inventories']);
+        $product->skus->each(fn (StoreProductSku $sku) => $sku->setRelation('product', $product));
         $campusId ??= $product->store === null ? null : $this->campuses->contextCampusId($product->store);
 
         return [
@@ -73,6 +74,9 @@ class StoreCatalogService
     {
         $inventory = $sku->inventoryForCampus($campusId);
         $available = $inventory === null ? 0 : max(0, (int) $inventory->on_hand_quantity - (int) $inventory->reserved_quantity);
+        $saleCashAmount = $sku->product === null
+            ? (int) $sku->cash_amount
+            : $sku->product->salePriceAmount((int) $sku->cash_amount);
 
         return [
             'id' => $sku->public_id,
@@ -82,6 +86,7 @@ class StoreCatalogService
             'fulfillment_type' => $sku->fulfillment_type,
             'weight_grams' => $sku->weight_grams,
             'cash_amount' => (int) $sku->cash_amount,
+            'sale_cash_amount' => $saleCashAmount,
             'limit_per_order' => $sku->limit_per_order,
             'status' => $sku->status,
             'version' => (int) $sku->lock_version,

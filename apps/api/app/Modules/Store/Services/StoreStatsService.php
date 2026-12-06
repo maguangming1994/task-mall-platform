@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\DB;
 
 class StoreStatsService
 {
-    public function __construct(private readonly StoreCampusService $campuses) {}
+    public function __construct(
+        private readonly StoreCampusService $campuses,
+        private readonly StoreFeeService $fees,
+    ) {}
 
     /**
      * 近 30 天门店销量（按已支付订单商品数量聚合）。
@@ -53,16 +56,29 @@ class StoreStatsService
             ->whereNotNull('paid_at')
             ->whereNotIn('status', ['cancelled', 'refunded'])
             ->where('paid_at', '>=', $since)
-            ->get(['id', 'paid_at']);
+            ->with(['items' => fn ($query) => $query->select([
+                'id', 'order_id', 'store_id', 'quantity', 'refunded_quantity',
+                'paid_cash_amount', 'refunded_cash_amount', 'packing_fee_amount', 'package_fee_amount',
+            ])])
+            ->get(['id', 'paid_at', 'package_fee_amount', 'packing_fee_amount', 'fee_discount_amount']);
         $orderIds = $validOrders->pluck('id')->all();
         $totals = $orderIds === [] ? null : OrderItem::query()
             ->whereIn('order_id', $orderIds)
             ->where('store_id', $store->id)
             ->selectRaw('COALESCE(SUM(paid_cash_amount), 0) AS paid, COALESCE(SUM(refunded_cash_amount), 0) AS refunded')
             ->first();
-        $gross = (int) ($totals->paid ?? 0);
-        $refunded = (int) ($totals->refunded ?? 0);
-        $net = max(0, $gross - $refunded);
+        $goodsGross = (int) ($totals->paid ?? 0);
+        $goodsRefunded = (int) ($totals->refunded ?? 0);
+        $feeByOrder = $validOrders->mapWithKeys(function ($order) use ($store): array {
+            return [$order->id => $this->fees->forOrder($order, (int) $store->id)];
+        });
+        $feeGross = $feeByOrder->sum(fn (array $fee): int => (int) $fee['package'] + (int) $fee['packing']);
+        $feeDiscount = $feeByOrder->sum(fn (array $fee): int => (int) $fee['discount']);
+        $feeRefunded = $feeByOrder->sum(fn (array $fee): int => (int) $fee['refunded']);
+        $feeNet = max(0, $feeGross - $feeDiscount - $feeRefunded);
+        $gross = $goodsGross + $feeGross;
+        $refunded = $goodsRefunded + $feeRefunded;
+        $net = max(0, max(0, $goodsGross - $goodsRefunded) + $feeNet);
         $orderCount = $validOrders->count();
         $avg = $orderCount > 0 ? intdiv($net, $orderCount) : 0;
         $invalidCount = (clone $base)
@@ -77,6 +93,7 @@ class StoreStatsService
             ->groupBy('order_id')
             ->pluck('amount', 'order_id');
         $paidAt = $validOrders->keyBy('id')->map(fn ($order) => $order->paid_at);
+        $orderFeeNet = $feeByOrder->map(fn (array $fee): int => max(0, (int) $fee['package'] + (int) $fee['packing'] - (int) $fee['discount'] - (int) $fee['refunded']));
         $trend = [];
         foreach ($perOrder as $orderId => $amount) {
             $paidTime = $paidAt->get($orderId);
@@ -85,7 +102,7 @@ class StoreStatsService
             }
             $date = Carbon::parse($paidTime)->toDateString();
             $trend[$date] ??= ['date' => $date, 'gross_amount' => 0, 'order_count' => 0];
-            $trend[$date]['gross_amount'] += (int) $amount;
+            $trend[$date]['gross_amount'] += (int) $amount + (int) $orderFeeNet->get($orderId, 0);
             $trend[$date]['order_count'] += 1;
         }
         ksort($trend);
@@ -103,11 +120,12 @@ class StoreStatsService
             'summary' => [
                 'gross_amount' => $gross,
                 'refunded_amount' => $refunded,
+                'fee_amount' => $feeNet,
                 'net_amount' => $net,
                 'valid_order_count' => $orderCount,
                 'invalid_order_count' => $invalidCount,
                 'avg_order_amount' => $avg,
-                'merchant_income' => (int) round($net * (1 - (int) $store->commission_rate_bps / 10000)),
+                'merchant_income' => (int) round(max(0, $goodsGross - $goodsRefunded) * (1 - (int) $store->commission_rate_bps / 10000)) + $feeNet,
             ],
             'trend' => array_values($trend),
             'items' => $itemRows->map(fn ($item) => [

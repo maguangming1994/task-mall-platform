@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class OrderItem extends Model
 {
-    protected $fillable = ['public_id', 'order_id', 'product_sku_id', 'store_id', 'store_sku_id', 'store_name', 'product_public_id', 'sku_public_id', 'product_name', 'sku_name', 'specs_snapshot', 'options_snapshot', 'image_file_public_id', 'purchase_mode', 'fulfillment_type', 'quantity', 'unit_cash_amount', 'option_amount', 'unit_points', 'cash_subtotal', 'points_subtotal', 'cash_discount_allocated', 'points_discount_allocated', 'shipping_allocated', 'paid_cash_amount', 'paid_points', 'refunded_quantity', 'refunded_cash_amount', 'refunded_points', 'purchase_limit_snapshot', 'distribution_snapshot'];
+    protected $fillable = ['public_id', 'order_id', 'product_sku_id', 'store_id', 'store_sku_id', 'store_name', 'product_public_id', 'sku_public_id', 'product_name', 'sku_name', 'specs_snapshot', 'options_snapshot', 'image_file_public_id', 'purchase_mode', 'fulfillment_type', 'quantity', 'unit_cash_amount', 'option_amount', 'packing_fee_amount', 'package_fee_amount', 'unit_points', 'cash_subtotal', 'points_subtotal', 'cash_discount_allocated', 'points_discount_allocated', 'shipping_allocated', 'paid_cash_amount', 'paid_points', 'refunded_quantity', 'refunded_cash_amount', 'refunded_points', 'purchase_limit_snapshot', 'distribution_snapshot'];
 
     protected static function booted(): void
     {
@@ -21,7 +21,7 @@ class OrderItem extends Model
 
     protected function casts(): array
     {
-        return ['specs_snapshot' => 'array', 'options_snapshot' => 'array', 'purchase_limit_snapshot' => 'array', 'distribution_snapshot' => 'array', 'quantity' => 'integer', 'unit_cash_amount' => 'integer', 'option_amount' => 'integer', 'unit_points' => 'integer', 'cash_subtotal' => 'integer', 'points_subtotal' => 'integer', 'cash_discount_allocated' => 'integer', 'points_discount_allocated' => 'integer', 'shipping_allocated' => 'integer', 'paid_cash_amount' => 'integer', 'paid_points' => 'integer', 'refunded_quantity' => 'integer', 'refunded_cash_amount' => 'integer', 'refunded_points' => 'integer'];
+        return ['specs_snapshot' => 'array', 'options_snapshot' => 'array', 'purchase_limit_snapshot' => 'array', 'distribution_snapshot' => 'array', 'quantity' => 'integer', 'unit_cash_amount' => 'integer', 'option_amount' => 'integer', 'packing_fee_amount' => 'integer', 'package_fee_amount' => 'integer', 'unit_points' => 'integer', 'cash_subtotal' => 'integer', 'points_subtotal' => 'integer', 'cash_discount_allocated' => 'integer', 'points_discount_allocated' => 'integer', 'shipping_allocated' => 'integer', 'paid_cash_amount' => 'integer', 'paid_points' => 'integer', 'refunded_quantity' => 'integer', 'refunded_cash_amount' => 'integer', 'refunded_points' => 'integer'];
     }
 
     public function order(): BelongsTo

@@ -191,7 +191,7 @@ class PaymentService
                 'user_id' => $user->id,
                 'channel' => $channel,
                 'scene' => $scene,
-                'cash_amount' => $lockedOrder->price,
+                'cash_amount' => (int) $lockedOrder->price + (int) $lockedOrder->shipping_fee,
                 'status' => 'pending',
                 'idempotency_key_hash' => $hash,
             ]);

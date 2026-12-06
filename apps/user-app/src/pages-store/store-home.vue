@@ -61,6 +61,7 @@
               <text class="product-sold">月售 {{ product.sold_count }}</text>
               <view class="price-row">
                 <text class="price">{{ priceText(product) }}</text>
+                <text v-if="originalPriceText(product)" class="price-original">{{ originalPriceText(product) }}</text>
                 <view v-if="product.available_quantity <= 0" class="soldout">缺货</view>
                 <view v-else class="add" @tap.stop="addToCart(product)">＋</view>
               </view>
@@ -145,6 +146,10 @@ const priceText = (product: StoreProductCard) => {
   if (!product.price_from) return '价格待定'
   const from = `¥${(product.price_from / 100).toFixed(2)}`
   return product.price_to && product.price_to > product.price_from ? `${from} 起` : from
+}
+const originalPriceText = (product: StoreProductCard) => {
+  const original = product.original_price_from || 0
+  return product.price_from && original > product.price_from ? `¥${(original / 100).toFixed(2)}` : ''
 }
 
 const loadStore = async () => {
@@ -271,6 +276,7 @@ onLoad((query) => {
 .product-sold { margin-top: 6rpx; font-size: 20rpx; color: #9ca3af; }
 .price-row { display: flex; align-items: center; margin-top: auto; }
 .price { font-size: 30rpx; color: #ff2442; font-weight: 800; }
+.price-original { margin-left: 10rpx; font-size: 22rpx; color: #9ca3af; text-decoration: line-through; }
 .soldout { margin-left: auto; font-size: 20rpx; color: #9ca3af; }
 .add { margin-left: auto; width: 52rpx; height: 52rpx; border-radius: 50%; background: linear-gradient(135deg, #12d978, #08a152); color: #fff; font-size: 32rpx; line-height: 52rpx; text-align: center; }
 .cart-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 18rpx; padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -6rpx 22rpx rgba(17, 24, 39, 0.06); }

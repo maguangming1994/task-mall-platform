@@ -257,6 +257,51 @@ class SecondHandAuditRatingRefundFlowTest extends TestCase
         $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/refund/cancel')->assertConflict();
     }
 
+    public function test_mail_order_charges_shipping_and_requires_logistics(): void
+    {
+        [$seller, $sellerToken] = $this->loginAndConsent('13800138006');
+        [$buyer, $buyerToken] = $this->loginAndConsent('13800138007');
+        [, $adminToken] = $this->loginAdmin();
+        $this->depositWallet($buyer, 20000);
+
+        $item = $this->withToken($sellerToken)->postJson('/api/v1/second-hand/items', [
+            'title' => '邮寄闲置测试商品',
+            'price' => 100,
+            'shipping_fee' => 12.5,
+            'trade_type' => 'mail',
+        ])->assertCreated()->assertJsonPath('data.trade_type', 'mail')->assertJsonPath('data.shipping_fee', 12.5);
+        $itemId = $item->json('data.id');
+        $this->withToken($adminToken)->postJson('/api/v1/admin/second-hand/items/'.$itemId.'/review', ['decision' => 'approve'])->assertOk();
+
+        $order = $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders', [
+            'item_id' => $itemId,
+            'address' => [
+                'recipient_name' => '邮寄买家', 'phone' => '13800138007',
+                'province' => '广东省', 'city' => '深圳市', 'district' => '南山区', 'detail' => '科技园 1 号',
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('data.trade_type', 'mail')
+            ->assertJsonPath('data.shipping_fee', 12.5)
+            ->assertJsonPath('data.total_amount', 112.5);
+        $orderId = $order->json('data.id');
+
+        $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/pay')->assertOk();
+        $this->assertDatabaseHas('second_hand_orders', ['public_id' => $orderId, 'status' => 'paid', 'paid_amount' => 11250]);
+
+        // 邮寄订单必须填写物流公司与运单号
+        $this->withToken($sellerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/ship')->assertStatus(422);
+        $this->withToken($sellerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/ship', [
+            'logistics_company' => '顺丰速运',
+            'tracking_no' => 'SF1234567890',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'shipped')
+            ->assertJsonPath('data.logistics_company', '顺丰速运')
+            ->assertJsonPath('data.tracking_no', 'SF1234567890');
+
+        $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/complete')
+            ->assertOk()->assertJsonPath('data.status', 'completed');
+    }
+
     private function loginAndConsent(string $phone): array
     {
         $headers = ['X-Client-Platform' => 'h5-browser', 'X-Device-Id' => 'sh-test-'.$phone];

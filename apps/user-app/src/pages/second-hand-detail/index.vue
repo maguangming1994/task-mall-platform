@@ -24,6 +24,7 @@
           <text class="tag tag-green">{{ item.condition_label }}</text>
           <text class="tag">{{ tradeTypeText }}</text>
         </view>
+        <text v-if="item.trade_type !== 'meetup'" class="shipping-hint">{{ item.shipping_fee > 0 ? `邮寄运费 ¥${item.shipping_fee}` : '邮寄包邮' }}</text>
       </view>
 
       <view class="card">
@@ -208,6 +209,7 @@ async function buy() {
 /* 价格标题卡 */
 .title-card { background: #fff; margin: -32rpx 24rpx 0; border-radius: 32rpx; padding: 30rpx 30rpx 26rpx; position: relative; z-index: 3; box-shadow: 0 2rpx 4rpx rgba(23, 26, 23, .03), 0 12rpx 40rpx rgba(23, 26, 23, .05); }
 .price-row { display: flex; align-items: baseline; }
+.shipping-hint { display: block; margin-top: 10rpx; font-size: 22rpx; color: #767C85; }
 .price { font-size: 56rpx; font-weight: 800; color: #FF2442; line-height: 1; }
 .stat { margin-left: auto; font-size: 22rpx; color: #AEB3BB; }
 .title { display: block; font-size: 34rpx; font-weight: 800; color: #191B1F; line-height: 1.45; margin-top: 18rpx; }

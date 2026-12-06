@@ -13,6 +13,8 @@ export interface SecondHandItem {
   title: string
   price: number
   price_fen: number
+  shipping_fee: number
+  shipping_fee_fen: number
   condition: SecondHandCondition
   condition_label: string
   cover: string | null
@@ -54,7 +56,11 @@ export interface SecondHandOrder {
   title: string
   cover: string | null
   price: number
+  shipping_fee: number
+  total_amount: number
   trade_type: string
+  logistics_company: string | null
+  tracking_no: string | null
   item_id: string | null
   counterparty: SecondHandUser | null
   created_at: string
@@ -192,8 +198,8 @@ export function paySecondHandOrder(
 }
 
 // 发货
-export function shipSecondHandOrder(token: string, id: string) {
-  return apiRequest<SecondHandOrder>({ path: `/second-hand/orders/${id}/ship`, method: 'POST', accessToken: token })
+export function shipSecondHandOrder(token: string, id: string, data: { logistics_company?: string; tracking_no?: string } = {}) {
+  return apiRequest<SecondHandOrder>({ path: `/second-hand/orders/${id}/ship`, method: 'POST', accessToken: token, data })
 }
 
 // 确认收货

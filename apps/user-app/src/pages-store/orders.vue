@@ -75,6 +75,14 @@
             </view>
           </view>
         </view>
+        <view v-if="order.package_fee_amount" class="foot">
+          <text class="foot-label">餐盒费</text>
+          <text>{{ money(order.package_fee_amount) }}</text>
+        </view>
+        <view v-if="order.packing_fee_amount" class="foot">
+          <text class="foot-label">打包费</text>
+          <text>{{ money(order.packing_fee_amount) }}</text>
+        </view>
         <view class="foot">
           <text class="foot-label">门店商品金额</text>
           <text class="total">{{ money(order.store_gross_amount) }}</text>

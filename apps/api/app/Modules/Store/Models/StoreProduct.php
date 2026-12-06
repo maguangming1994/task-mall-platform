@@ -61,6 +61,16 @@ class StoreProduct extends Model
         return 'public_id';
     }
 
+    /**
+     * 会员价为全员促销价：为正且低于 SKU 基准价时替换成交价，否则按 SKU 基准价成交。
+     */
+    public function salePriceAmount(int $skuCashAmount): int
+    {
+        $member = (int) $this->member_price_amount;
+
+        return $member > 0 && $member < $skuCashAmount ? $member : $skuCashAmount;
+    }
+
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);

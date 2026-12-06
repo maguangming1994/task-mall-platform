@@ -12,7 +12,11 @@
 
       <view class="info">
         <view class="price-row">
-          <text class="price">{{ money(selectedSku ? unitPrice : minPrice) }}</text>
+          <view class="price-wrap">
+            <text class="price">{{ money(selectedSku ? unitPrice : minPrice) }}</text>
+            <text v-if="showOriginalPrice" class="price-original">{{ money(originalUnitPrice) }}</text>
+            <text v-if="showMemberPrice" class="price-member">会员价</text>
+          </view>
           <text class="stock">库存 {{ selectedSku?.available_quantity ?? 0 }}</text>
         </view>
         <text v-if="selectedOptionsAmount > 0" class="option-summary">含属性/加料 {{ money(selectedOptionsAmount) }}</text>
@@ -43,7 +47,8 @@
           <view v-for="sku in product.skus.filter((item) => item.status === 'active')" :key="sku.id" class="sku" :class="{ active: selectedSkuId === sku.id, disabled: sku.available_quantity <= 0 }" @tap="selectSku(sku)">
             <text class="sku-name">{{ sku.name }}</text>
             <text class="sku-spec">{{ specText(sku) }}</text>
-            <text class="sku-price">{{ money(sku.cash_amount) }}</text>
+            <text class="sku-price">{{ money(sku.sale_cash_amount) }}</text>
+            <text v-if="skuOriginalPrice(sku) > sku.sale_cash_amount" class="sku-original">{{ money(skuOriginalPrice(sku)) }}</text>
           </view>
         </view>
         <view class="quantity">
@@ -94,7 +99,7 @@
         :attributes="attributeGroups"
         :toppings="toppingGroups"
         :initial="selection"
-        :base-price="selectedSku?.cash_amount || 0"
+        :base-price="selectedSku?.sale_cash_amount || 0"
         confirm-text="确定"
         @close="sheetVisible = false"
         @confirm="onOptionsConfirmed"
@@ -144,7 +149,7 @@ const images = computed(() => {
 const activeSkus = computed(() => product.value?.skus.filter((sku) => sku.status === 'active') ?? [])
 const selectedSku = computed<StoreSku | undefined>(() => activeSkus.value.find((sku) => sku.id === selectedSkuId.value))
 const minPrice = computed(() => {
-  const prices = activeSkus.value.map((sku) => sku.cash_amount)
+  const prices = activeSkus.value.map((sku) => sku.sale_cash_amount)
   return prices.length ? Math.min(...prices) : 0
 })
 const selection = ref<StoreOptionPayload>({ attributes: [], toppings: [] })
@@ -153,12 +158,19 @@ const attributeGroups = computed<StoreProductOptionGroup[]>(() => (product.value
 const toppingGroups = computed<StoreProductOptionGroup[]>(() => (product.value?.toppings || []).filter((group) => group.options.length > 0))
 const selectionText = computed(() => optionSelectionText(selection.value))
 const selectedOptionsAmount = computed(() => optionSelectionAmount(attributeGroups.value, toppingGroups.value, selection.value))
-const unitPrice = computed(() => (selectedSku.value?.cash_amount || 0) + selectedOptionsAmount.value)
+const unitPrice = computed(() => (selectedSku.value?.sale_cash_amount || 0) + selectedOptionsAmount.value)
+const originalUnitPrice = computed(() => selectedSku.value ? skuOriginalPrice(selectedSku.value) : 0)
+const showOriginalPrice = computed(() => Boolean(selectedSku.value) && originalUnitPrice.value > unitPrice.value)
+const showMemberPrice = computed(() => {
+  const sku = selectedSku.value
+  return Boolean(sku && sku.sale_cash_amount < sku.cash_amount && (product.value?.member_price_amount || 0) > 0)
+})
 const canBuy = computed(() => Boolean(selectedSku.value && selectedSku.value.available_quantity >= quantity.value))
 const distributionEnabled = computed(() => modules.isEnabled('module_distribution') && Number(product.value?.distribution_l1_bps || 0) > 0)
 const posterLink = computed(() => toWechatShareLink(sharePath()))
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const specText = (sku: StoreSku) => Object.entries(sku.specs || {}).map(([key, value]) => `${key}:${value}`).join(' · ')
+const skuOriginalPrice = (sku: StoreSku) => product.value?.original_price_amount || sku.cash_amount
 
 function shareTitle() { return product.value?.name || '校区好物' }
 function shareDesc() { return product.value?.subtitle || `${product.value?.store?.name || '校园门店'}的精选商品。` }
@@ -313,7 +325,10 @@ onShow(() => {
 .info, .store, .section { background: #fff; margin-top: 16rpx; padding: 24rpx; }
 .info { margin-top: 0; }
 .price-row { display: flex; align-items: baseline; justify-content: space-between; }
+.price-wrap { display: flex; align-items: baseline; gap: 12rpx; }
 .price { font-size: 44rpx; font-weight: 700; color: #ef4444; }
+.price-original { font-size: 24rpx; color: #9ca3af; text-decoration: line-through; }
+.price-member { padding: 2rpx 10rpx; border-radius: 8rpx; background: #fff1e6; color: #f2620a; font-size: 20rpx; font-weight: 700; }
 .stock { font-size: 22rpx; color: #9ca3af; }
 .option-summary { display: block; margin-top: 6rpx; font-size: 22rpx; color: #f2620a; }
 .name { display: block; margin-top: 8rpx; font-size: 32rpx; font-weight: 700; color: #111827; }
@@ -337,6 +352,7 @@ onShow(() => {
 .sku-name { display: block; font-size: 25rpx; color: #111827; font-weight: 600; }
 .sku-spec { display: block; margin-top: 4rpx; font-size: 19rpx; color: #9ca3af; }
 .sku-price { display: block; margin-top: 6rpx; font-size: 23rpx; color: #ef4444; }
+.sku-original { display: block; font-size: 19rpx; color: #9ca3af; text-decoration: line-through; }
 .option-entry { display: flex; align-items: center; gap: 16rpx; }
 .option-entry-main { flex: 1; min-width: 0; }
 .option-entry .section-title { margin-bottom: 6rpx; }

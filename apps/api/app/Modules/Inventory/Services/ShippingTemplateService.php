@@ -129,10 +129,14 @@ class ShippingTemplateService
             $quantity = $storeItems->sum('quantity');
             $cashSubtotal = $storeItems->sum(function ($item) {
                 $optionsAmount = (int) array_sum(array_column($item->options_snapshot ?? [], 'cash_amount'));
+                $unitCashAmount = $item->storeSku->product->salePriceAmount((int) $item->storeSku->cash_amount) + $optionsAmount;
 
-                return ((int) $item->storeSku->cash_amount + $optionsAmount) * (int) $item->quantity;
+                return $unitCashAmount * (int) $item->quantity;
             });
-            $free = $store->free_shipping_threshold !== null && $cashSubtotal >= (int) $store->free_shipping_threshold;
+            // 打包费与餐盒费都计入免配送门槛
+            $feeSubtotal = (int) $storeItems->sum(fn ($item) => (int) $item->storeSku->product->package_fee_amount * (int) $item->quantity)
+                + (int) $store->package_fee_amount;
+            $free = $store->free_shipping_threshold !== null && $cashSubtotal + $feeSubtotal >= (int) $store->free_shipping_threshold;
             $amount = $free ? 0 : (int) $store->shipping_fee_amount;
             $total += $amount;
             $result[] = [

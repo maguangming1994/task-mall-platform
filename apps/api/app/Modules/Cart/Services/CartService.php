@@ -216,7 +216,9 @@ class CartService
         $available = $inventory === null ? 0 : $inventory->available();
         $options = $item->options_snapshot ?? [];
         $optionsAmount = (int) array_sum(array_column($options, 'cash_amount'));
-        $baseCashAmount = $sku === null ? 0 : (int) $sku->cash_amount;
+        $baseCashAmount = $sku === null ? 0 : $sku->product->salePriceAmount((int) $sku->cash_amount);
+        $originalCashAmount = $sku === null ? 0 : (int) ($sku->product->original_price_amount ?: $sku->cash_amount);
+        $packingFeeAmount = $sku === null ? 0 : (int) $sku->product->package_fee_amount * (int) $item->quantity;
         $reason = match (true) {
             $sku === null || $store === null => 'product_off_shelf',
             ! $store->isActive() => 'store_inactive',
@@ -257,6 +259,8 @@ class CartService
             'unit_cash_amount' => $sku === null ? null : $baseCashAmount + $optionsAmount,
             'unit_points' => 0,
             'base_cash_amount' => $baseCashAmount,
+            'original_cash_amount' => $originalCashAmount,
+            'packing_fee_amount' => $packingFeeAmount,
             'options' => $options,
             'options_text' => $this->options->text($options),
             'options_amount' => $optionsAmount,

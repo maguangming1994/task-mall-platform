@@ -112,7 +112,7 @@ class CheckoutOrderService
 
         return [
             'id' => $batch->public_id, 'batch_no' => $batch->batch_no, 'status' => $batch->status,
-            ...collect($batch->only(['items_cash_amount', 'items_points', 'cash_discount_amount', 'points_discount', 'shipping_amount', 'payable_cash_amount', 'payable_points']))->map(fn ($value) => (int) $value)->all(),
+            ...collect($batch->only(['items_cash_amount', 'items_points', 'package_fee_amount', 'packing_fee_amount', 'cash_discount_amount', 'fee_discount_amount', 'points_discount', 'shipping_amount', 'payable_cash_amount', 'payable_points']))->map(fn ($value) => (int) $value)->all(),
             'orders' => $batch->orders->map(fn ($order) => $this->presentOrder($order)), 'created_at' => $batch->created_at->toIso8601String(),
         ];
     }
@@ -141,7 +141,9 @@ class CheckoutOrderService
             'cash_payment_method' => $order->cash_payment_method, 'address' => $order->address_snapshot,
             'remark' => $order->remark, 'store_fulfillment_mode' => $order->store_fulfillment_mode,
             'items_cash_amount' => $order->items_cash_amount, 'items_points' => $order->items_points,
-            'cash_discount_amount' => $order->cash_discount_amount, 'points_discount' => $order->points_discount,
+            'package_fee_amount' => $order->package_fee_amount, 'packing_fee_amount' => $order->packing_fee_amount,
+            'cash_discount_amount' => $order->cash_discount_amount, 'fee_discount_amount' => $order->fee_discount_amount,
+            'points_discount' => $order->points_discount,
             'shipping_amount' => $order->shipping_amount, 'shipping_breakdown' => $order->shipping_rule_snapshot,
             'payable_cash_amount' => $order->payable_cash_amount, 'payable_points' => $order->payable_points,
             'paid_wallet_amount' => $order->paid_wallet_amount, 'paid_external_amount' => $order->paid_external_amount, 'paid_points' => $order->paid_points,
@@ -191,6 +193,8 @@ class CheckoutOrderService
                     'options' => $item->options_snapshot ?? [],
                     'options_text' => $this->storeOptions->text($item->options_snapshot),
                     'option_amount' => (int) $item->option_amount,
+                    'packing_fee_amount' => (int) $item->packing_fee_amount,
+                    'package_fee_amount' => (int) $item->package_fee_amount,
                     'purchase_mode' => $item->purchase_mode, 'fulfillment_type' => $item->fulfillment_type,
                     'quantity' => $item->quantity, 'unit_cash_amount' => $item->unit_cash_amount, 'unit_points' => $item->unit_points,
                     'paid_cash_amount' => $item->paid_cash_amount, 'paid_points' => $item->paid_points,
@@ -289,12 +293,13 @@ class CheckoutOrderService
                 throw ValidationException::withMessages(['items' => '门店商品可售库存不足。']);
             }
             $options = $this->storeOptions->resolve($storeSku->product, $input['attributes'] ?? [], $input['toppings'] ?? []);
-            $unitCashAmount = (int) $storeSku->cash_amount + $options['amount'];
+            $unitCashAmount = $storeSku->product->salePriceAmount((int) $storeSku->cash_amount) + $options['amount'];
 
             return [
                 'kind' => 'store', 'sku' => $storeSku, 'option' => null, 'quantity' => $quantity,
                 'unit_cash_amount' => $unitCashAmount,
                 'options' => $options['snapshot'], 'options_amount' => $options['amount'],
+                'packing_fee_amount' => (int) $storeSku->product->package_fee_amount * $quantity,
                 'cash_subtotal' => $unitCashAmount * $quantity, 'points_subtotal' => 0, 'campus_id' => $storeCampusId,
             ];
         });
@@ -333,7 +338,15 @@ class CheckoutOrderService
             }
             $cash = $groupItems->sum('cash_subtotal');
             $points = $groupItems->sum('points_subtotal');
-            [$coupon, $cashDiscount, $pointsDiscount] = $this->coupon($user, $groupOption['coupon_id'] ?? null, $cash, $points);
+            $packingFee = (int) $groupItems->sum('packing_fee_amount');
+            $packageFee = (int) $groupItems->where('kind', 'store')
+                ->groupBy(fn ($item) => $item['sku']->product->store_id)
+                ->sum(fn (Collection $storeItems) => (int) $storeItems->first()['sku']->product->store->package_fee_amount);
+            $fees = $packingFee + $packageFee;
+            [$coupon, $cashDiscount, $pointsDiscount] = $this->coupon($user, $groupOption['coupon_id'] ?? null, $cash + $fees, $points);
+            // 优惠先抵商品，超出部分记为费用优惠，便于整单退款时退还费用
+            $goodsDiscount = min($cashDiscount, $cash);
+            $feeDiscount = $cashDiscount - $goodsDiscount;
             $shipping = match (true) {
                 $fulfillment !== 'logistics' => ['amount' => 0, 'groups' => []],
                 $allStore => $this->storeShipping($groupItems, $storeMode),
@@ -342,16 +355,10 @@ class CheckoutOrderService
             if ($address !== null && ! ($allStore && $storeMode === 'pickup')) {
                 $specific = $this->campusAddresses->deliveryQuote($user, $address);
                 if ($specific !== null) {
-                    $retained = $allStore
-                        ? array_values(array_filter($shipping['groups'], fn (array $group) => $group['charge_type'] === 'store_packaging'))
-                        : [];
-                    $shipping = [
-                        'amount' => array_sum(array_map(fn (array $group) => (int) $group['amount'], $retained)) + $specific['amount'],
-                        'groups' => [...$retained, ...$specific['groups']],
-                    ];
+                    $shipping = $specific;
                 }
             }
-            $payableCash = max(0, $cash - $cashDiscount) + $shipping['amount'];
+            $payableCash = max(0, $cash - $goodsDiscount) + $fees - $feeDiscount + $shipping['amount'];
             $payablePoints = max(0, $points - $pointsDiscount);
             $method = $payableCash > 0 ? ($groupOption['cash_payment_method'] ?? null) : 'none';
             if ($payableCash > 0 && ! in_array($method, ['wallet', 'wechat', 'saobei'], true)) {
@@ -376,7 +383,9 @@ class CheckoutOrderService
             return [
                 'group_key' => $fulfillment, 'fulfillment_type' => $fulfillment, 'items' => $groupItems->values()->all(),
                 'address' => $address, 'coupon' => $coupon, 'items_cash_amount' => $cash, 'items_points' => $points,
-                'cash_discount_amount' => $cashDiscount, 'points_discount' => $pointsDiscount,
+                'package_fee_amount' => $packageFee, 'packing_fee_amount' => $packingFee,
+                'cash_discount_amount' => $goodsDiscount, 'fee_discount_amount' => $feeDiscount,
+                'points_discount' => $pointsDiscount,
                 'shipping_amount' => $shipping['amount'], 'shipping_breakdown' => $shipping['groups'],
                 'payable_cash_amount' => $payableCash, 'payable_points' => $payablePoints, 'cash_payment_method' => $method,
                 'store_mode' => $allStore ? $storeMode : null, 'remark' => $remark,
@@ -419,10 +428,19 @@ class CheckoutOrderService
         $cashAllocations = $this->allocate($group['items'], $group['cash_discount_amount'], 'cash_subtotal');
         $pointsAllocations = $this->allocate($group['items'], $group['points_discount'], 'points_subtotal');
         $shippingAllocations = $this->allocate($group['items'], $group['shipping_amount'], 'quantity');
+        $packageFeeStores = [];
         foreach ($group['items'] as $index => $priced) {
             $sku = $priced['sku'];
             $isStore = $priced['kind'] === 'store';
             $option = $priced['option'];
+            $packageFee = 0;
+            if ($isStore) {
+                $storeId = (int) $sku->product->store_id;
+                if (! isset($packageFeeStores[$storeId])) {
+                    $packageFee = (int) $sku->product->store->package_fee_amount;
+                    $packageFeeStores[$storeId] = true;
+                }
+            }
             $item = $order->items()->create([
                 'product_sku_id' => $isStore ? null : $sku->id,
                 'store_id' => $isStore ? $sku->product->store_id : null,
@@ -436,6 +454,8 @@ class CheckoutOrderService
                 'fulfillment_type' => $sku->fulfillment_type, 'quantity' => $priced['quantity'],
                 'unit_cash_amount' => $isStore ? (int) ($priced['unit_cash_amount'] ?? $sku->cash_amount) : $option->cash_amount,
                 'option_amount' => $isStore ? (int) ($priced['options_amount'] ?? 0) : 0,
+                'packing_fee_amount' => $isStore ? (int) ($priced['packing_fee_amount'] ?? 0) : 0,
+                'package_fee_amount' => $packageFee,
                 'unit_points' => $isStore ? 0 : $option->points,
                 'cash_subtotal' => $priced['cash_subtotal'], 'points_subtotal' => $priced['points_subtotal'],
                 'cash_discount_allocated' => $cashAllocations[$index], 'points_discount_allocated' => $pointsAllocations[$index],
@@ -655,7 +675,8 @@ class CheckoutOrderService
         foreach ($items->where('kind', 'store')->groupBy(fn ($item) => $item['sku']->product->store_id) as $storeItems) {
             $store = $storeItems->first()['sku']->product->store;
             $quantity = $storeItems->sum('quantity');
-            $subtotal = $storeItems->sum('cash_subtotal');
+            // 两项费用都计入免配送门槛
+            $subtotal = $storeItems->sum('cash_subtotal') + (int) $storeItems->sum('packing_fee_amount') + (int) $store->package_fee_amount;
             $free = $store->free_shipping_threshold !== null && $subtotal >= (int) $store->free_shipping_threshold;
             $amount = $free ? 0 : (int) $store->shipping_fee_amount;
             $total += $amount;
@@ -673,13 +694,9 @@ class CheckoutOrderService
             $store = $storeItems->first()['sku']->product->store;
             $quantity = $storeItems->sum('quantity');
             $subtotal = $storeItems->sum('cash_subtotal');
-            $packaging = (int) $store->packaging_fee_amount;
+            $feeSubtotal = (int) $storeItems->sum('packing_fee_amount') + (int) $store->package_fee_amount;
             if ($mode === 'pickup' && ! $store->support_pickup) {
                 throw ValidationException::withMessages(['group_options' => sprintf('%s 暂不支持到店自提。', $store->name)]);
-            }
-            if ($packaging > 0) {
-                $total += $packaging;
-                $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_packaging', 'quantity' => $quantity, 'base_amount' => $packaging, 'free_shipping' => false, 'amount' => $packaging];
             }
             if ($mode === 'pickup') {
                 $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_pickup', 'quantity' => $quantity, 'base_amount' => 0, 'free_shipping' => true, 'amount' => 0];
@@ -690,7 +707,7 @@ class CheckoutOrderService
             if ($minOrder > 0 && $subtotal < $minOrder) {
                 throw ValidationException::withMessages(['items' => sprintf('%s 起送金额为 ¥%.2f，请继续选购。', $store->name, $minOrder / 100)]);
             }
-            $free = $store->free_shipping_threshold !== null && $subtotal >= (int) $store->free_shipping_threshold;
+            $free = $store->free_shipping_threshold !== null && $subtotal + $feeSubtotal >= (int) $store->free_shipping_threshold;
             $delivery = $free ? 0 : (int) $store->shipping_fee_amount;
             $total += $delivery;
             $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_delivery', 'quantity' => $quantity, 'base_amount' => $delivery, 'free_shipping' => $free, 'amount' => $delivery];
@@ -870,7 +887,7 @@ class CheckoutOrderService
                 'selected_coupon_id' => $group['coupon']?->public_id,
                 'coupon_options' => $coupons->map(fn (UserCoupon $coupon): array => $this->couponOption(
                     $coupon,
-                    (int) $group['items_cash_amount'],
+                    (int) $group['items_cash_amount'] + (int) ($group['package_fee_amount'] ?? 0) + (int) ($group['packing_fee_amount'] ?? 0),
                     (int) $group['items_points'],
                 ))->values()->all(),
             ];
@@ -928,17 +945,17 @@ class CheckoutOrderService
 
     private function totals(array $pricing): array
     {
-        return collect($pricing)->only(['items_cash_amount', 'items_points', 'cash_discount_amount', 'points_discount', 'shipping_amount', 'payable_cash_amount', 'payable_points'])->all();
+        return collect($pricing)->only(['items_cash_amount', 'items_points', 'package_fee_amount', 'packing_fee_amount', 'cash_discount_amount', 'fee_discount_amount', 'points_discount', 'shipping_amount', 'payable_cash_amount', 'payable_points'])->all();
     }
 
     private function groupTotals(array $group): array
     {
-        return collect($group)->only(['items_cash_amount', 'items_points', 'cash_discount_amount', 'points_discount', 'shipping_amount', 'payable_cash_amount', 'payable_points'])->all();
+        return collect($group)->only(['items_cash_amount', 'items_points', 'package_fee_amount', 'packing_fee_amount', 'cash_discount_amount', 'fee_discount_amount', 'points_discount', 'shipping_amount', 'payable_cash_amount', 'payable_points'])->all();
     }
 
     private function sumGroups(Collection $groups): array
     {
-        return ['items_cash_amount' => $groups->sum('items_cash_amount'), 'items_points' => $groups->sum('items_points'), 'cash_discount_amount' => $groups->sum('cash_discount_amount'), 'points_discount' => $groups->sum('points_discount'), 'shipping_amount' => $groups->sum('shipping_amount'), 'payable_cash_amount' => $groups->sum('payable_cash_amount'), 'payable_points' => $groups->sum('payable_points')];
+        return ['items_cash_amount' => $groups->sum('items_cash_amount'), 'items_points' => $groups->sum('items_points'), 'package_fee_amount' => $groups->sum('package_fee_amount'), 'packing_fee_amount' => $groups->sum('packing_fee_amount'), 'cash_discount_amount' => $groups->sum('cash_discount_amount'), 'fee_discount_amount' => $groups->sum('fee_discount_amount'), 'points_discount' => $groups->sum('points_discount'), 'shipping_amount' => $groups->sum('shipping_amount'), 'payable_cash_amount' => $groups->sum('payable_cash_amount'), 'payable_points' => $groups->sum('payable_points')];
     }
 
     private function addressSnapshot(UserAddress $address): array
