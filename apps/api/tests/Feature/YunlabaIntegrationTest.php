@@ -141,6 +141,24 @@ class YunlabaIntegrationTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_real_unbound_error_message_auto_revokes_mapping(): void
+    {
+        $mapping = $this->campusMapping();
+        $order = $this->expressOrder('EP-YUN-UNBIND-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        Queue::fake();
+        // 云喇叭真实解绑后的错误文案
+        Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response([
+            'body' => ['code' => 1001, 'errMsg' => '未查询到该shopId，请确认是否已经授权'],
+        ])]);
+        $service = app(YunlabaPushService::class);
+        $record = $service->queueExpressCreate($order);
+        $service->dispatch($record->id);
+
+        $record->refresh();
+        $this->assertSame(YunlabaPushRecord::STATUS_FAILED, $record->status);
+        $this->assertSame(YunlabaStoreMapping::STATUS_REVOKED, $mapping->fresh()->status);
+    }
+
     public function test_retry_keeps_idempotency_key_and_manual_retry_resets_limit(): void
     {
         $this->campusMapping();

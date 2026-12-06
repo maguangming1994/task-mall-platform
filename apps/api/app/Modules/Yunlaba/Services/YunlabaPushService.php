@@ -453,7 +453,14 @@ class YunlabaPushService
 
     private function shopUnbound(string $message): bool
     {
-        return (bool) preg_match('/(店铺|门店).{0,16}(未授权|未绑定|不存在|已解绑|授权已失效|授权过期)|shop.{0,20}(not\s*(found|exist|authorized|bound)|unbound|unauthorized)/iu', $message);
+        // 兼容云喇叭真实错误：如「未查询到该shopId，请确认是否已经授权」「店铺信息不完整」。
+        return (bool) preg_match(
+            '/(店铺|门店|商户).{0,16}(未授权|未绑定|不存在|已解绑|授权已失效|授权过期|信息不完整)'
+            .'|未查询到.{0,12}(shopId|店铺|门店)'
+            .'|(shopId|店铺|门店).{0,16}(请确认是否已经授权|授权状态异常)'
+            .'|shop.{0,24}(not\s*(found|exist|authorized|bound)|unbound|unauthorized)/iu',
+            $message,
+        );
     }
 
     private function revokeMappingAfterUnbound(YunlabaPushRecord $record, string $message): void
