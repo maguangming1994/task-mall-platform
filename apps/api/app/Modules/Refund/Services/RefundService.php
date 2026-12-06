@@ -19,9 +19,12 @@ use App\Modules\Refund\Models\ReturnShippingCompensation;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class RefundService
 {
@@ -336,7 +339,7 @@ class RefundService
             $this->saobeiSplits->reverseForRefund($payment, (int) $refund->refund_external_amount);
             $result = $this->gateways->for($payment->channel)->refund($payment, $refund);
             $this->processProviderResult($result);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::table('refund_components')->where('id', $component->id)->update([
                 'retry_count' => DB::raw('retry_count + 1'),
                 'error_message' => mb_substr($exception->getMessage(), 0, 500),
@@ -357,7 +360,7 @@ class RefundService
         try {
             $payment = Payment::query()->where('order_id', $refund->order_id)->where('status', 'succeeded')->latest('id')->first();
             $this->processProviderResult($this->gateways->for($payment?->channel ?? 'wechat')->queryRefund($refund));
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::table('refund_components')->where('refund_id', $refund->id)->where('component_type', 'external')->update([
                 'retry_count' => DB::raw('retry_count + 1'),
                 'error_message' => mb_substr($exception->getMessage(), 0, 500),
@@ -378,7 +381,7 @@ class RefundService
                 try {
                     $this->syncProviderRefund($refund);
                     $count++;
-                } catch (\Throwable $exception) {
+                } catch (Throwable $exception) {
                     report($exception);
                 }
             });
@@ -460,13 +463,13 @@ class RefundService
                 throw ValidationException::withMessages(['refund' => '退款渠道返回了无法识别的状态。']);
             }
             DB::table('refund_provider_events')->where('id', $eventDbId)->update(['status' => 'processed', 'processed_at' => now(), 'updated_at' => now()]);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::table('refund_provider_events')->where('id', $eventDbId)->update(['status' => 'rejected', 'error_message' => mb_substr($exception->getMessage(), 0, 500), 'processed_at' => now(), 'updated_at' => now()]);
             throw $exception;
         }
     }
 
-    private function recordProviderFailure(Refund $refund, string $operation, \Throwable $exception): void
+    private function recordProviderFailure(Refund $refund, string $operation, Throwable $exception): void
     {
         $attempt = (int) DB::table('refund_components')->where('refund_id', $refund->id)->where('component_type', 'external')->value('retry_count');
         DB::table('refund_provider_events')->insertOrIgnore([
@@ -578,6 +581,9 @@ class RefundService
             'refunded_points' => $newPoints,
             'status' => $fullyRefunded ? 'refunded' : 'partially_refunded',
         ]);
+        if ($fullyRefunded) {
+            $this->cancelYunlabaDelivery($order);
+        }
         $this->distributionCommissions->reverse($refund);
 
         $couponReturned = false;
@@ -599,6 +605,18 @@ class RefundService
         ]);
 
         return $refund->fresh();
+    }
+
+    private function cancelYunlabaDelivery(Order $order): void
+    {
+        try {
+            app(YunlabaPushService::class)->queueStoreCancel($order, '订单全额退款，自动取消云喇叭配送');
+        } catch (Throwable $exception) {
+            Log::warning('yunlaba cancel after refund failed', [
+                'order_no' => $order->order_no,
+                'error' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function couponReturnEnabled(bool $fullyRefunded): bool

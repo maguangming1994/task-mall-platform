@@ -11,6 +11,7 @@ use App\Modules\Order\Models\Order;
 use App\Modules\Yunlaba\DTO\CallbackData;
 use App\Modules\Yunlaba\Models\YunlabaCallbackLog;
 use App\Modules\Yunlaba\Models\YunlabaDelivery;
+use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -48,9 +49,9 @@ class YunlabaCallbackService
         }
         $log->update(['signature_valid' => true]);
 
-        // 云喇叭异常推送回调通知（push.ErrorCallback）：仅记录，不推进配送状态。
+        // 云喇叭异常推送回调通知（push.ErrorCallback）：按 traceId 回写推送记录，不推进配送状态。
         if (strcasecmp((string) ($payload['cmd'] ?? ''), 'push.ErrorCallback') === 0) {
-            $log->update(['result' => 'error_notified', 'message' => '云喇叭异常推送回调已记录。']);
+            $this->handleErrorCallback($payload, $log);
 
             return $this->result(true, 'error_notified', '云喇叭异常推送回调已记录。');
         }
@@ -120,6 +121,42 @@ class YunlabaCallbackService
 
             return $this->result(false, 'failed', $exception->getMessage(), 500);
         }
+    }
+
+    /**
+     * 异常推送回调（push.ErrorCallback）：body 为 JSON 字符串，含 traceId/pushType/errorMsg。
+     * 我方推送时以 idempotency_key 作为 traceId 请求头，据此定位并回写推送记录。
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function handleErrorCallback(array $payload, YunlabaCallbackLog $log): void
+    {
+        $body = $payload['body'] ?? null;
+        if (is_string($body)) {
+            $decoded = json_decode($body, true);
+            $body = is_array($decoded) ? $decoded : [];
+        } elseif (! is_array($body)) {
+            $body = [];
+        }
+        $traceId = trim((string) ($body['traceId'] ?? $body['trace_id'] ?? ''));
+        $errorMsg = trim((string) ($body['errorMsg'] ?? $body['error_msg'] ?? ''));
+        $record = $traceId === '' ? null : YunlabaPushRecord::query()
+            ->where('idempotency_key', $traceId)
+            ->first();
+
+        if ($record !== null) {
+            $record->update([
+                'status' => YunlabaPushRecord::STATUS_FAILED,
+                'next_retry_at' => null,
+                'last_error' => mb_substr('云喇叭推送异常：'.$errorMsg, 0, 2000),
+            ]);
+            $log->update(['delivery_id' => $record->delivery_id]);
+        }
+
+        $log->update([
+            'result' => 'error_notified',
+            'message' => mb_substr(($record === null ? '未匹配推送记录；' : '').'推送异常：'.$errorMsg, 0, 500),
+        ]);
     }
 
     private function applyExpressCallback(YunlabaDelivery $delivery, CallbackData $data): void

@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Store\Http\Controllers\Concerns\ResolvesStoreContext;
 use App\Modules\Store\Services\StoreManagerAuthService;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -40,6 +41,7 @@ class StoreManagerStoreController extends Controller
             $data['contact_phone'] = trim((string) $data['contact_phone']);
         }
         $store->update($data);
+        app(YunlabaPushService::class)->syncStoreInfo($store->fresh());
 
         return ApiResponse::success($auth->presentStore($store->fresh()));
     }

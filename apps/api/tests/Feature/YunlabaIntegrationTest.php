@@ -689,6 +689,61 @@ class YunlabaIntegrationTest extends TestCase
         $this->assertSame('arrived', $factory->callback(['body' => json_encode(['orderId' => 'O-5', 'logisticsStatus' => 5])])->status);
     }
 
+    public function test_full_refund_queues_store_cancel_for_active_delivery(): void
+    {
+        [$order, $store] = $this->storeOrder('O-YUN-REFUND-CANCEL-001', '退款撤单门店');
+        $this->storeMapping($store, 'shop-refund-cancel');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $delivery->pushRecords()->create([
+            'idempotency_key' => 'yunlaba:create:'.$delivery->public_id.':test',
+            'action' => YunlabaPushRecord::ACTION_CREATE,
+            'status' => YunlabaPushRecord::STATUS_SUCCEEDED,
+        ]);
+        Queue::fake();
+
+        $record = app(YunlabaPushService::class)->queueStoreCancel($order, '订单全额退款撤单');
+        $this->assertNotNull($record);
+        $this->assertSame(YunlabaPushRecord::ACTION_CANCEL, $record->action);
+        $this->assertSame($delivery->id, $record->delivery_id);
+
+        // 已送达等终态不再撤单
+        $delivery->update(['status' => YunlabaDelivery::STATUS_DELIVERED]);
+        $this->assertNull(app(YunlabaPushService::class)->queueStoreCancel($order, '重复撤单'));
+    }
+
+    public function test_store_info_change_pushes_shop_change(): void
+    {
+        [, $store] = $this->storeOrder('O-YUN-STORE-SYNC-001', '资料同步门店');
+        $this->storeMapping($store, 'shop-sync');
+        Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response(['body' => ['code' => 0, 'errMsg' => 'success']])]);
+
+        app(YunlabaPushService::class)->syncStoreInfo($store->fresh());
+
+        Http::assertSent(fn ($request): bool => (string) ($request['cmd'] ?? '') === 'shop.change.push');
+    }
+
+    public function test_error_callback_marks_matched_push_record_failed(): void
+    {
+        $order = $this->expressOrder('EP-YUN-ERR-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $delivery = YunlabaDelivery::query()->create([
+            'express_pickup_order_id' => $order->id,
+            'external_order_no' => $order->order_no,
+            'status' => YunlabaDelivery::STATUS_PENDING,
+        ]);
+        $record = $delivery->pushRecords()->create([
+            'idempotency_key' => 'trace-key-1',
+            'action' => YunlabaPushRecord::ACTION_CREATE,
+            'status' => YunlabaPushRecord::STATUS_SUCCEEDED,
+        ]);
+
+        $body = json_encode(['traceId' => 'trace-key-1', 'pushType' => 'order.push', 'errorMsg' => '店铺未授权']);
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedEnvelope($body, 'push.ErrorCallback'))
+            ->assertOk()->assertJsonPath('data.result', 'error_notified');
+
+        $this->assertSame(YunlabaPushRecord::STATUS_FAILED, $record->fresh()->status);
+        $this->assertStringContainsString('店铺未授权', (string) $record->fresh()->last_error);
+    }
+
     public function test_callback_terminal_states_advance_delivery_and_business(): void
     {
         // 快递代取：accepted -> exception => 配送单异常、订单取消
@@ -1056,11 +1111,11 @@ class YunlabaIntegrationTest extends TestCase
         return $this->signedEnvelope($body);
     }
 
-    private function signedEnvelope(string $body): array
+    private function signedEnvelope(string $body, string $cmd = 'order.DeliveryStateSync'): array
     {
         $envelope = [
             'source' => 'source-test',
-            'cmd' => 'order.DeliveryStateSync',
+            'cmd' => $cmd,
             'version' => 'v1.0',
             'timestamp' => (string) time(),
             'body' => $body,

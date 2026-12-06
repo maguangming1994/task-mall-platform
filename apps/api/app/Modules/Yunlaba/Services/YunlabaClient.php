@@ -32,25 +32,33 @@ class YunlabaClient
     /** @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function createOrder(array $payload): array
+    public function createOrder(array $payload, ?string $traceId = null): array
     {
-        return $this->call('order.create', $payload);
+        return $this->call('order.create', $payload, $traceId);
     }
 
     /** @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function urgeOrder(array $payload): array
+    public function urgeOrder(array $payload, ?string $traceId = null): array
     {
-        return $this->call('order.remind.push', $payload);
+        return $this->call('order.remind.push', $payload, $traceId);
     }
 
     /** @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function cancelOrder(array $payload): array
+    public function cancelOrder(array $payload, ?string $traceId = null): array
     {
-        return $this->call('order.cancel.push', $payload);
+        return $this->call('order.cancel.push', $payload, $traceId);
+    }
+
+    /** @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function changeStore(array $payload): array
+    {
+        return $this->call('shop.change.push', $payload);
     }
 
     /** @param array<string, mixed> $payload */
@@ -86,7 +94,7 @@ class YunlabaClient
      * @param  array<string, mixed>  $business
      * @return array<string, mixed>
      */
-    private function call(string $cmd, array $business): array
+    private function call(string $cmd, array $business, ?string $traceId = null): array
     {
         $settings = $this->settings->effective();
         if (! $this->settings->ready()) {
@@ -105,19 +113,23 @@ class YunlabaClient
             'version' => self::VERSION,
         ], (string) $settings['app_secret']);
 
-        $response = Http::baseUrl((string) $settings['base_url'])
+        $request = Http::baseUrl((string) $settings['base_url'])
             ->connectTimeout(5)
             ->timeout((int) $settings['timeout_seconds'])
             ->acceptJson()
-            ->asForm()
-            ->post(self::API_PATH, [
-                'source' => $source,
-                'cmd' => $cmd,
-                'version' => self::VERSION,
-                'timestamp' => $timestamp,
-                'body' => $body,
-                'sign' => $sign,
-            ]);
+            ->asForm();
+        if (filled($traceId)) {
+            // 与 push.ErrorCallback 的 traceId 对应，用于异步异常回写。
+            $request = $request->withHeaders(['traceId' => $traceId]);
+        }
+        $response = $request->post(self::API_PATH, [
+            'source' => $source,
+            'cmd' => $cmd,
+            'version' => self::VERSION,
+            'timestamp' => $timestamp,
+            'body' => $body,
+            'sign' => $sign,
+        ]);
         $result = $response->json();
         if (! is_array($result)) {
             throw new RuntimeException('云喇叭返回了非 JSON 应答（HTTP '.$response->status().'）。');

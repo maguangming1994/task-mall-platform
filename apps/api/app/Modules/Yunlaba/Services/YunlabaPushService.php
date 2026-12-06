@@ -2,6 +2,8 @@
 
 namespace App\Modules\Yunlaba\Services;
 
+use App\Modules\Campus\Models\Campus;
+use App\Modules\Campus\Services\CampusLocationResolver;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
@@ -13,6 +15,7 @@ use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -66,6 +69,92 @@ class YunlabaPushService
         }
 
         return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CANCEL, 'cancel', $reason);
+    }
+
+    /**
+     * 商城订单整单退款/取消时，向云喇叭推送撤单（仅对已成功创建且未终结的配送单）。
+     */
+    public function queueStoreCancel(Order $order, string $reason): ?YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            return null;
+        }
+        $terminal = [
+            YunlabaDelivery::STATUS_DELIVERED,
+            YunlabaDelivery::STATUS_CANCELLED,
+            YunlabaDelivery::STATUS_REFUNDED,
+            YunlabaDelivery::STATUS_TIMEOUT,
+        ];
+        $record = null;
+        foreach (YunlabaDelivery::query()->where('order_id', $order->id)->get() as $delivery) {
+            if (in_array($delivery->status, $terminal, true)) {
+                continue;
+            }
+            $createSucceeded = $delivery->pushRecords()
+                ->where('action', YunlabaPushRecord::ACTION_CREATE)
+                ->where('status', YunlabaPushRecord::STATUS_SUCCEEDED)
+                ->exists();
+            if (! $createSucceeded) {
+                continue;
+            }
+            $record = $this->enqueue($delivery, YunlabaPushRecord::ACTION_CANCEL, 'cancel:store', $reason);
+        }
+
+        return $record;
+    }
+
+    /**
+     * 门店资料变更后同步至云喇叭（shop.change.push）。
+     */
+    public function syncStoreInfo(Store $store): void
+    {
+        if (! $this->enabled()) {
+            return;
+        }
+        $mappings = YunlabaStoreMapping::query()
+            ->where('kind', YunlabaStoreMapping::KIND_STORE)
+            ->where('store_id', $store->id)
+            ->where('status', YunlabaStoreMapping::STATUS_ACTIVE)
+            ->get();
+        if ($mappings->isEmpty()) {
+            return;
+        }
+
+        $campus = $store->campus_id === null ? null : Campus::query()->find($store->campus_id);
+        $coordinates = $campus === null
+            ? ['latitude' => null, 'longitude' => null]
+            : app(CampusLocationResolver::class)->resolve($campus);
+
+        foreach ($mappings as $mapping) {
+            try {
+                $payload = [
+                    'shopId' => (string) ($mapping->uuid ?? $mapping->external_shop_id),
+                    'name' => (string) $store->name,
+                    'address' => (string) ($store->address ?? ''),
+                    'phone' => (string) ($store->service_phone ?: $store->contact_phone),
+                ];
+                if (filled($store->logo_url)) {
+                    $payload['pictureUrl'] = (string) $store->logo_url;
+                }
+                if ($coordinates['latitude'] !== null) {
+                    $payload['latitude'] = (float) $coordinates['latitude'];
+                }
+                if ($coordinates['longitude'] !== null) {
+                    $payload['longitude'] = (float) $coordinates['longitude'];
+                }
+                $state = $mapping->payload['state'] ?? null;
+                if (filled($state)) {
+                    $payload['state'] = (string) $state;
+                }
+                $this->client->changeStore($payload);
+            } catch (Throwable $exception) {
+                Log::warning('yunlaba store info sync failed', [
+                    'store_id' => $store->id,
+                    'mapping' => $mapping->public_id,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
     }
 
     /** @return Collection<int, YunlabaDelivery> */
@@ -239,10 +328,11 @@ class YunlabaPushService
 
         try {
             $payload = $this->payloadFor($record);
+            $traceId = (string) $record->idempotency_key;
             $response = match ($record->action) {
-                YunlabaPushRecord::ACTION_CREATE => $this->client->createOrder($payload),
-                YunlabaPushRecord::ACTION_URGE => $this->client->urgeOrder($payload),
-                YunlabaPushRecord::ACTION_CANCEL => $this->client->cancelOrder($payload),
+                YunlabaPushRecord::ACTION_CREATE => $this->client->createOrder($payload, $traceId),
+                YunlabaPushRecord::ACTION_URGE => $this->client->urgeOrder($payload, $traceId),
+                YunlabaPushRecord::ACTION_CANCEL => $this->client->cancelOrder($payload, $traceId),
                 default => throw new RuntimeException('不支持的云喇叭推送动作。'),
             };
             DB::transaction(function () use ($record, $payload, $response): void {
@@ -351,6 +441,7 @@ class YunlabaPushService
 
         if ($delivery->expressPickupOrder !== null) {
             $order = $delivery->expressPickupOrder;
+            [$latitude, $longitude] = $this->recipientCoordinates($delivery, []);
 
             return new DeliveryOrderData(
                 'express_pickup',
@@ -372,6 +463,8 @@ class YunlabaPushService
                 $order->remark,
                 (int) $order->id,
                 (string) $order->order_no,
+                $latitude,
+                $longitude,
             );
         }
 
@@ -382,6 +475,7 @@ class YunlabaPushService
         }
         $address = $order->address_snapshot ?? [];
         $items = $order->items->where('store_id', $delivery->store_id)->values();
+        [$latitude, $longitude] = $this->recipientCoordinates($delivery, $address);
 
         return new DeliveryOrderData(
             'store_order',
@@ -402,8 +496,8 @@ class YunlabaPushService
             $order->remark,
             (int) $order->id,
             (string) $order->order_no,
-            isset($address['latitude']) ? (string) $address['latitude'] : null,
-            isset($address['longitude']) ? (string) $address['longitude'] : null,
+            $latitude,
+            $longitude,
         );
     }
 
@@ -444,6 +538,34 @@ class YunlabaPushService
             $address['campus_address_path'] ?? null,
             $address['detail'] ?? null,
         ])->filter(fn ($value) => filled($value))->implode(' ');
+    }
+
+    /**
+     * 收餐地址经纬度：优先取地址快照，缺失时回退到订单所属校区坐标。
+     * 官方 order.create 要求 recipient_latitude/recipient_longitude。
+     *
+     * @param  array<string, mixed>  $address
+     * @return array{0:?string,1:?string}
+     */
+    private function recipientCoordinates(YunlabaDelivery $delivery, array $address): array
+    {
+        $latitude = $address['latitude'] ?? $address['lat'] ?? null;
+        $longitude = $address['longitude'] ?? $address['lng'] ?? null;
+        if (filled($latitude) && filled($longitude)) {
+            return [(string) $latitude, (string) $longitude];
+        }
+
+        $campusId = $delivery->order?->campus_id ?? $delivery->expressPickupOrder?->campus_id;
+        $campus = $campusId === null ? null : Campus::query()->find($campusId);
+        if ($campus === null) {
+            return [null, null];
+        }
+        $coordinates = app(CampusLocationResolver::class)->resolve($campus);
+
+        return [
+            $coordinates['latitude'] === null ? null : (string) $coordinates['latitude'],
+            $coordinates['longitude'] === null ? null : (string) $coordinates['longitude'],
+        ];
     }
 
     private function recordFailure(int $recordId, Throwable $exception): void

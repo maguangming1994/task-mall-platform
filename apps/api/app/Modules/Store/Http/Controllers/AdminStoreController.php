@@ -13,6 +13,7 @@ use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
 use App\Modules\Store\Services\StoreSettlementService;
 use App\Modules\Store\Services\StoreStatsService;
+use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -171,6 +172,7 @@ class AdminStoreController extends Controller
             'food_license_expire_at' => ['sometimes', 'nullable', 'date'],
         ]);
         $store->update($data);
+        app(YunlabaPushService::class)->syncStoreInfo($store->fresh('owner'));
 
         return ApiResponse::success($this->present($store->fresh('owner')));
     }
@@ -303,6 +305,10 @@ class AdminStoreController extends Controller
             ],
             'product_name' => $item->product_name,
             'sku_name' => $item->sku_name,
+            'options_text' => collect($item->options_snapshot ?? [])
+                ->groupBy('group_name')
+                ->map(fn ($rows, $group): string => $group.'：'.collect($rows)->pluck('option')->implode('/'))
+                ->implode('；'),
             'quantity' => (int) $item->quantity,
             'paid_cash_amount' => (int) $item->paid_cash_amount,
             'refunded_cash_amount' => (int) $item->refunded_cash_amount,
