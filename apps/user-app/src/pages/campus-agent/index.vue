@@ -94,7 +94,7 @@ async function load() {
     error.value = '请先登录'
     return
   }
-  loading.value = true
+  loading.value = items.value.length === 0
   error.value = ''
   isAgentForbidden.value = false
   try {

@@ -19,7 +19,7 @@ const loading = ref(false)
 
 async function load() {
   if (!auth.isAuthenticated) return
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const status = tab.value === 'all' ? undefined : tab.value
     const result = await listMyEnrollments(status, auth.accessToken as string)

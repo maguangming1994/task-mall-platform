@@ -147,7 +147,7 @@ async function load() {
     loading.value = false
     return
   }
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const [overview, list, profileResult] = await Promise.all([
       getDistributionOverview(auth.accessToken),

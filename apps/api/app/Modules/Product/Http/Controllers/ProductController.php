@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductCategory;
+use App\Modules\Product\Models\ProductFavorite;
 use App\Modules\Product\Services\ProductCatalogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,13 +44,36 @@ class ProductController extends Controller
         return ApiResponse::success(['items' => $products, 'pagination' => ['page' => 1, 'page_size' => $products->count(), 'total' => $products->count()]]);
     }
 
-    public function show(Product $product, ProductCatalogService $catalog): JsonResponse
+    public function show(Request $request, Product $product, ProductCatalogService $catalog): JsonResponse
     {
         $product->loadMissing('category');
         abort_unless($product->status === 'on_sale' && $product->category?->status === 'active', 404);
         $data = $catalog->present($product, true);
         abort_if(count($data['skus']) === 0, 404);
+        $data['favorited_by_me'] = $request->user() !== null
+            && ProductFavorite::query()->where('user_id', $request->user()->id)->where('product_id', $product->id)->exists();
 
         return ApiResponse::success($data);
+    }
+
+    public function favorite(Request $request, Product $product): JsonResponse
+    {
+        abort_unless($product->status === 'on_sale', 404);
+        ProductFavorite::query()->firstOrCreate([
+            'user_id' => $request->user()->id,
+            'product_id' => $product->id,
+        ]);
+
+        return ApiResponse::success(['favorited' => true]);
+    }
+
+    public function unfavorite(Request $request, Product $product): JsonResponse
+    {
+        ProductFavorite::query()
+            ->where('user_id', $request->user()->id)
+            ->where('product_id', $product->id)
+            ->delete();
+
+        return ApiResponse::success(['favorited' => false]);
     }
 }

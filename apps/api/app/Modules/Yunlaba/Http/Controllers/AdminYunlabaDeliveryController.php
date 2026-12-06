@@ -151,6 +151,50 @@ class AdminYunlabaDeliveryController extends Controller
         ], 200, '已受理人工推送。');
     }
 
+    public function batchPush(Request $request, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'delivery_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'delivery_ids.*' => ['required', 'string', 'max:64'],
+            'reason' => ['required', 'string', 'min:4', 'max:500'],
+        ]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $items = [];
+        $succeeded = 0;
+        $failed = 0;
+
+        foreach (array_values(array_unique($data['delivery_ids'])) as $id) {
+            try {
+                $model = $this->findDelivery($request, $id);
+                $before = $service->present($model, false, false);
+                $record = $pushes->pushDelivery($model);
+                $after = $service->present($model->fresh(), false, false);
+                $audit->record($admin, 'yunlaba.delivery.manual_push', 'yunlaba_delivery', $model->public_id, $before, $after, $data['reason']);
+                $items[] = [
+                    'id' => $id,
+                    'ok' => true,
+                    'message' => '已受理人工推送。',
+                    'push_record' => $service->presentPush($record),
+                ];
+                $succeeded++;
+            } catch (\Throwable $exception) {
+                $items[] = [
+                    'id' => $id,
+                    'ok' => false,
+                    'message' => $exception->getMessage(),
+                ];
+                $failed++;
+            }
+        }
+
+        return ApiResponse::success([
+            'items' => $items,
+            'succeeded' => $succeeded,
+            'failed' => $failed,
+        ], 200, "批量人工推送完成：成功 {$succeeded} 单，失败 {$failed} 单。");
+    }
+
     public function cancel(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);

@@ -211,7 +211,7 @@ onShow(async () => {
 
 async function load() {
   if (!auth.isAuthenticated) return navigateToLogin()
-  loading.value = true; loadError.value = ''
+  loading.value = allRecords.value.length === 0; loadError.value = ''
   try {
     const [orderResult, refundResult, exchangeResult] = await Promise.all([listAllOrders(auth.accessToken), listRefunds(auth.accessToken), listExchanges(auth.accessToken)])
     orders.value = orderResult; refunds.value = refundResult.items; exchanges.value = exchangeResult.items

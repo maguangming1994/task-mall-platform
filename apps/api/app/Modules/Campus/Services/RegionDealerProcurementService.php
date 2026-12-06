@@ -242,6 +242,32 @@ class RegionDealerProcurementService
         });
     }
 
+    /**
+     * 已付款进货单发货：只记录物流信息，库存已在确认收款时消耗。
+     *
+     * @param  array{carrier_code?:?string,carrier_name:string,tracking_no:string}  $shipping
+     */
+    public function ship(AdminUser $actor, DealerPurchaseOrder $order, array $shipping): DealerPurchaseOrder
+    {
+        return DB::transaction(function () use ($actor, $order, $shipping): DealerPurchaseOrder {
+            $locked = DealerPurchaseOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'paid') {
+                throw ValidationException::withMessages(['order' => ['只有已付款的进货单可以发货。']]);
+            }
+            $locked->update([
+                'status' => 'shipped',
+                'carrier_code' => $shipping['carrier_code'] ?? null,
+                'carrier_name' => $shipping['carrier_name'],
+                'tracking_no' => $shipping['tracking_no'],
+                'shipped_at' => now(),
+                'shipped_by_admin_id' => $actor->id,
+                'lock_version' => $locked->lock_version + 1,
+            ]);
+
+            return $locked->fresh(['items', 'dealer', 'shippedBy']);
+        });
+    }
+
     /** @return array<string,mixed> */
     public function dealerOrders(AdminUser $dealer, array $filters): array
     {
@@ -258,6 +284,7 @@ class RegionDealerProcurementService
             ->when(isset($filters['keyword']), function (Builder $query) use ($filters): void {
                 $keyword = '%'.trim($filters['keyword']).'%';
                 $query->where(fn (Builder $nested) => $nested->where('order_no', 'like', $keyword)
+                    ->orWhere('tracking_no', 'like', $keyword)
                     ->orWhereHas('dealer', fn (Builder $dealer) => $dealer->where('account', 'like', $keyword)->orWhere('display_name', 'like', $keyword)));
             });
 
@@ -275,7 +302,7 @@ class RegionDealerProcurementService
     /** @return array<string,mixed> */
     public function present(DealerPurchaseOrder $order): array
     {
-        $order->loadMissing(['items', 'dealer']);
+        $order->loadMissing(['items', 'dealer', 'shippedBy', 'latestPrintJob']);
 
         return [
             'id' => $order->public_id,
@@ -297,6 +324,23 @@ class RegionDealerProcurementService
             'payment_reference' => $order->payment_reference,
             'paid_at' => $order->paid_at?->toIso8601String(),
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
+            'carrier_code' => $order->carrier_code,
+            'carrier_name' => $order->carrier_name,
+            'tracking_no' => $order->tracking_no,
+            'shipped_at' => $order->shipped_at?->toIso8601String(),
+            'shipped_by' => $order->shippedBy === null ? null : [
+                'id' => $order->shippedBy->public_id,
+                'display_name' => $order->shippedBy->display_name,
+            ],
+            'print' => $order->latestPrintJob === null ? null : [
+                'id' => $order->latestPrintJob->public_id,
+                'status' => $order->latestPrintJob->status,
+                'source' => $order->latestPrintJob->source,
+                'attempts' => $order->latestPrintJob->attempts,
+                'error_message' => $order->latestPrintJob->error_message,
+                'printed_at' => $order->latestPrintJob->printed_at?->toIso8601String(),
+                'created_at' => $order->latestPrintJob->created_at?->toIso8601String(),
+            ],
             'created_at' => $order->created_at?->toIso8601String(),
             'items' => $order->items->map(fn (DealerPurchaseOrderItem $item) => [
                 'id' => $item->public_id,

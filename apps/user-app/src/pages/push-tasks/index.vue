@@ -56,9 +56,8 @@ async function load(reset = false) {
   }
   if (reset) {
     page.value = 1
-    tasks.value = []
   }
-  loading.value = true
+  loading.value = tasks.value.length === 0
   try {
     const result = await listPushTasks(auth.accessToken, page.value)
     tasks.value = reset ? result.items : [...tasks.value, ...result.items]

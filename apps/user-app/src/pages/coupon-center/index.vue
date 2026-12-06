@@ -83,7 +83,7 @@ onShow(() => {
 
 async function load() {
   if (!auth.accessToken) return
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const res = await listCouponCenter(auth.accessToken)
     items.value = res.items

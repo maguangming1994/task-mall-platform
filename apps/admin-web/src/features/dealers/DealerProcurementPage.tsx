@@ -16,7 +16,8 @@ import {
 const levelNames = { province: '省级经销商', city: '市级经销商', district: '区县级经销商' }
 const statusMeta = {
   pending_payment: { label: '待付款', color: 'warning' },
-  paid: { label: '已付款', color: 'success' },
+  paid: { label: '待发货', color: 'success' },
+  shipped: { label: '已发货', color: 'processing' },
   cancelled: { label: '已取消', color: 'default' },
 }
 
@@ -148,7 +149,7 @@ export function DealerProcurementPage() {
             dataSource={orders?.items ?? []}
             pagination={{ pageSize: orders?.pagination.page_size ?? 20, total: orders?.pagination.total ?? 0 }}
             scroll={{ x: 1050 }}
-            expandable={{ expandedRowRender: (order) => <Space direction="vertical">{order.items.map((item) => <span key={item.id}>{item.product_name} / {item.sku_name} × {item.quantity}，小计 ¥{(item.purchase_subtotal / 100).toFixed(2)}</span>)}<Typography.Text type="secondary">收货：{order.recipient_name} {order.recipient_phone} · {order.shipping_address}</Typography.Text></Space> }}
+            expandable={{ expandedRowRender: (order) => <Space direction="vertical">{order.items.map((item) => <span key={item.id}>{item.product_name} / {item.sku_name} × {item.quantity}，小计 ¥{(item.purchase_subtotal / 100).toFixed(2)}</span>)}<Typography.Text type="secondary">收货：{order.recipient_name} {order.recipient_phone} · {order.shipping_address}</Typography.Text>{order.tracking_no && <Typography.Text type="secondary">物流：{order.carrier_name ?? '快递'} · {order.tracking_no}{order.shipped_at ? ` · 发货时间 ${new Date(order.shipped_at).toLocaleString('zh-CN')}` : ''}</Typography.Text>}</Space> }}
             columns={[
               { title: '进货单号', dataIndex: 'order_no', width: 230 },
               { title: '进货等级', dataIndex: 'dealer_level', width: 140, render: (level: keyof typeof levelNames, row) => `${levelNames[level]} · ${(row.discount_bps / 1000).toFixed(2)} 折` },

@@ -25,11 +25,11 @@ class FeiePrinterDriver implements PrinterDriver
         return CampusPrinter::VENDOR_FEIE;
     }
 
-    public function print(CampusPrinter $printer, string $content): void
+    public function print(PrinterTarget $printer, string $content): void
     {
         $result = $this->call($printer, [
             'action' => 'Open_printMsg',
-            'sn' => $printer->sn,
+            'sn' => $printer->sn(),
             'content' => mb_substr($content, 0, self::MAX_CONTENT_LENGTH),
             'times' => '1',
         ]);
@@ -38,10 +38,10 @@ class FeiePrinterDriver implements PrinterDriver
         }
     }
 
-    public function test(CampusPrinter $printer): array
+    public function test(PrinterTarget $printer): array
     {
         try {
-            $result = $this->call($printer, ['action' => 'Open_queryPrinterStatus', 'sn' => $printer->sn]);
+            $result = $this->call($printer, ['action' => 'Open_queryPrinterStatus', 'sn' => $printer->sn()]);
             $ok = (int) ($result['ret'] ?? -1) === 0;
 
             return [
@@ -57,14 +57,14 @@ class FeiePrinterDriver implements PrinterDriver
      * @param  array<string, string>  $params
      * @return array<string, mixed>
      */
-    private function call(CampusPrinter $printer, array $params): array
+    private function call(PrinterTarget $printer, array $params): array
     {
-        $username = (string) ($printer->username ?? '');
+        $username = (string) ($printer->username() ?? '');
         $ukey = $printer->secret();
         if ($username === '' || $ukey === null) {
             throw new RuntimeException('飞鹅打印机缺少账号或接口密钥。');
         }
-        if ((string) $printer->sn === '') {
+        if ($printer->sn() === '') {
             throw new RuntimeException('飞鹅打印机缺少设备编号 SN。');
         }
 

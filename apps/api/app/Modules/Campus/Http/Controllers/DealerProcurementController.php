@@ -52,7 +52,7 @@ class DealerProcurementController extends Controller
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
-            'status' => ['sometimes', 'in:pending_payment,paid,cancelled'],
+            'status' => ['sometimes', 'in:pending_payment,paid,shipped,cancelled'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'page_size' => ['sometimes', 'integer', 'min:10', 'max:100'],
         ]);

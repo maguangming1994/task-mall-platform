@@ -76,6 +76,7 @@ import {
   type AdminStoreSettlementPreview,
   type AdminStoreStats,
 } from '../../api/admin'
+import { StorePrintersTab } from './StorePrintersTab'
 import { StoreProductBatchModal, StoreProductImportModal } from './StoreProductImportModals'
 import { PageHead, PCell, Pill } from '../../components/xq'
 import { useAdminAuth } from '../auth/AdminAuthContext'
@@ -152,18 +153,20 @@ export function StoresPage() {
   const canReview = permissions.includes('store.review')
   const canManage = permissions.includes('store.manage')
   const canSettle = permissions.includes('store.settle')
+  const canPrinter = permissions.includes('store.printer_manage')
   const isCampusAgent = Boolean((admin?.roles.includes('campus_agent') || admin?.roles.includes('region_agent')) && !admin.roles.includes('super_admin'))
   const isPlatformAdmin = !isCampusAgent
 
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="门店管理" extra={<Pill tone="blue">门店审核 · 运营配置 · 经营统计 · 营销活动 · 结算</Pill>} />
+      <PageHead title="门店管理" extra={<Pill tone="blue">门店审核 · 运营配置 · 经营统计 · 营销活动 · 结算 · 小票机</Pill>} />
       <Tabs
         defaultActiveKey="stores"
         items={[
           { key: 'stores', label: '门店审核', children: <StoresTab messageApi={messageApi} canReview={canReview} canManage={canManage} isPlatformAdmin={isPlatformAdmin} /> },
           { key: 'products', label: '门店商品监督', children: <ProductsTab messageApi={messageApi} canManage={canManage} /> },
+          { key: 'printers', label: '小票机', children: <StorePrintersTab messageApi={messageApi} canManage={canPrinter} /> },
           { key: 'analytics', label: '经营统计', children: <StoresAnalyticsTab messageApi={messageApi} /> },
           { key: 'activities', label: '营销活动', children: <StoreActivitiesTab messageApi={messageApi} canManage={canManage} /> },
           { key: 'settlements', label: '门店结算', children: <SettlementsTab messageApi={messageApi} canSettle={canSettle} /> },

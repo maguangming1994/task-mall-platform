@@ -64,11 +64,12 @@ function statusLabel(status: string) {
 async function switchTab(next: typeof active.value) {
   if (active.value === next) return
   active.value = next
+  items.value = []
   await reload()
 }
 
 async function reload() {
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     // 已处理 = 通过 + 驳回，分别拉取后合并
     if (active.value === 'finished') {

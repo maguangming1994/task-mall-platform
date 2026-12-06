@@ -61,7 +61,7 @@ onShow(() => { load() })
 
 async function load() {
   if (!auth.accessToken) { uni.navigateTo({ url: '/pages/login/index' }); return }
-  loading.value = true
+  loading.value = cards.value.length === 0
   try {
     const res = await listBankCards(auth.accessToken)
     cards.value = res.items

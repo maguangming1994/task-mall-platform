@@ -68,7 +68,7 @@ const specText = (item: StoreInventoryItem) => Object.entries(item.specs || {}).
 
 const load = async () => {
   if (!session) return
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const result = await listManagerInventory(session.token, { keyword: keyword.value.trim(), low_stock: lowStock.value, campus_id: campus.value?.campus_id, page_size: 100 })
     items.value = result.items

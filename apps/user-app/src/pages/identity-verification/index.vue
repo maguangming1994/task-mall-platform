@@ -129,7 +129,8 @@ function formatDate(value?: string | null) {
 
 async function load() {
   if (!auth.isAuthenticated) return navigateToLogin()
-  loading.value = true
+  // 已有认证状态时返回页面只静默刷新，不再整页提示「正在读取认证状态」。
+  loading.value = state.value === null
   try {
     state.value = await loadIdentityVerification(auth.accessToken)
   } catch (error) {

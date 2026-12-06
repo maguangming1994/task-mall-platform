@@ -70,7 +70,7 @@ async function load() {
     navigateToLogin()
     return
   }
-  loading.value = true
+  loading.value = orders.value.length === 0
   try {
     const res = await listSecondHandOrders(auth.accessToken, { role: role.value })
     orders.value = res.items

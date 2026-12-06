@@ -53,7 +53,7 @@ const load = async () => {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
-  loading.value = true
+  loading.value = stores.value.length === 0
   try {
     stores.value = (await listMyStores(auth.accessToken)).items
   } catch (error) {

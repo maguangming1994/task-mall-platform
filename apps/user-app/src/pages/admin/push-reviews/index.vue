@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ApiError } from '@/api/http'
 import {
   listPushApplications, listPushSubmissions, reviewPushApplication,
@@ -86,6 +86,13 @@ const sheetDecisions = computed(() => (decision.value === 'approve'
 
 onLoad(() => {
   if (!guard.requireSession()) return
+  void load()
+})
+
+let didShowOnce = false
+onShow(() => {
+  // 从地推审核详情返回时刷新列表，保证审核结果即时生效。
+  if (!didShowOnce) { didShowOnce = true; return }
   void load()
 })
 

@@ -79,25 +79,25 @@
         <span>{{ modules.reviewing ? '积分' : '钱包' }}</span>
       </view>
       <view class="d" @click="openCoupons"><b>{{ assets?.coupons.available ?? 0 }}<em> 张</em></b><span>优惠券</span></view>
-      <view class="d" @click="openAssets"><b>0</b><span>收藏</span></view>
-      <view class="d" @click="openAssets"><b>0</b><span>足迹</span></view>
+      <view class="d" @click="openFavorites"><b>{{ centerStats.favorites.product + centerStats.favorites.second_hand + centerStats.favorites.post }}</b><span>收藏</span></view>
+      <view class="d" @click="openBrowseHistory"><b>{{ centerStats.history.product + centerStats.history.second_hand + centerStats.history.post }}</b><span>足迹</span></view>
     </view>
 
     <view v-if="modules.isEnabled('module_second_hand')" class="my-task">
       <view class="sec-title"><text class="sec-h">我的闲置</text><text class="sec-more" @click="openSecondHand">闲置市场 ›</text></view>
       <view class="mt-row">
-        <view class="mt-chip" @click="openMySecondHand"><b>0</b><span>我发布的</span></view>
-        <view class="mt-chip" @click="openSecondHandOrders('seller')"><b>0</b><span>我卖出的</span></view>
-        <view class="mt-chip" @click="openSecondHandOrders('buyer')"><b>0</b><span>我买到的</span></view>
+        <view class="mt-chip" @click="openMySecondHand"><b>{{ centerStats.second_hand.published }}</b><span>我发布的</span></view>
+        <view class="mt-chip" @click="openSecondHandOrders('seller')"><b>{{ centerStats.second_hand.sold }}</b><span>我卖出的</span></view>
+        <view class="mt-chip" @click="openSecondHandOrders('buyer')"><b>{{ centerStats.second_hand.bought }}</b><span>我买到的</span></view>
       </view>
     </view>
 
     <view v-if="modules.isEnabled('module_tasks')" class="my-task">
       <view class="sec-title"><text class="sec-h">我的任务</text><text class="sec-more" @click="openTasks">全部记录 ›</text></view>
       <view class="mt-row">
-        <view v-if="auth.user?.can_publish_tasks" class="mt-chip" @click="openPublisher"><b>0</b><span>我发布的</span></view>
-        <view class="mt-chip" @click="openTasks"><b>0</b><span>我接的</span></view>
-        <view class="mt-chip" @click="openTasks"><b>0</b><span>进行中</span></view>
+        <view v-if="auth.user?.can_publish_tasks" class="mt-chip" @click="openPublisher"><b>{{ centerStats.tasks.published }}</b><span>我发布的</span></view>
+        <view class="mt-chip" @click="openTasks"><b>{{ centerStats.tasks.accepted }}</b><span>我接的</span></view>
+        <view class="mt-chip" @click="openTasks"><b>{{ centerStats.tasks.in_progress }}</b><span>进行中</span></view>
         <view class="mt-chip" @click="openTasks"><b>0</b><span>待评价</span></view>
       </view>
     </view>
@@ -155,7 +155,7 @@ import { computed, ref } from 'vue'
 import AppTabBar from '@/components/AppTabBar.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import { emptyDecorationPage, loadPageDecoration, type DecorationPageConfig } from '@/api/decoration'
-import { loadAssetOverview, updateProfile, type AssetOverview } from '@/api/account'
+import { loadAssetOverview, loadCenterStats, updateProfile, type AssetOverview, type CenterStats } from '@/api/account'
 import { getOrderStats, type OrderStats } from '@/api/orders'
 import { getCommunitySocialStats } from '@/api/community'
 import { listCampusAgentPosts } from '@/api/campusAgent'
@@ -184,12 +184,19 @@ const avatarPreviewUrl = ref('')
 const avatarLoadFailed = ref(false)
 const assets = ref<AssetOverview | null>(null)
 const orderStats = ref<OrderStats>({ pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 })
+const centerStats = ref<CenterStats>({
+  second_hand: { published: 0, sold: 0, bought: 0 },
+  tasks: { published: 0, accepted: 0, in_progress: 0 },
+  favorites: { product: 0, second_hand: 0, post: 0 },
+  history: { product: 0, second_hand: 0, post: 0 },
+})
 const followingCount = ref(0)
 const followerCount = ref(0)
 const savingNickname = ref(false)
 const uploading = ref(false)
 const accountAppearance = ref<AccountAppearance>({ profile_icon_url: '', service_icons: [] })
-const resolvingAccount = ref(Boolean(auth.accessToken))
+// 只有本地没有缓存用户、确实需要确认登录态时才展示全屏等待，避免每次返回页面都闪一次。
+const resolvingAccount = ref(Boolean(auth.accessToken) && !auth.user)
 const decoration = ref<DecorationPageConfig>(emptyDecorationPage())
 // 微信小程序原生胶囊（右上角 ••• ⊙）不可遮挡、不可覆盖触摸；
 // 用胶囊矩形把自定义图标行定位到胶囊左侧，并让头部内容下移避开。
@@ -246,7 +253,7 @@ const baseServices = [
   { id: 'notifications', mark: '信', label: '消息中心', note: '通知与提醒', tone: 'violet', action: openNotifications, icon: '/static/icons/service-messages.svg' },
   { id: 'addresses', mark: '址', label: '收货地址', note: '管理配送信息', tone: 'green', action: openAddresses, icon: '/static/icons/service-address.svg' },
   { id: 'legal', mark: '约', label: '协议隐私', note: '授权与版本', tone: 'slate', action: openLegal, icon: '/static/icons/service-privacy.svg' },
-  { id: 'security', mark: '安', label: '账号安全', note: '换绑与注销', tone: 'blue', action: openPrivacy, icon: '/static/icons/service-security.svg' },
+  { id: 'security', mark: '安', label: '账号安全', note: '昵称与 UID', tone: 'blue', action: openAccountSecurity, icon: '/static/icons/service-security.svg' },
   { id: 'identity', mark: '证', label: '实名认证', note: '身份二要素核验', tone: 'green', action: openIdentityVerification, icon: '/static/icons/service-verify.svg' },
   { id: 'support', mark: '服', label: '联系客服', note: '扫码进入小程序', tone: 'green', action: openSupport, icon: '/static/icons/service-support.svg' },
 ]
@@ -360,10 +367,21 @@ function handleDecorationLink(link: string) {
 
 async function load() {
   void modules.ensureReady()
-  resolvingAccount.value = Boolean(auth.accessToken)
-  assets.value = null
-  orderStats.value = { pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 }
-  if (!auth.accessToken) return
+  // 已缓存用户信息时静默刷新，不再展示「正在确认登录状态」。
+  resolvingAccount.value = Boolean(auth.accessToken) && !auth.user
+  if (!auth.accessToken) {
+    assets.value = null
+    orderStats.value = { pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 }
+    centerStats.value = {
+      second_hand: { published: 0, sold: 0, bought: 0 },
+      tasks: { published: 0, accepted: 0, in_progress: 0 },
+      favorites: { product: 0, second_hand: 0, post: 0 },
+      history: { product: 0, second_hand: 0, post: 0 },
+    }
+    followingCount.value = 0
+    followerCount.value = 0
+    return
+  }
 
   try {
     await auth.fetchCurrentUser()
@@ -377,13 +395,12 @@ async function load() {
     assets.value = await loadAssetOverview(auth.accessToken)
     // 关注未上线或父级社区关闭时不请求社交统计，避免触发 MODULE_DISABLED 提示。
     await modules.ensureReady()
-    if (modules.isEnabled('module_mall_trade')) {
-      try {
-        orderStats.value = await getOrderStats(auth.accessToken)
-      } catch {
-        orderStats.value = { pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 }
-      }
-    }
+    const [centerResult, orderResult] = await Promise.allSettled([
+      loadCenterStats(auth.accessToken),
+      modules.isEnabled('module_mall_trade') ? getOrderStats(auth.accessToken) : Promise.resolve(null),
+    ])
+    if (centerResult.status === 'fulfilled') centerStats.value = centerResult.value
+    if (orderResult.status === 'fulfilled' && orderResult.value) orderStats.value = orderResult.value
     if (modules.isLaunched('module_follow')) {
       try {
         const stats = await getCommunitySocialStats(auth.accessToken)
@@ -524,6 +541,8 @@ function showError(error: unknown, fallback: string) {
 function money(cents: number) { return (cents / 100).toFixed(2) }
 function goLogin() { navigateToLogin('/pages/account/index') }
 function openAssets() { uni.navigateTo({ url: '/pages/assets/index' }) }
+function openFavorites() { uni.navigateTo({ url: '/pages/user-activity/index?mode=favorites' }) }
+function openBrowseHistory() { uni.navigateTo({ url: '/pages/user-activity/index?mode=history' }) }
 function openFollows(type: 'following' | 'followers') {
   const id = auth.user?.id
   if (!id) return
@@ -551,6 +570,7 @@ function openMySecondHand() { uni.navigateTo({ url: '/pages/second-hand-my/index
 function openSecondHandOrders(role?: 'buyer' | 'seller') { uni.navigateTo({ url: `/pages/second-hand-orders/index${role ? `?role=${role}` : ''}` }) }
 function openChat() { uni.navigateTo({ url: '/pages/chat/index' }) }
 function openPrivacy() { uni.navigateTo({ url: '/pages/privacy/index' }) }
+function openAccountSecurity() { uni.navigateTo({ url: '/pages/account-security/index' }) }
 function openAdminWorkbench() {
   // 管理员会话与普通用户会话独立：已登录直接进工作台，否则进管理员登录页
   const url = admin.isLoggedIn ? '/pages/admin/review/index' : '/pages/admin/login/index'

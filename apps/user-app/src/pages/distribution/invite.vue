@@ -69,7 +69,7 @@ async function load() {
     loading.value = false
     return
   }
-  loading.value = true
+  loading.value = !invite.value
   try {
     invite.value = await getDistributionInvite(auth.accessToken)
   } catch (error) {

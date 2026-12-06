@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ApiError } from '@/api/http'
 import { listIdentityVerifications, type AdminIdentityRecord } from '@/api/admin/identity'
 import { useAdminGuard } from '@/composables/use-admin-guard'
@@ -56,6 +56,13 @@ const hasMore = computed(() => items.value.length < total.value)
 
 onLoad(() => {
   if (!guard.requireSession()) return
+  void load()
+})
+
+let didShowOnce = false
+onShow(() => {
+  // 从实名审核详情返回时刷新列表，已处理的记录应从待审核列表消失。
+  if (!didShowOnce) { didShowOnce = true; return }
   void load()
 })
 

@@ -2143,6 +2143,17 @@ export function pushYunlabaDelivery(publicId: string, reason: string): Promise<{
   })
 }
 
+export function batchPushYunlabaDeliveries(deliveryIds: string[], reason: string): Promise<{
+  items: Array<{ id: string; ok: boolean; message: string; push_record?: YunlabaPushRecord }>
+  succeeded: number
+  failed: number
+}> {
+  return request('/admin/yunlaba/deliveries/batch-push', {
+    method: 'POST',
+    body: JSON.stringify({ delivery_ids: deliveryIds, reason }),
+  })
+}
+
 export function retryYunlabaPushRecord(numericId: number, reason: string): Promise<YunlabaPushRecordDetail> {
   return request(`/admin/yunlaba/push-records/${numericId}/retry`, {
     method: 'POST',
@@ -4956,6 +4967,16 @@ export interface AdminStoreOrderItem {
   refunded_cash_amount: number
 }
 
+export interface AdminStoreOrderPrintState {
+  eligible: boolean
+  reason: string | null
+  status: 'not_printed' | 'pending' | 'printed' | 'failed' | string
+  job_id: string | null
+  printed_at: string | null
+  printer_name: string | null
+  error_message: string | null
+}
+
 export interface AdminStoreOrder {
   id: string
   order_no: string
@@ -4971,6 +4992,65 @@ export interface AdminStoreOrder {
   packing_fee_amount: number
   item_quantity: number
   items: AdminStoreOrderItem[]
+  print: AdminStoreOrderPrintState
+}
+
+export interface AdminStorePrinter {
+  id: string
+  store: { id: string; name: string } | null
+  campus_id: number | null
+  name: string
+  vendor: 'feie' | 'daqu' | 'shangpeng'
+  vendor_label: string
+  sn: string
+  username: string | null
+  secret_configured: boolean
+  paper_width: number
+  template: string | null
+  is_default: boolean
+  status: 'enabled' | 'disabled'
+  last_test_at: string | null
+  last_test_status: string | null
+  last_test_message: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface AdminStorePrinterList {
+  items: AdminStorePrinter[]
+  vendors: Array<{ code: AdminStorePrinter['vendor']; label: string; ready: boolean }>
+  variables: Array<{ key: string; label: string }>
+  default_template: string
+}
+
+export interface AdminStorePrinterInput {
+  store_id?: string
+  name: string
+  vendor: AdminStorePrinter['vendor']
+  sn: string
+  username?: string | null
+  secret?: string | null
+  clear_secret?: boolean
+  paper_width?: number
+  template?: string | null
+  status?: AdminStorePrinter['status']
+  is_default?: boolean
+}
+
+export interface AdminStorePrintJob {
+  id: string
+  store: { id: string; name: string } | null
+  printer: { id: string; name: string } | null
+  order_id: string | null
+  order_no: string | null
+  business_type: string
+  source: 'auto' | 'manual' | string
+  status: 'pending' | 'printed' | 'failed' | string
+  attempts: number
+  error_message: string | null
+  content: string
+  printed_at: string | null
+  created_at: string | null
 }
 
 export type AdminStoreProductStatus = 'draft' | 'on_sale' | 'off_shelf'
@@ -5006,9 +5086,10 @@ export interface AdminStoreProductImportError {
 
 export interface AdminStoreProductImportResult {
   created_count: number
+  updated_count: number
   failed_count: number
   errors: AdminStoreProductImportError[]
-  items: Array<{ id: string; name: string }>
+  items: Array<{ id: string; name: string; action: 'created' | 'updated' }>
 }
 
 export interface AdminStoreProductBatchPayload {
@@ -5173,6 +5254,33 @@ export function listAdminStores(filters: Record<string, unknown> = {}): Promise<
 }
 export function listAdminStoreOrders(filters: { store_id?: string; status?: string; keyword?: string; created_from?: string; created_to?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreOrder[]; pagination: AdminStorePagination }> {
   return adminRequest(`/admin/store-orders${storeQuery(filters)}`)
+}
+export function listAdminStorePrinters(filters: { store_id?: string; status?: string } = {}): Promise<AdminStorePrinterList> {
+  return adminRequest(`/admin/store-printers${storeQuery(filters)}`)
+}
+export function createAdminStorePrinter(input: AdminStorePrinterInput): Promise<AdminStorePrinter> {
+  return adminRequest('/admin/store-printers', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateAdminStorePrinter(id: string, input: AdminStorePrinterInput): Promise<AdminStorePrinter> {
+  return adminRequest(`/admin/store-printers/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteAdminStorePrinter(id: string): Promise<{ id: string }> {
+  return adminRequest(`/admin/store-printers/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+export function testAdminStorePrinter(id: string): Promise<{ ok: boolean; message: string; printer: AdminStorePrinter }> {
+  return adminRequest(`/admin/store-printers/${encodeURIComponent(id)}/test`, { method: 'POST', body: JSON.stringify({}) })
+}
+export function previewAdminStorePrinter(input: { template?: string | null; paper_width?: number; store_id?: string }): Promise<{ content: string }> {
+  return adminRequest('/admin/store-printers/preview', { method: 'POST', body: JSON.stringify(input) })
+}
+export function listAdminStorePrintJobs(filters: { store_id?: string; order_no?: string; status?: string; created_from?: string; created_to?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStorePrintJob[]; pagination: AdminStorePagination }> {
+  return adminRequest(`/admin/store-print-jobs${storeQuery(filters)}`)
+}
+export function reprintAdminStorePrintJob(id: string): Promise<AdminStorePrintJob> {
+  return adminRequest(`/admin/store-printer-jobs/${encodeURIComponent(id)}/reprint`, { method: 'POST', body: JSON.stringify({}) })
+}
+export function printAdminStoreOrder(orderId: string): Promise<AdminStorePrintJob> {
+  return adminRequest(`/admin/store-orders/${encodeURIComponent(orderId)}/print`, { method: 'POST', body: JSON.stringify({}) })
 }
 export function getAdminStoreDetail(id: string): Promise<AdminStoreDetail> {
   return adminRequest(`/admin/stores/${encodeURIComponent(id)}`)

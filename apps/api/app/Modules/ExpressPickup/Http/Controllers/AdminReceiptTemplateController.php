@@ -111,8 +111,13 @@ class AdminReceiptTemplateController extends Controller
         $data = $request->validate([
             'blocks' => ['present', 'array', 'max:40'],
             'paper_width' => ['nullable', 'integer', Rule::in([58, 80])],
+            'print_type' => ['nullable', Rule::in(array_keys(ReceiptTemplateService::SCENES))],
         ]);
-        $result = $this->templates->preview($data['blocks'], (int) ($data['paper_width'] ?? 58));
+        $result = $this->templates->preview(
+            $data['blocks'],
+            (int) ($data['paper_width'] ?? 58),
+            $data['print_type'] ?? null,
+        );
 
         return ApiResponse::success($result);
     }

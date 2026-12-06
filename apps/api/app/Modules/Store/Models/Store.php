@@ -151,6 +151,11 @@ class Store extends Model
         return $this->hasMany(StoreProduct::class);
     }
 
+    public function printers(): HasMany
+    {
+        return $this->hasMany(StorePrinter::class);
+    }
+
     public function settlements(): HasMany
     {
         return $this->hasMany(StoreSettlement::class);

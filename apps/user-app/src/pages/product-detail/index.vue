@@ -78,6 +78,7 @@
       </view>
 
       <view class="action-bar">
+        <view class="ab-ic" @click="toggleFavorite"><text class="ab-ic-ico">{{ favorited ? '★' : '☆' }}</text><text>{{ favorited ? '已收藏' : '收藏' }}</text></view>
         <view class="ab-ic" @click="openPoster"><text class="ab-ic-ico">↗</text><text>分享</text></view>
         <button class="ab-duo cart" :disabled="!canBuy" :loading="submitting && action === 'cart'" @click="submit('cart')">加入购物车</button>
         <button class="ab-duo buy" :disabled="!canBuy" :loading="submitting && action === 'buy'" @click="submit('buy')">{{ selectedOption?.purchase_mode === 'cash' ? '立即购买' : '立即兑换' }}</button>
@@ -114,6 +115,7 @@ import { addCartItem } from '@/api/cart'
 import { claimPendingDistributionShare, createDistributionShareToken, distributionSharePath, rememberDistributionShare } from '@/api/distribution'
 import { resolveApiAssetUrl } from '@/api/http'
 import { getProduct, type MallProduct, type PurchaseMode, type PurchaseOption } from '@/api/products'
+import { favoriteProduct, recordBrowseView, unfavoriteProduct } from '@/api/activity'
 import { enableWechatShare, toWechatShareLink } from '@/platform/wechatJssdk'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -132,6 +134,7 @@ const productId = ref('')
 const submitting = ref(false)
 const action = ref<'cart' | 'buy'>('cart')
 const posterVisible = ref(false)
+const favorited = ref(false)
 const selectedSkuId = ref('')
 const selectedOptionId = ref('')
 const selectedSku = computed(() => product.value?.skus.find((sku) => sku.id === selectedSkuId.value) || product.value?.skus[0] || null)
@@ -168,7 +171,9 @@ async function load() {
   loadError.value = ''
   if (!id) { loading.value = false; loadError.value = '缺少商品编号。'; return }
   try {
-    product.value = await getProduct(id)
+    product.value = await getProduct(id, auth.accessToken || undefined)
+    favorited.value = product.value.favorited_by_me === true
+    if (auth.isAuthenticated) void recordBrowseView(auth.accessToken, 'product', id).catch(() => undefined)
     const firstSku = product.value.skus.find((sku) => sku.stock > 0) || product.value.skus[0]
     selectedSkuId.value = firstSku?.id || ''
     selectedOptionId.value = firstSku?.purchase_options.find((option) => option.enabled)?.id || ''
@@ -224,9 +229,24 @@ function refreshDistributionShare(force = false): Promise<boolean> {
   return shareTokenTask
 }
 
+async function toggleFavorite() {
+  if (!auth.isAuthenticated) {
+    return navigateToLogin(`/pages/product-detail/index?id=${encodeURIComponent(productId.value)}`)
+  }
+  const next = !favorited.value
+  favorited.value = next
+  try {
+    if (next) await favoriteProduct(auth.accessToken, productId.value)
+    else await unfavoriteProduct(auth.accessToken, productId.value)
+    uni.showToast({ title: next ? '已收藏' : '已取消收藏', icon: 'none' })
+  } catch (error) {
+    favorited.value = !next
+    uni.showToast({ title: error instanceof Error ? error.message : '操作失败，请稍后重试', icon: 'none' })
+  }
+}
+
 async function openPoster() {
-  if (!distributionEnabled.value) {
-    posterVisible.value = true
+  if (!distributionEnabled.value) {    posterVisible.value = true
     return
   }
   if (!auth.isAuthenticated) {

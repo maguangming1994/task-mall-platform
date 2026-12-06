@@ -97,7 +97,7 @@ onShow(() => {
 
 async function load() {
   if (!auth.accessToken) return
-  loading.value = true
+  loading.value = coupons.value.length === 0
   try {
     coupons.value = await listCoupons(auth.accessToken)
   } catch (error) {

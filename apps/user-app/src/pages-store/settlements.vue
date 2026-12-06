@@ -67,8 +67,8 @@ const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 
 const load = async (reset = true) => {
   if (!session) return
-  if (reset) { page.value = 1; settlements.value = [] }
-  loading.value = true
+  if (reset) { page.value = 1 }
+  loading.value = settlements.value.length === 0
   try {
     const result = await listManagerSettlements(session.token, { status: status.value, campus_id: campus.value?.campus_id, page: page.value, page_size: 20 })
     settlements.value = reset ? result.items : [...settlements.value, ...result.items]

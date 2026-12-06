@@ -9,6 +9,7 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\SecondHand\Models\SecondHandOrder;
+use App\Modules\Store\Jobs\PrintStoreReceiptJob;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -28,8 +29,9 @@ class PaymentService
     {
         abort_unless($order->user_id === $user->id, 404);
         $hash = hash('sha256', $idempotencyKey);
+        $paidStoreOrder = null;
 
-        return DB::transaction(function () use ($order, $user, $scene, $hash) {
+        $payment = DB::transaction(function () use ($order, $user, $scene, $hash, &$paidStoreOrder) {
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $existing = Payment::query()->where('idempotency_key_hash', $hash)->first();
             if ($existing) {
@@ -69,7 +71,7 @@ class PaymentService
 
             if ($channel === 'wallet') {
                 $payment = $this->newPayment($lockedOrder, $user, 'wallet', $scene, $hash);
-                $this->settlement->settleWallet($lockedOrder, $user);
+                $paidStoreOrder = $this->settlement->settleWallet($lockedOrder, $user);
                 $payment->update(['status' => 'succeeded', 'succeeded_at' => now(), 'client_payload' => ['kind' => 'wallet', 'completed' => true]]);
                 $this->attempt($payment, 'succeeded', ['channel' => 'wallet'], ['completed' => true]);
 
@@ -89,6 +91,16 @@ class PaymentService
 
             return $payment->fresh();
         });
+
+        if ($paidStoreOrder !== null && $paidStoreOrder->items->contains(fn ($item): bool => $item->store_id !== null)) {
+            try {
+                PrintStoreReceiptJob::dispatch($paidStoreOrder->id);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return $payment;
     }
 
     public function createRecharge(WalletRecharge $recharge, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment

@@ -101,7 +101,7 @@ async function load() {
     loading.value = false
     return
   }
-  loading.value = true
+  loading.value = profile.value === null
   try {
     const [profileResult, applicationList] = await Promise.all([
       getDistributionProfile(auth.accessToken),

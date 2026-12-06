@@ -102,7 +102,7 @@ function resolveCover(id: string) {
 }
 
 async function load() {
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const res = await listSecondHandItems(auth.accessToken || undefined, { keyword: keyword.value, category_id: categoryId.value || undefined, sort: sort.value })
     items.value = res.items

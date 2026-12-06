@@ -23,12 +23,14 @@ class ReceiptTemplateService
         'pickup' => '自提',
         'dine_in' => '堂食',
         'wechat_reserve' => '微信预定',
+        'store_order' => '门店订单',
+        'dealer_order' => '经销商订单',
     ];
 
     public const SLOTS = ['receipt' => '整单', 'split' => '分单', 'label' => '标签'];
 
     /** 目前已接入真实打印的场景，其余场景先保存绑定，待订单模块接入后生效。 */
-    public const ACTIVE_SCENES = ['express_pickup'];
+    public const ACTIVE_SCENES = ['express_pickup', 'store_order', 'dealer_order'];
 
     public function __construct(
         private readonly SystemSettingService $settings,
@@ -180,10 +182,10 @@ class ReceiptTemplateService
      * @param  array<int, mixed>  $blocks
      * @return array{content: string, preview: string}
      */
-    public function preview(array $blocks, int $paperWidth): array
+    public function preview(array $blocks, int $paperWidth, ?string $scene = null): array
     {
         $template = ['paper_width' => $paperWidth, 'blocks' => $blocks];
-        $variables = $this->sampleVariables();
+        $variables = $this->sampleVariables($scene);
 
         return [
             'content' => $this->compiler->compile($template, $variables),
@@ -219,8 +221,63 @@ class ReceiptTemplateService
     }
 
     /** @return array<string, string> */
-    public function sampleVariables(): array
+    public function sampleVariables(?string $scene = null): array
     {
+        if ($scene === 'store_order') {
+            return [
+                'order_no' => 'ST20260101120000ABCDEF',
+                'store_name' => '示例门店',
+                'store_phone' => '13800001234',
+                'store_address' => '示例校区商业街 1 号',
+                'order_type' => '配送到校',
+                'buyer_name' => '张同学',
+                'buyer_phone' => '13800001234',
+                'delivery_address' => '学生公寓 3 号楼 412',
+                'items_text' => "示例商品（大杯） x1 ￥9.90\n示例商品（加料） x2 ￥6.00",
+                'item_count' => '3',
+                'goods_amount' => '15.90',
+                'shipping_amount' => '2.00',
+                'package_fee_amount' => '1.00',
+                'packing_fee_amount' => '0.50',
+                'discount_amount' => '1.00',
+                'payable_amount' => '18.90',
+                'paid_amount' => '18.90',
+                'payment_method' => '微信支付',
+                'remark' => '少辣，谢谢',
+                'created_at' => now()->format('Y-m-d H:i'),
+                'paid_at' => now()->format('Y-m-d H:i'),
+                'campus_name' => '示例校区',
+                'qrcode' => 'ST20260101120000ABCDEF',
+                'divider' => '--------------------------------',
+                'blank' => ' ',
+            ];
+        }
+
+        if ($scene === 'dealer_order') {
+            return [
+                'order_no' => 'DP20260101120000ABCDEF',
+                'dealer_name' => '示例经销商',
+                'dealer_account' => 'dealer_demo',
+                'dealer_level' => '省级',
+                'recipient_name' => '李老板',
+                'recipient_phone' => '13800001234',
+                'shipping_address' => '示例市示例区示例路 1 号仓库',
+                'items_text' => "示例商品（大杯） x10 ￥9.90\n示例商品（加料） x20 ￥6.00",
+                'item_count' => '30',
+                'retail_amount' => '159.00',
+                'purchase_amount' => '143.10',
+                'remark' => '整箱发货',
+                'payment_reference' => 'BANK202601010001',
+                'paid_at' => now()->format('Y-m-d H:i'),
+                'carrier_name' => '顺丰速运',
+                'tracking_no' => 'SF1234567890',
+                'shipped_at' => now()->format('Y-m-d H:i'),
+                'qrcode' => 'DP20260101120000ABCDEF',
+                'divider' => '--------------------------------',
+                'blank' => ' ',
+            ];
+        }
+
         return [
             'order_no' => 'EP20260101120000ABCDEF',
             'pickup_site' => '菜鸟驿站（东门）',

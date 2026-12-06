@@ -29,6 +29,7 @@ import {
   NotificationOutlined,
   PercentageOutlined,
   PictureOutlined,
+  PrinterOutlined,
   ProfileOutlined,
   ReadOutlined,
   RobotOutlined,
@@ -87,6 +88,8 @@ const InventoryPage = lazyOf(() => import('../features/products/InventoryPage'),
 const CouponsPage = lazyOf(() => import('../features/products/CouponsPage'), 'CouponsPage')
 const DealerProcurementPage = lazyOf(() => import('../features/dealers/DealerProcurementPage'), 'DealerProcurementPage')
 const DealerOrdersPage = lazyOf(() => import('../features/dealers/DealerOrdersPage'), 'DealerOrdersPage')
+const DealerShippingPage = lazyOf(() => import('../features/dealers/DealerShippingPage'), 'DealerShippingPage')
+const DealerPrintersPage = lazyOf(() => import('../features/dealers/DealerPrintersPage'), 'DealerPrintersPage')
 const SecondHandAuditPage = lazyOf(() => import('../features/second-hand/SecondHandAuditPage'), 'SecondHandAuditPage')
 const OrdersPage = lazyOf(() => import('../features/orders/OrdersPage'), 'OrdersPage')
 const AfterSalesPage = lazyOf(() => import('../features/after-sales/AfterSalesPage'), 'AfterSalesPage')
@@ -212,7 +215,9 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'channel', label: '渠道与门店', icon: <ShopOutlined />, accent: '#06b6d4', pages: [
     { path: '/dealer/procurement', title: '经销商进货', navCode: 'dealer_procurement', description: '按省、市、区县经销商折扣向平台采购经销商商品。', icon: <ShoppingCartOutlined />, element: DealerProcurementPage },
-    { path: '/dealer/orders', title: '经销商进货单', navCode: 'dealer_orders', description: '查询进货单并确认经销商线下转账收款。', icon: <FileDoneOutlined />, element: DealerOrdersPage },
+    { path: '/dealer/orders', title: '经销商订单', navCode: 'dealer_orders', description: '查询经销商进货单、确认线下收款并补打发货小票。', icon: <FileDoneOutlined />, element: DealerOrdersPage },
+    { path: '/dealer/shipping', title: '经销商发货', navCode: 'dealer_shipping', description: '为已付款的经销商进货单录入物流并标记发货。', icon: <CarOutlined />, element: DealerShippingPage },
+    { path: '/dealer/printers', title: '经销商小票机', navCode: 'dealer_printers', description: '配置平台仓库经销商发货小票机与打印记录。', icon: <PrinterOutlined />, element: DealerPrintersPage },
     { path: '/security/region-agents', title: '省市区经销商', navCode: 'region_agents', description: '创建省市区经销商、分配负责区域并配置进货折扣。', icon: <EnvironmentOutlined />, element: RegionAgentsPage },
     { path: '/stores', title: '门店管理', navCode: 'stores', description: '维护合作门店资料与营业状态。', icon: <ShopOutlined />, element: StoresPage },
     { path: '/stores/orders', title: '门店订单', navCode: 'stores', description: '跨门店查询订单、金额与商品明细。', icon: <FileTextOutlined />, element: StoreOrdersPage },

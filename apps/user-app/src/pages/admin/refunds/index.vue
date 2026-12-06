@@ -35,7 +35,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ApiError } from '@/api/http'
 import {
   listManagedRefunds, listSecondHandRefunds,
@@ -86,6 +86,13 @@ const rows = computed<RefundRow[]>(() => (tab.value === 'mall'
 onLoad(() => {
   if (!guard.requireSession()) return
   status.value = 'submitted'
+  void load()
+})
+
+let didShowOnce = false
+onShow(() => {
+  // 从退款/仲裁详情返回时刷新列表，避免处理过的单据仍显示待处理。
+  if (!didShowOnce) { didShowOnce = true; return }
   void load()
 })
 

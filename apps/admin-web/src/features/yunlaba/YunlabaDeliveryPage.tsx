@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   authorizeYunlabaCampus,
+  batchPushYunlabaDeliveries,
   cancelYunlabaDelivery,
   getYunlabaDelivery,
   getYunlabaMapping,
@@ -450,6 +451,7 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
 
 type WriteTarget =
   | { kind: 'push'; deliveryId: string; orderLabel: string }
+  | { kind: 'batch_push'; deliveryIds: string[]; orderLabel: string }
   | { kind: 'cancel'; deliveryId: string; orderLabel: string }
   | { kind: 'urge'; deliveryId: string; orderLabel: string }
   | { kind: 'retry'; recordId: number; deliveryId: string; orderLabel: string }
@@ -461,6 +463,13 @@ const writeActionMeta: Record<WriteTarget['kind'], { title: string; okText: stri
     alert: '将按配送单当前状态提交创建推送，操作会写入审计日志。',
     success: '已受理人工推送。',
     fail: '人工推送失败。',
+  },
+  batch_push: {
+    title: '批量人工推送',
+    okText: '验证并批量推送',
+    alert: '将为选中的订单逐单提交人工推送，操作会逐单写入审计日志。',
+    success: '已受理批量人工推送。',
+    fail: '批量人工推送失败。',
   },
   cancel: {
     title: '人工撤单',
@@ -501,10 +510,12 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
   const [detailLoading, setDetailLoading] = useState(false)
   const [writeTarget, setWriteTarget] = useState<WriteTarget | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [form] = Form.useForm<WriteFormValues>()
 
   const load = useCallback(async () => {
     setLoading(true)
+    setSelectedIds([])
     try {
       setData(await listYunlabaDeliveries(filters))
     } catch (error) {
@@ -552,11 +563,20 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
     try {
       await verifyAdminRecent(values.current_password, values.mfa_code?.trim() || undefined)
       const reason = values.reason.trim()
-      if (writeTarget.kind === 'push') await pushYunlabaDelivery(writeTarget.deliveryId, reason)
-      else if (writeTarget.kind === 'cancel') await cancelYunlabaDelivery(writeTarget.deliveryId, reason)
-      else if (writeTarget.kind === 'urge') await urgeYunlabaDelivery(writeTarget.deliveryId, reason)
-      else await retryYunlabaPushRecord(writeTarget.recordId, reason)
-      messageApi.success(meta.success)
+      if (writeTarget.kind === 'batch_push') {
+        const result = await batchPushYunlabaDeliveries(writeTarget.deliveryIds, reason)
+        if (result.failed > 0) {
+          messageApi.warning(`批量推送完成：成功 ${result.succeeded} 单，失败 ${result.failed} 单。`)
+        } else {
+          messageApi.success(`批量推送完成：成功 ${result.succeeded} 单。`)
+        }
+      } else {
+        if (writeTarget.kind === 'push') await pushYunlabaDelivery(writeTarget.deliveryId, reason)
+        else if (writeTarget.kind === 'cancel') await cancelYunlabaDelivery(writeTarget.deliveryId, reason)
+        else if (writeTarget.kind === 'urge') await urgeYunlabaDelivery(writeTarget.deliveryId, reason)
+        else await retryYunlabaPushRecord(writeTarget.recordId, reason)
+        messageApi.success(meta.success)
+      }
       setWriteTarget(null)
       form.resetFields()
       await load()
@@ -655,6 +675,14 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
       />
       <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       <Button onClick={() => { setKeyword(''); setFilters({ page: 1, page_size: 20 }) }}>重置</Button>
+      <Button
+        type="primary"
+        icon={<SendOutlined />}
+        disabled={!canManage || selectedIds.length === 0}
+        onClick={() => openWrite({ kind: 'batch_push', deliveryIds: selectedIds, orderLabel: `已选 ${selectedIds.length} 单` })}
+      >
+        批量人工推送
+      </Button>
     </Space>
     <Table
       rowKey="id"
@@ -663,6 +691,11 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
       columns={columns}
       dataSource={data?.items ?? []}
       scroll={{ x: 1660 }}
+      rowSelection={{
+        selectedRowKeys: selectedIds,
+        onChange: (keys) => setSelectedIds(keys.map(String)),
+        getCheckboxProps: (record) => ({ disabled: !canManage || !canManualPush(record) }),
+      }}
       pagination={{
         current: data?.pagination.page ?? filters.page,
         pageSize: data?.pagination.page_size ?? filters.page_size,

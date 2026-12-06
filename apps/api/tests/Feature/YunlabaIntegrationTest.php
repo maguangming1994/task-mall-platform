@@ -405,6 +405,40 @@ class YunlabaIntegrationTest extends TestCase
         $this->withToken($forbidden)->getJson('/api/v1/admin/yunlaba/deliveries')->assertForbidden();
     }
 
+    public function test_admin_can_batch_push_selected_deliveries(): void
+    {
+        Queue::fake();
+        [$orderA, $storeA] = $this->storeOrder('O-YUN-BATCH-001', '批量推送门店一');
+        $this->storeMapping($storeA, 'batch-shop-1');
+        $deliveryA = app(YunlabaPushService::class)->prepareStoreDeliveries($orderA)->firstOrFail();
+
+        [$orderB, $storeB] = $this->storeOrder('O-YUN-BATCH-002', '批量推送门店二');
+        $this->storeMapping($storeB, 'batch-shop-2');
+        $deliveryB = app(YunlabaPushService::class)->prepareStoreDeliveries($orderB)->firstOrFail();
+
+        $token = $this->adminToken('operations_admin', 'yunlaba-batch-admin');
+        $recent = ['X-Admin-Recent-Verification' => base64_encode('yunlaba-batch-admin:AdminPassword12345!:'.time())];
+
+        $this->withToken($token)->withHeaders($recent)->postJson('/api/v1/admin/yunlaba/deliveries/batch-push', [
+            'delivery_ids' => [$deliveryA->public_id, $deliveryB->public_id],
+            'reason' => '后台批量人工推送测试',
+        ])->assertOk()
+            ->assertJsonPath('data.succeeded', 2)
+            ->assertJsonPath('data.failed', 0)
+            ->assertJsonCount(2, 'data.items');
+
+        $this->assertSame(2, YunlabaPushRecord::query()->count());
+        $this->assertSame(2, DB::table('operation_logs')->where('action', 'yunlaba.delivery.manual_push')->count());
+
+        $this->withToken($token)->withHeaders($recent)->postJson('/api/v1/admin/yunlaba/deliveries/batch-push', [
+            'delivery_ids' => [$deliveryA->public_id, 'not-exists-delivery'],
+            'reason' => '后台批量人工推送部分失败测试',
+        ])->assertOk()
+            ->assertJsonPath('data.succeeded', 1)
+            ->assertJsonPath('data.failed', 1)
+            ->assertJsonCount(2, 'data.items');
+    }
+
     public function test_campus_agent_can_authorize_campus_virtual_store(): void
     {
         Http::fake(['https://pao.ylb.io/shop/message/open' => Http::response(['body' => ['code' => 0, 'shop_id' => 'campus-cloud-001']])]);

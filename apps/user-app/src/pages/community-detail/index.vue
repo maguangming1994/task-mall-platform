@@ -59,6 +59,7 @@
         </view>
         <view class="metrics">
           <text :class="['metric-like', { liked: post.liked_by_me }]" @click="toggleLike">{{ post.liked_by_me ? '♥' : '♡' }} {{ post.like_count }} 赞</text>
+          <text :class="['metric-like', { liked: post.favorited_by_me }]" @click="toggleFavorite">{{ post.favorited_by_me ? '★' : '☆' }} {{ post.favorite_count }} 收藏</text>
           <view class="metric metric-comment">
             <view class="comment-bubble" />
             <text>{{ post.comment_count }} 评论</text>
@@ -146,9 +147,10 @@ import { enableWechatShare } from '@/platform/wechatJssdk'
 import qrcode from 'qrcode-generator'
 import { computed, nextTick, ref } from 'vue'
 import CommunityCommentComposer from '@/components/CommunityCommentComposer.vue'
-import { communityAttachmentUrl, createCommunityComment, createCommunityRequestKey, DEFAULT_COMMUNITY_PUBLISHING_RULES, deleteCommunityComment, getCommunityPost, likeCommunityPost, listCommunityCategories, listCommunityComments, reportCommunityContent, unlikeCommunityPost, type CommunityComment, type CommunityPost, type CommunityPublishingRules } from '@/api/community'
+import { communityAttachmentUrl, createCommunityComment, createCommunityRequestKey, DEFAULT_COMMUNITY_PUBLISHING_RULES, deleteCommunityComment, favoriteCommunityPost, getCommunityPost, likeCommunityPost, listCommunityCategories, listCommunityComments, reportCommunityContent, unfavoriteCommunityPost, unlikeCommunityPost, type CommunityComment, type CommunityPost, type CommunityPublishingRules } from '@/api/community'
+import { recordBrowseView } from '@/api/activity'
 import { getPosterTemplate, type PosterTemplate } from '@/api/poster'
-import { loadPosterQr, type PosterQr } from '@/utils/posterQr'
+import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
 import { primeCommunitySubscription, requestCommunitySubscription } from '@/utils/wechatSubscription'
 import { ApiError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
@@ -245,6 +247,10 @@ async function loadPost() {
   post.value = null
   try {
     post.value = await getCommunityPost(postId.value, auth.accessToken || undefined)
+    if (post.value) {
+      prefetchPosterQr('community_post', post.value.id, shareLink())
+      if (auth.isAuthenticated) void recordBrowseView(auth.accessToken, 'post', post.value.id).catch(() => undefined)
+    }
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 404) notFound.value = true
     else loadError.value = error instanceof Error ? error.message : '请检查网络后重试。'
@@ -287,6 +293,17 @@ async function toggleLike() {
     const result = post.value.liked_by_me ? await unlikeCommunityPost(auth.accessToken, post.value.id) : await likeCommunityPost(auth.accessToken, post.value.id)
     post.value.liked_by_me = result.liked_by_me
     post.value.like_count = result.like_count
+  } catch (error) { handleActionError(error) }
+}
+async function toggleFavorite() {
+  if (!post.value || !ensureAuth() || !auth.accessToken) return
+  try {
+    const result = post.value.favorited_by_me
+      ? await unfavoriteCommunityPost(auth.accessToken, post.value.id)
+      : await favoriteCommunityPost(auth.accessToken, post.value.id)
+    post.value.favorited_by_me = result.favorited_by_me
+    post.value.favorite_count = result.favorite_count
+    uni.showToast({ title: result.favorited_by_me ? '已收藏' : '已取消收藏', icon: 'none' })
   } catch (error) { handleActionError(error) }
 }
 function openCommentComposer(parent?: CommunityComment) {
@@ -397,27 +414,33 @@ async function openPoster() {
   posterTemplate.value = DEFAULT_POSTER_TEMPLATE
   posterVisible.value = true
 
-  // 先展示默认模板，同时拉取后端模板（按当前日期命中的）
-  try {
-    const resp = await getPosterTemplate('community_post')
-    if (resp.template) {
-      posterTemplate.value = resp.template
-    }
-  } catch {
-    // 接口失败时使用默认模板，不阻塞体验
-  }
+  // 模板与小程序码并行获取；小程序码优先，仅超时/不可用时回退 H5 二维码。
+  const templatePromise = withTimeout(getPosterTemplate('community_post'), 3000).catch(() => null)
+  const qrPromise = loadPosterQr('community_post', post.value?.id || postId.value, shareLink())
+  const [response, qr] = await Promise.all([templatePromise, qrPromise])
+  if (!posterVisible.value) return
 
-  // 二维码优先取微信小程序码；小程序未上线时回退 H5 链接
-  posterQr.value = await loadPosterQr('community_post', post.value?.id || postId.value, shareLink())
+  if (response?.template) posterTemplate.value = response.template
+  posterQr.value = qr
 
   const system = uni.getSystemInfoSync()
-  const baseW = posterTemplate.value.canvas_width || 330
-  const baseH = posterTemplate.value.canvas_height || 520
+  const baseW = posterTemplate.value?.canvas_width || 330
+  const baseH = posterTemplate.value?.canvas_height || 520
   const fitW = Math.max(300, Math.min(360, system.windowWidth - 48))
   posterWidth.value = fitW
   posterHeight.value = Math.round(fitW * (baseH / baseW))
 
-  nextTick(() => setTimeout(drawPoster, 80))
+  nextTick(() => setTimeout(drawPoster, 30))
+}
+
+function withTimeout<T>(task: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('海报模板请求超时')), timeoutMs)
+    task.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
 }
 function closePoster() { posterVisible.value = false }
 function roundedRect(ctx: UniApp.CanvasContext, x: number, y: number, width: number, height: number, radius: number) {
@@ -513,9 +536,19 @@ function drawPoster() {
   if (tpl.background_type === 'image') {
     const imageUrl = (tpl.background_value?.image_url as string | undefined)
     if (imageUrl) {
+      let settled = false
+      const fallback = () => {
+        if (settled || !posterVisible.value) return
+        settled = true
+        ctx.draw(false, () => { posterReady.value = true })
+      }
+      const timer = setTimeout(fallback, 3000)
       uni.getImageInfo({
         src: imageUrl,
         success: (info) => {
+          if (settled || !posterVisible.value) { clearTimeout(timer); return }
+          settled = true
+          clearTimeout(timer)
           const rctx = uni.createCanvasContext('communityPosterCanvas')
           // 先铺图片背景（cover 模式）
           const imgRatio = info.width / info.height
@@ -559,7 +592,8 @@ function drawPoster() {
         },
         fail: () => {
           // 图片加载失败，保底完成渲染
-          ctx.draw(false, () => { posterReady.value = true })
+          clearTimeout(timer)
+          fallback()
         },
       })
       return

@@ -99,6 +99,7 @@ const support = ref<HomeFloatingSupport>({
 const loading = ref(false)
 const loadError = ref('')
 const feedback = ref('')
+let supportLoaded = false
 
 function submitFeedback() {
   if (!feedback.value.trim()) {
@@ -115,7 +116,8 @@ onShow(async () => {
 
 async function loadSupport() {
   if (loading.value) return
-  loading.value = true
+  // 已成功加载过客服配置时，返回页面只静默刷新，不再替换二维码区域。
+  loading.value = !supportLoaded
   loadError.value = ''
   try {
     const content = await loadHomeContent()
@@ -124,6 +126,7 @@ async function loadSupport() {
     loadError.value = error instanceof Error ? error.message : '请检查网络后重试'
     uni.showToast({ title: '客服二维码加载失败，请稍后重试', icon: 'none' })
   } finally {
+    supportLoaded = true
     loading.value = false
   }
 }

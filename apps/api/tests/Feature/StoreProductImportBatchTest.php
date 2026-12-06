@@ -125,6 +125,76 @@ class StoreProductImportBatchTest extends TestCase
         ])->assertOk()->assertJsonPath('data.updated_sku_count', 3);
     }
 
+    public function test_import_updates_existing_product_matched_by_external_code(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138502');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '导入更新测试店', 'contact_phone' => '13800138502', 'address' => '东区二食堂旁',
+        ])->assertCreated()->json('data.id');
+        [, $operationsToken] = $this->admin('operations_admin', 'store-import-update-operations');
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/stores/{$storeId}/review", [
+            'action' => 'approve', 'commission_rate_bps' => 800,
+        ])->assertOk();
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")
+            ->assertCreated()->json('data.access_token');
+
+        $firstRow = [
+            '测试奶茶', '新品尝鲜', '杯', '17', '0', '热销,新品', '20', '0',
+            '', '10', '测试奶茶详情',
+            "规格名称:规格\n选项名称:中杯|店内价格:17\n选项名称:大杯|店内价格:22",
+            "属性名称:温度|选择:单选|最少选择:1|最多选择:1\n选项名称:标准冰|店内价格:0",
+            'TEA100', '3', '17', '', '', '', '',
+            "加料名称:加料|选择:多选|最少选择:0|最多选择:0\n选项名称:加珍珠|店内价格:2",
+            '', '', '否',
+        ];
+        $this->withToken($managerToken)
+            ->post('/api/v1/store-manager/products/import', ['file' => $this->spreadsheet([$firstRow]), 'publish' => '1'], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.created_count', 1)->assertJsonPath('data.updated_count', 0);
+
+        $secondRow = [
+            '测试奶茶升级版', '新品尝鲜', '杯', '19', '2.00', '热销', '30', '0',
+            '', '10', '升级详情',
+            "规格名称:规格\n选项名称:中杯|店内价格:19\n选项名称:超大杯|店内价格:24",
+            "属性名称:冰量|选择:单选|最少选择:1|最多选择:1\n选项名称:正常冰|店内价格:0",
+            'TEA100', '3', '19', '', '', '15', '', '', '', '', '是',
+        ];
+        $this->withToken($managerToken)
+            ->post('/api/v1/store-manager/products/import', ['file' => $this->spreadsheet([$secondRow]), 'publish' => '1'], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.created_count', 0)->assertJsonPath('data.updated_count', 1);
+
+        $this->assertDatabaseCount('store_products', 1);
+        $product = StoreProduct::query()->where('external_code', 'TEA100')->with('skus')->firstOrFail();
+        $this->assertSame('测试奶茶升级版', $product->name);
+        $this->assertSame('杯', $product->unit);
+        $this->assertSame(200, (int) $product->package_fee_amount);
+        $this->assertSame(1500, (int) $product->member_price_amount);
+        $this->assertSame('冰量', $product->attributes[0]['name']);
+        $this->assertSame('加料', $product->toppings[0]['name']);
+
+        $activeSkus = $product->skus->where('status', 'active')->sortBy('sort_order')->values();
+        $this->assertSame(['中杯', '超大杯'], $activeSkus->pluck('name')->all());
+        $this->assertSame([1900, 2400], $activeSkus->pluck('cash_amount')->map(fn ($amount) => (int) $amount)->all());
+        $this->assertSame('inactive', $product->skus->firstWhere('name', '大杯')?->status);
+        $this->assertDatabaseHas('store_inventories', ['store_product_sku_id' => $activeSkus[0]->id, 'on_hand_quantity' => 30]);
+
+        // 规格列留空时保留原多规格与价格，只更新商品级字段
+        $thirdRow = [
+            '测试奶茶再次改名', '', '', '19', '', '', '', '',
+            '', '', '', '', '', 'TEA100', '', '', '', '', '', '', '', '', '',
+        ];
+        $this->withToken($managerToken)
+            ->post('/api/v1/store-manager/products/import', ['file' => $this->spreadsheet([$thirdRow]), 'publish' => '1'], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.created_count', 0)->assertJsonPath('data.updated_count', 1);
+
+        $product->refresh()->load('skus');
+        $this->assertSame('测试奶茶再次改名', $product->name);
+        $this->assertSame('杯', $product->unit);
+        $keptSkus = $product->skus->where('status', 'active')->sortBy('sort_order')->values();
+        $this->assertSame(['中杯', '超大杯'], $keptSkus->pluck('name')->all());
+        $this->assertSame([1900, 2400], $keptSkus->pluck('cash_amount')->map(fn ($amount) => (int) $amount)->all());
+        $this->assertDatabaseHas('store_inventories', ['store_product_sku_id' => $keptSkus[0]->id, 'on_hand_quantity' => 30]);
+    }
+
     /** @param array<int,array<int,string>> $rows */
     private function spreadsheet(array $rows): UploadedFile
     {

@@ -248,7 +248,7 @@ onShow(async () => {
 onPullDownRefresh(async () => { try { await modules.ensureReady(); if (!moduleEnabled.value) return; await load() } finally { uni.stopPullDownRefresh() } })
 
 async function load() {
-  loading.value = true
+  loading.value = products.value.length === 0
   loadError.value = ''
   try {
     const [productResult, categoryResult, appearanceResult, cartResult, decorationResult] = await Promise.all([

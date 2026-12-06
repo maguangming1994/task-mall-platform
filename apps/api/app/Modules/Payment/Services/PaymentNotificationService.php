@@ -14,7 +14,9 @@ use App\Modules\Payment\Models\Payment;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use App\Modules\SecondHand\Services\SecondHandNotificationService;
+use App\Modules\Store\Jobs\PrintStoreReceiptJob;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class PaymentNotificationService
@@ -53,7 +55,8 @@ class PaymentNotificationService
                     throw ValidationException::withMessages(['payment' => '支付通知金额与支付单不一致。']);
                 }
                 $paidExpressPickup = null;
-                DB::transaction(function () use ($payment, $trade, &$paidExpressPickup) {
+                $paidStoreOrder = null;
+                DB::transaction(function () use ($payment, $trade, &$paidExpressPickup, &$paidStoreOrder) {
                     $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
                     if ($locked->status === 'succeeded') {
                         return;
@@ -88,7 +91,7 @@ class PaymentNotificationService
                     } elseif ($locked->community_ad_campaign_id) {
                         $this->promotions->markCampaignPaidInTransaction($locked);
                     } else {
-                        $this->settlement->settleExternal($locked->order, $user, $locked->cash_amount);
+                        $paidStoreOrder = $this->settlement->settleExternal($locked->order, $user, $locked->cash_amount);
                     }
                     $locked->update(['status' => 'succeeded', 'provider_trade_no' => $trade['provider_trade_no'] ?? null, 'succeeded_at' => $trade['success_time'] ?? now()]);
                 });
@@ -98,6 +101,16 @@ class PaymentNotificationService
                 }
                 if ($paidExpressPickup !== null) {
                     $this->expressPickup->printReceipt($paidExpressPickup);
+                }
+                if ($paidStoreOrder !== null && $paidStoreOrder->items->contains(fn ($item): bool => $item->store_id !== null)) {
+                    try {
+                        PrintStoreReceiptJob::dispatch($paidStoreOrder->id);
+                    } catch (\Throwable $exception) {
+                        Log::warning('门店小票打印任务投递失败', [
+                            'order' => $paidStoreOrder->public_id,
+                            'error' => $exception->getMessage(),
+                        ]);
+                    }
                 }
             } elseif (in_array($state, ['CLOSED', 'REVOKED', 'PAYERROR'], true)) {
                 DB::transaction(function () use ($payment, $state) {

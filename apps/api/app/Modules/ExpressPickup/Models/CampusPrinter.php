@@ -2,14 +2,17 @@
 
 namespace App\Modules\ExpressPickup\Models;
 
+use App\Common\Models\Concerns\EncryptsSecret;
+use App\Common\Models\Concerns\HasPublicId;
 use App\Modules\Campus\Models\Concerns\BelongsToCampus;
+use App\Modules\ExpressPickup\Printers\PrinterTarget;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Str;
 
-class CampusPrinter extends Model
+class CampusPrinter extends Model implements PrinterTarget
 {
     use BelongsToCampus;
+    use EncryptsSecret;
+    use HasPublicId;
 
     public const VENDOR_FEIE = 'feie';
 
@@ -31,11 +34,6 @@ class CampusPrinter extends Model
 
     protected $hidden = ['secret_encrypted'];
 
-    protected static function booted(): void
-    {
-        static::creating(fn (self $printer) => $printer->public_id ??= (string) Str::ulid());
-    }
-
     protected function casts(): array
     {
         return [
@@ -49,22 +47,23 @@ class CampusPrinter extends Model
         return 'public_id';
     }
 
-    public function secret(): ?string
+    public function vendor(): string
     {
-        if ($this->secret_encrypted === null || $this->secret_encrypted === '') {
-            return null;
-        }
-        try {
-            return Crypt::decryptString($this->secret_encrypted);
-        } catch (\Throwable) {
-            return null;
-        }
+        return (string) $this->vendor;
     }
 
-    public function setSecret(?string $plain): void
+    public function sn(): string
     {
-        $this->secret_encrypted = ($plain === null || $plain === '')
-            ? null
-            : Crypt::encryptString($plain);
+        return (string) $this->sn;
+    }
+
+    public function username(): ?string
+    {
+        return $this->username === null ? null : (string) $this->username;
+    }
+
+    public function paperWidth(): int
+    {
+        return (int) $this->paper_width;
     }
 }

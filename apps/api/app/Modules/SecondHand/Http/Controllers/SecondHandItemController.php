@@ -11,6 +11,7 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\UserBlock;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\SecondHand\Models\SecondHandCategory;
+use App\Modules\SecondHand\Models\SecondHandFavorite;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandRating;
 use App\Modules\SecondHand\Services\SecondHandNotificationService;
@@ -113,8 +114,63 @@ class SecondHandItemController extends Controller
 
         // 非本人查看时，审核不通过的商品不可见
         abort_unless($isOwner || $item->audit_status === 'approved', 404);
+        $favoritedByMe = $request->user() !== null
+            && SecondHandFavorite::query()
+                ->where('user_id', $request->user()->id)
+                ->where('second_hand_item_id', $item->id)
+                ->exists();
 
-        return ApiResponse::success($this->present($item, true, $isOwner));
+        return ApiResponse::success($this->present($item, true, $isOwner, $favoritedByMe));
+    }
+
+    public function favorite(Request $request, string $item): JsonResponse
+    {
+        $model = $this->findTradeItem($item);
+        DB::transaction(function () use ($request, $model): void {
+            $favorite = SecondHandFavorite::query()->firstOrCreate([
+                'user_id' => $request->user()->id,
+                'second_hand_item_id' => $model->id,
+            ]);
+            if ($favorite->wasRecentlyCreated) {
+                SecondHandItem::query()->whereKey($model->id)->increment('favorite_count');
+            }
+        });
+
+        return ApiResponse::success([
+            'favorited' => true,
+            'favorite_count' => (int) SecondHandItem::query()->whereKey($model->id)->value('favorite_count'),
+        ]);
+    }
+
+    public function unfavorite(Request $request, string $item): JsonResponse
+    {
+        $model = $this->findTradeItem($item);
+        DB::transaction(function () use ($request, $model): void {
+            $deleted = SecondHandFavorite::query()
+                ->where('user_id', $request->user()->id)
+                ->where('second_hand_item_id', $model->id)
+                ->delete();
+            if ($deleted > 0) {
+                $locked = SecondHandItem::query()->lockForUpdate()->find($model->id);
+                if ($locked !== null) {
+                    $locked->update(['favorite_count' => max(0, (int) $locked->favorite_count - 1)]);
+                }
+            }
+        });
+
+        return ApiResponse::success([
+            'favorited' => false,
+            'favorite_count' => (int) SecondHandItem::query()->whereKey($model->id)->value('favorite_count'),
+        ]);
+    }
+
+    /** 收藏仅对正常展示中的闲置生效，避免对已下架/审核不通过商品写入数据。 */
+    private function findTradeItem(string $item): SecondHandItem
+    {
+        $model = SecondHandItem::query()->withoutGlobalScope('campus_context')->where('public_id', $item)->firstOrFail();
+        abort_unless(in_array($model->status, ['on_sale', 'reserved', 'sold'], true), 404);
+
+        return $model;
     }
 
     public function store(Request $request): JsonResponse
@@ -362,7 +418,7 @@ class SecondHandItemController extends Controller
         ]);
     }
 
-    private function present(SecondHandItem $item, bool $detail = false, bool $isOwner = false): array
+    private function present(SecondHandItem $item, bool $detail = false, bool $isOwner = false, bool $favoritedByMe = false): array
     {
         $base = [
             'id' => $item->public_id,
@@ -391,6 +447,7 @@ class SecondHandItemController extends Controller
         if ($detail) {
             $base['description'] = $item->description;
             $base['favorite_count'] = (int) $item->favorite_count;
+            $base['favorited_by_me'] = $favoritedByMe;
             $base['is_owner'] = $isOwner;
         }
 

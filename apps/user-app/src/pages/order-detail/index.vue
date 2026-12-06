@@ -78,7 +78,7 @@
 
 <script setup lang="ts">
 import { formatDateTime as formatTime } from '@/utils/dateTime'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { completeOrder, createPayment, getOrder, getPayment, type Order, type OrderItem, type Payment } from '@/api/orders'
 import { fetchBuyerDeliveryByOrder, yunlabaDeliveryStatusLabel, type YunlabaDeliveryView } from '@/api/yunlaba'
@@ -118,6 +118,14 @@ onLoad(async (query) => {
   if (resumePaymentId.value && resumeOrderId.value) uni.setStorageSync(pendingPaymentStorageKey, { paymentId: resumePaymentId.value, orderId: resumeOrderId.value })
   await load()
   if (resumePaymentId.value && resumeOrderId.value) await pollPayment(resumePaymentId.value, resumeOrderId.value)
+})
+
+let didShowOnce = false
+onShow(() => {
+  // 从售后申请、评价等子页面返回时刷新订单状态，避免展示过期进度。
+  if (!didShowOnce) { didShowOnce = true; return }
+  if (!moduleEnabled.value) return
+  void load()
 })
 
 async function load() {

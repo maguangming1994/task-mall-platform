@@ -109,7 +109,7 @@ onLoad((query) => {
 onShow(load)
 
 async function load() {
-  loading.value = true
+  loading.value = documents.value.length === 0
   loadError.value = ''
   try {
     const current = await loadCurrentLegalDocuments()

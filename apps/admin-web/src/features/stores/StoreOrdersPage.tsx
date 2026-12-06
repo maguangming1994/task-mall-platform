@@ -1,19 +1,36 @@
-import { Button, DatePicker, Descriptions, Drawer, Input, Select, Table, message } from 'antd'
+import { Button, DatePicker, Descriptions, Drawer, Input, Select, Space, Table, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   listAdminStoreOrders,
   listAdminStores,
+  printAdminStoreOrder,
   type AdminStore,
   type AdminStoreOrder,
   type AdminStoreOrderItem,
 } from '../../api/admin'
 import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
 import { businessLabel, fulfillmentTypeLabels, orderStatusLabels } from '../../constants/businessLabels'
+import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const formatDate = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+
+const printReasonLabels: Record<string, string> = {
+  no_store_items: '无门店商品',
+  mixed_items: '含非门店商品',
+  multi_store: '多门店订单',
+  unpaid: '未支付',
+  no_printer: '未配置小票机',
+}
+
+const printStatusLabels: Record<string, string> = {
+  not_printed: '未打印',
+  pending: '打印中',
+  printed: '已打印',
+  failed: '打印失败',
+}
 
 const statusTone: Record<string, PillTone> = {
   pending_payment: 'orange',
@@ -31,6 +48,8 @@ const statusTone: Record<string, PillTone> = {
 }
 
 export function StoreOrdersPage() {
+  const { admin } = useAdminAuth()
+  const canPrint = admin?.permissions.includes('store.printer_manage') ?? false
   const [messageApi, contextHolder] = message.useMessage()
   const [items, setItems] = useState<AdminStoreOrder[]>([])
   const [total, setTotal] = useState(0)
@@ -44,6 +63,7 @@ export function StoreOrdersPage() {
   const [range, setRange] = useState<[string, string] | null>(null)
   const [pickerKey, setPickerKey] = useState(0)
   const [detail, setDetail] = useState<AdminStoreOrder | null>(null)
+  const [printingId, setPrintingId] = useState<string | null>(null)
 
   useEffect(() => {
     listAdminStores({ page: 1, page_size: 100 })
@@ -73,6 +93,19 @@ export function StoreOrdersPage() {
   }, [keyword, messageApi, page, range, status, storeId])
 
   useEffect(() => { void load() }, [load])
+
+  const printReceipt = async (order: AdminStoreOrder) => {
+    setPrintingId(order.id)
+    try {
+      await printAdminStoreOrder(order.id)
+      messageApi.success('门店小票已打印。')
+      await load()
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '打印小票失败。')
+    } finally {
+      setPrintingId(null)
+    }
+  }
 
   const reset = () => {
     setStoreId('')
@@ -181,12 +214,37 @@ export function StoreOrdersPage() {
                 <Pill tone={statusTone[order.status] ?? 'gray'}>{businessLabel(orderStatusLabels, order.status)}</Pill>
               ),
             },
+            {
+              title: '小票',
+              width: 120,
+              render: (_, order: AdminStoreOrder) => {
+                const print = order.print
+                if (!print) return '—'
+                if (!print.eligible) {
+                  return (
+                    <span title={printReasonLabels[print.reason ?? ''] ?? '当前订单暂不支持打印'}>
+                      <Pill tone="gray">不可打印</Pill>
+                    </span>
+                  )
+                }
+                const label = printStatusLabels[print.status] ?? print.status
+                const tone: PillTone = print.status === 'printed' ? 'green' : print.status === 'failed' ? 'orange' : print.status === 'pending' ? 'blue' : 'gray'
+                return <span title={print.error_message || print.printer_name || ''}><Pill tone={tone}>{label}</Pill></span>
+              },
+            },
             { title: '下单时间', width: 180, dataIndex: 'created_at', render: (value: string) => formatDate(value) },
             {
               title: '操作',
-              width: 80,
+              width: 140,
               render: (_, order: AdminStoreOrder) => (
-                <Links items={[{ label: '详情', onClick: () => setDetail(order) }]} />
+                <Links
+                  items={[
+                    { label: '详情', onClick: () => setDetail(order) },
+                    ...(canPrint && order.print?.eligible
+                      ? [{ label: printingId === order.id ? '打印中…' : '补打', onClick: () => void printReceipt(order) }]
+                      : []),
+                  ]}
+                />
               ),
             },
           ]}
@@ -211,6 +269,20 @@ export function StoreOrdersPage() {
                 { key: 'refunded', label: '门店已退金额', children: money(detail.store_refunded_amount) },
                 { key: 'created', label: '下单时间', children: formatDate(detail.created_at) },
                 { key: 'paid', label: '支付时间', children: formatDate(detail.paid_at) },
+                {
+                  key: 'print',
+                  label: '小票',
+                  children: (
+                    <Space>
+                      {detail.print?.eligible
+                        ? <Pill tone={detail.print.status === 'printed' ? 'green' : detail.print.status === 'failed' ? 'orange' : 'gray'}>{printStatusLabels[detail.print.status] ?? detail.print.status}</Pill>
+                        : <Pill tone="gray">不可打印（{printReasonLabels[detail.print?.reason ?? ''] ?? '不支持'}）</Pill>}
+                      {canPrint && detail.print?.eligible ? (
+                        <Button size="small" loading={printingId === detail.id} onClick={() => void printReceipt(detail)}>补打</Button>
+                      ) : null}
+                    </Space>
+                  ),
+                },
               ]}
             />
             <p className="xq-card-title" style={{ marginTop: 20 }}>商品明细</p>

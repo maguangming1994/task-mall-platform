@@ -95,7 +95,7 @@ async function load() {
     return
   }
   if (!taskId.value) return
-  loading.value = true
+  loading.value = !detail.value
   try {
     detail.value = await getPushTask(auth.accessToken, taskId.value)
   } catch (error) {

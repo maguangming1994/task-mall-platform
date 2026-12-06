@@ -17,7 +17,8 @@
       <view class="title-card">
         <view class="price-row">
           <text class="price">¥{{ item.price }}</text>
-          <text class="stat">{{ viewText }} · 收藏 {{ item.favorite_count || 0 }}</text>
+          <text class="stat">{{ viewText }}</text>
+          <text v-if="!item.is_owner" :class="['fav-btn', { on: favorited }]" @click="toggleFavorite">{{ favorited ? '★' : '☆' }} 收藏 {{ favoriteCount }}</text>
         </view>
         <text class="title">{{ item.title }}</text>
         <view class="tags">
@@ -106,6 +107,7 @@ import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { getSecondHandItem, type SecondHandItem } from '@/api/second-hand'
+import { favoriteSecondHandItem, recordBrowseView, unfavoriteSecondHandItem } from '@/api/activity'
 import { ensureChatConversation } from '@/api/chat'
 import { resolveApiAssetUrl } from '@/api/http'
 import { enableWechatShare, toWechatShareLink } from '@/platform/wechatJssdk'
@@ -113,6 +115,7 @@ import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { formatDate } from '@/utils/dateTime'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
+import { navigateToLogin } from '@/utils/authRedirect'
 
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_second_hand'))
@@ -121,6 +124,8 @@ const auth = useAuthStore()
 const item = ref<SecondHandItem | null>(null)
 const itemId = ref('')
 const posterVisible = ref(false)
+const favorited = ref(false)
+const favoriteCount = ref(0)
 
 const allImages = computed(() => {
   if (!item.value) return []
@@ -152,9 +157,34 @@ async function load() {
   if (!itemId.value) return
   try {
     item.value = await getSecondHandItem(auth.accessToken || undefined, itemId.value)
+    favorited.value = item.value.favorited_by_me === true
+    favoriteCount.value = item.value.favorite_count || 0
+    if (auth.isAuthenticated) void recordBrowseView(auth.accessToken, 'second_hand', item.value.id).catch(() => undefined)
     void enableWechatShare({ title: shareTitle(), desc: item.value?.description || '校内闲置，低价转给同学。', link: sharePath(), imageUrl: shareImage() })
   } catch {
     uni.showToast({ title: '加载失败', icon: 'none' })
+  }
+}
+
+async function toggleFavorite() {
+  if (!item.value) return
+  if (!auth.isAuthenticated) {
+    return navigateToLogin(`/pages/second-hand-detail/index?id=${item.value.id}`)
+  }
+  const next = !favorited.value
+  favorited.value = next
+  favoriteCount.value = Math.max(0, favoriteCount.value + (next ? 1 : -1))
+  try {
+    const result = next
+      ? await favoriteSecondHandItem(auth.accessToken, item.value.id)
+      : await unfavoriteSecondHandItem(auth.accessToken, item.value.id)
+    favorited.value = result.favorited
+    favoriteCount.value = result.favorite_count
+    uni.showToast({ title: next ? '已收藏' : '已取消收藏', icon: 'none' })
+  } catch (error) {
+    favorited.value = !next
+    favoriteCount.value = Math.max(0, favoriteCount.value + (next ? -1 : 1))
+    uni.showToast({ title: error instanceof Error ? error.message : '操作失败，请稍后重试', icon: 'none' })
   }
 }
 
@@ -212,6 +242,8 @@ async function buy() {
 .shipping-hint { display: block; margin-top: 10rpx; font-size: 22rpx; color: #767C85; }
 .price { font-size: 56rpx; font-weight: 800; color: #FF2442; line-height: 1; }
 .stat { margin-left: auto; font-size: 22rpx; color: #AEB3BB; }
+.fav-btn { margin-left: 16rpx; padding: 6rpx 18rpx; border-radius: 999rpx; background: #F4F6F4; color: #767C85; font-size: 22rpx; }
+.fav-btn.on { background: #FFF2E5; color: #F2620A; font-weight: 700; }
 .title { display: block; font-size: 34rpx; font-weight: 800; color: #191B1F; line-height: 1.45; margin-top: 18rpx; }
 .tags { margin-top: 18rpx; display: flex; flex-wrap: wrap; gap: 8rpx; }
 .tag { display: inline-flex; align-items: center; height: 36rpx; padding: 0 12rpx; border-radius: 10rpx; font-size: 20rpx; font-weight: 500; background: #F2F4F3; color: #767C85; }

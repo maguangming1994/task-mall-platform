@@ -153,7 +153,11 @@ async function switchTab(next: typeof tab.value) {
 }
 
 async function reload() {
-  loading.value = true
+  const currentItems = tab.value === 'posts' ? posts.value
+    : tab.value === 'comments' ? comments.value
+      : tab.value === 'reports' ? reports.value
+        : appeals.value
+  loading.value = currentItems.length === 0
   try {
     if (tab.value === 'posts') posts.value = (await fetchCommunityPosts()).items
     if (tab.value === 'comments') comments.value = (await fetchCommunityComments()).items

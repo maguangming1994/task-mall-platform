@@ -87,7 +87,7 @@ async function load() {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
-  loading.value = true
+  loading.value = !data.value
   try {
     data.value = await getPushMyTeam(auth.accessToken)
   } catch (error) {

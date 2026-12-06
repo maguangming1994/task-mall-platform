@@ -58,8 +58,8 @@ const hasMore = ref(false)
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 
 const load = async (reset = true) => {
-  if (reset) { page.value = 1; stores.value = [] }
-  loading.value = true
+  if (reset) { page.value = 1 }
+  loading.value = stores.value.length === 0
   try {
     const result = await listStores({
       keyword: keyword.value.trim(),

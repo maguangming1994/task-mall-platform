@@ -37,7 +37,7 @@ import qrcode from 'qrcode-generator'
 import { computed, nextTick, ref, watch } from 'vue'
 import { getPosterTemplate, type PosterTemplate } from '@/api/poster'
 import type { ShareQrTargetType } from '@/api/share'
-import { loadPosterQr, type PosterQr } from '@/utils/posterQr'
+import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
 
 const props = withDefaults(defineProps<{
   /** 是否显示海报弹层 */
@@ -90,15 +90,34 @@ const previewImage = ref('')
 const template = ref<PosterTemplate>(createDefaultTemplate())
 const posterQr = ref<PosterQr>({ link: '' })
 
+const TEMPLATE_TIMEOUT_MS = 3000
+const backgroundImageTimeoutMs = 3000
+let prepareToken = 0
+const templateCache = new Map<string, { expiresAt: number; template: PosterTemplate }>()
+
 const previewStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
 
 watch(() => props.visible, (open) => {
   if (!open) {
+    prepareToken += 1
     previewImage.value = ''
     return
   }
   void preparePoster()
 })
+
+// 页面加载后预取小程序码和模板，点击生成海报时通常直接命中缓存。
+watch(
+  () => [props.qrTargetType, props.qrTargetId, props.shareToken, props.link, props.templateCode] as const,
+  () => {
+    if (props.visible) return
+    if (props.qrTargetType && props.qrTargetId) {
+      prefetchPosterQr(props.qrTargetType, props.qrTargetId, props.link, props.shareToken)
+    }
+    if (props.templateCode) void loadTemplate(props.templateCode)
+  },
+  { immediate: true },
+)
 
 // 内置默认模板：后端模板不存在或接口失败时兜底，保证海报始终可生成
 function createDefaultTemplate(): PosterTemplate {
@@ -124,30 +143,56 @@ function createDefaultTemplate(): PosterTemplate {
   }
 }
 
-// 打开弹层：先渲染默认模板，再尝试拉取后端模板，最后绘制
+// 打开弹层：小程序码优先，模板与二维码并行获取，完成后再绘制；只有超时才使用 H5 二维码。
 async function preparePoster() {
+  const token = ++prepareToken
   posterReady.value = false
   previewImage.value = ''
   template.value = createDefaultTemplate()
   fitCanvas()
 
-  if (props.templateCode) {
-    try {
-      const resp = await getPosterTemplate(props.templateCode)
-      if (resp.template) template.value = resp.template
-    } catch {
-      // 模板接口失败时沿用默认模板，不阻塞体验
+  await nextTick()
+  const qrPromise = loadPosterQr(props.qrTargetType, props.qrTargetId, props.link, props.shareToken)
+  const templatePromise = props.templateCode ? loadTemplate(props.templateCode) : Promise.resolve(null)
+  const [nextTemplate, nextQr] = await Promise.all([templatePromise, qrPromise])
+  if (token !== prepareToken || !props.visible) return
+
+  if (nextTemplate) {
+    template.value = nextTemplate
+    fitCanvas()
+  }
+  posterQr.value = nextQr
+
+  await nextTick()
+  setTimeout(() => { if (token === prepareToken && props.visible) drawPoster() }, 30)
+}
+
+// 模板按编码短时缓存，避免每次打开海报都请求一次模板接口。
+async function loadTemplate(code: string): Promise<PosterTemplate | null> {
+  const cached = templateCache.get(code)
+  if (cached && cached.expiresAt > Date.now()) return cached.template
+
+  try {
+    const response = await withTimeout(getPosterTemplate(code), TEMPLATE_TIMEOUT_MS)
+    if (response.template) {
+      templateCache.set(code, { expiresAt: Date.now() + 10 * 60 * 1000, template: response.template })
+      return response.template
     }
+  } catch {
+    // 模板接口失败或超时：沿用默认模板，不阻塞海报
   }
 
-  if (!props.visible) return
-  // 二维码优先取小程序码；小程序未上线时自动回退 H5 链接
-  posterQr.value = await loadPosterQr(props.qrTargetType, props.qrTargetId, props.link, props.shareToken)
-  if (!props.visible) return
-  fitCanvas()
-  await nextTick()
-  // 等待弹层与 canvas 节点渲染完成后再绘制
-  setTimeout(() => { if (props.visible) drawPoster() }, 80)
+  return null
+}
+
+function withTimeout<T>(task: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('海报模板请求超时')), timeoutMs)
+    task.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
 }
 
 // 根据屏幕宽度与模板比例计算展示尺寸
@@ -168,20 +213,26 @@ function drawPoster() {
     : ''
 
   if (bgImage) {
+    let settled = false
+    const fallback = () => {
+      if (settled || !props.visible) return
+      settled = true
+      const ctx = uni.createCanvasContext(props.canvasId)
+      paint(ctx, null)
+      ctx.draw(false, () => { posterReady.value = true })
+    }
+    const timer = setTimeout(fallback, backgroundImageTimeoutMs)
     uni.getImageInfo({
       src: bgImage,
       success: (info) => {
-        if (!props.visible) return
+        if (settled || !props.visible) { clearTimeout(timer); return }
+        settled = true
+        clearTimeout(timer)
         const ctx = uni.createCanvasContext(props.canvasId)
         paint(ctx, { path: info.path, width: info.width, height: info.height })
         ctx.draw(false, () => { posterReady.value = true })
       },
-      fail: () => {
-        if (!props.visible) return
-        const ctx = uni.createCanvasContext(props.canvasId)
-        paint(ctx, null)
-        ctx.draw(false, () => { posterReady.value = true })
-      },
+      fail: () => { clearTimeout(timer); fallback() },
     })
     return
   }

@@ -171,6 +171,24 @@ class ProductCatalogService
         });
     }
 
+    /**
+     * 收藏/足迹列表使用的精简商品卡片，避免详情富文本与 SKU 库存带来的额外查询。
+     */
+    public function presentCard(Product $product): array
+    {
+        $product->loadMissing('category');
+        $gallery = $this->presentGallery($product->gallery_images ?? []);
+
+        return [
+            'id' => $product->public_id,
+            'name' => $product->name,
+            'subtitle' => $product->subtitle,
+            'cover' => $gallery[0]['url'] ?? null,
+            'category' => $product->category?->name,
+            'published_at' => $product->published_at?->toIso8601String(),
+        ];
+    }
+
     public function present(Product $product, bool $public = false): array
     {
         $product->loadMissing(['category', 'skus.purchaseOptions']);

@@ -71,7 +71,7 @@ async function load() {
     navigateToLogin()
     return
   }
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const res = await listChatConversations(auth.accessToken)
     items.value = res.items

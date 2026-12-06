@@ -31,6 +31,12 @@
       }
     },
     {
+      "path": "pages/account-security/index",
+      "style": {
+        "navigationBarTitleText": "账号与安全"
+      }
+    },
+    {
       "path": "pages/second-hand/index",
       "style": {
         "navigationStyle": "custom"
@@ -88,6 +94,12 @@
       "path": "pages/account/index",
       "style": {
         "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/user-activity/index",
+      "style": {
+        "navigationBarTitleText": "收藏与足迹"
       }
     },
     {

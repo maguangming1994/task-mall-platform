@@ -96,7 +96,8 @@ async function load() {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
   if (!auth.isAuthenticated) return navigateToLogin()
-  loading.value = true
+  // 已有签到状态时返回页面只静默刷新，避免整页闪「正在同步今日签到状态」。
+  loading.value = !status.value
   loadError.value = ''
   try { status.value = await getDailyCheckIn(auth.accessToken) }
   catch (error) { status.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试'; uni.showToast({ title: error instanceof Error ? error.message : '签到状态加载失败', icon: 'none' }) }

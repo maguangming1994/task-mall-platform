@@ -86,7 +86,7 @@ const load = async () => {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
-  loading.value = true
+  loading.value = orders.value.length === 0
   try {
     const profile = await getExpressPickupRunnerProfile(auth.accessToken)
     runner.value = profile.runner

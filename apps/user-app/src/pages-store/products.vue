@@ -81,8 +81,8 @@ const stockOf = (product: StoreProductDetail) => product.skus.reduce((sum, sku) 
 
 const load = async (reset = true) => {
   if (!session) return
-  if (reset) { page.value = 1; products.value = [] }
-  loading.value = true
+  if (reset) { page.value = 1 }
+  loading.value = products.value.length === 0
   try {
     const result = await listManagerProducts(session.token, { status: status.value, keyword: keyword.value.trim(), campus_id: campus.value?.campus_id, page: page.value, page_size: 20 })
     products.value = reset ? result.items : [...products.value, ...result.items]

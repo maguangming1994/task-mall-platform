@@ -97,6 +97,7 @@ function formatTime(value?: string | null) {
 function switchTab(value: TabValue) {
   if (active.value === value) return
   active.value = value
+  items.value = []
   void reload()
 }
 
@@ -113,7 +114,7 @@ async function loadMore() {
 }
 
 async function loadPage() {
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const result = await fetchSecondHandItems({
       audit_status: active.value,

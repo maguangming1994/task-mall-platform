@@ -89,7 +89,7 @@ async function load() {
     loading.value = false
     return
   }
-  loading.value = true
+  loading.value = !progress.value
   try {
     progress.value = await getDistributionLevels(auth.accessToken)
   } catch (error) {

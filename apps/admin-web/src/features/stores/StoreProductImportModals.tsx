@@ -104,8 +104,8 @@ export function StoreProductImportModal({
     try {
       const response = await importAdminStoreProducts(storeId, file, publish)
       setResult(response)
-      if (response.created_count > 0) {
-        messageApi.success(`已导入 ${response.created_count} 个商品${response.failed_count ? `，失败 ${response.failed_count} 行` : ''}。`)
+      if (response.created_count > 0 || response.updated_count > 0) {
+        messageApi.success(`新增 ${response.created_count} 个、更新 ${response.updated_count} 个商品${response.failed_count ? `，失败 ${response.failed_count} 行` : ''}。`)
         onDone()
       } else {
         messageApi.warning('没有成功导入的商品，请根据错误提示调整表格。')
@@ -179,7 +179,8 @@ export function StoreProductImportModal({
         <>
           <Divider plain>导入结果</Divider>
           <Space wrap style={{ marginBottom: 12 }}>
-            <Tag color="success">成功 {result.created_count} 个</Tag>
+            <Tag color="success">新增 {result.created_count} 个</Tag>
+            {result.updated_count > 0 && <Tag color="processing">更新 {result.updated_count} 个</Tag>}
             <Tag color={result.failed_count ? 'error' : 'default'}>失败 {result.failed_count} 行</Tag>
           </Space>
           {result.errors.length > 0 && (

@@ -27,6 +27,17 @@ export interface AssetOverview {
   version: number
 }
 
+export interface CenterStats {
+  second_hand: { published: number; sold: number; bought: number }
+  tasks: { published: number; accepted: number; in_progress: number }
+  favorites: { product: number; second_hand: number; post: number }
+  history: { product: number; second_hand: number; post: number }
+}
+
+export function loadCenterStats(token: string) {
+  return apiRequest<CenterStats>({ path: '/me/center-stats', accessToken: token })
+}
+
 export function updateProfile(token: string, input: { nickname?: string; avatar_file_id?: string | null }) {
   return apiRequest<CurrentUser>({ path: '/me', method: 'PUT', accessToken: token, data: input })
 }

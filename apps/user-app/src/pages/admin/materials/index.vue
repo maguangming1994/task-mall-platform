@@ -50,7 +50,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ApiError } from '@/api/http'
 import {
   handleMaterialReport, listManagedMaterials, listMaterialReports,
@@ -80,6 +80,14 @@ const reportDecisions = [
 onLoad(() => {
   if (!guard.requireSession()) return
   void loadMaterials()
+})
+
+let didShowOnce = false
+onShow(() => {
+  // 从素材/举报详情返回时刷新当前 tab，避免已处理项仍停留在待办列表。
+  if (!didShowOnce) { didShowOnce = true; return }
+  if (tab.value === 'materials') void loadMaterials()
+  else void loadReports()
 })
 
 function switchTab(next: 'materials' | 'reports') {

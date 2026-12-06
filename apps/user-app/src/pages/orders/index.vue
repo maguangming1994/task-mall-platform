@@ -117,7 +117,7 @@ onShow(async () => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
   if (!auth.isAuthenticated) return navigateToLogin()
-  loading.value = true
+  loading.value = orders.value.length === 0
   loadError.value = ''
   try {
     await refreshOrders()

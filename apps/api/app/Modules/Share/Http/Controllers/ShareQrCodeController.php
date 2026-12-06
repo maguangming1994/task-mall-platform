@@ -51,8 +51,11 @@ class ShareQrCodeController extends Controller
         return ApiResponse::success([
             'mode' => 'mini',
             'image_url' => $this->imageUrl($data['type'], $data['id'], $data['share_token']),
-            // H5 直接使用 base64 绘制，避免跨域图片污染画布导致海报无法导出
-            'image_base64' => 'data:image/png;base64,'.base64_encode($png),
+            // H5 直接使用 base64 绘制，避免跨域图片污染画布导致海报无法导出；
+            // 小程序端直接用图片地址，避免每次预取都多传一份 base64。
+            'image_base64' => $request->header('X-Client-Platform') === 'wechat-mini'
+                ? null
+                : 'data:image/png;base64,'.base64_encode($png),
             'link' => $target['h5'],
         ]);
     }

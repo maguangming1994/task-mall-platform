@@ -32,7 +32,8 @@
     <view v-if="result" class="section">
       <text class="section-title">导入结果</text>
       <view class="result-tags">
-        <text class="tag success">成功 {{ result.created_count }} 个</text>
+        <text class="tag success">新增 {{ result.created_count }} 个</text>
+        <text v-if="result.updated_count" class="tag success">更新 {{ result.updated_count }} 个</text>
         <text class="tag" :class="{ danger: result.failed_count > 0 }">失败 {{ result.failed_count }} 行</text>
       </view>
       <view v-if="result.errors.length" class="errors">
@@ -137,8 +138,8 @@ const submit = async () => {
       publish: publish.value,
     })
     result.value = response
-    if (response.created_count > 0) {
-      toast(`已导入 ${response.created_count} 个商品`)
+    if (response.created_count > 0 || response.updated_count > 0) {
+      toast(`新增 ${response.created_count} 个、更新 ${response.updated_count} 个商品`)
     } else {
       toast('没有成功导入的商品')
     }

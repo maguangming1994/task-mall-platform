@@ -132,7 +132,7 @@ async function handleShow() {
 
 async function load() {
   if (!auth.accessToken) return
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const res = await mySecondHandItems(auth.accessToken, { status: active.value, page_size: 50 })
     items.value = res.items

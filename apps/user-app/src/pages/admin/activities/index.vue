@@ -64,11 +64,12 @@ function statusTone(value: string) {
 function switchStatus(next: string) {
   if (status.value === next) return
   status.value = next
+  items.value = []
   void load()
 }
 
 async function load() {
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const result = await listCommunityActivities(status.value || undefined)
     items.value = result.items

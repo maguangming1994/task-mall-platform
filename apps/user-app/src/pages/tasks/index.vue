@@ -234,7 +234,7 @@ onShow(async () => {
 })
 onPullDownRefresh(async () => { try { await modules.ensureReady(); if (!moduleEnabled.value) return; if (tab.value === 'hall') await loadHall(); else await loadMine() } finally { uni.stopPullDownRefresh() } })
 async function loadHall() {
-  loading.value = true
+  loading.value = tasks.value.length === 0
   loadError.value = ''
   try {
     const data = await listHallTasks({ category: category.value || undefined, sort: sortMode.value })
@@ -250,7 +250,7 @@ async function openMine() { if (!auth.isAuthenticated) return navigateToLogin();
 function openNotifications() { uni.navigateTo({ url: '/pages/notifications/index' }) }
 async function loadMine() {
   if (!auth.accessToken) return
-  loading.value = true
+  loading.value = myClaims.value.length === 0
   loadError.value = ''
   try { myClaims.value = (await listMyTaskClaims(auth.accessToken, claimGroup.value)).items }
   catch (error) { loadError.value = error instanceof Error ? error.message : '请检查网络后重试。'; uni.showToast({ title: error instanceof Error ? error.message : '任务进度加载失败', icon: 'none' }) }

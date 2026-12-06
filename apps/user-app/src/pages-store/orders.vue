@@ -142,8 +142,8 @@ const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 
 const load = async (reset = true) => {
   if (!session) return
-  if (reset) { page.value = 1; orders.value = [] }
-  loading.value = true
+  if (reset) { page.value = 1 }
+  loading.value = orders.value.length === 0
   try {
     const result = await listManagerOrders(session.token, { status: status.value, campus_id: campus.value?.campus_id, page: page.value, page_size: 20 })
     orders.value = reset ? result.items : [...orders.value, ...result.items]

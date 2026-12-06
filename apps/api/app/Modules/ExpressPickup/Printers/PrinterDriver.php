@@ -2,16 +2,14 @@
 
 namespace App\Modules\ExpressPickup\Printers;
 
-use App\Modules\ExpressPickup\Models\CampusPrinter;
-
 interface PrinterDriver
 {
     public function vendor(): string;
 
-    public function print(CampusPrinter $printer, string $content): void;
+    public function print(PrinterTarget $printer, string $content): void;
 
     /**
      * @return array{ok: bool, message: string}
      */
-    public function test(CampusPrinter $printer): array;
+    public function test(PrinterTarget $printer): array;
 }

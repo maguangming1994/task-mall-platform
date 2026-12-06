@@ -114,8 +114,9 @@ const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 
 const load = async () => {
   if (!auth.accessToken || !orderId.value) return
-  loading.value = true
-  delivery.value = null
+  // 已有订单详情时返回页面只静默刷新，不再整页闪「加载中」。
+  loading.value = !order.value
+  if (!order.value) delivery.value = null
   try {
     order.value = await getExpressPickupOrder(auth.accessToken, orderId.value)
     await loadDelivery()

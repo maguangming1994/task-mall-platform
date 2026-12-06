@@ -67,7 +67,7 @@ async function load() {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
-  loading.value = true
+  loading.value = teams.value.length === 0
   try {
     const result = await listPushTeams(auth.accessToken, { keyword: keyword.value, sort: sort.value })
     teams.value = result.items

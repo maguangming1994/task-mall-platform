@@ -170,9 +170,10 @@ export interface StoreProductImportError {
 
 export interface StoreProductImportResult {
   created_count: number
+  updated_count: number
   failed_count: number
   errors: StoreProductImportError[]
-  items: Array<{ id: string; name: string }>
+  items: Array<{ id: string; name: string; action: 'created' | 'updated' }>
 }
 
 export interface StoreProductBatchPayload {

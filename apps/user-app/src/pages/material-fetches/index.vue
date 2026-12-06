@@ -82,7 +82,7 @@ async function loadList(reset = true) {
   }
   if (reset) {
     page.value = 1
-    loading.value = true
+    loading.value = items.value.length === 0
   } else {
     if (loadingMore.value || !hasMore.value) return
     loadingMore.value = true

@@ -95,6 +95,7 @@ const loading = ref(true)
 const summary = ref<ReviewSummary>({ permissions: { community: false, task: false } })
 const wechatH5 = isWechatH5()
 const binding = ref<AdminWechatBinding | null>(null)
+let loaded = false
 
 const totalCommunity = computed(() =>
   (summary.value.community_posts_pending ?? 0)
@@ -175,11 +176,12 @@ onShow(() => {
 })
 
 async function load() {
-  loading.value = true
+  loading.value = !loaded
   try {
     // 刷新档案，确保权限变更（后台调整角色后）及时生效
     try {
       await admin.fetchMe()
+      loaded = true
     } catch {
       // 令牌刷新失败时 http 层已清理会话
       uni.redirectTo({ url: '/pages/admin/login/index' })

@@ -66,7 +66,11 @@ onLoad((options)=>{taskId=String(options?.id||'')})
 onShow(async()=>{await modules.ensureReady();if(!moduleEnabled.value)return;void initialize()})
 async function initialize(){
   if(initializing||leavingForAccess)return
-  initializing=true;loading.value=true;loadError.value=''
+  initializing=true
+  // 已加载过任务时返回本页只做静默刷新，避免整页骨架闪一下。
+  const silent=Boolean(task.value)
+  if(!silent)loading.value=true
+  loadError.value=''
   try{
     if(!auth.isAuthenticated){clearPublisherSession();navigateToLogin(detailReturnUrl());return}
     await auth.fetchCurrentUser()
@@ -75,11 +79,22 @@ async function initialize(){
     const saved=readPublisherSession(auth.user.id)
     if(saved)token=saved.token
     else{const session=await createMyPublisherSession(auth.accessToken);token=session.access_token;persistPublisherSession(session,auth.user.id)}
-    await load()
+    await load(!silent)
   }catch(error){if(!handlePublisherAccessError(error))loadError.value=error instanceof Error?error.message:'请检查网络后重试'}
   finally{loading.value=false;initializing=false}
 }
-async function load(){loading.value=true;loadError.value='';try{if(!token||!taskId)throw new Error('请先返回发布中心验证身份');task.value=await getPublisherTask(token,taskId)}catch(error){task.value=null;if(!handlePublisherAccessError(error))loadError.value=error instanceof Error?error.message:'请检查网络后重试'}finally{loading.value=false}}
+async function load(showLoading=true){
+  if(showLoading)loading.value=true
+  loadError.value=''
+  try{if(!token||!taskId)throw new Error('请先返回发布中心验证身份');task.value=await getPublisherTask(token,taskId)}
+  catch(error){
+    if(handlePublisherAccessError(error))return
+    const message=error instanceof Error?error.message:'请检查网络后重试'
+    if(showLoading){task.value=null;loadError.value=message}
+    else uni.showToast({title:message,icon:'none'})
+  }
+  finally{loading.value=false}
+}
 function detailReturnUrl(){return `/pages/publisher-task-detail/index?id=${encodeURIComponent(taskId)}`}
 async function exitForAccess(message:string){if(leavingForAccess)return;leavingForAccess=true;clearPublisherSession();token='';task.value=null;await uni.showModal({title:'无法管理发布任务',content:message,showCancel:false,confirmText:'返回我的'});uni.reLaunch({url:'/pages/account/index'})}
 function handlePublisherAccessError(error:unknown){if(!isPublisherAccessError(error))return false;void exitForAccess(error instanceof Error?error.message:'发布身份已失效，请重新进入。');return true}

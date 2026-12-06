@@ -43,6 +43,7 @@ const loading = ref(false)
 const submitting = ref(false)
 const realName = ref('')
 const phone = ref('')
+let loaded = false
 
 const statusTitle = computed(() => {
   switch (runner.value?.status) {
@@ -71,7 +72,8 @@ const load = async () => {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
-  loading.value = true
+  // 首次进入才显示整页加载，返回页面时静默刷新跑腿申请状态。
+  loading.value = !loaded
   try {
     const result = await getExpressPickupRunnerProfile(auth.accessToken)
     runner.value = result.runner
@@ -82,6 +84,7 @@ const load = async () => {
   } catch (error) {
     toast(error instanceof Error ? error.message : '加载失败')
   } finally {
+    loaded = true
     loading.value = false
   }
 }

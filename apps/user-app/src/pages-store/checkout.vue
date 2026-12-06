@@ -146,7 +146,8 @@ const canSubmit = computed(() => {
 
 const load = async () => {
   if (!auth.accessToken) { loading.value = false; return }
-  loading.value = true
+  // 已有门店信息时返回页面只静默刷新，避免整页闪「加载中」。
+  loading.value = !store.value
   await modules.ensureReady()
   paymentMethod.value = defaultSceneMethod('mall_order') || 'wechat'
   try {

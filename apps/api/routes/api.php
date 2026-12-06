@@ -3,8 +3,10 @@
 use App\Http\Controllers\ClientCapabilitiesController;
 use App\Modules\Account\Http\Controllers\AdminUserCenterController;
 use App\Modules\Account\Http\Controllers\UserAddressController;
+use App\Modules\Account\Http\Controllers\UserActivityController;
 use App\Modules\Account\Http\Controllers\UserAssetOverviewController;
 use App\Modules\Account\Http\Controllers\UserAvatarController;
+use App\Modules\Account\Http\Controllers\UserCenterStatsController;
 use App\Modules\Account\Http\Controllers\UserProfileController;
 use App\Modules\Admin\Http\Controllers\AdminAuthController;
 use App\Modules\Admin\Http\Controllers\AdminCurrentUserController;
@@ -32,6 +34,7 @@ use App\Modules\Auth\Http\Controllers\WechatAuthController;
 use App\Modules\Auth\Http\Controllers\WechatJssdkController;
 use App\Modules\Campus\Http\Controllers\AdminCampusBackfillController;
 use App\Modules\Campus\Http\Controllers\AdminCampusController;
+use App\Modules\Campus\Http\Controllers\AdminDealerPrinterController;
 use App\Modules\Campus\Http\Controllers\AdminDealerPurchaseOrderController;
 use App\Modules\Campus\Http\Controllers\AdminRegionAgentController;
 use App\Modules\Campus\Http\Controllers\AdminRegionDealerSettingController;
@@ -155,6 +158,7 @@ use App\Modules\Settings\Http\Controllers\PageDecorationController;
 use App\Modules\Share\Http\Controllers\ShareQrCodeController;
 use App\Modules\Store\Http\Controllers\AdminStoreController;
 use App\Modules\Store\Http\Controllers\AdminStoreOperationController;
+use App\Modules\Store\Http\Controllers\AdminStorePrinterController;
 use App\Modules\Store\Http\Controllers\AdminStoreProductImportController;
 use App\Modules\Store\Http\Controllers\AdminStoreSettlementController;
 use App\Modules\Store\Http\Controllers\StoreApplicationController;
@@ -379,6 +383,13 @@ Route::middleware('auth.access')->group(function () {
     Route::post('/store-reviews/images', [StoreReviewController::class, 'upload'])->middleware('throttle:30,1');
     Route::post('/me/task-publisher-session', [TaskPublisherAuthController::class, 'storeForUser'])->middleware(['module.gate:module_task_publish', 'throttle:10,1']);
     Route::put('/me', [UserProfileController::class, 'update'])->middleware('legal.consent:account');
+    Route::get('/me/center-stats', [UserCenterStatsController::class, 'show'])->middleware('legal.consent:account');
+    // 个人中心收藏与浏览足迹（商品 / 社区帖子分类型）
+    Route::post('/me/browse-history', [UserActivityController::class, 'recordView'])->middleware('legal.consent:account');
+    Route::get('/me/browse-history', [UserActivityController::class, 'history'])->middleware('legal.consent:account');
+    Route::get('/me/favorites', [UserActivityController::class, 'favorites'])->middleware('legal.consent:account');
+    Route::post('/products/{product}/favorite', [ProductController::class, 'favorite'])->middleware('legal.consent:account');
+    Route::delete('/products/{product}/favorite', [ProductController::class, 'unfavorite'])->middleware('legal.consent:account');
     Route::put('/me/campus', [CampusController::class, 'select']);
     Route::get('/me/identity-verification', [UserIdentityVerificationController::class, 'show'])
         ->middleware('legal.consent:account');
@@ -568,6 +579,8 @@ Route::middleware('auth.access')->group(function () {
         Route::delete('/second-hand/items/{item}', [SecondHandItemController::class, 'destroy'])->middleware('legal.consent:account');
         Route::post('/second-hand/items/{item}/relist', [SecondHandItemController::class, 'relist'])->middleware('legal.consent:account');
         Route::get('/second-hand/my-items', [SecondHandItemController::class, 'mine'])->middleware('legal.consent:account');
+        Route::post('/second-hand/items/{item}/favorite', [SecondHandItemController::class, 'favorite'])->middleware('legal.consent:account');
+        Route::delete('/second-hand/items/{item}/favorite', [SecondHandItemController::class, 'unfavorite'])->middleware('legal.consent:account');
         Route::get('/second-hand/orders', [SecondHandOrderController::class, 'index'])->middleware('legal.consent:account');
         Route::post('/second-hand/orders', [SecondHandOrderController::class, 'store'])->middleware(['campus.bound', 'legal.consent:account', 'throttle:20,1']);
         Route::get('/second-hand/orders/{order}', [SecondHandOrderController::class, 'show'])->middleware('legal.consent:account');
@@ -749,10 +762,21 @@ Route::prefix('admin')->group(function () {
         Route::get('/region-dealer-discounts', [AdminRegionDealerSettingController::class, 'show'])->middleware('admin.permission:dealer.settings_manage');
         Route::put('/region-dealer-discounts', [AdminRegionDealerSettingController::class, 'update'])
             ->middleware(['admin.permission:dealer.settings_manage', 'admin.recent_verification']);
-        Route::get('/dealer-orders', [AdminDealerPurchaseOrderController::class, 'index'])->middleware('admin.permission:dealer.order_manage');
-        Route::get('/dealer-orders/{order}', [AdminDealerPurchaseOrderController::class, 'show'])->middleware('admin.permission:dealer.order_manage');
+        Route::get('/dealer-orders', [AdminDealerPurchaseOrderController::class, 'index'])->middleware('admin.permission:dealer.order_manage|dealer.ship_manage');
+        Route::get('/dealer-orders/{order}', [AdminDealerPurchaseOrderController::class, 'show'])->middleware('admin.permission:dealer.order_manage|dealer.ship_manage');
         Route::post('/dealer-orders/{order}/confirm-payment', [AdminDealerPurchaseOrderController::class, 'confirmPayment'])
             ->middleware(['admin.permission:dealer.order_manage', 'admin.recent_verification']);
+        Route::post('/dealer-orders/{order}/ship', [AdminDealerPurchaseOrderController::class, 'ship'])
+            ->middleware(['admin.permission:dealer.ship_manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::get('/dealer-printers', [AdminDealerPrinterController::class, 'index'])->middleware('admin.permission:dealer.printer_manage');
+        Route::post('/dealer-printers/preview', [AdminDealerPrinterController::class, 'preview'])->middleware('admin.permission:dealer.printer_manage');
+        Route::post('/dealer-printers', [AdminDealerPrinterController::class, 'store'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:30,1']);
+        Route::put('/dealer-printers/{dealerPrinter}', [AdminDealerPrinterController::class, 'update'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:30,1']);
+        Route::delete('/dealer-printers/{dealerPrinter}', [AdminDealerPrinterController::class, 'destroy'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:30,1']);
+        Route::post('/dealer-printers/{dealerPrinter}/test', [AdminDealerPrinterController::class, 'test'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:10,1']);
+        Route::get('/dealer-print-jobs', [AdminDealerPrinterController::class, 'jobs'])->middleware('admin.permission:dealer.printer_manage|dealer.ship_manage');
+        Route::post('/dealer-printer-jobs/{job}/reprint', [AdminDealerPrinterController::class, 'reprint'])->middleware(['admin.permission:dealer.printer_manage|dealer.ship_manage', 'throttle:30,1']);
+        Route::post('/dealer-orders/{order}/print', [AdminDealerPrinterController::class, 'printOrder'])->middleware(['admin.permission:dealer.printer_manage|dealer.ship_manage', 'throttle:30,1']);
         Route::prefix('dealer-procurement')->middleware('admin.permission:dealer.procurement')->group(function (): void {
             Route::get('/catalog', [DealerProcurementController::class, 'catalog']);
             Route::post('/preview', [DealerProcurementController::class, 'preview']);
@@ -1184,6 +1208,8 @@ Route::prefix('admin')->group(function () {
             ->middleware('admin.permission:yunlaba.view');
         Route::get('/yunlaba/deliveries/{delivery}', [AdminYunlabaDeliveryController::class, 'show'])
             ->middleware('admin.permission:yunlaba.view');
+        Route::post('/yunlaba/deliveries/batch-push', [AdminYunlabaDeliveryController::class, 'batchPush'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/deliveries/{delivery}/push', [AdminYunlabaDeliveryController::class, 'push'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/deliveries/{delivery}/cancel', [AdminYunlabaDeliveryController::class, 'cancel'])
@@ -1337,6 +1363,16 @@ Route::prefix('admin')->group(function () {
         Route::post('/stores/{store}/campuses/{campus}', [AdminStoreController::class, 'campusStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         Route::get('/store-products', [AdminStoreController::class, 'products'])->middleware('admin.permission:store.view|store.manage');
         Route::get('/store-orders', [AdminStoreController::class, 'orders'])->middleware('admin.permission:store.view|store.manage|store.settle');
+        // 门店小票机：配置、测试、打印记录与后台补打
+        Route::get('/store-printers', [AdminStorePrinterController::class, 'index'])->middleware('admin.permission:store.view|store.manage|store.printer_manage');
+        Route::post('/store-printers/preview', [AdminStorePrinterController::class, 'preview'])->middleware('admin.permission:store.printer_manage');
+        Route::post('/store-printers', [AdminStorePrinterController::class, 'store'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
+        Route::put('/store-printers/{storePrinter}', [AdminStorePrinterController::class, 'update'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
+        Route::delete('/store-printers/{storePrinter}', [AdminStorePrinterController::class, 'destroy'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
+        Route::post('/store-printers/{storePrinter}/test', [AdminStorePrinterController::class, 'test'])->middleware(['admin.permission:store.printer_manage', 'throttle:10,1']);
+        Route::get('/store-print-jobs', [AdminStorePrinterController::class, 'jobs'])->middleware('admin.permission:store.view|store.manage|store.printer_manage');
+        Route::post('/store-printer-jobs/{job}/reprint', [AdminStorePrinterController::class, 'reprint'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
+        Route::post('/store-orders/{order}/print', [AdminStorePrinterController::class, 'printOrder'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
         Route::post('/store-products/{storeProduct}/status', [AdminStoreController::class, 'productStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         // 门店商品表格导入与批量编辑
         Route::get('/store-products/import-template', [AdminStoreProductImportController::class, 'template'])->middleware('admin.permission:store.view|store.manage');

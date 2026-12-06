@@ -179,7 +179,11 @@ onShow(async()=>{await modules.ensureReady();if(!moduleEnabled.value)return;void
 
 async function enterPublisher(){
   if(enteringPublisher||leavingPublisher)return
-  enteringPublisher=true;accessChecking.value=true;sessionError.value=''
+  enteringPublisher=true
+  // 已通过权限校验后返回本页时静默刷新，避免重复展示「正在确认任务发布权限」。
+  const silent=accessGranted.value&&Boolean(publisherToken.value)
+  if(!silent)accessChecking.value=true
+  sessionError.value=''
   try{
     if(!auth.isAuthenticated){clearPublisherSession();publisherToken.value='';accessGranted.value=false;accessDeniedReason.value='请先登录后再进入任务发布中心。';navigateToLogin(publisherReturnUrl());return}
     await auth.fetchCurrentUser()

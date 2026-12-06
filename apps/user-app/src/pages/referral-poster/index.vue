@@ -48,7 +48,7 @@ import { computed, nextTick, ref } from 'vue'
 import { getReferrals, type ReferralDashboard } from '@/api/referrals'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { loadPosterQr, type PosterQr } from '@/utils/posterQr'
+import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 
@@ -89,7 +89,10 @@ async function load() {
   if (!auth.accessToken || loading.value) return
   loading.value = true
   loadError.value = ''
-  try { dashboard.value = await getReferrals(auth.accessToken) }
+  try {
+    dashboard.value = await getReferrals(auth.accessToken)
+    if (referralCode.value) prefetchPosterQr('referral', referralCode.value, inviteLink())
+  }
   catch (error) { loadError.value = errorMessage(error, '邀请信息加载失败，请稍后重试'); uni.showToast({ title: loadError.value, icon: 'none' }) }
   finally { loading.value = false }
 }
@@ -100,7 +103,20 @@ function copyCode() { if (referralCode.value) uni.setClipboardData({ data: refer
 function inviteLink() { let link = sharePath.value; const publicBase = String(import.meta.env.VITE_H5_PUBLIC_URL || '').trim().replace(/\/$/, ''); if (publicBase) link = `${publicBase}/#${sharePath.value}`; /* #ifdef H5 */ if (!publicBase) link = `${window.location.origin}/#${sharePath.value}`; /* #endif */ return link }
 function copyLink() { if (referralCode.value) uni.setClipboardData({ data: inviteLink(), success: () => uni.showToast({ title: '邀请链接已复制', icon: 'success' }) }) }
 function shareWechat() { if (!referralCode.value) return; uni.showToast({ title: '请使用右上角分享给好友', icon: 'none' }) }
-async function openPoster() { if (!referralCode.value) return uni.showToast({ title: '邀请码加载完成后再生成海报', icon: 'none' }); const system = uni.getSystemInfoSync(); posterWidth.value = Math.max(280, Math.min(360, system.windowWidth - 56)); posterHeight.value = Math.round(posterWidth.value * 1.56); posterVisible.value = true; posterReady.value = false; posterQr.value = await loadPosterQr('referral', referralCode.value, inviteLink()); void nextTick(() => setTimeout(drawPoster, 80)) }
+async function openPoster() {
+  if (!referralCode.value) return uni.showToast({ title: '邀请码加载完成后再生成海报', icon: 'none' })
+  const link = inviteLink()
+  const system = uni.getSystemInfoSync()
+  posterWidth.value = Math.max(280, Math.min(360, system.windowWidth - 56))
+  posterHeight.value = Math.round(posterWidth.value * 1.56)
+  posterVisible.value = true
+  posterReady.value = false
+  // 小程序码优先；只有接口超时或不可用时才回退 H5 二维码。
+  const qr = await loadPosterQr('referral', referralCode.value, link)
+  if (!posterVisible.value) return
+  posterQr.value = qr
+  void nextTick(() => setTimeout(drawPoster, 30))
+}
 function closePoster() { posterVisible.value = false }
 function roundedRect(context: UniApp.CanvasContext, x: number, y: number, width: number, height: number, radius: number, color: string) { context.beginPath(); context.moveTo(x + radius, y); context.lineTo(x + width - radius, y); context.arcTo(x + width, y, x + width, y + radius, radius); context.lineTo(x + width, y + height - radius); context.arcTo(x + width, y + height, x + width - radius, y + height, radius); context.lineTo(x + radius, y + height); context.arcTo(x, y + height, x, y + height - radius, radius); context.lineTo(x, y + radius); context.arcTo(x, y, x + radius, y, radius); context.closePath(); context.setFillStyle(color); context.fill() }
 function drawPoster() {

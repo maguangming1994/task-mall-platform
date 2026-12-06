@@ -4,6 +4,7 @@ import { ApiError, verifyAdminRecent } from '../../api/admin'
 import {
   confirmDealerOrderPayment,
   listPlatformDealerOrders,
+  printDealerOrder,
   type DealerOrder,
   type DealerOrderList,
 } from '../../api/dealerProcurement'
@@ -12,9 +13,16 @@ import { useAdminAuth } from '../auth/AdminAuthContext'
 const levelNames = { province: '省级', city: '市级', district: '区县级' }
 const statusMeta = {
   pending_payment: { label: '待付款', color: 'warning' },
-  paid: { label: '已付款', color: 'success' },
+  paid: { label: '待发货', color: 'success' },
+  shipped: { label: '已发货', color: 'processing' },
   cancelled: { label: '已取消', color: 'default' },
 }
+const printStatusMeta: Record<string, { label: string; color: string }> = {
+  pending: { label: '打印中', color: 'processing' },
+  printed: { label: '已打印', color: 'success' },
+  failed: { label: '打印失败', color: 'error' },
+}
+const timeText = (value: string | null | undefined) => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
 
 type PaymentForm = {
   payment_reference: string
@@ -25,12 +33,15 @@ type PaymentForm = {
 
 export function DealerOrdersPage() {
   const { admin } = useAdminAuth()
+  const canConfirm = admin?.permissions.includes('dealer.order_manage') ?? false
+  const canPrint = (admin?.permissions.includes('dealer.printer_manage') || admin?.permissions.includes('dealer.ship_manage')) ?? false
   const [data, setData] = useState<DealerOrderList | null>(null)
   const [keyword, setKeyword] = useState('')
   const [filters, setFilters] = useState({ keyword: '', status: '', page: 1, page_size: 20 })
   const [target, setTarget] = useState<DealerOrder | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [printingId, setPrintingId] = useState<string | null>(null)
   const [form] = Form.useForm<PaymentForm>()
   const [messageApi, contextHolder] = message.useMessage()
 
@@ -64,13 +75,26 @@ export function DealerOrdersPage() {
     }
   }
 
+  const printReceipt = async (order: DealerOrder) => {
+    setPrintingId(order.id)
+    try {
+      await printDealerOrder(order.id)
+      messageApi.success('小票已发送打印。')
+      await load()
+    } catch (error) {
+      messageApi.error(error instanceof ApiError ? error.message : '打印小票失败。')
+    } finally {
+      setPrintingId(null)
+    }
+  }
+
   return <>
     {contextHolder}
     <div className="page-heading">
       <div>
-        <Typography.Text className="eyebrow">DEALER PURCHASE ORDERS</Typography.Text>
-        <Typography.Title level={2}>经销商进货单</Typography.Title>
-        <Typography.Paragraph type="secondary">独立管理经销商向平台提交的进货单；线下收款确认后扣减在库与预占数量。</Typography.Paragraph>
+        <Typography.Text className="eyebrow">DEALER ORDERS</Typography.Text>
+        <Typography.Title level={2}>经销商订单</Typography.Title>
+        <Typography.Paragraph type="secondary">管理经销商向平台提交的进货单：确认收款、查看物流、补打发货小票。</Typography.Paragraph>
       </div>
     </div>
 
@@ -87,12 +111,13 @@ export function DealerOrdersPage() {
         rowKey="id"
         loading={loading}
         dataSource={data?.items ?? []}
-        scroll={{ x: 1250 }}
+        scroll={{ x: 1650 }}
         expandable={{ expandedRowRender: (order) => <Space direction="vertical">
           {order.items.map((item) => <span key={item.id}>{item.product_name} / {item.sku_name} × {item.quantity}，零售单价 ¥{(item.retail_unit_amount / 100).toFixed(2)}，进货单价 ¥{(item.purchase_unit_amount / 100).toFixed(2)}</span>)}
           <Typography.Text>收货信息：{order.recipient_name} · {order.recipient_phone} · {order.shipping_address}</Typography.Text>
           {order.remark && <Typography.Text type="secondary">备注：{order.remark}</Typography.Text>}
           {order.payment_reference && <Typography.Text type="secondary">转账流水：{order.payment_reference}</Typography.Text>}
+          {order.tracking_no && <Typography.Text type="secondary">物流：{order.carrier_name ?? '快递'} · {order.tracking_no}{order.shipped_at ? ` · ${timeText(order.shipped_at)}` : ''}{order.shipped_by ? ` · 发货人 ${order.shipped_by.display_name}` : ''}</Typography.Text>}
         </Space> }}
         pagination={{
           current: data?.pagination.page ?? 1,
@@ -108,8 +133,14 @@ export function DealerOrdersPage() {
           { title: '零售合计', dataIndex: 'retail_amount', width: 120, render: (value: number) => `¥${(value / 100).toFixed(2)}` },
           { title: '应收进货款', dataIndex: 'purchase_amount', width: 130, render: (value: number) => <Typography.Text strong type="danger">¥{(value / 100).toFixed(2)}</Typography.Text> },
           { title: '状态', dataIndex: 'status', width: 100, render: (status: keyof typeof statusMeta) => <Tag color={statusMeta[status].color}>{statusMeta[status].label}</Tag> },
+          { title: '物流', width: 190, render: (_, row) => row.tracking_no ? <><Typography.Text>{row.carrier_name ?? '快递'}</Typography.Text><span className="table-subline">{row.tracking_no}</span></> : <Typography.Text type="secondary">待发货</Typography.Text> },
+          { title: '小票', width: 100, render: (_, row) => { const meta = row.print ? printStatusMeta[row.print.status] : null; return meta ? <Tag color={meta.color}>{meta.label}</Tag> : <Typography.Text type="secondary">未打印</Typography.Text> } },
           { title: '创建时间', dataIndex: 'created_at', width: 175, render: (value: string) => new Date(value).toLocaleString('zh-CN') },
-          { title: '操作', fixed: 'right', width: 125, render: (_, row) => row.status === 'pending_payment' ? <Button type="primary" size="small" onClick={() => { setTarget(row); form.setFieldsValue({ reason: '核对经销商线下转账无误', current_password: '', mfa_code: '', payment_reference: '' }) }}>确认收款</Button> : <Typography.Text type="secondary">—</Typography.Text> },
+          { title: '操作', fixed: 'right', width: 160, render: (_, row) => <Space size={6}>
+            {row.status === 'pending_payment' && canConfirm && <Button type="primary" size="small" onClick={() => { setTarget(row); form.setFieldsValue({ reason: '核对经销商线下转账无误', current_password: '', mfa_code: '', payment_reference: '' }) }}>确认收款</Button>}
+            {(row.status === 'paid' || row.status === 'shipped') && canPrint && <Button size="small" loading={printingId === row.id} onClick={() => void printReceipt(row)}>打印小票</Button>}
+            {row.status !== 'pending_payment' && !canPrint && <Typography.Text type="secondary">—</Typography.Text>}
+          </Space> },
         ]}
       />
     </Card>

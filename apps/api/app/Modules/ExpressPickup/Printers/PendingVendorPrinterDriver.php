@@ -2,7 +2,6 @@
 
 namespace App\Modules\ExpressPickup\Printers;
 
-use App\Modules\ExpressPickup\Models\CampusPrinter;
 use RuntimeException;
 
 /**
@@ -11,12 +10,12 @@ use RuntimeException;
  */
 abstract class PendingVendorPrinterDriver implements PrinterDriver
 {
-    public function print(CampusPrinter $printer, string $content): void
+    public function print(PrinterTarget $printer, string $content): void
     {
         throw new RuntimeException($this->vendorLabel().'小票机接口尚未接入，请先提供接口文档与测试账号。');
     }
 
-    public function test(CampusPrinter $printer): array
+    public function test(PrinterTarget $printer): array
     {
         return ['ok' => false, 'message' => $this->vendorLabel().'小票机接口尚未接入。'];
     }

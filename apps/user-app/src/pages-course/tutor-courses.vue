@@ -24,7 +24,7 @@ const statusText: Record<string, string> = {
 }
 
 async function load() {
-  loading.value = true
+  loading.value = items.value.length === 0
   try {
     const result = await listTutorCourses(auth.accessToken as string)
     items.value = result.items

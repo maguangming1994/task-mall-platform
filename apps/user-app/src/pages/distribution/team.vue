@@ -80,7 +80,7 @@ async function load() {
     loading.value = false
     return
   }
-  loading.value = true
+  loading.value = !team.value
   try {
     team.value = await getDistributionTeam(auth.accessToken)
   } catch (error) {

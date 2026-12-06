@@ -69,7 +69,7 @@ const filters = [
 
 const load = async () => {
   if (!auth.accessToken) return
-  loading.value = true
+  loading.value = orders.value.length === 0
   try {
     const result = await listMyExpressPickupOrders(auth.accessToken, status.value || undefined)
     orders.value = result.items

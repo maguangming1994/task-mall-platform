@@ -66,8 +66,8 @@ const priceRange = (item: CloudProductItem) => {
 
 const load = async (reset = true) => {
   if (!session) return
-  if (reset) { page.value = 1; items.value = [] }
-  loading.value = true
+  if (reset) { page.value = 1 }
+  loading.value = items.value.length === 0
   try {
     const result = await listManagerCloudProducts(session.token, { keyword: keyword.value.trim(), page: page.value, page_size: 20 })
     items.value = reset ? result.items : [...items.value, ...result.items]

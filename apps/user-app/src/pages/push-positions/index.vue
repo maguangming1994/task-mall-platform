@@ -71,7 +71,7 @@ async function load() {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
-  loading.value = true
+  loading.value = positions.value.length === 0 && submissions.value.length === 0
   try {
     const [positionResult, submissionResult] = await Promise.all([
       listPushPositions(auth.accessToken),

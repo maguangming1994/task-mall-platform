@@ -8,7 +8,9 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
+use App\Modules\Store\Models\StorePrinter;
 use App\Modules\Store\Models\StoreProduct;
+use App\Modules\Store\Services\StoreReceiptPrintService;
 use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
 use App\Modules\Store\Services\StoreSettlementService;
@@ -206,7 +208,7 @@ class AdminStoreController extends Controller
 
         $paginator = Order::query()
             ->withoutGlobalScope('campus_context')
-            ->with(['user', 'items' => fn ($query) => $query->whereNotNull('store_id')->with('store')])
+            ->with(['user', 'items.store', 'latestStorePrintJob.printer'])
             ->whereHas('items', fn ($query) => $query->whereNotNull('store_id'))
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($filters['created_from'] ?? null, fn ($query, string $date) => $query->where('created_at', '>=', $date))
@@ -232,9 +234,21 @@ class AdminStoreController extends Controller
             ->latest('id')
             ->paginate($size, ['*'], 'page', $page);
 
+        $storeIds = $paginator->getCollection()
+            ->flatMap(fn (Order $order) => $order->items->pluck('store_id'))
+            ->filter()
+            ->unique()
+            ->values();
+        $storesWithPrinters = StorePrinter::query()
+            ->whereIn('store_id', $storeIds)
+            ->where('status', 'enabled')
+            ->pluck('store_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
         return ApiResponse::success([
             'items' => $paginator->getCollection()
-                ->map(fn (Order $order): array => $this->presentStoreOrder($order))
+                ->map(fn (Order $order): array => $this->presentStoreOrder($order, $storesWithPrinters))
                 ->all(),
             'pagination' => ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()],
         ]);
@@ -294,10 +308,14 @@ class AdminStoreController extends Controller
         ], 200, '商品状态已更新。');
     }
 
-    /** @return array<string, mixed> */
-    private function presentStoreOrder(Order $order): array
+    /**
+     * @param  array<int, int>  $storesWithPrinters
+     * @return array<string, mixed>
+     */
+    private function presentStoreOrder(Order $order, array $storesWithPrinters = []): array
     {
-        $items = $order->items->map(fn (OrderItem $item): array => [
+        $items = $order->items->filter(fn (OrderItem $item): bool => $item->store_id !== null);
+        $itemRows = $items->map(fn (OrderItem $item): array => [
             'id' => $item->public_id,
             'store' => [
                 'id' => $item->store?->public_id,
@@ -332,7 +350,31 @@ class AdminStoreController extends Controller
             'package_fee_amount' => (int) $order->package_fee_amount,
             'packing_fee_amount' => (int) $order->packing_fee_amount,
             'item_quantity' => (int) $items->sum('quantity'),
-            'items' => $items->all(),
+            'items' => $itemRows->all(),
+            'print' => $this->storePrintState($order, $storesWithPrinters),
+        ];
+    }
+
+    /**
+     * @param  array<int, int>  $storesWithPrinters
+     * @return array<string, mixed>
+     */
+    private function storePrintState(Order $order, array $storesWithPrinters): array
+    {
+        $storeIds = $order->items->pluck('store_id')->filter()->unique();
+        $hasPrinter = $storeIds->count() === 1
+            && in_array((int) $storeIds->first(), $storesWithPrinters, true);
+        $eligibility = app(StoreReceiptPrintService::class)->eligibility($order, $hasPrinter);
+        $job = $order->latestStorePrintJob;
+
+        return [
+            'eligible' => $eligibility['eligible'],
+            'reason' => $eligibility['reason'],
+            'status' => $job?->status ?? 'not_printed',
+            'job_id' => $job?->public_id,
+            'printed_at' => $job?->printed_at?->toIso8601String(),
+            'printer_name' => $job?->printer?->name,
+            'error_message' => $job?->error_message,
         ];
     }
 

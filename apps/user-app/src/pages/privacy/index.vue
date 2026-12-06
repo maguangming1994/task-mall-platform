@@ -129,9 +129,9 @@ async function load() {
   finally { loading.value = false }
 }
 
-/* 账号与安全：当前仅开放实名认证入口 */
+/* 账号与安全：展示昵称、UID，并提供换绑手机号/实名认证入口 */
 function openAccountSecurity() {
-  uni.navigateTo({ url: '/pages/identity-verification/index' })
+  uni.navigateTo({ url: '/pages/account-security/index' })
 }
 
 /* 个人信息管理：实名、数据副本 */

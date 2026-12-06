@@ -166,7 +166,7 @@ import { claimTask, getHallTask, reportTask, type HallTask, type TaskReward } fr
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
-import { loadPosterQr, type PosterQr } from '@/utils/posterQr'
+import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
 import { richTextContent } from '@/utils/richText'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
@@ -233,7 +233,10 @@ async function loadTask() {
   loading.value = true
   loadError.value = ''
   heroImageFallback.value = false
-  try { task.value = await getHallTask(taskId) }
+  try {
+    task.value = await getHallTask(taskId)
+    if (task.value) prefetchPosterQr('task', task.value.id, taskShareLink())
+  }
   catch (error) { task.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试。' }
   finally { loading.value = false }
 }
@@ -419,9 +422,11 @@ async function openPoster() {
   posterHeight.value = Math.round(posterWidth.value * 1.56)
   posterReady.value = false
   posterVisible.value = true
-  // 二维码优先取微信小程序码；小程序未上线时回退 H5 链接
-  posterQr.value = await loadPosterQr('task', task.value.id, taskShareLink())
-  nextTick(() => setTimeout(drawTaskPoster, 100))
+  // 小程序码优先；只有接口超时或不可用时才回退 H5 二维码。
+  const qr = await loadPosterQr('task', task.value.id, taskShareLink())
+  if (!posterVisible.value) return
+  posterQr.value = qr
+  nextTick(() => setTimeout(drawTaskPoster, 30))
 }
 
 function closePoster() { posterVisible.value = false }

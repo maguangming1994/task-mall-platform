@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Campus\Jobs\PrintDealerReceiptJob;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductCategory;
 use App\Modules\Product\Models\ProductSku;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class RegionDealerProcurementFlowTest extends TestCase
@@ -206,6 +208,63 @@ class RegionDealerProcurementFlowTest extends TestCase
             ->assertJsonPath('data.product_type', 'dealer')
             ->assertJsonPath('data.skus.0.purchase_options.1.purchase_mode', 'cash')
             ->assertJsonPath('data.skus.0.purchase_options.1.cash_amount', 10000);
+    }
+
+    public function test_paid_order_ships_with_logistics_without_touching_inventory(): void
+    {
+        $this->seed(RbacSeeder::class);
+        Queue::fake();
+        $root = $this->createAdmin('ship-root', 'super_admin');
+        $dealer = $this->createAdmin('ship-dealer', 'region_agent');
+        $dealer->regionAssignments()->create($this->assignment('province'));
+        $sku = $this->dealerSku('ship', 10000, 10);
+        $dealerToken = $this->login($dealer);
+        $rootToken = $this->login($root);
+
+        $order = $this->withToken($dealerToken)->withHeader('Idempotency-Key', 'ship-order-key-0000001')
+            ->postJson('/api/v1/admin/dealer-procurement/orders', $this->orderPayload($sku, 2))->assertCreated();
+        $orderId = $order->json('data.id');
+
+        $this->withToken($rootToken)->postJson("/api/v1/admin/dealer-orders/{$orderId}/ship", [
+            'carrier_code' => 'SF',
+            'carrier_name' => '顺丰速运',
+            'tracking_no' => 'SF1234567890',
+            'reason' => '仓库核对整单发货',
+        ])->assertUnprocessable();
+
+        $this->withToken($rootToken)->postJson("/api/v1/admin/dealer-orders/{$orderId}/confirm-payment", [
+            'payment_reference' => 'OFFLINE-SHIP-0001',
+            'reason' => '已核实经销商线下转账',
+        ])->assertOk();
+        $this->assertInventory($sku, 8, 0);
+
+        $this->withToken($rootToken)->postJson("/api/v1/admin/dealer-orders/{$orderId}/ship", [
+            'carrier_code' => 'SF',
+            'carrier_name' => '顺丰速运',
+            'tracking_no' => 'SF1234567890',
+            'reason' => '仓库核对整单发货',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'shipped')
+            ->assertJsonPath('data.carrier_name', '顺丰速运')
+            ->assertJsonPath('data.tracking_no', 'SF1234567890');
+
+        $this->assertInventory($sku, 8, 0);
+        $this->assertDatabaseHas('operation_logs', ['action' => 'region_dealer.ship']);
+        Queue::assertPushed(PrintDealerReceiptJob::class);
+
+        $this->withToken($rootToken)->postJson("/api/v1/admin/dealer-orders/{$orderId}/ship", [
+            'carrier_name' => '中通快递',
+            'tracking_no' => 'ZTO0001',
+            'reason' => '重复发货应被拒绝',
+        ])->assertUnprocessable();
+
+        $this->withToken($dealerToken)->getJson('/api/v1/admin/dealer-procurement/orders/'.$orderId)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'shipped')
+            ->assertJsonPath('data.carrier_name', '顺丰速运')
+            ->assertJsonPath('data.tracking_no', 'SF1234567890');
+        $this->withToken($dealerToken)->getJson('/api/v1/admin/dealer-procurement/orders?status=shipped')
+            ->assertOk()->assertJsonCount(1, 'data.items');
     }
 
     /** @return array{level:string,province:string,city?:string,district?:string} */

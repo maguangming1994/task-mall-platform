@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreCategory;
 use App\Modules\Store\Models\StoreProduct;
+use App\Modules\Store\Models\StoreProductSku;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -48,7 +49,7 @@ class StoreProductImportService
     }
 
     /**
-     * @return array{created_count:int,failed_count:int,errors:array<int,array{row:int,message:string}>,items:array<int,array{id:string,name:string}>}
+     * @return array{created_count:int,updated_count:int,failed_count:int,errors:array<int,array{row:int,message:string}>,items:array<int,array{id:string,name:string,action:string}>}
      */
     public function import(Store $store, User $actor, UploadedFile $file, ?int $campusId, bool $publish = false): array
     {
@@ -67,12 +68,20 @@ class StoreProductImportService
         }
 
         $created = [];
+        $updated = [];
+        $items = [];
         $errors = [];
         foreach ($rows as $index => $row) {
             $rowNumber = (int) ($row['_row'] ?? $index + 2);
             try {
-                $product = DB::transaction(fn (): StoreProduct => $this->createProduct($store, $actor, $row, $campusId, $publish));
-                $created[] = ['id' => $product->public_id, 'name' => $product->name];
+                [$product, $action] = DB::transaction(fn (): array => $this->upsertProduct($store, $actor, $row, $campusId, $publish));
+                $item = ['id' => $product->public_id, 'name' => $product->name, 'action' => $action];
+                $items[] = $item;
+                if ($action === 'updated') {
+                    $updated[] = $item;
+                } else {
+                    $created[] = $item;
+                }
             } catch (ValidationException $exception) {
                 $errors[] = ['row' => $rowNumber, 'message' => (string) (collect($exception->errors())->flatten()->first() ?: '数据校验失败。')];
             } catch (Throwable $exception) {
@@ -83,14 +92,156 @@ class StoreProductImportService
 
         return [
             'created_count' => count($created),
+            'updated_count' => count($updated),
             'failed_count' => count($errors),
             'errors' => $errors,
-            'items' => $created,
+            'items' => $items,
         ];
     }
 
+    /**
+     * 编号命中门店内已有商品时更新该商品，否则新建。
+     *
+     * @param  array<string,string>  $row
+     * @return array{0:StoreProduct,1:string}
+     */
+    private function upsertProduct(Store $store, User $actor, array $row, ?int $campusId, bool $publish): array
+    {
+        $code = $this->nullableText($this->value($row, ['编号', '商品编号']), 80);
+        if ($code !== null) {
+            $matches = StoreProduct::query()
+                ->where('store_id', $store->id)
+                ->where('external_code', $code)
+                ->limit(2)
+                ->get();
+            if ($matches->count() > 1) {
+                throw ValidationException::withMessages(['external_code' => ["编号“{$code}”匹配到多个商品，请先清理重复编号。"]]);
+            }
+            if ($matches->isNotEmpty()) {
+                return [$this->updateProduct($matches->first(), $store, $actor, $row, $code, $campusId, $publish), 'updated'];
+            }
+        }
+
+        return [$this->createProduct($store, $actor, $row, $code, $campusId, $publish), 'created'];
+    }
+
     /** @param array<string,string> $row */
-    private function createProduct(Store $store, User $actor, array $row, ?int $campusId, bool $publish): StoreProduct
+    private function updateProduct(StoreProduct $product, Store $store, User $actor, array $row, ?string $code, ?int $campusId, bool $publish): StoreProduct
+    {
+        $name = mb_substr(trim($this->value($row, ['商品名称'])), 0, 160);
+        if ($name === '') {
+            throw ValidationException::withMessages(['name' => ['商品名称不能为空。']]);
+        }
+        $basePrice = $this->money($this->value($row, ['店内价格']));
+        if ($basePrice === null || $basePrice < 1) {
+            $basePrice = $this->money($this->value($row, ['价格(元)', '价格（元）', '价格']));
+        }
+        if ($basePrice === null || $basePrice < 1) {
+            throw ValidationException::withMessages(['price' => ['请填写大于 0 的价格或店内价格。']]);
+        }
+
+        $specText = $this->value($row, ['商品规格']);
+        $skuInputs = $this->buildSkus(
+            $this->parseOptionGroups($specText),
+            $basePrice,
+            $this->integer($this->value($row, ['商品重量'])),
+            $this->integer($this->value($row, ['总库存'])),
+        );
+        $activeSkus = $product->skus()->where('status', 'active')->orderBy('sort_order')->get();
+        if ($specText === '' && $activeSkus->count() > 1) {
+            // 多规格商品未填写规格列时保留原规格与价格，避免误删规格
+            $skuInputs = $activeSkus->map(fn (StoreProductSku $sku): array => [
+                'id' => $sku->public_id,
+                'name' => $sku->name,
+                'specs' => $sku->specs ?? [],
+                'image_url' => $sku->image_url,
+                'fulfillment_type' => $sku->fulfillment_type,
+                'weight_grams' => $sku->weight_grams,
+                'cash_amount' => (int) $sku->cash_amount,
+                'limit_per_order' => $sku->limit_per_order,
+                'status' => $sku->status,
+            ])->all();
+        } else {
+            $existingByName = $activeSkus->keyBy('name');
+            $skuInputs = array_map(function (array $sku) use ($existingByName): array {
+                $match = $existingByName->get($sku['name']);
+                if ($match !== null) {
+                    $sku['id'] = $match->public_id;
+                }
+
+                return $sku;
+            }, $skuInputs);
+        }
+
+        $tagsRaw = $this->value($row, ['标签']);
+        $tags = $this->tags($tagsRaw);
+        $image = trim($this->value($row, ['商品图片路径']));
+        $cover = preg_match('/^https?:\/\//i', $image) === 1 ? $image : null;
+        $category = $this->resolveCategory($store, $this->value($row, ['所属分类']));
+        $unit = mb_substr(trim($this->value($row, ['单位'])), 0, 20);
+        $hotRaw = trim($this->value($row, ['是否热销']));
+
+        $data = [
+            'name' => $name,
+            'subtitle' => $this->nullableText($this->value($row, ['商品简单描述']), 255) ?? $product->subtitle,
+            'description' => $this->nullableText($this->value($row, ['商品详情']), 20000) ?? $product->description,
+            'cover_url' => $cover ?? $product->cover_url,
+            'gallery_images' => $cover !== null ? [$cover] : ($product->gallery_images ?? []),
+            'category_id' => $category?->public_id ?? $product->category?->public_id,
+            'skus' => $skuInputs,
+        ];
+        if ($publish) {
+            $data['status'] = StoreProduct::STATUS_ON_SALE;
+        }
+        $updated = $this->catalog->update($product, $actor, $data, (int) $product->lock_version, $campusId);
+
+        $extra = ['external_code' => $code, 'lock_version' => $updated->lock_version + 1];
+        if ($unit !== '') {
+            $extra['unit'] = $unit;
+        }
+        $packageFee = $this->money($this->value($row, ['打包费', '餐盒费']));
+        if ($packageFee !== null) {
+            $extra['package_fee_amount'] = $packageFee;
+        }
+        if ($tagsRaw !== '') {
+            $extra['tags'] = $tags;
+        }
+        $attributeText = $this->value($row, ['商品属性']);
+        if ($attributeText !== '') {
+            $extra['attributes'] = $this->optionGroupsToJson($this->parseOptionGroups($attributeText));
+        }
+        $toppingText = $this->value($row, ['商品加料']);
+        if ($toppingText !== '') {
+            $extra['toppings'] = $this->optionGroupsToJson($this->parseOptionGroups($toppingText));
+        }
+        $productTypeText = trim($this->value($row, ['商品类型']));
+        if ($productTypeText !== '') {
+            $extra['product_type'] = $this->productType($productTypeText);
+        }
+        foreach (['商品原价' => 'original_price_amount', '超级会员价格' => 'member_price_amount', '采购价' => 'purchase_price_amount', '商品加价' => 'markup_amount'] as $column => $field) {
+            $amount = $this->money($this->value($row, [$column]));
+            if ($amount !== null) {
+                $extra[$field] = $amount;
+            }
+        }
+        if ($hotRaw !== '' || $tagsRaw !== '') {
+            $extra['is_hot'] = $this->boolean($hotRaw) || in_array('热销', $tags, true);
+        }
+        $sort = $this->integer($this->value($row, ['排序']));
+        if ($sort !== null) {
+            $extra['sort_weight'] = $sort;
+        }
+        $sold = $this->integer($this->value($row, ['已卖出']));
+        if ($sold !== null) {
+            $extra['sold_count'] = max(0, $sold);
+        }
+        $updated->update($extra);
+
+        return $updated->fresh(['store', 'category', 'skus.inventories']);
+    }
+
+    /** @param array<string,string> $row */
+    private function createProduct(Store $store, User $actor, array $row, ?string $code, ?int $campusId, bool $publish): StoreProduct
     {
         $name = mb_substr(trim($this->value($row, ['商品名称'])), 0, 160);
         if ($name === '') {
@@ -139,7 +290,7 @@ class StoreProductImportService
             'attributes' => $this->optionGroupsToJson($this->parseOptionGroups($this->value($row, ['商品属性']))),
             'toppings' => $this->optionGroupsToJson($this->parseOptionGroups($this->value($row, ['商品加料']))),
             'product_type' => $this->productType($this->value($row, ['商品类型'])),
-            'external_code' => $this->nullableText($this->value($row, ['编号']), 80),
+            'external_code' => $code,
             'original_price_amount' => $this->money($this->value($row, ['商品原价'])),
             'member_price_amount' => $this->money($this->value($row, ['超级会员价格'])),
             'purchase_price_amount' => $this->money($this->value($row, ['采购价'])),
@@ -456,7 +607,7 @@ class StoreProductImportService
             ['商品详情', '选填', '商品详细介绍。'],
             ['商品规格', '选填', '格式：规格名称:规格，换行后写选项名称:中杯|外卖价格:17|店内价格:17。不填则生成“默认规格”。'],
             ['商品属性', '选填', '格式：属性名称:温度|选择:单选|最少选择:1|最多选择:1，换行后写选项名称:标准冰|店内价格:0。'],
-            ['编号', '选填', '商品外部编号，方便查找。'],
+            ['编号', '选填', '同一门店内唯一的商品编号。填写已存在的编号时更新该商品；留空则新建商品。'],
             ['商品类型', '选填', '1=外卖，2=店内，3=店内加外卖，默认 3。'],
             ['店内价格', '选填', '优先作为规格价格；留空时使用“价格(元)”列。'],
             ['商品简单描述', '选填', '一句话卖点，最多 255 字。'],
@@ -467,6 +618,7 @@ class StoreProductImportService
             ['商品重量(克)', '选填', '填写数字，应用到该商品所有规格。'],
             ['商品加价', '选填', '商品整体加价，单位元，默认 0。'],
             ['是否热销', '选填', '填写“是”或“否”。'],
+            ['更新说明', '提示', '按编号更新已有商品时，留空的选填列不会覆盖原数据；“商品规格”留空时保留原规格，多规格商品需填写该列才能更新规格价格；“总库存”留空或 -1 表示不改库存，填写数字则覆盖当前校区库存。'],
         ];
     }
 }
