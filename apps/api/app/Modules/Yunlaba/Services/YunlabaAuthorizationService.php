@@ -54,7 +54,7 @@ class YunlabaAuthorizationService
     }
 
     /** @return array<string, mixed> */
-    public function authorize(User $user, string $source, string $uuid, string $storePublicId): array
+    public function authorize(User $user, string $source, string $uuid, string $storePublicId, string $authState = ''): array
     {
         $this->assertSource($source);
         $this->assertUuid($uuid);
@@ -128,6 +128,7 @@ class YunlabaAuthorizationService
             $response = $this->client->bindStore($this->payloads->storeMapping(new StoreMappingData(
                 $source,
                 $uuid,
+                $authState !== '' ? $authState : $uuid,
                 YunlabaStoreMapping::KIND_STORE,
                 $store->public_id,
                 $store->name,
@@ -249,6 +250,7 @@ class YunlabaAuthorizationService
         try {
             $response = $this->client->bindStore($this->payloads->storeMapping(new StoreMappingData(
                 $source,
+                $uuid,
                 $uuid,
                 YunlabaStoreMapping::KIND_CAMPUS,
                 $campus->public_id,

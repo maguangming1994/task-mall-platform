@@ -68,6 +68,7 @@ import { redirectToLogin } from '@/utils/authRedirect'
 const auth = useAuthStore()
 const source = ref('')
 const uuid = ref('')
+const authState = ref('')
 const stores = ref<YunlabaAuthorizationStore[]>([])
 const selectedId = ref('')
 const loading = ref(false)
@@ -80,7 +81,7 @@ const maskedUuid = computed(() => {
 })
 
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
-const currentUrl = () => `/pages-store/yunlaba-authorize?source=${encodeURIComponent(source.value)}&uuid=${encodeURIComponent(uuid.value)}${selectedId.value ? `&store_id=${selectedId.value}` : ''}`
+const currentUrl = () => `/pages-store/yunlaba-authorize?source=${encodeURIComponent(source.value)}&uuid=${encodeURIComponent(uuid.value)}&state=${encodeURIComponent(authState.value)}${selectedId.value ? `&store_id=${selectedId.value}` : ''}`
 
 const load = async () => {
   if (!auth.accessToken) {
@@ -128,6 +129,7 @@ const authorize = () => {
         const response = await authorizeYunlabaStore(auth.accessToken, {
           source: source.value,
           uuid: uuid.value,
+          state: authState.value || uuid.value,
           store_id: store.id,
         }, `yunlaba-authorize-${store.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`)
         toast(response.status === 'active' ? '门店授权已完成' : '授权结果确认中，请稍后刷新')
@@ -146,7 +148,9 @@ const goMyStores = () => uni.redirectTo({ url: '/pages-store/index' })
 
 onLoad(options => {
   source.value = String(options?.source || '').trim()
-  // 云喇叭实际跳转把店铺 uuid 放在 state 参数（另带 timestamp/sign），兼容两种参数名
+  // 云喇叭授权跳转把店铺 uuid 放在 state 参数（另带 timestamp/sign），兼容两种参数名；
+  // state 同时是店铺映射接口要求的授权校验码，需原样带回。
+  authState.value = String(options?.state || '').trim()
   uuid.value = String(options?.uuid || options?.state || '').trim()
   selectedId.value = String(options?.store_id || '').trim()
   if (!source.value || !uuid.value) {

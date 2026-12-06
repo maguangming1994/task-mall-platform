@@ -24,9 +24,10 @@ class YunlabaPayloadFactory
         return [
             'shopId' => $mapping->uuid,
             'name' => $mapping->name,
-            'state' => '1',
-            'shop_address' => $mapping->address,
-            'shop_phone' => $mapping->contactPhone,
+            // 授权校验码：云喇叭跳转授权 H5 时传入的 state，授权完成后必须原样带回。
+            'state' => $mapping->state,
+            'address' => $mapping->address,
+            'phone' => $mapping->contactPhone,
         ];
     }
 

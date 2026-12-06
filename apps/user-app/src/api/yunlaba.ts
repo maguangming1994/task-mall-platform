@@ -94,7 +94,7 @@ export function getYunlabaAuthorizationContext(accessToken: string, source: stri
   return apiRequest<YunlabaAuthorizationContext>({ path: `/yunlaba/authorize/context?${query}`, accessToken })
 }
 
-export function authorizeYunlabaStore(accessToken: string, data: { source: string; uuid: string; store_id: string }, idempotencyKey: string) {
+export function authorizeYunlabaStore(accessToken: string, data: { source: string; uuid: string; state?: string; store_id: string }, idempotencyKey: string) {
   return apiRequest<YunlabaAuthorizationResult>({
     path: '/yunlaba/authorize',
     method: 'POST',

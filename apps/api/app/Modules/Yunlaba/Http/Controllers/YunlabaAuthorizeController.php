@@ -26,8 +26,15 @@ class YunlabaAuthorizeController extends Controller
             'source' => ['required', 'string', 'max:80'],
             'uuid' => ['required', 'string', 'max:128'],
             'store_id' => ['required', 'string', 'size:26'],
+            'state' => ['nullable', 'string', 'max:128'],
         ]);
-        $result = $service->authorize($request->user(), trim($data['source']), trim($data['uuid']), $data['store_id']);
+        $result = $service->authorize(
+            $request->user(),
+            trim($data['source']),
+            trim($data['uuid']),
+            $data['store_id'],
+            trim((string) ($data['state'] ?? '')),
+        );
         $pending = $result['status'] === 'pending';
 
         return ApiResponse::success($result, $pending ? 202 : 200, $pending ? '店铺授权结果确认中。' : '店铺授权已完成。');

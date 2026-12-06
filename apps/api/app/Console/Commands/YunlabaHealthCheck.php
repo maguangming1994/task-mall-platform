@@ -44,6 +44,7 @@ class YunlabaHealthCheck extends Command
             $response = $client->bindStore($payloads->storeMapping(new StoreMappingData(
                 (string) $snapshot['source'],
                 $probeShop,
+                $probeShop,
                 YunlabaStoreMapping::KIND_STORE,
                 'health-check',
                 '健康检查门店',
