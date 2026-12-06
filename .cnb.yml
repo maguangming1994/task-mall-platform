@@ -10,6 +10,23 @@
 main:
   push:
     - name: release-pipeline
+      # 仅文档/设计稿变更时不构建、不部署，避免白耗构建核时。
+      ifModify:
+        - "**"
+        - "!(docs/**)"
+        - "!(design/**)"
+        - "!(xmind/**)"
+        - "!(角色流程截图/**)"
+        - "!(.trae/**)"
+        - "!(ui-preview/**)"
+        - "!(**/*.md)"
+        - "!*.md"
+      # 依赖缓存挂在构建节点，缩短 pnpm / composer 安装时间（仅同一节点命中）。
+      docker:
+        volumes:
+          - /root/.local/share/pnpm/store:copy-on-write
+          - /root/.cache/composer:copy-on-write
+          - /root/.composer:copy-on-write
       # 等价 GitHub Actions 的 concurrency group：同一时刻只允许一条 main 流水线执行镜像构建，
       # 避免并发推送争抢 :buildcache 标签与带宽。
       lock:
@@ -99,11 +116,6 @@ main:
                   --add-host api:127.0.0.1 --add-host reverb:127.0.0.1 \
                   --volume "$PWD/infra/nginx/task-mall.conf:/etc/nginx/conf.d/default.conf:ro" \
                   nginx:1.27-alpine nginx -t
-                # 构建一次生产 api 镜像（验证 Dockerfile 可构建）
-                docker build \
-                  --build-arg ALPINE_MIRROR=https://mirrors.cloud.tencent.com/alpine \
-                  --file infra/docker/api.Dockerfile \
-                  --tag task-mall-api:ci .
 
         # ── 构建并推送镜像到 TCR：api / web 并行 ──
         - name: images
@@ -112,7 +124,7 @@ main:
               image: node:20
               script: |
                 set -eu
-                node scripts/restore-campus-emblems.mjs
+                # 校徽已由 restore-emblems 阶段恢复到共享 /workspace，此处不重复恢复。
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="$(printf '%s' "$IMAGE_PREFIX" | tr 'A-Z' 'a-z')-api"
                 if docker manifest inspect "$image:$CNB_COMMIT" >/dev/null 2>&1; then
@@ -140,7 +152,7 @@ main:
               image: node:20
               script: |
                 set -eu
-                node scripts/restore-campus-emblems.mjs
+                # 校徽已由 restore-emblems 阶段恢复到共享 /workspace，此处不重复恢复。
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="$(printf '%s' "$IMAGE_PREFIX" | tr 'A-Z' 'a-z')-web"
                 if docker manifest inspect "$image:$CNB_COMMIT" >/dev/null 2>&1; then
@@ -218,6 +230,23 @@ main:
 $:
   push:
     - name: gates-pipeline
+      # 纯文档/设计稿变更不跑门禁。
+      ifModify:
+        - "**"
+        - "!(docs/**)"
+        - "!(design/**)"
+        - "!(xmind/**)"
+        - "!(角色流程截图/**)"
+        - "!(.trae/**)"
+        - "!(ui-preview/**)"
+        - "!(**/*.md)"
+        - "!*.md"
+      # 依赖缓存挂在构建节点，缩短 pnpm / composer 安装时间（仅同一节点命中）。
+      docker:
+        volumes:
+          - /root/.local/share/pnpm/store:copy-on-write
+          - /root/.cache/composer:copy-on-write
+          - /root/.composer:copy-on-write
       services:
         - docker
       stages:
@@ -284,7 +313,15 @@ $:
                   --add-host api:127.0.0.1 --add-host reverb:127.0.0.1 \
                   --volume "$PWD/infra/nginx/task-mall.conf:/etc/nginx/conf.d/default.conf:ro" \
                   nginx:1.27-alpine nginx -t
-                docker build \
-                  --build-arg ALPINE_MIRROR=https://mirrors.cloud.tencent.com/alpine \
-                  --file infra/docker/api.Dockerfile \
-                  --tag task-mall-api:ci .
+        - name: api-image-check
+          # Dockerfile / 依赖变更时才验证镜像可构建；main 由 images 阶段真实构建覆盖。
+          ifModify:
+            - "infra/docker/**"
+            - "apps/api/composer.json"
+            - "apps/api/composer.lock"
+            - ".cnb.yml"
+          script: |
+            docker build \
+              --build-arg ALPINE_MIRROR=https://mirrors.cloud.tencent.com/alpine \
+              --file infra/docker/api.Dockerfile \
+              --tag task-mall-api:ci .
