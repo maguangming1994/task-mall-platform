@@ -8,6 +8,8 @@ export interface CheckoutItemInput {
   sku_id: string
   quantity: number
   purchase_mode: PurchaseMode
+  attributes?: Array<{ name: string; options: string[] }>
+  toppings?: Array<{ name: string; options: string[] }>
 }
 
 export interface CheckoutGroupOption {
@@ -78,6 +80,9 @@ export interface OrderItem {
   product_name: string
   sku_name: string
   sku_description: string
+  options?: Array<{ type: 'attribute' | 'topping'; group_name: string; selection: 'single' | 'multi'; option: string; cash_amount: number }>
+  options_text?: string
+  option_amount?: number
   purchase_mode: PurchaseMode
   fulfillment_type: FulfillmentType
   quantity: number
