@@ -56,6 +56,7 @@
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
+import { ApiError } from '@/api/http'
 import {
   authorizeYunlabaStore,
   getYunlabaAuthorizationContext,
@@ -95,6 +96,12 @@ const load = async () => {
       selectedId.value = (stores.value.find(store => store.mapping?.status !== 'active') || stores.value[0])?.id || ''
     }
   } catch (cause) {
+    // 本地仍留有 accessToken 时也会进入这里；清理失效会话并携带原授权参数去登录。
+    if (cause instanceof ApiError && cause.statusCode === 401) {
+      auth.clear()
+      redirectToLogin(currentUrl())
+      return
+    }
     error.value = cause instanceof Error ? cause.message : '授权信息加载失败。'
   } finally {
     loading.value = false
