@@ -52,6 +52,39 @@ class AdminYunlabaDeliveryController extends Controller
         return ApiResponse::success($service->presentMapping($model));
     }
 
+    public function revokeMapping(Request $request, string $mapping, YunlabaAuthorizationService $service, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $model = YunlabaStoreMapping::query()
+            ->where('public_id', $mapping)
+            ->when($this->restrictedCampusIds($request) !== null, fn ($query) => $query->whereIn('campus_id', $this->restrictedCampusIds($request)))
+            ->firstOrFail();
+
+        if ($model->status !== YunlabaStoreMapping::STATUS_REVOKED) {
+            $relations = ['store' => fn ($query) => $query->withoutGlobalScope('campus_context'), 'campus', 'authorizedBy'];
+            $model->load($relations);
+            $before = $service->presentMapping($model);
+            $payload = $model->payload ?? [];
+            $payload['revocation'] = [
+                'reason' => $data['reason'],
+                'at' => now()->toIso8601String(),
+                'admin_id' => $admin->public_id ?? (string) $admin->id,
+            ];
+            $model->update([
+                'status' => YunlabaStoreMapping::STATUS_REVOKED,
+                'payload' => $payload,
+            ]);
+            $after = $service->presentMapping($model->fresh()->load($relations));
+            $audit->record($admin, 'yunlaba.mapping.revoke', 'yunlaba_store_mapping', $model->public_id, $before, $after, $data['reason']);
+        }
+
+        $model->refresh()->load(['store' => fn ($query) => $query->withoutGlobalScope('campus_context'), 'campus', 'authorizedBy']);
+
+        return ApiResponse::success($service->presentMapping($model), 200, '已解除授权，可重新绑定。');
+    }
+
     public function authorizeCampus(Request $request, YunlabaAuthorizationService $service, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate([

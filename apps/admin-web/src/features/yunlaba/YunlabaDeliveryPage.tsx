@@ -30,6 +30,7 @@ import {
   listYunlabaMappings,
   pushYunlabaDelivery,
   retryYunlabaPushRecord,
+  revokeYunlabaMapping,
   verifyAdminRecent,
   type ManagedCampus,
   type YunlabaBusinessType,
@@ -157,6 +158,9 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
   const [campusLoading, setCampusLoading] = useState(false)
   const [campusSubmitting, setCampusSubmitting] = useState(false)
   const [campusForm] = Form.useForm()
+  const [revokeTarget, setRevokeTarget] = useState<YunlabaStoreMapping | null>(null)
+  const [revokeSubmitting, setRevokeSubmitting] = useState(false)
+  const [revokeForm] = Form.useForm<{ reason: string; current_password: string; mfa_code?: string }>()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -201,8 +205,24 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
     }
   }
 
-  const openDetail = async (record: YunlabaStoreMapping) => {
-    setDetailId(record.id)
+  const submitRevoke = async (values: { reason: string; current_password: string; mfa_code?: string }) => {
+    if (!revokeTarget) return
+    setRevokeSubmitting(true)
+    try {
+      await verifyAdminRecent(values.current_password, values.mfa_code?.trim() || undefined)
+      await revokeYunlabaMapping(revokeTarget.id, values.reason.trim())
+      messageApi.success('已解除授权，可重新绑定。')
+      setRevokeTarget(null)
+      revokeForm.resetFields()
+      await load()
+    } catch (error) {
+      messageApi.error(failText(error, '解除授权失败。'))
+    } finally {
+      setRevokeSubmitting(false)
+    }
+  }
+
+  const openDetail = async (record: YunlabaStoreMapping) => {    setDetailId(record.id)
     setDetail(null)
     setDetailLoading(true)
     try {
@@ -240,7 +260,15 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
       </div>,
     },
     { title: '创建时间', width: 180, render: (_, record) => timeText(record.created_at) },
-    { title: '操作', width: 90, fixed: 'right', render: (_, record) => <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>详情</Button> },
+    {
+      title: '操作', width: 170, fixed: 'right',
+      render: (_, record) => <Space size={4}>
+        <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>详情</Button>
+        {canManage && record.status !== 'revoked' && (
+          <Button type="link" danger size="small" onClick={() => { revokeForm.resetFields(); setRevokeTarget(record) }}>解除授权</Button>
+        )}
+      </Space>,
+    },
   ]
 
   return <>
@@ -358,6 +386,39 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
         </Form.Item>
         <Form.Item name="reason" label="操作原因" rules={[{ required: true, min: 4, message: '请填写操作原因（至少 4 个字）' }]}>
           <Input.TextArea rows={2} placeholder="例如：开通 2026 春季学期快递代取云喇叭配送" />
+        </Form.Item>
+        <Form.Item name="current_password" label="当前密码" rules={[{ required: true, message: '请输入当前登录密码以二次确认' }]}>
+          <Input.Password placeholder="当前管理员密码" />
+        </Form.Item>
+        {requiresMfa && (
+          <Form.Item name="mfa_code" label="MFA 动态码" rules={[{ required: true, message: '请输入 MFA 动态码' }]}>
+            <Input placeholder="6 位动态码" maxLength={6} />
+          </Form.Item>
+        )}
+      </Form>
+    </Modal>
+
+    <Modal
+      open={revokeTarget !== null}
+      title={revokeTarget?.store_name ? `解除授权 · ${revokeTarget.store_name}` : '解除云喇叭授权'}
+      confirmLoading={revokeSubmitting}
+      onCancel={() => { if (!revokeSubmitting) { setRevokeTarget(null); revokeForm.resetFields() } }}
+      onOk={() => void revokeForm.submit()}
+      width={520}
+    >
+      <Alert
+        type="warning"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="解除后该门店将无法再向云喇叭推单，需要重新走云喇叭授权流程。"
+      />
+      <Form
+        form={revokeForm}
+        layout="vertical"
+        onFinish={(values) => void submitRevoke(values)}
+      >
+        <Form.Item name="reason" label="解除原因" rules={[{ required: true, min: 4, message: '请填写解除原因（至少 4 个字）' }]}>
+          <Input.TextArea rows={2} placeholder="例如：云喇叭商家端已删除授权，本地同步解绑" />
         </Form.Item>
         <Form.Item name="current_password" label="当前密码" rules={[{ required: true, message: '请输入当前登录密码以二次确认' }]}>
           <Input.Password placeholder="当前管理员密码" />

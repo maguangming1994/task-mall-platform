@@ -2141,6 +2141,13 @@ export function authorizeYunlabaCampus(input: { campus_id: string; uuid: string;
   })
 }
 
+export function revokeYunlabaMapping(publicId: string, reason: string): Promise<YunlabaStoreMapping> {
+  return request(`/admin/yunlaba/mappings/${encodeURIComponent(publicId)}/revoke`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
 export function getWechatSettings(): Promise<WechatSettingsBundle> {
   return request('/admin/wechat/settings')
 }
