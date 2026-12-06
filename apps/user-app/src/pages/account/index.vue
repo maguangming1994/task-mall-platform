@@ -51,8 +51,8 @@
         </view>
       </view>
       <view class="acc-stats">
-        <view v-if="followEnabled" class="st"><b>{{ followingCount }}</b><span>关注</span></view>
-        <view v-if="followEnabled" class="st"><b>{{ followerCount }}</b><span>粉丝</span></view>
+        <view v-if="followEnabled" class="st" @click="openFollows('following')"><b>{{ followingCount }}</b><span>关注</span></view>
+        <view v-if="followEnabled" class="st" @click="openFollows('followers')"><b>{{ followerCount }}</b><span>粉丝</span></view>
         <view class="st"><b>0</b><span>信用分</span></view>
         <view class="st"><b>{{ assets?.points.available ?? 0 }}</b><span>总积分</span></view>
       </view>
@@ -156,6 +156,7 @@ import AppTabBar from '@/components/AppTabBar.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import { emptyDecorationPage, loadPageDecoration, type DecorationPageConfig } from '@/api/decoration'
 import { loadAssetOverview, updateProfile, type AssetOverview } from '@/api/account'
+import { getOrderStats, type OrderStats } from '@/api/orders'
 import { getCommunitySocialStats } from '@/api/community'
 import { listCampusAgentPosts } from '@/api/campusAgent'
 import { ApiError } from '@/api/http'
@@ -182,6 +183,7 @@ const avatarFileId = ref(auth.user?.avatar_file_id ?? '')
 const avatarPreviewUrl = ref('')
 const avatarLoadFailed = ref(false)
 const assets = ref<AssetOverview | null>(null)
+const orderStats = ref<OrderStats>({ pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 })
 const followingCount = ref(0)
 const followerCount = ref(0)
 const savingNickname = ref(false)
@@ -291,10 +293,10 @@ const services = computed(() => baseServices
 const surfacedServiceIds = ['tasks', 'publisher', 'orders', 'second_hand', 'second_hand_orders', 'notifications', 'addresses', 'support', 'security']
 const moreServices = computed(() => services.value.filter((item) => !surfacedServiceIds.includes(item.id)))
 const orderStatuses = computed(() => [
-  { code: 'order-pending', mark: '待', label: '待完成', count: 0, tone: 'blue', action: () => openOrders('pending'), icon: '/static/icons/order-pending.svg' },
-  { code: 'order-review', mark: '审', label: '待审核', count: 0, tone: 'orange', action: () => openOrders('reviewing'), icon: '/static/icons/order-review.svg' },
-  { code: 'order-completed', mark: '成', label: '已完成', count: 0, tone: 'green', action: () => openOrders('completed'), icon: '/static/icons/order-completed.svg' },
-  { code: 'order-refund', mark: '售', label: '售后退款', count: 0, tone: 'red', action: openAfterSales, icon: '/static/icons/order-refund.svg' },
+  { code: 'order-pending', mark: '待', label: '待付款', count: orderStats.value.pending_payment, tone: 'blue', action: () => openOrders('pending'), icon: '/static/icons/order-pending.svg' },
+  { code: 'order-review', mark: '审', label: '待履约', count: orderStats.value.pending_fulfillment, tone: 'orange', action: () => openOrders('reviewing'), icon: '/static/icons/order-review.svg' },
+  { code: 'order-completed', mark: '成', label: '已完成', count: orderStats.value.completed, tone: 'green', action: () => openOrders('completed'), icon: '/static/icons/order-completed.svg' },
+  { code: 'order-refund', mark: '售', label: '售后退款', count: orderStats.value.refund, tone: 'red', action: openAfterSales, icon: '/static/icons/order-refund.svg' },
 ].map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: icons.label(item.label, item.icon) })))
 const communityServices = computed(() => [
   { code: 'community-post', mark: '发', label: '发布帖子', note: '分享校园生活', tone: 'green', action: () => openCommunityCompose('experience'), needPost: true, icon: '/static/icons/community-post.svg' },
@@ -360,6 +362,7 @@ async function load() {
   void modules.ensureReady()
   resolvingAccount.value = Boolean(auth.accessToken)
   assets.value = null
+  orderStats.value = { pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 }
   if (!auth.accessToken) return
 
   try {
@@ -374,6 +377,13 @@ async function load() {
     assets.value = await loadAssetOverview(auth.accessToken)
     // 关注未上线或父级社区关闭时不请求社交统计，避免触发 MODULE_DISABLED 提示。
     await modules.ensureReady()
+    if (modules.isEnabled('module_mall_trade')) {
+      try {
+        orderStats.value = await getOrderStats(auth.accessToken)
+      } catch {
+        orderStats.value = { pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 }
+      }
+    }
     if (modules.isLaunched('module_follow')) {
       try {
         const stats = await getCommunitySocialStats(auth.accessToken)
@@ -514,6 +524,11 @@ function showError(error: unknown, fallback: string) {
 function money(cents: number) { return (cents / 100).toFixed(2) }
 function goLogin() { navigateToLogin('/pages/account/index') }
 function openAssets() { uni.navigateTo({ url: '/pages/assets/index' }) }
+function openFollows(type: 'following' | 'followers') {
+  const id = auth.user?.id
+  if (!id) return
+  uni.navigateTo({ url: `/pages/follows/index?id=${id}&type=${type}` })
+}
 function openDistribution() { uni.navigateTo({ url: '/pages/distribution/index' }) }
 function openCoupons() { uni.navigateTo({ url: '/pages/coupons/index' }) }
 function openRecharge() { uni.navigateTo({ url: '/pages/wallet-recharge/index' }) }

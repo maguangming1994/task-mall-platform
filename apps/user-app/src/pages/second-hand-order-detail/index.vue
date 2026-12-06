@@ -100,7 +100,7 @@ const statusMap: Record<string, { text: string; sub: string }> = {
   shipped: { text: '待收货', sub: '卖家已发货，请确认收货' },
   completed: { text: '已完成', sub: '交易已完成' },
   cancelled: { text: '已取消', sub: '订单已取消' },
-  refunded: { text: '已退款', sub: '退款已原路退回' },
+  refunded: { text: '已退款', sub: '退款已退回平台钱包' },
 }
 
 const statusText = computed(() => statusMap[order.value?.status || '']?.text || order.value?.status)
@@ -109,7 +109,9 @@ const tradeTypeText = computed(() => ({ meetup: '当面交易', mail: '邮寄', 
 
 const canPay = computed(() => order.value?.role === 'buyer' && order.value?.status === 'pending_payment')
 const canShip = computed(() => order.value?.role === 'seller' && order.value?.status === 'paid')
-const canComplete = computed(() => order.value?.role === 'buyer' && ['paid', 'shipped'].includes(order.value?.status || ''))
+const canComplete = computed(() => order.value?.role === 'buyer' && (order.value?.trade_type === 'mail'
+  ? order.value?.status === 'shipped'
+  : ['paid', 'shipped'].includes(order.value?.status || '')))
 const canCancel = computed(() => ['pending_payment', 'paid'].includes(order.value?.status || ''))
 const canRefund = computed(() => order.value?.role === 'buyer' && ['paid', 'shipped'].includes(order.value?.status || '') && !order.value?.has_refund)
 const showRefundEntry = computed(() => order.value?.has_refund === true)
@@ -146,7 +148,7 @@ const steps = computed<OrderStep[]>(() => {
     case 'refunded':
       if (o.paid_at) rows.push({ title: '买家已支付', desc: `${formatTime(o.paid_at)} · 平台托管 ¥${o.price}`, state: 'done' })
       if (o.shipped_at) rows.push({ title: shipLabel, desc: formatTime(o.shipped_at), state: 'done' })
-      rows.push({ title: '退款完成', desc: '款项已原路退回买家', state: 'cancel' })
+      rows.push({ title: '退款完成', desc: '款项已退回买家平台钱包', state: 'cancel' })
       break
     default:
       rows.push({ title: '订单处理中', desc: o.status, state: 'doing' })

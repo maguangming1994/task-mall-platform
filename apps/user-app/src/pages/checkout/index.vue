@@ -147,6 +147,7 @@ import { getWalletAccount, type WalletAccount } from '@/api/assets'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { clearCheckoutDraft, readCheckoutDraft, saveCheckoutDraft, type CheckoutDraft, type CheckoutDraftSource } from '@/utils/checkoutDraft'
+import { paymentErrorMessage, startOrderPayment } from '@/utils/orderPayment'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 
@@ -370,12 +371,27 @@ async function submit() {
     clearCheckoutDraft(auth.user?.id, checkoutSource())
     const orderIds = batch.orders.map((order) => order.id).filter(Boolean)
     const pendingOrders = batch.orders.filter((order) => order.status === 'pending_payment')
-    uni.showToast({ title: pendingOrders.length ? '订单已创建，请继续支付' : '订单创建成功', icon: 'success' })
-    setTimeout(() => {
-      if (pendingOrders.length && orderIds.length) uni.redirectTo({ url: `/pages/orders/index?ids=${encodeURIComponent(orderIds.join(','))}` })
-      else if (orderIds.length) uni.redirectTo({ url: `/pages/payment-result/index?orderIds=${encodeURIComponent(orderIds.join(','))}&status=success&payment=none` })
+    if (!pendingOrders.length) {
+      if (orderIds.length) uni.redirectTo({ url: `/pages/payment-result/index?orderIds=${encodeURIComponent(orderIds.join(','))}&status=success&payment=none` })
       else uni.redirectTo({ url: '/pages/orders/index' })
-    }, 450)
+      return
+    }
+    // 拆单后有多笔待支付订单时仍回订单列表逐笔支付；单笔订单在下单页直接唤起收银台。
+    if (pendingOrders.length > 1) {
+      uni.showToast({ title: '订单已创建，请继续支付', icon: 'none' })
+      uni.redirectTo({ url: `/pages/orders/index?ids=${encodeURIComponent(orderIds.join(','))}` })
+      return
+    }
+    const pendingOrder = pendingOrders[0]
+    try {
+      const { payment, redirected } = await startOrderPayment(auth.accessToken, pendingOrder.id)
+      if (redirected) return
+      const status = payment.status === 'succeeded' ? 'success' : 'pending'
+      uni.redirectTo({ url: `/pages/payment-result/index?orderId=${encodeURIComponent(pendingOrder.id)}&paymentId=${encodeURIComponent(payment.id)}&status=${status}` })
+    } catch (error) {
+      uni.showToast({ title: paymentErrorMessage(error), icon: 'none' })
+      uni.redirectTo({ url: `/pages/orders/index?ids=${encodeURIComponent(orderIds.join(','))}` })
+    }
   } catch (error) { if (!needsPreview) invalidate(); toast(error, needsPreview ? '优惠预览失败，请调整后重试' : '订单提交失败，请重新预览') }
   finally { submitting.value = false }
 }

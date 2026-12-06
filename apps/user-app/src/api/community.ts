@@ -450,6 +450,31 @@ export function getCommunitySocialStats(token: string) {
   return apiRequest<CommunitySocialStats>({ path: '/community/social/stats', accessToken: token })
 }
 
+export type CommunityFollowListType = 'following' | 'followers'
+
+export interface CommunityFollowUser {
+  id: string
+  nickname: string
+  avatar_url: string | null
+  bio: string
+  campus_name: string | null
+  verified: boolean
+  is_followed: boolean
+  is_self: boolean
+  followed_at: string | null
+}
+
+export interface CommunityFollowListResult {
+  type: CommunityFollowListType
+  items: CommunityFollowUser[]
+  pagination: { page: number; page_size: number; total: number; has_more: boolean }
+}
+
+export function listCommunityFollowUsers(userId: string, type: CommunityFollowListType, page = 1, pageSize = 20, token?: string) {
+  const query = buildQueryString({ page, page_size: pageSize })
+  return apiRequest<CommunityFollowListResult>({ path: `/community/users/${userId}/${type}?${query}`, accessToken: token })
+}
+
 export function getCommunityUserProfile(userId: string, token?: string) {
   return apiRequest<CommunityUserProfile>({ path: `/community/users/${userId}/profile`, accessToken: token })
 }

@@ -15,7 +15,7 @@ export function listBankCards(token: string) {
   return apiRequest<{ items: BankCard[] }>({ path: '/wallet/bank-cards', accessToken: token })
 }
 
-export function createBankCard(token: string, data: { cardholder_name: string; bank_name: string; card_number: string; phone: string }) {
+export function createBankCard(token: string, data: { cardholder_name: string; bank_name: string; card_number: string; phone: string; sms_code: string }) {
   return apiRequest<BankCard>({ path: '/wallet/bank-cards', method: 'POST', accessToken: token, data })
 }
 

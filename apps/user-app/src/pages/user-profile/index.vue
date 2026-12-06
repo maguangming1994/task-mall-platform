@@ -57,8 +57,8 @@
         <text class="bio">{{ profile.bio || '这个人很真诚，简介还在酝酿中。' }}</text>
 
         <view class="social-row">
-          <view v-if="followEnabled" class="social-item"><text class="social-number">{{ profile.following_count }}</text><text class="social-label">关注</text></view>
-          <view v-if="followEnabled" class="social-item"><text class="social-number">{{ profile.follower_count }}</text><text class="social-label">粉丝</text></view>
+          <view v-if="followEnabled" class="social-item" @click="openFollows('following')"><text class="social-number">{{ profile.following_count }}</text><text class="social-label">关注</text></view>
+          <view v-if="followEnabled" class="social-item" @click="openFollows('followers')"><text class="social-number">{{ profile.follower_count }}</text><text class="social-label">粉丝</text></view>
           <view class="social-item"><text class="social-number">{{ profile.content_counts.posts }}</text><text class="social-label">动态</text></view>
           <view v-if="secondHandEnabled && profile.rating_average !== null" class="rating-chip">★ {{ profile.rating_average }} 信用印象</view>
         </view>
@@ -416,6 +416,11 @@ function openItem(item: CommunityUserContentItem) {
 function openUser(id: string) {
   if (id === profile.value?.id) return
   uni.navigateTo({ url: `/pages/user-profile/index?id=${id}` })
+}
+
+function openFollows(type: 'following' | 'followers') {
+  if (!profile.value?.id) return
+  uni.navigateTo({ url: `/pages/follows/index?id=${profile.value.id}&type=${type}` })
 }
 
 function postImages(item: CommunityUserContentItem) {

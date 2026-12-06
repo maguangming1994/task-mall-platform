@@ -347,6 +347,13 @@
       }
     },
     {
+      "path": "pages/follows/index",
+      "style": {
+        "navigationBarTitleText": "关注与粉丝",
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/notifications/index",
       "style": {
         "navigationBarTitleText": "消息中心",

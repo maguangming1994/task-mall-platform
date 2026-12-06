@@ -71,7 +71,7 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: state => Boolean(state.accessToken && state.user?.phone_bound),
   },
   actions: {
-    async requestPhoneCode(phone: string, purpose: 'login' | 'bind_phone' | 'change_phone_old' | 'change_phone_new' = 'login') {
+    async requestPhoneCode(phone: string, purpose: 'login' | 'bind_phone' | 'change_phone_old' | 'change_phone_new' | 'bind_bank_card' = 'login') {
       await apiRequest<void>({
         path: '/auth/phone/verification-codes',
         method: 'POST',

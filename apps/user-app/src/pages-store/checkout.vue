@@ -99,6 +99,7 @@ import { listAddresses, type UserAddress } from '@/api/account'
 import { getCart, optionSelections, type CartItem } from '@/api/cart'
 import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutInput } from '@/api/orders'
 import { getStore, type StoreSummary } from '@/api/stores'
+import { paymentErrorMessage, startOrderPayment } from '@/utils/orderPayment'
 import { defaultSceneMethod, sceneCashierCopy, scenePaymentOptions } from '@/platform/scenePayment'
 import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
@@ -193,9 +194,22 @@ const submit = async () => {
       remark: remark.value.trim() || undefined,
     }
     const preview = await previewCheckout(auth.accessToken, input)
-    await createOrders(auth.accessToken, { ...input, preview_token: preview.preview_token }, `${Date.now()}-${Math.random().toString(36).slice(2)}`)
-    toast('订单已提交')
-    setTimeout(() => uni.redirectTo({ url: '/pages/orders/index' }), 400)
+    const batch = await createOrders(auth.accessToken, { ...input, preview_token: preview.preview_token }, `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    const orderIds = batch.orders.map((order) => order.id).filter(Boolean)
+    const pendingOrder = batch.orders.find((order) => order.status === 'pending_payment')
+    if (!pendingOrder) {
+      uni.redirectTo({ url: `/pages/payment-result/index?orderIds=${encodeURIComponent(orderIds.join(','))}&status=success&payment=none` })
+      return
+    }
+    try {
+      const { payment, redirected } = await startOrderPayment(auth.accessToken, pendingOrder.id)
+      if (redirected) return
+      const status = payment.status === 'succeeded' ? 'success' : 'pending'
+      uni.redirectTo({ url: `/pages/payment-result/index?orderId=${encodeURIComponent(pendingOrder.id)}&paymentId=${encodeURIComponent(payment.id)}&status=${status}` })
+    } catch (error) {
+      toast(paymentErrorMessage(error))
+      uni.redirectTo({ url: `/pages/orders/index?ids=${encodeURIComponent(orderIds.join(','))}` })
+    }
   } catch (error) {
     toast(error instanceof Error ? error.message : '提交订单失败')
   } finally {

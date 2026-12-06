@@ -224,6 +224,18 @@ export function getOrder(token: string, orderId: string) {
   return apiRequest<Order>({ path: `/orders/${orderId}`, accessToken: token })
 }
 
+export interface OrderStats {
+  pending_payment: number
+  pending_fulfillment: number
+  completed: number
+  refund: number
+}
+
+/** 个人中心「我的订单」角标统计。 */
+export function getOrderStats(token: string) {
+  return apiRequest<OrderStats>({ path: '/orders/stats', accessToken: token })
+}
+
 export function createPayment(token: string, orderId: string, idempotencyKey: string) {
   return apiRequest<Payment>({ path: `/orders/${orderId}/payments`, method: 'POST', accessToken: token, headers: { 'Idempotency-Key': idempotencyKey } })
 }

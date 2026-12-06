@@ -79,9 +79,8 @@
 
       <view class="action-bar">
         <view class="ab-ic" @click="openPoster"><text class="ab-ic-ico">↗</text><text>分享</text></view>
-        <view class="ab-ic"><text class="ab-ic-ico">♡</text><text>收藏</text></view>
         <button class="ab-duo cart" :disabled="!canBuy" :loading="submitting && action === 'cart'" @click="submit('cart')">加入购物车</button>
-        <button class="ab-duo buy" :disabled="!canBuy" :loading="submitting && action === 'buy'" @click="submit('buy')">立即兑换</button>
+        <button class="ab-duo buy" :disabled="!canBuy" :loading="submitting && action === 'buy'" @click="submit('buy')">{{ selectedOption?.purchase_mode === 'cash' ? '立即购买' : '立即兑换' }}</button>
       </view>
 
       <!-- 分享朋友圈：生成带二维码的海报后保存转发 -->

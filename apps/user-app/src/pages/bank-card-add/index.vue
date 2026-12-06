@@ -83,7 +83,8 @@ const canSubmit = computed(() =>
   && form.cardholder_name.trim().length > 0
   && /^\d{12,19}$/.test(form.card_number)
   && form.bank_name.length > 0
-  && /^1\d{10}$/.test(form.phone),
+  && /^1\d{10}$/.test(form.phone)
+  && /^\d{6}$/.test(smsCode.value),
 )
 
 function pickBank(b: string) {
@@ -91,18 +92,23 @@ function pickBank(b: string) {
   bankPickerVisible.value = false
 }
 
-function sendCode() {
+async function sendCode() {
   if (codeCountdown.value > 0) return
   if (!/^1\d{10}$/.test(form.phone)) {
     uni.showToast({ title: '请先填写手机号', icon: 'none' })
     return
   }
-  uni.showToast({ title: '验证码已发送', icon: 'none' })
-  codeCountdown.value = 60
-  const timer = setInterval(() => {
-    codeCountdown.value -= 1
-    if (codeCountdown.value <= 0) clearInterval(timer)
-  }, 1000)
+  try {
+    await auth.requestPhoneCode(form.phone, 'bind_bank_card')
+    uni.showToast({ title: '验证码已发送', icon: 'none' })
+    codeCountdown.value = 60
+    const timer = setInterval(() => {
+      codeCountdown.value -= 1
+      if (codeCountdown.value <= 0) clearInterval(timer)
+    }, 1000)
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '验证码发送失败', icon: 'none' })
+  }
 }
 
 async function submit() {
@@ -115,6 +121,7 @@ async function submit() {
       bank_name: form.bank_name,
       card_number: form.card_number,
       phone: form.phone,
+      sms_code: smsCode.value,
     })
     uni.showToast({ title: '绑卡成功', icon: 'success' })
     setTimeout(() => uni.navigateBack({ delta: 1 }), 600)
