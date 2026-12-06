@@ -157,15 +157,8 @@ class YunlabaCallbackService
 
     private function applyStoreCallback(YunlabaDelivery $delivery, CallbackData $data): void
     {
-        // 中间态：仅更新配送单状态与骑手信息（handle() 统一写入），不动履约
-        if (in_array($data->status, ['arrived', 'picked_up', 'delivering'], true)) {
-            return;
-        }
         if ($data->status === 'delivered') {
-            $fulfillment = $this->resolveFulfillment($delivery);
-            if ($fulfillment === null) {
-                throw new RuntimeException('商城订单尚未创建云喇叭履约记录。');
-            }
+            $fulfillment = $this->resolveFulfillment($delivery) ?? $this->createFulfillment($delivery);
             $fulfillment->update(['status' => 'delivered']);
 
             return;
@@ -180,10 +173,16 @@ class YunlabaCallbackService
             return;
         }
 
-        // accepted / received：创建履约（若尚不存在），防止重复回调重复创建
-        if ($this->resolveFulfillment($delivery) !== null) {
-            return;
+        // 前进中间态（accepted/arrived/picked_up/delivering）：
+        // 云喇叭可能只下发「已收餐/配送中/已送达」，首个回调未必是接单，
+        // 因此任何前进事件都要确保履约已创建，避免送达时缺失履约记录。
+        if ($this->resolveFulfillment($delivery) === null) {
+            $this->createFulfillment($delivery);
         }
+    }
+
+    private function createFulfillment(YunlabaDelivery $delivery): Fulfillment
+    {
         $order = Order::query()->with('items')->findOrFail($delivery->order_id);
         $items = $order->items->where('store_id', $delivery->store_id)->values();
         if ($items->isEmpty()) {
@@ -202,6 +201,8 @@ class YunlabaCallbackService
         $snapshot = $delivery->payload ?? [];
         $snapshot['fulfillment_id'] = $fulfillment->id;
         $delivery->payload = $snapshot;
+
+        return $fulfillment;
     }
 
     private function resolveFulfillment(YunlabaDelivery $delivery): ?Fulfillment

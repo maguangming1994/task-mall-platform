@@ -556,6 +556,65 @@ class YunlabaIntegrationTest extends TestCase
             ->assertOk()->assertJsonPath('data.result', 'stale');
     }
 
+    public function test_store_callback_accepts_official_numeric_status_and_creates_fulfillment_on_first_event(): void
+    {
+        AdminUser::query()->create([
+            'account' => 'yunlaba-system-num',
+            'display_name' => '云喇叭系统操作人',
+            'password' => 'test-password',
+            'status' => 'active',
+        ]);
+        [$order, $store] = $this->storeOrder('O-YUN-NUM-001', '数字状态门店');
+        $this->storeMapping($store, 'shop-num');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $base = now()->subMinutes(10)->startOfSecond();
+
+        // 官方沙箱状态：1=骑手已收餐 2=骑手配送中 3=骑手已送达。
+        // 首个回调可能是「已收餐」，也必须创建履约，避免送达时缺失履约记录。
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, '1', $base->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(YunlabaDelivery::STATUS_PICKED_UP, $delivery->fresh()->status);
+        $this->assertSame(1, Fulfillment::query()->count());
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, '2', $base->copy()->addMinute()->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERING, $delivery->fresh()->status);
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, '3', $base->copy()->addMinutes(2)->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERED, $delivery->fresh()->status);
+        $this->assertSame('delivered', Fulfillment::query()->firstOrFail()->status);
+    }
+
+    public function test_callback_body_as_url_encoded_string_is_parsed(): void
+    {
+        AdminUser::query()->create([
+            'account' => 'yunlaba-system-form',
+            'display_name' => '云喇叭系统操作人',
+            'password' => 'test-password',
+            'status' => 'active',
+        ]);
+        [$order, $store] = $this->storeOrder('O-YUN-FORM-001', '表单回调门店');
+        $this->storeMapping($store, 'shop-form');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+
+        $body = http_build_query([
+            'order_id' => $delivery->external_order_no,
+            'status' => '2',
+            'rider_name' => '表单骑手',
+            'rider_phone' => '13700001111',
+            'rider_lat' => '30.5648',
+            'rider_lng' => '104.07892',
+        ]);
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedEnvelope($body))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+
+        $fresh = $delivery->fresh();
+        $this->assertSame(YunlabaDelivery::STATUS_DELIVERING, $fresh->status);
+        $this->assertSame('表单骑手', $fresh->rider_name);
+        $this->assertEquals('30.5648', $fresh->rider_latitude);
+    }
+
     public function test_callback_terminal_states_advance_delivery_and_business(): void
     {
         // 快递代取：accepted -> exception => 配送单异常、订单取消
@@ -919,6 +978,12 @@ class YunlabaIntegrationTest extends TestCase
             'latitude' => '25.1234567',
             'longitude' => '114.1234567',
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->signedEnvelope($body);
+    }
+
+    private function signedEnvelope(string $body): array
+    {
         $envelope = [
             'source' => 'source-test',
             'cmd' => 'order.DeliveryStateSync',

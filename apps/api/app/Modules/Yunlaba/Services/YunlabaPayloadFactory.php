@@ -84,21 +84,21 @@ class YunlabaPayloadFactory
     /** @param array<string, mixed> $payload */
     public function callback(array $payload): CallbackData
     {
-        $body = $payload['body'] ?? null;
-        if (is_string($body)) {
-            $body = json_decode($body, true) ?: [];
-        } elseif (! is_array($body)) {
-            $body = $payload;
+        $body = $this->normalizeCallbackBody($payload);
+        $orderNo = $this->callbackOrderNo($body);
+        if ($orderNo === '' && isset($body['data']) && is_array($body['data'])) {
+            $body = $body['data'];
+            $orderNo = $this->callbackOrderNo($body);
         }
-        $orderNo = trim((string) ($body['order_id'] ?? $body['extra_platform_order_id'] ?? ''));
         if ($orderNo === '') {
-            throw new UnexpectedValueException('回调缺少 order_id。');
+            $keys = implode(',', array_slice(array_keys($body), 0, 20));
+            throw new UnexpectedValueException('回调缺少 order_id（body 字段：'.$keys.'）。');
         }
 
-        $rawStatus = trim((string) ($body['delivery_status'] ?? $body['status'] ?? ''));
+        $rawStatus = trim((string) ($body['delivery_status'] ?? $body['deliveryStatus'] ?? $body['status'] ?? $body['state'] ?? ''));
         $status = $this->normalizeStatus($rawStatus);
-        $occurredAt = filled($body['event_time'] ?? null)
-            ? Carbon::parse((string) $body['event_time'])
+        $occurredAt = filled($body['event_time'] ?? $body['eventTime'] ?? null)
+            ? Carbon::parse((string) ($body['event_time'] ?? $body['eventTime']))
             : now();
 
         return new CallbackData(
@@ -106,12 +106,53 @@ class YunlabaPayloadFactory
             $status,
             $rawStatus,
             $occurredAt,
-            $this->nullableString($body['rider_name'] ?? null),
-            $this->nullableString($body['rider_phone'] ?? null),
-            $this->nullableString($body['latitude'] ?? null),
-            $this->nullableString($body['longitude'] ?? null),
+            $this->nullableString($body['rider_name'] ?? $body['riderName'] ?? null),
+            $this->nullableString($body['rider_phone'] ?? $body['riderPhone'] ?? null),
+            $this->nullableString($body['rider_lat'] ?? $body['riderLat'] ?? $body['latitude'] ?? null),
+            $this->nullableString($body['rider_lng'] ?? $body['riderLng'] ?? $body['longitude'] ?? null),
             $payload,
         );
+    }
+
+    /**
+     * 兼容云喇叭回调 body 的多种承载方式：JSON 对象、JSON 字符串、URL 编码字符串。
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function normalizeCallbackBody(array $payload): array
+    {
+        $body = $payload['body'] ?? null;
+        if (is_array($body)) {
+            return $body;
+        }
+        if (! is_string($body)) {
+            return $payload;
+        }
+
+        $trimmed = ltrim($body);
+        if ($trimmed !== '' && str_starts_with($trimmed, '{')) {
+            $decoded = json_decode($body, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+        $parsed = [];
+        parse_str($body, $parsed);
+
+        return $parsed;
+    }
+
+    /** @param array<string, mixed> $body */
+    private function callbackOrderNo(array $body): string
+    {
+        return trim((string) ($body['order_id']
+            ?? $body['orderId']
+            ?? $body['order_no']
+            ?? $body['orderNo']
+            ?? $body['extra_platform_order_id']
+            ?? $body['extraPlatformOrderId']
+            ?? ''));
     }
 
     /**
@@ -138,13 +179,14 @@ class YunlabaPayloadFactory
             // 骑手取货
             'picked_up' => 'picked_up', 'pickup' => 'picked_up', '取货' => 'picked_up',
             '已取货' => 'picked_up', '取餐' => 'picked_up', '已取餐' => 'picked_up',
-            '骑手已取货' => 'picked_up', '骑手取货中' => 'picked_up', '202' => 'picked_up',
+            '收餐' => 'picked_up', '已收餐' => 'picked_up', '骑手已收餐' => 'picked_up',
+            '骑手已取货' => 'picked_up', '骑手取货中' => 'picked_up', '202' => 'picked_up', '1' => 'picked_up',
             // 配送中
             'delivering' => 'delivering', '配送中' => 'delivering',
-            '骑手配送中' => 'delivering', '送货中' => 'delivering', '203' => 'delivering',
+            '骑手配送中' => 'delivering', '送货中' => 'delivering', '203' => 'delivering', '2' => 'delivering',
             // 已送达
             'delivered' => 'delivered', 'completed' => 'delivered', '送达' => 'delivered',
-            '已送达' => 'delivered', '骑手已送达' => 'delivered', '完成' => 'delivered', '302' => 'delivered',
+            '已送达' => 'delivered', '骑手已送达' => 'delivered', '完成' => 'delivered', '302' => 'delivered', '3' => 'delivered',
             // 取消
             'cancelled' => 'cancelled', 'cancel' => 'cancelled', '取消' => 'cancelled',
             '已取消' => 'cancelled', '商家取消' => 'cancelled', '取消订单' => 'cancelled', '103' => 'cancelled',
@@ -162,7 +204,7 @@ class YunlabaPayloadFactory
         }
 
         // 关键字兜底：按优先级从后往前匹配（终态优先于中间态）
-        foreach (['超时' => 'timeout', '退款' => 'refunded', '异常' => 'exception', '取消' => 'cancelled', '送达' => 'delivered', '取货' => 'picked_up', '取餐' => 'picked_up', '配送中' => 'delivering', '到店' => 'arrived', '接单' => 'accepted'] as $keyword => $canonical) {
+        foreach (['超时' => 'timeout', '退款' => 'refunded', '异常' => 'exception', '取消' => 'cancelled', '送达' => 'delivered', '取货' => 'picked_up', '取餐' => 'picked_up', '收餐' => 'picked_up', '配送中' => 'delivering', '到店' => 'arrived', '接单' => 'accepted'] as $keyword => $canonical) {
             if (str_contains($raw, $keyword)) {
                 return $canonical;
             }

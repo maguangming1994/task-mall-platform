@@ -72,9 +72,14 @@ const deliveryStatusMeta = {
   pending: { label: '待推送', color: 'warning' },
   awaiting_confirmation: { label: '待门店确认', color: 'gold' },
   accepted: { label: '已接单', color: 'processing' },
+  arrived: { label: '骑手已到店', color: 'cyan' },
+  picked_up: { label: '骑手已取货', color: 'geekblue' },
   delivering: { label: '配送中', color: 'blue' },
   delivered: { label: '已送达', color: 'success' },
   cancelled: { label: '已取消', color: 'default' },
+  exception: { label: '配送异常', color: 'error' },
+  refunded: { label: '已退款', color: 'volcano' },
+  timeout: { label: '配送超时', color: 'orange' },
 } satisfies Record<YunlabaDeliveryStatus, TagMeta>
 
 const businessTypeMeta = {
@@ -99,7 +104,12 @@ const pushActionMeta = {
 const callbackResultMeta: Record<string, TagMeta> = {
   processed: { label: '已处理', color: 'success' },
   duplicate: { label: '重复回调', color: 'default' },
+  stale: { label: '过期事件', color: 'default' },
   ignored: { label: '已忽略', color: 'warning' },
+  ignored_unknown: { label: '未知状态', color: 'warning' },
+  not_found: { label: '未匹配配送单', color: 'warning' },
+  rejected: { label: '已拒绝', color: 'error' },
+  failed: { label: '处理失败', color: 'error' },
   received: { label: '已接收', color: 'processing' },
 }
 
