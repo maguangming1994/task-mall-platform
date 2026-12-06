@@ -64,6 +64,14 @@
       <button class="btn" :loading="saving" :disabled="saving" @tap="save('draft')">保存</button>
       <button class="btn primary" :loading="saving" :disabled="saving" @tap="save('on_sale')">保存并上架</button>
     </view>
+
+    <view v-if="categoryModal" class="mask" @tap="categoryModal = false">
+      <view class="sheet" @tap.stop>
+        <text class="sheet-title">新建商品分类</text>
+        <input v-model="categoryName" class="sheet-input" maxlength="40" placeholder="请输入分类名称，最多 40 字" />
+        <button class="sheet-submit" :loading="creatingCategory" :disabled="creatingCategory" @tap="createCategory">确认创建</button>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -72,6 +80,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import {
   createManagerProduct,
+  createStoreCategory,
   getManagerProduct,
   listStoreCategories,
   updateManagerProduct,
@@ -111,7 +120,10 @@ const form = reactive({
   skus: [] as SkuForm[],
 })
 const fulfillmentNames = ['快递配送', '到店自提/无需物流']
-const categoryNames = computed(() => ['未分类', ...categories.value.map((category) => category.name)])
+const categoryModal = ref(false)
+const categoryName = ref('')
+const creatingCategory = ref(false)
+const categoryNames = computed(() => ['未分类', ...categories.value.map((category) => category.name), '＋ 新建分类'])
 const categoryIndex = computed(() => {
   if (!categoryId.value) return 0
   const index = categories.value.findIndex((category) => category.id === categoryId.value)
@@ -126,7 +138,30 @@ const removeSku = (index: number) => form.skus.splice(index, 1)
 
 const onCategoryChange = (event: any) => {
   const index = Number(event.detail.value)
+  if (index === categoryNames.value.length - 1) {
+    categoryName.value = ''
+    categoryModal.value = true
+    return
+  }
   categoryId.value = index === 0 ? null : categories.value[index - 1]?.id ?? null
+}
+
+const createCategory = async () => {
+  if (!session || creatingCategory.value) return
+  const name = categoryName.value.trim()
+  if (!name) return toast('请输入分类名称')
+  creatingCategory.value = true
+  try {
+    const created = await createStoreCategory(session.token, { name, sort_order: categories.value.length })
+    categories.value = [...categories.value, { id: created.id, name: created.name }]
+    categoryId.value = created.id
+    categoryModal.value = false
+    toast('分类已创建')
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '创建失败')
+  } finally {
+    creatingCategory.value = false
+  }
 }
 
 const onFulfillmentChange = (sku: SkuForm, event: any) => {
@@ -293,4 +328,9 @@ onShow(() => {
 .actions { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 16rpx; padding: 20rpx 24rpx 40rpx; background: #fff; box-shadow: 0 -4rpx 20rpx rgba(17, 24, 39, 0.06); }
 .btn { flex: 1; margin: 0; border-radius: 999rpx; font-size: 28rpx; background: #f3f4f6; color: #374151; }
 .btn.primary { background: #2f6bff; color: #fff; }
+.mask { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); display: flex; align-items: flex-end; z-index: 20; }
+.sheet { width: 100%; background: #fff; border-radius: 28rpx 28rpx 0 0; padding: 32rpx 32rpx 56rpx; box-sizing: border-box; }
+.sheet-title { display: block; font-size: 28rpx; font-weight: 700; color: #111827; }
+.sheet-input { margin-top: 20rpx; background: #f3f4f6; border-radius: 16rpx; padding: 20rpx 24rpx; font-size: 26rpx; }
+.sheet-submit { margin-top: 28rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; }
 </style>
