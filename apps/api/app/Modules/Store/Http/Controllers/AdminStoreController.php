@@ -204,7 +204,7 @@ class AdminStoreController extends Controller
         $page = max(1, (int) ($filters['page'] ?? 1));
         $size = min(100, max(1, (int) ($filters['page_size'] ?? 20)));
 
-        $query = Order::query()
+        $paginator = Order::query()
             ->withoutGlobalScope('campus_context')
             ->with(['user', 'items' => fn ($query) => $query->whereNotNull('store_id')->with('store')])
             ->whereHas('items', fn ($query) => $query->whereNotNull('store_id'))
