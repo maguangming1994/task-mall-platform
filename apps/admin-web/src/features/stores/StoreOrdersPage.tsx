@@ -1,4 +1,4 @@
-import { Button, DatePicker, Descriptions, Drawer, Input, Select, Space, Table, message } from 'antd'
+import { Button, DatePicker, Descriptions, Drawer, Input, Select, Space, Table, Tooltip, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
@@ -98,7 +98,7 @@ export function StoreOrdersPage() {
     setPrintingId(order.id)
     try {
       await printAdminStoreOrder(order.id)
-      messageApi.success('门店小票已打印。')
+      messageApi.success('门店小票已重打。')
       await load()
     } catch (cause) {
       messageApi.error(cause instanceof ApiError ? cause.message : '打印小票失败。')
@@ -235,16 +235,25 @@ export function StoreOrdersPage() {
             { title: '下单时间', width: 180, dataIndex: 'created_at', render: (value: string) => formatDate(value) },
             {
               title: '操作',
-              width: 140,
+              width: 220,
               render: (_, order: AdminStoreOrder) => (
-                <Links
-                  items={[
-                    { label: '详情', onClick: () => setDetail(order) },
-                    ...(canPrint && order.print?.eligible
-                      ? [{ label: printingId === order.id ? '打印中…' : '补打', onClick: () => void printReceipt(order) }]
-                      : []),
-                  ]}
-                />
+                <Space size={8}>
+                  <Links items={[{ label: '详情', onClick: () => setDetail(order) }]} />
+                  {canPrint ? (
+                    <Tooltip title={order.print?.eligible ? (order.print.error_message || '重新打印该订单小票') : (printReasonLabels[order.print?.reason ?? ''] ?? '当前订单暂不支持打印')}>
+                      <Button
+                        size="small"
+                        type="primary"
+                        ghost
+                        loading={printingId === order.id}
+                        disabled={!order.print?.eligible}
+                        onClick={() => void printReceipt(order)}
+                      >
+                        重打订单
+                      </Button>
+                    </Tooltip>
+                  ) : null}
+                </Space>
               ),
             },
           ]}
@@ -278,7 +287,7 @@ export function StoreOrdersPage() {
                         ? <Pill tone={detail.print.status === 'printed' ? 'green' : detail.print.status === 'failed' ? 'orange' : 'gray'}>{printStatusLabels[detail.print.status] ?? detail.print.status}</Pill>
                         : <Pill tone="gray">不可打印（{printReasonLabels[detail.print?.reason ?? ''] ?? '不支持'}）</Pill>}
                       {canPrint && detail.print?.eligible ? (
-                        <Button size="small" loading={printingId === detail.id} onClick={() => void printReceipt(detail)}>补打</Button>
+                        <Button size="small" loading={printingId === detail.id} onClick={() => void printReceipt(detail)}>重打订单</Button>
                       ) : null}
                     </Space>
                   ),
