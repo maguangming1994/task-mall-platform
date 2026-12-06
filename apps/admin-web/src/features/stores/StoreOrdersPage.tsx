@@ -1,0 +1,234 @@
+import { Button, DatePicker, Descriptions, Drawer, Input, Select, Table, message } from 'antd'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ApiError,
+  listAdminStoreOrders,
+  listAdminStores,
+  type AdminStore,
+  type AdminStoreOrder,
+  type AdminStoreOrderItem,
+} from '../../api/admin'
+import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
+import { businessLabel, fulfillmentTypeLabels, orderStatusLabels } from '../../constants/businessLabels'
+
+const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
+const formatDate = (value: string | null | undefined) =>
+  value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+
+const statusTone: Record<string, PillTone> = {
+  pending_payment: 'orange',
+  pending_fulfillment: 'blue',
+  partially_fulfilled: 'blue',
+  shipped: 'blue',
+  delivered: 'blue',
+  fulfilled: 'blue',
+  completed: 'green',
+  cancelled: 'gray',
+  closed: 'gray',
+  refund_processing: 'orange',
+  refunded: 'gray',
+  partially_refunded: 'gray',
+}
+
+export function StoreOrdersPage() {
+  const [messageApi, contextHolder] = message.useMessage()
+  const [items, setItems] = useState<AdminStoreOrder[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [stores, setStores] = useState<AdminStore[]>([])
+  const [storeId, setStoreId] = useState('')
+  const [status, setStatus] = useState('')
+  const [keywordInput, setKeywordInput] = useState('')
+  const [keyword, setKeyword] = useState('')
+  const [range, setRange] = useState<[string, string] | null>(null)
+  const [pickerKey, setPickerKey] = useState(0)
+  const [detail, setDetail] = useState<AdminStoreOrder | null>(null)
+
+  useEffect(() => {
+    listAdminStores({ page: 1, page_size: 100 })
+      .then((result) => setStores(result.items))
+      .catch(() => setStores([]))
+  }, [])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const result = await listAdminStoreOrders({
+        store_id: storeId || undefined,
+        status: status || undefined,
+        keyword: keyword || undefined,
+        created_from: range?.[0],
+        created_to: range?.[1],
+        page,
+        page_size: 10,
+      })
+      setItems(result.items)
+      setTotal(result.pagination.total)
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '门店订单加载失败。')
+    } finally {
+      setLoading(false)
+    }
+  }, [keyword, messageApi, page, range, status, storeId])
+
+  useEffect(() => { void load() }, [load])
+
+  const reset = () => {
+    setStoreId('')
+    setStatus('')
+    setKeywordInput('')
+    setKeyword('')
+    setRange(null)
+    setPickerKey((value) => value + 1)
+    setPage(1)
+  }
+
+  return (
+    <div className="xq-page">
+      {contextHolder}
+      <PageHead title="门店订单" extra={<Pill tone="blue">跨门店查询 · 金额与商品明细</Pill>} />
+
+      <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
+        <Select
+          value={storeId || 'all'}
+          style={{ minWidth: 200 }}
+          showSearch
+          optionFilterProp="label"
+          onChange={(value) => { setStoreId(value === 'all' ? '' : value); setPage(1) }}
+          options={[
+            { value: 'all', label: '全部门店' },
+            ...stores.map((store) => ({ value: store.id, label: store.name })),
+          ]}
+        />
+        <Select
+          value={status || 'all'}
+          style={{ minWidth: 130 }}
+          onChange={(value) => { setStatus(value === 'all' ? '' : value); setPage(1) }}
+          options={[
+            { value: 'all', label: '全部状态' },
+            ...Object.entries(orderStatusLabels).map(([value, label]) => ({ value, label })),
+          ]}
+        />
+        <DatePicker.RangePicker
+          key={pickerKey}
+          onChange={(_, strings) => {
+            const [from, to] = strings
+            setRange(from && to ? [from, to] : null)
+            setPage(1)
+          }}
+        />
+        <Input
+          placeholder="订单号/用户昵称"
+          style={{ maxWidth: 220 }}
+          value={keywordInput}
+          onChange={(event) => setKeywordInput(event.target.value)}
+          onPressEnter={() => { setKeyword(keywordInput.trim()); setPage(1) }}
+          allowClear
+        />
+        <Button type="primary" onClick={() => { setKeyword(keywordInput.trim()); setPage(1) }}>查询</Button>
+        <Button onClick={reset}>重置</Button>
+      </div>
+
+      <div className="xq-card xq-table">
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          dataSource={items}
+          pagination={{
+            current: page,
+            pageSize: 10,
+            total,
+            showTotal: (value) => `共 ${value} 条`,
+            onChange: (next) => setPage(next),
+          }}
+          columns={[
+            { title: '订单号', dataIndex: 'order_no', width: 190, render: (value: string) => <span style={{ fontWeight: 600 }}>{value}</span> },
+            { title: '门店', width: 180, render: (_, order: AdminStoreOrder) => order.store_names.join('、') || '—' },
+            {
+              title: '买家',
+              width: 160,
+              render: (_, order: AdminStoreOrder) => (
+                <UCell name={order.user.nickname || '用户'} sub={order.user.id ? `ID:${order.user.id}` : undefined} />
+              ),
+            },
+            {
+              title: '商品',
+              render: (_, order: AdminStoreOrder) => {
+                const first = order.items[0]
+                if (!first) return '—'
+                const extra = order.items.length - 1
+                return `${first.product_name} x${first.quantity}${extra > 0 ? ` 等${order.items.length}件` : ''}`
+              },
+            },
+            {
+              title: '门店金额',
+              width: 150,
+              render: (_, order: AdminStoreOrder) => (
+                <div>
+                  <span style={{ fontWeight: 600 }}>{money(order.store_amount)}</span>
+                  {order.store_refunded_amount > 0 && (
+                    <span style={{ display: 'block', color: '#9ca3af', fontSize: 12 }}>已退 {money(order.store_refunded_amount)}</span>
+                  )}
+                </div>
+              ),
+            },
+            {
+              title: '状态',
+              width: 120,
+              render: (_, order: AdminStoreOrder) => (
+                <Pill tone={statusTone[order.status] ?? 'gray'}>{businessLabel(orderStatusLabels, order.status)}</Pill>
+              ),
+            },
+            { title: '下单时间', width: 180, dataIndex: 'created_at', render: (value: string) => formatDate(value) },
+            {
+              title: '操作',
+              width: 80,
+              render: (_, order: AdminStoreOrder) => (
+                <Links items={[{ label: '详情', onClick: () => setDetail(order) }]} />
+              ),
+            },
+          ]}
+        />
+      </div>
+
+      <Drawer title={detail ? `门店订单 · ${detail.order_no}` : '门店订单'} width={640} open={detail !== null} onClose={() => setDetail(null)}>
+        {detail && (
+          <>
+            <Descriptions
+              column={1}
+              size="small"
+              bordered
+              items={[
+                { key: 'status', label: '订单状态', children: <Pill tone={statusTone[detail.status] ?? 'gray'}>{businessLabel(orderStatusLabels, detail.status)}</Pill> },
+                { key: 'stores', label: '门店', children: detail.store_names.join('、') || '—' },
+                { key: 'buyer', label: '买家', children: detail.user.id ? `${detail.user.nickname || '用户'}（ID:${detail.user.id}）` : (detail.user.nickname || '用户') },
+                { key: 'fulfillment', label: '履约方式', children: businessLabel(fulfillmentTypeLabels, detail.fulfillment_type) },
+                { key: 'amount', label: '门店实付金额', children: money(detail.store_amount) },
+                { key: 'refunded', label: '门店已退金额', children: money(detail.store_refunded_amount) },
+                { key: 'created', label: '下单时间', children: formatDate(detail.created_at) },
+                { key: 'paid', label: '支付时间', children: formatDate(detail.paid_at) },
+              ]}
+            />
+            <p className="xq-card-title" style={{ marginTop: 20 }}>商品明细</p>
+            <Table
+              rowKey="id"
+              size="small"
+              dataSource={detail.items}
+              pagination={false}
+              columns={[
+                { title: '门店', dataIndex: ['store', 'name'], width: 150, render: (value: string | null) => value || '—' },
+                { title: '商品', dataIndex: 'product_name' },
+                { title: '规格', dataIndex: 'sku_name', render: (value: string | null) => value || '—' },
+                { title: '数量', dataIndex: 'quantity', width: 70 },
+                { title: '实付', width: 110, render: (_: unknown, item: AdminStoreOrderItem) => money(item.paid_cash_amount) },
+                { title: '已退', width: 110, render: (_: unknown, item: AdminStoreOrderItem) => money(item.refunded_cash_amount) },
+              ]}
+            />
+          </>
+        )}
+      </Drawer>
+    </div>
+  )
+}

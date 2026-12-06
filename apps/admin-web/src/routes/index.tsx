@@ -128,6 +128,7 @@ const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage
 const ExpressPickupPage = lazyOf(() => import('../features/express-pickup/ExpressPickupPage'), 'ExpressPickupPage')
 const YunlabaDeliveryPage = lazyOf(() => import('../features/yunlaba/YunlabaDeliveryPage'), 'YunlabaDeliveryPage')
 const StoresPage = lazyOf(() => import('../features/stores/StoresPage'), 'StoresPage')
+const StoreOrdersPage = lazyOf(() => import('../features/stores/StoreOrdersPage'), 'StoreOrdersPage')
 const CloudProductsPage = lazyOf(() => import('../features/cloud-products/CloudProductsPage'), 'CloudProductsPage')
 const PostManagePage = lazyOf(() => import('../features/content-audit/PostManagePage'), 'PostManagePage')
 const CommentManagePage = lazyOf(() => import('../features/content-audit/CommentManagePage'), 'CommentManagePage')
@@ -212,6 +213,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/dealer/orders', title: '经销商进货单', navCode: 'dealer_orders', description: '查询进货单并确认经销商线下转账收款。', icon: <FileDoneOutlined />, element: DealerOrdersPage },
     { path: '/security/region-agents', title: '省市区经销商', navCode: 'region_agents', description: '创建省市区经销商、分配负责区域并配置进货折扣。', icon: <EnvironmentOutlined />, element: RegionAgentsPage },
     { path: '/stores', title: '门店管理', navCode: 'stores', description: '维护合作门店资料与营业状态。', icon: <ShopOutlined />, element: StoresPage },
+    { path: '/stores/orders', title: '门店订单', navCode: 'stores', description: '跨门店查询订单、金额与商品明细。', icon: <FileTextOutlined />, element: StoreOrdersPage },
     { path: '/stores/cloud-products', title: '云商品库', navCode: 'cloud_products', description: '维护可被门店一键导入的商品资料模板。', icon: <DatabaseOutlined />, element: CloudProductsPage },
     { path: '/express-pickup', title: '快递代取', navCode: 'express_pickup', description: '管理代取订单与配送状态。', icon: <CarOutlined />, element: ExpressPickupPage },
     { path: '/yunlaba/deliveries', title: '云喇叭配送', navCode: 'yunlaba', description: '查询店铺授权映射、配送单与推送回调记录。', icon: <CarOutlined />, element: YunlabaDeliveryPage },

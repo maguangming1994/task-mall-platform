@@ -1319,6 +1319,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/stores/{store}', [AdminStoreController::class, 'update'])->middleware(['admin.permission:store.manage', 'admin.platform']);
         Route::post('/stores/{store}/campuses/{campus}', [AdminStoreController::class, 'campusStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         Route::get('/store-products', [AdminStoreController::class, 'products'])->middleware('admin.permission:store.view|store.manage');
+        Route::get('/store-orders', [AdminStoreController::class, 'orders'])->middleware('admin.permission:store.view|store.manage|store.settle');
         Route::post('/store-products/{storeProduct}/status', [AdminStoreController::class, 'productStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         Route::get('/store-settlements', [AdminStoreSettlementController::class, 'index'])->middleware('admin.permission:store.settle|store.view');
         Route::get('/store-settlements/{settlement}', [AdminStoreSettlementController::class, 'show'])->middleware('admin.permission:store.settle|store.view');

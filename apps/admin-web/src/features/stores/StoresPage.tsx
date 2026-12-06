@@ -114,6 +114,12 @@ function failText(error: unknown, fallback: string): string {
 }
 
 interface StoreSettingsForm {
+  name: string
+  contact_phone: string
+  logo_url?: string
+  description?: string
+  address?: string
+  business_hours?: string
   commission_rate: number
   shipping_fee: number
   free_shipping_threshold?: number | null
@@ -223,6 +229,12 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   useEffect(() => {
     if (!editTarget) return
     settingsForm.setFieldsValue({
+      name: editTarget.name,
+      contact_phone: editTarget.contact_phone ?? '',
+      logo_url: editTarget.logo_url ?? '',
+      description: editTarget.description ?? '',
+      address: editTarget.address ?? '',
+      business_hours: editTarget.business_hours ?? '',
       commission_rate: editTarget.commission_rate_bps / 100,
       shipping_fee: editTarget.shipping_fee_amount / 100,
       free_shipping_threshold: editTarget.free_shipping_threshold === null ? null : editTarget.free_shipping_threshold / 100,
@@ -374,6 +386,12 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     setSavingSettings(true)
     try {
       await updateAdminStoreSettings(editTarget.id, {
+        name: values.name.trim(),
+        contact_phone: values.contact_phone.trim() || null,
+        logo_url: values.logo_url?.trim() || null,
+        description: values.description?.trim() || null,
+        address: values.address?.trim() || null,
+        business_hours: values.business_hours?.trim() || null,
         commission_rate_bps: Math.round(values.commission_rate * 100),
         shipping_fee_amount: Math.round(values.shipping_fee * 100),
         free_shipping_threshold: values.free_shipping_threshold === null || values.free_shipping_threshold === undefined
@@ -744,6 +762,25 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         onCancel={() => setEditTarget(null)}
       >
         <Form form={settingsForm} layout="vertical" onFinish={submitSettings}>
+          <Divider plain>门店资料</Divider>
+          <Form.Item name="name" label="门店名称" rules={[{ required: true, min: 2, max: 80, message: '门店名称需 2-80 个字符' }]}>
+            <Input maxLength={80} />
+          </Form.Item>
+          <Form.Item name="contact_phone" label="联系电话" rules={[{ required: true, message: '请填写联系电话' }, { pattern: /^1[3-9]\d{9}$|^0\d{2,3}-?\d{7,8}$/, message: '请填写正确的手机号或座机号' }]}>
+            <Input maxLength={20} />
+          </Form.Item>
+          <Form.Item name="address" label="门店地址">
+            <Input maxLength={255} />
+          </Form.Item>
+          <Form.Item name="business_hours" label="营业时间">
+            <Input maxLength={60} placeholder="例如 09:00-22:00" />
+          </Form.Item>
+          <Form.Item name="logo_url" label="门店 Logo 链接">
+            <Input maxLength={1500} placeholder="https://..." />
+          </Form.Item>
+          <Form.Item name="description" label="门店简介">
+            <Input.TextArea rows={2} maxLength={500} />
+          </Form.Item>
           <Divider plain>结算与抽成</Divider>
           <Form.Item name="commission_rate" label="平台抽成比例（%）" rules={[{ required: true, message: '请填写抽成比例' }]}>
             <InputNumber min={0} max={50} step={0.5} precision={2} addonAfter="%" style={{ width: '100%' }} />

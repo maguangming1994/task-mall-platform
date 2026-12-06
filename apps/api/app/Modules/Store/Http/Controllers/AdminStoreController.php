@@ -5,6 +5,8 @@ namespace App\Modules\Store\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Services\StoreCampusService;
@@ -140,6 +142,12 @@ class AdminStoreController extends Controller
     public function update(Request $request, Store $store): JsonResponse
     {
         $data = $request->validate([
+            'name' => ['sometimes', 'string', 'min:2', 'max:80'],
+            'contact_phone' => ['sometimes', 'nullable', 'string', 'regex:/^1[3-9]\d{9}$|^0\d{2,3}-?\d{7,8}$/'],
+            'logo_url' => ['sometimes', 'nullable', 'url:http,https', 'max:1500'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'business_hours' => ['sometimes', 'nullable', 'string', 'max:60'],
             'commission_rate_bps' => ['sometimes', 'integer', 'min:0', 'max:5000'],
             'shipping_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'free_shipping_threshold' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
@@ -173,6 +181,61 @@ class AdminStoreController extends Controller
         $link = $campuses->setStatus($store, $campus, $data['action'], $request->user()->id);
 
         return ApiResponse::success($campuses->present($link, $store), 200, $data['action'] === 'enable' ? '校区已开通。' : '校区已停用。');
+    }
+
+    /** 跨门店订单查询：只返回包含门店商品的订单，可按门店、状态、关键词与下单时间筛选。 */
+    public function orders(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'page_size' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'store_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'status' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'keyword' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'created_from' => ['sometimes', 'nullable', 'date'],
+            'created_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:created_from'],
+        ]);
+
+        $storeId = trim((string) ($filters['store_id'] ?? ''));
+        $status = trim((string) ($filters['status'] ?? ''));
+        $keyword = trim((string) ($filters['keyword'] ?? ''));
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $size = min(100, max(1, (int) ($filters['page_size'] ?? 20)));
+
+        $query = Order::query()
+            ->withoutGlobalScope('campus_context')
+            ->with(['user', 'items' => fn ($query) => $query->whereNotNull('store_id')->with('store')])
+            ->whereHas('items', fn ($query) => $query->whereNotNull('store_id'))
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($filters['created_from'] ?? null, fn ($query, string $date) => $query->where('created_at', '>=', $date))
+            ->when($filters['created_to'] ?? null, fn ($query, string $date) => $query->where('created_at', '<=', $date.' 23:59:59'))
+            ->when($keyword !== '', fn ($query) => $query->where(function ($inner) use ($keyword): void {
+                $inner->where('order_no', 'like', "%{$keyword}%")
+                    ->orWhereHas('user', fn ($userQuery) => $userQuery
+                        ->where('nickname', 'like', "%{$keyword}%")
+                        ->orWhere('public_id', $keyword));
+            }))
+            ->when($storeId !== '', function ($query) use ($storeId): void {
+                $store = Store::query()
+                    ->withoutGlobalScope('campus_context')
+                    ->where('public_id', $storeId)
+                    ->first();
+                if ($store === null) {
+                    $query->whereRaw('1 = 0');
+
+                    return;
+                }
+                $query->whereHas('items', fn ($inner) => $inner->where('store_id', $store->id));
+            })
+            ->latest('id')
+            ->paginate($size, ['*'], 'page', $page);
+
+        return ApiResponse::success([
+            'items' => $paginator->getCollection()
+                ->map(fn (Order $order): array => $this->presentStoreOrder($order))
+                ->all(),
+            'pagination' => ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()],
+        ]);
     }
 
     public function products(Request $request): JsonResponse
@@ -227,6 +290,41 @@ class AdminStoreController extends Controller
             'status' => $product->status,
             'admin_off_shelf_reason' => $product->admin_off_shelf_reason,
         ], 200, '商品状态已更新。');
+    }
+
+    /** @return array<string, mixed> */
+    private function presentStoreOrder(Order $order): array
+    {
+        $items = $order->items->map(fn (OrderItem $item): array => [
+            'id' => $item->public_id,
+            'store' => [
+                'id' => $item->store?->public_id,
+                'name' => $item->store?->name ?? $item->store_name,
+            ],
+            'product_name' => $item->product_name,
+            'sku_name' => $item->sku_name,
+            'quantity' => (int) $item->quantity,
+            'paid_cash_amount' => (int) $item->paid_cash_amount,
+            'refunded_cash_amount' => (int) $item->refunded_cash_amount,
+        ]);
+
+        return [
+            'id' => $order->public_id,
+            'order_no' => $order->order_no,
+            'status' => $order->status,
+            'fulfillment_type' => $order->fulfillment_type,
+            'created_at' => $order->created_at?->toIso8601String(),
+            'paid_at' => $order->paid_at?->toIso8601String(),
+            'user' => [
+                'id' => $order->user?->public_id,
+                'nickname' => $order->user?->nickname,
+            ],
+            'store_names' => $items->pluck('store.name')->filter()->unique()->values()->all(),
+            'store_amount' => (int) $items->sum('paid_cash_amount'),
+            'store_refunded_amount' => (int) $items->sum('refunded_cash_amount'),
+            'item_quantity' => (int) $items->sum('quantity'),
+            'items' => $items->all(),
+        ];
     }
 
     /** @return array<string, mixed> */

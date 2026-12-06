@@ -4880,6 +4880,31 @@ export interface AdminStoreListResponse {
   pagination: AdminStorePagination
 }
 
+export interface AdminStoreOrderItem {
+  id: string
+  store: { id: string | null; name: string | null }
+  product_name: string
+  sku_name: string | null
+  quantity: number
+  paid_cash_amount: number
+  refunded_cash_amount: number
+}
+
+export interface AdminStoreOrder {
+  id: string
+  order_no: string
+  status: string
+  fulfillment_type: string
+  created_at: string | null
+  paid_at: string | null
+  user: { id: string | null; nickname: string | null }
+  store_names: string[]
+  store_amount: number
+  store_refunded_amount: number
+  item_quantity: number
+  items: AdminStoreOrderItem[]
+}
+
 export type AdminStoreProductStatus = 'draft' | 'on_sale' | 'off_shelf'
 
 export const ADMIN_STORE_PRODUCT_STATUS_OPTIONS: Array<{ value: AdminStoreProductStatus; label: string; color: string }> = [
@@ -5030,6 +5055,9 @@ function storeQuery(filters: Record<string, unknown>): string {
 
 export function listAdminStores(filters: Record<string, unknown> = {}): Promise<AdminStoreListResponse> {
   return adminRequest(`/admin/stores${storeQuery(filters)}`)
+}
+export function listAdminStoreOrders(filters: { store_id?: string; status?: string; keyword?: string; created_from?: string; created_to?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreOrder[]; pagination: AdminStorePagination }> {
+  return adminRequest(`/admin/store-orders${storeQuery(filters)}`)
 }
 export function getAdminStoreDetail(id: string): Promise<AdminStoreDetail> {
   return adminRequest(`/admin/stores/${encodeURIComponent(id)}`)
