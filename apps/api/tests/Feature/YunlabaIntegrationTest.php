@@ -615,6 +615,39 @@ class YunlabaIntegrationTest extends TestCase
         $this->assertEquals('30.5648', $fresh->rider_latitude);
     }
 
+    public function test_callback_accepts_official_camel_case_fields(): void
+    {
+        AdminUser::query()->create([
+            'account' => 'yunlaba-system-camel',
+            'display_name' => '云喇叭系统操作人',
+            'password' => 'test-password',
+            'status' => 'active',
+        ]);
+        [$order, $store] = $this->storeOrder('O-YUN-CAMEL-001', '官方字段门店');
+        $this->storeMapping($store, 'shop-camel');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+
+        // 官方真实回调 body：orderId / logisticsStatus / courierName / courierPhone / latitude / longitude
+        $body = json_encode([
+            'orderId' => $delivery->external_order_no,
+            'logisticsStatus' => 1,
+            'courierName' => '官方骑手',
+            'courierPhone' => '13900002222',
+            'latitude' => 30.5648,
+            'longitude' => 104.07892,
+        ], JSON_UNESCAPED_UNICODE);
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedEnvelope($body))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+
+        $fresh = $delivery->fresh();
+        $this->assertSame(YunlabaDelivery::STATUS_PICKED_UP, $fresh->status);
+        $this->assertSame('官方骑手', $fresh->rider_name);
+        $this->assertSame('13900002222', $fresh->rider_phone);
+        $this->assertEquals(30.5648, $fresh->rider_latitude);
+        $this->assertEquals(104.07892, $fresh->rider_longitude);
+        $this->assertSame(1, Fulfillment::query()->count());
+    }
+
     public function test_callback_terminal_states_advance_delivery_and_business(): void
     {
         // 快递代取：accepted -> exception => 配送单异常、订单取消

@@ -95,7 +95,16 @@ class YunlabaPayloadFactory
             throw new UnexpectedValueException('回调缺少 order_id（body 字段：'.$keys.'）。');
         }
 
-        $rawStatus = trim((string) ($body['delivery_status'] ?? $body['deliveryStatus'] ?? $body['status'] ?? $body['state'] ?? ''));
+        // 官方真实回调字段：orderId / logisticsStatus / courierName / courierPhone / latitude / longitude
+        $rawStatus = trim((string) (
+            $body['logisticsStatus']
+            ?? $body['logistics_status']
+            ?? $body['delivery_status']
+            ?? $body['deliveryStatus']
+            ?? $body['status']
+            ?? $body['state']
+            ?? ''
+        ));
         $status = $this->normalizeStatus($rawStatus);
         $occurredAt = filled($body['event_time'] ?? $body['eventTime'] ?? null)
             ? Carbon::parse((string) ($body['event_time'] ?? $body['eventTime']))
@@ -106,8 +115,8 @@ class YunlabaPayloadFactory
             $status,
             $rawStatus,
             $occurredAt,
-            $this->nullableString($body['rider_name'] ?? $body['riderName'] ?? null),
-            $this->nullableString($body['rider_phone'] ?? $body['riderPhone'] ?? null),
+            $this->nullableString($body['courierName'] ?? $body['courier_name'] ?? $body['rider_name'] ?? $body['riderName'] ?? null),
+            $this->nullableString($body['courierPhone'] ?? $body['courier_phone'] ?? $body['rider_phone'] ?? $body['riderPhone'] ?? null),
             $this->nullableString($body['rider_lat'] ?? $body['riderLat'] ?? $body['latitude'] ?? null),
             $this->nullableString($body['rider_lng'] ?? $body['riderLng'] ?? $body['longitude'] ?? null),
             $payload,
