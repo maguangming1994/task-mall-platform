@@ -60,6 +60,8 @@ class YunlabaIntegrationTest extends TestCase
             'timeout_seconds' => 5,
             'retry_limit' => 2,
         ]);
+        // 门店订单支付后会自动入队创建推送，统一拦截队列避免测试触发真实 HTTP。
+        Queue::fake();
     }
 
     public function test_express_payment_queues_create_once(): void
@@ -101,7 +103,7 @@ class YunlabaIntegrationTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_store_deliveries_split_by_store_and_wait_for_confirmation(): void
+    public function test_store_deliveries_split_by_store_and_auto_push_on_payment(): void
     {
         Queue::fake();
         [$order, $firstStore] = $this->storeOrder('O-YUN-STORE-001', '门店一');
@@ -114,14 +116,14 @@ class YunlabaIntegrationTest extends TestCase
         $deliveries = app(YunlabaPushService::class)->prepareStoreDeliveries($order);
 
         $this->assertCount(2, $deliveries);
-        $this->assertSame(2, YunlabaDelivery::query()->where('status', 'awaiting_confirmation')->count());
-        $this->assertSame(0, YunlabaPushRecord::query()->count());
-        Queue::assertNothingPushed();
+        $this->assertSame(2, YunlabaDelivery::query()->where('status', 'pending')->count());
+        $this->assertSame(2, YunlabaPushRecord::query()->where('action', 'create')->count());
+        Queue::assertPushed(PushYunlabaRecordJob::class, 2);
 
+        // 支付后已自动推送，门店再次确认保持幂等，不产生重复推送
         app(YunlabaPushService::class)->confirmStoreDelivery($deliveries->first());
-        $this->assertSame(1, YunlabaPushRecord::query()->count());
-        $this->assertSame(1, YunlabaDelivery::query()->where('status', 'awaiting_confirmation')->count());
-        Queue::assertPushed(PushYunlabaRecordJob::class, 1);
+        $this->assertSame(2, YunlabaPushRecord::query()->count());
+        Queue::assertPushed(PushYunlabaRecordJob::class, 2);
     }
 
     public function test_push_automatically_uses_mapping_authorized_after_payment(): void
@@ -347,10 +349,10 @@ class YunlabaIntegrationTest extends TestCase
         $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
         $managerToken = $this->managerToken($this->user, $store);
 
-        $this->withToken($managerToken)->getJson('/api/v1/store-manager/yunlaba/deliveries?status=awaiting_confirmation')
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/yunlaba/deliveries?status=pending')
             ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $delivery->public_id);
         $this->withToken($managerToken)->postJson("/api/v1/store-manager/yunlaba/deliveries/{$delivery->public_id}/confirm")
-            ->assertOk()->assertJsonPath('data.delivery.status', 'pending')->assertJsonPath('data.already_confirmed', false);
+            ->assertOk()->assertJsonPath('data.delivery.status', 'pending')->assertJsonPath('data.already_confirmed', true);
         $this->withToken($managerToken)->postJson("/api/v1/store-manager/yunlaba/deliveries/{$delivery->public_id}/confirm")
             ->assertOk()->assertJsonPath('data.already_confirmed', true);
         $this->assertSame(1, YunlabaPushRecord::query()->count());

@@ -194,13 +194,20 @@ class YunlabaPushService
                 [
                     'mapping_id' => $mapping?->id,
                     'external_order_no' => $order->order_no.'-'.$items->first()->store->public_id,
-                    'status' => 'awaiting_confirmation',
+                    'status' => YunlabaDelivery::STATUS_PENDING,
                 ],
             );
             if ($delivery->mapping_id === null && $mapping !== null) {
                 $delivery->update(['mapping_id' => $mapping->id]);
             }
-            $deliveries->push($delivery);
+            // 门店配送订单支付后自动推送到云喇叭，不再等待门店确认。
+            if (in_array($delivery->status, [YunlabaDelivery::STATUS_AWAITING_CONFIRMATION, YunlabaDelivery::STATUS_PENDING], true)) {
+                if ($delivery->status === YunlabaDelivery::STATUS_AWAITING_CONFIRMATION) {
+                    $delivery->update(['status' => YunlabaDelivery::STATUS_PENDING]);
+                }
+                $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
+            }
+            $deliveries->push($delivery->fresh());
         }
 
         return $deliveries;
