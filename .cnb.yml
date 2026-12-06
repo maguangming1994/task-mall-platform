@@ -112,8 +112,6 @@ main:
               image: node:20
               script: |
                 set -eu
-                docker buildx create --driver docker-container --name task-mall-ci 2>/dev/null || true
-                docker buildx use task-mall-ci 2>/dev/null || true
                 node scripts/restore-campus-emblems.mjs
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="$(printf '%s' "$IMAGE_PREFIX" | tr 'A-Z' 'a-z')-api"
@@ -121,23 +119,27 @@ main:
                   echo "Reusing published commit image: $image:$CNB_COMMIT"
                   exit 0
                 fi
-                docker buildx build --progress plain --platform linux/amd64 \
-                  --provenance=false --sbom=false \
+                # CNB docker 非特权，不能用 buildx docker-container 嵌套 buildkit；用默认 daemon 构建
+                cache_from=""
+                if docker pull "$image:buildcache" >/dev/null 2>&1; then
+                  cache_from="--cache-from $image:buildcache"
+                fi
+                docker build \
                   --build-arg ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine \
                   --label "org.opencontainers.image.source=https://cnb.cool/${CNB_REPO_SLUG}" \
                   --label "org.opencontainers.image.revision=$CNB_COMMIT" \
-                  --cache-from "type=registry,ref=$image:buildcache" \
-                  --cache-to type=inline \
+                  $cache_from \
                   --file infra/docker/api.Dockerfile \
-                  --tag "$image:$CNB_COMMIT" --push .
-                docker buildx imagetools create -t "$image:buildcache" "$image:$CNB_COMMIT"
+                  --tag "$image:$CNB_COMMIT" \
+                  --tag "$image:buildcache" \
+                  .
+                docker push "$image:$CNB_COMMIT"
+                docker push "$image:buildcache"
 
             build-web:
               image: node:20
               script: |
                 set -eu
-                docker buildx create --driver docker-container --name task-mall-ci 2>/dev/null || true
-                docker buildx use task-mall-ci 2>/dev/null || true
                 node scripts/restore-campus-emblems.mjs
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="$(printf '%s' "$IMAGE_PREFIX" | tr 'A-Z' 'a-z')-web"
@@ -145,8 +147,12 @@ main:
                   echo "Reusing published commit image: $image:$CNB_COMMIT"
                   exit 0
                 fi
-                docker buildx build --progress plain --platform linux/amd64 \
-                  --provenance=false --sbom=false \
+                # CNB docker 非特权，不能用 buildx docker-container 嵌套 buildkit；用默认 daemon 构建
+                cache_from=""
+                if docker pull "$image:buildcache" >/dev/null 2>&1; then
+                  cache_from="--cache-from $image:buildcache"
+                fi
+                docker build \
                   --build-arg VITE_API_BASE_URL=/api/v1 \
                   --build-arg "VITE_H5_PUBLIC_URL=$VITE_H5_PUBLIC_URL" \
                   --build-arg "VITE_WECHAT_OA_APP_ID=$VITE_WECHAT_OA_APP_ID" \
@@ -157,11 +163,13 @@ main:
                   --build-arg "RELEASE_VERSION=$CNB_COMMIT" \
                   --label "org.opencontainers.image.source=https://cnb.cool/${CNB_REPO_SLUG}" \
                   --label "org.opencontainers.image.revision=$CNB_COMMIT" \
-                  --cache-from "type=registry,ref=$image:buildcache" \
-                  --cache-to type=inline \
+                  $cache_from \
                   --file infra/docker/web.Dockerfile \
-                  --tag "$image:$CNB_COMMIT" --push .
-                docker buildx imagetools create -t "$image:buildcache" "$image:$CNB_COMMIT"
+                  --tag "$image:$CNB_COMMIT" \
+                  --tag "$image:buildcache" \
+                  .
+                docker push "$image:$CNB_COMMIT"
+                docker push "$image:buildcache"
 
         # ── 部署：增量 bundle 走 SSH → 生产机 deploy → 校验 ──
         - name: deploy
