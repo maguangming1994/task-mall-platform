@@ -92,6 +92,7 @@ main:
                 bash -n scripts/server/task-mall-receive.sh
                 bash -n scripts/server/configure-ghcr.sh
                 bash -n scripts/server/configure-tcr.sh
+                bash -n scripts/maintenance/prune-production.sh
                 bash tests/deployment/pull-production-images.test.sh
                 bash tests/deployment/deploy-production.test.sh
                 bash tests/deployment/create-release-bundle.test.sh
@@ -292,6 +293,7 @@ $:
                 bash -n scripts/server/task-mall-receive.sh
                 bash -n scripts/server/configure-ghcr.sh
                 bash -n scripts/server/configure-tcr.sh
+                bash -n scripts/maintenance/prune-production.sh
                 bash tests/deployment/pull-production-images.test.sh
                 bash tests/deployment/deploy-production.test.sh
                 bash tests/deployment/create-release-bundle.test.sh

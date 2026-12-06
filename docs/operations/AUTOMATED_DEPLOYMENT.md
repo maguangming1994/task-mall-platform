@@ -66,4 +66,4 @@ restrict,command="/usr/local/sbin/task-mall-receive" ssh-ed25519 <public-key> ta
 - 构建或迁移失败：部署停止；数据库迁移不自动反向回滚。
 - 新版本健康检查失败：存在上一版带提交号的镜像时恢复上一版应用，数据库保持前向兼容状态。
 - 每次成功发布会检查六个 Compose 服务、API readiness、移动端、管理后台和公网 HTTPS 地址。
-- 接收脚本要求 `/www` 和 Docker 数据目录各有至少 5 GiB 可用空间。备份和带提交号镜像不会自动删除；应配置磁盘告警并按已验证的保留策略人工清理，禁止使用无范围的 `docker system prune`。
+- 接收脚本要求 `/www` 和 Docker 数据目录各有至少 5 GiB 可用空间。部署成功后会自动保留最近 3 个发布目录、最近 3 份数据库备份和最近 3 个镜像版本，其余旧产物会被清理；仍应配置磁盘告警，禁止使用无范围的 `docker system prune`。

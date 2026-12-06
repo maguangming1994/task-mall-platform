@@ -191,3 +191,10 @@ esac
 
 compose ps
 echo "部署完成：$RELEASE_VERSION"
+
+if [ "${PRUNE_OLD_ARTIFACTS:-true}" = "true" ] \
+  && [ -f "$ROOT_DIR/scripts/maintenance/prune-production.sh" ]; then
+  echo "[清理] 保留最近 3 个版本并释放磁盘空间"
+  bash "$ROOT_DIR/scripts/maintenance/prune-production.sh" \
+    || echo "旧版本清理失败，不影响本次部署。" >&2
+fi
