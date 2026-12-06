@@ -20,31 +20,49 @@
     </view>
 
     <template v-else>
-    <picker :range="addressLabels" @change="selectAddress">
+    <view v-if="hasSelectedStoreItem" class="store-mode-card">
+      <view class="store-mode-copy">
+        <text class="store-mode-title">门店取货</text>
+        <text class="store-mode-sub">{{ isPickup ? '到店自提，免配送费' : '门店配送，按地址计算运费' }}</text>
+      </view>
+      <view class="store-mode-actions">
+        <view class="store-mode-chip" :class="{ on: !isPickup }" @click="setStoreMode('delivery')">配送</view>
+        <view class="store-mode-chip" :class="{ on: isPickup, disabled: !pickupAvailable }" @click="setStoreMode('pickup')">自提</view>
+      </view>
+    </view>
+    <text v-if="hasSelectedStoreItem && !pickupAvailable" class="store-mode-tip">所选商品含非门店商品或门店暂不支持自提</text>
+    <picker v-if="!isPickup" :range="addressLabels" @change="selectAddress">
       <view class="addr-card">
         <view class="addr-ic">址</view>
         <view class="addr-main">
-          <text class="addr-name">{{ selectedAddress ? `${selectedAddress.recipient_name} · ${selectedAddress.phone}` : (hasLogistics ? '请选择收货地址' : '无需收货地址') }}</text>
-          <text class="addr-sub">{{ selectedAddress ? addressLine(selectedAddress) : (hasLogistics ? '点击选择地址' : '该订单无需物流配送') }}</text>
+          <text class="addr-name">{{ selectedAddress ? `${selectedAddress.recipient_name} · ${selectedAddress.phone}` : (needsAddress ? '请选择收货地址' : '无需收货地址') }}</text>
+          <text class="addr-sub">{{ selectedAddress ? addressLine(selectedAddress) : (needsAddress ? '点击选择地址' : '该订单无需物流配送') }}</text>
         </view>
         <text class="addr-arrow">›</text>
       </view>
     </picker>
+    <view v-else class="addr-card pickup-card">
+      <view class="addr-ic">提</view>
+      <view class="addr-main">
+        <text class="addr-name">到店自提</text>
+        <text class="addr-sub">{{ [...new Set(selectedItems.map((item) => item.store?.name).filter(Boolean))].join('、') }}</text>
+      </view>
+    </view>
 
     <view class="card goods-card">
       <view v-for="item in selectedItems" :key="item.id" class="goods-row">
         <view class="goods-mark">{{ item.product_name.slice(0, 1) }}</view>
         <view class="goods-main">
           <text class="goods-name">{{ item.product_name }}</text>
-          <text class="goods-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}</text>
+          <text class="goods-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           <view class="goods-foot"><text class="goods-price">{{ priceText(item) }}</text><text class="goods-qty">×{{ item.quantity }}</text></view>
         </view>
       </view>
     </view>
 
     <view class="form-card">
-      <view class="frow"><text class="f-label">配送方式</text><text class="spacer" /><text class="f-val">{{ hasLogistics ? '物流配送' : '无需物流' }}{{ hasLogistics && !quoteError ? ` · 运费 ¥${money(preview?.shipping_amount || quote?.shipping_cash_amount || 0)}` : '' }}</text></view>
-      <view v-if="quoteError" class="frow"><text class="f-label">运费试算</text><text class="spacer" /><text class="f-val error" @click="loadQuote">试算失败，点击重试</text></view>
+      <view class="frow"><text class="f-label">配送方式</text><text class="spacer" /><text class="f-val">{{ isPickup ? '到店自提 · 免配送费' : (hasLogistics ? '物流配送' : '无需物流') }}{{ !isPickup && hasLogistics && !quoteError ? ` · 运费 ¥${money(preview?.shipping_amount || quote?.shipping_cash_amount || 0)}` : '' }}</text></view>
+      <view v-if="quoteError && !isPickup" class="frow"><text class="f-label">运费试算</text><text class="spacer" /><text class="f-val error" @click="loadQuote">试算失败，点击重试</text></view>
       <view class="frow"><text class="f-label">优惠说明</text><text class="f-val dim">每张券只能用于一个交付拆单，运费不参与抵扣</text></view>
     </view>
 
@@ -115,7 +133,7 @@
 <script setup lang="ts">
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { getCart, quoteShipping, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
+import { getCart, optionSelections, quoteShipping, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
 import { listAddresses, type UserAddress } from '@/api/account'
 import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutCouponOption, type CheckoutGroup, type CheckoutInput, type CheckoutPreview, type FulfillmentType } from '@/api/orders'
 import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
@@ -161,8 +179,14 @@ const paymentLabels = computed(() => paymentOptions.value.map((item) => item.lab
 const selectedPaymentMethod = computed<CashPaymentMethod>(() => paymentOptions.value[paymentIndex.value]?.code || 'wechat')
 const selectedItems = computed(() => cart.value.items.filter((item) => item.selected && item.valid))
 const hasLogistics = computed(() => selectedItems.value.some((item) => item.fulfillment_type === 'logistics'))
+const storeMode = ref<'delivery' | 'pickup'>('delivery')
+const hasSelectedStoreItem = computed(() => selectedItems.value.some((item) => item.source === 'store'))
+const storeOnly = computed(() => selectedItems.value.length > 0 && selectedItems.value.every((item) => item.source === 'store'))
+const pickupAvailable = computed(() => storeOnly.value && selectedItems.value.every((item) => item.store?.support_pickup === true))
+const isPickup = computed(() => storeMode.value === 'pickup' && pickupAvailable.value)
+const needsAddress = computed(() => !isPickup.value && hasLogistics.value)
 const addressLabels = computed(() => addresses.value.map((item) => `${item.recipient_name} · ${addressLine(item)}`))
-const addressText = computed(() => selectedAddress.value ? `${selectedAddress.value.province}${selectedAddress.value.city}${selectedAddress.value.district}` : (hasLogistics.value ? '请选择' : '无需地址'))
+const addressText = computed(() => selectedAddress.value ? `${selectedAddress.value.province}${selectedAddress.value.city}${selectedAddress.value.district}` : (needsAddress.value ? '请选择' : '无需地址'))
 const itemsCashAmount = computed(() => selectedItems.value.reduce((sum, item) => sum + (item.unit_cash_amount || 0) * item.quantity, 0))
 const itemsPoints = computed(() => selectedItems.value.reduce((sum, item) => sum + (item.unit_points || 0) * item.quantity, 0))
 const requiresCashPayment = computed(() => itemsCashAmount.value > 0 || hasLogistics.value)
@@ -172,7 +196,7 @@ const walletSelectionBlocked = computed(() => !!preview.value && selectedPayment
 const paymentUnavailableText = computed(() => reviewing.value
   ? '当前暂未开放在线支付，请稍后再试。'
   : (capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。'))
-const canCheckout = computed(() => selectedItems.value.length > 0 && (!hasLogistics.value || !!selectedAddress.value) && (!hasLogistics.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) && !walletSelectionBlocked.value)
+const canCheckout = computed(() => selectedItems.value.length > 0 && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) && !walletSelectionBlocked.value)
 const couponSelectionDirty = computed(() => !!preview.value?.groups.some((group) => (selectedCoupons.value[group.fulfillment_type] || null) !== group.selected_coupon_id))
 const submitText = computed(() => walletSelectionBlocked.value ? '余额不足，请先充值' : !preview.value ? '校验价格并查看优惠券' : couponSelectionDirty.value ? '重新预览优惠与应付金额' : '提交订单并支付')
 
@@ -199,8 +223,13 @@ function isCurrentDirectBuyDraft(draft: CheckoutDraft | null) {
 }
 function restoreCartSelection(draft: CheckoutDraft | null, nextCart: Cart) {
   if (!draft) return
+  const existingCartIds = new Set(nextCart.items.map((item) => item.id))
+  const selectedIds = new Set(draft.selectedItems.map((item) => item.cartItemId).filter((id): id is string => typeof id === 'string' && existingCartIds.has(id)))
   const selectedKeys = new Set(draft.selectedItems.map((item) => `${item.skuId}:${item.purchaseMode}`))
-  nextCart.items = nextCart.items.map((item) => ({ ...item, selected: selectedKeys.has(`${item.sku_id}:${item.purchase_mode}`) }))
+  nextCart.items = nextCart.items.map((item) => ({
+    ...item,
+    selected: selectedIds.size > 0 ? selectedIds.has(item.id) : selectedKeys.has(`${item.sku_id}:${item.purchase_mode}`),
+  }))
   nextCart.summary.selected_quantity = nextCart.items.filter((item) => item.selected).reduce((sum, item) => sum + item.quantity, 0)
 }
 function paymentIndexFor(method?: CashPaymentMethod) {
@@ -216,7 +245,8 @@ function persistDraft() {
     source: checkoutSource(),
     addressId: selectedAddress.value?.id,
     paymentMethod: requiresCashPayment.value ? selectedPaymentMethod.value : undefined,
-    selectedItems: selectedItems.value.map((item) => ({ skuId: item.sku_id, quantity: item.quantity, purchaseMode: item.purchase_mode })),
+    storeMode: isPickup.value ? 'pickup' : 'delivery',
+    selectedItems: selectedItems.value.map((item) => ({ cartItemId: item.id, skuId: item.sku_id, quantity: item.quantity, purchaseMode: item.purchase_mode })),
     selectedCoupons: selectedCoupons.value,
     directBuy: directBuy.value ? { ...directBuy.value } : undefined,
   })
@@ -263,6 +293,7 @@ async function load() {
     if (firstLoad) {
       selectedCoupons.value = draft?.selectedCoupons || {}
       paymentIndex.value = paymentIndexFor(draft?.paymentMethod)
+      storeMode.value = draft?.storeMode === 'pickup' ? 'pickup' : 'delivery'
       selectedAddress.value = addresses.value.find((item) => item.id === draft?.addressId) || addresses.value.find((item) => item.is_default) || addresses.value[0] || null
     } else {
       paymentIndex.value = paymentIndexFor(previousPaymentMethod)
@@ -276,6 +307,14 @@ async function load() {
 }
 function addressLine(item: UserAddress) { return item.campus_address_path ? `${item.campus_address_path} ${item.detail || ''}` : `${item.province}${item.city}${item.district}${item.detail}` }
 async function selectAddress(event: { detail: { value: number } }) { invalidate(); selectedAddress.value = addresses.value[Number(event.detail.value)] || null; persistDraft(); await loadQuote() }
+function setStoreMode(mode: 'delivery' | 'pickup') {
+  if (mode === 'pickup' && !pickupAvailable.value) return
+  if (storeMode.value === mode) return
+  storeMode.value = mode
+  invalidate()
+  persistDraft()
+  void loadQuote()
+}
 function selectPayment(event: { detail: { value: number } }) { paymentIndex.value = Number(event.detail.value); invalidate(); persistDraft() }
 function choosePayment(index: number) { paymentIndex.value = index; invalidate(); persistDraft() }
 function openRecharge() { persistDraft(); refreshAfterRecharge.value = true; uni.navigateTo({ url: '/pages/wallet-recharge/index?returnTo=checkout' }) }
@@ -284,7 +323,7 @@ function goBack() { uni.navigateBack({ fail: () => openCart() }) }
 async function loadQuote() {
   quote.value = null
   quoteError.value = ''
-  if (!auth.accessToken || !selectedAddress.value || !hasLogistics.value) return
+  if (!auth.accessToken || !selectedAddress.value || isPickup.value || !hasLogistics.value) return
   try { quote.value = await quoteShipping(auth.accessToken, selectedAddress.value.id) }
   catch (error) { quoteError.value = error instanceof Error ? error.message : '运费试算失败，请重试'; toast(error, '运费试算失败') }
 }
@@ -293,12 +332,13 @@ function buildInput(): CheckoutInput {
   const fulfillmentTypes = [...new Set(selectedItems.value.map((item) => item.fulfillment_type as FulfillmentType))]
   return {
     capability_version: 1,
-    items: selectedItems.value.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity, purchase_mode: item.purchase_mode })),
+    items: selectedItems.value.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity, purchase_mode: item.purchase_mode, attributes: optionSelections(item, 'attribute'), toppings: optionSelections(item, 'topping') })),
     group_options: fulfillmentTypes.map((type) => {
       const group = selectedItems.value.filter((item) => item.fulfillment_type === type)
       const hasCash = group.some((item) => (item.unit_cash_amount || 0) > 0) || type === 'logistics'
       const couponId = selectedCoupons.value[type]
-      return { fulfillment_type: type, ...(type === 'logistics' && selectedAddress.value ? { address_id: selectedAddress.value.id } : {}), ...(couponId ? { coupon_id: couponId } : {}), ...(hasCash ? { cash_payment_method: paymentMethod } : {}) }
+      const groupStoreOnly = group.length > 0 && group.every((item) => item.source === 'store')
+      return { fulfillment_type: type, ...(type === 'logistics' && selectedAddress.value && !isPickup.value ? { address_id: selectedAddress.value.id } : {}), ...(isPickup.value && groupStoreOnly ? { store_mode: 'pickup' } : {}), ...(couponId ? { coupon_id: couponId } : {}), ...(hasCash ? { cash_payment_method: paymentMethod } : {}) }
     }),
   }
 }
@@ -448,4 +488,14 @@ function amountText(cash: number, points: number) { return [cash ? `¥${money(ca
 .btn-main{height:80rpx;margin:32rpx auto 0;padding:0 48rpx;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:28rpx;font-weight:700;line-height:80rpx}
 .btn-main::after{border:0}
 @keyframes ck-spin{to{transform:rotate(360deg)}}
+.store-mode-card{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin-bottom:16rpx;padding:18rpx 20rpx;border:1rpx solid var(--tm-line);border-radius:18rpx;background:#f6f8fc}
+.store-mode-copy{display:flex;flex-direction:column;gap:6rpx}
+.store-mode-title{font-size:26rpx;font-weight:800;color:var(--tm-ink-900)}
+.store-mode-sub{font-size:22rpx;color:var(--tm-ink-500)}
+.store-mode-actions{display:flex;gap:10rpx}
+.store-mode-chip{padding:10rpx 22rpx;border:1rpx solid var(--tm-line);border-radius:999rpx;background:#fff;font-size:24rpx;color:var(--tm-ink-600)}
+.store-mode-chip.on{border-color:var(--tm-brand-600);background:var(--tm-brand-600);color:#fff;font-weight:700}
+.store-mode-chip.disabled{opacity:.4}
+.store-mode-tip{display:block;margin-bottom:12rpx;font-size:22rpx;color:var(--tm-ink-500)}
+.pickup-card .addr-ic{background:var(--tm-brand-100);color:var(--tm-brand-700)}
 </style>

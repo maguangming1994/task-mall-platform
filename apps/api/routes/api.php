@@ -154,6 +154,7 @@ use App\Modules\Settings\Http\Controllers\PageDecorationController;
 use App\Modules\Share\Http\Controllers\ShareQrCodeController;
 use App\Modules\Store\Http\Controllers\AdminStoreController;
 use App\Modules\Store\Http\Controllers\AdminStoreOperationController;
+use App\Modules\Store\Http\Controllers\AdminStoreProductImportController;
 use App\Modules\Store\Http\Controllers\AdminStoreSettlementController;
 use App\Modules\Store\Http\Controllers\StoreApplicationController;
 use App\Modules\Store\Http\Controllers\StoreBrowseController;
@@ -337,6 +338,10 @@ Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
     Route::delete('/categories/{storeCategory}', [StoreManagerCategoryController::class, 'destroy']);
     Route::get('/cloud-products', [StoreManagerCloudProductController::class, 'index']);
     Route::post('/cloud-products/{cloudProduct}/import', [StoreManagerCloudProductController::class, 'import'])->middleware('throttle:20,1');
+    // 商品表格导入与批量编辑：固定路径需排在 {storeProduct} 之前
+    Route::get('/products/import-template', [StoreManagerProductController::class, 'importTemplate']);
+    Route::post('/products/import', [StoreManagerProductController::class, 'import'])->middleware('throttle:20,1');
+    Route::post('/products/batch', [StoreManagerProductController::class, 'batch'])->middleware('throttle:30,1');
     Route::get('/products', [StoreManagerProductController::class, 'index']);
     Route::post('/products', [StoreManagerProductController::class, 'store'])->middleware('throttle:60,1');
     Route::get('/products/{storeProduct}', [StoreManagerProductController::class, 'show']);
@@ -1327,6 +1332,10 @@ Route::prefix('admin')->group(function () {
         Route::get('/store-products', [AdminStoreController::class, 'products'])->middleware('admin.permission:store.view|store.manage');
         Route::get('/store-orders', [AdminStoreController::class, 'orders'])->middleware('admin.permission:store.view|store.manage|store.settle');
         Route::post('/store-products/{storeProduct}/status', [AdminStoreController::class, 'productStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
+        // 门店商品表格导入与批量编辑
+        Route::get('/store-products/import-template', [AdminStoreProductImportController::class, 'template'])->middleware('admin.permission:store.view|store.manage');
+        Route::post('/store-products/import', [AdminStoreProductImportController::class, 'import'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform', 'throttle:20,1']);
+        Route::post('/store-products/batch', [AdminStoreProductImportController::class, 'batch'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
         Route::get('/store-settlements', [AdminStoreSettlementController::class, 'index'])->middleware('admin.permission:store.settle|store.view');
         Route::get('/store-settlements/{settlement}', [AdminStoreSettlementController::class, 'show'])->middleware('admin.permission:store.settle|store.view');
         Route::get('/stores/{store}/settlement-preview', [AdminStoreSettlementController::class, 'preview'])->middleware(['admin.permission:store.settle', 'admin.platform']);

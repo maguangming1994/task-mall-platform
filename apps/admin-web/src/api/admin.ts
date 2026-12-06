@@ -1170,6 +1170,7 @@ export interface ManagedOrderItem {
   product_name: string
   sku_name: string
   specs: Record<string, string | number>
+  options_text?: string
   quantity: number
   refunded_quantity: number
   pending_refund_quantity: number
@@ -4917,6 +4918,7 @@ export interface AdminStoreOrderItem {
   store: { id: string | null; name: string | null }
   product_name: string
   sku_name: string | null
+  options_text?: string
   quantity: number
   paid_cash_amount: number
   refunded_cash_amount: number
@@ -4961,6 +4963,38 @@ export interface AdminStoreProduct {
 export interface AdminStoreProductListResponse {
   items: AdminStoreProduct[]
   pagination: AdminStorePagination
+}
+
+export interface AdminStoreProductImportError {
+  row: number
+  message: string
+}
+
+export interface AdminStoreProductImportResult {
+  created_count: number
+  failed_count: number
+  errors: AdminStoreProductImportError[]
+  items: Array<{ id: string; name: string }>
+}
+
+export interface AdminStoreProductBatchPayload {
+  operation: 'add_toppings' | 'add_attributes' | 'update_price'
+  group?: {
+    name: string
+    selection: 'single' | 'multi'
+    min: number
+    max: number
+    options: Array<{ name: string; cash_amount: number }>
+  }
+  price_mode?: 'set' | 'delta' | 'percent'
+  price_direction?: 'increase' | 'decrease'
+  price_value?: number
+}
+
+export interface AdminStoreProductBatchResult {
+  updated_count: number
+  updated_sku_count: number
+  operation: string
 }
 
 export type AdminCloudProductStatus = 'draft' | 'published' | 'archived'
@@ -5139,6 +5173,26 @@ export function listAdminStoreProducts(filters: Record<string, unknown> = {}): P
 }
 export function updateAdminStoreProductStatus(id: string, input: { action: 'off_shelf' | 'clear_block'; reason?: string }): Promise<{ id: string; status: AdminStoreProductStatus; admin_off_shelf_reason: string | null }> {
   return adminRequest(`/admin/store-products/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function downloadAdminStoreProductTemplate(): Promise<Blob> {
+  return requestBlob('/admin/store-products/import-template')
+}
+
+export function importAdminStoreProducts(storeId: string, file: File, publish: boolean): Promise<AdminStoreProductImportResult> {
+  const body = new FormData()
+  body.append('store_id', storeId)
+  body.append('file', file)
+  body.append('publish', publish ? '1' : '0')
+
+  return adminRequest('/admin/store-products/import', { method: 'POST', body })
+}
+
+export function batchAdminStoreProducts(storeId: string, productIds: string[], payload: AdminStoreProductBatchPayload): Promise<AdminStoreProductBatchResult> {
+  return adminRequest('/admin/store-products/batch', {
+    method: 'POST',
+    body: JSON.stringify({ store_id: storeId, product_ids: productIds, ...payload }),
+  })
 }
 
 export function listAdminCloudProducts(filters: { status?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminCloudProduct[]; pagination: AdminStorePagination }> {

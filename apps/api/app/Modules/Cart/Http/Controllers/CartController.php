@@ -24,7 +24,19 @@ class CartController extends Controller
 
     public function store(Request $request, CartService $service): JsonResponse
     {
-        $data = $request->validate(['sku_id' => ['required', 'string', 'size:26'], 'purchase_mode' => ['required', 'in:cash,points,cash_points'], 'quantity' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate([
+            'sku_id' => ['required', 'string', 'size:26'],
+            'purchase_mode' => ['required', 'in:cash,points,cash_points'],
+            'quantity' => ['required', 'integer', 'min:1'],
+            'attributes' => ['sometimes', 'array', 'max:20'],
+            'attributes.*.name' => ['required', 'string', 'max:40'],
+            'attributes.*.options' => ['required', 'array', 'max:20'],
+            'attributes.*.options.*' => ['string', 'max:40'],
+            'toppings' => ['sometimes', 'array', 'max:20'],
+            'toppings.*.name' => ['required', 'string', 'max:40'],
+            'toppings.*.options' => ['required', 'array', 'max:20'],
+            'toppings.*.options.*' => ['string', 'max:40'],
+        ]);
         /** @var User $user */ $user = $request->user();
         $sku = ProductSku::query()->where('public_id', $data['sku_id'])->first();
         if ($sku !== null) {
@@ -34,7 +46,7 @@ class CartController extends Controller
             if ($data['purchase_mode'] !== 'cash') {
                 throw ValidationException::withMessages(['purchase_mode' => '门店商品仅支持现金购买。']);
             }
-            $service->addStore($user, $storeSku, $data['quantity']);
+            $service->addStore($user, $storeSku, $data['quantity'], $data['attributes'] ?? [], $data['toppings'] ?? []);
         }
 
         return ApiResponse::success($service->present($user), 201);
@@ -42,7 +54,18 @@ class CartController extends Controller
 
     public function update(Request $request, CartItem $cartItem, CartService $service): JsonResponse
     {
-        $data = $request->validate(['quantity' => ['sometimes', 'integer', 'min:1'], 'selected' => ['sometimes', 'boolean']]);
+        $data = $request->validate([
+            'quantity' => ['sometimes', 'integer', 'min:1'],
+            'selected' => ['sometimes', 'boolean'],
+            'attributes' => ['sometimes', 'array', 'max:20'],
+            'attributes.*.name' => ['required', 'string', 'max:40'],
+            'attributes.*.options' => ['required', 'array', 'max:20'],
+            'attributes.*.options.*' => ['string', 'max:40'],
+            'toppings' => ['sometimes', 'array', 'max:20'],
+            'toppings.*.name' => ['required', 'string', 'max:40'],
+            'toppings.*.options' => ['required', 'array', 'max:20'],
+            'toppings.*.options.*' => ['string', 'max:40'],
+        ]);
         /** @var User $user */ $user = $request->user();
         $service->update($user, $cartItem, $data);
 

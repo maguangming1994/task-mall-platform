@@ -18,6 +18,8 @@ class StoreProduct extends Model
 
     protected $fillable = [
         'public_id', 'store_id', 'store_category_id', 'campus_id', 'cloud_product_public_id', 'name', 'subtitle',
+        'unit', 'package_fee_amount', 'tags', 'attributes', 'toppings', 'product_type', 'external_code',
+        'original_price_amount', 'member_price_amount', 'purchase_price_amount', 'markup_amount', 'is_hot',
         'description', 'cover_url', 'gallery_images', 'status', 'admin_off_shelf_reason',
         'published_at', 'off_shelf_at', 'lock_version', 'created_by_user_id',
         'distribution_l1_bps', 'distribution_l2_bps', 'sold_count', 'sort_weight',
@@ -34,6 +36,16 @@ class StoreProduct extends Model
     {
         return [
             'gallery_images' => 'array',
+            'tags' => 'array',
+            'attributes' => 'array',
+            'toppings' => 'array',
+            'package_fee_amount' => 'integer',
+            'product_type' => 'integer',
+            'original_price_amount' => 'integer',
+            'member_price_amount' => 'integer',
+            'purchase_price_amount' => 'integer',
+            'markup_amount' => 'integer',
+            'is_hot' => 'boolean',
             'lock_version' => 'integer',
             'distribution_l1_bps' => 'integer',
             'distribution_l2_bps' => 'integer',

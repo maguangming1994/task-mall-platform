@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 class CartItem extends Model
 {
-    protected $fillable = ['public_id', 'cart_id', 'product_sku_id', 'store_sku_id', 'purchase_mode', 'quantity', 'selected'];
+    protected $fillable = ['public_id', 'cart_id', 'product_sku_id', 'store_sku_id', 'purchase_mode', 'options_snapshot', 'options_hash', 'quantity', 'selected'];
 
     protected $attributes = ['selected' => true];
 
@@ -21,7 +21,7 @@ class CartItem extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'integer', 'selected' => 'boolean'];
+        return ['quantity' => 'integer', 'selected' => 'boolean', 'options_snapshot' => 'array'];
     }
 
     public function getRouteKeyName(): string

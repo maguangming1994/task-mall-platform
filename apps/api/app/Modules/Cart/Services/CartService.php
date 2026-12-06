@@ -8,12 +8,16 @@ use App\Modules\Cart\Models\CartItem;
 use App\Modules\Product\Models\ProductSku;
 use App\Modules\Store\Models\StoreProductSku;
 use App\Modules\Store\Services\StoreCampusService;
+use App\Modules\Store\Services\StoreProductOptionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CartService
 {
-    public function __construct(private readonly StoreCampusService $campuses) {}
+    public function __construct(
+        private readonly StoreCampusService $campuses,
+        private readonly StoreProductOptionService $options,
+    ) {}
 
     public function add(User $user, ProductSku $sku, string $mode, int $quantity): CartItem
     {
@@ -36,13 +40,20 @@ class CartService
         });
     }
 
-    public function addStore(User $user, StoreProductSku $sku, int $quantity): CartItem
+    public function addStore(User $user, StoreProductSku $sku, int $quantity, array $attributes = [], array $toppings = []): CartItem
     {
-        return DB::transaction(function () use ($user, $sku, $quantity) {
+        return DB::transaction(function () use ($user, $sku, $quantity, $attributes, $toppings) {
             $cart = Cart::query()->firstOrCreate(['user_id' => $user->id]);
             $sku->loadMissing(['product.store', 'inventories']);
             $this->assertStoreSelectable($sku, $quantity);
-            $item = CartItem::query()->where('cart_id', $cart->id)->where('store_sku_id', $sku->id)->where('purchase_mode', 'cash')->lockForUpdate()->first();
+            $resolved = $this->options->resolve($sku->product, $attributes, $toppings);
+            $item = CartItem::query()
+                ->where('cart_id', $cart->id)
+                ->where('store_sku_id', $sku->id)
+                ->where('purchase_mode', 'cash')
+                ->where('options_hash', $resolved['hash'])
+                ->lockForUpdate()
+                ->first();
             $newQuantity = ($item?->quantity ?? 0) + $quantity;
             $this->assertStoreQuantity($sku, $newQuantity);
             if (! $item && $cart->items()->count() >= 100) {
@@ -54,13 +65,23 @@ class CartService
                 return $item->fresh();
             }
 
-            return $cart->items()->create(['store_sku_id' => $sku->id, 'purchase_mode' => 'cash', 'quantity' => $quantity, 'selected' => true]);
+            return $cart->items()->create([
+                'store_sku_id' => $sku->id,
+                'purchase_mode' => 'cash',
+                'options_snapshot' => $resolved['snapshot'],
+                'options_hash' => $resolved['hash'],
+                'quantity' => $quantity,
+                'selected' => true,
+            ]);
         });
     }
 
     public function update(User $user, CartItem $item, array $data): CartItem
     {
         $this->authorize($user, $item);
+        if ($item->store_sku_id !== null && (array_key_exists('attributes', $data) || array_key_exists('toppings', $data))) {
+            return $this->updateStoreOptions($item, $data);
+        }
         $quantity = (int) ($data['quantity'] ?? $item->quantity);
         if ($item->store_sku_id !== null) {
             $this->assertStoreQuantity($item->storeSku, $quantity);
@@ -70,6 +91,80 @@ class CartService
         $item->update(['quantity' => $quantity, 'selected' => $data['selected'] ?? $item->selected]);
 
         return $item->fresh();
+    }
+
+    /**
+     * 修改门店购物车行的属性/加料；若目标选项已有同款购物车行则合并数量。
+     */
+    private function updateStoreOptions(CartItem $item, array $data): CartItem
+    {
+        return DB::transaction(function () use ($item, $data): CartItem {
+            $locked = CartItem::query()->lockForUpdate()->findOrFail($item->id);
+            $sku = $locked->storeSku()->with(['product.store', 'inventories'])->firstOrFail();
+            $quantity = (int) ($data['quantity'] ?? $locked->quantity);
+            $this->assertStoreQuantity($sku, $quantity);
+
+            $attributes = array_key_exists('attributes', $data)
+                ? $data['attributes']
+                : $this->snapshotPayload($locked->options_snapshot, StoreProductOptionService::TYPE_ATTRIBUTE);
+            $toppings = array_key_exists('toppings', $data)
+                ? $data['toppings']
+                : $this->snapshotPayload($locked->options_snapshot, StoreProductOptionService::TYPE_TOPPING);
+            $resolved = $this->options->resolve($sku->product, $attributes, $toppings);
+            $selected = $data['selected'] ?? $locked->selected;
+
+            if ($resolved['hash'] === $locked->options_hash) {
+                $locked->update(['quantity' => $quantity, 'selected' => $selected]);
+
+                return $locked->fresh();
+            }
+
+            $target = CartItem::query()
+                ->where('cart_id', $locked->cart_id)
+                ->where('store_sku_id', $sku->id)
+                ->where('purchase_mode', 'cash')
+                ->where('options_hash', $resolved['hash'])
+                ->whereKeyNot($locked->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($target !== null) {
+                $merged = (int) $target->quantity + $quantity;
+                $this->assertStoreQuantity($sku, $merged);
+                $target->update(['quantity' => $merged, 'selected' => $selected]);
+                $locked->delete();
+
+                return $target->fresh();
+            }
+
+            $locked->update([
+                'options_snapshot' => $resolved['snapshot'],
+                'options_hash' => $resolved['hash'],
+                'quantity' => $quantity,
+                'selected' => $selected,
+            ]);
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
+     * @param  array<int,array<string,mixed>>|null  $snapshot
+     * @return array<int,array{name:string,options:array<int,string>}>
+     */
+    private function snapshotPayload(?array $snapshot, string $type): array
+    {
+        $groups = [];
+        foreach ($snapshot ?? [] as $row) {
+            if (($row['type'] ?? '') === $type) {
+                $groups[(string) $row['group_name']][] = (string) $row['option'];
+            }
+        }
+
+        return collect($groups)
+            ->map(fn (array $options, string $name): array => ['name' => $name, 'options' => array_values($options)])
+            ->values()
+            ->all();
     }
 
     public function delete(User $user, CartItem $item): void
@@ -104,6 +199,7 @@ class CartService
                 'fulfillment_type' => $sku->fulfillment_type, 'purchase_mode' => $item->purchase_mode,
                 'quantity' => $item->quantity, 'selected' => $item->selected,
                 'unit_cash_amount' => $option?->cash_amount, 'unit_points' => $option?->points,
+                'options' => [], 'options_text' => '', 'options_amount' => 0, 'has_options' => false,
                 'available_quantity' => max(0, (int) $available), 'valid' => $reason === null, 'invalid_reason' => $reason,
             ];
         });
@@ -118,6 +214,9 @@ class CartService
         $store = $sku?->product?->store;
         $inventory = $sku === null || $store === null ? null : $sku->inventoryForCampus($this->campuses->contextCampusId($store));
         $available = $inventory === null ? 0 : $inventory->available();
+        $options = $item->options_snapshot ?? [];
+        $optionsAmount = (int) array_sum(array_column($options, 'cash_amount'));
+        $baseCashAmount = $sku === null ? 0 : (int) $sku->cash_amount;
         $reason = match (true) {
             $sku === null || $store === null => 'product_off_shelf',
             ! $store->isActive() => 'store_inactive',
@@ -127,10 +226,25 @@ class CartService
             default => null,
         };
 
+        if ($reason === null) {
+            // 商品属性/加料可能已被商家调整，购物车按当前配置重新校验并按现价展示
+            try {
+                $resolved = $this->options->resolve(
+                    $sku->product,
+                    $this->snapshotPayload($options, StoreProductOptionService::TYPE_ATTRIBUTE),
+                    $this->snapshotPayload($options, StoreProductOptionService::TYPE_TOPPING),
+                );
+                $options = $resolved['snapshot'];
+                $optionsAmount = $resolved['amount'];
+            } catch (ValidationException) {
+                $reason = 'option_changed';
+            }
+        }
+
         return [
             'id' => $item->public_id,
             'source' => 'store',
-            'store' => $store === null ? null : ['id' => $store->public_id, 'name' => $store->name, 'logo_url' => $store->logo_url],
+            'store' => $store === null ? null : ['id' => $store->public_id, 'name' => $store->name, 'logo_url' => $store->logo_url, 'support_pickup' => (bool) $store->support_pickup],
             'product_id' => $sku?->product?->public_id,
             'product_name' => $sku?->product?->name ?? '已失效商品',
             'sku_id' => $sku?->public_id,
@@ -140,8 +254,14 @@ class CartService
             'purchase_mode' => 'cash',
             'quantity' => $item->quantity,
             'selected' => $item->selected,
-            'unit_cash_amount' => $sku === null ? null : (int) $sku->cash_amount,
+            'unit_cash_amount' => $sku === null ? null : $baseCashAmount + $optionsAmount,
             'unit_points' => 0,
+            'base_cash_amount' => $baseCashAmount,
+            'options' => $options,
+            'options_text' => $this->options->text($options),
+            'options_amount' => $optionsAmount,
+            'has_options' => $sku !== null
+                && (($sku->product->attributes ?? []) !== [] || ($sku->product->toppings ?? []) !== []),
             'available_quantity' => $available,
             'valid' => $reason === null,
             'invalid_reason' => $reason,

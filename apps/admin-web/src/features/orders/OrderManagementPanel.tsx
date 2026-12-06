@@ -142,7 +142,7 @@ export function OrderManagementPanel() {
   const columns = useMemo(() => [
     { title: '订单', width: 190, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}><Typography.Text strong>{order.order_no}</Typography.Text><Typography.Text type="secondary">{formatDate(order.created_at)}</Typography.Text></Space> },
     { title: '用户', width: 140, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}><span>{order.user.nickname || '未设置昵称'}</span><Typography.Text type="secondary">{order.user.phone_masked ?? order.user.id}</Typography.Text></Space> },
-    { title: '商品', render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}>{order.items.slice(0, 2).map((item) => <Typography.Text key={item.id}>{item.product_name} · {item.sku_name} × {item.quantity}</Typography.Text>)}{order.items.length > 2 && <Typography.Text type="secondary">另有 {order.items.length - 2} 项</Typography.Text>}</Space> },
+    { title: '商品', render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}>{order.items.slice(0, 2).map((item) => <Typography.Text key={item.id}>{item.product_name} · {item.sku_name}{item.options_text ? ` · ${item.options_text}` : ''} × {item.quantity}</Typography.Text>)}{order.items.length > 2 && <Typography.Text type="secondary">另有 {order.items.length - 2} 项</Typography.Text>}</Space> },
     { title: '支付', width: 150, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}><span>{businessLabel(paymentMethodLabels, order.cash_payment_method)}</span><Typography.Text className="order-money">{formatMoney(order.payable_cash_amount)}{order.payable_points > 0 ? ` + ${order.payable_points} 积分` : ''}</Typography.Text></Space> },
     { title: '履约', width: 120, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={4}><Tag>{businessLabel(fulfillmentTypeLabels, order.fulfillment_type)}</Tag>{order.fulfill_by && <Typography.Text type="secondary">截止 {formatDate(order.fulfill_by)}</Typography.Text>}</Space> },
     { title: '状态', width: 110, render: (_: unknown, order: ManagedOrder) => <BusinessStatusTag status={order.status} label={businessLabel(orderStatusLabels, order.status)} /> },
@@ -176,7 +176,7 @@ export function OrderManagementPanel() {
           { key: 'address', label: '收货信息', span: 2, children: orderAddress(selected) },
         ]} />
         <div><Typography.Title level={5}>商品与履约数量</Typography.Title><Table<ManagedOrderItem> size="small" rowKey="id" pagination={false} dataSource={selected.items} columns={[
-          { title: '商品', render: (_, item) => <><strong>{item.product_name}</strong><br /><Typography.Text type="secondary">{item.sku_name}</Typography.Text></> },
+          { title: '商品', render: (_, item) => <><strong>{item.product_name}</strong><br /><Typography.Text type="secondary">{item.sku_name}{item.options_text ? ` · ${item.options_text}` : ''}</Typography.Text></> },
           { title: '购买方式', render: (_, item) => businessLabel(purchaseModeLabels, item.purchase_mode) },
           { title: '购买', dataIndex: 'quantity' },
           { title: '已发', dataIndex: 'fulfilled_quantity' },

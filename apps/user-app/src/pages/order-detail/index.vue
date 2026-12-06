@@ -21,7 +21,7 @@
         <view class="section-head"><text>商品信息</text><text>{{ order.items.length }} 项</text></view>
         <view v-for="item in order.items" :key="item.id" class="product-row">
           <view class="product-mark">{{ item.product_name.slice(0,1) }}</view>
-          <view class="product-main"><text class="product-name">{{ item.product_name }}</text><text class="product-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }} · ×{{ item.quantity }}</text><text class="product-price">{{ amountText(item.paid_cash_amount, item.paid_points) }}</text><text class="after-sale-note">{{ item.after_sale_workflow.summary }}</text></view>
+          <view class="product-main"><text class="product-name">{{ item.product_name }}</text><text class="product-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }} · ×{{ item.quantity }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text><text class="product-price">{{ amountText(item.paid_cash_amount, item.paid_points) }}</text><text class="after-sale-note">{{ item.after_sale_workflow.summary }}</text></view>
           <button v-if="item.after_sale_workflow.allowed" class="mini-action" @click="applyAfterSale(item)">申请售后</button>
           <button v-else-if="item.store && order.status === 'completed'" class="mini-action" @click="writeReview(item)">评价</button>
         </view>

@@ -34,7 +34,7 @@
         <view class="item-mark">{{ item.product_name.slice(0, 1) }}</view>
         <view class="item-main">
           <text class="item-name">{{ item.product_name }}</text>
-          <text class="item-sku">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}</text>
+          <text class="item-sku">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           <text class="item-qty">×{{ item.quantity }}</text>
         </view>
       </view>

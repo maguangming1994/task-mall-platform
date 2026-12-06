@@ -23,7 +23,7 @@
         <view class="item-mark"><text>{{ item.product_name.slice(0, 1) }}</text></view>
         <view class="item-main">
           <text class="item-name">{{ item.product_name }}</text>
-          <text class="item-meta">{{ item.sku_name }} · 订单 {{ order?.order_no || '—' }}</text>
+          <text class="item-meta">{{ item.sku_name }}<text v-if="item.options_text"> · {{ item.options_text }}</text> · 订单 {{ order?.order_no || '—' }}</text>
           <text class="item-money">{{ refundPreview }}</text>
         </view>
       </view>

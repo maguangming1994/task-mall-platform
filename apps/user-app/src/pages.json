@@ -815,6 +815,18 @@
           }
         },
         {
+          "path": "product-import",
+          "style": {
+            "navigationBarTitleText": "表格导入商品"
+          }
+        },
+        {
+          "path": "product-batch",
+          "style": {
+            "navigationBarTitleText": "批量改商品"
+          }
+        },
+        {
           "path": "inventory",
           "style": {
             "navigationBarTitleText": "库存管理"

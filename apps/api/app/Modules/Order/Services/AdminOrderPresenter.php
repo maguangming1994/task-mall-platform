@@ -143,6 +143,11 @@ class AdminOrderPresenter
                     'product_name' => $item->product_name,
                     'sku_name' => $item->sku_name,
                     'specs' => $item->specs_snapshot ?? [],
+                    'options' => $item->options_snapshot ?? [],
+                    'options_text' => collect($item->options_snapshot ?? [])
+                        ->groupBy('group_name')
+                        ->map(fn ($rows, $group): string => $group.'：'.collect($rows)->pluck('option')->implode('/'))
+                        ->implode('；'),
                     'quantity' => (int) $item->quantity,
                     'refunded_quantity' => (int) $item->refunded_quantity,
                     'pending_refund_quantity' => $pendingRefund,

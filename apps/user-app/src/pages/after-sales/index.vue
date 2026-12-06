@@ -51,7 +51,7 @@
               <text class="status neutral">{{ orderStatusText(order.status) }}</text>
             </view>
             <view v-for="item in eligibleItems(order)" :key="item.id" class="item">
-              <text class="item-name">{{ item.product_name }} · {{ item.sku_name }} × {{ item.quantity }}</text>
+              <text class="item-name">{{ item.product_name }} · {{ item.sku_name }}<text v-if="item.options_text"> · {{ item.options_text }}</text> × {{ item.quantity }}</text>
               <text class="remaining">剩余可退 {{ item.remaining_refundable_quantity }} 件 · 可换 {{ item.remaining_exchangeable_quantity }} 件</text>
               <view class="actions">
                 <button v-if="item.remaining_refundable_quantity > 0" size="mini" @click="openApplication(order, item, 'refund_only')">仅退款</button>

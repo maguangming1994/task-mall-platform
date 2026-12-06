@@ -127,7 +127,11 @@ class ShippingTemplateService
                 throw ValidationException::withMessages(['shipping' => '购物车包含已暂停营业的门店商品。']);
             }
             $quantity = $storeItems->sum('quantity');
-            $cashSubtotal = $storeItems->sum(fn ($item) => (int) $item->storeSku->cash_amount * $item->quantity);
+            $cashSubtotal = $storeItems->sum(function ($item) {
+                $optionsAmount = (int) array_sum(array_column($item->options_snapshot ?? [], 'cash_amount'));
+
+                return ((int) $item->storeSku->cash_amount + $optionsAmount) * (int) $item->quantity;
+            });
             $free = $store->free_shipping_threshold !== null && $cashSubtotal >= (int) $store->free_shipping_threshold;
             $amount = $free ? 0 : (int) $store->shipping_fee_amount;
             $total += $amount;

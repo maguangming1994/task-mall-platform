@@ -182,6 +182,9 @@ class StoreMultiTenantFlowTest extends TestCase
 
         $order = Order::query()->where('public_id', $orderId)->firstOrFail();
         $order->update(['status' => 'completed', 'paid_at' => now(), 'completed_at' => now()]);
+        // 支付成功后本次购买的购物车商品应被扣减/移除
+        $this->withToken($buyerToken)->getJson('/api/v1/cart')
+            ->assertOk()->assertJsonCount(0, 'data.items');
         $item = OrderItem::query()->where('order_id', $order->id)->firstOrFail();
         $item->update(['paid_cash_amount' => 5980]);
         StoreInventory::query()->firstOrFail()->update(['on_hand_quantity' => 8, 'reserved_quantity' => 0]);

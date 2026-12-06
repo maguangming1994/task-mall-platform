@@ -12,9 +12,10 @@
 
       <view class="info">
         <view class="price-row">
-          <text class="price">{{ money(selectedSku?.cash_amount ?? minPrice) }}</text>
+          <text class="price">{{ money(selectedSku ? unitPrice : minPrice) }}</text>
           <text class="stock">库存 {{ selectedSku?.available_quantity ?? 0 }}</text>
         </view>
+        <text v-if="selectedOptionsAmount > 0" class="option-summary">含属性/加料 {{ money(selectedOptionsAmount) }}</text>
         <text class="name">{{ product.name }}</text>
         <text v-if="product.subtitle" class="subtitle">{{ product.subtitle }}</text>
         <view v-if="distributionEnabled" class="distribution-hint">
@@ -55,6 +56,14 @@
         </view>
       </view>
 
+      <view v-if="attributeGroups.length || toppingGroups.length" class="section option-entry" @tap="sheetVisible = true">
+        <view class="option-entry-main">
+          <text class="section-title">属性与加料</text>
+          <text class="option-entry-summary">{{ selectionText || '请选择属性或加料' }}</text>
+        </view>
+        <text class="arrow">›</text>
+      </view>
+
       <view v-if="product.description" class="section">
         <text class="section-title">商品详情</text>
         <text class="description">{{ product.description }}</text>
@@ -80,6 +89,16 @@
         :image-url="shareImage()"
         @close="posterVisible = false"
       />
+      <StoreOptionSheet
+        :visible="sheetVisible"
+        :attributes="attributeGroups"
+        :toppings="toppingGroups"
+        :initial="selection"
+        :base-price="selectedSku?.cash_amount || 0"
+        confirm-text="确定"
+        @close="sheetVisible = false"
+        @confirm="onOptionsConfirmed"
+      />
     </template>
   </view>
 </template>
@@ -89,8 +108,16 @@ import { onLoad, onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/un
 import { computed, ref } from 'vue'
 import { addCartItem } from '@/api/cart'
 import { claimPendingDistributionShare, createDistributionShareToken, distributionSharePath, rememberDistributionShare } from '@/api/distribution'
-import { getStoreProduct, type StoreProductDetail, type StoreSku } from '@/api/stores'
+import { getStoreProduct, type StoreProductDetail, type StoreProductOptionGroup, type StoreSku } from '@/api/stores'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
+import StoreOptionSheet from '@/components/StoreOptionSheet.vue'
+import {
+  defaultOptionPayload,
+  optionSelectionAmount,
+  optionSelectionText,
+  validateOptionSelection,
+  type StoreOptionPayload,
+} from '@/utils/storeOptions'
 import { enableWechatShare, toWechatShareLink } from '@/platform/wechatJssdk'
 import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
@@ -120,6 +147,13 @@ const minPrice = computed(() => {
   const prices = activeSkus.value.map((sku) => sku.cash_amount)
   return prices.length ? Math.min(...prices) : 0
 })
+const selection = ref<StoreOptionPayload>({ attributes: [], toppings: [] })
+const sheetVisible = ref(false)
+const attributeGroups = computed<StoreProductOptionGroup[]>(() => (product.value?.attributes || []).filter((group) => group.options.length > 0))
+const toppingGroups = computed<StoreProductOptionGroup[]>(() => (product.value?.toppings || []).filter((group) => group.options.length > 0))
+const selectionText = computed(() => optionSelectionText(selection.value))
+const selectedOptionsAmount = computed(() => optionSelectionAmount(attributeGroups.value, toppingGroups.value, selection.value))
+const unitPrice = computed(() => (selectedSku.value?.cash_amount || 0) + selectedOptionsAmount.value)
 const canBuy = computed(() => Boolean(selectedSku.value && selectedSku.value.available_quantity >= quantity.value))
 const distributionEnabled = computed(() => modules.isEnabled('module_distribution') && Number(product.value?.distribution_l1_bps || 0) > 0)
 const posterLink = computed(() => toWechatShareLink(sharePath()))
@@ -189,6 +223,13 @@ const selectSku = (sku: StoreSku) => {
   selectedSkuId.value = sku.id
   quantity.value = 1
 }
+const initSelections = () => {
+  selection.value = defaultOptionPayload(attributeGroups.value, toppingGroups.value)
+}
+const onOptionsConfirmed = (payload: StoreOptionPayload) => {
+  selection.value = payload
+  sheetVisible.value = false
+}
 const changeQuantity = (delta: number) => {
   const max = selectedSku.value?.available_quantity ?? 1
   const next = quantity.value + delta
@@ -202,8 +243,13 @@ const addToCart = async (buyNow: boolean) => {
   }
   if (!selectedSku.value) return toast('请选择规格')
   if (!canBuy.value) return toast('库存不足')
+  const invalidOption = validateOptionSelection(attributeGroups.value, toppingGroups.value, selection.value)
+  if (invalidOption) {
+    sheetVisible.value = true
+    return toast(invalidOption)
+  }
   try {
-    await addCartItem(auth.accessToken, selectedSku.value.id, 'cash', quantity.value)
+    await addCartItem(auth.accessToken, selectedSku.value.id, 'cash', quantity.value, selection.value.attributes, selection.value.toppings)
     if (buyNow) {
       uni.navigateTo({ url: '/pages/cart/index' })
     } else {
@@ -231,6 +277,7 @@ onLoad(async (query) => {
     product.value = await getStoreProduct(productId.value)
     const first = product.value.skus.find((sku) => sku.status === 'active' && sku.available_quantity > 0)
     if (first) selectedSkuId.value = first.id
+    initSelections()
     if (auth.isAuthenticated) {
       await Promise.all([
         claimPendingDistributionShare(auth.accessToken, 'store', productId.value),
@@ -268,6 +315,7 @@ onShow(() => {
 .price-row { display: flex; align-items: baseline; justify-content: space-between; }
 .price { font-size: 44rpx; font-weight: 700; color: #ef4444; }
 .stock { font-size: 22rpx; color: #9ca3af; }
+.option-summary { display: block; margin-top: 6rpx; font-size: 22rpx; color: #f2620a; }
 .name { display: block; margin-top: 8rpx; font-size: 32rpx; font-weight: 700; color: #111827; }
 .subtitle { display: block; margin-top: 8rpx; font-size: 24rpx; color: #6b7280; }
 .distribution-hint { margin-top: 16rpx; padding: 14rpx 18rpx; border-radius: 14rpx; background: #e7f9ef; color: #08a152; font-size: 23rpx; font-weight: 600; }
@@ -289,6 +337,10 @@ onShow(() => {
 .sku-name { display: block; font-size: 25rpx; color: #111827; font-weight: 600; }
 .sku-spec { display: block; margin-top: 4rpx; font-size: 19rpx; color: #9ca3af; }
 .sku-price { display: block; margin-top: 6rpx; font-size: 23rpx; color: #ef4444; }
+.option-entry { display: flex; align-items: center; gap: 16rpx; }
+.option-entry-main { flex: 1; min-width: 0; }
+.option-entry .section-title { margin-bottom: 6rpx; }
+.option-entry-summary { display: block; font-size: 23rpx; color: #6b7280; line-height: 1.5; }
 .quantity { display: flex; align-items: center; justify-content: space-between; margin-top: 24rpx; }
 .quantity-label { font-size: 25rpx; color: #374151; }
 .stepper { display: flex; align-items: center; gap: 24rpx; }

@@ -25,6 +25,7 @@ use App\Modules\Store\Models\StoreInventory;
 use App\Modules\Store\Models\StoreInventoryTransaction;
 use App\Modules\Store\Models\StoreProductSku;
 use App\Modules\Store\Services\StoreCampusService;
+use App\Modules\Store\Services\StoreProductOptionService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,6 +40,7 @@ class CheckoutOrderService
         private readonly StoreCampusService $storeCampuses,
         private readonly DistributionAttributionService $distributionAttributions,
         private readonly CampusAddressService $campusAddresses,
+        private readonly StoreProductOptionService $storeOptions,
     ) {}
 
     public function preview(User $user, array $request, string $platform): array
@@ -186,6 +188,9 @@ class CheckoutOrderService
                     'sku_description' => collect($item->specs_snapshot)
                         ->map(fn ($value, $key) => sprintf('%s: %s', $key, $value))
                         ->implode(', '),
+                    'options' => $item->options_snapshot ?? [],
+                    'options_text' => $this->storeOptions->text($item->options_snapshot),
+                    'option_amount' => (int) $item->option_amount,
                     'purchase_mode' => $item->purchase_mode, 'fulfillment_type' => $item->fulfillment_type,
                     'quantity' => $item->quantity, 'unit_cash_amount' => $item->unit_cash_amount, 'unit_points' => $item->unit_points,
                     'paid_cash_amount' => $item->paid_cash_amount, 'paid_points' => $item->paid_points,
@@ -237,9 +242,12 @@ class CheckoutOrderService
         }
         $seen = [];
         $items = collect($request['items'])->map(function ($input) use (&$seen) {
-            $key = $input['sku_id'].':'.$input['purchase_mode'];
+            $key = $input['sku_id'].':'.$input['purchase_mode'].':'.$this->hash([
+                'attributes' => $input['attributes'] ?? [],
+                'toppings' => $input['toppings'] ?? [],
+            ]);
             if (isset($seen[$key])) {
-                throw ValidationException::withMessages(['items' => '同一 SKU 和购买方式不能重复，请合并数量。']);
+                throw ValidationException::withMessages(['items' => '同一 SKU、购买方式和属性/加料不能重复，请合并数量。']);
             }
             $seen[$key] = true;
             $sku = ProductSku::query()->where('public_id', $input['sku_id'])->with(['product', 'purchaseOptions', 'inventory', 'shippingTemplate.versions'])->first();
@@ -280,9 +288,25 @@ class CheckoutOrderService
             if (! $storeInventory || $storeInventory->on_hand_quantity - $storeInventory->reserved_quantity < $quantity) {
                 throw ValidationException::withMessages(['items' => '门店商品可售库存不足。']);
             }
+            $options = $this->storeOptions->resolve($storeSku->product, $input['attributes'] ?? [], $input['toppings'] ?? []);
+            $unitCashAmount = (int) $storeSku->cash_amount + $options['amount'];
 
-            return ['kind' => 'store', 'sku' => $storeSku, 'option' => null, 'quantity' => $quantity, 'cash_subtotal' => $storeSku->cash_amount * $quantity, 'points_subtotal' => 0, 'campus_id' => $storeCampusId];
+            return [
+                'kind' => 'store', 'sku' => $storeSku, 'option' => null, 'quantity' => $quantity,
+                'unit_cash_amount' => $unitCashAmount,
+                'options' => $options['snapshot'], 'options_amount' => $options['amount'],
+                'cash_subtotal' => $unitCashAmount * $quantity, 'points_subtotal' => 0, 'campus_id' => $storeCampusId,
+            ];
         });
+
+        // 同一 SKU 的不同属性/加料组合会拆成多行，单笔限购需按 SKU 汇总校验
+        $items->groupBy(fn (array $item): string => $item['kind'].':'.$item['sku']->id)
+            ->each(function (Collection $rows): void {
+                $limit = (int) ($rows->first()['sku']->limit_per_order ?? 0);
+                if ($limit > 0 && $rows->sum('quantity') > $limit) {
+                    throw ValidationException::withMessages(['items' => "同一商品（含不同属性/加料）单笔限购 {$limit} 件。"]);
+                }
+            });
 
         $couponIds = array_values(array_filter(array_column($request['group_options'], 'coupon_id')));
         if (count($couponIds) !== count(array_unique($couponIds))) {
@@ -406,10 +430,12 @@ class CheckoutOrderService
                 'store_name' => $isStore ? $sku->product->store->name : null,
                 'product_public_id' => $sku->product->public_id, 'sku_public_id' => $sku->public_id,
                 'product_name' => $sku->product->name, 'sku_name' => $sku->name, 'specs_snapshot' => $sku->specs ?? [],
+                'options_snapshot' => $isStore ? ($priced['options'] ?? []) : null,
                 'image_file_public_id' => $isStore ? null : $sku->image_file_public_id,
                 'purchase_mode' => $isStore ? 'cash' : $option->purchase_mode,
                 'fulfillment_type' => $sku->fulfillment_type, 'quantity' => $priced['quantity'],
-                'unit_cash_amount' => $isStore ? (int) $sku->cash_amount : $option->cash_amount,
+                'unit_cash_amount' => $isStore ? (int) ($priced['unit_cash_amount'] ?? $sku->cash_amount) : $option->cash_amount,
+                'option_amount' => $isStore ? (int) ($priced['options_amount'] ?? 0) : 0,
                 'unit_points' => $isStore ? 0 : $option->points,
                 'cash_subtotal' => $priced['cash_subtotal'], 'points_subtotal' => $priced['points_subtotal'],
                 'cash_discount_allocated' => $cashAllocations[$index], 'points_discount_allocated' => $pointsAllocations[$index],
@@ -648,6 +674,9 @@ class CheckoutOrderService
             $quantity = $storeItems->sum('quantity');
             $subtotal = $storeItems->sum('cash_subtotal');
             $packaging = (int) $store->packaging_fee_amount;
+            if ($mode === 'pickup' && ! $store->support_pickup) {
+                throw ValidationException::withMessages(['group_options' => sprintf('%s 暂不支持到店自提。', $store->name)]);
+            }
             if ($packaging > 0) {
                 $total += $packaging;
                 $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_packaging', 'quantity' => $quantity, 'base_amount' => $packaging, 'free_shipping' => false, 'amount' => $packaging];
@@ -706,10 +735,12 @@ class CheckoutOrderService
     {
         $normalized = [
             'capability_version' => (int) $request['capability_version'],
-            'items' => array_map(static fn (array $item): array => [
+            'items' => array_map(fn (array $item): array => [
                 'sku_id' => trim((string) ($item['sku_id'] ?? '')),
                 'quantity' => (int) ($item['quantity'] ?? 0),
                 'purchase_mode' => strtolower(trim((string) ($item['purchase_mode'] ?? ''))),
+                'attributes' => $this->canonicalSelections($item['attributes'] ?? []),
+                'toppings' => $this->canonicalSelections($item['toppings'] ?? []),
             ], array_values($request['items'])),
             'group_options' => array_map(static function (array $option): array {
                 $normalized = [
@@ -727,13 +758,47 @@ class CheckoutOrderService
         if ($remark !== '') {
             $normalized['remark'] = mb_substr($remark, 0, 255);
         }
-        usort($normalized['items'], fn ($a, $b) => [$a['sku_id'], $a['purchase_mode']] <=> [$b['sku_id'], $b['purchase_mode']]);
+        usort($normalized['items'], fn ($a, $b) => [$a['sku_id'], $a['purchase_mode'], json_encode($a['attributes']), json_encode($a['toppings'])] <=> [$b['sku_id'], $b['purchase_mode'], json_encode($b['attributes']), json_encode($b['toppings'])]);
         usort($normalized['group_options'], fn ($a, $b) => $a['fulfillment_type'] <=> $b['fulfillment_type']);
         foreach ($normalized['group_options'] as &$option) {
             ksort($option);
         } unset($option);
 
         return $normalized;
+    }
+
+    /** @return array<int,array{name:string,options:array<int,string>}> */
+    private function canonicalSelections(array $groups): array
+    {
+        $rows = [];
+        foreach ($groups as $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+            $name = trim((string) ($group['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $options = [];
+            foreach ((array) ($group['options'] ?? []) as $option) {
+                if (! is_string($option)) {
+                    continue;
+                }
+                $option = trim($option);
+                if ($option !== '') {
+                    $options[] = $option;
+                }
+            }
+            $options = array_values(array_unique($options));
+            sort($options);
+            if ($options === []) {
+                continue;
+            }
+            $rows[] = ['name' => $name, 'options' => $options];
+        }
+        usort($rows, fn (array $a, array $b): int => $a['name'] <=> $b['name']);
+
+        return $rows;
     }
 
     private function idempotencyKeyHash(int $actorId, string $operation, string $key): string

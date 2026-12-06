@@ -220,7 +220,7 @@ export function StoreOrdersPage() {
               columns={[
                 { title: '门店', dataIndex: ['store', 'name'], width: 150, render: (value: string | null) => value || '—' },
                 { title: '商品', dataIndex: 'product_name' },
-                { title: '规格', dataIndex: 'sku_name', render: (value: string | null) => value || '—' },
+                { title: '规格', render: (_: unknown, item) => <>{item.sku_name || '—'}{item.options_text ? <><br /><span style={{ color: '#8c8c8c' }}>{item.options_text}</span></> : null}</> },
                 { title: '数量', dataIndex: 'quantity', width: 70 },
                 { title: '实付', width: 110, render: (_: unknown, item: AdminStoreOrderItem) => money(item.paid_cash_amount) },
                 { title: '已退', width: 110, render: (_: unknown, item: AdminStoreOrderItem) => money(item.refunded_cash_amount) },

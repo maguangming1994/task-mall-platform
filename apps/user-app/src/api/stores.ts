@@ -81,6 +81,7 @@ export interface StoreProductCard {
   price_from: number | null
   price_to: number | null
   sku_count: number
+  has_options: boolean
   default_sku_id: string | null
   sold_count: number
   available_quantity: number
@@ -103,6 +104,19 @@ export interface StoreSku {
   inventory_version: number
 }
 
+export interface StoreProductOption {
+  name: string
+  cash_amount: number
+}
+
+export interface StoreProductOptionGroup {
+  name: string
+  selection: 'single' | 'multi'
+  min: number
+  max: number
+  options: StoreProductOption[]
+}
+
 export interface StoreProductDetail {
   id: string
   store: {
@@ -119,6 +133,19 @@ export interface StoreProductDetail {
   category: StoreCategoryRef | null
   name: string
   subtitle: string | null
+  unit?: string | null
+  package_fee_amount?: number
+  tags?: string[]
+  attributes?: StoreProductOptionGroup[]
+  toppings?: StoreProductOptionGroup[]
+  product_type?: number
+  external_code?: string | null
+  original_price_amount?: number | null
+  member_price_amount?: number | null
+  purchase_price_amount?: number | null
+  markup_amount?: number
+  is_hot?: boolean
+  sort_weight?: number
   description: string | null
   cover_url: string | null
   gallery_images: string[]
@@ -132,6 +159,32 @@ export interface StoreProductDetail {
   off_shelf_at: string | null
   created_at: string | null
   skus: StoreSku[]
+}
+
+export interface StoreProductImportError {
+  row: number
+  message: string
+}
+
+export interface StoreProductImportResult {
+  created_count: number
+  failed_count: number
+  errors: StoreProductImportError[]
+  items: Array<{ id: string; name: string }>
+}
+
+export interface StoreProductBatchPayload {
+  operation: 'add_toppings' | 'add_attributes' | 'update_price'
+  group?: StoreProductOptionGroup
+  price_mode?: 'set' | 'delta' | 'percent'
+  price_direction?: 'increase' | 'decrease'
+  price_value?: number
+}
+
+export interface StoreProductBatchResult {
+  updated_count: number
+  updated_sku_count: number
+  operation: string
 }
 
 export interface MyStore {
@@ -227,6 +280,7 @@ export interface StoreOrderItemView {
   product_name: string
   sku_name: string
   sku_description: string
+  options?: Array<{ type: 'attribute' | 'topping'; group_name: string; selection: 'single' | 'multi'; option: string; cash_amount: number }>
   image_file_public_id: string | null
   quantity: number
   unit_cash_amount: number
@@ -496,6 +550,53 @@ export function updateManagerProductStatus(managerToken: string, productId: stri
     path: `/store-manager/products/${productId}/status`,
     method: 'POST',
     data: { action, ...(campusId ? { campus_id: campusId } : {}) },
+    accessToken: managerToken,
+  })
+}
+
+export function managerProductImportTemplateUrl() {
+  return apiUrl('/store-manager/products/import-template')
+}
+
+export function importManagerProducts(
+  managerToken: string,
+  filePath: string,
+  options: { campusId?: string; publish?: boolean } = {},
+) {
+  return new Promise<StoreProductImportResult>((resolve, reject) => {
+    uni.uploadFile({
+      url: apiUrl('/store-manager/products/import'),
+      filePath,
+      name: 'file',
+      header: { Authorization: `Bearer ${managerToken}` },
+      formData: {
+        publish: options.publish ? '1' : '0',
+        ...(options.campusId ? { campus_id: options.campusId } : {}),
+      },
+      success(response) {
+        try {
+          const payload = JSON.parse(response.data) as { data?: StoreProductImportResult; message?: string }
+          if (response.statusCode >= 200 && response.statusCode < 300 && payload.data) {
+            resolve(payload.data)
+            return
+          }
+          reject(new Error(payload.message || '商品导入失败'))
+        } catch {
+          reject(new Error('商品导入失败'))
+        }
+      },
+      fail(error) {
+        reject(new Error(error.errMsg || '商品导入失败'))
+      },
+    })
+  })
+}
+
+export function batchManagerProducts(managerToken: string, productIds: string[], payload: StoreProductBatchPayload, campusId?: string) {
+  return apiRequest<StoreProductBatchResult>({
+    path: '/store-manager/products/batch',
+    method: 'POST',
+    data: { product_ids: productIds, ...payload, ...(campusId ? { campus_id: campusId } : {}) },
     accessToken: managerToken,
   })
 }

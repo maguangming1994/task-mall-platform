@@ -4,6 +4,7 @@
   EyeOutlined,
   PlusOutlined,
   ReloadOutlined,
+  UploadOutlined,
 } from '@ant-design/icons'
 import {
   Alert,
@@ -41,6 +42,7 @@ import {
   createAdminStoreActivity,
   createAdminStoreSettlement,
   deleteAdminStoreActivity,
+  downloadAdminStoreProductTemplate,
   getAdminStoreDetail,
   getAdminStoreSettlement,
   getAdminStoreStats,
@@ -74,6 +76,7 @@ import {
   type AdminStoreSettlementPreview,
   type AdminStoreStats,
 } from '../../api/admin'
+import { StoreProductBatchModal, StoreProductImportModal } from './StoreProductImportModals'
 import { PageHead, PCell, Pill } from '../../components/xq'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
@@ -875,6 +878,10 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
   const [offTarget, setOffTarget] = useState<AdminStoreProduct | null>(null)
   const [offReason, setOffReason] = useState('')
   const [offBusy, setOffBusy] = useState(false)
+  const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([])
+  const [selectedRows, setSelectedRows] = useState<AdminStoreProduct[]>([])
+  const [importOpen, setImportOpen] = useState(false)
+  const [batchOpen, setBatchOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -882,6 +889,8 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
       const result = await listAdminStoreProducts({ store_id: appliedStoreId, status, keyword: appliedKeyword, page, page_size: 20 })
       setItems(result.items)
       setTotal(result.pagination.total)
+      setSelectedKeys([])
+      setSelectedRows([])
     } catch (error) {
       messageApi.error(failText(error, '门店商品加载失败。'))
     } finally {
@@ -890,6 +899,35 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
   }, [appliedKeyword, appliedStoreId, messageApi, page, status])
 
   useEffect(() => { void load() }, [load])
+
+  const downloadTemplate = async () => {
+    try {
+      const blob = await downloadAdminStoreProductTemplate()
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = '门店商品导入模板.xlsx'
+      anchor.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      messageApi.error(failText(error, '模板下载失败。'))
+    }
+  }
+
+  const selectedStoreIds = Array.from(new Set(selectedRows.map((row) => row.store?.id).filter((id): id is string => Boolean(id))))
+  const batchStoreId = selectedStoreIds.length === 1 ? selectedStoreIds[0] : null
+
+  const openBatch = () => {
+    if (selectedRows.length === 0) {
+      messageApi.warning('请先勾选要批量修改的商品。')
+      return
+    }
+    if (batchStoreId === null) {
+      messageApi.error('请只勾选同一门店的商品后再批量修改。')
+      return
+    }
+    setBatchOpen(true)
+  }
 
   const submitOffShelf = async () => {
     if (!offTarget) return
@@ -988,6 +1026,11 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
         />
         <Button type="primary" onClick={() => { setAppliedStoreId(storeId.trim()); setAppliedKeyword(keyword.trim()); setPage(1) }}>查询</Button>
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void downloadTemplate()}>下载模板</Button>
+        <Button icon={<UploadOutlined />} disabled={!canManage} onClick={() => setImportOpen(true)}>导入商品</Button>
+        <Button type="primary" ghost disabled={!canManage || selectedKeys.length === 0} onClick={openBatch}>
+          批量改商品{selectedKeys.length ? `（${selectedKeys.length}）` : ''}
+        </Button>
       </Space>
       <Table
         rowKey="id"
@@ -995,6 +1038,14 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
         loading={loading}
         columns={columns}
         dataSource={items}
+        rowSelection={{
+          selectedRowKeys: selectedKeys,
+          preserveSelectedRowKeys: true,
+          onChange: (keys, rows) => {
+            setSelectedKeys(keys as Array<string | number>)
+            setSelectedRows(rows as AdminStoreProduct[])
+          },
+        }}
         scroll={{ x: 1380 }}
         pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, showTotal: (value) => `共 ${value} 个商品`, onChange: setPage }}
       />
@@ -1011,6 +1062,23 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="平台下架后商品立即停止售卖，原因会展示给门店，门店需由平台解除限制后才能重新上架。" />
         <Input.TextArea rows={3} maxLength={500} placeholder="请填写平台下架原因（必填）" value={offReason} onChange={(event) => setOffReason(event.target.value)} />
       </Modal>
+
+      <StoreProductImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onDone={() => void load()}
+        messageApi={messageApi}
+        canManage={canManage}
+      />
+      <StoreProductBatchModal
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        onDone={() => void load()}
+        messageApi={messageApi}
+        canManage={canManage}
+        storeId={batchStoreId}
+        products={selectedRows}
+      />
     </>
   )
 }

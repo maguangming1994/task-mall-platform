@@ -8,8 +8,10 @@ import type { PurchaseMode } from '@/api/products'
  * prices. The server remains the source of truth for all checkout amounts.
  */
 export type CheckoutDraftSource = 'cart' | 'direct_buy'
+export type CheckoutStoreMode = 'delivery' | 'pickup'
 
 export interface CheckoutDraftItem {
+  cartItemId?: string
   skuId: string
   quantity: number
   purchaseMode: PurchaseMode
@@ -30,6 +32,7 @@ export interface CheckoutDraft {
   expiresAt: number
   addressId?: string
   paymentMethod?: CashPaymentMethod
+  storeMode?: CheckoutStoreMode
   selectedItems: CheckoutDraftItem[]
   selectedCoupons: Partial<Record<FulfillmentType, string>>
   directBuy?: CheckoutDraftDirectBuy
@@ -39,6 +42,7 @@ export interface SaveCheckoutDraftInput {
   source: CheckoutDraftSource
   addressId?: string | null
   paymentMethod?: CashPaymentMethod
+  storeMode?: CheckoutStoreMode
   selectedItems?: CheckoutDraftItem[]
   selectedCoupons?: Partial<Record<FulfillmentType, string>>
   directBuy?: CheckoutDraftDirectBuy
@@ -68,6 +72,10 @@ function safePaymentMethod(value: unknown): CashPaymentMethod | undefined {
   return value === 'wallet' || value === 'wechat' ? value : undefined
 }
 
+function safeStoreMode(value: unknown): CheckoutStoreMode | undefined {
+  return value === 'delivery' || value === 'pickup' ? value : undefined
+}
+
 function sanitizeItems(value: unknown): CheckoutDraftItem[] {
   if (!Array.isArray(value)) return []
   return value.reduce<CheckoutDraftItem[]>((items, candidate) => {
@@ -77,7 +85,8 @@ function sanitizeItems(value: unknown): CheckoutDraftItem[] {
     const purchaseMode = safePurchaseMode(item.purchaseMode)
     const quantity = Number(item.quantity)
     if (!skuId || !purchaseMode || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return items
-    items.push({ skuId, quantity, purchaseMode })
+    const cartItemId = safeString(item.cartItemId, 30)
+    items.push({ ...(cartItemId ? { cartItemId } : {}), skuId, quantity, purchaseMode })
     return items
   }, [])
 }
@@ -116,6 +125,7 @@ export function saveCheckoutDraft(ownerUserId: string | undefined, input: SaveCh
     expiresAt: now + CHECKOUT_DRAFT_TTL_MS,
     ...(safeString(input.addressId) ? { addressId: safeString(input.addressId) } : {}),
     ...(safePaymentMethod(input.paymentMethod) ? { paymentMethod: safePaymentMethod(input.paymentMethod) } : {}),
+    ...(safeStoreMode(input.storeMode) ? { storeMode: safeStoreMode(input.storeMode) } : {}),
     selectedItems: sanitizeItems(input.selectedItems),
     selectedCoupons: sanitizeCoupons(input.selectedCoupons),
     ...(input.directBuy ? { directBuy: sanitizeDirectBuy(input.directBuy) } : {}),
@@ -154,6 +164,7 @@ export function readCheckoutDraft(ownerUserId: string | undefined, source: Check
     expiresAt,
     ...(safeString(value.addressId) ? { addressId: safeString(value.addressId) } : {}),
     ...(safePaymentMethod(value.paymentMethod) ? { paymentMethod: safePaymentMethod(value.paymentMethod) } : {}),
+    ...(safeStoreMode(value.storeMode) ? { storeMode: safeStoreMode(value.storeMode) } : {}),
     selectedItems: sanitizeItems(value.selectedItems),
     selectedCoupons: sanitizeCoupons(value.selectedCoupons),
     ...(sanitizeDirectBuy(value.directBuy) ? { directBuy: sanitizeDirectBuy(value.directBuy) } : {}),

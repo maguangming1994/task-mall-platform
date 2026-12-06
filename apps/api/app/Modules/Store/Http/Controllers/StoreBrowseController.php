@@ -233,6 +233,7 @@ class StoreBrowseController extends Controller
             'price_from' => $prices->isEmpty() ? null : (int) $prices->min(),
             'price_to' => $prices->isEmpty() ? null : (int) $prices->max(),
             'sku_count' => $skus->count(),
+            'has_options' => ($product->attributes ?? []) !== [] || ($product->toppings ?? []) !== [],
             'default_sku_id' => $defaultSku?->public_id,
             'sold_count' => (int) $product->sold_count,
             'available_quantity' => $skus->sum(function (StoreProductSku $sku) use ($campusId): int {

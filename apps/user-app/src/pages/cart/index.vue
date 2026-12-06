@@ -27,15 +27,29 @@
       </view>
       <view class="cart-extra">
         <text v-if="!item.valid" class="warning">当前不可结算：{{ reasonText(item.invalid_reason) }}</text>
+        <text v-if="item.source === 'store' && item.has_options" class="option-link" @click="openOptionEditor(item)">修改选项</text>
         <text class="delete-link" @click="remove(item)">删除</text>
       </view>
     </view>
     <view v-if="cart.items.length" class="quote-card">
-      <picker v-if="addresses.length" :range="addressLabels" @change="selectAddress"><view class="address">{{ selectedAddress ? `配送到：${selectedAddress.province}${selectedAddress.city}${selectedAddress.district}` : '选择收货地址试算运费' }}</view></picker>
-      <view v-else class="address address-empty-link" @click="goAddresses">＋ 添加收货地址</view>
-      <text v-if="quote" class="shipping">预估现金运费 ¥{{ (quote.shipping_cash_amount / 100).toFixed(2) }}</text>
-      <view v-if="quoteError" class="quote-error"><text>{{ quoteError }}</text><button class="retry-link" @click="loadQuote">重新试算</button></view>
-      <text class="shipping-tip">运费不参与积分和优惠券抵扣，始终以现金结算</text>
+      <view v-if="hasSelectedStoreItem" class="store-mode">
+        <view class="store-mode-copy">
+          <text class="store-mode-title">门店取货</text>
+          <text class="store-mode-sub">{{ isPickup ? '到店自提，免配送费' : '门店配送，按收货地址计算运费' }}</text>
+        </view>
+        <view class="store-mode-actions">
+          <view class="store-mode-chip" :class="{ on: !isPickup }" @click="setStoreMode('delivery')">配送</view>
+          <view class="store-mode-chip" :class="{ on: isPickup, disabled: !pickupAvailable }" @click="setStoreMode('pickup')">自提</view>
+        </view>
+      </view>
+      <text v-if="hasSelectedStoreItem && !pickupAvailable" class="store-mode-tip">所选商品含非门店商品或门店暂不支持自提</text>
+      <picker v-if="!isPickup && addresses.length" :range="addressLabels" @change="selectAddress"><view class="address">{{ selectedAddress ? `配送到：${selectedAddress.province}${selectedAddress.city}${selectedAddress.district}` : '选择收货地址试算运费' }}</view></picker>
+      <view v-else-if="!isPickup" class="address address-empty-link" @click="goAddresses">＋ 添加收货地址</view>
+      <view v-else class="address">到店自提：{{ [...new Set(selectedItems.map((item) => item.store?.name).filter(Boolean))].join('、') }}</view>
+      <text v-if="isPickup" class="shipping">到店自提 · 免配送费</text>
+      <text v-else-if="quote" class="shipping">预估现金运费 ¥{{ (quote.shipping_cash_amount / 100).toFixed(2) }}</text>
+      <view v-if="quoteError && !isPickup" class="quote-error"><text>{{ quoteError }}</text><button class="retry-link" @click="loadQuote">重新试算</button></view>
+      <text class="shipping-tip">{{ isPickup ? '自提免配送费，打包费与优惠以结算页为准' : '运费不参与积分和优惠券抵扣，始终以现金结算' }}</text>
       <picker v-if="paymentLabels.length > 1" :range="paymentLabels" :value="paymentIndex" @change="selectPayment"><view class="address payment">现金部分：{{ paymentLabels[paymentIndex] }} ›</view></picker>
       <view v-else-if="paymentLabels.length === 1" class="address payment">现金部分：{{ paymentLabels[0] }}</view>
       <view v-else-if="requiresCashPayment" class="payment-unavailable"><text>暂无可用现金支付方式</text><small>{{ paymentUnavailableText }}</small></view>
@@ -69,6 +83,16 @@
       <text class="empty-total-amount">¥0.00</text>
       <button class="empty-total-button" disabled>去结算</button>
     </view>
+    <StoreOptionSheet
+      :visible="optionSheetVisible"
+      :attributes="optionGroups.attributes"
+      :toppings="optionGroups.toppings"
+      :initial="optionInitial"
+      :base-price="optionEditing?.base_cash_amount || 0"
+      confirm-text="保存选项"
+      @close="closeOptionEditor"
+      @confirm="saveOptions"
+    />
     </template>
   </view>
 </template>
@@ -77,6 +101,9 @@
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { deleteCartItem, getCart, optionSelections, quoteShipping, updateCartItem, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
+import { getStoreProduct, type StoreProductOptionGroup } from '@/api/stores'
+import StoreOptionSheet from '@/components/StoreOptionSheet.vue'
+import { payloadFromSnapshot, type StoreOptionPayload } from '@/utils/storeOptions'
 import { listAddresses, type UserAddress } from '@/api/account'
 import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutInput, type CheckoutPreview, type FulfillmentType } from '@/api/orders'
 import { loadClientCapabilities, type ClientCapabilities } from '@/platform/capabilities'
@@ -91,15 +118,24 @@ const moduleEnabled = computed(() => modules.isEnabled('module_mall_trade'))
 
 const auth = useAuthStore(); const cart = ref<Cart>({ items: [], summary: { item_count: 0, selected_quantity: 0, all_valid: true } }); const addresses = ref<UserAddress[]>([]); const selectedAddress = ref<UserAddress | null>(null); const quote = ref<ShippingQuote | null>(null)
 const preview = ref<CheckoutPreview | null>(null); const previewInput = ref<CheckoutInput | null>(null); const submitting = ref(false); const paymentIndex = ref(0); const loading = ref(false); const loadError = ref(''); const quoteError = ref(''); const createOrderKey = ref('')
+const optionSheetVisible = ref(false); const optionEditing = ref<CartItem | null>(null); const optionLoading = ref(false)
+const optionGroups = ref<{ attributes: StoreProductOptionGroup[]; toppings: StoreProductOptionGroup[] }>({ attributes: [], toppings: [] })
+const optionInitial = ref<StoreOptionPayload>({ attributes: [], toppings: [] })
 const capabilities = ref<ClientCapabilities | null>(null)
 const addressLabels = computed(() => addresses.value.map((item) => `${item.recipient_name} · ${item.province}${item.city}${item.district}`))
 const paymentOptions = computed(() => (capabilities.value?.payment_methods || []).filter((item) => item.enabled))
 const paymentLabels = computed(() => paymentOptions.value.map((item) => item.label))
 const selectedPaymentMethod = computed<CashPaymentMethod>(() => paymentOptions.value[paymentIndex.value]?.code || 'wechat')
 const selectedItems = computed(() => cart.value.items.filter((item) => item.selected && item.valid))
+const storeMode = ref<'delivery' | 'pickup'>('delivery')
+const hasSelectedStoreItem = computed(() => cart.value.items.some((item) => item.selected && item.source === 'store'))
+const storeOnly = computed(() => selectedItems.value.length > 0 && selectedItems.value.every((item) => item.source === 'store'))
+const pickupAvailable = computed(() => storeOnly.value && selectedItems.value.every((item) => item.store?.support_pickup === true))
+const isPickup = computed(() => storeMode.value === 'pickup' && pickupAvailable.value)
+const needsAddress = computed(() => !isPickup.value && selectedItems.value.some((item) => item.fulfillment_type === 'logistics'))
 const requiresCashPayment = computed(() => selectedItems.value.some((item) => (item.unit_cash_amount || 0) > 0 || item.fulfillment_type === 'logistics'))
 const paymentUnavailableText = computed(() => capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。')
-const canCheckout = computed(() => { const selected = cart.value.items.filter((item) => item.selected); const hasLogistics = selected.some((item) => item.fulfillment_type === 'logistics'); return selected.length > 0 && selected.every((item) => item.valid) && (!hasLogistics || !!selectedAddress.value) && (!hasLogistics || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) })
+const canCheckout = computed(() => { const selected = cart.value.items.filter((item) => item.selected); return selected.length > 0 && selected.every((item) => item.valid) && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) })
 onShow(async () => { await modules.ensureReady(); if (!moduleEnabled.value) return; if (!auth.isAuthenticated) return navigateToLogin(); await load() })
 function goAddresses() { uni.navigateTo({ url: '/pages/addresses/index' }) }
 async function load() {
@@ -149,12 +185,55 @@ async function remove(item: CartItem) {
   try { await deleteCartItem(auth.accessToken, item.id); await load() }
   catch (error) { cart.value = previous; await loadQuote(); uni.showToast({ title: error instanceof Error ? error.message : '删除失败，请重试', icon: 'none' }) }
 }
+async function openOptionEditor(item: CartItem) {
+  if (!auth.accessToken || optionLoading.value || !item.product_id) return
+  optionLoading.value = true
+  try {
+    const detail = await getStoreProduct(item.product_id)
+    const attributes = (detail.attributes || []).filter((group) => group.options.length > 0)
+    const toppings = (detail.toppings || []).filter((group) => group.options.length > 0)
+    if (!attributes.length && !toppings.length) {
+      uni.showToast({ title: '该商品暂无可选项', icon: 'none' })
+      return
+    }
+    optionGroups.value = { attributes, toppings }
+    optionInitial.value = payloadFromSnapshot(item.options)
+    optionEditing.value = item
+    optionSheetVisible.value = true
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '加载选项失败', icon: 'none' })
+  } finally { optionLoading.value = false }
+}
+function closeOptionEditor() {
+  optionSheetVisible.value = false
+  optionEditing.value = null
+}
+async function saveOptions(payload: StoreOptionPayload) {
+  const item = optionEditing.value
+  if (!auth.accessToken || !item) return
+  invalidatePreview()
+  try {
+    cart.value = await updateCartItem(auth.accessToken, item.id, { attributes: payload.attributes, toppings: payload.toppings })
+    closeOptionEditor()
+    await loadQuote()
+    uni.showToast({ title: '选项已更新', icon: 'success' })
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '更新选项失败', icon: 'none' })
+  }
+}
 async function selectAddress(event: { detail: { value: number } }) { invalidatePreview(); selectedAddress.value = addresses.value[Number(event.detail.value)] || null; await loadQuote() }
 function selectPayment(event: { detail: { value: number } }) { invalidatePreview(); paymentIndex.value = Number(event.detail.value) }
+function setStoreMode(mode: 'delivery' | 'pickup') {
+  if (mode === 'pickup' && !pickupAvailable.value) return
+  if (storeMode.value === mode) return
+  storeMode.value = mode
+  invalidatePreview()
+  void loadQuote()
+}
 async function loadQuote() {
   quote.value = null
   quoteError.value = ''
-  if (!auth.accessToken || !selectedAddress.value || !cart.value.items.some((item) => item.selected && item.fulfillment_type === 'logistics')) return
+  if (!auth.accessToken || !selectedAddress.value || isPickup.value || !cart.value.items.some((item) => item.selected && item.fulfillment_type === 'logistics')) return
   try { quote.value = await quoteShipping(auth.accessToken, selectedAddress.value.id) }
   catch (error) { quoteError.value = error instanceof Error ? error.message : '运费试算失败，请重试'; uni.showToast({ title: quoteError.value, icon: 'none' }) }
 }
@@ -165,7 +244,8 @@ function buildInput(): CheckoutInput {
   return { capability_version: 1, items: items.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity, purchase_mode: item.purchase_mode, attributes: optionSelections(item, 'attribute'), toppings: optionSelections(item, 'topping') })), group_options: fulfillmentTypes.map((type) => {
     const group = items.filter((item) => item.fulfillment_type === type)
     const hasCash = group.some((item) => (item.unit_cash_amount || 0) > 0) || type === 'logistics'
-    return { fulfillment_type: type, ...(type === 'logistics' && selectedAddress.value ? { address_id: selectedAddress.value.id } : {}), ...(hasCash ? { cash_payment_method: paymentMethod } : {}) }
+    const groupStoreOnly = group.length > 0 && group.every((item) => item.source === 'store')
+    return { fulfillment_type: type, ...(type === 'logistics' && selectedAddress.value && !isPickup.value ? { address_id: selectedAddress.value.id } : {}), ...(isPickup.value && groupStoreOnly ? { store_mode: 'pickup' } : {}), ...(hasCash ? { cash_payment_method: paymentMethod } : {}) }
   }) }
 }
 async function previewOrder() { if (!auth.accessToken || !canCheckout.value) return; submitting.value = true; try { const input = buildInput(); preview.value = await previewCheckout(auth.accessToken, input); previewInput.value = input; createOrderKey.value = `checkout-${Date.now()}-${Math.random().toString(36).slice(2)}` } catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '结算预览失败', icon: 'none' }) } finally { submitting.value = false } }
@@ -189,7 +269,7 @@ async function createOrder() {
 function invalidatePreview() { preview.value = null; previewInput.value = null; createOrderKey.value = '' }
 function modeText(mode: string) { return ({ cash: '现金', points: '积分', cash_points: '现金 + 积分' } as Record<string, string>)[mode] || mode }
 function priceText(item: CartItem) { const cash = item.unit_cash_amount ? `¥${(item.unit_cash_amount / 100).toFixed(2)}` : ''; const points = item.unit_points ? `${item.unit_points} 积分` : ''; return [cash, points].filter(Boolean).join(' + ') }
-function reasonText(reason: string | null) { return ({ product_off_shelf: '商品已下架', sku_inactive: '规格已停用', purchase_mode_unavailable: '购买方式已关闭', insufficient_stock: '库存不足' } as Record<string, string>)[reason || ''] || '规则已变化' }
+function reasonText(reason: string | null) { return ({ product_off_shelf: '商品已下架', sku_inactive: '规格已停用', purchase_mode_unavailable: '购买方式已关闭', insufficient_stock: '库存不足', option_changed: '商品选项已变更，请重新选择或删除' } as Record<string, string>)[reason || ''] || '规则已变化' }
 function fulfillmentText(type: string) { return ({ logistics: '物流配送', no_logistics: '无需物流', virtual_delivery: '虚拟交付' } as Record<string, string>)[type] || type }
 function amountText(cash: number, points: number) { return [cash ? `¥${(cash / 100).toFixed(2)}` : '', points ? `${points} 积分` : ''].filter(Boolean).join(' + ') || '无需支付' }
 function openProducts() { uni.reLaunch({ url: '/pages/products/index' }) }
@@ -199,6 +279,7 @@ function openCheckout() {
     source: 'cart',
     addressId: selectedAddress.value?.id,
     paymentMethod: selectedPaymentMethod.value,
+    storeMode: isPickup.value ? 'pickup' : 'delivery',
     selectedItems: selectedItems.value.map((item) => ({ cartItemId: item.id, skuId: item.sku_id, quantity: item.quantity, purchaseMode: item.purchase_mode })),
   })
   uni.navigateTo({ url: '/pages/checkout/index' })
@@ -259,6 +340,8 @@ function openCheckout() {
 .cart-extra{display:flex;align-items:center;gap:16rpx;padding:0 24rpx 22rpx}
 .cart-extra .warning{margin:0;color:#FF2442;font-size:22rpx}
 .delete-link{margin-left:auto;color:#AEB3BB;font-size:22rpx}
+.cart-extra .option-link{margin-left:auto;color:#08A152;font-size:22rpx;font-weight:600}
+.cart-extra .option-link ~ .delete-link{margin-left:18rpx}
 .quote-card{padding:24rpx}
 .quote-card .address{border:0;border-radius:16rpx;background:#F2F4F3;color:#191B1F;font-size:26rpx}
 .shipping{color:#08A152;font-size:24rpx}
@@ -290,4 +373,13 @@ function openCheckout() {
 .empty-rule-mark,.empty-rule-mark.cash,.empty-rule-mark.points{background:#E7F9EF;color:#08A152}
 .empty-total-bar{margin-top:20rpx;border:0;border-radius:24rpx;background:#fff;box-shadow:none}
 .empty-total-button{background:#F2F4F3;color:#AEB3BB}
+.store-mode{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin-bottom:16rpx;padding:18rpx 20rpx;border:1rpx solid var(--tm-line);border-radius:18rpx;background:#f6f8fc}
+.store-mode-copy{display:flex;flex-direction:column;gap:6rpx}
+.store-mode-title{font-size:26rpx;font-weight:800;color:var(--tm-ink-900)}
+.store-mode-sub{font-size:22rpx;color:var(--tm-ink-500)}
+.store-mode-actions{display:flex;gap:10rpx}
+.store-mode-chip{padding:10rpx 22rpx;border:1rpx solid var(--tm-line);border-radius:999rpx;background:#fff;font-size:24rpx;color:var(--tm-ink-600)}
+.store-mode-chip.on{border-color:var(--tm-brand-600);background:var(--tm-brand-600);color:#fff;font-weight:700}
+.store-mode-chip.disabled{opacity:.4}
+.store-mode-tip{display:block;margin-bottom:12rpx;font-size:22rpx;color:var(--tm-ink-500)}
 </style>

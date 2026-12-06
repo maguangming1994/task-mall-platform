@@ -229,7 +229,7 @@ export function OrdersPage() {
               pagination={false}
               columns={[
                 { title: '商品', dataIndex: 'product_name' },
-                { title: '规格', dataIndex: 'sku_name' },
+                { title: '规格', render: (_: unknown, item) => <>{item.sku_name}{item.options_text ? <><br /><span style={{ color: '#8c8c8c' }}>{item.options_text}</span></> : null}</> },
                 { title: '数量', dataIndex: 'quantity', width: 70 },
                 { title: '单价', render: (_: unknown, item) => item.unit_cash_amount ? formatMoney(item.unit_cash_amount) : `${item.unit_points} 积分`, width: 100 },
               ]}

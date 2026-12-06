@@ -7,12 +7,68 @@ use App\Http\Controllers\Controller;
 use App\Modules\Store\Http\Controllers\Concerns\ResolvesStoreContext;
 use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Services\StoreCatalogService;
+use App\Modules\Store\Services\StoreProductBatchService;
+use App\Modules\Store\Services\StoreProductImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class StoreManagerProductController extends Controller
 {
     use ResolvesStoreContext;
+
+    public function importTemplate(StoreProductImportService $imports): Response
+    {
+        $content = $imports->template();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="store-product-import-template.xlsx"',
+            'Content-Length' => strlen($content),
+        ]);
+    }
+
+    public function import(Request $request, StoreProductImportService $imports): JsonResponse
+    {
+        $this->assertCanManage($request);
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:8192'],
+            'publish' => ['sometimes', 'boolean'],
+        ]);
+        $result = $imports->import(
+            $this->currentStore($request),
+            $request->user(),
+            $data['file'],
+            $this->currentCampusId($request),
+            (bool) ($data['publish'] ?? false),
+        );
+
+        return ApiResponse::success($result, 200, "已导入 {$result['created_count']} 个商品，失败 {$result['failed_count']} 行。");
+    }
+
+    public function batch(Request $request, StoreProductBatchService $batch): JsonResponse
+    {
+        $this->assertCanManage($request);
+        $data = $request->validate([
+            'product_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'product_ids.*' => ['string', 'size:26'],
+            'operation' => ['required', 'in:add_toppings,add_attributes,update_price'],
+            'group' => ['required_if:operation,add_toppings,add_attributes', 'array'],
+            'group.name' => ['required_if:operation,add_toppings,add_attributes', 'string', 'max:40'],
+            'group.selection' => ['sometimes', 'in:single,multi'],
+            'group.min' => ['sometimes', 'integer', 'min:0', 'max:20'],
+            'group.max' => ['sometimes', 'integer', 'min:0', 'max:20'],
+            'group.options' => ['required_if:operation,add_toppings,add_attributes', 'array', 'min:1', 'max:20'],
+            'group.options.*.name' => ['required', 'string', 'max:40'],
+            'group.options.*.cash_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'price_mode' => ['required_if:operation,update_price', 'in:set,delta,percent'],
+            'price_direction' => ['sometimes', 'in:increase,decrease'],
+            'price_value' => ['required_if:operation,update_price', 'integer', 'min:0', 'max:10000000'],
+        ]);
+        $result = $batch->apply($this->currentStore($request), $data['product_ids'], $data);
+
+        return ApiResponse::success($result, 200, '批量操作已完成。');
+    }
 
     public function index(Request $request, StoreCatalogService $catalog): JsonResponse
     {

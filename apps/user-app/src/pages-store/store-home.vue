@@ -180,7 +180,7 @@ const addToCart = async (product: StoreProductCard) => {
     return
   }
   if (!store.value || store.value.business_status === 'resting') return toast('门店打烊中，暂不接单')
-  if (!product.default_sku_id || product.sku_count > 1) {
+  if (!product.default_sku_id || product.sku_count > 1 || product.has_options) {
     openProduct(product)
     return
   }

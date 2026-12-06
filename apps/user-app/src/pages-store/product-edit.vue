@@ -53,6 +53,20 @@
       </view>
     </view>
 
+    <view v-if="optionGroups.length" class="section">
+      <text class="section-title">属性与加料</text>
+      <text class="hint">来自表格导入或批量修改，当前版本在此查看，下单配置以后续版本开放为准。</text>
+      <view v-for="group in optionGroups" :key="group.name" class="group">
+        <view class="group-head">
+          <text class="group-name">{{ group.name }}</text>
+          <text class="group-mode">{{ group.selection === 'multi' ? '多选' : '单选' }}</text>
+        </view>
+        <view class="group-options">
+          <text v-for="option in group.options" :key="option.name" class="tag">{{ option.name }}{{ option.cash_amount > 0 ? ` +¥${(option.cash_amount / 100).toFixed(2)}` : '' }}</text>
+        </view>
+      </view>
+    </view>
+
     <view class="section">
       <text class="section-title">商品分销</text>
       <view class="field"><text class="label">一级佣金（%）</text><input v-model="form.distributionL1Percent" class="input" type="digit" placeholder="0 表示不开启" /></view>
@@ -88,6 +102,7 @@ import {
   type StoreCampus,
   type StoreProductDetail,
   type StoreProductInput,
+  type StoreProductOptionGroup,
 } from '@/api/stores'
 import { getSelectedStoreCampus, requireStoreSession } from '@/utils/storeSession'
 
@@ -110,6 +125,7 @@ const gallery = ref<string[]>([])
 const imageUrlInput = ref('')
 const categories = ref<Array<{ id: string; name: string }>>([])
 const categoryId = ref<string | null>(null)
+const optionGroups = ref<StoreProductOptionGroup[]>([])
 const form = reactive({
   name: '',
   subtitle: '',
@@ -218,6 +234,7 @@ const fill = (product: StoreProductDetail) => {
   form.distributionL1Percent = String((product.distribution_l1_bps || 0) / 100)
   form.distributionL2Percent = String((product.distribution_l2_bps || 0) / 100)
   categoryId.value = product.category?.id ?? null
+  optionGroups.value = [...(product.attributes || []), ...(product.toppings || [])]
   gallery.value = [product.cover_url, ...(product.gallery_images || [])].filter((url, index, list) => Boolean(url) && list.indexOf(url) === index) as string[]
   form.skus = product.skus.map((sku) => ({
     id: sku.id,
@@ -325,6 +342,12 @@ onShow(() => {
 .sku-head { display: flex; justify-content: space-between; padding: 16rpx 0 4rpx; }
 .sku-index { font-size: 24rpx; color: #374151; font-weight: 600; }
 .sku-remove { font-size: 22rpx; color: #dc2626; }
+.group { padding: 16rpx 0; border-top: 1rpx dashed #e5e7eb; }
+.group-head { display: flex; align-items: center; gap: 12rpx; }
+.group-name { font-size: 26rpx; color: #111827; font-weight: 600; }
+.group-mode { font-size: 20rpx; color: #6b7280; background: #f3f4f6; border-radius: 999rpx; padding: 4rpx 14rpx; }
+.group-options { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
+.tag { font-size: 22rpx; color: #4b5563; background: #f3f4f6; border-radius: 999rpx; padding: 8rpx 18rpx; }
 .actions { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 16rpx; padding: 20rpx 24rpx 40rpx; background: #fff; box-shadow: 0 -4rpx 20rpx rgba(17, 24, 39, 0.06); }
 .btn { flex: 1; margin: 0; border-radius: 999rpx; font-size: 28rpx; background: #f3f4f6; color: #374151; }
 .btn.primary { background: #2f6bff; color: #fff; }

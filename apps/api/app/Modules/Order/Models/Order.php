@@ -5,6 +5,7 @@ namespace App\Modules\Order\Models;
 use App\Models\User;
 use App\Modules\Campus\Models\Concerns\BelongsToCampus;
 use App\Modules\Fulfillment\Models\Fulfillment;
+use App\Modules\Order\Services\OrderPaidCartCleaner;
 use App\Modules\Refund\Models\Exchange;
 use App\Modules\Refund\Models\Refund;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,12 @@ class Order extends Model
     protected static function booted(): void
     {
         static::creating(fn (Order $model) => $model->public_id ??= (string) Str::ulid());
+        // 支付成功（paid_at 由空变为有值）后，按订单商品扣减购物车中本次购买的数量。
+        static::updated(function (Order $order): void {
+            if ($order->wasChanged('paid_at') && $order->paid_at !== null) {
+                app(OrderPaidCartCleaner::class)->clearForOrder($order);
+            }
+        });
     }
 
     protected function casts(): array

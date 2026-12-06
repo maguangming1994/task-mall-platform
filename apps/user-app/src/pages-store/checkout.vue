@@ -36,7 +36,7 @@
         <view v-for="item in storeItems" :key="item.id" class="line">
           <view class="line-main">
             <text class="line-name">{{ item.product_name }}</text>
-            <text class="line-sku">{{ item.sku_name }}</text>
+            <text class="line-sku">{{ item.sku_name }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           </view>
           <text class="line-quantity">×{{ item.quantity }}</text>
           <text class="line-price">{{ money((item.unit_cash_amount ?? 0) * item.quantity) }}</text>
@@ -95,7 +95,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { listAddresses, type UserAddress } from '@/api/account'
-import { getCart, type CartItem } from '@/api/cart'
+import { getCart, optionSelections, type CartItem } from '@/api/cart'
 import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutInput } from '@/api/orders'
 import { getStore, type StoreSummary } from '@/api/stores'
 import { defaultSceneMethod, sceneCashierCopy, scenePaymentOptions } from '@/platform/scenePayment'
@@ -181,7 +181,7 @@ const submit = async () => {
   try {
     const input: CheckoutInput = {
       capability_version: 1,
-      items: storeItems.value.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity, purchase_mode: 'cash' })),
+      items: storeItems.value.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity, purchase_mode: 'cash', attributes: optionSelections(item, 'attribute'), toppings: optionSelections(item, 'topping') })),
       group_options: [{
         fulfillment_type: 'logistics',
         store_mode: deliveryMode.value,

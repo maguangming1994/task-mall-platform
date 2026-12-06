@@ -41,7 +41,8 @@ class StoreOrderService
             'id' => $item->public_id,
             'product_name' => $item->product_name,
             'sku_name' => $item->sku_name,
-            'sku_description' => collect($item->specs_snapshot)->map(fn ($value, $key) => sprintf('%s: %s', $key, $value))->implode(', '),
+            'sku_description' => $this->itemDescription($item),
+            'options' => $item->options_snapshot ?? [],
             'image_file_public_id' => $item->image_file_public_id,
             'quantity' => (int) $item->quantity,
             'unit_cash_amount' => (int) $item->unit_cash_amount,
@@ -65,6 +66,19 @@ class StoreOrderService
             'shipping_amount' => (int) $order->shipping_amount,
             'items' => $items->all(),
         ];
+    }
+
+    private function itemDescription(OrderItem $item): string
+    {
+        $specs = collect($item->specs_snapshot ?? [])
+            ->map(fn ($value, $key) => sprintf('%s: %s', $key, $value))
+            ->implode(', ');
+        $options = collect($item->options_snapshot ?? [])
+            ->groupBy('group_name')
+            ->map(fn ($rows, $group): string => $group.'：'.collect($rows)->pluck('option')->implode('/'))
+            ->implode('；');
+
+        return implode(' · ', array_values(array_filter([$specs, $options], fn (string $value): bool => $value !== '')));
     }
 
     /** @return array<string, mixed> */

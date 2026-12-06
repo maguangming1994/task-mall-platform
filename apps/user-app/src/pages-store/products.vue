@@ -5,6 +5,10 @@
       <input v-model="keyword" class="search" placeholder="搜索商品名称" confirm-type="search" @confirm="reload" />
       <text class="search-btn" @tap="reload">搜索</text>
     </view>
+    <view class="action-row">
+      <text class="action-link" @tap="goImport">导入商品</text>
+      <text class="action-link" @tap="goBatch">批量改商品</text>
+    </view>
     <scroll-view scroll-x class="chips">
       <view v-for="item in filters" :key="item.value" class="chip" :class="{ active: status === item.value }" @tap="selectStatus(item.value)">{{ item.label }}</view>
     </scroll-view>
@@ -94,6 +98,8 @@ const loadMore = () => { page.value += 1; void load(false) }
 const selectStatus = (value: string) => { status.value = value; void load(true) }
 const edit = (product: StoreProductDetail) => uni.navigateTo({ url: `/pages-store/product-edit?id=${product.id}` })
 const create = () => uni.navigateTo({ url: '/pages-store/product-edit' })
+const goImport = () => uni.navigateTo({ url: '/pages-store/product-import' })
+const goBatch = () => uni.navigateTo({ url: '/pages-store/product-batch' })
 
 const changeStatus = async (product: StoreProductDetail, action: 'publish' | 'off_shelf') => {
   if (!session) return
@@ -119,6 +125,8 @@ onShow(() => {
 .toolbar { display: flex; align-items: center; gap: 16rpx; }
 .search { flex: 1; background: #fff; border-radius: 999rpx; padding: 18rpx 28rpx; font-size: 26rpx; }
 .search-btn { font-size: 26rpx; color: #2f6bff; }
+.action-row { display: flex; gap: 16rpx; margin-top: 16rpx; }
+.action-link { font-size: 24rpx; color: #2f6bff; background: #eef2ff; border-radius: 999rpx; padding: 10rpx 26rpx; }
 .chips { white-space: nowrap; margin-top: 16rpx; }
 .chip { display: inline-block; padding: 10rpx 26rpx; border-radius: 999rpx; background: #fff; color: #6b7280; font-size: 24rpx; margin-right: 12rpx; }
 .chip.active { background: #2f6bff; color: #fff; }
