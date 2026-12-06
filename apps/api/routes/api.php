@@ -2,8 +2,8 @@
 
 use App\Http\Controllers\ClientCapabilitiesController;
 use App\Modules\Account\Http\Controllers\AdminUserCenterController;
-use App\Modules\Account\Http\Controllers\UserAddressController;
 use App\Modules\Account\Http\Controllers\UserActivityController;
+use App\Modules\Account\Http\Controllers\UserAddressController;
 use App\Modules\Account\Http\Controllers\UserAssetOverviewController;
 use App\Modules\Account\Http\Controllers\UserAvatarController;
 use App\Modules\Account\Http\Controllers\UserCenterStatsController;

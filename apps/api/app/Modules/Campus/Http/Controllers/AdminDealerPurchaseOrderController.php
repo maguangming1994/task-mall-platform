@@ -6,11 +6,12 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
-use App\Modules\Campus\Models\DealerPurchaseOrder;
 use App\Modules\Campus\Jobs\PrintDealerReceiptJob;
+use App\Modules\Campus\Models\DealerPurchaseOrder;
 use App\Modules\Campus\Services\RegionDealerProcurementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class AdminDealerPurchaseOrderController extends Controller
 {
@@ -67,7 +68,7 @@ class AdminDealerPurchaseOrderController extends Controller
         try {
             PrintDealerReceiptJob::dispatch($order->id);
         } catch (\Throwable $exception) {
-            \Illuminate\Support\Facades\Log::warning('经销商发货小票入队失败', [
+            Log::warning('经销商发货小票入队失败', [
                 'order' => $order->public_id,
                 'error' => $exception->getMessage(),
             ]);
