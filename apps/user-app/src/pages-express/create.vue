@@ -175,7 +175,7 @@ const submit = async () => {
       expected_at: data.expected_at || null,
       remark: data.remark?.trim() || undefined,
     })
-    uni.redirectTo({ url: `/pages-express/detail?id=${order.id}` })
+    uni.redirectTo({ url: `/pages-express/detail?id=${order.id}&autopay=1` })
   } catch (error) {
     toast(error instanceof Error ? error.message : '提交失败')
   } finally {

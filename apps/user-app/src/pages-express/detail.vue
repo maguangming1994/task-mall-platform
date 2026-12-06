@@ -82,7 +82,7 @@ import { fetchBuyerDeliveryByOrder, type YunlabaDeliveryView } from '@/api/yunla
 import { useAuthStore } from '@/stores/auth'
 import { invokeWechatJsapiPayment, type WechatJsapiPayParams } from '@/platform/wechatPay'
 import { invokeSaobeiPayment } from '@/platform/saobeiPay'
-import { scenePaymentOptions } from '@/platform/scenePayment'
+import { defaultSceneMethod, scenePaymentOptions } from '@/platform/scenePayment'
 import type { ScenePaymentChannel } from '@/platform/capabilities'
 import { useModulesStore } from '@/stores/modules'
 
@@ -94,6 +94,7 @@ const order = ref<ExpressPickupOrderDetail | null>(null)
 const delivery = ref<YunlabaDeliveryView | null>(null)
 const loading = ref(false)
 const paying = ref(false)
+const autoPay = ref(false)
 const busy = ref(false)
 
 const statusTip = computed(() => {
@@ -246,9 +247,18 @@ const confirm = async () => {
 
 onLoad(async (query) => {
   orderId.value = String(query?.id ?? '')
+  autoPay.value = query?.autopay === '1'
   await modules.ensureReady()
 })
-onShow(() => { void load() })
+onShow(async () => {
+  await load()
+  if (!autoPay.value || paying.value) return
+  autoPay.value = false
+  if (order.value?.status !== 'pending_payment') return
+  // 下单页直达支付：按场景默认支付方式自动拉起收银台。
+  const method = defaultSceneMethod('express_pickup') || 'wallet'
+  void pay(method)
+})
 </script>
 
 <style scoped>

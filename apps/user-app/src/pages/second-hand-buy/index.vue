@@ -129,7 +129,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { getSecondHandItem, createSecondHandOrder, type SecondHandItem, type SecondHandTradeType } from '@/api/second-hand'
+import { getSecondHandItem, createSecondHandOrder, paySecondHandOrder, type SecondHandItem, type SecondHandTradeType } from '@/api/second-hand'
 import { ensureChatConversation } from '@/api/chat'
 import { getWalletAccount, type WalletAccount } from '@/api/assets'
 import { listAddresses, type UserAddress } from '@/api/account'
@@ -245,6 +245,16 @@ async function submit() {
       },
       `sh-buy-${Date.now()}`,
     )
+    // 下单后立即用余额完成托管支付，避免再跳详情页二次点击支付。
+    try {
+      const paid = await paySecondHandOrder(auth.accessToken, order.id, 'wallet', `sh-pay-${order.id}-${Date.now()}`)
+      if ('payment' in paid && paid.payment) {
+        uni.showToast({ title: '订单已创建，请在详情页完成支付', icon: 'none' })
+      }
+    } catch (payError) {
+      // 订单已创建，失败时仍进入详情页，避免用户重复下单。
+      uni.showToast({ title: payError instanceof Error ? payError.message : '支付失败', icon: 'none' })
+    }
     uni.redirectTo({ url: `/pages/second-hand-order-detail/index?id=${encodeURIComponent(order.id)}` })
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '下单失败', icon: 'none' })
