@@ -149,6 +149,7 @@ return [
         'reason' => '修改原因',
         'current_password' => '当前管理员密码',
         'mfa_code' => 'MFA 验证码',
+        'sms_code' => '短信验证码',
         'status' => '状态',
         'account' => '账号',
         'password' => '密码',

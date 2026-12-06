@@ -30,6 +30,7 @@ use App\Modules\Auth\Http\Controllers\PhoneBindingController;
 use App\Modules\Auth\Http\Controllers\PhoneVerificationController;
 use App\Modules\Auth\Http\Controllers\WechatAuthController;
 use App\Modules\Auth\Http\Controllers\WechatJssdkController;
+use App\Modules\Campus\Http\Controllers\AdminCampusBackfillController;
 use App\Modules\Campus\Http\Controllers\AdminCampusController;
 use App\Modules\Campus\Http\Controllers\AdminDealerPurchaseOrderController;
 use App\Modules\Campus\Http\Controllers\AdminRegionAgentController;
@@ -480,6 +481,8 @@ Route::middleware('auth.access')->group(function () {
     });
     Route::middleware('module.gate:module_follow')->group(function () {
         Route::get('/community/social/stats', [CommunitySocialController::class, 'stats'])->middleware('legal.consent:community');
+        Route::get('/community/users/{userId}/following', [CommunitySocialController::class, 'following'])->middleware('legal.consent:community');
+        Route::get('/community/users/{userId}/followers', [CommunitySocialController::class, 'followers'])->middleware('legal.consent:community');
         Route::post('/community/users/{userId}/follow', [CommunitySocialController::class, 'follow'])->middleware(['legal.consent:community', 'throttle:120,1']);
         Route::delete('/community/users/{userId}/follow', [CommunitySocialController::class, 'unfollow'])->middleware(['legal.consent:community', 'throttle:120,1']);
     });
@@ -516,6 +519,7 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/shipping/quote', [ShippingQuoteController::class, 'show'])->middleware('legal.consent:account');
         Route::post('/checkout/preview', [CheckoutController::class, 'preview'])->middleware('legal.consent:account');
         Route::get('/orders', [OrderController::class, 'index'])->middleware('legal.consent:account');
+        Route::get('/orders/stats', [OrderController::class, 'stats'])->middleware('legal.consent:account');
         Route::post('/orders', [CheckoutController::class, 'store'])->middleware('legal.consent:account');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->middleware('legal.consent:account');
         Route::post('/orders/{order}/complete', [FulfillmentController::class, 'complete'])->middleware('legal.consent:account');
@@ -707,6 +711,8 @@ Route::prefix('admin')->group(function () {
         Route::get('/me', [AdminCurrentUserController::class, 'show']);
         Route::get('/navigation', [AdminCurrentUserController::class, 'navigation']);
         Route::get('/campuses', [AdminCampusController::class, 'index'])->middleware('admin.permission:campus.manage');
+        Route::get('/campus-backfill/reports', [AdminCampusBackfillController::class, 'index'])->middleware('admin.permission:campus.manage');
+        Route::get('/campus-backfill/reports/{batch}', [AdminCampusBackfillController::class, 'show'])->middleware('admin.permission:campus.manage');
         Route::post('/campuses', [AdminCampusController::class, 'store'])->middleware('admin.permission:rbac.manage');
         Route::get('/campuses/{campus}', [AdminCampusController::class, 'show'])->middleware('admin.permission:campus.manage');
         Route::put('/campuses/{campus}', [AdminCampusController::class, 'update'])->middleware('admin.permission:campus.manage');

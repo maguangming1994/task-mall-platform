@@ -20,7 +20,7 @@ class PhoneVerificationController extends Controller
             'device_id' => $request->header('X-Device-Id'),
         ], [
             'phone' => ['required', 'string', 'regex:/^\+?[0-9]{6,20}$/'],
-            'purpose' => ['required', 'in:login,bind_phone,change_phone_old,change_phone_new'],
+            'purpose' => ['required', 'in:login,bind_phone,change_phone_old,change_phone_new,bind_bank_card'],
             'client_platform' => ['required', 'in:wechat-mini,h5-wechat,h5-browser'],
             'device_id' => ['required', 'string', 'max:100'],
         ])->validate();

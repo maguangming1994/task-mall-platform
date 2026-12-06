@@ -40,7 +40,12 @@ class TaskDefinitionService
         $this->validateDefinition($content);
 
         return DB::transaction(function () use ($admin, $content, $hash, $channel): Task {
-            $task = Task::query()->create(['created_by_admin_id' => $admin->id, 'creation_channel' => $channel, 'idempotency_key_hash' => $hash]);
+            $task = Task::query()->create([
+                'created_by_admin_id' => $admin->id,
+                'creation_channel' => $channel,
+                'idempotency_key_hash' => $hash,
+                'is_platform_wide' => (bool) ($content['is_platform_wide'] ?? false),
+            ]);
             TaskVersion::query()->create([
                 'task_id' => $task->id, 'version_no' => 1, 'status' => 'draft', 'change_type' => 'initial',
                 'changed_fields' => array_keys($content), 'content' => $content, 'created_by_admin_id' => $admin->id,
@@ -83,6 +88,7 @@ class TaskDefinitionService
             $attributes = [
                 'current_version_no' => $versionNo,
                 'lock_version' => $locked->lock_version + 1,
+                'is_platform_wide' => (bool) ($content['is_platform_wide'] ?? $locked->is_platform_wide),
             ];
             if (! $keepLiveStatus) {
                 $attributes['status'] = 'draft';
@@ -108,7 +114,12 @@ class TaskDefinitionService
                 'source_version_no' => $source->version_no, 'changed_fields' => ['rollback'], 'content' => $source->content, 'created_by_admin_id' => $admin->id,
             ]);
             $this->withdrawPendingApproval($locked);
-            $locked->update(['current_version_no' => $newVersion, 'status' => 'draft', 'lock_version' => $locked->lock_version + 1]);
+            $locked->update([
+                'current_version_no' => $newVersion,
+                'status' => 'draft',
+                'lock_version' => $locked->lock_version + 1,
+                'is_platform_wide' => (bool) ($source->content['is_platform_wide'] ?? $locked->is_platform_wide),
+            ]);
 
             return $locked->fresh();
         });
@@ -212,6 +223,7 @@ class TaskDefinitionService
                 'status' => $status, 'published_version_no' => $version->version_no,
                 'scheduled_at' => $status === 'scheduled' ? $startsAt : null, 'published_at' => $status === 'published' ? now() : null,
                 'lock_version' => $lockedTask->lock_version + 1,
+                'is_platform_wide' => (bool) ($content['is_platform_wide'] ?? $lockedTask->is_platform_wide),
             ]);
             $this->recordStatusChange($lockedTask, $admin, $from, $status, 'publish', $reason, $key);
 

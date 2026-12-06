@@ -197,6 +197,8 @@ class StoreBrowseController extends Controller
             'business_hours' => $store->business_hours,
             'min_order_amount' => (int) $store->min_order_amount,
             'package_fee_amount' => (int) $store->package_fee_amount,
+            // 兼容仍在使用旧字段名的线上小程序，待新版发布后移除。
+            'packaging_fee_amount' => (int) $store->package_fee_amount,
             'delivery_fee_amount' => (int) $store->shipping_fee_amount,
             'free_shipping_threshold' => $store->free_shipping_threshold === null ? null : (int) $store->free_shipping_threshold,
             'delivery_minutes' => (int) $store->delivery_minutes,

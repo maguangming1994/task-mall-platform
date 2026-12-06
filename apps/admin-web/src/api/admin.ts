@@ -449,6 +449,7 @@ export interface ManagedTask {
   rules: string[]
   status: string
   version: number
+  is_platform_wide: boolean
   current_published_version?: number | null
   has_unpublished_changes?: boolean
   task_version: { version_no: number; change_type: string; status: string }
@@ -3099,6 +3100,27 @@ export async function updateManagedCampus(id: string, input: ManagedCampusWriteI
 }
 export async function updateManagedCampusAgents(id: string, adminUserIds: string[], primaryAdminUserId?: string): Promise<ManagedCampus> {
   return request(`/admin/campuses/${encodeURIComponent(id)}/agents`, { method: 'PUT', body: JSON.stringify({ admin_user_ids: adminUserIds, primary_admin_user_id: primaryAdminUserId || null }) })
+}
+
+export interface CampusBackfillReport {
+  batch: string
+  dry_run: boolean
+  generated_at: string
+  only: string | null
+  rollback_available: boolean
+  users: { total_null?: number; inferred?: number; to_default?: number; error?: string } | null
+  ugc: { posts_null: number; items_null: number; activities_null: number; backfilled: number; conflicts: number } | null
+  tasks: { total_null: number; platform_wide: number; campus_backfill: number; to_draft: number } | null
+  redundant: { second_hand_orders: number; chat_conversations: number } | null
+  validation: { passed: boolean; failures: string[] }
+}
+
+export async function listCampusBackfillReports(): Promise<{ items: CampusBackfillReport[] }> {
+  return request('/admin/campus-backfill/reports')
+}
+
+export async function getCampusBackfillReport(batch: string): Promise<CampusBackfillReport> {
+  return request(`/admin/campus-backfill/reports/${encodeURIComponent(batch)}`)
 }
 
 // ===== 校区功能模块矩阵（全局开关 × 校区三态覆盖 × 阶段套餐）=====

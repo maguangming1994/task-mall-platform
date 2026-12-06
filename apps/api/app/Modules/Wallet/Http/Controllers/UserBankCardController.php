@@ -4,6 +4,7 @@ namespace App\Modules\Wallet\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Wallet\Models\UserBankCard;
 use Illuminate\Http\JsonResponse;
@@ -21,13 +22,14 @@ class UserBankCardController extends Controller
         return ApiResponse::success(['items' => $items->map(fn (UserBankCard $c) => $this->present($c))]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, PhoneVerificationService $verification): JsonResponse
     {
         $data = $request->validate([
             'cardholder_name' => ['required', 'string', 'min:2', 'max:40'],
             'bank_name' => ['required', 'string', 'min:2', 'max:40'],
             'card_number' => ['required', 'string', 'regex:/^\d{12,19}$/'],
             'phone' => ['required', 'string', 'regex:/^1\d{10}$/'],
+            'sms_code' => ['required', 'string', 'digits:6'],
         ]);
         $user = $request->user();
         $cardTail = substr($data['card_number'], -4);
@@ -52,6 +54,10 @@ class UserBankCardController extends Controller
             ->exists();
         if ($duplicate) {
             throw ValidationException::withMessages(['card_number' => ['该银行卡已绑定，请勿重复添加。']]);
+        }
+
+        if (! $verification->verify($data['phone'], 'bind_bank_card', $data['sms_code'])) {
+            throw ValidationException::withMessages(['sms_code' => ['短信验证码错误或已过期。']]);
         }
 
         $card = DB::transaction(function () use ($user, $data, $cardTail) {

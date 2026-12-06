@@ -60,7 +60,9 @@ class StorePricingFeeFlowTest extends TestCase
             ->assertJsonPath('data.skus.0.sale_cash_amount', 800);
         $this->userRequest($buyerToken)->getJson("/api/v1/stores/{$storeId}")
             ->assertOk()->assertJsonPath('data.products.0.price_from', 800)
-            ->assertJsonPath('data.products.0.original_price_from', 1200);
+            ->assertJsonPath('data.products.0.original_price_from', 1200)
+            ->assertJsonPath('data.package_fee_amount', 200)
+            ->assertJsonPath('data.packaging_fee_amount', 200);
 
         $request = $this->checkoutRequest($skuId, 1);
         $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $request)->assertOk()

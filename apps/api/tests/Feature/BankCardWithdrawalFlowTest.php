@@ -13,6 +13,7 @@ use App\Modules\Assets\Services\WalletWithdrawalService;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Wallet\Models\UserBankCard;
 use Database\Seeders\RbacSeeder;
@@ -31,22 +32,45 @@ class BankCardWithdrawalFlowTest extends TestCase
         $user = User::factory()->create();
         $token = $this->userToken($user);
 
+        $phone = '13800138000';
+        $code = $this->issueBindCode($phone);
+
+        // 未填写短信验证码不能绑卡
         $this->withToken($token)->postJson('/api/v1/wallet/bank-cards', [
             'cardholder_name' => '张小明',
             'bank_name' => '招商银行',
             'card_number' => '6225880123456789',
-            'phone' => '13800138000',
+            'phone' => $phone,
+        ])->assertUnprocessable()->assertJsonPath('details.errors.sms_code.0', '短信验证码 不能为空。');
+
+        // 验证码错误不能绑卡
+        $this->withToken($token)->postJson('/api/v1/wallet/bank-cards', [
+            'cardholder_name' => '张小明',
+            'bank_name' => '招商银行',
+            'card_number' => '6225880123456789',
+            'phone' => $phone,
+            'sms_code' => '000000',
+        ])->assertUnprocessable()->assertJsonPath('details.errors.sms_code.0', '短信验证码错误或已过期。');
+
+        $this->withToken($token)->postJson('/api/v1/wallet/bank-cards', [
+            'cardholder_name' => '张小明',
+            'bank_name' => '招商银行',
+            'card_number' => '6225880123456789',
+            'phone' => $phone,
+            'sms_code' => $code,
         ])->assertCreated()
             ->assertJsonPath('data.bank_name', '招商银行')
             ->assertJsonPath('data.card_tail', '6789')
             ->assertJsonPath('data.is_default', true);
 
         // 同银行同尾号视为重复绑卡
+        $duplicatePhone = '13800138001';
         $this->withToken($token)->postJson('/api/v1/wallet/bank-cards', [
             'cardholder_name' => '张小明',
             'bank_name' => '招商银行',
             'card_number' => '6225880123456789',
-            'phone' => '13800138000',
+            'phone' => $duplicatePhone,
+            'sms_code' => $this->issueBindCode($duplicatePhone),
         ])->assertUnprocessable()->assertJsonPath('details.errors.card_number.0', '该银行卡已绑定，请勿重复添加。');
 
         // 已实名（张*）的用户绑定他姓卡被拒绝
@@ -59,19 +83,23 @@ class BankCardWithdrawalFlowTest extends TestCase
             'identity_number_hash' => hash('sha256', 'identity-hash-zhang'),
             'verified_at' => now(),
         ]);
+        $mismatchPhone = '13800138002';
         $this->withToken($token)->postJson('/api/v1/wallet/bank-cards', [
             'cardholder_name' => '李大勇',
             'bank_name' => '工商银行',
             'card_number' => '6222021234567890',
-            'phone' => '13800138000',
+            'phone' => $mismatchPhone,
+            'sms_code' => $this->issueBindCode($mismatchPhone),
         ])->assertUnprocessable()->assertJsonPath('details.errors.cardholder_name.0', '持卡人姓名需与实名认证姓名保持一致。');
 
         // 同姓不同卡可继续绑定，但不再自动成为默认卡
+        $secondCardPhone = '13800138003';
         $this->withToken($token)->postJson('/api/v1/wallet/bank-cards', [
             'cardholder_name' => '张伟',
             'bank_name' => '工商银行',
             'card_number' => '6222021234567890',
-            'phone' => '13800138000',
+            'phone' => $secondCardPhone,
+            'sms_code' => $this->issueBindCode($secondCardPhone),
         ])->assertCreated()->assertJsonPath('data.is_default', false);
 
         $this->assertSame(2, UserBankCard::query()->where('user_id', $user->id)->count());
@@ -89,6 +117,7 @@ class BankCardWithdrawalFlowTest extends TestCase
             'bank_name' => '建设银行',
             'card_number' => '6217001234561234',
             'phone' => '13900139000',
+            'sms_code' => $this->issueBindCode('13900139000'),
         ])->assertCreated()->json('data.id');
 
         // 未选卡
@@ -194,6 +223,13 @@ class BankCardWithdrawalFlowTest extends TestCase
         $account->refresh();
         $this->assertSame(19000, $account->wallet_available_cents);
         $this->assertSame(0, $account->wallet_frozen_cents);
+    }
+
+    private function issueBindCode(string $phone): string
+    {
+        app(PhoneVerificationService::class)->issue($phone, 'bind_bank_card');
+
+        return (string) config('auth_tokens.phone_verification.development_code');
     }
 
     private function userToken(User $user): string

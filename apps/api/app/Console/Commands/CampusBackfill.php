@@ -8,6 +8,7 @@ use App\Modules\Campus\Models\CampusMembershipChange;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Community\Models\CommunityActivity;
 use App\Modules\Community\Models\CommunityPost;
+use App\Modules\Order\Models\Order;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use App\Modules\Task\Models\Task;
@@ -330,7 +331,16 @@ class CampusBackfill extends Command
         $disk->makeDirectory($dir);
 
         $reportPath = "{$dir}/{$this->batch}-report.json";
-        $disk->put($reportPath, json_encode($this->report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        $payload = [
+            'meta' => [
+                'batch' => $this->batch,
+                'dry_run' => $this->dryRun,
+                'generated_at' => now()->toIso8601String(),
+                'only' => $this->option('only') ?: null,
+            ],
+            ...$this->report,
+        ];
+        $disk->put($reportPath, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         $this->info("报告已写入：storage/app/{$reportPath}");
 
         if (! $this->dryRun && count($this->rollback) > 0) {
@@ -348,22 +358,22 @@ class CampusBackfill extends Command
     private function inferUserCampus(User $user): ?int
     {
         // 从最近订单/地址/发布内容推断校区
-        $latestOrder = $user->orders()->latest()->first();
+        $latestOrder = Order::query()->where('user_id', $user->id)->latest('id')->first();
         if ($latestOrder?->campus_id !== null) {
             return (int) $latestOrder->campus_id;
         }
 
-        $latestAddress = $user->addresses()->latest()->first();
+        $latestAddress = $user->addresses()->latest('id')->first();
         if ($latestAddress?->campus_id !== null) {
             return (int) $latestAddress->campus_id;
         }
 
-        $latestPost = $user->communityPosts()->latest()->first();
+        $latestPost = CommunityPost::query()->where('user_id', $user->id)->latest('id')->first();
         if ($latestPost?->campus_id !== null) {
             return (int) $latestPost->campus_id;
         }
 
-        $latestItem = $user->secondHandItems()->latest()->first();
+        $latestItem = SecondHandItem::query()->where('seller_user_id', $user->id)->latest('id')->first();
         if ($latestItem?->campus_id !== null) {
             return (int) $latestItem->campus_id;
         }

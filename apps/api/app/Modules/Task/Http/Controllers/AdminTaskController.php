@@ -42,6 +42,7 @@ class AdminTaskController extends Controller
     public function store(Request $request, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches): JsonResponse
     {
         $content = $this->definition($request, $settings, $batches);
+        $this->ensurePlatformWideAllowed($request, $content);
         /** @var AdminUser $admin */ $admin = $request->user();
         $task = $tasks->create($admin, $content, $this->key($request));
         $presented = $tasks->present($task);
@@ -53,6 +54,7 @@ class AdminTaskController extends Controller
     public function update(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches): JsonResponse
     {
         $content = $this->definition($request, $settings, $batches);
+        $this->ensurePlatformWideAllowed($request, $content, $task);
         $version = $request->validate(['version' => ['required', 'integer', 'min:1']])['version'];
         /** @var AdminUser $admin */ $admin = $request->user();
         $before = $tasks->present($task);
@@ -145,6 +147,8 @@ class AdminTaskController extends Controller
             'claim_starts_at' => ['required', 'date'], 'claim_ends_at' => ['required', 'date'],
             'submit_ends_at' => ['required', 'date'], 'rules' => ['sometimes', 'array'],
             'data_batch_id' => ['sometimes', 'nullable', 'string', 'size:26'],
+            // 平台投放任务：strict 隔离校区也可跨校展示，仅超级管理员可设置。
+            'is_platform_wide' => ['sometimes', 'boolean'],
         ]);
 
         $content = [
@@ -164,6 +168,7 @@ class AdminTaskController extends Controller
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
             'steps' => $data['steps'] ?? [],
+            'is_platform_wide' => (bool) ($data['is_platform_wide'] ?? false),
         ];
         unset($content['data_batch_id']);
         if (! empty($data['data_batch_id'])) {
@@ -180,6 +185,21 @@ class AdminTaskController extends Controller
         } catch (SettingException) {
             return $legacyFallback;
         }
+    }
+
+    /** @param array<string,mixed> $content */
+    private function ensurePlatformWideAllowed(Request $request, array $content, ?Task $task = null): void
+    {
+        $requested = (bool) ($content['is_platform_wide'] ?? false);
+        if ($task !== null && $requested === (bool) $task->is_platform_wide) {
+            return;
+        }
+        if ($task === null && ! $requested) {
+            return;
+        }
+        /** @var AdminUser|null $admin */
+        $admin = $request->user();
+        abort_unless($admin?->roles()->where('code', 'super_admin')->exists(), 403, '仅超级管理员可调整平台投放范围。');
     }
 
     private function key(Request $request): string

@@ -206,11 +206,12 @@ class SecondHandOrderController extends Controller
     {
         $user = $request->user();
         abort_unless($order->buyer_user_id === $user->id, 403);
-        abort_unless(in_array($order->status, ['paid', 'shipped'], true), 409, '订单状态不允许确认收货');
+        // 邮寄订单必须等卖家发货后才能确认收货，避免未收货即释放托管货款；面交订单可在付款后直接确认交付。
+        abort_unless($this->canComplete($order->trade_type, $order->status), 409, '订单状态不允许确认收货');
 
         DB::transaction(function () use ($order) {
             $locked = SecondHandOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-            abort_unless(in_array($locked->status, ['paid', 'shipped'], true), 409, '订单状态不允许确认收货');
+            abort_unless($this->canComplete($locked->trade_type, $locked->status), 409, '订单状态不允许确认收货');
 
             // 托管货款结算给卖家钱包
             if ($locked->paid_amount > 0) {
@@ -268,6 +269,13 @@ class SecondHandOrderController extends Controller
         }
 
         return ApiResponse::success($this->present($order, $user->id, true));
+    }
+
+    private function canComplete(?string $tradeType, ?string $status): bool
+    {
+        return $tradeType === 'mail'
+            ? $status === 'shipped'
+            : in_array($status, ['paid', 'shipped'], true);
     }
 
     private function present(SecondHandOrder $order, int $viewerId, bool $detail = false): array

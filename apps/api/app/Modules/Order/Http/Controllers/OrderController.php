@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderBatch;
 use App\Modules\Order\Services\CheckoutOrderService;
+use App\Modules\Refund\Models\Refund;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -44,6 +45,30 @@ class OrderController extends Controller
                 'total' => $paginator->total(),
                 'last_page' => $paginator->lastPage(),
             ],
+        ]);
+    }
+
+    /** 个人中心「我的订单」角标统计：待付款 / 待履约 / 已完成 / 售后退款处理中。 */
+    public function stats(Request $request): JsonResponse
+    {
+        /** @var User $user */ $user = $request->user();
+
+        $counts = Order::query()
+            ->where('user_id', $user->id)
+            ->selectRaw('status, COUNT(*) AS total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $refundCount = Refund::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', ['submitted', 'awaiting_return', 'return_in_transit', 'processing'])
+            ->count();
+
+        return ApiResponse::success([
+            'pending_payment' => (int) ($counts['pending_payment'] ?? 0),
+            'pending_fulfillment' => (int) ($counts['pending_fulfillment'] ?? 0),
+            'completed' => (int) ($counts['completed'] ?? 0),
+            'refund' => $refundCount,
         ]);
     }
 

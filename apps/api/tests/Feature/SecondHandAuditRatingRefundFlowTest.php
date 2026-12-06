@@ -288,6 +288,9 @@ class SecondHandAuditRatingRefundFlowTest extends TestCase
         $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/pay')->assertOk();
         $this->assertDatabaseHas('second_hand_orders', ['public_id' => $orderId, 'status' => 'paid', 'paid_amount' => 11250]);
 
+        // 邮寄订单未发货前买家不能确认收货，避免托管货款提前结算
+        $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/complete')->assertStatus(409);
+
         // 邮寄订单必须填写物流公司与运单号
         $this->withToken($sellerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/ship')->assertStatus(422);
         $this->withToken($sellerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/ship', [
