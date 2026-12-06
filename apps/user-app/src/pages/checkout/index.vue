@@ -202,7 +202,7 @@ const paymentUnavailableText = computed(() => reviewing.value
   : (capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。'))
 const canCheckout = computed(() => selectedItems.value.length > 0 && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) && !walletSelectionBlocked.value)
 const couponSelectionDirty = computed(() => !!preview.value?.groups.some((group) => (selectedCoupons.value[group.fulfillment_type] || null) !== group.selected_coupon_id))
-const submitText = computed(() => walletSelectionBlocked.value ? '余额不足，请先充值' : !preview.value ? '校验价格并查看优惠券' : couponSelectionDirty.value ? '重新预览优惠与应付金额' : '提交订单并支付')
+const submitText = computed(() => walletSelectionBlocked.value ? '余额不足，请先充值' : !preview.value ? (directBuy.value ? '提交订单并支付' : '校验价格并查看优惠券') : couponSelectionDirty.value ? '重新预览优惠与应付金额' : '提交订单并支付')
 
 onLoad((query) => {
   const productId = typeof query?.productId === 'string' ? query.productId : ''
@@ -361,8 +361,11 @@ async function submit() {
        previewInput.value = input
        createOrderKey.value = `checkout-${Date.now()}-${Math.random().toString(36).slice(2)}`
       selectedCoupons.value = Object.fromEntries(result.groups.filter((group) => group.selected_coupon_id).map((group) => [group.fulfillment_type, group.selected_coupon_id as string]))
-      uni.showToast({ title: '优惠与应付金额已更新', icon: 'success' })
-      return
+      // 商品详情/积分商城直购：预览后直接创建订单并唤起支付，不再让用户二次点击。
+      if (!directBuy.value) {
+        uni.showToast({ title: '优惠与应付金额已更新', icon: 'success' })
+        return
+      }
     }
     const currentPreview = preview.value
     const currentInput = previewInput.value
