@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\PageDecorationService;
 use App\Modules\Settings\Services\PageSchemeService;
+use App\Modules\Settings\Services\PageTemplateLibrary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -20,6 +22,58 @@ class AdminPageSchemeController extends Controller
     public function index(): JsonResponse
     {
         return ApiResponse::success($this->schemes->overview());
+    }
+
+    /** 装修模板库：平台预置模板，可按页面类型筛选后套用为学校自己的方案。 */
+    public function templates(PageTemplateLibrary $templates): JsonResponse
+    {
+        return ApiResponse::success([
+            'items' => collect($templates->all())
+                ->map(fn (array $template): array => [
+                    ...$template,
+                    'page_label' => $templates->pageLabel((string) $template['page_key']),
+                ])
+                ->values()
+                ->all(),
+            'page_types' => $templates->pageTypes(),
+        ]);
+    }
+
+    public function applyTemplate(Request $request, string $template, PageTemplateLibrary $templates, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'nullable', 'string', 'min:1', 'max:40'],
+            'campus_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('campuses', 'id')->where(fn ($query) => $query->where('status', 'active')),
+            ],
+        ]);
+        $source = $templates->find($template);
+        if ($source === null) {
+            throw new SettingException('DECORATION_TEMPLATE_NOT_FOUND', '装修模板不存在或已下架。', 404);
+        }
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $name = trim((string) ($data['name'] ?? '')) ?: (string) $source['name'];
+        $campusId = isset($data['campus_id']) && $data['campus_id'] !== null ? (int) $data['campus_id'] : null;
+        $scheme = $this->schemes->createWithPage(
+            mb_substr($name, 0, 40),
+            (string) $source['page_key'],
+            $campusId,
+            (array) $source['page'],
+            $admin,
+        );
+        $audit->record($admin, 'page_scheme.create_from_template', 'system_setting', PageSchemeService::SETTING_KEY, null, [
+            'template' => $template,
+            'scheme' => $scheme,
+        ], '从装修模板创建页面方案。');
+
+        return ApiResponse::success([
+            'scheme' => $scheme,
+            'overview' => $this->schemes->overview(),
+        ], 201, '模板已套用为页面方案。');
     }
 
     public function store(Request $request, AuditLogger $audit): JsonResponse

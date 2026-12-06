@@ -291,6 +291,17 @@ export interface DecorationSchemeOverview {
   version: number | null
 }
 
+export interface DecorationTemplate {
+  id: string
+  name: string
+  description: string
+  page_key: DecorationPageKey
+  page_label: string
+  tags: string[]
+  accent: string
+  page: DecorationPageConfig
+}
+
 export type ReceiptBlockType = 'text' | 'product_header' | 'product_item' | 'qr_code' | 'distribution_code' | 'divider' | 'blank'
 
 export type ReceiptAlign = 'left' | 'center' | 'right'
@@ -1859,6 +1870,18 @@ export async function rollbackPageDecoration(targetVersion: number, reason: stri
 
 export async function getDecorationSchemes(): Promise<DecorationSchemeOverview> {
   return request('/admin/decoration/schemes')
+}
+export async function listDecorationTemplates(): Promise<{ items: DecorationTemplate[]; page_types: Array<{ key: DecorationPageKey; label: string }> }> {
+  return request('/admin/decoration/templates')
+}
+export async function applyDecorationTemplate(
+  templateId: string,
+  input: { name?: string; campus_id?: number | null },
+): Promise<{ scheme: DecorationScheme; overview: DecorationSchemeOverview }> {
+  return request(`/admin/decoration/templates/${encodeURIComponent(templateId)}/apply`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
 }
 
 export async function createDecorationScheme(input: { name: string; page_key: DecorationPageKey; campus_id?: number | null }): Promise<{ scheme: DecorationScheme; overview: DecorationSchemeOverview }> {

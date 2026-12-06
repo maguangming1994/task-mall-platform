@@ -17,6 +17,32 @@ class DecorationSchemeAndReceiptTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_decoration_template_library_lists_and_applies_templates(): void
+    {
+        [, $token] = $this->admin('template-owner');
+
+        $library = $this->withToken($token)->getJson('/api/v1/admin/decoration/templates')
+            ->assertOk()
+            ->json('data');
+        $this->assertGreaterThanOrEqual(8, count($library['items']));
+        $template = collect($library['items'])->firstWhere('page_key', 'home');
+        $this->assertNotNull($template);
+        $this->assertNotEmpty($template['page']['sections']);
+
+        $applied = $this->withToken($token)->postJson(
+            "/api/v1/admin/decoration/templates/{$template['id']}/apply",
+            ['name' => '模板套用首页'],
+        )->assertCreated()
+            ->json('data.scheme');
+        $this->assertSame('模板套用首页', $applied['name']);
+        $this->assertSame('home', $applied['page_key']);
+        $this->assertSame(
+            array_column($template['page']['sections'], 'type'),
+            array_column($applied['page']['sections'], 'type'),
+        );
+        $this->assertDatabaseHas('operation_logs', ['action' => 'page_scheme.create_from_template']);
+    }
+
     public function test_scheme_overview_derives_defaults_and_activation_mirrors_live_pages(): void
     {
         [, $token] = $this->admin('scheme-owner');

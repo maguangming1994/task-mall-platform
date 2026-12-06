@@ -4,6 +4,7 @@ import { BottomNavPage } from './BottomNavPage'
 import { DecorationEditorTab } from './DecorationEditorTab'
 import { ReceiptTemplatePage } from './ReceiptTemplatePage'
 import { SchemeListPage } from './SchemeListPage'
+import { TemplateLibraryPage } from './TemplateLibraryPage'
 
 export function DecorationPage() {
   const [activeKey, setActiveKey] = useState('schemes')
@@ -23,6 +24,7 @@ export function DecorationPage() {
       onChange={setActiveKey}
       items={[
         { key: 'schemes', label: '页面方案', children: <SchemeListPage onOpenLiveEditor={() => setActiveKey('editor')} /> },
+        { key: 'templates', label: '模板库', children: <TemplateLibraryPage /> },
         { key: 'editor', label: '页面装修', children: <DecorationEditorTab /> },
         { key: 'bottom-nav', label: '底部导航', children: <BottomNavPage /> },
         { key: 'receipt', label: '小票模板', children: <ReceiptTemplatePage /> },

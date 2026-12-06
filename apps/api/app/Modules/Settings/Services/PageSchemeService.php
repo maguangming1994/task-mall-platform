@@ -157,14 +157,24 @@ class PageSchemeService
     /** @return array<string, mixed> */
     public function create(string $name, string $pageKey, ?int $campusId, AdminUser $actor): array
     {
+        return $this->createWithPage($name, $pageKey, $campusId, $this->basePageFor($pageKey, $campusId), $actor);
+    }
+
+    /**
+     * 使用指定页面内容创建方案：模板库套用时直接写入模板页面，而不是复制当前线上页面。
+     *
+     * @param  array<string, mixed>  $page
+     * @return array<string, mixed>
+     */
+    public function createWithPage(string $name, string $pageKey, ?int $campusId, array $page, AdminUser $actor): array
+    {
         $config = $this->materialized();
-        $page = $this->basePageFor($pageKey, $campusId);
         $scheme = [
             'id' => 'sch-'.strtolower((string) Str::ulid()),
             'name' => $name,
             'page_key' => $pageKey,
             'campus_id' => $campusId,
-            'page' => $page,
+            'page' => $this->normalizePage($page),
             'created_at' => now()->toIso8601String(),
             'updated_at' => now()->toIso8601String(),
         ];

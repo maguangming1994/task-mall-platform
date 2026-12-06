@@ -1101,6 +1101,11 @@ Route::prefix('admin')->group(function () {
             ->middleware('admin.permission:settings.manage');
         Route::get('/decoration/schemes', [AdminPageSchemeController::class, 'index'])
             ->middleware('admin.permission:settings.manage');
+        Route::get('/decoration/templates', [AdminPageSchemeController::class, 'templates'])
+            ->middleware('admin.permission:settings.manage');
+        Route::post('/decoration/templates/{template}/apply', [AdminPageSchemeController::class, 'applyTemplate'])
+            ->where('template', '[A-Za-z0-9_-]+')
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::post('/decoration/schemes', [AdminPageSchemeController::class, 'store'])
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::put('/decoration/schemes/{scheme}', [AdminPageSchemeController::class, 'update'])

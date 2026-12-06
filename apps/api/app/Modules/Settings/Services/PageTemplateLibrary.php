@@ -1,0 +1,456 @@
+<?php
+
+namespace App\Modules\Settings\Services;
+
+/**
+ * 装修模板库：平台预置的多套页面模板，学校/代理可直接套用为独立页面方案。
+ *
+ * 模板只提供初始页面内容（区块与默认文案），套用后会生成普通页面方案，
+ * 各学校可以继续自由修改，不会影响其他学校。
+ */
+class PageTemplateLibrary
+{
+    private const PAGE_LABELS = [
+        'home' => '首页',
+        'community' => '社区',
+        'mall' => '商城',
+        'account' => '我的',
+    ];
+
+    /** @return array<int, array<string, mixed>> */
+    public function all(): array
+    {
+        return array_values(self::templates());
+    }
+
+    /** @return array<string, mixed>|null */
+    public function find(string $id): ?array
+    {
+        return self::templates()[$id] ?? null;
+    }
+
+    public function pageLabel(string $pageKey): string
+    {
+        return self::PAGE_LABELS[$pageKey] ?? $pageKey;
+    }
+
+    /** @return array<int, array{key:string,label:string}> */
+    public function pageTypes(): array
+    {
+        return collect(self::PAGE_LABELS)
+            ->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])
+            ->values()
+            ->all();
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private static function templates(): array
+    {
+        return [
+            'home-campus-fresh' => [
+                'id' => 'home-campus-fresh',
+                'name' => '校园清新首页',
+                'description' => '清新绿色主视觉，适合新学期、校园生活类学校首页。',
+                'page_key' => 'home',
+                'tags' => ['校园', '清新', '综合'],
+                'accent' => '#0BBF63',
+                'page' => [
+                    'name' => '校园清新首页',
+                    'title' => '校园生活，从这里开始',
+                    'description' => '任务、商城与社区一站直达',
+                    'cover_url' => '',
+                    'background_color' => '#F6FBF8',
+                    'background_url' => '',
+                    'style_version' => 'v2',
+                    'sections' => [
+                        self::section('fresh-banner', 'banner', [
+                            'items' => [[
+                                'image_url' => '', 'title' => '新学期，一起完成小目标', 'subtitle' => '做任务赚积分，兑换校园好物',
+                                'button_text' => '去看看', 'link_type' => 'tasks', 'link_value' => '',
+                            ]],
+                            'autoplay' => true, 'interval_ms' => 4500, 'duration_ms' => 300,
+                            'height_rpx' => 300, 'radius_rpx' => 24, 'indicator' => 'dots',
+                            'indicator_position' => 'bottom-right', 'show_title' => true,
+                            'data_source' => 'manual', 'limit' => 5,
+                        ]),
+                        self::section('fresh-quick', 'quick_grid', [
+                            'columns' => 4, 'icon_shape' => 'rounded', 'icon_size_rpx' => 84,
+                            'label_size_rpx' => 24, 'label_color' => '#3C4961', 'row_gap_rpx' => 20,
+                            'data_source' => 'manual', 'limit' => 8,
+                            'items' => [
+                                ['id' => 'entry-task', 'label' => '做任务', 'mark' => '任', 'icon_url' => '', 'link_type' => 'tasks', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                                ['id' => 'entry-mall', 'label' => '积分商城', 'mark' => '兑', 'icon_url' => '', 'link_type' => 'products', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                                ['id' => 'entry-community', 'label' => '校园社区', 'mark' => '社', 'icon_url' => '', 'link_type' => 'community', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                                ['id' => 'entry-second-hand', 'label' => '二手闲置', 'mark' => '二', 'icon_url' => '', 'link_type' => 'second_hand', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                            ],
+                        ]),
+                        self::section('fresh-notice', 'announcement', [
+                            'icon_text' => '公', 'icon_url' => '', 'title' => '校园公告',
+                            'content' => '新学期任务已上线，完成即可获得积分奖励。',
+                            'link_type' => 'notifications', 'link_value' => '', 'scroll' => true, 'speed' => 3,
+                            'title_size_rpx' => 28, 'text_color' => '#8A6A1F', 'icon_size_rpx' => 48, 'show_arrow' => true,
+                            'data_source' => 'manual', 'limit' => 3,
+                        ]),
+                        self::section('fresh-products', 'product_section', [
+                            'section_title' => '精选兑换', 'section_subtitle' => '积分、现金自由选择',
+                            'cards' => [
+                                ['id' => 'points-choice', 'eyebrow' => '积分好物', 'title' => '日常精选', 'price_text' => '积分兑换', 'tone' => 'blue', 'image_url' => '', 'background_url' => '', 'link_type' => 'products'],
+                                ['id' => 'life-choice', 'eyebrow' => '限时推荐', 'title' => '生活补给', 'price_text' => '现金 / 积分', 'tone' => 'warm', 'image_url' => '', 'background_url' => '', 'link_type' => 'products'],
+                            ],
+                        ]),
+                        self::section('fresh-tasks', 'task_list', [
+                            'title' => '推荐任务', 'subtitle' => '完成后立即到账', 'limit' => 4, 'category' => '',
+                        ]),
+                    ],
+                ],
+            ],
+            'home-task-market' => [
+                'id' => 'home-task-market',
+                'name' => '任务集市首页',
+                'description' => '以任务大厅为核心，突出任务入口与最新任务。',
+                'page_key' => 'home',
+                'tags' => ['任务', '高效', '转化'],
+                'accent' => '#1268DC',
+                'page' => [
+                    'name' => '任务集市首页',
+                    'title' => '接任务，赚积分',
+                    'description' => '校园任务一站接取',
+                    'cover_url' => '',
+                    'background_color' => '#F5F8FF',
+                    'background_url' => '',
+                    'style_version' => 'v2',
+                    'sections' => [
+                        self::section('task-search', 'search_box', [
+                            'placeholder' => '搜索任务、商品或帖子', 'link_type' => 'products',
+                        ]),
+                        self::section('task-quick', 'quick_grid', [
+                            'columns' => 4, 'icon_shape' => 'rounded', 'icon_size_rpx' => 84,
+                            'label_size_rpx' => 24, 'label_color' => '#3C4961', 'row_gap_rpx' => 20,
+                            'data_source' => 'manual', 'limit' => 8,
+                            'items' => [
+                                ['id' => 'entry-hall', 'label' => '任务大厅', 'mark' => '任', 'icon_url' => '', 'link_type' => 'tasks', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                                ['id' => 'entry-push', 'label' => '地推中心', 'mark' => '推', 'icon_url' => '', 'link_type' => 'push', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                                ['id' => 'entry-orders', 'label' => '我的订单', 'mark' => '单', 'icon_url' => '', 'link_type' => 'orders', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                                ['id' => 'entry-assets', 'label' => '我的资产', 'mark' => '资', 'icon_url' => '', 'link_type' => 'assets', 'enabled' => true, 'badge_type' => 'none', 'badge_text' => '', 'badge_image' => ''],
+                            ],
+                        ]),
+                        self::section('task-list', 'task_list', [
+                            'title' => '最新任务', 'subtitle' => '先到先得，完成即得', 'limit' => 6, 'category' => '',
+                        ]),
+                        self::section('task-divider', 'divider', [
+                            'line_style' => 'dashed', 'color' => '#E7EBF2',
+                        ]),
+                        self::section('task-products', 'product_grid', [
+                            'title' => '积分好物', 'subtitle' => '', 'limit' => 4, 'category_id' => '',
+                            'price_mode' => 'default', 'columns' => 2, 'show_price' => true,
+                            'show_subtitle' => true, 'show_category' => false,
+                        ]),
+                    ],
+                ],
+            ],
+            'home-minimal' => [
+                'id' => 'home-minimal',
+                'name' => '极简首页',
+                'description' => '区块精简，突出主视觉与少量精选内容，适合快速上线。',
+                'page_key' => 'home',
+                'tags' => ['极简', '快速上线'],
+                'accent' => '#7C5CFC',
+                'page' => [
+                    'name' => '极简首页',
+                    'title' => '简单一点，也很好',
+                    'description' => '',
+                    'cover_url' => '',
+                    'background_color' => '#FAFAFC',
+                    'background_url' => '',
+                    'style_version' => 'v1',
+                    'sections' => [
+                        self::section('minimal-title', 'page_title', [
+                            'title' => '今日校园', 'subtitle' => '精选任务与好物', 'align' => 'left',
+                        ]),
+                        self::section('minimal-banner', 'banner', [
+                            'items' => [[
+                                'image_url' => '', 'title' => '精选内容', 'subtitle' => '每天都有新发现',
+                                'button_text' => '查看', 'link_type' => 'tasks', 'link_value' => '',
+                            ]],
+                            'autoplay' => false, 'interval_ms' => 4500, 'duration_ms' => 300,
+                            'height_rpx' => 240, 'radius_rpx' => 20, 'indicator' => 'none',
+                            'indicator_position' => 'bottom-right', 'show_title' => true,
+                            'data_source' => 'manual', 'limit' => 3,
+                        ]),
+                        self::section('minimal-products', 'product_grid', [
+                            'title' => '精选好物', 'subtitle' => '', 'limit' => 4, 'category_id' => '',
+                            'price_mode' => 'default', 'columns' => 2, 'show_price' => true,
+                            'show_subtitle' => false, 'show_category' => false,
+                        ]),
+                        self::section('minimal-posts', 'post_list', [
+                            'title' => '校园动态', 'subtitle' => '', 'limit' => 3, 'category_code' => '',
+                            'layout' => 'card', 'show_avatar' => true, 'show_excerpt' => false, 'show_stats' => true,
+                        ]),
+                    ],
+                ],
+            ],
+            'community-topic' => [
+                'id' => 'community-topic',
+                'name' => '社区话题版',
+                'description' => '今日话题 + 分类宫格 + 校园热榜，适合活跃校园社区。',
+                'page_key' => 'community',
+                'tags' => ['社区', '话题', '热榜'],
+                'accent' => '#08A152',
+                'page' => [
+                    'name' => '社区话题版',
+                    'title' => '校园正在聊',
+                    'description' => '发现身边的新鲜事',
+                    'cover_url' => '',
+                    'background_color' => '#F7FAF8',
+                    'background_url' => '',
+                    'style_version' => 'v2',
+                    'sections' => [
+                        self::section('topic-banner', 'today_topic', [
+                            'data_source' => 'topic', 'tag_text' => '今日话题',
+                            'title' => '#期末周的图书馆，你常坐哪一层？', 'hot_text' => '2.8万人在聊',
+                            'subtitle' => '校园日常 · 逛学校', 'cover_url' => '', 'avatars' => [],
+                            'overlay_opacity' => 45, 'height_rpx' => 360, 'radius_rpx' => 24,
+                            'show_avatars' => true, 'link_type' => 'community', 'link_value' => '',
+                        ]),
+                        self::section('topic-categories', 'category_grid', [
+                            'columns' => 6, 'tile_size_rpx' => 96, 'radius_rpx' => 22, 'label_color' => '#3C4961',
+                            'items' => [
+                                ['label' => '校园日常', 'mark' => '校', 'count_text' => '1.2k', 'tone' => 'green', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                                ['label' => '学习互助', 'mark' => '学', 'count_text' => '862', 'tone' => 'blue', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                                ['label' => '二手闲置', 'mark' => '二', 'count_text' => '547', 'tone' => 'orange', 'icon_url' => '', 'link_type' => 'second_hand', 'link_value' => ''],
+                                ['label' => '运动健身', 'mark' => '动', 'count_text' => '318', 'tone' => 'violet', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                                ['label' => '社团活动', 'mark' => '社', 'count_text' => '208', 'tone' => 'yellow', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                                ['label' => '美食探店', 'mark' => '食', 'count_text' => '184', 'tone' => 'pink', 'icon_url' => '', 'link_type' => 'community', 'link_value' => ''],
+                            ],
+                        ]),
+                        self::section('topic-hot', 'hot_list', [
+                            'title' => '校园热榜', 'subtitle' => '', 'more_text' => '完整榜单',
+                            'link_type' => 'community', 'link_value' => '', 'data_source' => 'manual',
+                            'limit' => 4, 'show_heat' => true,
+                            'items' => [
+                                ['title' => '南门快递站搬迁，取件改到体育馆', 'tag_text' => '热', 'tag_tone' => 'red', 'heat_text' => '3.1w', 'link_type' => 'community', 'link_value' => ''],
+                                ['title' => '高数下册公式一张图，期末救命', 'tag_text' => '新', 'tag_tone' => 'green', 'heat_text' => '2.4w', 'link_type' => 'community', 'link_value' => ''],
+                                ['title' => '食堂三楼新窗口，8 块钱吃到撑', 'tag_text' => '', 'tag_tone' => 'none', 'heat_text' => '1.8w', 'link_type' => 'community', 'link_value' => ''],
+                                ['title' => '今晚篮球场 7 点，缺两个人', 'tag_text' => '荐', 'tag_tone' => 'purple', 'heat_text' => '9632', 'link_type' => 'community', 'link_value' => ''],
+                            ],
+                        ]),
+                        self::section('topic-posts', 'post_list', [
+                            'title' => '最新动态', 'subtitle' => '', 'limit' => 6, 'category_code' => '',
+                            'layout' => 'card', 'show_avatar' => true, 'show_excerpt' => false, 'show_stats' => true,
+                        ]),
+                    ],
+                ],
+            ],
+            'community-simple' => [
+                'id' => 'community-simple',
+                'name' => '社区简洁版',
+                'description' => '搜索 + 帖子流，干净直接，加载更快。',
+                'page_key' => 'community',
+                'tags' => ['社区', '简洁', '轻量'],
+                'accent' => '#F05F22',
+                'page' => [
+                    'name' => '社区简洁版',
+                    'title' => '校园社区',
+                    'description' => '看看同学们都在聊什么',
+                    'cover_url' => '',
+                    'background_color' => '#FFFFFF',
+                    'background_url' => '',
+                    'style_version' => 'v1',
+                    'sections' => [
+                        self::section('simple-search', 'search_box', [
+                            'placeholder' => '搜索帖子、话题或同学', 'link_type' => 'community',
+                        ]),
+                        self::section('simple-posts', 'post_list', [
+                            'title' => '最新帖子', 'subtitle' => '', 'limit' => 10, 'category_code' => '',
+                            'layout' => 'card', 'show_avatar' => true, 'show_excerpt' => true, 'show_stats' => true,
+                        ]),
+                    ],
+                ],
+            ],
+            'mall-promo' => [
+                'id' => 'mall-promo',
+                'name' => '商城促销版',
+                'description' => '横幅 + 优惠券 + 商品列表，适合开学季、节日促销。',
+                'page_key' => 'mall',
+                'tags' => ['商城', '促销', '优惠券'],
+                'accent' => '#D92D20',
+                'page' => [
+                    'name' => '商城促销版',
+                    'title' => '校园好物，限时优惠',
+                    'description' => '积分和现金都能买',
+                    'cover_url' => '',
+                    'background_color' => '#FFF7F5',
+                    'background_url' => '',
+                    'style_version' => 'v2',
+                    'sections' => [
+                        self::section('promo-search', 'search_box', [
+                            'placeholder' => '搜索校园好物', 'link_type' => 'products',
+                        ]),
+                        self::section('promo-banner', 'image_banner', [
+                            'image_url' => '', 'link_type' => 'products', 'link_value' => '', 'height_rpx' => 220,
+                        ]),
+                        self::section('promo-coupon', 'coupon', [
+                            'title' => '限时优惠券', 'source' => 'manual', 'limit' => 3,
+                            'items' => [
+                                ['title' => '新人券', 'value_text' => '¥10', 'condition' => '满 50 元可用', 'button_text' => '立即领取', 'link_type' => 'products'],
+                                ['title' => '校园专享', 'value_text' => '¥5', 'condition' => '满 30 元可用', 'button_text' => '立即领取', 'link_type' => 'products'],
+                            ],
+                        ]),
+                        self::section('promo-grid', 'product_grid', [
+                            'title' => '热卖商品', 'subtitle' => '限时好价', 'limit' => 8, 'category_id' => '',
+                            'price_mode' => 'default', 'columns' => 2, 'show_price' => true,
+                            'show_subtitle' => true, 'show_category' => false,
+                        ]),
+                    ],
+                ],
+            ],
+            'mall-fresh' => [
+                'id' => 'mall-fresh',
+                'name' => '商城清新版',
+                'description' => '分类导航 + 商品列表，适合日常校园商城。',
+                'page_key' => 'mall',
+                'tags' => ['商城', '清新', '日常'],
+                'accent' => '#19C6D1',
+                'page' => [
+                    'name' => '商城清新版',
+                    'title' => '发现校园好物',
+                    'description' => '',
+                    'cover_url' => '',
+                    'background_color' => '#F6FCFD',
+                    'background_url' => '',
+                    'style_version' => 'v1',
+                    'sections' => [
+                        self::section('mall-fresh-banner', 'banner', [
+                            'items' => [[
+                                'image_url' => '', 'title' => '校园精选', 'subtitle' => '积分兑换 / 现金购买',
+                                'button_text' => '去逛逛', 'link_type' => 'products', 'link_value' => '',
+                            ]],
+                            'autoplay' => true, 'interval_ms' => 4500, 'duration_ms' => 300,
+                            'height_rpx' => 260, 'radius_rpx' => 20, 'indicator' => 'dots',
+                            'indicator_position' => 'bottom-right', 'show_title' => true,
+                            'data_source' => 'manual', 'limit' => 3,
+                        ]),
+                        self::section('mall-fresh-categories', 'category_nav', [
+                            'items' => [
+                                ['label' => '全部分类', 'category_id' => '', 'link_type' => 'products'],
+                                ['label' => '热销', 'category_id' => '', 'link_type' => 'products'],
+                                ['label' => '新品', 'category_id' => '', 'link_type' => 'products'],
+                            ],
+                        ]),
+                        self::section('mall-fresh-grid', 'product_grid', [
+                            'title' => '全部商品', 'subtitle' => '', 'limit' => 10, 'category_id' => '',
+                            'price_mode' => 'default', 'columns' => 2, 'show_price' => true,
+                            'show_subtitle' => true, 'show_category' => false,
+                        ]),
+                    ],
+                ],
+            ],
+            'account-member' => [
+                'id' => 'account-member',
+                'name' => '会员中心版',
+                'description' => '会员卡 + 常用入口 + 资产说明，适合强调会员权益。',
+                'page_key' => 'account',
+                'tags' => ['我的', '会员', '权益'],
+                'accent' => '#C08A2E',
+                'page' => [
+                    'name' => '会员中心版',
+                    'title' => '我的',
+                    'description' => '',
+                    'cover_url' => '',
+                    'background_color' => '#FFFBF2',
+                    'background_url' => '',
+                    'style_version' => 'v2',
+                    'sections' => [
+                        self::section('account-member-card', 'member_card', [
+                            'title' => '会员中心', 'description' => '开通会员享专属权益',
+                            'button_text' => '去开通', 'link_type' => 'none',
+                        ]),
+                        self::section('account-nav', 'list_nav', [
+                            'items' => [
+                                ['icon_url' => '', 'title' => '我的任务', 'subtitle' => '查看任务进度与奖励', 'link_type' => 'tasks'],
+                                ['icon_url' => '', 'title' => '我的订单', 'subtitle' => '订单、物流与售后', 'link_type' => 'orders'],
+                                ['icon_url' => '', 'title' => '我的资产', 'subtitle' => '积分、余额与明细', 'link_type' => 'assets'],
+                                ['icon_url' => '', 'title' => '校园社区', 'subtitle' => '发现校园新鲜事', 'link_type' => 'community'],
+                            ],
+                        ]),
+                        self::section('account-trust', 'trust_card', [
+                            'title' => '每一笔资产都有记录',
+                            'description' => '积分来源、有效期、退款和余额变动清晰可查',
+                            'icon_url' => '', 'background_url' => '', 'link_type' => 'assets',
+                        ]),
+                    ],
+                ],
+            ],
+            'account-simple' => [
+                'id' => 'account-simple',
+                'name' => '个人中心简洁版',
+                'description' => '常用入口 + 引流二维码，适合轻量个人中心。',
+                'page_key' => 'account',
+                'tags' => ['我的', '简洁', '引流'],
+                'accent' => '#1268DC',
+                'page' => [
+                    'name' => '个人中心简洁版',
+                    'title' => '我的',
+                    'description' => '',
+                    'cover_url' => '',
+                    'background_color' => '#F7F9FC',
+                    'background_url' => '',
+                    'style_version' => 'v1',
+                    'sections' => [
+                        self::section('account-simple-title', 'page_title', [
+                            'title' => '常用功能', 'subtitle' => '一键直达', 'align' => 'left',
+                        ]),
+                        self::section('account-simple-nav', 'list_nav', [
+                            'items' => [
+                                ['icon_url' => '', 'title' => '我的订单', 'subtitle' => '订单与售后', 'link_type' => 'orders'],
+                                ['icon_url' => '', 'title' => '我的资产', 'subtitle' => '积分与余额', 'link_type' => 'assets'],
+                                ['icon_url' => '', 'title' => '消息通知', 'subtitle' => '系统消息与互动提醒', 'link_type' => 'notifications'],
+                            ],
+                        ]),
+                        self::section('account-simple-qr', 'qr_code', [
+                            'image_url' => '', 'title' => '扫码加入',
+                            'description' => '扫码进入小程序，参与校园任务',
+                        ]),
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function section(string $id, string $type, array $props): array
+    {
+        return [
+            'id' => $id,
+            'type' => $type,
+            'enabled' => true,
+            'style' => self::defaultStyle(),
+            'props' => $props,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function defaultStyle(): array
+    {
+        return [
+            'margin' => ['top' => 0, 'right' => 0, 'bottom' => 0, 'left' => 0],
+            'padding' => ['top' => 0, 'right' => 0, 'bottom' => 0, 'left' => 0],
+            'radius' => 0,
+            'corner_radius' => false,
+            'radius_corners' => ['top_left' => 0, 'top_right' => 0, 'bottom_left' => 0, 'bottom_right' => 0],
+            'opacity' => 100,
+            'display_daily_start' => '',
+            'display_daily_end' => '',
+            'background_type' => 'none',
+            'background_color' => '',
+            'background_image' => '',
+            'background_gradient' => '',
+            'border' => false,
+            'border_color' => '#E7EBF2',
+            'shadow' => false,
+            'channels' => ['h5', 'miniapp'],
+            'display_start' => '',
+            'display_end' => '',
+        ];
+    }
+}
