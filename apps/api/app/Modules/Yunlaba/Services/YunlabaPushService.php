@@ -437,12 +437,41 @@ class YunlabaPushService
     private function recordFailure(int $recordId, Throwable $exception): void
     {
         $record = YunlabaPushRecord::query()->findOrFail($recordId);
-        $failed = $record->attempts >= (int) $this->settings->effective()['retry_limit'];
+        $message = $exception->getMessage();
+        $unbound = $this->shopUnbound($message);
+        if ($unbound) {
+            $this->revokeMappingAfterUnbound($record, $message);
+        }
+        $failed = $unbound || $record->attempts >= (int) $this->settings->effective()['retry_limit'];
         $delay = min(3600, 60 * (2 ** max(0, $record->attempts - 1)));
         $record->update([
             'status' => $failed ? YunlabaPushRecord::STATUS_FAILED : YunlabaPushRecord::STATUS_RETRYING,
             'next_retry_at' => $failed ? null : now()->addSeconds($delay),
-            'last_error' => mb_substr($exception->getMessage(), 0, 2000),
+            'last_error' => mb_substr(($unbound ? '云喇叭店铺授权已失效，已自动解绑：' : '').$message, 0, 2000),
+        ]);
+    }
+
+    private function shopUnbound(string $message): bool
+    {
+        return (bool) preg_match('/(店铺|门店).{0,16}(未授权|未绑定|不存在|已解绑|授权已失效|授权过期)|shop.{0,20}(not\s*(found|exist|authorized|bound)|unbound|unauthorized)/iu', $message);
+    }
+
+    private function revokeMappingAfterUnbound(YunlabaPushRecord $record, string $message): void
+    {
+        $mapping = $record->delivery?->mapping;
+        if ($mapping === null || $mapping->status === YunlabaStoreMapping::STATUS_REVOKED) {
+            return;
+        }
+        $payload = $mapping->payload ?? [];
+        $payload['revocation'] = [
+            'reason' => '云喇叭返回店铺未授权/未绑定，系统自动解绑。',
+            'at' => now()->toIso8601String(),
+            'auto' => true,
+            'message' => mb_substr($message, 0, 500),
+        ];
+        $mapping->update([
+            'status' => YunlabaStoreMapping::STATUS_REVOKED,
+            'payload' => $payload,
         ]);
     }
 
