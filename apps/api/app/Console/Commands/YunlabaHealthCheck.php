@@ -79,7 +79,7 @@ class YunlabaHealthCheck extends Command
                 $externalNo = $client->externalOrderNo($createResponse, $orderNo);
                 $this->info('order.create 调用成功：order_id='.$externalNo);
                 try {
-                    $client->cancelOrder($payloads->cancel($externalNo, '健康检查测试单，立即取消。'));
+                    $client->cancelOrder($payloads->cancel($externalNo, '健康检查测试单，立即取消。', $shopId));
                     $this->info('order.cancel.push 已调用，测试单已清理。');
                 } catch (Throwable $e) {
                     $this->warn('order.create 成功但清理取消失败：'.$e->getMessage().'（请在云喇叭后台手动取消 '.$externalNo.'）');

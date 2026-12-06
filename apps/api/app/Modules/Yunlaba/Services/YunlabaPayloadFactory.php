@@ -37,7 +37,7 @@ class YunlabaPayloadFactory
         $totalQuantity = array_sum(array_map(static fn (array $item): int => (int) ($item['quantity'] ?? 1), $order->items));
         $priceYuan = number_format($order->amountCents / 100, 2, '.', '');
 
-        return [
+        $payload = [
             'source' => self::PLATFORM_SOURCE,
             'shop_id' => $order->externalShopId,
             'shop_name' => $order->pickupName,
@@ -54,6 +54,7 @@ class YunlabaPayloadFactory
             'quantity' => $totalQuantity,
             'remarks' => $order->remark ?? '',
             'delivery_time' => 0,
+            'day_seq' => $order->daySeq ?? 1,
             'notify_url' => rtrim((string) config('app.url'), '/').'/api/v1/yunlaba/callback',
             'foods' => array_map(static function (array $item): array {
                 $unitCents = (int) ($item['unit_cash_amount'] ?? $item['price_cents'] ?? 0);
@@ -67,18 +68,38 @@ class YunlabaPayloadFactory
                 ];
             }, $order->items),
         ];
+        if (filled($order->extraPlatformOrderId)) {
+            $payload['extra_platform_order_id'] = $order->extraPlatformOrderId;
+        }
+        if (filled($order->recipientLatitude)) {
+            $payload['recipient_latitude'] = $order->recipientLatitude;
+        }
+        if (filled($order->recipientLongitude)) {
+            $payload['recipient_longitude'] = $order->recipientLongitude;
+        }
+
+        return $payload;
     }
 
     /** @return array<string, mixed> */
-    public function urge(string $orderNo): array
+    public function urge(string $orderNo, string $shopId): array
     {
-        return ['order_id' => $orderNo];
+        return [
+            'source' => self::PLATFORM_SOURCE,
+            'shop_id' => $shopId,
+            'order_id' => $orderNo,
+        ];
     }
 
     /** @return array<string, mixed> */
-    public function cancel(string $orderNo, string $reason): array
+    public function cancel(string $orderNo, string $reason, string $shopId): array
     {
-        return ['order_id' => $orderNo, 'reason' => $reason];
+        return [
+            'source' => self::PLATFORM_SOURCE,
+            'shop_id' => $shopId,
+            'order_id' => $orderNo,
+            'cancel_reason' => $reason,
+        ];
     }
 
     /** @param array<string, mixed> $payload */
@@ -180,11 +201,13 @@ class YunlabaPayloadFactory
             // 骑手接单
             'received' => 'accepted', 'accepted' => 'accepted', '接单' => 'accepted',
             '已接单' => 'accepted', '骑手已接单' => 'accepted', '骑手接单' => 'accepted',
-            '102' => 'accepted', '10' => 'accepted', '5' => 'accepted',
+            '102' => 'accepted', '10' => 'accepted',
+            // 官方 4=商家出餐（我方近似为已接单/已开始处理）
+            '商家出餐' => 'accepted', '已出餐' => 'accepted', '出餐' => 'accepted', '4' => 'accepted',
             // 骑手到店
             'arrived' => 'arrived', 'arrive' => 'arrived', 'arrive_store' => 'arrived',
             '到店' => 'arrived', '骑手到店' => 'arrived', '已到店' => 'arrived', '到店取货' => 'arrived',
-            '201' => 'arrived',
+            '骑手到店取餐' => 'arrived', '到店取餐' => 'arrived', '201' => 'arrived', '5' => 'arrived',
             // 骑手取货
             'picked_up' => 'picked_up', 'pickup' => 'picked_up', '取货' => 'picked_up',
             '已取货' => 'picked_up', '取餐' => 'picked_up', '已取餐' => 'picked_up',

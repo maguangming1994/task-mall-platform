@@ -110,6 +110,7 @@ const callbackResultMeta: Record<string, TagMeta> = {
   not_found: { label: '未匹配配送单', color: 'warning' },
   rejected: { label: '已拒绝', color: 'error' },
   failed: { label: '处理失败', color: 'error' },
+  error_notified: { label: '异常通知', color: 'warning' },
   received: { label: '已接收', color: 'processing' },
 }
 

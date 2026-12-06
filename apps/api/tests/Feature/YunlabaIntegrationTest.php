@@ -22,6 +22,7 @@ use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
 use App\Modules\Yunlaba\Services\YunlabaDeliveryService;
+use App\Modules\Yunlaba\Services\YunlabaPayloadFactory;
 use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
@@ -664,6 +665,28 @@ class YunlabaIntegrationTest extends TestCase
         $this->assertEquals(30.5648, $fresh->rider_latitude);
         $this->assertEquals(104.07892, $fresh->rider_longitude);
         $this->assertSame(1, Fulfillment::query()->count());
+    }
+
+    public function test_official_urge_and_cancel_payload_fields(): void
+    {
+        $factory = app(YunlabaPayloadFactory::class);
+
+        $this->assertSame(
+            ['source' => '校园任务商城', 'shop_id' => 'SHOP-1', 'order_id' => 'ORDER-1'],
+            $factory->urge('ORDER-1', 'SHOP-1'),
+        );
+        $this->assertSame(
+            ['source' => '校园任务商城', 'shop_id' => 'SHOP-1', 'order_id' => 'ORDER-1', 'cancel_reason' => '不要了'],
+            $factory->cancel('ORDER-1', '不要了', 'SHOP-1'),
+        );
+    }
+
+    public function test_official_numeric_status_4_and_5_map_to_forward_states(): void
+    {
+        $factory = app(YunlabaPayloadFactory::class);
+
+        $this->assertSame('accepted', $factory->callback(['body' => json_encode(['orderId' => 'O-4', 'logisticsStatus' => 4])])->status);
+        $this->assertSame('arrived', $factory->callback(['body' => json_encode(['orderId' => 'O-5', 'logisticsStatus' => 5])])->status);
     }
 
     public function test_callback_terminal_states_advance_delivery_and_business(): void

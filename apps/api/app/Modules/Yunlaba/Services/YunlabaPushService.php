@@ -328,12 +328,18 @@ class YunlabaPushService
             throw new RuntimeException('云喇叭配送单不存在或缺少订单号。');
         }
 
+        if ($record->action === YunlabaPushRecord::ACTION_CREATE) {
+            return $this->payloads->create($this->deliveryData($delivery));
+        }
+        // 催单/取消均需携带 source 与 shop_id（官方文档要求）
+        $shopId = (string) $this->resolveMapping($delivery)->external_shop_id;
+
         return match ($record->action) {
-            YunlabaPushRecord::ACTION_CREATE => $this->payloads->create($this->deliveryData($delivery)),
-            YunlabaPushRecord::ACTION_URGE => $this->payloads->urge((string) $delivery->external_order_no),
+            YunlabaPushRecord::ACTION_URGE => $this->payloads->urge((string) $delivery->external_order_no, $shopId),
             YunlabaPushRecord::ACTION_CANCEL => $this->payloads->cancel(
                 (string) $delivery->external_order_no,
                 (string) ($record->payload['reason'] ?? '商家取消订单'),
+                $shopId,
             ),
             default => throw new RuntimeException('不支持的云喇叭推送动作。'),
         };
@@ -364,6 +370,8 @@ class YunlabaPushService
                 $order->total_cents,
                 $order->expected_at?->toIso8601String(),
                 $order->remark,
+                (int) $order->id,
+                (string) $order->order_no,
             );
         }
 
@@ -392,6 +400,10 @@ class YunlabaPushService
             $items->sum('paid_cash_amount') + $items->sum('shipping_allocated'),
             $order->fulfill_by?->toIso8601String(),
             $order->remark,
+            (int) $order->id,
+            (string) $order->order_no,
+            isset($address['latitude']) ? (string) $address['latitude'] : null,
+            isset($address['longitude']) ? (string) $address['longitude'] : null,
         );
     }
 

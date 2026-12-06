@@ -19,5 +19,9 @@ class DeliveryOrderData
         public readonly int $amountCents,
         public readonly ?string $expectedAt = null,
         public readonly ?string $remark = null,
+        public readonly ?int $daySeq = null,
+        public readonly ?string $extraPlatformOrderId = null,
+        public readonly ?string $recipientLatitude = null,
+        public readonly ?string $recipientLongitude = null,
     ) {}
 }

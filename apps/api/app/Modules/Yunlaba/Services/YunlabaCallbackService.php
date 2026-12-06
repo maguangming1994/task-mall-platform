@@ -48,6 +48,13 @@ class YunlabaCallbackService
         }
         $log->update(['signature_valid' => true]);
 
+        // 云喇叭异常推送回调通知（push.ErrorCallback）：仅记录，不推进配送状态。
+        if (strcasecmp((string) ($payload['cmd'] ?? ''), 'push.ErrorCallback') === 0) {
+            $log->update(['result' => 'error_notified', 'message' => '云喇叭异常推送回调已记录。']);
+
+            return $this->result(true, 'error_notified', '云喇叭异常推送回调已记录。');
+        }
+
         try {
             $data = $this->payloads->callback($payload);
         } catch (Throwable $exception) {
