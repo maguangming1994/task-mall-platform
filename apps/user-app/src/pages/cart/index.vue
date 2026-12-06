@@ -14,7 +14,7 @@
         <view class="cart-thumb">{{ item.product_name.slice(0, 1) }}</view>
         <view class="tx">
           <text class="cart-name">{{ item.product_name }}</text>
-          <text class="spec">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}</text>
+          <text class="spec">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           <view class="btm">
             <text class="cart-price">{{ priceText(item) }}</text>
             <view class="stepper">
@@ -31,7 +31,8 @@
       </view>
     </view>
     <view v-if="cart.items.length" class="quote-card">
-      <picker :range="addressLabels" @change="selectAddress"><view class="address">{{ selectedAddress ? `配送到：${selectedAddress.province}${selectedAddress.city}${selectedAddress.district}` : '选择收货地址试算运费' }}</view></picker>
+      <picker v-if="addresses.length" :range="addressLabels" @change="selectAddress"><view class="address">{{ selectedAddress ? `配送到：${selectedAddress.province}${selectedAddress.city}${selectedAddress.district}` : '选择收货地址试算运费' }}</view></picker>
+      <view v-else class="address address-empty-link" @click="goAddresses">＋ 添加收货地址</view>
       <text v-if="quote" class="shipping">预估现金运费 ¥{{ (quote.shipping_cash_amount / 100).toFixed(2) }}</text>
       <view v-if="quoteError" class="quote-error"><text>{{ quoteError }}</text><button class="retry-link" @click="loadQuote">重新试算</button></view>
       <text class="shipping-tip">运费不参与积分和优惠券抵扣，始终以现金结算</text>
@@ -75,7 +76,7 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { deleteCartItem, getCart, quoteShipping, updateCartItem, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
+import { deleteCartItem, getCart, optionSelections, quoteShipping, updateCartItem, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
 import { listAddresses, type UserAddress } from '@/api/account'
 import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutInput, type CheckoutPreview, type FulfillmentType } from '@/api/orders'
 import { loadClientCapabilities, type ClientCapabilities } from '@/platform/capabilities'
@@ -100,6 +101,7 @@ const requiresCashPayment = computed(() => selectedItems.value.some((item) => (i
 const paymentUnavailableText = computed(() => capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。')
 const canCheckout = computed(() => { const selected = cart.value.items.filter((item) => item.selected); const hasLogistics = selected.some((item) => item.fulfillment_type === 'logistics'); return selected.length > 0 && selected.every((item) => item.valid) && (!hasLogistics || !!selectedAddress.value) && (!hasLogistics || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) })
 onShow(async () => { await modules.ensureReady(); if (!moduleEnabled.value) return; if (!auth.isAuthenticated) return navigateToLogin(); await load() })
+function goAddresses() { uni.navigateTo({ url: '/pages/addresses/index' }) }
 async function load() {
   if (!auth.accessToken) return
   loading.value = true
@@ -160,7 +162,7 @@ function buildInput(): CheckoutInput {
   const items = cart.value.items.filter((item) => item.selected && item.valid)
   const paymentMethod = selectedPaymentMethod.value
   const fulfillmentTypes = [...new Set(items.map((item) => item.fulfillment_type as FulfillmentType))]
-  return { capability_version: 1, items: items.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity, purchase_mode: item.purchase_mode })), group_options: fulfillmentTypes.map((type) => {
+  return { capability_version: 1, items: items.map((item) => ({ sku_id: item.sku_id, quantity: item.quantity, purchase_mode: item.purchase_mode, attributes: optionSelections(item, 'attribute'), toppings: optionSelections(item, 'topping') })), group_options: fulfillmentTypes.map((type) => {
     const group = items.filter((item) => item.fulfillment_type === type)
     const hasCash = group.some((item) => (item.unit_cash_amount || 0) > 0) || type === 'logistics'
     return { fulfillment_type: type, ...(type === 'logistics' && selectedAddress.value ? { address_id: selectedAddress.value.id } : {}), ...(hasCash ? { cash_payment_method: paymentMethod } : {}) }
@@ -197,7 +199,7 @@ function openCheckout() {
     source: 'cart',
     addressId: selectedAddress.value?.id,
     paymentMethod: selectedPaymentMethod.value,
-    selectedItems: selectedItems.value.map((item) => ({ skuId: item.sku_id, quantity: item.quantity, purchaseMode: item.purchase_mode })),
+    selectedItems: selectedItems.value.map((item) => ({ cartItemId: item.id, skuId: item.sku_id, quantity: item.quantity, purchaseMode: item.purchase_mode })),
   })
   uni.navigateTo({ url: '/pages/checkout/index' })
 }
@@ -220,6 +222,7 @@ function openCheckout() {
 .qty,.delete,.address,.group{border:1rpx solid var(--tm-line);background:var(--tm-surface)}
 .qty:active,.delete:active{transform:scale(.96)}
 .quote-card{background:var(--tm-surface)}.preview-card{background:var(--tm-reward-100)}
+.address-empty-link{color:var(--tm-brand-600);font-weight:600;text-align:center}
 .checkout,.confirm,.empty-action,.state-action{border:1rpx solid transparent;box-shadow:none}
 .empty-icon{border:0;background:var(--tm-brand-100);color:var(--tm-brand-700)}
 .payment-unavailable,.quote-error,.error-state{border-color:rgba(209,67,67,.22);background:var(--tm-campus-coral-soft)}
