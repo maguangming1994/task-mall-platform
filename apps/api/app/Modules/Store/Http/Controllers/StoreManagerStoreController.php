@@ -28,6 +28,8 @@ class StoreManagerStoreController extends Controller
             'shipping_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'package_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'free_shipping_threshold' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
         ]);
         $identityFields = ['name', 'contact_phone'];
         foreach ($identityFields as $field) {

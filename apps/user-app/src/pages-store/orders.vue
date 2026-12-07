@@ -62,6 +62,24 @@
           <text class="status" :class="order.status">{{ storeOrderStatusLabel(order.status) }}</text>
         </view>
         <text class="time">下单 {{ order.created_at?.slice(0, 16).replace('T', ' ') || '-' }}<text v-if="order.paid_at"> · 支付 {{ order.paid_at.slice(0, 16).replace('T', ' ') }}</text></text>
+        <view v-if="order.store_fulfillment_mode === 'pickup'" class="pickup-row">
+          <text>自提码 <text class="pickup-code">{{ order.pickup_code || '待生成' }}</text></text>
+          <text :class="['pickup-state', { done: order.pickup_verified_at }]">{{ order.pickup_verified_at ? '已核销' : '待核销' }}</text>
+        </view>
+        <button
+          v-if="order.store_fulfillment_mode === 'pickup' && !order.pickup_verified_at && order.status === 'pending_fulfillment'"
+          class="verify"
+          :loading="verifyingId === order.id"
+          :disabled="verifyingId !== ''"
+          @tap="verifyPickup(order)"
+        >自提核销</button>
+        <button
+          v-if="order.status === 'pending_payment'"
+          class="cancel-order"
+          :loading="cancellingId === order.id"
+          :disabled="cancellingId !== ''"
+          @tap="cancelOrder(order)"
+        >取消订单</button>
         <view class="items">
           <view v-for="item in order.items" :key="item.id" class="item">
             <view class="item-main">
@@ -96,7 +114,7 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { listManagerOrders, storeOrderStatusLabel, type StoreCampus, type StoreOrderView } from '@/api/stores'
+import { cancelManagerOrder, listManagerOrders, storeOrderStatusLabel, verifyManagerPickup, type StoreCampus, type StoreOrderView } from '@/api/stores'
 import {
   confirmManagerYunlabaDelivery,
   listManagerYunlabaDeliveries,
@@ -119,6 +137,8 @@ const deliveryStatus = ref('awaiting_confirmation')
 const deliveryLoading = ref(false)
 const confirmingId = ref('')
 const urgingId = ref('')
+const verifyingId = ref('')
+const cancellingId = ref('')
 const urgeCooldownUntil = ref<Record<string, number>>({})
 const URGE_COOLDOWN_MS = 300_000
 const urgeableStatuses = new Set(['accepted', 'arrived', 'picked_up', 'delivering'])
@@ -156,6 +176,53 @@ const load = async (reset = true) => {
 }
 const selectStatus = (value: string) => { status.value = value; void load(true) }
 const loadMore = () => { page.value += 1; void load(false) }
+
+const cancelOrder = async (order: StoreOrderView) => {
+  if (cancellingId.value || !session) return
+  const modal = await uni.showModal({
+    title: '取消订单',
+    content: `确认取消未支付订单 ${order.order_no}？取消后将释放库存占用。`,
+    confirmText: '确认取消',
+    confirmColor: '#dc2626',
+  }).catch(() => null)
+  if (!modal?.confirm) return
+  cancellingId.value = order.id
+  try {
+    await cancelManagerOrder(session.token, order.id, '门店取消未支付订单', campus.value?.campus_id)
+    toast('订单已取消')
+    await load(true)
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '取消失败')
+  } finally {
+    cancellingId.value = ''
+  }
+}
+
+const verifyPickup = async (order: StoreOrderView) => {
+  if (verifyingId.value || !session) return
+  const modal = await uni.showModal({
+    title: '自提核销',
+    editable: true,
+    placeholderText: '请输入买家出示的 6 位自提码',
+    confirmText: '确认核销',
+  }).catch(() => null)
+  if (!modal?.confirm) return
+  const code = String(modal.content || '').trim()
+  if (!/^\d{6}$/.test(code)) {
+    toast('请输入 6 位数字自提码')
+    return
+  }
+  verifyingId.value = order.id
+  try {
+    await verifyManagerPickup(session.token, order.id, code, campus.value?.campus_id)
+    toast('核销成功')
+    await load(true)
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '核销失败')
+  } finally {
+    verifyingId.value = ''
+  }
+}
 
 const loadDeliveries = async () => {
   if (!session) return
@@ -263,6 +330,16 @@ onShow(() => {
 .status.completed { background: #ecfdf5; color: #059669; }
 .status.cancelled { background: #f3f4f6; color: #9ca3af; }
 .time { display: block; margin-top: 8rpx; font-size: 20rpx; color: #9ca3af; }
+.pickup-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14rpx; padding: 12rpx 16rpx; border-radius: 14rpx; background: #f3f7ff; font-size: 22rpx; color: #475569; }
+.pickup-code { font-size: 28rpx; font-weight: 700; letter-spacing: 4rpx; color: #1d4ed8; }
+.pickup-state { color: #b45309; }
+.pickup-state.done { color: #059669; }
+.verify { margin-top: 14rpx; border-radius: 14rpx; background: #1d4ed8; color: #fff; font-size: 24rpx; }
+.verify::after { border: 0; }
+.verify[disabled] { background: #c5cfda; color: #f4f6f8; }
+.cancel-order { margin-top: 12rpx; border-radius: 14rpx; background: #fff; color: #dc2626; border: 1rpx solid #fca5a5; font-size: 24rpx; }
+.cancel-order::after { border: 0; }
+.cancel-order[disabled] { background: #f3f4f6; color: #9ca3af; border-color: #e5e7eb; }
 .items { margin-top: 16rpx; border-top: 1rpx solid #f3f4f6; }
 .item { display: flex; justify-content: space-between; gap: 16rpx; padding: 16rpx 0; border-bottom: 1rpx solid #f9fafb; }
 .item:last-child { border-bottom: none; }

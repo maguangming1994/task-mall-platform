@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class Fulfillment extends Model
 {
-    protected $fillable = ['public_id', 'fulfillment_no', 'order_id', 'method', 'status', 'carrier_code', 'carrier_name', 'tracking_no', 'no_logistics_reason', 'virtual_delivery_snapshot', 'idempotency_key_hash', 'created_by_admin_id', 'fulfilled_at'];
+    protected $fillable = ['public_id', 'fulfillment_no', 'order_id', 'method', 'status', 'carrier_code', 'carrier_name', 'tracking_no', 'no_logistics_reason', 'virtual_delivery_snapshot', 'idempotency_key_hash', 'created_by_admin_id', 'created_by_user_id', 'fulfilled_at'];
 
     protected static function booted(): void
     {

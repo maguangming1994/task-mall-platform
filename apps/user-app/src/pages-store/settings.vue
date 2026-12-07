@@ -16,6 +16,9 @@
       <view class="field"><text class="label">门店运费（元）</text><input v-model="shippingFeeYuan" class="input" type="digit" placeholder="0.00" /></view>
       <view class="field"><text class="label">餐盒费（元/单）</text><input v-model="packageFeeYuan" class="input" type="digit" placeholder="0.00" /></view>
       <view class="field"><text class="label">包邮门槛（元）</text><input v-model="freeShippingYuan" class="input" type="digit" placeholder="不设置则留空" /></view>
+      <view class="field"><text class="label">配送范围（米）</text><input v-model="radiusMeters" class="input" type="number" placeholder="如 3000，需填写门店坐标" /></view>
+      <view class="field"><text class="label">门店纬度</text><input v-model="latitude" class="input" type="digit" placeholder="选填，如 39.9000000" /></view>
+      <view class="field"><text class="label">门店经度</text><input v-model="longitude" class="input" type="digit" placeholder="选填，如 116.4000000" /></view>
       <text class="hint">平台统一收款，按门店商品实付金额扣除平台抽成后结算。</text>
     </view>
 
@@ -69,6 +72,9 @@ const form = reactive({ name: '', contact_phone: '', description: '', address: '
 const shippingFeeYuan = ref('')
 const packageFeeYuan = ref('')
 const freeShippingYuan = ref('')
+const radiusMeters = ref('')
+const latitude = ref('')
+const longitude = ref('')
 const members = ref<StoreMemberView[]>([])
 const saving = ref(false)
 const memberModal = ref(false)
@@ -93,6 +99,9 @@ const load = async () => {
     shippingFeeYuan.value = (profile.store.shipping_fee_amount / 100).toFixed(2)
     packageFeeYuan.value = ((profile.store.package_fee_amount || 0) / 100).toFixed(2)
     freeShippingYuan.value = profile.store.free_shipping_threshold === null ? '' : (profile.store.free_shipping_threshold / 100).toFixed(2)
+    radiusMeters.value = String(profile.store.delivery_radius_meters || '')
+    latitude.value = profile.store.latitude == null ? '' : String(profile.store.latitude)
+    longitude.value = profile.store.longitude == null ? '' : String(profile.store.longitude)
     members.value = memberList.items
   } catch (error) {
     toast(error instanceof Error ? error.message : '加载失败')
@@ -128,6 +137,11 @@ const save = async () => {
     shipping_fee_amount: Math.round(Number(shippingFeeYuan.value || 0) * 100),
     package_fee_amount: Math.round(Number(packageFeeYuan.value || 0) * 100),
     free_shipping_threshold: freeShippingYuan.value.trim() === '' ? null : Math.round(Number(freeShippingYuan.value) * 100),
+    latitude: latitude.value.trim() === '' ? null : Number(latitude.value),
+    longitude: longitude.value.trim() === '' ? null : Number(longitude.value),
+  }
+  if (radiusMeters.value.trim() !== '') {
+    payload.delivery_radius_meters = Math.round(Number(radiusMeters.value))
   }
   if (canManageIdentity.value) {
     payload.name = form.name.trim()

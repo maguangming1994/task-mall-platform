@@ -52,6 +52,8 @@ class UserAddressController extends Controller
             'district' => ['sometimes', 'nullable', 'string', 'max:80'], 'detail' => ['sometimes', 'nullable', 'string', 'max:255'],
             'campus_address_node_id' => ['sometimes', 'nullable', 'string', 'size:26'],
             'postal_code' => ['sometimes', 'nullable', 'string', 'max:20'], 'is_default' => ['sometimes', 'boolean'],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
         ]);
     }
 
@@ -63,6 +65,8 @@ class UserAddressController extends Controller
             'province' => $address->province, 'city' => $address->city, 'district' => $address->district,
             'campus_address_node_id' => $address->campusAddressNode?->public_id, 'campus_address_path' => $address->campus_address_path,
             'detail' => $address->detail, 'postal_code' => $address->postal_code, 'is_default' => $address->is_default,
+            'latitude' => $address->latitude === null ? null : (float) $address->latitude,
+            'longitude' => $address->longitude === null ? null : (float) $address->longitude,
         ];
     }
 }

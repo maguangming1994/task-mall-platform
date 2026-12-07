@@ -229,6 +229,9 @@ export interface StoreProfile {
   shipping_fee_amount: number
   package_fee_amount: number
   free_shipping_threshold: number | null
+  delivery_radius_meters?: number
+  latitude?: number | null
+  longitude?: number | null
   applied_at: string | null
   reviewed_at: string | null
   created_at: string | null
@@ -301,6 +304,9 @@ export interface StoreOrderView {
   order_no: string
   status: string
   fulfillment_type: string
+  store_fulfillment_mode: string | null
+  pickup_code: string | null
+  pickup_verified_at: string | null
   created_at: string | null
   paid_at: string | null
   shipped_at: string | null
@@ -641,9 +647,50 @@ export function listManagerOrders(managerToken: string, params: { status?: strin
   })
 }
 
+export function cancelManagerOrder(managerToken: string, orderId: string, reason: string, campusId?: string) {
+  return apiRequest<StoreOrderView>({
+    path: `/store-manager/orders/${orderId}/cancel?${buildQueryString({ campus_id: campusId })}`,
+    method: 'POST',
+    data: { reason },
+    accessToken: managerToken,
+  })
+}
+
+export function verifyManagerPickup(managerToken: string, orderId: string, pickupCode: string, campusId?: string) {
+  return apiRequest<StoreOrderView>({
+    path: `/store-manager/orders/${orderId}/verify-pickup?${buildQueryString({ campus_id: campusId })}`,
+    method: 'POST',
+    data: { pickup_code: pickupCode },
+    accessToken: managerToken,
+  })
+}
+
 export function getManagerOrder(managerToken: string, orderId: string, campusId?: string) {
   return apiRequest<StoreOrderView>({
     path: `/store-manager/orders/${orderId}?${buildQueryString({ campus_id: campusId })}`,
+    accessToken: managerToken,
+  })
+}
+
+export interface StoreRefundView {
+  id: string
+  refund_no: string
+  order_id: string | null
+  order_no: string | null
+  service_type: string
+  status: string
+  description: string | null
+  review_note: string | null
+  store_refund_cash_amount: number
+  store_refund_quantity: number
+  store_items: Array<{ product_name: string; sku_name: string; quantity: number }>
+  created_at: string | null
+  completed_at: string | null
+}
+
+export function listManagerRefunds(managerToken: string, params: { status?: string; campus_id?: string; page?: number; page_size?: number } = {}) {
+  return apiRequest<{ items: StoreRefundView[]; pagination: Pagination }>({
+    path: `/store-manager/refunds?${buildQueryString(params)}`,
     accessToken: managerToken,
   })
 }

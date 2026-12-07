@@ -2,11 +2,15 @@
 
 namespace App\Modules\Store\Services;
 
+use App\Models\User;
+use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StoreOrderService
 {
@@ -58,6 +62,9 @@ class StoreOrderService
             'order_no' => $order->order_no,
             'status' => $order->status,
             'fulfillment_type' => $order->fulfillment_type,
+            'store_fulfillment_mode' => $order->store_fulfillment_mode,
+            'pickup_code' => $order->store_fulfillment_mode === 'pickup' ? $order->pickup_code : null,
+            'pickup_verified_at' => $order->pickup_verified_at?->toIso8601String(),
             'created_at' => $order->created_at?->toIso8601String(),
             'paid_at' => $order->paid_at?->toIso8601String(),
             'shipped_at' => $order->shipped_at?->toIso8601String(),
@@ -82,6 +89,85 @@ class StoreOrderService
             ->implode('；');
 
         return implode(' · ', array_values(array_filter([$specs, $options], fn (string $value): bool => $value !== '')));
+    }
+
+    /**
+     * 门店自提核销：买家出示自提码，店长/店员核对后完成本店订单项的履约。
+     * 以「订单 + 门店」幂等，便于网络重试或重复点击保持结果一致。
+     */
+    public function verifyPickup(Store $store, Order $order, string $code, User $operator): Order
+    {
+        $key = hash('sha256', sprintf('store-pickup:%d:%d', $order->id, $store->id));
+
+        return DB::transaction(function () use ($store, $order, $code, $operator, $key): Order {
+            $locked = Order::query()->withoutGlobalScope('campus_context')->lockForUpdate()->findOrFail($order->id);
+            if ($locked->store_fulfillment_mode !== 'pickup') {
+                throw ValidationException::withMessages(['order' => '该订单不是到店自提订单。']);
+            }
+            if ($locked->paid_at === null) {
+                throw ValidationException::withMessages(['order' => '订单尚未支付，不能核销。']);
+            }
+            $existing = Fulfillment::query()->where('idempotency_key_hash', $key)->first();
+            if ($existing !== null) {
+                return $locked->fresh();
+            }
+            if (! in_array($locked->status, ['pending_fulfillment', 'partially_refunded'], true)) {
+                throw ValidationException::withMessages(['order' => '订单当前状态不可核销。']);
+            }
+            if ($locked->pickup_code === null || ! hash_equals((string) $locked->pickup_code, trim($code))) {
+                throw ValidationException::withMessages(['pickup_code' => '自提码不正确，请核对后重试。']);
+            }
+            $items = $locked->items()->where('store_id', $store->id)->get();
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages(['order' => '该订单不包含本店商品。']);
+            }
+            $fulfillment = Fulfillment::query()->create([
+                'fulfillment_no' => 'P'.now()->format('YmdHis').strtoupper(substr(hash('sha256', $key), 0, 8)),
+                'order_id' => $locked->id,
+                'method' => 'no_logistics',
+                'status' => 'delivered',
+                'no_logistics_reason' => '门店自提核销',
+                'idempotency_key_hash' => $key,
+                'created_by_admin_id' => null,
+                'created_by_user_id' => $operator->id,
+                'fulfilled_at' => now(),
+            ]);
+            foreach ($items as $item) {
+                $quantity = (int) $item->quantity - (int) $item->refunded_quantity;
+                if ($quantity <= 0) {
+                    continue;
+                }
+                DB::table('fulfillment_items')->insert([
+                    'fulfillment_id' => $fulfillment->id,
+                    'order_item_id' => $item->id,
+                    'quantity' => $quantity,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+            $totalDone = (int) DB::table('fulfillment_items')
+                ->join('fulfillments', 'fulfillments.id', '=', 'fulfillment_items.fulfillment_id')
+                ->where('fulfillments.order_id', $locked->id)
+                ->sum('fulfillment_items.quantity');
+            $total = (int) $locked->items()->sum('quantity');
+            $attributes = ['pickup_verified_at' => now()];
+            if ($totalDone >= $total) {
+                $fromStatus = $locked->status;
+                $attributes += ['status' => 'fulfilled', 'shipped_at' => $locked->shipped_at ?? now(), 'auto_complete_at' => now()->addDays(7)];
+                DB::table('order_status_changes')->insert([
+                    'order_id' => $locked->id,
+                    'from_status' => $fromStatus,
+                    'to_status' => 'fulfilled',
+                    'event' => 'pickup_verified',
+                    'reason' => '门店自提核销完成。',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+            $locked->update($attributes);
+
+            return $locked->fresh();
+        });
     }
 
     /** @return array<string, mixed> */

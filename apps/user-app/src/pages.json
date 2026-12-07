@@ -870,6 +870,12 @@
           }
         },
         {
+          "path": "refunds",
+          "style": {
+            "navigationBarTitleText": "售后与退款"
+          }
+        },
+        {
           "path": "settings",
           "style": {
             "navigationBarTitleText": "门店设置"

@@ -111,6 +111,7 @@ const entries = computed(() => [
   { mark: '库', label: '库存管理', note: '补货与预警', action: () => uni.navigateTo({ url: '/pages-store/inventory' }) },
   { mark: '单', label: '门店订单', note: '查看成交明细', action: () => uni.navigateTo({ url: '/pages-store/orders' }) },
   { mark: '账', label: '结算账单', note: '周期结算记录', action: () => uni.navigateTo({ url: '/pages-store/settlements' }) },
+  { mark: '退', label: '售后与退款', note: '查看退款进度', action: () => uni.navigateTo({ url: '/pages-store/refunds' }) },
   { mark: '店', label: '门店设置', note: '资料与成员', action: () => uni.navigateTo({ url: '/pages-store/settings' }) },
   { mark: '客', label: '门店主页', note: '查看对外展示', action: () => uni.navigateTo({ url: `/pages-store/store-home?id=${session.value?.storeId}` }) },
 ])

@@ -21,6 +21,7 @@ use App\Modules\Payment\Services\PaymentCapabilityService;
 use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Product\Models\ProductSku;
 use App\Modules\Settings\Services\SystemSettingService;
+use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
 use App\Modules\Store\Models\StoreInventoryTransaction;
 use App\Modules\Store\Models\StoreProductSku;
@@ -140,6 +141,8 @@ class CheckoutOrderService
             'order_no' => $order->order_no, 'fulfillment_type' => $order->fulfillment_type, 'status' => $order->status,
             'cash_payment_method' => $order->cash_payment_method, 'address' => $order->address_snapshot,
             'remark' => $order->remark, 'store_fulfillment_mode' => $order->store_fulfillment_mode,
+            'pickup_code' => $order->store_fulfillment_mode === 'pickup' ? $order->pickup_code : null,
+            'pickup_verified_at' => $order->pickup_verified_at?->toIso8601String(),
             'items_cash_amount' => $order->items_cash_amount, 'items_points' => $order->items_points,
             'package_fee_amount' => $order->package_fee_amount, 'packing_fee_amount' => $order->packing_fee_amount,
             'cash_discount_amount' => $order->cash_discount_amount, 'fee_discount_amount' => $order->fee_discount_amount,
@@ -349,7 +352,7 @@ class CheckoutOrderService
             $feeDiscount = $cashDiscount - $goodsDiscount;
             $shipping = match (true) {
                 $fulfillment !== 'logistics' => ['amount' => 0, 'groups' => []],
-                $allStore => $this->storeShipping($groupItems, $storeMode),
+                $allStore => $this->storeShipping($groupItems, $storeMode, $address),
                 default => $this->shipping($address, $groupItems, $cash),
             };
             if ($address !== null && ! ($allStore && $storeMode === 'pickup')) {
@@ -413,6 +416,18 @@ class CheckoutOrderService
         return ['groups' => $groups->all(), ...$this->sumGroups($groups)];
     }
 
+    /** 自提码：6 位数字，仅在同门店进行中的自提订单之间保证唯一。 */
+    private function pickupCode(): string
+    {
+        do {
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        } while (Order::query()->where('pickup_code', $code)
+            ->whereIn('status', ['pending_payment', 'pending_fulfillment', 'fulfilled'])
+            ->exists());
+
+        return $code;
+    }
+
     private function createOrder(User $user, OrderBatch $batch, array $group): void
     {
         $pendingCash = $group['payable_cash_amount'] > 0;
@@ -422,6 +437,7 @@ class CheckoutOrderService
             'fulfillment_type' => $group['fulfillment_type'], 'status' => $pendingCash ? 'pending_payment' : 'pending_fulfillment',
             'cash_payment_method' => $group['cash_payment_method'], 'address_snapshot' => $group['address'] ? $this->addressSnapshot($group['address']) : null,
             'remark' => $group['remark'] ?? null, 'store_fulfillment_mode' => $group['store_mode'] ?? null,
+            'pickup_code' => ($group['store_mode'] ?? null) === 'pickup' ? $this->pickupCode() : null,
             'user_coupon_id' => $group['coupon']?->id, 'coupon_snapshot' => $group['coupon']?->template_snapshot,
             'shipping_rule_snapshot' => $group['shipping_breakdown'], ...$this->groupTotals($group), 'expires_at' => $expiry,
         ]);
@@ -686,7 +702,7 @@ class CheckoutOrderService
         return ['amount' => $total, 'groups' => $groups];
     }
 
-    private function storeShipping(Collection $items, string $mode): array
+    private function storeShipping(Collection $items, string $mode, ?UserAddress $address): array
     {
         $groups = [];
         $total = 0;
@@ -695,8 +711,15 @@ class CheckoutOrderService
             $quantity = $storeItems->sum('quantity');
             $subtotal = $storeItems->sum('cash_subtotal');
             $feeSubtotal = (int) $storeItems->sum('packing_fee_amount') + (int) $store->package_fee_amount;
+            $this->assertStoreOpen($store);
             if ($mode === 'pickup' && ! $store->support_pickup) {
                 throw ValidationException::withMessages(['group_options' => sprintf('%s 暂不支持到店自提。', $store->name)]);
+            }
+            if ($mode !== 'pickup') {
+                if (! $store->support_delivery) {
+                    throw ValidationException::withMessages(['group_options' => sprintf('%s 暂不支持门店配送。', $store->name)]);
+                }
+                $this->assertDeliveryRadius($store, $address);
             }
             if ($mode === 'pickup') {
                 $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_pickup', 'quantity' => $quantity, 'base_amount' => 0, 'free_shipping' => true, 'amount' => 0];
@@ -714,6 +737,63 @@ class CheckoutOrderService
         }
 
         return ['amount' => $total, 'groups' => $groups];
+    }
+
+    /** 门店休息中或不在营业时间内不可下单。 */
+    private function assertStoreOpen(Store $store): void
+    {
+        if ($store->business_status === 'resting') {
+            throw ValidationException::withMessages(['items' => sprintf('%s 当前休息中，暂不接单。', $store->name)]);
+        }
+        $hours = trim((string) $store->business_hours);
+        if ($hours === '') {
+            return;
+        }
+        if (! preg_match_all('/(\d{1,2}):(\d{2})\s*[-~至]\s*(\d{1,2}):(\d{2})/u', $hours, $matches, PREG_SET_ORDER)) {
+            return;
+        }
+        $now = now()->format('H:i');
+        foreach ($matches as $range) {
+            $start = sprintf('%02d:%02d', (int) $range[1], (int) $range[2]);
+            $end = sprintf('%02d:%02d', (int) $range[3], (int) $range[4]);
+            $inside = $start <= $end
+                ? $now >= $start && $now <= $end
+                : $now >= $start || $now <= $end; // 跨夜营业
+            if ($inside) {
+                return;
+            }
+        }
+
+        throw ValidationException::withMessages(['items' => sprintf('%s 当前不在营业时间内（%s）。', $store->name, $hours)]);
+    }
+
+    /** 门店与收货地址均有坐标时校验配送半径；缺少坐标则不做距离判断。 */
+    private function assertDeliveryRadius(Store $store, ?UserAddress $address): void
+    {
+        $radius = (int) $store->delivery_radius_meters;
+        if ($radius <= 0 || $address === null) {
+            return;
+        }
+        $storeLat = $store->latitude;
+        $storeLng = $store->longitude;
+        $addressLat = $address->latitude;
+        $addressLng = $address->longitude;
+        if ($storeLat === null || $storeLng === null || $addressLat === null || $addressLng === null) {
+            return;
+        }
+        if ($this->distanceMeters((float) $storeLat, (float) $storeLng, (float) $addressLat, (float) $addressLng) > $radius) {
+            throw ValidationException::withMessages(['address_id' => sprintf('收货地址超出 %s 的配送范围（%s 米内）。', $store->name, $radius)]);
+        }
+    }
+
+    private function distanceMeters(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadius = 6371000;
+        $deltaLat = deg2rad($lat2 - $lat1);
+        $deltaLng = deg2rad($lng2 - $lng1);
+        $a = sin($deltaLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($deltaLng / 2) ** 2;
+
+        return $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     private function shippingCharge(array $content, int $quantity, int $weight): int

@@ -13,7 +13,7 @@ class UserAddress extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['public_id', 'user_id', 'recipient_name', 'phone', 'province', 'city', 'district', 'campus_address_node_id', 'campus_address_path', 'detail', 'postal_code', 'is_default', 'idempotency_key_hash'];
+    protected $fillable = ['public_id', 'user_id', 'recipient_name', 'phone', 'province', 'city', 'district', 'campus_address_node_id', 'campus_address_path', 'detail', 'postal_code', 'is_default', 'latitude', 'longitude', 'idempotency_key_hash'];
 
     protected $hidden = ['idempotency_key_hash'];
 

@@ -33,7 +33,7 @@ class Store extends Model
         'min_order_amount', 'package_fee_amount', 'delivery_minutes', 'delivery_radius_meters',
         'support_delivery', 'support_pickup', 'service_phone', 'license_no', 'license_expire_at',
         'food_license_no', 'food_license_expire_at', 'rating_avg', 'rating_count',
-        'applied_at', 'reviewed_at', 'reviewed_by_admin_id', 'lock_version',
+        'applied_at', 'reviewed_at', 'reviewed_by_admin_id', 'lock_version', 'latitude', 'longitude',
     ];
 
     protected $attributes = ['status' => self::STATUS_PENDING, 'commission_rate_bps' => 500, 'lock_version' => 1];

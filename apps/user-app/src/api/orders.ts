@@ -136,6 +136,9 @@ export interface Order {
   order_no: string
   fulfillment_type: FulfillmentType
   status: string
+  store_fulfillment_mode?: string | null
+  pickup_code?: string | null
+  pickup_verified_at?: string | null
   cash_payment_method: 'none' | CashPaymentMethod
   address?: Record<string, unknown> | null
   items_cash_amount?: number

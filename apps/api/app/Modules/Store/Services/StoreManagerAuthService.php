@@ -85,6 +85,9 @@ class StoreManagerAuthService
             'shipping_fee_amount' => (int) $store->shipping_fee_amount,
             'package_fee_amount' => (int) $store->package_fee_amount,
             'free_shipping_threshold' => $store->free_shipping_threshold === null ? null : (int) $store->free_shipping_threshold,
+            'delivery_radius_meters' => (int) $store->delivery_radius_meters,
+            'latitude' => $store->latitude === null ? null : (float) $store->latitude,
+            'longitude' => $store->longitude === null ? null : (float) $store->longitude,
             // 门店开通校区（仅生效中），工作台按校区管理库存、订单与结算
             'campuses' => $this->campuses->links($store, true)->map(fn ($link): array => $this->campuses->present($link, $store))->values()->all(),
             'applied_at' => $store->applied_at?->toIso8601String(),
