@@ -15,8 +15,8 @@ use UnexpectedValueException;
  */
 class YunlabaPayloadFactory
 {
-    /** 我方平台在云喇叭侧的来源名称（body.source，区别于全局开发者 source）。 */
-    private const PLATFORM_SOURCE = '校园任务商城';
+    /** 我方平台在云喇叭侧的来源名称（body.source，需与云喇叭后台注册的平台名称一致）。 */
+    private const PLATFORM_SOURCE = '星火校园送';
 
     /** @return array<string, mixed> */
     public function storeMapping(StoreMappingData $mapping): array
