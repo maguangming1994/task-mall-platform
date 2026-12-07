@@ -1,0 +1,236 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Role;
+use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Task\Models\PublisherDepositAccount;
+use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskPublishCharge;
+use App\Modules\Task\Services\TaskClaimService;
+use App\Modules\Task\Services\TaskSubmissionService;
+use Database\Seeders\RbacSeeder;
+use Database\Seeders\SystemSettingDefinitionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TalentPublisherDepositFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RbacSeeder::class);
+        $this->seed(SystemSettingDefinitionSeeder::class);
+    }
+
+    public function test_user_applies_and_task_reviewer_approves_talent_publisher(): void
+    {
+        [$user, $userToken] = $this->phoneLogin('13800138201');
+        [$reviewerToken] = $this->adminLogin('talent-publisher-reviewer', 'task_reviewer');
+        [$superToken] = $this->adminLogin('talent-publisher-super-pool', 'super_admin');
+
+        $this->withToken($userToken)->getJson('/api/v1/me/talent-publisher')
+            ->assertOk()
+            ->assertJsonPath('data.can_publish_talent_tasks', false)
+            ->assertJsonPath('data.application', null);
+
+        $this->withToken($userToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-apply-0001'])
+            ->postJson('/api/v1/me/talent-publisher/applications', ['reason' => '长期发布达人探店任务。'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->withToken($reviewerToken)->getJson('/api/v1/admin/talent-publisher-applications?status=pending')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.user.id', $user->public_id)
+            ->assertJsonPath('data.items.0.status', 'pending');
+
+        $applicationId = $this->withToken($reviewerToken)->getJson('/api/v1/admin/talent-publisher-applications?status=pending')
+            ->json('data.items.0.id');
+        $this->withToken($reviewerToken)
+            ->postJson('/api/v1/admin/talent-publisher-applications/'.$applicationId.'/review', [
+                'decision' => 'approve', 'note' => '资料与用途核验通过。',
+            ])->assertOk()->assertJsonPath('data.status', 'approved');
+
+        $this->withToken($userToken)->getJson('/api/v1/me/talent-publisher')
+            ->assertOk()
+            ->assertJsonPath('data.can_publish_talent_tasks', true)
+            ->assertJsonPath('data.application.status', 'approved');
+        $this->withToken($userToken)->getJson('/api/v1/me')
+            ->assertJsonPath('data.can_publish_talent_tasks', true);
+
+        $publisherToken = $this->withToken($userToken)->postJson('/api/v1/me/task-publisher-session')
+            ->assertCreated()
+            ->assertJsonPath('data.publisher.can_publish', true)
+            ->json('data.access_token');
+
+        [$pool] = [$this->createPool($superToken, 'talent-publisher-points-pool')];
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-normal-task-01'])
+            ->postJson('/api/v1/task-publisher/tasks', $this->taskPayload($pool['id'], false))
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'TALENT_PUBLISHER_TALENT_ONLY');
+
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-talent-task-01'])
+            ->postJson('/api/v1/task-publisher/tasks', $this->taskPayload($pool['id'], true))
+            ->assertCreated()
+            ->assertJsonPath('data.talent_only', true);
+    }
+
+    public function test_publishing_talent_task_charges_fee_and_holds_deposit_then_refunds_after_rewards_delivered(): void
+    {
+        [$user, $userToken] = $this->phoneLogin('13800138202');
+        [$adminToken, $admin] = $this->adminLogin('talent-publisher-super', 'super_admin');
+        $this->approvePublisher($user, $userToken, $adminToken);
+        app(AssetLedgerService::class)->changeWallet($user->fresh(), 60000, '测试充值', 'talent-publisher-topup-01', null, 'recharge');
+
+        $pool = $this->createPool($adminToken, 'talent-publisher-publish-pool');
+        $publisherToken = $this->withToken($userToken)->postJson('/api/v1/me/task-publisher-session')
+            ->assertCreated()->json('data.access_token');
+        $taskId = $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-publish-task-01'])
+            ->postJson('/api/v1/task-publisher/tasks', $this->taskPayload($pool['id'], true, 1))
+            ->assertCreated()->json('data.id');
+
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-publish-action-01'])
+            ->postJson('/api/v1/task-publisher/tasks/'.$taskId.'/status', ['action' => 'publish', 'reason' => '提交达人任务发布。'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'published');
+
+        $task = Task::query()->where('public_id', $taskId)->firstOrFail();
+        $charge = TaskPublishCharge::query()->where('task_id', $task->id)->firstOrFail();
+        $this->assertSame('held', $charge->status);
+        $this->assertSame(9900, $charge->fee_cents);
+        $this->assertSame(50000, $charge->deposit_cents);
+        $this->assertSame(100, $user->fresh()->assetAccount()->firstOrFail()->wallet_available_cents);
+        $this->assertSame(50000, PublisherDepositAccount::query()->where('user_id', $user->id)->value('held_cents'));
+
+        $talent = User::factory()->create(['status' => 'active', 'phone_verified_at' => now()]);
+        $talent->forceFill(['is_talent' => true])->save();
+        $claim = app(TaskClaimService::class)->claim($talent, $task, 'talent-publisher-claim-01');
+        $submission = app(TaskSubmissionService::class)->submit($talent, $claim, ['text' => '完成达人任务', 'fields' => []], [], 'talent-publisher-submit-01');
+        app(TaskSubmissionService::class)->review($admin, $submission, 'approve', null, '审核通过', 'talent-publisher-review-01');
+
+        $this->assertSame('released', $charge->fresh()->status);
+        $this->assertSame(0, PublisherDepositAccount::query()->where('user_id', $user->id)->value('held_cents'));
+        $this->assertSame(50100, $user->fresh()->assetAccount()->firstOrFail()->wallet_available_cents);
+        $this->withToken($publisherToken)->getJson('/api/v1/task-publisher/deposit-account')
+            ->assertOk()
+            ->assertJsonPath('data.held_cents', 0)
+            ->assertJsonPath('data.total_released_cents', 50000);
+    }
+
+    public function test_publish_fails_without_enough_wallet_balance(): void
+    {
+        [$user, $userToken] = $this->phoneLogin('13800138203');
+        [$adminToken] = $this->adminLogin('talent-publisher-no-balance-super', 'super_admin');
+        $this->approvePublisher($user, $userToken, $adminToken);
+
+        $pool = $this->createPool($adminToken, 'talent-publisher-no-balance-pool');
+        $publisherToken = $this->withToken($userToken)->postJson('/api/v1/me/task-publisher-session')
+            ->assertCreated()->json('data.access_token');
+        $taskId = $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-no-balance-task'])
+            ->postJson('/api/v1/task-publisher/tasks', $this->taskPayload($pool['id'], true, 1))
+            ->assertCreated()->json('data.id');
+
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-no-balance-publish'])
+            ->postJson('/api/v1/task-publisher/tasks/'.$taskId.'/status', ['action' => 'publish', 'reason' => '余额不足时尝试发布。'])
+            ->assertUnprocessable();
+
+        $this->assertSame('draft', Task::query()->where('public_id', $taskId)->firstOrFail()->status);
+        $this->assertSame(0, TaskPublishCharge::query()->count());
+    }
+
+    private function approvePublisher(User $user, string $userToken, string $adminToken): void
+    {
+        $this->withToken($userToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-apply-'.$user->id])
+            ->postJson('/api/v1/me/talent-publisher/applications', ['reason' => '申请发布达人任务。'])
+            ->assertCreated();
+        $applicationId = $this->withToken($adminToken)->getJson('/api/v1/admin/talent-publisher-applications?status=pending')
+            ->assertOk()->json('data.items.0.id');
+        $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/talent-publisher-applications/'.$applicationId.'/review', ['decision' => 'approve'])
+            ->assertOk();
+    }
+
+    /** @return array<string, mixed> */
+    private function createPool(string $token, string $key): array
+    {
+        return $this->withToken($token)
+            ->withHeaders(['Idempotency-Key' => $key.'-budget-key'])
+            ->postJson('/api/v1/admin/reward-budget-pools', [
+                'name' => $key,
+                'asset_type' => 'points',
+                'total_amount' => 10000,
+                'reason' => '初始化达人任务发布测试预算池。',
+            ])->assertCreated()->json('data');
+    }
+
+    /** @return array<string, mixed> */
+    private function taskPayload(string $poolId, bool $talentOnly, int $quota = 10): array
+    {
+        return [
+            'visibility' => 'public',
+            'category' => 'campaign',
+            'task_type' => 'one_time',
+            'participation_mode' => 'claim_and_submit',
+            'verification_mode' => 'manual',
+            'title' => '达人任务发布测试',
+            'description' => '达人专属任务发布与保证金流程验证。',
+            'tags' => ['达人'],
+            'talent_only' => $talentOnly,
+            'rewards' => [['type' => 'points', 'points' => 10]],
+            'reward_budgets' => [['reward_sequence' => 1, 'budget_pool_id' => $poolId]],
+            'reward_quota_total' => $quota,
+            'completion_window_hours' => 24,
+            'submission_limit' => 3,
+            'review_deadline_hours' => 48,
+            'appeal_deadline_days' => 7,
+            'appeal_limit' => 1,
+            'claim_starts_at' => now()->subMinute()->toIso8601String(),
+            'claim_ends_at' => now()->addDays(5)->toIso8601String(),
+            'submit_ends_at' => now()->addDays(7)->toIso8601String(),
+            'rules' => [],
+        ];
+    }
+
+    /** @return array{User, string} */
+    private function phoneLogin(string $phone): array
+    {
+        $headers = ['X-Client-Platform' => 'h5-browser', 'X-Device-Id' => 'talent-publisher-'.$phone];
+        $this->postJson('/api/v1/auth/phone/verification-codes', ['phone' => $phone, 'purpose' => 'login'], $headers)->assertAccepted();
+        $login = $this->postJson('/api/v1/auth/phone/login', ['phone' => $phone, 'verification_code' => '246810'], $headers)->assertOk();
+
+        return [
+            User::query()->where('public_id', $login->json('data.user.id'))->firstOrFail(),
+            $login->json('data.access_token'),
+        ];
+    }
+
+    /** @return array{string, AdminUser} */
+    private function adminLogin(string $account, string $role): array
+    {
+        $admin = AdminUser::query()->create([
+            'account' => $account,
+            'display_name' => $account,
+            'password' => 'AdminPassword12345!',
+        ]);
+        $admin->roles()->attach(Role::query()->where('code', $role)->value('id'));
+        $token = $this->postJson('/api/v1/admin/auth/login', [
+            'account' => $account,
+            'password' => 'AdminPassword12345!',
+        ])->assertOk()->json('data.access_token');
+
+        return [$token, $admin];
+    }
+}

@@ -4,7 +4,7 @@ import type { DecorationSection, DecorationStyle } from '../../api/admin'
 import { MediaGalleryInput } from '../../components/MediaGalleryInput'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { LinkPickerModal, describeDecorationLink, type DecorationLinkFields } from './LinkPickerModal'
-import { createDecorationStyle, sectionTypeLabel } from './sectionRegistry'
+import { COMMUNITY_ACTIVITY_CATEGORIES, createDecorationStyle, sectionTypeLabel } from './sectionRegistry'
 
 interface Props {
   section: DecorationSection | null
@@ -368,6 +368,10 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_avatar !== false} onChange={(checked) => setProp('show_avatar', checked)} /><span>显示头像</span></Space>
       <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_excerpt === true} onChange={(checked) => setProp('show_excerpt', checked)} /><span>显示摘要</span></Space>
       <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_stats !== false} onChange={(checked) => setProp('show_stats', checked)} /><span>显示评论数</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_like_button !== false} onChange={(checked) => setProp('show_like_button', checked)} /><span>显示点赞按钮</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_category_badge !== false} onChange={(checked) => setProp('show_category_badge', checked)} /><span>显示分类标签</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_pin_badge !== false} onChange={(checked) => setProp('show_pin_badge', checked)} /><span>显示置顶标识</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_comment_button === true} onChange={(checked) => setProp('show_comment_button', checked)} /><span>显示评论按钮</span></Space>
     </>}
 
     {section.type === 'task_list' && <>
@@ -849,6 +853,346 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
         })}
         <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { title: '新的榜单内容', tag_text: '热', tag_tone: 'red', heat_text: '1w', link_type: 'community', link_value: '' }])}>新增榜单</Button>
       </>}
+    </>}
+
+    {section.type === 'identity_card' && <>
+      <Space style={{ marginBottom: 10 }}>
+        <Switch size="small" checked={stringProp('data_source') === 'current_user'} onChange={(checked) => setProp('data_source', checked ? 'current_user' : 'manual')} />
+        <span>读取当前登录用户的学校/校区</span>
+      </Space>
+      <TextField label="学校名称" value={stringProp('school_text')} maxLength={30} onChange={(value) => setProp('school_text', value)} />
+      <TextField label="校区 / 学院" value={stringProp('campus_text')} maxLength={20} onChange={(value) => setProp('campus_text', value)} />
+      <TextField label="角色文字" value={stringProp('role_text')} maxLength={10} placeholder="如 学生 / 跑腿员" onChange={(value) => setProp('role_text', value)} />
+      <TextField label="切换提示" value={stringProp('caption')} maxLength={10} placeholder="如 切换校区" onChange={(value) => setProp('caption', value)} />
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_switch !== false} onChange={(checked) => setProp('show_switch', checked)} /><span>显示切换入口</span></Space>
+      <ImageField label="背景图片（可选）" value={stringProp('background_url')} onChange={(value) => setProp('background_url', value)} />
+      {sectionLink('none')}
+    </>}
+
+    {section.type === 'circle_group' && <>
+      <TextField label="区块标题" value={stringProp('title', '热门圈子')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="右侧更多文案" value={stringProp('more_text')} maxLength={10} onChange={(value) => setProp('more_text', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>排列方式</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('layout', 'scroll')} options={[{ value: 'scroll', label: '横向滑动' }, { value: 'grid', label: '网格排列' }]} onChange={(value) => setProp('layout', value)} />
+      </div>
+      {stringProp('layout', 'scroll') === 'grid' && <NumberField label="每行列数" min={2} max={4} value={numberProp('columns', 3)} onChange={(value) => setProp('columns', value)} />}
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>数据来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'manual')} options={[{ value: 'manual', label: '手动配置圈子' }, { value: 'activity_categories', label: '读取校园搭子分类（真实活动数）' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      <NumberField label="最多展示（1–12）" min={1} max={12} value={numberProp('limit', 6)} onChange={(value) => setProp('limit', value)} />
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_members !== false} onChange={(checked) => setProp('show_members', checked)} /><span>显示成员数</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_join !== false} onChange={(checked) => setProp('show_join', checked)} /><span>显示加入按钮</span></Space>
+      {stringProp('data_source', 'manual') === 'activity_categories'
+        ? <Typography.Text type="secondary">将按「自习 / 拼车 / 拼单」等校园搭子分类展示，成员数显示为真实在招活动数，点击进入对应活动列表。</Typography.Text>
+        : <>
+          {listProp('items').map((item, index) => {
+            const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+            const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+            return <Card key={index} size="small" title={`圈子 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+              <TextField label="圈子名称" value={text('name')} maxLength={20} onChange={(value) => update('name', value)} />
+              <ImageField label="封面图片" value={text('cover_url')} onChange={(value) => update('cover_url', value)} />
+              <TextField label="成员数文案" value={text('members_text')} maxLength={12} placeholder="如 1.2 万人" onChange={(value) => update('members_text', value)} />
+              <Space><Switch size="small" checked={item.joined === true} onChange={(checked) => update('joined', checked)} /><span>已加入</span></Space>
+              {itemLink('items', item, index, 'community')}
+            </Card>
+          })}
+          <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { id: '', name: '新圈子', cover_url: '', members_text: '0 人', joined: false, link_type: 'community', link_value: '' }])}>新增圈子</Button>
+        </>}
+    </>}
+
+    {section.type === 'teamup_group' && <>
+      <TextField label="区块标题" value={stringProp('title', '找搭子')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="区块副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <TextField label="右侧更多文案" value={stringProp('more_text')} maxLength={10} onChange={(value) => setProp('more_text', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>数据来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'manual')} options={[{ value: 'manual', label: '手动填写招募' }, { value: 'activities', label: '读取校园搭子活动（真实报名）' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      {stringProp('data_source', 'manual') === 'activities' ? <>
+        <div style={{ marginBottom: 12 }}>
+          <FieldLabel>活动分类</FieldLabel>
+          <Select style={{ width: '100%' }} value={stringProp('category')} options={[{ value: '', label: '全部分类' }, ...COMMUNITY_ACTIVITY_CATEGORIES]} onChange={(value) => setProp('category', value)} />
+        </div>
+        <NumberField label="最多展示（1–10）" min={1} max={10} value={numberProp('limit', 4)} onChange={(value) => setProp('limit', value)} />
+        <Typography.Text type="secondary">展示社区中已审核、未开始的活动，报名人数与名额来自真实数据，点击进入活动详情报名。</Typography.Text>
+      </> : <>
+        <NumberField label="最多展示（1–10）" min={1} max={10} value={numberProp('limit', 4)} onChange={(value) => setProp('limit', value)} />
+        {listProp('items').map((item, index) => {
+          const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+          const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+          return <Card key={index} size="small" title={`招募 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+            <TextField label="招募标题" value={text('title')} maxLength={30} onChange={(value) => update('title', value)} />
+            <ImageField label="封面图片" value={text('cover_url')} onChange={(value) => update('cover_url', value)} />
+            <TextField label="类型标签" value={text('tag_text')} maxLength={6} placeholder="如 自习 / 拼车" onChange={(value) => update('tag_text', value)} />
+            <NumberField label="已加入人数" min={0} max={999} value={typeof item.joined === 'number' ? item.joined : 0} onChange={(value) => update('joined', value)} />
+            <NumberField label="目标人数" min={1} max={999} value={typeof item.quota === 'number' ? item.quota : 10} onChange={(value) => update('quota', value)} />
+            <TextField label="截止文案" value={text('deadline_text')} maxLength={20} placeholder="如 今晚 18:00 截止" onChange={(value) => update('deadline_text', value)} />
+            {itemLink('items', item, index, 'tasks')}
+          </Card>
+        })}
+        <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { title: '新的招募', cover_url: '', tag_text: '搭子', joined: 1, quota: 6, deadline_text: '今晚截止', link_type: 'tasks', link_value: '' }])}>新增招募</Button>
+      </>}
+    </>}
+
+    {section.type === 'provider_group' && <>
+      <TextField label="区块标题" value={stringProp('title', '附近的服务者')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="区块副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>数据来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'manual')} options={[{ value: 'manual', label: '手动填写服务者' }, { value: 'providers', label: '读取本校在岗跑腿员（真实单量）' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      <NumberField label="最多展示（1–10）" min={1} max={10} value={numberProp('limit', 6)} onChange={(value) => setProp('limit', value)} />
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_credit !== false} onChange={(checked) => setProp('show_credit', checked)} /><span>显示信用标签</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_photos !== false} onChange={(checked) => setProp('show_photos', checked)} /><span>显示实拍图</span></Space>
+      {stringProp('data_source', 'manual') === 'providers'
+        ? <Typography.Text type="secondary">读取当前校区已审核通过、状态正常的跑腿员，完成单量为真实统计；点击进入该用户主页联系。</Typography.Text>
+        : <>
+          {listProp('items').map((item, index) => {
+            const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+            const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+            const badges = Array.isArray(item.badges) ? (item.badges as unknown[]).filter((badge): badge is string => typeof badge === 'string').join(' / ') : ''
+            return <Card key={index} size="small" title={`服务者 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+              <ImageField label="头像" value={text('avatar_url')} onChange={(value) => update('avatar_url', value)} />
+              <TextField label="昵称" value={text('name')} maxLength={20} onChange={(value) => update('name', value)} />
+              <TextField label="完成量与经验" value={text('meta_text')} maxLength={40} placeholder="如 已完成 86 单 · 2 年经验" onChange={(value) => update('meta_text', value)} />
+              <TextField label="信用标签（用 / 分隔）" value={badges} maxLength={60} placeholder="实名 / 官方认证 / 好评 98%" onChange={(value) => update('badges', value.split(/[\/,，]/).map((entry) => entry.trim()).filter(Boolean))} />
+              <TextField label="起步价文案" value={text('price_text')} maxLength={12} placeholder="如 ¥15 起" onChange={(value) => update('price_text', value)} />
+              {itemLink('items', item, index, 'tasks')}
+            </Card>
+          })}
+          <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { avatar_url: '', name: '新同学', meta_text: '已完成 0 单', badges: ['实名'], price_text: '¥10 起', link_type: 'tasks', link_value: '' }])}>新增服务者</Button>
+        </>}
+    </>}
+
+    {section.type === 'service_grid' && <>
+      <TextField label="区块标题" value={stringProp('title', '校园服务')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>每行列数</FieldLabel>
+        <Select style={{ width: '100%' }} value={numberProp('columns', 4)} options={[3, 4, 5].map((value) => ({ value, label: `${value} 列` }))} onChange={(value) => setProp('columns', value)} />
+      </div>
+      <NumberField label="图标尺寸（rpx）" min={56} max={120} value={numberProp('icon_size_rpx', 84)} onChange={(value) => setProp('icon_size_rpx', value)} />
+      {listProp('items').map((item, index) => {
+        const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+        const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+        return <Card key={index} size="small" title={`服务 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+          <TextField label="服务名称" value={text('label')} maxLength={8} onChange={(value) => update('label', value)} />
+          <TextField label="说明文字" value={text('note')} maxLength={10} placeholder="如 15 分钟 / 就近采购" onChange={(value) => update('note', value)} />
+          <TextField label="图标文字" value={text('mark')} maxLength={2} onChange={(value) => update('mark', value)} />
+          <div style={{ marginBottom: 12 }}>
+            <FieldLabel>图标配色</FieldLabel>
+            <Select style={{ width: '100%' }} value={text('tone', 'green')} options={[
+              { value: 'green', label: '绿色' }, { value: 'blue', label: '蓝色' }, { value: 'orange', label: '橙色' },
+              { value: 'violet', label: '紫色' }, { value: 'pink', label: '粉色' }, { value: 'cyan', label: '青色' },
+            ]} onChange={(value) => update('tone', value)} />
+          </div>
+          <ImageField label="图标图片（可选）" value={text('icon_url')} onChange={(value) => update('icon_url', value)} />
+          {itemLink('items', item, index, 'tasks')}
+        </Card>
+      })}
+      <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { label: '新服务', note: '', mark: '服', icon_url: '', tone: 'green', link_type: 'tasks', link_value: '' }])}>新增服务</Button>
+    </>}
+
+    {section.type === 'channel_filter' && <>
+      <TextField label="一级频道（用 / 分隔）" value={stringProp('primary_text', '圈子动态 / 二手集市 / 组局 / 评分')} maxLength={60} onChange={(value) => setProp('primary_text', value)} />
+      <TextField label="二级筛选（用 / 分隔）" value={stringProp('secondary_text', '最新 / 当日热榜 / 求助 / 吐槽')} maxLength={80} onChange={(value) => setProp('secondary_text', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>高亮的一级频道</FieldLabel>
+        <Select style={{ width: '100%' }} value={numberProp('primary_active', 0)} options={stringProp('primary_text', '圈子动态 / 二手集市 / 组局 / 评分').split(/[\/,，、]/).map((entry) => entry.trim()).filter(Boolean).map((label, index) => ({ value: index, label }))} onChange={(value) => setProp('primary_active', value)} />
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>高亮的二级筛选</FieldLabel>
+        <Select style={{ width: '100%' }} value={numberProp('secondary_active', 0)} options={stringProp('secondary_text', '最新 / 当日热榜 / 求助 / 吐槽').split(/[\/,，、]/).map((entry) => entry.trim()).filter(Boolean).map((label, index) => ({ value: index, label }))} onChange={(value) => setProp('secondary_active', value)} />
+      </div>
+      {sectionLink('community')}
+    </>}
+
+    {section.type === 'creator_group' && <>
+      <TextField label="区块标题" value={stringProp('title', '活跃创作者')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="区块副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <TextField label="右侧更多文案" value={stringProp('more_text')} maxLength={10} onChange={(value) => setProp('more_text', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>数据来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'manual')} options={[{ value: 'manual', label: '手动填写创作者' }, { value: 'post_authors', label: '读取社区活跃作者（真实用户）' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      <NumberField label="最多展示（1–12）" min={1} max={12} value={numberProp('limit', 6)} onChange={(value) => setProp('limit', value)} />
+      {stringProp('data_source', 'manual') === 'post_authors'
+        ? <Typography.Text type="secondary">按最近发帖的作者去重展示，用户 ID 与关注状态来自真实数据，可直接关注/取关。</Typography.Text>
+        : <>
+          {listProp('items').map((item, index) => {
+            const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+            const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+            return <Card key={index} size="small" title={`创作者 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+              <TextField label="用户 ID（可选，用于关注）" value={text('user_id')} maxLength={40} placeholder="填写后按钮可直接关注/取关" onChange={(value) => update('user_id', value)} />
+              <ImageField label="头像" value={text('avatar_url')} onChange={(value) => update('avatar_url', value)} />
+              <TextField label="昵称" value={text('name')} maxLength={20} onChange={(value) => update('name', value)} />
+              <TextField label="简介" value={text('meta_text')} maxLength={30} placeholder="如 校园博主 · 美食" onChange={(value) => update('meta_text', value)} />
+              <TextField label="粉丝文案" value={text('followers_text')} maxLength={12} placeholder="如 1.2 万粉丝" onChange={(value) => update('followers_text', value)} />
+              <Space><Switch size="small" checked={item.followed === true} onChange={(checked) => update('followed', checked)} /><span>已关注</span></Space>
+              {itemLink('items', item, index, 'community')}
+            </Card>
+          })}
+          <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { user_id: '', avatar_url: '', name: '新创作者', meta_text: '校园博主', followers_text: '0 粉丝', followed: false, link_type: 'community', link_value: '' }])}>新增创作者</Button>
+        </>}
+    </>}
+
+    {section.type === 'certification_list' && <>
+      <TextField label="区块标题" value={stringProp('title', '我的服务')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      {listProp('items').map((item, index) => {
+        const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+        const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+        return <Card key={index} size="small" title={`服务 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+          <TextField label="名称" value={text('label')} maxLength={10} onChange={(value) => update('label', value)} />
+          <TextField label="说明" value={text('desc')} maxLength={30} onChange={(value) => update('desc', value)} />
+          <TextField label="右侧状态" value={text('status_text')} maxLength={10} placeholder="如 去认证 / 已认证" onChange={(value) => update('status_text', value)} />
+          <TextField label="图标文字" value={text('icon_text')} maxLength={2} onChange={(value) => update('icon_text', value)} />
+          <div style={{ marginBottom: 12 }}>
+            <FieldLabel>图标配色</FieldLabel>
+            <Select style={{ width: '100%' }} value={text('tone', 'blue')} options={[
+              { value: 'blue', label: '蓝色' }, { value: 'green', label: '绿色' }, { value: 'orange', label: '橙色' },
+              { value: 'violet', label: '紫色' }, { value: 'pink', label: '粉色' }, { value: 'cyan', label: '青色' },
+            ]} onChange={(value) => update('tone', value)} />
+          </div>
+          {itemLink('items', item, index, 'identity')}
+        </Card>
+      })}
+      <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { label: '新服务', desc: '', status_text: '', icon_text: '新', tone: 'blue', link_type: 'identity', link_value: '' }])}>新增服务</Button>
+    </>}
+
+    {section.type === 'publish_entry_group' && <>
+      <TextField label="区块标题" value={stringProp('title', '发布')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="区块副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>每行列数</FieldLabel>
+        <Select style={{ width: '100%' }} value={numberProp('columns', 2)} options={[{ value: 2, label: '2 列' }, { value: 3, label: '3 列' }]} onChange={(value) => setProp('columns', value)} />
+      </div>
+      {listProp('items').map((item, index) => {
+        const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+        const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+        return <Card key={index} size="small" title={`入口 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+          <TextField label="名称" value={text('label')} maxLength={10} onChange={(value) => update('label', value)} />
+          <TextField label="说明" value={text('desc')} maxLength={30} onChange={(value) => update('desc', value)} />
+          <TextField label="图标文字" value={text('icon_text')} maxLength={2} onChange={(value) => update('icon_text', value)} />
+          <TextField label="角标文案" value={text('badge')} maxLength={12} placeholder="如 首发 +100" onChange={(value) => update('badge', value)} />
+          <div style={{ marginBottom: 12 }}>
+            <FieldLabel>配色</FieldLabel>
+            <Select style={{ width: '100%' }} value={text('tone', 'blue')} options={[
+              { value: 'blue', label: '蓝色' }, { value: 'green', label: '绿色' }, { value: 'orange', label: '橙色' },
+              { value: 'violet', label: '紫色' }, { value: 'pink', label: '粉色' }, { value: 'cyan', label: '青色' },
+            ]} onChange={(value) => update('tone', value)} />
+          </div>
+          {itemLink('items', item, index, 'community')}
+        </Card>
+      })}
+      <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { label: '新入口', desc: '', icon_text: '新', tone: 'blue', badge: '', link_type: 'community', link_value: '' }])}>新增入口</Button>
+    </>}
+
+    {section.type === 'price_card_group' && <>
+      <TextField label="区块标题" value={stringProp('title', '服务价格')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="区块副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <TextField label="右侧更多文案" value={stringProp('more_text')} maxLength={10} onChange={(value) => setProp('more_text', value)} />
+      {listProp('items').map((item, index) => {
+        const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+        const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+        return <Card key={index} size="small" title={`服务卡 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+          <TextField label="名称" value={text('name')} maxLength={12} onChange={(value) => update('name', value)} />
+          <ImageField label="封面图片（可选）" value={text('cover_url')} onChange={(value) => update('cover_url', value)} />
+          <TextField label="价格" value={text('price_text')} maxLength={8} placeholder="如 ¥39" onChange={(value) => update('price_text', value)} />
+          <TextField label="单位" value={text('unit_text')} maxLength={10} placeholder="如 / 3 次" onChange={(value) => update('unit_text', value)} />
+          <TextField label="说明" value={text('desc')} maxLength={30} onChange={(value) => update('desc', value)} />
+          <TextField label="角标" value={text('tag_text')} maxLength={8} placeholder="如 热卖" onChange={(value) => update('tag_text', value)} />
+          {itemLink('items', item, index, 'mall')}
+        </Card>
+      })}
+      <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { name: '新服务卡', price_text: '¥9.9', unit_text: '/ 次', desc: '', tag_text: '', cover_url: '', link_type: 'mall', link_value: '' }])}>新增服务卡</Button>
+    </>}
+
+    {section.type === 'stat_grid' && <>
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>每行列数</FieldLabel>
+        <Select style={{ width: '100%' }} value={numberProp('columns', 3)} options={[{ value: 3, label: '3 列' }, { value: 4, label: '4 列' }]} onChange={(value) => setProp('columns', value)} />
+      </div>
+      {listProp('items').map((item, index) => {
+        const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+        const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+        return <Card key={index} size="small" title={`数据 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+          <TextField label="名称" value={text('label')} maxLength={8} onChange={(value) => update('label', value)} />
+          <TextField label="数值" value={text('value')} maxLength={8} onChange={(value) => update('value', value)} />
+          <TextField label="单位" value={text('unit')} maxLength={4} placeholder="如 条 / 单" onChange={(value) => update('unit', value)} />
+          {itemLink('items', item, index, 'tasks')}
+        </Card>
+      })}
+      <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { label: '新指标', value: '0', unit: '', link_type: 'tasks', link_value: '' }])}>新增指标</Button>
+    </>}
+
+    {section.type === 'join_progress' && <>
+      <TextField label="区块标题" value={stringProp('title', '报名进度')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>数据来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'manual')} options={[{ value: 'manual', label: '手动填写进度' }, { value: 'activities', label: '读取校园搭子活动（真实报名）' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      {stringProp('data_source', 'manual') === 'activities' ? <>
+        <div style={{ marginBottom: 12 }}>
+          <FieldLabel>活动分类</FieldLabel>
+          <Select style={{ width: '100%' }} value={stringProp('category')} options={[{ value: '', label: '全部分类' }, ...COMMUNITY_ACTIVITY_CATEGORIES]} onChange={(value) => setProp('category', value)} />
+        </div>
+        <NumberField label="最多展示（1–10）" min={1} max={10} value={numberProp('limit', 4)} onChange={(value) => setProp('limit', value)} />
+        <Typography.Text type="secondary">报名人数、名额与开始时间来自真实活动；用户可直接在组件内报名或取消报名。</Typography.Text>
+      </> : <>
+        {listProp('items').map((item, index) => {
+          const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+          const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+          return <Card key={index} size="small" title={`进度 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+            <TextField label="项目名称" value={text('label')} maxLength={20} onChange={(value) => update('label', value)} />
+            <NumberField label="已报名" min={0} max={999} value={typeof item.joined === 'number' ? item.joined : 0} onChange={(value) => update('joined', value)} />
+            <NumberField label="目标人数" min={1} max={999} value={typeof item.quota === 'number' ? item.quota : 10} onChange={(value) => update('quota', value)} />
+            <TextField label="截止文案" value={text('deadline_text')} maxLength={20} placeholder="如 今晚 18:00 截止" onChange={(value) => update('deadline_text', value)} />
+            {itemLink('items', item, index, 'tasks')}
+          </Card>
+        })}
+        <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { label: '新报名项目', joined: 1, quota: 10, deadline_text: '今晚截止', link_type: 'tasks', link_value: '' }])}>新增进度</Button>
+      </>}
+    </>}
+
+    {section.type === 'badge_group' && <>
+      <TextField label="区块标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>数据来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'manual')} options={[{ value: 'manual', label: '手动配置徽章' }, { value: 'identity', label: '读取当前用户真实身份' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      {stringProp('data_source', 'manual') === 'identity'
+        ? <Typography.Text type="secondary">根据当前登录用户的实名认证状态与分销身份自动生成徽章；未登录或未认证时不展示。</Typography.Text>
+        : <>
+          {listProp('items').map((item, index) => {
+            const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+            const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+            return <Card key={index} size="small" title={`徽章 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+              <TextField label="徽章文字" value={text('text')} maxLength={12} onChange={(value) => update('text', value)} />
+              <div style={{ marginBottom: 12 }}>
+                <FieldLabel>配色</FieldLabel>
+                <Select style={{ width: '100%' }} value={text('tone', 'green')} options={[
+                  { value: 'green', label: '绿色' }, { value: 'blue', label: '蓝色' }, { value: 'orange', label: '橙色' },
+                  { value: 'violet', label: '紫色' }, { value: 'pink', label: '粉色' }, { value: 'cyan', label: '青色' },
+                ]} onChange={(value) => update('tone', value)} />
+              </div>
+            </Card>
+          })}
+          <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { text: '新徽章', tone: 'green' }])}>新增徽章</Button>
+        </>}
+    </>}
+
+    {section.type === 'invite_banner' && <>
+      <Space style={{ marginBottom: 10 }}>
+        <Switch size="small" checked={stringProp('data_source') === 'referral'} onChange={(checked) => setProp('data_source', checked ? 'referral' : 'manual')} />
+        <span>读取我的真实邀请人数与佣金</span>
+      </Space>
+      <TextField label="主标题" value={stringProp('title', '邀请好友')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <TextField label="按钮文案" value={stringProp('button_text', '立即邀请')} maxLength={10} onChange={(value) => setProp('button_text', value)} />
+      <TextField label="奖励进度文案" value={stringProp('reward_text')} maxLength={30} placeholder="如 已邀请 3 人 · 累计 30 元" onChange={(value) => setProp('reward_text', value)} />
+      <ImageField label="背景图片（可选）" value={stringProp('background_url')} onChange={(value) => setProp('background_url', value)} />
+      {sectionLink('referrals')}
     </>}
 
     <StyleEditor style={style} onChange={updateStyle} />

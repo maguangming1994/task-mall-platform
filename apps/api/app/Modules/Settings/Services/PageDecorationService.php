@@ -8,6 +8,14 @@ class PageDecorationService
 
     public const PAGES = ['home', 'community', 'mall', 'account'];
 
+    /** 允许的跳转类型；以 tasks: 开头的分类直达也放行。 */
+    public const LINK_TYPES = [
+        'none', 'tasks', 'products', 'community', 'notifications', 'orders', 'assets',
+        'push', 'second_hand', 'secondhand', 'material', 'express_pickup', 'referrals',
+        'identity', 'address', 'invite', 'mall', 'custom_page', 'mini_program', 'web',
+        'activity', 'activity_category', 'user', 'post',
+    ];
+
     private const SECTION_TYPES = [
         'banner', 'announcement', 'quick_grid', 'image_banner', 'image_text',
         'product_grid', 'post_list', 'task_list', 'rich_text', 'spacer',
@@ -20,6 +28,12 @@ class PageDecorationService
         'brand_card', 'point_card', 'recommendation_card', 'product_section', 'trust_card',
         // 社区话题模板：今日话题横幅、校园分类宫格、校园热榜
         'today_topic', 'category_grid', 'hot_list',
+        // 社区装修：学校身份卡、圈子卡组、搭子招募、接单者、服务宫格
+        'identity_card', 'circle_group', 'teamup_group', 'provider_group', 'service_grid',
+        // P1：双层筛选、创作者、认证列表、场景发布、价格卡、数据格
+        'channel_filter', 'creator_group', 'certification_list', 'publish_entry_group', 'price_card_group', 'stat_grid',
+        // P2：报名进度、徽章组、邀请好友
+        'join_progress', 'badge_group', 'invite_banner',
     ];
 
     public function __construct(private readonly SystemSettingService $settings) {}
@@ -225,19 +239,80 @@ class PageDecorationService
                 'background_color' => is_string($pageValue['background_color'] ?? null) ? $pageValue['background_color'] : '',
                 'background_url' => is_string($pageValue['background_url'] ?? null) ? $pageValue['background_url'] : '',
                 'style_version' => ($pageValue['style_version'] ?? 'v1') === 'v2' ? 'v2' : 'v1',
-                'sections' => array_values(array_filter(
-                    $sections,
-                    fn ($section) => is_array($section)
-                        && ! array_is_list($section)
-                        && is_string($section['type'] ?? null)
-                        && in_array($section['type'], self::SECTION_TYPES, true)
-                        && is_array($section['props'] ?? null)
-                        && ! array_is_list($section['props']),
-                )),
+                'sections' => self::sanitizeSections($sections),
             ];
         }
 
         return [...$config, 'version' => $version];
+    }
+
+    /**
+     * 按组件类型统一清洗区块：丢弃非法类型，限制列表长度，收敛跳转类型。
+     * 不删除未知业务字段，避免破坏已有方案的扩展属性。
+     *
+     * @param  array<int,mixed>  $sections
+     * @return array<int,array<string,mixed>>
+     */
+    public static function sanitizeSections(array $sections): array
+    {
+        $result = [];
+        foreach ($sections as $section) {
+            if (! is_array($section)
+                || array_is_list($section)
+                || ! is_string($section['type'] ?? null)
+                || ! in_array($section['type'], self::SECTION_TYPES, true)
+                || ! is_array($section['props'] ?? null)
+                || array_is_list($section['props'])) {
+                continue;
+            }
+            $section['props'] = self::sanitizeProps($section['props']);
+            $result[] = $section;
+        }
+
+        return array_values($result);
+    }
+
+    /** @param  array<string,mixed>  $props
+     *  @return array<string,mixed> */
+    private static function sanitizeProps(array $props): array
+    {
+        if (array_key_exists('link_type', $props)) {
+            $link = is_string($props['link_type']) ? $props['link_type'] : 'none';
+            $props['link_type'] = self::allowedLink($link) ? $link : 'none';
+        }
+        foreach (['limit', 'columns'] as $key) {
+            if (isset($props[$key]) && is_numeric($props[$key])) {
+                $props[$key] = $key === 'limit'
+                    ? max(1, min(50, (int) $props[$key]))
+                    : max(2, min(6, (int) $props[$key]));
+            }
+        }
+        foreach (['items', 'cards'] as $listKey) {
+            if (! isset($props[$listKey]) || ! is_array($props[$listKey]) || ! array_is_list($props[$listKey])) {
+                continue;
+            }
+            $items = array_slice($props[$listKey], 0, 30);
+            foreach ($items as $index => $item) {
+                if (! is_array($item) || array_is_list($item)) {
+                    continue;
+                }
+                if (array_key_exists('link_type', $item)) {
+                    $link = is_string($item['link_type']) ? $item['link_type'] : 'none';
+                    $items[$index]['link_type'] = self::allowedLink($link) ? $link : 'none';
+                }
+                if (isset($item['badges']) && is_array($item['badges'])) {
+                    $items[$index]['badges'] = array_slice(array_values(array_filter($item['badges'], 'is_string')), 0, 6);
+                }
+            }
+            $props[$listKey] = $items;
+        }
+
+        return $props;
+    }
+
+    private static function allowedLink(string $link): bool
+    {
+        return $link === '' || in_array($link, self::LINK_TYPES, true) || str_starts_with($link, 'tasks:');
     }
 
     /** @return array<string, mixed> */

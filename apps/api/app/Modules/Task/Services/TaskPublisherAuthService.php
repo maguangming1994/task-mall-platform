@@ -78,13 +78,15 @@ class TaskPublisherAuthService
         $publisher->loadMissing(['adminUser', 'linkedUser']);
         $canPublish = $this->permissions->publisherCanPublish($publisher);
         $isUserPublisher = $publisher->publisher_type === 'user';
+        $isTalentPublisher = $isUserPublisher && $publisher->linkedUser?->can_publish_talent_tasks === true;
 
         return [
             'id' => $publisher->public_id,
             'publisher_type' => $publisher->publisher_type,
             'admin_display_name' => $isUserPublisher ? $publisher->linkedUser?->nickname : $publisher->adminUser->display_name,
-            'role' => $isUserPublisher ? 'authorized_user' : 'platform_admin',
+            'role' => $isTalentPublisher ? 'talent_publisher' : ($isUserPublisher ? 'authorized_user' : 'platform_admin'),
             'can_publish' => $canPublish,
+            'can_publish_talent_tasks' => $isTalentPublisher,
             'permissions' => $canPublish ? ['task.frontend_publish'] : [],
         ];
     }

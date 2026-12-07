@@ -322,6 +322,11 @@ function handleDecorationLink(link: string) {
     secondhand: '/pages/second-hand/index',
     material: '/pages/material/index',
     express_pickup: '/pages-express/index',
+    referrals: '/pages/referrals/index',
+    identity: '/pages/identity-verification/index',
+    address: '/pages/addresses/index',
+    invite: '/pages/distribution/invite',
+    mall: '/pages/products/index',
   }
   const url = routes[link]
   if (url) uni.navigateTo({ url })

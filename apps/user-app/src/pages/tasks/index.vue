@@ -71,6 +71,7 @@
             <text :class="['tag', task.is_platform_wide ? 'tag-platform' : 'tag-campus']">{{ task.is_platform_wide ? '平台·全校' : '本校' }}</text>
             <text v-if="task.bounty" class="tag tag-red">悬赏</text>
             <text v-if="task.urgent" class="tag tag-orange">加急</text>
+            <text v-if="task.talent_only" class="tag tag-talent">达人专属</text>
             <text v-for="tag in displayTags(task)" :key="tag" class="tag" :class="tagClass(tag)">{{ tag }}</text>
           </view>
           <view class="t-meta">
@@ -380,6 +381,7 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .tag-red{background:#FFEEEA;color:var(--price)}
 .tag-orange{background:var(--orange-soft);color:var(--orange-deep)}
 .tag-green{background:var(--green-soft);color:var(--green-deep)}
+.tag-talent{background:#F3E8FF;color:#7E22CE;font-weight:700}
 .tag-blue{background:#EAF2FF;color:#3B82F6}
 .tag-gray{background:#F0F2F5;color:#8A919C}
 .tag-yellow{background:#FFF6DC;color:#C98A06}

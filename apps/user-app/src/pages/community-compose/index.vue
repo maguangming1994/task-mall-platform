@@ -61,6 +61,34 @@
       </view>
 
       <view class="form-card">
+        <view v-if="circleId" class="frow">
+          <view class="frow-ic green">圈</view>
+          <view class="frow-main">
+            <text class="frow-val">发布到圈子 · {{ circleName }}</text>
+            <text class="frow-sub">仅圈子成员可发布，发布后同步展示在校园广场</text>
+          </view>
+          <text class="spacer" />
+        </view>
+        <view v-else-if="!editingId" class="frow">
+          <view class="frow-ic green">圈</view>
+          <view class="frow-main">
+            <text class="frow-val">同步到圈子{{ selectedCircleIds.length ? ` · 已选 ${selectedCircleIds.length}` : '（选填）' }}</text>
+            <text class="frow-sub">最多选择 5 个已加入的圈子，不选则只发布到校园广场</text>
+          </view>
+          <text class="spacer" />
+        </view>
+        <view v-if="!circleId && !editingId" class="circle-picker">
+          <text v-if="circlesLoading" class="circle-hint">正在加载我的圈子…</text>
+          <text v-else-if="!joinedCircles.length" class="circle-hint">尚未加入任何圈子，可先到校园圈子加入后再同步发布</text>
+          <view v-else class="circle-chips">
+            <text
+              v-for="item in joinedCircles"
+              :key="item.id"
+              :class="['circle-chip', { on: selectedCircleIds.includes(item.id) }]"
+              @click="toggleCircle(item.id)"
+            >{{ selectedCircleIds.includes(item.id) ? '✓ ' : '' }}{{ item.name }}</text>
+          </view>
+        </view>
         <view v-if="currentTopic && !editingId" class="frow" @click="joinTopic = !joinTopic">
           <view class="frow-ic green">题</view>
           <view class="frow-main">
@@ -149,6 +177,7 @@ import {
   type CommunityVisibility,
 } from '@/api/community'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
+import { listCircles, type Circle } from '@/api/circles'
 import { useAuthStore } from '@/stores/auth'
 import { redirectToLogin } from '@/utils/authRedirect'
 import { insertTextAtCursor, unicodeLength } from '@/utils/textInput'
@@ -171,6 +200,7 @@ interface SavedDraft {
   visibility?: CommunityVisibility
   images?: EditableImage[]
   joinTopic?: boolean
+  circleIds?: string[]
   requestKey?: string
 }
 interface TextareaEvent { detail?: { cursor?: number } }
@@ -189,6 +219,11 @@ const visibilityOptions = computed(() => {
 })
 const auth = useAuthStore()
 const editingId = ref('')
+const circleId = ref('')
+const circleName = ref('')
+const joinedCircles = ref<Circle[]>([])
+const selectedCircleIds = ref<string[]>([])
+const circlesLoading = ref(false)
 const title = ref('')
 const content = ref('')
 const contentCursor = ref(0)
@@ -227,6 +262,8 @@ onLoad(async (options?: Record<string, string | undefined>) => {
   if (!auth.isAuthenticated) { redirectToLogin(); return }
   if (auth.accessToken) void primeCommunitySubscription(auth.accessToken, auth.user?.id)
   editingId.value = options?.postId || ''
+  circleId.value = options?.circle_id || ''
+  circleName.value = options?.circle_name ? decodeURIComponent(options.circle_name) : ''
   const requestedCategory = options?.category
   try {
     const result = await listCommunityCategories()
@@ -242,7 +279,11 @@ onLoad(async (options?: Record<string, string | undefined>) => {
     await loadEditing()
   } else {
     await loadCurrentTopic()
+    if (!circleId.value) await loadJoinedCircles()
     restoreDraft()
+    if (!circleId.value) {
+      selectedCircleIds.value = selectedCircleIds.value.filter((value) => joinedCircles.value.some((item) => item.id === value))
+    }
   }
   if (!followEnabled.value && visibility.value === 'followers') visibility.value = 'public'
   if (requestedCategory && categories.value.some(item => item.code === requestedCategory)) categoryCode.value = requestedCategory as CommunityCategory['code']
@@ -282,6 +323,31 @@ async function loadCurrentTopic() {
   }
 }
 
+async function loadJoinedCircles() {
+  if (!auth.accessToken) return
+  circlesLoading.value = true
+  try {
+    const result = await listCircles({ scope: 'joined', page_size: 50 }, auth.accessToken)
+    joinedCircles.value = result.items
+  } catch {
+    joinedCircles.value = []
+  } finally {
+    circlesLoading.value = false
+  }
+}
+
+function toggleCircle(value: string) {
+  if (selectedCircleIds.value.includes(value)) {
+    selectedCircleIds.value = selectedCircleIds.value.filter((item) => item !== value)
+    return
+  }
+  if (selectedCircleIds.value.length >= 5) {
+    uni.showToast({ title: '最多同步到 5 个圈子', icon: 'none' })
+    return
+  }
+  selectedCircleIds.value = [...selectedCircleIds.value, value]
+}
+
 function draftKey() { return `tm-community-compose-draft:${editingId.value || 'new'}` }
 function restoreDraft() {
   const draft = uni.getStorageSync(draftKey()) as SavedDraft | null
@@ -296,6 +362,7 @@ function restoreDraft() {
   visibility.value = draft.visibility ?? visibility.value
   images.value = Array.isArray(draft.images) ? draft.images : images.value
   joinTopic.value = draft.joinTopic ?? joinTopic.value
+  selectedCircleIds.value = Array.isArray(draft.circleIds) ? draft.circleIds : selectedCircleIds.value
   submitRequestKey.value = draft.requestKey || submitRequestKey.value
 }
 function validate() {
@@ -320,6 +387,7 @@ function persistDraft() {
     visibility: visibility.value,
     images: images.value,
     joinTopic: joinTopic.value,
+    circleIds: selectedCircleIds.value,
     requestKey: submitRequestKey.value,
     savedAt: Date.now(),
   })
@@ -411,11 +479,14 @@ async function submit() {
   if (message) return uni.showToast({ title: message, icon: 'none' })
   if (!auth.isAuthenticated) return redirectToLogin()
   submitting.value = true; submitError.value = ''
+  const targetCircleIds = circleId.value ? [circleId.value] : selectedCircleIds.value
   const payload: CommunityPostPayload = {
     title: title.value.trim(),
     content: content.value.trim(),
     category_code: categoryCode.value,
     topic_id: !editingId.value && joinTopic.value && currentTopic.value ? currentTopic.value.id : null,
+    circle_id: !editingId.value && targetCircleIds.length ? targetCircleIds[0]! : null,
+    circle_ids: !editingId.value ? targetCircleIds : undefined,
     location_name: locationName.value.trim() || null,
     visibility: visibility.value,
     location_latitude: locationLatitude.value,
@@ -501,6 +572,11 @@ function errorMessage(error: unknown) { return error instanceof Error ? error.me
 .frow-val.topic{color:#08A152;font-weight:700}
 .frow-val.dim{color:#AEB3BB}
 .spacer{flex:1}
+.circle-picker{padding:0 0 24rpx}
+.circle-hint{display:block;color:#AEB3BB;font-size:22rpx;line-height:1.5}
+.circle-chips{display:flex;flex-wrap:wrap;gap:12rpx}
+.circle-chip{padding:12rpx 22rpx;border-radius:999rpx;background:#F2F4F3;color:#767C85;font-size:24rpx}
+.circle-chip.on{background:#E7F9EF;color:#08A152;font-weight:700;box-shadow:inset 0 0 0 2rpx #0BBF63}
 .frow-arrow{color:#AEB3BB;font-size:30rpx}
 .frow-clear{display:flex;align-items:center;justify-content:center;width:44rpx;height:44rpx;border-radius:50%;background:#F2F4F3;color:#767C85;font-size:26rpx}
 .topic-check{display:flex;align-items:center;justify-content:center;width:44rpx;height:44rpx;flex:none;border:2rpx solid #D7DBD8;border-radius:50%;background:#fff;color:#fff;font-size:26rpx;font-weight:900}

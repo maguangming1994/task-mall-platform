@@ -24,6 +24,7 @@ export type TaskStepKind = 'instruction' | 'link' | 'qr_code' | 'copy_text' | 'i
 export interface TaskStep { id: string; kind?: TaskStepKind; title: string; description?: string | null; input_type: 'none' | 'text' | 'image' | 'text_image' | 'link'; required: boolean; link_url?: string | null; copy_text?: string | null; example_image_url?: string | null; button_text?: string | null; placeholder?: string | null; min_files?: number; max_files?: number }
 export interface HallTask {
   id: string
+  talent_only?: boolean
   title: string
   description: string
   description_text?: string

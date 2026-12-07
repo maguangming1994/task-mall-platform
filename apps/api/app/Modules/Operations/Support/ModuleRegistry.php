@@ -47,6 +47,8 @@ class ModuleRegistry
         'module_follow' => ['name' => '关注作者', 'parent' => 'module_community', 'group' => 'community'],
         'module_identity_verification' => ['name' => '实名认证', 'parent' => null, 'group' => 'membership'],
         'module_feedback' => ['name' => '意见反馈', 'parent' => null, 'group' => 'membership'],
+        // 达人中心：达人入驻申请、资料与收益，独立于任务/社区模块。
+        'module_talent' => ['name' => '达人中心', 'parent' => null, 'group' => 'membership'],
     ];
 
     /**

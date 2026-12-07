@@ -24,6 +24,19 @@ class AdminTaskController extends Controller
         return ApiResponse::success(['items' => $items, 'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()]]);
     }
 
+    public function publishApprovals(TaskDefinitionService $tasks): JsonResponse
+    {
+        $items = Task::query()
+            ->whereHas('publishApprovals')
+            ->latest('id')
+            ->get()
+            ->map(fn (Task $task) => $tasks->present($task))
+            ->filter(fn (array $item) => $item['publish_approval'] !== null)
+            ->values();
+
+        return ApiResponse::success(['items' => $items, 'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()]]);
+    }
+
     public function show(Task $task, TaskDefinitionService $tasks): JsonResponse
     {
         return ApiResponse::success($tasks->present($task));
@@ -149,6 +162,8 @@ class AdminTaskController extends Controller
             'data_batch_id' => ['sometimes', 'nullable', 'string', 'size:26'],
             // 平台投放任务：strict 隔离校区也可跨校展示，仅超级管理员可设置。
             'is_platform_wide' => ['sometimes', 'boolean'],
+            // 达人专属任务：仅拥有达人身份的用户可见、可领取。
+            'talent_only' => ['sometimes', 'boolean'],
         ]);
 
         $content = [
@@ -169,6 +184,7 @@ class AdminTaskController extends Controller
             'rules' => $data['rules'] ?? [],
             'steps' => $data['steps'] ?? [],
             'is_platform_wide' => (bool) ($data['is_platform_wide'] ?? false),
+            'talent_only' => (bool) ($data['talent_only'] ?? false),
         ];
         unset($content['data_batch_id']);
         if (! empty($data['data_batch_id'])) {

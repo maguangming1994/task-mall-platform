@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Modules\Task\Http\Controllers;
+
+use App\Common\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Task\Models\TalentPublisherApplication;
+use App\Modules\Task\Services\TalentPublisherApplicationService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class AdminTalentPublisherApplicationController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'status' => ['sometimes', 'in:pending,approved,rejected'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'page_size' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+        $query = TalentPublisherApplication::query()->with(['user', 'reviewer'])->latest('id');
+        if (isset($data['status'])) {
+            $query->where('status', $data['status']);
+        }
+        $paginator = $query->paginate((int) ($data['page_size'] ?? 20));
+        $items = collect($paginator->items())->map(fn (TalentPublisherApplication $application): array => $this->present($application));
+
+        return ApiResponse::success([
+            'items' => $items,
+            'pagination' => [
+                'page' => $paginator->currentPage(),
+                'page_size' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ]);
+    }
+
+    public function review(Request $request, TalentPublisherApplication $application, TalentPublisherApplicationService $applications, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'decision' => ['required', 'in:approve,reject'],
+            'note' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+        /** @var AdminUser $admin */ $admin = $request->user();
+        $before = $this->present($application);
+        $reviewed = $applications->review($admin, $application, $data['decision'] === 'approve', $data['note'] ?? null);
+        $after = $this->present($reviewed);
+        $audit->record($admin, 'talent_publisher_application.'.$data['decision'], 'talent_publisher_application', $application->public_id, $before, $after, $data['note'] ?? null);
+
+        return ApiResponse::success($after);
+    }
+
+    /** @return array<string, mixed> */
+    private function present(TalentPublisherApplication $application): array
+    {
+        return [
+            'id' => $application->public_id,
+            'status' => $application->status,
+            'application_reason' => $application->application_reason,
+            'review_note' => $application->review_note,
+            'user' => [
+                'id' => $application->user?->public_id,
+                'nickname' => $application->user?->nickname,
+            ],
+            'reviewed_by' => $application->reviewer?->display_name,
+            'reviewed_at' => $application->reviewed_at?->toIso8601String(),
+            'submitted_at' => $application->created_at?->toIso8601String(),
+        ];
+    }
+}

@@ -118,6 +118,7 @@
                 <view class="author-name-row">
                   <text class="author-name">{{ post.author.nickname }}</text>
                   <text v-if="post.author.verified" class="verified-badge">校园认证</text>
+                  <text v-if="post.author.is_talent" class="talent-badge">达人</text>
                   <text v-if="isPinnedPost(post.id)" class="pin-flag">置顶</text>
                 </view>
                 <text class="post-time">{{ formatRelativeTime(post.published_at || post.created_at) }}<text v-if="post.location_name || post.author.campus_name"> · {{ post.location_name || post.author.campus_name }}</text></text>
@@ -543,6 +544,11 @@ function handleDecorationLink(link: string) {
     secondhand: '/pages/second-hand/index',
     material: '/pages/material/index',
     express_pickup: '/pages-express/index',
+    referrals: '/pages/referrals/index',
+    identity: '/pages/identity-verification/index',
+    address: '/pages/addresses/index',
+    invite: '/pages/distribution/invite',
+    mall: '/pages/products/index',
   }
   const url = routes[link]
   if (url) uni.navigateTo({ url })
@@ -828,6 +834,7 @@ text{box-sizing:border-box}
 .author-name-row{display:flex;align-items:center;gap:8rpx}
 .author-name{overflow:hidden;max-width:240rpx;color:var(--t1);font-size:14px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
 .verified-badge{padding:3rpx 10rpx;flex:none;border-radius:8rpx;background:#FFF3E2;color:#D97706;font-size:10px;font-weight:800}
+.talent-badge{padding:3rpx 10rpx;flex:none;border-radius:8rpx;background:#F3E8FF;color:#7E22CE;font-size:10px;font-weight:800}
 .post-time{display:block;margin-top:4rpx;color:var(--t3);font-size:10px}
 .head-right{display:flex;align-items:center;gap:10rpx;flex:none}
 .follow-btn{height:52rpx;margin:0;padding:0 22rpx;border:1rpx solid var(--c-green);border-radius:999rpx;background:#fff;color:var(--c-deep);font-size:12px;font-weight:800;line-height:50rpx}

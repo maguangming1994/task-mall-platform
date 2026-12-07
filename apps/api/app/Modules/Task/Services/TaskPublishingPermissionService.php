@@ -57,12 +57,34 @@ class TaskPublishingPermissionService
         });
     }
 
+    public function grantTalentPublishing(AdminUser $actor, User $user): User
+    {
+        return DB::transaction(function () use ($user): User {
+            $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            if ($locked->status !== 'active') {
+                throw ValidationException::withMessages(['granted' => ['只能向正常状态的用户授予达人任务发布权限。']]);
+            }
+            $publisher = $this->ensurePublisher($locked);
+            $publisher->update([
+                'verification_status' => 'verified',
+                'publisher_level' => 'talent_paid',
+                'status' => 'active',
+            ]);
+            $locked->update([
+                'can_publish_talent_tasks' => true,
+                'talent_publisher_approved_at' => now(),
+            ]);
+
+            return $locked->fresh(['taskPublisher']);
+        });
+    }
+
     public function userCanPublish(User $user): bool
     {
         return User::query()
             ->whereKey($user->id)
             ->where('status', 'active')
-            ->where('can_publish_tasks', true)
+            ->where(fn ($query) => $query->where('can_publish_tasks', true)->orWhere('can_publish_talent_tasks', true))
             ->exists();
     }
 
@@ -94,7 +116,7 @@ class TaskPublishingPermissionService
         $userIsAuthorized = User::query()
             ->whereKey($publisher->linked_user_id)
             ->where('status', 'active')
-            ->where('can_publish_tasks', true)
+            ->where(fn ($query) => $query->where('can_publish_tasks', true)->orWhere('can_publish_talent_tasks', true))
             ->exists();
 
         return $proxyIsValid && $userIsAuthorized;
@@ -111,6 +133,8 @@ class TaskPublishingPermissionService
             'granted' => $granted,
             'status' => $granted ? 'granted' : ($publisher === null ? null : 'revoked'),
             'publisher_id' => $publisher?->public_id,
+            'can_publish_talent_tasks' => $user->status === 'active' && $user->can_publish_talent_tasks,
+            'talent_publisher_approved_at' => $user->talent_publisher_approved_at?->toIso8601String(),
             'updated_at' => ($granted ? $user->task_publish_permission_granted_at : $publisher?->updated_at)?->toIso8601String(),
         ];
     }

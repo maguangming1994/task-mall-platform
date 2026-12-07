@@ -43,6 +43,8 @@ return [
 
     'yunlaba' => [
         'enabled' => filter_var(env('YUNLABA_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'express_external_enabled' => filter_var(env('YUNLABA_EXPRESS_EXTERNAL_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'store_external_enabled' => filter_var(env('YUNLABA_STORE_EXTERNAL_ENABLED', true), FILTER_VALIDATE_BOOL),
         'source' => env('YUNLABA_SOURCE', ''),
         'app_id' => env('YUNLABA_APP_ID', ''),
         'app_secret' => env('YUNLABA_APP_SECRET', ''),

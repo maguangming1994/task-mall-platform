@@ -12,6 +12,8 @@ use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Task\Models\RewardBudgetPool;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskPublisher;
+use App\Modules\Task\Models\TaskVersion;
+use App\Modules\Task\Services\PublisherDepositService;
 use App\Modules\Task\Services\RewardBudgetService;
 use App\Modules\Task\Services\TaskDefinitionService;
 use App\Modules\Task\Services\TaskPublishingPermissionService;
@@ -50,7 +52,12 @@ class TaskPublisherTaskController extends Controller
         if (! $permissions->publisherCanPublish($publisher)) {
             return ApiResponse::error('PUBLISHER_PERMISSION_REVOKED', '发布权限已撤销。', 403);
         }
-        $task = $tasks->create($publisher->adminUser, $this->definition($request, $settings), $this->key($request), 'user_frontend');
+        $definition = $this->definition($request, $settings);
+        $guard = $this->guardTalentPublishing($publisher, (bool) ($definition['talent_only'] ?? false));
+        if ($guard !== null) {
+            return $guard;
+        }
+        $task = $tasks->create($publisher->adminUser, $definition, $this->key($request), 'user_frontend');
         $presented = $tasks->present($task);
         $audit->record($publisher->adminUser, 'task.create_draft', 'task', $task->public_id, null, $presented, '用户端发布管理员保存任务草稿。');
 
@@ -61,8 +68,13 @@ class TaskPublisherTaskController extends Controller
     {
         $publisher = $this->own($request, $task);
         $version = $request->validate(['version' => ['required', 'integer', 'min:1']])['version'];
+        $definition = $this->definition($request, $settings);
+        $guard = $this->guardTalentPublishing($publisher, (bool) ($definition['talent_only'] ?? false));
+        if ($guard !== null) {
+            return $guard;
+        }
         $before = $tasks->present($task);
-        $changed = $tasks->update($publisher->adminUser, $task, $this->definition($request, $settings), $version);
+        $changed = $tasks->update($publisher->adminUser, $task, $definition, $version);
         $after = $tasks->present($changed);
         $audit->record($publisher->adminUser, 'task.publisher_create_version', 'task', $task->public_id, $before, $after, '用户端发布管理员编辑任务并生成版本快照。');
 
@@ -106,7 +118,7 @@ class TaskPublisherTaskController extends Controller
         return ApiResponse::success(['items' => $items]);
     }
 
-    public function status(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit): JsonResponse
+    public function status(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit, PublisherDepositService $deposits): JsonResponse
     {
         $publisher = $this->own($request, $task);
         $data = $request->validate([
@@ -114,13 +126,63 @@ class TaskPublisherTaskController extends Controller
             'existing_claim_policy' => ['sometimes', 'nullable', 'in:continue,terminate_without_compensation,terminate_with_compensation'],
         ]);
         $before = $tasks->present($task);
-        $changed = $data['action'] === 'publish'
-            ? $tasks->publish($publisher->adminUser, $task, $data['reason'], $this->key($request))
-            : $tasks->transition($publisher->adminUser, $task, $data['action'], $data['reason'], $this->key($request), $data['existing_claim_policy'] ?? null);
+        $charge = false;
+        if ($data['action'] === 'publish') {
+            $talentTask = $this->isTalentTask($task);
+            $guard = $this->guardTalentPublishing($publisher, $talentTask);
+            if ($guard !== null) {
+                return $guard;
+            }
+            if ($talentTask && $publisher->publisher_type === 'user') {
+                $publisher->loadMissing('linkedUser');
+                $deposits->holdForPublish($publisher->linkedUser, $task);
+                $charge = true;
+            }
+        }
+        try {
+            $changed = $data['action'] === 'publish'
+                ? $tasks->publish($publisher->adminUser, $task, $data['reason'], $this->key($request))
+                : $tasks->transition($publisher->adminUser, $task, $data['action'], $data['reason'], $this->key($request), $data['existing_claim_policy'] ?? null);
+        } catch (\Throwable $exception) {
+            if ($charge) {
+                $deposits->refundPublishFailure($task, '发布失败，自动退还达人任务发布服务费与保证金。');
+            }
+            throw $exception;
+        }
         $after = $tasks->present($changed);
         $audit->record($publisher->adminUser, 'task.publisher_'.$data['action'], 'task', $task->public_id, $before, $after, $data['reason']);
 
         return ApiResponse::success($after);
+    }
+
+    private function isTalentTask(Task $task): bool
+    {
+        $version = TaskVersion::query()
+            ->where('task_id', $task->id)
+            ->where('version_no', $task->current_version_no)
+            ->first();
+
+        return (bool) ($version?->content['talent_only'] ?? false);
+    }
+
+    private function guardTalentPublishing(TaskPublisher $publisher, bool $talentOnly): ?JsonResponse
+    {
+        if ($publisher->publisher_type !== 'user') {
+            return null;
+        }
+        $publisher->loadMissing('linkedUser');
+        $user = $publisher->linkedUser;
+        if ($user === null) {
+            return ApiResponse::error('PUBLISHER_PERMISSION_DENIED', '发布主体未绑定用户。', 403);
+        }
+        if ($talentOnly && ! $user->can_publish_talent_tasks) {
+            return ApiResponse::error('TALENT_PUBLISHER_PERMISSION_REQUIRED', '发布达人专属任务需先申请并开通达人任务发布权限。', 403);
+        }
+        if (! $talentOnly && $user->can_publish_talent_tasks && ! $user->can_publish_tasks) {
+            return ApiResponse::error('TALENT_PUBLISHER_TALENT_ONLY', '达人任务发布人只能发布达人专属任务。', 422);
+        }
+
+        return null;
     }
 
     private function publisher(Request $request): TaskPublisher
@@ -168,6 +230,7 @@ class TaskPublisherTaskController extends Controller
             'steps.*.button_text' => ['sometimes', 'nullable', 'string', 'max:20'], 'steps.*.placeholder' => ['sometimes', 'nullable', 'string', 'max:120'],
             'steps.*.min_files' => ['sometimes', 'integer', 'min:1', 'max:9'], 'steps.*.max_files' => ['sometimes', 'integer', 'min:1', 'max:9'],
             'claim_starts_at' => ['required', 'date'], 'claim_ends_at' => ['required', 'date'], 'submit_ends_at' => ['required', 'date'], 'rules' => ['sometimes', 'array'],
+            'talent_only' => ['sometimes', 'boolean'],
         ]);
 
         return [
@@ -186,6 +249,7 @@ class TaskPublisherTaskController extends Controller
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
             'steps' => $data['steps'] ?? [],
+            'talent_only' => (bool) ($data['talent_only'] ?? false),
         ];
     }
 

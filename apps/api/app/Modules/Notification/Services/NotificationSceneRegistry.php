@@ -69,6 +69,11 @@ class NotificationSceneRegistry
             'material_review_approved' => $this->scene('material', '审核通过', '资料审核通过', '你分享的资料《{{material_title}}》已通过审核并已上架。', ['in_app', 'wechat_mini'], 30, false, 'pages/material-post/index?tab=mine'),
             'material_review_rejected' => $this->scene('material', '审核未通过', '资料审核未通过', '你分享的资料《{{material_title}}》未通过审核：{{review_note}}', ['in_app', 'wechat_mini'], 40, false, 'pages/material-post/index?tab=mine'),
             'material_request_replied' => $this->scene('material', '求资料回复', '求资料需求有新回复', '你提交的求资料需求《{{material_title}}》有新回复：{{review_note}}', ['in_app', 'wechat_mini'], 50, false, 'pages/material-request/index?tab=mine'),
+
+            'talent_application_submitted' => $this->scene('talent', '申请已提交', '达人入驻申请已提交', '你的达人入驻申请已提交，平台将尽快审核。', ['in_app'], 10, false, 'pages-talent/progress'),
+            'talent_application_approved' => $this->scene('talent', '审核通过', '达人入驻审核通过', '恭喜你已通过达人入驻审核，可前往达人中心查看资料与收益。', ['in_app', 'wechat_mini'], 20, false, 'pages-talent/center'),
+            'talent_application_rejected' => $this->scene('talent', '审核未通过', '达人入驻审核未通过', '你的达人入驻申请暂未通过：{{review_note}}', ['in_app', 'wechat_mini'], 30, false, 'pages-talent/progress'),
+            'talent_settlement_credited' => $this->scene('talent', '结算到账', '达人合作结算到账', '合作结算 ¥{{amount}} 已入账到你的钱包。', ['in_app', 'wechat_mini'], 40, true, 'pages-talent/center'),
         ];
     }
 
@@ -96,12 +101,13 @@ class NotificationSceneRegistry
             'order' => ['order_no', 'status_text', 'order_id', 'amount', 'refund_amount', 'refunded_points', 'refund_summary', 'tracking_text', 'occurred_at'],
             'second_hand' => ['item_title', 'item_id', 'order_id', 'amount', 'score', 'review_note', 'occurred_at'],
             'material' => ['material_title', 'material_id', 'report_id', 'review_note', 'occurred_at'],
+            'talent' => ['application_id', 'settlement_id', 'amount', 'review_note', 'status_text', 'occurred_at'],
             default => ['post_title', 'status_text', 'post_id', 'review_note', 'comment_author', 'comment_excerpt', 'occurred_at'],
         };
 
         return [
             'domain' => $domain,
-            'domain_name' => ['task' => '任务进度', 'order' => '订单状态', 'community' => '社区互动', 'second_hand' => '闲置交易', 'material' => '资料共享'][$domain],
+            'domain_name' => ['task' => '任务进度', 'order' => '订单状态', 'community' => '社区互动', 'second_hand' => '闲置交易', 'material' => '资料共享', 'talent' => '达人合作'][$domain],
             'name' => $name,
             'category' => $domain === 'community' ? 'community' : $domain,
             'default_subject' => $subject,

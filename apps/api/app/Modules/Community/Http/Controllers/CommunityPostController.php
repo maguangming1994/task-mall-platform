@@ -9,6 +9,8 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Auth\Models\UserIdentity;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Circle\Models\Circle;
+use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostFavorite;
 use App\Modules\Community\Models\CommunityPostPin;
@@ -50,10 +52,14 @@ class CommunityPostController extends Controller
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
             'category' => ['nullable', Rule::in(array_keys(CommunityPost::CATEGORIES))],
             'feed' => ['nullable', Rule::in(self::FEEDS)],
+            'circle_id' => ['nullable', 'string', 'size:26'],
+            'circle_ids' => ['nullable', 'array', 'max:5'],
+            'circle_ids.*' => ['string', 'size:26'],
         ]);
         $page = (int) ($data['page'] ?? 1);
         $size = (int) ($data['page_size'] ?? 20);
         $feed = $data['feed'] ?? 'discover';
+        $circle = $this->resolveCircle($request, $data['circle_id'] ?? null);
         $viewer = $request->user();
         $followEnabled = $this->followEnabled($request);
         if ($feed === 'following' && ! $followEnabled) {
@@ -61,6 +67,8 @@ class CommunityPostController extends Controller
         }
 
         $query = CommunityPost::query()->where('status', 'published')->visibleTo($viewer, $followEnabled)
+            ->with(['circle:id,public_id,name', 'circles:id,public_id,name'])
+            ->when($circle !== null, fn ($query) => $query->whereHas('circles', fn ($circleQuery) => $circleQuery->where('circles.id', $circle->id)))
             ->when($data['category'] ?? null, fn ($query, $category) => $query->where('category_code', $category));
         $query = UserBlock::excludeFromQuery($query, $viewer, 'community_posts.user_id');
 
@@ -87,13 +95,28 @@ class CommunityPostController extends Controller
             $query->orderByDesc('published_at')->orderByDesc('id');
         }
 
+        if ($circle !== null) {
+            // 圈子动态：有效置顶 > 有效精华 > 发布时间倒序。
+            $now = now();
+            $pinActive = '(circle_pinned_at IS NOT NULL AND (circle_pinned_until IS NULL OR circle_pinned_until > ?))';
+            $featureActive = '(circle_featured_at IS NOT NULL AND (circle_featured_until IS NULL OR circle_featured_until > ?))';
+            $query->reorder()
+                ->orderByRaw("CASE WHEN {$pinActive} THEN 0 ELSE 1 END", [$now])
+                ->orderByRaw("CASE WHEN {$pinActive} THEN circle_pin_order ELSE 0 END DESC", [$now])
+                ->orderByRaw("CASE WHEN {$pinActive} THEN circle_pinned_at END DESC", [$now])
+                ->orderByRaw("CASE WHEN {$featureActive} THEN 0 ELSE 1 END", [$now])
+                ->orderByRaw("CASE WHEN {$featureActive} THEN circle_featured_at END DESC", [$now])
+                ->orderByDesc('published_at')
+                ->orderByDesc('id');
+        }
+
         $total = $query->count();
         $posts = $query->forPage($page, $size)->get();
         $meta = $this->viewerMeta($request, $posts, $followEnabled);
 
         $pinnedItems = [];
         $sponsored = null;
-        if ($page === 1 && $feed === 'discover') {
+        if ($page === 1 && $feed === 'discover' && $circle === null) {
             $promotions = $this->promotions->feedPromotions($viewer);
             $sponsored = $promotions['sponsored'];
             $pinnedIds = $promotions['pinned_post_ids'];
@@ -172,12 +195,33 @@ class CommunityPostController extends Controller
             return $this->followDisabled();
         }
 
+        $circles = $this->resolveInputCircles($request, $data);
+        foreach ($circles as $circle) {
+            $isMember = CircleMember::query()
+                ->where('circle_id', $circle->id)
+                ->where('user_id', $request->user()->id)
+                ->where('status', CircleMember::STATUS_ACTIVE)
+                ->exists();
+            if (! $isMember) {
+                return ApiResponse::error('CIRCLE_MEMBERSHIP_REQUIRED', '请先加入所有目标圈子后再发布动态。', 403);
+            }
+        }
+        $circleIds = array_map(fn (Circle $circle) => $circle->id, $circles);
+        if ($circleIds !== []) {
+            $data['circle_ids'] = $circleIds;
+            $data['circle_id'] = $circleIds[0];
+        } else {
+            unset($data['circle_ids'], $data['circle_id']);
+        }
+
         return ApiResponse::success($this->data($service->createPost($request->user(), $data, $this->key($request)), true, true), 201);
     }
 
     public function update(Request $request, CommunityPost $post, CommunityContentService $service): JsonResponse
     {
         $data = $this->input($request);
+        // 帖子归属圈子在创建时确定，编辑不改变圈子，避免跨圈迁移带来权限问题。
+        unset($data['circle_id'], $data['circle_ids']);
         if (($data['visibility'] ?? $post->visibility) === 'followers' && ! $this->followEnabled($request)) {
             return $this->followDisabled();
         }
@@ -197,7 +241,7 @@ class CommunityPostController extends Controller
         $data = $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'page_size' => ['nullable', 'integer', 'min:1', 'max:50']]);
         $page = $data['page'] ?? 1;
         $size = $data['page_size'] ?? 20;
-        $query = CommunityPost::withTrashed()->where('user_id', $request->user()->id)->latest();
+        $query = CommunityPost::withTrashed()->where('user_id', $request->user()->id)->with(['circle:id,public_id,name', 'circles:id,public_id,name'])->latest();
         $total = $query->count();
         $posts = $query->forPage($page, $size)->get();
         $pins = CommunityPostPin::query()
@@ -231,10 +275,17 @@ class CommunityPostController extends Controller
             'keyword' => ['nullable', 'string', 'max:120'],
             'category_code' => ['nullable', Rule::in(array_keys(CommunityPost::CATEGORIES))],
             'audit_status' => ['nullable', Rule::in(['pending_review', 'published', 'rejected', 'hidden', 'deleted'])],
+            'circle_id' => ['nullable', 'string', 'size:26'],
+            'circle_ids' => ['nullable', 'array', 'max:5'],
+            'circle_ids.*' => ['string', 'size:26'],
         ]);
         $page = (int) ($data['page'] ?? 1);
         $size = (int) ($data['page_size'] ?? 20);
-        $base = CommunityPost::with(['campus'])->withTrashed();
+        $circle = $this->resolveCircle($request, $data['circle_id'] ?? null, false, true);
+        $base = CommunityPost::with(['campus', 'circle:id,public_id,name', 'circles:id,public_id,name'])->withTrashed();
+        if ($circle !== null) {
+            $base->whereHas('circles', fn ($circles) => $circles->where('circles.id', $circle->id));
+        }
         $query = clone $base;
         if (! empty($data['id'])) {
             $query->where('public_id', 'like', '%'.$data['id'].'%');
@@ -417,10 +468,21 @@ class CommunityPostController extends Controller
             'location_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:location_longitude'],
             'location_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:location_latitude'],
             'admin_note' => ['nullable', 'string', 'max:500'],
+            'circle_id' => ['nullable', 'string', 'size:26'],
+            'circle_ids' => ['nullable', 'array', 'max:5'],
+            'circle_ids.*' => ['string', 'size:26'],
         ]));
         $author = User::query()->where('public_id', $data['author_id'])->first();
         if ($author === null || $author->status !== 'active') {
             return ApiResponse::error('AUTHOR_NOT_FOUND', '作者不存在、不在当前校区或账号不可用。', 404);
+        }
+        $circles = $this->resolveInputCircles($request, $data, false, true);
+        $circleIds = array_map(fn (Circle $circle) => $circle->id, $circles);
+        if ($circleIds !== []) {
+            $data['circle_ids'] = $circleIds;
+            $data['circle_id'] = $circleIds[0];
+        } else {
+            unset($data['circle_ids'], $data['circle_id']);
         }
         /** @var AdminUser $admin */
         $admin = $request->user();
@@ -538,6 +600,9 @@ class CommunityPostController extends Controller
             'content' => ['required', 'string', 'max:20000'],
             'category_code' => ['nullable', Rule::in(array_keys(CommunityPost::CATEGORIES))],
             'topic_id' => ['nullable', 'string', 'size:26', Rule::exists('community_topics', 'public_id')],
+            'circle_id' => ['nullable', 'string', 'size:26'],
+            'circle_ids' => ['nullable', 'array', 'max:5'],
+            'circle_ids.*' => ['string', 'size:26'],
             'location_name' => ['nullable', 'string', 'max:80'],
             'visibility' => ['sometimes', 'string', Rule::in(CommunityPost::VISIBILITIES)],
             'location_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:location_longitude'],
@@ -558,6 +623,52 @@ class CommunityPostController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * 解析帖子提交时的目标圈子，兼容单个 circle_id 与多圈 circle_ids。
+     *
+     * @return array<int, Circle>
+     */
+    private function resolveInputCircles(Request $request, array $data, bool $enforceCampus = true, bool $includeUnpublished = false): array
+    {
+        $publicIds = $data['circle_ids'] ?? [];
+        if (($data['circle_id'] ?? null) !== null && $data['circle_id'] !== '') {
+            array_unshift($publicIds, $data['circle_id']);
+        }
+
+        $circles = [];
+        foreach (array_unique($publicIds) as $publicId) {
+            $circle = $this->resolveCircle($request, $publicId, $enforceCampus, $includeUnpublished);
+            if ($circle !== null) {
+                $circles[$circle->id] = $circle;
+            }
+        }
+
+        return array_values($circles);
+    }
+
+    /**
+     * 解析圈子公开 ID，并校验圈子已发布且当前校区可见。
+     */
+    private function resolveCircle(Request $request, ?string $publicId, bool $enforceCampus = true, bool $includeUnpublished = false): ?Circle
+    {
+        if ($publicId === null || $publicId === '') {
+            return null;
+        }
+
+        $circle = Circle::query()->where('public_id', $publicId)->first();
+        if ($circle === null || (! $includeUnpublished && ! $circle->is_published)) {
+            abort(404);
+        }
+        if ($enforceCampus && $circle->campus_id !== null) {
+            $campusId = $request->attributes->get('campus_database_id');
+            if ($circle->campus_id !== $campusId) {
+                abort(404);
+            }
+        }
+
+        return $circle;
     }
 
     private function key(Request $request): string
@@ -597,7 +708,7 @@ class CommunityPostController extends Controller
             }
         }
 
-        $users = User::query()->whereIn('id', $userIds)->get(['id', 'public_id', 'nickname', 'avatar_file_id', 'campus_id']);
+        $users = User::query()->whereIn('id', $userIds)->get(['id', 'public_id', 'nickname', 'avatar_file_id', 'campus_id', 'is_talent']);
         $avatarIds = $users->pluck('avatar_file_id')->filter()->unique()->all();
         $avatarFiles = UploadedFile::query()->whereIn('id', $avatarIds)->get();
         $verifiedUserIds = UserIdentityVerification::query()
@@ -633,6 +744,7 @@ class CommunityPostController extends Controller
                 'avatar_url' => $avatarUrl ?? ($wechatAvatars[(int) $user->id] ?? null),
                 'campus_name' => $user->campus_id !== null ? ($campusNames[$user->campus_id] ?? null) : null,
                 'verified' => in_array($user->id, $verifiedUserIds, true),
+                'is_talent' => (bool) $user->is_talent,
                 'is_followed' => in_array($user->id, $followedIds, true),
                 'is_self' => $viewer !== null && $user->id === $viewer->id,
             ];
@@ -646,10 +758,10 @@ class CommunityPostController extends Controller
         $author = $meta['authors'][$post->user_id] ?? null;
         if ($author === null) {
             $fallback = DB::table('users')->where('id', $post->user_id)->first();
-            $author = ['id' => $fallback?->public_id, 'nickname' => $fallback?->nickname ?: '社区用户', 'avatar_url' => null, 'campus_name' => null, 'verified' => false, 'is_followed' => false, 'is_self' => false];
+            $author = ['id' => $fallback?->public_id, 'nickname' => $fallback?->nickname ?: '社区用户', 'avatar_url' => null, 'campus_name' => null, 'verified' => false, 'is_talent' => (bool) ($fallback?->is_talent ?? false), 'is_followed' => false, 'is_self' => false];
         }
         if ($post->visibility === 'anonymous' && ! $revealAnonymousAuthor && ! $includeOwnerActions && ! ($author['is_self'] ?? false)) {
-            $author = ['id' => null, 'nickname' => '匿名用户', 'avatar_url' => null, 'campus_name' => null, 'verified' => false, 'is_followed' => false, 'is_self' => false];
+            $author = ['id' => null, 'nickname' => '匿名用户', 'avatar_url' => null, 'campus_name' => null, 'verified' => false, 'is_talent' => false, 'is_followed' => false, 'is_self' => false];
         }
         $latestVersion = $includeLatestVersion
             ? DB::table('community_post_versions')->where('community_post_id', $post->id)->where('version_no', $post->current_version_no)->first()
@@ -674,10 +786,34 @@ class CommunityPostController extends Controller
                     'rejected' => 'rejected',
                     default => 'published',
                 });
+        if ($post->circle_id !== null) {
+            $post->loadMissing('circle:id,public_id,name');
+        }
+        $post->loadMissing('circles:id,public_id,name');
+        $now = now();
+        $pinnedActive = $post->circle_pinned_at !== null
+            && ($post->circle_pinned_until === null || $post->circle_pinned_until->greaterThan($now));
+        $featuredActive = $post->circle_featured_at !== null
+            && ($post->circle_featured_until === null || $post->circle_featured_until->greaterThan($now));
 
         return [
             'id' => $post->public_id,
             'campus_name' => $post->campus?->name,
+            'circle' => $post->circle === null ? null : [
+                'id' => $post->circle->public_id,
+                'name' => $post->circle->name,
+            ],
+            'circles' => $post->circles->map(fn (Circle $circle) => [
+                'id' => $circle->public_id,
+                'name' => $circle->name,
+            ])->values()->all(),
+            'is_pinned' => $pinnedActive,
+            'is_featured' => $featuredActive,
+            'circle_pinned_at' => $post->circle_pinned_at?->toDateTimeString(),
+            'circle_pinned_until' => $post->circle_pinned_until?->toDateTimeString(),
+            'circle_featured_at' => $post->circle_featured_at?->toDateTimeString(),
+            'circle_featured_until' => $post->circle_featured_until?->toDateTimeString(),
+            'circle_pin_order' => (int) ($post->circle_pin_order ?? 0),
             'author' => $author,
             'title' => $post->title,
             'content' => $post->content,

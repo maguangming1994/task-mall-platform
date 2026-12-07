@@ -567,7 +567,9 @@ class PageSchemeService
             'background_color' => is_string($page['background_color'] ?? null) ? $page['background_color'] : '',
             'background_url' => is_string($page['background_url'] ?? null) ? $page['background_url'] : '',
             'style_version' => ($page['style_version'] ?? 'v1') === 'v2' ? 'v2' : 'v1',
-            'sections' => is_array($page['sections'] ?? null) && array_is_list($page['sections']) ? $page['sections'] : [],
+            'sections' => is_array($page['sections'] ?? null) && array_is_list($page['sections'])
+                ? PageDecorationService::sanitizeSections($page['sections'])
+                : [],
         ];
     }
 

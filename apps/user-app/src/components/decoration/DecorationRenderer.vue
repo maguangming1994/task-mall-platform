@@ -234,7 +234,8 @@
             <view class="deco-post-author">
               <view class="deco-post-name-row">
                 <text class="deco-post-name">{{ post.author?.nickname || '同学' }}</text>
-                <text v-if="post.category_label" class="deco-post-tag">{{ post.category_label }}</text>
+                <text v-if="section.props.show_pin_badge !== false && post.pin?.status === 'active'" class="deco-post-pin">置顶</text>
+                <text v-if="section.props.show_category_badge !== false && post.category_label" class="deco-post-tag">{{ post.category_label }}</text>
               </view>
               <text class="deco-post-time">{{ formatPostTime(post.published_at || post.created_at) }}<text v-if="post.author?.campus_name"> · {{ post.author.campus_name }}</text></text>
             </view>
@@ -251,9 +252,11 @@
             />
           </view>
           <view v-if="section.props.show_stats !== false" class="deco-post-stats">
-            <text class="deco-post-stat">♡ {{ post.like_count || 0 }}</text>
+            <text v-if="section.props.show_like_button !== false" class="deco-post-stat" :class="{ 'is-liked': post.liked_by_me === true, 'is-busy': likingPostId === post.id }" @click.stop="togglePostLike(post)">{{ post.liked_by_me ? '♥' : '♡' }} {{ post.like_count || 0 }}</text>
+            <text v-else class="deco-post-stat">♡ {{ post.like_count || 0 }}</text>
             <text class="deco-post-stat">💬 {{ post.comment_count || 0 }}</text>
-            <text class="deco-post-stat deco-post-stat-share">↗</text>
+            <text v-if="section.props.show_comment_button === true" class="deco-post-cta" @click.stop="openPost(post.id)">写评论</text>
+            <text v-else class="deco-post-stat deco-post-stat-share">↗</text>
           </view>
         </view>
       </view>
@@ -638,8 +641,8 @@
               <text v-if="auth.isAuthenticated" class="deco-point-tip">今日已赚 +{{ pointAccount?.points_earned_today ?? 0 }}</text>
             </text>
           </view>
-          <text class="deco-point-btn" :class="{ signed: checkedInToday }">
-            {{ checkedInToday ? '今日已签' : (stringValue(section.props.sign_button_text) || '每日签到') }}
+          <text class="deco-point-btn" :class="{ signed: checkedInToday }" @click.stop="handleCheckIn">
+            {{ signing ? '签到中…' : (checkedInToday ? '今日已签' : (stringValue(section.props.sign_button_text) || '每日签到')) }}
           </text>
         </view>
       </view>
@@ -696,6 +699,382 @@
         <text class="deco-trust-arrow">›</text>
       </view>
 
+      <view
+        v-else-if="section.type === 'identity_card'"
+        class="deco-identity"
+        :style="{
+          backgroundImage: stringValue(section.props.background_url) ? `url(${assetUrl(stringValue(section.props.background_url))})` : 'linear-gradient(135deg,#2f67df,#1e4fbf)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }"
+        @click="navigate(stringValue(section.props.link_type), section.props)"
+      >
+        <view class="deco-identity-main">
+          <text class="deco-identity-school">{{ identitySchool(section) || '学校名称' }}</text>
+          <view class="deco-identity-meta">
+            <text v-if="identityCampus(section)">{{ identityCampus(section) }}</text>
+            <text v-if="identityRole(section)" class="deco-identity-role">{{ identityRole(section) }}</text>
+          </view>
+        </view>
+        <text v-if="section.props.show_switch !== false" class="deco-identity-switch">
+          {{ stringValue(section.props.caption) || '切换校区' }} ›
+        </text>
+      </view>
+
+      <view v-else-if="section.type === 'circle_group'" class="deco-circles">
+        <view class="deco-circles-head">
+          <text class="deco-circles-title">{{ stringValue(section.props.title) || '热门圈子' }}</text>
+          <text v-if="stringValue(section.props.more_text)" class="deco-circles-more" @click="navigate(stringValue(section.props.link_type), section.props)">
+            {{ stringValue(section.props.more_text) }} ›
+          </text>
+        </view>
+        <scroll-view
+          v-if="stringValue(section.props.layout) !== 'grid'"
+          scroll-x
+          enable-flex
+          class="deco-circles-scroll"
+          :show-scrollbar="false"
+        >
+          <view class="deco-circles-track">
+            <view
+              v-for="(item, index) in circleEntries(section)"
+              :key="`circle-${index}`"
+              class="deco-circle"
+              @click="navigate(stringValue(item.link_type), item)"
+            >
+              <image v-if="stringValue(item.cover_url)" :src="assetUrl(stringValue(item.cover_url))" mode="aspectFill" class="deco-circle-cover" />
+              <view v-else class="deco-circle-cover deco-circle-fallback">{{ stringValue(item.name).slice(0, 1) || '圈' }}</view>
+              <view class="deco-circle-body">
+                <text class="deco-circle-name">{{ stringValue(item.name) || '圈子' }}</text>
+                <text v-if="section.props.show_members !== false && stringValue(item.members_text)" class="deco-circle-members">{{ stringValue(item.members_text) }}</text>
+                <text
+                  v-if="section.props.show_join !== false"
+                  class="deco-circle-join"
+                  :class="{ joined: item.joined === true }"
+                >{{ stringValue(item.action_text) || (item.joined === true ? '已加入' : '+ 加入') }}</text>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+        <view
+          v-else
+          class="deco-circles-grid"
+          :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 3)}, minmax(0, 1fr))` }"
+        >
+          <view
+            v-for="(item, index) in circleEntries(section)"
+            :key="`circle-${index}`"
+            class="deco-circle"
+            @click="navigate(stringValue(item.link_type), item)"
+          >
+            <image v-if="stringValue(item.cover_url)" :src="assetUrl(stringValue(item.cover_url))" mode="aspectFill" class="deco-circle-cover" />
+            <view v-else class="deco-circle-cover deco-circle-fallback">{{ stringValue(item.name).slice(0, 1) || '圈' }}</view>
+            <view class="deco-circle-body">
+              <text class="deco-circle-name">{{ stringValue(item.name) || '圈子' }}</text>
+              <text v-if="section.props.show_members !== false && stringValue(item.members_text)" class="deco-circle-members">{{ stringValue(item.members_text) }}</text>
+              <text
+                v-if="section.props.show_join !== false"
+                class="deco-circle-join"
+                :class="{ joined: item.joined === true }"
+              >{{ item.joined === true ? '已加入' : '+ 加入' }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'teamup_group'" class="deco-teamup">
+        <view class="deco-teamup-head">
+          <view class="deco-teamup-head-main">
+            <text class="deco-teamup-title">{{ stringValue(section.props.title) || '找搭子' }}</text>
+            <text v-if="stringValue(section.props.subtitle)" class="deco-teamup-subtitle">{{ stringValue(section.props.subtitle) }}</text>
+          </view>
+          <text v-if="stringValue(section.props.more_text)" class="deco-teamup-more">{{ stringValue(section.props.more_text) }} ›</text>
+        </view>
+        <scroll-view scroll-x enable-flex class="deco-teamup-scroll" :show-scrollbar="false">
+          <view class="deco-teamup-track">
+            <view
+              v-for="(item, index) in teamupEntries(section)"
+              :key="`teamup-${index}`"
+              class="deco-teamup-card"
+              @click="navigate(stringValue(item.link_type), item)"
+            >
+              <image v-if="stringValue(item.cover_url)" :src="assetUrl(stringValue(item.cover_url))" mode="aspectFill" class="deco-teamup-cover" />
+              <view v-else class="deco-teamup-cover deco-teamup-cover-fallback">{{ stringValue(item.tag_text) || '搭' }}</view>
+              <view class="deco-teamup-body">
+                <text class="deco-teamup-name">{{ stringValue(item.title) || '招募标题' }}</text>
+                <view class="deco-teamup-tags">
+                  <text v-if="stringValue(item.tag_text)" class="deco-teamup-tag">{{ stringValue(item.tag_text) }}</text>
+                  <text class="deco-teamup-count">{{ numberValue(item.joined, 0) }}/{{ numberValue(item.quota, 0) || '-' }}</text>
+                </view>
+                <view class="deco-teamup-bar">
+                  <view class="deco-teamup-bar-inner" :style="{ width: `${teamupPercent(item)}%` }" />
+                </view>
+                <text v-if="stringValue(item.deadline_text)" class="deco-teamup-deadline">{{ stringValue(item.deadline_text) }}</text>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view v-else-if="section.type === 'provider_group'" class="deco-providers">
+        <text class="deco-providers-title">{{ stringValue(section.props.title) || '附近的服务者' }}</text>
+        <text v-if="stringValue(section.props.subtitle)" class="deco-providers-subtitle">{{ stringValue(section.props.subtitle) }}</text>
+        <view
+          v-for="(item, index) in providerEntries(section)"
+          :key="`provider-${index}`"
+          class="deco-provider"
+          :class="{ 'is-first': index === 0 }"
+          @click="navigate(stringValue(item.link_type), item)"
+        >
+          <image v-if="stringValue(item.avatar_url)" :src="assetUrl(stringValue(item.avatar_url))" mode="aspectFill" class="deco-provider-avatar" />
+          <view v-else class="deco-provider-avatar deco-provider-avatar-fallback">{{ stringValue(item.name).slice(0, 1) || '人' }}</view>
+          <view class="deco-provider-main">
+            <view class="deco-provider-row">
+              <text class="deco-provider-name">{{ stringValue(item.name) || '服务者' }}</text>
+              <text v-if="stringValue(item.price_text)" class="deco-provider-price">{{ stringValue(item.price_text) }}</text>
+            </view>
+            <text v-if="stringValue(item.meta_text)" class="deco-provider-meta">{{ stringValue(item.meta_text) }}</text>
+            <view v-if="section.props.show_credit !== false && badgeValue(item.badges).length" class="deco-provider-badges">
+              <text v-for="(badge, badgeIndex) in badgeValue(item.badges)" :key="badgeIndex" class="deco-provider-badge">{{ badge }}</text>
+            </view>
+          </view>
+          <text class="deco-provider-cta">去联系</text>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'service_grid'" class="deco-service">
+        <text v-if="stringValue(section.props.title)" class="deco-service-title">{{ stringValue(section.props.title) }}</text>
+        <view
+          class="deco-service-grid"
+          :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 4)}, minmax(0, 1fr))` }"
+        >
+          <view
+            v-for="(item, index) in listValue(section.props.items)"
+            :key="`service-${index}`"
+            class="deco-service-item"
+            @click="navigate(stringValue(item.link_type), item)"
+          >
+            <view
+              class="deco-service-icon"
+              :class="'tone-' + (stringValue(item.tone) || 'green')"
+              :style="{ width: `${numberValue(section.props.icon_size_rpx, 84)}rpx`, height: `${numberValue(section.props.icon_size_rpx, 84)}rpx` }"
+            >
+              <image v-if="stringValue(item.icon_url)" :src="assetUrl(stringValue(item.icon_url))" mode="aspectFit" class="deco-service-icon-img" />
+              <text v-else class="deco-service-mark">{{ stringValue(item.mark) || stringValue(item.label).slice(0, 1) || '服' }}</text>
+            </view>
+            <text class="deco-service-label">{{ stringValue(item.label) || '服务' }}</text>
+            <text v-if="stringValue(item.note)" class="deco-service-note">{{ stringValue(item.note) }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'channel_filter'" class="deco-channels" @click="navigate(stringValue(section.props.link_type), section.props)">
+        <scroll-view scroll-x enable-flex class="deco-channels-primary" :show-scrollbar="false">
+          <view class="deco-channels-primary-track">
+            <view
+              v-for="(label, index) in textList(section.props.primary_text)"
+              :key="`channel-${index}`"
+              class="deco-channel"
+              :class="{ active: index === numberValue(section.props.primary_active, 0) }"
+            >
+              <text>{{ label }}</text>
+              <view v-if="index === numberValue(section.props.primary_active, 0)" class="deco-channel-line" />
+            </view>
+          </view>
+        </scroll-view>
+        <scroll-view scroll-x enable-flex class="deco-channels-secondary" :show-scrollbar="false">
+          <view class="deco-channels-secondary-track">
+            <text
+              v-for="(label, index) in textList(section.props.secondary_text)"
+              :key="`chip-${index}`"
+              class="deco-chip"
+              :class="{ active: index === numberValue(section.props.secondary_active, 0) }"
+            >{{ label }}</text>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view v-else-if="section.type === 'creator_group'" class="deco-creators">
+        <view class="deco-creators-head">
+          <view class="deco-creators-head-main">
+            <text class="deco-creators-title">{{ stringValue(section.props.title) || '活跃创作者' }}</text>
+            <text v-if="stringValue(section.props.subtitle)" class="deco-creators-subtitle">{{ stringValue(section.props.subtitle) }}</text>
+          </view>
+          <text v-if="stringValue(section.props.more_text)" class="deco-creators-more">{{ stringValue(section.props.more_text) }} ›</text>
+        </view>
+        <scroll-view scroll-x enable-flex class="deco-creators-scroll" :show-scrollbar="false">
+          <view class="deco-creators-track">
+            <view
+              v-for="(item, index) in creatorEntries(section)"
+              :key="`creator-${index}`"
+              class="deco-creator"
+              @click="navigate(stringValue(item.link_type), item)"
+            >
+              <image v-if="stringValue(item.avatar_url)" :src="assetUrl(stringValue(item.avatar_url))" mode="aspectFill" class="deco-creator-avatar" />
+              <view v-else class="deco-creator-avatar deco-creator-avatar-fallback">{{ stringValue(item.name).slice(0, 1) || '人' }}</view>
+              <text class="deco-creator-name">{{ stringValue(item.name) || '创作者' }}</text>
+              <text v-if="stringValue(item.meta_text)" class="deco-creator-meta">{{ stringValue(item.meta_text) }}</text>
+              <text v-if="stringValue(item.followers_text)" class="deco-creator-followers">{{ stringValue(item.followers_text) }}</text>
+              <text class="deco-creator-follow" :class="{ followed: creatorFollowed(item) }" @click.stop="toggleCreatorFollow(item)">{{ creatorFollowed(item) ? '已关注' : '+ 关注' }}</text>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view v-else-if="section.type === 'certification_list'" class="deco-certs">
+        <text v-if="stringValue(section.props.title)" class="deco-certs-title">{{ stringValue(section.props.title) }}</text>
+        <view
+          v-for="(item, index) in listValue(section.props.items)"
+          :key="`cert-${index}`"
+          class="deco-cert"
+          :class="{ 'is-first': index === 0 }"
+          @click="navigate(stringValue(item.link_type), item)"
+        >
+          <view class="deco-cert-icon" :class="'tone-' + (stringValue(item.tone) || 'blue')">
+            {{ stringValue(item.icon_text) || stringValue(item.label).slice(0, 1) }}
+          </view>
+          <view class="deco-cert-main">
+            <text class="deco-cert-label">{{ stringValue(item.label) }}</text>
+            <text v-if="stringValue(item.desc)" class="deco-cert-desc">{{ stringValue(item.desc) }}</text>
+          </view>
+          <text class="deco-cert-status" :class="{ actionable: !!stringValue(item.status_text) }">{{ stringValue(item.status_text) || '›' }}</text>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'publish_entry_group'" class="deco-publish">
+        <text class="deco-publish-title">{{ stringValue(section.props.title) || '发布' }}</text>
+        <text v-if="stringValue(section.props.subtitle)" class="deco-publish-subtitle">{{ stringValue(section.props.subtitle) }}</text>
+        <view
+          class="deco-publish-grid"
+          :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 2)}, minmax(0, 1fr))` }"
+        >
+          <view
+            v-for="(item, index) in listValue(section.props.items)"
+            :key="`publish-${index}`"
+            class="deco-publish-card"
+            :class="'tone-' + (stringValue(item.tone) || 'blue')"
+            @click="navigate(stringValue(item.link_type), item)"
+          >
+            <view class="deco-publish-icon">{{ stringValue(item.icon_text) || stringValue(item.label).slice(0, 1) }}</view>
+            <view class="deco-publish-main">
+              <text class="deco-publish-label">{{ stringValue(item.label) }}</text>
+              <text v-if="stringValue(item.desc)" class="deco-publish-desc">{{ stringValue(item.desc) }}</text>
+              <text v-if="stringValue(item.badge)" class="deco-publish-badge">{{ stringValue(item.badge) }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'price_card_group'" class="deco-prices">
+        <view class="deco-prices-head">
+          <view class="deco-prices-head-main">
+            <text class="deco-prices-title">{{ stringValue(section.props.title) || '服务价格' }}</text>
+            <text v-if="stringValue(section.props.subtitle)" class="deco-prices-subtitle">{{ stringValue(section.props.subtitle) }}</text>
+          </view>
+          <text v-if="stringValue(section.props.more_text)" class="deco-prices-more">{{ stringValue(section.props.more_text) }} ›</text>
+        </view>
+        <scroll-view scroll-x enable-flex class="deco-prices-scroll" :show-scrollbar="false">
+          <view class="deco-prices-track">
+            <view
+              v-for="(item, index) in listValue(section.props.items)"
+              :key="`price-${index}`"
+              class="deco-price-card"
+              @click="navigate(stringValue(item.link_type), item)"
+            >
+              <image v-if="stringValue(item.cover_url)" :src="assetUrl(stringValue(item.cover_url))" mode="aspectFill" class="deco-price-cover" />
+              <view class="deco-price-head">
+                <text class="deco-price-name">{{ stringValue(item.name) }}</text>
+                <text v-if="stringValue(item.tag_text)" class="deco-price-tag">{{ stringValue(item.tag_text) }}</text>
+              </view>
+              <view class="deco-price-value">
+                <text class="deco-price-amount">{{ stringValue(item.price_text) }}</text>
+                <text class="deco-price-unit">{{ stringValue(item.unit_text) }}</text>
+              </view>
+              <text v-if="stringValue(item.desc)" class="deco-price-desc">{{ stringValue(item.desc) }}</text>
+              <text class="deco-price-cta">立即购买</text>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view
+        v-else-if="section.type === 'stat_grid'"
+        class="deco-stats"
+        :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 3)}, minmax(0, 1fr))` }"
+      >
+        <view
+          v-for="(item, index) in listValue(section.props.items)"
+          :key="`stat-${index}`"
+          class="deco-stat"
+          @click="navigate(stringValue(item.link_type), item)"
+        >
+          <view class="deco-stat-value">
+            <text class="deco-stat-number">{{ stringValue(item.value) || '0' }}</text>
+            <text v-if="stringValue(item.unit)" class="deco-stat-unit">{{ stringValue(item.unit) }}</text>
+          </view>
+          <text class="deco-stat-label">{{ stringValue(item.label) }}</text>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'join_progress'" class="deco-joins">
+        <text v-if="stringValue(section.props.title)" class="deco-joins-title">{{ stringValue(section.props.title) }}</text>
+        <view
+          v-for="(item, index) in joinProgressEntries(section)"
+          :key="`join-${index}`"
+          class="deco-join"
+          :class="{ 'is-first': index === 0 }"
+          @click="navigate(stringValue(item.link_type), item)"
+        >
+          <view class="deco-join-head">
+            <text class="deco-join-label">{{ stringValue(item.label) }}</text>
+            <text class="deco-join-count">{{ numberValue(item.joined, 0) }}/{{ numberValue(item.quota, 0) || '-' }}</text>
+          </view>
+          <view class="deco-join-bar">
+            <view class="deco-join-bar-inner" :style="{ width: `${teamupPercent(item)}%` }" />
+          </view>
+          <view class="deco-join-foot">
+            <text v-if="stringValue(item.deadline_text)" class="deco-join-deadline">{{ stringValue(item.deadline_text) }}</text>
+            <text v-if="numberValue(item.quota, 0) > 0" class="deco-join-remain">还差 {{ joinRemaining(item) }} 人</text>
+            <text
+              v-if="stringValue(item.activity_id)"
+              class="deco-join-action"
+              :class="{ joined: item.joined_by_me === true, disabled: item.can_join === false && item.joined_by_me !== true && item.is_creator !== true }"
+              @click.stop="toggleActivityJoin(item)"
+            >{{ joinActionLabel(item) }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'badge_group'" class="deco-badges">
+        <text v-if="stringValue(section.props.title)" class="deco-badges-title">{{ stringValue(section.props.title) }}</text>
+        <view class="deco-badges-list">
+          <text
+            v-for="(item, index) in badgeEntries(section)"
+            :key="`badge-${index}`"
+            class="deco-badge-item"
+            :class="'tone-' + (stringValue(item.tone) || 'green')"
+          >{{ stringValue(item.text) }}</text>
+        </view>
+      </view>
+
+      <view
+        v-else-if="section.type === 'invite_banner'"
+        class="deco-invite"
+        :style="{
+          backgroundImage: stringValue(section.props.background_url) ? `url(${assetUrl(stringValue(section.props.background_url))})` : 'linear-gradient(120deg,#2f67df,#7a5cff)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }"
+        @click="navigate(stringValue(section.props.link_type), section.props)"
+      >
+        <view class="deco-invite-main">
+          <text class="deco-invite-title">{{ stringValue(section.props.title) || '邀请好友' }}</text>
+          <text v-if="stringValue(section.props.subtitle)" class="deco-invite-subtitle">{{ stringValue(section.props.subtitle) }}</text>
+          <text v-if="inviteRewardText(section)" class="deco-invite-reward">{{ inviteRewardText(section) }}</text>
+        </view>
+        <text class="deco-invite-btn">{{ stringValue(section.props.button_text) || '立即邀请' }}</text>
+      </view>
+
       <view v-else-if="section.type === 'floating_box'" class="deco-float" :style="{ bottom: `${numberValue(section.props.bottom_rpx, 180)}rpx` }" @click="navigate(stringValue(section.props.link_type), section.props)">
         <image v-if="stringValue(section.props.image_url)" :src="assetUrl(stringValue(section.props.image_url))" mode="aspectFill" class="deco-float-img" />
         <text v-else>{{ stringValue(section.props.icon_text) || '客' }}</text>
@@ -708,10 +1087,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { resolveApiAssetUrl } from '@/api/http'
 import { listProductCategories, listProducts, type MallProduct, type ProductCategory } from '@/api/products'
-import { communityAttachmentUrl, getCurrentCommunityTopic, listCommunityPosts, type CommunityCategory, type CommunityPost, type CommunityTopic } from '@/api/community'
+import { communityAttachmentUrl, followCommunityUser, getCurrentCommunityTopic, joinCommunityActivity, leaveCommunityActivity, likeCommunityPost, listCommunityActivities, listCommunityActivityCategories, listCommunityPosts, unfollowCommunityUser, unlikeCommunityPost, type CommunityActivity, type CommunityActivityCategory, type CommunityCategory, type CommunityPost, type CommunityTopic } from '@/api/community'
+import { listCommunityProviders, type CommunityProvider } from '@/api/express-pickup'
 import { listHallTasks, type HallTask } from '@/api/tasks'
 import { claimCoupon, listCouponCenter, getPointAccount, type CouponCenterItem } from '@/api/assets'
-import { getDailyCheckIn } from '@/api/growth'
+import { getDailyCheckIn, submitDailyCheckIn } from '@/api/growth'
+import { getDistributionProfile, getDistributionTeam } from '@/api/distribution'
+import { loadIdentityVerification } from '@/api/identity'
 import { listNotifications, type AppNotification } from '@/api/notifications'
 import { loadHomeContent, type HomeCarouselItem } from '@/api/home'
 import type { DecorationPageConfig, DecorationSection } from '@/api/decoration'
@@ -725,6 +1107,10 @@ const emit = defineEmits<{ (event: 'navigate', link: string): void }>()
 const auth = useAuthStore()
 const pointAccount = ref<{ available_points: number; points_earned_today: number } | null>(null)
 const checkedInToday = ref(false)
+const signing = ref(false)
+const followingUserId = ref('')
+const followOverrides = ref<Record<string, boolean>>({})
+const inviteStats = ref<{ invited: number; commission: number } | null>(null)
 const needsPointCard = computed(() => visibleSections.value.some((section) => section.type === 'point_card'))
 async function loadPointAccount() {
   if (!auth.accessToken) return
@@ -744,6 +1130,13 @@ const postsByCategory = ref<Record<string, CommunityPost[]>>({})
 const tasksByCategory = ref<Record<string, HallTask[]>>({})
 const currentTopic = ref<CommunityTopic | null>(null)
 const hotPosts = ref<CommunityPost[]>([])
+const activitiesByCategory = ref<Record<string, CommunityActivity[]>>({})
+const activityCategoriesList = ref<CommunityActivityCategory[]>([])
+const communityProviders = ref<CommunityProvider[]>([])
+const creatorAuthors = ref<Record<string, unknown>[]>([])
+const badgeItems = ref<Array<{ text: string; tone: string }> | null>(null)
+const likingPostId = ref('')
+const joiningActivityId = ref('')
 const couponItems = ref<CouponCenterItem[]>([])
 const productCategoriesList = ref<ProductCategory[]>([])
 const platformSlides = ref<HomeCarouselItem[]>([])
@@ -760,6 +1153,7 @@ const claimingCouponId = ref<string | null>(null)
 const loadingProducts = new Set<string>()
 const loadingPosts = new Set<string>()
 const loadingTasks = new Set<string>()
+const loadingActivities = new Set<string>()
 
 const visibleSections = computed(() => props.page.sections.filter((section) => isDecorationSectionVisible(section)))
 
@@ -917,6 +1311,13 @@ const needsSystemNotices = computed(() => visibleSections.value.some((section) =
 const needsPlatformSlides = computed(() => visibleSections.value.some((section) => section.type === 'banner' && stringValue(section.props.data_source) === 'platform'))
 const needsCurrentTopic = computed(() => visibleSections.value.some((section) => section.type === 'today_topic' && stringValue(section.props.data_source) !== 'manual'))
 const needsHotPosts = computed(() => visibleSections.value.some((section) => section.type === 'hot_list' && stringValue(section.props.data_source) === 'posts'))
+const activityCategoriesNeeded = computed(() => Array.from(new Set(visibleSections.value
+  .filter((section) => (section.type === 'teamup_group' || section.type === 'join_progress') && stringValue(section.props.data_source) === 'activities')
+  .map((section) => stringValue(section.props.category)))))
+const needsActivityCategories = computed(() => visibleSections.value.some((section) => section.type === 'circle_group' && stringValue(section.props.data_source) === 'activity_categories'))
+const needsProviders = computed(() => visibleSections.value.some((section) => section.type === 'provider_group' && stringValue(section.props.data_source) === 'providers'))
+const needsCreatorAuthors = computed(() => visibleSections.value.some((section) => section.type === 'creator_group' && stringValue(section.props.data_source) === 'post_authors'))
+const needsBadgeIdentity = computed(() => visibleSections.value.some((section) => section.type === 'badge_group' && stringValue(section.props.data_source) === 'identity'))
 
 async function loadPlatformSlides() {
   if (platformSlides.value.length) return
@@ -956,6 +1357,120 @@ async function loadHotPosts() {
   } catch {
     hotPosts.value = []
   }
+}
+
+async function loadActivitiesFor(category: string) {
+  if (category in activitiesByCategory.value || loadingActivities.has(category)) return
+  loadingActivities.add(category)
+  try {
+    const result = await listCommunityActivities(
+      { category: category || undefined, page_size: 50 },
+      auth.accessToken || undefined,
+    )
+    activitiesByCategory.value = { ...activitiesByCategory.value, [category]: result.items }
+  } catch {
+    loadingActivities.delete(category)
+  }
+}
+
+async function loadActivityCategories() {
+  if (activityCategoriesList.value.length) return
+  try {
+    const result = await listCommunityActivityCategories()
+    activityCategoriesList.value = result.items
+  } catch {
+    activityCategoriesList.value = []
+  }
+}
+
+async function loadCommunityProviders() {
+  if (communityProviders.value.length) return
+  try {
+    const result = await listCommunityProviders(12)
+    communityProviders.value = result.items
+  } catch {
+    communityProviders.value = []
+  }
+}
+
+async function loadCreatorAuthors() {
+  if (creatorAuthors.value.length) return
+  try {
+    const result = await listCommunityPosts(1, 20, undefined, auth.accessToken || undefined)
+    const authors = new Map<string, Record<string, unknown>>()
+    result.items.forEach((post) => {
+      const author = post.author
+      if (!author?.id || authors.has(author.id)) return
+      authors.set(author.id, {
+        user_id: author.id,
+        name: author.nickname,
+        avatar_url: author.avatar_url || '',
+        meta_text: author.campus_name || '校园用户',
+        followers_text: '',
+        followed: author.is_followed,
+        link_type: 'user',
+      })
+    })
+    creatorAuthors.value = Array.from(authors.values())
+  } catch {
+    creatorAuthors.value = []
+  }
+}
+
+async function loadBadgeIdentity() {
+  if (!auth.accessToken) {
+    badgeItems.value = null
+    return
+  }
+  const [identity, profile] = await Promise.allSettled([
+    loadIdentityVerification(auth.accessToken),
+    getDistributionProfile(auth.accessToken),
+  ])
+  const items: Array<{ text: string; tone: string }> = []
+  if (identity.status === 'fulfilled') {
+    if (identity.value.status === 'verified') items.push({ text: '实名认证', tone: 'green' })
+    else if (identity.value.status === 'pending') items.push({ text: '实名审核中', tone: 'orange' })
+  }
+  if (profile.status === 'fulfilled' && profile.value.distributor) {
+    const levelName = profile.value.level.levels.find((level) => level.code === profile.value.level.level_code)?.name
+    items.push({ text: levelName ? `分销员 · ${levelName}` : '分销员', tone: 'violet' })
+  }
+  badgeItems.value = items
+}
+
+function badgeEntries(section: DecorationSection): Array<Record<string, unknown>> {
+  if (stringValue(section.props.data_source) === 'identity') {
+    return (badgeItems.value ?? []).map((item) => ({ text: item.text, tone: item.tone }))
+  }
+  return listValue(section.props.items)
+}
+
+async function togglePostLike(post: CommunityPost) {
+  if (!auth.accessToken) return navigateToLogin()
+  if (likingPostId.value) return
+  likingPostId.value = post.id
+  try {
+    const result = post.liked_by_me
+      ? await unlikeCommunityPost(auth.accessToken, post.id)
+      : await likeCommunityPost(auth.accessToken, post.id)
+    updatePostLike(post.id, result.like_count, result.liked_by_me)
+  } catch {
+    uni.showToast({ title: '操作失败，请稍后重试', icon: 'none' })
+  } finally {
+    likingPostId.value = ''
+  }
+}
+
+function updatePostLike(postId: string, likeCount: number, liked: boolean) {
+  const apply = (list: CommunityPost[]) => list.map((post) => post.id === postId
+    ? { ...post, like_count: likeCount, liked_by_me: liked }
+    : post)
+  const nextPosts: Record<string, CommunityPost[]> = {}
+  Object.keys(postsByCategory.value).forEach((key) => {
+    nextPosts[key] = apply(postsByCategory.value[key])
+  })
+  postsByCategory.value = nextPosts
+  hotPosts.value = apply(hotPosts.value)
 }
 
 async function loadSystemNotices() {
@@ -1056,6 +1571,24 @@ function taskRewardText(task: HallTask): string {
 }
 
 const needsCouponCenter = computed(() => visibleSections.value.some((section) => section.type === 'coupon' && stringValue(section.props.source) === 'center'))
+const needsInviteStats = computed(() => visibleSections.value.some((section) => section.type === 'invite_banner' && stringValue(section.props.data_source) === 'referral'))
+
+async function loadInviteStats() {
+  if (!auth.accessToken) return
+  const [profile, team] = await Promise.allSettled([
+    getDistributionProfile(auth.accessToken),
+    getDistributionTeam(auth.accessToken),
+  ])
+  // 未开通分销或非分销员没有真实邀请数据，保留后台填写的静态文案。
+  if (profile.status !== 'fulfilled' || !profile.value.distributor) {
+    inviteStats.value = null
+    return
+  }
+  inviteStats.value = {
+    invited: team.status === 'fulfilled' ? team.value.member_count : 0,
+    commission: profile.status === 'fulfilled' ? (profile.value.distributor?.total_commission_amount ?? 0) : 0,
+  }
+}
 
 async function loadCouponCenter() {
   if (!auth.accessToken) return
@@ -1072,11 +1605,24 @@ watch(() => postCategories.value.join('\n'), () => { postCategories.value.forEac
 watch(() => taskCategories.value.join('\n'), () => { taskCategories.value.forEach((category) => { void loadTasksFor(category) }) }, { immediate: true })
 watch(needsCouponCenter, (value) => { if (value) void loadCouponCenter() }, { immediate: true })
 watch(() => auth.accessToken, (token) => { if (token && needsCouponCenter.value) void loadCouponCenter() })
+watch(() => [needsInviteStats.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadInviteStats() }, { immediate: true })
 watch(() => [needsPointCard.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadPointAccount() }, { immediate: true })
 watch(needsProductCategories, (value) => { if (value) void loadProductCategories() }, { immediate: true })
 watch(needsPlatformSlides, (value) => { if (value) void loadPlatformSlides() }, { immediate: true })
 watch(needsCurrentTopic, (value) => { if (value) void loadCurrentTopic() }, { immediate: true })
 watch(needsHotPosts, (value) => { if (value) void loadHotPosts() }, { immediate: true })
+watch(() => activityCategoriesNeeded.value.join('\n'), () => { activityCategoriesNeeded.value.forEach((category) => { void loadActivitiesFor(category) }) }, { immediate: true })
+watch(needsActivityCategories, (value) => { if (value) void loadActivityCategories() }, { immediate: true })
+watch(needsProviders, (value) => { if (value) void loadCommunityProviders() }, { immediate: true })
+watch(needsCreatorAuthors, (value) => { if (value) void loadCreatorAuthors() }, { immediate: true })
+watch(() => [needsBadgeIdentity.value, auth.accessToken] as const, ([needs, token]) => {
+  if (needs && token) void loadBadgeIdentity()
+  else if (needs && !token) badgeItems.value = null
+}, { immediate: true })
+watch(() => auth.accessToken, () => {
+  activitiesByCategory.value = {}
+  activityCategoriesNeeded.value.forEach((category) => { void loadActivitiesFor(category) })
+})
 watch(() => [needsSystemNotices.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadSystemNotices() }, { immediate: true })
 watch(() => visibleSections.value.map((section) => section.id).join('|'), initPopups, { immediate: true })
 onMounted(initPopups)
@@ -1168,6 +1714,144 @@ function boolValue(value: unknown, fallback: boolean): boolean {
 function listValue(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value as Record<string, unknown>[] : []
 }
+function circleEntries(section: DecorationSection): Record<string, unknown>[] {
+  if (stringValue(section.props.data_source) === 'activity_categories') {
+    return activityCategoriesList.value.slice(0, numberValue(section.props.limit, 8)).map((category) => ({
+      name: `${category.label}圈`,
+      cover_url: '',
+      members_text: `${category.count ?? 0} 个活动`,
+      action_text: '去看看',
+      link_type: 'activity_category',
+      category_code: category.code,
+    }))
+  }
+  return listValue(section.props.items).slice(0, numberValue(section.props.limit, 6))
+}
+
+function activitiesFor(section: DecorationSection): CommunityActivity[] {
+  return activitiesByCategory.value[stringValue(section.props.category)] ?? []
+}
+
+function formatActivityStart(value?: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${hour}:${minute} 开始`
+}
+
+function activityEntry(activity: CommunityActivity): Record<string, unknown> {
+  return {
+    title: activity.title,
+    cover_url: activity.images?.[0]?.url ? assetUrl(activity.images[0].url as string) : '',
+    tag_text: activity.category_label,
+    joined: activity.participant_count,
+    quota: activity.participant_limit,
+    deadline_text: formatActivityStart(activity.starts_at),
+    activity_id: activity.id,
+    joined_by_me: activity.joined_by_me,
+    can_join: activity.can_join,
+    is_creator: activity.is_creator,
+    link_type: 'activity',
+  }
+}
+
+function teamupEntries(section: DecorationSection): Record<string, unknown>[] {
+  if (stringValue(section.props.data_source) === 'activities') {
+    return activitiesFor(section).slice(0, numberValue(section.props.limit, 4)).map(activityEntry)
+  }
+  return listValue(section.props.items).slice(0, numberValue(section.props.limit, 4))
+}
+
+function joinProgressEntries(section: DecorationSection): Record<string, unknown>[] {
+  if (stringValue(section.props.data_source) === 'activities') {
+    return activitiesFor(section).slice(0, numberValue(section.props.limit, 4)).map((activity) => ({
+      label: activity.title,
+      joined: activity.participant_count,
+      quota: activity.participant_limit,
+      deadline_text: formatActivityStart(activity.starts_at),
+      activity_id: activity.id,
+      joined_by_me: activity.joined_by_me,
+      can_join: activity.can_join,
+      is_creator: activity.is_creator,
+      link_type: 'activity',
+    }))
+  }
+  return listValue(section.props.items).slice(0, numberValue(section.props.limit, 4))
+}
+
+function providerEntries(section: DecorationSection): Record<string, unknown>[] {
+  if (stringValue(section.props.data_source) === 'providers') {
+    return communityProviders.value.slice(0, numberValue(section.props.limit, 6)).map((provider) => ({
+      name: provider.name,
+      avatar_url: provider.avatar_url || '',
+      meta_text: `已完成 ${provider.completed_count} 单`,
+      badges: provider.badges,
+      price_text: '',
+      link_type: 'user',
+      user_id: provider.user_id,
+    }))
+  }
+  return listValue(section.props.items).slice(0, numberValue(section.props.limit, 6))
+}
+
+function replaceCachedActivity(updated: CommunityActivity) {
+  const next: Record<string, CommunityActivity[]> = {}
+  Object.keys(activitiesByCategory.value).forEach((key) => {
+    next[key] = activitiesByCategory.value[key].map((activity) => (activity.id === updated.id ? updated : activity))
+  })
+  activitiesByCategory.value = next
+}
+
+function joinActionLabel(item: Record<string, unknown>): string {
+  const activityId = stringValue(item.activity_id)
+  if (joiningActivityId.value === activityId) return '处理中…'
+  if (item.joined_by_me === true) return '取消报名'
+  if (item.is_creator === true) return '我发起的'
+  if (item.can_join === false) return '已满员'
+  return '我要报名'
+}
+
+async function toggleActivityJoin(item: Record<string, unknown>) {
+  const activityId = stringValue(item.activity_id)
+  if (!activityId) return
+  if (item.joined_by_me !== true && (item.can_join === false || item.is_creator === true)) return
+  if (!auth.accessToken) return navigateToLogin()
+  if (joiningActivityId.value) return
+  joiningActivityId.value = activityId
+  try {
+    const updated = item.joined_by_me === true
+      ? await leaveCommunityActivity(auth.accessToken, activityId)
+      : await joinCommunityActivity(auth.accessToken, activityId)
+    replaceCachedActivity(updated)
+    uni.showToast({ title: updated.joined_by_me ? '报名成功' : '已取消报名', icon: 'none' })
+  } catch {
+    uni.showToast({ title: '操作失败，请稍后重试', icon: 'none' })
+  } finally {
+    joiningActivityId.value = ''
+  }
+}
+function teamupPercent(item: Record<string, unknown>): number {
+  const quota = numberValue(item.quota, 0)
+  if (quota <= 0) return 0
+  return Math.min(100, Math.round(numberValue(item.joined, 0) / quota * 100))
+}
+function joinRemaining(item: Record<string, unknown>): number {
+  return Math.max(0, numberValue(item.quota, 0) - numberValue(item.joined, 0))
+}
+function badgeValue(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((badge): badge is string => typeof badge === 'string' && badge !== '') : []
+}
+function textList(value: unknown): string[] {
+  return typeof value === 'string' ? value.split(/[\/,，、]/).map((entry) => entry.trim()).filter(Boolean) : []
+}
+function creatorEntries(section: DecorationSection): Record<string, unknown>[] {
+  if (stringValue(section.props.data_source) === 'post_authors') {
+    return creatorAuthors.value.slice(0, numberValue(section.props.limit, 6))
+  }
+  return listValue(section.props.items).slice(0, numberValue(section.props.limit, 6))
+}
 function marqueeText(section: DecorationSection): string {
   const texts = listValue(section.props.items)
     .map((item) => stringValue(item.text))
@@ -1216,6 +1900,23 @@ function navigate(link: string, source: Record<string, unknown> = {}) {
       return
     }
     uni.navigateTo({ url: `/pages/webview/index?url=${encodeURIComponent(webUrl)}` })
+    return
+  }
+  if (link === 'activity') {
+    const activityId = stringValue(source.activity_id)
+    if (!activityId) return
+    uni.navigateTo({ url: `/pages/community-activity-detail/index?id=${encodeURIComponent(activityId)}` })
+    return
+  }
+  if (link === 'activity_category') {
+    const categoryCode = stringValue(source.category_code)
+    uni.navigateTo({ url: `/pages/community-activities/index${categoryCode ? `?category=${encodeURIComponent(categoryCode)}` : ''}` })
+    return
+  }
+  if (link === 'user') {
+    const userId = stringValue(source.user_id)
+    if (!userId) return
+    uni.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(userId)}` })
     return
   }
   emit('navigate', link)
@@ -1295,6 +1996,77 @@ async function claimCouponItem(coupon: CouponCenterItem) {
 }
 function openPost(id: string) { uni.navigateTo({ url: `/pages/community-detail/index?id=${encodeURIComponent(id)}` }) }
 function openTask(id: string) { uni.navigateTo({ url: `/pages/task-detail/index?id=${encodeURIComponent(id)}` }) }
+
+async function handleCheckIn() {
+  if (checkedInToday.value || signing.value) return
+  if (!auth.accessToken) return navigateToLogin()
+  signing.value = true
+  try {
+    const status = await submitDailyCheckIn(auth.accessToken)
+    checkedInToday.value = status.checked_in_today
+    await loadPointAccount()
+    uni.showToast({
+      title: status.today_reward_points > 0 ? `签到成功 +${status.today_reward_points} 积分` : '签到成功',
+      icon: 'none',
+    })
+  } catch {
+    uni.showToast({ title: '签到失败，请稍后重试', icon: 'none' })
+  } finally {
+    signing.value = false
+  }
+}
+
+function identitySchool(section: DecorationSection): string {
+  if (stringValue(section.props.data_source) === 'current_user') {
+    return auth.user?.campus?.name || stringValue(section.props.school_text)
+  }
+  return stringValue(section.props.school_text)
+}
+function identityCampus(section: DecorationSection): string {
+  if (stringValue(section.props.data_source) === 'current_user') return ''
+  return stringValue(section.props.campus_text) || '校本部'
+}
+function identityRole(section: DecorationSection): string {
+  if (stringValue(section.props.data_source) === 'current_user') {
+    if (!auth.user) return ''
+    return auth.user.real_name_status === 'verified' ? '已实名认证' : '未认证'
+  }
+  return stringValue(section.props.role_text)
+}
+
+function creatorFollowed(item: Record<string, unknown>): boolean {
+  const userId = stringValue(item.user_id)
+  if (userId && userId in followOverrides.value) return followOverrides.value[userId]
+  return item.followed === true
+}
+async function toggleCreatorFollow(item: Record<string, unknown>) {
+  const userId = stringValue(item.user_id)
+  if (!userId) {
+    uni.showToast({ title: '该创作者未绑定用户，暂不能关注', icon: 'none' })
+    return
+  }
+  if (!auth.accessToken) return navigateToLogin()
+  if (followingUserId.value) return
+  const next = !creatorFollowed(item)
+  followingUserId.value = userId
+  try {
+    if (next) await followCommunityUser(auth.accessToken, userId)
+    else await unfollowCommunityUser(auth.accessToken, userId)
+    followOverrides.value = { ...followOverrides.value, [userId]: next }
+    uni.showToast({ title: next ? '已关注' : '已取消关注', icon: 'none' })
+  } catch {
+    uni.showToast({ title: '操作失败，请稍后重试', icon: 'none' })
+  } finally {
+    followingUserId.value = ''
+  }
+}
+
+function inviteRewardText(section: DecorationSection): string {
+  if (stringValue(section.props.data_source) === 'referral' && inviteStats.value) {
+    return `已邀请 ${inviteStats.value.invited} 人 · 累计 ¥${(inviteStats.value.commission / 100).toFixed(2)}`
+  }
+  return stringValue(section.props.reward_text)
+}
 </script>
 
 <style scoped>
@@ -1401,6 +2173,8 @@ function openTask(id: string) { uni.navigateTo({ url: `/pages/task-detail/index?
 .deco-post-media { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8rpx; }
 .deco-post-media-img { width: 100%; height: 196rpx; border-radius: 16rpx; background: #eef4f0; }
 .deco-post-stats { display: flex; align-items: center; gap: 36rpx; font-size: 22rpx; color: #84958C; }
+.deco-post-stat.is-liked { color: #e5484d; font-weight: 700; }
+.deco-post-stat.is-busy { opacity: .5; }
 .deco-post-stat-share { margin-left: auto; font-size: 26rpx; }
 .deco-task-title { font-size: 28rpx; color: #1f2937; font-weight: 600; }
 .deco-task-desc { font-size: 24rpx; color: #7a859b; }
@@ -1627,4 +2401,214 @@ function openTask(id: string) { uni.navigateTo({ url: `/pages/task-detail/index?
 .deco-trust-title { font-size: 26rpx; font-weight: 700; color: #1f2937; }
 .deco-trust-desc { font-size: 22rpx; color: #7a859b; line-height: 1.5; }
 .deco-trust-arrow { font-size: 32rpx; color: #9aa5b8; flex-shrink: 0; }
+
+/* 社区装修：身份卡 / 圈子 / 搭子 / 接单者 / 服务宫格 */
+.deco-identity { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; border-radius: 24rpx; padding: 28rpx 30rpx; color: #fff; overflow: hidden; box-shadow: 0 12rpx 30rpx rgba(30,79,191,.18); }
+.deco-identity-main { display: flex; flex-direction: column; gap: 8rpx; min-width: 0; }
+.deco-identity-school { font-size: 34rpx; font-weight: 800; line-height: 1.3; }
+.deco-identity-meta { display: flex; align-items: center; gap: 12rpx; font-size: 22rpx; opacity: .9; }
+.deco-identity-role { padding: 2rpx 12rpx; border-radius: 999rpx; background: rgba(255,255,255,.2); font-size: 20rpx; }
+.deco-identity-switch { flex-shrink: 0; padding: 8rpx 18rpx; border-radius: 999rpx; background: rgba(255,255,255,.18); font-size: 22rpx; }
+
+.deco-circles { background: #fff; border-radius: 24rpx; padding: 24rpx 20rpx 20rpx; }
+.deco-circles-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 0 4rpx 16rpx; }
+.deco-circles-title { font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-circles-more { font-size: 22rpx; color: #98a2b3; }
+.deco-circles-scroll { width: 100%; }
+.deco-circles-track { display: flex; gap: 16rpx; padding-bottom: 4rpx; }
+.deco-circles-grid { display: grid; gap: 16rpx; }
+.deco-circle { flex: 0 0 190rpx; border-radius: 18rpx; background: #f7f8fa; overflow: hidden; }
+.deco-circles-grid .deco-circle { flex: none; }
+.deco-circle-cover { width: 100%; height: 132rpx; display: block; }
+.deco-circle-fallback { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#e8f1ff,#d4e4ff); color: #2f67df; font-size: 44rpx; font-weight: 800; }
+.deco-circle-body { display: flex; flex-direction: column; gap: 4rpx; padding: 12rpx 14rpx 14rpx; }
+.deco-circle-name { font-size: 24rpx; font-weight: 700; color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deco-circle-members { font-size: 20rpx; color: #8b95a6; }
+.deco-circle-join { align-self: flex-start; margin-top: 6rpx; padding: 4rpx 16rpx; border-radius: 999rpx; background: #eaf1ff; color: #2f67df; font-size: 20rpx; font-weight: 600; }
+.deco-circle-join.joined { background: #eef0f4; color: #8a919c; }
+
+.deco-teamup { background: #fff; border-radius: 24rpx; padding: 24rpx 20rpx 20rpx; }
+.deco-teamup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; padding: 0 4rpx 16rpx; }
+.deco-teamup-head-main { display: flex; flex-direction: column; gap: 4rpx; }
+.deco-teamup-title { font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-teamup-subtitle { font-size: 22rpx; color: #8b95a6; }
+.deco-teamup-more { flex-shrink: 0; font-size: 22rpx; color: #98a2b3; }
+.deco-teamup-scroll { width: 100%; }
+.deco-teamup-track { display: flex; gap: 16rpx; padding-bottom: 4rpx; }
+.deco-teamup-card { flex: 0 0 280rpx; border-radius: 18rpx; border: 1rpx solid #eef0f3; background: #fff; overflow: hidden; }
+.deco-teamup-cover { width: 100%; height: 150rpx; display: block; }
+.deco-teamup-cover-fallback { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#e7f9ef,#ccf0dd); color: #0a9d54; font-size: 40rpx; font-weight: 800; }
+.deco-teamup-body { display: flex; flex-direction: column; gap: 8rpx; padding: 14rpx 16rpx 16rpx; }
+.deco-teamup-name { font-size: 26rpx; font-weight: 700; color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deco-teamup-tags { display: flex; align-items: center; gap: 8rpx; }
+.deco-teamup-tag { padding: 2rpx 10rpx; border-radius: 6rpx; background: #eaf1ff; color: #2f67df; font-size: 18rpx; }
+.deco-teamup-count { font-size: 20rpx; color: #8b95a6; }
+.deco-teamup-bar { height: 6rpx; border-radius: 999rpx; background: #eef0f4; overflow: hidden; }
+.deco-teamup-bar-inner { height: 100%; border-radius: 999rpx; background: #0bbf63; }
+.deco-teamup-deadline { font-size: 20rpx; color: #b07a2b; }
+
+.deco-providers { background: #fff; border-radius: 24rpx; padding: 24rpx 26rpx 6rpx; }
+.deco-providers-title { font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-providers-subtitle { display: block; margin-top: 4rpx; font-size: 22rpx; color: #8b95a6; }
+.deco-provider { display: flex; align-items: center; gap: 18rpx; padding: 22rpx 0; border-top: 1rpx solid #f4f5f7; }
+.deco-provider.is-first { margin-top: 12rpx; border-top: 0; }
+.deco-provider-avatar { width: 76rpx; height: 76rpx; border-radius: 999rpx; flex-shrink: 0; background: #eef0f4; }
+.deco-provider-avatar-fallback { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#e8f1ff,#d4e4ff); color: #2f67df; font-size: 28rpx; font-weight: 800; }
+.deco-provider-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.deco-provider-row { display: flex; align-items: center; gap: 12rpx; }
+.deco-provider-name { font-size: 28rpx; font-weight: 700; color: #1f2937; }
+.deco-provider-price { font-size: 24rpx; font-weight: 700; color: #ff5964; }
+.deco-provider-meta { font-size: 20rpx; color: #8b95a6; }
+.deco-provider-badges { display: flex; flex-wrap: wrap; gap: 6rpx; margin-top: 2rpx; }
+.deco-provider-badge { padding: 2rpx 10rpx; border-radius: 6rpx; background: #eaf7ef; color: #0a9d54; font-size: 18rpx; }
+.deco-provider-cta { flex-shrink: 0; padding: 8rpx 18rpx; border-radius: 999rpx; background: #0bbf63; color: #fff; font-size: 20rpx; font-weight: 700; }
+
+.deco-service { background: #fff; border-radius: 24rpx; padding: 24rpx 20rpx 20rpx; }
+.deco-service-title { display: block; padding: 0 4rpx 16rpx; font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-service-grid { display: grid; gap: 20rpx 8rpx; }
+.deco-service-item { display: flex; flex-direction: column; align-items: center; gap: 6rpx; }
+.deco-service-icon { display: flex; align-items: center; justify-content: center; border-radius: 28rpx; overflow: hidden; }
+.deco-service-icon-img { width: 60%; height: 60%; }
+.deco-service-mark { color: #fff; font-size: 36rpx; font-weight: 800; }
+.deco-service-label { font-size: 22rpx; font-weight: 600; color: #1f2937; text-align: center; }
+.deco-service-note { font-size: 18rpx; color: #9aa5b8; text-align: center; }
+.deco-service-icon.tone-green { background: linear-gradient(160deg,#3ddc84,#16b85c); }
+.deco-service-icon.tone-blue { background: linear-gradient(160deg,#6fb0ff,#3b82f6); }
+.deco-service-icon.tone-orange { background: linear-gradient(160deg,#ffb05c,#ff8a3d); }
+.deco-service-icon.tone-violet { background: linear-gradient(160deg,#b78bff,#8b5cf6); }
+.deco-service-icon.tone-pink { background: linear-gradient(160deg,#ff9bb8,#ff6b95); }
+.deco-service-icon.tone-cyan { background: linear-gradient(160deg,#5ee0d5,#12a59b); }
+
+/* P1：双层筛选 / 创作者 / 认证列表 / 场景发布 / 价格卡 / 数据格 */
+.deco-channels { background: #fff; border-radius: 24rpx; padding: 4rpx 24rpx 18rpx; }
+.deco-channels-primary { width: 100%; }
+.deco-channels-primary-track { display: flex; gap: 40rpx; border-bottom: 1rpx solid #f0f2f5; }
+.deco-channel { position: relative; display: flex; flex-direction: column; align-items: center; padding: 24rpx 0 20rpx; font-size: 26rpx; color: #8b95a6; white-space: nowrap; }
+.deco-channel.active { color: #1f2937; font-weight: 800; }
+.deco-channel-line { position: absolute; left: 50%; bottom: 0; width: 36rpx; height: 6rpx; border-radius: 999rpx; background: #2f6bff; transform: translateX(-50%); }
+.deco-channels-secondary { width: 100%; margin-top: 16rpx; }
+.deco-channels-secondary-track { display: flex; gap: 12rpx; }
+.deco-chip { flex-shrink: 0; padding: 6rpx 18rpx; border-radius: 999rpx; background: #f5f6f8; color: #6b7280; font-size: 19rpx; }
+.deco-chip.active { background: #eaf1ff; color: #2f67df; font-weight: 700; }
+
+.deco-creators { background: #fff; border-radius: 24rpx; padding: 24rpx 20rpx 20rpx; }
+.deco-creators-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; padding: 0 4rpx 16rpx; }
+.deco-creators-head-main { display: flex; flex-direction: column; gap: 4rpx; }
+.deco-creators-title { font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-creators-subtitle { font-size: 22rpx; color: #8b95a6; }
+.deco-creators-more { flex-shrink: 0; font-size: 22rpx; color: #98a2b3; }
+.deco-creators-scroll { width: 100%; }
+.deco-creators-track { display: flex; gap: 16rpx; padding-bottom: 4rpx; }
+.deco-creator { flex: 0 0 200rpx; display: flex; flex-direction: column; align-items: center; gap: 4rpx; padding: 20rpx 12rpx 18rpx; border-radius: 18rpx; background: #f8f9fb; }
+.deco-creator-avatar { width: 88rpx; height: 88rpx; border-radius: 999rpx; background: #e9edf5; }
+.deco-creator-avatar-fallback { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#e8f1ff,#d4e4ff); color: #2f67df; font-size: 32rpx; font-weight: 800; }
+.deco-creator-name { max-width: 100%; font-size: 24rpx; font-weight: 700; color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deco-creator-meta { max-width: 100%; font-size: 18rpx; color: #8b95a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deco-creator-followers { font-size: 18rpx; color: #9aa5b8; }
+.deco-creator-follow { margin-top: 6rpx; padding: 4rpx 20rpx; border-radius: 999rpx; background: #eaf1ff; color: #2f67df; font-size: 19rpx; font-weight: 700; }
+.deco-creator-follow.followed { background: #eef0f4; color: #8a919c; }
+
+.deco-certs { background: #fff; border-radius: 24rpx; padding: 24rpx 26rpx 6rpx; }
+.deco-certs-title { display: block; font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-cert { display: flex; align-items: center; gap: 18rpx; padding: 20rpx 0; border-top: 1rpx solid #f4f5f7; }
+.deco-cert.is-first { margin-top: 12rpx; border-top: 0; }
+.deco-cert-icon { width: 64rpx; height: 64rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; font-size: 24rpx; font-weight: 800; flex-shrink: 0; }
+.deco-cert-icon.tone-blue { background: #eaf1ff; color: #2f67df; }
+.deco-cert-icon.tone-green { background: #eaf7ef; color: #0a9d54; }
+.deco-cert-icon.tone-orange { background: #fff2e6; color: #d97706; }
+.deco-cert-icon.tone-violet { background: #f1ecff; color: #7a5cff; }
+.deco-cert-icon.tone-pink { background: #ffecf2; color: #e2517a; }
+.deco-cert-icon.tone-cyan { background: #e6f8f6; color: #0e9488; }
+.deco-cert-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.deco-cert-label { font-size: 26rpx; font-weight: 700; color: #1f2937; }
+.deco-cert-desc { font-size: 20rpx; color: #8b95a6; }
+.deco-cert-status { flex-shrink: 0; font-size: 20rpx; color: #b6bec9; }
+.deco-cert-status.actionable { color: #2f67df; font-weight: 600; }
+
+.deco-publish { background: #fff; border-radius: 24rpx; padding: 24rpx 22rpx 22rpx; }
+.deco-publish-title { display: block; font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-publish-subtitle { display: block; margin-top: 4rpx; font-size: 22rpx; color: #8b95a6; }
+.deco-publish-grid { display: grid; gap: 16rpx; margin-top: 16rpx; }
+.deco-publish-card { display: flex; align-items: center; gap: 14rpx; padding: 18rpx; border-radius: 18rpx; }
+.deco-publish-card.tone-blue { background: linear-gradient(135deg,#eaf1ff,#dce8ff); }
+.deco-publish-card.tone-green { background: linear-gradient(135deg,#e9f9f0,#d8f3e3); }
+.deco-publish-card.tone-orange { background: linear-gradient(135deg,#fff2e6,#ffe7d1); }
+.deco-publish-card.tone-violet { background: linear-gradient(135deg,#f1ecff,#e7deff); }
+.deco-publish-card.tone-pink { background: linear-gradient(135deg,#ffecf2,#ffdde8); }
+.deco-publish-card.tone-cyan { background: linear-gradient(135deg,#e6f8f6,#d5f2ef); }
+.deco-publish-icon { width: 60rpx; height: 60rpx; border-radius: 16rpx; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 24rpx; font-weight: 800; flex-shrink: 0; }
+.deco-publish-card.tone-blue .deco-publish-icon { color: #2f67df; }
+.deco-publish-card.tone-green .deco-publish-icon { color: #0a9d54; }
+.deco-publish-card.tone-orange .deco-publish-icon { color: #d97706; }
+.deco-publish-card.tone-violet .deco-publish-icon { color: #7a5cff; }
+.deco-publish-card.tone-pink .deco-publish-icon { color: #e2517a; }
+.deco-publish-card.tone-cyan .deco-publish-icon { color: #0e9488; }
+.deco-publish-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2rpx; }
+.deco-publish-label { font-size: 24rpx; font-weight: 700; color: #1f2937; }
+.deco-publish-desc { font-size: 18rpx; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deco-publish-badge { font-size: 16rpx; color: #d97706; }
+
+.deco-prices { background: #fff; border-radius: 24rpx; padding: 24rpx 20rpx 20rpx; }
+.deco-prices-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; padding: 0 4rpx 16rpx; }
+.deco-prices-head-main { display: flex; flex-direction: column; gap: 4rpx; }
+.deco-prices-title { font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-prices-subtitle { font-size: 22rpx; color: #8b95a6; }
+.deco-prices-more { flex-shrink: 0; font-size: 22rpx; color: #98a2b3; }
+.deco-prices-scroll { width: 100%; }
+.deco-prices-track { display: flex; gap: 16rpx; padding-bottom: 4rpx; }
+.deco-price-card { flex: 0 0 300rpx; display: flex; flex-direction: column; padding: 18rpx 20rpx 20rpx; border: 1rpx solid #eef0f3; border-radius: 18rpx; background: #fff; }
+.deco-price-cover { width: 100%; height: 120rpx; border-radius: 12rpx; margin-bottom: 10rpx; background: #f2f4f7; }
+.deco-price-head { display: flex; align-items: center; justify-content: space-between; gap: 8rpx; }
+.deco-price-name { font-size: 24rpx; font-weight: 700; color: #1f2937; }
+.deco-price-tag { padding: 2rpx 10rpx; border-radius: 6rpx; background: #fff0e6; color: #d97706; font-size: 16rpx; }
+.deco-price-value { display: flex; align-items: baseline; gap: 4rpx; margin-top: 10rpx; }
+.deco-price-amount { font-size: 40rpx; font-weight: 800; color: #ff5964; }
+.deco-price-unit { font-size: 18rpx; color: #9aa5b8; }
+.deco-price-desc { min-height: 40rpx; margin-top: 6rpx; font-size: 18rpx; color: #8b95a6; line-height: 1.45; }
+.deco-price-cta { align-self: flex-start; margin-top: 10rpx; padding: 6rpx 20rpx; border-radius: 999rpx; background: #0bbf63; color: #fff; font-size: 18rpx; font-weight: 700; }
+
+.deco-stats { display: grid; gap: 10rpx; background: #fff; border-radius: 24rpx; padding: 28rpx 16rpx; }
+.deco-stat { display: flex; flex-direction: column; align-items: center; gap: 2rpx; }
+.deco-stat-value { display: flex; align-items: baseline; gap: 2rpx; }
+.deco-stat-number { font-size: 38rpx; font-weight: 800; color: #1f2937; }
+.deco-stat-unit { font-size: 18rpx; color: #8b95a6; }
+.deco-stat-label { font-size: 20rpx; color: #6b7280; }
+
+/* P2：帖子增强 / 报名进度 / 徽章组 / 邀请好友 */
+.deco-post-pin { padding: 2rpx 10rpx; border-radius: 999rpx; background: #ffedef; color: #ff5964; font-size: 18rpx; }
+.deco-post-cta { margin-left: auto; padding: 4rpx 16rpx; border-radius: 999rpx; background: #eaf7ef; color: #0a9d54; font-size: 20rpx; font-weight: 700; }
+
+.deco-joins { background: #fff; border-radius: 24rpx; padding: 24rpx 26rpx 8rpx; }
+.deco-joins-title { display: block; font-size: 32rpx; font-weight: 800; color: #1f2937; }
+.deco-join { padding: 20rpx 0; border-top: 1rpx solid #f4f5f7; }
+.deco-join.is-first { margin-top: 12rpx; border-top: 0; }
+.deco-join-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.deco-join-label { font-size: 26rpx; font-weight: 700; color: #1f2937; }
+.deco-join-count { font-size: 22rpx; font-weight: 700; color: #2f67df; }
+.deco-join-bar { height: 8rpx; margin-top: 10rpx; border-radius: 999rpx; background: #eef0f4; overflow: hidden; }
+.deco-join-bar-inner { height: 100%; border-radius: 999rpx; background: linear-gradient(90deg,#3ddc84,#0bbf63); }
+.deco-join-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8rpx; }
+.deco-join-deadline { font-size: 20rpx; color: #b07a2b; }
+.deco-join-remain { font-size: 20rpx; font-weight: 700; color: #0a9d54; }
+.deco-join-action { margin-left: auto; padding: 4rpx 20rpx; border-radius: 999rpx; background: #0bbf63; color: #fff; font-size: 20rpx; font-weight: 700; }
+.deco-join-action.joined { background: #eaf7ef; color: #0a9d54; }
+.deco-join-action.disabled { background: #e3e8ef; color: #9aa5b8; }
+
+.deco-badges { background: #fff; border-radius: 24rpx; padding: 24rpx 26rpx; }
+.deco-badges-title { display: block; margin-bottom: 12rpx; font-size: 26rpx; font-weight: 800; color: #1f2937; }
+.deco-badges-list { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.deco-badge-item { padding: 6rpx 18rpx; border-radius: 999rpx; font-size: 20rpx; font-weight: 700; }
+.deco-badge-item.tone-green { background: #eaf7ef; color: #0a9d54; }
+.deco-badge-item.tone-blue { background: #eaf1ff; color: #2f67df; }
+.deco-badge-item.tone-orange { background: #fff2e6; color: #d97706; }
+.deco-badge-item.tone-violet { background: #f1ecff; color: #7a5cff; }
+.deco-badge-item.tone-pink { background: #ffecf2; color: #e2517a; }
+.deco-badge-item.tone-cyan { background: #e6f8f6; color: #0e9488; }
+
+.deco-invite { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 28rpx 30rpx; border-radius: 24rpx; color: #fff; overflow: hidden; }
+.deco-invite-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.deco-invite-title { font-size: 34rpx; font-weight: 800; }
+.deco-invite-subtitle { font-size: 22rpx; opacity: .9; }
+.deco-invite-reward { align-self: flex-start; margin-top: 6rpx; padding: 4rpx 14rpx; border-radius: 999rpx; background: rgba(255,255,255,.18); font-size: 18rpx; }
+.deco-invite-btn { flex-shrink: 0; padding: 10rpx 24rpx; border-radius: 999rpx; background: #fff; color: #2f67df; font-size: 22rpx; font-weight: 800; }
 </style>

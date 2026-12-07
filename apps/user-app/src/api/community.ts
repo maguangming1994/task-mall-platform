@@ -59,6 +59,7 @@ export interface CommunityPostAuthor {
   avatar_url: string | null
   campus_name: string | null
   verified: boolean
+  is_talent?: boolean
   is_followed: boolean
   is_self: boolean
 }
@@ -80,6 +81,15 @@ export interface CommunitySponsoredAd {
 export interface CommunityPost {
   id: string
   author: CommunityPostAuthor
+  circle: { id: string; name: string } | null
+  circles?: Array<{ id: string; name: string }>
+  is_pinned?: boolean
+  is_featured?: boolean
+  circle_pinned_at?: string | null
+  circle_pinned_until?: string | null
+  circle_featured_at?: string | null
+  circle_featured_until?: string | null
+  circle_pin_order?: number
   title: string
   content: string
   category_code: CommunityCategory['code']
@@ -239,6 +249,7 @@ export interface CommunityActivityCategory {
   code: string
   label: string
   color?: string
+  count?: number
 }
 
 export interface CommunityActivityImage {
@@ -314,6 +325,8 @@ export interface CommunityPostPayload {
   content: string
   category_code: CommunityCategory['code']
   topic_id?: string | null
+  circle_id?: string | null
+  circle_ids?: string[]
   location_name?: string | null
   visibility?: CommunityVisibility
   location_latitude?: number | null
@@ -362,6 +375,12 @@ export function listCommunityPosts(
 
 export function getCommunityPost(id: string, token?: string) {
   return apiRequest<CommunityPost>({ path: `/community/posts/${id}`, accessToken: token })
+}
+
+/** 圈子动态：复用社区帖子接口，按 circle_id 过滤。 */
+export function listCircleCommunityPosts(circleId: string, page = 1, pageSize = 10, token?: string) {
+  const query = buildQueryString({ circle_id: circleId, page, page_size: pageSize })
+  return apiRequest<CommunityPostListPage>({ path: `/community/posts?${query}`, accessToken: token })
 }
 
 export function listMyCommunityPosts(token: string, page = 1, pageSize = 20) {

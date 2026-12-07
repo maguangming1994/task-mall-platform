@@ -41,6 +41,25 @@ class DecorationSchemeAndReceiptTest extends TestCase
             array_column($applied['page']['sections'], 'type'),
         );
         $this->assertDatabaseHas('operation_logs', ['action' => 'page_scheme.create_from_template']);
+
+        $updated = $this->withToken($token)->putJson(
+            "/api/v1/admin/decoration/templates/{$template['id']}",
+            [
+                'name' => '模板改名',
+                'description' => '更新后的模板说明',
+                'tags' => ['自定义'],
+                'accent' => '#123456',
+                'page' => $template['page'],
+            ],
+        )->assertOk()->json('data.template');
+        $this->assertSame('模板改名', $updated['name']);
+        $this->assertSame(['自定义'], $updated['tags']);
+
+        $reloaded = collect(
+            $this->withToken($token)->getJson('/api/v1/admin/decoration/templates')->json('data.items'),
+        )->firstWhere('id', $template['id']);
+        $this->assertSame('模板改名', $reloaded['name']);
+        $this->assertDatabaseHas('operation_logs', ['action' => 'page_template.update']);
     }
 
     public function test_scheme_overview_derives_defaults_and_activation_mirrors_live_pages(): void

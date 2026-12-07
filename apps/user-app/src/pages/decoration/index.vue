@@ -51,6 +51,11 @@ function handleDecorationLink(link: string) {
   if (link === 'second_hand' || link === 'secondhand') return uni.navigateTo({ url: '/pages/second-hand/index' })
   if (link === 'material') return uni.navigateTo({ url: '/pages/material/index' })
   if (link === 'express_pickup') return uni.navigateTo({ url: '/pages-express/index' })
+  if (link === 'referrals') return uni.navigateTo({ url: '/pages/referrals/index' })
+  if (link === 'identity') return uni.navigateTo({ url: '/pages/identity-verification/index' })
+  if (link === 'address') return uni.navigateTo({ url: '/pages/addresses/index' })
+  if (link === 'invite') return uni.navigateTo({ url: '/pages/distribution/invite' })
+  if (link === 'mall') return openPrimaryNavigation('products')
   if (link === 'push') return uni.navigateTo({ url: '/pages/push-center/index' })
 }
 </script>

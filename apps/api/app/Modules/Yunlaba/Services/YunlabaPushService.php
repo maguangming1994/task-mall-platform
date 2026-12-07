@@ -30,7 +30,7 @@ class YunlabaPushService
 
     public function queueExpressCreate(ExpressPickupOrder $order): ?YunlabaPushRecord
     {
-        if (! $this->enabled()) {
+        if (! $this->expressExternalEnabled()) {
             return null;
         }
         $mapping = YunlabaStoreMapping::query()
@@ -174,7 +174,7 @@ class YunlabaPushService
     /** @return Collection<int, YunlabaDelivery> */
     public function prepareStoreDeliveries(Order $order): Collection
     {
-        if (! $this->enabled()
+        if (! $this->storeExternalEnabled()
             || $order->fulfillment_type !== 'logistics'
             || $order->store_fulfillment_mode !== 'delivery'
             || $order->paid_at === null) {
@@ -758,6 +758,24 @@ class YunlabaPushService
             'status' => YunlabaStoreMapping::STATUS_REVOKED,
             'payload' => $payload,
         ]);
+    }
+
+    public function expressExternalEnabled(): bool
+    {
+        if (! $this->enabled()) {
+            return false;
+        }
+
+        return (bool) ($this->settings->effective()['express_external_enabled'] ?? true);
+    }
+
+    public function storeExternalEnabled(): bool
+    {
+        if (! $this->enabled()) {
+            return false;
+        }
+
+        return (bool) ($this->settings->effective()['store_external_enabled'] ?? true);
     }
 
     private function enabled(): bool

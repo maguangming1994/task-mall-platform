@@ -337,8 +337,42 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         $this->assertDatabaseHas('task_reward_budgets', ['task_id' => $task->id, 'issued_amount' => 2, 'locked_amount' => 10]);
     }
 
+    public function test_task_reviewer_reviews_tasks_and_talent_applications_with_a_separate_talent_queue(): void
+    {
+        [$reviewerToken, $reviewer] = $this->admin('talent-audit-reviewer', 'task_reviewer');
+        $this->assertContains('task.review', $reviewer->permissionCodes());
+        $this->assertContains('talent.view', $reviewer->permissionCodes());
+        $this->assertContains('talent.review', $reviewer->permissionCodes());
+
+        // 任务审核员可以进入达人入驻审核页
+        $this->withToken($reviewerToken)->getJson('/api/v1/admin/talent/applications')->assertOk();
+
+        [, , $normalTask] = $this->publishedTask('talent-audit-normal', [['type' => 'points', 'points' => 10]]);
+        [, , $talentTask] = $this->publishedTask('talent-audit-talent', [['type' => 'points', 'points' => 10]], 'claim_and_submit', [], true);
+        $talent = $this->eligibleUser();
+        $talent->forceFill(['is_talent' => true])->save();
+        $service = app(TaskClaimService::class);
+
+        $normalClaim = $service->claim($talent, $normalTask, 'talent-audit-normal-claim');
+        app(TaskSubmissionService::class)->submit($talent, $normalClaim, ['text' => '普通任务提交', 'fields' => []], [], 'talent-audit-normal-submit');
+        $talentClaim = $service->claim($talent, $talentTask, 'talent-audit-talent-claim');
+        app(TaskSubmissionService::class)->submit($talent, $talentClaim, ['text' => '达人任务提交', 'fields' => []], [], 'talent-audit-talent-submit');
+
+        // 达人任务审核队列只返回 talent_only=true 的任务提交
+        $this->withToken($reviewerToken)->getJson('/api/v1/admin/task-submissions?status=submitted&talent_only=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.talent_only', true)
+            ->assertJsonPath('data.items.0.task_title', '第14批任务-talent-audit-talent');
+
+        // 普通任务审核队列仍能看到全部提交
+        $this->withToken($reviewerToken)->getJson('/api/v1/admin/task-submissions?status=submitted')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.items');
+    }
+
     /** @return array{string,AdminUser,Task} */
-    private function publishedTask(string $key, array $rewards, string $mode = 'claim_and_submit', array $steps = []): array
+    private function publishedTask(string $key, array $rewards, string $mode = 'claim_and_submit', array $steps = [], bool $talentOnly = false): array
     {
         [$token, $admin] = $this->admin($key);
         $poolIds = [];
@@ -347,16 +381,16 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             $poolIds[] = $this->pool($token, $key.'-pool-'.$index, $type, 10000)['id'];
         }
 
-        return [$token, $admin, $this->createAndPublish($token, $key, $rewards, $poolIds, $mode, $steps)];
+        return [$token, $admin, $this->createAndPublish($token, $key, $rewards, $poolIds, $mode, $steps, $talentOnly)];
     }
 
-    private function createAndPublish(string $token, string $key, array $rewards, array $poolIds, string $mode, array $steps = []): Task
+    private function createAndPublish(string $token, string $key, array $rewards, array $poolIds, string $mode, array $steps = [], bool $talentOnly = false): Task
     {
         $bindings = array_map(fn (string $poolId, int $index): array => ['reward_sequence' => $index + 1, 'budget_pool_id' => $poolId], $poolIds, array_keys($poolIds));
         $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => $key.'-task-create'])->postJson('/api/v1/admin/tasks', [
             'visibility' => 'public', 'category' => 'campaign', 'task_type' => 'one_time', 'participation_mode' => $mode,
             'verification_mode' => $mode === 'claim_and_submit' ? 'manual' : 'automatic', 'title' => '第14批任务-'.$key,
-            'description' => '验证提交、审核、核验和奖励发放闭环。', 'tags' => ['第14批'], 'rewards' => $rewards,
+            'description' => '验证提交、审核、核验和奖励发放闭环。', 'tags' => ['第14批'], 'talent_only' => $talentOnly, 'rewards' => $rewards,
             'reward_budgets' => $bindings, 'reward_quota_total' => 5, 'completion_window_hours' => 24, 'submission_limit' => 3,
             'review_deadline_hours' => 48, 'appeal_deadline_days' => 7, 'appeal_limit' => 1,
             'steps' => $steps,
@@ -382,12 +416,12 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
     }
 
     /** @return array{string,AdminUser} */
-    private function admin(string $account): array
+    private function admin(string $account, string $role = 'super_admin'): array
     {
         $this->seed(RbacSeeder::class);
         $this->seed(SystemSettingDefinitionSeeder::class);
         $admin = AdminUser::query()->create(['account' => $account, 'display_name' => $account, 'password' => 'AdminPassword12345!']);
-        $admin->roles()->attach(Role::query()->where('code', 'super_admin')->value('id'));
+        $admin->roles()->attach(Role::query()->where('code', $role)->value('id'));
         $token = $this->postJson('/api/v1/admin/auth/login', ['account' => $account, 'password' => 'AdminPassword12345!'])->assertOk()->json('data.access_token');
 
         return [$token, $admin];

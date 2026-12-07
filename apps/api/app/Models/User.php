@@ -13,6 +13,7 @@ use App\Modules\Auth\Models\UserSession;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Notification\Models\NotificationPreference;
+use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Task\Models\TaskPublisher;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,10 @@ class User extends Authenticatable
         'phone_verified_at',
         'profile_completed_at',
         'can_publish_tasks',
+        'can_publish_talent_tasks',
+        'talent_publisher_approved_at',
+        'is_talent',
+        'talent_approved_at',
         'task_publish_permission_granted_at',
         'task_publish_permission_granted_by_admin_id',
         'status',
@@ -130,6 +135,11 @@ class User extends Authenticatable
         return $this->hasOne(TaskPublisher::class, 'linked_user_id');
     }
 
+    public function talentProfile(): HasOne
+    {
+        return $this->hasOne(TalentProfile::class);
+    }
+
     public function taskPublishPermissionGrantedBy(): BelongsTo
     {
         return $this->belongsTo(AdminUser::class, 'task_publish_permission_granted_by_admin_id');
@@ -147,6 +157,10 @@ class User extends Authenticatable
             'phone_verified_at' => 'datetime',
             'profile_completed_at' => 'datetime',
             'can_publish_tasks' => 'boolean',
+            'can_publish_talent_tasks' => 'boolean',
+            'talent_publisher_approved_at' => 'datetime',
+            'is_talent' => 'boolean',
+            'talent_approved_at' => 'datetime',
             'is_bot' => 'boolean',
             'task_publish_permission_granted_at' => 'datetime',
             'cancelled_at' => 'datetime',

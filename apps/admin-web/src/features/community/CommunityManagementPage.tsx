@@ -17,9 +17,9 @@ import {
   getCommunityHomepageConfig,
   listCommunityActivities,
   listCommunityAppeals,
+  listCommunityPosts,
   listCommunityReports,
   listPendingCommunityComments,
-  listPendingCommunityPosts,
   moderateCommunityContent,
   removeCommunityActivityParticipant,
   reviewCommunityActivity,
@@ -42,6 +42,7 @@ import {
   type ManagedContentReport,
 } from '../../api/admin'
 import { MediaGalleryInput, type GalleryImageValue } from '../../components/MediaGalleryInput'
+import { listCircles, type CircleRow } from '../../api/campusServices'
 
 type ActivityReviewDecision = 'approve' | 'reject'
 
@@ -205,6 +206,8 @@ function CommunityHomepagePreview({ config }: { config: CommunityHomepageConfig 
 
 export function CommunityManagementPage() {
   const [posts, setPosts] = useState<ManagedCommunityPost[]>([])
+  const [postsCircleFilter, setPostsCircleFilter] = useState<string | undefined>()
+  const [circleOptions, setCircleOptions] = useState<CircleRow[]>([])
   const [comments, setComments] = useState<ManagedCommunityComment[]>([])
   const [reports, setReports] = useState<ManagedContentReport[]>([])
   const [appeals, setAppeals] = useState<ManagedContentAppeal[]>([])
@@ -236,7 +239,7 @@ export function CommunityManagementPage() {
   const load = useCallback(async () => {
     setLoading(true)
     const [postsResult, commentsResult, reportsResult, appealsResult, activitiesResult, configResult] = await Promise.allSettled([
-      listPendingCommunityPosts(),
+      listCommunityPosts({ audit_status: 'pending_review', page_size: 50, circle_id: postsCircleFilter }),
       listPendingCommunityComments(),
       listCommunityReports(),
       listCommunityAppeals(),
@@ -257,9 +260,12 @@ export function CommunityManagementPage() {
     }
     if (failures.length) messageApi.error('部分社区运营数据加载失败，请刷新后重试。')
     setLoading(false)
-  }, [messageApi])
+  }, [messageApi, postsCircleFilter])
 
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    void listCircles().then((result) => setCircleOptions(result.items)).catch(() => setCircleOptions([]))
+  }, [])
 
   const act = async (key: string, action: () => Promise<unknown>, success: string) => {
     setBusy(key)
@@ -408,11 +414,22 @@ export function CommunityManagementPage() {
           children: <>
             <Space wrap style={{ marginBottom: 12 }}>
               <Button type="primary" icon={<PlusOutlined />} onClick={openAdminPost}>新增帖子</Button>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="按圈子筛选"
+                style={{ width: 200 }}
+                value={postsCircleFilter}
+                onChange={(value) => setPostsCircleFilter(value)}
+                options={circleOptions.map((circle) => ({ value: circle.id, label: circle.name }))}
+              />
               <Typography.Text type="secondary">此处只做待审内容的快速处理：可一键通过；驳回、删除与详情统一到「内容审核」处理。</Typography.Text>
             </Space>
             <Table rowKey="id" loading={loading} dataSource={posts} pagination={false} scroll={{ x: 1200 }} locale={{ emptyText: '当前没有待审核的帖子' }} columns={[
               { title: '帖子 ID', width: 200, dataIndex: 'id', render: (value: string) => <Typography.Text copyable={{ text: value }}>{value}</Typography.Text> },
               { title: '学校', width: 140, render: (_: unknown, row: ManagedCommunityPost) => row.campus_name ?? '—' },
+              { title: '圈子', width: 180, render: (_: unknown, row: ManagedCommunityPost) => row.circles?.length ? row.circles.map((item) => item.name).join('、') : (row.circle?.name ?? '—') },
               { title: '作者', width: 140, render: (_: unknown, row: ManagedCommunityPost) => row.author.nickname },
               { title: '标题', width: 190, dataIndex: 'title' },
               { title: '正文', dataIndex: 'content', ellipsis: true },

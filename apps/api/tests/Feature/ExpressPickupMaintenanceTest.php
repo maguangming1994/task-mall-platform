@@ -31,6 +31,8 @@ class ExpressPickupMaintenanceTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
         $this->campus = Campus::query()->firstOrFail();
+        // 本用例只验证超时维护逻辑，关闭云喇叭配送，避免支付后自动派单阻断本校跑腿接单。
+        config()->set('services.yunlaba.enabled', false);
     }
 
     public function test_unpaid_orders_expire_after_fifteen_minutes(): void

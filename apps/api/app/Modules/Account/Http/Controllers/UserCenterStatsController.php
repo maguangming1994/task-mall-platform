@@ -76,7 +76,7 @@ class UserCenterStatsController extends Controller
     /** 任务发布中心的「我发布的」按发布方主体计数，未开通发布权限时恒为 0。 */
     private function publishedTaskCount(User $user): int
     {
-        if (! $user->can_publish_tasks) {
+        if (! $user->can_publish_tasks && ! $user->can_publish_talent_tasks) {
             return 0;
         }
         $adminUserId = TaskPublisher::query()

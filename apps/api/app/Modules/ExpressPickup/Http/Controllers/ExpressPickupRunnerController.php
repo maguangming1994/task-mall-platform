@@ -9,6 +9,7 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
 use App\Modules\ExpressPickup\Services\ExpressPickupRunnerService;
+use App\Modules\Upload\Models\UploadedFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -38,6 +39,58 @@ class ExpressPickupRunnerController extends Controller
             ->first();
 
         return ApiResponse::success(['runner' => $runner === null ? null : $service->present($runner)]);
+    }
+
+    /**
+     * 公开的校园服务者列表：仅返回本校在岗跑腿员的公开信息与真实完成单量。
+     * 不返回手机号、真实姓名等隐私字段。
+     */
+    public function providers(Request $request): JsonResponse
+    {
+        $data = $request->validate(['limit' => ['nullable', 'integer', 'min:1', 'max:20']]);
+        $limit = (int) ($data['limit'] ?? 8);
+        /** @var User|null $user */
+        $user = $request->user();
+        $campusId = $request->attributes->get('campus_database_id');
+        if (! is_int($campusId) && $user?->campus_id !== null) {
+            $campusId = (int) $user->campus_id;
+        }
+        if (! is_int($campusId)) {
+            return ApiResponse::success(['items' => []]);
+        }
+
+        $runners = ExpressPickupRunner::query()
+            ->where('campus_id', $campusId)
+            ->where('status', 'active')
+            ->with('user')
+            ->latest('reviewed_at')
+            ->limit($limit)
+            ->get()
+            ->filter(fn (ExpressPickupRunner $runner): bool => $runner->user !== null && $runner->user->status === 'active');
+
+        $counts = ExpressPickupOrder::query()
+            ->whereIn('runner_user_id', $runners->pluck('user_id')->all())
+            ->where('status', ExpressPickupOrder::STATUS_COMPLETED)
+            ->selectRaw('runner_user_id, count(*) as total')
+            ->groupBy('runner_user_id')
+            ->pluck('total', 'runner_user_id');
+
+        return ApiResponse::success([
+            'items' => $runners->map(function (ExpressPickupRunner $runner) use ($counts): array {
+                $badges = ['实名认证'];
+                if ($runner->reviewed_at !== null) {
+                    $badges[] = '官方审核';
+                }
+
+                return [
+                    'user_id' => $runner->user->public_id,
+                    'name' => trim((string) $runner->user->nickname) !== '' ? $runner->user->nickname : '校园跑腿员',
+                    'avatar_url' => $this->avatarUrl($runner->user),
+                    'completed_count' => (int) ($counts->get($runner->user_id) ?? 0),
+                    'badges' => $badges,
+                ];
+            })->values(),
+        ]);
     }
 
     public function hall(Request $request, ExpressPickupRunnerService $runners, ExpressPickupOrderService $orders): JsonResponse
@@ -96,6 +149,16 @@ class ExpressPickupRunnerController extends Controller
         $user = $request->user();
 
         return ApiResponse::success($service->present($service->deliver($user, $order), false), 200, '已标记送达，等待用户确认。');
+    }
+
+    private function avatarUrl(User $user): ?string
+    {
+        if ($user->avatar_file_id === null) {
+            return null;
+        }
+        $avatar = UploadedFile::query()->find($user->avatar_file_id);
+
+        return $avatar === null ? null : rtrim((string) config('app.url'), '/').route('user-avatars.show', ['file' => $avatar], false);
     }
 
     private function assertRunner(User $user, ExpressPickupRunnerService $runners): void

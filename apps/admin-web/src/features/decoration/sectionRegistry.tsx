@@ -19,6 +19,7 @@ export const DECORATION_LINK_OPTIONS = [
   { value: 'second_hand', label: '二手闲置' },
   { value: 'material', label: '资料共享' },
   { value: 'express_pickup', label: '快递代取' },
+  { value: 'referrals', label: '邀请好友' },
 ]
 
 export const DECORATION_GROUPS: Array<{ key: 'basic' | 'shop' | 'marketing' | 'feature' | 'member'; label: string }> = [
@@ -27,6 +28,19 @@ export const DECORATION_GROUPS: Array<{ key: 'basic' | 'shop' | 'marketing' | 'f
   { key: 'marketing', label: '营销组件' },
   { key: 'feature', label: '功能组件' },
   { key: 'member', label: '会员组件' },
+]
+
+// 与后端 CommunityActivity::CATEGORIES 保持一致，用于装修读取「校园搭子」活动。
+export const COMMUNITY_ACTIVITY_CATEGORIES = [
+  { value: 'study', label: '自习' },
+  { value: 'movie', label: '电影' },
+  { value: 'dining', label: '聚餐' },
+  { value: 'carpool', label: '拼车' },
+  { value: 'group_buy', label: '拼单' },
+  { value: 'gaming', label: '游戏' },
+  { value: 'sports', label: '运动' },
+  { value: 'travel', label: '旅行' },
+  { value: 'other', label: '其他' },
 ]
 
 export interface DecorationSectionDef {
@@ -165,7 +179,7 @@ export const DECORATION_SECTION_DEFS: DecorationSectionDef[] = [
     label: '帖子列表',
     description: '按数量拉取社区帖子，支持指定分类。',
     group: 'shop',
-    createProps: () => ({ title: '社区热帖', subtitle: '', limit: 6, category_code: '', layout: 'card', show_avatar: true, show_excerpt: false, show_stats: true }),
+    createProps: () => ({ title: '社区热帖', subtitle: '', limit: 6, category_code: '', layout: 'card', show_avatar: true, show_excerpt: false, show_stats: true, show_like_button: true, show_category_badge: true, show_pin_badge: true, show_comment_button: false }),
   },
   {
     type: 'task_list',
@@ -457,6 +471,239 @@ export const DECORATION_SECTION_DEFS: DecorationSectionDef[] = [
         { title: '食堂三楼新窗口，8 块钱吃到撑', tag_text: '', tag_tone: 'none', heat_text: '1.8w', link_type: 'community', link_value: '' },
         { title: '今晚篮球场 7 点，缺两个人', tag_text: '荐', tag_tone: 'purple', heat_text: '9632', link_type: 'community', link_value: '' },
       ],
+    }),
+  },
+  {
+    type: 'identity_card',
+    label: '学校身份卡',
+    description: '学校、校区与角色身份，可配置切换入口。',
+    group: 'feature',
+    createProps: () => ({
+      school_text: '江西农业工程职业学院',
+      campus_text: '校本部',
+      role_text: '学生',
+      caption: '切换校区',
+      show_switch: true,
+      data_source: 'manual',
+      background_url: '',
+      link_type: 'none',
+      link_value: '',
+    }),
+  },
+  {
+    type: 'circle_group',
+    label: '圈子卡组',
+    description: '横滑或三列展示圈子，含成员数与加入按钮。',
+    group: 'feature',
+    createProps: () => ({
+      title: '热门圈子',
+      more_text: '全部圈子',
+      layout: 'scroll',
+      columns: 3,
+      limit: 6,
+      show_members: true,
+      show_join: true,
+      data_source: 'manual',
+      items: [
+        { id: 'circle-1', name: '校园互助圈', cover_url: '', members_text: '1.2 万人', joined: false, link_type: 'community', link_value: '' },
+        { id: 'circle-2', name: '考研自习圈', cover_url: '', members_text: '8624 人', joined: false, link_type: 'community', link_value: '' },
+        { id: 'circle-3', name: '二手闲置圈', cover_url: '', members_text: '5470 人', joined: false, link_type: 'community', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'teamup_group',
+    label: '搭子招募卡',
+    description: '自习、拼车、组局等招募卡，显示名额与截止时间。',
+    group: 'feature',
+    createProps: () => ({
+      title: '找搭子',
+      subtitle: '一起自习、拼车、组局',
+      more_text: '全部招募',
+      limit: 4,
+      data_source: 'manual',
+      category: '',
+      items: [
+        { title: '周五晚自习搭子', cover_url: '', tag_text: '自习', joined: 8, quota: 12, deadline_text: '今晚 18:00 截止', link_type: 'tasks', link_value: '' },
+        { title: '周末拼车去高铁站', cover_url: '', tag_text: '拼车', joined: 3, quota: 4, deadline_text: '明早 09:00 截止', link_type: 'tasks', link_value: '' },
+        { title: '今晚球场 7 点缺两人', cover_url: '', tag_text: '运动', joined: 4, quota: 6, deadline_text: '今晚 19:00 截止', link_type: 'tasks', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'service_grid',
+    label: '校园服务宫格',
+    description: '代取、跑腿、打印等服务入口宫格，支持图标与说明。',
+    group: 'feature',
+    createProps: () => ({
+      title: '校园服务',
+      columns: 4,
+      icon_size_rpx: 84,
+      items: [
+        { label: '代取快递', note: '15 分钟送达', mark: '取', icon_url: '', tone: 'green', link_type: 'express_pickup', link_value: '' },
+        { label: '跑腿代办', note: '校内即时响应', mark: '跑', icon_url: '', tone: 'blue', link_type: 'tasks', link_value: '' },
+        { label: '打印资料', note: '楼下自取', mark: '印', icon_url: '', tone: 'orange', link_type: 'tasks', link_value: '' },
+        { label: '二手闲置', note: '低价淘好物', mark: '闲', icon_url: '', tone: 'violet', link_type: 'second_hand', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'stat_grid',
+    label: '数据指标',
+    description: '展示任务数、成交数等经营指标，可配置列数与单位。',
+    group: 'feature',
+    createProps: () => ({
+      columns: 3,
+      items: [
+        { label: '在售商品', value: '128', unit: '件', link_type: 'products', link_value: '' },
+        { label: '进行中任务', value: '36', unit: '个', link_type: 'tasks', link_value: '' },
+        { label: '社区帖子', value: '892', unit: '条', link_type: 'community', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'provider_group',
+    label: '接单者卡组',
+    description: '展示服务者头像、完成量、信用标签与起步价。',
+    group: 'feature',
+    createProps: () => ({
+      title: '附近的服务者',
+      subtitle: '',
+      limit: 6,
+      show_credit: true,
+      show_photos: true,
+      data_source: 'manual',
+      items: [
+        { avatar_url: '', name: '李同学', meta_text: '已完成 86 单 · 2 年经验', badges: ['实名', '官方认证', '好评 98%'], price_text: '¥15 起', link_type: 'tasks', link_value: '' },
+        { avatar_url: '', name: '王同学', meta_text: '已完成 42 单 · 1 年经验', badges: ['实名', '好评 100%'], price_text: '¥12 起', link_type: 'tasks', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'channel_filter',
+    label: '双层频道筛选',
+    description: '一级频道下划线 + 二级筛选 chips，适合内容较多的社区页。',
+    group: 'feature',
+    createProps: () => ({
+      primary_text: '圈子动态 / 二手集市 / 组局 / 评分',
+      secondary_text: '最新 / 当日热榜 / 求助 / 吐槽 / 买卖闲置',
+      primary_active: 0,
+      secondary_active: 0,
+      link_type: 'community',
+      link_value: '',
+    }),
+  },
+  {
+    type: 'creator_group',
+    label: '创作者卡组',
+    description: '横滑展示活跃用户，含粉丝数与关注按钮。',
+    group: 'feature',
+    createProps: () => ({
+      title: '活跃创作者',
+      subtitle: '关注他们，第一时间看到校园新鲜事',
+      more_text: '更多',
+      limit: 6,
+      data_source: 'manual',
+      items: [
+        { user_id: '', avatar_url: '', name: '麦麦大王', meta_text: '校园博主 · 美食', followers_text: '1.2 万粉丝', followed: false, link_type: 'community', link_value: '' },
+        { user_id: '', avatar_url: '', name: '小虎同学', meta_text: '互助达人 · 大二', followers_text: '8624 粉丝', followed: false, link_type: 'community', link_value: '' },
+        { user_id: '', avatar_url: '', name: '宁宁', meta_text: '二手闲置 · 数码', followers_text: '5470 粉丝', followed: false, link_type: 'community', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'certification_list',
+    label: '认证与角色列表',
+    description: '学生认证、骑手认证、地址与兼职等服务入口列表。',
+    group: 'feature',
+    createProps: () => ({
+      title: '我的服务',
+      items: [
+        { label: '学生认证', desc: '认证后可接校园任务', status_text: '去认证', icon_text: '学', tone: 'blue', link_type: 'identity', link_value: '' },
+        { label: '骑手认证', desc: '接单更快，奖励更多', status_text: '去认证', icon_text: '骑', tone: 'green', link_type: 'identity', link_value: '' },
+        { label: '收货地址', desc: '管理常用收货地址', status_text: '', icon_text: '址', tone: 'orange', link_type: 'address', link_value: '' },
+        { label: '我的兼职', desc: '查看报名与结算', status_text: '', icon_text: '兼', tone: 'violet', link_type: 'tasks', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'publish_entry_group',
+    label: '场景化发布入口',
+    description: '发帖、求助、闲置、组团等发布场景入口。',
+    group: 'feature',
+    createProps: () => ({
+      title: '发布',
+      subtitle: '选择你想发布的内容',
+      columns: 2,
+      items: [
+        { label: '发帖', desc: '吐槽 / 表白 / 求助', icon_text: '帖', tone: 'blue', badge: '首发 +100', link_type: 'community', link_value: '' },
+        { label: '有偿求助', desc: '帮取 / 帮买 / 帮做', icon_text: '帮', tone: 'orange', badge: '', link_type: 'tasks', link_value: '' },
+        { label: '闲置交易', desc: '出闲置 / 求购宝贝', icon_text: '闲', tone: 'green', badge: '', link_type: 'second_hand', link_value: '' },
+        { label: '发布组团', desc: '找搭子 / 组局', icon_text: '组', tone: 'violet', badge: '', link_type: 'tasks', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'price_card_group',
+    label: '价格 / 预付费卡',
+    description: '喂猫卡、取餐卡等预付费服务卡，突出单价与说明。',
+    group: 'feature',
+    createProps: () => ({
+      title: '服务价格',
+      subtitle: '按次购买，随时可约',
+      more_text: '全部服务',
+      items: [
+        { name: '喂猫卡', price_text: '¥39', unit_text: '/ 3 次', desc: '上门喂食 + 换水 + 拍照', tag_text: '热卖', cover_url: '', link_type: 'mall', link_value: '' },
+        { name: '取餐卡', price_text: '¥9.9', unit_text: '/ 次', desc: '食堂代取，送到宿舍楼下', tag_text: '', cover_url: '', link_type: 'mall', link_value: '' },
+        { name: '打印卡', price_text: '¥5', unit_text: '/ 20 页', desc: '在线传文件，楼下自取', tag_text: '新生价', cover_url: '', link_type: 'mall', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'join_progress',
+    label: '报名进度',
+    description: '展示报名人数、目标人数与截止时间，适合拼单和组局。',
+    group: 'feature',
+    createProps: () => ({
+      title: '报名进度',
+      data_source: 'manual',
+      category: '',
+      limit: 4,
+      items: [
+        { label: '周五晚自习搭子', joined: 8, quota: 12, deadline_text: '今晚 18:00 截止', link_type: 'tasks', link_value: '' },
+        { label: '周末拼车去高铁站', joined: 3, quota: 4, deadline_text: '明早 09:00 截止', link_type: 'tasks', link_value: '' },
+      ],
+    }),
+  },
+  {
+    type: 'badge_group',
+    label: '等级 / 信用徽章组',
+    description: '展示等级、认证与好评等徽章，可放在帖子卡或服务卡上方。',
+    group: 'feature',
+    createProps: () => ({
+      title: '信用与身份',
+      data_source: 'manual',
+      items: [
+        { text: '实名认证', tone: 'green' },
+        { text: '校园博主', tone: 'blue' },
+        { text: '好评 98%', tone: 'orange' },
+      ],
+    }),
+  },
+  {
+    type: 'invite_banner',
+    label: '邀请好友 Banner',
+    description: '邀请有奖横幅，含副标题、奖励进度与行动按钮。',
+    group: 'feature',
+    createProps: () => ({
+      title: '邀请好友',
+      subtitle: '每邀请 1 位同学，双方各得 10 元奖励',
+      button_text: '立即邀请',
+      reward_text: '已邀请 3 人 · 累计 30 元',
+      background_url: '',
+      data_source: 'manual',
+      link_type: 'referrals',
+      link_value: '',
     }),
   },
 ]

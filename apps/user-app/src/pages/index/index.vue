@@ -888,6 +888,11 @@ function handleDecorationLink(link: string) {
     if (categoryValue) uni.setStorageSync('task_mall_hall_category', categoryValue)
     return openTasks()
   }
+  if (link === 'referrals') return uni.navigateTo({ url: '/pages/referrals/index' })
+  if (link === 'identity') return uni.navigateTo({ url: '/pages/identity-verification/index' })
+  if (link === 'address') return uni.navigateTo({ url: '/pages/addresses/index' })
+  if (link === 'invite') return uni.navigateTo({ url: '/pages/distribution/invite' })
+  if (link === 'mall') return openProducts()
   navigateHomeLink(link as HomeLinkType)
 }
 

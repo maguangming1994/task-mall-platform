@@ -75,7 +75,7 @@ async function initialize(){
     if(!auth.isAuthenticated){clearPublisherSession();navigateToLogin(detailReturnUrl());return}
     await auth.fetchCurrentUser()
     if(!auth.isAuthenticated){clearPublisherSession();navigateToLogin(detailReturnUrl());return}
-    if(auth.user?.can_publish_tasks!==true){await exitForAccess('当前账号暂无任务发布权限。');return}
+    if(auth.user?.can_publish_tasks!==true&&auth.user?.can_publish_talent_tasks!==true){await exitForAccess('当前账号暂无任务发布权限。');return}
     const saved=readPublisherSession(auth.user.id)
     if(saved)token=saved.token
     else{const session=await createMyPublisherSession(auth.accessToken);token=session.access_token;persistPublisherSession(session,auth.user.id)}

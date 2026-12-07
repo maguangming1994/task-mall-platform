@@ -7,6 +7,7 @@ import {
   BgColorsOutlined,
   CarOutlined,
   CheckCircleOutlined,
+  CalendarOutlined,
   CloudSyncOutlined,
   CommentOutlined,
   CustomerServiceOutlined,
@@ -75,6 +76,8 @@ const lazyOf = <K extends string>(loader: () => Promise<Record<K, ComponentType>
 const AppCenterPage = lazyOf(() => import('../features/app-center/AppCenterPage'), 'AppCenterPage')
 const DashboardPage = lazyOf(() => import('../features/dashboard/DashboardPage'), 'DashboardPage')
 const TaskAuditPage = lazyOf(() => import('../features/tasks/TaskAuditPage'), 'TaskAuditPage')
+const TaskPublishApprovalPage = lazyOf(() => import('../features/tasks/TaskPublishApprovalPage'), 'TaskPublishApprovalPage')
+const TalentPublisherApplicationPage = lazyOf(() => import('../features/tasks/TalentPublisherApplicationPage'), 'TalentPublisherApplicationPage')
 const TaskManagementPage = lazyOf(() => import('../features/tasks/TaskManagementPage'), 'TaskManagementPage')
 const TaskTemplateCenterPage = lazyOf(() => import('../features/tasks/TaskTemplateCenterPage'), 'TaskTemplateCenterPage')
 const ProductsPage = lazyOf(() => import('../features/products/ProductsPage'), 'ProductsPage')
@@ -97,6 +100,8 @@ const AssetManagementPage = lazyOf(() => import('../features/assets/AssetManagem
 const PointsPage = lazyOf(() => import('../features/assets/PointsPage'), 'PointsPage')
 const UsersPage = lazyOf(() => import('../features/users/UsersPage'), 'UsersPage')
 const CommunityManagementPage = lazyOf(() => import('../features/community/CommunityManagementPage'), 'CommunityManagementPage')
+const CircleManagementPage = lazyOf(() => import('../features/circles/CircleManagementPage'), 'CircleManagementPage')
+const CircleModerationLogsPage = lazyOf(() => import('../features/circles/CircleModerationLogsPage'), 'CircleModerationLogsPage')
 const CommunityPromotionPage = lazyOf(() => import('../features/community/CommunityPromotionPage'), 'CommunityPromotionPage')
 const CommunityTopicPage = lazyOf(() => import('../features/community/CommunityTopicPage'), 'CommunityTopicPage')
 const SupportPage = lazyOf(() => import('../features/support/SupportPage'), 'SupportPage')
@@ -127,7 +132,15 @@ const CourseManagementPage = lazyOf(() => import('../features/course/CourseManag
 const CourseReviewPage = lazyOf(() => import('../features/course/CourseReviewPage'), 'CourseReviewPage')
 const CourseCategoryPage = lazyOf(() => import('../features/course/CourseCategoryPage'), 'CourseCategoryPage')
 const CourseApplicationPage = lazyOf(() => import('../features/course/CourseApplicationPage'), 'CourseApplicationPage')
+const TalentApplicationPage = lazyOf(() => import('../features/talent/TalentApplicationPage'), 'TalentApplicationPage')
+const TalentTaskAuditPage = lazyOf(() => import('../features/talent/TalentTaskAuditPage'), 'TalentTaskAuditPage')
+const TalentLibraryPage = lazyOf(() => import('../features/talent/TalentLibraryPage'), 'TalentLibraryPage')
+const TalentBusinessPage = lazyOf(() => import('../features/talent/TalentBusinessPage'), 'TalentBusinessPage')
+const TalentSettlementPage = lazyOf(() => import('../features/talent/TalentSettlementPage'), 'TalentSettlementPage')
 const PosterTemplatePage = lazyOf(() => import('../features/settings/PosterTemplatePage'), 'PosterTemplatePage')
+const CampusCalendarPage = lazyOf(() => import('../features/calendar/CampusCalendarPage'), 'CampusCalendarPage')
+const CarpoolManagementPage = lazyOf(() => import('../features/carpool/CarpoolManagementPage'), 'CarpoolManagementPage')
+const RiderReviewPage = lazyOf(() => import('../features/rider/RiderReviewPage'), 'RiderReviewPage')
 const DecorationPage = lazyOf(() => import('../features/decoration/DecorationPage'), 'DecorationPage')
 const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage')
 const ExpressPickupPage = lazyOf(() => import('../features/express-pickup/ExpressPickupPage'), 'ExpressPickupPage')
@@ -155,6 +168,8 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'tasks', label: '任务中心', icon: <ProfileOutlined />, accent: '#16a34a', pages: [
     { path: '/tasks/audit', title: '任务审核', navCode: 'tasks', description: '审核新发布任务的合规性与内容。', icon: <AuditOutlined />, element: TaskAuditPage },
+    { path: '/tasks/publish-approvals', title: '任务发布审核', navCode: 'task_publish_approvals', description: '财务复核高风险任务发布申请，批准后方可发布。', icon: <AuditOutlined />, element: TaskPublishApprovalPage },
+    { path: '/tasks/talent-publishers', title: '达人发布人审核', navCode: 'talent_publisher_applications', description: '审核用户提交的达人任务付费发布人申请。', icon: <IdcardOutlined />, element: TalentPublisherApplicationPage },
     { path: '/tasks/list', title: '任务管理', navCode: 'tasks', description: '查询、下架与维护平台任务。', icon: <UnorderedListOutlined />, element: TaskManagementPage },
     { path: '/tasks/templates', title: '任务模板中心', navCode: 'task_templates', description: '维护可复用的任务发布模板。', icon: <SnippetsOutlined />, element: TaskTemplateCenterPage },
   ] },
@@ -187,6 +202,8 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/content-audit/comments', title: '评论管理', navCode: 'community', description: '处理评论审核与违规内容。', icon: <CommentOutlined />, element: CommentManagePage },
     { path: '/content-audit/records', title: '审核记录', navCode: 'community', description: '查询机器审核与人工复核记录。', icon: <HistoryOutlined />, element: AuditRecordPage },
     { path: '/community/promotion', title: '社区推广', navCode: 'community', description: '配置帖子置顶与社区广告套餐，审核置顶申请与广告投放。', icon: <RocketOutlined />, element: CommunityPromotionPage },
+    { path: '/community/circles', title: '校园圈子', navCode: 'community', description: '维护校园圈子的分类、校区归属与成员规模。', icon: <UsergroupAddOutlined />, element: CircleManagementPage },
+    { path: '/community/circle-logs', title: '圈子操作日志', navCode: 'community', description: '查询圈主与管理员对圈子动态的置顶、精华、排序及圈主变更记录。', icon: <HistoryOutlined />, element: CircleModerationLogsPage },
   ] },
   { key: 'library', label: '资料与课程', icon: <ReadOutlined />, accent: '#8b5cf6', pages: [
     { path: '/material/audit', title: '资料审核', navCode: 'material', description: '审核用户上传的学习资料。', icon: <ReadOutlined />, element: MaterialAuditPage },
@@ -197,12 +214,20 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/course/categories', title: '课程分类', navCode: 'course', description: '维护课程分类与展示排序。', icon: <FolderOpenOutlined />, element: CourseCategoryPage },
     { path: '/course/applications', title: '认证审核', navCode: 'course', description: '审核导师与班主任认证申请。', icon: <IdcardOutlined />, element: CourseApplicationPage },
   ] },
+  { key: 'talent', label: '达人合作', icon: <UsergroupAddOutlined />, accent: '#a855f7', pages: [
+    { path: '/talent/applications', title: '达人入驻审核', navCode: 'talent_applications', description: '审核达人入驻申请，查看平台账号与资质材料。', icon: <IdcardOutlined />, element: TalentApplicationPage },
+    { path: '/talent/task-audit', title: '达人任务审核', navCode: 'talent_task_audit', description: '独立审核达人专属任务的提交内容，与普通任务审核队列分开。', icon: <AuditOutlined />, element: TalentTaskAuditPage },
+    { path: '/talent/library', title: '达人库', navCode: 'talent_library', description: '查询达人资料、平台账号与粉丝数据，管理达人状态。', icon: <TeamOutlined />, element: TalentLibraryPage },
+    { path: '/talent/business', title: '商务合作', navCode: 'talent_business', description: '维护达人的商务合作记录、阶段与结算条件。', icon: <FileDoneOutlined />, element: TalentBusinessPage },
+    { path: '/talent/settlements', title: '达人结算', navCode: 'talent_settlements', description: '创建结算单、复核并入账到达人钱包。', icon: <AccountBookOutlined />, element: TalentSettlementPage },
+  ] },
   { key: 'operations', label: '运营与消息', icon: <NotificationOutlined />, accent: '#f97316', pages: [
     { path: '/operations/campaigns', title: '活动运营', navCode: 'operations', description: '配置平台活动与推广位。', icon: <FireOutlined />, element: CampaignsPage },
     { path: '/operations/lottery', title: '幸运大转盘', navCode: 'operations', description: '配置抽奖奖项、活动参数与中奖记录发货。', icon: <GiftOutlined />, element: LotteryPage },
     { path: '/operations/release-control', title: '功能灰度发布', navCode: 'operations', description: '按端与校区控制模块开关。', icon: <ExperimentOutlined />, element: OperationsPage },
     { path: '/operations/data-board', title: '数据看板', navCode: 'data_board', description: '业务核心数据的汇总视图。', icon: <BarChartOutlined />, element: DataBoardPage },
     { path: '/operations/notify', title: '消息通知', navCode: 'operations', description: '发送站内与订阅消息通知。', icon: <NotificationOutlined />, element: NotifyPage },
+    { path: '/operations/carpool', title: '校园拼车', navCode: 'operations', description: '查看拼车行程、座位与报名情况，关闭异常行程。', icon: <CarOutlined />, element: CarpoolManagementPage },
     { path: '/robot', title: 'XP 机器人', navCode: 'robot', description: '配置机器人转发与校区开放范围。', icon: <RobotOutlined />, element: RobotPage },
   ] },
   { key: 'push', label: '地推运营', icon: <RocketOutlined />, accent: '#ef4444', pages: [
@@ -223,6 +248,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/stores/orders', title: '门店订单', navCode: 'stores', description: '跨门店查询订单、金额与商品明细。', icon: <FileTextOutlined />, element: StoreOrdersPage },
     { path: '/stores/cloud-products', title: '云商品库', navCode: 'cloud_products', description: '维护可被门店一键导入的商品资料模板。', icon: <DatabaseOutlined />, element: CloudProductsPage },
     { path: '/express-pickup', title: '快递代取', navCode: 'express_pickup', description: '管理代取订单与配送状态。', icon: <CarOutlined />, element: ExpressPickupPage },
+    { path: '/express-pickup/riders', title: '校园骑手认证', navCode: 'express_pickup', description: '审核学生骑手申请，核验证件与接单资格。', icon: <IdcardOutlined />, element: RiderReviewPage },
     { path: '/yunlaba/deliveries', title: '云喇叭配送', navCode: 'yunlaba', description: '查询店铺授权映射、配送单与推送回调记录。', icon: <CarOutlined />, element: YunlabaDeliveryPage },
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
@@ -230,6 +256,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/config/payment', title: '支付中心', navCode: 'settings', description: '统一配置支付场景、收银台、微信与扫呗支付及分账比例。', icon: <WalletOutlined />, element: PaymentCenterPage },
     { path: '/decoration', title: '装修中心', navCode: 'settings', description: '配置小程序首页与频道装修。', icon: <BgColorsOutlined />, element: DecorationPage },
     { path: '/config/poster-templates', title: '海报模板管理', navCode: 'settings', description: '维护分享海报模板与文案。', icon: <PictureOutlined />, element: PosterTemplatePage },
+    { path: '/config/campus-calendar', title: '校历管理', navCode: 'settings', description: '维护学期周次、假期、考试与校园活动日历。', icon: <CalendarOutlined />, element: CampusCalendarPage },
     { path: '/content-audit/config', title: '审核配置', navCode: 'settings', description: '配置内容安全服务与审核策略。', icon: <SafetyCertificateOutlined />, element: AuditConfigPage },
     { path: '/config/privacy', title: '隐私与合规', navCode: 'privacy', description: '维护协议文本与隐私合规配置。', icon: <FileProtectOutlined />, element: PrivacyPage },
     { path: '/config/readiness', title: '上线检查', navCode: 'readiness', description: '上线前的配置与依赖自检清单。', icon: <CheckCircleOutlined />, element: ReadinessPage },

@@ -1,4 +1,4 @@
-import { CheckCircleOutlined, ReloadOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, EditOutlined, EyeOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Col, Form, Input, Modal, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -29,6 +29,8 @@ export function TemplateLibraryPage() {
   const [filter, setFilter] = useState<PageFilter>('all')
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<DecorationTemplate | null>(null)
+  const [previewing, setPreviewing] = useState<DecorationTemplate | null>(null)
+  const [editing, setEditing] = useState<DecorationTemplate | null>(null)
   const [applying, setApplying] = useState(false)
   const [created, setCreated] = useState<DecorationScheme | null>(null)
   const [campusOptions, setCampusOptions] = useState<Array<{ value: number; label: string }>>([])
@@ -106,6 +108,36 @@ export function TemplateLibraryPage() {
     messageApi.success('模板已套用为页面方案，可继续调整内容。')
   }
 
+  if (editing) {
+    const editingScheme: DecorationScheme = {
+      id: editing.id,
+      name: editing.name,
+      page_key: editing.page_key,
+      campus_id: null,
+      campus_name: null,
+      page: editing.page,
+      created_at: '',
+      updated_at: '',
+      derived: false,
+      mini_path: '',
+    }
+
+    return <>
+      {contextHolder}
+      <SchemeEditor
+        scheme={editingScheme}
+        pageLabel={editing.page_label}
+        mode="template"
+        templateId={editing.id}
+        templateDescription={editing.description}
+        templateTags={editing.tags}
+        templateAccent={editing.accent}
+        onTemplateSaved={() => { setEditing(null); void load() }}
+        onBack={() => setEditing(null)}
+      />
+    </>
+  }
+
   if (created) {
     return <>
       {contextHolder}
@@ -150,7 +182,9 @@ export function TemplateLibraryPage() {
               title={<Space size={6}><span style={{ width: 8, height: 8, borderRadius: 4, background: template.accent, display: 'inline-block' }} />{template.name}</Space>}
               extra={<Tag>{template.page_label}</Tag>}
               actions={[
-                <Button key="apply" type="primary" icon={<CheckCircleOutlined />} onClick={() => openApply(template)}>使用此模板</Button>,
+                <Button key="preview" size="small" icon={<EyeOutlined />} onClick={() => setPreviewing(template)}>预览</Button>,
+                <Button key="edit" size="small" icon={<EditOutlined />} onClick={() => setEditing(template)}>编辑</Button>,
+                <Button key="apply" size="small" type="primary" icon={<CheckCircleOutlined />} onClick={() => openApply(template)}>使用</Button>,
               ]}
             >
               <div style={{ height: 260, overflow: 'hidden', borderRadius: 12, border: '1px solid #EEF1F5', background: '#F7F9FC', padding: 10 }}>
@@ -169,6 +203,22 @@ export function TemplateLibraryPage() {
         ))}
       </Row>
     </Card>
+
+    <Modal
+      title={previewing ? `模板预览：${previewing.name}` : '模板预览'}
+      open={previewing !== null}
+      footer={null}
+      width={420}
+      onCancel={() => setPreviewing(null)}
+    >
+      {previewing ? (
+        <div style={{ height: '70vh', overflow: 'auto', background: '#F7F9FC', borderRadius: 12, padding: 12 }}>
+          <div style={{ width: 340, margin: '0 auto', background: '#fff', borderRadius: 16, overflow: 'hidden', boxShadow: '0 8px 24px rgba(20,35,60,.1)' }}>
+            <DecorationPreview page={previewing.page} />
+          </div>
+        </div>
+      ) : null}
+    </Modal>
 
     <Modal
       title={selected ? `使用模板：${selected.name}` : '使用模板'}

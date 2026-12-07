@@ -49,7 +49,7 @@ import { TaskDataBatchPanel } from './TaskDataBatchPanel'
 import { businessLabel, riskLevelLabels, taskRiskSourceLabels } from '../../constants/businessLabels'
 
 interface PoolForm { name: string; asset_type: 'points' | 'wallet_cash' | 'coupon'; coupon_template_id?: string; total_amount: number; reason: string; password: string; mfa_code?: string }
-interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; is_platform_wide: boolean }
+interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; is_platform_wide: boolean; talent_only?: boolean }
 interface ApprovalForm { note: string; password: string; mfa_code?: string }
 interface SubmissionReviewForm { note: string; step_results?: Record<string, { decision: 'approve' | 'reject'; reason_code?: string; note?: string }> }
 interface ReviewTransferForm { target_admin_id: string; reason: string }
@@ -237,6 +237,7 @@ export function TaskManagementPage() {
       description: task.description,
       category: task.category,
       is_platform_wide: task.is_platform_wide,
+      talent_only: task.talent_only ?? false,
       tags: task.tags ?? [],
       task_type: task.task_type,
       supported_devices: task.supported_devices ?? ['android', 'ios'],
@@ -341,7 +342,7 @@ export function TaskManagementPage() {
         verification_mode: 'manual', title: values.title, description: values.description,
         tags: [...new Set((values.tags ?? []).map((tag) => tag.trim()).filter(Boolean))], rewards,
         reward_budgets: rewardBudgets, reward_quota_total: values.quota, reward_quota_per_cycle: values.task_type === 'one_time' ? null : values.quota,
-        virtual_view_count: values.virtual_view_count, is_platform_wide: values.is_platform_wide,
+        virtual_view_count: values.virtual_view_count, is_platform_wide: values.is_platform_wide, talent_only: Boolean(values.talent_only),
         progress_target: values.progress_target || 1, progress_event_type: values.progress_event_type?.trim() || null,
         data_batch_id: values.data_batch_id || null,
         review_deadline_hours: values.review_deadline_hours, appeal_deadline_days: 7, appeal_limit: 1,
@@ -526,12 +527,15 @@ export function TaskManagementPage() {
     </Card>}
     {canFinance && <Modal title="新建平台预算池" open={poolOpen} onCancel={() => setPoolOpen(false)} onOk={() => poolForm.submit()} confirmLoading={submitting} destroyOnHidden><Form form={poolForm} layout="vertical" onFinish={createPool} initialValues={{ asset_type: 'points' }}><Form.Item name="name" label="名称" rules={[{ required: true }]}><Input /></Form.Item><Form.Item name="asset_type" label="资产类型" rules={[{ required: true }]}><Select onChange={() => poolForm.setFieldValue('coupon_template_id', undefined)} options={[{ value: 'points', label: '积分' }, { value: 'wallet_cash', label: '余额（分）' }, { value: 'coupon', label: '优惠券（张）' }]} /></Form.Item><Form.Item noStyle shouldUpdate>{({ getFieldValue }) => getFieldValue('asset_type') === 'coupon' ? <Form.Item name="coupon_template_id" label="优惠券模板" rules={[{ required: true, message: '请选择优惠券模板' }]} extra="预算总量不能超过模板剩余发行量，也不能与其他预算池重复占用。"><Select options={couponTemplates.filter((item) => item.status === 'active' && item.remaining_quantity > 0).map((item) => ({ value: item.id, label: `${item.name}（剩余 ${item.remaining_quantity} 张）` }))} /></Form.Item> : null}</Form.Item><Form.Item name="total_amount" label="总预算" rules={[{ required: true }]}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item><Form.Item name="reason" label="创建原因" rules={[{ required: true }]}><Input /></Form.Item><Form.Item name="password" label="管理员密码（二次验证）" rules={[{ required: true }]}><Input.Password /></Form.Item><Form.Item name="mfa_code" label="MFA 动态码"><Input /></Form.Item></Form></Modal>}
     {canManage && <Modal title={editingTask ? `编辑任务 · 生成 v${editingTask.task_version.version_no + 1}` : '新建任务草稿'} width={1080} open={taskOpen} onCancel={() => { setTaskOpen(false); setEditingTask(null) }} onOk={() => taskForm.submit()} okText={editingTask ? '保存新版本' : '创建草稿'} cancelText="取消" confirmLoading={submitting} destroyOnHidden styles={{ body: { maxHeight: '76vh', overflowY: 'auto', paddingRight: 10 } }}>
-      <Form form={taskForm} layout="vertical" onFinish={saveTask} initialValues={{ category: 'campaign', tags: [], task_type: 'one_time', supported_devices: ['android', 'ios'], quota: 100, points: 10, virtual_view_count: 0, progress_target: 1, completion_window_hours: 24, submission_limit: 3, review_deadline_hours: 48, cover_images: [], steps: defaultTaskSteps, is_platform_wide: false }}>
+      <Form form={taskForm} layout="vertical" onFinish={saveTask} initialValues={{ category: 'campaign', tags: [], task_type: 'one_time', supported_devices: ['android', 'ios'], quota: 100, points: 10, virtual_view_count: 0, progress_target: 1, completion_window_hours: 24, submission_limit: 3, review_deadline_hours: 48, cover_images: [], steps: defaultTaskSteps, is_platform_wide: false, talent_only: false }}>
         <Alert showIcon type="info" message="任务说明负责整体背景，任务步骤负责可执行流程和审核材料。发布后步骤会进入不可变版本快照，已领取用户不会受后续修改影响。" style={{ marginBottom: 18 }} />
         <Divider titlePlacement="start">一、基础信息</Divider>
         <Space align="start" wrap style={{ width: '100%' }}><Form.Item name="project_name" label="项目名称"><Input style={{ width: 250 }} maxLength={120} placeholder="用于后台归类，可选" /></Form.Item><Form.Item name="title" label="任务标题" rules={[{ required: true }]}><Input style={{ width: 420 }} maxLength={160} /></Form.Item><Form.Item name="category" label="任务分类" rules={[{ required: true }]}><Select style={{ width: 180 }} options={taskCategoryOptions} /></Form.Item></Space>
         <Form.Item name="is_platform_wide" label="投放范围" extra={canPlatformWide ? '平台投放任务将在所有学校（含严格隔离校区）的任务大厅展示。' : '当前账号无平台投放权限，仅可创建校本任务。'}>
           <Radio.Group disabled={!canPlatformWide} options={[{ label: '校本任务', value: false }, { label: '平台投放（全校可见）', value: true }]} />
+        </Form.Item>
+        <Form.Item name="talent_only" label="达人专属" extra="开启后仅拥有达人身份的用户可在任务大厅看到并领取该任务。">
+          <Radio.Group options={[{ label: '所有人可参与', value: false }, { label: '仅达人可参与', value: true }]} />
         </Form.Item>
         <Form.Item name="tags" label="任务标签（选填）" extra="用于搜索、筛选和运营分组；输入后按回车创建标签，最多 10 个。" rules={[{ validator: async (_, tags: string[] = []) => { if (tags.length > 10) throw new Error('最多添加 10 个任务标签'); if (tags.some((tag) => tag.trim().length > 30)) throw new Error('每个标签不能超过 30 个字符') } }]}><Select mode="tags" tokenSeparators={[',', '，']} placeholder="例如：新手、限时、调研" style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="cover_images" label="任务封面图" required extra="支持本地上传、HTTPS 链接转存和直接外链；长期使用的图片建议转存到当前素材存储。" rules={[{ validator: async (_, images) => { if (!images?.length) throw new Error('请上传任务封面图') } }]}><MediaGalleryInput max={1} primaryLabel="任务封面" itemLabel="任务图片" /></Form.Item>

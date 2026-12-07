@@ -19,6 +19,7 @@ class TaskRewardDeliveryService
     public function __construct(
         private readonly AssetLedgerService $assets,
         private readonly RewardBudgetService $budgets,
+        private readonly PublisherDepositService $deposits,
     ) {}
 
     public function prepare(TaskClaim $claim): void
@@ -134,7 +135,9 @@ class TaskRewardDeliveryService
             ]);
         }
 
-        return $delivery->fresh();
+        $fresh = $delivery->fresh();
+
+        return $fresh ?? $delivery;
     }
 
     public function manualRetry(TaskRewardDelivery $delivery, AdminUser $admin, string $reason, string $idempotencyKey): TaskRewardDelivery
@@ -164,5 +167,14 @@ class TaskRewardDeliveryService
             ? 'delivered'
             : ($statuses->contains('delivered') ? 'partially_delivered' : 'delivery_failed');
         $claim->update(['reward_status' => $status]);
+
+        if ($status === 'delivered') {
+            // 保证金退还属于附加动作，失败不能影响已经完成的奖励发放
+            try {
+                $this->deposits->releaseIfRewardsCompleted($claim->task_id);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 }

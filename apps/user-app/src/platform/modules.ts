@@ -28,6 +28,7 @@ export type ModuleCode =
   | 'module_follow'
   | 'module_identity_verification'
   | 'module_feedback'
+  | 'module_talent'
 
 export interface ModuleDefinition {
   code: ModuleCode
@@ -67,6 +68,7 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_follow: { code: 'module_follow', name: '关注作者', parent: 'module_community', icon: '/static/icons/module-community.svg' },
   module_identity_verification: { code: 'module_identity_verification', name: '实名认证', parent: null, icon: '/static/icons/service-verify.svg' },
   module_feedback: { code: 'module_feedback', name: '意见反馈', parent: null, icon: '/static/icons/service-support.svg' },
+  module_talent: { code: 'module_talent', name: '达人中心', parent: null, icon: '/static/icons/service-verify.svg' },
 }
 
 export const MODULE_CODES = Object.keys(MODULE_REGISTRY) as ModuleCode[]

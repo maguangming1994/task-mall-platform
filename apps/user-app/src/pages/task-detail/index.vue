@@ -57,7 +57,10 @@
       <view class="card">
         <view class="sec-title"><text class="sec-h2">任务说明</text><text class="sec-more">{{ task.view_count }} 次浏览</text></view>
         <rich-text class="desc rich-content" :nodes="taskDescriptionContent(task.description)" />
-        <view v-if="task.tags.length" class="tag-row"><text v-for="tag in task.tags" :key="tag" class="tag tag-green">{{ tag }}</text></view>
+        <view v-if="task.tags.length || task.talent_only" class="tag-row">
+          <text v-if="task.talent_only" class="tag tag-talent">达人专属</text>
+          <text v-for="tag in task.tags" :key="tag" class="tag tag-green">{{ tag }}</text>
+        </view>
       </view>
 
       <view class="card">
@@ -550,6 +553,7 @@ function savePoster() {
 .tag-red{background:#FFEEEA;color:#FF3B30}
 .tag-orange{background:#FFF2E5;color:#F2620A}
 .tag-green{background:#E7F9EF;color:#08A152}
+.tag-talent{background:#F3E8FF;color:#7E22CE;font-weight:700}
 .tag-platform{background:linear-gradient(135deg,#4C8DFF,#2F6BDE);color:#fff}
 .tag-campus{background:#E7F9EF;color:#08A152}
 .price-row{display:flex;align-items:baseline;gap:16rpx;margin-top:18rpx}

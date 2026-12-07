@@ -58,6 +58,7 @@ class AdminTaskSubmissionController extends Controller
             'execution_status' => ['sometimes', 'in:reserved,in_progress,ready_to_submit,under_review,revision_required,under_appeal,completed,abandoned,expired,terminated'],
             'review_status' => ['sometimes', 'in:unassigned,queued,reviewing,needs_revision,approved,rejected,voided'],
             'overdue' => ['sometimes', 'boolean'],
+            'talent_only' => ['sometimes', 'boolean'],
         ]);
         $query = TaskSubmission::query()->with(['claim', 'reviewer'])->latest('id');
         if (isset($data['status'])) {
@@ -72,11 +73,16 @@ class AdminTaskSubmissionController extends Controller
         if ($data['overdue'] ?? false) {
             $query->whereIn('status', ['submitted', 'reviewing'])->where('review_due_at', '<=', now());
         }
+        // 达人任务审核页据此只展示达人专属任务（任务内容 talent_only=true）的提交记录
+        if ($data['talent_only'] ?? false) {
+            $query->whereHas('claim', fn ($claim) => $claim->where('task_snapshot->talent_only', true));
+        }
         $items = $query->get()->map(fn (TaskSubmission $submission) => [
             ...$submissions->present($submission),
             'user_id' => $submission->claim?->user?->public_id,
             'task_title' => $submission->claim?->task_snapshot['title'] ?? null,
             'task_steps' => $submission->claim?->task_snapshot['steps'] ?? [],
+            'talent_only' => (bool) ($submission->claim?->task_snapshot['talent_only'] ?? false),
             'overdue' => $submission->review_due_at?->isPast() && in_array($submission->status, ['submitted', 'reviewing'], true),
         ]);
 

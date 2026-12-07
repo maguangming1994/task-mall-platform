@@ -4,9 +4,11 @@ import { useState } from 'react'
 import {
   setDecorationSchemeChannel,
   updateDecorationScheme,
+  updateDecorationTemplate,
   type DecorationPageConfig,
   type DecorationScheme,
   type DecorationSection,
+  type DecorationTemplate,
 } from '../../api/admin'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { useRobotRecentVerification } from '../robot/useRobotRecentVerification'
@@ -17,9 +19,26 @@ interface Props {
   scheme: DecorationScheme
   pageLabel: string
   onBack: () => void
+  /** template 模式用于编辑装修模板库，不提供“设为生效”。 */
+  mode?: 'scheme' | 'template'
+  templateId?: string
+  templateDescription?: string
+  templateTags?: string[]
+  templateAccent?: string
+  onTemplateSaved?: (template: DecorationTemplate) => void
 }
 
-export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
+export function SchemeEditor({
+  scheme,
+  pageLabel,
+  onBack,
+  mode = 'scheme',
+  templateId,
+  templateDescription = '',
+  templateTags = [],
+  templateAccent = '',
+  onTemplateSaved,
+}: Props) {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
   const [name, setName] = useState(scheme.name)
@@ -63,6 +82,21 @@ export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
       return false
     }
     setSaving(true)
+    if (mode === 'template' && templateId) {
+      const result = await runWrite(() => updateDecorationTemplate(templateId, {
+        name: name.trim(),
+        description: templateDescription,
+        tags: templateTags,
+        accent: templateAccent,
+        page,
+        reason: reason.trim() || undefined,
+      }))
+      setSaving(false)
+      if (!result) return false
+      messageApi.success('模板已保存，之后套用该模板的学校将使用最新内容。')
+      onTemplateSaved?.(result.template)
+      return true
+    }
     const result = await runWrite(() => updateDecorationScheme(scheme.id, {
       name: name.trim(),
       page,
@@ -90,28 +124,34 @@ export function SchemeEditor({ scheme, pageLabel, onBack }: Props) {
     {verificationContext}
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
       <Space wrap>
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回列表</Button>
+        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>{mode === 'template' ? '返回模板库' : '返回列表'}</Button>
         <Tag color="blue">{pageLabel}</Tag>
-        {scheme.campus_name ? <Tag color="green">{scheme.campus_name}</Tag> : <Tag>全站</Tag>}
+        {mode === 'scheme'
+          ? (scheme.campus_name ? <Tag color="green">{scheme.campus_name}</Tag> : <Tag>全站</Tag>)
+          : <Tag color="purple">模板</Tag>}
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} style={{ width: 240 }} placeholder="页面方案名称" />
       </Space>
       <Space wrap>
         {pageLabel === '首页' ? <Button onClick={applyTopicTemplate}>套用今日话题模板</Button> : null}
         <Input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} placeholder="修改说明（可留空）" style={{ width: 200 }} />
-        <Button icon={<SaveOutlined />} loading={saving} onClick={() => void save()}>保存方案</Button>
-        <Button type="primary" icon={<CheckCircleOutlined />} loading={activating} onClick={() => void activate()}>设为公众号生效</Button>
+        <Button icon={<SaveOutlined />} loading={saving} onClick={() => void save()}>{mode === 'template' ? '保存模板' : '保存方案'}</Button>
+        {mode === 'scheme'
+          ? <Button type="primary" icon={<CheckCircleOutlined />} loading={activating} onClick={() => void activate()}>设为公众号生效</Button>
+          : null}
       </Space>
     </div>
 
     <Alert
       showIcon
-      type={scheme.derived ? 'warning' : 'info'}
+      type={mode === 'template' ? 'info' : (scheme.derived ? 'warning' : 'info')}
       style={{ marginBottom: 12 }}
-      message={scheme.derived
-        ? '该方案由当前线上配置自动派生；保存后会成为独立方案，修改不会影响线上页面，直到点击「设为公众号生效」。'
-        : (scheme.campus_id === null
-          ? '保存只更新方案，不会影响线上页面；点击「设为公众号生效」后才会替换全站该页面的装修。'
-          : `保存只更新方案，不会影响线上页面；点击「设为公众号生效」后只替换「${scheme.campus_name ?? '该校'}」该页面的装修，其他学校继续使用全站配置。`)}
+      message={mode === 'template'
+        ? '正在编辑平台模板：保存后只更新模板库，之后套用该模板的学校会使用最新内容；已经套用生成的页面方案不会被自动修改。'
+        : (scheme.derived
+          ? '该方案由当前线上配置自动派生；保存后会成为独立方案，修改不会影响线上页面，直到点击「设为公众号生效」。'
+          : (scheme.campus_id === null
+            ? '保存只更新方案，不会影响线上页面；点击「设为公众号生效」后才会替换全站该页面的装修。'
+            : `保存只更新方案，不会影响线上页面；点击「设为公众号生效」后只替换「${scheme.campus_name ?? '该校'}」该页面的装修，其他学校继续使用全站配置。`))}
     />
 
     <DecorationWorkbench

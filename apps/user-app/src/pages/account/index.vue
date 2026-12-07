@@ -95,7 +95,7 @@
     <view v-if="modules.isEnabled('module_tasks')" class="my-task">
       <view class="sec-title"><text class="sec-h">我的任务</text><text class="sec-more" @click="openTasks">全部记录 ›</text></view>
       <view class="mt-row">
-        <view v-if="auth.user?.can_publish_tasks" class="mt-chip" @click="openPublisher"><b>{{ centerStats.tasks.published }}</b><span>我发布的</span></view>
+        <view v-if="auth.user?.can_publish_tasks || auth.user?.can_publish_talent_tasks" class="mt-chip" @click="openPublisher"><b>{{ centerStats.tasks.published }}</b><span>我发布的</span></view>
         <view class="mt-chip" @click="openTasks"><b>{{ centerStats.tasks.accepted }}</b><span>我接的</span></view>
         <view class="mt-chip" @click="openTasks"><b>{{ centerStats.tasks.in_progress }}</b><span>进行中</span></view>
         <view class="mt-chip" @click="openTasks"><b>0</b><span>待评价</span></view>
@@ -238,12 +238,14 @@ const accountSubline = computed(() => auth.user?.campus?.name || '校园用户')
 const baseServices = [
   { id: 'tasks', mark: '任', label: '我的任务', note: '提交与进度', tone: 'blue', action: openTasks, icon: '/static/icons/service-tasks.svg' },
   { id: 'publisher', mark: '发', label: '发布任务', note: '创建与管理', tone: 'violet', action: openPublisher, icon: '/static/icons/module-task-publish.svg' },
+  { id: 'talent_publisher', mark: '保', label: '达人任务发布', note: '申请 · 保证金账户', tone: 'violet', action: openTalentPublisher, icon: '/static/icons/module-task-publish.svg' },
   { id: 'orders', mark: '单', label: '我的订单', note: '支付与履约', tone: 'orange', action: () => openOrders(), icon: '/static/icons/service-orders.svg' },
   { id: 'stores', mark: '门', label: '校园门店', note: '逛校园实体店', tone: 'blue', action: openStoreMarket, icon: '/static/icons/module-mall.svg' },
   { id: 'my_stores', mark: '店', label: '我的店铺', note: '开店与门店工作台', tone: 'violet', action: openMyStores, icon: '/static/icons/module-mall-trade.svg' },
   { id: 'second_hand', mark: '闲', label: '校园闲置', note: '买卖二手好物', tone: 'green', action: openSecondHand, icon: '/static/icons/service-tasks.svg' },
   { id: 'material', mark: '资', label: '资料共享', note: '真题 · 笔记 · 网盘', tone: 'blue', action: openMaterial, icon: '/static/icons/service-tasks.svg' },
   { id: 'course', mark: '课', label: '我的课程', note: '学习中 · 已完成', tone: 'green', action: openCourse, icon: '/static/icons/service-tasks.svg' },
+  { id: 'talent', mark: '达', label: '达人中心', note: '入驻 · 合作 · 收益', tone: 'violet', action: openTalentCenter, icon: '/static/icons/service-verify.svg' },
   { id: 'second_hand_orders', mark: '订', label: '闲置订单', note: '买卖交易记录', tone: 'orange', action: () => openSecondHandOrders(), icon: '/static/icons/service-orders.svg' },
   { id: 'chat', mark: '聊', label: '消息聊天', note: '与同学沟通', tone: 'blue', action: openChat, icon: '/static/icons/service-messages.svg' },
   { id: 'after_sales', mark: '售', label: '售后服务', note: '退款与换货', tone: 'red', action: openAfterSales, icon: '/static/icons/service-aftersale.svg' },
@@ -255,11 +257,16 @@ const baseServices = [
   { id: 'legal', mark: '约', label: '协议隐私', note: '授权与版本', tone: 'slate', action: openLegal, icon: '/static/icons/service-privacy.svg' },
   { id: 'security', mark: '安', label: '账号安全', note: '昵称与 UID', tone: 'blue', action: openAccountSecurity, icon: '/static/icons/service-security.svg' },
   { id: 'identity', mark: '证', label: '实名认证', note: '身份二要素核验', tone: 'green', action: openIdentityVerification, icon: '/static/icons/service-verify.svg' },
+  { id: 'campus_calendar', mark: '历', label: '校园校历', note: '学期 · 假期 · 考试', tone: 'blue', action: openCampusCalendar, icon: '/static/icons/service-tasks.svg' },
+  { id: 'carpool', mark: '车', label: '校园拼车', note: '同路拼车出行', tone: 'blue', action: openCarpool, icon: '/static/icons/service-tasks.svg' },
+  { id: 'circles', mark: '圈', label: '校园圈子', note: '找到同频同学', tone: 'violet', action: openCircles, icon: '/static/icons/service-messages.svg' },
+  { id: 'rider', mark: '骑', label: '骑手认证', note: '认证后接配送单', tone: 'orange', action: openRiderVerification, icon: '/static/icons/service-verify.svg' },
   { id: 'support', mark: '服', label: '联系客服', note: '扫码进入小程序', tone: 'green', action: openSupport, icon: '/static/icons/service-support.svg' },
 ]
 const serviceModuleMap: Record<string, ModuleCode> = {
   tasks: 'module_tasks',
   publisher: 'module_task_publish',
+  talent_publisher: 'module_task_publish',
   orders: 'module_mall_trade',
   stores: 'module_mall_trade',
   my_stores: 'module_mall_trade',
@@ -270,6 +277,7 @@ const serviceModuleMap: Record<string, ModuleCode> = {
   referrals: 'module_referrals',
   check_in: 'module_checkin',
   course: 'module_course',
+  talent: 'module_talent',
 }
 const launchedServiceModuleMap: Record<string, ModuleCode> = {
   identity: 'module_identity_verification',
@@ -277,7 +285,7 @@ const launchedServiceModuleMap: Record<string, ModuleCode> = {
   material: 'module_material',
 }
 const services = computed(() => baseServices
-  .filter((item) => item.id !== 'publisher' || auth.user?.can_publish_tasks === true)
+  .filter((item) => item.id !== 'publisher' || auth.user?.can_publish_tasks === true || auth.user?.can_publish_talent_tasks === true)
   .filter((item) => {
     const code = serviceModuleMap[item.id]
     return !code || modules.isEnabled(code)
@@ -360,6 +368,11 @@ function handleDecorationLink(link: string) {
     secondhand: '/pages/second-hand/index',
     material: '/pages/material/index',
     express_pickup: '/pages-express/index',
+    referrals: '/pages/referrals/index',
+    identity: '/pages/identity-verification/index',
+    address: '/pages/addresses/index',
+    invite: '/pages/distribution/invite',
+    mall: '/pages/products/index',
   }
   const url = routes[link]
   if (url) uni.navigateTo({ url })
@@ -554,6 +567,7 @@ function openRecharge() { uni.navigateTo({ url: '/pages/wallet-recharge/index' }
 function openVip() { uni.showToast({ title: '校园 PLUS 会员即将上线', icon: 'none' }) }
 function openTasks() { uni.setStorageSync('task_mall_open_my_tasks', true); uni.reLaunch({ url: '/pages/tasks/index' }) }
 function openPublisher() { uni.navigateTo({ url: '/pages/publisher/index' }) }
+function openTalentPublisher() { uni.navigateTo({ url: '/pages/talent-publisher/index' }) }
 function openOrders(status?: string) { uni.navigateTo({ url: `/pages/orders/index${status ? `?status=${status}` : ''}` }) }
 function openMyStores() { uni.navigateTo({ url: '/pages-store/index' }) }
 function openStoreMarket() { uni.navigateTo({ url: '/pages-store/stores' }) }
@@ -566,6 +580,7 @@ function openNotifications() { uni.navigateTo({ url: '/pages/notifications/index
 function openSecondHand() { uni.navigateTo({ url: '/pages/second-hand/index' }) }
 function openMaterial() { uni.navigateTo({ url: '/pages/material/index' }) }
 function openCourse() { uni.navigateTo({ url: '/pages-course/my' }) }
+function openTalentCenter() { uni.navigateTo({ url: '/pages-talent/center' }) }
 function openMySecondHand() { uni.navigateTo({ url: '/pages/second-hand-my/index' }) }
 function openSecondHandOrders(role?: 'buyer' | 'seller') { uni.navigateTo({ url: `/pages/second-hand-orders/index${role ? `?role=${role}` : ''}` }) }
 function openChat() { uni.navigateTo({ url: '/pages/chat/index' }) }
@@ -577,6 +592,10 @@ function openAdminWorkbench() {
   uni.navigateTo({ url })
 }
 function openIdentityVerification() { uni.navigateTo({ url: '/pages/identity-verification/index' }) }
+function openCampusCalendar() { uni.navigateTo({ url: '/pages/campus-calendar/index' }) }
+function openCarpool() { uni.navigateTo({ url: '/pages/carpool/index' }) }
+function openCircles() { uni.navigateTo({ url: '/pages/circles/index' }) }
+function openRiderVerification() { uni.navigateTo({ url: '/pages/rider-verification/index' }) }
 function openAddresses() { uni.navigateTo({ url: '/pages/addresses/index' }) }
 function openLegal() { uni.navigateTo({ url: '/pages/legal/index' }) }
 function openSupport() { uni.navigateTo({ url: '/pages/support/index' }) }

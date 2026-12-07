@@ -197,7 +197,7 @@ class CommunityCommentController extends Controller
             'post_id' => $post?->public_id,
             'post_title' => $post?->title,
             'parent_comment_id' => $parentId,
-            'author' => ['id' => $author?->public_id, 'nickname' => $author?->nickname ?: '社区用户'],
+            'author' => ['id' => $author?->public_id, 'nickname' => $author?->nickname ?: '社区用户', 'is_talent' => (bool) ($author?->is_talent ?? false)],
             'content' => $comment->content,
             'status' => $status,
             'audit_status' => $status,

@@ -11,7 +11,8 @@ class YunlabaSettingsService
     private const PROVIDER = 'yunlaba';
 
     private const FIELDS = [
-        'enabled', 'source', 'app_id', 'app_secret', 'base_url', 'timeout_seconds', 'retry_limit', 'urge_cooldown_seconds',
+        'enabled', 'express_external_enabled', 'store_external_enabled',
+        'source', 'app_id', 'app_secret', 'base_url', 'timeout_seconds', 'retry_limit', 'urge_cooldown_seconds',
     ];
 
     /** @return array<string, mixed> */
@@ -22,6 +23,9 @@ class YunlabaSettingsService
 
         return [
             'enabled' => (bool) ($stored['enabled'] ?? $defaults['enabled'] ?? false),
+            // 各业务是否使用云喇叭外部配送；关闭后跑腿走校内接单，门店配送不再外推。
+            'express_external_enabled' => (bool) ($stored['express_external_enabled'] ?? $defaults['express_external_enabled'] ?? true),
+            'store_external_enabled' => (bool) ($stored['store_external_enabled'] ?? $defaults['store_external_enabled'] ?? true),
             'source' => trim((string) ($stored['source'] ?? $defaults['source'] ?? '')),
             'app_id' => trim((string) ($stored['app_id'] ?? $defaults['app_id'] ?? '')),
             'app_secret' => trim((string) ($stored['app_secret'] ?? $defaults['app_secret'] ?? '')),
@@ -70,6 +74,8 @@ class YunlabaSettingsService
             $next['app_secret'] = '';
         }
         $next['enabled'] = filter_var($next['enabled'], FILTER_VALIDATE_BOOL);
+        $next['express_external_enabled'] = filter_var($next['express_external_enabled'], FILTER_VALIDATE_BOOL);
+        $next['store_external_enabled'] = filter_var($next['store_external_enabled'], FILTER_VALIDATE_BOOL);
         $next['timeout_seconds'] = max(1, min(120, (int) $next['timeout_seconds']));
         $next['retry_limit'] = max(1, min(30, (int) $next['retry_limit']));
         $next['urge_cooldown_seconds'] = max(0, min(3600, (int) $next['urge_cooldown_seconds']));

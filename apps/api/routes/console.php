@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Assets\Services\WalletWithdrawalService;
+use App\Modules\Circle\Services\CircleAutoPinService;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Operations\Models\DeploymentRelease;
@@ -223,3 +224,10 @@ Schedule::command('robot:order-bots --limit=20')->everyTenSeconds()->withoutOver
 Schedule::command('yunlaba:retry-pushes --limit=50')->everyMinute()->withoutOverlapping();
 Schedule::command('yunlaba:reconcile-deliveries --hours=6 --limit=200')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('system:consistency-audit --strict')->dailyAt('04:10')->withoutOverlapping();
+
+Artisan::command('community:auto-pin-circle-posts', function (CircleAutoPinService $service) {
+    $result = $service->run();
+    $this->info('Scanned circles: '.$result['scanned'].', auto pinned posts: '.$result['pinned']);
+})->purpose('Auto pin the top-liked post in circles without an active pinned post');
+
+Schedule::command('community:auto-pin-circle-posts')->dailyAt('04:20')->withoutOverlapping();

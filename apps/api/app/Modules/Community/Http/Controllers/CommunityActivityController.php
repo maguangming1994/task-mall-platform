@@ -21,7 +21,23 @@ class CommunityActivityController extends Controller
 {
     public function categories(): JsonResponse
     {
-        return ApiResponse::success(['items' => collect(CommunityActivity::CATEGORIES)->map(fn (string $label, string $code) => ['code' => $code, 'label' => $label])->values()]);
+        // 供装修「圈子卡组」等区块展示真实的在招活动数量，不伪造人数。
+        $counts = CommunityActivity::query()
+            ->where('status', 'approved')
+            ->where('starts_at', '>', now())
+            ->selectRaw('category_code, count(*) as total')
+            ->groupBy('category_code')
+            ->pluck('total', 'category_code');
+
+        return ApiResponse::success([
+            'items' => collect(CommunityActivity::CATEGORIES)
+                ->map(fn (string $label, string $code) => [
+                    'code' => $code,
+                    'label' => $label,
+                    'count' => (int) ($counts[$code] ?? 0),
+                ])
+                ->values(),
+        ]);
     }
 
     public function index(Request $request): JsonResponse

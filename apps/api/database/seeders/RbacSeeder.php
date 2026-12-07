@@ -21,6 +21,7 @@ class RbacSeeder extends Seeder
             ['code' => 'task.manage', 'name' => '管理任务', 'group' => 'task'],
             ['code' => 'task.review', 'name' => '审核任务提交', 'group' => 'task'],
             ['code' => 'task.frontend_publish', 'name' => '用户端发布任务', 'group' => 'task'],
+            ['code' => 'task.publisher_review', 'name' => '审核达人任务发布人申请', 'group' => 'task'],
             ['code' => 'push.view', 'name' => '查看地推运营', 'group' => 'push'],
             ['code' => 'push.team_manage', 'name' => '管理地推团队', 'group' => 'push'],
             ['code' => 'push.member_manage', 'name' => '管理地推成员与等级', 'group' => 'push'],
@@ -43,6 +44,11 @@ class RbacSeeder extends Seeder
             ['code' => 'course.review', 'name' => '审核与上下架课程', 'group' => 'course'],
             ['code' => 'course.category_manage', 'name' => '管理课程类目', 'group' => 'course'],
             ['code' => 'course.application_review', 'name' => '审核导师与班主任认证', 'group' => 'course'],
+            ['code' => 'talent.view', 'name' => '查看达人库', 'group' => 'talent'],
+            ['code' => 'talent.review', 'name' => '审核达人入驻申请', 'group' => 'talent'],
+            ['code' => 'talent.manage', 'name' => '管理达人资料与状态', 'group' => 'talent'],
+            ['code' => 'talent.business_manage', 'name' => '管理达人商务合作', 'group' => 'talent'],
+            ['code' => 'talent.settle', 'name' => '创建与确认达人结算', 'group' => 'talent'],
             ['code' => 'product.manage', 'name' => '管理商品与优惠券', 'group' => 'mall'],
             ['code' => 'distribution.view', 'name' => '查看商品分销佣金', 'group' => 'mall'],
             ['code' => 'distribution.member_view', 'name' => '查看分销员与团队', 'group' => 'mall'],
@@ -81,16 +87,16 @@ class RbacSeeder extends Seeder
 
         $rolePermissions = [
             'super_admin' => array_column($permissions, 'code'),
-            'platform_admin' => ['user.view_masked', 'identity.review', 'privacy.manage', 'legal.manage', 'task.view', 'task.manage', 'task.frontend_publish', 'push.view', 'push.review', 'store.view', 'store.review', 'dealer.order_manage', 'dealer.ship_manage', 'dealer.printer_manage', 'audit.view_own'],
-            'operations_admin' => ['user.view_masked', 'task.view', 'task.manage', 'product.manage', 'distribution.view', 'distribution.member_view', 'distribution.member_manage', 'distribution.review', 'distribution.rule_manage', 'distribution.settings_manage', 'dealer.order_manage', 'dealer.ship_manage', 'dealer.printer_manage', 'operations.manage', 'material.manage', 'course.view', 'course.review', 'course.category_manage', 'course.application_review', 'push.view', 'push.team_manage', 'push.member_manage', 'push.rule_manage', 'push.task_manage', 'push.review', 'robot.view', 'robot.settings_manage', 'express_pickup.view', 'express_pickup.manage', 'express_pickup.printer_manage', 'yunlaba.view', 'yunlaba.manage', 'store.view', 'store.review', 'store.manage', 'store.printer_manage', 'audit.view_own'],
-            'campus_agent' => ['user.view_masked', 'identity.review', 'task.view', 'task.manage', 'task.review', 'community.review', 'material.manage', 'course.view', 'course.review', 'course.category_manage', 'course.application_review', 'product.manage', 'distribution.view', 'distribution.member_view', 'distribution.review', 'campus.manage', 'campus_address.manage', 'push.view', 'push.team_manage', 'push.member_manage', 'push.task_manage', 'push.review', 'robot.view', 'robot.settings_manage', 'express_pickup.view', 'express_pickup.manage', 'express_pickup.printer_manage', 'yunlaba.view', 'yunlaba.manage', 'store.view', 'store.review', 'store.manage', 'store.printer_manage', 'audit.view_own'],
+            'platform_admin' => ['user.view_masked', 'identity.review', 'privacy.manage', 'legal.manage', 'task.view', 'task.manage', 'task.frontend_publish', 'task.publisher_review', 'push.view', 'push.review', 'store.view', 'store.review', 'dealer.order_manage', 'dealer.ship_manage', 'dealer.printer_manage', 'talent.view', 'talent.review', 'audit.view_own'],
+            'operations_admin' => ['user.view_masked', 'task.view', 'task.manage', 'task.publisher_review', 'product.manage', 'distribution.view', 'distribution.member_view', 'distribution.member_manage', 'distribution.review', 'distribution.rule_manage', 'distribution.settings_manage', 'dealer.order_manage', 'dealer.ship_manage', 'dealer.printer_manage', 'operations.manage', 'material.manage', 'course.view', 'course.review', 'course.category_manage', 'course.application_review', 'push.view', 'push.team_manage', 'push.member_manage', 'push.rule_manage', 'push.task_manage', 'push.review', 'robot.view', 'robot.settings_manage', 'express_pickup.view', 'express_pickup.manage', 'express_pickup.printer_manage', 'yunlaba.view', 'yunlaba.manage', 'store.view', 'store.review', 'store.manage', 'store.printer_manage', 'talent.view', 'talent.review', 'talent.manage', 'talent.business_manage', 'audit.view_own'],
+            'campus_agent' => ['user.view_masked', 'identity.review', 'task.view', 'task.manage', 'task.review', 'community.review', 'material.manage', 'course.view', 'course.review', 'course.category_manage', 'course.application_review', 'product.manage', 'distribution.view', 'distribution.member_view', 'distribution.review', 'campus.manage', 'campus_address.manage', 'push.view', 'push.team_manage', 'push.member_manage', 'push.task_manage', 'push.review', 'robot.view', 'robot.settings_manage', 'express_pickup.view', 'express_pickup.manage', 'express_pickup.printer_manage', 'yunlaba.view', 'yunlaba.manage', 'store.view', 'store.review', 'store.manage', 'store.printer_manage', 'talent.view', 'talent.review', 'audit.view_own'],
             'region_agent' => ['user.view_masked', 'identity.review', 'task.view', 'task.manage', 'task.review', 'community.review', 'material.manage', 'course.view', 'course.review', 'course.category_manage', 'course.application_review', 'product.manage', 'distribution.view', 'distribution.member_view', 'distribution.review', 'dealer.procurement', 'campus.manage', 'campus_address.manage', 'push.view', 'push.team_manage', 'push.member_manage', 'push.task_manage', 'push.review', 'robot.view', 'robot.settings_manage', 'express_pickup.view', 'express_pickup.manage', 'express_pickup.printer_manage', 'yunlaba.view', 'yunlaba.manage', 'store.view', 'store.review', 'store.manage', 'store.printer_manage', 'audit.view_own'],
-            'task_reviewer' => ['user.view_masked', 'task.view', 'task.review', 'after_sale.review', 'push.view', 'push.review', 'audit.view_own'],
+            'task_reviewer' => ['user.view_masked', 'task.view', 'task.review', 'task.publisher_review', 'talent.view', 'talent.review', 'after_sale.review', 'push.view', 'push.review', 'audit.view_own'],
             'community_reviewer' => ['user.view_masked', 'community.review', 'audit.view_own'],
-            'customer_service' => ['user.view_masked', 'identity.review', 'privacy.manage', 'task.view', 'after_sale.review', 'push.view', 'store.view', 'audit.view_own'],
+            'customer_service' => ['user.view_masked', 'identity.review', 'privacy.manage', 'task.view', 'after_sale.review', 'push.view', 'store.view', 'talent.view', 'audit.view_own'],
             'warehouse' => ['user.view_sensitive', 'product.manage', 'fulfillment.manage', 'store.view', 'store.manage', 'store.printer_manage', 'dealer.ship_manage', 'dealer.printer_manage', 'audit.view_own'],
-            'finance' => ['user.view_masked', 'finance.manage', 'distribution.view', 'after_sale.review', 'push.view', 'push.settle', 'express_pickup.view', 'express_pickup.settle', 'store.view', 'store.settle', 'audit.view'],
-            'auditor' => ['user.view_masked', 'task.view', 'distribution.view', 'store.view', 'audit.view'],
+            'finance' => ['user.view_masked', 'finance.manage', 'distribution.view', 'after_sale.review', 'push.view', 'push.settle', 'express_pickup.view', 'express_pickup.settle', 'store.view', 'store.settle', 'talent.view', 'talent.settle', 'audit.view'],
+            'auditor' => ['user.view_masked', 'task.view', 'distribution.view', 'store.view', 'talent.view', 'audit.view'],
         ];
 
         $roleNames = [

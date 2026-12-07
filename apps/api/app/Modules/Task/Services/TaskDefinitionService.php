@@ -24,6 +24,7 @@ class TaskDefinitionService
         private readonly SystemSettingService $settings,
         private readonly RichTextSanitizer $richText,
         private readonly TaskDataBatchService $dataBatches,
+        private readonly PublisherDepositService $deposits,
     ) {}
 
     public function create(AdminUser $admin, array $content, string $idempotencyKey, string $channel = 'admin_web'): Task
@@ -262,6 +263,10 @@ class TaskDefinitionService
                 'status' => $approved ? 'pending_approval' : 'draft',
                 'lock_version' => $lockedTask->lock_version + 1,
             ]);
+            if (! $approved) {
+                // 发布复核被驳回时退还达人任务发布服务费与保证金
+                $this->deposits->refundRejectedPublish($lockedTask->fresh(), $reviewer, '发布复核驳回，退还发布服务费与保证金。');
+            }
 
             return $lockedTask->fresh();
         });
@@ -371,6 +376,7 @@ class TaskDefinitionService
                 'reviewed_by_admin_id' => $approval->reviewed_by_admin_id === null ? null : AdminUser::query()->whereKey($approval->reviewed_by_admin_id)->value('public_id'),
                 'review_note' => $approval->review_note,
                 'reviewed_at' => $approval->reviewed_at?->toIso8601String(),
+                'created_at' => $approval->created_at?->toIso8601String(),
             ],
             'reward_budget_bindings' => $version->content['reward_budgets'] ?? [],
             'reward_budgets' => $budgets, 'reward_budget_summaries' => $budgets,

@@ -456,6 +456,50 @@
       "style": {
         "navigationBarTitleText": "网页详情"
       }
+    },
+    {
+      "path": "pages/campus-calendar/index",
+      "style": {
+        "navigationBarTitleText": "校园校历"
+      }
+    },
+    {
+      "path": "pages/carpool/index",
+      "style": {
+        "navigationBarTitleText": "校园拼车",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/carpool-publish/index",
+      "style": {
+        "navigationBarTitleText": "发布拼车"
+      }
+    },
+    {
+      "path": "pages/carpool-detail/index",
+      "style": {
+        "navigationBarTitleText": "拼车详情"
+      }
+    },
+    {
+      "path": "pages/circles/index",
+      "style": {
+        "navigationBarTitleText": "校园圈子"
+      }
+    },
+    {
+      "path": "pages/circles-detail/index",
+      "style": {
+        "navigationBarTitleText": "圈子详情",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/rider-verification/index",
+      "style": {
+        "navigationBarTitleText": "骑手认证"
+      }
     }
   ],
   "globalStyle": {
@@ -633,6 +677,18 @@
           "path": "index",
           "style": {
             "navigationBarTitleText": "任务发布中心"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/talent-publisher",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "达人任务发布人",
+            "navigationStyle": "custom"
           }
         }
       ]
@@ -876,30 +932,6 @@
           }
         },
         {
-          "path": "review-manage",
-          "style": {
-            "navigationBarTitleText": "评价管理"
-          }
-        },
-        {
-          "path": "activities",
-          "style": {
-            "navigationBarTitleText": "门店营销"
-          }
-        },
-        {
-          "path": "printers",
-          "style": {
-            "navigationBarTitleText": "小票机"
-          }
-        },
-        {
-          "path": "store-decorate",
-          "style": {
-            "navigationBarTitleText": "门店主页装修"
-          }
-        },
-        {
           "path": "settings",
           "style": {
             "navigationBarTitleText": "门店设置"
@@ -934,6 +966,30 @@
           "style": {
             "navigationBarTitleText": "门店评价",
             "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "review-manage",
+          "style": {
+            "navigationBarTitleText": "评价管理"
+          }
+        },
+        {
+          "path": "activities",
+          "style": {
+            "navigationBarTitleText": "门店营销"
+          }
+        },
+        {
+          "path": "printers",
+          "style": {
+            "navigationBarTitleText": "小票机"
+          }
+        },
+        {
+          "path": "store-decorate",
+          "style": {
+            "navigationBarTitleText": "门店主页装修"
           }
         },
         {
@@ -995,6 +1051,37 @@
           "path": "tutor-course-edit",
           "style": {
             "navigationBarTitleText": "编辑课程"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages-talent",
+      "pages": [
+        {
+          "path": "apply",
+          "style": {
+            "navigationBarTitleText": "达人入驻申请"
+          }
+        },
+        {
+          "path": "progress",
+          "style": {
+            "navigationBarTitleText": "入驻进度",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "center",
+          "style": {
+            "navigationBarTitleText": "达人中心",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "accounts",
+          "style": {
+            "navigationBarTitleText": "资料与账号管理"
           }
         }
       ]

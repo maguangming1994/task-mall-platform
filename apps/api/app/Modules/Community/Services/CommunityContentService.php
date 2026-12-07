@@ -79,6 +79,7 @@ class CommunityContentService
             $post = CommunityPost::query()->create([
                 'user_id' => $user->id,
                 'topic_id' => $data['topic_id'] ?? null,
+                'circle_id' => $data['circle_id'] ?? null,
                 'title' => $data['title'],
                 'content' => $data['content'],
                 'category_code' => $data['category_code'] ?? 'experience',
@@ -103,6 +104,7 @@ class CommunityContentService
             ]);
             $this->attach($version, $files);
             $this->contentSecurity->linkToContent($security['record_ids'], $post, 1);
+            $this->syncCircles($post, $data);
             if ($auto) {
                 $this->grantPostReward($post);
             }
@@ -130,6 +132,7 @@ class CommunityContentService
             $post = CommunityPost::query()->create([
                 'user_id' => $author->id,
                 'topic_id' => $data['topic_id'] ?? null,
+                'circle_id' => $data['circle_id'] ?? null,
                 'title' => $data['title'],
                 'content' => $data['content'],
                 'category_code' => $data['category_code'] ?? 'experience',
@@ -158,6 +161,7 @@ class CommunityContentService
             ]);
             $this->attach($version, $files);
             $this->contentSecurity->linkToContent($security['record_ids'], $post, 1);
+            $this->syncCircles($post, $data);
 
             return $post->fresh();
         });
@@ -510,6 +514,15 @@ class CommunityContentService
     {
         if ($model::withTrashed()->where('user_id', $user->id)->whereDate('created_at', today())->count() >= $limit) {
             throw ValidationException::withMessages(['limit' => '今日发布次数已达到后台配置上限。']);
+        }
+    }
+
+    private function syncCircles(CommunityPost $post, array $data): void
+    {
+        $ids = $data['circle_ids'] ?? (isset($data['circle_id']) ? [$data['circle_id']] : []);
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => $id !== null && $id !== '')));
+        if ($ids !== []) {
+            $post->circles()->sync($ids);
         }
     }
 

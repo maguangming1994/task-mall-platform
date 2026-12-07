@@ -461,6 +461,7 @@ export interface ManagedTask {
   status: string
   version: number
   is_platform_wide: boolean
+  talent_only?: boolean
   current_published_version?: number | null
   has_unpublished_changes?: boolean
   task_version: { version_no: number; change_type: string; status: string }
@@ -473,6 +474,7 @@ export interface ManagedTask {
     reviewed_by_admin_id: string | null
     review_note: string | null
     reviewed_at: string | null
+    created_at?: string | null
   }
   reward_budget_summaries: Array<{ asset_type: string; locked_amount: number; available_amount: number }>
 }
@@ -493,6 +495,7 @@ export interface ManagedTaskSubmission {
   user_id: string
   task_title: string
   task_steps: ManagedTaskStep[]
+  talent_only?: boolean
   submission_no: number
   status: 'submitted' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn'
   execution_status?: string | null
@@ -855,6 +858,15 @@ export interface CommunityPostForwardResult {
 export interface ManagedCommunityPost {
   id: string
   campus_name?: string | null
+  circle?: { id: string; name: string } | null
+  circles?: Array<{ id: string; name: string }>
+  is_pinned?: boolean
+  is_featured?: boolean
+  circle_pinned_at?: string | null
+  circle_pinned_until?: string | null
+  circle_featured_at?: string | null
+  circle_featured_until?: string | null
+  circle_pin_order?: number
   author: { id: string; nickname: string; campus_name?: string | null }
   title: string
   content: string
@@ -910,6 +922,7 @@ export interface ManagedCommunityPostFilters {
   keyword?: string
   category_code?: CommunityPostCategory
   audit_status?: CommunityAuditStatus
+  circle_id?: string
 }
 export interface ManagedCommunityCommentFilters {
   page?: number
@@ -1590,7 +1603,7 @@ export function hasStoredSession() {
   return Boolean(sessionStorage.getItem(ACCESS_KEY) && sessionStorage.getItem(REFRESH_KEY))
 }
 
-function getAdminAccessToken() {
+export function getAdminAccessToken() {
   return sessionStorage.getItem(ACCESS_KEY) || legacyRememberedToken(ACCESS_KEY)
 }
 
@@ -1883,6 +1896,22 @@ export async function applyDecorationTemplate(
     body: JSON.stringify(input),
   })
 }
+export async function updateDecorationTemplate(
+  templateId: string,
+  input: {
+    name: string
+    description?: string
+    tags?: string[]
+    accent?: string
+    page: DecorationPageConfig
+    reason?: string
+  },
+): Promise<{ template: DecorationTemplate }> {
+  return request(`/admin/decoration/templates/${encodeURIComponent(templateId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
 
 export async function createDecorationScheme(input: { name: string; page_key: DecorationPageKey; campus_id?: number | null }): Promise<{ scheme: DecorationScheme; overview: DecorationSchemeOverview }> {
   return request('/admin/decoration/schemes', { method: 'POST', body: JSON.stringify(input) })
@@ -1984,6 +2013,8 @@ export async function sendSmsServiceTest(phone: string): Promise<SmsServiceTestR
 
 export interface YunlabaSettings {
   enabled: boolean
+  express_external_enabled?: boolean
+  store_external_enabled?: boolean
   source: string
   app_id: string
   app_secret: SecureValueState
@@ -2001,6 +2032,20 @@ export function getYunlabaSettings(): Promise<YunlabaSettings> {
 
 export function saveYunlabaSettings(input: Record<string, unknown>): Promise<YunlabaSettings> {
   return request('/admin/yunlaba/settings', { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export interface YunlabaDeliveryChannels {
+  yunlaba_enabled: boolean
+  express_external_enabled: boolean
+  store_external_enabled: boolean
+}
+
+export function getYunlabaDeliveryChannels(): Promise<YunlabaDeliveryChannels> {
+  return request('/admin/yunlaba/delivery-channels')
+}
+
+export function saveYunlabaDeliveryChannels(input: { express_external_enabled?: boolean; store_external_enabled?: boolean; reason?: string }): Promise<YunlabaDeliveryChannels> {
+  return request('/admin/yunlaba/delivery-channels', { method: 'PUT', body: JSON.stringify(input) })
 }
 
 export type YunlabaMappingKind = 'store' | 'campus'
@@ -2418,6 +2463,10 @@ export async function listManagedTasks(): Promise<{ items: ManagedTask[] }> {
   return request('/admin/tasks')
 }
 
+export async function listTaskPublishApprovals(): Promise<{ items: ManagedTask[] }> {
+  return request('/admin/tasks/publish-approvals')
+}
+
 export async function createManagedTask(input: Record<string, unknown>): Promise<ManagedTask> {
   return request('/admin/tasks', {
     method: 'POST', headers: { 'Idempotency-Key': `admin-task-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify(input),
@@ -2464,8 +2513,32 @@ export async function reviewManagedTaskPublish(id: string, decision: 'approve' |
   })
 }
 
-export async function listTaskSubmissions(status = 'submitted'): Promise<{ items: ManagedTaskSubmission[] }> {
-  return request(`/admin/task-submissions?status=${encodeURIComponent(status)}`)
+export interface ManagedTalentPublisherApplication {
+  id: string
+  status: 'pending' | 'approved' | 'rejected'
+  application_reason: string | null
+  review_note: string | null
+  user: { id: string | null; nickname: string | null }
+  reviewed_by: string | null
+  reviewed_at: string | null
+  submitted_at: string | null
+}
+
+export async function listTalentPublisherApplications(status = ''): Promise<{ items: ManagedTalentPublisherApplication[]; pagination: { page: number; page_size: number; total: number } }> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : ''
+  return request(`/admin/talent-publisher-applications${query}`)
+}
+
+export async function reviewTalentPublisherApplication(id: string, decision: 'approve' | 'reject', note?: string | null): Promise<ManagedTalentPublisherApplication> {
+  return request(`/admin/talent-publisher-applications/${id}/review`, {
+    method: 'POST', body: JSON.stringify({ decision, note: note ?? null }),
+  })
+}
+
+export async function listTaskSubmissions(status = 'submitted', talentOnly = false): Promise<{ items: ManagedTaskSubmission[] }> {
+  const params = new URLSearchParams({ status })
+  if (talentOnly) params.set('talent_only', '1')
+  return request(`/admin/task-submissions?${params.toString()}`)
 }
 
 export async function startTaskSubmissionReview(id: string): Promise<ManagedTaskSubmission> {
@@ -2787,7 +2860,7 @@ export async function createManagedFulfillment(orderId: string, input: {
     body: JSON.stringify(input),
   })
 }
-export async function listAdminAuditLogs(filters: { keyword?: string; action?: string; subject_type?: string; actor_id?: string; started_at?: string; ended_at?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminAuditLog[]; pagination: { page: number; page_size: number; total: number; last_page: number }; scope: 'all' | 'own' }> {
+export async function listAdminAuditLogs(filters: { keyword?: string; action?: string; subject_type?: string; subject_id?: string; actor_id?: string; started_at?: string; ended_at?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminAuditLog[]; pagination: { page: number; page_size: number; total: number; last_page: number }; scope: 'all' | 'own' }> {
   const query = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
     if (value !== undefined && value !== '') query.set(key, String(value))

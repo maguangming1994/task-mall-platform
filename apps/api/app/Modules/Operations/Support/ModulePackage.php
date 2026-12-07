@@ -65,6 +65,7 @@ class ModulePackage
                 'module_follow',
                 'module_identity_verification',
                 'module_feedback',
+                'module_talent',
             ],
         ],
     ];

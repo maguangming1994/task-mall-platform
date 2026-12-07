@@ -224,9 +224,10 @@ export function SectionPreview({ section }: { section: DecorationSection }) {
               {props.show_avatar !== false ? <span style={{ width: 28, height: 28, borderRadius: 999, flexShrink: 0, background: 'linear-gradient(135deg, #DFF5E9, #BEEBCF)', color: '#067A46', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>同</span> : null}
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 11.5, fontWeight: 600 }}>校园同学 {index + 1}</span>
-                  <span style={{ fontSize: 9.5, color: '#067A46', background: '#DFF5E9', padding: '1px 6px', borderRadius: 999 }}>经验分享</span>
-                </div>
+                <span style={{ fontSize: 11.5, fontWeight: 600 }}>校园同学 {index + 1}</span>
+                {props.show_pin_badge !== false && index === 0 ? <span style={{ fontSize: 9.5, color: '#FF5964', background: '#FFEDEF', padding: '1px 6px', borderRadius: 999 }}>置顶</span> : null}
+                {props.show_category_badge !== false ? <span style={{ fontSize: 9.5, color: '#067A46', background: '#DFF5E9', padding: '1px 6px', borderRadius: 999 }}>经验分享</span> : null}
+              </div>
                 <div style={{ fontSize: 9.5, color: '#84958C', marginTop: 2 }}>{index + 1} 小时前 · 中南大学</div>
               </div>
             </div>
@@ -234,7 +235,7 @@ export function SectionPreview({ section }: { section: DecorationSection }) {
             {props.show_stats !== false ? <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 9.5, color: '#84958C', marginTop: 8 }}>
               <span>♡ {index + 3}</span>
               <span>💬 {index + 2}</span>
-              <span style={{ marginLeft: 'auto' }}>↗</span>
+              {props.show_comment_button === true ? <span style={{ marginLeft: 'auto', padding: '2px 8px', borderRadius: 999, background: '#EAF7EF', color: '#0A9D54', fontWeight: 700 }}>写评论</span> : <span style={{ marginLeft: 'auto' }}>↗</span>}
             </div> : null}
           </div>)}
         </div>
@@ -554,6 +555,258 @@ export function SectionPreview({ section }: { section: DecorationSection }) {
         <div style={{ flex: 1 }}><div style={{ fontSize: 13, fontWeight: 700, color: '#1F2937' }}>{stringValue(props, 'title') || '每一笔资产都有记录'}</div><div style={{ fontSize: 10, color: '#7A859B', marginTop: 2 }}>{stringValue(props, 'description')}</div></div>
         <span style={{ fontSize: 16, color: '#9AA5B8' }}>›</span>
       </div>
+    case 'identity_card': {
+      const showSwitch = props.show_switch !== false
+      return <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 14, padding: '16px 18px', color: '#fff', background: stringValue(props, 'background_url') ? `url(${stringValue(props, 'background_url')}) center/cover` : 'linear-gradient(135deg,#2F67DF,#1E4FBF)' }}>
+        <div style={{ fontSize: 16, fontWeight: 800 }}>{stringValue(props, 'school_text') || '学校名称'}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 10, opacity: .9 }}>
+          <span>{stringValue(props, 'campus_text') || '校本部'}</span>
+          {stringValue(props, 'role_text') ? <span style={{ padding: '1px 6px', borderRadius: 999, background: 'rgba(255,255,255,.2)' }}>{stringValue(props, 'role_text')}</span> : null}
+        </div>
+        {showSwitch ? <span style={{ position: 'absolute', right: 12, top: 14, padding: '3px 9px', borderRadius: 999, background: 'rgba(255,255,255,.18)', fontSize: 9 }}>{stringValue(props, 'caption') || '切换校区'} ›</span> : null}
+      </div>
+    }
+    case 'circle_group': {
+      const layout = stringValue(props, 'layout') || 'scroll'
+      const items = listValue(props, 'items').slice(0, numberValue(props, 'limit', 6))
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 12px 10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <span style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>{stringValue(props, 'title') || '热门圈子'}</span>
+          <span style={{ fontSize: 10, color: '#98a2b3' }}>{stringValue(props, 'more_text')}{stringValue(props, 'more_text') ? ' ›' : ''}</span>
+        </div>
+        <div style={{ display: layout === 'grid' ? 'grid' : 'flex', gridTemplateColumns: `repeat(${numberValue(props, 'columns', 3)},minmax(0,1fr))`, gap: 8, overflowX: layout === 'grid' ? 'visible' : 'auto' }}>
+          {items.map((item, index) => <div key={index} style={{ flex: layout === 'grid' ? undefined : '0 0 92px', borderRadius: 10, overflow: 'hidden', background: '#F7F8FA' }}>
+            <MediaPlaceholder url={stringValue(item, 'cover_url')} height={54} radius={0} />
+            <div style={{ padding: '6px 7px 7px' }}>
+              <div style={{ fontSize: 10.5, fontWeight: 700, color: '#1f2937', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stringValue(item, 'name') || '圈子'}</div>
+              {props.show_members !== false ? <div style={{ fontSize: 8.5, color: '#8B95A6', marginTop: 1 }}>{stringValue(item, 'members_text')}</div> : null}
+              {props.show_join !== false ? <span style={{ display: 'inline-block', marginTop: 4, padding: '1px 7px', borderRadius: 999, background: item.joined === true ? '#EEF0F4' : '#EAF1FF', color: item.joined === true ? '#8A919C' : '#2F67DF', fontSize: 8.5, fontWeight: 600 }}>{item.joined === true ? '已加入' : '+ 加入'}</span> : null}
+            </div>
+          </div>)}
+        </div>
+      </div>
+    }
+    case 'teamup_group': {
+      const items = listValue(props, 'items').slice(0, numberValue(props, 'limit', 4))
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 12px 10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div><div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>{stringValue(props, 'title') || '找搭子'}</div><div style={{ fontSize: 9, color: '#8B95A6', marginTop: 1 }}>{stringValue(props, 'subtitle')}</div></div>
+          <span style={{ fontSize: 10, color: '#98a2b3' }}>{stringValue(props, 'more_text')}{stringValue(props, 'more_text') ? ' ›' : ''}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, overflowX: 'auto' }}>
+          {items.map((item, index) => {
+            const joined = typeof item.joined === 'number' ? item.joined : 0
+            const quota = typeof item.quota === 'number' ? item.quota : 0
+            const percent = quota > 0 ? Math.min(100, Math.round(joined / quota * 100)) : 0
+            return <div key={index} style={{ flex: '0 0 150px', border: '1px solid #EEF0F3', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+              <MediaPlaceholder url={stringValue(item, 'cover_url')} height={58} radius={0} />
+              <div style={{ padding: '7px 8px 8px' }}>
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: '#1f2937', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stringValue(item, 'title') || '招募标题'}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3 }}>
+                  {stringValue(item, 'tag_text') ? <span style={{ padding: '1px 5px', borderRadius: 4, background: '#EAF1FF', color: '#2F67DF', fontSize: 8 }}>{stringValue(item, 'tag_text')}</span> : null}
+                  <span style={{ fontSize: 8.5, color: '#8B95A6' }}>{joined}/{quota || '-'}</span>
+                </div>
+                <div style={{ height: 3, borderRadius: 999, background: '#EEF0F4', marginTop: 4 }}><div style={{ width: `${percent}%`, height: '100%', borderRadius: 999, background: '#0BBF63' }} /></div>
+                <div style={{ fontSize: 8.5, color: '#B07A2B', marginTop: 4 }}>{stringValue(item, 'deadline_text')}</div>
+              </div>
+            </div>
+          })}
+        </div>
+      </div>
+    }
+    case 'provider_group': {
+      const items = listValue(props, 'items').slice(0, numberValue(props, 'limit', 6))
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 13px 4px' }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>{stringValue(props, 'title') || '附近的服务者'}</div>
+        {stringValue(props, 'subtitle') ? <div style={{ fontSize: 9.5, color: '#8B95A6', marginTop: 1 }}>{stringValue(props, 'subtitle')}</div> : null}
+        {items.map((item, index) => <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 0', borderTop: index === 0 ? 'none' : '1px solid #f4f5f7' }}>
+          <MediaPlaceholder url={stringValue(item, 'avatar_url')} height={34} radius={999} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#1f2937' }}>{stringValue(item, 'name') || '服务者'}</span>
+              {typeof item.price_text === 'string' && item.price_text ? <span style={{ fontSize: 10, fontWeight: 700, color: '#FF5964' }}>{item.price_text}</span> : null}
+            </div>
+            <div style={{ fontSize: 9, color: '#8B95A6', marginTop: 1 }}>{stringValue(item, 'meta_text')}</div>
+            {props.show_credit !== false && Array.isArray(item.badges) ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 3 }}>
+              {(item.badges as unknown[]).filter((badge): badge is string => typeof badge === 'string').map((badge, badgeIndex) => <span key={badgeIndex} style={{ padding: '1px 5px', borderRadius: 4, background: '#EAF7EF', color: '#0A9D54', fontSize: 8 }}>{badge}</span>)}
+            </div> : null}
+          </div>
+          <span style={{ padding: '4px 10px', borderRadius: 999, background: '#0BBF63', color: '#fff', fontSize: 9, fontWeight: 700 }}>去联系</span>
+        </div>)}
+      </div>
+    }
+    case 'service_grid': {
+      const tones: Record<string, string> = {
+        green: 'linear-gradient(160deg,#3ddc84,#16b85c)',
+        blue: 'linear-gradient(160deg,#6fb0ff,#3b82f6)',
+        orange: 'linear-gradient(160deg,#ffb05c,#ff8a3d)',
+        violet: 'linear-gradient(160deg,#b78bff,#8b5cf6)',
+        pink: 'linear-gradient(160deg,#ff9bb8,#ff6b95)',
+        cyan: 'linear-gradient(160deg,#5ee0d5,#12a59b)',
+      }
+      const size = numberValue(props, 'icon_size_rpx', 84) / 2
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 10px 10px' }}>
+        {stringValue(props, 'title') ? <div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937', marginBottom: 8, paddingLeft: 3 }}>{stringValue(props, 'title')}</div> : null}
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${numberValue(props, 'columns', 4)},minmax(0,1fr))`, gap: '10px 6px' }}>
+          {listValue(props, 'items').map((item, index) => <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <div style={{ width: size, height: size, borderRadius: 14, background: tones[stringValue(item, 'tone')] || tones.green, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 15, fontWeight: 800, overflow: 'hidden' }}>
+              {stringValue(item, 'icon_url') ? <img src={stringValue(item, 'icon_url')} alt="" style={{ width: '60%', height: '60%', objectFit: 'contain' }} /> : (stringValue(item, 'mark') || stringValue(item, 'label').slice(0, 1))}
+            </div>
+            <span style={{ fontSize: 9.5, color: '#1f2937', fontWeight: 600 }}>{stringValue(item, 'label') || '服务'}</span>
+            {stringValue(item, 'note') ? <span style={{ fontSize: 8, color: '#9AA5B8', marginTop: -2 }}>{stringValue(item, 'note')}</span> : null}
+          </div>)}
+        </div>
+      </div>
+    }
+    case 'channel_filter': {
+      const split = (value: string) => value.split(/[\/,，、]/).map((entry) => entry.trim()).filter(Boolean)
+      const primary = split(stringValue(props, 'primary_text'))
+      const secondary = split(stringValue(props, 'secondary_text'))
+      const primaryActive = numberValue(props, 'primary_active', 0)
+      const secondaryActive = numberValue(props, 'secondary_active', 0)
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '4px 12px 10px' }}>
+        <div style={{ display: 'flex', gap: 18, overflowX: 'auto', borderBottom: '1px solid #F0F2F5' }}>
+          {primary.map((label, index) => <span key={index} style={{ position: 'relative', padding: '10px 0 9px', fontSize: 12.5, fontWeight: index === primaryActive ? 800 : 500, color: index === primaryActive ? '#1f2937' : '#8B95A6', whiteSpace: 'nowrap' }}>
+            {label}
+            {index === primaryActive ? <span style={{ position: 'absolute', left: '50%', bottom: 0, width: 18, height: 3, borderRadius: 999, background: '#2F67DF', transform: 'translateX(-50%)' }} /> : null}
+          </span>)}
+        </div>
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingTop: 9 }}>
+          {secondary.map((label, index) => <span key={index} style={{ flexShrink: 0, padding: '3px 9px', borderRadius: 999, background: index === secondaryActive ? '#EAF1FF' : '#F5F6F8', color: index === secondaryActive ? '#2F67DF' : '#6b7280', fontSize: 9.5, fontWeight: index === secondaryActive ? 700 : 500 }}>{label}</span>)}
+        </div>
+      </div>
+    }
+    case 'creator_group': {
+      const items = listValue(props, 'items').slice(0, numberValue(props, 'limit', 6))
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 12px 10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+          <div><div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>{stringValue(props, 'title') || '活跃创作者'}</div><div style={{ fontSize: 9, color: '#8B95A6', marginTop: 1 }}>{stringValue(props, 'subtitle')}</div></div>
+          <span style={{ fontSize: 10, color: '#98a2b3' }}>{stringValue(props, 'more_text')}{stringValue(props, 'more_text') ? ' ›' : ''}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
+          {items.map((item, index) => <div key={index} style={{ flex: '0 0 100px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '10px 8px 9px', borderRadius: 10, background: '#F8F9FB' }}>
+            <MediaPlaceholder url={stringValue(item, 'avatar_url')} height={40} radius={999} />
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1f2937', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stringValue(item, 'name') || '创作者'}</span>
+            <span style={{ fontSize: 8, color: '#8B95A6', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stringValue(item, 'meta_text')}</span>
+            <span style={{ fontSize: 8, color: '#9AA5B8' }}>{stringValue(item, 'followers_text')}</span>
+            <span style={{ marginTop: 3, padding: '2px 10px', borderRadius: 999, background: item.followed === true ? '#EEF0F4' : '#EAF1FF', color: item.followed === true ? '#8A919C' : '#2F67DF', fontSize: 8.5, fontWeight: 700 }}>{item.followed === true ? '已关注' : '+ 关注'}</span>
+          </div>)}
+        </div>
+      </div>
+    }
+    case 'certification_list': {
+      const tones: Record<string, string> = { blue: '#EAF1FF', green: '#EAF7EF', orange: '#FFF2E6', violet: '#F1ECFF', pink: '#FFECF2', cyan: '#E6F8F6' }
+      const fg: Record<string, string> = { blue: '#2F67DF', green: '#0A9D54', orange: '#D97706', violet: '#7A5CFF', pink: '#E2517A', cyan: '#0E9488' }
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 13px 4px' }}>
+        {stringValue(props, 'title') ? <div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937', marginBottom: 4 }}>{stringValue(props, 'title')}</div> : null}
+        {listValue(props, 'items').map((item, index) => {
+          const tone = stringValue(item, 'tone') || 'blue'
+          return <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 0', borderTop: index === 0 ? 'none' : '1px solid #f4f5f7' }}>
+            <span style={{ width: 30, height: 30, borderRadius: 8, background: tones[tone] || tones.blue, color: fg[tone] || fg.blue, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>{stringValue(item, 'icon_text') || stringValue(item, 'label').slice(0, 1)}</span>
+            <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 11.5, fontWeight: 700, color: '#1f2937' }}>{stringValue(item, 'label')}</div><div style={{ fontSize: 9, color: '#8B95A6', marginTop: 1 }}>{stringValue(item, 'desc')}</div></div>
+            <span style={{ fontSize: 9, color: stringValue(item, 'status_text') ? '#2F67DF' : '#B6BEC9' }}>{stringValue(item, 'status_text') || '›'}</span>
+          </div>
+        })}
+      </div>
+    }
+    case 'publish_entry_group': {
+      const colors: Record<string, string> = {
+        blue: 'linear-gradient(135deg,#EAF1FF,#DCE8FF)', green: 'linear-gradient(135deg,#E9F9F0,#D8F3E3)',
+        orange: 'linear-gradient(135deg,#FFF2E6,#FFE7D1)', violet: 'linear-gradient(135deg,#F1ECFF,#E7DEFF)',
+        pink: 'linear-gradient(135deg,#FFECF2,#FFDDE8)', cyan: 'linear-gradient(135deg,#E6F8F6,#D5F2EF)',
+      }
+      const fg: Record<string, string> = { blue: '#2F67DF', green: '#0A9D54', orange: '#D97706', violet: '#7A5CFF', pink: '#E2517A', cyan: '#0E9488' }
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 12px 10px' }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>{stringValue(props, 'title') || '发布'}</div>
+        {stringValue(props, 'subtitle') ? <div style={{ fontSize: 9.5, color: '#8B95A6', marginTop: 1, marginBottom: 6 }}>{stringValue(props, 'subtitle')}</div> : null}
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${numberValue(props, 'columns', 2)},minmax(0,1fr))`, gap: 8, marginTop: 6 }}>
+          {listValue(props, 'items').map((item, index) => {
+            const tone = stringValue(item, 'tone') || 'blue'
+            return <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px', borderRadius: 10, background: colors[tone] || colors.blue }}>
+              <span style={{ width: 30, height: 30, borderRadius: 9, background: '#fff', color: fg[tone] || fg.blue, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{stringValue(item, 'icon_text') || stringValue(item, 'label').slice(0, 1)}</span>
+              <div style={{ minWidth: 0 }}><div style={{ fontSize: 10.5, fontWeight: 700, color: '#1f2937' }}>{stringValue(item, 'label')}</div><div style={{ fontSize: 8, color: '#6b7280', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stringValue(item, 'desc')}</div>{stringValue(item, 'badge') ? <span style={{ fontSize: 7.5, color: '#D97706' }}>{stringValue(item, 'badge')}</span> : null}</div>
+            </div>
+          })}
+        </div>
+      </div>
+    }
+    case 'price_card_group': {
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 12px 10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+          <div><div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937' }}>{stringValue(props, 'title') || '服务价格'}</div><div style={{ fontSize: 9, color: '#8B95A6', marginTop: 1 }}>{stringValue(props, 'subtitle')}</div></div>
+          <span style={{ fontSize: 10, color: '#98a2b3' }}>{stringValue(props, 'more_text')}{stringValue(props, 'more_text') ? ' ›' : ''}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>
+          {listValue(props, 'items').map((item, index) => <div key={index} style={{ flex: '0 0 150px', border: '1px solid #EEF0F3', borderRadius: 10, padding: '9px 10px 10px' }}>
+            {stringValue(item, 'cover_url') ? <MediaPlaceholder url={stringValue(item, 'cover_url')} height={52} radius={7} /> : null}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginTop: stringValue(item, 'cover_url') ? 6 : 0 }}>
+              <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1f2937' }}>{stringValue(item, 'name')}</span>
+              {stringValue(item, 'tag_text') ? <span style={{ padding: '1px 5px', borderRadius: 4, background: '#FFF0E6', color: '#D97706', fontSize: 7.5 }}>{stringValue(item, 'tag_text')}</span> : null}
+            </div>
+            <div style={{ marginTop: 5 }}><span style={{ fontSize: 18, fontWeight: 800, color: '#FF5964' }}>{stringValue(item, 'price_text')}</span><span style={{ fontSize: 8.5, color: '#9AA5B8', marginLeft: 2 }}>{stringValue(item, 'unit_text')}</span></div>
+            <div style={{ fontSize: 8, color: '#8B95A6', marginTop: 3, minHeight: 20 }}>{stringValue(item, 'desc')}</div>
+            <span style={{ display: 'inline-block', marginTop: 5, padding: '3px 10px', borderRadius: 999, background: '#0BBF63', color: '#fff', fontSize: 8.5, fontWeight: 700 }}>立即购买</span>
+          </div>)}
+        </div>
+      </div>
+    }
+    case 'stat_grid': {
+      return <div style={{ display: 'grid', gridTemplateColumns: `repeat(${numberValue(props, 'columns', 3)},minmax(0,1fr))`, gap: 6, background: '#fff', borderRadius: 12, padding: '14px 8px' }}>
+        {listValue(props, 'items').map((item, index) => <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+          <div><span style={{ fontSize: 19, fontWeight: 800, color: '#1f2937' }}>{stringValue(item, 'value') || '0'}</span><span style={{ fontSize: 8.5, color: '#8B95A6', marginLeft: 2 }}>{stringValue(item, 'unit')}</span></div>
+          <span style={{ fontSize: 9.5, color: '#6b7280' }}>{stringValue(item, 'label')}</span>
+        </div>)}
+      </div>
+    }
+    case 'join_progress': {
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 13px 8px' }}>
+        {stringValue(props, 'title') ? <div style={{ fontSize: 14, fontWeight: 800, color: '#1f2937', marginBottom: 4 }}>{stringValue(props, 'title')}</div> : null}
+        {listValue(props, 'items').map((item, index) => {
+          const joined = typeof item.joined === 'number' ? item.joined : 0
+          const quota = typeof item.quota === 'number' ? item.quota : 0
+          const percent = quota > 0 ? Math.min(100, Math.round(joined / quota * 100)) : 0
+          return <div key={index} style={{ padding: '9px 0', borderTop: index === 0 ? 'none' : '1px solid #f4f5f7' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#1f2937' }}>{stringValue(item, 'label')}</span>
+              <span style={{ fontSize: 10, color: '#2F67DF', fontWeight: 700 }}>{joined}/{quota || '-'}</span>
+            </div>
+            <div style={{ height: 4, borderRadius: 999, background: '#EEF0F4', marginTop: 6 }}><div style={{ width: `${percent}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg,#3DDC84,#0BBF63)' }} /></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
+              <span style={{ fontSize: 8.5, color: '#B07A2B' }}>{stringValue(item, 'deadline_text')}</span>
+              <span style={{ fontSize: 8.5, color: '#0A9D54', fontWeight: 700 }}>还差 {Math.max(0, quota - joined)} 人</span>
+            </div>
+          </div>
+        })}
+      </div>
+    }
+    case 'badge_group': {
+      const tones: Record<string, string> = {
+        green: '#EAF7EF', blue: '#EAF1FF', orange: '#FFF2E6',
+        violet: '#F1ECFF', pink: '#FFECF2', cyan: '#E6F8F6',
+      }
+      const fg: Record<string, string> = {
+        green: '#0A9D54', blue: '#2F67DF', orange: '#D97706',
+        violet: '#7A5CFF', pink: '#E2517A', cyan: '#0E9488',
+      }
+      return <div style={{ background: '#fff', borderRadius: 12, padding: '12px 13px' }}>
+        {stringValue(props, 'title') ? <div style={{ fontSize: 13, fontWeight: 800, color: '#1f2937', marginBottom: 7 }}>{stringValue(props, 'title')}</div> : null}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {listValue(props, 'items').map((item, index) => {
+            const tone = stringValue(item, 'tone') || 'green'
+            return <span key={index} style={{ padding: '3px 9px', borderRadius: 999, background: tones[tone] || tones.green, color: fg[tone] || fg.green, fontSize: 9.5, fontWeight: 700 }}>{stringValue(item, 'text')}</span>
+          })}
+        </div>
+      </div>
+    }
+    case 'invite_banner': {
+      const background = stringValue(props, 'background_url')
+      return <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 14, padding: '16px 18px', color: '#fff', background: background ? `url(${background}) center/cover` : 'linear-gradient(120deg,#2F67DF,#7A5CFF)' }}>
+        <div style={{ fontSize: 16, fontWeight: 800 }}>{stringValue(props, 'title') || '邀请好友'}</div>
+        <div style={{ fontSize: 10, opacity: .9, marginTop: 3, maxWidth: '72%' }}>{stringValue(props, 'subtitle')}</div>
+        {stringValue(props, 'reward_text') ? <div style={{ display: 'inline-block', marginTop: 8, padding: '2px 8px', borderRadius: 999, background: 'rgba(255,255,255,.18)', fontSize: 9 }}>{stringValue(props, 'reward_text')}</div> : null}
+        <span style={{ position: 'absolute', right: 14, bottom: 16, padding: '6px 14px', borderRadius: 999, background: '#fff', color: '#2F67DF', fontSize: 10, fontWeight: 800 }}>{stringValue(props, 'button_text') || '立即邀请'}</span>
+      </div>
+    }
     case 'title_bar':
       return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <div><div style={{ fontSize: numberValue(props, 'title_size_rpx', 32) / 2, fontWeight: 800, color: stringValue(props, 'title_color') || '#1F2937' }}>{stringValue(props, 'title') || '标题'}</div><div style={{ fontSize: 10.5, color: '#8B95A6' }}>{stringValue(props, 'subtitle')}</div></div>

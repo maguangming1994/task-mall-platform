@@ -51,6 +51,7 @@ class ClientCapabilitiesModuleGateTest extends TestCase
             'module_course',
             'module_course_apply',
             'module_course_tutor',
+            'module_talent',
         ];
         foreach (app(ModuleRegistry::class)->codes() as $code) {
             $this->assertArrayHasKey($code, $flags, "缺少模块开关 {$code}");

@@ -22,7 +22,7 @@ const statusMeta: Record<string, { label: string; tone: PillTone }> = {
 
 const queueStatuses = ['submitted', 'reviewing', 'approved', 'rejected']
 
-export function TaskAuditPage() {
+export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } = {}) {
   const [items, setItems] = useState<ManagedTaskSubmission[]>([])
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -38,7 +38,7 @@ export function TaskAuditPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const results = await Promise.all(queueStatuses.map((s) => listTaskSubmissions(s)))
+      const results = await Promise.all(queueStatuses.map((s) => listTaskSubmissions(s, talentOnly)))
       const merged = results.flatMap((r) => r.items)
       merged.sort((a, b) => (b.submitted_at || '').localeCompare(a.submitted_at || ''))
       setItems(merged)
@@ -47,7 +47,7 @@ export function TaskAuditPage() {
     } finally {
       setLoading(false)
     }
-  }, [messageApi])
+  }, [messageApi, talentOnly])
 
   useEffect(() => { void load() }, [load])
 
@@ -108,7 +108,7 @@ export function TaskAuditPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="任务审核" extra={<Button type="primary" loading={submitting} onClick={batchApprove}>+ 批量通过</Button>} />
+      <PageHead title={talentOnly ? '达人任务审核' : '任务审核'} extra={<Button type="primary" loading={submitting} onClick={batchApprove}>+ 批量通过</Button>} />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
         <Select

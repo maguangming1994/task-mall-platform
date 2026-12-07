@@ -23,7 +23,7 @@ class TaskHallController extends Controller
             'sort' => ['sometimes', 'in:default,latest,reward'],
             'claimable_only' => ['sometimes', 'boolean'],
         ]);
-        $items = collect($claims->hall($filters))
+        $items = collect($claims->hall($filters, $request->user()))
             ->when(($filters['sort'] ?? null) === 'latest', fn ($collection) => $collection->sortByDesc(fn (array $task) => $task['published_at'] ?? null)->values())
             ->when(($filters['sort'] ?? null) === 'reward', fn ($collection) => $collection->sortByDesc(fn (array $task) => (int) collect($task['rewards'] ?? [])->max('points'))->values());
 
@@ -35,13 +35,14 @@ class TaskHallController extends Controller
         ]);
     }
 
-    public function show(string $task, TaskClaimService $claims): JsonResponse
+    public function show(Request $request, string $task, TaskClaimService $claims): JsonResponse
     {
         $task = Task::query()->withoutGlobalScope('campus_context')->where('public_id', $task)->firstOrFail();
         abort_if($task->status !== 'published', 404);
 
         $presented = $claims->publicTask($task, true);
         abort_if($presented['visibility'] !== 'public', 404);
+        abort_if(($presented['talent_only'] ?? false) && ! $request->user()?->is_talent, 404);
 
         return ApiResponse::success($presented);
     }

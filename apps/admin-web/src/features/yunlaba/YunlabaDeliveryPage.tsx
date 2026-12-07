@@ -10,6 +10,7 @@ import {
   Modal,
   Select,
   Space,
+  Switch,
   Table,
   Tabs,
   Tag,
@@ -26,6 +27,7 @@ import {
   batchPushYunlabaDeliveries,
   cancelYunlabaDelivery,
   getYunlabaDelivery,
+  getYunlabaDeliveryChannels,
   getYunlabaMapping,
   listManagedCampuses,
   listYunlabaDeliveries,
@@ -33,11 +35,13 @@ import {
   pushYunlabaDelivery,
   retryYunlabaPushRecord,
   revokeYunlabaMapping,
+  saveYunlabaDeliveryChannels,
   urgeYunlabaDelivery,
   verifyAdminRecent,
   type ManagedCampus,
   type YunlabaBusinessType,
   type YunlabaCallbackLog,
+  type YunlabaDeliveryChannels,
   type YunlabaDelivery,
   type YunlabaDeliveryDetail,
   type YunlabaDeliveryFilters,
@@ -147,10 +151,12 @@ export function YunlabaDeliveryPage() {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
   const canManage = admin?.permissions.includes('yunlaba.manage') ?? false
+  const canManageChannels = admin?.permissions.includes('settings.manage') ?? false
 
   return <div className="xq-page">
     {contextHolder}
     <PageHead title="云喇叭配送" extra={<Pill tone="blue">店铺授权 · 配送推送 · 状态回调</Pill>} />
+    <DeliveryChannelsCard canManage={canManageChannels} messageApi={messageApi} />
     <Tabs
       defaultActiveKey="mappings"
       items={[
@@ -158,6 +164,67 @@ export function YunlabaDeliveryPage() {
         { key: 'deliveries', label: '配送单', children: <DeliveriesTab messageApi={messageApi} canManage={canManage} requiresMfa={admin?.requires_mfa ?? false} /> },
       ]}
     />
+  </div>
+}
+
+function DeliveryChannelsCard({ canManage, messageApi }: { canManage: boolean; messageApi: MessageInstance }) {
+  const [data, setData] = useState<YunlabaDeliveryChannels | null>(null)
+  const [saving, setSaving] = useState<'express_external_enabled' | 'store_external_enabled' | null>(null)
+
+  useEffect(() => {
+    void getYunlabaDeliveryChannels()
+      .then(setData)
+      .catch((error) => messageApi.error(failText(error, '配送渠道开关加载失败。')))
+  }, [messageApi])
+
+  const toggle = async (key: 'express_external_enabled' | 'store_external_enabled', checked: boolean) => {
+    if (!data || !canManage || saving !== null) return
+    setSaving(key)
+    try {
+      const next = await saveYunlabaDeliveryChannels({ [key]: checked })
+      setData(next)
+      messageApi.success('配送渠道已更新')
+    } catch (error) {
+      messageApi.error(failText(error, '配送渠道更新失败。'))
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  if (data === null) return null
+
+  const rows: Array<{ key: 'express_external_enabled' | 'store_external_enabled'; title: string; hint: string }> = [
+    { key: 'express_external_enabled', title: '快递代取 / 跑腿', hint: '开启后由云喇叭外部骑手配送；关闭后回到校内跑腿接单。' },
+    { key: 'store_external_enabled', title: '商城 / 小店门店配送', hint: '开启后门店配送单推送云喇叭；关闭后不再外推，由门店自行配送。' },
+  ]
+
+  return <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: '16px 20px', marginBottom: 16 }}>
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Typography.Text strong>配送渠道开关</Typography.Text>
+        <Tag color={data.yunlaba_enabled ? 'blue' : 'default'}>{data.yunlaba_enabled ? '云喇叭已启用' : '云喇叭未启用'}</Tag>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>每个业务可单独选择是否使用云喇叭外部配送</Typography.Text>
+      </Space>
+      {!data.yunlaba_enabled && <Alert type="warning" showIcon message="云喇叭总开关未启用，以下渠道开关暂不生效。" />}
+      {rows.map((row) => (
+        <div key={row.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, borderTop: '1px solid #f1f5f9', paddingTop: 12 }}>
+          <div>
+            <div style={{ fontWeight: 600, color: '#0f172a' }}>{row.title}</div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{row.hint}</Typography.Text>
+          </div>
+          <Space>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{data[row.key] ? '外部配送' : '内部配送'}</Typography.Text>
+            <Switch
+              checked={data[row.key]}
+              loading={saving === row.key}
+              disabled={!canManage || saving !== null}
+              onChange={(checked) => void toggle(row.key, checked)}
+            />
+          </Space>
+        </div>
+      ))}
+      {!canManage && <Typography.Text type="secondary" style={{ fontSize: 12 }}>需要「系统设置」权限才能调整配送渠道。</Typography.Text>}
+    </Space>
   </div>
 }
 

@@ -414,6 +414,8 @@ class AuthService
             'status' => $user->status,
             'profile_completed' => $user->profile_completed_at !== null,
             'can_publish_tasks' => $user->status === 'active' && $user->can_publish_tasks,
+            'can_publish_talent_tasks' => $user->status === 'active' && $user->can_publish_talent_tasks,
+            'is_talent' => $user->is_talent === true,
             'real_name_status' => $identityVerification?->status ?? 'not_submitted',
             'campus' => $user->campus === null ? null : [
                 'id' => $user->campus->public_id,

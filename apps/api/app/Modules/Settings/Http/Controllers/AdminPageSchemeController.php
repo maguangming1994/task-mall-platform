@@ -10,7 +10,7 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\PageDecorationService;
 use App\Modules\Settings\Services\PageSchemeService;
-use App\Modules\Settings\Services\PageTemplateLibrary;
+use App\Modules\Settings\Services\PageTemplateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -25,21 +25,42 @@ class AdminPageSchemeController extends Controller
     }
 
     /** 装修模板库：平台预置模板，可按页面类型筛选后套用为学校自己的方案。 */
-    public function templates(PageTemplateLibrary $templates): JsonResponse
+    public function templates(PageTemplateService $templates): JsonResponse
     {
-        return ApiResponse::success([
-            'items' => collect($templates->all())
-                ->map(fn (array $template): array => [
-                    ...$template,
-                    'page_label' => $templates->pageLabel((string) $template['page_key']),
-                ])
-                ->values()
-                ->all(),
-            'page_types' => $templates->pageTypes(),
-        ]);
+        return ApiResponse::success($templates->overview());
     }
 
-    public function applyTemplate(Request $request, string $template, PageTemplateLibrary $templates, AuditLogger $audit): JsonResponse
+    /** 保存模板编辑：只更新模板库内容，不影响已经套用的页面方案。 */
+    public function updateTemplate(Request $request, string $template, PageTemplateService $templates, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:1', 'max:40'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'tags' => ['sometimes', 'array', 'max:6'],
+            'tags.*' => ['string', 'max:20'],
+            'accent' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'page' => ['required', 'array'],
+            'page.sections' => ['required', 'array'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:200'],
+        ]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $updated = $templates->update($template, [
+            'name' => $data['name'],
+            'description' => (string) ($data['description'] ?? ''),
+            'tags' => array_values((array) ($data['tags'] ?? [])),
+            'accent' => (string) ($data['accent'] ?? ''),
+            'page' => (array) $data['page'],
+        ], $admin, trim((string) ($data['reason'] ?? '')));
+        $audit->record($admin, 'page_template.update', 'system_setting', PageTemplateService::SETTING_KEY, null, [
+            'template' => $template,
+            'name' => $updated['name'],
+        ], '保存装修模板。');
+
+        return ApiResponse::success(['template' => $updated], 200, '模板已保存。');
+    }
+
+    public function applyTemplate(Request $request, string $template, PageTemplateService $templates, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate([
             'name' => ['sometimes', 'nullable', 'string', 'min:1', 'max:40'],

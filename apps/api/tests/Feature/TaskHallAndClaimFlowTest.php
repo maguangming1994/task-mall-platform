@@ -6,12 +6,16 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Assets\Models\WalletWithdrawal;
+use App\Modules\Auth\Models\UserDevice;
+use App\Modules\Auth\Models\UserSession;
+use App\Modules\Auth\Services\AccessTokenService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Services\TaskClaimService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -134,13 +138,44 @@ class TaskHallAndClaimFlowTest extends TestCase
         }
     }
 
+    public function test_talent_only_task_is_hidden_and_unclaimable_for_non_talent(): void
+    {
+        [, $task] = $this->publishedTask(2, 'talent-only-root', 'claim_and_submit', true);
+        $nonTalent = $this->eligibleUser();
+        $talent = $this->eligibleUser();
+        $talent->forceFill(['is_talent' => true])->save();
+
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson('/api/v1/tasks/'.$task->public_id)->assertNotFound();
+
+        $nonTalentToken = $this->userToken($nonTalent);
+        $this->withToken($nonTalentToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
+
+        $talentToken = $this->userToken($talent);
+        $this->withToken($talentToken)->getJson('/api/v1/tasks')
+            ->assertOk()->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.talent_only', true);
+        $this->withToken($talentToken)->getJson('/api/v1/tasks/'.$task->public_id)->assertOk();
+
+        $service = app(TaskClaimService::class);
+        try {
+            $service->claim($nonTalent, $task, 'talent-only-claim-denied');
+            $this->fail('Expected non-talent claim to be rejected.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('task_claims', 0);
+        }
+        $claim = $service->claim($talent->fresh(), $task, 'talent-only-claim-allowed');
+        $this->assertSame('claimed', $claim->status);
+    }
+
     /** @return array{string,Task} */
-    private function publishedTask(int $quota, string $account, string $participationMode = 'claim_and_submit'): array
+    private function publishedTask(int $quota, string $account, string $participationMode = 'claim_and_submit', bool $talentOnly = false): array
     {
         $token = $this->adminToken($account);
         $points = $this->pool($token, $account.'积分池', 'points', 10000, $account.'-points-pool');
         $wallet = $this->pool($token, $account.'余额池', 'wallet_cash', 100000, $account.'-wallet-pool');
-        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => $account.'-task-create'])->postJson('/api/v1/admin/tasks', $this->task([$points['id'], $wallet['id']], $quota, $participationMode))->assertCreated();
+        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => $account.'-task-create'])->postJson('/api/v1/admin/tasks', $this->task([$points['id'], $wallet['id']], $quota, $participationMode, $talentOnly))->assertCreated();
         $this->withToken($token)->withHeaders(['Idempotency-Key' => $account.'-task-publish'])->postJson('/api/v1/admin/tasks/'.$created->json('data.id').'/status', [
             'action' => 'publish', 'reason' => '发布领取专项测试任务。',
         ])->assertOk()->assertJsonPath('data.status', 'published');
@@ -157,12 +192,12 @@ class TaskHallAndClaimFlowTest extends TestCase
     }
 
     /** @return array<string,mixed> */
-    private function task(array $poolIds, int $quota, string $participationMode = 'claim_and_submit'): array
+    private function task(array $poolIds, int $quota, string $participationMode = 'claim_and_submit', bool $talentOnly = false): array
     {
         return [
             'visibility' => 'public', 'category' => 'campaign', 'task_type' => 'one_time',
             'participation_mode' => $participationMode, 'verification_mode' => $participationMode === 'claim_and_submit' ? 'manual' : 'automatic', 'title' => '任务大厅领取测试',
-            'description' => '领取时必须同时预留积分和余额奖励。', 'tags' => ['领取'],
+            'description' => '领取时必须同时预留积分和余额奖励。', 'tags' => ['领取'], 'talent_only' => $talentOnly,
             'rewards' => [['type' => 'points', 'points' => 10], ['type' => 'wallet_balance', 'balance_amount' => 100]],
             'reward_budgets' => [['reward_sequence' => 1, 'budget_pool_id' => $poolIds[0]], ['reward_sequence' => 2, 'budget_pool_id' => $poolIds[1]]],
             'reward_quota_total' => $quota, 'completion_window_hours' => 24, 'submission_limit' => 3,
@@ -175,6 +210,25 @@ class TaskHallAndClaimFlowTest extends TestCase
     private function eligibleUser(): User
     {
         return User::factory()->create(['status' => 'active', 'phone_verified_at' => now()]);
+    }
+
+    private function userToken(User $user): string
+    {
+        $device = UserDevice::query()->create([
+            'user_id' => $user->id,
+            'device_fingerprint_hash' => hash('sha256', 'task-talent-device-'.$user->id),
+            'client_platform' => 'h5-browser',
+            'last_active_at' => now(),
+        ]);
+        $session = UserSession::query()->create([
+            'user_id' => $user->id,
+            'user_device_id' => $device->id,
+            'refresh_token_hash' => hash('sha256', 'task-talent-refresh-'.Str::ulid()),
+            'issued_at' => now(),
+            'expires_at' => now()->addDay(),
+        ]);
+
+        return app(AccessTokenService::class)->issue($user, $session)['token'];
     }
 
     private function adminToken(string $account): string

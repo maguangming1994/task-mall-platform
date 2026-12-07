@@ -233,6 +233,20 @@ class ExpressPickupOrderFlowTest extends TestCase
         ]);
     }
 
+    public function test_public_runner_list_returns_active_runners_without_private_fields(): void
+    {
+        $runner = $this->runner('13800009999');
+
+        $this->withHeader('X-Campus-Id', (string) $this->campus->public_id)
+            ->getJson('/api/v1/express-pickup/runners')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.user_id', $runner->public_id)
+            ->assertJsonPath('data.items.0.completed_count', 0)
+            ->assertJsonPath('data.items.0.badges.0', '实名认证')
+            ->assertJsonMissingPath('data.items.0.phone')
+            ->assertJsonMissingPath('data.items.0.real_name');
+    }
+
     private function userWithWallet(string $phone, int $cents): User
     {
         $user = $this->user($phone);

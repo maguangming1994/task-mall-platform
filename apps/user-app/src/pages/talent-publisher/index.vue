@@ -1,0 +1,190 @@
+<template>
+  <view class="page">
+    <view class="subnav">
+      <view class="subnav-back" @click="goBack">‹</view>
+      <text class="subnav-title">达人任务发布人</text>
+      <view class="subnav-right" />
+    </view>
+
+    <view v-if="!auth.isAuthenticated" class="card empty-card">
+      <text class="empty-title">请先登录</text>
+      <text class="empty-copy">登录后可申请达人任务发布权限，并查看保证金账户。</text>
+    </view>
+
+    <view v-else-if="loading" class="card">
+      <view class="loading-line" /><view class="loading-line short" /><view class="loading-line" />
+    </view>
+
+    <view v-else-if="error" class="card empty-card">
+      <text class="empty-title">加载失败</text>
+      <text class="empty-copy">{{ error }}</text>
+      <button class="primary-button" @click="load">重新加载</button>
+    </view>
+
+    <template v-else-if="status">
+      <view class="card hero-card">
+        <view class="hero-head">
+          <view>
+            <text class="hero-label">达人任务付费发布</text>
+            <text class="hero-title">{{ status.can_publish_talent_tasks ? '已开通发布权限' : status.application?.status === 'pending' ? '申请审核中' : '尚未开通' }}</text>
+          </view>
+          <text :class="['hero-badge', status.can_publish_talent_tasks ? 'ok' : 'pending']">{{ status.can_publish_talent_tasks ? '已通过' : status.application?.status === 'pending' ? '审核中' : '未申请' }}</text>
+        </view>
+        <text class="hero-copy">发布达人专属任务需支付固定服务费，并从钱包冻结保证金；任务奖励全部发放完成后保证金自动退回钱包。</text>
+        <view class="fee-grid">
+          <view><text class="fee-label">发布服务费</text><text class="fee-value">{{ money(status.deposit_account.fee_cents) }}</text></view>
+          <view><text class="fee-label">保证金</text><text class="fee-value">{{ money(status.deposit_account.deposit_cents) }}</text></view>
+        </view>
+      </view>
+
+      <view class="card">
+        <text class="card-title">保证金账户</text>
+        <view class="metric-grid">
+          <view class="metric"><text class="metric-value">{{ money(status.deposit_account.wallet_available_cents) }}</text><text class="metric-label">钱包可用余额</text></view>
+          <view class="metric"><text class="metric-value">{{ money(status.deposit_account.held_cents) }}</text><text class="metric-label">当前冻结保证金</text></view>
+          <view class="metric"><text class="metric-value">{{ money(status.deposit_account.total_released_cents) }}</text><text class="metric-label">累计自动退还</text></view>
+          <view class="metric"><text class="metric-value">{{ money(status.deposit_account.total_refunded_cents) }}</text><text class="metric-label">累计驳回退款</text></view>
+        </view>
+        <button v-if="status.can_publish_talent_tasks" class="primary-button" @click="goPublisher">前往发布达人任务</button>
+      </view>
+
+      <view v-if="!status.can_publish_talent_tasks" class="card">
+        <text class="card-title">{{ status.application?.status === 'pending' ? '申请进度' : '申请开通' }}</text>
+        <template v-if="status.application?.status === 'pending'">
+          <text class="section-copy">申请已提交，请等待平台审核。审核通过后即可发布达人专属任务。</text>
+          <text class="reason-text">申请理由：{{ status.application.application_reason || '未填写' }}</text>
+        </template>
+        <template v-else>
+          <text v-if="status.application?.status === 'rejected'" class="reject-text">上次申请被驳回：{{ status.application.review_note || '未填写原因' }}</text>
+          <text class="field-label">申请理由</text>
+          <textarea v-model="reason" class="textarea" maxlength="2000" placeholder="说明你的达人任务发布用途、内容方向与预算来源" />
+          <button class="primary-button" :loading="submitting" :disabled="submitting" @click="submit">提交申请</button>
+        </template>
+      </view>
+
+      <view v-if="status.deposit_account.transactions.length" class="card">
+        <text class="card-title">保证金流水</text>
+        <view v-for="item in status.deposit_account.transactions" :key="item.id" class="txn-row">
+          <view>
+            <text class="txn-reason">{{ item.reason }}</text>
+            <text class="txn-time">{{ formatTime(item.created_at) }}</text>
+          </view>
+          <text :class="['txn-amount', item.change_held_cents >= 0 ? 'hold' : 'release']">{{ item.change_held_cents >= 0 ? '+' : '' }}{{ money(item.change_held_cents) }}</text>
+        </view>
+      </view>
+    </template>
+
+    <view class="bottom-space" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { applyTalentPublisher, getTalentPublisherStatus, type TalentPublisherStatus } from '@/api/talentPublisher'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+const status = ref<TalentPublisherStatus | null>(null)
+const loading = ref(true)
+const submitting = ref(false)
+const reason = ref('')
+const error = ref('')
+
+function money(cents: number) {
+  return `¥${(Math.abs(cents) / 100).toFixed(2)}`
+}
+
+function formatTime(value: string | null) {
+  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+}
+
+async function load() {
+  if (!auth.isAuthenticated) {
+    loading.value = false
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    status.value = await getTalentPublisherStatus(auth.accessToken)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '请检查网络后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submit() {
+  if (!reason.value.trim()) {
+    return uni.showToast({ title: '请填写申请理由', icon: 'none' })
+  }
+  submitting.value = true
+  try {
+    await applyTalentPublisher(auth.accessToken, reason.value.trim())
+    uni.showToast({ title: '申请已提交', icon: 'success' })
+    reason.value = ''
+    await load()
+  } catch (cause) {
+    uni.showToast({ title: cause instanceof Error ? cause.message : '申请提交失败', icon: 'none' })
+  } finally {
+    submitting.value = false
+  }
+}
+
+function goPublisher() {
+  uni.navigateTo({ url: '/pages/publisher/index' })
+}
+
+function goBack() {
+  uni.navigateBack()
+}
+
+onShow(() => { void load() })
+</script>
+
+<style scoped>
+.page { min-height: 100vh; padding: 0 28rpx 80rpx; box-sizing: border-box; background: #f4f6f4; }
+.subnav { display: flex; align-items: center; justify-content: space-between; height: 96rpx; }
+.subnav-back { width: 64rpx; font-size: 44rpx; color: #191b1f; line-height: 1; }
+.subnav-title { font-size: 32rpx; font-weight: 800; color: #191b1f; }
+.subnav-right { width: 64rpx; }
+.card { margin-top: 24rpx; padding: 28rpx; border-radius: 24rpx; background: #fff; box-shadow: 0 8rpx 24rpx rgba(25, 27, 31, .04); }
+.hero-card { background: linear-gradient(135deg, #0f2f26, #0b5c3f); }
+.hero-head { display: flex; align-items: flex-start; justify-content: space-between; }
+.hero-label { display: block; font-size: 24rpx; color: #9fe3c0; }
+.hero-title { display: block; margin-top: 8rpx; font-size: 40rpx; font-weight: 900; color: #fff; }
+.hero-badge { padding: 8rpx 18rpx; border-radius: 999rpx; font-size: 22rpx; font-weight: 700; }
+.hero-badge.ok { color: #063c28; background: #7df0b4; }
+.hero-badge.pending { color: #5a3a00; background: #ffd977; }
+.hero-copy { display: block; margin-top: 20rpx; font-size: 24rpx; line-height: 1.7; color: #cbe8da; }
+.fee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; margin-top: 24rpx; }
+.fee-grid > view { padding: 20rpx; border-radius: 18rpx; background: rgba(255, 255, 255, .1); }
+.fee-label { display: block; font-size: 22rpx; color: #9fe3c0; }
+.fee-value { display: block; margin-top: 6rpx; font-size: 34rpx; font-weight: 900; color: #fff; }
+.card-title { display: block; font-size: 30rpx; font-weight: 800; color: #191b1f; }
+.metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; margin: 20rpx 0; }
+.metric { padding: 20rpx; border-radius: 18rpx; background: #f4f6f4; }
+.metric-value { display: block; font-size: 32rpx; font-weight: 900; color: #191b1f; }
+.metric-label { display: block; margin-top: 4rpx; font-size: 22rpx; color: #767c85; }
+.section-copy { display: block; margin-top: 12rpx; font-size: 24rpx; line-height: 1.7; color: #767c85; }
+.reason-text { display: block; margin-top: 14rpx; font-size: 24rpx; color: #191b1f; }
+.reject-text { display: block; margin-bottom: 16rpx; padding: 16rpx; border-radius: 14rpx; font-size: 24rpx; color: #b42318; background: #fff1f0; }
+.field-label { display: block; margin: 20rpx 0 10rpx; font-size: 24rpx; font-weight: 700; color: #191b1f; }
+.textarea { width: 100%; min-height: 180rpx; padding: 20rpx; box-sizing: border-box; border-radius: 16rpx; font-size: 26rpx; background: #f4f6f4; }
+.primary-button { margin-top: 24rpx; height: 84rpx; border: 0; border-radius: 18rpx; font-size: 28rpx; font-weight: 800; color: #fff; background: linear-gradient(135deg, #12d978, #08a152); }
+.primary-button::after { border: 0; }
+.txn-row { display: flex; align-items: center; justify-content: space-between; padding: 20rpx 0; border-bottom: 1rpx solid #edefef; }
+.txn-row:last-child { border-bottom: 0; }
+.txn-reason { display: block; font-size: 26rpx; color: #191b1f; }
+.txn-time { display: block; margin-top: 4rpx; font-size: 22rpx; color: #9aa0a6; }
+.txn-amount { font-size: 28rpx; font-weight: 800; }
+.txn-amount.hold { color: #b42318; }
+.txn-amount.release { color: #08a152; }
+.empty-card { display: flex; flex-direction: column; align-items: center; padding: 80rpx 28rpx; }
+.empty-title { font-size: 30rpx; font-weight: 800; color: #191b1f; }
+.empty-copy { margin-top: 12rpx; font-size: 24rpx; color: #767c85; text-align: center; }
+.bottom-space { height: 60rpx; }
+.loading-line { width: 100%; height: 24rpx; margin: 12rpx 0; border-radius: 999rpx; background: #edefef; }
+.loading-line.short { width: 60%; }
+</style>

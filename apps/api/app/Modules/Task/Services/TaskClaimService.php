@@ -24,12 +24,16 @@ class TaskClaimService
     public function __construct(private readonly TaskDataBatchService $dataBatches) {}
 
     /** @return array<int,array<string,mixed>> */
-    public function hall(array $filters = []): array
+    public function hall(array $filters = [], ?User $user = null): array
     {
         return Task::query()->where('status', 'published')->latest('published_at')->get()
             ->map(fn (Task $task) => $this->publicTask($task))
-            ->filter(function (array $task) use ($filters): bool {
+            ->filter(function (array $task) use ($filters, $user): bool {
                 if ($task['visibility'] !== 'public') {
+                    return false;
+                }
+                // 达人专属任务：仅达人身份可见。
+                if (($task['talent_only'] ?? false) && ! $user?->is_talent) {
                     return false;
                 }
                 if (($filters['category'] ?? null) && $task['category'] !== $filters['category']) {
@@ -110,6 +114,7 @@ class TaskClaimService
 
         return [
             'id' => $task->public_id, ...$publicContent,
+            'talent_only' => (bool) ($content['talent_only'] ?? false),
             'publisher' => [
                 'id' => DB::table('admin_users')->where('id', $task->created_by_admin_id)->value('public_id'),
                 'publisher_type' => $campusPublisherName !== '' ? 'campus_user' : 'platform_admin',
@@ -159,6 +164,9 @@ class TaskClaimService
             }
             $version = TaskVersion::query()->where('task_id', $lockedTask->id)->where('version_no', $lockedTask->published_version_no)->firstOrFail();
             $content = $version->content;
+            if ((bool) ($content['talent_only'] ?? false) && ! $user->is_talent) {
+                throw ValidationException::withMessages(['task' => ['该任务仅限达人领取。']]);
+            }
             $mode = $content['participation_mode'];
             if (($source === 'user' && ! in_array($mode, ['claim_and_submit', 'claim_and_auto_verify'], true)) || ($source === 'system' && $mode !== 'auto_enroll')) {
                 throw ValidationException::withMessages(['task' => ['该参与方式不允许当前领取动作。']]);

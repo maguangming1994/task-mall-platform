@@ -61,6 +61,14 @@ export interface ExpressPickupRunnerProfile {
   reject_reason: string | null
 }
 
+export interface CommunityProvider {
+  user_id: string
+  name: string
+  avatar_url: string | null
+  completed_count: number
+  badges: string[]
+}
+
 export interface CreateExpressPickupInput {
   pickup_site: string
   pickup_code: string
@@ -128,6 +136,10 @@ export function payExpressPickupOrder(token: string, id: string, method: 'wallet
 
 export function getExpressPickupRunnerProfile(token: string) {
   return apiRequest<{ runner: ExpressPickupRunnerProfile | null }>({ path: '/express-pickup/runners/me', accessToken: token })
+}
+
+export function listCommunityProviders(limit = 8) {
+  return apiRequest<{ items: CommunityProvider[] }>({ path: `/express-pickup/runners?limit=${limit}` })
 }
 
 export function applyExpressPickupRunner(token: string, input: { real_name: string; phone: string }) {

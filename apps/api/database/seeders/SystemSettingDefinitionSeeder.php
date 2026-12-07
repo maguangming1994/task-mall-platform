@@ -20,6 +20,8 @@ class SystemSettingDefinitionSeeder extends Seeder
             ['tasks.default_appeal_days', 'tasks', '任务默认申诉期限', 'integer', '天', 7, ['min' => 1, 'max' => 90], 'normal'],
             ['tasks.default_appeal_limit', 'tasks', '任务默认申诉次数', 'integer', '次', 1, ['min' => 0, 'max' => 20], 'normal'],
             ['tasks.frontend_publish_enabled', 'tasks', '用户端任务发布中心', 'boolean', null, true, null, 'high'],
+            ['tasks.talent_publish_fee_cents', 'tasks', '达人任务发布服务费', 'money', '分', 9900, ['min' => 0, 'max' => 100000000], 'high'],
+            ['tasks.talent_publish_deposit_cents', 'tasks', '达人任务发布保证金', 'money', '分', 50000, ['min' => 0, 'max' => 100000000], 'high'],
             ['tasks.referral_completion_milestones', 'tasks', '推荐新人达标条件', 'multi_enum', null, ['first_cash_order', 'first_task'], null, 'high', ['first_cash_order', 'first_task']],
             ['tasks.wallet_reward_second_review_cents', 'tasks', '单用户余额奖励二次审核门槛', 'money', '分', 20000, ['min' => 0, 'max' => 100000000], 'high'],
             ['tasks.wallet_budget_second_review_cents', 'tasks', '任务余额总预算二次审核门槛', 'money', '分', 500000, ['min' => 0, 'max' => 1000000000], 'high'],
@@ -236,8 +238,14 @@ class SystemSettingDefinitionSeeder extends Seeder
                 'pages' => ['type' => 'object'],
                 'schemes' => ['type' => 'array'],
             ]], 'normal'],
-            ['decoration.receipt_templates', 'decoration', '小票打印模板', 'object', null, [
+            ['decoration.templates', 'decoration', '装修模板库', 'object', null, [
                 'schema_version' => 1,
+                'items' => [],
+            ], ['required_keys' => ['schema_version', 'items'], 'properties' => [
+                'schema_version' => ['type' => 'integer', 'min' => 1],
+                'items' => ['type' => 'array'],
+            ]], 'normal'],
+            ['decoration.receipt_templates', 'decoration', '小票打印模板', 'object', null, ['schema_version' => 1,
                 'templates' => [],
                 'bindings' => [
                     'express_pickup' => ['receipt' => null, 'split' => null, 'label' => null],

@@ -205,6 +205,26 @@ class CommunityUserProfileFlowTest extends TestCase
         $this->withToken($viewerToken)->getJson('/api/v1/community/activities')->assertOk()->assertJsonFragment(['id' => $targetActivity->public_id]);
     }
 
+    public function test_follow_then_unfollow_updates_state_and_counts(): void
+    {
+        [$viewerToken, $viewer] = $this->phoneLoginWithConsents('13800139004');
+        [, $target] = $this->phoneLoginWithConsents('13800139005');
+
+        $this->withToken($viewerToken)->postJson("/api/v1/community/users/{$target->public_id}/follow")
+            ->assertOk()
+            ->assertJsonPath('data.is_followed', true)
+            ->assertJsonPath('data.follower_count', 1);
+
+        $this->withToken($viewerToken)->deleteJson("/api/v1/community/users/{$target->public_id}/follow")
+            ->assertOk()
+            ->assertJsonPath('data.is_followed', false)
+            ->assertJsonPath('data.follower_count', 0);
+        $this->assertDatabaseMissing('user_follows', [
+            'follower_id' => $viewer->id,
+            'following_id' => $target->id,
+        ]);
+    }
+
     private function createPost(User $user, string $title, string $visibility = 'public', string $status = 'published'): CommunityPost
     {
         return CommunityPost::query()->create([
