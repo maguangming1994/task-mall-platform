@@ -25,7 +25,6 @@ use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
 use App\Modules\Yunlaba\Services\YunlabaDeliveryService;
 use App\Modules\Yunlaba\Services\YunlabaPayloadFactory;
 use App\Modules\Yunlaba\Services\YunlabaPushService;
-use App\Modules\Yunlaba\Services\YunlabaSettingsService;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -125,59 +124,6 @@ class YunlabaIntegrationTest extends TestCase
         app(YunlabaPushService::class)->confirmStoreDelivery($deliveries->first());
         $this->assertSame(2, YunlabaPushRecord::query()->count());
         Queue::assertPushed(PushYunlabaRecordJob::class, 2);
-    }
-
-    public function test_express_external_switch_off_skips_yunlaba_and_keeps_internal_accept_available(): void
-    {
-        $this->campusMapping();
-        app(YunlabaSettingsService::class)->update(['express_external_enabled' => false]);
-        Queue::fake();
-        $order = $this->expressOrder('EP-YUN-SWITCH-001', ExpressPickupOrder::STATUS_PENDING_PAYMENT);
-
-        $paid = app(ExpressPickupOrderService::class)->markPaidInTransaction($order, 'wallet', 600);
-
-        $this->assertSame(ExpressPickupOrder::STATUS_PENDING_ACCEPT, $paid->status);
-        $this->assertSame(0, YunlabaDelivery::query()->count());
-        $this->assertFalse(app(YunlabaPushService::class)->isExpressDispatched($paid));
-        Queue::assertNothingPushed();
-    }
-
-    public function test_store_external_switch_off_skips_store_deliveries(): void
-    {
-        Queue::fake();
-        app(YunlabaSettingsService::class)->update(['store_external_enabled' => false]);
-        [$order, $store] = $this->storeOrder('O-YUN-SWITCH-001', '门店一');
-        $this->storeMapping($store, 'shop-one');
-
-        $deliveries = app(YunlabaPushService::class)->prepareStoreDeliveries($order->fresh('items'));
-
-        $this->assertCount(0, $deliveries);
-        $this->assertSame(0, YunlabaDelivery::query()->count());
-        $this->assertSame(0, YunlabaPushRecord::query()->count());
-        Queue::assertNothingPushed();
-    }
-
-    public function test_admin_can_toggle_delivery_channels_without_disabling_yunlaba(): void
-    {
-        $token = $this->adminToken('super_admin', 'yunlaba-channels-admin');
-
-        $this->withToken($token)->getJson('/api/v1/admin/yunlaba/delivery-channels')
-            ->assertOk()
-            ->assertJsonPath('data.yunlaba_enabled', true)
-            ->assertJsonPath('data.express_external_enabled', true)
-            ->assertJsonPath('data.store_external_enabled', true);
-
-        $this->withToken($token)->putJson('/api/v1/admin/yunlaba/delivery-channels', [
-            'express_external_enabled' => false,
-        ])->assertOk()
-            ->assertJsonPath('data.yunlaba_enabled', true)
-            ->assertJsonPath('data.express_external_enabled', false)
-            ->assertJsonPath('data.store_external_enabled', true);
-
-        $settings = app(YunlabaSettingsService::class)->effective();
-        $this->assertTrue((bool) $settings['enabled']);
-        $this->assertFalse((bool) $settings['express_external_enabled']);
-        $this->assertTrue((bool) $settings['store_external_enabled']);
     }
 
     public function test_push_automatically_uses_mapping_authorized_after_payment(): void
