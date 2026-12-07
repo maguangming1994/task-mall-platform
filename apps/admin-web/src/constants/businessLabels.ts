@@ -19,6 +19,13 @@ export const fulfillmentTypeLabels: Record<string, string> = {
   virtual_delivery: '虚拟交付',
 }
 
+/** 门店订单需结合 store_fulfillment_mode 区分「门店配送」与「到店自提」。 */
+export function fulfillmentLabel(type: string, storeFulfillmentMode?: string | null): string {
+  if (type === 'logistics' && storeFulfillmentMode === 'pickup') return '到店自提'
+  if (type === 'logistics' && storeFulfillmentMode === 'delivery') return '门店配送'
+  return fulfillmentTypeLabels[type] ?? type
+}
+
 export const fulfillmentStatusLabels: Record<string, string> = {
   pending: '待处理',
   shipped: '已发货',

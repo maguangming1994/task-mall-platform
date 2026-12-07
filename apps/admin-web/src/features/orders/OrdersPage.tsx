@@ -8,7 +8,7 @@ import {
   type ManagedOrder,
 } from '../../api/admin'
 import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
-import { businessLabel, fulfillmentTypeLabels, orderStatusLabels } from '../../constants/businessLabels'
+import { businessLabel, fulfillmentLabel, orderStatusLabels } from '../../constants/businessLabels'
 
 const formatMoney = (cents = 0) => `¥${(cents / 100).toFixed(2)}`
 const formatDate = (value: string | null | undefined) =>
@@ -214,7 +214,7 @@ export function OrdersPage() {
               items={[
                 { key: 'status', label: '订单状态', children: <Pill tone={statusTone[detail.status] ?? 'gray'}>{businessLabel(orderStatusLabels, detail.status)}</Pill> },
                 { key: 'buyer', label: '买家', children: `${detail.user.nickname}（ID:${detail.user.id}）` },
-                { key: 'fulfillment', label: '履约方式', children: businessLabel(fulfillmentTypeLabels, detail.fulfillment_type) },
+                { key: 'fulfillment', label: '履约方式', children: fulfillmentLabel(detail.fulfillment_type, (detail as { store_fulfillment_mode?: string | null }).store_fulfillment_mode) },
                 { key: 'amount', label: '应付金额', children: `${formatMoney(detail.payable_cash_amount)}${detail.payable_points > 0 ? ` + ${detail.payable_points} 积分` : ''}` },
                 { key: 'address', label: '收货信息', children: orderAddress(detail) },
                 { key: 'created', label: '下单时间', children: formatDate(detail.created_at) },

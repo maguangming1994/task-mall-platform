@@ -10,7 +10,7 @@ import {
   type AdminStoreOrderItem,
 } from '../../api/admin'
 import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
-import { businessLabel, fulfillmentTypeLabels, orderStatusLabels } from '../../constants/businessLabels'
+import { businessLabel, fulfillmentLabel, orderStatusLabels } from '../../constants/businessLabels'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
@@ -271,7 +271,7 @@ export function StoreOrdersPage() {
                 { key: 'status', label: '订单状态', children: <Pill tone={statusTone[detail.status] ?? 'gray'}>{businessLabel(orderStatusLabels, detail.status)}</Pill> },
                 { key: 'stores', label: '门店', children: detail.store_names.join('、') || '—' },
                 { key: 'buyer', label: '买家', children: detail.user.id ? `${detail.user.nickname || '用户'}（ID:${detail.user.id}）` : (detail.user.nickname || '用户') },
-                { key: 'fulfillment', label: '履约方式', children: businessLabel(fulfillmentTypeLabels, detail.fulfillment_type) },
+                { key: 'fulfillment', label: '履约方式', children: fulfillmentLabel(detail.fulfillment_type, (detail as { store_fulfillment_mode?: string | null }).store_fulfillment_mode) },
                 { key: 'amount', label: '门店实付金额', children: money(detail.store_amount) },
                 { key: 'package', label: '餐盒费', children: money(detail.package_fee_amount) },
                 { key: 'packing', label: '打包费', children: money(detail.packing_fee_amount) },

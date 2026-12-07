@@ -29,6 +29,7 @@ import {
 import { BusinessStatusTag } from '../../components/BusinessStatusTag'
 import {
   businessLabel,
+  fulfillmentLabel,
   fulfillmentStatusLabels,
   fulfillmentTypeLabels,
   orderStatusLabels,
@@ -144,7 +145,7 @@ export function OrderManagementPanel() {
     { title: '用户', width: 140, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}><span>{order.user.nickname || '未设置昵称'}</span><Typography.Text type="secondary">{order.user.phone_masked ?? order.user.id}</Typography.Text></Space> },
     { title: '商品', render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}>{order.items.slice(0, 2).map((item) => <Typography.Text key={item.id}>{item.product_name} · {item.sku_name}{item.options_text ? ` · ${item.options_text}` : ''} × {item.quantity}</Typography.Text>)}{order.items.length > 2 && <Typography.Text type="secondary">另有 {order.items.length - 2} 项</Typography.Text>}</Space> },
     { title: '支付', width: 150, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={2}><span>{businessLabel(paymentMethodLabels, order.cash_payment_method)}</span><Typography.Text className="order-money">{formatMoney(order.payable_cash_amount)}{order.payable_points > 0 ? ` + ${order.payable_points} 积分` : ''}</Typography.Text></Space> },
-    { title: '履约', width: 120, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={4}><Tag>{businessLabel(fulfillmentTypeLabels, order.fulfillment_type)}</Tag>{order.fulfill_by && <Typography.Text type="secondary">截止 {formatDate(order.fulfill_by)}</Typography.Text>}</Space> },
+    { title: '履约', width: 120, render: (_: unknown, order: ManagedOrder) => <Space direction="vertical" size={4}><Tag>{fulfillmentLabel(order.fulfillment_type, (order as { store_fulfillment_mode?: string | null }).store_fulfillment_mode)}</Tag>{order.fulfill_by && <Typography.Text type="secondary">截止 {formatDate(order.fulfill_by)}</Typography.Text>}</Space> },
     { title: '状态', width: 110, render: (_: unknown, order: ManagedOrder) => <BusinessStatusTag status={order.status} label={businessLabel(orderStatusLabels, order.status)} /> },
     { title: '操作', fixed: 'right' as const, width: 150, render: (_: unknown, order: ManagedOrder) => <Space><Button size="small" onClick={() => void openDetail(order)}>详情</Button>{canFulfill && order.items.some((item) => item.remaining_fulfillment_quantity > 0) && ['pending_fulfillment', 'partially_fulfilled'].includes(order.status) && <Button size="small" type="primary" onClick={() => openFulfillment(order)}>发货</Button>}</Space> },
   ], [canFulfill, openDetail, openFulfillment])
@@ -166,7 +167,7 @@ export function OrderManagementPanel() {
       {selected && <Space direction="vertical" size={18} style={{ width: '100%' }}>
         <Descriptions column={2} bordered size="small" items={[
           { key: 'status', label: '订单状态', children: <BusinessStatusTag status={selected.status} label={businessLabel(orderStatusLabels, selected.status)} /> },
-          { key: 'fulfillment', label: '履约方式', children: businessLabel(fulfillmentTypeLabels, selected.fulfillment_type) },
+          { key: 'fulfillment', label: '履约方式', children: fulfillmentLabel(selected.fulfillment_type, (selected as { store_fulfillment_mode?: string | null }).store_fulfillment_mode) },
           { key: 'payment', label: '现金支付', children: businessLabel(paymentMethodLabels, selected.cash_payment_method) },
           { key: 'amount', label: '订单应付', children: `${formatMoney(selected.payable_cash_amount)}${selected.payable_points ? ` + ${selected.payable_points} 积分` : ''}` },
           { key: 'paid', label: '实付拆分', span: 2, children: `余额 ${formatMoney(selected.paid_wallet_amount)} · 微信 ${formatMoney(selected.paid_external_amount)} · 积分 ${selected.paid_points}` },

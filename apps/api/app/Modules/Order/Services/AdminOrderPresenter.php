@@ -113,6 +113,7 @@ class AdminOrderPresenter
             'order_no' => $order->order_no,
             'status' => $order->status,
             'fulfillment_type' => $order->fulfillment_type,
+            'store_fulfillment_mode' => $order->store_fulfillment_mode,
             'cash_payment_method' => $order->cash_payment_method,
             'items_cash_amount' => (int) $order->items_cash_amount,
             'items_points' => (int) $order->items_points,
