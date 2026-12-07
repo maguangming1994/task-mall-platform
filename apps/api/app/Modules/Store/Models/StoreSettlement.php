@@ -14,7 +14,7 @@ class StoreSettlement extends Model
         'public_id', 'store_id', 'campus_id', 'batch_no', 'period_start', 'period_end', 'gross_amount',
         'refunded_amount', 'package_fee_amount', 'packing_fee_amount', 'fee_discount_amount', 'fee_refunded_amount',
         'commission_amount', 'distribution_amount', 'net_amount', 'item_count', 'status',
-        'remark', 'confirmed_at', 'paid_at', 'created_by_admin_id',
+        'remark', 'confirmed_at', 'paid_at', 'payment_reminded_at', 'created_by_admin_id',
     ];
 
     protected $attributes = ['status' => 'pending'];
@@ -41,6 +41,7 @@ class StoreSettlement extends Model
             'item_count' => 'integer',
             'confirmed_at' => 'datetime',
             'paid_at' => 'datetime',
+            'payment_reminded_at' => 'datetime',
         ];
     }
 

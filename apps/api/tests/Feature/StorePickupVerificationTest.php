@@ -10,7 +10,9 @@ use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
+use App\Modules\Store\Models\StoreReview;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -233,6 +235,94 @@ class StorePickupVerificationTest extends TestCase
             'latitude' => 39.9000000, 'longitude' => 116.4000000,
         ])->assertOk();
         $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $delivery)->assertOk();
+    }
+
+    public function test_store_manager_reviews_activities_printers_home_sections_and_member_roles(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138910');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '综合运营测试店', 'contact_phone' => '13800138911', 'address' => '东区运营点 1 号',
+        ])->assertCreated()->json('data.id');
+        [, $adminToken] = $this->admin('super_admin', 'pickup-ops-admin');
+        $this->withToken($adminToken)->postJson("/api/v1/admin/stores/{$storeId}/review", [
+            'action' => 'approve', 'commission_rate_bps' => 800,
+        ])->assertOk();
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")
+            ->assertCreated()->json('data.access_token');
+        $storeDbId = (int) Store::query()->where('public_id', $storeId)->value('id');
+
+        // 店长评价回复
+        $buyer = User::query()->create([
+            'public_id' => (string) Str::ulid(), 'nickname' => '评价用户', 'phone' => '13800138912',
+            'phone_hash' => hash('sha256', '13800138912'), 'phone_verified_at' => now(),
+            'campus_id' => $this->campus->id, 'status' => 'active',
+        ]);
+        $previewId = DB::table('checkout_previews')->insertGetId([
+            'public_id' => (string) Str::ulid(), 'user_id' => $buyer->id,
+            'token_hash' => hash('sha256', 'preview-'.Str::ulid()), 'request_hash' => hash('sha256', 'request-'.Str::ulid()),
+            'request_snapshot' => json_encode([]), 'pricing_snapshot' => json_encode([]),
+            'expires_at' => now()->addMinutes(5), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $batchId = DB::table('order_batches')->insertGetId([
+            'public_id' => (string) Str::ulid(), 'batch_no' => 'B'.now()->format('YmdHis').'901',
+            'user_id' => $buyer->id, 'client_platform' => 'h5-browser', 'capability_version' => 1,
+            'status' => 'active', 'idempotency_key_hash' => hash('sha256', 'batch-'.Str::ulid()),
+            'checkout_preview_id' => $previewId, 'items_cash_amount' => 1000, 'items_points' => 0,
+            'cash_discount_amount' => 0, 'points_discount' => 0, 'shipping_amount' => 0,
+            'payable_cash_amount' => 1000, 'payable_points' => 0, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $orderId = DB::table('orders')->insertGetId([
+            'public_id' => (string) Str::ulid(), 'order_no' => 'O'.now()->format('YmdHis').'901',
+            'order_batch_id' => $batchId,
+            'user_id' => $buyer->id, 'fulfillment_type' => 'logistics', 'status' => 'completed',
+            'cash_payment_method' => 'none', 'items_cash_amount' => 1000, 'items_points' => 0,
+            'cash_discount_amount' => 0, 'points_discount' => 0, 'shipping_amount' => 0,
+            'payable_cash_amount' => 1000, 'payable_points' => 0, 'paid_at' => now(), 'completed_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $reviewId = DB::table('store_reviews')->insertGetId([
+            'public_id' => (string) Str::ulid(), 'store_id' => $storeDbId, 'order_id' => $orderId,
+            'user_id' => $buyer->id, 'rating' => 5, 'content' => '味道不错', 'is_anonymous' => false,
+            'status' => 'visible', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $review = StoreReview::query()->findOrFail($reviewId);
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/reviews')->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.content', '味道不错');
+        $this->withToken($managerToken)->postJson("/api/v1/store-manager/reviews/{$review->public_id}/reply", [
+            'content' => '感谢支持，欢迎再来',
+        ])->assertOk()->assertJsonPath('data.reply_content', '感谢支持，欢迎再来');
+
+        // 门店营销活动
+        $this->withToken($managerToken)->postJson('/api/v1/store-manager/activities', [
+            'type' => 'full_reduction', 'title' => '满 30 减 5', 'threshold_amount' => 3000, 'discount_amount' => 500,
+        ])->assertCreated()->assertJsonPath('data.title', '满 30 减 5');
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/activities')->assertOk()
+            ->assertJsonCount(1, 'data.items');
+
+        // 小票机自助配置
+        $this->withToken($managerToken)->postJson('/api/v1/store-manager/printers', [
+            'name' => '前台小票机', 'vendor' => 'feie', 'sn' => 'FEIE-TEST-0001', 'is_default' => true,
+        ])->assertCreated()->assertJsonPath('data.vendor_label', '飞鹅');
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/printers')->assertOk()
+            ->assertJsonCount(1, 'data.items');
+
+        // 主页装修：店长保存后买家门店页可见
+        $this->withToken($managerToken)->putJson('/api/v1/store-manager/home-sections', [
+            'sections' => [
+                ['type' => 'banner', 'title' => '开学季', 'image_url' => 'https://example.com/banner.png', 'enabled' => true],
+                ['type' => 'notice', 'title' => '全场满 30 减 5', 'enabled' => true],
+            ],
+        ])->assertOk()->assertJsonCount(2, 'data.sections');
+        $this->userRequest($ownerToken)->getJson("/api/v1/stores/{$storeId}")->assertOk()
+            ->assertJsonPath('data.home_sections.0.type', 'banner')
+            ->assertJsonPath('data.home_sections.1.title', '全场满 30 减 5');
+
+        // 细粒度成员角色
+        $this->loginAndConsent('13800138913');
+        $this->withToken($managerToken)->postJson('/api/v1/store-manager/members', [
+            'phone' => '13800138913', 'role' => 'finance',
+        ])->assertCreated()->assertJsonPath('data.role_label', '财务');
     }
 
     private function userRequest(string $token, array $headers = []): static

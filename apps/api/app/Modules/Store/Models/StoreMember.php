@@ -15,6 +15,10 @@ class StoreMember extends Model
 
     public const ROLE_STAFF = 'staff';
 
+    public const ROLE_CASHIER = 'cashier';
+
+    public const ROLE_FINANCE = 'finance';
+
     protected $fillable = ['public_id', 'store_id', 'user_id', 'role', 'status', 'joined_at'];
 
     protected $attributes = ['role' => self::ROLE_STAFF, 'status' => 'active'];
@@ -42,8 +46,19 @@ class StoreMember extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** 细粒度权限：store 资料/商品/成员，order 履约与核销，product 商品查看，finance 结算与售后。 */
+    public function can(string $ability): bool
+    {
+        return match ($this->role) {
+            self::ROLE_OWNER, self::ROLE_MANAGER => true,
+            self::ROLE_FINANCE => $ability === 'finance',
+            self::ROLE_CASHIER => $ability === 'order',
+            default => in_array($ability, ['order', 'product'], true),
+        };
+    }
+
     public function canManage(): bool
     {
-        return in_array($this->role, [self::ROLE_OWNER, self::ROLE_MANAGER], true);
+        return $this->can('store');
     }
 }

@@ -33,6 +33,21 @@
         </view>
         <view class="foot">
           <text class="foot-text">{{ settlement.item_count }} 笔 · {{ settlement.status === 'paid' ? `打款于 ${settlement.paid_at?.slice(0, 10)}` : settlement.status === 'confirmed' ? '平台已确认，等待打款' : '等待平台确认' }}</text>
+          <view class="actions">
+            <text class="action" @tap="toggleDetail(settlement)">{{ detailId === settlement.id ? '收起明细' : '查看明细' }}</text>
+            <text v-if="settlement.status !== 'paid'" class="action" @tap="remind(settlement)">{{ settlement.payment_reminded_at ? '再次提醒打款' : '提醒打款' }}</text>
+          </view>
+        </view>
+        <view v-if="detailId === settlement.id" class="detail">
+          <view v-if="detailLoading" class="detail-empty">明细加载中…</view>
+          <view v-for="item in detailItems" :key="item.order_item_id" class="detail-row">
+            <view class="detail-main">
+              <text class="detail-name">{{ item.product_name || '商品' }}<text v-if="item.sku_name"> · {{ item.sku_name }}</text></text>
+              <text class="detail-sub">{{ item.order_no || '订单' }} · 数量 {{ item.quantity }}</text>
+            </view>
+            <text class="detail-amount">{{ money(item.net_amount) }}</text>
+          </view>
+          <text v-if="!detailLoading && detailItems.length === 0" class="detail-empty">暂无明细</text>
         </view>
         <text v-if="settlement.remark" class="remark">备注：{{ settlement.remark }}</text>
       </view>
@@ -44,7 +59,7 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { listManagerSettlements, storeSettlementStatusLabel, type StoreCampus, type StoreSettlementView } from '@/api/stores'
+import { getManagerSettlement, listManagerSettlements, remindManagerSettlement, storeSettlementStatusLabel, type StoreCampus, type StoreSettlementView } from '@/api/stores'
 import { getSelectedStoreCampus, requireStoreSession } from '@/utils/storeSession'
 
 const session = requireStoreSession()
@@ -55,6 +70,16 @@ const loading = ref(false)
 const status = ref('')
 const page = ref(1)
 const hasMore = ref(false)
+const detailId = ref('')
+const detailItems = ref<Array<{
+  order_item_id: number
+  order_no: string | null
+  product_name: string | null
+  sku_name: string | null
+  quantity: number
+  net_amount: number
+}>>([])
+const detailLoading = ref(false)
 const filters = [
   { value: '', label: '全部' },
   { value: 'pending', label: '待确认' },
@@ -82,6 +107,36 @@ const load = async (reset = true) => {
 }
 const selectStatus = (value: string) => { status.value = value; void load(true) }
 const loadMore = () => { page.value += 1; void load(false) }
+
+const toggleDetail = async (settlement: StoreSettlementView) => {
+  if (!session) return
+  if (detailId.value === settlement.id) {
+    detailId.value = ''
+    return
+  }
+  detailId.value = settlement.id
+  detailItems.value = []
+  detailLoading.value = true
+  try {
+    const detail = await getManagerSettlement(session.token, settlement.id)
+    detailItems.value = detail.items
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '明细加载失败')
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+const remind = async (settlement: StoreSettlementView) => {
+  if (!session) return
+  try {
+    const updated = await remindManagerSettlement(session.token, settlement.id)
+    settlement.payment_reminded_at = updated.payment_reminded_at
+    toast('已提醒平台财务打款')
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '提醒失败')
+  }
+}
 
 onShow(() => {
   if (session) campus.value = getSelectedStoreCampus(session.storeId)
@@ -117,6 +172,15 @@ onShow(() => {
 .number .label { display: block; margin-top: 4rpx; font-size: 18rpx; color: #9ca3af; }
 .foot { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #f3f4f6; }
 .foot-text { font-size: 20rpx; color: #9ca3af; }
+.actions { display: flex; gap: 24rpx; margin-top: 12rpx; }
+.action { color: #2f6bff; font-size: 22rpx; }
+.detail { margin-top: 14rpx; padding: 14rpx; border-radius: 14rpx; background: #f8fafc; }
+.detail-row { display: flex; justify-content: space-between; gap: 16rpx; padding: 10rpx 0; border-bottom: 1rpx solid #eef2f7; }
+.detail-row:last-child { border-bottom: 0; }
+.detail-name { display: block; color: #374151; font-size: 23rpx; }
+.detail-sub { display: block; margin-top: 4rpx; color: #9ca3af; font-size: 20rpx; }
+.detail-amount { color: #111827; font-size: 24rpx; font-weight: 600; }
+.detail-empty { display: block; padding: 12rpx 0; color: #9ca3af; font-size: 22rpx; text-align: center; }
 .remark { display: block; margin-top: 8rpx; font-size: 20rpx; color: #6b7280; }
 .more { text-align: center; color: #2f6bff; font-size: 24rpx; padding: 20rpx; }
 </style>

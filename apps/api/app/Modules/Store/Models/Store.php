@@ -33,7 +33,7 @@ class Store extends Model
         'min_order_amount', 'package_fee_amount', 'delivery_minutes', 'delivery_radius_meters',
         'support_delivery', 'support_pickup', 'service_phone', 'license_no', 'license_expire_at',
         'food_license_no', 'food_license_expire_at', 'rating_avg', 'rating_count',
-        'applied_at', 'reviewed_at', 'reviewed_by_admin_id', 'lock_version', 'latitude', 'longitude',
+        'applied_at', 'reviewed_at', 'reviewed_by_admin_id', 'lock_version', 'latitude', 'longitude', 'low_stock_threshold', 'home_sections',
     ];
 
     protected $attributes = ['status' => self::STATUS_PENDING, 'commission_rate_bps' => 500, 'lock_version' => 1];
@@ -92,6 +92,7 @@ class Store extends Model
             'shipping_fee_amount' => 'integer',
             'free_shipping_threshold' => 'integer',
             'tags' => 'array',
+            'home_sections' => 'array',
             'is_recommended' => 'boolean',
             'heat' => 'integer',
             'sort_weight' => 'integer',
@@ -99,6 +100,7 @@ class Store extends Model
             'package_fee_amount' => 'integer',
             'delivery_minutes' => 'integer',
             'delivery_radius_meters' => 'integer',
+            'low_stock_threshold' => 'integer',
             'support_delivery' => 'boolean',
             'support_pickup' => 'boolean',
             'license_expire_at' => 'date',

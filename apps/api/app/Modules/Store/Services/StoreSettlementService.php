@@ -194,13 +194,27 @@ class StoreSettlementService
             'remark' => $settlement->remark,
             'confirmed_at' => $settlement->confirmed_at?->toIso8601String(),
             'paid_at' => $settlement->paid_at?->toIso8601String(),
+            'payment_reminded_at' => $settlement->payment_reminded_at?->toIso8601String(),
             'created_at' => $settlement->created_at?->toIso8601String(),
         ];
         if ($withItems) {
-            $data['items'] = $settlement->items()->with('settlement')->get()->map(fn (StoreSettlementItem $item): array => [
+            $items = $settlement->items()->get();
+            $orderItems = OrderItem::query()
+                ->whereIn('id', $items->pluck('order_item_id')->all())
+                ->get(['id', 'product_name', 'sku_name', 'quantity'])
+                ->keyBy('id');
+            $orderNumbers = Order::query()
+                ->withoutGlobalScope('campus_context')
+                ->whereIn('id', $items->pluck('order_id')->unique()->all())
+                ->pluck('order_no', 'id');
+            $data['items'] = $items->map(fn (StoreSettlementItem $item): array => [
                 'id' => $item->id,
                 'order_item_id' => $item->order_item_id,
                 'order_id' => $item->order_id,
+                'order_no' => $orderNumbers->get($item->order_id),
+                'product_name' => $orderItems->get($item->order_item_id)?->product_name,
+                'sku_name' => $orderItems->get($item->order_item_id)?->sku_name,
+                'quantity' => (int) ($orderItems->get($item->order_item_id)?->quantity ?? 0),
                 'goods_amount' => (int) $item->gross_amount - (int) $item->package_fee_amount - (int) $item->packing_fee_amount,
                 'package_fee_amount' => (int) $item->package_fee_amount,
                 'packing_fee_amount' => (int) $item->packing_fee_amount,

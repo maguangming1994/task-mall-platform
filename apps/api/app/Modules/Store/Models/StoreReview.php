@@ -19,7 +19,7 @@ class StoreReview extends Model
     protected $fillable = [
         'public_id', 'store_id', 'order_id', 'order_item_id', 'user_id', 'rating',
         'content', 'images', 'is_anonymous', 'status', 'reply_content', 'replied_at',
-        'replied_by_admin_id',
+        'replied_by_admin_id', 'replied_by_user_id',
     ];
 
     protected $attributes = ['status' => self::STATUS_VISIBLE, 'is_anonymous' => false];

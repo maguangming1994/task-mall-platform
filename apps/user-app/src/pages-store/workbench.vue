@@ -49,6 +49,28 @@
         <view class="mini warn"><text class="mini-value">{{ overview?.low_stock_sku_count || 0 }}</text><text class="mini-label">库存预警</text></view>
       </view>
 
+      <view class="panel">
+        <view class="panel-head">
+          <text class="panel-title">近 7 日成交</text>
+          <text class="panel-sub">待核销自提 {{ overview?.awaiting_pickup_count || 0 }} · 待处理售后 {{ overview?.pending_refund_count || 0 }}</text>
+        </view>
+        <view v-if="(overview?.trend_7d || []).length" class="trend">
+          <view v-for="day in overview?.trend_7d || []" :key="day.date" class="trend-day">
+            <view class="trend-track"><view class="trend-bar" :style="{ height: barHeight(day.revenue_amount) }" /></view>
+            <text class="trend-date">{{ day.date.slice(5) }}</text>
+            <text class="trend-value">{{ money(day.revenue_amount) }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-if="(overview?.top_products || []).length" class="panel">
+        <view class="panel-head"><text class="panel-title">近 30 天热销</text></view>
+        <view v-for="product in overview?.top_products || []" :key="product.product_name" class="rank-row">
+          <text class="rank-name">{{ product.product_name }}</text>
+          <text class="rank-meta">×{{ product.quantity }} · {{ money(product.cash_amount) }}</text>
+        </view>
+      </view>
+
       <button class="leave" @tap="leave">退出门店工作台</button>
     </template>
   </view>
@@ -86,6 +108,8 @@ const campusNames = computed(() => campuses.value.map((item) => item.campus_name
 const campusIndex = computed(() => Math.max(0, campuses.value.findIndex((item) => item.campus_id === campus.value?.campus_id)))
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
+const maxTrendRevenue = computed(() => Math.max(1, ...(overview.value?.trend_7d || []).map((day) => day.revenue_amount)))
+const barHeight = (amount: number) => `${Math.max(6, Math.round((amount / maxTrendRevenue.value) * 80))}rpx`
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 const loadDeliveryCount = async () => {
   if (!session.value) return
@@ -112,6 +136,10 @@ const entries = computed(() => [
   { mark: '单', label: '门店订单', note: '查看成交明细', action: () => uni.navigateTo({ url: '/pages-store/orders' }) },
   { mark: '账', label: '结算账单', note: '周期结算记录', action: () => uni.navigateTo({ url: '/pages-store/settlements' }) },
   { mark: '退', label: '售后与退款', note: '查看退款进度', action: () => uni.navigateTo({ url: '/pages-store/refunds' }) },
+  { mark: '评', label: '评价管理', note: '回复用户评价', action: () => uni.navigateTo({ url: '/pages-store/review-manage' }) },
+  { mark: '营', label: '门店营销', note: '满减与优惠活动', action: () => uni.navigateTo({ url: '/pages-store/activities' }) },
+  { mark: '印', label: '小票机', note: '自助配置与测试', action: () => uni.navigateTo({ url: '/pages-store/printers' }) },
+  { mark: '饰', label: '主页装修', note: '横幅与公告', action: () => uni.navigateTo({ url: '/pages-store/store-decorate' }) },
   { mark: '店', label: '门店设置', note: '资料与成员', action: () => uni.navigateTo({ url: '/pages-store/settings' }) },
   { mark: '客', label: '门店主页', note: '查看对外展示', action: () => uni.navigateTo({ url: `/pages-store/store-home?id=${session.value?.storeId}` }) },
 ])
@@ -208,5 +236,15 @@ onPullDownRefresh(() => { void load() })
 .mini-value { display: block; font-size: 34rpx; font-weight: 700; color: #111827; }
 .mini-label { display: block; font-size: 20rpx; color: #9ca3af; margin-top: 4rpx; }
 .mini.warn .mini-value { color: #d97706; }
+.trend { display: flex; align-items: flex-end; gap: 8rpx; margin-top: 20rpx; }
+.trend-day { flex: 1; text-align: center; }
+.trend-track { display: flex; align-items: flex-end; justify-content: center; height: 90rpx; }
+.trend-bar { width: 26rpx; border-radius: 8rpx 8rpx 0 0; background: linear-gradient(180deg, #34d399, #08a152); }
+.trend-date { display: block; margin-top: 6rpx; color: #9ca3af; font-size: 18rpx; }
+.trend-value { display: block; color: #4b5563; font-size: 17rpx; }
+.rank-row { display: flex; justify-content: space-between; align-items: center; gap: 16rpx; padding: 12rpx 0; border-bottom: 1rpx solid #f3f4f6; }
+.rank-row:last-child { border-bottom: 0; }
+.rank-name { color: #374151; font-size: 24rpx; }
+.rank-meta { color: #9ca3af; font-size: 21rpx; }
 .leave { margin-top: 32rpx; background: #fff; color: #6b7280; border-radius: 999rpx; font-size: 26rpx; }
 </style>

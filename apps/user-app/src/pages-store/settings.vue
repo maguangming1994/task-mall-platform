@@ -17,6 +17,7 @@
       <view class="field"><text class="label">餐盒费（元/单）</text><input v-model="packageFeeYuan" class="input" type="digit" placeholder="0.00" /></view>
       <view class="field"><text class="label">包邮门槛（元）</text><input v-model="freeShippingYuan" class="input" type="digit" placeholder="不设置则留空" /></view>
       <view class="field"><text class="label">配送范围（米）</text><input v-model="radiusMeters" class="input" type="number" placeholder="如 3000，需填写门店坐标" /></view>
+      <view class="field"><text class="label">库存预警阈值</text><input v-model="lowStockThreshold" class="input" type="number" placeholder="可售数量低于该值时预警" /></view>
       <view class="field"><text class="label">门店纬度</text><input v-model="latitude" class="input" type="digit" placeholder="选填，如 39.9000000" /></view>
       <view class="field"><text class="label">门店经度</text><input v-model="longitude" class="input" type="digit" placeholder="选填，如 116.4000000" /></view>
       <text class="hint">平台统一收款，按门店商品实付金额扣除平台抽成后结算。</text>
@@ -45,6 +46,8 @@
         <input v-model="memberPhone" class="sheet-input" type="number" maxlength="11" placeholder="成员注册手机号" />
         <view class="roles">
           <view class="role" :class="{ active: memberRole === 'staff' }" @tap="memberRole = 'staff'">店员</view>
+          <view class="role" :class="{ active: memberRole === 'cashier' }" @tap="memberRole = 'cashier'">收银</view>
+          <view class="role" :class="{ active: memberRole === 'finance' }" @tap="memberRole = 'finance'">财务</view>
           <view class="role" :class="{ active: memberRole === 'manager' }" @tap="memberRole = 'manager'">店长</view>
         </view>
         <button class="sheet-submit" :loading="adding" :disabled="adding" @tap="addMember">确认添加</button>
@@ -73,13 +76,14 @@ const shippingFeeYuan = ref('')
 const packageFeeYuan = ref('')
 const freeShippingYuan = ref('')
 const radiusMeters = ref('')
+const lowStockThreshold = ref('5')
 const latitude = ref('')
 const longitude = ref('')
 const members = ref<StoreMemberView[]>([])
 const saving = ref(false)
 const memberModal = ref(false)
 const memberPhone = ref('')
-const memberRole = ref<'staff' | 'manager'>('staff')
+const memberRole = ref<'staff' | 'cashier' | 'finance' | 'manager'>('staff')
 const adding = ref(false)
 const isOwner = computed(() => members.value.some((member) => member.role === 'owner' && member.status === 'active'))
 
@@ -100,6 +104,7 @@ const load = async () => {
     packageFeeYuan.value = ((profile.store.package_fee_amount || 0) / 100).toFixed(2)
     freeShippingYuan.value = profile.store.free_shipping_threshold === null ? '' : (profile.store.free_shipping_threshold / 100).toFixed(2)
     radiusMeters.value = String(profile.store.delivery_radius_meters || '')
+    lowStockThreshold.value = String(profile.store.low_stock_threshold ?? 5)
     latitude.value = profile.store.latitude == null ? '' : String(profile.store.latitude)
     longitude.value = profile.store.longitude == null ? '' : String(profile.store.longitude)
     members.value = memberList.items
@@ -139,6 +144,7 @@ const save = async () => {
     free_shipping_threshold: freeShippingYuan.value.trim() === '' ? null : Math.round(Number(freeShippingYuan.value) * 100),
     latitude: latitude.value.trim() === '' ? null : Number(latitude.value),
     longitude: longitude.value.trim() === '' ? null : Number(longitude.value),
+    low_stock_threshold: Math.max(0, Math.round(Number(lowStockThreshold.value || 5))),
   }
   if (radiusMeters.value.trim() !== '') {
     payload.delivery_radius_meters = Math.round(Number(radiusMeters.value))

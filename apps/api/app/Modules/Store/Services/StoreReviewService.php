@@ -43,7 +43,7 @@ class StoreReviewService
         return $review->fresh(['user', 'order', 'orderItem']);
     }
 
-    public function reply(StoreReview $review, string $content, int $adminId): StoreReview
+    public function reply(StoreReview $review, string $content, ?int $adminId = null, ?int $userId = null): StoreReview
     {
         $content = trim($content);
         if ($content === '') {
@@ -53,6 +53,7 @@ class StoreReviewService
             'reply_content' => mb_substr($content, 0, 500),
             'replied_at' => now(),
             'replied_by_admin_id' => $adminId,
+            'replied_by_user_id' => $userId,
         ]);
 
         return $review->fresh(['user', 'order']);

@@ -20,19 +20,21 @@ class StoreManagerInventoryController extends Controller
         $campusId = $this->currentCampusId($request);
         $keyword = trim((string) $request->query('keyword', ''));
         $lowStockOnly = $request->boolean('low_stock');
+        $threshold = max(0, (int) ($store->low_stock_threshold ?? 5));
 
         // 以规格为主维度列出，某校区尚未建库存行时按零库存展示，便于门店直接补货
         $items = StoreProductSku::query()
             ->whereHas('product', fn ($query) => $query->where('store_id', $store->id))
             ->with(['product', 'inventories' => fn ($query) => $query->where('campus_id', $campusId)])
             ->when($keyword !== '', fn ($query) => $query->where('name', 'like', "%{$keyword}%"))
-            ->when($lowStockOnly, fn ($query) => $query->where(function ($inner) use ($campusId): void {
+            ->when($lowStockOnly, fn ($query) => $query->where(function ($inner) use ($campusId, $threshold): void {
                 $inner->whereDoesntHave('inventories', fn ($sub) => $sub->where('campus_id', $campusId))
-                    ->orWhereHas('inventories', fn ($sub) => $sub->where('campus_id', $campusId)->whereColumn('on_hand_quantity', '<=', 'reserved_quantity'));
+                    ->orWhereHas('inventories', fn ($sub) => $sub->where('campus_id', $campusId)
+                        ->whereRaw('on_hand_quantity - reserved_quantity <= ?', [$threshold]));
             }))
             ->orderBy('id')
             ->paginate(min(100, max(1, (int) $request->query('page_size', 50))))
-            ->through(fn (StoreProductSku $sku): array => $service->presentForCampus($sku, $sku->inventoryForCampus($campusId)));
+            ->through(fn (StoreProductSku $sku): array => $service->presentForCampus($sku, $sku->inventoryForCampus($campusId), $threshold));
 
         return ApiResponse::success([
             'items' => $items->items(),
@@ -65,6 +67,10 @@ class StoreManagerInventoryController extends Controller
             $key,
         );
 
-        return ApiResponse::success($service->presentForCampus($storeSku, $inventory), 200, '库存已更新。');
+        return ApiResponse::success(
+            $service->presentForCampus($storeSku, $inventory, max(0, (int) ($this->currentStore($request)->low_stock_threshold ?? 5))),
+            200,
+            '库存已更新。',
+        );
     }
 }

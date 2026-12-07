@@ -193,13 +193,77 @@ class StoreOrderService
             ->groupBy('status')
             ->pluck('total', 'status');
 
+        $lowStockThreshold = max(0, (int) ($store->low_stock_threshold ?? 5));
         $lowStock = StoreInventory::query()
             ->whereHas('sku.product', fn ($query) => $query->where('store_id', $store->id))
             ->when($campusId !== null, fn ($query) => $query->where('campus_id', $campusId))
-            ->whereColumn('on_hand_quantity', '<=', 'reserved_quantity')
+            ->whereRaw('on_hand_quantity - reserved_quantity <= ?', [$lowStockThreshold])
             ->count();
 
         $unbilled = app(StoreSettlementService::class)->unbilled($store, $campusId);
+
+        // 近 7 日成交趋势（按支付日期聚合）
+        $trendStart = now()->subDays(6)->startOfDay();
+        $trendRows = (clone $base)
+            ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+            ->where('order_items.store_id', $store->id)
+            ->whereNotNull('orders.paid_at')
+            ->where('orders.paid_at', '>=', $trendStart)
+            ->selectRaw('DATE(orders.paid_at) AS day, COUNT(DISTINCT orders.id) AS orders_count, COALESCE(SUM(order_items.paid_cash_amount - order_items.refunded_cash_amount), 0) AS revenue')
+            ->groupBy('day')
+            ->get()
+            ->keyBy('day');
+        $trend = collect(range(6, 0))->map(function (int $offset) use ($trendRows): array {
+            $date = now()->subDays($offset)->toDateString();
+            $row = $trendRows->get($date);
+
+            return [
+                'date' => $date,
+                'paid_order_count' => (int) ($row->orders_count ?? 0),
+                'revenue_amount' => max(0, (int) ($row->revenue ?? 0)),
+            ];
+        })->all();
+
+        // 近 30 天热销商品与待处理售后
+        $paidOrderIds = (clone $base)->whereNotNull('paid_at')->where('paid_at', '>=', now()->subDays(30))->pluck('id');
+        $topProducts = OrderItem::query()
+            ->where('store_id', $store->id)
+            ->whereIn('order_id', $paidOrderIds)
+            ->selectRaw('product_name, SUM(quantity) AS quantity, SUM(paid_cash_amount) AS cash_amount')
+            ->groupBy('product_name')
+            ->orderByDesc('quantity')
+            ->limit(5)
+            ->get()
+            ->map(fn ($row): array => [
+                'product_name' => (string) $row->product_name,
+                'quantity' => (int) $row->quantity,
+                'cash_amount' => (int) $row->cash_amount,
+            ])->all();
+        $pendingRefundCount = DB::table('refunds')
+            ->join('refund_items', 'refund_items.refund_id', '=', 'refunds.id')
+            ->join('order_items', 'order_items.id', '=', 'refund_items.order_item_id')
+            ->where('order_items.store_id', $store->id)
+            ->whereIn('refunds.status', ['submitted', 'awaiting_return', 'return_in_transit', 'processing'])
+            ->distinct()
+            ->count('refunds.id');
+        $awaitingPickupCount = (clone $base)
+            ->where('store_fulfillment_mode', 'pickup')
+            ->whereNull('pickup_verified_at')
+            ->whereIn('status', ['pending_fulfillment', 'partially_refunded'])
+            ->count();
+        $lowStockItems = StoreInventory::query()
+            ->with(['sku.product'])
+            ->whereHas('sku.product', fn ($query) => $query->where('store_id', $store->id))
+            ->when($campusId !== null, fn ($query) => $query->where('campus_id', $campusId))
+            ->whereRaw('on_hand_quantity - reserved_quantity <= ?', [$lowStockThreshold])
+            ->orderByRaw('on_hand_quantity - reserved_quantity')
+            ->limit(5)
+            ->get()
+            ->map(fn (StoreInventory $inventory): array => [
+                'sku_id' => $inventory->sku?->public_id,
+                'product_name' => $inventory->sku?->product?->name,
+                'available_quantity' => max(0, (int) $inventory->on_hand_quantity - (int) $inventory->reserved_quantity),
+            ])->all();
 
         return [
             'store' => [
@@ -221,6 +285,11 @@ class StoreOrderService
                 'off_shelf' => (int) ($productCounts['off_shelf'] ?? 0),
             ],
             'low_stock_sku_count' => $lowStock,
+            'low_stock_items' => $lowStockItems,
+            'trend_7d' => $trend,
+            'top_products' => $topProducts,
+            'pending_refund_count' => (int) $pendingRefundCount,
+            'awaiting_pickup_count' => (int) $awaitingPickupCount,
             'unbilled' => $unbilled,
         ];
     }

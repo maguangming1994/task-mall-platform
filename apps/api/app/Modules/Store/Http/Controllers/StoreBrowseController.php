@@ -191,6 +191,7 @@ class StoreBrowseController extends Controller
             'is_recommended' => (bool) $store->is_recommended,
             'business_status' => $store->business_status,
             'announcement' => $store->announcement,
+            'home_sections' => $store->home_sections ?? [],
             'contact_phone' => $store->contact_phone,
             'service_phone' => $store->service_phone,
             'address' => $store->address,

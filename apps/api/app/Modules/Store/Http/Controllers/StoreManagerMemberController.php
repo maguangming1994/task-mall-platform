@@ -20,7 +20,7 @@ class StoreManagerMemberController extends Controller
         $items = StoreMember::query()
             ->where('store_id', $this->currentStore($request)->id)
             ->with('user')
-            ->orderByRaw("CASE role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END")
+            ->orderByRaw("CASE role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 WHEN 'finance' THEN 2 WHEN 'cashier' THEN 3 ELSE 4 END")
             ->orderBy('id')
             ->get()
             ->map(fn (StoreMember $member): array => $this->present($member));
@@ -33,7 +33,7 @@ class StoreManagerMemberController extends Controller
         $this->assertOwner($request);
         $data = $request->validate([
             'phone' => ['required', 'string', 'regex:/^1[3-9]\d{9}$/'],
-            'role' => ['sometimes', 'in:manager,staff'],
+            'role' => ['sometimes', 'in:manager,staff,cashier,finance'],
         ]);
         $user = User::query()->where('phone_hash', hash('sha256', $data['phone']))->orWhere('phone', $data['phone'])->first();
         if ($user === null) {
@@ -74,6 +74,8 @@ class StoreManagerMemberController extends Controller
             'role_label' => match ($member->role) {
                 StoreMember::ROLE_OWNER => '店主',
                 StoreMember::ROLE_MANAGER => '店长',
+                StoreMember::ROLE_CASHIER => '收银/核销',
+                StoreMember::ROLE_FINANCE => '财务',
                 default => '店员',
             },
             'status' => $member->status,

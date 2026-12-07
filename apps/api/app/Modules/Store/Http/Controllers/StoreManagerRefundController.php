@@ -17,6 +17,7 @@ class StoreManagerRefundController extends Controller
     /** 店长侧售后/退款查询：仅展示包含本店商品的退款单，处理动作仍由平台完成。 */
     public function index(Request $request): JsonResponse
     {
+        $this->assertCanViewFinance($request);
         $store = $this->currentStore($request);
         $status = trim((string) $request->query('status', ''));
         $paginator = Refund::query()

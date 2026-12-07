@@ -39,6 +39,13 @@ trait ResolvesStoreContext
         }
     }
 
+    protected function assertCanViewFinance(Request $request): void
+    {
+        if (! $this->currentMember($request)->can('finance')) {
+            throw ValidationException::withMessages(['member' => ['当前账号没有结算与售后查看权限，请联系店长处理。']]);
+        }
+    }
+
     protected function assertOwner(Request $request): void
     {
         $store = $this->currentStore($request);

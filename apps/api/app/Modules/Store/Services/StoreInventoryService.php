@@ -60,7 +60,7 @@ class StoreInventoryService
     }
 
     /** 校区维度展示：无库存行时返回零库存结构，便于门店直接补货。 */
-    public function presentForCampus(StoreProductSku $sku, ?StoreInventory $inventory): array
+    public function presentForCampus(StoreProductSku $sku, ?StoreInventory $inventory, int $lowStockThreshold = 5): array
     {
         $sku->loadMissing('product');
 
@@ -74,7 +74,7 @@ class StoreInventoryService
             'reserved_quantity' => $inventory === null ? 0 : (int) $inventory->reserved_quantity,
             'available_quantity' => $inventory === null ? 0 : $inventory->available(),
             'version' => $inventory === null ? 1 : (int) $inventory->version,
-            'low_stock' => $inventory === null || $inventory->available() <= 5,
+            'low_stock' => $inventory === null || $inventory->available() <= $lowStockThreshold,
         ];
     }
 

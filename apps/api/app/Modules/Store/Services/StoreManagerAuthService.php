@@ -86,6 +86,7 @@ class StoreManagerAuthService
             'package_fee_amount' => (int) $store->package_fee_amount,
             'free_shipping_threshold' => $store->free_shipping_threshold === null ? null : (int) $store->free_shipping_threshold,
             'delivery_radius_meters' => (int) $store->delivery_radius_meters,
+            'low_stock_threshold' => (int) $store->low_stock_threshold,
             'latitude' => $store->latitude === null ? null : (float) $store->latitude,
             'longitude' => $store->longitude === null ? null : (float) $store->longitude,
             // 门店开通校区（仅生效中），工作台按校区管理库存、订单与结算

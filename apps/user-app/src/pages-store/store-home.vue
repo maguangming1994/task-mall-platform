@@ -30,6 +30,15 @@
         </view>
       </view>
 
+      <view v-if="homeSections.length" class="home-sections">
+        <view v-for="(section, index) in homeSections" :key="index" class="home-section">
+          <image v-if="section.type === 'banner' && section.image_url" class="section-banner" :src="section.image_url" mode="widthFix" />
+          <view v-else-if="section.type === 'notice'" class="section-notice">
+            <text class="section-notice-title">{{ section.title || '门店公告' }}</text>
+          </view>
+        </view>
+      </view>
+
       <view v-if="store.reviews.length" class="reviews">
         <view class="reviews-head">
           <text class="section-title">店铺评价</text>
@@ -122,6 +131,7 @@ const activeCategory = ref('')
 const showCart = ref(false)
 const cart = ref<Record<string, CartLine>>({})
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
+const homeSections = computed(() => (store.value?.home_sections || []).filter((section) => section.enabled !== false))
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const stars = (rating: number) => '★★★★★'.slice(0, rating) + '☆☆☆☆☆'.slice(0, 5 - rating)
@@ -251,6 +261,11 @@ onLoad((query) => {
 .announcement-label { flex: none; color: #f2620a; font-size: 22rpx; font-weight: 700; }
 .announcement-text { flex: 1; color: #7a4a12; font-size: 22rpx; line-height: 1.5; }
 .activities { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx; }
+.home-sections { padding: 0 24rpx; margin-top: 20rpx; }
+.home-section { margin-bottom: 16rpx; }
+.section-banner { width: 100%; border-radius: 18rpx; background: #f2f4f3; }
+.section-notice { padding: 20rpx 24rpx; border-radius: 18rpx; background: #eef6ff; }
+.section-notice-title { color: #1d4ed8; font-size: 25rpx; font-weight: 600; line-height: 1.6; }
 .activity { font-size: 20rpx; color: #e02424; background: #ffecec; padding: 4rpx 14rpx; border-radius: 8rpx; }
 .reviews { background: #fff; margin-top: 16rpx; padding: 24rpx; }
 .reviews-head { display: flex; justify-content: space-between; align-items: center; }

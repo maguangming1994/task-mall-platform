@@ -74,6 +74,13 @@
           @tap="verifyPickup(order)"
         >自提核销</button>
         <button
+          v-if="['pending_fulfillment', 'fulfilled', 'completed'].includes(order.status)"
+          class="print"
+          :loading="printingId === order.id"
+          :disabled="printingId !== ''"
+          @tap="printReceipt(order)"
+        >打印小票</button>
+        <button
           v-if="order.status === 'pending_payment'"
           class="cancel-order"
           :loading="cancellingId === order.id"
@@ -114,7 +121,7 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { cancelManagerOrder, listManagerOrders, storeOrderStatusLabel, verifyManagerPickup, type StoreCampus, type StoreOrderView } from '@/api/stores'
+import { cancelManagerOrder, listManagerOrders, printManagerOrder, storeOrderStatusLabel, verifyManagerPickup, type StoreCampus, type StoreOrderView } from '@/api/stores'
 import {
   confirmManagerYunlabaDelivery,
   listManagerYunlabaDeliveries,
@@ -139,6 +146,7 @@ const confirmingId = ref('')
 const urgingId = ref('')
 const verifyingId = ref('')
 const cancellingId = ref('')
+const printingId = ref('')
 const urgeCooldownUntil = ref<Record<string, number>>({})
 const URGE_COOLDOWN_MS = 300_000
 const urgeableStatuses = new Set(['accepted', 'arrived', 'picked_up', 'delivering'])
@@ -176,6 +184,19 @@ const load = async (reset = true) => {
 }
 const selectStatus = (value: string) => { status.value = value; void load(true) }
 const loadMore = () => { page.value += 1; void load(false) }
+
+const printReceipt = async (order: StoreOrderView) => {
+  if (printingId.value || !session) return
+  printingId.value = order.id
+  try {
+    await printManagerOrder(session.token, order.id)
+    toast('小票已发送打印')
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '打印失败')
+  } finally {
+    printingId.value = ''
+  }
+}
 
 const cancelOrder = async (order: StoreOrderView) => {
   if (cancellingId.value || !session) return
@@ -337,6 +358,9 @@ onShow(() => {
 .verify { margin-top: 14rpx; border-radius: 14rpx; background: #1d4ed8; color: #fff; font-size: 24rpx; }
 .verify::after { border: 0; }
 .verify[disabled] { background: #c5cfda; color: #f4f6f8; }
+.print { margin-top: 12rpx; border-radius: 14rpx; background: #fff; color: #1d4ed8; border: 1rpx solid #93c5fd; font-size: 24rpx; }
+.print::after { border: 0; }
+.print[disabled] { background: #f3f4f6; color: #9ca3af; border-color: #e5e7eb; }
 .cancel-order { margin-top: 12rpx; border-radius: 14rpx; background: #fff; color: #dc2626; border: 1rpx solid #fca5a5; font-size: 24rpx; }
 .cancel-order::after { border: 0; }
 .cancel-order[disabled] { background: #f3f4f6; color: #9ca3af; border-color: #e5e7eb; }

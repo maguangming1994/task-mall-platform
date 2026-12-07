@@ -876,6 +876,30 @@
           }
         },
         {
+          "path": "review-manage",
+          "style": {
+            "navigationBarTitleText": "评价管理"
+          }
+        },
+        {
+          "path": "activities",
+          "style": {
+            "navigationBarTitleText": "门店营销"
+          }
+        },
+        {
+          "path": "printers",
+          "style": {
+            "navigationBarTitleText": "小票机"
+          }
+        },
+        {
+          "path": "store-decorate",
+          "style": {
+            "navigationBarTitleText": "门店主页装修"
+          }
+        },
+        {
           "path": "settings",
           "style": {
             "navigationBarTitleText": "门店设置"

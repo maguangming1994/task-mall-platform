@@ -1,4 +1,4 @@
-import { apiRequest, apiUrl } from '@/api/http'
+﻿import { apiRequest, apiUrl } from '@/api/http'
 import { buildQueryString } from '@/utils/query'
 
 export type StoreStatus = 'pending' | 'active' | 'rejected' | 'suspended' | 'closed'
@@ -39,7 +39,16 @@ export interface StoreSummary {
   heat: number
   license_expiring: boolean
   product_count: number
+  home_sections?: StoreHomeSection[]
   created_at: string | null
+}
+
+export interface StoreHomeSection {
+  type: 'banner' | 'notice'
+  title: string | null
+  image_url: string | null
+  link_url: string | null
+  enabled: boolean
 }
 
 export interface StoreReview {
@@ -63,6 +72,8 @@ export interface StoreActivity {
   title: string
   threshold_amount: number
   discount_amount: number
+  enabled?: boolean
+  running?: boolean
   starts_at: string | null
   ends_at: string | null
 }
@@ -196,7 +207,7 @@ export interface MyStore {
   logo_url: string | null
   description: string | null
   status: StoreStatus
-  role: 'owner' | 'manager' | 'staff'
+  role: 'owner' | 'manager' | 'staff' | 'cashier' | 'finance'
   role_label: string
   is_owner: boolean
   reject_reason: string | null
@@ -230,6 +241,7 @@ export interface StoreProfile {
   package_fee_amount: number
   free_shipping_threshold: number | null
   delivery_radius_meters?: number
+  low_stock_threshold?: number
   latitude?: number | null
   longitude?: number | null
   applied_at: string | null
@@ -242,7 +254,7 @@ export interface StoreManagerProfile {
   store: StoreProfile
   member: {
     id: string
-    role: 'owner' | 'manager' | 'staff'
+    role: 'owner' | 'manager' | 'staff' | 'cashier' | 'finance'
     role_label: string
     can_manage: boolean
     nickname: string | null
@@ -266,6 +278,11 @@ export interface StoreOverview {
   pending_fulfillment_count: number
   product_counts: { total: number; on_sale: number; draft: number; off_shelf: number }
   low_stock_sku_count: number
+  low_stock_items?: Array<{ sku_id: string | null; product_name: string | null; available_quantity: number }>
+  trend_7d?: Array<{ date: string; paid_order_count: number; revenue_amount: number }>
+  top_products?: Array<{ product_name: string; quantity: number; cash_amount: number }>
+  pending_refund_count?: number
+  awaiting_pickup_count?: number
   unbilled: { item_count: number; goods_amount: number; package_fee_amount: number; packing_fee_amount: number; fee_discount_amount: number; fee_refunded_amount: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }
 }
 
@@ -342,12 +359,13 @@ export interface StoreSettlementView {
   remark: string | null
   confirmed_at: string | null
   paid_at: string | null
+  payment_reminded_at?: string | null
   created_at: string | null
 }
 
 export interface StoreMemberView {
   id: string
-  role: 'owner' | 'manager' | 'staff'
+  role: 'owner' | 'manager' | 'staff' | 'cashier' | 'finance'
   role_label: string
   status: 'active' | 'disabled'
   nickname: string | null
@@ -391,6 +409,131 @@ export function getStore(storeId: string) {
 
 export function listStoreReviews(storeId: string, params: { rating?: number; page?: number; page_size?: number } = {}) {
   return apiRequest<{ items: StoreReview[]; summary: { rating_avg: number; rating_count: number }; pagination: Pagination }>({ path: `/stores/${storeId}/reviews?${buildQueryString(params)}` })
+}
+
+export function getManagerHomeSections(managerToken: string) {
+  return apiRequest<{ sections: StoreHomeSection[]; types: Array<{ value: string; label: string }> }>({
+    path: '/store-manager/home-sections',
+    accessToken: managerToken,
+  })
+}
+
+export function saveManagerHomeSections(managerToken: string, sections: StoreHomeSection[]) {
+  return apiRequest<{ sections: StoreHomeSection[] }>({
+    path: '/store-manager/home-sections',
+    method: 'PUT',
+    data: { sections },
+    accessToken: managerToken,
+  })
+}
+
+export function listManagerReviews(managerToken: string, params: { status?: string; rating?: number; page?: number; page_size?: number } = {}) {
+  return apiRequest<{ items: StoreReview[]; summary: { rating_avg: number; rating_count: number }; pagination: Pagination }>({
+    path: `/store-manager/reviews?${buildQueryString(params)}`,
+    accessToken: managerToken,
+  })
+}
+
+export function replyManagerReview(managerToken: string, reviewId: string, content: string) {
+  return apiRequest<StoreReview>({
+    path: `/store-manager/reviews/${reviewId}/reply`,
+    method: 'POST',
+    data: { content },
+    accessToken: managerToken,
+  })
+}
+
+export interface StorePrinterView {
+  id: string
+  name: string
+  vendor: string
+  vendor_label: string
+  sn: string
+  username: string | null
+  secret_configured: boolean
+  paper_width: number
+  template: string | null
+  is_default: boolean
+  status: 'enabled' | 'disabled'
+  last_test_at: string | null
+  last_test_status: string | null
+  last_test_message: string | null
+  created_at: string | null
+}
+
+export interface StorePrinterPayload {
+  [key: string]: unknown
+  name: string
+  vendor: string
+  sn: string
+  username?: string | null
+  secret?: string | null
+  paper_width?: number
+  template?: string | null
+  is_default?: boolean
+  status?: 'enabled' | 'disabled'
+}
+
+export function listManagerPrinters(managerToken: string) {
+  return apiRequest<{ items: StorePrinterView[]; vendors: Array<{ code: string; label: string; ready: boolean }>; default_template: string }>({
+    path: '/store-manager/printers',
+    accessToken: managerToken,
+  })
+}
+
+export function createManagerPrinter(managerToken: string, payload: StorePrinterPayload) {
+  return apiRequest<StorePrinterView>({ path: '/store-manager/printers', method: 'POST', data: payload, accessToken: managerToken })
+}
+
+export function updateManagerPrinter(managerToken: string, printerId: string, payload: Partial<StorePrinterPayload> & { clear_secret?: boolean }) {
+  return apiRequest<StorePrinterView>({ path: `/store-manager/printers/${printerId}`, method: 'PUT', data: payload, accessToken: managerToken })
+}
+
+export function deleteManagerPrinter(managerToken: string, printerId: string) {
+  return apiRequest<null>({ path: `/store-manager/printers/${printerId}`, method: 'DELETE', accessToken: managerToken })
+}
+
+export function testManagerPrinter(managerToken: string, printerId: string) {
+  return apiRequest<{ ok: boolean; message: string; printer: StorePrinterView }>({
+    path: `/store-manager/printers/${printerId}/test`,
+    method: 'POST',
+    accessToken: managerToken,
+  })
+}
+
+export function printManagerOrder(managerToken: string, orderId: string) {
+  return apiRequest<{ id: string; status: string; content: string }>({
+    path: `/store-manager/orders/${orderId}/print`,
+    method: 'POST',
+    accessToken: managerToken,
+  })
+}
+
+export interface StoreActivityPayload {
+  [key: string]: unknown
+  type: 'full_reduction' | 'new_customer' | 'pickup_discount'
+  title: string
+  threshold_amount?: number
+  discount_amount: number
+  enabled?: boolean
+  starts_at?: string | null
+  ends_at?: string | null
+}
+
+export function listManagerActivities(managerToken: string) {
+  return apiRequest<{ items: StoreActivity[] }>({ path: '/store-manager/activities', accessToken: managerToken })
+}
+
+export function createManagerActivity(managerToken: string, payload: StoreActivityPayload) {
+  return apiRequest<StoreActivity>({ path: '/store-manager/activities', method: 'POST', data: payload, accessToken: managerToken })
+}
+
+export function updateManagerActivity(managerToken: string, activityId: string, payload: StoreActivityPayload) {
+  return apiRequest<StoreActivity>({ path: `/store-manager/activities/${activityId}`, method: 'PUT', data: payload, accessToken: managerToken })
+}
+
+export function deleteManagerActivity(managerToken: string, activityId: string) {
+  return apiRequest<null>({ path: `/store-manager/activities/${activityId}`, method: 'DELETE', accessToken: managerToken })
 }
 
 export function listStoreActivities(storeId: string) {
@@ -704,16 +847,20 @@ export function listManagerSettlements(managerToken: string, params: { status?: 
 }
 
 export function getManagerSettlement(managerToken: string, settlementId: string) {
-  return apiRequest<StoreSettlementView & { items: Array<{ order_item_id: number; order_id: number; goods_amount: number; package_fee_amount: number; packing_fee_amount: number; fee_discount_amount: number; fee_refunded_amount: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }> }>(
+  return apiRequest<StoreSettlementView & { items: Array<{ order_item_id: number; order_id: number; order_no: string | null; product_name: string | null; sku_name: string | null; quantity: number; goods_amount: number; package_fee_amount: number; packing_fee_amount: number; fee_discount_amount: number; fee_refunded_amount: number; gross_amount: number; refunded_amount: number; commission_amount: number; distribution_amount: number; net_amount: number }> }>(
     { path: `/store-manager/settlements/${settlementId}`, accessToken: managerToken },
   )
+}
+
+export function remindManagerSettlement(managerToken: string, settlementId: string) {
+  return apiRequest<StoreSettlementView>({ path: `/store-manager/settlements/${settlementId}/remind`, method: 'POST', accessToken: managerToken })
 }
 
 export function listStoreMembers(managerToken: string) {
   return apiRequest<{ items: StoreMemberView[] }>({ path: '/store-manager/members', accessToken: managerToken })
 }
 
-export function addStoreMember(managerToken: string, payload: { phone: string; role?: 'manager' | 'staff' }) {
+export function addStoreMember(managerToken: string, payload: { phone: string; role?: 'manager' | 'staff' | 'cashier' | 'finance' }) {
   return apiRequest<StoreMemberView>({ path: '/store-manager/members', method: 'POST', data: payload, accessToken: managerToken })
 }
 
