@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Account\Services\UserAvatarService;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Identity\Models\UserIdentityVerification;
@@ -20,7 +21,10 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminIdentityVerificationController extends Controller
 {
-    public function __construct(private readonly NotificationService $notifications) {}
+    public function __construct(
+        private readonly NotificationService $notifications,
+        private readonly UserAvatarService $avatars,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -33,7 +37,7 @@ class AdminIdentityVerificationController extends Controller
         $size = (int) ($data['page_size'] ?? 20);
 
         $query = UserIdentityVerification::query()
-            ->with(['user', 'reviewer'])
+            ->with(['user.identities', 'reviewer'])
             // 校园代理处于严格校园上下文时，User 全局作用域会自动限定本校，
             // whereHas 保证列表只出现本校学生的实名记录，避免跨校 PII 泄露。
             ->whereHas('user')
@@ -67,7 +71,7 @@ class AdminIdentityVerificationController extends Controller
             }
         }
 
-        $verification->loadMissing(['user', 'reviewer']);
+        $verification->loadMissing(['user.identities', 'reviewer']);
         $before = $this->present($verification);
 
         // 事务内行锁 + 终态判定，避免并发重复审核（TOCTOU）导致双写/双通知
@@ -108,7 +112,7 @@ class AdminIdentityVerificationController extends Controller
         }
 
         $verification->setRawAttributes($updated->getAttributes(), true);
-        $verification->load(['user', 'reviewer']);
+        $verification->load(['user.identities', 'reviewer']);
         $after = $this->present($verification);
 
         $audit->record(
@@ -155,6 +159,7 @@ class AdminIdentityVerificationController extends Controller
                 'id' => $user->public_id,
                 'nickname' => $user->nickname,
                 'avatar' => $user->avatar_file_id,
+                'avatar_url' => $this->avatars->urlFor($user),
             ] : null,
         ];
     }

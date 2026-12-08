@@ -32,6 +32,8 @@ class PageSchemeService
     private const PAGE_LABELS = [
         'home' => '首页',
         'community' => '社区',
+        'discover' => '发现',
+        'message' => '消息',
         'mall' => '商城',
         'account' => '我的',
     ];

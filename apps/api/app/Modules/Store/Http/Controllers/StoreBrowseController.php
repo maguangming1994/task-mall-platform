@@ -12,6 +12,7 @@ use App\Modules\Store\Models\StoreProductSku;
 use App\Modules\Store\Models\StoreReview;
 use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
+use App\Modules\Store\Services\StoreCredentialService;
 use App\Modules\Store\Services\StoreReviewService;
 use App\Modules\Store\Services\StoreStatsService;
 use Illuminate\Http\JsonResponse;
@@ -59,7 +60,7 @@ class StoreBrowseController extends Controller
         ]);
     }
 
-    public function show(Store $store, StoreCampusService $campuses, StoreStatsService $stats, StoreReviewService $reviews): JsonResponse
+    public function show(Store $store, StoreCampusService $campuses, StoreStatsService $stats, StoreReviewService $reviews, StoreCredentialService $credentials): JsonResponse
     {
         abort_unless($store->status === Store::STATUS_ACTIVE, 404);
         $campusId = $campuses->contextCampusId($store);
@@ -96,6 +97,7 @@ class StoreBrowseController extends Controller
             ])->all(),
             'reviews' => $latestReviews->map(fn (StoreReview $review): array => $reviews->present($review))->all(),
             'activities' => $activities->map(fn (StoreActivity $activity): array => $this->presentActivity($activity))->all(),
+            'credentials' => $credentials->present($store),
             'products' => $products->map(fn (StoreProduct $product): array => $this->presentProductCard($product, $campusId))->all(),
         ]);
     }

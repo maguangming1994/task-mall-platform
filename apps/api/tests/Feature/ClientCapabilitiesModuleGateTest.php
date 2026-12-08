@@ -120,4 +120,49 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         // 无关模块仍跟随全局（开启）
         $this->assertTrue($noHeader['module_checkin']);
     }
+
+    public function test_review_mode_force_closes_sensitive_modules_and_uses_neutral_copy(): void
+    {
+        $forcedOff = [
+            'module_withdraw',
+            'module_distribution',
+            'module_community',
+            'module_community_post',
+            'module_circle',
+            'module_lottery',
+            'module_referrals',
+            'module_second_hand',
+            'module_chat',
+            'module_express_pickup',
+            'module_rider',
+            'module_carpool',
+            'module_course',
+            'module_course_apply',
+            'module_course_tutor',
+            'module_membership',
+            'module_talent',
+        ];
+        FeatureFlag::query()->whereIn('code', $forcedOff)->update([
+            'mode' => 'enabled',
+            'rollout_percentage' => 100,
+            'platform_modes' => ['wechat-mini' => 'enabled', 'h5' => 'enabled'],
+        ]);
+        FeatureFlag::query()->where('code', 'review_in_progress')->update([
+            'mode' => 'enabled',
+            'rollout_percentage' => 100,
+        ]);
+
+        $response = $this->getJson('/api/v1/client-capabilities', $this->baseHeaders('cap-review-device'))
+            ->assertOk()
+            ->assertJsonPath('data.review_status', 'reviewing');
+        $flags = $response->json('data.feature_flags');
+        foreach ($forcedOff as $code) {
+            $this->assertFalse($flags[$code], "{$code} 在审核期未被强制关闭");
+        }
+        foreach (['module_tasks', 'module_task_publish', 'module_mall', 'module_checkin', 'module_campus_calendar'] as $code) {
+            $this->assertTrue($flags[$code], "{$code} 不应被审核模式误关");
+        }
+        $response->assertJsonPath('data.module_placeholders.module_talent.title', '开发中')
+            ->assertJsonPath('data.module_placeholders.module_talent.desc', '该功能正在开发中，敬请期待。');
+    }
 }

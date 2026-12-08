@@ -6,9 +6,9 @@
       <view class="types">
         <view v-for="vendor in vendors" :key="vendor.code" class="type" :class="{ active: form.vendor === vendor.code }" @tap="form.vendor = vendor.code">{{ vendor.label }}</view>
       </view>
-      <view class="field"><text class="label">设备编号 SN</text><input v-model="form.sn" class="input" maxlength="64" placeholder="打印机底部编号" /></view>
-      <view class="field"><text class="label">账号（APPID / 飞鹅 user）</text><input v-model="form.username" class="input" maxlength="64" placeholder="云打印平台账号或 APPID" /></view>
-      <view class="field"><text class="label">密钥（APPKEY / 飞鹅 ukey）</text><input v-model="form.secret" class="input" maxlength="200" password /></view>
+      <view class="field"><text class="label">{{ vendorMeta.snLabel }}</text><input v-model="form.sn" class="input" maxlength="64" :placeholder="vendorMeta.snPlaceholder" /></view>
+      <view class="field"><text class="label">{{ vendorMeta.accountLabel }}</text><input v-model="form.username" class="input" maxlength="64" :placeholder="vendorMeta.accountPlaceholder" /></view>
+      <view class="field"><text class="label">{{ vendorMeta.secretLabel }}</text><input v-model="form.secret" class="input" maxlength="200" password :placeholder="vendorMeta.secretPlaceholder" /></view>
       <view class="field"><text class="label">默认小票机</text><switch :checked="form.isDefault" color="#08a152" @change="toggleDefault" /></view>
       <button class="save" :loading="saving" :disabled="saving" @tap="save">{{ editingId ? '保存修改' : '添加小票机' }}</button>
       <text v-if="editingId" class="cancel" @tap="resetForm">取消编辑</text>
@@ -31,13 +31,14 @@
         </view>
       </view>
     </view>
-    <text class="tip">小票机支持飞鹅、大趋、商鹏云打印，订单支付后可自动打印，也可在订单列表手动补打。</text>
+    <text class="tip">{{ vendorMeta.tip }}</text>
+    <text class="tip">订单支付后可自动打印，也可在订单列表手动补打。</text>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import {
   createManagerPrinter,
   deleteManagerPrinter,
@@ -55,6 +56,38 @@ const loading = ref(true)
 const saving = ref(false)
 const editingId = ref('')
 const form = reactive({ name: '', vendor: 'feie', sn: '', username: '', secret: '', isDefault: false })
+
+const VENDOR_META: Record<string, { snLabel: string; snPlaceholder: string; accountLabel: string; accountPlaceholder: string; secretLabel: string; secretPlaceholder: string; tip: string }> = {
+  feie: {
+    snLabel: '打印机 SN',
+    snPlaceholder: '飞鹅打印机底部 SN',
+    accountLabel: '飞鹅账号（user）',
+    accountPlaceholder: '飞鹅开放平台注册账号',
+    secretLabel: '飞鹅接口密钥（ukey）',
+    secretPlaceholder: '飞鹅开放平台 ukey',
+    tip: '先在飞鹅开放平台把该 SN 添加到账号下，再填写账号与 ukey。',
+  },
+  daqu: {
+    snLabel: '打印机 SN',
+    snPlaceholder: '大趋打印机编号',
+    accountLabel: '应用 ID（APPID）',
+    accountPlaceholder: '大趋开放平台 APPID',
+    secretLabel: '应用密钥（APPKEY）',
+    secretPlaceholder: '大趋开放平台 APPKEY',
+    tip: '先在大趋开放平台把设备绑定到该 APPID，再填写 APPID 与 APPKEY。',
+  },
+  shangpeng: {
+    snLabel: '打印机 SN',
+    snPlaceholder: '商鹏打印机编号',
+    accountLabel: '应用 ID（appid）',
+    accountPlaceholder: '商鹏开放平台 appid',
+    secretLabel: '应用密钥（appsecret）',
+    secretPlaceholder: '商鹏开放平台 appsecret',
+    tip: '先在商鹏开放平台完成设备绑定，再填写 appid 与 appsecret。',
+  },
+}
+
+const vendorMeta = computed(() => VENDOR_META[form.vendor] ?? VENDOR_META.feie)
 
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 

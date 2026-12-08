@@ -33,6 +33,7 @@ import {
   type AdminStorePrinter,
   type AdminStorePrinterList,
 } from '../../api/admin'
+import { printerVendorFields } from '../../constants/printerVendors'
 
 const timeText = (value?: string | null) =>
   value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
@@ -57,6 +58,8 @@ interface PrinterFormValues {
 
 export function StorePrintersTab({ messageApi, canManage }: { messageApi: MessageInstance; canManage: boolean }) {
   const [form] = Form.useForm<PrinterFormValues>()
+  const selectedVendor = Form.useWatch('vendor', form)
+  const vendorFields = printerVendorFields(selectedVendor)
   const [stores, setStores] = useState<AdminStore[]>([])
   const [storeId, setStoreId] = useState('')
   const [data, setData] = useState<AdminStorePrinterList | null>(null)
@@ -373,15 +376,21 @@ export function StorePrintersTab({ messageApi, canManage }: { messageApi: Messag
               <Switch />
             </Form.Item>
           </Space>
+          <Alert type="info" showIcon message={vendorFields.tip} style={{ marginBottom: 12 }} />
           <Space size={12} wrap>
-            <Form.Item name="sn" label="打印机 SN" rules={[{ required: true, message: '请输入 SN' }]} style={{ width: 280 }}>
-              <Input placeholder="飞鹅打印机 SN" />
+            <Form.Item name="sn" label={vendorFields.snLabel} rules={[{ required: true, message: '请输入 SN' }]} style={{ width: 280 }}>
+              <Input placeholder={vendorFields.snPlaceholder} />
             </Form.Item>
-            <Form.Item name="username" label="飞鹅账号" style={{ width: 220 }}>
-              <Input placeholder="注册手机号/账号" />
+            <Form.Item name="username" label={vendorFields.accountLabel} rules={[{ required: true, message: `请输入${vendorFields.label}账号` }]} style={{ width: 220 }}>
+              <Input placeholder={vendorFields.accountPlaceholder} />
             </Form.Item>
-            <Form.Item name="secret" label={editing ? '接口密钥（留空不修改）' : '接口密钥'} style={{ width: 260 }}>
-              <Input.Password placeholder={editing && editing.secret_configured ? '已配置，留空保持' : '飞鹅接口密钥'} />
+            <Form.Item
+              name="secret"
+              label={editing ? `${vendorFields.secretLabel}（留空不修改）` : vendorFields.secretLabel}
+              rules={editing ? [] : [{ required: true, message: `请输入${vendorFields.label}密钥` }]}
+              style={{ width: 260 }}
+            >
+              <Input.Password placeholder={editing && editing.secret_configured ? '已配置，留空保持' : vendorFields.secretPlaceholder} />
             </Form.Item>
           </Space>
           <Divider plain>小票模板</Divider>

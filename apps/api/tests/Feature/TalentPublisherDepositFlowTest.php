@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Task\Models\PublisherDepositAccount;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskPublishCharge;
@@ -25,6 +26,37 @@ class TalentPublisherDepositFlowTest extends TestCase
         parent::setUp();
         $this->seed(RbacSeeder::class);
         $this->seed(SystemSettingDefinitionSeeder::class);
+        FeatureFlag::query()->where('code', 'module_talent')->update([
+            'mode' => 'enabled',
+            'rollout_percentage' => 100,
+        ]);
+    }
+
+    public function test_talent_publisher_endpoints_follow_talent_module_gate(): void
+    {
+        FeatureFlag::query()->where('code', 'module_talent')->update([
+            'mode' => 'disabled',
+            'rollout_percentage' => 0,
+        ]);
+        [, $userToken] = $this->phoneLogin('13800138200');
+        $miniHeaders = ['X-Client-Platform' => 'wechat-mini'];
+
+        $this->withToken($userToken)->withHeaders($miniHeaders)->getJson('/api/v1/me/talent-publisher')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'MODULE_DISABLED')
+            ->assertJsonPath('details.module', 'module_talent');
+        $this->withToken($userToken)->withHeaders($miniHeaders)
+            ->postJson('/api/v1/me/talent-publisher/applications', ['reason' => '申请发布达人任务。'])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'MODULE_DISABLED')
+            ->assertJsonPath('details.module', 'module_talent');
+
+        FeatureFlag::query()->where('code', 'module_talent')->update([
+            'mode' => 'enabled',
+            'rollout_percentage' => 100,
+        ]);
+        $this->withToken($userToken)->withHeaders($miniHeaders)->getJson('/api/v1/me/talent-publisher')
+            ->assertOk();
     }
 
     public function test_user_applies_and_task_reviewer_approves_talent_publisher(): void

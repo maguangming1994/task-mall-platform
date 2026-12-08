@@ -10,6 +10,7 @@ use App\Modules\Campus\Models\DealerPrinter;
 use App\Modules\Campus\Models\DealerPrinterPrintJob;
 use App\Modules\Campus\Models\DealerPurchaseOrder;
 use App\Modules\Campus\Services\DealerReceiptPrintService;
+use App\Modules\ExpressPickup\Printers\PrinterManager;
 use App\Modules\ExpressPickup\Support\ReceiptTemplateRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\Validation\Rule;
 
 class AdminDealerPrinterController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(PrinterManager $printers): JsonResponse
     {
         $query = DealerPrinter::query()->latest('id');
 
@@ -27,7 +28,7 @@ class AdminDealerPrinterController extends Controller
             'vendors' => collect(DealerPrinter::VENDORS)->map(fn (string $label, string $code): array => [
                 'code' => $code,
                 'label' => $label,
-                'ready' => $code === DealerPrinter::VENDOR_FEIE,
+                'ready' => $printers->isReady($code),
             ])->values()->all(),
             'variables' => collect(ReceiptTemplateRenderer::DEALER_VARIABLES)->map(fn (string $label, string $key): array => [
                 'key' => '${'.$key.'}',

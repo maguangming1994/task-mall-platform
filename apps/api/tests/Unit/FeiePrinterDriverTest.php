@@ -52,17 +52,14 @@ class FeiePrinterDriverTest extends TestCase
         (new FeiePrinterDriver)->print($printer, '内容');
     }
 
-    public function test_vendor_manager_marks_only_feie_ready(): void
+    public function test_vendor_manager_marks_configured_vendors_ready(): void
     {
         $manager = app(PrinterManager::class);
 
         $this->assertTrue($manager->isReady('feie'));
-        $this->assertFalse($manager->isReady('daqu'));
-        $this->assertFalse($manager->isReady('shangpeng'));
-
-        $result = $manager->driver('daqu')->test($this->printer());
-        $this->assertFalse($result['ok']);
-        $this->assertStringContainsString('大趋', $result['message']);
+        $this->assertTrue($manager->isReady('daqu'));
+        $this->assertTrue($manager->isReady('shangpeng'));
+        $this->assertFalse($manager->isReady('unknown'));
     }
 
     private function printer(): CampusPrinter

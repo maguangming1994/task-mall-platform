@@ -25,6 +25,11 @@ class PrinterManager
 
     public function isReady(string $vendor): bool
     {
-        return $vendor === CampusPrinter::VENDOR_FEIE;
+        return match ($vendor) {
+            CampusPrinter::VENDOR_FEIE,
+            CampusPrinter::VENDOR_DAQU,
+            CampusPrinter::VENDOR_SHANGPENG => true,
+            default => false,
+        };
     }
 }

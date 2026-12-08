@@ -31,6 +31,51 @@
         </view>
       </view>
 
+      <view v-if="hasCredentials" class="credentials">
+        <view class="credentials-head">
+          <text class="section-title">门店资质</text>
+          <text class="more-link" @tap="previewCredentialImages">查看大图 ›</text>
+        </view>
+        <view class="cred-summary" :class="{ warn: credentials?.expiring_soon }">
+          <text class="cred-summary-text">{{ credentialSummary }}</text>
+        </view>
+        <view class="cred-docs">
+          <view v-if="credentials?.business_license" class="cred-doc" @tap="previewCredential(credentials?.business_license?.url)">
+            <view class="cred-doc-top">
+              <text class="cred-ic">执</text>
+              <text class="cred-badge" :class="credentialBadgeClass(credentials.business_license)">{{ credentialBadgeText(credentials.business_license) }}</text>
+            </view>
+            <text class="cred-name">营业执照</text>
+            <text class="cred-line">{{ credentials.business_license.number || '证照编号待完善' }}</text>
+            <text class="cred-valid" :class="{ warn: credentials.business_license.expiring_soon }">有效期至 {{ credentials.business_license.expire_at || '长期' }}</text>
+          </view>
+          <view v-if="credentials?.food_license" class="cred-doc" @tap="previewCredential(credentials?.food_license?.url)">
+            <view class="cred-doc-top">
+              <text class="cred-ic food">许</text>
+              <text class="cred-badge" :class="credentialBadgeClass(credentials.food_license)">{{ credentialBadgeText(credentials.food_license) }}</text>
+            </view>
+            <text class="cred-name">食品经营许可证</text>
+            <text class="cred-line">{{ credentials.food_license.number || '许可证编号待完善' }}</text>
+            <text class="cred-valid" :class="{ warn: credentials.food_license.expiring_soon }">有效期至 {{ credentials.food_license.expire_at || '长期' }}</text>
+          </view>
+        </view>
+        <view v-if="environmentImages.length" class="env-head">
+          <text class="env-title">店内环境</text>
+          <text class="env-count">{{ environmentImages.length }} 张实拍</text>
+        </view>
+        <scroll-view v-if="environmentImages.length" scroll-x class="env-rail">
+          <image
+            v-for="(url, index) in environmentImages"
+            :key="url"
+            class="env-image"
+            :src="url"
+            mode="aspectFill"
+            @tap="previewEnvironment(index)"
+          />
+        </scroll-view>
+        <text class="cred-tip">证照由门店上传并经平台复核；如发现过期或信息不符，可向平台举报。</text>
+      </view>
+
       <view v-if="homeSections.length" class="home-sections">
         <view v-for="(section, index) in homeSections" :key="index" class="home-section">
           <image v-if="section.type === 'banner' && section.image_url" class="section-banner" :src="section.image_url" mode="widthFix" />
@@ -138,7 +183,7 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref } from 'vue'
 import { addCartItem, deleteCartItem, getCart, updateCartItem, type Cart } from '@/api/cart'
-import { getStore, type StoreActivity, type StoreProductCard, type StoreReview, type StoreSummary } from '@/api/stores'
+import { getStore, type StoreActivity, type StoreCredentialDocument, type StoreCredentials, type StoreProductCard, type StoreReview, type StoreSummary } from '@/api/stores'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { toWechatShareLink } from '@/platform/wechatJssdk'
 import { formatDateTime } from '@/utils/dateTime'
@@ -149,6 +194,7 @@ interface StoreHome extends StoreSummary {
   products: StoreProductCard[]
   reviews: StoreReview[]
   activities: StoreActivity[]
+  credentials: StoreCredentials
 }
 
 interface CartLine { id: string; skuId: string; productId: string; name: string; price: number; quantity: number }
@@ -191,6 +237,37 @@ const posterContent = computed(() => {
     || '校园好物，就在身边。'
 })
 const homeSections = computed(() => (store.value?.home_sections || []).filter((section) => section.enabled !== false))
+const credentials = computed<StoreCredentials | null>(() => store.value?.credentials ?? null)
+const environmentImages = computed<string[]>(() => credentials.value?.environment_images ?? [])
+const hasCredentials = computed(() => Boolean(credentials.value && (credentials.value.has_business_license || credentials.value.has_food_license || credentials.value.has_environment)))
+const credentialSummary = computed(() => {
+  if (!credentials.value) return ''
+  const count = Number(credentials.value.has_business_license) + Number(credentials.value.has_food_license)
+  return credentials.value.expiring_soon
+    ? `平台已核验 ${count} 项证照 · 有证照即将到期`
+    : `平台已核验 ${count} 项证照 · 有效期正常`
+})
+const credentialBadgeText = (document: StoreCredentialDocument) => {
+  if (!document.url) return '待完善'
+  return document.expiring_soon ? '即将到期' : '已核验'
+}
+const credentialBadgeClass = (document: StoreCredentialDocument) => ({
+  ok: Boolean(document.url) && !document.expiring_soon,
+  warn: Boolean(document.url) && document.expiring_soon,
+  miss: !document.url,
+})
+const previewCredential = (url: string | null | undefined) => {
+  if (!url) return
+  uni.previewImage({ urls: [url] })
+}
+const previewCredentialImages = () => {
+  const urls = [credentials.value?.business_license.url, credentials.value?.food_license.url, ...environmentImages.value]
+    .filter((url): url is string => Boolean(url))
+  if (urls.length) uni.previewImage({ urls })
+}
+const previewEnvironment = (index: number) => {
+  if (environmentImages.value.length) uni.previewImage({ urls: environmentImages.value, current: environmentImages.value[index] })
+}
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const stars = (rating: number) => '★★★★★'.slice(0, rating) + '☆☆☆☆☆'.slice(0, 5 - rating)
@@ -492,6 +569,31 @@ onLoad((query) => {
 .section-notice { padding: 20rpx 24rpx; border-radius: 18rpx; background: #eef6ff; }
 .section-notice-title { color: #1d4ed8; font-size: 25rpx; font-weight: 600; line-height: 1.6; }
 .activity { font-size: 20rpx; color: #e02424; background: #ffecec; padding: 4rpx 14rpx; border-radius: 8rpx; }
+.credentials { background: #fff; margin-top: 16rpx; padding: 24rpx; flex-shrink: 0; }
+.credentials-head { display: flex; justify-content: space-between; align-items: center; }
+.cred-summary { margin-top: 14rpx; padding: 12rpx 16rpx; border-radius: 12rpx; background: #e7f9ef; }
+.cred-summary.warn { background: #fff7e6; }
+.cred-summary-text { font-size: 22rpx; color: #08a152; font-weight: 600; }
+.cred-summary.warn .cred-summary-text { color: #ad6800; }
+.cred-docs { display: flex; gap: 14rpx; margin-top: 16rpx; }
+.cred-doc { flex: 1; min-width: 0; padding: 16rpx; border-radius: 14rpx; border: 1rpx solid #eef0ef; background: #fbfcfb; }
+.cred-doc-top { display: flex; align-items: center; justify-content: space-between; gap: 8rpx; }
+.cred-ic { width: 52rpx; height: 52rpx; border-radius: 12rpx; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22rpx; font-weight: 700; background: linear-gradient(135deg, #12d978, #08a152); }
+.cred-ic.food { background: linear-gradient(135deg, #ffc15e, #f5a700); }
+.cred-badge { font-size: 18rpx; font-weight: 600; padding: 2rpx 10rpx; border-radius: 8rpx; white-space: nowrap; }
+.cred-badge.ok { color: #08a152; background: #e7f9ef; }
+.cred-badge.warn { color: #ad6800; background: #fff7e6; }
+.cred-badge.miss { color: #e02424; background: #ffecec; }
+.cred-name { display: block; margin-top: 12rpx; font-size: 24rpx; font-weight: 700; color: #191b1f; }
+.cred-line { display: block; margin-top: 6rpx; font-size: 20rpx; color: #767c85; line-height: 1.5; word-break: break-all; }
+.cred-valid { display: inline-block; margin-top: 10rpx; padding: 2rpx 10rpx; border-radius: 8rpx; font-size: 18rpx; font-weight: 600; color: #08a152; background: #e7f9ef; }
+.cred-valid.warn { color: #ad6800; background: #fff7e6; }
+.env-head { display: flex; justify-content: space-between; align-items: center; margin-top: 22rpx; }
+.env-title { font-size: 24rpx; font-weight: 700; color: #191b1f; }
+.env-count { font-size: 20rpx; color: #9ca3af; }
+.env-rail { display: flex; gap: 12rpx; margin-top: 12rpx; white-space: nowrap; }
+.env-image { width: 188rpx; height: 128rpx; border-radius: 12rpx; background: #eef0ef; flex: none; }
+.cred-tip { display: block; margin-top: 16rpx; padding-top: 14rpx; border-top: 1rpx solid #f3f4f6; font-size: 20rpx; line-height: 1.6; color: #9ca3af; }
 .reviews { background: #fff; margin-top: 16rpx; padding: 24rpx; flex-shrink: 0; }
 .reviews-head { display: flex; justify-content: space-between; align-items: center; }
 .section-title { font-size: 28rpx; font-weight: 700; color: #191b1f; }

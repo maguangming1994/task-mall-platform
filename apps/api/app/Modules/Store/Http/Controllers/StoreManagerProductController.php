@@ -17,8 +17,18 @@ class StoreManagerProductController extends Controller
 {
     use ResolvesStoreContext;
 
-    public function importTemplate(StoreProductImportService $imports): Response
+    public function importTemplate(Request $request, StoreProductImportService $imports): Response
     {
+        if ($request->query('format') === 'csv') {
+            $content = $imports->templateCsv();
+
+            return response($content, 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="store-product-import-template.csv"',
+                'Content-Length' => strlen($content),
+            ]);
+        }
+
         $content = $imports->template();
 
         return response($content, 200, [
@@ -32,7 +42,7 @@ class StoreManagerProductController extends Controller
     {
         $this->assertCanManage($request);
         $data = $request->validate([
-            'file' => ['required', 'file', 'mimes:xlsx', 'max:8192'],
+            'file' => ['required', 'file', 'extensions:xlsx,csv', 'max:8192'],
             'publish' => ['sometimes', 'boolean'],
         ]);
         $result = $imports->import(

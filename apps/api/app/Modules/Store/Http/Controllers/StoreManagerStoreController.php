@@ -5,6 +5,7 @@ namespace App\Modules\Store\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Store\Http\Controllers\Concerns\ResolvesStoreContext;
+use App\Modules\Store\Services\StoreCredentialService;
 use App\Modules\Store\Services\StoreManagerAuthService;
 use App\Modules\Yunlaba\Jobs\SyncYunlabaStoreInfoJob;
 use Illuminate\Http\JsonResponse;
@@ -53,5 +54,36 @@ class StoreManagerStoreController extends Controller
         SyncYunlabaStoreInfoJob::dispatch($store->id);
 
         return ApiResponse::success($auth->presentStore($store->fresh()));
+    }
+
+    public function updateCredentials(Request $request, StoreCredentialService $credentials): JsonResponse
+    {
+        $this->assertCanManage($request);
+        $store = $this->currentStore($request);
+        $data = $request->validate([
+            'business_license_url' => ['sometimes', 'nullable', 'url:http,https', 'max:1500'],
+            'food_license_url' => ['sometimes', 'nullable', 'url:http,https', 'max:1500'],
+            'environment_images' => ['sometimes', 'nullable', 'array', 'max:6'],
+            'environment_images.*' => ['url:http,https', 'max:1500'],
+            'license_no' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'license_expire_at' => ['sometimes', 'nullable', 'date'],
+            'food_license_no' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'food_license_expire_at' => ['sometimes', 'nullable', 'date'],
+        ]);
+        foreach (['license_no', 'food_license_no'] as $field) {
+            if (isset($data[$field])) {
+                $data[$field] = trim((string) $data[$field]);
+            }
+        }
+        if (isset($data['environment_images'])) {
+            $data['environment_images'] = array_values(array_filter(
+                array_map(static fn ($url): string => trim((string) $url), $data['environment_images']),
+                static fn (string $url): bool => $url !== '',
+            ));
+        }
+        $data['credentials_updated_at'] = now();
+        $store->update($data);
+
+        return ApiResponse::success($credentials->present($store->fresh()), 200, '资质信息已保存。');
     }
 }

@@ -54,15 +54,26 @@ const deliveryStatusNames: Record<string, string> = { retrying: '等待重试', 
 // 审核模式一键切换清单：与 scripts/one-shot/{enable,disable}-modules.mjs 保持一致。
 // module_withdraw 不在清单里，它由后端 ModuleGateService 在 review_in_progress=enabled 时动态关闭。
 const REVIEW_MODULES = [
+  'module_distribution',
   'module_community',
   'module_community_post',
+  'module_circle',
+  'module_lottery',
+  'module_referrals',
   'module_second_hand',
   'module_chat',
+  'module_express_pickup',
+  'module_rider',
+  'module_carpool',
   'module_material',
   'module_material_post',
   'module_material_request',
+  'module_course',
+  'module_course_apply',
+  'module_course_tutor',
   'module_follow',
   'module_identity_verification',
+  'module_talent',
   'external_notifications',
 ]
 interface ReviewTarget { code: string; enabled: boolean }
@@ -370,12 +381,17 @@ export function OperationsPage() {
   const reviewFlag = featureFlags.find((f) => f.code === 'review_in_progress')
   // 当前线上运行版本：release-control 已按 created_at 倒序，取第一条 status=deployed 即最新已部署
   const currentRelease = releases.find((r) => r.status === 'deployed') ?? null
-  // 一致性判定：所有 9 个目标开关都已到位才认为模式就绪；否则视为「配置不一致」
-  const reviewModeReady = (reviewing: boolean): boolean =>
-    reviewTargets(reviewing).every((target) => {
+  // 角标显示实际匹配数与动态目标总数，配置不完整时也能看出切换进度。
+  const reviewProgress = (reviewing: boolean) => {
+    const targets = reviewTargets(reviewing)
+    const matchedCount = targets.filter((target) => {
       const flag = featureFlags.find((item) => item.code === target.code)
       return !!flag && flagMatchesTarget(flag, target)
-    })
+    }).length
+    return { matchedCount, total: targets.length, ready: matchedCount === targets.length }
+  }
+  const currentReviewProgress = reviewProgress(reviewFlag?.mode === 'enabled')
+  const reviewModeReady = (reviewing: boolean): boolean => reviewProgress(reviewing).ready
 
   const applyReviewMode = (reviewing: boolean) => {
     if (!canDeploy || reviewSwitching !== null) return
@@ -496,10 +512,10 @@ export function OperationsPage() {
     {canDeploy && <Card bordered={false} title="功能灰度发布" style={{ marginTop: 16 }} extra={reviewFlag && <Space>
       <Typography.Text type="secondary">当前状态：</Typography.Text>
       {reviewModeReady(true)
-        ? <Tag color="gold">审核模式 9/9</Tag>
+        ? <Tag color="gold">审核模式 {currentReviewProgress.matchedCount}/{currentReviewProgress.total}</Tag>
         : reviewModeReady(false)
-          ? <Tag color="green">正常模式 9/9</Tag>
-          : <Tag color="red">配置不一致，请重试</Tag>}
+          ? <Tag color="green">正常模式 {currentReviewProgress.matchedCount}/{currentReviewProgress.total}</Tag>
+          : <Tag color="red">配置不一致 {currentReviewProgress.matchedCount}/{currentReviewProgress.total}，请重试</Tag>}
       <Button size="small" type="primary" loading={reviewSwitching === true} disabled={reviewSwitching !== null || reviewModeReady(true)} onClick={() => applyReviewMode(true)}>一键进入审核模式</Button>
       <Button size="small" type="primary" loading={reviewSwitching === false} disabled={reviewSwitching !== null || reviewModeReady(false)} onClick={() => applyReviewMode(false)}>一键退出审核模式</Button>
       <Button size="small" type="primary" loading={submitting} onClick={openAllH5}>H5 全量开放</Button>

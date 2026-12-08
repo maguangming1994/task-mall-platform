@@ -4,6 +4,7 @@ namespace App\Modules\Store\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\ExpressPickup\Printers\PrinterManager;
 use App\Modules\ExpressPickup\Support\ReceiptTemplateRenderer;
 use App\Modules\Order\Models\Order;
 use App\Modules\Store\Http\Controllers\Concerns\ResolvesStoreContext;
@@ -20,7 +21,7 @@ class StoreManagerPrinterController extends Controller
 {
     use ResolvesStoreContext;
 
-    public function index(Request $request, StoreReceiptPrintService $receipts): JsonResponse
+    public function index(Request $request, StoreReceiptPrintService $receipts, PrinterManager $printers): JsonResponse
     {
         $store = $this->currentStore($request);
         $items = StorePrinter::query()
@@ -35,7 +36,7 @@ class StoreManagerPrinterController extends Controller
             'vendors' => collect(StorePrinter::VENDORS)->map(fn (string $label, string $code): array => [
                 'code' => $code,
                 'label' => $label,
-                'ready' => $code === StorePrinter::VENDOR_FEIE,
+                'ready' => $printers->isReady($code),
             ])->values()->all(),
             'variables' => collect(ReceiptTemplateRenderer::STORE_VARIABLES)->map(fn (string $label, string $key): array => [
                 'key' => '${'.$key.'}',

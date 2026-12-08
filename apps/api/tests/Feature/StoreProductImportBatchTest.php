@@ -195,6 +195,36 @@ class StoreProductImportBatchTest extends TestCase
         $this->assertDatabaseHas('store_inventories', ['store_product_sku_id' => $keptSkus[0]->id, 'on_hand_quantity' => 30]);
     }
 
+    public function test_store_manager_imports_products_from_csv(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138504');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => 'CSV 果茶店', 'contact_phone' => '13800138504', 'address' => '东区二食堂旁',
+        ])->assertCreated()->json('data.id');
+        [, $operationsToken] = $this->admin('operations_admin', 'store-csv-operations');
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/stores/{$storeId}/review", [
+            'action' => 'approve', 'commission_rate_bps' => 800,
+        ])->assertOk();
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")
+            ->assertCreated()->json('data.access_token');
+
+        $template = $this->withToken($managerToken)->get('/api/v1/store-manager/products/import-template?format=csv')->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $template->headers->get('content-type'));
+        $this->assertStringContainsString('商品名称', $template->getContent());
+
+        $csv = "\xEF\xBB\xBF".implode(',', StoreProductImportService::HEADERS)."\r\n"
+            .'"CSV果茶","新品尝鲜","杯","9","0","新品","10","0","","0","CSV 导入详情","","","CSV001","3","9","","","","","","","","否"'."\r\n";
+        $file = UploadedFile::fake()->createWithContent('products.csv', $csv);
+
+        $this->withToken($managerToken)
+            ->post('/api/v1/store-manager/products/import', ['file' => $file, 'publish' => '1'], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.created_count', 1)->assertJsonPath('data.failed_count', 0);
+
+        $product = StoreProduct::query()->where('external_code', 'CSV001')->with('skus')->firstOrFail();
+        $this->assertSame('CSV果茶', $product->name);
+        $this->assertSame(900, (int) $product->skus[0]->cash_amount);
+    }
+
     /** @param array<int,array<int,string>> $rows */
     private function spreadsheet(array $rows): UploadedFile
     {

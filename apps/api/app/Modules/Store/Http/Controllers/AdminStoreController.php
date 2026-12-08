@@ -28,6 +28,7 @@ class AdminStoreController extends Controller
         $keyword = trim((string) $request->query('keyword', ''));
         $businessStatus = trim((string) $request->query('business_status', ''));
         $recommended = (bool) $request->query('recommended', false);
+        $credential = trim((string) $request->query('credential', ''));
         $sort = trim((string) $request->query('sort', 'default'));
         $page = max(1, (int) $request->query('page', 1));
         $size = min(50, max(1, (int) $request->query('page_size', 20)));
@@ -36,6 +37,15 @@ class AdminStoreController extends Controller
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($businessStatus !== '', fn ($query) => $query->where('business_status', $businessStatus))
             ->when($recommended, fn ($query) => $query->where('is_recommended', true))
+            ->when($credential === 'missing_business_license', fn ($query) => $query->whereNull('business_license_url'))
+            ->when($credential === 'missing_food_license', fn ($query) => $query->whereNull('food_license_url'))
+            ->when($credential === 'missing_environment', fn ($query) => $query->where(function ($inner): void {
+                $inner->whereNull('environment_images')->orWhereJsonLength('environment_images', 0);
+            }))
+            ->when($credential === 'expiring', fn ($query) => $query->where(function ($inner): void {
+                $deadline = now()->addDays(30)->toDateString();
+                $inner->where('license_expire_at', '<=', $deadline)->orWhere('food_license_expire_at', '<=', $deadline);
+            }))
             ->when($keyword !== '', fn ($query) => $query->where(function ($inner) use ($keyword): void {
                 $inner->where('name', 'like', "%{$keyword}%")->orWhere('contact_phone', 'like', "%{$keyword}%");
             }))
@@ -409,6 +419,17 @@ class AdminStoreController extends Controller
             'license_expire_at' => $store->license_expire_at?->toDateString(),
             'food_license_no' => $store->food_license_no,
             'food_license_expire_at' => $store->food_license_expire_at?->toDateString(),
+            'business_license_url' => $store->business_license_url,
+            'food_license_url' => $store->food_license_url,
+            'environment_images' => array_values(array_filter((array) ($store->environment_images ?? []))),
+            'credentials_updated_at' => $store->credentials_updated_at?->toIso8601String(),
+            'credential_status' => [
+                'has_business_license' => filled($store->business_license_url),
+                'has_food_license' => filled($store->food_license_url),
+                'has_environment' => count(array_filter((array) ($store->environment_images ?? []))) > 0,
+                'expiring_soon' => ($store->food_license_expire_at !== null && $store->food_license_expire_at->lte(now()->addDays(30)))
+                    || ($store->license_expire_at !== null && $store->license_expire_at->lte(now()->addDays(30))),
+            ],
             'rating_avg' => (float) $store->rating_avg,
             'rating_count' => (int) $store->rating_count,
             'monthly_sales' => $monthlySales,

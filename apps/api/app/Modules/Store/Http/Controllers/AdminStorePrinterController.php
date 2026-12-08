@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\ExpressPickup\Printers\PrinterManager;
 use App\Modules\ExpressPickup\Support\ReceiptTemplateRenderer;
 use App\Modules\Order\Models\Order;
 use App\Modules\Store\Models\Store;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminStorePrinterController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, PrinterManager $printers): JsonResponse
     {
         $storeId = null;
         if ($request->filled('store_id')) {
@@ -39,7 +40,7 @@ class AdminStorePrinterController extends Controller
             'vendors' => collect(StorePrinter::VENDORS)->map(fn (string $label, string $code): array => [
                 'code' => $code,
                 'label' => $label,
-                'ready' => $code === StorePrinter::VENDOR_FEIE,
+                'ready' => $printers->isReady($code),
             ])->values()->all(),
             'variables' => collect(ReceiptTemplateRenderer::STORE_VARIABLES)->map(fn (string $label, string $key): array => [
                 'key' => '${'.$key.'}',

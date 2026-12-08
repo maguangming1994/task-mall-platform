@@ -99,6 +99,50 @@
 .xq-header-user small { display: block; color: var(--xq-muted); font-size: 11px; line-height: 1.2; }
 .xq-content { background: var(--xq-bg); padding: 22px 26px 48px; min-height: calc(100vh - 56px); }
 
+/* ===== 多页签 + 页面收藏 ===== */
+.xq-tabbar {
+  position: sticky; top: 56px; z-index: 19;
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 26px; overflow-x: auto;
+  background: #fff; border-bottom: 1px solid var(--xq-line);
+  box-shadow: 0 4px 12px rgba(10, 58, 41, .04);
+  scrollbar-width: thin; scrollbar-color: #c4d4ca transparent;
+}
+.xq-tab {
+  display: inline-flex; align-items: center; flex: none; gap: 4px;
+  height: 32px; padding: 0 6px 0 12px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: var(--xq-bg); color: var(--xq-muted);
+  transition: color .16s ease, border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.xq-tab:hover { color: var(--xq-green-deep); border-color: #bfe6cb; background: #eef8f0; }
+.xq-tab.is-active {
+  color: #fff; border-color: var(--xq-green); background: var(--xq-green);
+  box-shadow: 0 2px 8px rgba(34, 197, 94, .28);
+}
+.xq-tab.is-active .xq-tab-label { font-weight: 600; }
+.xq-tab-label {
+  display: inline-flex; align-items: center; height: 100%;
+  padding: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.xq-tab-label:focus-visible, .xq-tab-close:focus-visible { outline: 2px solid var(--xq-green-deep); outline-offset: 2px; }
+.xq-tab.is-active .xq-tab-label:focus-visible, .xq-tab.is-active .xq-tab-close:focus-visible { outline-color: #fff; }
+.xq-tab-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border: 0; border-radius: 6px;
+  background: transparent; color: inherit; font-size: 10px; cursor: pointer; opacity: .55;
+  transition: opacity .16s ease, background-color .16s ease;
+}
+.xq-tab-close:hover { background: rgba(21, 128, 61, .12); color: var(--xq-green-deep); opacity: 1; }
+.xq-tab.is-active .xq-tab-close { opacity: .85; }
+.xq-tab.is-active .xq-tab-close:hover { background: rgba(255, 255, 255, .24); color: #fff; opacity: 1; }
+.xq-page-pane { min-width: 0; }
+.xq-fav-btn { color: #b3bdb7; }
+.xq-fav-btn.is-active { color: #f59e0b; }
+.xq-fav-empty { font-size: 12px; color: #8b9a92; }
+@media (max-width: 768px) { .xq-tabbar { padding: 6px 12px; gap: 6px; } }
+
 /* ===== 新页面共用块 ===== */
 .xq-page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .xq-page-head h2 { font-size: 20px; font-weight: 800; color: var(--xq-text); margin: 0; }

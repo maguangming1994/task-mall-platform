@@ -55,6 +55,7 @@ import {
   type ExpressPickupSettlementAdmin,
 } from '../../api/admin'
 import { PageHead, Pill } from '../../components/xq'
+import { printerVendorFields } from '../../constants/printerVendors'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
@@ -504,6 +505,8 @@ function PrintersTab({ messageApi, canPrinter }: { messageApi: MessageInstance; 
   const [previewing, setPreviewing] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [form] = Form.useForm<PrinterFormValues>()
+  const selectedVendor = Form.useWatch('vendor', form)
+  const vendorFields = printerVendorFields(selectedVendor)
   const textAreaRef = useRef<TextAreaRef>(null)
 
   const load = useCallback(async () => {
@@ -627,7 +630,7 @@ function PrintersTab({ messageApi, canPrinter }: { messageApi: MessageInstance; 
 
   const columns: ColumnsType<CampusPrinter> = [
     { title: '名称', width: 160, render: (_, record) => <Typography.Text strong>{record.name}</Typography.Text> },
-    { title: '厂商', width: 110, render: (_, record) => <Tag color={record.vendor === 'feie' ? 'blue' : 'default'}>{record.vendor_label}{record.vendor !== 'feie' ? '（待接入）' : ''}</Tag> },
+    { title: '厂商', width: 110, render: (_, record) => <Tag color="blue">{record.vendor_label}</Tag> },
     { title: '设备 SN', width: 180, render: (_, record) => record.sn },
     { title: '纸宽', width: 90, render: (_, record) => `${record.paper_width}mm` },
     { title: '密钥', width: 90, render: (_, record) => record.secret_configured ? <Tag color="success">已配置</Tag> : <Tag color="warning">未配置</Tag> },
@@ -651,7 +654,7 @@ function PrintersTab({ messageApi, canPrinter }: { messageApi: MessageInstance; 
         <Button type="primary" icon={<PlusOutlined />} disabled={!canPrinter} onClick={openCreate}>新增小票机</Button>
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
-      <Alert type="info" showIcon style={{ marginBottom: 12 }} message="每家校区可配置多台小票机，支付成功时使用该校区最新启用的一台自动打印。飞鹅已接入；大趋、商鹏需提供接口文档后补齐驱动。如在装修中心「小票模板」绑定了快递代取模板并启用，打印内容以装修模板为准。" />
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} message="每家校区可配置多台小票机，支付成功时使用该校区最新启用的一台自动打印。飞鹅、大趋、商鹏均已接入：飞鹅使用账号 + ukey，大趋使用开放平台 APPID + APPKEY（设备需先绑定到同一 APPID），商鹏使用 appid + appsecret。如在装修中心「小票模板」绑定了快递代取模板并启用，打印内容以装修模板为准。" />
       <Table rowKey="id" size="small" loading={loading} columns={columns} dataSource={data?.items ?? []} scroll={{ x: 1180 }} pagination={{ pageSize: 20, showSizeChanger: false }} />
 
       <Modal
@@ -677,14 +680,19 @@ function PrintersTab({ messageApi, canPrinter }: { messageApi: MessageInstance; 
                   <Select options={[{ value: 58, label: '58mm' }, { value: 80, label: '80mm' }]} />
                 </Form.Item>
               </Space.Compact>
-              <Form.Item name="sn" label="设备编号 SN" rules={[{ required: true, message: '请填写设备 SN' }]}>
-                <Input maxLength={64} />
+              <Alert type="info" showIcon message={vendorFields.tip} style={{ marginBottom: 12 }} />
+              <Form.Item name="sn" label={vendorFields.snLabel} rules={[{ required: true, message: '请填写设备 SN' }]}>
+                <Input maxLength={64} placeholder={vendorFields.snPlaceholder} />
               </Form.Item>
-              <Form.Item name="username" label="账号（飞鹅 user）">
-                <Input maxLength={64} placeholder="飞鹅开放平台账号" />
+              <Form.Item name="username" label={vendorFields.accountLabel} rules={[{ required: true, message: `请填写${vendorFields.label}账号` }]}>
+                <Input maxLength={64} placeholder={vendorFields.accountPlaceholder} />
               </Form.Item>
-              <Form.Item name="secret" label={editing?.secret_configured ? '接口密钥（留空则不修改）' : '接口密钥（飞鹅 ukey）'}>
-                <Input.Password maxLength={200} placeholder={editing?.secret_configured ? '已配置，留空保持不变' : '请输入接口密钥'} />
+              <Form.Item
+                name="secret"
+                label={editing?.secret_configured ? `${vendorFields.secretLabel}（留空则不修改）` : vendorFields.secretLabel}
+                rules={editing?.secret_configured ? [] : [{ required: true, message: `请填写${vendorFields.label}密钥` }]}
+              >
+                <Input.Password maxLength={200} placeholder={editing?.secret_configured ? '已配置，留空保持不变' : vendorFields.secretPlaceholder} />
               </Form.Item>
               <Form.Item name="status" label="状态">
                 <Select options={[{ value: 'enabled', label: '启用' }, { value: 'disabled', label: '停用' }]} />

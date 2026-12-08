@@ -20,6 +20,68 @@
     </view>
 
     <view class="section">
+      <text class="section-title">资质与门店实拍</text>
+
+      <view class="credential-row">
+        <view class="credential-main" @tap="chooseCredential('business_license')">
+          <image v-if="credentialForm.business_license_url" class="credential-thumb" :src="credentialForm.business_license_url" mode="aspectFill" />
+          <view v-else class="credential-empty">＋</view>
+          <view class="credential-info">
+            <text class="credential-name">营业执照</text>
+            <text class="credential-status" :class="{ ok: Boolean(credentialForm.business_license_url) }">{{ credentialForm.business_license_url ? '已上传' : '待上传' }}</text>
+          </view>
+        </view>
+        <view class="credential-actions">
+          <text class="link" @tap="chooseCredential('business_license')">{{ credentialForm.business_license_url ? '更换图片' : '上传图片' }}</text>
+        </view>
+      </view>
+      <view class="field"><text class="label">证照编号</text><input v-model="credentialForm.license_no" class="input" maxlength="60" placeholder="可手动填写或由 AI 识别" /></view>
+      <view class="field">
+        <text class="label">有效期至</text>
+        <picker mode="date" :value="credentialForm.license_expire_at" @change="onCredentialDateChange('license_expire_at', $event)">
+          <view class="pick-value">{{ credentialForm.license_expire_at || '请选择有效期' }}</view>
+        </picker>
+      </view>
+
+      <view class="credential-row separated">
+        <view class="credential-main" @tap="chooseCredential('food_license')">
+          <image v-if="credentialForm.food_license_url" class="credential-thumb" :src="credentialForm.food_license_url" mode="aspectFill" />
+          <view v-else class="credential-empty food">＋</view>
+          <view class="credential-info">
+            <text class="credential-name">食品经营许可证</text>
+            <text class="credential-status" :class="{ ok: Boolean(credentialForm.food_license_url) }">{{ credentialForm.food_license_url ? '已上传' : '待上传' }}</text>
+          </view>
+        </view>
+        <view class="credential-actions">
+          <text class="link" @tap="chooseCredential('food_license')">{{ credentialForm.food_license_url ? '更换图片' : '上传图片' }}</text>
+        </view>
+      </view>
+      <view class="field"><text class="label">许可证编号</text><input v-model="credentialForm.food_license_no" class="input" maxlength="60" placeholder="可手动填写或由 AI 识别" /></view>
+      <view class="field">
+        <text class="label">有效期至</text>
+        <picker mode="date" :value="credentialForm.food_license_expire_at" @change="onCredentialDateChange('food_license_expire_at', $event)">
+          <view class="pick-value">{{ credentialForm.food_license_expire_at || '请选择有效期' }}</view>
+        </picker>
+      </view>
+
+      <view class="field stack">
+        <text class="label">店内环境</text>
+        <view class="env-grid">
+          <view v-for="(url, index) in credentialForm.environment_images" :key="url" class="env-thumb-wrap">
+            <image class="env-thumb" :src="url" mode="aspectFill" @tap="previewEnvironment(index)" />
+            <text class="env-del" @tap.stop="removeEnvironment(index)">×</text>
+          </view>
+          <view v-if="credentialForm.environment_images.length < 6" class="env-add" @tap="chooseEnvironment">
+            <text class="env-add-plus">＋</text>
+            <text>上传实拍</text>
+          </view>
+        </view>
+      </view>
+      <text class="hint">请上传清晰证照图片并填写有效期；店内环境建议上传 3-6 张。</text>
+      <button class="credential-save" :loading="credentialSaving" :disabled="credentialSaving" @tap="saveCredentials">保存资质信息</button>
+    </view>
+
+    <view class="section">
       <text class="section-title">营业时间</text>
       <view v-for="(period, index) in periods" :key="index" class="period-row">
         <picker mode="time" :value="period.start" @change="onPeriodChange(index, 'start', $event)">
@@ -115,6 +177,7 @@ import {
   listStoreMembers,
   removeStoreMember,
   updateManagerStore,
+  updateManagerStoreCredentials,
   uploadStoreImage,
   type StoreMemberView,
 } from '@/api/stores'
@@ -126,6 +189,16 @@ const maxPeriods = 4
 const session = requireStoreSession()
 const canManageIdentity = ref(false)
 const form = reactive({ name: '', contact_phone: '', description: '', address: '', logo_url: '' })
+const credentialForm = reactive({
+  business_license_url: '',
+  food_license_url: '',
+  license_no: '',
+  license_expire_at: '',
+  food_license_no: '',
+  food_license_expire_at: '',
+  environment_images: [] as string[],
+})
+const credentialSaving = ref(false)
 const periods = ref<BusinessPeriod[]>([])
 const unlimitedRadius = ref(false)
 const shippingFeeYuan = ref('')
@@ -205,6 +278,13 @@ const load = async () => {
     form.description = profile.store.description || ''
     form.address = profile.store.address || ''
     form.logo_url = profile.store.logo_url || ''
+    credentialForm.business_license_url = profile.store.business_license_url || ''
+    credentialForm.food_license_url = profile.store.food_license_url || ''
+    credentialForm.license_no = profile.store.license_no || ''
+    credentialForm.license_expire_at = profile.store.license_expire_at || ''
+    credentialForm.food_license_no = profile.store.food_license_no || ''
+    credentialForm.food_license_expire_at = profile.store.food_license_expire_at || ''
+    credentialForm.environment_images = [...(profile.store.environment_images || [])]
     periods.value = parseBusinessHours(profile.store.business_hours)
     shippingFeeYuan.value = (profile.store.shipping_fee_amount / 100).toFixed(2)
     packageFeeYuan.value = ((profile.store.package_fee_amount || 0) / 100).toFixed(2)
@@ -238,6 +318,87 @@ const chooseLogo = () => {
       }
     },
   })
+}
+
+const onCredentialDateChange = (field: 'license_expire_at' | 'food_license_expire_at', event: any) => {
+  credentialForm[field] = String(event.detail.value)
+}
+
+const chooseCredential = (type: 'business_license' | 'food_license') => {
+  if (!session) return
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    success: async (result) => {
+      uni.showLoading({ title: '上传中' })
+      try {
+        const uploaded = await uploadStoreImage(session.token, result.tempFilePaths[0])
+        if (type === 'business_license') credentialForm.business_license_url = uploaded.url
+        else credentialForm.food_license_url = uploaded.url
+      } catch (error) {
+        toast(error instanceof Error ? error.message : '上传失败')
+        return
+      } finally {
+        uni.hideLoading()
+      }
+      toast('图片已上传，请填写证照信息')
+    },
+  })
+}
+
+const chooseEnvironment = () => {
+  if (!session) return
+  const remaining = 6 - credentialForm.environment_images.length
+  if (remaining <= 0) return toast('最多上传 6 张店内实拍')
+  uni.chooseImage({
+    count: remaining,
+    sizeType: ['compressed'],
+    success: async (result) => {
+      uni.showLoading({ title: '上传中' })
+      try {
+        for (const path of result.tempFilePaths) {
+          if (credentialForm.environment_images.length >= 6) break
+          const uploaded = await uploadStoreImage(session.token, path)
+          credentialForm.environment_images.push(uploaded.url)
+        }
+      } catch (error) {
+        toast(error instanceof Error ? error.message : '上传失败')
+      } finally {
+        uni.hideLoading()
+      }
+    },
+  })
+}
+
+const removeEnvironment = (index: number) => {
+  credentialForm.environment_images.splice(index, 1)
+}
+
+const previewEnvironment = (index: number) => {
+  const current = credentialForm.environment_images[index]
+  uni.previewImage({ urls: credentialForm.environment_images, ...(current ? { current } : {}) })
+}
+
+const saveCredentials = async () => {
+  if (!session) return
+  credentialSaving.value = true
+  try {
+    await updateManagerStoreCredentials(session.token, {
+      business_license_url: credentialForm.business_license_url || null,
+      food_license_url: credentialForm.food_license_url || null,
+      environment_images: credentialForm.environment_images,
+      license_no: credentialForm.license_no.trim() || null,
+      license_expire_at: credentialForm.license_expire_at || null,
+      food_license_no: credentialForm.food_license_no.trim() || null,
+      food_license_expire_at: credentialForm.food_license_expire_at || null,
+    })
+    toast('资质信息已保存')
+    await load()
+  } catch (error) {
+    toast(error instanceof Error ? error.message : '保存失败')
+  } finally {
+    credentialSaving.value = false
+  }
 }
 
 const pickMapLocation = async () => {
@@ -387,6 +548,27 @@ onMounted(() => { void load() })
 .logo-actions { display: flex; flex-direction: column; gap: 14rpx; }
 .logo-action { font-size: 24rpx; color: #2f6bff; }
 .logo-action.danger { color: #dc2626; }
+.credential-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 18rpx 0 6rpx; }
+.credential-row.separated { margin-top: 16rpx; border-top: 1rpx solid #f3f4f6; padding-top: 24rpx; }
+.credential-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16rpx; }
+.credential-thumb, .credential-empty { width: 104rpx; height: 76rpx; border-radius: 12rpx; background: #eef2ff; flex: none; }
+.credential-empty { display: flex; align-items: center; justify-content: center; color: #2f6bff; font-size: 40rpx; background: #f3f6ff; border: 1rpx dashed #c7d7ff; }
+.credential-empty.food { color: #ad6800; background: #fff7e6; border-color: #ffe2b0; }
+.credential-info { flex: 1; min-width: 0; }
+.credential-name { display: block; font-size: 26rpx; color: #111827; font-weight: 600; }
+.credential-status { display: inline-block; margin-top: 6rpx; font-size: 20rpx; color: #6b7280; background: #f3f4f6; padding: 2rpx 10rpx; border-radius: 8rpx; }
+.credential-status.ok { color: #2f6bff; background: #eef2ff; }
+.credential-status.warn { color: #ad6800; background: #fff7e6; }
+.credential-actions { flex: none; display: flex; flex-direction: column; gap: 10rpx; align-items: flex-end; }
+.link { font-size: 22rpx; color: #2f6bff; }
+.pick-value { font-size: 27rpx; color: #111827; }
+.env-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx; }
+.env-thumb-wrap { position: relative; aspect-ratio: 1 / 1; border-radius: 12rpx; overflow: hidden; background: #f3f4f6; }
+.env-thumb { width: 100%; height: 100%; }
+.env-del { position: absolute; top: 4rpx; right: 4rpx; width: 32rpx; height: 32rpx; line-height: 30rpx; text-align: center; border-radius: 50%; background: rgba(17, 24, 39, 0.55); color: #fff; font-size: 22rpx; }
+.env-add { aspect-ratio: 1 / 1; border-radius: 12rpx; border: 1rpx dashed #c7d7ff; background: #f7f9ff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4rpx; color: #6b7280; font-size: 20rpx; }
+.env-add-plus { font-size: 36rpx; color: #2f6bff; line-height: 1; }
+.credential-save { margin-top: 22rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 26rpx; }
 .period-row { display: flex; align-items: center; gap: 12rpx; padding: 16rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .time-value { min-width: 132rpx; text-align: center; padding: 14rpx 0; border-radius: 14rpx; background: #f3f4f6; font-size: 26rpx; color: #111827; }
 .period-sep { font-size: 24rpx; color: #9ca3af; }

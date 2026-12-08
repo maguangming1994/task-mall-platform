@@ -3378,7 +3378,7 @@ export interface IdentityVerificationRecord {
   reviewed_at: string | null
   review_note: string | null
   reviewed_by_name: string | null
-  user: { id: string; nickname: string; avatar: string | null }
+  user: { id: string; nickname: string; avatar: string | null; avatar_url: string | null }
 }
 
 export interface IdentityVerificationList {
@@ -4981,6 +4981,13 @@ export interface AdminStoreOwner {
   status: string
 }
 
+export interface AdminStoreCredentialStatus {
+  has_business_license: boolean
+  has_food_license: boolean
+  has_environment: boolean
+  expiring_soon: boolean
+}
+
 export interface AdminStore {
   id: string
   name: string
@@ -5003,6 +5010,11 @@ export interface AdminStore {
   license_expire_at: string | null
   food_license_no: string | null
   food_license_expire_at: string | null
+  business_license_url: string | null
+  food_license_url: string | null
+  environment_images: string[]
+  credentials_updated_at: string | null
+  credential_status: AdminStoreCredentialStatus
   rating_avg: number
   rating_count: number
   monthly_sales: number
@@ -5501,8 +5513,8 @@ export function updateAdminStoreProductStatus(id: string, input: { action: 'off_
   return adminRequest(`/admin/store-products/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify(input) })
 }
 
-export function downloadAdminStoreProductTemplate(): Promise<Blob> {
-  return requestBlob('/admin/store-products/import-template')
+export function downloadAdminStoreProductTemplate(format: 'xlsx' | 'csv' = 'xlsx'): Promise<Blob> {
+  return requestBlob(`/admin/store-products/import-template?format=${format}`)
 }
 
 export function importAdminStoreProducts(storeId: string, file: File, publish: boolean): Promise<AdminStoreProductImportResult> {
@@ -5526,8 +5538,8 @@ export interface AdminStoreBulkImportResult {
   items: Array<{ id: string; name: string; owner_phone: string; manager_count: number }>
 }
 
-export function downloadAdminStoreImportTemplate(): Promise<Blob> {
-  return requestBlob('/admin/stores/import-template')
+export function downloadAdminStoreImportTemplate(format: 'xlsx' | 'csv' = 'xlsx'): Promise<Blob> {
+  return requestBlob(`/admin/stores/import-template?format=${format}`)
 }
 
 export function importAdminStores(file: File): Promise<AdminStoreBulkImportResult> {
@@ -5947,4 +5959,194 @@ export function listCpsProxyOrders(params: { keyword?: string; status?: string; 
 }
 export function updateCpsProxyOrder(id: number, input: Record<string, unknown>): Promise<CpsProxyOrderRow> {
   return adminRequest(`/admin/cps/proxy/orders/${id}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 连锁店：连锁品牌（跨校区复制）与餐饮公司（同校区档口归组）汇总结算
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ChainSettlementSummary {
+  gross_amount: number
+  refunded_amount: number
+  net_amount: number
+  commission_amount: number
+  distribution_amount: number
+  item_count: number
+  settlement_count: number
+  pending_count: number
+  confirmed_count: number
+  paid_count: number
+}
+
+export interface ChainBreakdownRow {
+  dimension_id: number
+  label: string
+  gross_amount: number
+  net_amount: number
+  commission_amount: number
+  settlement_count: number
+}
+
+export interface ChainBrandStore {
+  id: string
+  name: string
+  is_template?: boolean
+  products_count: number
+  status: string
+  business_status: string
+  campus: { id: string; name: string } | null
+  chain_brand?: { id: string; name: string } | null
+  created_at: string | null
+}
+
+export interface ChainBrand {
+  id: string
+  name: string
+  logo_url: string | null
+  description: string | null
+  contact_name: string | null
+  contact_phone: string | null
+  status: 'active' | 'suspended'
+  commission_rate_bps: number | null
+  commission_rate: number | null
+  template_store_id: number | null
+  template_store: { id: string; name: string } | null
+  owner_user_id: number | null
+  created_at: string | null
+  updated_at: string | null
+  stores_count?: number
+  campus_count?: number
+  month_gross_amount?: number
+}
+
+export interface ChainBrandDetail {
+  brand: ChainBrand
+  template_store: { id: string; name: string; campus: { id: string; name: string } | null; products_count: number } | null
+  stores: ChainBrandStore[]
+  summary: ChainSettlementSummary
+  campus_breakdown: ChainBreakdownRow[]
+}
+
+export interface ChainSettlementItem {
+  id: string
+  batch_no: string
+  store: { id: string; name: string } | null
+  campus: { id: string; name: string } | null
+  period_start: string | null
+  period_end: string | null
+  gross_amount: number
+  refunded_amount: number
+  net_amount: number
+  commission_amount: number
+  distribution_amount: number
+  item_count: number
+  status: string
+  confirmed_at: string | null
+  paid_at: string | null
+  created_at: string | null
+}
+
+export interface ChainSettlementsResponse {
+  summary: ChainSettlementSummary
+  campus_breakdown?: ChainBreakdownRow[]
+  store_breakdown?: ChainBreakdownRow[]
+  items: ChainSettlementItem[]
+  pagination: AdminStorePagination
+}
+
+export interface ChainBrandCloneLog {
+  id: number
+  status: string
+  source_store: { id: string; name: string } | null
+  new_store: { id: string; name: string } | null
+  target_campus: { id: string; name: string } | null
+  error_message: string | null
+  admin: { id: number; name: string } | null
+  created_at: string | null
+}
+
+export interface CateringCompany {
+  id: string
+  name: string
+  campus_id: number
+  contact_name: string | null
+  contact_phone: string | null
+  license_no: string | null
+  license_expire_at: string | null
+  status: 'active' | 'suspended'
+  created_at: string | null
+  updated_at: string | null
+  campus?: { id: string; name: string } | null
+  stores_count?: number
+  month_gross_amount?: number
+  pending_amount?: number
+}
+
+export interface CateringCompanyDetail {
+  company: CateringCompany
+  stores: ChainBrandStore[]
+  summary: ChainSettlementSummary
+  store_breakdown: ChainBreakdownRow[]
+}
+
+const chainQuery = (filters: Record<string, unknown>): string => {
+  const query = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === '') return
+    query.set(key, String(value))
+  })
+  return query.size ? `?${query.toString()}` : ''
+}
+
+export function listChainBrands(filters: { keyword?: string; status?: string; page?: number; page_size?: number } = {}): Promise<{ items: ChainBrand[]; pagination: AdminStorePagination }> {
+  return adminRequest(`/admin/chain-brands${chainQuery(filters)}`)
+}
+export function createChainBrand(input: Record<string, unknown>): Promise<ChainBrand> {
+  return adminRequest('/admin/chain-brands', { method: 'POST', body: JSON.stringify(input) })
+}
+export function getChainBrand(id: string): Promise<ChainBrandDetail> {
+  return adminRequest(`/admin/chain-brands/${encodeURIComponent(id)}`)
+}
+export function updateChainBrand(id: string, input: Record<string, unknown>): Promise<ChainBrand> {
+  return adminRequest(`/admin/chain-brands/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function cloneChainBrand(id: string, input: { target_campus_id: string; new_store_name: string; copy?: Record<string, boolean> }): Promise<{ store: { id: string; name: string }; campus: { id: string; name: string } }> {
+  return adminRequest(`/admin/chain-brands/${encodeURIComponent(id)}/clone`, { method: 'POST', body: JSON.stringify(input) })
+}
+export function listChainBrandStores(id: string): Promise<{ items: ChainBrandStore[] }> {
+  return adminRequest(`/admin/chain-brands/${encodeURIComponent(id)}/stores`)
+}
+export function getChainBrandSettlements(id: string, filters: Record<string, unknown> = {}): Promise<ChainSettlementsResponse> {
+  return adminRequest(`/admin/chain-brands/${encodeURIComponent(id)}/settlements${chainQuery(filters)}`)
+}
+export function exportChainBrandSettlements(id: string, filters: Record<string, unknown> = {}): Promise<Blob> {
+  return requestBlob(`/admin/chain-brands/${encodeURIComponent(id)}/settlements/export${chainQuery(filters)}`)
+}
+export function listChainBrandCloneLogs(id: string): Promise<{ items: ChainBrandCloneLog[] }> {
+  return adminRequest(`/admin/chain-brands/${encodeURIComponent(id)}/clone-logs`)
+}
+
+export function listCateringCompanies(filters: { keyword?: string; status?: string; campus_id?: string; page?: number; page_size?: number } = {}): Promise<{ items: CateringCompany[]; pagination: AdminStorePagination }> {
+  return adminRequest(`/admin/catering-companies${chainQuery(filters)}`)
+}
+export function createCateringCompany(input: Record<string, unknown>): Promise<CateringCompany> {
+  return adminRequest('/admin/catering-companies', { method: 'POST', body: JSON.stringify(input) })
+}
+export function getCateringCompany(id: string): Promise<CateringCompanyDetail> {
+  return adminRequest(`/admin/catering-companies/${encodeURIComponent(id)}`)
+}
+export function updateCateringCompany(id: string, input: Record<string, unknown>): Promise<CateringCompany> {
+  return adminRequest(`/admin/catering-companies/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function assignCateringCompanyStore(companyId: string, storeId: string): Promise<{ company: { id: string; name: string }; store: { id: string; name: string } }> {
+  return adminRequest(`/admin/catering-companies/${encodeURIComponent(companyId)}/stores`, { method: 'POST', body: JSON.stringify({ store_id: storeId }) })
+}
+export function removeCateringCompanyStore(companyId: string, storeId: string): Promise<null> {
+  return adminRequest(`/admin/catering-companies/${encodeURIComponent(companyId)}/stores/${encodeURIComponent(storeId)}`, { method: 'DELETE' })
+}
+export function getCateringCompanySettlements(id: string, filters: Record<string, unknown> = {}): Promise<ChainSettlementsResponse> {
+  return adminRequest(`/admin/catering-companies/${encodeURIComponent(id)}/settlements${chainQuery(filters)}`)
+}
+export function exportCateringCompanySettlements(id: string, filters: Record<string, unknown> = {}): Promise<Blob> {
+  return requestBlob(`/admin/catering-companies/${encodeURIComponent(id)}/settlements/export${chainQuery(filters)}`)
 }

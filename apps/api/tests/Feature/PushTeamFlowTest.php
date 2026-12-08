@@ -10,6 +10,7 @@ use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Identity\Models\UserIdentityVerification;
+use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Push\Models\PushPosition;
 use App\Modules\Push\Models\PushSettlement;
 use App\Modules\Push\Models\PushSubmission;
@@ -33,6 +34,32 @@ class PushTeamFlowTest extends TestCase
     {
         parent::setUp();
         $this->seed(RbacSeeder::class);
+    }
+
+    public function test_push_api_is_closed_by_review_mode_even_when_growth_module_is_enabled(): void
+    {
+        $campus = $this->campus('push-review', '审核测试校区');
+        $user = $this->user($campus, '审核测试用户', '13800139000');
+        FeatureFlag::query()->where('code', 'review_in_progress')->update([
+            'mode' => 'enabled',
+            'rollout_percentage' => 100,
+        ]);
+
+        $this->withToken($this->tokenFor($user))
+            ->withHeaders(['X-Client-Platform' => 'wechat-mini'])
+            ->getJson('/api/v1/push/center')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'MODULE_DISABLED')
+            ->assertJsonPath('details.module', 'module_referrals');
+
+        FeatureFlag::query()->where('code', 'review_in_progress')->update([
+            'mode' => 'disabled',
+            'rollout_percentage' => 0,
+        ]);
+        $this->withToken($this->tokenFor($user))
+            ->withHeaders(['X-Client-Platform' => 'wechat-mini'])
+            ->getJson('/api/v1/push/center')
+            ->assertOk();
     }
 
     public function test_end_to_end_push_flow_from_team_application_to_wallet_settlement(): void

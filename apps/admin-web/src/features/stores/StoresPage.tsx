@@ -14,6 +14,7 @@ import {
   Divider,
   Drawer,
   Form,
+  Image,
   Input,
   InputNumber,
   Modal,
@@ -184,6 +185,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [status, setStatus] = useState<string | undefined>(undefined)
   const [businessStatus, setBusinessStatus] = useState<string | undefined>(undefined)
   const [recommendedOnly, setRecommendedOnly] = useState<string | undefined>(undefined)
+  const [credentialFilter, setCredentialFilter] = useState<string | undefined>(undefined)
   const [sortBy, setSortBy] = useState<string>('default')
   const [keyword, setKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
@@ -219,6 +221,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         keyword: appliedKeyword,
         business_status: businessStatus,
         recommended: recommendedOnly === 'yes' ? true : undefined,
+        credential: credentialFilter,
         sort: sortBy,
         page,
         page_size: 20,
@@ -230,7 +233,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     } finally {
       setLoading(false)
     }
-  }, [appliedKeyword, businessStatus, messageApi, page, recommendedOnly, sortBy, status])
+  }, [appliedKeyword, businessStatus, credentialFilter, messageApi, page, recommendedOnly, sortBy, status])
 
   useEffect(() => { void load() }, [load])
 
@@ -460,10 +463,18 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     },
     { title: '热度 / 排序', width: 110, render: (_, record) => `${record.heat} / ${record.sort_weight}` },
     {
-      title: '证照', width: 130,
-      render: (_, record) => record.license_expiring
-        ? <Tag color="error">30 天内到期</Tag>
-        : <Typography.Text type="secondary">{record.food_license_expire_at ?? record.license_expire_at ?? '未录入'}</Typography.Text>,
+      title: '资质', width: 210,
+      render: (_, record) => <Space size={4} wrap>
+        <Tag color={record.credential_status.has_business_license ? 'green' : 'error'}>
+          {record.credential_status.has_business_license ? '执照已传' : '缺执照'}
+        </Tag>
+        <Tag color={record.credential_status.has_food_license ? (record.credential_status.expiring_soon ? 'warning' : 'green') : 'error'}>
+          {record.credential_status.has_food_license ? (record.credential_status.expiring_soon ? '许可证到期' : '许可证已传') : '缺许可证'}
+        </Tag>
+        <Tag color={record.credential_status.has_environment ? 'green' : 'error'}>
+          {record.credential_status.has_environment ? `${record.environment_images.length} 张实拍` : '缺实拍'}
+        </Tag>
+      </Space>,
     },
     { title: '校区', width: 120, render: (_, record) => record.campus_name ?? '—' },
     {
@@ -559,6 +570,19 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           options={[{ value: 'yes', label: '仅推荐' }]}
         />
         <Select
+          allowClear
+          placeholder="资质检测"
+          style={{ width: 150 }}
+          value={credentialFilter}
+          onChange={(value) => { setCredentialFilter(value); setPage(1) }}
+          options={[
+            { value: 'missing_business_license', label: '缺营业执照' },
+            { value: 'missing_food_license', label: '缺食品许可证' },
+            { value: 'missing_environment', label: '缺店内环境' },
+            { value: 'expiring', label: '30 天内到期' },
+          ]}
+        />
+        <Select
           style={{ width: 140 }}
           value={sortBy}
           onChange={(value) => { setSortBy(value); setPage(1) }}
@@ -578,7 +602,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           onSearch={(value) => { setAppliedKeyword(value.trim()); setPage(1) }}
         />
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
-        <Button icon={<UploadOutlined />} disabled={!canManage || !isPlatformAdmin} onClick={() => setBulkImportOpen(true)}>批量建店</Button>
+        <Button icon={<UploadOutlined />} disabled={!canManage} onClick={() => setBulkImportOpen(true)}>批量建店</Button>
       </Space>
       <Table
         rowKey="id"
@@ -586,7 +610,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         loading={loading}
         columns={columns}
         dataSource={items}
-        scroll={{ x: 1760 }}
+        scroll={{ x: 1840 }}
         pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, showTotal: (value) => `共 ${value} 家门店`, onChange: setPage }}
       />
 
@@ -646,12 +670,46 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
             },
             {
               key: 'license', label: '资质证照',
-              children: <Descriptions column={2} size="small" bordered items={[
-                { key: 'license_no', label: '营业执照号', children: detail.license_no ?? '—' },
-                { key: 'license_expire', label: '营业执照到期', children: detail.license_expire_at ?? '—' },
-                { key: 'food_no', label: '食品经营许可证号', children: detail.food_license_no ?? '—' },
-                { key: 'food_expire', label: '食品许可证到期', children: <Space>{detail.food_license_expire_at ?? '—'}{detail.license_expiring ? <Tag color="error">30 天内到期</Tag> : null}</Space> },
-              ]} />,
+              children: <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <Descriptions column={3} size="small" bordered items={[
+                  { key: 'business', label: '营业执照', children: detail.credential_status.has_business_license ? <Tag color="green">已上传</Tag> : <Tag color="error">缺失</Tag> },
+                  { key: 'food', label: '食品经营许可证', children: detail.credential_status.has_food_license ? <Tag color={detail.credential_status.expiring_soon ? 'warning' : 'green'}>{detail.credential_status.expiring_soon ? '即将到期' : '已上传'}</Tag> : <Tag color="error">缺失</Tag> },
+                  { key: 'environment', label: '店内环境', children: detail.credential_status.has_environment ? <Tag color="green">{detail.environment_images.length} 张</Tag> : <Tag color="error">缺失</Tag> },
+                ]} />
+                <div>
+                  <Typography.Text strong>营业执照</Typography.Text>
+                  <div style={{ marginTop: 8 }}>
+                    {detail.business_license_url
+                      ? <Image src={detail.business_license_url} width={180} />
+                      : <Typography.Text type="secondary">未上传营业执照图片</Typography.Text>}
+                  </div>
+                  <Descriptions column={2} size="small" bordered style={{ marginTop: 8 }} items={[
+                    { key: 'license_no', label: '证照编号', children: detail.license_no ?? '—' },
+                    { key: 'license_expire', label: '有效期至', children: detail.license_expire_at ?? '—' },
+                    { key: 'updated', label: '更新时间', children: timeText(detail.credentials_updated_at) },
+                  ]} />
+                </div>
+                <div>
+                  <Typography.Text strong>食品经营许可证</Typography.Text>
+                  <div style={{ marginTop: 8 }}>
+                    {detail.food_license_url
+                      ? <Image src={detail.food_license_url} width={180} />
+                      : <Typography.Text type="secondary">未上传食品经营许可证图片</Typography.Text>}
+                  </div>
+                  <Descriptions column={2} size="small" bordered style={{ marginTop: 8 }} items={[
+                    { key: 'food_no', label: '许可证编号', children: detail.food_license_no ?? '—' },
+                    { key: 'food_expire', label: '有效期至', children: <Space>{detail.food_license_expire_at ?? '—'}{detail.license_expiring ? <Tag color="error">30 天内到期</Tag> : null}</Space> },
+                  ]} />
+                </div>
+                <div>
+                  <Typography.Text strong>店内环境（{detail.environment_images.length}）</Typography.Text>
+                  <div style={{ marginTop: 8 }}>
+                    {detail.environment_images.length
+                      ? <Space wrap>{detail.environment_images.map((url) => <Image key={url} src={url} width={120} />)}</Space>
+                      : <Typography.Text type="secondary">未上传店内环境图片</Typography.Text>}
+                  </div>
+                </div>
+              </Space>,
             },
             { key: 'reviews', label: '评价', children: <StoreReviewManager storeId={detail.id} messageApi={messageApi} canManage={canManage} /> },
             { key: 'activities', label: '营销活动', children: <StoreActivityManager storeId={detail.id} messageApi={messageApi} canManage={canManage} /> },

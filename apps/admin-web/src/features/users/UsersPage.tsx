@@ -12,7 +12,8 @@ import {
   type UserCampusHistory,
   type UserCampusOption,
 } from '../../api/admin'
-import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
+import { Links, PageHead, Pill, UCell, UserAvatar, type PillTone } from '../../components/xq'
+import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString('zh-CN') : '—')
@@ -68,6 +69,7 @@ export function UsersPage() {
   }, [applied, messageApi])
 
   useEffect(() => { void load() }, [load])
+  useRefreshOnFocus(() => { void load() })
 
   const roleOptions = useMemo(() => {
     const names = Array.from(new Set(users.map((u) => u.level?.name).filter((n): n is string => Boolean(n))))
@@ -332,9 +334,7 @@ export function UsersPage() {
               bordered
               items={[
                 { key: 'id', label: '用户ID', children: detail.id },
-                { key: 'avatar', label: '头像', children: detail.avatar_url
-                  ? <img src={detail.avatar_url} alt="" width={48} height={48} referrerPolicy="no-referrer" style={{ borderRadius: 24, objectFit: 'cover' }} />
-                  : '—' },
+                { key: 'avatar', label: '头像', children: <UserAvatar src={detail.avatar_url} name={detail.nickname} size={48} /> },
                 { key: 'nick', label: '昵称', children: detail.nickname },
                 { key: 'level', label: '角色等级', children: detail.level?.name ?? '普通用户' },
                 { key: 'campus', label: '所属学校', children: detail.campus
@@ -359,9 +359,7 @@ export function UsersPage() {
                     key={`${ch.provider}-${ch.openid_masked ?? ''}`}
                     style={{ display: 'flex', gap: 10, padding: '10px 0', borderTop: '1px solid #f0f0f0' }}
                   >
-                    {ch.avatar_url
-                      ? <img src={ch.avatar_url} alt="" width={40} height={40} referrerPolicy="no-referrer" style={{ borderRadius: 20, objectFit: 'cover', flex: '0 0 40px' }} />
-                      : <div style={{ width: 40, height: 40, borderRadius: 20, background: '#e8f5ec', color: '#2f9e44', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 40px' }}>{ch.label.slice(0, 1)}</div>}
+                    <UserAvatar src={ch.avatar_url} name={ch.label} size={40} />
                     <div style={{ fontSize: 12, lineHeight: 1.7, wordBreak: 'break-all' }}>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{ch.label} · {ch.nickname ?? '未获取昵称'}</div>
                       <div style={{ color: '#8c8c8c' }}>

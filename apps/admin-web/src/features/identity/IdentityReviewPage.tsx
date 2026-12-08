@@ -1,4 +1,4 @@
-import { Alert, Avatar, Button, Card, Form, Input, Modal, Radio, Space, Table, Tabs, Tag, Typography, message } from 'antd'
+import { Alert, Button, Card, Form, Input, Modal, Radio, Space, Table, Tabs, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
@@ -6,6 +6,8 @@ import {
   reviewIdentityVerification,
   type IdentityVerificationRecord,
 } from '../../api/admin'
+import { UserAvatar } from '../../components/xq'
+import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus'
 
 type ReviewDecision = 'approve' | 'reject'
 
@@ -67,6 +69,7 @@ export function IdentityReviewPage() {
   }, [messageApi])
 
   useEffect(() => { void load(1, status) }, [load, status])
+  useRefreshOnFocus(() => { void load(pagination.page, status) })
 
   const submit = async (values: IdentityReviewForm) => {
     if (!reviewing) return
@@ -149,8 +152,7 @@ export function IdentityReviewPage() {
             width: 220,
             render: (_: unknown, row: IdentityVerificationRecord) => row.user
               ? <Space>
-                {/* avatar 字段为文件 ID 而非可访问 URL，仅展示昵称首字，避免裂图 */}
-                <Avatar>{row.user.nickname.slice(0, 1)}</Avatar>
+                <UserAvatar src={row.user.avatar_url} name={row.user.nickname} />
                 <Space direction="vertical" size={0}>
                   <strong>{row.user.nickname}</strong>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>UID: {row.user.id}</Typography.Text>

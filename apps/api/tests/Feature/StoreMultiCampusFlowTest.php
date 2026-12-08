@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Common\Support\XlsxSpreadsheet;
 use App\Models\User;
 use App\Modules\Account\Models\UserAddress;
 use App\Modules\Account\Models\UserAssetAccount;
@@ -13,9 +14,12 @@ use App\Modules\Auth\Services\AccessTokenService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
+use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
+use App\Modules\Store\Services\StoreBulkImportService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -165,6 +169,33 @@ class StoreMultiCampusFlowTest extends TestCase
         [, $agentToken] = $this->admin('campus_agent', 'store-agent-b2', $this->campusB);
         $agentList = $this->withToken($agentToken)->getJson('/api/v1/admin/store-settlements')->assertOk();
         $agentList->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $settlementB->json('data.id'));
+    }
+
+    public function test_campus_agent_bulk_imports_stores_within_own_campus_only(): void
+    {
+        [$owner] = $this->loginAndConsent('13800138521', $this->campusA);
+        [, $agentToken] = $this->admin('campus_agent', 'store-agent-import', $this->campusA);
+
+        $content = XlsxSpreadsheet::write([[
+            'name' => '批量建店',
+            'rows' => [
+                StoreBulkImportService::HEADERS,
+                ['代理批量门店', '13800138521', '', '13800138521', '', '东区 1 号', '', '', '', '', '', '', ''],
+                ['跨校区门店', '13800138521', '', '', $this->campusB->name, '', '', '', '', '', '', '', ''],
+            ],
+        ]]);
+        $file = UploadedFile::fake()->createWithContent('agent-stores.xlsx', $content);
+
+        $result = $this->withToken($agentToken)->post('/api/v1/admin/stores/import', ['file' => $file])
+            ->assertOk()
+            ->assertJsonPath('data.created_count', 1)
+            ->assertJsonPath('data.failed_count', 1)
+            ->json('data');
+
+        $store = Store::query()->withoutGlobalScope('campus_context')->where('public_id', $result['items'][0]['id'])->firstOrFail();
+        $this->assertSame($this->campusA->id, (int) $store->campus_id);
+        $this->assertSame($owner->id, (int) $store->owner_user_id);
+        $this->assertDatabaseMissing('stores', ['name' => '跨校区门店']);
     }
 
     /** @return array{0:string,1:string,2:string} 门店 public_id、SKU public_id、门店令牌 */

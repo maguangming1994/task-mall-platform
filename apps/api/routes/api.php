@@ -166,6 +166,8 @@ use App\Modules\Settings\Http\Controllers\AppNavigationController;
 use App\Modules\Settings\Http\Controllers\HomeContentController;
 use App\Modules\Settings\Http\Controllers\PageDecorationController;
 use App\Modules\Share\Http\Controllers\ShareQrCodeController;
+use App\Modules\Store\Http\Controllers\AdminCateringCompanyController;
+use App\Modules\Store\Http\Controllers\AdminChainBrandController;
 use App\Modules\Store\Http\Controllers\AdminStoreController;
 use App\Modules\Store\Http\Controllers\AdminStoreImportController;
 use App\Modules\Store\Http\Controllers\AdminStoreOperationController;
@@ -375,6 +377,7 @@ Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
     Route::post('/media/assets/import-url', [StoreManagerMediaController::class, 'importUrl'])->middleware('throttle:20,1');
     Route::get('/overview', [StoreManagerOrderController::class, 'overview']);
     Route::put('/store', [StoreManagerStoreController::class, 'update']);
+    Route::put('/store/credentials', [StoreManagerStoreController::class, 'updateCredentials']);
     Route::get('/categories', [StoreManagerCategoryController::class, 'index']);
     Route::post('/categories', [StoreManagerCategoryController::class, 'store']);
     Route::put('/categories/{storeCategory}', [StoreManagerCategoryController::class, 'update']);
@@ -440,8 +443,8 @@ Route::middleware('auth.access')->group(function () {
     Route::post('/store-reviews', [StoreReviewController::class, 'store'])->middleware('throttle:20,1');
     Route::post('/store-reviews/images', [StoreReviewController::class, 'upload'])->middleware('throttle:30,1');
     Route::post('/me/task-publisher-session', [TaskPublisherAuthController::class, 'storeForUser'])->middleware(['module.gate:module_task_publish', 'throttle:10,1']);
-    Route::get('/me/talent-publisher', [UserTalentPublisherController::class, 'show'])->middleware('legal.consent:account');
-    Route::post('/me/talent-publisher/applications', [UserTalentPublisherController::class, 'store'])->middleware(['legal.consent:account', 'throttle:5,60']);
+    Route::get('/me/talent-publisher', [UserTalentPublisherController::class, 'show'])->middleware(['legal.consent:account', 'module.gate:module_talent']);
+    Route::post('/me/talent-publisher/applications', [UserTalentPublisherController::class, 'store'])->middleware(['legal.consent:account', 'module.gate:module_talent', 'throttle:5,60']);
     Route::put('/me', [UserProfileController::class, 'update'])->middleware('legal.consent:account');
     Route::get('/me/center-stats', [UserCenterStatsController::class, 'show'])->middleware('legal.consent:account');
     // 个人中心收藏与浏览足迹（商品 / 社区帖子分类型）
@@ -752,7 +755,7 @@ Route::middleware('auth.access')->group(function () {
     });
 
     // 地推：团队、推广任务、推广位、交单与收益（独立于任务积分口径）
-    Route::prefix('push')->group(function () {
+    Route::prefix('push')->middleware('module.gate:module_referrals')->group(function () {
         Route::get('/center', [UserPushController::class, 'center']);
         Route::get('/teams', [UserPushController::class, 'teams']);
         Route::get('/teams/{team}', [UserPushController::class, 'team']);
@@ -1522,9 +1525,9 @@ Route::prefix('admin')->group(function () {
         Route::post('/cloud-products/{cloudProduct}/status', [AdminCloudProductController::class, 'status'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
         // 多门店：门店审核、门店商品监督与门店结算
         Route::get('/stores', [AdminStoreController::class, 'index'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
-        // 批量建店：下载模板与表格导入（含店主/店长绑定）
+        // 批量建店：下载模板与表格导入（含店主/店长绑定）；校区/区域代理仅可在本校范围内建店
         Route::get('/stores/import-template', [AdminStoreImportController::class, 'template'])->middleware('admin.permission:store.view|store.manage');
-        Route::post('/stores/import', [AdminStoreImportController::class, 'import'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform', 'throttle:10,1']);
+        Route::post('/stores/import', [AdminStoreImportController::class, 'import'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'throttle:10,1']);
         Route::get('/stores/{store}', [AdminStoreController::class, 'show'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
         Route::post('/stores/{store}/review', [AdminStoreController::class, 'review'])->middleware(['admin.permission:store.review', 'admin.recent_verification', 'admin.platform']);
         Route::post('/stores/{store}/status', [AdminStoreController::class, 'status'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
@@ -1553,6 +1556,25 @@ Route::prefix('admin')->group(function () {
         Route::post('/stores/{store}/settlements', [AdminStoreSettlementController::class, 'store'])->middleware(['admin.permission:store.settle', 'admin.recent_verification', 'admin.platform']);
         Route::post('/store-settlements/{settlement}/confirm', [AdminStoreSettlementController::class, 'confirm'])->middleware(['admin.permission:store.settle', 'admin.recent_verification', 'admin.platform']);
         Route::post('/store-settlements/{settlement}/pay', [AdminStoreSettlementController::class, 'pay'])->middleware(['admin.permission:store.settle', 'admin.recent_verification', 'admin.platform']);
+        // 连锁店：连锁品牌管理、跨校区复制、汇总结算
+        Route::get('/chain-brands', [AdminChainBrandController::class, 'index'])->middleware('admin.permission:chain_brand.view|chain_brand.manage|chain_brand.settle');
+        Route::post('/chain-brands', [AdminChainBrandController::class, 'store'])->middleware('admin.permission:chain_brand.manage');
+        Route::get('/chain-brands/{brand}/settlements/export', [AdminChainBrandController::class, 'settlementsExport'])->middleware('admin.permission:chain_brand.settle|chain_brand.view');
+        Route::get('/chain-brands/{brand}/settlements', [AdminChainBrandController::class, 'settlements'])->middleware('admin.permission:chain_brand.settle|chain_brand.view');
+        Route::get('/chain-brands/{brand}/stores', [AdminChainBrandController::class, 'stores'])->middleware('admin.permission:chain_brand.view|chain_brand.manage|chain_brand.settle');
+        Route::get('/chain-brands/{brand}/clone-logs', [AdminChainBrandController::class, 'cloneLogs'])->middleware('admin.permission:chain_brand.view|chain_brand.manage');
+        Route::post('/chain-brands/{brand}/clone', [AdminChainBrandController::class, 'clone'])->middleware(['admin.permission:chain_brand.manage', 'throttle:30,1']);
+        Route::get('/chain-brands/{brand}', [AdminChainBrandController::class, 'show'])->middleware('admin.permission:chain_brand.view|chain_brand.manage|chain_brand.settle');
+        Route::put('/chain-brands/{brand}', [AdminChainBrandController::class, 'update'])->middleware('admin.permission:chain_brand.manage');
+        // 餐饮公司：同校区档口归组与汇总结算
+        Route::get('/catering-companies', [AdminCateringCompanyController::class, 'index'])->middleware('admin.permission:catering.view|catering.manage|catering.settle');
+        Route::post('/catering-companies', [AdminCateringCompanyController::class, 'store'])->middleware('admin.permission:catering.manage');
+        Route::get('/catering-companies/{company}/settlements/export', [AdminCateringCompanyController::class, 'settlementsExport'])->middleware('admin.permission:catering.settle|catering.view');
+        Route::get('/catering-companies/{company}/settlements', [AdminCateringCompanyController::class, 'settlements'])->middleware('admin.permission:catering.settle|catering.view');
+        Route::post('/catering-companies/{company}/stores', [AdminCateringCompanyController::class, 'assignStore'])->middleware('admin.permission:catering.manage');
+        Route::delete('/catering-companies/{company}/stores/{store}', [AdminCateringCompanyController::class, 'removeStore'])->middleware('admin.permission:catering.manage');
+        Route::get('/catering-companies/{company}', [AdminCateringCompanyController::class, 'show'])->middleware('admin.permission:catering.view|catering.manage|catering.settle');
+        Route::put('/catering-companies/{company}', [AdminCateringCompanyController::class, 'update'])->middleware('admin.permission:catering.manage');
         // 多门店：经营统计、评价运营、营销活动、会员
         Route::get('/stores/{store}/stats', [AdminStoreOperationController::class, 'stats'])->middleware('admin.permission:store.view|store.manage|store.settle');
         Route::get('/stores/{store}/customers', [AdminStoreOperationController::class, 'customers'])->middleware('admin.permission:store.view|store.manage');

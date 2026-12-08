@@ -27,13 +27,14 @@ class Store extends Model
     public const STATUS_CLOSED = 'closed';
 
     protected $fillable = [
-        'public_id', 'owner_user_id', 'campus_id', 'name', 'logo_url', 'description',
+        'public_id', 'owner_user_id', 'campus_id', 'chain_brand_id', 'catering_company_id', 'name', 'logo_url', 'description',
         'contact_phone', 'address', 'business_hours', 'status', 'reject_reason',
         'commission_rate_bps', 'shipping_fee_amount', 'free_shipping_threshold',
         'tags', 'is_recommended', 'heat', 'sort_weight', 'business_status', 'announcement',
         'min_order_amount', 'package_fee_amount', 'delivery_minutes', 'delivery_radius_meters',
         'support_delivery', 'support_pickup', 'service_phone', 'license_no', 'license_expire_at',
         'food_license_no', 'food_license_expire_at', 'rating_avg', 'rating_count',
+        'business_license_url', 'food_license_url', 'environment_images', 'credentials_updated_at',
         'applied_at', 'reviewed_at', 'reviewed_by_admin_id', 'lock_version', 'latitude', 'longitude', 'low_stock_threshold', 'home_sections',
     ];
 
@@ -106,6 +107,8 @@ class Store extends Model
             'support_pickup' => 'boolean',
             'license_expire_at' => 'date',
             'food_license_expire_at' => 'date',
+            'environment_images' => 'array',
+            'credentials_updated_at' => 'datetime',
             'rating_avg' => 'decimal:1',
             'rating_count' => 'integer',
             'lock_version' => 'integer',
@@ -122,6 +125,16 @@ class Store extends Model
     public function campus(): BelongsTo
     {
         return $this->belongsTo(Campus::class);
+    }
+
+    public function chainBrand(): BelongsTo
+    {
+        return $this->belongsTo(ChainBrand::class);
+    }
+
+    public function cateringCompany(): BelongsTo
+    {
+        return $this->belongsTo(CateringCompany::class);
     }
 
     public function owner(): BelongsTo

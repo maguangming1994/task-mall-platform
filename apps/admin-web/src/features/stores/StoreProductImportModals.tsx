@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   Divider,
+  Dropdown,
   Form,
   Input,
   InputNumber,
@@ -80,14 +81,14 @@ export function StoreProductImportModal({
     setResult(null)
   }, [open])
 
-  const downloadTemplate = async () => {
+  const downloadTemplate = async (format: 'xlsx' | 'csv' = 'xlsx') => {
     setDownloading(true)
     try {
-      const blob = await downloadAdminStoreProductTemplate()
+      const blob = await downloadAdminStoreProductTemplate(format)
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = '门店商品导入模板.xlsx'
+      anchor.download = `门店商品导入模板.${format}`
       anchor.click()
       URL.revokeObjectURL(url)
     } catch (error) {
@@ -99,7 +100,7 @@ export function StoreProductImportModal({
 
   const submit = async () => {
     if (!storeId) return messageApi.warning('请选择要导入商品的门店。')
-    if (!file) return messageApi.warning('请选择填写好的 .xlsx 文件。')
+    if (!file) return messageApi.warning('请选择填写好的表格文件（.xlsx 或 .csv）。')
     setBusy(true)
     try {
       const response = await importAdminStoreProducts(storeId, file, publish)
@@ -125,7 +126,18 @@ export function StoreProductImportModal({
       onCancel={onClose}
       destroyOnHidden
       footer={[
-        <Button key="template" icon={<DownloadOutlined />} loading={downloading} onClick={() => void downloadTemplate()}>下载模板</Button>,
+        <Dropdown
+          key="template"
+          menu={{
+            items: [
+              { key: 'xlsx', label: 'Excel 模板（.xlsx）' },
+              { key: 'csv', label: 'CSV 模板（.csv）' },
+            ],
+            onClick: ({ key }) => void downloadTemplate(key as 'xlsx' | 'csv'),
+          }}
+        >
+          <Button icon={<DownloadOutlined />} loading={downloading}>下载模板</Button>
+        </Dropdown>,
         <Button key="cancel" onClick={onClose}>取消</Button>,
         <Button key="submit" type="primary" loading={busy} disabled={!canManage || !storeId || !file} onClick={() => void submit()}>开始导入</Button>,
       ]}
@@ -135,7 +147,7 @@ export function StoreProductImportModal({
         showIcon
         style={{ marginBottom: 16 }}
         message="模板列结构与美团/饿了么商品表一致"
-        description="请使用“商品导入”工作表填写数据；“填写示例”工作表给出每一列的示例，“填写说明”工作表说明规格、属性、加料的写法。单次最多 500 个商品。"
+        description="支持 .xlsx 与 .csv 两种表格格式。请使用“商品导入”工作表填写数据（CSV 模板仅含表头与示例行）；“填写示例”工作表给出每一列的示例，“填写说明”工作表说明规格、属性、加料的写法。单次最多 500 个商品。"
       />
       <Form layout="vertical">
         <Form.Item label="导入到门店" required>
@@ -149,9 +161,9 @@ export function StoreProductImportModal({
             notFoundContent="暂无营业中的门店"
           />
         </Form.Item>
-        <Form.Item label="商品表格（.xlsx）" required>
+        <Form.Item label="商品表格（.xlsx / .csv）" required>
           <Upload.Dragger
-            accept=".xlsx"
+            accept=".xlsx,.csv"
             maxCount={1}
             fileList={fileList}
             beforeUpload={(selected) => {
@@ -165,8 +177,8 @@ export function StoreProductImportModal({
             }}
           >
             <p className="ant-upload-drag-icon"><InboxOutlined /></p>
-            <p className="ant-upload-text">点击或拖拽 .xlsx 文件到此处</p>
-            <p className="ant-upload-hint">请先下载模板，按列填写后上传；.xls 请先在 Excel 中另存为 .xlsx。</p>
+            <p className="ant-upload-text">点击或拖拽 .xlsx / .csv 文件到此处</p>
+            <p className="ant-upload-hint">请先下载模板，按列填写后上传；支持 .xlsx 与 .csv，.xls 请先在 Excel 中另存为这两种格式。</p>
           </Upload.Dragger>
         </Form.Item>
         <Form.Item>

@@ -39,6 +39,8 @@ class AdminNavigationService
             ['code' => 'distribution_settings', 'label' => '分销配置', 'icon' => 'ControlOutlined', 'path' => '/mall/distribution/settings', 'permissions' => ['distribution.settings_manage']],
             ['code' => 'stores', 'label' => '门店管理', 'icon' => 'ShopOutlined', 'path' => '/stores', 'permissions' => ['store.view', 'store.review', 'store.manage', 'store.settle', 'store.printer_manage']],
             ['code' => 'cloud_products', 'label' => '云商品库', 'icon' => 'DatabaseOutlined', 'path' => '/stores/cloud-products', 'permissions' => ['product.manage', 'store.manage']],
+            ['code' => 'chain_brands', 'label' => '连锁品牌', 'icon' => 'ApartmentOutlined', 'path' => '/chain-brands', 'permissions' => ['chain_brand.view', 'chain_brand.manage', 'chain_brand.settle']],
+            ['code' => 'catering_companies', 'label' => '餐饮公司', 'icon' => 'CoffeeOutlined', 'path' => '/catering-companies', 'permissions' => ['catering.view', 'catering.manage', 'catering.settle']],
             ['code' => 'orders', 'label' => '订单与售后', 'icon' => 'FileDoneOutlined', 'path' => '/orders', 'permissions' => ['fulfillment.manage', 'after_sale.review']],
             ['code' => 'finance', 'label' => '资产与财务', 'icon' => 'WalletOutlined', 'path' => '/finance', 'permissions' => ['finance.manage']],
             ['code' => 'community', 'label' => '社区内容', 'icon' => 'MessageOutlined', 'path' => '/community', 'permissions' => ['community.review']],
@@ -75,7 +77,6 @@ class AdminNavigationService
             if ($item['code'] === 'dealer_procurement') {
                 return $roles->contains('region_agent') && ! $roles->contains('super_admin');
             }
-
             if ($item['code'] === 'campus_decoration') {
                 // 本校范围的角色使用本校装修；全局账号继续使用完整装修中心。
                 return $roleScopes->contains('campus') && ! $roleScopes->contains('global');

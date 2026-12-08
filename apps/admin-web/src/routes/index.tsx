@@ -1,7 +1,9 @@
 import {
   AccountBookOutlined,
   ApiOutlined,
+  ApartmentOutlined,
   AppstoreOutlined,
+  CoffeeOutlined,
   AuditOutlined,
   BankOutlined,
   BarChartOutlined,
@@ -151,6 +153,8 @@ const YunlabaDeliveryPage = lazyOf(() => import('../features/yunlaba/YunlabaDeli
 const StoresPage = lazyOf(() => import('../features/stores/StoresPage'), 'StoresPage')
 const StoreOrdersPage = lazyOf(() => import('../features/stores/StoreOrdersPage'), 'StoreOrdersPage')
 const CloudProductsPage = lazyOf(() => import('../features/cloud-products/CloudProductsPage'), 'CloudProductsPage')
+const ChainBrandsPage = lazyOf(() => import('../features/chain-brands/ChainBrandsPage'), 'ChainBrandsPage')
+const CateringCompaniesPage = lazyOf(() => import('../features/catering-companies/CateringCompaniesPage'), 'CateringCompaniesPage')
 const PostManagePage = lazyOf(() => import('../features/content-audit/PostManagePage'), 'PostManagePage')
 const CommentManagePage = lazyOf(() => import('../features/content-audit/CommentManagePage'), 'CommentManagePage')
 const AuditConfigPage = lazyOf(() => import('../features/content-audit/AuditConfigPage'), 'AuditConfigPage')
@@ -257,6 +261,8 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/stores', title: '门店管理', navCode: 'stores', description: '维护合作门店资料与营业状态。', icon: <ShopOutlined />, element: StoresPage },
     { path: '/stores/orders', title: '门店订单', navCode: 'stores', description: '跨门店查询订单、金额与商品明细。', icon: <FileTextOutlined />, element: StoreOrdersPage },
     { path: '/stores/cloud-products', title: '云商品库', navCode: 'cloud_products', description: '维护可被门店一键导入的商品资料模板。', icon: <DatabaseOutlined />, element: CloudProductsPage },
+    { path: '/chain-brands', title: '连锁品牌', navCode: 'chain_brands', description: '管理跨校区连锁品牌，一键复制门店到新校区并汇总各校区结算。', icon: <ApartmentOutlined />, element: ChainBrandsPage },
+    { path: '/catering-companies', title: '餐饮公司', navCode: 'catering_companies', description: '按校区归组餐饮档口，统一查看档口结算与财务汇总。', icon: <CoffeeOutlined />, element: CateringCompaniesPage },
     { path: '/express-pickup', title: '快递代取', navCode: 'express_pickup', description: '管理代取订单与配送状态。', icon: <CarOutlined />, element: ExpressPickupPage },
     { path: '/express-pickup/riders', title: '校园骑手认证', navCode: 'express_pickup', description: '审核学生骑手申请，核验证件与接单资格。', icon: <IdcardOutlined />, element: RiderReviewPage },
     { path: '/yunlaba/deliveries', title: '云喇叭配送', navCode: 'yunlaba', description: '查询店铺授权映射、配送单与推送回调记录。', icon: <CarOutlined />, element: YunlabaDeliveryPage },

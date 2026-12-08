@@ -3,7 +3,7 @@
  *
  * 与 enable-modules.mjs 互为镜像：
  *   - review_in_progress → enabled（打开审核总开关，前端隐藏钱包/充值/提现，文案切回「积分」）
- *   - 其余 8 个业务/实验开关 → disabled（社区/资料/关注/实名/外部通知 等，共 9 个目标）
+ *   - 其余业务/实验开关 → disabled（社交、交易、分销、课程、达人、配送与外部通知等）
  *   - module_withdraw 不用手动改，审核总开关 enabled 后会被动态关闭
  *
  * 全程走 admin API，保留审计日志和版本号校验。
@@ -22,15 +22,26 @@ const REASON = '进入小程序审核期，关闭可能触发审核拒绝的功�
 // module_withdraw 不在列表里，它会被 review_in_progress=enabled 动态关闭。
 const TARGETS = [
   { code: 'review_in_progress', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_distribution', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_community', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_community_post', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_circle', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_lottery', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_referrals', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_second_hand', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_chat', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_express_pickup', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_rider', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_carpool', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_material', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_material_post', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_material_request', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_course', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_course_apply', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_course_tutor', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_follow', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_identity_verification', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_talent', mode: 'disabled', rollout_percentage: 0 },
   { code: 'external_notifications', mode: 'disabled', rollout_percentage: 0 },
 ];
 

@@ -18,19 +18,30 @@ import { stdin as input, stdout as output } from 'node:process';
 const BASE_URL = process.env.TASK_MALL_BASE_URL ?? 'https://rwsc.jxgxnxs.cn';
 const REASON = '小程序审核通过，恢复审核期间关闭的功能';
 
-// 目标开关清单（共 9 个）：mode=enabled 表示强制开启，rollout_percentage 必须 100。
+// 目标开关清单与 disable-modules.mjs 互为镜像：mode=enabled 表示强制开启，rollout_percentage 必须 100。
 // review_in_progress 是审核总开关，关掉它前端会自动恢复钱包文案 + 提现。
 const TARGETS = [
   { code: 'review_in_progress', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_distribution', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_community', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_community_post', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_circle', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_lottery', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_referrals', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_second_hand', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_chat', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_express_pickup', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_rider', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_carpool', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_material', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_material_post', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_material_request', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_course', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_course_apply', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_course_tutor', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_follow', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_identity_verification', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_talent', mode: 'enabled', rollout_percentage: 100 },
   { code: 'external_notifications', mode: 'enabled', rollout_percentage: 100 },
 ];
 

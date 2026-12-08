@@ -1,11 +1,14 @@
 import {
   BellOutlined,
+  CloseOutlined,
   DownOutlined,
   KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
+  StarFilled,
+  StarOutlined,
 } from '@ant-design/icons'
 import {
   Alert,
@@ -34,7 +37,7 @@ import { ApiError, changeAdminPassword, getAdminCampusScope, getRememberedAdminA
 import { useAdminAuth } from './features/auth/AdminAuthContext'
 import { AdminAuthProvider } from './features/auth/AdminAuthProvider'
 import { rememberBrowserPassword } from './features/auth/browserPassword'
-import { findRoute, navigate, useHashPath, visibleGroups } from './routes'
+import { findRoute, navigate, useHashPath, visibleGroups, type AdminPageDef } from './routes'
 import './App.css'
 import './styles/xq.css'
 
@@ -133,6 +136,20 @@ function LoginPage() {
 }
 
 const SIDEBAR_COLLAPSED_KEY = 'xq-admin-sidebar-collapsed'
+const FAVORITES_KEY_PREFIX = 'xq-admin-favorites'
+const OPEN_TABS_KEY_PREFIX = 'xq-admin-open-tabs'
+
+/** 读取本地保存的页面路径列表；数据损坏或隐私模式不可用时返回空数组。 */
+function readStoredPaths(key: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 function AdminShell() {
   const { admin, navigation, logout } = useAdminAuth()
@@ -158,10 +175,51 @@ function AdminShell() {
   const route = findRoute(routePath, groups) ?? findRoute('/workbench', groups) ?? (groups[0] ? { group: groups[0], page: groups[0].pages[0] } : null)
   const routePagePath = route?.page.path
   const usesCampusScope = Boolean((admin?.roles.includes('campus_agent') || admin?.roles.includes('region_agent')) && !admin.roles.includes('super_admin'))
+  const storageScope = admin?.id ?? 'guest'
+  const favoritesKey = `${FAVORITES_KEY_PREFIX}:${storageScope}`
+  const tabsKey = `${OPEN_TABS_KEY_PREFIX}:${storageScope}`
+  const [favoritePaths, setFavoritePaths] = useState<string[]>(() => readStoredPaths(favoritesKey))
+  const [openPaths, setOpenPaths] = useState<string[]>(() => {
+    const initial = routePagePath ?? '/workbench'
+    const allowed = new Set(groups.flatMap((group) => group.pages.map((page) => page.path)))
+    const stored = readStoredPaths(tabsKey).filter((item) => allowed.has(item))
+    return stored.includes(initial) ? stored : [...stored, initial]
+  })
+  const [mountedPaths, setMountedPaths] = useState<string[]>(() => [routePagePath ?? '/workbench'])
+  const isFavorite = Boolean(routePagePath && favoritePaths.includes(routePagePath))
+  const panePaths = routePagePath && !openPaths.includes(routePagePath) ? [...openPaths, routePagePath] : openPaths
+  const favoritePages = useMemo(
+    () => favoritePaths
+      .map((item) => findRoute(item, groups)?.page)
+      .filter((page): page is AdminPageDef => Boolean(page)),
+    [favoritePaths, groups],
+  )
 
   useEffect(() => {
-    if (route) setOpenKeys([route.group.key])
+    if (route) setOpenKeys(['favorites', route.group.key])
   }, [route?.group.key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!routePagePath) return
+    setOpenPaths((prev) => prev.includes(routePagePath) ? prev : [...prev, routePagePath])
+    setMountedPaths((prev) => prev.includes(routePagePath) ? prev : [...prev, routePagePath])
+  }, [routePagePath])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(tabsKey, JSON.stringify(openPaths))
+    } catch {
+      // 隐私模式下 localStorage 不可用时仅在当前会话生效
+    }
+  }, [openPaths, tabsKey])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(favoritesKey, JSON.stringify(favoritePaths))
+    } catch {
+      // 同上：存储失败不影响当前会话使用
+    }
+  }, [favoritePaths, favoritesKey])
 
   useEffect(() => {
     const mql = window.matchMedia('(max-width: 768px)')
@@ -222,9 +280,41 @@ function AdminShell() {
     if (isMobile) setMobileNavOpen(false)
   }
 
-  const menuItems = groups.map((g) => g.pages.length === 1
-    ? { key: g.pages[0].path, icon: g.icon, label: g.label }
-    : { key: g.key, icon: g.icon, label: g.label, children: g.pages.map((p) => ({ key: p.path, label: p.title })) })
+  const toggleFavorite = () => {
+    if (!routePagePath) return
+    if (isFavorite) {
+      setFavoritePaths((prev) => prev.filter((item) => item !== routePagePath))
+      messageApi.success('已取消收藏')
+    } else {
+      setFavoritePaths((prev) => [...prev, routePagePath])
+      messageApi.success('已收藏，可在左侧「常用收藏」快速打开')
+    }
+  }
+
+  const closeTab = (target: string) => {
+    const index = openPaths.indexOf(target)
+    if (index < 0) return
+    const next = openPaths.filter((item) => item !== target)
+    setOpenPaths(next)
+    setMountedPaths((prev) => prev.filter((item) => item !== target))
+    if (routePagePath === target) navigate(next[Math.min(index, next.length - 1)] ?? '/workbench')
+  }
+
+  const favoriteMenu = {
+    key: 'favorites',
+    icon: <StarOutlined />,
+    label: '常用收藏',
+    children: favoritePages.length
+      ? favoritePages.map((page) => ({ key: `fav:${page.path}`, icon: page.icon, label: page.title }))
+      : [{ key: 'fav-empty', label: <span className="xq-fav-empty">暂无收藏，点击页面右上角星标添加</span>, disabled: true }],
+  }
+
+  const menuItems = [
+    favoriteMenu,
+    ...groups.map((g) => g.pages.length === 1
+      ? { key: g.pages[0].path, icon: g.icon, label: g.label }
+      : { key: g.key, icon: g.icon, label: g.label, children: g.pages.map((p) => ({ key: p.path, label: p.title })) }),
+  ]
 
   const toggleCollapsed = () => {
     setCollapsed((value) => {
@@ -247,11 +337,13 @@ function AdminShell() {
       openKeys={inDrawer ? openKeys : (collapsed ? undefined : openKeys)}
       onOpenChange={(keys) => setOpenKeys(keys as string[])}
       items={menuItems}
-      onClick={({ key }) => goTo(String(key))}
+      onClick={({ key }) => {
+        const target = String(key)
+        if (target === 'fav-empty') return
+        goTo(target.startsWith('fav:') ? target.slice(4) : target)
+      }}
     />
   )
-
-  const PageComponent = route?.page.element
 
   return (
     <Layout className="xq-layout">
@@ -310,6 +402,16 @@ function AdminShell() {
                 ? [{ title: route?.page.title ?? '' }]
                 : [{ title: route?.group.label ?? '' }, { title: route?.page.title ?? '' }]),
             ]} />
+            <Tooltip title={isFavorite ? '取消收藏该页面' : '收藏该页面'}>
+              <Button
+                type="text"
+                className={isFavorite ? 'xq-fav-btn is-active' : 'xq-fav-btn'}
+                aria-label={isFavorite ? '取消收藏该页面' : '收藏该页面'}
+                disabled={!routePagePath}
+                icon={isFavorite ? <StarFilled /> : <StarOutlined />}
+                onClick={toggleFavorite}
+              />
+            </Tooltip>
           </div>
           <div className="xq-header-right">
             {usesCampusScope && admin?.campuses.length ? (
@@ -347,15 +449,58 @@ function AdminShell() {
             </Dropdown>
           </div>
         </Layout.Header>
+        {route && panePaths.length > 0 && (
+          <div className="xq-tabbar" role="tablist" aria-label="已打开页面">
+            {panePaths.map((item) => {
+              const info = findRoute(item, groups)
+              if (!info) return null
+              const active = item === routePagePath
+              return (
+                <div key={item} className={active ? 'xq-tab is-active' : 'xq-tab'}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className="xq-tab-label"
+                    title={`${info.group.label} / ${info.page.title}`}
+                    onClick={() => goTo(item)}
+                  >
+                    {info.page.title}
+                  </button>
+                  {panePaths.length > 1 && (
+                    <button
+                      type="button"
+                      className="xq-tab-close"
+                      aria-label={`关闭${info.page.title}`}
+                      onClick={() => closeTab(item)}
+                    >
+                      <CloseOutlined />
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
         <Layout.Content className="xq-content">
-          {PageComponent && (
-            <div key={`${route?.page.path}:${campusScope ?? 'global'}`}>
-              <Suspense fallback={<Skeleton active paragraph={{ rows: 6 }} />}>
-                <PageComponent />
-              </Suspense>
-            </div>
-          )}
-          {!PageComponent && <Result status="404" title="页面不存在或未授权" />}
+          {panePaths.map((item) => {
+            const info = findRoute(item, groups)
+            const mounted = mountedPaths.includes(item) || item === routePagePath
+            if (!info || !mounted) return null
+            const PageComponent = info.page.element
+            return (
+              <div
+                key={`${item}:${campusScope ?? 'global'}`}
+                className="xq-page-pane"
+                style={{ display: item === routePagePath ? undefined : 'none' }}
+              >
+                <Suspense fallback={<Skeleton active paragraph={{ rows: 6 }} />}>
+                  <PageComponent />
+                </Suspense>
+              </div>
+            )
+          })}
+          {!route && <Result status="404" title="页面不存在或未授权" />}
         </Layout.Content>
       </Layout>
       <Modal

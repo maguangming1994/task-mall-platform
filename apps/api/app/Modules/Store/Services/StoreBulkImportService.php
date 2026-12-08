@@ -29,27 +29,38 @@ class StoreBulkImportService
 
     public function template(): string
     {
-        $example = [
-            '拾光零食铺（示例）', '13800138000', '13800138001,13800138002', '0797-1234567', '赣州职业技术学院',
-            '西区二食堂旁 1 号铺', '09:00-12:00,14:00-21:00', '校园零食与饮品', '3000',
-            '10', '2', '0.5', '5',
-        ];
-
         return XlsxSpreadsheet::write([
             ['name' => '批量建店', 'rows' => [self::HEADERS], 'widths' => self::WIDTHS],
-            ['name' => '填写示例', 'rows' => [self::HEADERS, $example], 'widths' => self::WIDTHS],
+            ['name' => '填写示例', 'rows' => [self::HEADERS, $this->exampleRow()], 'widths' => self::WIDTHS],
             ['name' => '填写说明', 'rows' => $this->instructions(), 'widths' => [22, 90]],
         ]);
     }
 
+    /** CSV 模板：单表结构，只保留表头与示例行。 */
+    public function templateCsv(): string
+    {
+        return XlsxSpreadsheet::writeCsv([self::HEADERS, $this->exampleRow()]);
+    }
+
+    /** @return array<int,string> */
+    private function exampleRow(): array
+    {
+        return [
+            '拾光零食铺（示例）', '13800138000', '13800138001,13800138002', '0797-1234567', '赣州职业技术学院',
+            '西区二食堂旁 1 号铺', '09:00-12:00,14:00-21:00', '校园零食与饮品', '3000',
+            '10', '2', '0.5', '5',
+        ];
+    }
+
     /**
+     * @param  array{allowed_campus_ids:array<int,int>,default_campus_id:int}|null  $campusScope  代理账号的校区范围；平台管理员传 null
      * @return array{created_count:int,failed_count:int,errors:array<int,array{row:int,message:string}>,items:array<int,array{id:string,name:string,owner_phone:string,manager_count:int}>}
      */
-    public function import(UploadedFile $file, int $adminId): array
+    public function import(UploadedFile $file, int $adminId, ?array $campusScope = null): array
     {
         $rows = XlsxSpreadsheet::read($file);
         if ($rows === []) {
-            throw ValidationException::withMessages(['file' => ['表格中没有可导入的数据，请填写“批量建店”工作表后重试。']]);
+            throw ValidationException::withMessages(['file' => ['表格中没有可导入的数据，请按模板填写后重试。']]);
         }
         $headers = array_keys($rows[0]);
         foreach (['门店名称', '店主手机号'] as $required) {
@@ -66,7 +77,7 @@ class StoreBulkImportService
         foreach ($rows as $index => $row) {
             $rowNumber = (int) ($row['_row'] ?? $index + 2);
             try {
-                $store = DB::transaction(fn (): Store => $this->createStore($row, $adminId));
+                $store = DB::transaction(fn (): Store => $this->createStore($row, $adminId, $campusScope));
                 $items[] = [
                     'id' => $store->public_id,
                     'name' => $store->name,
@@ -93,8 +104,8 @@ class StoreBulkImportService
         ];
     }
 
-    /** @param array<string,string> $row */
-    private function createStore(array $row, int $adminId): Store
+    /** @param array<string,string> $row @param array{allowed_campus_ids:array<int,int>,default_campus_id:int}|null $campusScope */
+    private function createStore(array $row, int $adminId, ?array $campusScope): Store
     {
         $name = $this->text($row, ['门店名称']);
         if ($name === '' || mb_strlen($name) < 2 || mb_strlen($name) > 80) {
@@ -116,8 +127,17 @@ class StoreBulkImportService
         }
 
         $campusId = $this->resolveCampusId($this->text($row, ['所属校区']));
+        if ($campusScope !== null) {
+            if ($campusId === null) {
+                $campusId = ((int) ($campusScope['default_campus_id'] ?? 0)) ?: null;
+            }
+            if ($campusId === null || ! in_array($campusId, $campusScope['allowed_campus_ids'], true)) {
+                throw ValidationException::withMessages(['campus' => ['无权在该校区建店，请填写当前账号管理范围内的校区。']]);
+            }
+        }
 
         $exists = Store::query()
+            ->withoutGlobalScope('campus_context')
             ->where('name', $name)
             ->when($campusId === null, fn ($query) => $query->whereNull('campus_id'), fn ($query) => $query->where('campus_id', $campusId))
             ->exists();
@@ -178,6 +198,7 @@ class StoreBulkImportService
     private function activeUser(string $phone): ?User
     {
         $user = User::query()
+            ->withoutGlobalScope('admin_campus')
             ->where('phone_hash', hash('sha256', $phone))
             ->orWhere('phone', $phone)
             ->first();
@@ -307,7 +328,7 @@ class StoreBulkImportService
             ['店主手机号', '必填，必须是平台已注册且状态正常的用户；该用户会成为门店店主。'],
             ['店长手机号', '可选，必须是已注册且状态正常的用户；多个号码用英文逗号分隔，绑定为店长角色。'],
             ['联系电话', '选填，手机号或座机号；留空时使用店主手机号。'],
-            ['所属校区', '选填，填写校区名称或校区 ID；多校区重名时请改用校区 ID。'],
+            ['所属校区', '选填，填写校区名称或校区 ID；校区/区域代理账号留空时默认当前校区，且只能填写本校管理范围内的校区。'],
             ['门店地址', '选填，最多 255 个字符。'],
             ['营业时间', '选填，最多 60 个字符，支持多时段，例如 09:00-12:00,14:00-21:00。'],
             ['门店简介', '选填，最多 500 个字符。'],

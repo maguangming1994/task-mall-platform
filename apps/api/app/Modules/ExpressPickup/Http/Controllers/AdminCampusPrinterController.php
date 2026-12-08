@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\ExpressPickup\Models\CampusPrinter;
+use App\Modules\ExpressPickup\Printers\PrinterManager;
 use App\Modules\ExpressPickup\Services\ReceiptPrintService;
 use App\Modules\ExpressPickup\Support\ReceiptTemplateRenderer;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminCampusPrinterController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, PrinterManager $printers): JsonResponse
     {
         $query = CampusPrinter::query()->latest('id');
         if ($request->filled('campus_id')) {
@@ -28,7 +29,7 @@ class AdminCampusPrinterController extends Controller
             'vendors' => collect(CampusPrinter::VENDORS)->map(fn (string $label, string $code): array => [
                 'code' => $code,
                 'label' => $label,
-                'ready' => $code === CampusPrinter::VENDOR_FEIE,
+                'ready' => $printers->isReady($code),
             ])->values()->all(),
             'variables' => collect(ReceiptTemplateRenderer::VARIABLES)->map(fn (string $label, string $key): array => [
                 'key' => '${'.$key.'}',

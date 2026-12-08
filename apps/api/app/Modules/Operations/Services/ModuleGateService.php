@@ -185,18 +185,27 @@ class ModuleGateService
 
     private function selfEffective(string $code, ?int $campusId, string $subject, ?string $platform): bool
     {
-        // 审核期强制关闭的模块：
-        // - 提现：资金类，审核期不展示入口与规则文案
-        // - 校园闲置：涉及交易，审核期不展示
-        // - 校园社区 / 社区发帖：社交发帖，需补「笔记/社区」类目
-        // - 即时聊天：IM 社交，需补「陌生人/熟人交友」类目
+        // 审核期强制关闭：社交、资金、分销抽奖、付费课程、达人及配送等敏感能力。
+        // 即使模块存在按端开启或校区覆盖，也不能绕过审核总开关。
         $reviewing = $this->releases->enabled('review_in_progress', $subject, $platform);
         $reviewForcedOff = [
             'module_withdraw',
-            'module_second_hand',
+            'module_distribution',
             'module_community',
             'module_community_post',
+            'module_circle',
+            'module_lottery',
+            'module_referrals',
+            'module_second_hand',
             'module_chat',
+            'module_express_pickup',
+            'module_rider',
+            'module_carpool',
+            'module_course',
+            'module_course_apply',
+            'module_course_tutor',
+            'module_membership',
+            'module_talent',
         ];
         if ($reviewing && in_array($code, $reviewForcedOff, true)) {
             return false;

@@ -12,6 +12,36 @@ export interface Pagination {
   last_page: number
 }
 
+export interface StoreCredentialDocument {
+  type: 'business_license' | 'food_license'
+  url: string | null
+  number: string | null
+  expire_at: string | null
+  expiring_soon: boolean
+}
+
+export interface StoreCredentials {
+  business_license: StoreCredentialDocument
+  food_license: StoreCredentialDocument
+  environment_images: string[]
+  has_business_license: boolean
+  has_food_license: boolean
+  has_environment: boolean
+  is_complete: boolean
+  expiring_soon: boolean
+  updated_at: string | null
+}
+
+export interface StoreCredentialPayload {
+  business_license_url?: string | null
+  food_license_url?: string | null
+  environment_images?: string[]
+  license_no?: string | null
+  license_expire_at?: string | null
+  food_license_no?: string | null
+  food_license_expire_at?: string | null
+}
+
 export interface StoreSummary {
   id: string
   name: string
@@ -250,6 +280,14 @@ export interface StoreProfile {
   low_stock_threshold?: number
   latitude?: number | null
   longitude?: number | null
+  license_no?: string | null
+  license_expire_at?: string | null
+  food_license_no?: string | null
+  food_license_expire_at?: string | null
+  business_license_url?: string | null
+  food_license_url?: string | null
+  environment_images?: string[]
+  credentials_updated_at?: string | null
   applied_at: string | null
   reviewed_at: string | null
   created_at: string | null
@@ -412,7 +450,7 @@ export function listStores(params: { keyword?: string; recommended?: boolean; so
 }
 
 export function getStore(storeId: string) {
-  return apiRequest<StoreSummary & { categories: StoreCategoryRef[]; products: StoreProductCard[]; reviews: StoreReview[]; activities: StoreActivity[] }>({ path: `/stores/${storeId}` })
+  return apiRequest<StoreSummary & { categories: StoreCategoryRef[]; products: StoreProductCard[]; reviews: StoreReview[]; activities: StoreActivity[]; credentials: StoreCredentials }>({ path: `/stores/${storeId}` })
 }
 
 export function listStoreReviews(storeId: string, params: { rating?: number; page?: number; page_size?: number } = {}) {
@@ -878,6 +916,10 @@ export function removeStoreMember(managerToken: string, memberId: string) {
 
 export function updateManagerStore(managerToken: string, payload: Record<string, unknown>) {
   return apiRequest<StoreProfile>({ path: '/store-manager/store', method: 'PUT', data: payload, accessToken: managerToken })
+}
+
+export function updateManagerStoreCredentials(managerToken: string, payload: StoreCredentialPayload) {
+  return apiRequest<StoreCredentials>({ path: '/store-manager/store/credentials', method: 'PUT', data: { ...payload }, accessToken: managerToken })
 }
 
 export function uploadStoreImage(managerToken: string, filePath: string) {

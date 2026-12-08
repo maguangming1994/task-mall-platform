@@ -1,5 +1,5 @@
 import { DownloadOutlined, InboxOutlined } from '@ant-design/icons'
-import { Alert, Button, Modal, Space, Table, Typography, Upload } from 'antd'
+import { Alert, Button, Dropdown, Modal, Space, Table, Typography, Upload } from 'antd'
 import type { MessageInstance } from 'antd/es/message/interface'
 import type { ColumnsType } from 'antd/es/table'
 import type { UploadFile } from 'antd/es/upload/interface'
@@ -40,14 +40,14 @@ export function StoreBulkImportModal({
     setResult(null)
   }, [open])
 
-  const downloadTemplate = async () => {
+  const downloadTemplate = async (format: 'xlsx' | 'csv' = 'xlsx') => {
     setDownloading(true)
     try {
-      const blob = await downloadAdminStoreImportTemplate()
+      const blob = await downloadAdminStoreImportTemplate(format)
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = '门店批量建店模板.xlsx'
+      anchor.download = `门店批量建店模板.${format}`
       anchor.click()
       URL.revokeObjectURL(url)
     } catch (error) {
@@ -58,7 +58,7 @@ export function StoreBulkImportModal({
   }
 
   const submit = async () => {
-    if (!file) return messageApi.warning('请选择填写好的 .xlsx 文件。')
+    if (!file) return messageApi.warning('请选择填写好的表格文件（.xlsx 或 .csv）。')
     setBusy(true)
     try {
       const response = await importAdminStores(file)
@@ -89,7 +89,18 @@ export function StoreBulkImportModal({
       onCancel={onClose}
       destroyOnHidden
       footer={[
-        <Button key="template" icon={<DownloadOutlined />} loading={downloading} onClick={() => void downloadTemplate()}>下载模板</Button>,
+        <Dropdown
+          key="template"
+          menu={{
+            items: [
+              { key: 'xlsx', label: 'Excel 模板（.xlsx）' },
+              { key: 'csv', label: 'CSV 模板（.csv）' },
+            ],
+            onClick: ({ key }) => void downloadTemplate(key as 'xlsx' | 'csv'),
+          }}
+        >
+          <Button icon={<DownloadOutlined />} loading={downloading}>下载模板</Button>
+        </Dropdown>,
         <Button key="cancel" onClick={onClose}>关闭</Button>,
         <Button key="submit" type="primary" loading={busy} disabled={!canManage || !file} onClick={() => void submit()}>开始导入</Button>,
       ]}
@@ -99,10 +110,10 @@ export function StoreBulkImportModal({
         showIcon
         style={{ marginBottom: 16 }}
         message="表格批量创建门店并绑定店主、店长"
-        description="请使用“批量建店”工作表填写数据；“填写示例”给出示例，“填写说明”说明每一列的格式。店主、店长手机号必须是平台已注册且状态正常的用户；导入成功后门店直接为营业中。单次最多 200 家门店。"
+        description="支持 .xlsx 与 .csv 两种表格格式：请使用“批量建店”工作表填写数据（CSV 模板仅含表头与示例行）；“填写示例”给出示例，“填写说明”说明每一列的格式。店主、店长手机号必须是平台已注册且状态正常的用户；导入成功后门店直接为营业中。单次最多 200 家门店。校区/区域代理账号只能在本校范围内建店，所属校区留空时默认当前校区。"
       />
       <Upload.Dragger
-        accept=".xlsx"
+        accept=".xlsx,.csv"
         maxCount={1}
         fileList={fileList}
         beforeUpload={(selected) => {
@@ -118,8 +129,8 @@ export function StoreBulkImportModal({
         }}
       >
         <p className="ant-upload-drag-icon"><InboxOutlined /></p>
-        <p className="ant-upload-text">点击或拖拽 .xlsx 文件到此处</p>
-        <p className="ant-upload-hint">请先下载模板，按列填写后上传；单次最多 200 行。</p>
+        <p className="ant-upload-text">点击或拖拽 .xlsx / .csv 文件到此处</p>
+        <p className="ant-upload-hint">请先下载模板，按列填写后上传；支持 .xlsx 与 .csv（.xls 请先另存为这两种格式），单次最多 200 行。</p>
       </Upload.Dragger>
 
       {result ? (

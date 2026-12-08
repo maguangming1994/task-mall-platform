@@ -1,6 +1,41 @@
 import type { CSSProperties, ReactNode } from 'react'
 
+import { useEffect, useState } from 'react'
+
 /* 校圈 Admin 设计稿共用小组件（样式类见 src/styles/xq.css） */
+
+/**
+ * 后台统一用户头像：有图显示图，加载失败或没有图时回退到昵称首字。
+ * 头像地址来自后端统一解析，替换头像后各页面会拿到同一个最新地址。
+ */
+export function UserAvatar({ src, name, size = 34, className = 'ava' }: { src?: string | null; name?: string | null; size?: number; className?: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { setFailed(false) }, [src])
+  const label = (name || '·').slice(0, 1)
+  const base = { width: size, height: size, borderRadius: '50%', flex: 'none' as const }
+
+  if (src && !failed) {
+    return (
+      <img
+        className={className}
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        onError={() => setFailed(true)}
+        style={{ ...base, objectFit: 'cover', display: 'block' }}
+      />
+    )
+  }
+
+  return (
+    <span className={className} style={{ ...base, background: '#d9f2e3', color: '#15803d', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: Math.max(12, Math.round(size * 0.42)) }}>
+      {label}
+    </span>
+  )
+}
 
 export function PageHead({ title, extra }: { title: string; extra?: ReactNode }) {
   return (
@@ -36,9 +71,7 @@ export function DeltaUp({ value, suffix = '较昨日' }: { value?: number | null
 export function UCell({ name, sub, avatar }: { name: string; sub?: ReactNode; avatar?: string | null }) {
   return (
     <span className="xq-ucell">
-      {avatar
-        ? <img className="ava" src={avatar} alt="" referrerPolicy="no-referrer" style={{ objectFit: 'cover', display: 'block' }} />
-        : <span className="ava">{(name || '·').slice(0, 1)}</span>}
+      <UserAvatar src={avatar} name={name} />
       <span>
         <span className="nm" style={{ display: 'block' }}>{name}</span>
         {sub ? <span className="id">{sub}</span> : null}

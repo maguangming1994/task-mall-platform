@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 use ZipArchive;
 
 /**
- * 轻量 XLSX 读写工具：仅依赖 ZipArchive + DOM，避免引入额外的表格扩展依赖。
+ * 轻量表格读写工具：支持 XLSX（ZipArchive + DOM）与 CSV，避免引入额外的表格扩展依赖。
  */
 class XlsxSpreadsheet
 {
@@ -18,12 +18,16 @@ class XlsxSpreadsheet
     private const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
     /**
-     * 读取第一个工作表，首行作为表头。
+     * 读取表格，首行作为表头；按扩展名自动区分 XLSX 与 CSV。
      *
      * @return array<int,array<string,string>>
      */
     public static function read(UploadedFile $file): array
     {
+        if (self::isCsv($file)) {
+            return self::readCsv($file);
+        }
+
         if (! class_exists(ZipArchive::class)) {
             throw ValidationException::withMessages(['file' => ['服务器未启用 ZipArchive，无法读取 XLSX。']]);
         }
@@ -92,6 +96,104 @@ class XlsxSpreadsheet
         } finally {
             $zip->close();
         }
+    }
+
+    /** 是否为 CSV 文件；优先看扩展名，缺失时按 MIME 判断。 */
+    public static function isCsv(UploadedFile $file): bool
+    {
+        $extension = strtolower((string) $file->getClientOriginalExtension());
+        if ($extension !== '') {
+            return $extension === 'csv';
+        }
+
+        return in_array(strtolower((string) $file->getMimeType()), ['text/csv', 'application/csv', 'text/plain'], true);
+    }
+
+    /**
+     * 读取 CSV 第一张表，首行作为表头；兼容 UTF-8 BOM 与 Excel 中文环境常见的 GBK 编码。
+     *
+     * @return array<int,array<string,string>>
+     */
+    public static function readCsv(UploadedFile $file): array
+    {
+        $content = file_get_contents($file->getRealPath());
+        if (! is_string($content) || trim($content) === '') {
+            return [];
+        }
+        $content = preg_replace('/^\xEF\xBB\xBF/', '', $content) ?? $content;
+        if (! mb_check_encoding($content, 'UTF-8')) {
+            $content = mb_convert_encoding($content, 'UTF-8', 'GB18030');
+        }
+
+        $stream = fopen('php://temp', 'r+');
+        if ($stream === false) {
+            throw ValidationException::withMessages(['file' => ['无法读取 CSV 文件。']]);
+        }
+        fwrite($stream, $content);
+        rewind($stream);
+
+        $delimiter = self::csvDelimiter(strtok($content, "\n") ?: $content);
+        $headers = null;
+        $records = [];
+        $rowNumber = 0;
+        try {
+            while (($values = fgetcsv($stream, null, $delimiter, '"', '')) !== false) {
+                $rowNumber++;
+                $values = array_map(fn (mixed $value): string => trim((string) $value), $values);
+                if (implode('', $values) === '') {
+                    continue;
+                }
+                if ($headers === null) {
+                    $headers = $values;
+
+                    continue;
+                }
+                $record = ['_row' => (string) $rowNumber];
+                foreach ($headers as $index => $header) {
+                    $record[self::normalizeHeader((string) $header)] = $values[$index] ?? '';
+                }
+                if (count($records) >= 2000) {
+                    throw ValidationException::withMessages(['file' => ['单次最多导入 2000 行。']]);
+                }
+                $records[] = $record;
+            }
+        } finally {
+            fclose($stream);
+        }
+
+        return $records;
+    }
+
+    /**
+     * 生成单表 CSV 模板；带 UTF-8 BOM，Excel 打开中文不乱码。
+     *
+     * @param  array<int,array<int,string|int|float|null>>  $rows
+     */
+    public static function writeCsv(array $rows): string
+    {
+        $stream = fopen('php://temp', 'r+');
+        if ($stream === false) {
+            throw ValidationException::withMessages(['file' => ['无法生成 CSV 文件。']]);
+        }
+        foreach ($rows as $row) {
+            fputcsv($stream, $row, ',', '"', '');
+        }
+        rewind($stream);
+        $content = (string) stream_get_contents($stream);
+        fclose($stream);
+
+        return "\xEF\xBB\xBF".str_replace("\n", "\r\n", $content);
+    }
+
+    private static function csvDelimiter(string $line): string
+    {
+        $counts = [];
+        foreach ([',', ';', "\t"] as $candidate) {
+            $counts[$candidate] = substr_count($line, $candidate);
+        }
+        $max = max($counts);
+
+        return $max === 0 ? ',' : (string) array_search($max, $counts, true);
     }
 
     /**

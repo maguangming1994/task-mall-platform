@@ -30,7 +30,23 @@ class StoreProductImportService
 
     public function template(): string
     {
-        $example = [
+        return XlsxSpreadsheet::write([
+            ['name' => '商品导入', 'rows' => [self::HEADERS], 'widths' => self::WIDTHS],
+            ['name' => '填写示例', 'rows' => [self::HEADERS, $this->exampleRow()], 'widths' => self::WIDTHS],
+            ['name' => '填写说明', 'rows' => $this->instructions(), 'widths' => [24, 10, 90]],
+        ]);
+    }
+
+    /** CSV 模板：单表结构，只保留表头与示例行，规格/属性/加料仍按单元格文本换行填写。 */
+    public function templateCsv(): string
+    {
+        return XlsxSpreadsheet::writeCsv([self::HEADERS, $this->exampleRow()]);
+    }
+
+    /** @return array<int,string> */
+    private function exampleRow(): array
+    {
+        return [
             '西红柿炒鸡蛋（示例）', '特色菜', '盘', '10', '0', '新品', '100', '2',
             'https://example.com/product.jpg', '10',
             '西红柿炒鸡蛋是一道常见的家常菜，口感鲜嫩、酸甜适口。',
@@ -40,12 +56,6 @@ class StoreProductImportService
             "加料名称:加料|选择:多选|最少选择:0|最多选择:3\n选项名称:加蛋|店内价格:2\n选项名称:加饭|店内价格:1",
             '400', '0', '是',
         ];
-
-        return XlsxSpreadsheet::write([
-            ['name' => '商品导入', 'rows' => [self::HEADERS], 'widths' => self::WIDTHS],
-            ['name' => '填写示例', 'rows' => [self::HEADERS, $example], 'widths' => self::WIDTHS],
-            ['name' => '填写说明', 'rows' => $this->instructions(), 'widths' => [24, 10, 90]],
-        ]);
     }
 
     /**
@@ -55,7 +65,7 @@ class StoreProductImportService
     {
         $rows = XlsxSpreadsheet::read($file);
         if ($rows === []) {
-            throw ValidationException::withMessages(['file' => ['表格中没有可导入的数据，请填写“商品导入”工作表后重试。']]);
+            throw ValidationException::withMessages(['file' => ['表格中没有可导入的数据，请按模板填写后重试。']]);
         }
         $headers = array_keys($rows[0]);
         $hasName = collect($headers)->contains(fn (string $header): bool => str_starts_with($header, '商品名称'));

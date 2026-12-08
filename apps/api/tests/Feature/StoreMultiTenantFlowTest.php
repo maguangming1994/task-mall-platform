@@ -360,6 +360,29 @@ class StoreMultiTenantFlowTest extends TestCase
         $this->assertDatabaseMissing('stores', ['name' => '批量测试门店 B']);
     }
 
+    public function test_admin_bulk_imports_stores_from_csv_and_downloads_csv_template(): void
+    {
+        [$owner] = $this->loginAndConsent('13800138503');
+        [, $adminToken] = $this->admin('operations_admin', 'store-bulk-csv-ops');
+
+        $template = $this->withToken($adminToken)->get('/api/v1/admin/stores/import-template?format=csv')->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $template->headers->get('content-type'));
+        $this->assertStringContainsString('门店名称', $template->getContent());
+
+        $content = "\xEF\xBB\xBF".implode(',', StoreBulkImportService::HEADERS)."\r\n"
+            .'CSV批量门店,13800138503,,13800138503,'.$this->campus->name.',东区 3 号,09:00-21:00,CSV 导入,3000,10,2,0.5,5'."\r\n";
+        $file = UploadedFile::fake()->createWithContent('stores.csv', $content);
+
+        $this->withToken($adminToken)->post('/api/v1/admin/stores/import', ['file' => $file])
+            ->assertOk()
+            ->assertJsonPath('data.created_count', 1)
+            ->assertJsonPath('data.failed_count', 0);
+
+        $store = Store::query()->where('name', 'CSV批量门店')->firstOrFail();
+        $this->assertSame($owner->id, (int) $store->owner_user_id);
+        $this->assertSame($this->campus->id, (int) $store->campus_id);
+    }
+
     private function userRequest(string $token, array $headers = []): static
     {
         return $this->withToken($token)->withHeaders([...$headers, 'X-Client-Platform' => 'h5-browser', 'X-Device-Id' => 'store-test-device']);

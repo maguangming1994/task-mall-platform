@@ -13,8 +13,19 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AdminStoreProductImportController extends Controller
 {
-    public function template(StoreProductImportService $imports): Response
+    public function template(Request $request, StoreProductImportService $imports): Response
     {
+        // 支持 format=csv 下载 CSV 模板（仅表头与示例行），默认仍为多工作表 XLSX。
+        if ($request->query('format') === 'csv') {
+            $content = $imports->templateCsv();
+
+            return response($content, 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="store-product-import-template.csv"',
+                'Content-Length' => strlen($content),
+            ]);
+        }
+
         $content = $imports->template();
 
         return response($content, 200, [
@@ -28,7 +39,7 @@ class AdminStoreProductImportController extends Controller
     {
         $data = $request->validate([
             'store_id' => ['required', 'string', 'size:26'],
-            'file' => ['required', 'file', 'mimes:xlsx', 'max:8192'],
+            'file' => ['required', 'file', 'extensions:xlsx,csv', 'max:8192'],
             'publish' => ['sometimes', 'boolean'],
         ]);
         $store = Store::query()->where('public_id', $data['store_id'])->firstOrFail();

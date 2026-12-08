@@ -5,6 +5,7 @@ namespace App\Modules\Account\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Account\Services\UserAvatarService;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Auth\Services\PhoneVerificationService;
@@ -84,6 +85,7 @@ class AdminUserCenterController extends Controller
         PhoneVerificationService $phones,
         SystemSettingService $settings,
         TaskPublishingPermissionService $permissions,
+        UserAvatarService $avatars,
     ): JsonResponse {
         $filters = $request->validate([
             'keyword' => ['sometimes', 'string', 'max:100'],
@@ -112,7 +114,7 @@ class AdminUserCenterController extends Controller
         $avatarFiles = $avatarIds === []
             ? collect()
             : UploadedFile::query()->whereIn('id', $avatarIds)->get()->keyBy('id');
-        $items = $pageUsers->map(fn (User $user) => $this->presentUser($user, $rules, $permissions, $avatarFiles));
+        $items = $pageUsers->map(fn (User $user) => $this->presentUser($user, $rules, $permissions, $avatars, $avatarFiles));
 
         return ApiResponse::success([
             'items' => $items,
@@ -449,18 +451,17 @@ class AdminUserCenterController extends Controller
      * @param  array<int,array<string,mixed>>  $rules
      * @param  Collection<int,mixed>  $avatarFiles  avatar_file_id => UploadedFile
      */
-    private function presentUser(User $user, array $rules, TaskPublishingPermissionService $permissions, $avatarFiles = null): array
+    private function presentUser(User $user, array $rules, TaskPublishingPermissionService $permissions, UserAvatarService $avatars, $avatarFiles = null): array
     {
         $approved = (int) $user->getAttribute('approved_task_count');
         $cashOrders = (int) $user->getAttribute('completed_cash_order_count');
         $level = collect($rules)->reverse()->first(fn (array $rule) => $approved >= $rule['approved_tasks'] && $cashOrders >= $rule['cash_orders'] && (! $rule['profile_required'] || $user->profile_completed_at !== null)) ?? $rules[0];
         $asset = $user->assetAccount;
-        $avatar = ($avatarFiles !== null && $user->avatar_file_id !== null) ? $avatarFiles->get($user->avatar_file_id) : null;
 
         return [
             'id' => $user->public_id,
             'nickname' => $user->nickname,
-            'avatar_url' => $avatar === null ? null : rtrim((string) config('app.url'), '/').route('user-avatars.show', ['file' => $avatar], false),
+            'avatar_url' => $avatars->urlFor($user, $avatarFiles),
             'phone_masked' => $this->maskPhone($user->phone),
             'status' => $user->status,
             'can_publish_tasks' => $user->status === 'active' && $user->can_publish_tasks,
