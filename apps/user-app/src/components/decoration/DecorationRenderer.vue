@@ -1218,6 +1218,7 @@ import { loadHomeContent, type HomeCarouselItem } from '@/api/home'
 import type { DecorationPageConfig, DecorationSection } from '@/api/decoration'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
+import { openDecorationPublishPage } from '@/utils/decorationLink'
 import { isDecorationSectionVisible } from '@/utils/decorationVisibility'
 
 const props = defineProps<{ page: DecorationPageConfig }>()
@@ -1990,6 +1991,7 @@ function productCover(product: MallProduct): string {
 }
 function navigate(link: string, source: Record<string, unknown> = {}) {
   if (!link || link === 'none') return
+  if (openDecorationPublishPage(link)) return
   if (link === 'custom_page') {
     const schemeId = stringValue(source.link_scheme_id)
     const pagePath = stringValue(source.link_path) || (schemeId ? `pages/decoration/index?id=${schemeId}` : '')

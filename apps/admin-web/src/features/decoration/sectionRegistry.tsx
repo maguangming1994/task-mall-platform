@@ -9,6 +9,22 @@ export const DECORATION_PAGE_TABS: Array<{ key: DecorationPageKey; label: string
   { key: 'account', label: '我的页面', hint: '插入在用户信息卡之后' },
 ]
 
+export const DECORATION_PUBLISH_LINKS = [
+  { value: 'community_publish', label: '发布帖子（直达）', pagePath: '/pages/community-compose/index' },
+  { value: 'task_publish', label: '发布任务（直达）', pagePath: '/pages/publisher/index' },
+  { value: 'second_hand_publish', label: '发布闲置（直达）', pagePath: '/pages/second-hand-publish/index' },
+  { value: 'activity_publish', label: '发布活动（直达）', pagePath: '/pages/community-activity-compose/index' },
+] as const
+
+/** 发布直达仅允许已登记的小程序内部页面，避免无效路径进入方案配置。 */
+export function decorationPublishLinkError(linkType: string): string {
+  if (!linkType.endsWith('_publish')) return ''
+  const target = DECORATION_PUBLISH_LINKS.find((item) => item.value === linkType)
+  if (!target) return '该发布入口尚未配置目标页面，请联系管理员检查组件配置。'
+  if (!/^\/pages\/[a-z0-9-]+\/index$/.test(target.pagePath)) return '发布入口的目标页面路径无效，请检查组件配置。'
+  return ''
+}
+
 export const DECORATION_LINK_OPTIONS = [
   { value: 'none', label: '无跳转' },
   { value: 'tasks', label: '任务大厅' },
@@ -22,6 +38,7 @@ export const DECORATION_LINK_OPTIONS = [
   { value: 'material', label: '资料共享' },
   { value: 'express_pickup', label: '快递代取' },
   { value: 'referrals', label: '邀请好友' },
+  ...DECORATION_PUBLISH_LINKS.map(({ value, label }) => ({ value, label })),
 ]
 
 export const DECORATION_GROUPS: Array<{ key: 'basic' | 'shop' | 'marketing' | 'feature' | 'member'; label: string }> = [
@@ -685,10 +702,10 @@ export const DECORATION_SECTION_DEFS: DecorationSectionDef[] = [
       subtitle: '选择你想发布的内容',
       columns: 2,
       items: [
-        { label: '发帖', desc: '吐槽 / 表白 / 求助', icon_text: '帖', tone: 'blue', badge: '首发 +100', link_type: 'community', link_value: '' },
-        { label: '有偿求助', desc: '帮取 / 帮买 / 帮做', icon_text: '帮', tone: 'orange', badge: '', link_type: 'tasks', link_value: '' },
-        { label: '闲置交易', desc: '出闲置 / 求购宝贝', icon_text: '闲', tone: 'green', badge: '', link_type: 'second_hand', link_value: '' },
-        { label: '发布组团', desc: '找搭子 / 组局', icon_text: '组', tone: 'violet', badge: '', link_type: 'tasks', link_value: '' },
+        { label: '发帖', desc: '吐槽 / 表白 / 求助', icon_text: '帖', tone: 'blue', badge: '首发 +100', link_type: 'community_publish', link_value: '' },
+        { label: '有偿求助', desc: '帮取 / 帮买 / 帮做', icon_text: '帮', tone: 'orange', badge: '', link_type: 'task_publish', link_value: '' },
+        { label: '闲置交易', desc: '出闲置 / 求购宝贝', icon_text: '闲', tone: 'green', badge: '', link_type: 'second_hand_publish', link_value: '' },
+        { label: '发布组团', desc: '找搭子 / 组局', icon_text: '组', tone: 'violet', badge: '', link_type: 'activity_publish', link_value: '' },
       ],
     }),
   },

@@ -8,7 +8,15 @@ class PageDecorationService
 
     public const PAGES = ['home', 'community', 'discover', 'message', 'mall', 'account'];
 
-    /** 允许的跳转类型；以 tasks: 开头的分类直达也放行。 */
+    /** 发布直达链接的唯一目标映射；用户端只能打开这里登记的内部页面。 */
+    public const PUBLISH_PAGE_PATHS = [
+        'community_publish' => '/pages/community-compose/index',
+        'task_publish' => '/pages/publisher/index',
+        'second_hand_publish' => '/pages/second-hand-publish/index',
+        'activity_publish' => '/pages/community-activity-compose/index',
+    ];
+
+    /** 允许的普通跳转类型；发布直达由 PUBLISH_PAGE_PATHS 单独严格校验。 */
     public const LINK_TYPES = [
         'none', 'tasks', 'products', 'community', 'notifications', 'orders', 'assets',
         'push', 'second_hand', 'secondhand', 'material', 'express_pickup', 'referrals',
@@ -314,8 +322,20 @@ class PageDecorationService
         return $props;
     }
 
+    public static function publishPagePath(string $link): ?string
+    {
+        $path = self::PUBLISH_PAGE_PATHS[$link] ?? null;
+
+        return is_string($path) && preg_match('#^/pages/[a-z0-9-]+/index$#', $path) === 1 ? $path : null;
+    }
+
     private static function allowedLink(string $link): bool
     {
+        // 保留发布直达原值，交由 SystemSettingValidator 按目标映射严格校验并返回明确错误。
+        if (str_ends_with($link, '_publish')) {
+            return true;
+        }
+
         return $link === '' || in_array($link, self::LINK_TYPES, true) || str_starts_with($link, 'tasks:');
     }
 

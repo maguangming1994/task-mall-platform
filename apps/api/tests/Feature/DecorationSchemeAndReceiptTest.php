@@ -203,6 +203,170 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $this->assertCount(2, $saved['page']['sections'][6]['props']['cards']);
     }
 
+    public function test_secondary_decoration_feature_sections_can_be_saved_without_losing_props(): void
+    {
+        [, $token] = $this->admin('secondary-decoration-sections');
+        $schemeId = $this->createHomeScheme($token, '第二版功能组件');
+        $section = fn (string $type, array $props = []): array => [
+            'id' => 'sec-'.$type,
+            'type' => $type,
+            'enabled' => true,
+            'style' => [],
+            'props' => $props,
+        ];
+        $page = $this->richTextPage('');
+        $page['name'] = '第二版功能组件';
+        $page['sections'] = [
+            $section('identity_card', [
+                'school_text' => '江西农业工程职业学院',
+                'campus_text' => '校本部',
+                'role_text' => '学生',
+                'caption' => '切换校区',
+                'show_switch' => true,
+                'data_source' => 'current_user',
+                'link_type' => 'none',
+            ]),
+            $section('circle_group', [
+                'data_source' => 'manual',
+                'items' => [['id' => 'circle-1', 'name' => '校园互助圈', 'members_text' => '1.2 万人', 'joined' => false, 'link_type' => 'community']],
+            ]),
+            $section('teamup_group', [
+                'items' => [['title' => '周五晚自习搭子', 'tag_text' => '自习', 'joined' => 8, 'quota' => 12, 'deadline_text' => '今晚截止', 'link_type' => 'tasks']],
+            ]),
+            $section('service_grid', [
+                'items' => [['label' => '代取快递', 'note' => '15 分钟送达', 'mark' => '取', 'tone' => 'green', 'link_type' => 'express_pickup']],
+            ]),
+            $section('stat_grid', [
+                'items' => [['label' => '进行中任务', 'value' => '36', 'unit' => '个', 'link_type' => 'tasks']],
+            ]),
+            $section('provider_group', [
+                'items' => [['name' => '李同学', 'meta_text' => '已完成 86 单', 'badges' => ['实名', '好评 98%'], 'price_text' => '¥15 起', 'link_type' => 'tasks']],
+            ]),
+            $section('channel_filter', [
+                'primary_text' => '圈子动态 / 二手集市',
+                'secondary_text' => '最新 / 当日热榜',
+                'primary_active' => 0,
+                'secondary_active' => 1,
+                'link_type' => 'community',
+            ]),
+            $section('creator_group', [
+                'items' => [['user_id' => 'user-1', 'name' => '麦麦大王', 'meta_text' => '校园博主', 'followers_text' => '1.2 万粉丝', 'followed' => false, 'link_type' => 'community']],
+            ]),
+            $section('certification_list', [
+                'items' => [['label' => '学生认证', 'desc' => '认证后可接校园任务', 'status_text' => '去认证', 'icon_text' => '学', 'tone' => 'blue', 'link_type' => 'identity']],
+            ]),
+            $section('publish_entry_group', [
+                'title' => '发布',
+                'subtitle' => '选择你想发布的内容',
+                'columns' => 2,
+                'items' => [
+                    ['label' => '发帖', 'desc' => '吐槽 / 表白 / 求助', 'icon_text' => '帖', 'badge' => '首发 +100', 'tone' => 'blue', 'link_type' => 'community_publish'],
+                    ['label' => '有偿求助', 'desc' => '帮取 / 帮买 / 帮做', 'icon_text' => '帮', 'tone' => 'orange', 'link_type' => 'task_publish'],
+                    ['label' => '闲置交易', 'desc' => '出闲置 / 求购宝贝', 'icon_text' => '闲', 'tone' => 'green', 'link_type' => 'second_hand_publish'],
+                    ['label' => '发布组团', 'desc' => '找搭子 / 组局', 'icon_text' => '组', 'tone' => 'violet', 'link_type' => 'activity_publish'],
+                ],
+            ]),
+            $section('price_card_group', [
+                'items' => [['name' => '喂猫卡', 'price_text' => '¥39', 'unit_text' => '/ 3 次', 'desc' => '上门喂食', 'tag_text' => '热卖', 'link_type' => 'mall']],
+            ]),
+            $section('join_progress', [
+                'data_source' => 'activities',
+                'category' => 'study',
+                'limit' => 4,
+                'items' => [['label' => '周五晚自习搭子', 'joined' => 8, 'quota' => 12, 'deadline_text' => '今晚截止', 'link_type' => 'tasks']],
+            ]),
+            $section('badge_group', [
+                'data_source' => 'manual',
+                'items' => [['text' => '实名认证', 'tone' => 'green']],
+            ]),
+            $section('invite_banner', [
+                'title' => '邀请好友',
+                'subtitle' => '双方各得奖励',
+                'button_text' => '立即邀请',
+                'reward_text' => '已邀请 3 人',
+                'data_source' => 'referral',
+                'link_type' => 'referrals',
+            ]),
+        ];
+
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => '第二版功能组件',
+            'page' => $page,
+        ])->assertOk();
+
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/schemes')
+            ->assertOk()->json('data');
+        $saved = collect($overview['schemes'])->firstWhere('id', $schemeId);
+        $this->assertSame(array_column($page['sections'], 'type'), array_column($saved['page']['sections'], 'type'));
+        $this->assertSame('current_user', $saved['page']['sections'][0]['props']['data_source']);
+        $this->assertSame('江西农业工程职业学院', $saved['page']['sections'][0]['props']['school_text']);
+        $this->assertSame('发帖', $saved['page']['sections'][9]['props']['items'][0]['label']);
+        $this->assertSame('首发 +100', $saved['page']['sections'][9]['props']['items'][0]['badge']);
+        $this->assertSame(
+            ['community_publish', 'task_publish', 'second_hand_publish', 'activity_publish'],
+            array_column($saved['page']['sections'][9]['props']['items'], 'link_type'),
+        );
+        $this->assertSame('activities', $saved['page']['sections'][11]['props']['data_source']);
+        $this->assertSame('referral', $saved['page']['sections'][13]['props']['data_source']);
+
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}/channel", [
+            'channel' => 'h5',
+            'enabled' => true,
+        ])->assertOk();
+        $live = $this->getJson('/api/v1/page-decoration')->assertOk()->json('data.pages.home.sections');
+        $this->assertCount(14, $live);
+        $this->assertSame('identity_card', $live[0]['type']);
+        $this->assertSame('publish_entry_group', $live[9]['type']);
+        $this->assertSame('吐槽 / 表白 / 求助', $live[9]['props']['items'][0]['desc']);
+        $this->assertSame('invite_banner', $live[13]['type']);
+    }
+
+    public function test_publish_links_require_registered_page_and_canonical_path(): void
+    {
+        [, $token] = $this->admin('publish-link-validation');
+        $schemeId = $this->createHomeScheme($token, '发布直达校验');
+        $page = $this->richTextPage('');
+        $page['sections'] = [[
+            'id' => 'publish-validation',
+            'type' => 'publish_entry_group',
+            'enabled' => true,
+            'style' => [],
+            'props' => [
+                'items' => [[
+                    'label' => '有偿求助',
+                    'link_type' => 'task_publish',
+                    'link_path' => '',
+                ]],
+            ],
+        ]];
+
+        $unknown = $page;
+        $unknown['sections'][0]['props']['items'][0]['link_type'] = 'missing_publish';
+        $response = $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => '发布直达校验',
+            'page' => $unknown,
+        ])->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
+        $this->assertStringContainsString('未配置有效的发布目标页面', (string) $response->json('message'));
+
+        $wrongPath = $page;
+        $wrongPath['sections'][0]['props']['items'][0]['link_path'] = '/pages/not-found/index';
+        $response = $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => '发布直达校验',
+            'page' => $wrongPath,
+        ])->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
+        $this->assertStringContainsString('发布目标路径与登记的页面不一致', (string) $response->json('message'));
+
+        $page['sections'][0]['props']['items'][0]['link_path'] = 'pages/publisher/index';
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => '发布直达校验',
+            'page' => $page,
+        ])->assertOk();
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/schemes')->assertOk()->json('data');
+        $saved = collect($overview['schemes'])->firstWhere('id', $schemeId);
+        $this->assertSame('task_publish', $saved['page']['sections'][0]['props']['items'][0]['link_type']);
+        $this->assertSame('/pages/publisher/index', $saved['page']['sections'][0]['props']['items'][0]['link_path']);
+    }
+
     public function test_scheme_channel_is_exclusive_and_active_scheme_cannot_be_deleted(): void
     {
         [, $token] = $this->admin('scheme-guard');

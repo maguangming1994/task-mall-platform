@@ -2,7 +2,7 @@ import { CopyOutlined } from '@ant-design/icons'
 import { Button, Empty, Input, List, Modal, Space, Tabs, Tag, Typography, message } from 'antd'
 import { useEffect, useState } from 'react'
 import { getDecorationSchemes, type DecorationScheme } from '../../api/admin'
-import { DECORATION_LINK_OPTIONS, DECORATION_PAGE_TABS } from './sectionRegistry'
+import { DECORATION_LINK_OPTIONS, DECORATION_PAGE_TABS, decorationPublishLinkError } from './sectionRegistry'
 
 /** 装修组件统一的跳转字段。 */
 export interface DecorationLinkFields {
@@ -108,7 +108,14 @@ export function LinkPickerModal({ value, onSelect, onClose }: Props) {
           key={option.value}
           size="small"
           type={value.link_type === option.value ? 'primary' : 'default'}
-          onClick={() => pick({ ...EMPTY_DECORATION_LINK, link_type: option.value })}
+          onClick={() => {
+            const error = decorationPublishLinkError(option.value)
+            if (error) {
+              message.error(error)
+              return
+            }
+            pick({ ...EMPTY_DECORATION_LINK, link_type: option.value })
+          }}
         >{option.label}</Button>)}
       </Space>,
     },

@@ -241,6 +241,9 @@ class SystemSettingValidator
         'brand_card', 'point_card', 'recommendation_card', 'product_section', 'trust_card',
         'today_topic', 'category_grid', 'hot_list',
         'campus_hero', 'campus_page_hero',
+        'identity_card', 'circle_group', 'teamup_group', 'service_grid', 'stat_grid',
+        'provider_group', 'channel_filter', 'creator_group', 'certification_list',
+        'publish_entry_group', 'price_card_group', 'join_progress', 'badge_group', 'invite_banner',
     ];
 
     private const DECORATION_LINK_TYPES = [
@@ -800,6 +803,29 @@ class SystemSettingValidator
         $linkValue = fn () => $this->normalizeDecorationUrl($definition, (string) ($props['link_value'] ?? ''), "{$label} 跳转地址");
         $integer = fn (string $key, int $min, int $max, int $default) => $this->decorationInt($definition, $props, $key, $min, $max, $default, "{$label} {$key}");
         $boolean = fn (string $key, bool $default) => is_bool($props[$key] ?? null) ? $props[$key] : $default;
+        $enum = fn (string $key, array $allowed, string $default) => in_array($props[$key] ?? '', $allowed, true) ? $props[$key] : $default;
+        $itemList = function (int $max, callable $normalizer) use ($definition, $props, $label): array {
+            $rawItems = $props['items'] ?? [];
+            if (! is_array($rawItems) || ! array_is_list($rawItems)) {
+                $this->fail($definition, "{$label} 的列表项必须为数组。");
+            }
+            if (count($rawItems) > $max) {
+                $this->fail($definition, "{$label} 最多支持 {$max} 个列表项。");
+            }
+            $items = [];
+            foreach ($rawItems as $index => $item) {
+                if (! is_array($item) || array_is_list($item)) {
+                    $this->fail($definition, "{$label} 第 ".($index + 1).' 个列表项格式错误。');
+                }
+                $items[] = $normalizer($item, $index);
+            }
+
+            return $items;
+        };
+        $itemInteger = fn (array $item, string $key, int $min, int $max, int $default) => $this->decorationInt($definition, $item, $key, $min, $max, $default, "{$label} {$key}");
+        $itemTone = fn (array $item, string $default = 'blue') => in_array($item['tone'] ?? '', ['blue', 'green', 'orange', 'violet', 'pink', 'cyan'], true) ? $item['tone'] : $default;
+        $itemLink = fn (array $item) => $this->decorationLink($definition, $item, 'link_type', "{$label} 列表项跳转类型");
+        $itemLinkValue = fn (array $item) => $this->normalizeDecorationUrl($definition, (string) ($item['link_value'] ?? ''), "{$label} 列表项跳转地址");
 
         $normalized = match ($type) {
             'banner' => (function () use ($definition, $props, $label, $integer, $boolean): array {
@@ -1557,6 +1583,211 @@ class SystemSettingValidator
                 'search_placeholder' => $string('search_placeholder', 30, '搜索占位') ?: '搜索帖子、同学或话题',
                 'height_rpx' => $integer('height_rpx', 300, 900, 460),
             ],
+            'identity_card' => [
+                'school_text' => $string('school_text', 30, '学校名称') ?: '学校名称',
+                'campus_text' => $string('campus_text', 20, '校区或学院'),
+                'role_text' => $string('role_text', 10, '角色文字'),
+                'caption' => $string('caption', 10, '切换提示'),
+                'show_switch' => $boolean('show_switch', true),
+                'data_source' => $enum('data_source', ['manual', 'current_user'], 'manual'),
+                'background_url' => $url('background_url', '背景图片'),
+                'link_type' => $link('link_type'),
+                'link_value' => $linkValue(),
+            ],
+            'circle_group' => [
+                'title' => $string('title', 20, '标题') ?: '热门圈子',
+                'more_text' => $string('more_text', 10, '更多文案'),
+                'layout' => $enum('layout', ['scroll', 'grid'], 'scroll'),
+                'columns' => $integer('columns', 2, 4, 3),
+                'limit' => $integer('limit', 1, 12, 6),
+                'show_members' => $boolean('show_members', true),
+                'show_join' => $boolean('show_join', true),
+                'data_source' => $enum('data_source', ['manual', 'activity_categories'], 'manual'),
+                'items' => $itemList(12, function (array $item, int $index) use ($definition, $label, $itemLink, $itemLinkValue): array {
+                    return [
+                        'id' => $this->decorationString($definition, $item, 'id', 40, "{$label} 圈子标识") ?: 'circle-'.$index,
+                        'name' => $this->decorationString($definition, $item, 'name', 20, "{$label} 圈子名称"),
+                        'cover_url' => $this->normalizeDecorationUrl($definition, (string) ($item['cover_url'] ?? ''), "{$label} 圈子封面"),
+                        'members_text' => $this->decorationString($definition, $item, 'members_text', 12, "{$label} 成员数"),
+                        'joined' => is_bool($item['joined'] ?? null) ? $item['joined'] : false,
+                        'link_type' => $itemLink($item),
+                        'link_value' => $itemLinkValue($item),
+                    ];
+                }),
+            ],
+            'teamup_group' => [
+                'title' => $string('title', 20, '标题') ?: '找搭子',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'more_text' => $string('more_text', 10, '更多文案'),
+                'limit' => $integer('limit', 1, 10, 4),
+                'data_source' => $enum('data_source', ['manual', 'activities'], 'manual'),
+                'category' => $string('category', 32, '活动分类'),
+                'items' => $itemList(10, fn (array $item): array => [
+                    'title' => $this->decorationString($definition, $item, 'title', 30, "{$label} 招募标题"),
+                    'cover_url' => $this->normalizeDecorationUrl($definition, (string) ($item['cover_url'] ?? ''), "{$label} 招募封面"),
+                    'tag_text' => $this->decorationString($definition, $item, 'tag_text', 6, "{$label} 类型标签"),
+                    'joined' => $itemInteger($item, 'joined', 0, 999, 0),
+                    'quota' => $itemInteger($item, 'quota', 1, 999, 10),
+                    'deadline_text' => $this->decorationString($definition, $item, 'deadline_text', 20, "{$label} 截止文案"),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'service_grid' => [
+                'title' => $string('title', 20, '标题'),
+                'columns' => $integer('columns', 3, 5, 4),
+                'icon_size_rpx' => $integer('icon_size_rpx', 56, 120, 84),
+                'items' => $itemList(10, fn (array $item): array => [
+                    'label' => $this->decorationString($definition, $item, 'label', 8, "{$label} 服务名称"),
+                    'note' => $this->decorationString($definition, $item, 'note', 10, "{$label} 服务说明"),
+                    'mark' => $this->decorationString($definition, $item, 'mark', 2, "{$label} 图标文字"),
+                    'icon_url' => $this->normalizeDecorationUrl($definition, (string) ($item['icon_url'] ?? ''), "{$label} 图标图片"),
+                    'tone' => $itemTone($item, 'green'),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'stat_grid' => [
+                'columns' => $integer('columns', 3, 4, 3),
+                'items' => $itemList(8, fn (array $item): array => [
+                    'label' => $this->decorationString($definition, $item, 'label', 8, "{$label} 指标名称"),
+                    'value' => $this->decorationString($definition, $item, 'value', 8, "{$label} 指标数值"),
+                    'unit' => $this->decorationString($definition, $item, 'unit', 4, "{$label} 指标单位"),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'provider_group' => [
+                'title' => $string('title', 20, '标题') ?: '附近的服务者',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'limit' => $integer('limit', 1, 10, 6),
+                'show_credit' => $boolean('show_credit', true),
+                'show_photos' => $boolean('show_photos', true),
+                'data_source' => $enum('data_source', ['manual', 'providers'], 'manual'),
+                'items' => $itemList(10, function (array $item) use ($definition, $label, $itemLink, $itemLinkValue): array {
+                    $rawBadges = $item['badges'] ?? [];
+                    if (! is_array($rawBadges) || ! array_is_list($rawBadges) || count($rawBadges) > 6) {
+                        $this->fail($definition, "{$label} 信用标签必须为不超过 6 项的数组。");
+                    }
+                    $badges = [];
+                    foreach ($rawBadges as $badge) {
+                        if (! is_string($badge) || mb_strlen(trim($badge)) > 12) {
+                            $this->fail($definition, "{$label} 信用标签必须为不超过 12 字的文字。");
+                        }
+                        if (trim($badge) !== '') {
+                            $badges[] = trim($badge);
+                        }
+                    }
+
+                    return [
+                        'avatar_url' => $this->normalizeDecorationUrl($definition, (string) ($item['avatar_url'] ?? ''), "{$label} 服务者头像"),
+                        'name' => $this->decorationString($definition, $item, 'name', 20, "{$label} 服务者昵称"),
+                        'meta_text' => $this->decorationString($definition, $item, 'meta_text', 40, "{$label} 服务者说明"),
+                        'badges' => $badges,
+                        'price_text' => $this->decorationString($definition, $item, 'price_text', 12, "{$label} 起步价"),
+                        'link_type' => $itemLink($item),
+                        'link_value' => $itemLinkValue($item),
+                    ];
+                }),
+            ],
+            'channel_filter' => [
+                'primary_text' => $string('primary_text', 60, '一级频道'),
+                'secondary_text' => $string('secondary_text', 80, '二级筛选'),
+                'primary_active' => $integer('primary_active', 0, 20, 0),
+                'secondary_active' => $integer('secondary_active', 0, 20, 0),
+                'link_type' => $link('link_type'),
+                'link_value' => $linkValue(),
+            ],
+            'creator_group' => [
+                'title' => $string('title', 20, '标题') ?: '活跃创作者',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'more_text' => $string('more_text', 10, '更多文案'),
+                'limit' => $integer('limit', 1, 12, 6),
+                'data_source' => $enum('data_source', ['manual', 'post_authors'], 'manual'),
+                'items' => $itemList(12, fn (array $item): array => [
+                    'user_id' => $this->decorationString($definition, $item, 'user_id', 40, "{$label} 用户标识"),
+                    'avatar_url' => $this->normalizeDecorationUrl($definition, (string) ($item['avatar_url'] ?? ''), "{$label} 创作者头像"),
+                    'name' => $this->decorationString($definition, $item, 'name', 20, "{$label} 创作者昵称"),
+                    'meta_text' => $this->decorationString($definition, $item, 'meta_text', 30, "{$label} 创作者简介"),
+                    'followers_text' => $this->decorationString($definition, $item, 'followers_text', 12, "{$label} 粉丝文案"),
+                    'followed' => is_bool($item['followed'] ?? null) ? $item['followed'] : false,
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'certification_list' => [
+                'title' => $string('title', 20, '标题'),
+                'items' => $itemList(10, fn (array $item): array => [
+                    'label' => $this->decorationString($definition, $item, 'label', 10, "{$label} 服务名称"),
+                    'desc' => $this->decorationString($definition, $item, 'desc', 30, "{$label} 服务说明"),
+                    'status_text' => $this->decorationString($definition, $item, 'status_text', 10, "{$label} 状态文案"),
+                    'icon_text' => $this->decorationString($definition, $item, 'icon_text', 2, "{$label} 图标文字"),
+                    'tone' => $itemTone($item),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'publish_entry_group' => [
+                'title' => $string('title', 20, '标题') ?: '发布',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'columns' => $integer('columns', 2, 3, 2),
+                'items' => $itemList(10, fn (array $item): array => [
+                    'label' => $this->decorationString($definition, $item, 'label', 10, "{$label} 入口名称"),
+                    'desc' => $this->decorationString($definition, $item, 'desc', 30, "{$label} 入口说明"),
+                    'icon_text' => $this->decorationString($definition, $item, 'icon_text', 2, "{$label} 图标文字"),
+                    'badge' => $this->decorationString($definition, $item, 'badge', 12, "{$label} 角标文案"),
+                    'tone' => $itemTone($item),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'price_card_group' => [
+                'title' => $string('title', 20, '标题') ?: '服务价格',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'more_text' => $string('more_text', 10, '更多文案'),
+                'items' => $itemList(10, fn (array $item): array => [
+                    'name' => $this->decorationString($definition, $item, 'name', 12, "{$label} 服务卡名称"),
+                    'cover_url' => $this->normalizeDecorationUrl($definition, (string) ($item['cover_url'] ?? ''), "{$label} 服务卡封面"),
+                    'price_text' => $this->decorationString($definition, $item, 'price_text', 8, "{$label} 价格"),
+                    'unit_text' => $this->decorationString($definition, $item, 'unit_text', 10, "{$label} 单位"),
+                    'desc' => $this->decorationString($definition, $item, 'desc', 30, "{$label} 服务卡说明"),
+                    'tag_text' => $this->decorationString($definition, $item, 'tag_text', 8, "{$label} 角标"),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'join_progress' => [
+                'title' => $string('title', 20, '标题'),
+                'data_source' => $enum('data_source', ['manual', 'activities'], 'manual'),
+                'category' => $string('category', 32, '活动分类'),
+                'limit' => $integer('limit', 1, 10, 4),
+                'items' => $itemList(10, fn (array $item): array => [
+                    'label' => $this->decorationString($definition, $item, 'label', 20, "{$label} 项目名称"),
+                    'joined' => $itemInteger($item, 'joined', 0, 999, 0),
+                    'quota' => $itemInteger($item, 'quota', 1, 999, 10),
+                    'deadline_text' => $this->decorationString($definition, $item, 'deadline_text', 20, "{$label} 截止文案"),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+            ],
+            'badge_group' => [
+                'title' => $string('title', 20, '标题'),
+                'data_source' => $enum('data_source', ['manual', 'identity'], 'manual'),
+                'items' => $itemList(8, fn (array $item): array => [
+                    'text' => $this->decorationString($definition, $item, 'text', 12, "{$label} 徽章文字"),
+                    'tone' => $itemTone($item, 'green'),
+                ]),
+            ],
+            'invite_banner' => [
+                'title' => $string('title', 20, '标题') ?: '邀请好友',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'button_text' => $string('button_text', 10, '按钮文案') ?: '立即邀请',
+                'reward_text' => $string('reward_text', 30, '奖励进度'),
+                'background_url' => $url('background_url', '背景图片'),
+                'data_source' => $enum('data_source', ['manual', 'referral'], 'manual'),
+                'link_type' => $link('link_type'),
+                'link_value' => $linkValue(),
+            ],
             'trust_card' => [
                 'title' => $string('title', 30, '标题') ?: '每一笔资产都有记录',
                 'description' => $string('description', 120, '描述'),
@@ -1599,6 +1830,14 @@ class SystemSettingValidator
             }
             if ($type === 'web' && $linkValue === '') {
                 $this->fail($definition, "{$label} 选择网页链接时必须填写地址。");
+            }
+            $publishPath = PageDecorationService::publishPagePath($type);
+            if ($publishPath !== null) {
+                $requestedPath = $path !== '' ? '/'.ltrim($path, '/') : '';
+                if ($requestedPath !== '' && $requestedPath !== $publishPath) {
+                    $this->fail($definition, "{$label} 的发布目标路径与登记的页面不一致。");
+                }
+                $path = $publishPath;
             }
 
             $normalized['link_value'] = $linkValue;
@@ -1663,6 +1902,13 @@ class SystemSettingValidator
         $value = $props[$key] ?? 'none';
         if (! is_string($value)) {
             $this->fail($definition, "{$label} 必须为文字。");
+        }
+        if (str_ends_with($value, '_publish')) {
+            if (PageDecorationService::publishPagePath($value) === null) {
+                $this->fail($definition, "{$label} 未配置有效的发布目标页面。");
+            }
+
+            return $value;
         }
         if (! in_array($value, self::DECORATION_LINK_TYPES, true) && ! str_starts_with($value, 'tasks:')) {
             $this->fail($definition, "{$label} 不在允许的跳转范围内。");
