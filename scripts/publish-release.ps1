@@ -55,6 +55,25 @@ function Get-GitValue {
     return [string]$output[0]
 }
 
+function Resolve-ReleaseRemote {
+    $configured = $env:TASK_MALL_RELEASE_REMOTE
+    if (-not [string]::IsNullOrWhiteSpace($configured)) {
+        return $configured.Trim()
+    }
+
+    try {
+        $upstream = Get-GitValue rev-parse --abbrev-ref --symbolic-full-name '@{u}'
+        if ($upstream -match '^(?<remote>[^/]+)/') {
+            return $Matches['remote']
+        }
+    }
+    catch {
+        # 没有配置上游时回退到 origin。
+    }
+
+    return 'origin'
+}
+
 function Get-ConfiguredProxy {
     $proxy = $env:TASK_MALL_GIT_PROXY
     if ($proxy -eq 'direct') {
@@ -115,9 +134,11 @@ function Sync-WorkingTree {
     }
 
     try {
-        Write-Host '[2/7] Fetching and rebasing onto origin/main'
-        Invoke-Git @GitNetworkArguments fetch --prune origin main | Out-Null
-        Invoke-Git rebase origin/main | Out-Null
+        $releaseRemote = Resolve-ReleaseRemote
+        $remoteRef = "$releaseRemote/main"
+        Write-Host "[2/7] Fetching and rebasing onto $remoteRef"
+        Invoke-Git @GitNetworkArguments fetch --prune $releaseRemote main | Out-Null
+        Invoke-Git rebase $remoteRef | Out-Null
     }
     catch {
         if (Test-RebaseInProgress) {
@@ -132,7 +153,7 @@ function Sync-WorkingTree {
                 Invoke-Git stash pop --index | Out-Null
             }
             catch {
-                throw "The local changes conflict with origin/main. Resolve the conflict shown by git status, then rerun this command. The safety stash is retained: $stashName"
+                throw "The local changes conflict with $remoteRef. Resolve the conflict shown by git status, then rerun this command. The safety stash is retained: $stashName"
             }
         }
     }

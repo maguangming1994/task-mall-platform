@@ -36,6 +36,26 @@ function Get-GitScalar {
     return [string]$output[0]
 }
 
+function Resolve-ReleaseRemote {
+    $configured = $env:TASK_MALL_RELEASE_REMOTE
+    if (-not [string]::IsNullOrWhiteSpace($configured)) {
+        return $configured.Trim()
+    }
+
+    # 默认跟随 main 的上游远端（当前仓库为 cnb），避免写死 origin 后与部署远端不一致。
+    try {
+        $upstream = Get-GitScalar rev-parse --abbrev-ref --symbolic-full-name '@{u}'
+        if ($upstream -match '^(?<remote>[^/]+)/') {
+            return $Matches['remote']
+        }
+    }
+    catch {
+        # 没有配置上游时回退到 origin。
+    }
+
+    return 'origin'
+}
+
 function Test-HttpProxyTunnel {
     param(
         [Parameter(Mandatory = $true)]
@@ -171,6 +191,9 @@ try {
 
         $branch = Get-GitScalar branch --show-current
         if ($branch -ne 'main') { throw "Releases must run from main. Current branch: $branch" }
+        $releaseRemote = Resolve-ReleaseRemote
+        $remoteRef = "$releaseRemote/main"
+        Write-Host "Release remote: $releaseRemote"
 
         foreach ($operation in @('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG')) {
             $operationPath = Get-GitScalar rev-parse --git-path $operation
@@ -201,12 +224,12 @@ try {
         Test-StagedContent $staged
         Invoke-Git diff --cached --check | Out-Null
 
-        Write-Host '[1/4] Fetching origin/main'
-        Invoke-Git @gitNetworkArguments fetch --prune origin main | Out-Null
+        Write-Host "[1/4] Fetching $remoteRef"
+        Invoke-Git @gitNetworkArguments fetch --prune $releaseRemote main | Out-Null
         $localSha = Get-GitScalar rev-parse HEAD
-        $remoteSha = Get-GitScalar rev-parse origin/main
+        $remoteSha = Get-GitScalar rev-parse $remoteRef
         if ($localSha -ne $remoteSha) {
-            throw "Local main must equal origin/main before release. local=$localSha remote=$remoteSha"
+            throw "Local main must equal $remoteRef before release. local=$localSha remote=$remoteSha"
         }
 
         $indexBefore = Get-GitScalar write-tree
@@ -221,9 +244,9 @@ try {
         $releaseSha = Get-GitScalar rev-parse HEAD
 
         Write-Host '[4/4] Pushing main; production follows successful CI'
-        Invoke-Git @gitNetworkArguments push origin HEAD:main | ForEach-Object { Write-Host $_ }
-        Invoke-Git @gitNetworkArguments fetch origin main | Out-Null
-        $publishedSha = Get-GitScalar rev-parse origin/main
+        Invoke-Git @gitNetworkArguments push $releaseRemote HEAD:main | ForEach-Object { Write-Host $_ }
+        Invoke-Git @gitNetworkArguments fetch $releaseRemote main | Out-Null
+        $publishedSha = Get-GitScalar rev-parse $remoteRef
         if ($publishedSha -ne $releaseSha) {
             throw "Remote commit verification failed. expected=$releaseSha actual=$publishedSha"
         }

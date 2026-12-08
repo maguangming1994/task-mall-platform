@@ -36,8 +36,8 @@ powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Message "本次修
 2. 否则通过本机 `127.0.0.1:8800` 发起一次到 `github.com:443` 的 HTTP CONNECT 和 TLS 预检；3 秒内确认安全隧道可用时，优先使用已验证的 HTTP 代理。
 3. QuickQ 正在运行但代理端口不可用时立即停止，提示先恢复 QuickQ 连接，不再重复尝试已知失败的直连路径。
 4. 自动补齐 Codex MinGit 的 `mingw64/bin` 运行路径，确保 `git-remote-https` 可被调用。
-5. 推送成功后再次获取 `origin/main`，核对远端提交必须等于本次提交。
-6. 生产部署继续由 GitHub Actions 执行，不绕过 CI 手工覆盖线上环境。
+5. 发布远端默认跟随 `main` 的上游（当前为 `cnb`），也可用 `TASK_MALL_RELEASE_REMOTE` 显式覆盖；推送前后都核对远端 `main` 必须等于本次提交。
+6. 生产部署继续由 CNB `main` 流水线（`.cnb.yml`）执行，不绕过 CI 手工覆盖线上环境。
 
 其他电脑的代理地址不同时，可在当前 PowerShell 会话显式指定：
 
@@ -54,7 +54,7 @@ $env:TASK_MALL_GIT_PROXY = 'direct'
 
 ## 发布后核对
 
-1. `git rev-parse HEAD` 与 `git rev-parse origin/main` 一致。
-2. GitHub Actions 的检查和生产部署完成。
+1. `git rev-parse HEAD` 与 `git rev-parse cnb/main` 一致。
+2. CNB `release-pipeline` 的检查和生产部署完成。
 3. 服务器 `.git/task-mall-production-release` 等于本次提交号。
 4. 移动端、`/admin/` 和 `/api/v1/health/ready` 均正常。
