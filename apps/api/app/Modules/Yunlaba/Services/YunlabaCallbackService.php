@@ -291,6 +291,11 @@ class YunlabaCallbackService
         if ($data->status === 'delivered') {
             $fulfillment = $this->resolveFulfillment($delivery) ?? $this->createFulfillment($delivery);
             $fulfillment->update(['status' => 'delivered']);
+            // 送达即视为交付完成：同步把订单推进为已完成，并复用确认完成的结算口径。
+            $order = Order::query()->find($delivery->order_id);
+            if ($order !== null) {
+                $this->fulfillments->completeByDelivery($order, '云喇叭配送已送达，系统自动完成订单。');
+            }
 
             return;
         }

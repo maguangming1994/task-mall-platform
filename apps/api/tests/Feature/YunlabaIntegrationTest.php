@@ -314,6 +314,12 @@ class YunlabaIntegrationTest extends TestCase
         ))->assertOk()->assertJsonPath('data.result', 'processed');
         $this->assertSame('delivered', $fulfillment->fresh()->status);
         $this->assertSame(YunlabaDelivery::STATUS_DELIVERED, $delivery->fresh()->status);
+        // 送达后订单自动完成，便于用户端/后台看到状态推进。
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->assertTrue(DB::table('order_status_changes')
+            ->where('order_id', $order->id)
+            ->where('event', 'delivery_delivered')
+            ->exists());
     }
 
     public function test_store_authorization_checks_identity_and_is_idempotent(): void

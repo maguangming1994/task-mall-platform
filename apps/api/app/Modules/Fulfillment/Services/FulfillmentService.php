@@ -83,6 +83,38 @@ class FulfillmentService
         return $completed;
     }
 
+    /**
+     * 配送已送达时由系统自动完成订单（云喇叭回调或后台标记送达）。
+     * 与用户手动确认完成保持一致的结算口径，仅在订单已全部履约时生效。
+     */
+    public function completeByDelivery(Order $order, string $reason): ?Order
+    {
+        $completed = DB::transaction(function () use ($order, $reason): ?Order {
+            $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->status === 'completed') {
+                return null;
+            }
+            $fromStatus = $locked->status;
+            if ($fromStatus !== 'fulfilled' && ! ($fromStatus === 'partially_refunded' && $locked->shipped_at !== null)) {
+                return null;
+            }
+            $locked->update(['status' => 'completed', 'completed_at' => $locked->completed_at ?? now()]);
+            DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => $fromStatus, 'to_status' => 'completed', 'event' => 'delivery_delivered', 'reason' => $reason, 'created_at' => now(), 'updated_at' => now()]);
+            $user = User::query()->find($locked->user_id);
+            if ($user !== null) {
+                $this->referrals->recordFirstCashOrder($user, $locked->public_id, $locked->paid_wallet_amount + $locked->paid_external_amount, 'completed');
+            }
+            $this->distributionCommissions->settle($locked);
+
+            return $locked->fresh();
+        });
+        if ($completed !== null) {
+            DB::afterCommit(fn () => $this->saobeiSplits->settleForBusiness('order', $completed->id));
+        }
+
+        return $completed;
+    }
+
     public function settleSaobeiSplit(Order $order): void
     {
         $this->saobeiSplits->settleForBusiness('order', $order->id);
