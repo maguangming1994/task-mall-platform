@@ -34,6 +34,8 @@ class NotificationSceneRegistry
             'order_cancelled' => $this->scene('order', '订单取消', '订单已取消', '订单 {{order_no}} 已取消，已锁定的库存、积分或优惠将按规则释放。', ['in_app', 'wechat_mini'], 60),
             'order_partially_refunded' => $this->scene('order', '部分退款', '订单部分退款完成', '订单 {{order_no}} 本次已退回 {{refund_summary}}，剩余部分仍可在订单中查看。', ['in_app', 'wechat_mini'], 70, true),
             'order_refunded' => $this->scene('order', '全部退款', '订单退款完成', '订单 {{order_no}} 本次已退回 {{refund_summary}}，订单已全部退款。', ['in_app', 'wechat_mini'], 80, true),
+            'store_delivery_updated' => $this->scene('order', '配送状态更新', '门店配送状态更新', '订单 {{order_no}} 配送状态更新：{{status_text}}', ['in_app'], 90, false, 'pages/order-detail/index?id={{order_id}}'),
+            'express_delivery_updated' => $this->scene('order', '代取配送更新', '快递代取状态更新', '代取订单 {{order_no}} 状态更新：{{status_text}}', ['in_app'], 91, false, 'pages-express/detail?id={{order_id}}'),
 
             'post_review_pending' => $this->scene('community', '等待审核', '帖子已提交审核', '“{{post_title}}”已提交，审核完成后会通知你。', ['in_app'], 10, false, 'pages/community/index?view=mine'),
             'comment_published' => $this->scene('community', '评论发布成功', '评论已发布', '你在“{{post_title}}”下的评论已发布：{{comment_excerpt}}', ['in_app'], 11, false, 'pages/community-detail/index?id={{post_id}}'),

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>设置 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="statusbar on-light">
+    <span>9:41</span>
+    <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+  </div>
+
+  <header class="appbar">
+    <a class="icon-btn" href="account.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+    <div class="ab-title">设置</div>
+    <span></span>
+  </header>
+
+  <div class="app-scroll">
+    <div class="content" style="padding-top:4px">
+
+      <div class="t-caps" style="margin:6px 4px 8px">账号与安全</div>
+      <div class="list-group">
+        <a class="list-row" href="#">
+          <span class="icon-tile"><i class="ic" data-icon="shield"></i></span>
+          <div class="lr-main"><div class="lr-title">账号与安全</div><div class="lr-sub">登录设备、密码与实名认证</div></div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="#">
+          <span class="icon-tile green"><i class="ic" data-icon="phone"></i></span>
+          <div class="lr-main"><div class="lr-title">手机号</div></div>
+          <div class="lr-value">138****8888</div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="#">
+          <span class="icon-tile yellow"><i class="ic" data-icon="userPlus"></i></span>
+          <div class="lr-main"><div class="lr-title">微信绑定</div></div>
+          <div class="lr-value">已绑定</div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+      </div>
+
+      <div class="t-caps" style="margin:18px 4px 8px">消息通知</div>
+      <div class="list-group">
+        <div class="list-row">
+          <span class="icon-tile"><i class="ic" data-icon="bell"></i></span>
+          <div class="lr-main"><div class="lr-title">任务提醒</div><div class="lr-sub">接单、送达、验收进度</div></div>
+          <span class="switch is-on"></span>
+        </div>
+        <div class="list-row">
+          <span class="icon-tile orange"><i class="ic" data-icon="heart"></i></span>
+          <div class="lr-main"><div class="lr-title">社区互动</div><div class="lr-sub">点赞、评论与关注提醒</div></div>
+          <span class="switch is-on"></span>
+        </div>
+        <div class="list-row">
+          <span class="icon-tile gray"><i class="ic" data-icon="volume"></i></span>
+          <div class="lr-main"><div class="lr-title">系统通知</div><div class="lr-sub">活动、更新与运营消息</div></div>
+          <span class="switch"></span>
+        </div>
+      </div>
+
+      <div class="t-caps" style="margin:18px 4px 8px">通用</div>
+      <div class="list-group">
+        <div class="list-row">
+          <span class="icon-tile gray"><i class="ic" data-icon="moon"></i></span>
+          <div class="lr-main"><div class="lr-title">深色模式</div><div class="lr-sub">跟随系统或手动切换</div></div>
+          <span class="switch"></span>
+        </div>
+        <a class="list-row" href="#">
+          <span class="icon-tile green"><i class="ic" data-icon="refresh"></i></span>
+          <div class="lr-main"><div class="lr-title">清除缓存</div><div class="lr-sub">图片与临时文件</div></div>
+          <div class="lr-value">28.6 MB</div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="#">
+          <span class="icon-tile yellow"><i class="ic" data-icon="book"></i></span>
+          <div class="lr-main"><div class="lr-title">字体大小</div></div>
+          <div class="lr-value">标准</div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+      </div>
+
+      <div class="t-caps" style="margin:18px 4px 8px">关于</div>
+      <div class="list-group">
+        <a class="list-row" href="#">
+          <span class="icon-tile"><i class="ic" data-icon="info"></i></span>
+          <div class="lr-main"><div class="lr-title">关于校圈</div></div>
+          <div class="lr-value">v2.4.0</div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="#">
+          <span class="icon-tile gray"><i class="ic" data-icon="help"></i></span>
+          <div class="lr-main"><div class="lr-title">用户协议与隐私政策</div></div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+      </div>
+
+      <button class="btn btn-danger btn-block mt-5" type="button" style="height:48px" data-toast="已退出登录">
+        <i class="ic" data-icon="logout"></i>退出登录
+      </button>
+
+      <div style="text-align:center;font-size:var(--fs-3xs);color:var(--c-ink-300);margin:18px 0 8px">
+        校圈 · 让校园生活更简单<br />江西工程学院 · v2.4.0
+      </div>
+    </div>
+  </div>
+  <div class="home-indicator"></div>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

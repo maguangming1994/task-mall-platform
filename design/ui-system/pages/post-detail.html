@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>动态详情 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="statusbar on-light">
+    <span>9:41</span>
+    <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+  </div>
+
+  <header class="appbar">
+    <a class="icon-btn" href="community.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+    <div class="ab-title">动态详情</div>
+    <button class="icon-btn" type="button" aria-label="更多" style="justify-self:end"><i class="ic" data-icon="more"></i></button>
+  </header>
+
+  <div class="app-scroll has-bar">
+    <div class="content">
+      <article class="post-card">
+        <div class="post-head">
+          <span class="avatar" style="background:linear-gradient(135deg,#D9E7FF,#B9D1FF);color:#1E5AFF">柚</span>
+          <div class="flex-1">
+            <div class="post-name">阿柚 <span class="tag tag-yellow" style="margin-left:4px">大二 · 新闻系</span></div>
+            <div class="post-time">12 分钟前 · 北门银杏大道</div>
+          </div>
+          <button class="pill-btn soft" type="button">关注</button>
+        </div>
+
+        <div class="post-body" style="font-size:var(--fs-body);margin-top:12px">
+          毕业季跳蚤市场今天开摊啦！旧书、台灯、小风扇都有，价格基本是原价的一折。逛了一圈收了两本设计书，还有一台几乎全新的台灯，一共花了 25 块。<br /><br />
+          现场还有学长学姐在卖手作和明信片，氛围特别好。<span class="hl">#毕业季</span> <span class="hl">#跳蚤市场</span> 明天下午还有一场，想去的同学别错过。
+        </div>
+
+        <div class="post-imgs two">
+          <img src="../../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="跳蚤市场" style="aspect-ratio:1.1" />
+          <img src="../../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" style="aspect-ratio:1.1" />
+        </div>
+
+        <div class="post-tags">
+          <span class="tag tag-blue">#毕业季</span>
+          <span class="tag tag-gray">#跳蚤市场</span>
+          <span class="tag tag-gray">#校园生活</span>
+        </div>
+
+        <div class="post-foot">
+          <span class="liked"><i class="ic" data-icon="heart"></i>128</span>
+          <span><i class="ic" data-icon="comment"></i>26</span>
+          <span><i class="ic" data-icon="share"></i>分享</span>
+          <span class="spacer"></span>
+          <span>12 分钟前</span>
+        </div>
+      </article>
+
+      <section class="card mt-3" style="padding:4px 16px 8px">
+        <div class="row between" style="padding:12px 0 4px">
+          <b style="font-size:var(--fs-sm)">评论 <span class="t-muted" style="font-weight:500">26</span></b>
+          <button class="btn-text" type="button">最新</button>
+        </div>
+
+        <div class="comment">
+          <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#FFEAD9,#FFD1B0);color:#C2410C">陈</span>
+          <div class="c-main">
+            <div class="c-head"><span class="c-name">老陈的食堂日记</span><span class="c-time">8 分钟前</span></div>
+            <div class="c-text">明天还有吗？想去看看，顺便拍点素材。</div>
+            <div class="c-foot"><span><i class="ic" data-icon="heart"></i>3</span><span>回复</span></div>
+          </div>
+        </div>
+
+        <div class="comment">
+          <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#E2F9F2,#C4F1E3);color:#078A66">林</span>
+          <div class="c-main">
+            <div class="c-head"><span class="c-name">林一</span><span class="c-time">5 分钟前</span></div>
+            <div class="c-text">那本《设计中的设计》还有吗？求代购一本 🙏</div>
+            <div class="c-foot"><span><i class="ic" data-icon="heart"></i>2</span><span>回复</span></div>
+          </div>
+        </div>
+
+        <div class="comment">
+          <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#D9E7FF,#B9D1FF);color:#1E5AFF">柚</span>
+          <div class="c-main">
+            <div class="c-head"><span class="c-name">阿柚</span><span class="tag tag-blue" style="padding:1px 6px">作者</span><span class="c-time">3 分钟前</span></div>
+            <div class="c-text">明天下午 2 点还有一场，设计书好像只剩两本啦，可以早点去～</div>
+            <div class="c-foot"><span><i class="ic" data-icon="heart"></i>5</span><span>回复</span></div>
+          </div>
+        </div>
+
+        <div class="comment">
+          <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#EFE3FF,#DCC6FF);color:#6B3FD4">北</span>
+          <div class="c-main">
+            <div class="c-head"><span class="c-name">小北</span><span class="c-time">刚刚</span></div>
+            <div class="c-text">看到了，现场人好多，记得带个帆布袋去装！</div>
+            <div class="c-foot"><span><i class="ic" data-icon="heart"></i>1</span><span>回复</span></div>
+          </div>
+        </div>
+
+        <button class="btn btn-ghost btn-block btn-sm" type="button" style="margin:6px 0 10px">查看全部 26 条评论</button>
+      </section>
+
+      <div style="height:8px"></div>
+    </div>
+  </div>
+
+  <div class="composer-bar">
+    <div class="fake-input">说点什么…</div>
+    <div class="c-actions">
+      <i class="ic" data-icon="camera"></i>
+      <i class="ic" data-icon="image"></i>
+    </div>
+    <button class="send-btn" type="button" aria-label="发送" data-toast="评论已发送"><i class="ic" data-icon="send"></i></button>
+  </div>
+  <div class="home-indicator"></div>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

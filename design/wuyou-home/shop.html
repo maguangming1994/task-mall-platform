@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校园商城 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-shop .bg{object-position:50% 40%}
+  .h-shop .hd-wrap{padding-bottom:26px}
+
+  .search{
+    display:flex;align-items:center;gap:8px;
+    height:40px;padding:0 6px 0 14px;border-radius:20px;
+    background:#fff;
+    box-shadow:0 8px 18px rgba(20,80,160,.1),0 0 0 1px rgba(47,107,255,.05);
+  }
+  .search .ic{width:15px;height:15px;color:#91A6BF}
+  .search input{
+    flex:1;min-width:0;border:none;outline:none;background:none;
+    font-size:11px;color:#173A6B;font-family:var(--font);
+  }
+  .search input::placeholder{color:#A9BACE}
+  .search button{
+    flex:none;height:30px;padding:0 15px;border-radius:15px;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;
+    font-size:10px;font-weight:800;letter-spacing:.02em;
+    box-shadow:0 5px 10px rgba(47,107,255,.26);
+  }
+
+  /* 活动横幅 */
+  .shop-banner{
+    position:relative;margin-top:12px;height:106px;border-radius:18px;overflow:hidden;
+    background:linear-gradient(120deg,#2F6BFF 0%,#5A9BFF 58%,#9BD8FF 100%);
+    box-shadow:0 14px 26px rgba(30,90,255,.26);
+  }
+  .shop-banner::before{
+    content:"";position:absolute;left:-30px;top:-50px;width:140px;height:140px;border-radius:50%;
+    background:rgba(255,255,255,.14);
+  }
+  .shop-banner::after{
+    content:"";position:absolute;right:52px;bottom:-60px;width:130px;height:130px;border-radius:50%;
+    background:rgba(255,255,255,.12);
+  }
+  .shop-banner .txt{position:relative;z-index:2;padding:15px 0 0 15px;color:#fff}
+  .shop-banner h3{font-size:17px;font-weight:900;letter-spacing:.02em;text-shadow:0 2px 6px rgba(9,44,150,.25)}
+  .shop-banner p{margin-top:3px;font-size:9.5px;font-weight:600;opacity:.92;letter-spacing:.02em}
+  .shop-banner .cta{
+    display:inline-flex;align-items:center;height:24px;padding:0 12px;margin-top:9px;
+    border-radius:12px;background:#FFD84D;color:#8A5600;
+    font-size:9.5px;font-weight:900;letter-spacing:.02em;
+    box-shadow:0 4px 10px rgba(9,44,150,.18);
+  }
+  .banner-face{
+    position:absolute;right:12px;bottom:10px;z-index:2;
+    width:62px;height:62px;border-radius:50%;overflow:hidden;
+    border:3px solid #fff;background:#fff;
+    box-shadow:0 8px 18px rgba(9,44,150,.3),0 0 0 5px rgba(255,255,255,.28);
+  }
+  .banner-face img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+  .banner-star{position:absolute;right:86px;top:18px;z-index:2;font-size:12px;color:#FFE873;text-shadow:0 1px 0 rgba(9,44,150,.2)}
+  .banner-star.s2{right:24px;top:80px;font-size:9px;color:#D8EEFF}
+
+  /* 商品 */
+  .goods{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:4px}
+  .good{
+    background:#fff;border-radius:17px;overflow:hidden;
+    box-shadow:0 10px 22px rgba(20,80,160,.1),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .good .thumb{position:relative;height:94px;background:#EAF4FF}
+  .good .thumb img{width:100%;height:100%;object-fit:cover}
+  .good .thumb .tag{position:absolute;left:7px;top:7px}
+  .g-body{padding:8px 9px 10px}
+  .g-body h4{
+    font-size:11px;font-weight:800;color:#1B3A6B;letter-spacing:.01em;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .g-sub{font-size:8.5px;color:#A5B7CB;margin-top:2px}
+  .g-foot{display:flex;align-items:center;margin-top:7px}
+  .price{font-size:14px;font-weight:900;color:#F5811F;line-height:1;font-variant-numeric:tabular-nums}
+  .price small{font-size:9px;font-weight:800}
+  .add{
+    margin-left:auto;width:24px;height:24px;border-radius:50%;
+    display:grid;place-items:center;color:#fff;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);
+    box-shadow:0 5px 10px rgba(47,107,255,.28);
+  }
+  .add .ic{width:12px;height:12px}
+
+  /* 购物车悬浮球 */
+  .cart-fab{
+    position:absolute;right:16px;bottom:82px;z-index:18;
+    width:46px;height:46px;border-radius:50%;
+    display:grid;place-items:center;color:#fff;
+    background:linear-gradient(180deg,#6AA7FF,#1E5AFF);
+    box-shadow:0 12px 24px rgba(30,90,255,.36),inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .cart-fab .ic{width:20px;height:20px}
+  .cart-fab em{
+    position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;
+    border-radius:8px;background:#FF4D4F;color:#fff;font-size:8px;font-weight:800;
+    font-style:normal;display:grid;place-items:center;border:1.5px solid #fff;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-shop">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="index.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="校园商城">校园商城</div>
+        <div><span class="hd-ribbon">校园好物 · 即买即达</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="search">
+        <i class="ic" data-icon="search"></i>
+        <input type="text" placeholder="搜索零食、文创、食堂好物" />
+        <button type="button">搜索</button>
+      </div>
+
+      <div class="chip-rail" style="margin-top:12px">
+        <span class="chip is-active">全部</span>
+        <span class="chip">零食饮料</span>
+        <span class="chip">文创周边</span>
+        <span class="chip">食堂好物</span>
+        <span class="chip">二手市集</span>
+      </div>
+
+      <div class="shop-banner">
+        <span class="banner-star">✦</span>
+        <span class="banner-star s2">✦</span>
+        <div class="txt">
+          <h3>开学季 · 满 20 减 5</h3>
+          <p>校内 30 分钟送达，宿舍楼下自提</p>
+          <span class="cta">立即去逛逛 →</span>
+        </div>
+        <span class="banner-face"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="校圈" /></span>
+      </div>
+
+      <div class="section-head">
+        <span class="bar"></span>
+        <h2>为你推荐</h2>
+        <a class="more" href="#">全部 <i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="goods">
+        <article class="good">
+          <div class="thumb">
+            <img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="手打柠檬茶" />
+            <span class="tag tag-red">热卖</span>
+          </div>
+          <div class="g-body">
+            <h4>手打柠檬茶</h4>
+            <p class="g-sub">食堂三楼 · 已售 328</p>
+            <div class="g-foot">
+              <span class="price"><small>¥</small>6.9</span>
+              <span class="add"><i class="ic" data-icon="plus"></i></span>
+            </div>
+          </div>
+        </article>
+
+        <article class="good">
+          <div class="thumb">
+            <img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="校圈帆布包" />
+            <span class="tag tag-purple">文创</span>
+          </div>
+          <div class="g-body">
+            <h4>校圈限定帆布包</h4>
+            <p class="g-sub">文创店 · 已售 126</p>
+            <div class="g-foot">
+              <span class="price"><small>¥</small>29.9</span>
+              <span class="add"><i class="ic" data-icon="plus"></i></span>
+            </div>
+          </div>
+        </article>
+
+        <article class="good">
+          <div class="thumb">
+            <img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂拌面" />
+            <span class="tag tag-orange">现做</span>
+          </div>
+          <div class="g-body">
+            <h4>一食堂招牌拌面</h4>
+            <p class="g-sub">一食堂二楼 · 已售 96</p>
+            <div class="g-foot">
+              <span class="price"><small>¥</small>12</span>
+              <span class="add"><i class="ic" data-icon="plus"></i></span>
+            </div>
+          </div>
+        </article>
+
+        <article class="good">
+          <div class="thumb">
+            <img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="市集鲜果" />
+            <span class="tag tag-green">当日达</span>
+          </div>
+          <div class="g-body">
+            <h4>市集当季鲜果盒</h4>
+            <p class="g-sub">校园市集 · 已售 210</p>
+            <div class="g-foot">
+              <span class="price"><small>¥</small>15.8</span>
+              <span class="add"><i class="ic" data-icon="plus"></i></span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <p class="list-end" style="text-align:center;font-size:10px;color:#A9BACE;margin-top:16px">— 校内好物 30 分钟送达 —</p>
+    </section>
+  </div>
+
+  <a class="cart-fab" href="#"><i class="ic" data-icon="cart"></i><em>2</em></a>
+
+  <nav class="tabbar">
+    <a href="circle.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab off" href="index.html">
+      <span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span>
+      <span>首页</span>
+    </a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

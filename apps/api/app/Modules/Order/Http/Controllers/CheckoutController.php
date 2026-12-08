@@ -47,6 +47,7 @@ class CheckoutController extends Controller
             'group_options.*.cash_payment_method' => ['nullable', 'in:wallet,wechat,saobei'],
             'group_options.*.store_mode' => ['nullable', 'in:delivery,pickup'],
             'remark' => ['nullable', 'string', 'max:255'],
+            'preorder' => ['sometimes', 'boolean'],
             'preview_token' => [$tokenRequired ? 'required' : 'sometimes', 'string', 'size:64'],
         ]);
     }

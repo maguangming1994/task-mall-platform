@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>圈子 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-circle .bg{object-position:50% 42%}
+  .h-circle .hd-wrap{padding-bottom:26px}
+
+  /* 校园圈卡片 */
+  .campus-card{
+    display:flex;align-items:center;gap:11px;
+    padding:12px;border-radius:18px;
+  }
+  .cc-logo{
+    width:46px;height:46px;flex:none;border-radius:14px;overflow:hidden;
+    background:#EAF4FF;box-shadow:inset 0 0 0 1px rgba(47,107,255,.08);
+  }
+  .cc-logo img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+  .cc-main{flex:1;min-width:0}
+  .cc-main h3{font-size:12.5px;font-weight:900;color:#173A6B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cc-main p{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:9px;color:#91A6BF;font-weight:600}
+  .cc-main p b{color:#1E5AFF;font-size:10.5px;font-weight:900}
+  .cc-main p i{width:1px;height:8px;background:#D8E5F2}
+  .cc-switch{
+    display:inline-flex;align-items:center;gap:2px;
+    height:22px;padding:0 9px;margin-top:5px;border-radius:11px;
+    background:#E8F2FF;color:#1E5AFF;font-size:8.5px;font-weight:800;
+  }
+  .cc-switch .ic{width:9px;height:9px}
+  .cc-menu{color:#B4C4D6;padding:2px}
+  .cc-menu .ic{width:17px;height:17px}
+
+  /* 公告 */
+  .notice{
+    display:flex;align-items:center;gap:7px;
+    margin-top:10px;padding:9px 12px;border-radius:14px;
+    background:#fff;color:#5D7CA3;font-size:9.5px;line-height:1.5;
+    box-shadow:0 6px 14px rgba(20,80,160,.07),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .notice .ic{width:14px;height:14px;flex:none;color:#1E5AFF}
+  .notice b{color:#1E5AFF;font-weight:900}
+  .notice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* 快捷工具 */
+  .tools{display:flex;gap:10px;margin-top:12px}
+  .tool{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;
+    padding:11px 6px 9px;border-radius:16px;background:#fff;
+    box-shadow:0 8px 18px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .tool i{
+    width:38px;height:38px;border-radius:13px;display:grid;place-items:center;color:#fff;
+  }
+  .tool i .ic{width:19px;height:19px}
+  .tool.blue i{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);box-shadow:0 6px 12px rgba(47,107,255,.26)}
+  .tool.green i{background:linear-gradient(180deg,#5EE3A0,#12B76A);box-shadow:0 6px 12px rgba(18,183,106,.24)}
+  .tool.purple i{background:linear-gradient(180deg,#B79BFF,#7B5CFF);box-shadow:0 6px 12px rgba(123,92,255,.24)}
+  .tool b{font-size:9.5px;font-weight:800;color:#2B4E7E}
+
+  /* 动态切换 */
+  .feed-tabs{display:flex;gap:22px;margin-top:16px;padding-bottom:8px;border-bottom:1px solid rgba(47,107,255,.08)}
+  .ft{
+    position:relative;padding-bottom:6px;
+    font-size:14px;font-weight:800;color:#8CA3BC;letter-spacing:.02em;
+  }
+  .ft.on{color:#173A6B;font-weight:900}
+  .ft.on::after{
+    content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+    width:20px;height:3px;border-radius:2px;
+    background:linear-gradient(90deg,#5A9BFF,#1E5AFF);
+  }
+  .ft .n{font-size:9px;color:#A5B7CB;font-weight:600;margin-left:2px}
+
+  .chip-rail{margin-top:11px}
+
+  /* 动态 */
+  .post{
+    margin-top:11px;padding:12px;border-radius:18px;background:#fff;
+    box-shadow:0 10px 22px rgba(20,80,160,.09),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .p-head{display:flex;align-items:center;gap:9px}
+  .p-ava{
+    width:34px;height:34px;flex:none;border-radius:50%;overflow:hidden;
+    border:2px solid #fff;box-shadow:0 0 0 2px #DCEBFF;background:#EAF4FF;
+  }
+  .p-ava img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+  .p-name{font-size:11px;font-weight:900;color:#1B3A6B}
+  .p-time{font-size:8.5px;color:#A5B7CB;margin-top:1px;font-weight:600}
+  .p-more{margin-left:auto;color:#B4C4D6;padding:2px}
+  .p-more .ic{width:16px;height:16px}
+  .p-text{margin-top:9px;font-size:11px;color:#3C5B82;line-height:1.7}
+  .p-text em{font-style:normal;color:#1E5AFF;font-weight:700}
+  .p-img{margin-top:9px;border-radius:14px;overflow:hidden;height:118px;background:#EAF4FF}
+  .p-img img{width:100%;height:100%;object-fit:cover}
+  .p-tags{display:flex;gap:6px;margin-top:9px}
+  .p-acts{display:flex;align-items:center;gap:18px;margin-top:11px;padding-top:9px;border-top:1px solid #F0F6FC}
+  .p-acts span{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:600;color:#93A8C0}
+  .p-acts .ic{width:13px;height:13px}
+  .p-acts .liked{color:#F04438}
+  .p-acts .liked .ic{color:#F04438}
+  .p-acts .spacer{margin-left:auto}
+
+  .list-end{text-align:center;font-size:10px;color:#A9BACE;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-circle">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="圈子">圈子</div>
+        <div><span class="hd-ribbon">校园动态 · 一起分享</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="campus-card card">
+        <span class="cc-logo"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="校圈" /></span>
+        <div class="cc-main">
+          <h3>江西工程学院 · 校圈</h3>
+          <p><b>148</b> 圈友 <i></i> <b>30</b> 帖子 <i></i> 今日 12 条</p>
+          <span class="cc-switch">切换圈子 <i class="ic" data-icon="chevron"></i></span>
+        </div>
+        <span class="cc-menu"><i class="ic" data-icon="more"></i></span>
+      </div>
+
+      <div class="notice">
+        <i class="ic" data-icon="bell"></i>
+        <span><b>公告：</b>欢迎来到校圈，友善交流、理性发言，一起记录校园生活。</span>
+      </div>
+
+      <div class="tools">
+        <a class="tool blue" href="#"><i><i class="ic" data-icon="calendar"></i></i><b>校历</b></a>
+        <a class="tool green" href="#"><i><i class="ic" data-icon="map"></i></i><b>地图</b></a>
+        <a class="tool purple" href="#"><i><i class="ic" data-icon="box"></i></i><b>拼车</b></a>
+      </div>
+
+      <div class="feed-tabs">
+        <span class="ft on">圈子动态 <span class="n">30</span></span>
+        <span class="ft">组局</span>
+      </div>
+
+      <div class="chip-rail">
+        <span class="chip is-active">推荐</span>
+        <span class="chip">内容投稿</span>
+        <span class="chip">失物寻物</span>
+        <span class="chip">二手闲置</span>
+        <span class="chip">拼车互助</span>
+        <span class="chip">情感树洞</span>
+      </div>
+
+      <article class="post">
+        <div class="p-head">
+          <span class="p-ava"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="蓝小圈" /></span>
+          <div>
+            <div class="p-name">蓝小圈</div>
+            <div class="p-time">今天 21:20 · 江西工程学院</div>
+          </div>
+          <span class="p-more"><i class="ic" data-icon="more"></i></span>
+        </div>
+        <p class="p-text">图书馆四楼靠窗的位置，夕阳真的绝了 <em>🌇</em> 期末周也要记得抬头看看天，顺便问问：有人一起去二食堂吃夜宵吗？</p>
+        <div class="p-img"><img src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园夕阳" /></div>
+        <div class="p-acts">
+          <span><i class="ic" data-icon="eye"></i>83</span>
+          <span><i class="ic" data-icon="comment"></i>12</span>
+          <span class="liked"><i class="ic" data-icon="heart"></i>26</span>
+          <span class="spacer"><i class="ic" data-icon="share"></i>分享</span>
+        </div>
+      </article>
+
+      <article class="post">
+        <div class="p-head">
+          <span class="p-ava"><img src="../xiaoquan-ui/assets/bluefox-full.jpg" alt="阿泽" /></span>
+          <div>
+            <div class="p-name">阿泽</div>
+            <div class="p-time">今天 18:46 · 拼车互助</div>
+          </div>
+          <span class="p-more"><i class="ic" data-icon="more"></i></span>
+        </div>
+        <p class="p-text">周五 16:30 南门集合拼车去南昌西站，还差 2 个人，人均 15 左右，有一起的同学直接在评论区扣 1！</p>
+        <div class="p-tags">
+          <span class="tag tag-purple">拼车组队</span>
+          <span class="tag tag-green">还差 2 人</span>
+        </div>
+        <div class="p-acts">
+          <span><i class="ic" data-icon="eye"></i>64</span>
+          <span><i class="ic" data-icon="comment"></i>8</span>
+          <span><i class="ic" data-icon="heart"></i>11</span>
+          <span class="spacer"><i class="ic" data-icon="share"></i>分享</span>
+        </div>
+      </article>
+
+      <article class="post">
+        <div class="p-head">
+          <span class="p-ava"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="小金毛" /></span>
+          <div>
+            <div class="p-name">小金毛</div>
+            <div class="p-time">昨天 14:57 · 二手闲置</div>
+          </div>
+          <span class="p-more"><i class="ic" data-icon="more"></i></span>
+        </div>
+        <p class="p-text">出一套九成新的手冲咖啡器具，滤杯 + 分享壶 + 手摇磨豆机，搬宿舍带不走了，价格好商量，有意私信。</p>
+        <div class="p-img"><img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="手冲咖啡" /></div>
+        <div class="p-acts">
+          <span><i class="ic" data-icon="eye"></i>126</span>
+          <span><i class="ic" data-icon="comment"></i>19</span>
+          <span><i class="ic" data-icon="heart"></i>32</span>
+          <span class="spacer"><i class="ic" data-icon="share"></i>分享</span>
+        </div>
+      </article>
+
+      <p class="list-end">— 已经到底啦，去发布一条动态吧 —</p>
+    </section>
+  </div>
+
+  <a class="fab" href="#"><i class="ic" data-icon="edit"></i>发布动态</a>
+
+  <nav class="tabbar">
+    <a class="on" href="circle.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab off" href="index.html">
+      <span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span>
+      <span>首页</span>
+    </a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

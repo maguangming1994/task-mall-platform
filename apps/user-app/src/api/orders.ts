@@ -25,6 +25,7 @@ export interface CheckoutInput {
   items: CheckoutItemInput[]
   group_options: CheckoutGroupOption[]
   remark?: string
+  preorder?: boolean
   preview_token?: string
 }
 
@@ -137,6 +138,8 @@ export interface Order {
   fulfillment_type: FulfillmentType
   status: string
   store_fulfillment_mode?: string | null
+  is_preorder?: boolean
+  preorder_ready_at?: string | null
   pickup_code?: string | null
   pickup_verified_at?: string | null
   cash_payment_method: 'none' | CashPaymentMethod

@@ -196,6 +196,9 @@ class StoreBrowseController extends Controller
             'service_phone' => $store->service_phone,
             'address' => $store->address,
             'business_hours' => $store->business_hours,
+            'is_open_now' => $store->isOpenNow(),
+            'next_open_at' => $store->isOpenNow() ? null : $store->nextOpenAt()?->toIso8601String(),
+            'preorder_available' => $store->business_status !== 'resting' && ! $store->isOpenNow(),
             'min_order_amount' => (int) $store->min_order_amount,
             'package_fee_amount' => (int) $store->package_fee_amount,
             // 兼容仍在使用旧字段名的线上小程序，待新版发布后移除。

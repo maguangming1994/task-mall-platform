@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>发现 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-discover .bg{object-position:50% 40%}
+  .h-discover .hd-wrap{padding-bottom:26px}
+
+  .search{
+    display:flex;align-items:center;gap:8px;
+    height:40px;padding:0 6px 0 14px;border-radius:20px;
+    background:#fff;
+    box-shadow:0 8px 18px rgba(20,80,160,.1),0 0 0 1px rgba(47,107,255,.05);
+  }
+  .search .ic{width:15px;height:15px;color:#91A6BF}
+  .search input{
+    flex:1;min-width:0;border:none;outline:none;background:none;
+    font-size:11px;color:#173A6B;font-family:var(--font);
+  }
+  .search input::placeholder{color:#A9BACE}
+  .search button{
+    flex:none;height:30px;padding:0 15px;border-radius:15px;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;
+    font-size:10px;font-weight:800;letter-spacing:.02em;
+    box-shadow:0 5px 10px rgba(47,107,255,.26);
+  }
+
+  /* 校圈墙横幅 */
+  .wall{
+    display:block;
+    position:relative;margin-top:12px;height:112px;border-radius:18px;overflow:hidden;
+    background:#5A9BFF;
+    box-shadow:0 14px 26px rgba(30,90,255,.24);
+    transition:transform .18s ease,box-shadow .18s ease;
+  }
+  .wall:active{transform:scale(.985);box-shadow:0 8px 18px rgba(30,90,255,.2)}
+  .wall .wall-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 58%}
+  .wall::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(100deg,rgba(29,86,210,.82) 0%,rgba(41,108,235,.62) 46%,rgba(90,155,255,.18) 78%);
+  }
+  .wall .txt{position:relative;z-index:2;padding:15px 0 0 15px;color:#fff}
+  .wall h3{
+    font-size:22px;font-weight:900;letter-spacing:.06em;
+    -webkit-text-stroke:1.5px #1E5AFF;
+    text-shadow:0 2px 0 #1E5AFF,0 6px 12px rgba(9,44,150,.4);
+  }
+  .wall p{margin-top:3px;font-size:9px;font-weight:600;letter-spacing:.04em;opacity:.94}
+  .wall .cta{
+    display:inline-flex;align-items:center;gap:2px;
+    height:23px;padding:0 11px;margin-top:8px;border-radius:12px;
+    background:rgba(255,255,255,.92);color:#1E5AFF;
+    font-size:9px;font-weight:900;letter-spacing:.02em;
+    box-shadow:0 4px 10px rgba(9,44,150,.2);
+  }
+  .wall .cta .ic{width:9px;height:9px}
+  .wall-face{
+    position:absolute;right:10px;bottom:-6px;z-index:2;
+    width:82px;height:86px;object-fit:cover;object-position:50% 10%;
+    -webkit-mask-image:radial-gradient(ellipse 64% 60% at 50% 42%,#000 56%,transparent 84%);
+    mask-image:radial-gradient(ellipse 64% 60% at 50% 42%,#000 56%,transparent 84%);
+    filter:drop-shadow(0 6px 12px rgba(9,44,150,.28));
+  }
+  .wall-star{position:absolute;z-index:2;color:#FFE873;text-shadow:0 1px 0 rgba(9,44,150,.25)}
+  .ws1{right:92px;top:14px;font-size:11px}
+  .ws2{right:58px;top:86px;font-size:8px;color:#D8EEFF}
+
+  /* 入口宫格 */
+  .grid{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:2px;
+  }
+  .entry{
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    padding:11px 4px 9px;border-radius:16px;background:#fff;
+    box-shadow:0 8px 18px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .entry i{
+    width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;
+  }
+  .entry i .ic{width:17px;height:17px}
+  .entry.b1 i{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);box-shadow:0 5px 10px rgba(47,107,255,.24)}
+  .entry.b2 i{background:linear-gradient(180deg,#5EE3A0,#12B76A);box-shadow:0 5px 10px rgba(18,183,106,.22)}
+  .entry.b3 i{background:linear-gradient(180deg,#FFD75E,#F5A700);box-shadow:0 5px 10px rgba(245,167,0,.22)}
+  .entry.b4 i{background:linear-gradient(180deg,#B79BFF,#7B5CFF);box-shadow:0 5px 10px rgba(123,92,255,.22)}
+  .entry.b5 i{background:linear-gradient(180deg,#FF9DB2,#F0517A);box-shadow:0 5px 10px rgba(240,81,122,.22)}
+  .entry.b6 i{background:linear-gradient(180deg,#7ED4FF,#1D9BF0);box-shadow:0 5px 10px rgba(29,155,240,.22)}
+  .entry b{font-size:9.5px;font-weight:800;color:#2B4E7E;letter-spacing:.01em}
+
+  /* 热门话题 */
+  .hot-list{padding:2px 13px}
+  .hot{
+    display:flex;align-items:center;gap:10px;
+    height:47px;border-bottom:1px solid #F2F7FC;
+  }
+  .hot:last-child{border-bottom:0}
+  .hot .rank{
+    width:20px;flex:none;text-align:center;
+    font-size:12px;font-weight:900;color:#C3D2E2;font-variant-numeric:tabular-nums;
+  }
+  .hot:nth-child(1) .rank{color:#F5811F}
+  .hot:nth-child(2) .rank{color:#7B5CFF}
+  .hot:nth-child(3) .rank{color:#1D9BF0}
+  .hot .h-main{flex:1;min-width:0}
+  .hot h4{font-size:10.5px;font-weight:800;color:#2B4E7E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hot p{font-size:8.5px;color:#A5B7CB;margin-top:2px;font-weight:600}
+  .hot .fire{
+    display:inline-flex;align-items:center;gap:2px;
+    font-size:8.5px;font-weight:800;color:#F5811F;
+  }
+  .hot .fire .ic{width:11px;height:11px}
+
+  .list-end{text-align:center;font-size:9.5px;color:#A9BACE;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-discover">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="发现">发现</div>
+        <div><span class="hd-ribbon">发现校园 · 玩转生活</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="search">
+        <i class="ic" data-icon="search"></i>
+        <input type="text" placeholder="搜索话题、同学、校园好物" />
+        <button type="button">搜索</button>
+      </div>
+
+      <a class="wall" href="circle.html" aria-label="进入校圈墙">
+        <img class="wall-bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校圈墙" />
+        <span class="wall-star ws1">✦</span>
+        <span class="wall-star ws2">✦</span>
+        <div class="txt">
+          <h3>校圈墙</h3>
+          <p>说出心里话 · 分享生活 · 遇见同好</p>
+          <span class="cta">去发一条 <i class="ic" data-icon="arrowRight"></i></span>
+        </div>
+        <img class="wall-face" src="../xiaoquan-ui/assets/bluefox-full.jpg" alt="校圈" />
+      </a>
+
+      <div class="section-head">
+        <span class="bar"></span>
+        <h2>校园玩法</h2>
+        <a class="more" href="#">全部 <i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="grid">
+        <a class="entry b1" href="shop.html"><i><i class="ic" data-icon="cart"></i></i><b>二手市集</b></a>
+        <a class="entry b2" href="#"><i><i class="ic" data-icon="search"></i></i><b>失物招领</b></a>
+        <a class="entry b3" href="#"><i><i class="ic" data-icon="run"></i></i><b>拼车出行</b></a>
+        <a class="entry b4" href="circle.html"><i><i class="ic" data-icon="userPlus"></i></i><b>组局搭子</b></a>
+        <a class="entry b5" href="#"><i><i class="ic" data-icon="calendar"></i></i><b>校园活动</b></a>
+        <a class="entry b6" href="#"><i><i class="ic" data-icon="help"></i></i><b>求助问答</b></a>
+      </div>
+
+      <div class="section-head">
+        <span class="bar"></span>
+        <h2>热门话题</h2>
+        <a class="more" href="#">更多 <i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="hot-list card">
+        <a class="hot" href="#">
+          <span class="rank">01</span>
+          <div class="h-main">
+            <h4>#期末周自习好去处#</h4>
+            <p>图书馆四楼靠窗 · 128 人参与</p>
+          </div>
+          <span class="fire"><i class="ic" data-icon="fire"></i>热度 2.4w</span>
+        </a>
+        <a class="hot" href="#">
+          <span class="rank">02</span>
+          <div class="h-main">
+            <h4>#食堂新窗口测评#</h4>
+            <p>一食堂二楼 · 96 人参与</p>
+          </div>
+          <span class="fire"><i class="ic" data-icon="fire"></i>热度 1.8w</span>
+        </a>
+        <a class="hot" href="#">
+          <span class="rank">03</span>
+          <div class="h-main">
+            <h4>#周末去南昌西站拼车#</h4>
+            <p>拼车互助 · 64 人参与</p>
+          </div>
+          <span class="fire"><i class="ic" data-icon="fire"></i>热度 1.2w</span>
+        </a>
+      </div>
+
+      <p class="list-end">— 有趣的校园，等你来发现 —</p>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <a href="circle.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a class="on" href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab off" href="index.html">
+      <span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span>
+      <span>首页</span>
+    </a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

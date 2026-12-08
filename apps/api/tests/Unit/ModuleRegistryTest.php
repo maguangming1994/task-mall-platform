@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
  */
 class ModuleRegistryTest extends TestCase
 {
-    public function test_registry_contains_exactly_the_28_module_codes(): void
+    public function test_registry_contains_exactly_the_32_module_codes(): void
     {
         $registry = new ModuleRegistry;
 
@@ -23,6 +23,7 @@ class ModuleRegistryTest extends TestCase
             'module_distribution',
             'module_community',
             'module_community_post',
+            'module_circle',
             'module_wallet',
             'module_wallet_recharge',
             'module_withdraw',
@@ -32,6 +33,9 @@ class ModuleRegistryTest extends TestCase
             'module_second_hand',
             'module_chat',
             'module_express_pickup',
+            'module_rider',
+            'module_carpool',
+            'module_campus_calendar',
             'module_material',
             'module_material_post',
             'module_material_request',
@@ -45,7 +49,7 @@ class ModuleRegistryTest extends TestCase
             'module_talent',
         ], $registry->codes());
 
-        $this->assertCount(28, $registry->all());
+        $this->assertCount(32, $registry->all());
     }
 
     public function test_parent_chain_matches_frontend_registry(): void
@@ -61,6 +65,7 @@ class ModuleRegistryTest extends TestCase
             'module_distribution' => 'module_mall_trade',
             'module_community' => null,
             'module_community_post' => 'module_community',
+            'module_circle' => null,
             'module_wallet' => null,
             'module_wallet_recharge' => 'module_wallet',
             'module_withdraw' => 'module_wallet',
@@ -70,6 +75,9 @@ class ModuleRegistryTest extends TestCase
             'module_second_hand' => null,
             'module_chat' => null,
             'module_express_pickup' => null,
+            'module_rider' => null,
+            'module_carpool' => null,
+            'module_campus_calendar' => null,
             'module_material' => null,
             'module_material_post' => 'module_material',
             'module_material_request' => 'module_material',

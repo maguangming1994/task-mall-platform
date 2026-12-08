@@ -41,6 +41,10 @@ class ReleaseControlSeeder extends Seeder
             ['code' => 'module_second_hand', 'name' => '校园闲置', 'reviewing' => ['功能升级中', '校园闲置正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园闲置正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_chat', 'name' => '即时聊天', 'reviewing' => ['功能升级中', '即时聊天正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '即时聊天正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_express_pickup', 'name' => '快递代取', 'reviewing' => ['功能升级中', '快递代取正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '快递代取正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
+            ['code' => 'module_rider', 'name' => '骑手认证', 'reviewing' => ['功能升级中', '骑手认证正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '骑手认证正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
+            ['code' => 'module_carpool', 'name' => '校园拼车', 'reviewing' => ['功能升级中', '校园拼车正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园拼车正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
+            ['code' => 'module_campus_calendar', 'name' => '校园校历', 'reviewing' => ['功能升级中', '校园校历正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园校历正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
+            ['code' => 'module_circle', 'name' => '校园圈子', 'reviewing' => ['功能升级中', '校园圈子正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园圈子正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
         ];
 
         foreach ($moduleDefaults as $flag) {

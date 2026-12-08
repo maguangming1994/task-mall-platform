@@ -22,6 +22,7 @@ class StoreManagerOrderController extends Controller
         $paginator = $service->paginate($this->currentStore($request), [
             'status' => $request->query('status'),
             'keyword' => $request->query('keyword'),
+            'preorder' => $request->boolean('preorder'),
             'page' => $request->query('page'),
             'page_size' => $request->query('page_size'),
         ], $this->currentCampusId($request, false));

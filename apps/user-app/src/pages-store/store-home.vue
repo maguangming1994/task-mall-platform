@@ -9,7 +9,7 @@
           <view class="hero-main">
             <view class="name-row">
               <text class="name">{{ store.name }}</text>
-              <text class="status" :class="{ closed: store.business_status === 'resting' }">{{ store.business_status === 'resting' ? '打烊中' : '营业中' }}</text>
+              <text class="status" :class="{ closed: store.business_status === 'resting', preorder: store.business_status !== 'resting' && store.is_open_now === false }">{{ storeStatusText }}</text>
             </view>
             <view class="meta-row">
               <text class="rating">{{ store.rating_avg.toFixed(1) }}</text>
@@ -18,6 +18,7 @@
             </view>
             <text class="delivery">起送 {{ money(store.min_order_amount) }} · 配送 {{ store.delivery_fee_amount > 0 ? money(store.delivery_fee_amount) : '免配送费' }} · 约 {{ store.delivery_minutes }} 分钟</text>
             <text class="hours">{{ store.business_hours || '营业时间未设置' }}</text>
+            <text v-if="preorderHint" class="preorder-hint">{{ preorderHint }}</text>
           </view>
           <text class="share" @tap="shareStore">分享</text>
         </view>
@@ -82,7 +83,7 @@
       <view class="cart-bar">
         <view class="cart-icon" :class="{ active: cartCount > 0 }" @tap="showCart = !showCart">
           <text class="cart-badge" v-if="cartCount > 0">{{ cartCount }}</text>
-          <text class="cart-emoji">袋</text>
+          <image class="cart-icon-img" :src="cartCount > 0 ? '/static/icons/cart-active.svg' : '/static/icons/cart.svg'" mode="aspectFit" />
         </view>
         <view class="cart-total">
           <text class="total-label">合计</text>
@@ -97,11 +98,32 @@
           <text>已选商品</text>
           <text class="clear" @tap="clearCart">清空</text>
         </view>
-        <view v-for="line in cartLines" :key="line.skuId" class="cart-line">
-          <text class="cart-line-name">{{ line.name }}</text>
-          <text class="cart-line-price">{{ money(line.price * line.quantity) }}</text>
+        <view v-for="line in cartLines" :key="line.id" class="cart-line">
+          <view class="cart-line-info">
+            <text class="cart-line-name">{{ line.name }}</text>
+            <text class="cart-line-price">{{ money(line.price * line.quantity) }}</text>
+          </view>
+          <view class="line-stepper">
+            <text class="line-step" @tap="changeLineQuantity(line, -1)">−</text>
+            <text class="line-step-value">{{ line.quantity }}</text>
+            <text class="line-step" @tap="changeLineQuantity(line, 1)">＋</text>
+          </view>
         </view>
       </view>
+
+      <SharePosterSheet
+        :visible="posterVisible"
+        kicker="STORE SHARE"
+        heading="门店分享海报"
+        label="校园门店"
+        :title="store.name"
+        :content="posterContent"
+        :link="posterLink"
+        qr-target-type="store"
+        :qr-target-id="storeId"
+        :image-url="store.logo_url || undefined"
+        @close="posterVisible = false"
+      />
     </template>
     <view v-else class="empty">门店不存在或已暂停营业。</view>
   </view>
@@ -110,8 +132,11 @@
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { addCartItem, getCart } from '@/api/cart'
+import { addCartItem, deleteCartItem, getCart, updateCartItem, type Cart } from '@/api/cart'
 import { getStore, type StoreActivity, type StoreProductCard, type StoreReview, type StoreSummary } from '@/api/stores'
+import SharePosterSheet from '@/components/SharePosterSheet.vue'
+import { toWechatShareLink } from '@/platform/wechatJssdk'
+import { formatDateTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
 
 interface StoreHome extends StoreSummary {
@@ -121,7 +146,7 @@ interface StoreHome extends StoreSummary {
   activities: StoreActivity[]
 }
 
-interface CartLine { skuId: string; productId: string; name: string; price: number; quantity: number }
+interface CartLine { id: string; skuId: string; productId: string; name: string; price: number; quantity: number }
 
 const auth = useAuthStore()
 const storeId = ref('')
@@ -129,8 +154,30 @@ const store = ref<StoreHome | null>(null)
 const loading = ref(true)
 const activeCategory = ref('')
 const showCart = ref(false)
+const posterVisible = ref(false)
 const cart = ref<Record<string, CartLine>>({})
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
+const posterLink = computed(() => toWechatShareLink(`/pages-store/store-home?id=${encodeURIComponent(storeId.value)}`))
+// 营业状态按营业时间实时计算，避免手动营业状态与结算页判断不一致。
+const storeStatusText = computed(() => {
+  const current = store.value
+  if (!current) return ''
+  if (current.business_status === 'resting') return '打烊中'
+  return current.is_open_now === false ? '可预定' : '营业中'
+})
+const preorderHint = computed(() => {
+  const current = store.value
+  if (!current || current.business_status === 'resting' || current.is_open_now !== false || !current.preorder_available) return ''
+  return current.next_open_at
+    ? `当前非营业时间，可预定点单，预计 ${formatDateTime(current.next_open_at)} 开始处理`
+    : '当前非营业时间，可预定点单，商家营业后处理'
+})
+const posterContent = computed(() => {
+  if (!store.value) return ''
+  return store.value.announcement
+    || [store.value.address, store.value.business_hours].filter(Boolean).join(' · ')
+    || '校园好物，就在身边。'
+})
 const homeSections = computed(() => (store.value?.home_sections || []).filter((section) => section.enabled !== false))
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
@@ -151,6 +198,33 @@ const filteredProducts = computed(() => {
 const cartLines = computed(() => Object.values(cart.value).filter((line) => line.quantity > 0))
 const cartCount = computed(() => cartLines.value.reduce((sum, line) => sum + line.quantity, 0))
 const cartTotal = computed(() => cartLines.value.reduce((sum, line) => sum + line.quantity * line.price, 0))
+const quantityTimers: Record<string, ReturnType<typeof setTimeout> | undefined> = {}
+
+/** 以服务端购物车为准同步当前门店的行项目，保证价格与数量一致。 */
+const applyCart = (result: Cart) => {
+  const lines: Record<string, CartLine> = {}
+  for (const item of result.items) {
+    if (item.source !== 'store' || item.store?.id !== storeId.value || !item.valid) continue
+    lines[item.id] = {
+      id: item.id,
+      skuId: item.sku_id,
+      productId: item.product_id,
+      name: item.product_name,
+      price: item.unit_cash_amount ?? 0,
+      quantity: item.quantity,
+    }
+  }
+  cart.value = lines
+}
+
+const refreshCart = async () => {
+  if (!auth.accessToken) return
+  try {
+    applyCart(await getCart(auth.accessToken))
+  } catch {
+    // 刷新失败时保留本地展示，避免购物车直接清空。
+  }
+}
 
 const priceText = (product: StoreProductCard) => {
   if (!product.price_from) return '价格待定'
@@ -167,19 +241,7 @@ const loadStore = async () => {
   try {
     store.value = await getStore(storeId.value)
     if (auth.accessToken) {
-      const cartResult = await getCart(auth.accessToken)
-      const seeded: Record<string, CartLine> = {}
-      for (const item of cartResult.items) {
-        if (item.source !== 'store' || item.store?.id !== storeId.value || !item.valid) continue
-        seeded[item.sku_id] = {
-          skuId: item.sku_id,
-          productId: item.product_id,
-          name: item.product_name,
-          price: item.unit_cash_amount ?? 0,
-          quantity: item.quantity,
-        }
-      }
-      cart.value = seeded
+      applyCart(await getCart(auth.accessToken))
     }
   } catch (error) {
     store.value = null
@@ -188,6 +250,9 @@ const loadStore = async () => {
     loading.value = false
   }
 }
+
+// 同一 SKU 的创建请求在途时忽略重复点击，避免并发 POST 把数量累加成多件。
+const addingSkus = new Set<string>()
 
 const addToCart = async (product: StoreProductCard) => {
   if (!auth.accessToken) {
@@ -199,36 +264,103 @@ const addToCart = async (product: StoreProductCard) => {
     openProduct(product)
     return
   }
+  const skuId = product.default_sku_id
+  // 已有该商品行时按绝对数量递增并防抖同步，重复请求不会叠加。
+  const existing = Object.values(cart.value).find((line) => line.skuId === skuId)
+  if (existing) {
+    changeLineQuantity(existing, 1)
+    return
+  }
+  if (addingSkus.has(skuId)) return
+  addingSkus.add(skuId)
   try {
-    await addCartItem(auth.accessToken, product.default_sku_id, 'cash', 1)
-    const existing = cart.value[product.default_sku_id]
-    cart.value = {
-      ...cart.value,
-      [product.default_sku_id]: {
-        skuId: product.default_sku_id,
-        productId: product.id,
-        name: product.name,
-        price: product.price_from ?? 0,
-        quantity: (existing?.quantity ?? 0) + 1,
-      },
-    }
+    applyCart(await addCartItem(auth.accessToken, skuId, 'cash', 1))
     toast('已加入购物车')
   } catch (error) {
     toast(error instanceof Error ? error.message : '加入购物车失败')
+  } finally {
+    addingSkus.delete(skuId)
   }
 }
 
-const clearCart = () => { cart.value = {}; showCart.value = false }
+const changeLineQuantity = (line: CartLine, delta: number) => {
+  const current = cart.value[line.id]
+  if (!current) return
+  const next = current.quantity + delta
+  if (next < 1) {
+    void removeLine(current)
+    return
+  }
+  // 先本地更新数量与合计，再防抖同步服务端，保证点按无等待感。
+  cart.value = { ...cart.value, [line.id]: { ...current, quantity: next } }
+  if (quantityTimers[line.id]) clearTimeout(quantityTimers[line.id])
+  quantityTimers[line.id] = setTimeout(() => void syncLineQuantity(line.id), 250)
+}
+
+const syncLineQuantity = async (id: string) => {
+  delete quantityTimers[id]
+  const token = auth.accessToken
+  const line = cart.value[id]
+  if (!token || !line) return
+  const quantity = line.quantity
+  try {
+    const result = await updateCartItem(token, id, { quantity })
+    // 同步期间若用户继续加减，以最新本地数量为准，等待下一轮同步结果。
+    if (cart.value[id]?.quantity === quantity) applyCart(result)
+  } catch (error) {
+    await refreshCart()
+    toast(error instanceof Error ? error.message : '数量更新失败')
+  }
+}
+
+const removeLine = async (line: CartLine) => {
+  const token = auth.accessToken
+  if (!token) return
+  if (quantityTimers[line.id]) {
+    clearTimeout(quantityTimers[line.id])
+    delete quantityTimers[line.id]
+  }
+  const next = { ...cart.value }
+  delete next[line.id]
+  cart.value = next
+  try {
+    await deleteCartItem(token, line.id)
+  } catch (error) {
+    await refreshCart()
+    toast(error instanceof Error ? error.message : '移除商品失败')
+  }
+}
+
+const clearCart = async () => {
+  const token = auth.accessToken
+  const ids = Object.keys(cart.value)
+  cart.value = {}
+  showCart.value = false
+  if (!token || ids.length === 0) return
+  try {
+    await Promise.all(ids.map((id) => deleteCartItem(token, id)))
+  } catch (error) {
+    await refreshCart()
+    toast(error instanceof Error ? error.message : '清空购物车失败')
+  }
+}
 const openProduct = (product: StoreProductCard) => uni.navigateTo({ url: `/pages-store/product?id=${product.id}` })
 const openReviews = () => uni.navigateTo({ url: `/pages-store/reviews?store_id=${storeId.value}` })
-const shareStore = () => {
-  uni.setClipboardData({
-    data: `${store.value?.name ?? '门店'}：/pages-store/store-home?id=${storeId.value}`,
-    success: () => toast('门店链接已复制'),
-  })
+const shareStore = () => { posterVisible.value = true }
+/** 结算前把防抖中的数量改动立即同步，避免结算页读到旧数量。 */
+const flushCartQuantity = async () => {
+  for (const id of Object.keys(quantityTimers)) {
+    const timer = quantityTimers[id]
+    if (!timer) continue
+    clearTimeout(timer)
+    delete quantityTimers[id]
+    await syncLineQuantity(id)
+  }
 }
-const goCheckout = () => {
+
+const goCheckout = async () => {
   if (!cartCount.value) return toast('请先选择商品')
+  await flushCartQuantity()
   uni.navigateTo({ url: `/pages-store/checkout?store_id=${storeId.value}` })
 }
 
@@ -252,6 +384,8 @@ onLoad((query) => {
 .name { font-size: 34rpx; font-weight: 800; color: #191b1f; }
 .status { font-size: 20rpx; color: #08a152; background: #e7f9ef; padding: 2rpx 12rpx; border-radius: 999rpx; }
 .status.closed { color: #9ca3af; background: #f2f4f3; }
+.status.preorder { color: #ad6800; background: #fff7e6; }
+.preorder-hint { display: block; margin-top: 8rpx; font-size: 22rpx; line-height: 1.5; color: #ad6800; }
 .meta-row { display: flex; gap: 18rpx; margin-top: 10rpx; font-size: 24rpx; }
 .rating { color: #f2620a; font-weight: 800; }
 .muted { color: #767c85; }
@@ -297,7 +431,7 @@ onLoad((query) => {
 .cart-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 18rpx; padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -6rpx 22rpx rgba(17, 24, 39, 0.06); }
 .cart-icon { position: relative; width: 84rpx; height: 84rpx; border-radius: 50%; background: #eef0ef; display: flex; align-items: center; justify-content: center; color: #767c85; }
 .cart-icon.active { background: linear-gradient(135deg, #12d978, #08a152); color: #fff; }
-.cart-emoji { font-size: 34rpx; font-weight: 700; }
+.cart-icon-img { width: 44rpx; height: 44rpx; }
 .cart-badge { position: absolute; top: -6rpx; right: -6rpx; min-width: 34rpx; height: 34rpx; padding: 0 8rpx; border-radius: 999rpx; background: #ff2442; color: #fff; font-size: 20rpx; line-height: 34rpx; text-align: center; }
 .cart-total { flex: 1; }
 .total-label { font-size: 22rpx; color: #767c85; }
@@ -308,6 +442,11 @@ onLoad((query) => {
 .cart-panel { position: fixed; left: 24rpx; right: 24rpx; bottom: 200rpx; background: #fff; border-radius: 20rpx; padding: 20rpx 24rpx; box-shadow: 0 10rpx 30rpx rgba(17, 24, 39, 0.12); max-height: 480rpx; overflow-y: auto; }
 .cart-panel-head { display: flex; justify-content: space-between; font-size: 24rpx; color: #191b1f; font-weight: 700; }
 .clear { color: #9ca3af; font-weight: 400; }
-.cart-line { display: flex; justify-content: space-between; margin-top: 16rpx; font-size: 24rpx; color: #4b5563; }
-.cart-line-price { color: #ff2442; }
+.cart-line { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; font-size: 24rpx; color: #4b5563; }
+.cart-line-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.cart-line-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cart-line-price { color: #ff2442; font-weight: 700; }
+.line-stepper { flex: none; display: flex; align-items: center; gap: 12rpx; }
+.line-step { width: 44rpx; height: 44rpx; line-height: 40rpx; text-align: center; border-radius: 10rpx; background: #eef7f1; color: #08a152; font-size: 28rpx; font-weight: 700; }
+.line-step-value { min-width: 40rpx; text-align: center; font-size: 24rpx; color: #191b1f; font-weight: 600; }
 </style>

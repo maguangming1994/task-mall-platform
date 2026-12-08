@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class Store extends Model
@@ -176,5 +177,71 @@ class Store extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * 解析营业时间，返回按分钟计的 [开始, 结束] 区间；未配置或格式不合法返回空数组。
+     *
+     * @return array<int, array{0:int, 1:int}>
+     */
+    public function businessHourRanges(): array
+    {
+        $hours = trim((string) $this->business_hours);
+        if ($hours === '' || ! preg_match_all('/(\d{1,2}):(\d{2})\s*[-~至]\s*(\d{1,2}):(\d{2})/u', $hours, $matches, PREG_SET_ORDER)) {
+            return [];
+        }
+
+        return array_map(fn (array $match): array => [
+            (int) $match[1] * 60 + (int) $match[2],
+            (int) $match[3] * 60 + (int) $match[4],
+        ], $matches);
+    }
+
+    /** 当前是否处于营业时间；手动休息或不在任何营业区间内均为 false。 */
+    public function isOpenNow(?Carbon $now = null): bool
+    {
+        if ($this->business_status === 'resting') {
+            return false;
+        }
+        $ranges = $this->businessHourRanges();
+        if ($ranges === []) {
+            return true;
+        }
+        $now ??= Carbon::now();
+        $minute = (int) $now->format('H') * 60 + (int) $now->format('i');
+        foreach ($ranges as [$start, $end]) {
+            $inside = $start <= $end
+                ? $minute >= $start && $minute <= $end
+                : $minute >= $start || $minute <= $end;
+            if ($inside) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** 下一次开始营业的时间；手动休息或未配置营业时间时返回 null。 */
+    public function nextOpenAt(?Carbon $now = null): ?Carbon
+    {
+        if ($this->business_status === 'resting') {
+            return null;
+        }
+        $ranges = $this->businessHourRanges();
+        if ($ranges === []) {
+            return null;
+        }
+        $now ??= Carbon::now();
+        $day = $now->copy()->startOfDay();
+        for ($offset = 0; $offset <= 7; $offset++) {
+            foreach ($ranges as [$start]) {
+                $candidate = $day->copy()->addDays($offset)->addMinutes($start);
+                if ($candidate->greaterThan($now)) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return null;
     }
 }

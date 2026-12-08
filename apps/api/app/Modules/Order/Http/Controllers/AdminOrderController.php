@@ -5,8 +5,10 @@ namespace App\Modules\Order\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Order\Models\Order;
+use App\Modules\Order\Services\AdminOrderCancellationService;
 use App\Modules\Order\Services\AdminOrderPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -78,6 +80,30 @@ class AdminOrderController extends Controller
         );
 
         return ApiResponse::success($items->first());
+    }
+
+    public function cancel(
+        Request $request,
+        Order $order,
+        AdminOrderCancellationService $cancellations,
+        AdminOrderPresenter $presenter,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:200']]);
+        $reason = trim((string) ($data['reason'] ?? '')) ?: '管理员取消订单';
+
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $showSensitive = $admin->hasPermission('user.view_sensitive');
+        $before = $presenter->presentMany(new Collection([$order]), $showSensitive)->first();
+        $cancelled = $cancellations->cancel($admin, $order, $reason);
+        $after = $presenter->presentMany(new Collection([$cancelled]), $showSensitive, true)->first();
+
+        if (($before['status'] ?? null) !== ($after['status'] ?? null)) {
+            $audit->record($admin, 'order.cancel', 'order', $order->public_id, $before, $after, $reason);
+        }
+
+        return ApiResponse::success($after, 200, '订单已取消。');
     }
 
     /** @param array<string, mixed> $filters */

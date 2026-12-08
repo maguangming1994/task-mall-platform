@@ -187,6 +187,36 @@ class ExpressPickupOrderService
         return $cancelled->fresh();
     }
 
+    /**
+     * 云喇叭侧取消/异常/超时后的资金补偿：订单状态已由回调置为取消，这里只补退款，
+     * 不再向云喇叭回推撤单，避免重复取消。
+     */
+    public function refundForYunlabaCallback(ExpressPickupOrder $order, string $reason): ExpressPickupOrder
+    {
+        $refunded = DB::transaction(function () use ($order, $reason): ?ExpressPickupOrder {
+            $locked = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->paid_at === null || $locked->refunded_at !== null) {
+                return null;
+            }
+            if ($locked->payment_method === 'wechat') {
+                $this->refunds->prepareWechatRefundLocked($locked);
+            } else {
+                $this->refundLocked($locked);
+            }
+            if ($locked->cancel_reason === null) {
+                $locked->forceFill(['cancel_reason' => $reason])->save();
+            }
+
+            return $locked->fresh();
+        });
+        if ($refunded === null) {
+            return $order->fresh() ?? $order;
+        }
+        $this->refunds->dispatch($refunded);
+
+        return $refunded->fresh();
+    }
+
     public function accept(User $runner, ExpressPickupOrder $order): ExpressPickupOrder
     {
         if ($this->yunlaba->isExpressDispatched($order)) {

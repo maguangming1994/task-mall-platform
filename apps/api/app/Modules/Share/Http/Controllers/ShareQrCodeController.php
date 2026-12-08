@@ -10,6 +10,7 @@ use App\Modules\Material\Models\Material;
 use App\Modules\Product\Models\Product;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\Share\Services\MiniProgramCodeService;
+use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Task\Models\Task;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ShareQrCodeController extends Controller
 {
-    private const TARGETS = ['community_post', 'task', 'product', 'store_product', 'material', 'second_hand', 'referral'];
+    private const TARGETS = ['community_post', 'task', 'product', 'store', 'store_product', 'material', 'second_hand', 'referral'];
 
     public function __construct(private readonly MiniProgramCodeService $codes) {}
 
@@ -109,6 +110,9 @@ class ShareQrCodeController extends Controller
                 : null,
             'product' => Product::query()->where('public_id', $id)->exists()
                 ? $this->page('/pages/product-detail/index', $id, $h5Base, $shareToken)
+                : null,
+            'store' => Store::query()->where('public_id', $id)->where('status', Store::STATUS_ACTIVE)->exists()
+                ? $this->page('/pages-store/store-home', $id, $h5Base)
                 : null,
             'store_product' => StoreProduct::query()->where('public_id', $id)->exists()
                 ? $this->page('/pages-store/product', $id, $h5Base, $shareToken)

@@ -1,5 +1,11 @@
 <template>
   <view class="page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_rider" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 240rpx; border-radius: 32rpx; margin: 24rpx;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 32rpx; margin: 20rpx 24rpx;" />
+    </view>
+    <template v-else>
     <view class="hero">
       <view class="hero-icon">骑</view>
       <view class="hero-main">
@@ -77,6 +83,7 @@
       <button class="submit" :disabled="!canSubmit || submitting" @click="submit">{{ submitting ? '提交中…' : '提交骑手认证' }}</button>
       <text class="secure-tip">证件材料仅用于骑手资质审核，平台会按隐私政策加密存储</text>
     </view>
+  </template>
   </view>
 </template>
 
@@ -85,11 +92,15 @@ import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { loadRiderApplication, submitRiderApplication, type RiderApplication } from '@/api/rider'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { formatDateTime } from '@/utils/dateTime'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_rider'))
 const state = ref<RiderApplication | null>(null)
 const loading = ref(true)
 const submitting = ref(false)
@@ -112,7 +123,11 @@ const canSubmit = computed(() => (
   && !!back.fileId
 ))
 
-onShow(load)
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 
 async function load() {
   if (!auth.isAuthenticated) return navigateToLogin('/pages/rider-verification/index')

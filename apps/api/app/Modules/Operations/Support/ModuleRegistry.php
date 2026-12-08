@@ -23,6 +23,8 @@ class ModuleRegistry
         'module_distribution' => ['name' => '商品分销', 'parent' => 'module_mall_trade', 'group' => 'mall'],
         'module_community' => ['name' => '校园社区', 'parent' => null, 'group' => 'community'],
         'module_community_post' => ['name' => '社区发帖', 'parent' => 'module_community', 'group' => 'community'],
+        // 校园圈子：独立开关，关闭后圈子列表/详情与圈子互动统一不可用。
+        'module_circle' => ['name' => '校园圈子', 'parent' => null, 'group' => 'community'],
         'module_wallet' => ['name' => '钱包资产', 'parent' => null, 'group' => 'wallet'],
         'module_wallet_recharge' => ['name' => '余额充值', 'parent' => 'module_wallet', 'group' => 'wallet'],
         'module_withdraw' => ['name' => '提现', 'parent' => 'module_wallet', 'group' => 'wallet'],
@@ -34,6 +36,11 @@ class ModuleRegistry
         'module_chat' => ['name' => '即时聊天', 'parent' => null, 'group' => 'chat'],
         // 快递代取：校园跑腿接单与结算，独立于任务大厅。
         'module_express_pickup' => ['name' => '快递代取', 'parent' => null, 'group' => 'express'],
+        // 骑手认证：快递代取的前置资质，独立开关便于单独下线审核入口。
+        'module_rider' => ['name' => '骑手认证', 'parent' => null, 'group' => 'express'],
+        // 校园出行与校历：独立的校园服务入口。
+        'module_carpool' => ['name' => '校园拼车', 'parent' => null, 'group' => 'campus'],
+        'module_campus_calendar' => ['name' => '校园校历', 'parent' => null, 'group' => 'campus'],
         // 资料共享：父级为浏览，投喂与求资料可独立关闭。
         'module_material' => ['name' => '资料共享', 'parent' => null, 'group' => 'material'],
         'module_material_post' => ['name' => '投喂资料', 'parent' => 'module_material', 'group' => 'material'],
@@ -65,6 +72,7 @@ class ModuleRegistry
         'second_hand' => '校园闲置',
         'chat' => '即时聊天',
         'express' => '快递代取',
+        'campus' => '校园服务',
         'material' => '资料共享',
         'course' => '在线课程',
         'membership' => '会员与账户',

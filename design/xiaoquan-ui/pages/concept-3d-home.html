@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>重构概念 · 3D 校园首页 · 校圈</title>
+<style>
+:root{
+  --blue:#1F5BFF; --blue2:#0A3BD6; --sky:#EAF5FF; --ink:#101A2E; --ink2:#4F5F7A; --ink3:#8FA0B8;
+  --line:#E3EDF8; --card:#FFFFFF; --bg:#F3F8FF; --orange:#FF8A3D; --orange-ink:#C2410C; --pink:#FF7BAC;
+  --shadow:0 10px 28px rgba(20,60,140,.10);
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.screen{max-width:430px;margin:0 auto;min-height:100vh;padding-bottom:104px;background:var(--bg);position:relative;overflow-x:hidden}
+
+/* 状态栏 */
+.statusbar{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:13px 20px 0;font-size:12.5px;font-weight:700;color:#fff}
+.statusbar .right{display:flex;align-items:center;gap:6px}
+.sig{display:flex;align-items:flex-end;gap:2px;height:10px}
+.sig i{display:block;width:3px;border-radius:1px;background:currentColor}
+.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:10px}
+.batt{width:21px;height:10px;border:1.5px solid currentColor;border-radius:2px;position:relative}
+.batt::after{content:"";position:absolute;inset:2px;right:7px;background:currentColor;border-radius:1px}
+
+/* 实景头图 */
+.hero{position:relative;height:418px;overflow:hidden;border-radius:0 0 34px 34px;background:#6FA8FF}
+.hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 46%;filter:saturate(1.05)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,20,52,.5) 0%,rgba(5,20,52,0) 26%),linear-gradient(118deg,rgba(6,24,64,.74) 0%,rgba(6,24,64,.42) 46%,rgba(6,24,64,0) 74%),linear-gradient(0deg,rgba(7,28,72,.30) 0%,rgba(7,28,72,0) 32%)}
+.hero-inner{position:relative;z-index:3;padding:0 18px}
+.top-row{display:flex;align-items:center;justify-content:space-between;margin-top:9px}
+.school{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.9);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:11.5px;font-weight:800;box-shadow:0 8px 20px rgba(10,30,80,.16);backdrop-filter:blur(10px)}
+.school .dot{width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px rgba(31,91,255,.18)}
+.school .chev{width:6px;height:6px;border-right:1.5px solid var(--ink2);border-bottom:1.5px solid var(--ink2);transform:rotate(45deg);margin-top:-3px}
+.actions{display:flex;gap:8px}
+.glass{width:37px;height:37px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.34);display:grid;place-items:center;color:#fff;position:relative;backdrop-filter:blur(10px)}
+.glass svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.glass .dot-red{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:#FF5B4A;border:2px solid rgba(255,255,255,.9)}
+.hello{margin-top:22px;color:#fff;max-width:56%}
+.hello .k{font-size:10px;font-weight:800;letter-spacing:.18em;opacity:.88}
+.hello h1{font-size:28px;font-weight:800;line-height:1.24;letter-spacing:-.01em;margin-top:5px;text-shadow:0 3px 16px rgba(5,20,60,.30)}
+.hello .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.chip-glass{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:4px 10px;font-size:9.5px;font-weight:700;backdrop-filter:blur(8px)}
+.chip-glass b{color:#FFE08A;font-weight:800}
+
+/* 蓝狐贴纸 */
+.hero-fox{position:absolute;right:-16px;bottom:34px;width:198px;height:238px;object-fit:cover;object-position:50% 16%;border:5px solid #fff;border-radius:26px;box-shadow:0 18px 34px rgba(6,24,64,.30);transform:rotate(2.5deg);z-index:2}
+
+/* 今日主线卡 */
+.wrap{padding:0 16px}
+.featured{position:relative;z-index:4;margin-top:-32px;background:var(--card);border-radius:24px;box-shadow:0 18px 42px rgba(20,60,140,.16);padding:14px 14px 13px}
+.f-head{display:flex;align-items:center;justify-content:space-between}
+.f-label{display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:800;letter-spacing:.08em;color:var(--blue);background:#EAF1FF;border-radius:999px;padding:4px 9px}
+.f-label i{width:5px;height:5px;border-radius:50%;background:var(--blue);font-style:normal}
+.f-live{font-size:9px;font-weight:700;color:#C2410C;background:#FFF0E3;border-radius:999px;padding:4px 8px}
+.f-body{display:flex;align-items:center;gap:11px;margin-top:10px}
+.f-icon{width:56px;height:56px;border-radius:15px;object-fit:cover;flex:none;box-shadow:0 6px 14px rgba(20,60,140,.12)}
+.f-main{min-width:0;flex:1}
+.f-main h3{font-size:15px;font-weight:800;line-height:1.4;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-meta{font-size:9.5px;color:var(--ink3);margin-top:3px}
+.f-price{text-align:right;flex:none}
+.f-price b{font-size:26px;font-weight:800;color:var(--orange-ink);letter-spacing:-.02em;line-height:1}
+.f-price small{font-size:9px;font-weight:800;color:var(--ink3);margin-left:1px}
+.f-tags{display:flex;gap:5px;margin-top:8px}
+.tag{font-size:8.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:#EAF1FF;color:var(--blue)}
+.tag.orange{background:#FFF0E3;color:var(--orange-ink)}
+.tag.gray{background:#EFF4FA;color:#64748B}
+.f-actions{display:flex;gap:8px;margin-top:11px}
+.btn{display:flex;align-items:center;justify-content:center;height:39px;border-radius:13px;background:linear-gradient(135deg,#3B78FF,#1F5BFF);color:#fff;font-size:12px;font-weight:800;border:0;font-family:inherit;box-shadow:0 8px 18px rgba(31,91,255,.26)}
+.btn.ghost{flex:0 0 88px;background:#EFF4FA;color:var(--ink2);box-shadow:none}
+.btn.main{flex:1}
+
+/* 通栏标题 */
+.sec{display:flex;align-items:flex-end;justify-content:space-between;margin:22px 2px 10px}
+.sec h2{font-size:18px;font-weight:800;letter-spacing:-.01em}
+.sec p{font-size:9.5px;color:var(--ink3);font-weight:600;margin-top:1px}
+.sec a{font-size:10.5px;font-weight:700;color:var(--ink3)}
+
+/* 服务 */
+.svc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.svc{display:flex;align-items:center;gap:10px;padding:11px 12px;background:#fff;border:1px solid var(--line);border-radius:19px;box-shadow:var(--shadow)}
+.svc img{width:54px;height:54px;border-radius:15px;object-fit:cover;flex:none;box-shadow:0 4px 10px rgba(20,60,140,.10)}
+.svc .tx{min-width:0}
+.svc b{display:block;font-size:13.5px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.svc span{display:block;font-size:9.5px;color:var(--ink3);margin-top:1px;white-space:nowrap}
+.svc .go{margin-left:auto;color:var(--blue);font-size:13px;font-weight:800}
+
+/* 正在发生 */
+.rail{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 5px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.story{position:relative;flex:0 0 236px;height:150px;border-radius:20px;overflow:hidden;box-shadow:0 10px 24px rgba(20,60,140,.12);background:#DCE9FA}
+.story img{width:100%;height:100%;object-fit:cover}
+.story::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,18,48,.66),rgba(5,18,48,0) 58%)}
+.story .cap{position:absolute;left:12px;right:12px;bottom:10px;z-index:2;color:#fff}
+.story .k{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.06em;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px)}
+.story .cap b{display:block;font-size:14px;font-weight:800;line-height:1.35;margin-top:5px;letter-spacing:-.01em}
+.story .cap span{display:block;font-size:9px;opacity:.86;margin-top:2px}
+
+/* 今日可做 */
+.tjob{display:flex;gap:11px;padding:12px;margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+.rw{width:56px;height:56px;border-radius:16px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#FFF3E6,#FFE0C4);color:var(--orange-ink);line-height:1.1}
+.rw b{font-size:18px;font-weight:800;letter-spacing:-.03em}
+.rw b small{font-size:8px;font-weight:800}
+.rw span{font-size:8px;font-weight:700;opacity:.8;margin-top:2px}
+.rw.blue{background:linear-gradient(160deg,#EAF2FF,#D5E6FF);color:var(--blue)}
+.tjob .bd{flex:1;min-width:0}
+.tjob h4{font-size:13.5px;font-weight:800;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tjob .meta{font-size:9px;color:var(--ink3);margin-top:2px}
+.tjob .ft{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.tjob .ft span{font-size:9px;color:var(--ink3)}
+.tjob .ft a{font-size:10px;font-weight:800;color:var(--blue)}
+
+/* 积分 */
+.points{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin-top:22px;padding:15px 16px;border-radius:22px;background:linear-gradient(135deg,#2F6BFF,#0B3BD0);color:#fff;box-shadow:0 16px 34px rgba(31,91,255,.26)}
+.points::after{content:"";position:absolute;right:-40px;top:-60px;width:170px;height:170px;border-radius:50%;border:24px solid rgba(255,255,255,.10)}
+.points .pl{position:relative;z-index:2;flex:1;min-width:0}
+.points .pl span{font-size:9.5px;font-weight:700;opacity:.82}
+.points .pl b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.points .pl b small{font-size:10px;opacity:.8;margin-left:3px}
+.points .pl em{display:block;font-style:normal;font-size:9px;opacity:.8;margin-top:1px}
+.points .pr{position:relative;z-index:2;text-align:right;flex:none}
+.week{display:flex;gap:3px;justify-content:flex-end}
+.week i{width:14px;height:18px;border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:6.5px;font-weight:800;background:rgba(255,255,255,.16);color:#fff}
+.week i.on{background:#fff;color:var(--blue)}
+.sign{display:inline-block;margin-top:7px;background:#fff;color:var(--blue);border:0;font-family:inherit;font-size:9.5px;font-weight:800;padding:5px 11px;border-radius:999px}
+
+/* 底部导航 */
+.nav{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:430px;height:70px;background:rgba(255,255,255,.97);backdrop-filter:blur(18px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:50;padding:0 6px 5px}
+.nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9.5px;font-weight:700;color:var(--ink3);position:relative}
+.nav a.on{color:var(--blue);font-weight:800}
+.nav svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav .center{justify-content:flex-end;padding-bottom:5px}
+.nav .orb{width:50px;height:50px;border-radius:50%;overflow:hidden;margin-top:-22px;border:3px solid #fff;box-shadow:0 10px 22px rgba(20,60,140,.22);background:#EAF1FF}
+.nav .orb img{width:100%;height:100%;object-fit:cover}
+.nav .center span{margin-top:2px}
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="hero">
+    <img class="hero-bg" src="../assets/gen/processed/bg-campus.jpg" alt="校园实景" />
+    <div class="statusbar"><span>9:41</span><div class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div></div>
+    <div class="hero-inner">
+      <div class="top-row">
+        <span class="school"><span class="dot"></span>江西工程学院 · 本部<span class="chev"></span></span>
+        <div class="actions">
+          <span class="glass" aria-label="搜索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+          <span class="glass" aria-label="消息"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="dot-red"></span></span>
+        </div>
+      </div>
+      <div class="hello">
+        <div class="k">GOOD AFTERNOON</div>
+        <h1>今天，去校园里<br />做点什么？</h1>
+        <div class="meta">
+          <span class="chip-glass">多云 18° · 适合出门</span>
+          <span class="chip-glass"><b>36</b> 个任务在线</span>
+        </div>
+      </div>
+    </div>
+    <img class="hero-fox" src="../assets/bluefox-full.jpg" alt="校圈吉祥物蓝狐" />
+  </header>
+
+  <div class="wrap">
+    <section class="featured">
+      <div class="f-head"><span class="f-label"><i></i>今日主线任务</span><span class="f-live">距你 400m</span></div>
+      <div class="f-body">
+        <img class="f-icon" src="../assets/gen/processed/icon-task.jpg" alt="任务" />
+        <div class="f-main">
+          <h3>菜鸟驿站 6 件快递送到东区 3 栋</h3>
+          <div class="f-meta">30 分钟内 · 信用 98 · 已完成 126 单</div>
+        </div>
+        <div class="f-price"><b>8</b><small>元</small></div>
+      </div>
+      <div class="f-tags"><span class="tag orange">加急</span><span class="tag">本校</span><span class="tag gray">跑腿</span></div>
+      <div class="f-actions"><button class="btn main" type="button">立即接单</button><button class="btn ghost" type="button">稍后再说</button></div>
+    </section>
+
+    <div class="sec"><div><h2>校园服务</h2><p>SERVICES</p></div><a href="#">全部 ›</a></div>
+    <div class="svc-grid">
+      <a class="svc" href="#"><img src="../assets/gen/processed/icon-task.jpg" alt="任务大厅" /><span class="tx"><b>任务大厅</b><span>36 个新任务</span></span><span class="go">›</span></a>
+      <a class="svc" href="#"><img src="../assets/gen/processed/icon-shop.jpg" alt="积分商城" /><span class="tx"><b>积分商城</b><span>今日上新 6 件</span></span><span class="go">›</span></a>
+      <a class="svc" href="#"><img src="../assets/gen/processed/icon-runner.jpg" alt="校园跑腿" /><span class="tx"><b>校园跑腿</b><span>平均 18 分钟</span></span><span class="go">›</span></a>
+      <a class="svc" href="#"><img src="../assets/gen/processed/icon-market.jpg" alt="二手闲置" /><span class="tx"><b>二手闲置</b><span>同校面交</span></span><span class="go">›</span></a>
+    </div>
+
+    <div class="sec"><div><h2>正在发生</h2><p>ON CAMPUS</p></div><a href="#">去社区 ›</a></div>
+    <div class="rail">
+      <a class="story" href="#">
+        <img src="../assets/gen/processed/photo-market.jpg" alt="毕业季跳蚤市场" />
+        <div class="cap"><span class="k">本周活动</span><b>毕业季跳蚤市场，旧物留给下一个人</b><span>6 月 15 日 · 128 人已报名</span></div>
+      </a>
+      <a class="story" href="#">
+        <img src="../assets/gen/processed/photo-noodle.jpg" alt="食堂螺蛳粉" />
+        <div class="cap"><span class="k">同学在说</span><b>食堂二楼的螺蛳粉，12 块吃到撑</b><span>239 浏览 · 26 评论</span></div>
+      </a>
+    </div>
+
+    <div class="sec"><div><h2>今日可做</h2><p>MORE TASKS</p></div><a href="#">全部任务 ›</a></div>
+    <div class="tjob">
+      <div class="rw"><b>120<small>积分</small></b><span>技能</span></div>
+      <div class="bd">
+        <h4>大二高数期中复习提纲整理</h4>
+        <div class="meta">可线上 · 3 天内 · 剩 1 个名额</div>
+        <div class="ft"><span>信用 97 · 好评率 99%</span><a href="#">查看 →</a></div>
+      </div>
+    </div>
+    <div class="tjob">
+      <div class="rw blue"><b>60<small>积分</small></b><span>兼职</span></div>
+      <div class="bd">
+        <h4>图书馆整理书架 · 周六下午 2 小时</h4>
+        <div class="meta">日结 +30 元 · 距你 600m · 剩 2 名</div>
+        <div class="ft"><span>图书馆勤工助学</span><a href="#">查看 →</a></div>
+      </div>
+    </div>
+
+    <section class="points">
+      <div class="pl">
+        <span>我的积分</span>
+        <b>1,280<small>分</small></b>
+        <em>本周 +85 · 可兑 3 件好物</em>
+      </div>
+      <div class="pr">
+        <div class="week"><i class="on">一</i><i class="on">二</i><i class="on">三</i><i>今</i><i>五</i><i>六</i><i>日</i></div>
+        <button class="sign" type="button">签到 +5</button>
+      </div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <a href="#" class="on"><svg viewBox="0 0 24 24"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg><span>首页</span></a>
+    <a href="#"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 9h8M8 13h5"/><path d="m8.5 17 1.8 1.8L14 15"/></svg><span>任务</span></a>
+    <a href="#" class="center"><span class="orb"><img src="../assets/bluefox-face.jpg" alt="校圈" /></span><span>商城</span></a>
+    <a href="#"><svg viewBox="0 0 24 24"><path d="M20 14a3 3 0 0 1-3 3H9l-4 3V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7Z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>社区</span></a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>我的</span></a>
+  </nav>
+</div>
+</body>
+</html>

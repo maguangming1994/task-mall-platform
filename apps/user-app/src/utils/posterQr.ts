@@ -9,8 +9,8 @@ export interface PosterQr {
   link?: string
 }
 
-// 小程序码优先：页面加载时预取，打开海报最多等待 5 秒，超时才回退 H5 二维码。
-const OPEN_WAIT_MS = 5000
+// 小程序码优先：页面加载时预取；打开海报最多等待 1.2 秒，超时立即回退 H5 二维码，保证海报快速出图。
+const OPEN_WAIT_MS = 1200
 const API_TIMEOUT_MS = 8000
 const IMAGE_TIMEOUT_MS = 3000
 const CACHE_TTL_MS = 5 * 60 * 1000

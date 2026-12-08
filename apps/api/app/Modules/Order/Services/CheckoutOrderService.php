@@ -141,6 +141,8 @@ class CheckoutOrderService
             'order_no' => $order->order_no, 'fulfillment_type' => $order->fulfillment_type, 'status' => $order->status,
             'cash_payment_method' => $order->cash_payment_method, 'address' => $order->address_snapshot,
             'remark' => $order->remark, 'store_fulfillment_mode' => $order->store_fulfillment_mode,
+            'is_preorder' => (bool) $order->is_preorder,
+            'preorder_ready_at' => $order->preorder_ready_at?->toIso8601String(),
             'pickup_code' => $order->store_fulfillment_mode === 'pickup' ? $order->pickup_code : null,
             'pickup_verified_at' => $order->pickup_verified_at?->toIso8601String(),
             'items_cash_amount' => $order->items_cash_amount, 'items_points' => $order->items_points,
@@ -322,7 +324,9 @@ class CheckoutOrderService
         }
         $paymentCapabilities = $this->paymentCapabilities->forPlatform($platform);
         $remark = $request['remark'] ?? null;
-        $groups = $items->groupBy(fn ($item) => $item['sku']->fulfillment_type)->map(function (Collection $groupItems, string $fulfillment) use ($user, $options, $paymentCapabilities, $remark) {
+        // 非营业时间预定：仅门店订单生效，按门店下次开门时间标记预定。
+        $preorder = (bool) ($request['preorder'] ?? false);
+        $groups = $items->groupBy(fn ($item) => $item['sku']->fulfillment_type)->map(function (Collection $groupItems, string $fulfillment) use ($user, $options, $paymentCapabilities, $remark, $preorder) {
             $groupOption = $options->get($fulfillment);
             if (! $groupOption) {
                 throw ValidationException::withMessages(['group_options' => "缺少 {$fulfillment} 分组配置。"]);
@@ -352,7 +356,7 @@ class CheckoutOrderService
             $feeDiscount = $cashDiscount - $goodsDiscount;
             $shipping = match (true) {
                 $fulfillment !== 'logistics' => ['amount' => 0, 'groups' => []],
-                $allStore => $this->storeShipping($groupItems, $storeMode, $address),
+                $allStore => $this->storeShipping($groupItems, $storeMode, $address, $preorder),
                 default => $this->shipping($address, $groupItems, $cash),
             };
             if ($address !== null && ! ($allStore && $storeMode === 'pickup')) {
@@ -392,6 +396,8 @@ class CheckoutOrderService
                 'shipping_amount' => $shipping['amount'], 'shipping_breakdown' => $shipping['groups'],
                 'payable_cash_amount' => $payableCash, 'payable_points' => $payablePoints, 'cash_payment_method' => $method,
                 'store_mode' => $allStore ? $storeMode : null, 'remark' => $remark,
+                'preorder' => (bool) ($shipping['preorder'] ?? false),
+                'preorder_ready_at' => $shipping['preorder_ready_at'] ?? null,
             ];
         })->values();
         if ($groups->count() !== $options->count()) {
@@ -437,6 +443,8 @@ class CheckoutOrderService
             'fulfillment_type' => $group['fulfillment_type'], 'status' => $pendingCash ? 'pending_payment' : 'pending_fulfillment',
             'cash_payment_method' => $group['cash_payment_method'], 'address_snapshot' => $group['address'] ? $this->addressSnapshot($group['address']) : null,
             'remark' => $group['remark'] ?? null, 'store_fulfillment_mode' => $group['store_mode'] ?? null,
+            'is_preorder' => (bool) ($group['preorder'] ?? false),
+            'preorder_ready_at' => $group['preorder_ready_at'] ?? null,
             'pickup_code' => ($group['store_mode'] ?? null) === 'pickup' ? $this->pickupCode() : null,
             'user_coupon_id' => $group['coupon']?->id, 'coupon_snapshot' => $group['coupon']?->template_snapshot,
             'shipping_rule_snapshot' => $group['shipping_breakdown'], ...$this->groupTotals($group), 'expires_at' => $expiry,
@@ -702,16 +710,24 @@ class CheckoutOrderService
         return ['amount' => $total, 'groups' => $groups];
     }
 
-    private function storeShipping(Collection $items, string $mode, ?UserAddress $address): array
+    private function storeShipping(Collection $items, string $mode, ?UserAddress $address, bool $preorder = false): array
     {
         $groups = [];
         $total = 0;
+        $preorderReadyAt = null;
         foreach ($items->groupBy(fn ($item) => $item['sku']->product->store_id) as $storeItems) {
             $store = $storeItems->first()['sku']->product->store;
             $quantity = $storeItems->sum('quantity');
             $subtotal = $storeItems->sum('cash_subtotal');
             $feeSubtotal = (int) $storeItems->sum('packing_fee_amount') + (int) $store->package_fee_amount;
-            $this->assertStoreOpen($store);
+            $storePreorder = $preorder && ! $store->isOpenNow();
+            $this->assertStoreOpen($store, $storePreorder);
+            if ($storePreorder) {
+                $readyAt = $store->nextOpenAt();
+                if ($readyAt !== null && ($preorderReadyAt === null || $readyAt->greaterThan($preorderReadyAt))) {
+                    $preorderReadyAt = $readyAt;
+                }
+            }
             if ($mode === 'pickup' && ! $store->support_pickup) {
                 throw ValidationException::withMessages(['group_options' => sprintf('%s 暂不支持到店自提。', $store->name)]);
             }
@@ -736,33 +752,19 @@ class CheckoutOrderService
             $groups[] = ['template_id' => null, 'store_id' => $store->public_id, 'template_version' => null, 'charge_type' => 'store_delivery', 'quantity' => $quantity, 'base_amount' => $delivery, 'free_shipping' => $free, 'amount' => $delivery];
         }
 
-        return ['amount' => $total, 'groups' => $groups];
+        return ['amount' => $total, 'groups' => $groups, 'preorder' => $preorderReadyAt !== null, 'preorder_ready_at' => $preorderReadyAt];
     }
 
-    /** 门店休息中或不在营业时间内不可下单。 */
-    private function assertStoreOpen(Store $store): void
+    /** 门店休息中或不在营业时间内不可下单；预定单允许在非营业时间下单（手动休息除外）。 */
+    private function assertStoreOpen(Store $store, bool $preorder = false): void
     {
         if ($store->business_status === 'resting') {
             throw ValidationException::withMessages(['items' => sprintf('%s 当前休息中，暂不接单。', $store->name)]);
         }
+        if ($preorder || $store->isOpenNow()) {
+            return;
+        }
         $hours = trim((string) $store->business_hours);
-        if ($hours === '') {
-            return;
-        }
-        if (! preg_match_all('/(\d{1,2}):(\d{2})\s*[-~至]\s*(\d{1,2}):(\d{2})/u', $hours, $matches, PREG_SET_ORDER)) {
-            return;
-        }
-        $now = now()->format('H:i');
-        foreach ($matches as $range) {
-            $start = sprintf('%02d:%02d', (int) $range[1], (int) $range[2]);
-            $end = sprintf('%02d:%02d', (int) $range[3], (int) $range[4]);
-            $inside = $start <= $end
-                ? $now >= $start && $now <= $end
-                : $now >= $start || $now <= $end; // 跨夜营业
-            if ($inside) {
-                return;
-            }
-        }
 
         throw ValidationException::withMessages(['items' => sprintf('%s 当前不在营业时间内（%s）。', $store->name, $hours)]);
     }
@@ -854,6 +856,9 @@ class CheckoutOrderService
         $remark = trim((string) ($request['remark'] ?? ''));
         if ($remark !== '') {
             $normalized['remark'] = mb_substr($remark, 0, 255);
+        }
+        if ((bool) ($request['preorder'] ?? false)) {
+            $normalized['preorder'] = true;
         }
         usort($normalized['items'], fn ($a, $b) => [$a['sku_id'], $a['purchase_mode'], json_encode($a['attributes']), json_encode($a['toppings'])] <=> [$b['sku_id'], $b['purchase_mode'], json_encode($b['attributes']), json_encode($b['toppings'])]);
         usort($normalized['group_options'], fn ($a, $b) => $a['fulfillment_type'] <=> $b['fulfillment_type']);

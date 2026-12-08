@@ -61,17 +61,41 @@ class YunlabaClient
         return $this->call('shop.change.push', $payload);
     }
 
-    /** @param array<string, mixed> $payload */
-    public function callbackSignatureIsValid(array $payload): bool
+    /**
+     * 校验回调签名。
+     *
+     * 官方 v1.0 口径：只对 body/cmd/source/timestamp/version 五个顶层字段排序后签名。
+     * 兼容部分回调会额外携带 traceId 等字段并参与全字段签名的实现，两种口径都接受，
+     * 返回命中的口径，便于在真实回调接入后确认。
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{valid: bool, scheme: string|null}
+     */
+    public function callbackSignatureValidation(array $payload): array
     {
         $signature = strtoupper(trim((string) ($payload['sign'] ?? '')));
         $secret = (string) $this->settings->effective()['app_secret'];
         if ($signature === '' || $secret === '') {
-            return false;
+            return ['valid' => false, 'scheme' => null];
         }
-        unset($payload['sign']);
 
-        return hash_equals($this->signature($payload, $secret), $signature);
+        $documented = array_intersect_key($payload, array_flip(['body', 'cmd', 'source', 'timestamp', 'version']));
+        $all = $payload;
+        unset($all['sign']);
+        $schemes = ['documented' => $documented, 'all' => $all];
+        foreach ($schemes as $scheme => $params) {
+            if ($params !== [] && hash_equals($this->signature($params, $secret), $signature)) {
+                return ['valid' => true, 'scheme' => $scheme];
+            }
+        }
+
+        return ['valid' => false, 'scheme' => null];
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function callbackSignatureIsValid(array $payload): bool
+    {
+        return $this->callbackSignatureValidation($payload)['valid'];
     }
 
     /** @param array<string, mixed> $response */

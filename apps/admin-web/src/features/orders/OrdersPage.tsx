@@ -2,6 +2,7 @@ import { Button, Descriptions, Drawer, Form, Input, Modal, Select, Table, Timeli
 import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
+  cancelManagedOrder,
   createManagedFulfillment,
   getManagedOrder,
   listManagedOrders,
@@ -33,6 +34,9 @@ const fulfillable = (order: ManagedOrder) =>
   ['pending_fulfillment', 'partially_fulfilled'].includes(order.status) &&
   order.items.some((item) => item.remaining_fulfillment_quantity > 0)
 
+const cancellable = (order: ManagedOrder) =>
+  order.status === 'pending_payment' || (order.status === 'pending_fulfillment' && !order.shipped_at)
+
 interface ShipForm {
   method: 'logistics' | 'no_logistics'
   carrier_code?: string
@@ -63,6 +67,9 @@ export function OrdersPage() {
   const [shipTarget, setShipTarget] = useState<ManagedOrder | null>(null)
   const [shipForm] = Form.useForm<ShipForm>()
   const shipMethod = Form.useWatch('method', shipForm)
+  const [cancelTarget, setCancelTarget] = useState<ManagedOrder | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
   const [messageApi, contextHolder] = message.useMessage()
 
   const load = useCallback(async () => {
@@ -115,6 +122,28 @@ export function OrdersPage() {
       messageApi.error(cause instanceof ApiError ? cause.message : '发货失败。')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const submitCancel = async () => {
+    if (!cancelTarget) return
+    setCancelling(true)
+    try {
+      const updated = await cancelManagedOrder(cancelTarget.id, cancelReason.trim())
+      messageApi.success(
+        updated.status === 'refunded'
+          ? '订单已取消并完成退款。'
+          : updated.status === 'refund_processing'
+            ? '订单已取消，退款处理中。'
+            : '订单已取消。',
+      )
+      setCancelTarget(null)
+      setCancelReason('')
+      await load()
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '取消订单失败。')
+    } finally {
+      setCancelling(false)
     }
   }
 
@@ -197,6 +226,7 @@ export function OrdersPage() {
                 <Links items={[
                   { label: '详情', onClick: () => void openDetail(order) },
                   fulfillable(order) && { label: '发货', onClick: () => { shipForm.resetFields(); shipForm.setFieldsValue({ method: order.fulfillment_type === 'no_logistics' ? 'no_logistics' : 'logistics' }); setShipTarget(order) } },
+                  cancellable(order) && { label: '取消订单', danger: true, onClick: () => { setCancelReason(''); setCancelTarget(order) } },
                 ]} />
               ),
             },
@@ -284,6 +314,32 @@ export function OrdersPage() {
             </Form.Item>
           )}
         </Form>
+      </Modal>
+
+      <Modal
+        title={cancelTarget ? `取消订单 · ${cancelTarget.order_no}` : '取消订单'}
+        open={cancelTarget !== null}
+        onCancel={() => setCancelTarget(null)}
+        onOk={() => void submitCancel()}
+        okText="确认取消"
+        cancelText="返回"
+        okButtonProps={{ danger: true }}
+        confirmLoading={cancelling}
+        destroyOnHidden
+      >
+        <p style={{ marginTop: 0, color: '#6b7280' }}>
+          {cancelTarget?.status === 'pending_payment'
+            ? '取消后将释放该订单占用的库存、积分与优惠券。'
+            : '该订单已付款，取消后将自动发起全额退款，退款完成前订单不可发货。'}
+        </p>
+        <Input.TextArea
+          rows={3}
+          maxLength={200}
+          showCount
+          value={cancelReason}
+          onChange={(event) => setCancelReason(event.target.value)}
+          placeholder="请填写取消原因（选填）"
+        />
       </Modal>
     </div>
   )

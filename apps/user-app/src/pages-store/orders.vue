@@ -4,7 +4,7 @@
 
     <view class="delivery-zone">
       <view class="delivery-heading">
-        <view><text class="delivery-title">云喇叭配送</text><text class="delivery-caption">门店配送单确认后才会推送给骑手</text></view>
+        <view><text class="delivery-title">云喇叭配送</text><text class="delivery-caption">门店配送单支付成功后自动推送给云喇叭骑手</text></view>
         <text v-if="deliveryStatus === 'awaiting_confirmation' && deliveries.length" class="pending-badge">{{ deliveries.length }} 单待确认</text>
       </view>
       <scroll-view scroll-x class="chips delivery-chips">
@@ -36,7 +36,7 @@
             :loading="confirmingId === delivery.id"
             :disabled="!session?.canManage || confirmingId !== ''"
             @tap="confirmDelivery(delivery)"
-          >{{ session?.canManage ? '确认接单并推送' : '仅店长可确认' }}</button>
+          >{{ session?.canManage ? '补推配送单' : '仅店长可补推' }}</button>
           <button
             v-if="urgeableStatuses.has(delivery.status)"
             class="urge"
@@ -51,6 +51,7 @@
     <view class="order-heading">商城订单</view>
     <scroll-view scroll-x class="chips">
       <view v-for="item in filters" :key="item.value" class="chip" :class="{ active: status === item.value }" @tap="selectStatus(item.value)">{{ item.label }}</view>
+      <view class="chip preorder-chip" :class="{ active: preorderOnly }" @tap="togglePreorder">只看预定</view>
     </scroll-view>
 
     <view v-if="loading" class="empty">加载中…</view>
@@ -59,6 +60,7 @@
       <view v-for="order in orders" :key="order.id" class="card">
         <view class="card-top">
           <text class="no">{{ order.order_no }}</text>
+          <text v-if="order.is_preorder" class="preorder-tag">预定 · {{ order.preorder_ready_at?.slice(5, 16).replace('T', ' ') || '营业后处理' }}</text>
           <text class="status" :class="order.status">{{ storeOrderStatusLabel(order.status) }}</text>
         </view>
         <text class="time">下单 {{ order.created_at?.slice(0, 16).replace('T', ' ') || '-' }}<text v-if="order.paid_at"> · 支付 {{ order.paid_at.slice(0, 16).replace('T', ' ') }}</text></text>
@@ -137,6 +139,7 @@ const campus = ref<StoreCampus | null>(null)
 const orders = ref<StoreOrderView[]>([])
 const loading = ref(false)
 const status = ref('')
+const preorderOnly = ref(false)
 const page = ref(1)
 const hasMore = ref(false)
 const deliveries = ref<YunlabaDeliveryView[]>([])
@@ -173,7 +176,7 @@ const load = async (reset = true) => {
   if (reset) { page.value = 1 }
   loading.value = orders.value.length === 0
   try {
-    const result = await listManagerOrders(session.token, { status: status.value, campus_id: campus.value?.campus_id, page: page.value, page_size: 20 })
+    const result = await listManagerOrders(session.token, { status: status.value, preorder: preorderOnly.value || undefined, campus_id: campus.value?.campus_id, page: page.value, page_size: 20 })
     orders.value = reset ? result.items : [...orders.value, ...result.items]
     hasMore.value = page.value < result.pagination.last_page
   } catch (error) {
@@ -183,6 +186,7 @@ const load = async (reset = true) => {
   }
 }
 const selectStatus = (value: string) => { status.value = value; void load(true) }
+const togglePreorder = () => { preorderOnly.value = !preorderOnly.value; void load(true) }
 const loadMore = () => { page.value += 1; void load(false) }
 
 const printReceipt = async (order: StoreOrderView) => {
@@ -266,18 +270,18 @@ const selectDeliveryStatus = (value: string) => { deliveryStatus.value = value; 
 const confirmDelivery = (delivery: YunlabaDeliveryView) => {
   if (!session?.canManage || confirmingId.value) return
   uni.showModal({
-    title: '确认门店配送',
-    content: `确认将订单 ${delivery.order_no || delivery.external_order_no} 推送给云喇叭骑手？`,
-    confirmText: '确认接单',
+    title: '补推云喇叭配送',
+    content: `订单 ${delivery.order_no || delivery.external_order_no} 自动推送未成功，确认手动补推给云喇叭骑手？`,
+    confirmText: '确认补推',
     success: async result => {
       if (!result.confirm || !session) return
       confirmingId.value = delivery.id
       try {
         await confirmManagerYunlabaDelivery(session.token, delivery.id, `yunlaba-confirm-${delivery.id}-${Date.now()}`)
-        toast('已确认接单，等待云喇叭创建订单')
+        toast('已提交补推，等待云喇叭创建订单')
         await loadDeliveries()
       } catch (error) {
-        toast(error instanceof Error ? error.message : '确认接单失败')
+        toast(error instanceof Error ? error.message : '补推失败')
       } finally {
         confirmingId.value = ''
       }
@@ -342,12 +346,14 @@ onShow(() => {
 .chips { white-space: nowrap; }
 .chip { display: inline-block; padding: 10rpx 26rpx; border-radius: 999rpx; background: #fff; color: #6b7280; font-size: 24rpx; margin-right: 12rpx; }
 .chip.active { background: #2f6bff; color: #fff; }
+.preorder-chip { margin-left: 8rpx; }
 .empty { padding: 140rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .list { margin-top: 16rpx; }
 .card { background: #fff; border-radius: 20rpx; padding: 22rpx; margin-bottom: 16rpx; }
 .card-top { display: flex; justify-content: space-between; align-items: center; }
 .no { font-size: 24rpx; color: #374151; font-weight: 600; }
 .status { font-size: 20rpx; padding: 4rpx 12rpx; border-radius: 999rpx; background: #eef2ff; color: #2f6bff; }
+.preorder-tag { font-size: 20rpx; padding: 4rpx 12rpx; border-radius: 999rpx; background: #fff7e6; color: #ad6800; }
 .status.completed { background: #ecfdf5; color: #059669; }
 .status.cancelled { background: #f3f4f6; color: #9ca3af; }
 .time { display: block; margin-top: 8rpx; font-size: 20rpx; color: #9ca3af; }

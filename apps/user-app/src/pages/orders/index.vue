@@ -29,7 +29,7 @@
 
     <view v-for="order in filteredOrders" :key="order.id" class="card" @click="openOrder(order)">
       <view class="row"><text class="number">{{ order.order_no }}</text><text class="status-tag" :class="{ pending: order.status === 'pending_payment', success: ['fulfilled', 'completed'].includes(order.status), danger: ['cancelled', 'closed', 'refunded'].includes(order.status) }">{{ statusText(order.status) }}</text></view>
-      <text class="meta">{{ fulfillmentText(order.fulfillment_type) }} · {{ paymentText(order.cash_payment_method) }}</text>
+      <text class="meta">{{ fulfillmentText(order.fulfillment_type) }} · {{ paymentText(order.cash_payment_method) }}<text v-if="order.is_preorder" class="preorder-meta"> · 预定单{{ order.preorder_ready_at ? `，${order.preorder_ready_at.slice(5, 16).replace('T', ' ')} 起处理` : '，营业后处理' }}</text></text>
       <view v-for="item in order.items" :key="item.id" class="item-row">
         <view class="item-mark">{{ item.product_name.slice(0, 1) }}</view>
         <view class="item-main">
@@ -282,6 +282,7 @@ function tabCount(status: string) { return status === 'all' ? visibleOrders.valu
 .status-tag.success{background:#E7F9EF;color:#08A152}
 .status-tag.danger{background:#FFEEEA;color:#FF3B30}
 .meta{display:block;margin-top:10rpx;color:#AEB3BB;font-size:24rpx}
+.preorder-meta{color:#AD6800;font-weight:600}
 .item-row{display:flex;gap:20rpx;margin-top:22rpx;padding-top:22rpx;border-top:1rpx solid #F5F6F6}
 .item-mark{display:flex;align-items:center;justify-content:center;width:132rpx;height:132rpx;flex:none;border-radius:20rpx;background:#E7F9EF;color:#08A152;font-size:40rpx;font-weight:900}
 .item-main{min-width:0;flex:1}

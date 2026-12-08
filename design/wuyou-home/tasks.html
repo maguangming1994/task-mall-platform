@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>任务大厅 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-tasks .bg{object-position:50% 36%}
+  .h-tasks .hd-wrap{padding-bottom:30px}
+
+  /* 数据条 */
+  .task-stat{
+    display:flex;align-items:center;
+    padding:11px 14px;border-radius:16px;
+    background:linear-gradient(135deg,#E8F3FF 0%,#F4FAFF 60%,#FFF8E3 100%);
+    border:1px solid rgba(94,158,255,.16);
+    box-shadow:0 8px 18px rgba(20,80,160,.06);
+  }
+  .task-stat .st{flex:1;text-align:center;position:relative}
+  .task-stat .st + .st::before{
+    content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:1px;height:22px;background:rgba(94,158,255,.18);
+  }
+  .task-stat b{display:block;font-size:15px;font-weight:900;color:#1B3A6B;font-variant-numeric:tabular-nums}
+  .task-stat b em{font-style:normal;font-size:9px;font-weight:700;color:#91A6BF;margin-left:1px}
+  .task-stat span{font-size:9px;color:#8CA3BC;font-weight:600}
+
+  .chip-rail{margin-top:13px}
+
+  /* 任务卡 */
+  .task{
+    display:flex;gap:11px;
+    padding:12px;border-radius:18px;margin-top:11px;
+    background:#fff;
+    box-shadow:0 10px 22px rgba(20,80,160,.1),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .t-ic{
+    width:50px;height:50px;flex:none;border-radius:14px;overflow:hidden;
+    background:#EAF4FF;box-shadow:inset 0 0 0 1px rgba(47,107,255,.06);
+  }
+  .t-ic img{width:100%;height:100%;object-fit:cover;mix-blend-mode:multiply}
+  .t-main{flex:1;min-width:0}
+  .t-top{display:flex;align-items:flex-start;gap:7px}
+  .t-top h3{flex:1;font-size:12.5px;font-weight:800;color:#183A6A;line-height:1.4}
+  .t-price{font-size:15px;font-weight:900;color:#F5811F;line-height:1;white-space:nowrap}
+  .t-price small{font-size:9px;font-weight:700}
+  .t-desc{
+    margin-top:3px;font-size:10px;color:#8499B3;line-height:1.5;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .t-meta{display:flex;gap:10px;margin-top:7px;font-size:9.5px;color:#93A8C0}
+  .t-meta span{display:inline-flex;align-items:center;gap:2px}
+  .t-meta .ic{width:10px;height:10px}
+  .t-foot{display:flex;align-items:center;gap:6px;margin-top:9px}
+  .t-user{margin-left:auto;font-size:9px;color:#A9BACE}
+  .t-btn{
+    height:26px;padding:0 13px;border-radius:13px;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;
+    font-size:10px;font-weight:800;letter-spacing:.02em;
+    box-shadow:0 5px 10px rgba(47,107,255,.28);
+  }
+  .t-btn.green{background:linear-gradient(180deg,#5EE3A0,#12B76A);box-shadow:0 5px 10px rgba(18,183,106,.26)}
+  .t-btn.yellow{background:linear-gradient(180deg,#FFD75E,#F5A700);box-shadow:0 5px 10px rgba(245,167,0,.26)}
+
+  .list-end{text-align:center;font-size:10px;color:#A9BACE;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-tasks">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="index.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="任务大厅">任务大厅</div>
+        <div><span class="hd-ribbon">跑腿代取 · 互帮互助</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="task-stat">
+        <div class="st"><b>32<em>单</em></b><span>待接任务</span></div>
+        <div class="st"><b>128<em>单</em></b><span>今日完成</span></div>
+        <div class="st"><b>6<em>分钟</em></b><span>平均接单</span></div>
+      </div>
+
+      <div class="chip-rail">
+        <span class="chip is-active">全部 <span class="n">32</span></span>
+        <span class="chip">快递代取</span>
+        <span class="chip">食堂带饭</span>
+        <span class="chip">技能帮忙</span>
+        <span class="chip">拼车组队</span>
+      </div>
+
+      <div class="task">
+        <div class="t-ic"><img src="../xiaoquan-ui/assets/gen/processed/icon-task.jpg" alt="快递代取" /></div>
+        <div class="t-main">
+          <div class="t-top">
+            <h3>帮取快递送到东区 3 栋</h3>
+            <span class="t-price">¥8</span>
+          </div>
+          <p class="t-desc">6 件小件，东区菜鸟驿站 → 东区 3 栋 502</p>
+          <div class="t-meta">
+            <span><i class="ic" data-icon="pin"></i>东区菜鸟驿站 · 200m</span>
+            <span><i class="ic" data-icon="clock"></i>18:00 前</span>
+          </div>
+          <div class="t-foot">
+            <span class="tag tag-blue">快递代取</span>
+            <span class="t-user">蓝小圈 · 2 分钟前</span>
+            <button class="t-btn">接单</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="task">
+        <div class="t-ic"><img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂带饭" /></div>
+        <div class="t-main">
+          <div class="t-top">
+            <h3>食堂带饭：一食堂二楼麻辣烫</h3>
+            <span class="t-price">¥5</span>
+          </div>
+          <p class="t-desc">微辣不要香菜，送到西区 6 栋楼下</p>
+          <div class="t-meta">
+            <span><i class="ic" data-icon="pin"></i>一食堂二楼 · 400m</span>
+            <span><i class="ic" data-icon="clock"></i>30 分钟内</span>
+          </div>
+          <div class="t-foot">
+            <span class="tag tag-green">食堂带饭</span>
+            <span class="t-user">阿泽 · 8 分钟前</span>
+            <button class="t-btn green">接单</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="task">
+        <div class="t-ic"><img src="../xiaoquan-ui/assets/gen/processed/icon-runner.jpg" alt="拼车组队" /></div>
+        <div class="t-main">
+          <div class="t-top">
+            <h3>周五拼车去南昌西站</h3>
+            <span class="t-price">¥15</span>
+          </div>
+          <p class="t-desc">16:30 校门口集合，还差 2 人，均摊车费</p>
+          <div class="t-meta">
+            <span><i class="ic" data-icon="pin"></i>南门集合 · 校内</span>
+            <span><i class="ic" data-icon="clock"></i>周五 16:30</span>
+          </div>
+          <div class="t-foot">
+            <span class="tag tag-purple">拼车组队</span>
+            <span class="t-user">小鹿 · 15 分钟前</span>
+            <button class="t-btn yellow">加入</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="task">
+        <div class="t-ic"><img src="../xiaoquan-ui/assets/gen/processed/icon-shop.jpg" alt="技能帮忙" /></div>
+        <div class="t-main">
+          <div class="t-top">
+            <h3>求帮忙搬宿舍行李到楼下</h3>
+            <span class="t-price">¥20</span>
+          </div>
+          <p class="t-desc">4 个行李箱和 2 个收纳箱，有电梯</p>
+          <div class="t-meta">
+            <span><i class="ic" data-icon="pin"></i>西区 6 栋 · 500m</span>
+            <span><i class="ic" data-icon="clock"></i>今天下午</span>
+          </div>
+          <div class="t-foot">
+            <span class="tag tag-orange">技能帮忙</span>
+            <span class="t-user">程程 · 22 分钟前</span>
+            <button class="t-btn">接单</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="list-end">— 已为你匹配 32 个任务 —</p>
+    </section>
+  </div>
+
+  <a class="fab" href="#"><i class="ic" data-icon="plus"></i>发布任务</a>
+
+  <nav class="tabbar">
+    <a href="circle.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab off" href="index.html">
+      <span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span>
+      <span>首页</span>
+    </a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

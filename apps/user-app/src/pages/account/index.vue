@@ -278,6 +278,10 @@ const serviceModuleMap: Record<string, ModuleCode> = {
   check_in: 'module_checkin',
   course: 'module_course',
   talent: 'module_talent',
+  campus_calendar: 'module_campus_calendar',
+  carpool: 'module_carpool',
+  circles: 'module_circle',
+  rider: 'module_rider',
 }
 const launchedServiceModuleMap: Record<string, ModuleCode> = {
   identity: 'module_identity_verification',

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>积分商城 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="app-scroll has-nav">
+
+    <header class="v3-head">
+      <div class="statusbar on-light">
+        <span>9:41</span>
+        <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+      </div>
+      <div class="v3-head-top" style="margin-bottom:6px">
+        <h1>积分商城</h1>
+        <div class="v3-head-actions">
+          <button class="icon-btn" type="button" aria-label="兑换记录"><i class="ic" data-icon="list"></i></button>
+          <button class="icon-btn" type="button" aria-label="购物袋" style="position:relative">
+            <i class="ic" data-icon="cart"></i>
+            <span class="badge-count" style="position:absolute;top:3px;right:1px">2</span>
+          </button>
+        </div>
+      </div>
+      <p class="v3-sub" style="margin-top:0">校园电商 · 零食、食堂券与文创好物</p>
+    </header>
+
+    <div class="content v3-content">
+
+      <section class="balance-card">
+        <span class="bc-k">My Points</span>
+        <span class="bc-btn">去兑换</span>
+        <div class="bc-num">1,280<small>分</small></div>
+        <div class="bc-sub">再赚 220 分，可兑换蓝狐限定帆布包</div>
+        <div class="bc-row">
+          <div class="bc-cell"><span>本月获得</span><b>+320</b></div>
+          <div class="bc-cell"><span>即将过期</span><b>0</b></div>
+          <div class="bc-cell"><span>兑换次数</span><b>6 次</b></div>
+        </div>
+      </section>
+
+      <a class="list-row" href="#" style="margin-top:12px;background:var(--c-surface);border:1px solid var(--c-line);border-radius:var(--r-lg)">
+        <span class="mi-ic blue"><i class="ic" data-icon="sparkle"></i></span>
+        <div class="lr-main">
+          <div class="lr-title">今日上新 · 校园文创周边</div>
+          <div class="lr-sub">限量 50 份，校友专属兑换</div>
+        </div>
+        <i class="ic chev" data-icon="chevron"></i>
+      </a>
+
+      <div class="section-head">
+        <h2>校园好物</h2>
+        <a class="sh-link" href="#">兑换记录<i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="chip-rail flush" data-group style="margin-bottom:12px">
+        <button class="chip is-active" type="button">全部</button>
+        <button class="chip" type="button">零食小店</button>
+        <button class="chip" type="button">食堂券</button>
+        <button class="chip" type="button">校园文创</button>
+        <button class="chip" type="button">生活好物</button>
+      </div>
+
+      <div class="product-grid">
+        <a class="product-card" href="product-detail.html">
+          <div class="pc-thumb">
+            <img src="../../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="幽兰拿铁兑换券" />
+            <span class="pc-flag">人气 TOP 1</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-name t-clamp2">茶颜悦色 幽兰拿铁兑换券</div>
+            <div class="pc-price">320<small>积分</small></div>
+            <div class="pc-foot"><span class="pc-stock">剩 46 份</span><span class="pc-btn">兑换</span></div>
+          </div>
+        </a>
+        <a class="product-card" href="product-detail.html">
+          <div class="pc-thumb">
+            <img src="../../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="校园文创帆布包" />
+            <span class="pc-flag">新品</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-name t-clamp2">校园文创帆布包 · 蓝狐限定</div>
+            <div class="pc-price">680<small>积分</small></div>
+            <div class="pc-foot"><span class="pc-stock">剩 12 份</span><span class="pc-btn">兑换</span></div>
+          </div>
+        </a>
+        <a class="product-card" href="product-detail.html">
+          <div class="pc-thumb">
+            <img src="../../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂螺蛳粉" />
+            <span class="pc-flag">限量</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-name t-clamp2">食堂二楼螺蛳粉 · 加料一份</div>
+            <div class="pc-price">180<small>积分</small></div>
+            <div class="pc-foot"><span class="pc-stock">剩 88 份</span><span class="pc-btn">兑换</span></div>
+          </div>
+        </a>
+        <a class="product-card" href="product-detail.html">
+          <div class="pc-thumb">
+            <img src="../../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="市集代金券" />
+            <span class="pc-flag">联名</span>
+          </div>
+          <div class="pc-body">
+            <div class="pc-name t-clamp2">毕业季市集 · 20 元通用代金券</div>
+            <div class="pc-price">200<small>积分</small></div>
+            <div class="pc-foot"><span class="pc-stock">剩 30 份</span><span class="pc-btn">兑换</span></div>
+          </div>
+        </a>
+      </div>
+
+      <div class="section-head">
+        <h2>积分怎么来</h2>
+      </div>
+
+      <div class="list-group">
+        <div class="list-row">
+          <span class="mi-ic"><i class="ic" data-icon="task"></i></span>
+          <div class="lr-main"><div class="lr-title">完成任务</div><div class="lr-sub">每单 20 - 120 积分，完成即到账</div></div>
+          <button class="mini-btn" type="button">去接单</button>
+        </div>
+        <div class="list-row">
+          <span class="mi-ic"><i class="ic" data-icon="checkCircle"></i></span>
+          <div class="lr-main"><div class="lr-title">每日签到</div><div class="lr-sub">连续签到 7 天，额外奖励 50 积分</div></div>
+          <button class="mini-btn" type="button" data-toast="签到成功，积分 +5">签到</button>
+        </div>
+        <div class="list-row">
+          <span class="mi-ic"><i class="ic" data-icon="chat"></i></span>
+          <div class="lr-main"><div class="lr-title">分享校园动态</div><div class="lr-sub">被点赞 10 次，可得 15 积分</div></div>
+          <button class="mini-btn" type="button">去分享</button>
+        </div>
+      </div>
+
+      <div style="height:20px"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="home.html"><i class="ic" data-icon="home"></i><span>首页</span></a>
+    <a href="tasks.html"><i class="ic" data-icon="task"></i><span>任务</span></a>
+    <a href="products.html" class="is-active"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+    <a href="community.html"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+    <a href="account.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

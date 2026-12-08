@@ -1,7 +1,7 @@
 import { apiRequest } from '@/api/http'
 
 /** 分享二维码目标类型，与后端 ShareQrCodeController 白名单保持一致 */
-export type ShareQrTargetType = 'community_post' | 'task' | 'product' | 'store_product' | 'material' | 'second_hand' | 'referral'
+export type ShareQrTargetType = 'community_post' | 'task' | 'product' | 'store' | 'store_product' | 'material' | 'second_hand' | 'referral'
 
 export interface ShareQrCodeResponse {
   /** mini：使用小程序码图片；h5：使用 link 在本地生成二维码 */

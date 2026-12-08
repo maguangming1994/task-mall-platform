@@ -25,6 +25,9 @@ export interface StoreSummary {
   service_phone: string | null
   address: string | null
   business_hours: string | null
+  is_open_now: boolean
+  next_open_at: string | null
+  preorder_available: boolean
   min_order_amount: number
   package_fee_amount: number
   delivery_fee_amount: number
@@ -142,6 +145,9 @@ export interface StoreProductDetail {
     rating_avg: number
     rating_count: number
     business_status: 'open' | 'resting'
+    is_open_now: boolean
+    next_open_at: string | null
+    preorder_available: boolean
   } | null
   category: StoreCategoryRef | null
   name: string
@@ -324,6 +330,8 @@ export interface StoreOrderView {
   store_fulfillment_mode: string | null
   pickup_code: string | null
   pickup_verified_at: string | null
+  is_preorder: boolean
+  preorder_ready_at: string | null
   created_at: string | null
   paid_at: string | null
   shipped_at: string | null
@@ -784,7 +792,7 @@ export function adjustManagerInventory(
   })
 }
 
-export function listManagerOrders(managerToken: string, params: { status?: string; keyword?: string; campus_id?: string; page?: number; page_size?: number } = {}) {
+export function listManagerOrders(managerToken: string, params: { status?: string; keyword?: string; preorder?: boolean; campus_id?: string; page?: number; page_size?: number } = {}) {
   return apiRequest<{ items: StoreOrderView[]; pagination: Pagination }>({
     path: `/store-manager/orders?${buildQueryString(params)}`, accessToken: managerToken,
   })

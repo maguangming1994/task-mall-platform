@@ -42,6 +42,11 @@ class MiniProgramCodeService
      */
     public function png(string $path, int $width = 430): ?string
     {
+        // 微信接口要求 path 不能以 / 开头，否则返回 41030 invalid page。
+        $path = ltrim(trim($path), '/');
+        if ($path === '') {
+            return null;
+        }
         if (! $this->available()) {
             return null;
         }

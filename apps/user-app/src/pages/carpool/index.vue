@@ -1,5 +1,11 @@
 <template>
   <view class="page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_carpool" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 240rpx; border-radius: 32rpx; margin: 24rpx;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 32rpx; margin: 20rpx 24rpx;" />
+    </view>
+    <template v-else>
     <view class="hero">
       <view class="hero-head">
         <text class="hero-title">校园拼车</text>
@@ -62,18 +68,23 @@
     </view>
 
     <view class="fab" @click="goPublish">＋ 发布拼车</view>
+  </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import { listCarpoolTrips, type CarpoolTrip, type CarpoolTripStatus } from '@/api/carpool'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { formatDateTime } from '@/utils/dateTime'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_carpool'))
 type Scope = '' | 'created' | 'joined'
 const scope = ref<Scope>('')
 const destination = ref('')
@@ -87,7 +98,11 @@ const tabs: Array<{ value: Scope; label: string }> = [
   { value: 'joined', label: '我加入的' },
 ]
 
-onShow(load)
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 onPullDownRefresh(async () => {
   try {
     await load()

@@ -38,7 +38,8 @@ class YunlabaPushService
             ->where('campus_id', $order->campus_id)
             ->where('status', YunlabaStoreMapping::STATUS_ACTIVE)
             ->first();
-        if ($mapping === null) {
+        $ready = $mapping !== null && filled($mapping->external_shop_id);
+        if (! $ready) {
             Log::warning('yunlaba express delivery created without active campus mapping', [
                 'express_pickup_order_id' => $order->id,
                 'campus_id' => $order->campus_id,
@@ -54,6 +55,10 @@ class YunlabaPushService
         );
         if ($delivery->mapping_id === null && $mapping !== null) {
             $delivery->update(['mapping_id' => $mapping->id]);
+        }
+        // 校区尚未完成云喇叭授权时先保留待推送，授权成功后再由映射恢复推送。
+        if (! $ready) {
+            return null;
         }
 
         return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
@@ -87,8 +92,9 @@ class YunlabaPushService
 
     /**
      * 商城订单整单退款/取消时，向云喇叭推送撤单（仅对已成功创建且未终结的配送单）。
+     * 传入 storeId 时只撤销该门店的配送单，用于按门店整店退款的场景。
      */
-    public function queueStoreCancel(Order $order, string $reason): ?YunlabaPushRecord
+    public function queueStoreCancel(Order $order, string $reason, ?int $storeId = null): ?YunlabaPushRecord
     {
         if (! $this->enabled()) {
             return null;
@@ -96,11 +102,15 @@ class YunlabaPushService
         $terminal = [
             YunlabaDelivery::STATUS_DELIVERED,
             YunlabaDelivery::STATUS_CANCELLED,
+            YunlabaDelivery::STATUS_EXCEPTION,
             YunlabaDelivery::STATUS_REFUNDED,
             YunlabaDelivery::STATUS_TIMEOUT,
         ];
         $record = null;
-        foreach (YunlabaDelivery::query()->where('order_id', $order->id)->get() as $delivery) {
+        foreach (YunlabaDelivery::query()
+            ->where('order_id', $order->id)
+            ->when($storeId !== null, fn ($query) => $query->where('store_id', $storeId))
+            ->get() as $delivery) {
             if (in_array($delivery->status, $terminal, true)) {
                 continue;
             }
@@ -161,13 +171,30 @@ class YunlabaPushService
                     $payload['state'] = (string) $state;
                 }
                 $this->client->changeStore($payload);
+                $this->recordStoreSync($mapping, true, null);
             } catch (Throwable $exception) {
+                $this->recordStoreSync($mapping, false, $exception->getMessage());
                 Log::warning('yunlaba store info sync failed', [
                     'store_id' => $store->id,
                     'mapping' => $mapping->public_id,
                     'error' => $exception->getMessage(),
                 ]);
             }
+        }
+    }
+
+    private function recordStoreSync(YunlabaStoreMapping $mapping, bool $ok, ?string $error): void
+    {
+        try {
+            $payload = $mapping->payload ?? [];
+            $payload['last_sync'] = [
+                'ok' => $ok,
+                'at' => now()->toIso8601String(),
+                'error' => $error === null ? null : mb_substr($error, 0, 500),
+            ];
+            $mapping->update(['payload' => $payload]);
+        } catch (Throwable) {
+            // 同步结果只用于可观测性，写入失败不影响门店资料同步。
         }
     }
 
@@ -205,12 +232,78 @@ class YunlabaPushService
                 if ($delivery->status === YunlabaDelivery::STATUS_AWAITING_CONFIRMATION) {
                     $delivery->update(['status' => YunlabaDelivery::STATUS_PENDING]);
                 }
-                $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
+                // 门店尚未完成云喇叭授权时先保留待推送，授权成功后再由映射恢复推送。
+                if ($mapping === null || ! filled($mapping->external_shop_id)) {
+                    Log::warning('yunlaba store delivery awaiting store authorization', [
+                        'delivery' => $delivery->public_id,
+                        'store_id' => $storeId,
+                        'order_id' => $order->id,
+                    ]);
+                } else {
+                    $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
+                }
             }
             $deliveries->push($delivery->fresh());
         }
 
         return $deliveries;
+    }
+
+    /**
+     * 门店/校区完成云喇叭授权后，恢复此前因缺少映射而暂缓的创建推送。
+     */
+    public function pushPendingDeliveriesForMapping(YunlabaStoreMapping $mapping): int
+    {
+        if ($mapping->status !== YunlabaStoreMapping::STATUS_ACTIVE || ! filled($mapping->external_shop_id)) {
+            return 0;
+        }
+        if ($mapping->kind === YunlabaStoreMapping::KIND_STORE && ! $this->storeExternalEnabled()) {
+            return 0;
+        }
+        if ($mapping->kind === YunlabaStoreMapping::KIND_CAMPUS && ! $this->expressExternalEnabled()) {
+            return 0;
+        }
+
+        $deliveries = YunlabaDelivery::query()
+            ->where('status', YunlabaDelivery::STATUS_PENDING)
+            ->where(fn ($query) => $query->whereNull('mapping_id')->orWhere('mapping_id', $mapping->id))
+            ->when(
+                $mapping->kind === YunlabaStoreMapping::KIND_STORE,
+                fn ($query) => $query->where('store_id', $mapping->store_id),
+                fn ($query) => $query->whereNotNull('express_pickup_order_id')
+                    ->whereHas('expressPickupOrder', fn ($inner) => $inner->where('campus_id', $mapping->campus_id)),
+            )
+            ->whereDoesntHave('pushRecords', fn ($query) => $query->where('action', YunlabaPushRecord::ACTION_CREATE)
+                ->where('status', YunlabaPushRecord::STATUS_SUCCEEDED))
+            ->get();
+
+        $count = 0;
+        foreach ($deliveries as $delivery) {
+            try {
+                if ($delivery->mapping_id === null) {
+                    $delivery->update(['mapping_id' => $mapping->id]);
+                }
+                // 已存在失败/待重试的创建推送时直接重置重试，避免重复创建记录。
+                $record = $delivery->pushRecords()
+                    ->where('action', YunlabaPushRecord::ACTION_CREATE)
+                    ->latest('id')
+                    ->first();
+                if ($record !== null && in_array($record->status, [YunlabaPushRecord::STATUS_FAILED, YunlabaPushRecord::STATUS_PENDING], true)) {
+                    $this->retryNow($record);
+                } else {
+                    $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
+                }
+                $count++;
+            } catch (Throwable $exception) {
+                Log::warning('yunlaba pending delivery resume failed', [
+                    'delivery' => $delivery->public_id,
+                    'mapping' => $mapping->public_id,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        return $count;
     }
 
     public function confirmStoreDelivery(YunlabaDelivery $delivery): YunlabaPushRecord

@@ -6,10 +6,12 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Yunlaba\Models\YunlabaCallbackLog;
 use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
 use App\Modules\Yunlaba\Services\YunlabaAuthorizationService;
+use App\Modules\Yunlaba\Services\YunlabaCallbackService;
 use App\Modules\Yunlaba\Services\YunlabaDeliveryService;
 use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Database\Eloquent\Builder;
@@ -210,6 +212,45 @@ class AdminYunlabaDeliveryController extends Controller
             'delivery' => $after,
             'push_record' => $service->presentPush($record),
         ], 200, '已受理人工撤单。');
+    }
+
+    public function complete(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaCallbackService $callbacks, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $model = $this->findDelivery($request, $delivery);
+        $before = $service->present($model, false, false);
+        $callbacks->markDeliveredByAdmin($model, $admin, $data['reason']);
+        $after = $service->present($model->fresh(), true, false);
+        $audit->record($admin, 'yunlaba.delivery.manual_complete', 'yunlaba_delivery', $model->public_id, $before, $after, $data['reason']);
+
+        return ApiResponse::success($after, 200, '已标记送达并同步业务订单。');
+    }
+
+    public function replayCallback(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaCallbackService $callbacks, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $model = $this->findDelivery($request, $delivery);
+        $log = YunlabaCallbackLog::query()
+            ->where('delivery_id', $model->id)
+            ->whereNotNull('payload')
+            ->latest('id')
+            ->first();
+        if ($log === null) {
+            throw ValidationException::withMessages(['delivery' => ['该配送单暂无可重放的回调记录。']]);
+        }
+        $before = $service->present($model, false, false);
+        $result = $callbacks->handle((array) $log->payload, true);
+        $after = $service->present($model->fresh(), true, false);
+        $audit->record($admin, 'yunlaba.callback.replay', 'yunlaba_delivery', $model->public_id, $before, $after, $data['reason']);
+
+        return ApiResponse::success([
+            'delivery' => $after,
+            'callback' => $result,
+        ], 200, '已重放最近一次回调。');
     }
 
     public function urge(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse

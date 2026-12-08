@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="app-scroll has-nav">
+
+    <header class="v3-head">
+      <div class="statusbar on-light">
+        <span>9:41</span>
+        <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+      </div>
+      <div class="v3-head-top" style="margin-bottom:0">
+        <h1>我的</h1>
+        <div class="v3-head-actions">
+          <button class="icon-btn" type="button" aria-label="消息" style="position:relative">
+            <i class="ic" data-icon="bell"></i><span class="badge-dot"></span>
+          </button>
+          <a class="icon-btn" href="settings.html" aria-label="设置"><i class="ic" data-icon="settings"></i></a>
+        </div>
+      </div>
+    </header>
+
+    <div class="content v3-content">
+
+      <section class="profile-v3" style="margin-top:-6px">
+        <div class="pv-top">
+          <span class="pv-avatar">林</span>
+          <div class="pv-main">
+            <div class="pv-name">林小满</div>
+            <div class="pv-meta">江西工程学院 · 数字媒体 · 大三</div>
+            <span class="pv-credit"><i class="ic" data-icon="shield"></i>信用 98 · 优秀接单者</span>
+          </div>
+          <button class="pv-edit" type="button">编辑资料</button>
+        </div>
+
+        <div class="stat-row">
+          <div class="sr"><b>1,280</b><span>积分</span></div>
+          <div class="sr"><b>26</b><span>完成任务</span></div>
+          <div class="sr"><b>48</b><span>关注</span></div>
+          <div class="sr"><b>99%</b><span>好评率</span></div>
+        </div>
+      </section>
+
+      <div class="cert-strip" style="margin-top:12px">
+        <a class="cert-item is-ok" href="#">
+          <span class="ci-ic"><i class="ic" data-icon="checkCircle"></i></span>
+          <div class="ci-main">
+            <div class="ci-name">学生认证</div>
+            <div class="ci-state">已认证</div>
+          </div>
+        </a>
+        <a class="cert-item" href="#">
+          <span class="ci-ic"><i class="ic" data-icon="run"></i></span>
+          <div class="ci-main">
+            <div class="ci-name">骑手认证</div>
+            <div class="ci-state">去认证</div>
+          </div>
+        </a>
+      </div>
+
+      <div class="points-card" style="margin-top:12px">
+        <div>
+          <div class="pc-k">可用积分</div>
+          <div class="pc-num">1,280<small>分</small></div>
+        </div>
+        <a class="pc-btn" href="products.html" style="display:inline-grid;place-items:center">去兑换</a>
+      </div>
+
+      <div class="card" style="padding:0;margin-top:12px">
+        <div class="row between" style="padding:14px 14px 0">
+          <b style="font-size:var(--fs-sm);font-weight:600">我的任务</b>
+          <a class="sh-link" href="#">全部订单<i class="ic" data-icon="chevron"></i></a>
+        </div>
+        <div class="order-grid">
+          <a class="order-item" href="#">
+            <span class="oi-ic"><i class="ic" data-icon="edit"></i><span class="oi-dot">3</span></span>
+            我发布的
+          </a>
+          <a class="order-item" href="#">
+            <span class="oi-ic"><i class="ic" data-icon="task"></i></span>
+            我接的
+          </a>
+          <a class="order-item" href="#">
+            <span class="oi-ic"><i class="ic" data-icon="star"></i></span>
+            待评价
+          </a>
+          <a class="order-item" href="#">
+            <span class="oi-ic"><i class="ic" data-icon="shield"></i></span>
+            申诉
+          </a>
+        </div>
+      </div>
+
+      <section class="card level-card" style="margin-top:12px">
+        <div class="lc-top">
+          <span class="lc-lv">Lv.4</span>
+          <span class="lc-name">校园探索者</span>
+          <span class="spacer" style="flex:1"></span>
+          <i class="ic" data-icon="medal" style="width:20px;height:20px;color:var(--c-ink-300)"></i>
+        </div>
+        <div class="lc-tip">再完成 4 个任务，升级「校园领路人」</div>
+        <div class="progress"><i style="width:68%"></i></div>
+        <div class="lc-foot"><span>26 / 30 个任务</span><span>还差 4 个</span></div>
+      </section>
+
+      <div class="section-head">
+        <h2>我的服务</h2>
+      </div>
+
+      <div class="menu-list">
+        <a class="list-row" href="#">
+          <span class="mi-ic"><i class="ic" data-icon="pin"></i></span>
+          <div class="lr-main"><div class="lr-title">收货地址</div><div class="lr-sub">东区 3 栋 · 默认收货地址</div></div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="#">
+          <span class="mi-ic"><i class="ic" data-icon="wallet"></i></span>
+          <div class="lr-main"><div class="lr-title">我的兼职</div><div class="lr-sub">2 个进行中 · 累计收入 326 元</div></div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="#">
+          <span class="mi-ic"><i class="ic" data-icon="heart"></i></span>
+          <div class="lr-main"><div class="lr-title">我的收藏</div><div class="lr-sub">收藏了 12 个任务与好物</div></div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="settings.html">
+          <span class="mi-ic"><i class="ic" data-icon="settings"></i></span>
+          <div class="lr-main"><div class="lr-title">设置</div><div class="lr-sub">账号、通知与隐私</div></div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+        <a class="list-row" href="#">
+          <span class="mi-ic"><i class="ic" data-icon="help"></i></span>
+          <div class="lr-main"><div class="lr-title">帮助与反馈</div><div class="lr-sub">常见问题与人工客服</div></div>
+          <i class="ic chev" data-icon="chevron"></i>
+        </a>
+      </div>
+
+      <div style="height:20px"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="home.html"><i class="ic" data-icon="home"></i><span>首页</span></a>
+    <a href="tasks.html"><i class="ic" data-icon="task"></i><span>任务</span></a>
+    <a href="products.html"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+    <a href="community.html"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+    <a href="account.html" class="is-active"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

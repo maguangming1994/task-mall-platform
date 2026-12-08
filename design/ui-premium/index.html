@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校圈 · 实景高级版</title>
+<style>
+  :root{
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+    --serif:"Songti SC","Noto Serif SC","STSong","SimSun",serif;
+    --bone:#F4F1EB;
+    --surface:#FFFFFF;
+    --ink:#141414;
+    --muted:#7B756C;
+    --line:rgba(20,20,20,.08);
+    --accent:#F2502C;
+    --accent-soft:#FFE7DF;
+    --forest:#12372A;
+    --forest-2:#1E4B3A;
+    --sand:#E9E1D4;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:var(--font);
+    background:#0E0F11;
+    color:#F5F1E8;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{text-decoration:none;color:inherit}
+  img{display:block;max-width:100%}
+
+  /* ---------- 展示页 ---------- */
+  .gallery{max-width:1320px;margin:0 auto;padding:64px 40px 110px}
+  .g-kicker{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#8B8A85;font-weight:600}
+  .g-title{font-size:48px;line-height:1.12;letter-spacing:-.04em;font-weight:700;margin:14px 0 12px}
+  .g-title em{font-style:normal;color:#F2502C}
+  .g-lede{max-width:760px;font-size:14px;line-height:1.8;color:#A8A49C}
+  .g-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .g-meta span{font-size:11px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);color:#B9B5AC}
+  .g-meta span.hot{border-color:rgba(242,80,44,.5);color:#FF8A6C}
+  .phones{display:flex;flex-wrap:wrap;gap:52px 28px;margin-top:52px}
+  .device{width:390px;flex:none}
+  .phone{
+    position:relative;
+    width:390px;height:844px;
+    border-radius:42px;
+    overflow:hidden;
+    background:var(--bone);
+    color:var(--ink);
+    box-shadow:0 34px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);
+  }
+  .cap{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:14px;padding:0 4px}
+  .cap b{font-size:12px;font-weight:600;color:#E9E5DC;letter-spacing:.02em}
+  .cap span{font-size:10px;color:#76736D}
+
+  /* ---------- 手机通用 ---------- */
+  .screen-scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
+  .screen-scroll::-webkit-scrollbar{display:none}
+  .ic{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;vertical-align:middle}
+  .ic svg{width:100%;height:100%}
+  .status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:12px;font-weight:600;letter-spacing:.02em}
+  .status.on-dark{position:absolute;left:0;right:0;top:0;z-index:6;color:#fff}
+  .sb{display:flex;align-items:center;gap:5px}
+  .sig{display:flex;align-items:flex-end;gap:2px;height:9px}
+  .sig i{width:2.5px;border-radius:1px;background:currentColor}
+  .sig i:nth-child(1){height:3px}.sig i:nth-child(2){height:5px}
+  .sig i:nth-child(3){height:7px}.sig i:nth-child(4){height:9px}
+  .batt{width:20px;height:10px;border:1.4px solid currentColor;border-radius:2.5px;position:relative;opacity:.9}
+  .batt::after{content:"";position:absolute;inset:1.5px;right:5px;background:currentColor;border-radius:1px}
+
+  .label{font-size:9px;letter-spacing:.18em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+  .label.on-dark{color:rgba(255,255,255,.65)}
+
+  /* 悬浮底栏 */
+  .dock{
+    position:absolute;left:16px;right:16px;bottom:14px;height:64px;
+    border-radius:26px;background:rgba(20,20,20,.9);
+    border:1px solid rgba(255,255,255,.08);
+    backdrop-filter:blur(18px) saturate(1.1);
+    display:grid;grid-template-columns:repeat(5,1fr);align-items:center;
+    box-shadow:0 18px 40px rgba(0,0,0,.32);
+    z-index:20;
+  }
+  .dock a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;font-weight:500;color:rgba(255,255,255,.42)}
+  .dock a.on{color:#fff}
+  .dock a.on .ic{color:var(--accent)}
+  .dock .ic{width:20px;height:20px}
+
+  /* ============================================================
+     首页
+     ============================================================ */
+  .hero{position:relative;height:320px;border-radius:0 0 34px 34px;overflow:hidden;background:#1A1A1A;color:#fff}
+  .hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 62%}
+  .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,9,.74) 0%,rgba(8,10,9,.08) 38%,rgba(8,10,9,.8) 100%)}
+  .hero-top{position:absolute;left:0;right:0;top:46px;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+  .school-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(12px);font-size:10.5px;font-weight:500}
+  .school-pill .ic{width:12px;height:12px;opacity:.7}
+  .glass-btn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(12px);color:#fff;position:relative}
+  .glass-btn .ic{width:17px;height:17px}
+  .glass-btn .dot{position:absolute;top:8px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--accent);border:1.5px solid rgba(20,20,20,.35)}
+  .hero-body{position:absolute;left:22px;right:22px;bottom:26px;z-index:3}
+  .hero-tag{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px);font-size:9px;letter-spacing:.06em;font-weight:500}
+  .hero-tag i{width:4px;height:4px;border-radius:50%;background:var(--accent)}
+  .hero-body h1{font-size:31px;line-height:1.18;letter-spacing:-.045em;font-weight:700;margin-top:10px;text-shadow:0 2px 18px rgba(0,0,0,.28)}
+  .hero-body p{font-size:11px;line-height:1.5;color:rgba(255,255,255,.7);margin-top:8px;letter-spacing:.04em}
+  .hero-cta{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 17px;border-radius:999px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:600;margin-top:15px;box-shadow:0 12px 26px rgba(242,80,44,.32)}
+  .hero-cta .ic{width:14px;height:14px}
+
+  .search-wrap{padding:0 18px;margin-top:-25px;position:relative;z-index:4}
+  .search{height:54px;border-radius:27px;background:#fff;box-shadow:0 18px 40px rgba(20,20,20,.14);display:flex;align-items:center;gap:9px;padding:0 8px 0 18px}
+  .search>.ic{width:18px;height:18px;color:#141414}
+  .search span{flex:1;font-size:12.5px;color:#A39C91}
+  .search .search-btn{flex:none;width:38px;height:38px;border-radius:50%;background:#141414;color:#fff;display:grid;place-items:center}
+  .search-btn .ic{width:16px;height:16px}
+
+  .services{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:18px 16px 0}
+  .service{display:flex;flex-direction:column;align-items:center;gap:9px;padding:2px 0}
+  .sic{width:48px;height:48px;border-radius:17px;display:grid;place-items:center;color:#141414}
+  .sic .ic{width:21px;height:21px}
+  .service:nth-child(1) .sic{background:#E3EAE5;color:#12372A}
+  .service:nth-child(2) .sic{background:#F5E7DD;color:#8B3A1C}
+  .service:nth-child(3) .sic{background:#E8E3D8;color:#5A4A2A}
+  .service:nth-child(4) .sic{background:#E4E8EC;color:#2B4658}
+  .service span{font-size:10.5px;font-weight:500;color:#4B463F;letter-spacing:.01em}
+
+  .block{padding:22px 18px 0}
+  .block-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .block-head h2{font-size:19px;font-weight:700;letter-spacing:-.03em}
+  .block-head a{display:inline-flex;align-items:center;gap:2px;font-size:10.5px;color:var(--muted)}
+  .block-head a .ic{width:12px;height:12px}
+
+  .active-card{background:#fff;border-radius:24px;padding:14px;box-shadow:0 18px 40px rgba(20,20,20,.07)}
+  .ac-top{display:flex;align-items:center;gap:12px}
+  .ac-icon{width:50px;height:50px;flex:none;border-radius:16px;display:grid;place-items:center;background:#E3EAE5;color:#12372A}
+  .ac-icon .ic{width:22px;height:22px}
+  .ac-main{flex:1;min-width:0}
+  .ac-main h3{font-size:13.5px;font-weight:600;line-height:1.4;letter-spacing:-.01em}
+  .ac-main p{font-size:10.5px;color:var(--muted);margin-top:3px}
+  .ac-price{font-size:22px;font-weight:700;letter-spacing:-.04em;line-height:1;white-space:nowrap}
+  .ac-price small{font-size:9px;font-weight:400;color:var(--muted);margin-left:1px;letter-spacing:0}
+  .ac-progress{height:4px;border-radius:2px;background:#F1EDE6;margin-top:11px;overflow:hidden}
+  .ac-progress i{display:block;height:100%;width:36%;border-radius:2px;background:var(--accent)}
+  .ac-foot{display:flex;align-items:center;justify-content:space-between;margin-top:7px;font-size:10px;color:var(--muted)}
+  .ac-foot b{color:var(--accent);font-weight:600}
+
+  .story-rail{display:flex;gap:12px;overflow-x:auto;margin-right:-18px;padding-right:18px;scrollbar-width:none}
+  .story-rail::-webkit-scrollbar{display:none}
+  .story{position:relative;flex:none;width:196px;height:168px;border-radius:24px;overflow:hidden;background:#222;color:#fff}
+  .story img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .story::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,10,0) 38%,rgba(10,10,10,.76) 100%)}
+  .story .st-body{position:absolute;left:14px;right:14px;bottom:13px;z-index:2}
+  .story em{font-style:normal;font-size:8px;letter-spacing:.12em;text-transform:uppercase;opacity:.72}
+  .story b{display:block;font-size:13.5px;font-weight:600;line-height:1.42;margin-top:4px;letter-spacing:-.01em}
+  .story span{display:block;font-size:9.5px;opacity:.7;margin-top:4px}
+
+  .points-dark{margin:26px 18px 0;padding:17px;border-radius:26px;background:linear-gradient(145deg,#12372A 0%,#1E4B3A 100%);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .points-dark .pk{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+  .points-dark b{display:block;font-size:28px;font-weight:700;letter-spacing:-.04em;margin-top:4px}
+  .points-dark b small{font-size:10px;font-weight:400;color:rgba(255,255,255,.55);margin-left:3px}
+  .points-dark a{flex:none;height:34px;padding:0 14px;border-radius:999px;background:#fff;color:#141414;font-size:10.5px;font-weight:600;display:grid;place-items:center}
+
+  /* ============================================================
+     任务
+     ============================================================ */
+  .page-head{padding:2px 22px 0}
+  .page-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .page-head h1{font-size:27px;font-weight:700;letter-spacing:-.04em;line-height:1.22;margin-top:8px}
+  .page-head p{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:5px}
+  .round-btn{width:38px;height:38px;flex:none;border-radius:50%;background:#fff;box-shadow:0 10px 24px rgba(20,20,20,.08);display:grid;place-items:center;color:#141414;position:relative}
+  .round-btn .ic{width:18px;height:18px}
+  .round-btn .dot{position:absolute;top:9px;right:10px;width:6px;height:6px;border-radius:50%;background:var(--accent);border:1.5px solid #fff}
+
+  .feature-task{position:relative;margin:18px 18px 0;height:198px;border-radius:28px;overflow:hidden;color:#fff;background:#222}
+  .feature-task>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 66%}
+  .feature-task::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,9,.6) 0%,rgba(8,10,9,.2) 38%,rgba(8,10,9,.88) 100%)}
+  .ft-top{position:absolute;left:16px;top:16px;z-index:2;display:flex;gap:6px}
+  .pill{height:24px;padding:0 10px;border-radius:999px;display:inline-flex;align-items:center;font-size:9px;font-weight:600;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(8px);letter-spacing:.03em}
+  .pill.accent{background:var(--accent);border-color:var(--accent)}
+  .ft-body{position:absolute;left:17px;right:17px;bottom:15px;z-index:2}
+  .ft-body h3{font-size:17px;font-weight:600;line-height:1.4;letter-spacing:-.02em;max-width:250px;text-shadow:0 1px 14px rgba(0,0,0,.35)}
+  .ft-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:11px}
+  .ft-price{font-size:27px;font-weight:700;letter-spacing:-.04em;line-height:1}
+  .ft-price small{font-size:10px;font-weight:400;color:rgba(255,255,255,.65);margin-left:2px;letter-spacing:0}
+  .ft-cta{height:36px;padding:0 15px;border-radius:999px;background:#fff;color:#141414;font-size:10.5px;font-weight:600;display:grid;place-items:center;flex:none}
+
+  .filters{display:flex;gap:7px;padding:16px 18px 0;overflow:hidden}
+  .fchip{height:32px;padding:0 13px;border-radius:999px;border:1px solid rgba(20,20,20,.12);background:transparent;color:#4B463F;font-size:10.5px;display:grid;place-items:center;flex:none;white-space:nowrap}
+  .fchip.on{background:#141414;border-color:#141414;color:#fff;font-weight:600}
+
+  .sheet{margin:14px 18px 0;background:#fff;border-radius:24px;padding:0 14px;box-shadow:0 16px 36px rgba(20,20,20,.05)}
+  .trow{display:flex;align-items:center;gap:11px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .trow:last-child{border-bottom:0}
+  .tsic{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;background:#F2EEE7;color:#4B463F}
+  .tsic .ic{width:19px;height:19px}
+  .tmain{flex:1;min-width:0}
+  .tmain b{display:block;font-size:12.5px;font-weight:600;line-height:1.4;letter-spacing:-.01em}
+  .tmain span{display:block;font-size:9.5px;color:var(--muted);margin-top:2px}
+  .tprice{font-size:15px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+  .tprice small{font-size:8.5px;font-weight:400;color:var(--muted);margin-left:1px;letter-spacing:0}
+
+  /* ============================================================
+     商城
+     ============================================================ */
+  .balance{position:relative;overflow:hidden;margin:16px 18px 0;padding:18px;border-radius:28px;background:linear-gradient(145deg,#12372A 0%,#1E4B3A 100%);color:#fff}
+  .balance::after{content:"";position:absolute;right:-54px;top:-64px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.07)}
+  .balance .bk{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+  .balance .bn{font-size:36px;font-weight:700;letter-spacing:-.05em;line-height:1.1;margin-top:4px}
+  .balance .bn small{font-size:11px;font-weight:400;color:rgba(255,255,255,.55);margin-left:3px}
+  .balance .bs{font-size:10px;color:rgba(255,255,255,.55);margin-top:5px}
+  .balance .bb{position:absolute;right:16px;top:16px;height:32px;padding:0 13px;border-radius:999px;background:#fff;color:#141414;font-size:10px;font-weight:600;display:grid;place-items:center}
+
+  .wide-product{position:relative;margin:22px 18px 0;height:158px;border-radius:26px;overflow:hidden;color:#fff;background:#222}
+  .wide-product>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .wide-product::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,9,.08) 0%,rgba(8,10,9,.28) 46%,rgba(8,10,9,.84) 100%)}
+  .wide-body{position:absolute;left:16px;right:16px;bottom:14px;z-index:2}
+  .wide-body em{font-style:normal;font-size:8px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+  .wide-body b{display:block;font-size:16.5px;font-weight:600;line-height:1.35;letter-spacing:-.02em;margin-top:4px;text-shadow:0 1px 14px rgba(0,0,0,.35)}
+  .wide-body span{display:block;font-size:10px;opacity:.7;margin-top:4px}
+
+  .goods-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px;padding:22px 18px 0}
+  .good .gi{height:124px;border-radius:20px;overflow:hidden;background:var(--sand)}
+  .good .gi img{width:100%;height:100%;object-fit:cover}
+  .good b{display:block;font-size:11.5px;font-weight:600;line-height:1.42;margin-top:7px;letter-spacing:-.01em}
+  .good span{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+
+  /* ============================================================
+     社区
+     ============================================================ */
+  .channel{display:flex;align-items:flex-end;gap:22px;margin:18px 22px 0;border-bottom:1px solid var(--line)}
+  .channel a{position:relative;padding-bottom:10px;font-size:13px;font-weight:500;color:#9A948A}
+  .channel a.on{color:#141414;font-weight:600}
+  .channel a.on::after{content:"";position:absolute;left:0;bottom:-1px;width:18px;height:2px;border-radius:2px;background:var(--accent)}
+
+  .post-hero{position:relative;margin:16px 18px 0;height:196px;border-radius:28px;overflow:hidden;color:#fff;background:#222}
+  .post-hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 62%}
+  .post-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,9,.24) 0%,rgba(8,10,9,.12) 30%,rgba(8,10,9,.88) 100%)}
+  .ph-body{position:absolute;left:17px;right:17px;bottom:15px;z-index:2}
+  .ph-body em{font-style:normal;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+  .ph-body b{display:block;font-size:17px;font-weight:600;line-height:1.4;letter-spacing:-.02em;margin-top:5px;text-shadow:0 1px 14px rgba(0,0,0,.38)}
+  .ph-body span{display:block;font-size:9.5px;opacity:.7;margin-top:5px}
+
+  .post-list{margin:8px 18px 0}
+  .post-row{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid var(--line)}
+  .post-row:last-child{border-bottom:0}
+  .pr-main{flex:1;min-width:0}
+  .pr-main em{font-style:normal;font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  .pr-main b{display:block;font-size:13px;font-weight:600;line-height:1.45;margin-top:4px;letter-spacing:-.01em}
+  .pr-main span{display:block;font-size:9.5px;color:var(--muted);margin-top:4px}
+  .pr-img{width:82px;height:70px;flex:none;border-radius:18px;overflow:hidden;background:var(--sand)}
+  .pr-img img{width:100%;height:100%;object-fit:cover}
+
+  .fab{position:absolute;right:18px;bottom:92px;z-index:21;width:48px;height:48px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px rgba(242,80,44,.38)}
+  .fab .ic{width:20px;height:20px}
+
+  /* ============================================================
+     我的
+     ============================================================ */
+  .cover{position:relative;height:212px;overflow:hidden;background:#1A1A1A;color:#fff}
+  .cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,9,.68) 0%,rgba(8,10,9,.1) 45%,rgba(244,241,235,.1) 100%)}
+  .cover-top{position:absolute;left:18px;right:18px;top:46px;z-index:3;display:flex;align-items:center;justify-content:space-between}
+  .cover-title{position:absolute;left:22px;bottom:34px;z-index:3;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.7);font-weight:600}
+  .profile-wrap{padding:0 18px;margin-top:-32px;position:relative;z-index:5}
+  .profile-head{display:flex;align-items:flex-end;gap:13px}
+  .avatar{width:76px;height:76px;flex:none;border-radius:50%;background:#141414;color:#F4F1EB;display:grid;place-items:center;font-size:26px;font-weight:700;border:4px solid var(--bone);letter-spacing:-.02em}
+  .profile-name{flex:1;min-width:0;padding-bottom:4px}
+  .profile-name h2{font-size:22px;font-weight:700;letter-spacing:-.03em}
+  .profile-name p{font-size:10.5px;color:var(--muted);margin-top:3px}
+  .profile-edit{flex:none;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(20,20,20,.14);font-size:9.5px;font-weight:500;color:#4B463F;display:grid;place-items:center;margin-bottom:4px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:20px;padding:14px 0;background:#fff;border-radius:22px;box-shadow:0 14px 32px rgba(20,20,20,.05)}
+  .stats div{text-align:center;border-right:1px solid var(--line)}
+  .stats div:last-child{border-right:0}
+  .stats b{display:block;font-size:17px;font-weight:700;letter-spacing:-.03em}
+  .stats span{display:block;font-size:9px;color:var(--muted);margin-top:2px}
+
+  .wallet{margin:14px 18px 0;padding:17px;border-radius:24px;background:linear-gradient(145deg,#12372A 0%,#1E4B3A 100%);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .wallet .wk{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+  .wallet b{display:block;font-size:27px;font-weight:700;letter-spacing:-.04em;margin-top:4px}
+  .wallet b small{font-size:10px;font-weight:400;color:rgba(255,255,255,.55);margin-left:3px}
+  .wallet a{flex:none;height:32px;padding:0 13px;border-radius:999px;background:#fff;color:#141414;font-size:10px;font-weight:600;display:grid;place-items:center}
+
+  .menu{margin:14px 18px 0;background:#fff;border-radius:24px;padding:0 14px;box-shadow:0 16px 36px rgba(20,20,20,.05)}
+  .mrow{display:flex;align-items:center;gap:11px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .mrow:last-child{border-bottom:0}
+  .mic{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;background:#F2EEE7;color:#4B463F}
+  .mic .ic{width:17px;height:17px}
+  .mrow b{flex:1;font-size:12px;font-weight:500}
+  .mrow span{font-size:9.5px;color:var(--muted)}
+  .mrow .ic.chev{width:14px;height:14px;color:#B5AFA6}
+</style>
+</head>
+<body>
+<div class="gallery">
+  <header>
+    <div class="g-kicker">Xiaoquan UI · Direction 05</div>
+    <h1 class="g-title">实景高级 · <em>Amber Campus</em></h1>
+    <p class="g-lede">
+      去掉满屏白卡与描边，以暖骨白、深森林绿和朱砂橙建立质感；用大图、留白和强标题层级，让校园服务看起来像一本真实上架的生活杂志。
+    </p>
+    <div class="g-meta">
+      <span class="hot">图片主导</span><span>暖骨白 #F4F1EB</span><span>森林绿 #12372A</span><span>朱砂橙 #F2502C</span><span>390 × 844</span>
+    </div>
+  </header>
+
+  <div class="phones">
+
+    <!-- ===================== 首页 ===================== -->
+    <div class="device">
+      <div class="phone">
+        <div class="screen-scroll">
+          <section class="hero">
+            <div class="status on-dark">
+              <span>9:41</span>
+              <div class="sb"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div>
+            </div>
+            <img src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园实景" />
+            <div class="hero-top">
+              <span class="school-pill">江西工程学院 · 本部<i class="ic" data-icon="chevronDown"></i></span>
+              <span class="glass-btn"><i class="ic" data-icon="bell"></i><i class="dot"></i></span>
+            </div>
+            <div class="hero-body">
+              <span class="hero-tag"><i></i>06.15 毕业季 · 今日 36 单</span>
+              <h1>把麻烦<br />交给我们。</h1>
+              <p>代取 · 代搬 · 拼车 · 二手</p>
+              <a class="hero-cta" href="#">发布需求<i class="ic" data-icon="arrowRight"></i></a>
+            </div>
+          </section>
+
+          <div class="search-wrap">
+            <div class="search">
+              <i class="ic" data-icon="search"></i>
+              <span>搜索任务、同学或好物</span>
+              <span class="search-btn"><i class="ic" data-icon="filter"></i></span>
+            </div>
+          </div>
+
+          <div class="services">
+            <span class="service"><span class="sic"><i class="ic" data-icon="box"></i></span><span>快递代取</span></span>
+            <span class="service"><span class="sic"><i class="ic" data-icon="food"></i></span><span>食堂带饭</span></span>
+            <span class="service"><span class="sic"><i class="ic" data-icon="book"></i></span><span>技能帮忙</span></span>
+            <span class="service"><span class="sic"><i class="ic" data-icon="map"></i></span><span>拼车组队</span></span>
+          </div>
+
+          <div class="block">
+            <div class="block-head"><h2>正在进行</h2><a href="#">全部任务<i class="ic" data-icon="chevron"></i></a></div>
+            <div class="active-card">
+              <div class="ac-top">
+                <span class="ac-icon"><i class="ic" data-icon="box"></i></span>
+                <div class="ac-main">
+                  <h3>菜鸟驿站 6 件快递送到东区 3 栋</h3>
+                  <p>已接单 · 30 分钟内送达</p>
+                </div>
+                <div class="ac-price">8<small>元</small></div>
+              </div>
+              <div class="ac-progress"><i></i></div>
+              <div class="ac-foot"><span>距你 400m · 加急 +2 元</span><b>去送达 →</b></div>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-head"><h2>校园现场</h2><a href="#">去社区<i class="ic" data-icon="chevron"></i></a></div>
+            <div class="story-rail">
+              <a class="story" href="#">
+                <img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="毕业季跳蚤市场" />
+                <span class="st-body"><em>毕业季</em><b>跳蚤市场今天开摊，旧物留给下一个人</b><span>128 人正在逛</span></span>
+              </a>
+              <a class="story" href="#">
+                <img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂螺蛳粉" />
+                <span class="st-body"><em>食堂测评</em><b>12 块一大碗，这届同学的深夜食堂</b><span>96 人赞同</span></span>
+              </a>
+            </div>
+          </div>
+
+          <div class="points-dark">
+            <div><div class="pk">My Points</div><b>1,280<small>分</small></b></div>
+            <a href="#">去兑换</a>
+          </div>
+          <div style="height:108px"></div>
+        </div>
+
+        <nav class="dock">
+          <a class="on" href="#"><i class="ic" data-icon="home"></i><span>首页</span></a>
+          <a href="#"><i class="ic" data-icon="task"></i><span>任务</span></a>
+          <a href="#"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+          <a href="#"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+          <a href="#"><i class="ic" data-icon="user"></i><span>我的</span></a>
+        </nav>
+      </div>
+      <div class="cap"><b>01 · 首页</b><span>实景 Hero / 场景入口 / 进行中</span></div>
+    </div>
+
+    <!-- ===================== 任务 ===================== -->
+    <div class="device">
+      <div class="phone">
+        <div class="screen-scroll">
+          <div class="status">
+            <span>9:41</span>
+            <div class="sb"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div>
+          </div>
+          <div class="page-head">
+            <div class="page-top">
+              <div>
+                <div class="label">Task Hall</div>
+                <h1>今天，赚点零花</h1>
+                <p>36 个任务 · 最近 400m · 今天可结算</p>
+              </div>
+              <span class="round-btn"><i class="ic" data-icon="bell"></i><i class="dot"></i></span>
+            </div>
+          </div>
+
+          <div class="feature-task">
+            <img src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园任务" />
+            <div class="ft-top"><span class="pill accent">今日精选</span><span class="pill">剩 3 个名额</span></div>
+            <div class="ft-body">
+              <h3>帮取东区菜鸟驿站 6 件快递，送到 3 栋楼下</h3>
+              <div class="ft-foot">
+                <div class="ft-price">8<small>元</small></div>
+                <span class="ft-cta">立即接单</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="filters">
+            <span class="fchip on">全部</span>
+            <span class="fchip">快递代取</span>
+            <span class="fchip">食堂带饭</span>
+            <span class="fchip">技能帮忙</span>
+          </div>
+
+          <div class="sheet">
+            <div class="trow">
+              <span class="tsic"><i class="ic" data-icon="book"></i></span>
+              <div class="tmain"><b>图书馆整理书架 · 周六 2 小时</b><span>周六 14:00 - 16:00 · 600m</span></div>
+              <div class="tprice">60<small>元</small></div>
+            </div>
+            <div class="trow">
+              <span class="tsic"><i class="ic" data-icon="food"></i></span>
+              <div class="tmain"><b>二食堂螺蛳粉带到东区 3 栋</b><span>今天 12:00 前 · 顺路带一份</span></div>
+              <div class="tprice">6<small>元</small></div>
+            </div>
+            <div class="trow">
+              <span class="tsic"><i class="ic" data-icon="map"></i></span>
+              <div class="tmain"><b>周五拼车去高铁站，还差 2 人</b><span>16:00 出发 · 费用平摊</span></div>
+              <div class="tprice">20<small>元</small></div>
+            </div>
+            <div class="trow">
+              <span class="tsic"><i class="ic" data-icon="book"></i></span>
+              <div class="tmain"><b>高数期中复习提纲整理</b><span>3 天内 · 可线上 · 120 积分</span></div>
+              <div class="tprice">120<small>分</small></div>
+            </div>
+          </div>
+          <div style="text-align:center;font-size:9.5px;color:var(--muted);margin-top:14px;letter-spacing:.02em">赏金由平台托管 · 完成并经确认后自动到账</div>
+          <div style="height:108px"></div>
+        </div>
+        <nav class="dock">
+          <a href="#"><i class="ic" data-icon="home"></i><span>首页</span></a>
+          <a class="on" href="#"><i class="ic" data-icon="task"></i><span>任务</span></a>
+          <a href="#"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+          <a href="#"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+          <a href="#"><i class="ic" data-icon="user"></i><span>我的</span></a>
+        </nav>
+      </div>
+      <div class="cap"><b>02 · 任务</b><span>图片精选卡 / 场景筛选 / 统一任务表</span></div>
+    </div>
+
+    <!-- ===================== 商城 ===================== -->
+    <div class="device">
+      <div class="phone">
+        <div class="screen-scroll">
+          <div class="status">
+            <span>9:41</span>
+            <div class="sb"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div>
+          </div>
+          <div class="page-head">
+            <div class="page-top">
+              <div>
+                <div class="label">Campus Store</div>
+                <h1>校园好物</h1>
+                <p>把做任务的收获，换成喜欢的东西</p>
+              </div>
+              <span class="round-btn"><i class="ic" data-icon="cart"></i></span>
+            </div>
+          </div>
+
+          <div class="balance">
+            <div class="bk">My Points</div>
+            <div class="bn">1,280<small>分</small></div>
+            <div class="bs">再赚 220 分，可兑换蓝狐限定帆布包</div>
+            <span class="bb">去兑换</span>
+          </div>
+
+          <div class="wide-product">
+            <img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="毕业季限定帆布包" />
+            <div class="wide-body">
+              <em>Graduation Limited</em>
+              <b>毕业季限定 · 蓝狐帆布包</b>
+              <span>680 积分 · 剩 12 份</span>
+            </div>
+          </div>
+
+          <div class="goods-grid">
+            <a class="good" href="#">
+              <span class="gi"><img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="幽兰拿铁" /></span>
+              <b>幽兰拿铁兑换券</b><span>320 积分</span>
+            </a>
+            <a class="good" href="#">
+              <span class="gi"><img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="螺蛳粉" /></span>
+              <b>二食堂螺蛳粉加料</b><span>180 积分</span>
+            </a>
+            <a class="good" href="#">
+              <span class="gi"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="市集代金券" /></span>
+              <b>毕业市集 20 元代金券</b><span>200 积分</span>
+            </a>
+            <a class="good" href="#">
+              <span class="gi"><img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="文创周边" /></span>
+              <b>校园文创 · 蓝狐徽章</b><span>160 积分</span>
+            </a>
+          </div>
+          <div style="height:108px"></div>
+        </div>
+        <nav class="dock">
+          <a href="#"><i class="ic" data-icon="home"></i><span>首页</span></a>
+          <a href="#"><i class="ic" data-icon="task"></i><span>任务</span></a>
+          <a class="on" href="#"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+          <a href="#"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+          <a href="#"><i class="ic" data-icon="user"></i><span>我的</span></a>
+        </nav>
+      </div>
+      <div class="cap"><b>03 · 商城</b><span>森林绿余额 / 大图新品 / 双列好物</span></div>
+    </div>
+
+    <!-- ===================== 社区 ===================== -->
+    <div class="device">
+      <div class="phone">
+        <div class="screen-scroll">
+          <div class="status">
+            <span>9:41</span>
+            <div class="sb"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div>
+          </div>
+          <div class="page-head">
+            <div class="page-top">
+              <div>
+                <div class="label">Campus Live</div>
+                <h1>校园现场</h1>
+                <p>148 位圈友 · 30 篇帖子 · 同校可见</p>
+              </div>
+              <span class="round-btn"><i class="ic" data-icon="search"></i></span>
+            </div>
+          </div>
+
+          <div class="channel">
+            <a class="on" href="#">广场</a>
+            <a href="#">本校</a>
+            <a href="#">关注</a>
+          </div>
+
+          <div class="post-hero">
+            <img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="毕业季跳蚤市场" />
+            <div class="ph-body">
+              <em>毕业季 · 北门银杏大道</em>
+              <b>跳蚤市场今天开摊，<br />旧物留给下一个人</b>
+              <span>阿柚 · 12 分钟前 · 128 人赞同</span>
+            </div>
+          </div>
+
+          <div class="post-list">
+            <a class="post-row" href="#">
+              <div class="pr-main">
+                <em>食堂测评</em>
+                <b>12 块一大碗的螺蛳粉，是这届同学的深夜食堂</b>
+                <span>老陈的食堂日记 · 1 小时前 · 96 赞</span>
+              </div>
+              <span class="pr-img"><img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="螺蛳粉" /></span>
+            </a>
+            <a class="post-row" href="#">
+              <div class="pr-main">
+                <em>拼车互助</em>
+                <b>周五下午去高铁站，还差 2 位同学</b>
+                <span>林一 · 3 小时前 · 费用平摊</span>
+              </div>
+              <span class="pr-img"><img src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" /></span>
+            </a>
+            <a class="post-row" href="#">
+              <div class="pr-main">
+                <em>失物寻物</em>
+                <b>在图书馆三楼捡到一只白色耳机盒</b>
+                <span>匿名同学 · 5 小时前 · 已交至前台</span>
+              </div>
+              <span class="pr-img"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="校园" /></span>
+            </a>
+          </div>
+
+          <span class="fab"><i class="ic" data-icon="plus"></i></span>
+          <div style="height:108px"></div>
+        </div>
+        <nav class="dock">
+          <a href="#"><i class="ic" data-icon="home"></i><span>首页</span></a>
+          <a href="#"><i class="ic" data-icon="task"></i><span>任务</span></a>
+          <a href="#"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+          <a class="on" href="#"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+          <a href="#"><i class="ic" data-icon="user"></i><span>我的</span></a>
+        </nav>
+      </div>
+      <div class="cap"><b>04 · 社区</b><span>大图现场 / 极简动态列表 / 发布按钮</span></div>
+    </div>
+
+    <!-- ===================== 我的 ===================== -->
+    <div class="device">
+      <div class="phone">
+        <div class="screen-scroll">
+          <section class="cover">
+            <div class="status on-dark">
+              <span>9:41</span>
+              <div class="sb"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></div>
+            </div>
+            <img src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园封面" />
+            <div class="cover-top">
+              <span class="school-pill">江西工程学院 · 数字媒体<i class="ic" data-icon="chevronDown"></i></span>
+              <span class="glass-btn"><i class="ic" data-icon="settings"></i></span>
+            </div>
+            <span class="cover-title">My Campus · 2026</span>
+          </section>
+
+          <div class="profile-wrap">
+            <div class="profile-head">
+              <span class="avatar">林</span>
+              <div class="profile-name">
+                <h2>林小满</h2>
+                <p>大三 · 信用 98 · 优秀接单者</p>
+              </div>
+              <span class="profile-edit">编辑资料</span>
+            </div>
+
+            <div class="stats">
+              <div><b>1,280</b><span>积分</span></div>
+              <div><b>26</b><span>完成任务</span></div>
+              <div><b>48</b><span>关注</span></div>
+              <div><b>99%</b><span>好评率</span></div>
+            </div>
+          </div>
+
+          <div class="wallet">
+            <div><div class="wk">My Points</div><b>1,280<small>分</small></b></div>
+            <a href="#">去兑换</a>
+          </div>
+
+          <div class="menu">
+            <div class="mrow"><span class="mic"><i class="ic" data-icon="edit"></i></span><b>我发布的</b><span>3 个招募中</span><i class="ic chev" data-icon="chevron"></i></div>
+            <div class="mrow"><span class="mic"><i class="ic" data-icon="task"></i></span><b>我接的单</b><span>2 个进行中</span><i class="ic chev" data-icon="chevron"></i></div>
+            <div class="mrow"><span class="mic"><i class="ic" data-icon="shield"></i></span><b>认证与信用</b><span>学生 / 骑手</span><i class="ic chev" data-icon="chevron"></i></div>
+            <div class="mrow"><span class="mic"><i class="ic" data-icon="pin"></i></span><b>收货地址</b><span>东区 3 栋</span><i class="ic chev" data-icon="chevron"></i></div>
+          </div>
+          <div style="height:108px"></div>
+        </div>
+        <nav class="dock">
+          <a href="#"><i class="ic" data-icon="home"></i><span>首页</span></a>
+          <a href="#"><i class="ic" data-icon="task"></i><span>任务</span></a>
+          <a href="#"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+          <a href="#"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+          <a class="on" href="#"><i class="ic" data-icon="user"></i><span>我的</span></a>
+        </nav>
+      </div>
+      <div class="cap"><b>05 · 我的</b><span>实景封面 / 悬浮资料 / 森林绿积分</span></div>
+    </div>
+
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

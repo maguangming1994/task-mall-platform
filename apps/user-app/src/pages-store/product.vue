@@ -37,6 +37,7 @@
         <view class="store-main">
           <text class="store-name">{{ product.store.name }}</text>
           <text class="store-meta">{{ product.store.business_hours || '营业时间未设置' }}<text v-if="product.store.address"> · {{ product.store.address }}</text></text>
+          <text v-if="product.store.is_open_now === false" class="store-status">{{ product.store.preorder_available ? '当前非营业时间 · 可预定点单' : '门店休息中' }}</text>
         </view>
         <text class="arrow">›</text>
       </view>
@@ -135,6 +136,7 @@ const productId = ref('')
 const loading = ref(true)
 const selectedSkuId = ref('')
 const quantity = ref(1)
+const adding = ref(false)
 const posterVisible = ref(false)
 const shareToken = ref('')
 const shareTokenExpiresAt = ref(0)
@@ -249,6 +251,7 @@ const changeQuantity = (delta: number) => {
 }
 
 const addToCart = async (buyNow: boolean) => {
+  if (adding.value) return
   if (!auth.isAuthenticated) {
     navigateToLogin(`/pages-store/product?id=${encodeURIComponent(productId.value)}`)
     return
@@ -260,6 +263,7 @@ const addToCart = async (buyNow: boolean) => {
     sheetVisible.value = true
     return toast(invalidOption)
   }
+  adding.value = true
   try {
     await addCartItem(auth.accessToken, selectedSku.value.id, 'cash', quantity.value, selection.value.attributes, selection.value.toppings)
     if (buyNow) {
@@ -269,6 +273,8 @@ const addToCart = async (buyNow: boolean) => {
     }
   } catch (error) {
     toast(error instanceof Error ? error.message : '加入购物车失败')
+  } finally {
+    adding.value = false
   }
 }
 
@@ -343,6 +349,7 @@ onShow(() => {
 .store-main { flex: 1; min-width: 0; }
 .store-name { display: block; font-size: 27rpx; font-weight: 600; color: #111827; }
 .store-meta { display: block; margin-top: 4rpx; font-size: 20rpx; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store-status { display: block; margin-top: 4rpx; font-size: 20rpx; color: #ad6800; }
 .arrow { color: #d1d5db; font-size: 36rpx; }
 .section-title { display: block; font-size: 27rpx; font-weight: 700; color: #111827; margin-bottom: 18rpx; }
 .skus { display: flex; flex-wrap: wrap; gap: 16rpx; }

@@ -12,6 +12,7 @@ use App\Modules\Yunlaba\Models\YunlabaStoreMapping;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -22,6 +23,7 @@ class YunlabaAuthorizationService
         private readonly YunlabaSettingsService $settings,
         private readonly YunlabaPayloadFactory $payloads,
         private readonly YunlabaClient $client,
+        private readonly YunlabaPushService $pushes,
     ) {}
 
     /** @return array<string, mixed> */
@@ -117,6 +119,10 @@ class YunlabaAuthorizationService
         /** @var YunlabaStoreMapping $mapping */
         $mapping = $state['mapping'];
         if ($state['repeat'] || $state['pending']) {
+            if ($state['repeat']) {
+                $this->resumePendingDeliveries($mapping);
+            }
+
             return [
                 ...$this->presentMapping($mapping),
                 'store_id' => $store->public_id,
@@ -162,6 +168,8 @@ class YunlabaAuthorizationService
             $this->markFailed($mapping, $attempt, $exception->getMessage());
             throw ValidationException::withMessages(['yunlaba' => ['店铺授权未完成：'.$exception->getMessage()]]);
         }
+
+        $this->resumePendingDeliveries($mapping);
 
         return [
             ...$this->presentMapping($mapping),
@@ -240,6 +248,10 @@ class YunlabaAuthorizationService
         /** @var YunlabaStoreMapping $mapping */
         $mapping = $state['mapping'];
         if ($state['repeat'] || $state['pending']) {
+            if ($state['repeat']) {
+                $this->resumePendingDeliveries($mapping);
+            }
+
             return [
                 ...$this->presentMapping($mapping),
                 'campus_id' => $campus->public_id,
@@ -286,6 +298,8 @@ class YunlabaAuthorizationService
             throw ValidationException::withMessages(['yunlaba' => ['校区授权未完成：'.$exception->getMessage()]]);
         }
 
+        $this->resumePendingDeliveries($mapping);
+
         return [
             ...$this->presentMapping($mapping),
             'campus_id' => $campus->public_id,
@@ -309,6 +323,7 @@ class YunlabaAuthorizationService
             'status' => $mapping->status,
             'authorized_by' => $mapping->authorizedBy?->nickname,
             'authorized_at' => $mapping->authorized_at?->toIso8601String(),
+            'last_sync' => $mapping->payload['last_sync'] ?? null,
             'authorization' => $mapping->payload['authorization'] ?? null,
             'created_at' => $mapping->created_at?->toIso8601String(),
             'updated_at' => $mapping->updated_at?->toIso8601String(),
@@ -377,6 +392,21 @@ class YunlabaAuthorizationService
             ];
             $locked->update(['status' => YunlabaStoreMapping::STATUS_PENDING, 'payload' => $payload]);
         });
+    }
+
+    /**
+     * 授权完成后恢复该门店/校区此前暂缓的创建推送，失败不影响授权结果。
+     */
+    private function resumePendingDeliveries(YunlabaStoreMapping $mapping): void
+    {
+        try {
+            $this->pushes->pushPendingDeliveriesForMapping($mapping);
+        } catch (Throwable $exception) {
+            Log::warning('yunlaba pending delivery resume failed after authorization', [
+                'mapping' => $mapping->public_id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function sanitize(array $value): array

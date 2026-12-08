@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校圈 UI System · 设计系统总览</title>
+<link rel="stylesheet" href="tokens.css" />
+<link rel="stylesheet" href="base.css" />
+<link rel="stylesheet" href="components.css" />
+<style>
+  body.docs {
+    background:
+      radial-gradient(1000px 520px at 12% -8%, #DCE9FF 0%, transparent 58%),
+      radial-gradient(900px 500px at 96% 4%, #E7F3FF 0%, transparent 60%),
+      #F2F5FA;
+    color: var(--c-ink-900);
+  }
+  .docs-wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+
+  /* 顶栏 */
+  .docs-top {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(242,245,250,.84);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(214,226,240,.7);
+  }
+  .docs-top .inner { height: 64px; display: flex; align-items: center; gap: 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.01em; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 12px;
+    background: var(--g-primary);
+    display: grid; place-items: center; color: #fff;
+    font-size: 16px; font-weight: 800;
+    box-shadow: var(--sh-primary);
+  }
+  .brand small { display: block; font-size: 10px; letter-spacing: .14em; color: var(--c-ink-300); font-weight: 700; }
+  .docs-nav { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+  .docs-nav a {
+    padding: 8px 11px; border-radius: 10px;
+    font-size: 12.5px; font-weight: 700; color: var(--c-ink-500);
+    transition: .18s;
+  }
+  .docs-nav a:hover { background: #fff; color: var(--c-primary-600); }
+  .top-badge {
+    height: 28px; padding: 0 11px; border-radius: 999px;
+    background: #fff; border: 1px solid var(--c-line);
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; color: var(--c-ink-500);
+  }
+  .top-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-success-500); }
+
+  /* 首屏 */
+  .hero { padding: 62px 0 34px; }
+  .hero .kicker {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 11px; font-weight: 800; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--c-primary-600);
+  }
+  .hero .kicker::before { content: ""; width: 26px; height: 2px; background: var(--c-primary-600); }
+  .hero h1 {
+    margin: 16px 0 12px;
+    font-size: clamp(36px, 5vw, 58px);
+    line-height: 1.06; letter-spacing: -.035em; font-weight: 800;
+  }
+  .hero h1 em { font-style: normal; color: var(--c-primary-600); }
+  .hero .lede { max-width: 660px; font-size: 15px; line-height: 1.75; color: var(--c-ink-500); }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 28px; }
+  .hero-meta div { font-size: 11px; color: var(--c-ink-400); font-weight: 600; }
+  .hero-meta b { display: block; font-size: 24px; font-weight: 800; letter-spacing: -.02em; color: var(--c-ink-900); line-height: 1.2; }
+  .hero-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+
+  /* 区块 */
+  .sec { padding: 34px 0; border-top: 1px solid rgba(214,226,240,.7); }
+  .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+  .sec-no { font-size: 11px; font-weight: 800; letter-spacing: .16em; color: var(--c-primary-500); }
+  .sec-head h2 { margin-top: 6px; font-size: 26px; letter-spacing: -.02em; font-weight: 800; }
+  .sec-head p { margin-top: 4px; font-size: 13px; color: var(--c-ink-400); }
+  .sec-head .note { font-size: 11.5px; color: var(--c-ink-300); font-family: ui-monospace, monospace; }
+
+  .panel {
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: var(--sh-sm);
+  }
+  .panel h3 { font-size: 13px; font-weight: 800; letter-spacing: .02em; }
+  .panel .p-sub { margin-top: 2px; font-size: 11px; color: var(--c-ink-400); }
+  .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+  .demo-label {
+    margin: 18px 0 8px;
+    font-size: 10px; font-weight: 800; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--c-ink-300);
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .span-2 { grid-column: span 2; }
+
+  /* 色板 */
+  .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .swatch { border-radius: 14px; overflow: hidden; border: 1px solid var(--c-line); background: #fff; }
+  .swatch .chip-color { height: 64px; }
+  .swatch .meta { padding: 8px 10px 10px; }
+  .swatch b { display: block; font-size: 11.5px; font-weight: 800; }
+  .swatch span { display: block; margin-top: 1px; font-size: 10px; color: var(--c-ink-400); font-family: ui-monospace, monospace; }
+
+  /* 字体 */
+  .type-row { display: flex; align-items: baseline; gap: 18px; padding: 11px 0; border-bottom: 1px dashed var(--c-line); }
+  .type-row:last-child { border-bottom: 0; }
+  .type-tag { flex: 0 0 118px; font-size: 10.5px; color: var(--c-ink-400); font-family: ui-monospace, monospace; }
+
+  /* 间距 / 圆角 */
+  .space-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+  .space-row .bar { height: 12px; border-radius: 4px; background: var(--g-primary); }
+  .space-row .lbl { font-size: 10.5px; color: var(--c-ink-400); font-family: ui-monospace, monospace; width: 46px; }
+  .radius-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .radius-cell { text-align: center; }
+  .radius-box { height: 62px; background: var(--g-primary-soft); border: 1.5px solid var(--c-primary-200); }
+  .radius-cell span { display: block; margin-top: 6px; font-size: 10px; color: var(--c-ink-400); font-family: ui-monospace, monospace; }
+  .shadow-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .shadow-cell { height: 88px; border-radius: 16px; background: #fff; display: grid; place-items: center; font-size: 10.5px; color: var(--c-ink-400); font-family: ui-monospace, monospace; }
+
+  /* 组件预览框 */
+  .mini {
+    position: relative; width: 390px; max-width: 100%; height: 300px;
+    overflow: hidden; border-radius: 24px;
+    border: 1px solid var(--c-line); background: var(--c-bg);
+  }
+  .mini.short { height: 210px; }
+  .mini.nav { height: 118px; }
+  .mini.sheet-demo { height: 380px; }
+  .mini .bg-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mini .scrim { border-radius: 24px; }
+
+  /* 页面索引 */
+  .page-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .page-card {
+    display: block;
+    padding: 16px 18px;
+    background: #fff; border: 1px solid var(--c-line); border-radius: 16px;
+    transition: .2s;
+  }
+  .page-card:hover { transform: translateY(-2px); box-shadow: var(--sh-md); border-color: var(--c-primary-200); }
+  .page-card .pc-top { display: flex; align-items: center; justify-content: space-between; }
+  .page-card b { font-size: 14px; font-weight: 800; }
+  .page-card span { display: block; margin-top: 4px; font-size: 11px; color: var(--c-ink-400); }
+  .page-card code { font-size: 10px; color: var(--c-primary-600); background: var(--c-primary-50); padding: 2px 6px; border-radius: 5px; font-family: ui-monospace, monospace; }
+  .page-card .ic { width: 16px; height: 16px; color: var(--c-ink-300); }
+
+  footer { padding: 40px 0 56px; border-top: 1px solid rgba(214,226,240,.7); font-size: 12px; color: var(--c-ink-400); }
+  footer .docs-wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  code.inline { font-family: ui-monospace, monospace; font-size: 11.5px; background: #EEF3FA; border-radius: 5px; padding: 2px 6px; color: var(--c-ink-600); }
+
+  @media (max-width: 900px) {
+    .docs-wrap { padding: 0 20px; }
+    .grid-2, .grid-3, .page-grid { grid-template-columns: 1fr; }
+    .span-2 { grid-column: auto; }
+    .swatches { grid-template-columns: repeat(3, 1fr); }
+    .radius-grid { grid-template-columns: repeat(3, 1fr); }
+    .shadow-grid { grid-template-columns: 1fr; }
+    .docs-nav { display: none; }
+  }
+</style>
+</head>
+<body class="docs">
+
+<header class="docs-top">
+  <div class="docs-wrap inner">
+    <div class="brand">
+      <span class="brand-mark">校</span>
+      <div>校圈 UI System<small>XIAOQUAN DESIGN SYSTEM</small></div>
+    </div>
+    <nav class="docs-nav">
+      <a href="#foundation">基础</a>
+      <a href="#actions">操作</a>
+      <a href="#display">展示</a>
+      <a href="#forms">表单</a>
+      <a href="#feedback">反馈</a>
+      <a href="#patterns">业务组件</a>
+      <a href="#pages">页面</a>
+    </nav>
+    <span class="top-badge"><span class="dot"></span>v3.0 · Modern Minimal</span>
+  </div>
+</header>
+
+<main class="docs-wrap">
+
+  <section class="hero">
+    <div class="kicker">Design System</div>
+    <h1>一套为校园生活<br />而建的 <em>现代简洁体系</em></h1>
+    <p class="lede">
+      近黑墨色文本、暖白背景、纯白卡片与单一钴蓝强调色。以 1px 描边和留白构建层级，
+      去掉多余装饰，让内容本身成为视觉重点。所有页面复用同一套 token 与组件类名。
+    </p>
+    <div class="hero-meta">
+      <div><b>11</b>核心页面</div>
+      <div><b>36</b>可复用组件</div>
+      <div><b>390 × 844</b>设计尺寸</div>
+      <div><b>8px</b>间距节奏</div>
+    </div>
+    <div class="hero-links">
+      <a class="btn btn-primary" href="pages/home.html">打开首页</a>
+      <a class="btn btn-outline" href="pages/tasks.html">任务大厅</a>
+      <a class="btn btn-outline" href="pages/products.html">积分商城</a>
+      <a class="btn btn-ghost" href="#foundation">查看规范</a>
+    </div>
+  </section>
+
+  <!-- 01 基础 -->
+  <section class="sec" id="foundation">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">01 / FOUNDATION</div>
+        <h2>设计基础</h2>
+        <p>颜色、字体、间距、圆角与阴影，是整套界面的共同语言。</p>
+      </div>
+      <span class="note">tokens.css</span>
+    </div>
+
+    <div class="panel">
+      <h3>品牌色 · Brand</h3>
+      <div class="demo-label">Primary · 钴蓝 Cobalt</div>
+      <div class="swatches">
+        <div class="swatch"><div class="chip-color" style="background:var(--c-primary-50)"></div><div class="meta"><b>50</b><span>#F3F7FE</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-primary-100)"></div><div class="meta"><b>100</b><span>#E8EFFD</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-primary-300)"></div><div class="meta"><b>300</b><span>#A7C4FA</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-primary-500)"></div><div class="meta"><b>500</b><span>#3B82F6</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-primary-600)"></div><div class="meta"><b>600</b><span>#2563EB</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-primary-700)"></div><div class="meta"><b>700</b><span>#1D4ED8</span></div></div>
+      </div>
+
+      <div class="demo-label">Accent / Semantic · 奖励与状态</div>
+      <div class="swatches">
+        <div class="swatch"><div class="chip-color" style="background:var(--c-accent-500)"></div><div class="meta"><b>奖励</b><span>#FF7A45</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-success-500)"></div><div class="meta"><b>成功</b><span>#0FBF8F</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-warning-500)"></div><div class="meta"><b>提醒</b><span>#FFB020</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-danger-500)"></div><div class="meta"><b>危险</b><span>#F5455C</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-ink-900)"></div><div class="meta"><b>正文</b><span>#0B1526</span></div></div>
+        <div class="swatch"><div class="chip-color" style="background:var(--c-bg)"></div><div class="meta"><b>背景</b><span>#F4F7FC</span></div></div>
+      </div>
+
+      <div class="demo-label">Gradient · 渐变</div>
+      <div class="grid-3">
+        <div style="height:64px;border-radius:14px;background:var(--g-primary)"></div>
+        <div style="height:64px;border-radius:14px;background:var(--g-sunset)"></div>
+        <div style="height:64px;border-radius:14px;background:var(--g-night)"></div>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-4" style="margin-top:18px">
+      <div class="panel">
+        <h3>字体层级 · Typography</h3>
+        <div class="type-row"><span class="type-tag">display / 30 800</span><span class="t-display">校园生活</span></div>
+        <div class="type-row"><span class="type-tag">h1 / 22 800</span><span class="t-h1">任务大厅</span></div>
+        <div class="type-row"><span class="type-tag">h2 / 18 800</span><span class="t-h2">正在发生</span></div>
+        <div class="type-row"><span class="type-tag">h3 / 16 700</span><span class="t-h3">今日主线任务</span></div>
+        <div class="type-row"><span class="type-tag">body / 14 400</span><span class="t-body">帮取东区菜鸟驿站 6 件快递</span></div>
+        <div class="type-row"><span class="type-tag">sm / 13 400</span><span class="t-sm">30 分钟内 · 信用 98 · 已完成 126 单</span></div>
+        <div class="type-row"><span class="type-tag">xs / 12 400</span><span class="t-xs t-muted">距你 400m · 剩 3 个名额</span></div>
+        <div class="type-row"><span class="type-tag">2xs / 11 700</span><span class="t-2xs t-muted">平台托管 · 完成后到账</span></div>
+      </div>
+
+      <div class="panel">
+        <h3>间距 / 圆角 / 阴影</h3>
+        <div class="demo-label">Spacing · 4 的倍数</div>
+        <div class="space-row"><span class="lbl">4</span><span class="bar" style="width:4px"></span></div>
+        <div class="space-row"><span class="lbl">8</span><span class="bar" style="width:8px"></span></div>
+        <div class="space-row"><span class="lbl">12</span><span class="bar" style="width:12px"></span></div>
+        <div class="space-row"><span class="lbl">16</span><span class="bar" style="width:16px"></span></div>
+        <div class="space-row"><span class="lbl">24</span><span class="bar" style="width:24px"></span></div>
+        <div class="space-row"><span class="lbl">32</span><span class="bar" style="width:32px"></span></div>
+
+        <div class="demo-label">Radius</div>
+        <div class="radius-grid">
+          <div class="radius-cell"><div class="radius-box" style="border-radius:8px"></div><span>8</span></div>
+          <div class="radius-cell"><div class="radius-box" style="border-radius:12px"></div><span>12</span></div>
+          <div class="radius-cell"><div class="radius-box" style="border-radius:16px"></div><span>16</span></div>
+          <div class="radius-cell"><div class="radius-box" style="border-radius:20px"></div><span>20</span></div>
+          <div class="radius-cell"><div class="radius-box" style="border-radius:24px"></div><span>24</span></div>
+          <div class="radius-cell"><div class="radius-box" style="border-radius:999px"></div><span>999</span></div>
+        </div>
+
+        <div class="demo-label">Shadow</div>
+        <div class="shadow-grid" style="grid-template-columns:1fr 1fr 1fr">
+          <div class="shadow-cell" style="box-shadow:var(--sh-sm)">sh-sm</div>
+          <div class="shadow-cell" style="box-shadow:var(--sh-md)">sh-md</div>
+          <div class="shadow-cell" style="box-shadow:var(--sh-primary);color:#fff;background:var(--g-primary)">primary</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 操作 -->
+  <section class="sec" id="actions">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">02 / ACTIONS</div>
+        <h2>按钮与筛选</h2>
+        <p>操作入口保持统一的 44px 触控高度、16px 圆角与 700 字重。</p>
+      </div>
+      <span class="note">.btn / .chip / .segmented</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>按钮 · Buttons</h3>
+        <div class="demo-label">Variants</div>
+        <div class="demo-row">
+          <button class="btn btn-primary">立即接单</button>
+          <button class="btn btn-secondary">查看详情</button>
+          <button class="btn btn-ghost">稍后再说</button>
+          <button class="btn btn-outline">筛选</button>
+          <button class="btn btn-accent">立即兑换</button>
+          <button class="btn btn-danger">退出登录</button>
+        </div>
+        <div class="demo-label">Sizes</div>
+        <div class="demo-row">
+          <button class="btn btn-primary btn-sm">小按钮</button>
+          <button class="btn btn-primary">默认 44</button>
+          <button class="btn btn-primary btn-lg">大按钮 50</button>
+          <button class="btn btn-primary btn-pill">胶囊</button>
+        </div>
+        <div class="demo-label">States</div>
+        <div class="demo-row">
+          <button class="btn btn-primary is-loading">发布中</button>
+          <button class="btn btn-primary" disabled>不可用</button>
+          <button class="btn btn-outline" disabled>已结束</button>
+        </div>
+        <div class="demo-label">Block</div>
+        <button class="btn btn-primary btn-block">发布任务</button>
+      </div>
+
+      <div class="panel">
+        <h3>筛选 · Chips & Segmented</h3>
+        <div class="demo-label">Chip rail</div>
+        <div class="demo-row" data-group style="margin-top:0">
+          <button class="chip is-active">全部<span class="n">36</span></button>
+          <button class="chip">跑腿<span class="n">12</span></button>
+          <button class="chip">技能<span class="n">8</span></button>
+          <button class="chip">兼职<span class="n">6</span></button>
+        </div>
+        <div class="demo-label">Segmented</div>
+        <div class="segmented" data-group>
+          <button class="is-active">综合</button>
+          <button>距离</button>
+          <button>赏金</button>
+        </div>
+        <div class="demo-label">Tabs</div>
+        <div class="tabs" style="padding:0;margin-left:0">
+          <a class="is-active" href="#">推荐</a>
+          <a href="#">关注</a>
+          <a href="#">同校</a>
+        </div>
+        <div class="demo-label">Pill / Tag button</div>
+        <div class="demo-row">
+          <button class="pill-btn">立即报名</button>
+          <button class="pill-btn soft">查看详情</button>
+          <button class="pill-btn ghost">已收藏</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 展示 -->
+  <section class="sec" id="display">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">03 / DISPLAY</div>
+        <h2>标签、头像与卡片</h2>
+        <p>信息展示组件保持 7px 标签圆角、圆形头像与 20px 卡片圆角。</p>
+      </div>
+      <span class="note">.tag / .avatar / .card</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>标签 · Tags</h3>
+        <div class="demo-row">
+          <span class="tag tag-blue">本校</span>
+          <span class="tag tag-orange">加急</span>
+          <span class="tag tag-green">已认证</span>
+          <span class="tag tag-yellow">待评价</span>
+          <span class="tag tag-red">已取消</span>
+          <span class="tag tag-gray">跑腿</span>
+          <span class="tag tag-ink">官方</span>
+        </div>
+        <div class="demo-label">Dot / Large</div>
+        <div class="demo-row">
+          <span class="tag tag-green"><span class="dot"></span>在线</span>
+          <span class="tag tag-orange tag-lg">加急</span>
+          <span class="tag tag-blue tag-lg">同校可接</span>
+        </div>
+        <div class="demo-label">Badge / Rating</div>
+        <div class="demo-row">
+          <span class="badge-count">3</span>
+          <span class="badge-count soft">12</span>
+          <span class="rating"><i class="ic" data-icon="star"></i>4.9 · 126 单</span>
+        </div>
+        <div class="demo-label">Avatars</div>
+        <div class="demo-row">
+          <span class="avatar avatar-xs" style="background:linear-gradient(135deg,#D9E7FF,#B9D1FF);color:#1E5AFF">柚</span>
+          <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#FFEAD9,#FFD1B0);color:#C2410C">陈</span>
+          <span class="avatar" style="background:linear-gradient(135deg,#E2F9F2,#C4F1E3);color:#078A66">林</span>
+          <span class="avatar avatar-lg avatar-ring"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="蓝狐" /></span>
+          <span class="avatar-stack">
+            <span class="avatar avatar-xs" style="background:#D9E7FF;color:#1E5AFF">A</span>
+            <span class="avatar avatar-xs" style="background:#FFEAD9;color:#C2410C">B</span>
+            <span class="avatar avatar-xs" style="background:#E2F9F2;color:#078A66">C</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>卡片 · Cards</h3>
+        <div class="demo-label">Stat strip</div>
+        <div class="stat-strip">
+          <div class="st"><b>3</b><span>待完成任务</span></div>
+          <div class="st"><b>26<span style="font-size:9px;color:var(--c-ink-400)"> 元</span></b><span>今日收入</span></div>
+          <div class="st"><b>1,280</b><span>可用积分</span></div>
+        </div>
+        <div class="demo-label">Balance card</div>
+        <div class="wallet-card">
+          <span class="w-icon"><i class="ic" data-icon="wallet"></i></span>
+          <div class="w-main"><span>我的积分</span><b>1,280<small>分</small></b></div>
+          <button class="pill-btn">去兑换</button>
+        </div>
+        <div class="demo-label">Icon tiles</div>
+        <div class="demo-row">
+          <span class="icon-tile"><i class="ic" data-icon="task"></i></span>
+          <span class="icon-tile orange"><i class="ic" data-icon="clock"></i></span>
+          <span class="icon-tile green"><i class="ic" data-icon="star"></i></span>
+          <span class="icon-tile yellow"><i class="ic" data-icon="shield"></i></span>
+          <span class="icon-tile red"><i class="ic" data-icon="warning"></i></span>
+          <span class="icon-tile gray"><i class="ic" data-icon="settings"></i></span>
+        </div>
+        <div class="demo-label">List row</div>
+        <div class="list-group">
+          <div class="list-row">
+            <span class="icon-tile"><i class="ic" data-icon="pin"></i></span>
+            <div class="lr-main"><div class="lr-title">地址管理</div><div class="lr-sub">东区 3 栋 · 默认收货地址</div></div>
+            <i class="ic chev" data-icon="chevron"></i>
+          </div>
+          <div class="list-row">
+            <span class="icon-tile red"><i class="ic" data-icon="logout"></i></span>
+            <div class="lr-main"><div class="lr-title" style="color:var(--c-danger-500)">退出登录</div></div>
+            <i class="ic chev" data-icon="chevron"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 表单 -->
+  <section class="sec" id="forms">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">04 / FORMS</div>
+        <h2>表单与控件</h2>
+        <p>输入框 46px、文本域 112px、开关 46×28，所有控件都有明确状态。</p>
+      </div>
+      <span class="note">.input / .switch / .stepper</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>输入 · Inputs</h3>
+        <div class="field">
+          <div class="field-label"><span>任务标题<span class="req">*</span></span><span class="hint">一句话说清楚</span></div>
+          <input class="input" type="text" value="帮取菜鸟驿站快递送到东区 3 栋" />
+        </div>
+        <div class="field" style="margin-top:14px">
+          <div class="field-label"><span>手机号</span></div>
+          <input class="input is-error" type="text" value="138****888" />
+          <div class="field-hint is-error">请输入 11 位手机号</div>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <div class="field-label"><span>任务描述</span><span class="hint">0 / 200</span></div>
+          <textarea class="textarea" placeholder="补充取件码、注意事项…"></textarea>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <div class="field-label"><span>搜索</span></div>
+          <div class="search-bar">
+            <i class="ic" data-icon="search"></i>
+            <input type="text" placeholder="搜索任务 / 技能 / 地点" />
+            <span class="sb-btn">发布</span>
+          </div>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <div class="field-label"><span>下拉选择</span></div>
+          <div class="select-row"><i class="ic" data-icon="calendar"></i>今天 18:00<i class="ic chev" data-icon="chevronDown"></i></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>控件 · Controls</h3>
+        <div class="demo-label">Switch</div>
+        <div class="demo-row">
+          <span class="switch is-on"></span>
+          <span class="switch"></span>
+        </div>
+        <div class="demo-label">Checkbox / Radio</div>
+        <div class="demo-row">
+          <span class="checkbox is-checked"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+          <span class="checkbox"></span>
+          <span class="radio is-checked"></span>
+          <span class="radio"></span>
+        </div>
+        <div class="demo-label">Stepper / Counter</div>
+        <div class="demo-row">
+          <div class="stepper">
+            <button type="button"><i class="ic" data-icon="minus"></i></button>
+            <span class="val">8<span class="unit"> 元</span></span>
+            <button type="button"><i class="ic" data-icon="plus"></i></button>
+          </div>
+          <div class="counter">
+            <button type="button"><i class="ic" data-icon="minus"></i></button>
+            <span class="val">2</span>
+            <button type="button"><i class="ic" data-icon="plus"></i></button>
+          </div>
+        </div>
+        <div class="demo-label">Upload</div>
+        <div class="upload-grid" style="grid-template-columns:repeat(3,1fr);max-width:240px">
+          <div class="upload-cell">
+            <img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="已上传" />
+            <span class="rm"><i class="ic" data-icon="close"></i></span>
+          </div>
+          <div class="upload-cell"><i class="ic" data-icon="camera"></i></div>
+          <div class="upload-cell"><i class="ic" data-icon="plus"></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 反馈 -->
+  <section class="sec" id="feedback">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">05 / FEEDBACK</div>
+        <h2>反馈与状态</h2>
+        <p>进度、步骤、提示、空状态与骨架屏，覆盖完整任务生命周期。</p>
+      </div>
+      <span class="note">.progress / .notice / .empty</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>Progress / Steps</h3>
+        <div class="demo-label">Linear</div>
+        <div class="progress"><i style="width:68%"></i></div>
+        <div class="progress accent thin" style="margin-top:10px"><i style="width:42%"></i></div>
+        <div class="demo-label">Steps</div>
+        <div class="steps">
+          <div class="step is-done"><span class="dot"><i class="ic" data-icon="check"></i></span><span class="lbl">已接单</span></div>
+          <span class="line"></span>
+          <div class="step is-done"><span class="dot"><i class="ic" data-icon="check"></i></span><span class="lbl">配送中</span></div>
+          <span class="line"></span>
+          <div class="step"><span class="dot">3</span><span class="lbl">待验收</span></div>
+        </div>
+        <div class="demo-label">Notice</div>
+        <div class="notice"><i class="ic" data-icon="shield"></i><div><b>赏金由平台托管</b>，完成并确认后自动到账。</div></div>
+        <div class="notice warn" style="margin-top:8px"><i class="ic" data-icon="warning"></i><div>请在 30 分钟内送达，超时会影响信用分。</div></div>
+        <div class="demo-label">Skeleton</div>
+        <div class="demo-row" style="align-items:flex-start">
+          <div style="flex:1"><div class="skeleton" style="height:14px;width:72%"></div><div class="skeleton" style="height:11px;width:46%;margin-top:8px"></div></div>
+          <div class="skeleton" style="width:58px;height:58px;border-radius:16px"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Empty / Toast</h3>
+        <div class="demo-label">Empty state</div>
+        <div class="empty" style="padding:20px">
+          <div class="empty-art"><i class="ic" data-icon="box"></i></div>
+          <h4>还没有接过任务</h4>
+          <p>去任务大厅看看，第一单通常就在楼下。</p>
+          <button class="btn btn-primary btn-sm">去逛逛</button>
+        </div>
+        <div class="demo-label">Toast</div>
+        <div class="mini short" style="display:grid;place-items:center">
+          <div class="toast is-show" style="position:relative;bottom:auto;left:auto;transform:none;opacity:1">
+            <i class="ic" data-icon="checkCircle"></i><span>接单成功，记得 30 分钟内送达</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 业务组件 -->
+  <section class="sec" id="patterns">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">06 / PATTERNS</div>
+        <h2>业务组件</h2>
+        <p>任务卡、商品卡、动态卡、底部导航、浮层，均由同层组件组合而成。</p>
+      </div>
+      <span class="note">.task-card / .product-card / .post-card</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>任务卡 · Task</h3>
+        <div class="demo-label">Standard</div>
+        <article class="task-card">
+          <div class="tc-head">
+            <h3 class="tc-title">图书馆整理书架 · 周六下午 2 小时</h3>
+            <div class="tc-price">60<small>元</small></div>
+          </div>
+          <div class="tc-tags">
+            <span class="tag tag-blue">兼职</span>
+            <span class="tag tag-green">日结</span>
+            <span class="tag tag-gray">图书馆</span>
+          </div>
+          <div class="tc-meta">
+            <span><i class="ic" data-icon="clock"></i>周六 14:00 - 16:00</span>
+            <span><i class="ic" data-icon="pin"></i>图书馆 3 楼 · 600m</span>
+          </div>
+          <div class="tc-foot">
+            <div class="tc-pub"><span class="avatar avatar-xs">勤</span>图书馆勤工助学 · 信用 99</div>
+            <button class="pill-btn">立即报名</button>
+          </div>
+        </article>
+        <div class="demo-label">Featured</div>
+        <section class="task-featured">
+          <div class="tf-top">
+            <span class="tf-label"><span class="dot"></span>今日精选 · 加急</span>
+            <span class="tf-hot">剩 3 个名额</span>
+          </div>
+          <h3>帮取东区菜鸟驿站 6 件快递，送到 3 栋楼下</h3>
+          <div class="tf-meta">
+            <span><i class="ic" data-icon="clock"></i>30 分钟内</span>
+            <span><i class="ic" data-icon="pin"></i>距你 400m</span>
+          </div>
+          <div class="tf-bottom">
+            <div class="tf-reward"><b>8<small>元</small></b><span>含加急小费 2 元</span></div>
+            <button class="tf-cta">立即接单</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="panel">
+        <h3>商品卡 · Product</h3>
+        <div class="product-grid">
+          <a class="product-card" href="pages/product-detail.html">
+            <div class="pc-thumb">
+              <img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="幽兰拿铁" />
+              <span class="pc-flag">人气 TOP 1</span>
+            </div>
+            <div class="pc-body">
+              <div class="pc-name t-clamp2">茶颜悦色 幽兰拿铁兑换券</div>
+              <div class="pc-price">320<small>积分</small></div>
+              <div class="pc-foot"><span class="pc-stock">剩 46 份</span><span class="pc-btn">兑换</span></div>
+            </div>
+          </a>
+          <a class="product-card" href="pages/product-detail.html">
+            <div class="pc-thumb">
+              <img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="帆布包" />
+              <span class="pc-flag">新品</span>
+            </div>
+            <div class="pc-body">
+              <div class="pc-name t-clamp2">校园文创帆布包 · 蓝狐限定</div>
+              <div class="pc-price">680<small>积分</small></div>
+              <div class="pc-foot"><span class="pc-stock">剩 12 份</span><span class="pc-btn">兑换</span></div>
+            </div>
+          </a>
+        </div>
+
+        <div class="demo-label">Post card</div>
+        <article class="post-card">
+          <div class="post-head">
+            <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#D9E7FF,#B9D1FF);color:#1E5AFF">柚</span>
+            <div class="flex-1">
+              <div class="post-name">阿柚 <span class="tag tag-yellow" style="margin-left:4px">大二 · 新闻系</span></div>
+              <div class="post-time">12 分钟前 · 北门银杏大道</div>
+            </div>
+            <button class="post-more"><i class="ic" data-icon="more"></i></button>
+          </div>
+          <div class="post-body">毕业季跳蚤市场今天开摊啦，旧书、台灯都有，<span class="hl">#毕业季</span> 氛围感拉满。</div>
+          <div class="post-imgs two">
+            <img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="跳蚤市场" />
+            <img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂" />
+          </div>
+          <div class="post-foot">
+            <span class="liked"><i class="ic" data-icon="heart"></i>128</span>
+            <span><i class="ic" data-icon="comment"></i>26</span>
+            <span><i class="ic" data-icon="share"></i>分享</span>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:18px">
+      <div class="panel">
+        <h3>底部导航 · Bottom Nav</h3>
+        <p class="p-sub">白底 5 等分 / 顶部 1px 描边 / 当前项钴蓝图标</p>
+        <div class="mini nav" style="margin-top:12px">
+          <nav class="bottom-nav">
+            <a href="pages/home.html" class="is-active"><i class="ic" data-icon="home"></i><span>首页</span></a>
+            <a href="pages/tasks.html"><i class="ic" data-icon="task"></i><span>任务</span></a>
+            <a href="pages/products.html"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+            <a href="pages/community.html"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+            <a href="pages/account.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+          </nav>
+        </div>
+        <div class="demo-label">App bar</div>
+        <div style="border:1px solid var(--c-line);border-radius:16px;overflow:hidden;background:#fff">
+          <div class="appbar" style="width:100%">
+            <button class="icon-btn"><i class="ic" data-icon="chevronLeft"></i></button>
+            <div class="ab-title">任务详情</div>
+            <button class="icon-btn"><i class="ic" data-icon="more"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>浮层 · Overlays</h3>
+        <div class="mini sheet-demo">
+          <img class="bg-photo" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="sheet-handle"></div>
+            <h3>确认接单？</h3>
+            <div class="sheet-sub">接单后请在 30 分钟内送达，超时会影响信用分</div>
+            <div class="sheet-actions">
+              <button class="btn btn-primary">确认接单</button>
+              <button class="btn btn-ghost">再想想</button>
+            </div>
+          </div>
+        </div>
+        <div class="demo-label">Modal</div>
+        <div class="mini short" style="background:linear-gradient(135deg,#DCE9FF,#F4F7FC)">
+          <div class="scrim"></div>
+          <div class="modal">
+            <div class="m-icon"><i class="ic" data-icon="gift"></i></div>
+            <h3>兑换成功</h3>
+            <p>券码已放入「我的订单」，请在 30 天内到店使用。</p>
+            <div class="m-actions">
+              <button class="btn btn-ghost">稍后查看</button>
+              <button class="btn btn-primary">去查看</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 主题皮肤 -->
+  <section class="sec" id="skin">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">07 / THEME</div>
+        <h2>页面语言 V3</h2>
+        <p>纯白卡片、极浅描边、单一钴蓝强调与充足留白；以下模块在首页、任务、商城、社区、我的中统一复用。</p>
+      </div>
+      <span class="note">components.css</span>
+    </div>
+    <div class="grid-2">
+      <div class="panel">
+        <h3>主视觉与快捷入口</h3>
+        <p class="p-sub">.hero-card / .quick-grid / .quick-item</p>
+        <div class="mini" style="padding:14px">
+          <a class="hero-card" href="pages/tasks.html" style="margin-top:0;height:150px">
+            <img src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园实景" />
+            <div class="hc-body">
+              <span class="hc-k">Campus Life</span>
+              <b class="hc-title">毕业季 · 校园互助特辑</b>
+              <span class="hc-sub">搬运、拍照、二手转让，一站搞定</span>
+            </div>
+          </a>
+          <div class="quick-grid" style="margin-top:16px">
+            <span class="quick-item"><span class="qi-ic"><i class="ic" data-icon="run"></i></span><span class="qi-name">跑腿</span></span>
+            <span class="quick-item"><span class="qi-ic"><i class="ic" data-icon="book"></i></span><span class="qi-name">技能</span></span>
+            <span class="quick-item"><span class="qi-ic"><i class="ic" data-icon="gift"></i></span><span class="qi-name">商城</span></span>
+            <span class="quick-item"><span class="qi-ic"><i class="ic" data-icon="cart"></i></span><span class="qi-name">二手</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>任务与积分</h3>
+        <p class="p-sub">.task-tile / .points-card / .tag</p>
+        <div class="mini" style="padding:14px">
+          <div class="task-tile" style="margin-bottom:12px">
+            <div class="tt-main">
+              <div class="tt-title">菜鸟驿站 6 件快递送到东区 3 栋</div>
+              <div class="tt-meta">30 分钟内 · 距你 400m</div>
+              <div class="tt-tags"><span class="tag tag-blue">跑腿</span><span class="tag tag-orange">加急</span></div>
+            </div>
+            <div class="tt-side"><span class="tt-price">8<small>元</small></span><span class="tt-go">接单</span></div>
+          </div>
+          <div class="points-card">
+            <div><div class="pc-k">可用积分 · 本周 +85</div><div class="pc-num">1,280<small>分</small></div></div>
+            <button class="pc-btn" type="button">签到 +5</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:18px">
+      <div class="panel">
+        <h3>动态卡片</h3>
+        <p class="p-sub">.feed-card / .fc-head / .fc-media / .fc-foot</p>
+        <div class="mini" style="padding:14px">
+          <article class="feed-card" style="margin:0">
+            <div class="fc-head">
+              <span class="avatar avatar-sm">柚</span>
+              <div class="fc-who">
+                <div class="fc-name">阿柚 <span class="tag tag-gray">大二 · 新闻系</span></div>
+                <div class="fc-time">12 分钟前 · 北门银杏大道</div>
+              </div>
+              <span class="fc-more"><i class="ic" data-icon="more"></i></span>
+            </div>
+            <div class="fc-body">毕业季跳蚤市场今天开摊啦，逛了一圈收了两本设计书。</div>
+            <div class="fc-media one"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="" /></div>
+            <div class="fc-foot">
+              <span class="fc-act"><i class="ic" data-icon="thumb"></i>128</span>
+              <span class="fc-act"><i class="ic" data-icon="comment"></i>26</span>
+              <span class="fc-act"><i class="ic" data-icon="share"></i>分享</span>
+            </div>
+          </article>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>余额与列表</h3>
+        <p class="p-sub">.balance-card / .list-row / .mini-btn</p>
+        <div class="mini" style="padding:14px">
+          <div class="balance-card">
+            <span class="bc-k">My Points</span>
+            <span class="bc-btn">去兑换</span>
+            <div class="bc-num">1,280<small>分</small></div>
+            <div class="bc-row">
+              <div class="bc-cell"><span>本月获得</span><b>+320</b></div>
+              <div class="bc-cell"><span>兑换次数</span><b>6 次</b></div>
+            </div>
+          </div>
+          <div class="list-group" style="margin-top:12px">
+            <div class="list-row">
+              <span class="mi-ic"><i class="ic" data-icon="task"></i></span>
+              <div class="lr-main"><div class="lr-title">完成任务</div><div class="lr-sub">每单 20 - 120 积分</div></div>
+              <button class="mini-btn" type="button">去接单</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:18px">
+      <h3>场景化结构 · 参考在校无忧</h3>
+      <p class="p-sub">.identity-card / .scene-grid / .notice-bar / .tool-row / .channel-tabs</p>
+      <div class="mini" style="padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div>
+          <div class="identity-card">
+            <span class="identity-mark">校</span>
+            <div class="identity-main">
+              <div class="id-name">江西工程学院</div>
+              <div class="id-meta">148 位圈友 · 30 篇帖子</div>
+            </div>
+            <button class="identity-switch" type="button">切换<i class="ic" data-icon="chevronDown"></i></button>
+          </div>
+          <div class="notice-bar" style="margin-top:10px">
+            <i class="ic" data-icon="volume"></i>
+            <div><b>公告</b> 请勿发布代测、刷单等违规内容。</div>
+          </div>
+          <div class="tool-row" style="margin-top:10px">
+            <span class="tool-item"><i class="ic" data-icon="calendar"></i>校历</span>
+            <span class="tool-item"><i class="ic" data-icon="map"></i>地图</span>
+            <span class="tool-item"><i class="ic" data-icon="userPlus"></i>拼车</span>
+          </div>
+        </div>
+        <div class="scene-grid">
+          <span class="scene-card">
+            <div class="sc-top"><span class="sc-ic blue"><i class="ic" data-icon="box"></i></span><i class="ic sc-arrow" data-icon="arrowRight"></i></div>
+            <h3>快递代取</h3><p>驿站到宿舍楼下</p>
+          </span>
+          <span class="scene-card">
+            <div class="sc-top"><span class="sc-ic cream"><i class="ic" data-icon="food"></i></span><i class="ic sc-arrow" data-icon="arrowRight"></i></div>
+            <h3>食堂带饭</h3><p>顺路带一份回宿舍</p>
+          </span>
+          <span class="scene-card">
+            <div class="sc-top"><span class="sc-ic mint"><i class="ic" data-icon="book"></i></span><i class="ic sc-arrow" data-icon="arrowRight"></i></div>
+            <h3>技能帮忙</h3><p>复习、修电脑、拍照</p>
+          </span>
+          <span class="scene-card">
+            <div class="sc-top"><span class="sc-ic peach"><i class="ic" data-icon="map"></i></span><i class="ic sc-arrow" data-icon="arrowRight"></i></div>
+            <h3>拼车组队</h3><p>高铁站、市区同行</p>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 页面 -->
+  <section class="sec" id="pages">
+    <div class="sec-head">
+      <div>
+        <div class="sec-no">08 / PAGES</div>
+        <h2>页面索引</h2>
+        <p>11 个页面全部复用同一套 tokens 与组件类名，可直接在 .design 画布中打开。</p>
+      </div>
+      <span class="note">pages/*.html</span>
+    </div>
+
+    <div class="page-grid">
+      <a class="page-card" href="pages/home.html"><div class="pc-top"><b>首页</b><i class="ic" data-icon="arrowRight"></i></div><span>身份 · 场景入口 · 进行中 · 校园好物 · 动态</span><code>home.html</code></a>
+      <a class="page-card" href="pages/tasks.html"><div class="pc-top"><b>任务大厅</b><i class="ic" data-icon="arrowRight"></i></div><span>搜索 · 分段筛选 · 精选任务 · 任务列表</span><code>tasks.html</code></a>
+      <a class="page-card" href="pages/products.html"><div class="pc-top"><b>积分商城</b><i class="ic" data-icon="arrowRight"></i></div><span>余额卡 · 今日上新 · 双列商品 · 积分来源</span><code>products.html</code></a>
+      <a class="page-card" href="pages/community.html"><div class="pc-top"><b>校园圈</b><i class="ic" data-icon="arrowRight"></i></div><span>学校身份卡 · 公告 · 双层频道 · 话题 · 动态流</span><code>community.html</code></a>
+      <a class="page-card" href="pages/account.html"><div class="pc-top"><b>我的</b><i class="ic" data-icon="arrowRight"></i></div><span>资料 · 认证前置 · 数据 · 双边订单 · 服务</span><code>account.html</code></a>
+      <a class="page-card" href="pages/task-detail.html"><div class="pc-top"><b>任务详情</b><i class="ic" data-icon="arrowRight"></i></div><span>实景头图 · 赏金 · 时间地点 · 接单栏</span><code>task-detail.html</code></a>
+      <a class="page-card" href="pages/task-publish.html"><div class="pc-top"><b>发布任务</b><i class="ic" data-icon="arrowRight"></i></div><span>类型选择 · 表单 · 悬赏 · 图片</span><code>task-publish.html</code></a>
+      <a class="page-card" href="pages/product-detail.html"><div class="pc-top"><b>商品详情</b><i class="ic" data-icon="arrowRight"></i></div><span>商品图 · 积分价 · 兑换须知</span><code>product-detail.html</code></a>
+      <a class="page-card" href="pages/post-detail.html"><div class="pc-top"><b>动态详情</b><i class="ic" data-icon="arrowRight"></i></div><span>正文 · 图片 · 评论 · 输入栏</span><code>post-detail.html</code></a>
+      <a class="page-card" href="pages/post-publish.html"><div class="pc-top"><b>发布动态</b><i class="ic" data-icon="arrowRight"></i></div><span>编辑器 · 图片 · 话题 · 可见范围</span><code>post-publish.html</code></a>
+      <a class="page-card" href="pages/settings.html"><div class="pc-top"><b>设置</b><i class="ic" data-icon="arrowRight"></i></div><span>账号 · 通知 · 通用 · 关于</span><code>settings.html</code></a>
+      <a class="page-card" href="index.html"><div class="pc-top"><b>组件总览</b><i class="ic" data-icon="arrowRight"></i></div><span>当前页 · 设计规范与全部组件状态</span><code>index.html</code></a>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="docs-wrap">
+    <span>校圈 UI System · Modern Minimal · 墨色 + 钴蓝</span>
+    <span>tokens.css / base.css / components.css / pages/*.html</span>
+  </div>
+</footer>
+
+<script src="ui.js"></script>
+</body>
+</html>

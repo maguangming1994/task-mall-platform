@@ -2093,6 +2093,7 @@ export interface YunlabaStoreMapping {
   authorized_by: string | null
   authorized_at: string | null
   authorization: YunlabaPayload | null
+  last_sync: { ok: boolean; at: string; error: string | null } | null
   created_at: string | null
   updated_at: string | null
 }
@@ -2238,6 +2239,23 @@ export function cancelYunlabaDelivery(publicId: string, reason: string): Promise
 
 export function urgeYunlabaDelivery(publicId: string, reason: string): Promise<{ delivery: YunlabaDelivery; push_record: YunlabaPushRecord }> {
   return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}/urge`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export function completeYunlabaDelivery(publicId: string, reason: string): Promise<YunlabaDeliveryDetail> {
+  return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}/complete`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export function replayYunlabaCallback(publicId: string, reason: string): Promise<{
+  delivery: YunlabaDeliveryDetail
+  callback: { accepted: boolean; result: string; message: string; http_status: number }
+}> {
+  return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}/replay-callback`, {
     method: 'POST',
     body: JSON.stringify({ reason }),
   })
@@ -2845,6 +2863,9 @@ export async function listManagedOrders(filters: { keyword?: string; status?: st
   return request(`/admin/orders${query.size ? `?${query.toString()}` : ''}`)
 }
 export async function getManagedOrder(id: string): Promise<ManagedOrder> { return request(`/admin/orders/${id}`) }
+export async function cancelManagedOrder(id: string, reason: string): Promise<ManagedOrder> {
+  return request(`/admin/orders/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) })
+}
 export async function createManagedFulfillment(orderId: string, input: {
   method: 'logistics' | 'no_logistics' | 'virtual_delivery'
   carrier_code?: string

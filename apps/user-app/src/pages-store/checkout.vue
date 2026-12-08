@@ -31,6 +31,17 @@
         </view>
       </view>
 
+      <view v-if="store.is_open_now === false" class="card preorder-tip" :class="{ resting: store.business_status === 'resting' }">
+        <text class="preorder-title">{{ store.business_status === 'resting' ? '门店休息中' : `当前非营业时间${store.business_hours ? `（${store.business_hours}）` : ''}` }}</text>
+        <text class="preorder-sub">
+          {{ store.business_status === 'resting'
+            ? '暂不接单，请稍后再来'
+            : (store.preorder_available
+              ? `可预定点单${store.next_open_at ? `，预计 ${formatDateTime(store.next_open_at)} 后处理` : '，商家营业后处理'}`
+              : '门店休息中，暂不接单') }}
+        </text>
+      </view>
+
       <view class="card">
         <view class="card-title">商品清单</view>
         <view v-for="item in storeItems" :key="item.id" class="line">
@@ -39,7 +50,7 @@
             <text class="line-sku">{{ item.sku_name }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           </view>
           <text class="line-quantity">×{{ item.quantity }}</text>
-          <text class="line-price">{{ money((item.unit_cash_amount ?? 0) * item.quantity) }}</text>
+          <text class="line-price">{{ money(item.unit_cash_amount ?? 0) }}</text>
         </view>
         <view v-if="storeItems.length === 0" class="empty small">该门店购物车为空。</view>
       </view>
@@ -74,7 +85,7 @@
           <text class="bar-label">实付</text>
           <text class="bar-value">{{ money(total) }}</text>
         </view>
-        <button class="submit" :disabled="!canSubmit || submitting" :loading="submitting" @tap="submit">提交订单</button>
+        <button class="submit" :disabled="!canSubmit || submitting" :loading="submitting" @tap="submit">{{ store.is_open_now === false && store.preorder_available ? '提交预定' : '提交订单' }}</button>
       </view>
 
       <view v-if="addressPicker" class="overlay" @tap="addressPicker = false">
@@ -100,6 +111,7 @@ import { getCart, optionSelections, type CartItem } from '@/api/cart'
 import { createOrders, previewCheckout, type CashPaymentMethod, type CheckoutInput } from '@/api/orders'
 import { getStore, type StoreSummary } from '@/api/stores'
 import { paymentErrorMessage, startOrderPayment } from '@/utils/orderPayment'
+import { formatDateTime } from '@/utils/dateTime'
 import { defaultSceneMethod, sceneCashierCopy, scenePaymentOptions } from '@/platform/scenePayment'
 import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
@@ -137,6 +149,8 @@ const total = computed(() => subtotal.value + packingFee.value + packageFee.valu
 const canSubmit = computed(() => {
   if (!store.value || storeItems.value.length === 0) return false
   if (store.value.business_status === 'resting') return false
+  // 非营业时间：允许预定；门店不可预定时禁止提交。
+  if (store.value.is_open_now === false && !store.value.preorder_available) return false
   if (deliveryMode.value === 'delivery') {
     if (!selectedAddress.value) return false
     if (subtotal.value < store.value.min_order_amount) return false
@@ -193,6 +207,7 @@ const submit = async () => {
         ...(deliveryMode.value === 'delivery' && selectedAddress.value ? { address_id: selectedAddress.value.id } : {}),
       }],
       remark: remark.value.trim() || undefined,
+      preorder: store.value?.is_open_now === false,
     }
     const preview = await previewCheckout(auth.accessToken, input)
     const batch = await createOrders(auth.accessToken, { ...input, preview_token: preview.preview_token }, `${Date.now()}-${Math.random().toString(36).slice(2)}`)
@@ -250,6 +265,11 @@ onShow(() => { if (storeId.value && !loading.value) void load() })
 .line-main { flex: 1; min-width: 0; }
 .line-name { display: block; font-size: 25rpx; color: #191b1f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line-sku { display: block; margin-top: 4rpx; font-size: 21rpx; color: #9ca3af; }
+.preorder-tip { background: #fff7e6; border: 1rpx solid #ffd591; }
+.preorder-tip.resting { background: #f7f8f7; border-color: #e5e7eb; }
+.preorder-tip.resting .preorder-title, .preorder-tip.resting .preorder-sub { color: #6b7280; }
+.preorder-title { display: block; font-size: 26rpx; font-weight: 600; color: #ad6800; }
+.preorder-sub { display: block; margin-top: 8rpx; font-size: 23rpx; line-height: 1.5; color: #ad6800; }
 .line-quantity { font-size: 23rpx; color: #9ca3af; }
 .line-price { font-size: 25rpx; color: #191b1f; font-weight: 600; }
 .amount-row { display: flex; justify-content: space-between; font-size: 24rpx; color: #4b5563; padding: 8rpx 0; }

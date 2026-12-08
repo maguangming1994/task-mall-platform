@@ -585,6 +585,8 @@ class RefundService
         ]);
         if ($fullyRefunded) {
             $this->cancelYunlabaDelivery($order);
+        } else {
+            $this->cancelRefundedStoreDeliveries($order);
         }
         $this->distributionCommissions->reverse($refund);
 
@@ -607,6 +609,33 @@ class RefundService
         ]);
 
         return $refund->fresh();
+    }
+
+    /**
+     * 部分退款后，若某个门店的商品已全部退完，则只撤销该门店的云喇叭配送。
+     */
+    private function cancelRefundedStoreDeliveries(Order $order): void
+    {
+        $items = $order->items()->get();
+        foreach ($items->whereNotNull('store_id')->groupBy('store_id') as $storeId => $storeItems) {
+            $allRefunded = $storeItems->every(fn ($item): bool => (int) $item->refunded_quantity >= (int) $item->quantity);
+            if (! $allRefunded) {
+                continue;
+            }
+            try {
+                app(YunlabaPushService::class)->queueStoreCancel(
+                    $order,
+                    '门店商品已全部退款，自动取消云喇叭配送',
+                    (int) $storeId,
+                );
+            } catch (Throwable $exception) {
+                Log::warning('yunlaba store cancel after partial refund failed', [
+                    'order_no' => $order->order_no,
+                    'store_id' => $storeId,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
     }
 
     private function cancelYunlabaDelivery(Order $order): void

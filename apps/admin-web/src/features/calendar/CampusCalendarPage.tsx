@@ -1,5 +1,5 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd'
+import { Button, Card, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Switch, Table, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { listDecorationCampuses } from '../../api/admin'
 import {
@@ -222,31 +222,49 @@ export function CampusCalendarPage() {
           <Form.Item name="title" label="事件标题" rules={[{ required: true, message: '请输入事件标题' }]}>
             <Input placeholder="例如：期末考试周 / 国庆假期" maxLength={120} />
           </Form.Item>
-          <Space style={{ width: '100%' }} size="middle">
-            <Form.Item name="type" label="类型" rules={[{ required: true }]} style={{ width: 180 }}>
-              <Select options={Object.entries(typeMeta).map(([value, meta]) => ({ value, label: meta.label }))} />
-            </Form.Item>
-            <Form.Item name="campus_id" label="所属校区" style={{ width: 240 }}>
-              <Select allowClear placeholder="留空为全校通用" options={campuses.map((campus) => ({ value: campus.id, label: campus.name }))} />
-            </Form.Item>
-            <Form.Item name="sort_order" label="排序" style={{ width: 120 }}>
-              <InputNumber min={0} max={9999} style={{ width: '100%' }} />
-            </Form.Item>
-          </Space>
-          <Space style={{ width: '100%' }} size="middle">
-            <Form.Item name="start_date" label="开始日期" rules={[{ required: true, message: '请输入开始日期' }]}>
-              <Input placeholder="YYYY-MM-DD" style={{ width: 180 }} />
-            </Form.Item>
-            <Form.Item name="end_date" label="结束日期">
-              <Input placeholder="YYYY-MM-DD（可留空）" style={{ width: 200 }} />
-            </Form.Item>
-            <Form.Item name="semester" label="学期">
-              <Input placeholder="例如：2026 秋季学期" style={{ width: 200 }} maxLength={32} />
-            </Form.Item>
-            <Form.Item name="week_no" label="教学周">
-              <InputNumber min={1} max={60} style={{ width: 100 }} />
-            </Form.Item>
-          </Space>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="type" label="类型" rules={[{ required: true }]}>
+                <Select options={Object.entries(typeMeta).map(([value, meta]) => ({ value, label: meta.label }))} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="campus_id" label="所属校区">
+                <Select allowClear placeholder="留空为全校通用" options={campuses.map((campus) => ({ value: campus.id, label: campus.name }))} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="start_date" label="开始日期" rules={[{ required: true, message: '请输入开始日期' }]}>
+                <Input placeholder="YYYY-MM-DD" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="end_date" label="结束日期">
+                <Input placeholder="YYYY-MM-DD（可留空）" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="semester" label="学期">
+                <Input placeholder="例如：2026 秋季学期" maxLength={32} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="week_no" label="教学周">
+                <InputNumber min={1} max={60} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="sort_order" label="排序">
+                <InputNumber min={0} max={9999} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item name="location" label="地点">
             <Input placeholder="例如：教学楼 A 区" maxLength={120} />
           </Form.Item>

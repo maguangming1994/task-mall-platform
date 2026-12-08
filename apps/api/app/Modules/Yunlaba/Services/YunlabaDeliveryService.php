@@ -81,7 +81,7 @@ class YunlabaDeliveryService
 
     /**
      * 将长时间无回调进展的进行中配送单标记为超时，避免配送单长期悬挂。
-     * 仅更新配送单状态并写告警日志，不自动变更业务订单。
+     * 不自动退款或变更业务订单，但会通知买家并记录超时标记，等待人工处理。
      */
     public function markStaleTimeout(int $hours = 6, int $limit = 200): int
     {
@@ -93,7 +93,14 @@ class YunlabaDeliveryService
             YunlabaDelivery::STATUS_DELIVERING,
         ];
         $ids = YunlabaDelivery::query()
-            ->whereIn('status', $active)
+            ->where(function ($query) use ($active): void {
+                $query->whereIn('status', $active)
+                    // 已成功推送但迟迟没有骑手接单回调的待推送单同样需要兜底超时。
+                    ->orWhere(fn ($inner) => $inner->where('status', YunlabaDelivery::STATUS_PENDING)
+                        ->whereHas('pushRecords', fn ($records) => $records
+                            ->where('action', YunlabaPushRecord::ACTION_CREATE)
+                            ->where('status', YunlabaPushRecord::STATUS_SUCCEEDED)));
+            })
             ->where(function ($query) use ($threshold): void {
                 $query->where('last_event_at', '<=', $threshold)
                     ->orWhere(fn ($inner) => $inner->whereNull('last_event_at')->where('updated_at', '<=', $threshold));
@@ -105,10 +112,17 @@ class YunlabaDeliveryService
         $count = 0;
         foreach ($ids as $id) {
             $delivery = YunlabaDelivery::query()->find($id);
-            if ($delivery === null || ! in_array($delivery->status, $active, true)) {
+            if ($delivery === null || ! in_array($delivery->status, [...$active, YunlabaDelivery::STATUS_PENDING], true)) {
                 continue;
             }
             $delivery->update(['status' => YunlabaDelivery::STATUS_TIMEOUT]);
+            $payload = $delivery->payload ?? [];
+            $payload['timeout'] = [
+                'at' => now()->toIso8601String(),
+                'hours' => $hours,
+            ];
+            $delivery->update(['payload' => $payload]);
+            app(YunlabaDeliveryNotifier::class)->statusChanged($delivery, YunlabaDelivery::STATUS_TIMEOUT);
             Log::warning('yunlaba delivery marked timeout', [
                 'delivery' => $delivery->public_id,
                 'external_order_no' => $delivery->external_order_no,

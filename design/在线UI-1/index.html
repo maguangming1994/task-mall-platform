@@ -1089,7 +1089,7 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   </div>
 
   <!-- ========== 三方核对 ========== -->
-  <div class="sec-h" id="audit"><i></i><h2>设计 / 小程序 / 后端 三方核对</h2><span class="sub">2026-11-29 · 功能链路核对（含幸运大转盘、快递代取、校园门店、在线课程、分销与经销商、内容审核、地推、资料共享、校区隔离、社区订阅与机器人转发增量）</span></div>
+  <div class="sec-h" id="audit"><i></i><h2>设计 / 小程序 / 后端 三方核对</h2><span class="sub">2026-12-08 更新 · 功能链路核对（在 2026-11-29 基础上增补人才发单、校园拼车、校园圈子、校园校历、骑手认证、云喇叭聚合配送与门店运营增强）</span></div>
 
   <div class="audit">
     <table>
@@ -1130,7 +1130,75 @@ details.fold .audit{margin-left:20px;margin-right:20px}
       <tr><td><b>通用能力页</b> 7 屏（任务发布中心/详情、任务提交、支付结果、订阅消息、换手机号、网页详情）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 均已实现</span></td><td><span class="pill ok">✓ 复用现有接口</span></td><td><span class="pill ok">已闭环</span> 任务发布中心支持编辑/下架/验收；支付与订阅回跳、换绑手机号、内嵌 H5 承载页齐备</td></tr>
       <tr><td><b>帖子付费置顶</b>（社区 → 我的发布 · 每条帖子「置顶」入口）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 套餐选择 + 钱包/微信支付</span></td><td><span class="pill ok">✓ community/posts/{post}/pin · my-pins</span></td><td><span class="pill ok">已闭环</span> 套餐后台可配（默认 1/3/7 天 ¥5/¥12/¥25）；付款后进入人工审核，通过后本校发现流置顶（最多 3 条），到期由 <code>community:expire-promotions</code> 每 5 分钟收口；驳回钱包原路退款、微信支付转人工处理</td></tr>
       <tr><td><b>多校社区广告投放</b>（投放页 / 选择投放学校 / 我的广告投放 + 后台社区推广）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 3 屏已实现</span></td><td><span class="pill ok">✓ ad-campaigns · admin/community/*</span></td><td><span class="pill ok">已闭环</span> 选校支持 public_id / 学校代码，按校天数计价（默认 1/3/5/7 天 ¥80/¥210/¥320/¥420，后台可改）；审核通过按校区排队，投放中在对应校区社区展示 sponsored；驳回退款、未开始可取消</td></tr>
+      <tr><td><b>人才发单 · 达人生态</b> <code>pages-talent/*</code> 4 屏 + <code>pages/talent-publisher</code> + 后台 6 页</td><td><span class="pill warn">— 未出稿</span></td><td><span class="pill ok">✓ 入驻申请/进度/达人中心/账号管理</span></td><td><span class="pill ok">✓ Talent + 发布人押金</span></td><td><span class="pill ok">已闭环（设计稿待补）</span> 达人入驻审核、达人专属任务审核、达人库、商务合作、结算入账；<code>module_talent</code> 与 <code>task.publisher_review</code> 门禁，<code>TalentPublisherDepositFlowTest</code> 覆盖押金链路</td></tr>
+      <tr><td><b>校园拼车</b> <code>pages/carpool*</code> 3 屏 + 后台 <code>/operations/carpool</code></td><td><span class="pill warn">— 未出稿</span></td><td><span class="pill ok">✓ 列表/发布/详情/报名退出</span></td><td><span class="pill ok">✓ carpool/trips + admin close</span></td><td><span class="pill ok">已闭环</span> 绑定校区后可发布，座位容量、重复报名与取消规则在服务端校验；暂无专项自动化用例</td></tr>
+      <tr><td><b>校园圈子</b> <code>pages/circles*</code> 2 屏 + 社区联动 + 后台 2 页</td><td><span class="pill warn">— 未出稿（已有 UI/接口说明）</span></td><td><span class="pill ok">✓ 列表/详情双 Tab/加入/发帖</span></td><td><span class="pill ok">✓ circles + highlight + moderation log</span></td><td><span class="pill ok">已闭环</span> 置顶/精华排序与到期、圈主变更日志、后台圈子管理与待审帖子按圈子识别；<code>CirclePostFlowTest</code>、<code>CirclePostEnhancementTest</code> 覆盖</td></tr>
+      <tr><td><b>校园校历</b> <code>pages/campus-calendar</code> + 后台 <code>/config/campus-calendar</code></td><td><span class="pill warn">— 未出稿</span></td><td><span class="pill ok">✓ 校历页</span></td><td><span class="pill ok">✓ campus-calendar CRUD</span></td><td><span class="pill ok">已闭环</span> 学期周次、假期、考试与校园活动按校区展示；暂无专项自动化用例</td></tr>
+      <tr><td><b>骑手认证</b> <code>pages/rider-verification</code> + 后台 <code>/express-pickup/riders</code></td><td><span class="pill warn">— 未出稿</span></td><td><span class="pill ok">✓ 认证提交与状态</span></td><td><span class="pill ok">✓ rider-application + 证件媒体</span></td><td><span class="pill ok">已闭环</span> 证件正反面受控访问，审核通过后可接跑腿单；暂无专项自动化用例</td></tr>
+      <tr><td><b>云喇叭聚合配送</b>（快递代取 / 门店配送）</td><td><span class="pill warn">— 未出稿</span></td><td><span class="pill ok">✓ 配送进度/催单/售后入口</span></td><td><span class="pill ok">✓ 授权/推送/回调/撤单/对账</span></td><td><span class="pill ok">已闭环</span> 支付后自动推送、官方状态与异常回调容错、店铺解除授权、配送渠道按业务开关；Yunlaba 系列测试覆盖，真实联调需 <code>YUNLABA_LIVE_SHOP_ID</code></td></tr>
+      <tr><td><b>门店运营增强</b> <code>pages-store/*</code> 24 页（含商家端）+ 后台门店/订单/小票</td><td><span class="pill warn">△ 原 16 屏 + 新增商家页无稿</span></td><td><span class="pill ok">✓ 评价管理/营销/小票机/主页装修/结算售后</span></td><td><span class="pill ok">✓ 自提核销/未支付取消/权限细分</span></td><td><span class="pill ok">已闭环</span> 店长评价回复、门店营销、自助打印与重打、看板增强、结算对账、门店订单独立查询；Store* 8 组测试覆盖</td></tr>
     </table>
+  </div>
+
+  <!-- ========== 2026-12-08 功能增量 ========== -->
+  <div class="sec-h" id="update-1208"><i></i><h2>2026-12-08 功能增量（当前最新）</h2><span class="sub">5 个平台新模块 + 门店运营增强 · 设计稿与实现差异如实标注 · 线上版本与待部署提交分开记录</span></div>
+
+  <div class="audit">
+    <table style="min-width:1060px">
+      <tr><th>模块</th><th>端</th><th>代码位置 / 路由</th><th>说明</th></tr>
+      <tr><td><b>人才发单 · 达人生态</b></td><td><span class="pill na">C 端 + 后台</span></td><td><code>pages-talent/{apply,progress,center,accounts}</code> · <code>pages/talent-publisher</code> · <code>/talent/applications|task-audit|library|business|settlements</code> · <code>/tasks/talent-publishers</code></td><td>达人入驻申请与进度、达人中心、资料与平台账号管理；后台达人入驻审核、达人专属任务审核、达人库、商务合作与结算入账；<code>module_talent</code> 控制入口</td></tr>
+      <tr><td><b>校园拼车</b></td><td><span class="pill na">C 端 + 后台</span></td><td><code>pages/carpool/index</code> · <code>pages/carpool-publish/index</code> · <code>pages/carpool-detail/index</code> · <code>/operations/carpool</code></td><td>行程列表、发布、详情、报名/退出/取消；后台查看座位与报名并关闭异常行程；发布需绑定校区</td></tr>
+      <tr><td><b>校园圈子</b></td><td><span class="pill na">C 端 + 后台</span></td><td><code>pages/circles/index</code> · <code>pages/circles-detail/index</code> · <code>/community/circles</code> · <code>/community/circle-logs</code></td><td>圈子详情升级为「动态 + 成员」双 Tab；圈主置顶/精华与排序、到期收口、圈主变更日志；后台圈子管理与操作日志，详情见 <code>docs/product/CIRCLE_FEED_UI_SPEC.md</code></td></tr>
+      <tr><td><b>校园校历</b></td><td><span class="pill na">C 端 + 后台</span></td><td><code>pages/campus-calendar/index</code> · <code>/config/campus-calendar</code></td><td>按校区展示学期周次、假期、考试与校园活动；后台新增/编辑/删除校历事件</td></tr>
+      <tr><td><b>骑手认证</b></td><td><span class="pill na">C 端 + 后台</span></td><td><code>pages/rider-verification/index</code> · <code>/express-pickup/riders</code></td><td>学生骑手提交证件与资料，后台审核正反面并控制接单资格；通过后可接跑腿单</td></tr>
+      <tr><td><b>门店运营增强</b></td><td><span class="pill na">商家端 + 后台</span></td><td><code>pages-store/{workbench,review-manage,activities,printers,store-decorate,settlements,refunds,product-import,product-batch,yunlaba-authorize}</code></td><td>店长评价回复、门店营销、自助打印与重打、经营看板增强、结算对账、门店订单独立查询、门店主页装修、商品表格导入与批量修改；后台权限细分 <code>store.printer_manage</code></td></tr>
+      <tr><td><b>云喇叭聚合配送</b></td><td><span class="pill na">C 端 + 后台</span></td><td><code>/yunlaba/deliveries</code> · <code>docs/product/DELIVERY_CHANNEL_SWITCH_UI_SPEC.md</code></td><td>快递代取与门店配送可分别开关外部配送；推送、回调、催单、撤单、超时对账与店铺授权解除；支付后自动推送</td></tr>
+      <tr><td><b>装修模板库</b></td><td><span class="pill na">后台</span></td><td><code>/decoration</code></td><td>新增按学校套用的装修模板库，方案按「学校 → 页面 → 渠道」隔离，未配置学校回落全站装修</td></tr>
+    </table>
+    <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7">
+      <b style="color:var(--t1)">结论：</b>2026-12-08 两个提交（<code>ae332c7</code> 门店运营增强、<code>43028bc</code> 平台 5 模块）均已在代码层闭环。人才/拼车/圈子/校历/骑手认证与门店新增商家页<b>没有独立的 222 屏设计稿</b>，本页以线上实现为视觉基线并在流程中标注为虚线节点；补齐设计稿后可直接沿用同一套对照表回写。
+    </p>
+  </div>
+
+  <div class="sec-h"><i></i><h2>当前整体状态（2026-12-08 实测）</h2><span class="sub">生产 release.json + 健康检查 + 本地类型检查/测试共同取证 · 数值快照，后续部署会推进</span></div>
+
+  <div class="audit">
+    <table style="min-width:1060px">
+      <tr><th>核对项</th><th>当前结果</th><th>说明</th></tr>
+      <tr><td><b>线上版本</b></td><td><span class="pill ok">✓ ae332c7</span></td><td><code>https://rwsc.jxgxnxs.cn/release.json</code> 返回 <code>ae332c753dbdb6592f51ccb5e79d229c8bcf9107</code>（2026-12-08 08:08 复核）</td></tr>
+      <tr><td><b>生产健康检查</b></td><td><span class="pill ok">✓ status: ok</span></td><td><code>GET /api/v1/health</code> 返回 200，service <code>task-mall-api</code>，时间戳 2026-12-08T08:08:51+08:00</td></tr>
+      <tr><td><b>本地 / cnb/main</b></td><td><span class="pill warn">△ 43028bc（待部署）</span></td><td>最新平台模块提交，已推送 <code>cnb/main</code>；相对线上 <code>ae332c7</code> 领先 1 个提交，部署流水线完成后线上应推进到 <code>43028bc</code></td></tr>
+      <tr><td><b>origin/main</b></td><td><span class="pill na">f3d43ff</span></td><td>GitHub 远端落后 22 个提交；当前主发布远端为 <code>cnb</code>，以 <code>cnb/main</code> 为准</td></tr>
+      <tr><td><b>后端自动化</b></td><td><span class="pill ok">✓ 890 通过 · 1 跳过</span></td><td>20117 条断言，耗时 466.76s（2026-12-08 07:56 本地全量运行记录）；跳过项为 <code>YUNLABA_LIVE_SHOP_ID</code> 未配置的真实联调测试</td></tr>
+      <tr><td><b>类型检查</b></td><td><span class="pill ok">✓ 双端通过</span></td><td><code>apps/admin-web</code> 的 <code>tsc --noEmit</code> 与 <code>apps/user-app</code> 的 <code>vue-tsc --noEmit</code> 均退出码 0（2026-12-08 复核）</td></tr>
+      <tr><td><b>小程序版本</b></td><td><span class="pill ok">1.0.13 / 113</span></td><td><code>apps/user-app/src/manifest.json</code> 当前 <code>versionName</code> / <code>versionCode</code></td></tr>
+      <tr><td><b>设计稿覆盖</b></td><td><span class="pill warn">△ 222 屏不变 · 新模块 0 稿</span></td><td>既有 222 屏无缺图；2026-12-08 新模块与门店新增商家页暂无设计稿，建议下一轮补齐后再把虚线节点替换为真实截图</td></tr>
+      <tr><td><b>已知待办</b></td><td><span class="pill warn">△ 4 项</span></td><td>① 等待 <code>43028bc</code> 生产部署并复核 release.json；② 补齐人才/拼车/圈子/校历/骑手认证设计稿；③ 拼车、校历、骑手认证暂无专项 Feature 测试；④ 微信登录/支付/分享仍需真机验收</td></tr>
+    </table>
+    <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7">
+      <b style="color:var(--t1)">结论：</b>线上服务健康、核心链路可用；当前唯一的时间差是 <code>43028bc</code> 尚未出现在生产 <code>release.json</code>。设计与实现的主体框架稳定，剩余事项集中在设计稿补齐、3 个新模块的专项测试与真机验收。
+    </p>
+  </div>
+
+  <!-- ========== 2026-12-08 提交与版本对照 ========== -->
+  <div class="sec-h" id="commits-1208"><i></i><h2>近期提交与版本对照（2026-12-08）</h2><span class="sub">自 2026-11-29 记录的 <code>7b5062f</code> 起共 113 个提交 · 按功能批次归纳 · 线上以 <code>release.json</code> 为准</span></div>
+
+  <div class="audit">
+    <table style="min-width:1060px">
+      <tr><th>位置 / 批次</th><th>Commit</th><th>说明</th></tr>
+      <tr><td><b>线上</b>（当前）</td><td><code>ae332c7</code></td><td>feat(store): 店长评价回复、门店营销、自助打印、看板增强、结算对账、权限细分与主页装修</td></tr>
+      <tr><td><b>本地 / 远端</b> cnb/main</td><td><span class="pill warn">43028bc（待部署）</span></td><td>feat(platform): 上线人才发单、拼车、圈子、校园日历、骑手认证等模块</td></tr>
+      <tr><td><b>云喇叭聚合配送</b></td><td><code>e301995</code> → <code>7e9d5a5</code>、<code>97f05d5</code>、<code>231adb0</code>、<code>6810a80</code></td><td>高校聚合配送对接、回调状态容错、催单/撤单/超时对账、地址经纬度、退款联动、店铺授权与解除</td></tr>
+      <tr><td><b>门店交易能力</b></td><td><code>18cc60b</code>、<code>f3d43ff</code>、<code>2c67baa</code>、<code>bd0a9c2</code></td><td>门店商品选项、自提、批量导入、订单管理、费用结算、会员价、小票机与重打订单</td></tr>
+      <tr><td><b>一键支付</b></td><td><code>c901865</code>、<code>be75421</code></td><td>积分商城直购、商城购物车、闲置交易与代取下单统一改为一键提交并支付</td></tr>
+      <tr><td><b>装修与配置</b></td><td><code>05d25cf</code></td><td>装修模板库支持按学校套用模板；方案按「学校 → 页面 → 渠道」隔离</td></tr>
+      <tr><td><b>部署可靠性</b></td><td><code>ecb3e8b</code></td><td>部署后自动保留最近 3 个版本并清理旧镜像，缓解生产磁盘压力</td></tr>
+      <tr><td><b>门店运营增强</b></td><td><code>80c2df7</code>、<code>cb857d1</code>、<code>ae332c7</code></td><td>履约方式区分配送/自提、自提核销、未支付取消、配送校验、店长售后查询、评价回复、营销、自助打印、看板、结算对账、权限细分、主页装修</td></tr>
+      <tr><td><b>平台新模块</b></td><td><code>43028bc</code></td><td>人才发单、拼车、圈子、校园日历、骑手认证；配套人才字典/商务结算、校历、拼车、圈子、骑手等数据库迁移与 admin/C 端页面</td></tr>
+    </table>
+    <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7">
+      <b style="color:var(--t1)">结论：</b>自 <code>7b5062f</code> 以来共 113 个提交，主体是云喇叭聚合配送、门店交易与运营增强、一键支付、装修模板库，以及最新的人才/拼车/圈子/校历/骑手认证。线上已到 <code>ae332c7</code>，<code>43028bc</code> 需等 CI 镜像构建与生产部署完成后，以 <code>release.json</code> 返回 <code>43028bc</code> 作为最终验收。
+    </p>
   </div>
 
   <!-- ========== 2026-11-29 近期功能与流程更新 ========== -->
@@ -1209,7 +1277,7 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   </div>
 
   <!-- ========== 2026-11-29 提交与版本对照 ========== -->
-  <div class="sec-h" id="commits-1129"><i></i><h2>近期提交与版本对照（2026-11-29 发布批次）</h2><span class="sub">本地 / 远端 / 线上逐项核对 · 本批次共 7 个提交 · 线上版本以 <code>release.json</code> 校验为准</span></div>
+  <div class="sec-h" id="commits-1129"><i></i><h2>近期提交与版本对照（2026-11-29 发布批次 · 历史记录）</h2><span class="sub">本地 / 远端 / 线上逐项核对 · 本批次共 7 个提交 · 最新线上版本见「近期提交与版本对照（2026-12-08）」</span></div>
 
   <div class="audit">
     <table style="min-width:1060px">
@@ -1258,7 +1326,7 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   </div>
 
   <!-- ========== 2026-11-19 当前整体状态 ========== -->
-  <div class="sec-h"><i></i><h2>当前整体状态（2026-11-19）</h2><span class="sub">生产实测 + 仓库路由表复核 · 以下为当前结论，10-05 区块保留为历史记录</span></div>
+  <div class="sec-h"><i></i><h2>当前整体状态（2026-11-19 · 历史快照）</h2><span class="sub">生产实测 + 仓库路由表复核 · 最新状态见上方「当前整体状态（2026-12-08 实测）」</span></div>
 
   <div class="audit">
     <table style="min-width:1060px">
@@ -1345,7 +1413,8 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <p class="footer">
     校圈 · 校园任务商城 · UI v13 绿色商业风全套设计稿（小程序 + 管理端）<br>
     小程序图 390 × 844（iPhone 14 逻辑分辨率）· 管理端图 1440 × 900 · 唯一设计基准目录：design/在线UI-1<br>
-    统一入口：40 条流程 + 222 屏设计稿 + 本次补录 0 屏待补（C 端 154 屏、后台 68 屏，设计稿已清零）· 页面源 sub-screens.html（C 端 154 屏）/ admin-screens.html（后台 68 屏）· 地推 20 屏与校区隔离 15 屏已就地并入两端页面稿 · 二次补录模块清单见「2026-11-29 二次补录」· 付费置顶与多校广告投放见「2026-11-29 三次补录」
+    统一入口：46 条流程 + 222 屏设计稿 + 既有 222 屏待补 0 屏（C 端 154 屏、后台 68 屏）· 页面源 sub-screens.html（C 端 154 屏）/ admin-screens.html（后台 68 屏）· 地推 20 屏与校区隔离 15 屏已就地并入两端页面稿 · 2026-12-08 新增人才发单、拼车、圈子、校历、骑手认证与门店运营增强（暂无独立设计稿）· 线上版本与待部署提交见「2026-12-08 提交与线上版本」<br>
+    最近复核：2026-12-08 · 线上 <code>release.json</code> = <code>ae332c7</code> · 本地/远端 cnb/main = <code>43028bc</code>（待部署）· 健康检查 ok
   </p>
 </div>
 

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>任务大厅 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="app-scroll has-nav">
+
+    <header class="v3-head">
+      <div class="statusbar on-light">
+        <span>9:41</span>
+        <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+      </div>
+      <div class="v3-head-top" style="margin-bottom:6px">
+        <h1>任务大厅</h1>
+        <div class="v3-head-actions">
+          <button class="icon-btn" type="button" aria-label="消息" style="position:relative">
+            <i class="ic" data-icon="bell"></i><span class="badge-dot"></span>
+          </button>
+          <a class="icon-btn" href="task-publish.html" aria-label="发布"><i class="ic" data-icon="edit"></i></a>
+        </div>
+      </div>
+      <p class="v3-sub" style="margin-top:0">按场景找任务，离你近、能马上做</p>
+    </header>
+
+    <div class="content v3-content">
+
+      <div class="search-field">
+        <i class="ic" data-icon="search"></i>
+        <input type="text" placeholder="搜索任务、场景或地点" />
+        <button class="sf-btn" type="button">发布</button>
+      </div>
+
+      <div class="chip-rail" data-group style="margin:14px -18px 0;padding-left:18px;padding-right:18px">
+        <button class="chip is-active" type="button">全部<span class="n">36</span></button>
+        <button class="chip" type="button">快递代取<span class="n">12</span></button>
+        <button class="chip" type="button">食堂带饭<span class="n">8</span></button>
+        <button class="chip" type="button">技能帮忙<span class="n">6</span></button>
+        <button class="chip" type="button">拼车互助<span class="n">5</span></button>
+        <button class="chip" type="button">二手交易<span class="n">5</span></button>
+      </div>
+
+      <section class="featured-task" style="margin-top:8px">
+        <div class="ft-top">
+          <span class="ft-k">今日场景 · 快递代取</span>
+          <span class="ft-hot">剩 3 个名额</span>
+        </div>
+        <h3>帮取东区菜鸟驿站 6 件快递，送到 3 栋楼下</h3>
+        <div class="ft-meta">
+          <span><i class="ic" data-icon="clock"></i>30 分钟内</span>
+          <span><i class="ic" data-icon="pin"></i>距你 400m</span>
+          <span><i class="ic" data-icon="shield"></i>信用 98 可接</span>
+        </div>
+        <div class="ft-bottom">
+          <div class="ft-reward">
+            <b>8<small>元</small></b>
+            <span>含加急小费 2 元</span>
+          </div>
+          <button class="ft-cta" type="button" data-toast="接单成功，请在 30 分钟内送达">立即接单</button>
+        </div>
+      </section>
+
+      <div class="sort-row-v3">
+        <span class="is-active">综合排序</span>
+        <span>距离最近</span>
+        <span>赏金最高</span>
+        <span class="spacer"></span>
+        <button class="filter" type="button"><i class="ic" data-icon="filter"></i>筛选</button>
+      </div>
+
+      <a class="task-tile" href="task-detail.html">
+        <div class="tt-main">
+          <div class="tt-title">图书馆整理书架 · 周六下午 2 小时</div>
+          <div class="tt-meta">周六 14:00 - 16:00 · 图书馆 3 楼 · 600m</div>
+          <div class="tt-tags">
+            <span class="tag tag-blue">技能帮忙</span>
+            <span class="tag tag-green">日结</span>
+          </div>
+        </div>
+        <div class="tt-side">
+          <span class="tt-price">60<small>元</small></span>
+          <span class="tt-go">报名</span>
+        </div>
+      </a>
+
+      <a class="task-tile" href="task-detail.html">
+        <div class="tt-main">
+          <div class="tt-title">大二高数期中复习提纲整理，可线上完成</div>
+          <div class="tt-meta">3 天内交付 · 可线上 · 剩 1 个名额</div>
+          <div class="tt-tags">
+            <span class="tag tag-blue">技能帮忙</span>
+            <span class="tag tag-yellow">线上</span>
+          </div>
+        </div>
+        <div class="tt-side">
+          <span class="tt-price">120<small>分</small></span>
+          <span class="tt-go">查看</span>
+        </div>
+      </a>
+
+      <a class="task-tile" href="task-detail.html">
+        <div class="tt-main">
+          <div class="tt-title">二食堂螺蛳粉带到东区 3 栋楼下</div>
+          <div class="tt-meta">今天 12:00 前 · 顺路带一份 · 300m</div>
+          <div class="tt-tags">
+            <span class="tag tag-yellow">食堂带饭</span>
+            <span class="tag tag-orange">加急</span>
+          </div>
+        </div>
+        <div class="tt-side">
+          <span class="tt-price">6<small>元</small></span>
+          <span class="tt-go">接单</span>
+        </div>
+      </a>
+
+      <a class="task-tile" href="task-detail.html">
+        <div class="tt-main">
+          <div class="tt-title">周五下午拼车去高铁站，还差 2 人</div>
+          <div class="tt-meta">周五 16:00 出发 · 费用平摊 · 校门口集合</div>
+          <div class="tt-tags">
+            <span class="tag tag-gray">拼车互助</span>
+            <span class="tag tag-gray">同校</span>
+          </div>
+        </div>
+        <div class="tt-side">
+          <span class="tt-price">20<small>元/人</small></span>
+          <span class="tt-go">加入</span>
+        </div>
+      </a>
+
+      <div class="notice mt-2">
+        <i class="ic" data-icon="shield"></i>
+        <div>任务赏金由平台托管，完成并经发布者确认后自动到账；发布需求请选择对应场景，方便同学快速接单。</div>
+      </div>
+
+      <div style="height:20px"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="home.html"><i class="ic" data-icon="home"></i><span>首页</span></a>
+    <a href="tasks.html" class="is-active"><i class="ic" data-icon="task"></i><span>任务</span></a>
+    <a href="products.html"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+    <a href="community.html"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+    <a href="account.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

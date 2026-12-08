@@ -1,5 +1,6 @@
 import {
   AccountBookOutlined,
+  ApiOutlined,
   AppstoreOutlined,
   AuditOutlined,
   BankOutlined,
@@ -24,6 +25,7 @@ import {
   GiftOutlined,
   HistoryOutlined,
   IdcardOutlined,
+  LinkOutlined,
   LockOutlined,
   MessageOutlined,
   NodeIndexOutlined,
@@ -156,6 +158,13 @@ const CampusAgentBindingsPage = lazyOf(() => import('../features/campus-agent/Ca
 const CampusAddressesPage = lazyOf(() => import('../features/campus-addresses/CampusAddressesPage'), 'CampusAddressesPage')
 const PaymentCenterPage = lazyOf(() => import('../features/settings/PaymentCenterPage'), 'PaymentCenterPage')
 const SaobeiSplitsPage = lazyOf(() => import('../features/finance/SaobeiSplitsPage'), 'SaobeiSplitsPage')
+const CpsOverviewPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsOverviewPage')
+const CpsSettingsPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsSettingsPage')
+const CpsPromotionsPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsPromotionsPage')
+const CpsOrdersPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsOrdersPage')
+const CpsSettlementsPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsSettlementsPage')
+const CpsProxyPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsProxyPage')
+const CpsCallbacksPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsCallbacksPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'workbench', label: '工作台', icon: <DashboardOutlined />, accent: '#22c55e', pages: [
@@ -250,6 +259,15 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/express-pickup', title: '快递代取', navCode: 'express_pickup', description: '管理代取订单与配送状态。', icon: <CarOutlined />, element: ExpressPickupPage },
     { path: '/express-pickup/riders', title: '校园骑手认证', navCode: 'express_pickup', description: '审核学生骑手申请，核验证件与接单资格。', icon: <IdcardOutlined />, element: RiderReviewPage },
     { path: '/yunlaba/deliveries', title: '云喇叭配送', navCode: 'yunlaba', description: '查询店铺授权映射、配送单与推送回调记录。', icon: <CarOutlined />, element: YunlabaDeliveryPage },
+  ] },
+  { key: 'cps', label: 'CPS/代购', icon: <ApiOutlined />, accent: '#0ea5e9', pages: [
+    { path: '/cps', title: '运营概览', navCode: 'cps', description: 'CPS 推广与代购的核心指标、功能规划与接入状态。', icon: <ApiOutlined />, element: CpsOverviewPage },
+    { path: '/cps/settings', title: '对接配置', navCode: 'cps_settings', description: '配置云瞻 app_key、签名密钥、推广位与回调地址。', icon: <SettingOutlined />, element: CpsSettingsPage },
+    { path: '/cps/promotions', title: '推广位与业务', navCode: 'cps_promotions', description: '维护 CPS 推广位，查看可接入的业务平台列表。', icon: <LinkOutlined />, element: CpsPromotionsPage },
+    { path: '/cps/orders', title: 'CPS 订单', navCode: 'cps_orders', description: '同步与查询 CPS 推广订单、预估佣金与结算状态。', icon: <ShoppingCartOutlined />, element: CpsOrdersPage },
+    { path: '/cps/settlements', title: '佣金结算', navCode: 'cps_settlements', description: '同步结算单、核对佣金入账与退款冲回。', icon: <AccountBookOutlined />, element: CpsSettlementsPage },
+    { path: '/cps/proxy', title: '代购中心', navCode: 'cps_proxy', description: '维护代购商品与代购订单，管理服务费与履约状态。', icon: <ShopOutlined />, element: CpsProxyPage },
+    { path: '/cps/callbacks', title: '回调日志', navCode: 'cps_callbacks', description: '查看云瞻业务回调事件、处理结果与重试记录。', icon: <HistoryOutlined />, element: CpsCallbacksPage },
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
     { path: '/config', title: '配置中心', navCode: 'settings', description: '平台参数、支付与三方服务配置。', icon: <SettingOutlined />, element: SettingsPage },

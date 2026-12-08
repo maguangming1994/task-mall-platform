@@ -1,5 +1,11 @@
 <template>
   <view class="page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_circle" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 240rpx; border-radius: 32rpx; margin: 24rpx;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 32rpx; margin: 20rpx 24rpx;" />
+    </view>
+    <template v-else>
     <view class="hero">
       <text class="hero-title">校园圈子</text>
       <text class="hero-sub">找到同频的同学，一起学习、运动与生活</text>
@@ -41,17 +47,22 @@
       <text class="empty-title">{{ joinedOnly ? '还没有加入任何圈子' : '暂时没有可加入的圈子' }}</text>
       <text class="empty-sub">切换到全部圈子，发现感兴趣的校园圈子</text>
     </view>
+  </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { joinCircle, leaveCircle, listCircles, type Circle } from '@/api/circles'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { navigateToLogin } from '@/utils/authRedirect'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_circle'))
 const keyword = ref('')
 const joinedOnly = ref(false)
 const loading = ref(true)
@@ -66,7 +77,11 @@ const categories: Record<string, string> = {
   life: '生活',
 }
 
-onShow(load)
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 
 async function load() {
   if (joinedOnly.value && !auth.isAuthenticated) {

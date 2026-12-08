@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>首页 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="app-scroll has-nav">
+
+    <header class="v3-head">
+      <div class="statusbar on-light">
+        <span>9:41</span>
+        <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+      </div>
+      <div class="v3-head-top">
+        <span class="v3-school">江西工程学院 · 本部<i class="ic" data-icon="chevronDown"></i></span>
+        <div class="v3-head-actions">
+          <button class="icon-btn" type="button" aria-label="消息" style="position:relative">
+            <i class="ic" data-icon="bell"></i><span class="badge-dot"></span>
+          </button>
+          <button class="icon-btn" type="button" aria-label="更多"><i class="ic" data-icon="more"></i></button>
+        </div>
+      </div>
+      <h1>早上好，小满</h1>
+      <p class="v3-sub">今天有 3 个任务待完成，2 个离你很近</p>
+    </header>
+
+    <div class="content v3-content">
+
+      <div class="search-field">
+        <i class="ic" data-icon="search"></i>
+        <input type="text" placeholder="搜索任务、好物或同学" />
+      </div>
+
+      <a class="hero-card" href="tasks.html" style="height:140px">
+        <img src="../../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园实景" />
+        <span class="hc-arrow"><i class="ic" data-icon="arrowRight"></i></span>
+        <div class="hc-body">
+          <span class="hc-k">毕业季场景</span>
+          <b class="hc-title">搬迁互助周 · 找帮手 / 接单赚积分</b>
+          <span class="hc-sub">代搬、代取、二手转让，一站解决</span>
+        </div>
+      </a>
+
+      <div class="section-head">
+        <h2>按场景找帮手</h2>
+        <a class="sh-link" href="task-publish.html">发布需求<i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="scene-grid">
+        <a class="scene-card" href="tasks.html">
+          <div class="sc-top">
+            <span class="sc-ic blue"><i class="ic" data-icon="box"></i></span>
+            <i class="ic sc-arrow" data-icon="arrowRight"></i>
+          </div>
+          <h3>快递代取</h3>
+          <p>驿站到宿舍楼下，30 分钟送达</p>
+        </a>
+        <a class="scene-card" href="tasks.html">
+          <div class="sc-top">
+            <span class="sc-ic cream"><i class="ic" data-icon="food"></i></span>
+            <i class="ic sc-arrow" data-icon="arrowRight"></i>
+          </div>
+          <h3>食堂带饭</h3>
+          <p>顺路带一份，回宿舍就能吃</p>
+        </a>
+        <a class="scene-card" href="tasks.html">
+          <div class="sc-top">
+            <span class="sc-ic mint"><i class="ic" data-icon="book"></i></span>
+            <i class="ic sc-arrow" data-icon="arrowRight"></i>
+          </div>
+          <h3>技能帮忙</h3>
+          <p>复习提纲、修电脑、拍照</p>
+        </a>
+        <a class="scene-card" href="community.html">
+          <div class="sc-top">
+            <span class="sc-ic peach"><i class="ic" data-icon="map"></i></span>
+            <i class="ic sc-arrow" data-icon="arrowRight"></i>
+          </div>
+          <h3>拼车组队</h3>
+          <p>高铁站、市区，同校同学一起走</p>
+        </a>
+      </div>
+
+      <div class="section-head">
+        <h2>进行中</h2>
+        <a class="sh-link" href="tasks.html">全部任务<i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <a class="task-tile" href="task-detail.html" style="margin-bottom:0">
+        <div class="tt-main">
+          <div class="tt-title">菜鸟驿站 6 件快递送到东区 3 栋</div>
+          <div class="tt-meta">30 分钟内 · 距你 400m</div>
+          <div class="tt-tags">
+            <span class="tag tag-blue">快递代取</span>
+            <span class="tag tag-orange">加急</span>
+          </div>
+        </div>
+        <div class="tt-side">
+          <span class="tt-price">8<small>元</small></span>
+          <span class="tt-go">去送达</span>
+        </div>
+      </a>
+
+      <div class="section-head">
+        <h2>校园好物</h2>
+        <a class="sh-link" href="products.html">去商城<i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="goods-row">
+        <a class="goods-card" href="product-detail.html">
+          <div class="gc-img"><img src="../../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="幽兰拿铁兑换券" /></div>
+          <div class="gc-body">
+            <div class="gc-name">茶颜悦色 · 幽兰拿铁兑换券</div>
+            <div class="gc-price">320<small>积分</small></div>
+          </div>
+        </a>
+        <a class="goods-card" href="product-detail.html">
+          <div class="gc-img"><img src="../../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="校园文创帆布包" /></div>
+          <div class="gc-body">
+            <div class="gc-name">校园文创帆布包 · 蓝狐限定</div>
+            <div class="gc-price">680<small>积分</small></div>
+          </div>
+        </a>
+      </div>
+
+      <div class="section-head">
+        <h2>圈子动态</h2>
+        <a class="sh-link" href="community.html">去社区<i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <article class="feed-card" style="margin-bottom:0">
+        <div class="fc-head">
+          <span class="avatar avatar-sm">柚</span>
+          <div class="fc-who">
+            <div class="fc-name">阿柚 <span class="tag tag-gray">毕业季</span></div>
+            <div class="fc-time">12 分钟前 · 北门银杏大道</div>
+          </div>
+          <button class="fc-more" type="button" aria-label="更多"><i class="ic" data-icon="more"></i></button>
+        </div>
+        <div class="fc-body">毕业季跳蚤市场今天开摊啦！旧书、台灯、小风扇都有，价格基本是原价的一折。</div>
+        <div class="fc-media">
+          <img src="../../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="跳蚤市场" />
+          <img src="../../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂" />
+        </div>
+        <div class="fc-foot">
+          <span class="fc-act"><i class="ic" data-icon="thumb"></i>128</span>
+          <span class="fc-act"><i class="ic" data-icon="comment"></i>26</span>
+          <span class="fc-act"><i class="ic" data-icon="share"></i>分享</span>
+        </div>
+      </article>
+
+      <div class="section-head">
+        <h2>我的积分</h2>
+        <a class="sh-link" href="products.html">去兑换<i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="points-card">
+        <div>
+          <div class="pc-k">可用积分 · 本周 +85</div>
+          <div class="pc-num">1,280<small>分</small></div>
+        </div>
+        <button class="pc-btn" type="button" data-toast="签到成功，积分 +5">签到 +5</button>
+      </div>
+
+      <div style="height:20px"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="home.html" class="is-active"><i class="ic" data-icon="home"></i><span>首页</span></a>
+    <a href="tasks.html"><i class="ic" data-icon="task"></i><span>任务</span></a>
+    <a href="products.html"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+    <a href="community.html"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+    <a href="account.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

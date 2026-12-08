@@ -9,6 +9,7 @@ export type ModuleCode =
   | 'module_after_sale'
   | 'module_community'
   | 'module_community_post'
+  | 'module_circle'
   | 'module_wallet'
   | 'module_wallet_recharge'
   | 'module_withdraw'
@@ -18,6 +19,9 @@ export type ModuleCode =
   | 'module_second_hand'
   | 'module_chat'
   | 'module_express_pickup'
+  | 'module_rider'
+  | 'module_carpool'
+  | 'module_campus_calendar'
   | 'module_material'
   | 'module_material_post'
   | 'module_material_request'
@@ -49,6 +53,7 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_after_sale: { code: 'module_after_sale', name: '售后服务', parent: 'module_mall_trade', icon: '/static/icons/module-after-sale.svg' },
   module_community: { code: 'module_community', name: '校园社区', parent: null, icon: '/static/icons/module-community.svg' },
   module_community_post: { code: 'module_community_post', name: '社区发帖', parent: 'module_community', icon: '/static/icons/module-community-post.svg' },
+  module_circle: { code: 'module_circle', name: '校园圈子', parent: null, icon: '/static/icons/service-messages.svg' },
   module_wallet: { code: 'module_wallet', name: '钱包资产', parent: null, icon: '/static/icons/module-wallet.svg' },
   module_wallet_recharge: { code: 'module_wallet_recharge', name: '余额充值', parent: 'module_wallet', icon: '/static/icons/module-wallet-recharge.svg' },
   module_withdraw: { code: 'module_withdraw', name: '提现', parent: 'module_wallet', icon: '/static/icons/module-withdraw.svg' },
@@ -58,6 +63,9 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_second_hand: { code: 'module_second_hand', name: '校园闲置', parent: null, icon: '/static/icons/module-mall-trade.svg' },
   module_chat: { code: 'module_chat', name: '即时聊天', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_express_pickup: { code: 'module_express_pickup', name: '快递代取', parent: null, icon: '/static/icons/service-tasks.svg' },
+  module_rider: { code: 'module_rider', name: '骑手认证', parent: null, icon: '/static/icons/service-verify.svg' },
+  module_carpool: { code: 'module_carpool', name: '校园拼车', parent: null, icon: '/static/icons/service-tasks.svg' },
+  module_campus_calendar: { code: 'module_campus_calendar', name: '校园校历', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_material: { code: 'module_material', name: '资料共享', parent: null, icon: '/static/icons/service-tasks.svg' },
   module_material_post: { code: 'module_material_post', name: '投喂资料', parent: 'module_material', icon: '/static/icons/module-community-post.svg' },
   module_material_request: { code: 'module_material_request', name: '求资料', parent: 'module_material', icon: '/static/icons/service-support.svg' },

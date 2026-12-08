@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校园圈 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="app-scroll has-nav">
+
+    <header class="v3-head">
+      <div class="statusbar on-light">
+        <span>9:41</span>
+        <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+      </div>
+      <div class="v3-head-top" style="margin-bottom:6px">
+        <h1>校园圈</h1>
+        <div class="v3-head-actions">
+          <button class="icon-btn" type="button" aria-label="搜索"><i class="ic" data-icon="search"></i></button>
+          <a class="icon-btn" href="post-publish.html" aria-label="发布"><i class="ic" data-icon="edit"></i></a>
+        </div>
+      </div>
+      <p class="v3-sub" style="margin-top:0">广场看全校，圈子看同校</p>
+    </header>
+
+    <div class="content v3-content">
+
+      <section class="identity-card">
+        <span class="identity-mark">校</span>
+        <div class="identity-main">
+          <div class="id-name">江西工程学院</div>
+          <div class="id-meta">148 位圈友 · 30 篇帖子 · 本校认证可见</div>
+        </div>
+        <button class="identity-switch" type="button">切换<i class="ic" data-icon="chevronDown"></i></button>
+      </section>
+
+      <div class="notice-bar" style="margin-top:10px">
+        <i class="ic" data-icon="volume"></i>
+        <div><b>公告</b> 毕业季旧物交换期间，请勿发布代测、刷单等违规内容，发现可举报。</div>
+      </div>
+
+      <div class="tool-row" style="margin-top:10px">
+        <a class="tool-item" href="#"><i class="ic" data-icon="calendar"></i>校历</a>
+        <a class="tool-item" href="#"><i class="ic" data-icon="map"></i>校园地图</a>
+        <a class="tool-item" href="#"><i class="ic" data-icon="userPlus"></i>拼车组队</a>
+      </div>
+
+      <div class="channel-tabs">
+        <a href="#" class="is-active">广场</a>
+        <a href="#">本校</a>
+        <a href="#">关注</a>
+        <span class="ch-extra">同校可见</span>
+      </div>
+
+      <div class="chip-rail" data-group style="margin:0 -18px;padding-left:18px;padding-right:18px">
+        <button class="chip is-active" type="button">全部</button>
+        <button class="chip" type="button">失物寻物</button>
+        <button class="chip" type="button">二手闲置</button>
+        <button class="chip" type="button">拼车互助</button>
+        <button class="chip" type="button">情感树洞</button>
+        <button class="chip" type="button">学习交流</button>
+      </div>
+
+      <article class="feed-card">
+        <div class="fc-head">
+          <span class="avatar avatar-sm">柚</span>
+          <div class="fc-who">
+            <div class="fc-name">阿柚 <span class="tag tag-gray">毕业季</span></div>
+            <div class="fc-time">12 分钟前 · 北门银杏大道</div>
+          </div>
+          <button class="fc-more" type="button" aria-label="更多"><i class="ic" data-icon="more"></i></button>
+        </div>
+        <div class="fc-body">
+          毕业季跳蚤市场今天开摊啦！旧书、台灯、小风扇都有，价格基本是原价的一折。逛了一圈收了两本设计书，<span class="fc-topic">#毕业季</span> 的氛围感拉满。
+        </div>
+        <div class="fc-media">
+          <img src="../../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="跳蚤市场" />
+          <img src="../../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂" />
+        </div>
+        <div class="fc-foot">
+          <span class="fc-act"><i class="ic" data-icon="thumb"></i>128</span>
+          <span class="fc-act"><i class="ic" data-icon="comment"></i>26</span>
+          <span class="fc-act"><i class="ic" data-icon="share"></i>分享</span>
+        </div>
+      </article>
+
+      <article class="feed-card">
+        <div class="fc-head">
+          <span class="avatar avatar-sm">陈</span>
+          <div class="fc-who">
+            <div class="fc-name">老陈的食堂日记</div>
+            <div class="fc-time">1 小时前 · 第二食堂</div>
+          </div>
+          <button class="fc-more" type="button" aria-label="更多"><i class="ic" data-icon="more"></i></button>
+        </div>
+        <div class="fc-body">
+          二楼新开的螺蛳粉窗口，12 块一大碗，酸笋给得很实在。建议 11 点半去，晚了要排 20 分钟。<span class="fc-topic">#食堂测评</span>
+        </div>
+        <div class="fc-media one">
+          <img src="../../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="食堂螺蛳粉" />
+        </div>
+        <div class="fc-foot">
+          <span class="fc-act"><i class="ic" data-icon="thumb"></i>96</span>
+          <span class="fc-act"><i class="ic" data-icon="comment"></i>41</span>
+          <span class="fc-act"><i class="ic" data-icon="share"></i>分享</span>
+        </div>
+      </article>
+
+      <article class="feed-card">
+        <div class="fc-head">
+          <span class="avatar avatar-sm">林</span>
+          <div class="fc-who">
+            <div class="fc-name">林一 <span class="tag tag-gray">拼车</span></div>
+            <div class="fc-time">3 小时前 · 东区宿舍</div>
+          </div>
+          <button class="fc-more" type="button" aria-label="更多"><i class="ic" data-icon="more"></i></button>
+        </div>
+        <div class="fc-body">
+          有没有同学这周五一起拼车去高铁站？下午 4 点左右出发，还差 2 个人，费用平摊。<span class="fc-topic">#拼车互助</span>
+        </div>
+        <div class="fc-foot">
+          <span class="fc-act"><i class="ic" data-icon="thumb"></i>12</span>
+          <span class="fc-act"><i class="ic" data-icon="comment"></i>8</span>
+          <span class="fc-act"><i class="ic" data-icon="share"></i>分享</span>
+        </div>
+      </article>
+
+      <div class="muted-note">广场内容来自同校同学 · 违规内容可点击右上角举报</div>
+      <div style="height:20px"></div>
+    </div>
+  </div>
+
+  <a class="fab" href="post-publish.html" aria-label="发布动态"><i class="ic" data-icon="plus"></i></a>
+
+  <nav class="bottom-nav">
+    <a href="home.html"><i class="ic" data-icon="home"></i><span>首页</span></a>
+    <a href="tasks.html"><i class="ic" data-icon="task"></i><span>任务</span></a>
+    <a href="products.html"><i class="ic" data-icon="shop"></i><span>商城</span></a>
+    <a href="community.html" class="is-active"><i class="ic" data-icon="chat"></i><span>社区</span></a>
+    <a href="account.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

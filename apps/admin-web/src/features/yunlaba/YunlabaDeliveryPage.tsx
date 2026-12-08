@@ -1,4 +1,4 @@
-import { BellOutlined, CloseCircleOutlined, EyeOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons'
+import { BellOutlined, CheckCircleOutlined, CloseCircleOutlined, EyeOutlined, HistoryOutlined, PlusOutlined, RedoOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons'
 import {
   Alert,
   Button,
@@ -26,6 +26,7 @@ import {
   authorizeYunlabaCampus,
   batchPushYunlabaDeliveries,
   cancelYunlabaDelivery,
+  completeYunlabaDelivery,
   getYunlabaDelivery,
   getYunlabaDeliveryChannels,
   getYunlabaMapping,
@@ -33,6 +34,7 @@ import {
   listYunlabaDeliveries,
   listYunlabaMappings,
   pushYunlabaDelivery,
+  replayYunlabaCallback,
   retryYunlabaPushRecord,
   revokeYunlabaMapping,
   saveYunlabaDeliveryChannels,
@@ -129,6 +131,7 @@ const failText = (error: unknown, fallback: string) => error instanceof ApiError
 const canManualPush = (delivery: YunlabaDelivery) => ['pending', 'awaiting_confirmation'].includes(delivery.status)
 const canUrge = (delivery: YunlabaDelivery) => ['accepted', 'arrived', 'picked_up', 'delivering'].includes(delivery.status)
 const canCancel = (delivery: YunlabaDelivery) => !['delivered', 'cancelled', 'refunded', 'timeout'].includes(delivery.status)
+const canComplete = (delivery: YunlabaDelivery) => !['delivered', 'cancelled', 'exception', 'refunded', 'timeout'].includes(delivery.status)
 
 function LabelTag<T extends string>({ value, meta }: { value: T; meta: Record<T, TagMeta> }) {
   const current = meta[value] ?? { label: value, color: 'default' }
@@ -425,6 +428,7 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
             { key: 'status', label: '状态', children: <LabelTag value={detail.status} meta={mappingStatusMeta} /> },
             { key: 'authorized_by', label: '授权人', children: detail.authorized_by ?? '—' },
             { key: 'authorized_at', label: '授权时间', children: timeText(detail.authorized_at) },
+            { key: 'last_sync', label: '资料同步', children: detail.last_sync ? <Space size={4}><Tag color={detail.last_sync.ok ? 'success' : 'error'}>{detail.last_sync.ok ? '成功' : '失败'}</Tag><Typography.Text type="secondary">{timeText(detail.last_sync.at)}</Typography.Text>{detail.last_sync.error ? <Typography.Text type="danger">{detail.last_sync.error}</Typography.Text> : null}</Space> : '暂无同步记录' },
             { key: 'created_at', label: '创建时间', children: timeText(detail.created_at) },
           ]}
         />
@@ -521,6 +525,8 @@ type WriteTarget =
   | { kind: 'batch_push'; deliveryIds: string[]; orderLabel: string }
   | { kind: 'cancel'; deliveryId: string; orderLabel: string }
   | { kind: 'urge'; deliveryId: string; orderLabel: string }
+  | { kind: 'complete'; deliveryId: string; orderLabel: string }
+  | { kind: 'replay'; deliveryId: string; orderLabel: string }
   | { kind: 'retry'; recordId: number; deliveryId: string; orderLabel: string }
 
 const writeActionMeta: Record<WriteTarget['kind'], { title: string; okText: string; alert: string; success: string; fail: string }> = {
@@ -551,6 +557,20 @@ const writeActionMeta: Record<WriteTarget['kind'], { title: string; okText: stri
     alert: '将向云喇叭下发催单指令，同一次冷却窗口内只生效一次。',
     success: '已受理人工催单。',
     fail: '人工催单失败。',
+  },
+  complete: {
+    title: '标记送达',
+    okText: '验证并标记送达',
+    alert: '将人工把配送单标记为已送达，并同步门店履约或快递代取订单状态；仅用于回调丢失等异常场景。',
+    success: '已标记送达。',
+    fail: '标记送达失败。',
+  },
+  replay: {
+    title: '重放最近回调',
+    okText: '验证并重放',
+    alert: '将重新处理该配送单最近一次回调报文，用于修复回调处理失败或状态未更新的问题。',
+    success: '已重放最近一次回调。',
+    fail: '回调重放失败。',
   },
   retry: {
     title: '失败重试',
@@ -641,6 +661,8 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
         if (writeTarget.kind === 'push') await pushYunlabaDelivery(writeTarget.deliveryId, reason)
         else if (writeTarget.kind === 'cancel') await cancelYunlabaDelivery(writeTarget.deliveryId, reason)
         else if (writeTarget.kind === 'urge') await urgeYunlabaDelivery(writeTarget.deliveryId, reason)
+        else if (writeTarget.kind === 'complete') await completeYunlabaDelivery(writeTarget.deliveryId, reason)
+        else if (writeTarget.kind === 'replay') await replayYunlabaCallback(writeTarget.deliveryId, reason)
         else await retryYunlabaPushRecord(writeTarget.recordId, reason)
         messageApi.success(meta.success)
       }
@@ -701,6 +723,7 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
         <Button type="link" size="small" icon={<SendOutlined />} disabled={!canManage || !canManualPush(record)} onClick={() => openWrite({ kind: 'push', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>人工推送</Button>
         <Button type="link" size="small" icon={<BellOutlined />} disabled={!canManage || !canUrge(record)} onClick={() => openWrite({ kind: 'urge', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>催单</Button>
         <Button type="link" size="small" danger icon={<CloseCircleOutlined />} disabled={!canManage || !canCancel(record)} onClick={() => openWrite({ kind: 'cancel', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>撤单</Button>
+        <Button type="link" size="small" icon={<CheckCircleOutlined />} disabled={!canManage || !canComplete(record)} onClick={() => openWrite({ kind: 'complete', deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>标记送达</Button>
         {record.latest_push?.status === 'failed' ? <Button type="link" size="small" icon={<RedoOutlined />} disabled={!canManage} onClick={() => openWrite({ kind: 'retry', recordId: record.latest_push!.id, deliveryId: record.id, orderLabel: record.order_no ?? record.id })}>失败重试</Button> : null}
       </Space>,
     },
@@ -784,6 +807,8 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
         <Button size="small" type="primary" icon={<SendOutlined />} disabled={!canManage || !canManualPush(detail)} onClick={() => openWrite({ kind: 'push', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>人工推送</Button>
         <Button size="small" icon={<BellOutlined />} disabled={!canManage || !canUrge(detail)} onClick={() => openWrite({ kind: 'urge', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>催单</Button>
         <Button size="small" danger icon={<CloseCircleOutlined />} disabled={!canManage || !canCancel(detail)} onClick={() => openWrite({ kind: 'cancel', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>撤单</Button>
+        <Button size="small" icon={<CheckCircleOutlined />} disabled={!canManage || !canComplete(detail)} onClick={() => openWrite({ kind: 'complete', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>标记送达</Button>
+        <Button size="small" icon={<HistoryOutlined />} disabled={!canManage || detail.callback_logs.length === 0} onClick={() => openWrite({ kind: 'replay', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>重放回调</Button>
       </Space> : null}
     >
       {detail ? <Space direction="vertical" size={20} style={{ width: '100%' }}>

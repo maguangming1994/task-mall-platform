@@ -9,40 +9,56 @@ use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Fulfillment\Services\FulfillmentService;
 use App\Modules\Order\Models\Order;
 use App\Modules\Yunlaba\DTO\CallbackData;
+use App\Modules\Yunlaba\Jobs\RefundYunlabaReverseDeliveryJob;
 use App\Modules\Yunlaba\Models\YunlabaCallbackLog;
 use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use App\Modules\Yunlaba\Models\YunlabaPushRecord;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
 class YunlabaCallbackService
 {
+    /** 配送单终态：进入后不再接受后续回调，避免状态回退。 */
+    private const TERMINAL_STATUSES = [
+        YunlabaDelivery::STATUS_DELIVERED,
+        YunlabaDelivery::STATUS_CANCELLED,
+        YunlabaDelivery::STATUS_EXCEPTION,
+        YunlabaDelivery::STATUS_REFUNDED,
+        YunlabaDelivery::STATUS_TIMEOUT,
+    ];
+
+    /** 逆向终止事件：需要触发买家退款补偿。 */
+    private const REVERSE_STATUSES = ['cancelled', 'exception', 'refunded', 'timeout'];
+
     public function __construct(
         private readonly YunlabaClient $client,
         private readonly YunlabaPayloadFactory $payloads,
         private readonly YunlabaStateMapper $states,
         private readonly FulfillmentService $fulfillments,
+        private readonly YunlabaDeliveryNotifier $notifier,
     ) {}
 
     /** @param array<string, mixed> $payload
      * @return array{accepted:bool,result:string,message:string,http_status:int}
      */
-    public function handle(array $payload): array
+    public function handle(array $payload, bool $force = false): array
     {
         $eventHash = hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
         $log = YunlabaCallbackLog::query()->firstOrCreate(
             ['event_hash' => $eventHash],
             ['payload' => $payload, 'signature_valid' => false, 'result' => 'received'],
         );
-        if (! $log->wasRecentlyCreated && in_array($log->result, ['processed', 'stale', 'ignored_unknown'], true)) {
+        if (! $force && ! $log->wasRecentlyCreated && in_array($log->result, ['processed', 'stale', 'ignored_unknown'], true)) {
             return $this->result(true, 'duplicate', '重复回调已忽略。');
         }
-        if (! $log->wasRecentlyCreated && $log->result === 'rejected') {
+        if (! $force && ! $log->wasRecentlyCreated && $log->result === 'rejected') {
             return $this->result(false, 'rejected', (string) $log->message, 422);
         }
 
-        if (! $this->client->callbackSignatureIsValid($payload)) {
+        $signature = $this->client->callbackSignatureValidation($payload);
+        if (! $signature['valid']) {
             $log->update(['result' => 'rejected', 'message' => '回调签名无效。']);
 
             return $this->result(false, 'rejected', '回调签名无效。', 401);
@@ -88,9 +104,16 @@ class YunlabaCallbackService
         }
 
         try {
-            return DB::transaction(function () use ($delivery, $data, $log): array {
+            return DB::transaction(function () use ($delivery, $data, $log, $signature): array {
                 $locked = YunlabaDelivery::query()->lockForUpdate()->findOrFail($delivery->id);
                 $nextStatus = $this->states->deliveryStatus($data->status);
+                // 终态保护：送达/取消/异常/退款/超时后不再接受任何后续回调，
+                // 防止骑手/平台补发的旧事件把已完成订单回退或改成取消。
+                if (in_array($locked->status, self::TERMINAL_STATUSES, true)) {
+                    $log->update(['result' => 'stale', 'message' => '配送单已处于终态，忽略后续回调。']);
+
+                    return $this->result(true, 'stale', '配送单已处于终态，忽略后续回调。');
+                }
                 $isStale = ($locked->last_event_at !== null && $data->occurredAt->lessThanOrEqualTo($locked->last_event_at))
                     || $this->states->rank($nextStatus) < $this->states->rank($locked->status);
                 if ($isStale) {
@@ -115,7 +138,15 @@ class YunlabaCallbackService
                     'last_event_at' => $data->occurredAt,
                     'payload' => $payloadSnapshot,
                 ]);
-                $log->update(['result' => 'processed', 'message' => '配送状态已更新。']);
+                // 取消/异常/退款/超时回调提交后异步执行买家退款，避免拖慢回调响应。
+                if (in_array($data->status, self::REVERSE_STATUSES, true)) {
+                    DB::afterCommit(fn () => RefundYunlabaReverseDeliveryJob::dispatch($locked->id));
+                }
+                $this->notifier->statusChanged($locked, $nextStatus);
+                $log->update([
+                    'result' => 'processed',
+                    'message' => '配送状态已更新（签名口径：'.($signature['scheme'] === 'documented' ? '五字段' : '全字段').'）。',
+                ]);
 
                 return $this->result(true, 'processed', '配送状态已更新。');
             });
@@ -124,6 +155,59 @@ class YunlabaCallbackService
 
             return $this->result(false, 'failed', $exception->getMessage(), 500);
         }
+    }
+
+    /**
+     * 后台人工标记送达：用于回调丢失或配送单卡在中间态时兜底完结业务订单。
+     */
+    public function markDeliveredByAdmin(YunlabaDelivery $delivery, AdminUser $admin, string $reason): YunlabaDelivery
+    {
+        return DB::transaction(function () use ($delivery, $admin, $reason): YunlabaDelivery {
+            $locked = YunlabaDelivery::query()->lockForUpdate()->findOrFail($delivery->id);
+            if ($locked->status === YunlabaDelivery::STATUS_DELIVERED) {
+                return $locked->fresh();
+            }
+            if (in_array($locked->status, self::TERMINAL_STATUSES, true)) {
+                throw ValidationException::withMessages(['delivery' => ['配送单已处于终态，不能标记送达。']]);
+            }
+
+            $data = new CallbackData(
+                orderNo: (string) ($locked->external_order_no ?? ''),
+                status: 'delivered',
+                rawStatus: 'manual',
+                occurredAt: now(),
+                riderName: $locked->rider_name,
+                riderPhone: $locked->rider_phone,
+                latitude: $locked->rider_latitude,
+                longitude: $locked->rider_longitude,
+                raw: [
+                    'source' => 'admin',
+                    'admin_id' => (string) ($admin->public_id ?? $admin->id),
+                    'reason' => $reason,
+                ],
+            );
+            if ($locked->express_pickup_order_id !== null) {
+                $this->applyExpressCallback($locked, $data);
+            } else {
+                $this->applyStoreCallback($locked, $data);
+            }
+
+            $payload = $locked->payload ?? [];
+            $payload['manual_delivery'] = [
+                'admin_id' => (string) ($admin->public_id ?? $admin->id),
+                'reason' => $reason,
+                'at' => now()->toIso8601String(),
+            ];
+            $locked->update([
+                'status' => YunlabaDelivery::STATUS_DELIVERED,
+                'last_event_at' => now(),
+                'payload' => $payload,
+            ]);
+            $locked = $locked->fresh();
+            $this->notifier->statusChanged($locked, YunlabaDelivery::STATUS_DELIVERED);
+
+            return $locked;
+        });
     }
 
     /**

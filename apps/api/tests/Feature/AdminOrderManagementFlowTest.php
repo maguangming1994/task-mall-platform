@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Account\Models\UserAssetAccount;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Audit\Models\OperationLog;
 use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Order\Http\Controllers\AdminOrderController;
@@ -12,7 +14,9 @@ use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductSku;
+use Database\Seeders\AfterSaleReasonSeeder;
 use Database\Seeders\RbacSeeder;
+use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +35,8 @@ class AdminOrderManagementFlowTest extends TestCase
             ->get('/api/v1/test-admin/orders', [AdminOrderController::class, 'index']);
         Route::middleware(['api', 'auth.admin', 'admin.permission:fulfillment.manage|after_sale.review|finance.manage'])
             ->get('/api/v1/test-admin/orders/{order}', [AdminOrderController::class, 'show']);
+        Route::middleware(['api', 'auth.admin', 'admin.permission:fulfillment.manage|after_sale.review'])
+            ->post('/api/v1/test-admin/orders/{order}/cancel', [AdminOrderController::class, 'cancel']);
     }
 
     public function test_authorized_admin_can_filter_search_and_paginate_orders(): void
@@ -131,6 +137,85 @@ class AdminOrderManagementFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.address_snapshot.phone', '138****9002')
             ->assertJsonPath('data.address_snapshot.recipient_name', '张*');
+    }
+
+    public function test_admin_can_cancel_pending_payment_order(): void
+    {
+        $this->seed(RbacSeeder::class);
+        [$warehouse, $warehouseToken] = $this->admin('warehouse-cancel-unpaid', 'warehouse');
+        [, $platformToken] = $this->admin('platform-cancel-unpaid', 'platform_admin');
+        $user = $this->customer('13800139011');
+        [$order] = $this->order($warehouse, $user, 'ADMIN-CANCEL-UNPAID', 'pending_payment');
+
+        $this->withToken($platformToken)
+            ->postJson('/api/v1/test-admin/orders/'.$order->public_id.'/cancel', ['reason' => '无权限取消'])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'ADMIN_PERMISSION_DENIED');
+
+        $this->withToken($warehouseToken)
+            ->postJson('/api/v1/test-admin/orders/'.$order->public_id.'/cancel', ['reason' => '测试取消未支付订单'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'cancelled']);
+        $this->assertDatabaseHas('order_status_changes', [
+            'order_id' => $order->id,
+            'to_status' => 'cancelled',
+            'event' => 'admin_cancelled',
+            'reason' => '测试取消未支付订单',
+        ]);
+        $log = OperationLog::query()
+            ->where('action', 'order.cancel')
+            ->where('subject_type', 'order')
+            ->where('subject_id', $order->public_id)
+            ->firstOrFail();
+        $this->assertSame($warehouse->id, (int) $log->admin_user_id);
+        $this->assertSame('测试取消未支付订单', $log->reason);
+        $this->assertSame('pending_payment', $log->before_value['status']);
+        $this->assertSame('cancelled', $log->after_value['status']);
+    }
+
+    public function test_admin_cancel_pending_fulfillment_order_refunds_in_full(): void
+    {
+        $this->seed(RbacSeeder::class);
+        $this->seed(AfterSaleReasonSeeder::class);
+        $this->seed(SystemSettingDefinitionSeeder::class);
+        [$warehouse, $warehouseToken] = $this->admin('warehouse-cancel-paid', 'warehouse');
+        $user = $this->customer('13800139012');
+        [$order] = $this->order($warehouse, $user, 'ADMIN-CANCEL-PAID', 'pending_fulfillment');
+        $order->update([
+            'cash_payment_method' => 'wallet',
+            'paid_wallet_amount' => 1100,
+            'paid_external_amount' => 0,
+        ]);
+
+        $this->withToken($warehouseToken)
+            ->postJson('/api/v1/test-admin/orders/'.$order->public_id.'/cancel', ['reason' => '测试取消待发货订单'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'refunded');
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'refunded']);
+        $this->assertDatabaseHas('refunds', [
+            'order_id' => $order->id,
+            'status' => 'succeeded',
+            'service_type' => 'refund_only',
+            'refund_wallet_amount' => 1100,
+            'refund_external_amount' => 0,
+            'refund_points' => 100,
+        ]);
+        $account = UserAssetAccount::query()->where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(1100, (int) $account->wallet_available_cents);
+        $this->assertSame(100, (int) $account->points_available);
+
+        $log = OperationLog::query()
+            ->where('action', 'order.cancel')
+            ->where('subject_type', 'order')
+            ->where('subject_id', $order->public_id)
+            ->firstOrFail();
+        $this->assertSame('测试取消待发货订单', $log->reason);
+        $this->assertSame('pending_fulfillment', $log->before_value['status']);
+        $this->assertSame('refunded', $log->after_value['status']);
+        $this->assertSame(1100, $log->after_value['refunded_wallet_amount']);
     }
 
     /** @return array{AdminUser, string} */

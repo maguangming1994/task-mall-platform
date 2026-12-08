@@ -305,12 +305,12 @@ Route::middleware(['auth.optional', 'module.gate:module_community'])->group(func
 });
 // 校历、拼车、圈子：浏览类接口（未登录可看，按校区隔离）
 Route::middleware('auth.optional')->group(function () {
-    Route::get('/campus-calendar', [CampusCalendarController::class, 'index'])->middleware('throttle:120,1');
-    Route::get('/carpool/trips', [CarpoolController::class, 'index'])->middleware('throttle:120,1');
-    Route::get('/carpool/trips/{trip}', [CarpoolController::class, 'show'])->middleware('throttle:120,1');
-    Route::get('/circles', [CircleController::class, 'index'])->middleware('throttle:120,1');
-    Route::get('/circles/{circle}', [CircleController::class, 'show'])->middleware('throttle:120,1');
-    Route::get('/circles/{circle}/members', [CircleController::class, 'members'])->middleware('throttle:120,1');
+    Route::get('/campus-calendar', [CampusCalendarController::class, 'index'])->middleware(['module.gate:module_campus_calendar', 'throttle:120,1']);
+    Route::get('/carpool/trips', [CarpoolController::class, 'index'])->middleware(['module.gate:module_carpool', 'throttle:120,1']);
+    Route::get('/carpool/trips/{trip}', [CarpoolController::class, 'show'])->middleware(['module.gate:module_carpool', 'throttle:120,1']);
+    Route::get('/circles', [CircleController::class, 'index'])->middleware(['module.gate:module_circle', 'throttle:120,1']);
+    Route::get('/circles/{circle}', [CircleController::class, 'show'])->middleware(['module.gate:module_circle', 'throttle:120,1']);
+    Route::get('/circles/{circle}/members', [CircleController::class, 'members'])->middleware(['module.gate:module_circle', 'throttle:120,1']);
 });
 Route::get('/after-sale-reasons', [AfterSaleReasonController::class, 'index'])->middleware(['auth.optional', 'module.gate:module_after_sale']);
 
@@ -550,17 +550,17 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/community/my-activities', [CommunityActivityController::class, 'mine'])->middleware('legal.consent:community');
     });
     // 校园拼车：发布、报名、取消（校区绑定后可用）
-    Route::post('/carpool/trips', [CarpoolController::class, 'store'])->middleware(['campus.bound', 'throttle:10,1']);
-    Route::post('/carpool/trips/{trip}/cancel', [CarpoolController::class, 'cancel'])->middleware('throttle:20,1');
-    Route::post('/carpool/trips/{trip}/join', [CarpoolController::class, 'join'])->middleware('throttle:30,1');
-    Route::delete('/carpool/trips/{trip}/join', [CarpoolController::class, 'leave'])->middleware('throttle:30,1');
+    Route::post('/carpool/trips', [CarpoolController::class, 'store'])->middleware(['module.gate:module_carpool', 'campus.bound', 'throttle:10,1']);
+    Route::post('/carpool/trips/{trip}/cancel', [CarpoolController::class, 'cancel'])->middleware(['module.gate:module_carpool', 'throttle:20,1']);
+    Route::post('/carpool/trips/{trip}/join', [CarpoolController::class, 'join'])->middleware(['module.gate:module_carpool', 'throttle:30,1']);
+    Route::delete('/carpool/trips/{trip}/join', [CarpoolController::class, 'leave'])->middleware(['module.gate:module_carpool', 'throttle:30,1']);
     // 校园圈子：加入 / 退出
-    Route::post('/circles/{circle}/join', [CircleController::class, 'join'])->middleware('throttle:60,1');
-    Route::delete('/circles/{circle}/join', [CircleController::class, 'leave'])->middleware('throttle:60,1');
-    Route::put('/circles/{circle}/posts/{post}/highlight', [CirclePostController::class, 'highlight'])->middleware('throttle:60,1');
+    Route::post('/circles/{circle}/join', [CircleController::class, 'join'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
+    Route::delete('/circles/{circle}/join', [CircleController::class, 'leave'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
+    Route::put('/circles/{circle}/posts/{post}/highlight', [CirclePostController::class, 'highlight'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
     // 校园骑手认证：申请与状态查询
-    Route::get('/me/rider-application', [RiderApplicationController::class, 'show']);
-    Route::post('/me/rider-application', [RiderApplicationController::class, 'store'])->middleware(['campus.bound', 'throttle:10,1']);
+    Route::get('/me/rider-application', [RiderApplicationController::class, 'show'])->middleware('module.gate:module_rider');
+    Route::post('/me/rider-application', [RiderApplicationController::class, 'store'])->middleware(['module.gate:module_rider', 'campus.bound', 'throttle:10,1']);
     Route::middleware('module.gate:module_follow')->group(function () {
         Route::get('/community/social/stats', [CommunitySocialController::class, 'stats'])->middleware('legal.consent:community');
         Route::get('/community/users/{userId}/following', [CommunitySocialController::class, 'following'])->middleware('legal.consent:community');
@@ -1367,6 +1367,10 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/deliveries/{delivery}/urge', [AdminYunlabaDeliveryController::class, 'urge'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/yunlaba/deliveries/{delivery}/complete', [AdminYunlabaDeliveryController::class, 'complete'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/yunlaba/deliveries/{delivery}/replay-callback', [AdminYunlabaDeliveryController::class, 'replayCallback'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/push-records/{record}/retry', [AdminYunlabaDeliveryController::class, 'retry'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::get('/saobei/accounts', [AdminSaobeiAccountController::class, 'index'])
@@ -1442,6 +1446,7 @@ Route::prefix('admin')->group(function () {
         Route::get('/reconciliation-runs', [AdminReconciliationController::class, 'index'])->middleware('admin.permission:finance.manage');
         Route::get('/orders', [AdminOrderController::class, 'index'])->middleware('admin.permission:fulfillment.manage|after_sale.review|finance.manage');
         Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->middleware('admin.permission:fulfillment.manage|after_sale.review|finance.manage');
+        Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->middleware('admin.permission:fulfillment.manage|after_sale.review');
         Route::post('/orders/{order}/fulfillments', [FulfillmentController::class, 'store'])->middleware('admin.permission:fulfillment.manage');
         Route::post('/refunds/{refund}/review', [RefundController::class, 'review'])->middleware(['admin.permission:after_sale.review', 'admin.recent_verification']);
         Route::get('/refunds', [RefundController::class, 'adminIndex'])->middleware('admin.permission:after_sale.review');

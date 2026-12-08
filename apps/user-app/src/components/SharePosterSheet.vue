@@ -97,6 +97,16 @@ const templateCache = new Map<string, { expiresAt: number; template: PosterTempl
 
 const previewStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
 
+// 小程序端拿不到 H5 地址，兜底二维码和复制链接统一补全为可扫码的完整 H5 地址。
+const shareLink = computed(() => {
+  const value = String(props.link || '').trim()
+  if (!value || /^https?:\/\//i.test(value)) return value
+  const base = String(import.meta.env.VITE_H5_PUBLIC_URL || '').trim().replace(/\/$/, '')
+  if (!base) return value
+  if (value.startsWith('#/')) return `${base}/${value}`
+  return `${base}/#${value.startsWith('/') ? value : `/${value}`}`
+})
+
 watch(() => props.visible, (open) => {
   if (!open) {
     prepareToken += 1
@@ -112,7 +122,7 @@ watch(
   () => {
     if (props.visible) return
     if (props.qrTargetType && props.qrTargetId) {
-      prefetchPosterQr(props.qrTargetType, props.qrTargetId, props.link, props.shareToken)
+      prefetchPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken)
     }
     if (props.templateCode) void loadTemplate(props.templateCode)
   },
@@ -152,7 +162,7 @@ async function preparePoster() {
   fitCanvas()
 
   await nextTick()
-  const qrPromise = loadPosterQr(props.qrTargetType, props.qrTargetId, props.link, props.shareToken)
+  const qrPromise = loadPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken)
   const templatePromise = props.templateCode ? loadTemplate(props.templateCode) : Promise.resolve(null)
   const [nextTemplate, nextQr] = await Promise.all([templatePromise, qrPromise])
   if (token !== prepareToken || !props.visible) return
@@ -382,8 +392,8 @@ function savePoster() {
 }
 
 function copyLink() {
-  if (!props.link) return
-  uni.setClipboardData({ data: props.link, success: () => uni.showToast({ title: '链接已复制', icon: 'success' }) })
+  if (!shareLink.value) return
+  uni.setClipboardData({ data: shareLink.value, success: () => uni.showToast({ title: '链接已复制', icon: 'success' }) })
 }
 </script>
 

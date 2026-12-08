@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>商品详情 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="app-scroll has-bar">
+
+    <header class="detail-hero" style="height:286px">
+      <img src="../../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="幽兰拿铁兑换券" />
+      <div class="statusbar on-dark">
+        <span>9:41</span>
+        <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+      </div>
+      <div class="detail-nav">
+        <a class="icon-btn on-dark" href="products.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <button class="icon-btn on-dark" type="button" aria-label="分享"><i class="ic" data-icon="share"></i></button>
+      </div>
+      <div style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;z-index:3">
+        <span style="width:16px;height:4px;border-radius:4px;background:#fff"></span>
+        <span style="width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.5)"></span>
+        <span style="width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.5)"></span>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="detail-body">
+        <section class="detail-title-card">
+          <div class="spot-tags">
+            <span class="tag tag-orange tag-lg">人气 TOP 1</span>
+            <span class="tag tag-green tag-lg">到店即取</span>
+            <span class="tag tag-gray tag-lg">南门可用</span>
+          </div>
+          <h1 class="mt-3">茶颜悦色 幽兰拿铁兑换券</h1>
+          <div class="detail-reward">
+            <div class="dr-price">320<small>积分</small></div>
+            <div class="dr-meta">
+              <div>门店价 <b>¥18</b> · 省 18 元</div>
+              <div>已兑换 328 份 · 剩 46 份</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="info-panel mt-3">
+          <div class="info-row">
+            <i class="ic" data-icon="qr"></i>
+            <div class="ir-main">
+              <div class="ir-k">兑换方式</div>
+              <div class="ir-v">到店出示券码<small>兑换成功后在我的订单中查看券码</small></div>
+            </div>
+          </div>
+          <div class="info-row">
+            <i class="ic" data-icon="calendar"></i>
+            <div class="ir-main">
+              <div class="ir-k">有效期</div>
+              <div class="ir-v">领取后 30 天内有效<small>逾期未使用将自动作废，积分不退还</small></div>
+            </div>
+          </div>
+          <div class="info-row">
+            <i class="ic" data-icon="pin"></i>
+            <div class="ir-main">
+              <div class="ir-k">适用门店</div>
+              <div class="ir-v">茶颜悦色 · 南门商业街店<small>营业时间 10:00 - 22:00</small></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="detail-text mt-3">
+          <h4>商品说明</h4>
+          <p>幽兰拿铁是店内的经典款，红茶底加鲜奶，顶部是奶油和碧根果碎。本券可兑换中杯一杯，冷热可选。</p>
+          <ul>
+            <li>每人限兑 2 份，兑换后不可退换</li>
+            <li>不可与门店其他优惠同享</li>
+            <li>高峰期请耐心排队，券码长期有效</li>
+          </ul>
+        </section>
+
+        <div class="card mt-3" style="background:linear-gradient(120deg,#FFF7EF,#FFEEDF);border-color:#FFE0C7">
+          <div class="row gap-3">
+            <span class="avatar avatar-sm" style="background:#fff;color:#C2410C"><i class="ic" data-icon="gift" style="width:20px;height:20px"></i></span>
+            <div class="flex-1">
+              <b style="font-size:var(--fs-xs);color:var(--c-accent-700)">积分不够？</b>
+              <div style="font-size:var(--fs-3xs);color:var(--c-accent-700);opacity:.78;margin-top:1px">完成 3 个跑腿任务，约可再赚 260 积分</div>
+            </div>
+            <a class="pill-btn" href="tasks.html" style="background:var(--g-sunset)">去赚积分</a>
+          </div>
+        </div>
+
+        <div style="height:12px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="bb-info">
+      <span>我的积分 1,280</span>
+      <b style="color:var(--c-ink-900);font-size:var(--fs-h3)">1,280<small style="color:var(--c-ink-400)">分</small></b>
+      <div class="bb-sub">兑换后剩余 960 分</div>
+    </div>
+    <button class="btn btn-primary" type="button" data-toast="兑换成功，券码已放入我的订单">立即兑换</button>
+  </div>
+  <div class="home-indicator"></div>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>发布任务 · 校圈设计系统</title>
+<link rel="stylesheet" href="../tokens.css" />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="../components.css" />
+</head>
+<body class="stage">
+<div class="app">
+  <div class="statusbar on-light">
+    <span>9:41</span>
+    <div class="sb-right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"></span></div>
+  </div>
+
+  <header class="appbar">
+    <a class="icon-btn" href="tasks.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+    <div class="ab-title">发布任务</div>
+    <button class="btn-text" type="button" style="justify-self:end;padding-right:6px">存草稿</button>
+  </header>
+
+  <div class="app-scroll has-bar">
+    <div class="content">
+
+      <section class="form-card">
+        <div class="field">
+          <div class="field-label"><span>任务场景<span class="req">*</span></span><span class="hint">选择最接近的场景，接单更快</span></div>
+          <div class="type-grid" data-group>
+            <button class="type-opt is-active" type="button"><i class="ic" data-icon="box"></i>快递代取</button>
+            <button class="type-opt" type="button"><i class="ic" data-icon="food"></i>食堂带饭</button>
+            <button class="type-opt" type="button"><i class="ic" data-icon="book"></i>技能帮忙</button>
+            <button class="type-opt" type="button"><i class="ic" data-icon="map"></i>拼车组队</button>
+            <button class="type-opt" type="button"><i class="ic" data-icon="cart"></i>二手交易</button>
+            <button class="type-opt" type="button"><i class="ic" data-icon="grid"></i>其他</button>
+          </div>
+        </div>
+
+        <div class="field mt-4">
+          <div class="field-label"><span>任务标题<span class="req">*</span></span><span class="hint">一句话说清楚要做什么</span></div>
+          <input class="input" type="text" value="帮取菜鸟驿站快递送到东区 3 栋" />
+        </div>
+
+        <div class="field mt-4">
+          <div class="field-label"><span>任务描述<span class="req">*</span></span><span class="hint">补充取件码、注意事项</span></div>
+          <textarea class="textarea">6 件小件快递，从东区菜鸟驿站取，送到东区 3 栋 502。取件码接单后发你，送到楼下即可。</textarea>
+          <div class="char-count">42 / 200</div>
+        </div>
+
+        <div class="field mt-4">
+          <div class="field-label"><span>悬赏金额<span class="req">*</span></span><span class="hint">平台托管，完成后到账</span></div>
+          <div class="row between">
+            <div class="stepper">
+              <button type="button" aria-label="减少"><i class="ic" data-icon="minus"></i></button>
+              <span class="val">8<span class="unit"> 元</span></span>
+              <button type="button" aria-label="增加"><i class="ic" data-icon="plus"></i></button>
+            </div>
+            <div class="row gap-2">
+              <span class="tag tag-gray">建议 6 - 10 元</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row mt-4" style="border-top:1px solid var(--c-line)">
+          <div class="fr-label">截止时间<small>超过时间任务自动关闭</small></div>
+          <div class="fr-value">今天 18:00<i class="ic chev" data-icon="chevron"></i></div>
+        </div>
+        <div class="form-row">
+          <div class="fr-label">任务地点<small>方便同学判断距离</small></div>
+          <div class="fr-value">东区菜鸟驿站<i class="ic chev" data-icon="chevron"></i></div>
+        </div>
+        <div class="form-row">
+          <div class="fr-label">联系方式</div>
+          <div class="fr-value">平台内沟通<i class="ic chev" data-icon="chevron"></i></div>
+        </div>
+      </section>
+
+      <section class="form-card mt-3">
+        <div class="field">
+          <div class="field-label"><span>补充图片</span><span class="hint">选填，最多 4 张</span></div>
+          <div class="upload-grid">
+            <div class="upload-cell">
+              <img src="../../xiaoquan-ui/assets/gen/processed/icon-task.jpg" alt="任务图片" />
+              <span class="rm"><i class="ic" data-icon="close"></i></span>
+            </div>
+            <div class="upload-cell">
+              <img src="../../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="任务图片" />
+              <span class="rm"><i class="ic" data-icon="close"></i></span>
+            </div>
+            <button class="upload-cell add" type="button" aria-label="添加图片"><i class="ic" data-icon="camera"></i></button>
+          </div>
+        </div>
+      </section>
+
+      <div class="notice mt-3">
+        <i class="ic" data-icon="shield"></i>
+        <div>发布前请确认信息真实、明确。<b>平台将托管赏金</b>，任务完成后由你确认，系统自动打款给接单同学。</div>
+      </div>
+
+      <div style="height:10px"></div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="bb-info" style="color:var(--c-ink-900)">
+      <span>预计支付</span>
+      <b style="color:var(--c-ink-900);font-size:var(--fs-h2)">8.00<small style="color:var(--c-ink-400)">元</small></b>
+    </div>
+    <button class="btn btn-primary" type="button" data-toast="任务发布成功，正在为你匹配同学">发布任务</button>
+  </div>
+  <div class="home-indicator"></div>
+</div>
+<script src="../ui.js"></script>
+</body>
+</html>

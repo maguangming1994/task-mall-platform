@@ -7,6 +7,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
+use App\Modules\Operations\Models\FeatureFlag;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -256,5 +257,39 @@ class CampusToolsFlowTest extends TestCase
         $this->bindTestCampus($user);
 
         return [$login->json('data.access_token'), $user];
+    }
+
+    public function test_new_campus_modules_can_be_switched_off_independently(): void
+    {
+        $this->seedCampus();
+        [$token] = $this->phoneLogin('13800139011');
+
+        $modules = [
+            'module_carpool' => '/api/v1/carpool/trips',
+            'module_circle' => '/api/v1/circles',
+            'module_campus_calendar' => '/api/v1/campus-calendar',
+            'module_rider' => '/api/v1/me/rider-application',
+        ];
+
+        foreach ($modules as $code => $url) {
+            FeatureFlag::query()->where('code', $code)->update([
+                'mode' => 'disabled',
+                'rollout_percentage' => 0,
+                'platform_modes' => ['h5' => 'inherit', 'wechat-mini' => 'inherit'],
+            ]);
+
+            $this->withToken($token)->getJson($url)
+                ->assertForbidden()
+                ->assertJsonPath('code', 'MODULE_DISABLED')
+                ->assertJsonPath('details.module', $code);
+
+            FeatureFlag::query()->where('code', $code)->update([
+                'mode' => 'enabled',
+                'rollout_percentage' => 100,
+                'platform_modes' => ['h5' => 'inherit', 'wechat-mini' => 'inherit'],
+            ]);
+
+            $this->withToken($token)->getJson($url)->assertOk();
+        }
     }
 }

@@ -32,6 +32,7 @@ class StoreOrderService
             ->whereHas('items', fn ($query) => $query->where('store_id', $store->id))
             ->with(['items' => fn ($query) => $query->where('store_id', $store->id)])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when(! empty($filters['preorder']), fn ($query) => $query->where('is_preorder', true))
             ->when($keyword !== '', fn ($query) => $query->where('order_no', 'like', "%{$keyword}%"))
             ->latest('id')
             ->paginate($size, ['*'], 'page', $page)
@@ -65,6 +66,8 @@ class StoreOrderService
             'store_fulfillment_mode' => $order->store_fulfillment_mode,
             'pickup_code' => $order->store_fulfillment_mode === 'pickup' ? $order->pickup_code : null,
             'pickup_verified_at' => $order->pickup_verified_at?->toIso8601String(),
+            'is_preorder' => (bool) $order->is_preorder,
+            'preorder_ready_at' => $order->preorder_ready_at?->toIso8601String(),
             'created_at' => $order->created_at?->toIso8601String(),
             'paid_at' => $order->paid_at?->toIso8601String(),
             'shipped_at' => $order->shipped_at?->toIso8601String(),

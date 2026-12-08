@@ -1,5 +1,11 @@
 <template>
   <view class="page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_campus_calendar" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 240rpx; border-radius: 32rpx; margin: 24rpx;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 32rpx; margin: 20rpx 24rpx;" />
+    </view>
+    <template v-else>
     <view class="hero">
       <view class="hero-top">
         <text class="hero-title">校园校历</text>
@@ -49,6 +55,7 @@
       <text class="empty-title">本月暂无校历安排</text>
       <text class="empty-sub">切换月份或分类，查看其他校历事件</text>
     </view>
+  </template>
   </view>
 </template>
 
@@ -56,9 +63,13 @@
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { listCampusCalendar, type CampusCalendarEvent, type CampusCalendarMeta } from '@/api/calendar'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_campus_calendar'))
 const loading = ref(true)
 const month = ref(currentMonth())
 const type = ref('')
@@ -79,7 +90,11 @@ const monthLabel = computed(() => {
   return `${year} 年 ${Number(mon)} 月`
 })
 
-onShow(load)
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 
 async function load() {
   loading.value = true

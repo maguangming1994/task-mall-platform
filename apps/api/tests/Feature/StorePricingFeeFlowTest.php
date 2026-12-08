@@ -210,7 +210,7 @@ class StorePricingFeeFlowTest extends TestCase
         $this->assertSame(1300, (int) $settlement->items()->sum('gross_amount'));
     }
 
-    /** @return array{store_id:string,sku_id:string,product_id:string,admin:AdminUser,admin_token:string} */
+    /** @return array{store_id:string,sku_id:string,product_id:string,admin:AdminUser,admin_token:string,owner_token:string} */
     private function publishStore(array $overrides = []): array
     {
         $phone = (string) ($overrides['owner_phone'] ?? '13800138700');
@@ -248,7 +248,73 @@ class StorePricingFeeFlowTest extends TestCase
             'original_price_amount' => $overrides['original_price'] ?? null,
         ]);
 
-        return ['store_id' => $storeId, 'sku_id' => $skuId, 'product_id' => $productId, 'admin' => $admin, 'admin_token' => $adminToken];
+        return ['store_id' => $storeId, 'sku_id' => $skuId, 'product_id' => $productId, 'admin' => $admin, 'admin_token' => $adminToken, 'owner_token' => $ownerToken];
+    }
+
+    public function test_closed_store_rejects_normal_order_but_accepts_preorder_with_ready_time(): void
+    {
+        ['store_id' => $storeId, 'sku_id' => $skuId] = $this->publishStore(['cash_amount' => 1]);
+        [$buyer, $buyerToken] = $this->loginAndConsent('13800138709');
+        UserAssetAccount::query()->firstOrCreate(['user_id' => $buyer->id])->update(['wallet_available_cents' => 100000]);
+
+        $start = now()->addHours(3)->startOfMinute();
+        Store::query()->where('public_id', $storeId)->update([
+            'business_status' => 'open',
+            'business_hours' => $start->format('H:i').'-'.$start->copy()->addHour()->format('H:i'),
+        ]);
+
+        $request = $this->checkoutRequest($skuId, 1);
+        $rejected = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $request)->assertStatus(422);
+        $this->assertStringContainsString('不在营业时间', (string) $rejected->json('message'));
+
+        $request['preorder'] = true;
+        $preview = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $request)->assertOk();
+        $request['preview_token'] = $preview->json('data.preview_token');
+
+        $order = $this->userRequest($buyerToken, ['Idempotency-Key' => 'store-preorder-order'])
+            ->postJson('/api/v1/orders', $request)->assertCreated()
+            ->assertJsonPath('data.orders.0.is_preorder', true)
+            ->json('data.orders.0');
+
+        $saved = Order::query()->where('public_id', $order['id'])->firstOrFail();
+        $this->assertTrue((bool) $saved->is_preorder);
+        $this->assertNotNull($saved->preorder_ready_at);
+        $this->assertTrue($saved->preorder_ready_at->greaterThanOrEqualTo($start));
+    }
+
+    public function test_manager_order_list_can_filter_preorders(): void
+    {
+        ['store_id' => $storeId, 'sku_id' => $skuId, 'owner_token' => $ownerToken] = $this->publishStore(['cash_amount' => 1]);
+        [$buyer, $buyerToken] = $this->loginAndConsent('13800138711');
+        UserAssetAccount::query()->firstOrCreate(['user_id' => $buyer->id])->update(['wallet_available_cents' => 100000]);
+
+        $normal = $this->checkoutRequest($skuId, 1);
+        $normal['preview_token'] = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $normal)
+            ->assertOk()->json('data.preview_token');
+        $this->userRequest($buyerToken, ['Idempotency-Key' => 'manager-order-filter-normal'])
+            ->postJson('/api/v1/orders', $normal)->assertCreated()
+            ->assertJsonPath('data.orders.0.is_preorder', false);
+
+        $start = now()->addHours(3)->startOfMinute();
+        Store::query()->where('public_id', $storeId)->update([
+            'business_hours' => $start->format('H:i').'-'.$start->copy()->addHour()->format('H:i'),
+        ]);
+        $preorder = $this->checkoutRequest($skuId, 1);
+        $preorder['preorder'] = true;
+        $preorder['preview_token'] = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', $preorder)
+            ->assertOk()->json('data.preview_token');
+        $this->userRequest($buyerToken, ['Idempotency-Key' => 'manager-order-filter-preorder'])
+            ->postJson('/api/v1/orders', $preorder)->assertCreated()
+            ->assertJsonPath('data.orders.0.is_preorder', true);
+
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")
+            ->assertCreated()->json('data.access_token');
+
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/orders')
+            ->assertOk()->assertJsonPath('data.pagination.total', 2);
+        $filtered = $this->withToken($managerToken)->getJson('/api/v1/store-manager/orders?preorder=1')
+            ->assertOk()->assertJsonPath('data.pagination.total', 1);
+        $this->assertTrue((bool) $filtered->json('data.items.0.is_preorder'));
     }
 
     /** @return array<string, mixed> */

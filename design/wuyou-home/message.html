@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>消息 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-msg .bg{object-position:50% 42%}
+  .h-msg .hd-wrap{padding-bottom:26px}
+
+  /* 未读条 */
+  .readbar{
+    display:flex;align-items:center;gap:6px;
+    padding:10px 13px;border-radius:14px;
+    background:#fff;font-size:9.5px;font-weight:600;color:#7E93B0;
+    box-shadow:0 8px 18px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .readbar b{color:#1E5AFF;font-weight:900}
+  .readbar .all{
+    margin-left:auto;color:#1E5AFF;font-size:9.5px;font-weight:800;
+    display:inline-flex;align-items:center;gap:1px;
+  }
+  .readbar .all .ic{width:10px;height:10px}
+
+  /* 消息分类 */
+  .cats{display:flex;gap:8px;margin-top:12px}
+  .cat{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;
+    padding:11px 0 8px;border-radius:16px;background:#fff;
+    box-shadow:0 8px 18px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .cat i{
+    position:relative;width:40px;height:40px;border-radius:50%;
+    display:grid;place-items:center;color:#fff;
+  }
+  .cat i .ic{width:19px;height:19px}
+  .cat.blue i{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);box-shadow:0 6px 12px rgba(47,107,255,.28)}
+  .cat.green i{background:linear-gradient(180deg,#5EE3A0,#12B76A);box-shadow:0 6px 12px rgba(18,183,106,.24)}
+  .cat.purple i{background:linear-gradient(180deg,#B79BFF,#7B5CFF);box-shadow:0 6px 12px rgba(123,92,255,.24)}
+  .cat.orange i{background:linear-gradient(180deg,#FFC46B,#F5811F);box-shadow:0 6px 12px rgba(245,129,31,.24)}
+  .cat b{font-size:9px;font-weight:800;color:#2B4E7E}
+  .cat .dot{
+    position:absolute;top:-1px;right:-1px;min-width:15px;height:15px;padding:0 4px;
+    border-radius:8px;background:#FF4D4F;color:#fff;font-size:8px;font-weight:800;
+    display:grid;place-items:center;border:1.5px solid #fff;
+  }
+
+  /* 会话列表 */
+  .chat-list{padding:2px 12px}
+  .chat{
+    display:flex;align-items:center;gap:10px;
+    height:63px;border-bottom:1px solid #F2F7FC;
+  }
+  .chat:last-child{border-bottom:0}
+  .ava{
+    width:40px;height:40px;flex:none;border-radius:13px;overflow:hidden;
+    display:grid;place-items:center;color:#fff;background:#EAF4FF;
+  }
+  .ava .ic{width:19px;height:19px}
+  .ava img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+  .ava.blue{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);box-shadow:0 5px 10px rgba(47,107,255,.24)}
+  .ava.purple{background:linear-gradient(180deg,#B79BFF,#7B5CFF);box-shadow:0 5px 10px rgba(123,92,255,.22)}
+  .ava.green{background:linear-gradient(180deg,#5EE3A0,#12B76A);box-shadow:0 5px 10px rgba(18,183,106,.22)}
+  .ava.img{border:2px solid #fff;box-shadow:0 0 0 2px #DCEBFF}
+  .c-main{flex:1;min-width:0}
+  .c-name{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:900;color:#1B3A6B}
+  .c-name time{margin-left:auto;font-size:8.5px;font-weight:600;color:#A5B7CB}
+  .c-name em{
+    min-width:15px;height:15px;padding:0 4px;border-radius:8px;
+    background:#FF4D4F;color:#fff;font-size:8px;font-weight:800;font-style:normal;
+    display:grid;place-items:center;
+  }
+  .c-msg{
+    margin-top:3px;font-size:9.5px;color:#8CA3BC;font-weight:500;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .c-msg b{color:#5D7CA3;font-weight:700}
+
+  .list-end{text-align:center;font-size:9.5px;color:#A9BACE;margin-top:15px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-msg">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="消息">消息</div>
+        <div><span class="hd-ribbon">校园通知 · 即时触达</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="readbar">
+        <span>共 <b>1</b> 条未读消息</span>
+        <span class="all">一键已读 <i class="ic" data-icon="arrowRight"></i></span>
+      </div>
+
+      <div class="cats">
+        <a class="cat blue" href="#">
+          <i><i class="ic" data-icon="chat"></i></i>
+          <b>消息</b>
+        </a>
+        <a class="cat green" href="#">
+          <i><i class="ic" data-icon="bell"></i><span class="dot">1</span></i>
+          <b>通知</b>
+        </a>
+        <a class="cat purple" href="#">
+          <i><i class="ic" data-icon="comment"></i></i>
+          <b>圈子</b>
+        </a>
+        <a class="cat orange" href="#">
+          <i><i class="ic" data-icon="mail"></i></i>
+          <b>私信</b>
+        </a>
+      </div>
+
+      <div class="section-head">
+        <span class="bar"></span>
+        <h2>最近消息</h2>
+        <a class="more" href="#">全部 <i class="ic" data-icon="chevron"></i></a>
+      </div>
+
+      <div class="chat-list card">
+        <a class="chat" href="#">
+          <span class="ava blue"><i class="ic" data-icon="bell"></i></span>
+          <div class="c-main">
+            <div class="c-name">系统通知 <em>1</em> <time>12:09</time></div>
+            <p class="c-msg">你的任务赏金已到账，<b>¥8.00</b> 已存入钱包</p>
+          </div>
+        </a>
+        <a class="chat" href="#">
+          <span class="ava img"><img src="../xiaoquan-ui/assets/bluefox-full.jpg" alt="阿泽" /></span>
+          <div class="c-main">
+            <div class="c-name">阿泽 <time>11:32</time></div>
+            <p class="c-msg">周五拼车还差你一个，16:30 南门见～</p>
+          </div>
+        </a>
+        <a class="chat" href="#">
+          <span class="ava purple"><i class="ic" data-icon="sparkle"></i></span>
+          <div class="c-main">
+            <div class="c-name">校圈小助手 <time>昨天 20:18</time></div>
+            <p class="c-msg">你的动态「图书馆的夕阳」获得 <b>26 个赞</b></p>
+          </div>
+        </a>
+        <a class="chat" href="#">
+          <span class="ava img"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="蓝小圈" /></span>
+          <div class="c-main">
+            <div class="c-name">蓝小圈 <time>昨天 18:40</time></div>
+            <p class="c-msg">好的，快递放楼下就行，谢谢！</p>
+          </div>
+        </a>
+        <a class="chat" href="#">
+          <span class="ava green"><i class="ic" data-icon="cart"></i></span>
+          <div class="c-main">
+            <div class="c-name">校园商城 <time>昨天 16:05</time></div>
+            <p class="c-msg">你的订单已送达西区 6 栋，请及时取件</p>
+          </div>
+        </a>
+      </div>
+
+      <p class="list-end">— 没有更多消息了 —</p>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <a href="circle.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab off" href="index.html">
+      <span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span>
+      <span>首页</span>
+    </a>
+    <a class="on" href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>
