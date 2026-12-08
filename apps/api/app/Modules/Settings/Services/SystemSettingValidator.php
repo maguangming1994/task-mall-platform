@@ -135,7 +135,7 @@ class SystemSettingValidator
             $this->fail($definition, '样式配置必须为对象。');
         }
 
-        $allowedTargets = ['home', 'tasks', 'products', 'community', 'account'];
+        $allowedTargets = ['home', 'tasks', 'products', 'community', 'discover', 'message', 'account'];
         $ids = [];
         $targets = [];
         $enabledCount = 0;
@@ -228,7 +228,7 @@ class SystemSettingValidator
         throw ValidationException::withMessages(['value' => ["{$definition->name}：{$message}"]]);
     }
 
-    private const DECORATION_PAGES = ['home', 'community', 'mall', 'account'];
+    private const DECORATION_PAGES = ['home', 'community', 'discover', 'message', 'mall', 'account'];
 
     private const DECORATION_SECTION_TYPES = [
         'banner', 'announcement', 'quick_grid', 'image_banner', 'image_text',
@@ -240,12 +240,14 @@ class SystemSettingValidator
         'image_showcase', 'notice_bar', 'hot_tags', 'title_bar', 'tile_ad', 'popup',
         'brand_card', 'point_card', 'recommendation_card', 'product_section', 'trust_card',
         'today_topic', 'category_grid', 'hot_list',
-        'campus_hero',
+        'campus_hero', 'campus_page_hero',
     ];
 
     private const DECORATION_LINK_TYPES = [
         'none', 'tasks', 'products', 'community', 'notifications', 'orders',
         'assets', 'push', 'second_hand', 'secondhand', 'material', 'express_pickup',
+        'referrals', 'identity', 'address', 'invite', 'mall',
+        'activity', 'activity_category', 'user', 'post',
         // 自定义装修页面（小程序内的 DIY 页面）
         'custom_page',
         // 跳转其他小程序（需要 AppID + 页面路径）
@@ -1543,6 +1545,18 @@ class SystemSettingValidator
                     'items' => $items,
                 ];
             })(),
+            'campus_page_hero' => [
+                'background_url' => $url('background_url', '页面背景图'),
+                'brand_text' => $string('brand_text', 8, '品牌文字') ?: '校圈',
+                'location_text' => $string('location_text', 20, '定位文字'),
+                'title' => $string('title', 8, '标题') ?: '校园圈',
+                'ribbon' => $string('ribbon', 24, '副标题'),
+                'show_brand' => $boolean('show_brand', true),
+                'show_search' => $boolean('show_search', true),
+                'show_bell' => $boolean('show_bell', true),
+                'search_placeholder' => $string('search_placeholder', 30, '搜索占位') ?: '搜索帖子、同学或话题',
+                'height_rpx' => $integer('height_rpx', 300, 900, 460),
+            ],
             'trust_card' => [
                 'title' => $string('title', 30, '标题') ?: '每一笔资产都有记录',
                 'description' => $string('description', 120, '描述'),

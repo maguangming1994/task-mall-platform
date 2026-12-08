@@ -6,7 +6,7 @@ class PageDecorationService
 {
     public const SETTING_KEY = 'decoration.pages';
 
-    public const PAGES = ['home', 'community', 'mall', 'account'];
+    public const PAGES = ['home', 'community', 'discover', 'message', 'mall', 'account'];
 
     /** 允许的跳转类型；以 tasks: 开头的分类直达也放行。 */
     public const LINK_TYPES = [
@@ -36,6 +36,8 @@ class PageDecorationService
         'join_progress', 'badge_group', 'invite_banner',
         // 蓝狐校园首屏：校园主视觉 + 吉祥物 + 3D 标题 + 四宫格服务菜单
         'campus_hero',
+        // 蓝狐二级页头部：校园背景 + 3D 标题 + 搜索（圈子 / 发现 / 消息）
+        'campus_page_hero',
     ];
 
     public function __construct(private readonly SystemSettingService $settings) {}

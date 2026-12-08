@@ -9,7 +9,7 @@ import {
   type SettingVersion, type SettingValue,
 } from '../../api/admin'
 
-type NavTarget = 'home' | 'tasks' | 'products' | 'community' | 'account'
+type NavTarget = 'home' | 'tasks' | 'products' | 'community' | 'discover' | 'message' | 'account'
 
 interface BottomNavItem {
   id: string
@@ -32,18 +32,19 @@ interface BottomNavConfig {
   style: BottomNavStyle
 }
 
-const ALLOWED_TARGETS: NavTarget[] = ['home', 'tasks', 'products', 'community', 'account']
+const ALLOWED_TARGETS: NavTarget[] = ['home', 'tasks', 'products', 'community', 'discover', 'message', 'account']
+const DEFAULT_TARGETS: NavTarget[] = ['home', 'tasks', 'products', 'community', 'account']
 const TARGET_LABEL: Record<NavTarget, string> = {
-  home: '首页', tasks: '任务', products: '积分', community: '社区', account: '我的',
+  home: '首页', tasks: '任务', products: '积分', community: '圈子', discover: '发现', message: '消息', account: '我的',
 }
 const TARGET_ICON: Record<NavTarget, string> = {
-  home: '🏠', tasks: '📋', products: '🎁', community: '💬', account: '👤',
+  home: '🏠', tasks: '📋', products: '🎁', community: '💬', discover: '🧭', message: '✉️', account: '👤',
 }
 
 const SETTING_KEY = 'navigation.bottom_tabs'
 
 const defaultConfig: BottomNavConfig = {
-  items: ALLOWED_TARGETS.map(t => ({
+  items: DEFAULT_TARGETS.map(t => ({
     id: t, label: TARGET_LABEL[t], target: t, enabled: true, icon_url: '', active_icon_url: '',
   })),
   style: { background_color: '#FFFFFF', text_color: '#7A859B', active_color: '#12A66A', border_color: '#E7EBF2' },
@@ -52,10 +53,10 @@ const defaultConfig: BottomNavConfig = {
 /** 蓝狐导航预设：对齐首页设计稿的蓝色主题与内置图标，套用后可继续微调再发布。 */
 const bluefoxPreset: BottomNavConfig = {
   items: [
-    { id: 'home', label: '首页', target: 'home', enabled: true, icon_url: '/static/icons/tabbar-home.svg', active_icon_url: '/static/icons/tabbar-home-active.svg' },
-    { id: 'tasks', label: '任务', target: 'tasks', enabled: true, icon_url: '/static/icons/tabbar-tasks.svg', active_icon_url: '/static/icons/tabbar-tasks-active.svg' },
-    { id: 'products', label: '积分', target: 'products', enabled: true, icon_url: '/static/icons/tabbar-mall.svg', active_icon_url: '/static/icons/tabbar-mall-active.svg' },
     { id: 'community', label: '圈子', target: 'community', enabled: true, icon_url: '/static/icons/tabbar-community.svg', active_icon_url: '/static/icons/tabbar-community-active.svg' },
+    { id: 'discover', label: '发现', target: 'discover', enabled: true, icon_url: '/static/icons/tabbar-discover.svg', active_icon_url: '/static/icons/tabbar-discover-active.svg' },
+    { id: 'home', label: '首页', target: 'home', enabled: true, icon_url: '/static/icons/tabbar-home.svg', active_icon_url: '/static/icons/tabbar-home-active.svg' },
+    { id: 'message', label: '消息', target: 'message', enabled: true, icon_url: '/static/icons/tabbar-message.svg', active_icon_url: '/static/icons/tabbar-message-active.svg' },
     { id: 'account', label: '我的', target: 'account', enabled: true, icon_url: '/static/icons/tabbar-account.svg', active_icon_url: '/static/icons/tabbar-account-active.svg' },
   ],
   style: { background_color: '#FFFFFF', text_color: '#5D7CA3', active_color: '#1E5AFF', border_color: '#E7EBF2' },
@@ -79,13 +80,14 @@ export function BottomNavPage() {
       const setting = items.find(s => s.key === SETTING_KEY)
       if (setting) {
         const value = (setting.current_value as unknown as BottomNavConfig) || defaultConfig
+        const sourceItems = Array.isArray(value.items) && value.items.length ? value.items : defaultConfig.items
         const normalized: BottomNavConfig = {
-          items: ALLOWED_TARGETS.map(t => {
-            const existing = value.items?.find((i: BottomNavItem) => i.target === t)
-            return existing
-              ? { ...existing, target: t, id: t, enabled: existing.enabled !== false, label: existing.label || TARGET_LABEL[t] }
-              : { id: t, label: TARGET_LABEL[t], target: t, enabled: true, icon_url: '', active_icon_url: '' }
-          }),
+          items: sourceItems.map((item: BottomNavItem) => ({
+            ...item,
+            id: item.id || item.target,
+            enabled: item.enabled !== false,
+            label: item.label || TARGET_LABEL[item.target],
+          })),
           style: value.style ?? defaultConfig.style,
         }
         setCurrent(normalized)

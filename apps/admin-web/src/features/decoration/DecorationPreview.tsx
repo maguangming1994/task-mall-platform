@@ -78,6 +78,27 @@ function MediaPlaceholder({ url, height = 96, radius = 10, label = '未设置图
 export function SectionPreview({ section }: { section: DecorationSection }) {
   const props = section.props
   switch (section.type) {
+    case 'campus_page_hero': {
+      const height = numberValue(props, 'height_rpx', 460) / 2.4
+      return <div style={{ position: 'relative', height, borderRadius: 12, overflow: 'hidden', background: '#9FD4FF' }}>
+        {stringValue(props, 'background_url') ? <img src={stringValue(props, 'background_url')} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(22,90,205,.5) 0%, rgba(40,120,230,.28) 46%, rgba(234,247,255,.92) 96%)' }} />
+        {props.show_brand !== false ? <div style={{ position: 'absolute', left: 14, right: 14, top: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <strong style={{ color: '#fff', fontSize: 13, textShadow: '0 1px 4px rgba(10,60,140,.35)' }}>{stringValue(props, 'brand_text') || '校圈'}</strong>
+          {stringValue(props, 'location_text') ? <span style={{ padding: '2px 8px', borderRadius: 999, background: 'rgba(255,255,255,.55)', fontSize: 10, color: '#17406F', fontWeight: 600 }}>◎ {stringValue(props, 'location_text')}</span> : null}
+          <span style={{ marginLeft: 'auto', width: 22, height: 22, borderRadius: '50%', background: 'rgba(255,255,255,.72)', color: '#1E5AFF', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>⌗</span>
+        </div> : null}
+        <div style={{ position: 'absolute', left: 0, right: 0, top: '24%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div style={{ fontSize: 38, fontWeight: 900, color: '#FFD84D', WebkitTextStroke: '4px #1746D6', textShadow: '0 3px 0 #2F6BFF, 0 6px 0 #0B41D8, 0 10px 16px rgba(11,65,216,.28)', letterSpacing: 2 }}>{stringValue(props, 'title') || '校园圈'}</div>
+          {stringValue(props, 'ribbon') ? <div style={{ marginTop: 6, padding: '4px 20px', borderRadius: 6, background: 'linear-gradient(180deg,#5A9BFF,#1E5AFF 55%,#0B41D8)', color: '#fff', fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>{stringValue(props, 'ribbon')}</div> : null}
+        </div>
+        {props.show_search !== false ? <div style={{ position: 'absolute', left: 14, right: 14, bottom: 10, height: 28, borderRadius: 14, background: 'rgba(255,255,255,.95)', display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', boxShadow: '0 6px 14px rgba(20,80,160,.16)' }}>
+          <span style={{ fontSize: 12, color: '#7E93B0' }}>⌕</span>
+          <span style={{ flex: 1, fontSize: 9, color: '#A9BACE', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{stringValue(props, 'search_placeholder') || '搜索帖子、同学或话题'}</span>
+          {props.show_bell !== false ? <span style={{ width: 18, height: 18, borderRadius: '50%', background: '#EEF5FF', color: '#1E5AFF', fontSize: 9, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>🔔</span> : null}
+        </div> : null}
+      </div>
+    }
     case 'campus_hero': {
       const height = numberValue(props, 'height_rpx', 1180) / 2.4
       const services = listValue(props, 'items').filter((item) => item.enabled !== false)

@@ -1,6 +1,6 @@
 import { apiRequest } from '@/api/http'
 
-export type NavigationTarget = 'home' | 'tasks' | 'products' | 'community' | 'account'
+export type NavigationTarget = 'home' | 'tasks' | 'products' | 'community' | 'discover' | 'message' | 'account'
 
 export interface BottomNavigationItem {
   id: string
@@ -29,6 +29,8 @@ export const navigationRoutes: Record<NavigationTarget, string> = {
   tasks: '/pages/tasks/index',
   products: '/pages/products/index',
   community: '/pages/community/index',
+  discover: '/pages/discover/index',
+  message: '/pages/message/index',
   account: '/pages/account/index',
 }
 

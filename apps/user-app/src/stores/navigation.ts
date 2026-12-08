@@ -15,7 +15,7 @@ const fallbackConfig: BottomNavigationConfig = {
   version: null,
 }
 
-const allowedTargets: NavigationTarget[] = ['home', 'tasks', 'products', 'community', 'account']
+const allowedTargets: NavigationTarget[] = ['home', 'tasks', 'products', 'community', 'discover', 'message', 'account']
 const defaultByTarget = new Map(defaultItems.map((item) => [item.target, item]))
 
 function safeColor(value: unknown, fallback: string) {

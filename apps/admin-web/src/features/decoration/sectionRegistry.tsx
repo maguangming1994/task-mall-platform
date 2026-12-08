@@ -2,7 +2,9 @@ import type { DecorationPageKey, DecorationSection, DecorationStyle } from '../.
 
 export const DECORATION_PAGE_TABS: Array<{ key: DecorationPageKey; label: string; hint: string }> = [
   { key: 'home', label: '首页', hint: '插入在积分卡之后、金刚区之前' },
-  { key: 'community', label: '社区首页', hint: '插入在工具条之后、帖子流之前' },
+  { key: 'community', label: '圈子首页', hint: '插入在工具条之后、帖子流之前' },
+  { key: 'discover', label: '发现页', hint: '整页装修，展示校园玩法与热门话题' },
+  { key: 'message', label: '消息页', hint: '整页装修，展示消息分类与最近会话' },
   { key: 'mall', label: '商城首页', hint: '插入在品牌与搜索区之后' },
   { key: 'account', label: '我的页面', hint: '插入在用户信息卡之后' },
 ]
@@ -111,6 +113,24 @@ export const DECORATION_SECTION_DEFS: DecorationSectionDef[] = [
       data_source: 'manual',
       limit: 8,
       items: [{ id: 'entry-1', label: '入口一', mark: '一', icon_url: '', link_type: 'none', enabled: true, badge_type: 'none', badge_text: '', badge_image: '' }],
+    }),
+  },
+  {
+    type: 'campus_page_hero',
+    label: '蓝狐页面头部',
+    description: '校园背景 + 3D 标题 + 搜索框，用于圈子 / 发现 / 消息页。',
+    group: 'basic',
+    createProps: () => ({
+      background_url: '/static/decoration/bg-campus.jpg',
+      brand_text: '校圈',
+      location_text: '江西工程学院',
+      title: '校园圈',
+      ribbon: '发现有趣的同学与校园新鲜事',
+      show_brand: true,
+      show_search: true,
+      show_bell: true,
+      search_placeholder: '搜索帖子、同学或话题',
+      height_rpx: 460,
     }),
   },
   {

@@ -44,6 +44,8 @@ const fallbackIcons: Record<NavigationTarget, { normal: string; active: string }
   tasks: { normal: '/static/icons/tabbar-tasks.svg', active: '/static/icons/tabbar-tasks-active.svg' },
   products: { normal: '/static/icons/tabbar-mall.svg', active: '/static/icons/tabbar-mall-active.svg' },
   community: { normal: '/static/icons/tabbar-community.svg', active: '/static/icons/tabbar-community-active.svg' },
+  discover: { normal: '/static/icons/tabbar-discover.svg', active: '/static/icons/tabbar-discover-active.svg' },
+  message: { normal: '/static/icons/tabbar-message.svg', active: '/static/icons/tabbar-message-active.svg' },
   account: { normal: '/static/icons/tabbar-account.svg', active: '/static/icons/tabbar-account-active.svg' },
 }
 

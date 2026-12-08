@@ -321,6 +321,28 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       </>}
     </>}
 
+    {section.type === 'campus_page_hero' && <>
+      <ImageField label="页面背景图" value={stringProp('background_url')} onChange={(value) => setProp('background_url', value)} />
+      <TextField label="品牌文字" value={stringProp('brand_text')} maxLength={8} onChange={(value) => setProp('brand_text', value)} />
+      <TextField label="定位文字" value={stringProp('location_text')} maxLength={20} onChange={(value) => setProp('location_text', value)} />
+      <TextField label="3D 标题" value={stringProp('title')} maxLength={8} onChange={(value) => setProp('title', value)} />
+      <TextField label="副标题（缎带）" value={stringProp('ribbon')} maxLength={24} onChange={(value) => setProp('ribbon', value)} />
+      <TextField label="搜索占位文字" value={stringProp('search_placeholder')} maxLength={30} onChange={(value) => setProp('search_placeholder', value)} />
+      <NumberField label="头部高度（rpx）" min={300} max={900} value={numberProp('height_rpx', 460)} onChange={(value) => setProp('height_rpx', value)} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <span>显示顶部品牌栏</span>
+        <Switch checked={props.show_brand !== false} onChange={(checked) => setProp('show_brand', checked)} />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <span>显示搜索框</span>
+        <Switch checked={props.show_search !== false} onChange={(checked) => setProp('show_search', checked)} />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <span>显示消息铃铛</span>
+        <Switch checked={props.show_bell !== false} onChange={(checked) => setProp('show_bell', checked)} />
+      </div>
+    </>}
+
     {section.type === 'campus_hero' && <>
       <ImageField label="校园背景图" value={stringProp('background_url')} onChange={(value) => setProp('background_url', value)} />
       <ImageField label="蓝狐吉祥物" value={stringProp('mascot_url')} onChange={(value) => setProp('mascot_url', value)} />

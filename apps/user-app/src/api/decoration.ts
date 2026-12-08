@@ -1,6 +1,6 @@
 import { apiRequest } from '@/api/http'
 
-export type PageDecorationKey = 'home' | 'community' | 'mall' | 'account'
+export type PageDecorationKey = 'home' | 'community' | 'discover' | 'message' | 'mall' | 'account'
 
 export type DecorationChannel = 'h5' | 'miniapp'
 
@@ -87,6 +87,8 @@ export function emptyPageDecoration(): PageDecoration {
     pages: {
       home: emptyDecorationPage(),
       community: emptyDecorationPage(),
+      discover: emptyDecorationPage(),
+      message: emptyDecorationPage(),
       mall: emptyDecorationPage(),
       account: emptyDecorationPage(),
     },

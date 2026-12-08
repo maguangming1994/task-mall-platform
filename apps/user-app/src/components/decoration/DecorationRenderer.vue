@@ -85,6 +85,42 @@
         </view>
       </view>
 
+      <view
+        v-else-if="section.type === 'campus_page_hero'"
+        class="deco-phero"
+        :style="{ height: `${numberValue(section.props.height_rpx, 380)}rpx` }"
+      >
+        <image
+          v-if="stringValue(section.props.background_url)"
+          class="deco-phero-bg"
+          :src="assetUrl(stringValue(section.props.background_url))"
+          mode="aspectFill"
+        />
+        <view class="deco-phero-shade" />
+        <view class="deco-phero-bokeh b1" />
+        <view class="deco-phero-bokeh b2" />
+        <view v-if="section.props.show_brand !== false" class="deco-phero-brand">
+          <text class="deco-phero-mini">{{ stringValue(section.props.brand_text) || '校圈' }}</text>
+          <text v-if="stringValue(section.props.location_text)" class="deco-phero-loc">◎ {{ stringValue(section.props.location_text) }}</text>
+          <text class="deco-phero-scan">⌗</text>
+        </view>
+        <view class="deco-phero-title">
+          <text class="deco-phero-3d">{{ stringValue(section.props.title) || '校园圈' }}</text>
+          <view v-if="stringValue(section.props.ribbon)" class="deco-phero-ribbon">
+            <text>{{ stringValue(section.props.ribbon) }}</text>
+          </view>
+        </view>
+        <view v-if="section.props.show_search !== false" class="deco-phero-search" @click="emit('search')">
+          <text class="deco-phero-search-ic">⌕</text>
+          <text class="deco-phero-search-ph">{{ stringValue(section.props.search_placeholder) || '搜索帖子、同学或话题' }}</text>
+          <text
+            v-if="section.props.show_bell !== false"
+            class="deco-phero-bell"
+            @click.stop="navigate('notifications', section.props)"
+          >🔔</text>
+        </view>
+      </view>
+
       <view v-else-if="section.type === 'banner'" class="deco-banner-wrap">
         <swiper
           class="deco-banner"
@@ -1185,7 +1221,7 @@ import { navigateToLogin } from '@/utils/authRedirect'
 import { isDecorationSectionVisible } from '@/utils/decorationVisibility'
 
 const props = defineProps<{ page: DecorationPageConfig }>()
-const emit = defineEmits<{ (event: 'navigate', link: string): void }>()
+const emit = defineEmits<{ (event: 'navigate', link: string): void; (event: 'search'): void }>()
 
 const auth = useAuthStore()
 const pointAccount = ref<{ available_points: number; points_earned_today: number } | null>(null)
@@ -2790,4 +2826,41 @@ function inviteRewardText(section: DecorationSection): string {
 .deco-hero-svc.tone-purple .deco-hero-svc-go { background: linear-gradient(180deg,#B79BFF,#7B5CFF); }
 .deco-hero-svc.tone-yellow .deco-hero-svc-ic { background: linear-gradient(158deg,#FFE08A,#F5A700); }
 .deco-hero-svc.tone-yellow .deco-hero-svc-go { background: linear-gradient(180deg,#FFD75E,#F5A700); }
+
+/* 蓝狐二级页头部：圈子 / 发现 / 消息 */
+.deco-phero { position: relative; width: 100%; overflow: hidden; background: #9FD4FF; }
+.deco-phero-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.deco-phero-shade {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(22,90,205,.5) 0%, rgba(40,120,230,.28) 46%, rgba(234,247,255,.92) 96%);
+}
+.deco-phero-bokeh { position: absolute; border-radius: 50%; opacity: .5; }
+.deco-phero-bokeh.b1 { left: -70rpx; top: 120rpx; width: 260rpx; height: 260rpx; background: rgba(255,255,255,.5); }
+.deco-phero-bokeh.b2 { right: -80rpx; top: 40rpx; width: 300rpx; height: 300rpx; background: rgba(165,220,255,.5); }
+.deco-phero-brand { position: absolute; left: 32rpx; right: 32rpx; top: 88rpx; z-index: 4; display: flex; align-items: center; gap: 14rpx; }
+.deco-phero-mini { font-size: 28rpx; font-weight: 800; color: #fff; letter-spacing: .06em; text-shadow: 0 2rpx 8rpx rgba(10,60,140,.35); }
+.deco-phero-loc { padding: 6rpx 18rpx; border-radius: 999rpx; background: rgba(255,255,255,.55); font-size: 22rpx; font-weight: 600; color: #17406F; }
+.deco-phero-scan { margin-left: auto; width: 56rpx; height: 56rpx; border-radius: 50%; background: rgba(255,255,255,.72); color: #1E5AFF; font-size: 28rpx; display: flex; align-items: center; justify-content: center; }
+.deco-phero-title { position: absolute; left: 0; right: 0; top: 150rpx; z-index: 3; display: flex; flex-direction: column; align-items: center; }
+.deco-phero-3d {
+  font-size: 104rpx; line-height: 1.05; font-weight: 900; letter-spacing: .06em; color: #FFD84D;
+  -webkit-text-stroke: 10rpx #1746D6; paint-order: stroke fill;
+  text-shadow: 0 8rpx 0 #2F6BFF, 0 15rpx 0 #0B41D8, 0 24rpx 0 rgba(9,44,150,.35), 0 32rpx 40rpx rgba(11,65,216,.28);
+}
+.deco-phero-ribbon {
+  margin-top: 12rpx; height: 56rpx; padding: 0 44rpx; border-radius: 12rpx;
+  background: linear-gradient(180deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);
+  color: #fff; font-size: 24rpx; font-weight: 700; letter-spacing: .08em;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 12rpx 0 rgba(9,44,150,.16), 0 20rpx 36rpx rgba(11,65,216,.26), inset 0 2rpx 0 rgba(255,255,255,.35);
+}
+.deco-phero-search {
+  position: absolute; left: 32rpx; right: 32rpx; bottom: 28rpx; z-index: 5;
+  height: 76rpx; padding: 0 20rpx; border-radius: 38rpx; background: rgba(255,255,255,.95);
+  display: flex; align-items: center; gap: 12rpx;
+  box-shadow: 0 12rpx 26rpx rgba(20,80,160,.16);
+}
+.deco-phero-search-ic { font-size: 30rpx; color: #7E93B0; }
+.deco-phero-search-ph { flex: 1; min-width: 0; font-size: 24rpx; color: #A9BACE; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deco-phero-bell { flex: none; width: 56rpx; height: 56rpx; border-radius: 50%; background: #EEF5FF; color: #1E5AFF; font-size: 24rpx; display: flex; align-items: center; justify-content: center; }
 </style>

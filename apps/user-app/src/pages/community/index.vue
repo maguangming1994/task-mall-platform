@@ -6,7 +6,7 @@
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
-    <view class="wall-head">
+    <view v-if="!hasPageHero" class="wall-head">
       <text class="wall-title">{{ isStyleV2 ? '校园圈' : '校园墙' }}</text>
       <view class="wall-actions">
         <button class="icon-action has-dot" aria-label="社区消息" @click="openTarget('messages')">
@@ -71,6 +71,7 @@
       v-if="decoration.sections.length"
       :page="decoration"
       @navigate="handleDecorationLink"
+      @search="openSearch"
     />
 
     <template v-if="activeView === 'square'">
@@ -290,6 +291,7 @@
     <button v-if="modules.isEnabled('module_community_post') && activeView === 'square'" class="publish-fab" aria-label="发布动态" @click="showPublishSheet = true">＋</button>
     </template>
 
+    <view v-if="hasPageHero" class="publish-fab" @click="showPublishSheet = true">＋ 发布</view>
     <AppTabBar current-target="community" @compose="showPublishSheet = true" />
   </view>
 </template>
@@ -377,6 +379,7 @@ const home = ref<CommunityHomeConfig>(fallbackHome)
 const decoration = ref<DecorationPageConfig>(emptyDecorationPage())
 /** 后台装修方案下发的社区视觉风格：v1 经典版 / v2 社区新版。 */
 const isStyleV2 = computed(() => decoration.value.style_version === 'v2')
+const hasPageHero = computed(() => decoration.value.sections.some((section) => section.type === 'campus_page_hero' && section.enabled !== false))
 const categories = ref<CommunityCategory[]>(fallbackCategories)
 const publishingRules = ref<CommunityPublishingRules>(DEFAULT_COMMUNITY_PUBLISHING_RULES)
 const posts = ref<CommunityPost[]>([])
@@ -1063,4 +1066,5 @@ text{box-sizing:border-box}
 .style-v2 .pin-submit{background:linear-gradient(145deg,#19C078,#08713F);border-radius:24rpx}
 
 @media screen and (min-width:768px){.page{width:750rpx;margin:0 auto}}
+.publish-fab{position:fixed;right:30rpx;bottom:150rpx;z-index:30;display:flex;align-items:center;gap:6rpx;height:84rpx;padding:0 34rpx;border-radius:42rpx;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:26rpx;font-weight:800;box-shadow:0 20rpx 40rpx rgba(30,90,255,.36),inset 0 2rpx 0 rgba(255,255,255,.3)}
 </style>

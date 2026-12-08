@@ -190,7 +190,7 @@ export interface SettingVersion {
   published_at: string
 }
 
-export type DecorationPageKey = 'home' | 'community' | 'mall' | 'account'
+export type DecorationPageKey = 'home' | 'community' | 'discover' | 'message' | 'mall' | 'account'
 
 export type DecorationChannel = 'h5' | 'miniapp'
 
@@ -5674,4 +5674,216 @@ export function getSaobeiSplitRatios(): Promise<{ items: SaobeiSplitRatio[]; def
 }
 export function saveSaobeiSplitRatios(items: SaobeiSplitRatio[]): Promise<{ items: SaobeiSplitRatio[]; defaults: Record<string, number> }> {
   return adminRequest('/admin/saobei/split-plans/ratios', { method: 'PUT', body: JSON.stringify({ items }) })
+}
+
+// ---- CPS/代购 ----
+export interface CpsOverview {
+  today_order_count: number
+  today_paid_amount_cents: number
+  today_commission_cents: number
+  pending_settlement_cents: number
+  total_order_count: number
+  total_commission_cents: number
+  business_count: number
+  link_count: number
+  settlement_count: number
+  proxy_order_count: number
+  proxy_goods_count: number
+  callback_count: number
+}
+
+export interface CpsSettingsSnapshot {
+  enabled: boolean
+  mode: 'live' | 'mock'
+  app_key: string
+  app_secret: { configured: boolean; masked: string | null }
+  promotion_id: string
+  base_url: string
+  alliance_base_url: string
+  timeout_seconds: number
+  ready: boolean
+  callback_url: string
+  last_tested_at: string | null
+  last_test_result: string | null
+}
+
+export interface CpsBusinessRow {
+  id: number
+  platform_code: string
+  name: string
+  type: string | null
+  group: string | null
+  status: string
+  synced_at: string | null
+}
+
+export interface CpsPromotionRow {
+  id: number
+  promotion_id: string
+  name: string
+  biz: string | null
+  status: string
+  remark: string | null
+  created_at: string | null
+}
+
+export interface CpsLinkRow {
+  id: number
+  promotion_id: string | null
+  biz: string | null
+  link_type: string
+  title: string | null
+  item_id: string | null
+  origin_url: string
+  promotion_url: string
+  created_at: string | null
+}
+
+export interface CpsOrderRow {
+  id: number
+  platform_order_no: string
+  biz: string | null
+  platform: string | null
+  title: string | null
+  paid_amount_cents: number
+  commission_cents: number
+  settle_status: string
+  status: string
+  ordered_at: string | null
+  settled_at: string | null
+  synced_at: string | null
+}
+
+export interface CpsSettlementRow {
+  id: number
+  settlement_no: string
+  platform: string | null
+  order_count: number
+  amount_cents: number
+  status: string
+  settled_at: string | null
+  synced_at: string | null
+}
+
+export interface CpsCallbackRow {
+  id: number
+  event_id: string | null
+  business: string | null
+  event_type: string | null
+  status: string
+  retry_count: number
+  message: string | null
+  received_at: string | null
+  processed_at: string | null
+}
+
+export interface CpsProxyGoodsRow {
+  id: number
+  name: string
+  source_platform: string | null
+  source_item_id: string | null
+  image_url: string | null
+  description: string | null
+  price_cents: number
+  service_fee_cents: number
+  status: string
+  created_at: string | null
+}
+
+export interface CpsProxyOrderRow {
+  id: number
+  order_no: string
+  goods_name: string
+  price_cents: number
+  service_fee_cents: number
+  total_cents: number
+  status: string
+  receiver_name: string | null
+  receiver_phone: string | null
+  receiver_address: string | null
+  remark: string | null
+  created_at: string | null
+}
+
+export interface CpsPaged<T> {
+  items: T[]
+  pagination: { page: number; page_size: number; total: number; last_page: number }
+}
+
+function cpsQuery(params: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  return query.toString() ? `?${query.toString()}` : ''
+}
+
+export function getCpsOverview(): Promise<CpsOverview> {
+  return adminRequest('/admin/cps/overview')
+}
+export function getCpsSettings(): Promise<CpsSettingsSnapshot> {
+  return adminRequest('/admin/cps/settings')
+}
+export function updateCpsSettings(input: Record<string, unknown>): Promise<CpsSettingsSnapshot> {
+  return adminRequest('/admin/cps/settings', { method: 'PUT', body: JSON.stringify({ ...input, reason: String(input.reason ?? '后台更新 CPS 配置') }) })
+}
+export function testCpsSettings(): Promise<{ ok: boolean; message: string; business_count: number }> {
+  return adminRequest('/admin/cps/settings/test', { method: 'POST' })
+}
+export function listCpsBusinesses(params: { keyword?: string; group?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsBusinessRow>> {
+  return adminRequest(`/admin/cps/businesses${cpsQuery(params)}`)
+}
+export function syncCpsBusinesses(): Promise<{ synced: number }> {
+  return adminRequest('/admin/cps/businesses/sync', { method: 'POST' })
+}
+export function listCpsPromotions(params: { keyword?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsPromotionRow>> {
+  return adminRequest(`/admin/cps/promotions${cpsQuery(params)}`)
+}
+export function createCpsPromotion(input: Record<string, unknown>): Promise<CpsPromotionRow> {
+  return adminRequest('/admin/cps/promotions', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateCpsPromotion(id: number, input: Record<string, unknown>): Promise<CpsPromotionRow> {
+  return adminRequest(`/admin/cps/promotions/${id}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteCpsPromotion(id: number): Promise<null> {
+  return adminRequest(`/admin/cps/promotions/${id}`, { method: 'DELETE' })
+}
+export function listCpsLinks(params: { keyword?: string; biz?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsLinkRow>> {
+  return adminRequest(`/admin/cps/links${cpsQuery(params)}`)
+}
+export function createCpsLink(input: Record<string, unknown>): Promise<CpsLinkRow> {
+  return adminRequest('/admin/cps/links', { method: 'POST', body: JSON.stringify(input) })
+}
+export function listCpsOrders(params: { settle_status?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsOrderRow>> {
+  return adminRequest(`/admin/cps/orders${cpsQuery(params)}`)
+}
+export function syncCpsOrders(input: Record<string, unknown> = {}): Promise<{ synced: number }> {
+  return adminRequest('/admin/cps/orders/sync', { method: 'POST', body: JSON.stringify(input) })
+}
+export function listCpsSettlements(params: { status?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsSettlementRow>> {
+  return adminRequest(`/admin/cps/settlements${cpsQuery(params)}`)
+}
+export function syncCpsSettlements(input: Record<string, unknown> = {}): Promise<{ synced: number }> {
+  return adminRequest('/admin/cps/settlements/sync', { method: 'POST', body: JSON.stringify(input) })
+}
+export function listCpsCallbacks(params: { status?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsCallbackRow>> {
+  return adminRequest(`/admin/cps/callbacks${cpsQuery(params)}`)
+}
+export function listCpsProxyGoods(params: { keyword?: string; status?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsProxyGoodsRow>> {
+  return adminRequest(`/admin/cps/proxy/goods${cpsQuery(params)}`)
+}
+export function createCpsProxyGoods(input: Record<string, unknown>): Promise<CpsProxyGoodsRow> {
+  return adminRequest('/admin/cps/proxy/goods', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updateCpsProxyGoods(id: number, input: Record<string, unknown>): Promise<CpsProxyGoodsRow> {
+  return adminRequest(`/admin/cps/proxy/goods/${id}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function deleteCpsProxyGoods(id: number): Promise<null> {
+  return adminRequest(`/admin/cps/proxy/goods/${id}`, { method: 'DELETE' })
+}
+export function listCpsProxyOrders(params: { keyword?: string; status?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsProxyOrderRow>> {
+  return adminRequest(`/admin/cps/proxy/orders${cpsQuery(params)}`)
+}
+export function updateCpsProxyOrder(id: number, input: Record<string, unknown>): Promise<CpsProxyOrderRow> {
+  return adminRequest(`/admin/cps/proxy/orders/${id}`, { method: 'PUT', body: JSON.stringify(input) })
 }

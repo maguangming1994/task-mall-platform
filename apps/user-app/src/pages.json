@@ -7,6 +7,18 @@
       }
     },
     {
+      "path": "pages/discover/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/message/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/decoration/index",
       "style": {
         "navigationBarTitleText": "自定义页面"

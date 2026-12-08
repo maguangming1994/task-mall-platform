@@ -72,7 +72,7 @@ class DecorationSchemeAndReceiptTest extends TestCase
             ->assertOk()
             ->json('data');
         $this->assertSame(2, $overview['schema_version']);
-        $this->assertCount(4, $overview['schemes']);
+        $this->assertCount(6, $overview['schemes']);
         $this->assertSame('default-home', $overview['pages']['all']['home']['h5']);
         $this->assertTrue($overview['schemes'][0]['derived']);
         $this->assertNull($overview['schemes'][0]['campus_id']);
@@ -509,6 +509,34 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $nav = $settings->read('navigation.bottom_tabs');
         $this->assertSame(1, $nav['version']);
         $this->assertSame(['首页', '任务', '积分', '圈子', '我的'], array_column($nav['value']['items'], 'label'));
+
+        $migration->up();
+        $this->assertSame(1, $settings->read('navigation.bottom_tabs')['version']);
+        $this->assertSame(1, $settings->read('decoration.pages')['version']);
+    }
+
+    public function test_bluefox_secondary_pages_are_in_library_and_activate_once(): void
+    {
+        [, $token] = $this->admin('bluefox-secondary');
+
+        $items = $this->withToken($token)->getJson('/api/v1/admin/decoration/templates')
+            ->assertOk()->json('data.items');
+        foreach (['community-bluefox' => 'community', 'discover-bluefox' => 'discover', 'message-bluefox' => 'message', 'account-bluefox' => 'account'] as $id => $pageKey) {
+            $template = collect($items)->firstWhere('id', $id);
+            $this->assertNotNull($template, $id.' 模板缺失');
+            $this->assertSame($pageKey, $template['page_key']);
+        }
+
+        $migration = require database_path('migrations/2026_12_08_990000_activate_bluefox_secondary_pages.php');
+        $migration->up();
+
+        $settings = app(SystemSettingService::class);
+        $pages = app(PageDecorationService::class)->published()['pages'];
+        foreach (['community', 'discover', 'message', 'account'] as $pageKey) {
+            $this->assertNotEmpty($pages[$pageKey]['sections'], $pageKey.' 未上线');
+        }
+        $nav = $settings->read('navigation.bottom_tabs');
+        $this->assertSame(['圈子', '发现', '首页', '消息', '我的'], array_column($nav['value']['items'], 'label'));
 
         $migration->up();
         $this->assertSame(1, $settings->read('navigation.bottom_tabs')['version']);
