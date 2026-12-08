@@ -32,7 +32,7 @@ main:
       lock:
         # 换用新锁 key：旧 key 被早期被取消/中断的构建变成孤儿锁（未释放），
         # 导致新构建死等。换 key 绕过孤儿锁；expires 降到 1 小时，避免再次长时间卡住。
-        key: task-mall-release-v3
+        key: task-mall-release-v4
         wait: true
         cancel-in-progress: false
         expires: 3600
