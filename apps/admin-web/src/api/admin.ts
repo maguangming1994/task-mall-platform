@@ -2212,6 +2212,13 @@ export function pushYunlabaDelivery(publicId: string, reason: string): Promise<{
   })
 }
 
+export function recreateYunlabaDelivery(publicId: string, reason: string): Promise<{ delivery: YunlabaDelivery; push_record: YunlabaPushRecord }> {
+  return request(`/admin/yunlaba/deliveries/${encodeURIComponent(publicId)}/recreate-push`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
 export function batchPushYunlabaDeliveries(deliveryIds: string[], reason: string): Promise<{
   items: Array<{ id: string; ok: boolean; message: string; push_record?: YunlabaPushRecord }>
   succeeded: number

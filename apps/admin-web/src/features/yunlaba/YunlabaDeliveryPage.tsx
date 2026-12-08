@@ -34,6 +34,7 @@ import {
   listYunlabaDeliveries,
   listYunlabaMappings,
   pushYunlabaDelivery,
+  recreateYunlabaDelivery,
   replayYunlabaCallback,
   retryYunlabaPushRecord,
   revokeYunlabaMapping,
@@ -564,6 +565,7 @@ type WriteTarget =
   | { kind: 'urge'; deliveryId: string; orderLabel: string }
   | { kind: 'complete'; deliveryId: string; orderLabel: string }
   | { kind: 'replay'; deliveryId: string; orderLabel: string }
+  | { kind: 'recreate'; deliveryId: string; orderLabel: string }
   | { kind: 'retry'; recordId: number; deliveryId: string; orderLabel: string }
 
 const writeActionMeta: Record<WriteTarget['kind'], { title: string; okText: string; alert: string; success: string; fail: string }> = {
@@ -608,6 +610,13 @@ const writeActionMeta: Record<WriteTarget['kind'], { title: string; okText: stri
     alert: '将重新处理该配送单最近一次回调报文，用于修复回调处理失败或状态未更新的问题。',
     success: '已重放最近一次回调。',
     fail: '回调重放失败。',
+  },
+  recreate: {
+    title: '重建推送（生成新云喇叭单）',
+    okText: '验证并重建推送',
+    alert: '将生成一个新的云喇叭订单号并重新下单，配送单状态会重置为待推送，旧单号会保留在配送单历史里。用于已完成订单联调或重复单号导致商家端不可见的场景。',
+    success: '已生成新的云喇叭订单号并重新推送。',
+    fail: '重建推送失败。',
   },
   retry: {
     title: '失败重试',
@@ -700,6 +709,7 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
         else if (writeTarget.kind === 'urge') await urgeYunlabaDelivery(writeTarget.deliveryId, reason)
         else if (writeTarget.kind === 'complete') await completeYunlabaDelivery(writeTarget.deliveryId, reason)
         else if (writeTarget.kind === 'replay') await replayYunlabaCallback(writeTarget.deliveryId, reason)
+        else if (writeTarget.kind === 'recreate') await recreateYunlabaDelivery(writeTarget.deliveryId, reason)
         else await retryYunlabaPushRecord(writeTarget.recordId, reason)
         messageApi.success(meta.success)
       }
@@ -846,6 +856,7 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
         <Button size="small" danger icon={<CloseCircleOutlined />} disabled={!canManage || !canCancel(detail)} onClick={() => openWrite({ kind: 'cancel', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>撤单</Button>
         <Button size="small" icon={<CheckCircleOutlined />} disabled={!canManage || !canComplete(detail)} onClick={() => openWrite({ kind: 'complete', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>标记送达</Button>
         <Button size="small" icon={<HistoryOutlined />} disabled={!canManage || detail.callback_logs.length === 0} onClick={() => openWrite({ kind: 'replay', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>重放回调</Button>
+        <Button size="small" icon={<ReloadOutlined />} disabled={!canManage} onClick={() => openWrite({ kind: 'recreate', deliveryId: detail.id, orderLabel: detail.order_no ?? detail.id })}>重建推送</Button>
       </Space> : null}
     >
       {detail ? <Space direction="vertical" size={20} style={{ width: '100%' }}>

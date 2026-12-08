@@ -185,6 +185,23 @@ class AdminYunlabaDeliveryController extends Controller
         ], 200, '已受理人工推送。');
     }
 
+    public function recreate(Request $request, string $delivery, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:4', 'max:500']]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $model = $this->findDelivery($request, $delivery);
+        $before = $service->present($model, false, false);
+        $record = $pushes->recreatePush($model);
+        $after = $service->present($model->fresh(), false, false);
+        $audit->record($admin, 'yunlaba.delivery.recreate_push', 'yunlaba_delivery', $model->public_id, $before, $after, $data['reason']);
+
+        return ApiResponse::success([
+            'delivery' => $after,
+            'push_record' => $service->presentPush($record),
+        ], 200, '已生成新的云喇叭订单号并重新推送。');
+    }
+
     public function batchPush(Request $request, YunlabaDeliveryService $service, YunlabaPushService $pushes, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate([

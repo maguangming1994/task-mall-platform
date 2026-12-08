@@ -505,6 +505,42 @@ class YunlabaIntegrationTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_recreate_push_for_completed_delivery(): void
+    {
+        Queue::fake();
+        [$order, $store] = $this->storeOrder('O-YUN-ADMIN-RECREATE-001', '后台重建推送门店');
+        $this->storeMapping($store, 'admin-recreate-shop');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $delivery->update([
+            'status' => YunlabaDelivery::STATUS_DELIVERED,
+            'external_order_id' => '26120812000000000123',
+            'external_order_no' => '01M9A64KE279AYQ1B42QGD7DGR',
+        ]);
+        $token = $this->adminToken('operations_admin', 'yunlaba-recreate');
+        $recent = ['X-Admin-Recent-Verification' => base64_encode('yunlaba-recreate:AdminPassword12345!:'.time())];
+
+        $this->withToken($token)->withHeaders($recent)->postJson(
+            "/api/v1/admin/yunlaba/deliveries/{$delivery->public_id}/recreate-push",
+            ['reason' => '已完成订单重新联调云喇叭回调'],
+        )->assertOk()
+            ->assertJsonPath('data.push_record.action', 'create')
+            ->assertJsonPath('data.delivery.status', YunlabaDelivery::STATUS_PENDING);
+
+        $delivery->refresh();
+        $newOrderId = (string) $delivery->external_order_id;
+        $this->assertSame(YunlabaDelivery::STATUS_PENDING, $delivery->status);
+        $this->assertNotSame('26120812000000000123', $newOrderId);
+        $this->assertSame(20, strlen($newOrderId));
+        $this->assertTrue(ctype_digit($newOrderId));
+        $this->assertSame('26120812000000000123', $delivery->payload['recreate_history'][0]['external_order_id']);
+        $this->assertSame('01M9A64KE279AYQ1B42QGD7DGR', $delivery->external_order_no);
+        $this->assertSame(2, $delivery->pushRecords()->where('action', 'create')->count());
+        $this->assertDatabaseHas('operation_logs', [
+            'action' => 'yunlaba.delivery.recreate_push',
+            'subject_id' => $delivery->public_id,
+        ]);
+    }
+
     public function test_admin_can_replay_last_callback(): void
     {
         [$order, $store] = $this->storeOrder('O-YUN-ADMIN-REPLAY-001', '后台重放门店');

@@ -349,6 +349,54 @@ class YunlabaPushService
         return $this->enqueue($delivery, YunlabaPushRecord::ACTION_CREATE, 'create');
     }
 
+    /**
+     * 强制重新创建推送：为已完成/已终结的配送单生成新的云喇叭订单号并重新下单。
+     *
+     * 云喇叭按 order_id 去重，同一订单号重复推送不会创建新单，因此这里改写
+     * external_order_id，并把配送单状态重置为待推送，使后续回调可以正常推进状态。
+     * 仅用于联调验证与异常救援场景，旧单号保留在 payload.recreate_history 中。
+     */
+    public function recreatePush(YunlabaDelivery $delivery): YunlabaPushRecord
+    {
+        if (! $this->enabled()) {
+            throw ValidationException::withMessages(['delivery' => '云喇叭配送尚未启用。']);
+        }
+        if (! filled($delivery->external_order_no)) {
+            throw ValidationException::withMessages(['delivery' => '配送单缺少订单号，无法重新推送。']);
+        }
+        $mapping = $this->resolveMapping($delivery);
+        if (! filled($mapping->external_shop_id)) {
+            throw ValidationException::withMessages(['delivery' => '云喇叭店铺尚未完成授权映射。']);
+        }
+
+        $payload = $delivery->payload ?? [];
+        $history = is_array($payload['recreate_history'] ?? null) ? $payload['recreate_history'] : [];
+        $history[] = [
+            'at' => now()->toIso8601String(),
+            'status' => $delivery->status,
+            'external_order_id' => $delivery->external_order_id,
+            'external_order_no' => $delivery->external_order_no,
+        ];
+        $payload['recreate_history'] = array_slice($history, -10);
+
+        $delivery->update([
+            'status' => YunlabaDelivery::STATUS_PENDING,
+            'external_order_id' => $this->freshExternalOrderId(),
+            'rider_name' => null,
+            'rider_phone' => null,
+            'rider_latitude' => null,
+            'rider_longitude' => null,
+            'last_event_at' => null,
+            'payload' => $payload,
+        ]);
+
+        return $this->enqueue(
+            $delivery->fresh(),
+            YunlabaPushRecord::ACTION_CREATE,
+            'recreate:'.now()->format('YmdHis').':'.random_int(100000, 999999),
+        );
+    }
+
     public function urge(YunlabaDelivery $delivery, string $eventKey): YunlabaPushRecord
     {
         return $this->enqueue($delivery, YunlabaPushRecord::ACTION_URGE, 'urge:'.$eventKey);
@@ -639,6 +687,14 @@ class YunlabaPushService
                 'external_order_id' => $createdAt->format('ymdHis').str_pad((string) $delivery->id, 8, '0', STR_PAD_LEFT),
             ]);
         }
+    }
+
+    /**
+     * 强制重建推送时生成新的 20 位纯数字订单号，避免命中云喇叭的 order_id 去重。
+     */
+    private function freshExternalOrderId(): string
+    {
+        return now()->format('ymdHis').str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
     }
 
     private function deliveryData(YunlabaDelivery $delivery): DeliveryOrderData

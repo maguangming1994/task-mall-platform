@@ -1365,6 +1365,8 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/deliveries/{delivery}/push', [AdminYunlabaDeliveryController::class, 'push'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/yunlaba/deliveries/{delivery}/recreate-push', [AdminYunlabaDeliveryController::class, 'recreate'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:10,1']);
         Route::post('/yunlaba/deliveries/{delivery}/cancel', [AdminYunlabaDeliveryController::class, 'cancel'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/deliveries/{delivery}/urge', [AdminYunlabaDeliveryController::class, 'urge'])
