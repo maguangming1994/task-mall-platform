@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Common\Support\XlsxSpreadsheet;
 use App\Models\User;
 use App\Modules\Account\Models\UserAddress;
 use App\Modules\Account\Models\UserAssetAccount;
@@ -13,9 +14,12 @@ use App\Modules\Auth\Services\AccessTokenService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
+use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
+use App\Modules\Store\Services\StoreBulkImportService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -141,6 +145,16 @@ class StoreMultiTenantFlowTest extends TestCase
         ])->assertOk();
         $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")->assertCreated()->json('data.access_token');
         $this->withToken($managerToken)->putJson('/api/v1/store-manager/store', ['shipping_fee_amount' => 500])->assertOk();
+        // 配送范围 0 表示不限，营业时间支持逗号分隔多时段
+        $this->withToken($managerToken)->putJson('/api/v1/store-manager/store', [
+            'delivery_radius_meters' => 0,
+            'business_hours' => '09:00-12:00,14:00-21:00',
+        ])->assertOk()
+            ->assertJsonPath('data.delivery_radius_meters', 0)
+            ->assertJsonPath('data.business_hours', '09:00-12:00,14:00-21:00');
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/profile')->assertOk()
+            ->assertJsonPath('data.store.delivery_radius_meters', 0)
+            ->assertJsonPath('data.store.business_hours', '09:00-12:00,14:00-21:00');
         $product = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
             'name' => '手作曲奇礼盒', 'status' => 'on_sale',
             'skus' => [['name' => '单盒', 'cash_amount' => 2990, 'fulfillment_type' => 'logistics', 'stock_quantity' => 10]],
@@ -307,6 +321,43 @@ class StoreMultiTenantFlowTest extends TestCase
             ->assertJsonPath('data.items.0.level', 'normal');
     }
 
+    public function test_admin_bulk_import_creates_stores_and_binds_owner_and_managers(): void
+    {
+        [$owner] = $this->loginAndConsent('13800138501');
+        [$manager] = $this->loginAndConsent('13800138502');
+        [, $adminToken] = $this->admin('operations_admin', 'store-bulk-ops');
+
+        $template = $this->withToken($adminToken)->get('/api/v1/admin/stores/import-template')->assertOk();
+        $this->assertStringContainsString('spreadsheetml', (string) $template->headers->get('content-type'));
+
+        $content = XlsxSpreadsheet::write([[
+            'name' => '批量建店',
+            'rows' => [
+                StoreBulkImportService::HEADERS,
+                ['批量测试门店 A', '13800138501', '13800138502', '13800138501', $this->campus->name, '测试地址 1 号', '09:00-21:00', '测试简介', '3000', '10', '2', '0.5', '5'],
+                ['批量测试门店 B', '13800138599', '', '', '', '', '', '', '', '', '', '', ''],
+            ],
+        ]]);
+        $file = UploadedFile::fake()->createWithContent('stores.xlsx', $content);
+
+        $result = $this->withToken($adminToken)->post('/api/v1/admin/stores/import', ['file' => $file])
+            ->assertOk()
+            ->assertJsonPath('data.created_count', 1)
+            ->assertJsonPath('data.failed_count', 1)
+            ->json('data');
+
+        $store = Store::query()->where('public_id', $result['items'][0]['id'])->firstOrFail();
+        $this->assertSame('active', $store->status);
+        $this->assertSame($owner->id, (int) $store->owner_user_id);
+        $this->assertSame($this->campus->id, (int) $store->campus_id);
+        $this->assertSame(500, (int) $store->commission_rate_bps);
+        $this->assertSame(3000, (int) $store->delivery_radius_meters);
+        $this->assertSame(1, $result['items'][0]['manager_count']);
+        $this->assertDatabaseHas('store_members', ['store_id' => $store->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        $this->assertDatabaseHas('store_members', ['store_id' => $store->id, 'user_id' => $manager->id, 'role' => 'manager', 'status' => 'active']);
+        $this->assertDatabaseMissing('stores', ['name' => '批量测试门店 B']);
+    }
+
     private function userRequest(string $token, array $headers = []): static
     {
         return $this->withToken($token)->withHeaders([...$headers, 'X-Client-Platform' => 'h5-browser', 'X-Device-Id' => 'store-test-device']);
@@ -354,5 +405,33 @@ class StoreMultiTenantFlowTest extends TestCase
             ->assertOk()->json('data.access_token');
 
         return [$admin, $token];
+    }
+
+    public function test_store_manager_saves_logo_and_accepts_mobile_and_landline_phone(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138409');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '蓝狐便利店',
+            'contact_phone' => '13800138409',
+        ])->assertCreated()->json('data.id');
+
+        [, $operationsToken] = $this->admin('operations_admin', 'store-operations');
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/stores/{$storeId}/review", ['action' => 'approve'])->assertOk();
+
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")
+            ->assertCreated()->json('data.access_token');
+
+        $logo = 'https://rwsc.jxgxnxs.cn/api/v1/media/assets/01M9AQXF5JJP0M8KT7R71A3CME';
+        $this->withToken($managerToken)->putJson('/api/v1/store-manager/store', [
+            'logo_url' => $logo,
+            'contact_phone' => '13800138409',
+        ])->assertOk();
+        $store = Store::query()->where('public_id', $storeId)->firstOrFail();
+        $this->assertSame($logo, $store->logo_url);
+
+        $this->withToken($managerToken)->putJson('/api/v1/store-manager/store', [
+            'contact_phone' => '0791-88886666',
+        ])->assertOk();
+        $this->assertSame('0791-88886666', $store->fresh()->contact_phone);
     }
 }

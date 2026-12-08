@@ -146,7 +146,7 @@ class AdminStoreController extends Controller
     {
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'min:2', 'max:80'],
-            'contact_phone' => ['sometimes', 'nullable', 'string', 'regex:/^1[3-9]\d{9}$|^0\d{2,3}-?\d{7,8}$/'],
+            'contact_phone' => ['sometimes', 'nullable', 'string', 'regex:/^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$/'],
             'logo_url' => ['sometimes', 'nullable', 'url:http,https', 'max:1500'],
             'description' => ['sometimes', 'nullable', 'string', 'max:500'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -164,7 +164,7 @@ class AdminStoreController extends Controller
             'min_order_amount' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
             'package_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'delivery_minutes' => ['sometimes', 'integer', 'min:1', 'max:240'],
-            'delivery_radius_meters' => ['sometimes', 'integer', 'min:100', 'max:50000'],
+            'delivery_radius_meters' => ['sometimes', 'integer', 'min:0', 'max:50000'],
             'low_stock_threshold' => ['sometimes', 'integer', 'min:0', 'max:1000'],
             'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],

@@ -48,7 +48,7 @@ class StoreApplicationController extends Controller
             'name' => [$required, 'string', 'min:2', 'max:80'],
             'logo_url' => ['sometimes', 'nullable', 'url:http,https', 'max:1500'],
             'description' => ['sometimes', 'nullable', 'string', 'max:500'],
-            'contact_phone' => [$required, 'string', 'regex:/^1[3-9]\d{9}$|^0\d{2,3}-?\d{7,8}$/'],
+            'contact_phone' => [$required, 'string', 'regex:/^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$/'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'business_hours' => ['sometimes', 'nullable', 'string', 'max:60'],
         ]);
