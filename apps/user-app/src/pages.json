@@ -285,12 +285,6 @@
       }
     },
     {
-      "path": "pages/referral-poster/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
-    },
-    {
       "path": "pages/check-in/index",
       "style": {
         "navigationBarTitleText": "每日签到"
@@ -410,12 +404,6 @@
       }
     },
     {
-      "path": "pages/live-code/index",
-      "style": {
-        "navigationBarTitleText": "扫码查看"
-      }
-    },
-    {
       "path": "pages/second-hand-detail/index",
       "style": {
         "navigationBarTitleText": "闲置详情"
@@ -528,6 +516,28 @@
     "backgroundTextStyle": "dark"
   },
   "subPackages": [
+    {
+      "root": "pages/referral-poster",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationStyle": "custom"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/live-code",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "扫码查看"
+          }
+        }
+      ]
+    },
     {
       "root": "pages/admin",
       "pages": [
