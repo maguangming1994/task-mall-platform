@@ -38,6 +38,7 @@ import {
   retryYunlabaPushRecord,
   revokeYunlabaMapping,
   saveYunlabaDeliveryChannels,
+  updateYunlabaMappingExternalShopId,
   urgeYunlabaDelivery,
   verifyAdminRecent,
   type ManagedCampus,
@@ -247,6 +248,8 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
   const [revokeTarget, setRevokeTarget] = useState<YunlabaStoreMapping | null>(null)
   const [revokeSubmitting, setRevokeSubmitting] = useState(false)
   const [revokeForm] = Form.useForm<{ reason: string; current_password: string; mfa_code?: string }>()
+  const [shopIdDraft, setShopIdDraft] = useState('')
+  const [shopIdSaving, setShopIdSaving] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -308,11 +311,34 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
     }
   }
 
+  const submitExternalShopId = async () => {
+    if (!detail) return
+    const value = shopIdDraft.trim()
+    if (!value) {
+      messageApi.warning('请输入云喇叭店铺 ID。')
+      return
+    }
+    setShopIdSaving(true)
+    try {
+      const updated = await updateYunlabaMappingExternalShopId(detail.id, value, '后台校正云喇叭店铺 ID')
+      setDetail(updated)
+      messageApi.success('外部店铺 ID 已更新，可重新推送订单。')
+      await load()
+    } catch (error) {
+      messageApi.error(failText(error, '外部店铺 ID 更新失败。'))
+    } finally {
+      setShopIdSaving(false)
+    }
+  }
+
   const openDetail = async (record: YunlabaStoreMapping) => {    setDetailId(record.id)
     setDetail(null)
+    setShopIdDraft(record.external_shop_id ?? '')
     setDetailLoading(true)
     try {
-      setDetail(await getYunlabaMapping(record.id))
+      const result = await getYunlabaMapping(record.id)
+      setDetail(result)
+      setShopIdDraft(result.external_shop_id ?? '')
     } catch (error) {
       messageApi.error(failText(error, '店铺映射详情加载失败。'))
     } finally {
@@ -432,6 +458,17 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
             { key: 'created_at', label: '创建时间', children: timeText(detail.created_at) },
           ]}
         />
+        {canManage && (
+          <Space.Compact style={{ width: '100%' }}>
+            <Input
+              addonBefore="云喇叭店铺 ID"
+              value={shopIdDraft}
+              onChange={(event) => setShopIdDraft(event.target.value)}
+              placeholder="云喇叭商家端店铺列表中的编号，例如 633768"
+            />
+            <Button type="primary" loading={shopIdSaving} onClick={() => void submitExternalShopId()}>保存</Button>
+          </Space.Compact>
+        )}
         <div>
           <Typography.Title level={5}>授权过程</Typography.Title>
           <JsonBlock title="授权记录" value={detail.authorization} />

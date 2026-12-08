@@ -450,6 +450,39 @@ class YunlabaIntegrationTest extends TestCase
         $this->withToken($forbidden)->getJson('/api/v1/admin/yunlaba/deliveries')->assertForbidden();
     }
 
+    public function test_admin_can_override_mapping_external_shop_id(): void
+    {
+        [$order, $store] = $this->storeOrder('O-YUN-ADMIN-SHOPID-001', '后台校正门店');
+        $mapping = $this->storeMapping($store, '69634');
+        $token = $this->adminToken('operations_admin', 'yunlaba-shopid');
+        $recent = ['X-Admin-Recent-Verification' => base64_encode('yunlaba-shopid:AdminPassword12345!:'.time())];
+
+        $this->withToken($token)->withHeaders($recent)->postJson(
+            "/api/v1/admin/yunlaba/mappings/{$mapping->public_id}/external-shop-id",
+            ['external_shop_id' => '633768', 'reason' => '校正为云喇叭商家端显示的店铺编号'],
+        )->assertOk()->assertJsonPath('data.external_shop_id', '633768');
+
+        $mapping->refresh();
+        $this->assertSame('633768', $mapping->external_shop_id);
+        $this->assertSame('69634', $mapping->payload['external_shop_id_override']['from']);
+        $this->assertDatabaseHas('operation_logs', [
+            'action' => 'yunlaba.mapping.external_shop_id',
+            'subject_id' => $mapping->public_id,
+        ]);
+
+        $this->withToken($token)->withHeaders($recent)->postJson(
+            "/api/v1/admin/yunlaba/mappings/{$mapping->public_id}/external-shop-id",
+            ['external_shop_id' => 'abc def', 'reason' => '非法值校验'],
+        )->assertUnprocessable();
+
+        $forbidden = $this->adminToken('customer_service', 'yunlaba-shopid-viewer');
+        $this->withToken($forbidden)->withHeaders(['X-Admin-Recent-Verification' => base64_encode('yunlaba-shopid-viewer:AdminPassword12345!:'.time())])
+            ->postJson("/api/v1/admin/yunlaba/mappings/{$mapping->public_id}/external-shop-id", [
+                'external_shop_id' => '1',
+                'reason' => '权限校验',
+            ])->assertForbidden();
+    }
+
     public function test_admin_can_manually_complete_delivery(): void
     {
         [$order, $store] = $this->storeOrder('O-YUN-ADMIN-COMPLETE-001', '后台送达门店');

@@ -2275,6 +2275,13 @@ export function revokeYunlabaMapping(publicId: string, reason: string): Promise<
   })
 }
 
+export function updateYunlabaMappingExternalShopId(publicId: string, externalShopId: string, reason: string): Promise<YunlabaStoreMapping> {
+  return request(`/admin/yunlaba/mappings/${encodeURIComponent(publicId)}/external-shop-id`, {
+    method: 'POST',
+    body: JSON.stringify({ external_shop_id: externalShopId, reason }),
+  })
+}
+
 export function getWechatSettings(): Promise<WechatSettingsBundle> {
   return request('/admin/wechat/settings')
 }

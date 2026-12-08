@@ -1355,6 +1355,8 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::post('/yunlaba/mappings/{mapping}/revoke', [AdminYunlabaDeliveryController::class, 'revokeMapping'])
             ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/yunlaba/mappings/{mapping}/external-shop-id', [AdminYunlabaDeliveryController::class, 'updateExternalShopId'])
+            ->middleware(['admin.permission:yunlaba.manage', 'admin.recent_verification', 'throttle:20,1']);
         Route::get('/yunlaba/deliveries', [AdminYunlabaDeliveryController::class, 'index'])
             ->middleware('admin.permission:yunlaba.view');
         Route::get('/yunlaba/deliveries/{delivery}', [AdminYunlabaDeliveryController::class, 'show'])

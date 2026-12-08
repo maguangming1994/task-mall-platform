@@ -87,6 +87,38 @@ class AdminYunlabaDeliveryController extends Controller
         return ApiResponse::success($service->presentMapping($model), 200, '已解除授权，可重新绑定。');
     }
 
+    public function updateExternalShopId(Request $request, string $mapping, YunlabaAuthorizationService $service, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'external_shop_id' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'reason' => ['required', 'string', 'min:4', 'max:500'],
+        ]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $model = YunlabaStoreMapping::query()
+            ->where('public_id', $mapping)
+            ->when($this->restrictedCampusIds($request) !== null, fn ($query) => $query->whereIn('campus_id', $this->restrictedCampusIds($request)))
+            ->firstOrFail();
+        $relations = ['store' => fn ($query) => $query->withoutGlobalScope('campus_context'), 'campus', 'authorizedBy'];
+        $model->load($relations);
+        $before = $service->presentMapping($model);
+        $payload = $model->payload ?? [];
+        $payload['external_shop_id_override'] = [
+            'from' => $model->external_shop_id,
+            'to' => $data['external_shop_id'],
+            'at' => now()->toIso8601String(),
+            'admin_id' => $admin->public_id ?? (string) $admin->id,
+        ];
+        $model->update([
+            'external_shop_id' => $data['external_shop_id'],
+            'payload' => $payload,
+        ]);
+        $after = $service->presentMapping($model->fresh()->load($relations));
+        $audit->record($admin, 'yunlaba.mapping.external_shop_id', 'yunlaba_store_mapping', $model->public_id, $before, $after, $data['reason']);
+
+        return ApiResponse::success($after, 200, '外部店铺 ID 已更新，可重新推送订单。');
+    }
+
     public function authorizeCampus(Request $request, YunlabaAuthorizationService $service, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate([
