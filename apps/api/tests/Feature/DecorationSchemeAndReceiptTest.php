@@ -543,6 +543,20 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $this->assertSame(1, $settings->read('decoration.pages')['version']);
     }
 
+    public function test_revert_migration_restores_native_pages_and_default_navigation(): void
+    {
+        $this->admin('bluefox-revert');
+
+        (require database_path('migrations/2026_12_08_980000_activate_bluefox_home_decoration.php'))->up();
+        (require database_path('migrations/2026_12_08_990000_activate_bluefox_secondary_pages.php'))->up();
+        (require database_path('migrations/2026_12_08_995000_revert_bluefox_decoration.php'))->up();
+
+        $settings = app(SystemSettingService::class);
+        $this->assertNull($settings->read('decoration.pages')['version']);
+        $this->assertNull($settings->read('navigation.bottom_tabs')['version']);
+        $this->assertSame([], app(PageDecorationService::class)->published()['pages']['home']['sections']);
+    }
+
     public function test_specialized_decoration_keys_stay_out_of_generic_settings(): void
     {
         [, $token] = $this->admin('scheme-settings-guard');
