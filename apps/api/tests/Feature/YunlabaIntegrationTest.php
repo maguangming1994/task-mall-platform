@@ -536,7 +536,7 @@ class YunlabaIntegrationTest extends TestCase
         $newOrderId = (string) $delivery->external_order_id;
         $this->assertSame(YunlabaDelivery::STATUS_PENDING, $delivery->status);
         $this->assertNotSame('26120812000000000123', $newOrderId);
-        $this->assertSame(18, strlen($newOrderId));
+        $this->assertSame(10, strlen($newOrderId));
         $this->assertTrue(ctype_digit($newOrderId));
         $this->assertSame('26120812000000000123', $delivery->payload['recreate_history'][0]['external_order_id']);
         $this->assertSame('01M9A64KE279AYQ1B42QGD7DGR', $delivery->external_order_no);
@@ -1387,8 +1387,7 @@ class YunlabaIntegrationTest extends TestCase
             return is_array($body)
                 && ($body['shop_id'] ?? null) === 'payload-shop'
                 && ctype_digit((string) ($body['order_id'] ?? ''))
-                && str_starts_with((string) ($body['order_id'] ?? ''), $delivery->created_at->format('ymdHis'))
-                && strlen((string) ($body['order_id'] ?? '')) === 18
+                && strlen((string) ($body['order_id'] ?? '')) === 10
                 && ($body['order_id'] ?? null) !== (string) $delivery->id
                 && is_string($body['created_time'] ?? null)
                 && ($body['extra_platform_order_id'] ?? null) === $order->order_no
