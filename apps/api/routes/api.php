@@ -170,6 +170,7 @@ use App\Modules\Store\Http\Controllers\AdminStoreController;
 use App\Modules\Store\Http\Controllers\AdminStoreOperationController;
 use App\Modules\Store\Http\Controllers\AdminStorePrinterController;
 use App\Modules\Store\Http\Controllers\AdminStoreProductImportController;
+use App\Modules\Store\Http\Controllers\AdminStoreImportController;
 use App\Modules\Store\Http\Controllers\AdminStoreSettlementController;
 use App\Modules\Store\Http\Controllers\StoreApplicationController;
 use App\Modules\Store\Http\Controllers\StoreBrowseController;
@@ -1519,6 +1520,9 @@ Route::prefix('admin')->group(function () {
         Route::post('/cloud-products/{cloudProduct}/status', [AdminCloudProductController::class, 'status'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
         // 多门店：门店审核、门店商品监督与门店结算
         Route::get('/stores', [AdminStoreController::class, 'index'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
+        // 批量建店：下载模板与表格导入（含店主/店长绑定）
+        Route::get('/stores/import-template', [AdminStoreImportController::class, 'template'])->middleware('admin.permission:store.view|store.manage');
+        Route::post('/stores/import', [AdminStoreImportController::class, 'import'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform', 'throttle:10,1']);
         Route::get('/stores/{store}', [AdminStoreController::class, 'show'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
         Route::post('/stores/{store}/review', [AdminStoreController::class, 'review'])->middleware(['admin.permission:store.review', 'admin.recent_verification', 'admin.platform']);
         Route::post('/stores/{store}/status', [AdminStoreController::class, 'status'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);

@@ -155,6 +155,8 @@ class StoreMultiTenantFlowTest extends TestCase
         $this->withToken($managerToken)->getJson('/api/v1/store-manager/profile')->assertOk()
             ->assertJsonPath('data.store.delivery_radius_meters', 0)
             ->assertJsonPath('data.store.business_hours', '09:00-12:00,14:00-21:00');
+        // 后续结账需要在任意运行时刻都处于营业时间，避免测试运行时段落在营业时间之外
+        $this->withToken($managerToken)->putJson('/api/v1/store-manager/store', ['business_hours' => null])->assertOk();
         $product = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
             'name' => '手作曲奇礼盒', 'status' => 'on_sale',
             'skus' => [['name' => '单盒', 'cash_amount' => 2990, 'fulfillment_type' => 'logistics', 'stock_quantity' => 10]],
