@@ -49,6 +49,18 @@ const defaultConfig: BottomNavConfig = {
   style: { background_color: '#FFFFFF', text_color: '#7A859B', active_color: '#12A66A', border_color: '#E7EBF2' },
 }
 
+/** 蓝狐导航预设：对齐首页设计稿的蓝色主题与内置图标，套用后可继续微调再发布。 */
+const bluefoxPreset: BottomNavConfig = {
+  items: [
+    { id: 'home', label: '首页', target: 'home', enabled: true, icon_url: '/static/icons/tabbar-home.svg', active_icon_url: '/static/icons/tabbar-home-active.svg' },
+    { id: 'tasks', label: '任务', target: 'tasks', enabled: true, icon_url: '/static/icons/tabbar-tasks.svg', active_icon_url: '/static/icons/tabbar-tasks-active.svg' },
+    { id: 'products', label: '积分', target: 'products', enabled: true, icon_url: '/static/icons/tabbar-mall.svg', active_icon_url: '/static/icons/tabbar-mall-active.svg' },
+    { id: 'community', label: '圈子', target: 'community', enabled: true, icon_url: '/static/icons/tabbar-community.svg', active_icon_url: '/static/icons/tabbar-community-active.svg' },
+    { id: 'account', label: '我的', target: 'account', enabled: true, icon_url: '/static/icons/tabbar-account.svg', active_icon_url: '/static/icons/tabbar-account-active.svg' },
+  ],
+  style: { background_color: '#FFFFFF', text_color: '#5D7CA3', active_color: '#1E5AFF', border_color: '#E7EBF2' },
+}
+
 type DraftState = { value: BottomNavConfig; reason: string; lock_version: number } | null
 
 export function BottomNavPage() {
@@ -144,6 +156,10 @@ export function BottomNavPage() {
     }
   }
 
+  function applyBluefoxPreset() {
+    setDraft({ value: bluefoxPreset, reason: '套用蓝狐导航', lock_version: draft?.lock_version ?? 0 })
+  }
+
   function updateItem(index: number, patch: Partial<BottomNavItem>) {
     const items = displayConfig.items.map((it, i) => i === index ? { ...it, ...patch } : it)
     setDraft({
@@ -186,6 +202,15 @@ export function BottomNavPage() {
             }
           />
         )}
+
+        <Alert
+          type="info"
+          showIcon
+          message="蓝狐导航"
+          description="按首页设计稿的蓝色主题与内置图标生成一套底部导航，套用后可继续微调，再点击发布生效。"
+          action={<Button size="small" onClick={applyBluefoxPreset}>套用</Button>}
+          style={{ marginBottom: 16 }}
+        />
 
         {/* 标签页列表 */}
         <Card

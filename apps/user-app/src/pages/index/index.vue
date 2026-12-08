@@ -258,7 +258,7 @@ const decorationMode = computed(() => visibleDecorationSections(homeDecoration.v
  * 装修方案自带顶部区块（导航栏/搜索框/定位搜索/页面标题）时，隐藏原生顶部栏避免重复；
  * 否则保留原生顶部栏（选校 / 搜索 / 消息）以维持基础功能。
  */
-const decorationProvidesHeader = computed(() => ['nav_bar', 'search_box', 'location_search', 'page_title']
+const decorationProvidesHeader = computed(() => ['nav_bar', 'search_box', 'location_search', 'page_title', 'campus_hero']
   .some((type) => homeDecoration.value.sections.some((s) => s.type === type && isDecorationSectionVisible(s))))
 /**
  * 装修 sections 驱动首页（做法 B）：

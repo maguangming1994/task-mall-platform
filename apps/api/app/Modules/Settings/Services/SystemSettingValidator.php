@@ -240,6 +240,7 @@ class SystemSettingValidator
         'image_showcase', 'notice_bar', 'hot_tags', 'title_bar', 'tile_ad', 'popup',
         'brand_card', 'point_card', 'recommendation_card', 'product_section', 'trust_card',
         'today_topic', 'category_grid', 'hot_list',
+        'campus_hero',
     ];
 
     private const DECORATION_LINK_TYPES = [
@@ -1493,6 +1494,52 @@ class SystemSettingValidator
                     'data_source' => in_array($props['data_source'] ?? '', ['manual', 'posts'], true) ? $props['data_source'] : 'manual',
                     'limit' => $integer('limit', 1, 10, 4),
                     'show_heat' => $boolean('show_heat', true),
+                    'items' => $items,
+                ];
+            })(),
+            'campus_hero' => (function () use ($definition, $props, $label, $string, $url, $integer, $boolean): array {
+                $rawItems = $props['items'] ?? [];
+                if (! is_array($rawItems) || ! array_is_list($rawItems)) {
+                    $this->fail($definition, "{$label} 的服务菜单必须为数组。");
+                }
+                if (count($rawItems) > 6) {
+                    $this->fail($definition, "{$label} 最多支持 6 个服务菜单。");
+                }
+                $tones = ['blue', 'green', 'purple', 'yellow'];
+                $items = [];
+                foreach ($rawItems as $index => $item) {
+                    if (! is_array($item) || array_is_list($item)) {
+                        $this->fail($definition, "{$label} 第 ".($index + 1).' 个服务菜单格式错误。');
+                    }
+                    $items[] = [
+                        'id' => $this->decorationString($definition, $item, 'id', 32, "{$label} 服务标识") ?: 'svc-'.$index,
+                        'label' => $this->decorationString($definition, $item, 'label', 8, "{$label} 服务名称"),
+                        'subtitle' => $this->decorationString($definition, $item, 'subtitle', 20, "{$label} 服务说明"),
+                        'mark' => $this->decorationString($definition, $item, 'mark', 2, "{$label} 服务文字"),
+                        'tone' => in_array($item['tone'] ?? '', $tones, true) ? $item['tone'] : 'blue',
+                        'icon_url' => $this->normalizeDecorationUrl($definition, (string) ($item['icon_url'] ?? ''), "{$label} 服务图标"),
+                        'link_type' => $this->decorationLink($definition, $item, 'link_type', "{$label} 服务跳转类型"),
+                        'link_value' => $this->normalizeDecorationUrl($definition, (string) ($item['link_value'] ?? ''), "{$label} 服务跳转地址"),
+                        'enabled' => is_bool($item['enabled'] ?? null) ? $item['enabled'] : true,
+                    ];
+                }
+
+                return [
+                    'background_url' => $url('background_url', '校园背景图'),
+                    'mascot_url' => $url('mascot_url', '吉祥物图片'),
+                    'prop_tea_url' => $url('prop_tea_url', '左侧道具图'),
+                    'prop_bag_url' => $url('prop_bag_url', '右侧道具图'),
+                    'brand_text' => $string('brand_text', 8, '品牌文字') ?: '校圈',
+                    'location_text' => $string('location_text', 20, '定位文字'),
+                    'title' => $string('title', 8, '标题') ?: '校圈',
+                    'subtitle' => $string('subtitle', 20, '副标题'),
+                    'tagline' => $string('tagline', 20, '标语'),
+                    'hotline_time' => $string('hotline_time', 8, '热线时间'),
+                    'hotline_label' => $string('hotline_label', 8, '热线说明'),
+                    'show_brand' => $boolean('show_brand', true),
+                    'show_hotline' => $boolean('show_hotline', true),
+                    'show_tagline' => $boolean('show_tagline', true),
+                    'height_rpx' => $integer('height_rpx', 600, 1600, 1180),
                     'items' => $items,
                 ];
             })(),

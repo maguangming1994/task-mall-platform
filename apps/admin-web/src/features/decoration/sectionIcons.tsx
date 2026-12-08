@@ -14,6 +14,7 @@ import {
   FireOutlined,
   FontSizeOutlined,
   GiftOutlined,
+  HomeOutlined,
   IdcardOutlined,
   LayoutOutlined,
   MenuOutlined,
@@ -96,6 +97,7 @@ const SECTION_ICONS: Record<string, ReactNode> = {
   join_progress: <BarChartOutlined />,
   badge_group: <SafetyCertificateOutlined />,
   invite_banner: <GiftOutlined />,
+  campus_hero: <HomeOutlined />,
 }
 
 export function sectionIcon(type: string): ReactNode {

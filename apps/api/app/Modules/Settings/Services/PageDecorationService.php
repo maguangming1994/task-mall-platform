@@ -34,6 +34,8 @@ class PageDecorationService
         'channel_filter', 'creator_group', 'certification_list', 'publish_entry_group', 'price_card_group', 'stat_grid',
         // P2：报名进度、徽章组、邀请好友
         'join_progress', 'badge_group', 'invite_banner',
+        // 蓝狐校园首屏：校园主视觉 + 吉祥物 + 3D 标题 + 四宫格服务菜单
+        'campus_hero',
     ];
 
     public function __construct(private readonly SystemSettingService $settings) {}

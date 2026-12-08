@@ -470,6 +470,30 @@ class DecorationSchemeAndReceiptTest extends TestCase
             ->assertJsonCount(0, 'data.templates');
     }
 
+    public function test_bluefox_campus_template_keeps_hero_assets_and_service_menu(): void
+    {
+        [, $token] = $this->admin('bluefox-template-owner');
+
+        $items = $this->withToken($token)->getJson('/api/v1/admin/decoration/templates')
+            ->assertOk()->json('data.items');
+        $template = collect($items)->firstWhere('id', 'home-bluefox-campus');
+        $this->assertNotNull($template);
+        $this->assertSame('home', $template['page_key']);
+
+        $hero = collect($template['page']['sections'])->firstWhere('type', 'campus_hero');
+        $this->assertNotNull($hero);
+        $this->assertSame('/static/decoration/bg-campus.jpg', $hero['props']['background_url']);
+        $this->assertSame('/static/decoration/bluefox-full.jpg', $hero['props']['mascot_url']);
+        $this->assertCount(4, $hero['props']['items']);
+
+        $applied = $this->withToken($token)->postJson(
+            '/api/v1/admin/decoration/templates/home-bluefox-campus/apply',
+            ['name' => '蓝狐首页方案'],
+        )->assertCreated()->json('data.scheme');
+        $this->assertContains('campus_hero', array_column($applied['page']['sections'], 'type'));
+        $this->assertContains('quick_grid', array_column($applied['page']['sections'], 'type'));
+    }
+
     public function test_specialized_decoration_keys_stay_out_of_generic_settings(): void
     {
         [, $token] = $this->admin('scheme-settings-guard');

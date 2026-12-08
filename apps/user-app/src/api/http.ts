@@ -51,7 +51,8 @@ export function toQueryString(params: Record<string, unknown>): string {
 
 export function resolveApiAssetUrl(value?: string | null) {
   const url = String(value ?? '').trim()
-  if (!url || /^(?:https?:|data:|blob:|wxfile:)/i.test(url) || !url.startsWith('/')) {
+  // /static/ 是应用内置静态资源（H5 站点根目录 / 小程序安装包内），不能被拼成 API 域名。
+  if (!url || url.startsWith('/static/') || /^(?:https?:|data:|blob:|wxfile:)/i.test(url) || !url.startsWith('/')) {
     return url
   }
 

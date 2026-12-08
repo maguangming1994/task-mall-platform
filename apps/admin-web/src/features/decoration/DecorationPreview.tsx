@@ -78,6 +78,49 @@ function MediaPlaceholder({ url, height = 96, radius = 10, label = '未设置图
 export function SectionPreview({ section }: { section: DecorationSection }) {
   const props = section.props
   switch (section.type) {
+    case 'campus_hero': {
+      const height = numberValue(props, 'height_rpx', 1180) / 2.4
+      const services = listValue(props, 'items').filter((item) => item.enabled !== false)
+      const tones: Record<string, { icon: string; go: string }> = {
+        blue: { icon: 'linear-gradient(158deg,#8FC2FF,#2F6BFF)', go: 'linear-gradient(180deg,#6AA7FF,#2F6BFF)' },
+        green: { icon: 'linear-gradient(158deg,#8FF0C2,#12B76A)', go: 'linear-gradient(180deg,#5EE3A0,#12B76A)' },
+        purple: { icon: '#E6F2FF', go: 'linear-gradient(180deg,#B79BFF,#7B5CFF)' },
+        yellow: { icon: 'linear-gradient(158deg,#FFE08A,#F5A700)', go: 'linear-gradient(180deg,#FFD75E,#F5A700)' },
+      }
+      return <div style={{ position: 'relative', height, borderRadius: 12, overflow: 'hidden', background: '#9FD4FF' }}>
+        {stringValue(props, 'background_url') ? <img src={stringValue(props, 'background_url')} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(28,112,220,.34) 0%, rgba(80,170,255,.12) 28%, rgba(255,255,255,0) 52%, rgba(232,246,255,.9) 92%, #EAF7FF 100%)' }} />
+        {props.show_brand !== false ? <div style={{ position: 'absolute', left: 14, right: 14, top: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <strong style={{ color: '#fff', fontSize: 13, textShadow: '0 1px 4px rgba(10,60,140,.35)' }}>{stringValue(props, 'brand_text') || '校圈'}</strong>
+          {stringValue(props, 'location_text') ? <span style={{ padding: '2px 8px', borderRadius: 999, background: 'rgba(255,255,255,.55)', fontSize: 10, color: '#17406F', fontWeight: 600 }}>◎ {stringValue(props, 'location_text')}</span> : null}
+          <span style={{ marginLeft: 'auto', width: 22, height: 22, borderRadius: '50%', background: 'rgba(255,255,255,.72)', color: '#1E5AFF', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>⌗</span>
+        </div> : null}
+        {props.show_hotline !== false ? <div style={{ position: 'absolute', right: 12, top: '34%', width: 54, padding: '8px 0', borderRadius: 16, background: '#fff', boxShadow: '0 10px 22px rgba(20,80,160,.22)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+          <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'linear-gradient(180deg,#42D98B,#0FBF6A)', color: '#fff', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>☎</span>
+          <b style={{ fontSize: 10, color: '#123A6B' }}>{stringValue(props, 'hotline_time') || '12:09'}</b>
+          <span style={{ fontSize: 8, color: '#9AAEC4' }}>{stringValue(props, 'hotline_label') || '校园热线'}</span>
+        </div> : null}
+        <div style={{ position: 'absolute', left: 0, right: 0, top: '15%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div style={{ fontSize: 42, fontWeight: 900, color: '#FFD84D', WebkitTextStroke: '4px #1746D6', textShadow: '0 3px 0 #2F6BFF, 0 6px 0 #0B41D8, 0 10px 16px rgba(11,65,216,.28)', letterSpacing: 2 }}>{stringValue(props, 'title') || '校圈'}</div>
+          <div style={{ marginTop: 6, padding: '4px 22px', borderRadius: 6, background: 'linear-gradient(180deg,#5A9BFF,#1E5AFF 55%,#0B41D8)', color: '#fff', fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>{stringValue(props, 'subtitle') || '校园生活 · 轻松搞定'}</div>
+          {props.show_tagline !== false && stringValue(props, 'tagline') ? <div style={{ marginTop: 6, fontSize: 9, fontWeight: 700, color: '#2F6BFF', letterSpacing: 1 }}>✦ {stringValue(props, 'tagline')} ✦</div> : null}
+        </div>
+        {stringValue(props, 'mascot_url') ? <img src={stringValue(props, 'mascot_url')} alt="" style={{ position: 'absolute', left: '50%', bottom: '24%', transform: 'translateX(-50%)', width: '46%', height: '46%', objectFit: 'cover', objectPosition: '50% 16%', maskImage: 'radial-gradient(ellipse 68% 62% at 50% 42%, #000 56%, transparent 82%)', WebkitMaskImage: 'radial-gradient(ellipse 68% 62% at 50% 42%, #000 56%, transparent 82%)' }} /> : null}
+        <div style={{ position: 'absolute', left: 6, right: 6, bottom: 6, display: 'flex', gap: 4, padding: 4, borderRadius: 14, background: 'rgba(255,255,255,.38)', border: '1px solid rgba(255,255,255,.7)' }}>
+          {services.slice(0, 4).map((item, index) => {
+            const tone = tones[stringValue(item, 'tone')] ?? tones.blue
+            return <div key={index} style={{ flex: 1, minWidth: 0, borderRadius: 10, background: '#fff', padding: '5px 3px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+              <span style={{ width: 30, height: 30, borderRadius: 9, background: tone.icon, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                {stringValue(item, 'icon_url') ? <img src={stringValue(item, 'icon_url')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ color: '#fff', fontSize: 11, fontWeight: 800 }}>{stringValue(item, 'mark') || (stringValue(item, 'label') || '服').slice(0, 1)}</span>}
+              </span>
+              <span style={{ fontSize: 8.5, fontWeight: 800, color: '#1B3A6B', whiteSpace: 'nowrap' }}>{stringValue(item, 'label')}</span>
+              <span style={{ fontSize: 7, color: '#8CA3BC', whiteSpace: 'nowrap' }}>{stringValue(item, 'subtitle')}</span>
+              <span style={{ marginTop: 2, width: '100%', height: 12, borderRadius: 999, background: tone.go, color: '#fff', fontSize: 6.5, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>GO ›</span>
+            </div>
+          })}
+        </div>
+      </div>
+    }
     case 'banner': {
       const fromPlatform = stringValue(props, 'data_source') === 'platform'
       const items = fromPlatform

@@ -321,6 +321,50 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       </>}
     </>}
 
+    {section.type === 'campus_hero' && <>
+      <ImageField label="校园背景图" value={stringProp('background_url')} onChange={(value) => setProp('background_url', value)} />
+      <ImageField label="蓝狐吉祥物" value={stringProp('mascot_url')} onChange={(value) => setProp('mascot_url', value)} />
+      <ImageField label="左侧悬浮道具（可选）" value={stringProp('prop_tea_url')} onChange={(value) => setProp('prop_tea_url', value)} />
+      <ImageField label="右侧悬浮道具（可选）" value={stringProp('prop_bag_url')} onChange={(value) => setProp('prop_bag_url', value)} />
+      <TextField label="品牌文字" value={stringProp('brand_text')} maxLength={8} onChange={(value) => setProp('brand_text', value)} />
+      <TextField label="定位文字" value={stringProp('location_text')} maxLength={20} onChange={(value) => setProp('location_text', value)} />
+      <TextField label="3D 标题" value={stringProp('title')} maxLength={8} onChange={(value) => setProp('title', value)} />
+      <TextField label="副标题（缎带）" value={stringProp('subtitle')} maxLength={20} onChange={(value) => setProp('subtitle', value)} />
+      <TextField label="标语" value={stringProp('tagline')} maxLength={20} onChange={(value) => setProp('tagline', value)} />
+      <TextField label="热线时间" value={stringProp('hotline_time')} maxLength={8} onChange={(value) => setProp('hotline_time', value)} />
+      <TextField label="热线说明" value={stringProp('hotline_label')} maxLength={8} onChange={(value) => setProp('hotline_label', value)} />
+      <NumberField label="首屏高度（rpx）" min={600} max={1600} value={numberProp('height_rpx', 1180)} onChange={(value) => setProp('height_rpx', value)} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <span>显示顶部品牌栏</span>
+        <Switch checked={props.show_brand !== false} onChange={(checked) => setProp('show_brand', checked)} />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <span>显示悬浮热线卡</span>
+        <Switch checked={props.show_hotline !== false} onChange={(checked) => setProp('show_hotline', checked)} />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <span>显示标语</span>
+        <Switch checked={props.show_tagline !== false} onChange={(checked) => setProp('show_tagline', checked)} />
+      </div>
+      {listProp('items').map((item, index) => {
+        const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+        const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+        return <Card key={index} size="small" title={`服务卡片 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+          <TextField label="服务名称" value={text('label')} maxLength={8} onChange={(value) => update('label', value)} />
+          <TextField label="服务说明" value={text('subtitle')} maxLength={14} onChange={(value) => update('subtitle', value)} />
+          <TextField label="图片为空时显示的文字" value={text('mark')} maxLength={2} onChange={(value) => update('mark', value)} />
+          <ImageField label="服务图标" value={text('icon_url')} onChange={(value) => update('icon_url', value)} />
+          <div style={{ marginBottom: 12 }}>
+            <FieldLabel>卡片配色</FieldLabel>
+            <Select style={{ width: '100%' }} value={text('tone', 'blue')} options={[{ value: 'blue', label: '蓝色' }, { value: 'green', label: '绿色' }, { value: 'purple', label: '紫色' }, { value: 'yellow', label: '黄色' }]} onChange={(value) => update('tone', value)} />
+          </div>
+          {itemLink('items', item, index)}
+          <Space><Switch checked={item.enabled !== false} onChange={(checked) => update('enabled', checked)} /><span>显示该服务</span></Space>
+        </Card>
+      })}
+      <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { id: `svc-${Date.now().toString(36)}`, label: '新服务', subtitle: '', mark: '新', tone: 'blue', icon_url: '', link_type: 'none', link_value: '', enabled: true }])}>新增服务卡片</Button>
+    </>}
+
     {section.type === 'image_banner' && <>
       <ImageField label="横幅图片" value={stringProp('image_url')} onChange={(value) => setProp('image_url', value)} />
       <NumberField label="图片高度（rpx）" min={80} max={600} value={numberProp('height_rpx', 200)} onChange={(value) => setProp('height_rpx', value)} />

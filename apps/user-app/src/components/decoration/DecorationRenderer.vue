@@ -2,7 +2,90 @@
   <view v-if="visibleSections.length" class="deco" :style="pageStyle">
     <view v-if="page.title" class="deco-page-title">{{ page.title }}</view>
     <view v-for="section in visibleSections" :key="section.id" :style="sectionStyle(section)">
-      <view v-if="section.type === 'banner'" class="deco-banner-wrap">
+      <view
+        v-if="section.type === 'campus_hero'"
+        class="deco-hero"
+        :style="{ height: `${numberValue(section.props.height_rpx, 1180)}rpx` }"
+      >
+        <image
+          v-if="stringValue(section.props.background_url)"
+          class="deco-hero-bg"
+          :src="assetUrl(stringValue(section.props.background_url))"
+          mode="aspectFill"
+        />
+        <view class="deco-hero-shade" />
+        <view class="deco-hero-bokeh b1" />
+        <view class="deco-hero-bokeh b2" />
+        <view class="deco-hero-bokeh b3" />
+
+        <view v-if="section.props.show_brand !== false" class="deco-hero-brand">
+          <text class="deco-hero-mini">{{ stringValue(section.props.brand_text) || '校圈' }}</text>
+          <text v-if="stringValue(section.props.location_text)" class="deco-hero-loc">◎ {{ stringValue(section.props.location_text) }}</text>
+          <text class="deco-hero-scan">⌗</text>
+        </view>
+
+        <view v-if="section.props.show_hotline !== false" class="deco-hero-call">
+          <text class="deco-hero-call-ic">☎</text>
+          <text class="deco-hero-call-time">{{ stringValue(section.props.hotline_time) || '12:09' }}</text>
+          <text class="deco-hero-call-label">{{ stringValue(section.props.hotline_label) || '校园热线' }}</text>
+        </view>
+
+        <view class="deco-hero-title">
+          <text class="deco-hero-3d">{{ stringValue(section.props.title) || '校圈' }}</text>
+          <view class="deco-hero-ribbon">
+            <text>{{ stringValue(section.props.subtitle) || '校园生活 · 轻松搞定' }}</text>
+          </view>
+          <view v-if="section.props.show_tagline !== false && stringValue(section.props.tagline)" class="deco-hero-tagline">
+            <text class="deco-hero-tagline-star">✦</text>
+            <text>{{ stringValue(section.props.tagline) }}</text>
+            <text class="deco-hero-tagline-star">✦</text>
+          </view>
+        </view>
+
+        <image
+          v-if="stringValue(section.props.mascot_url)"
+          class="deco-hero-mascot"
+          :src="assetUrl(stringValue(section.props.mascot_url))"
+          mode="aspectFill"
+        />
+        <image
+          v-if="stringValue(section.props.prop_tea_url)"
+          class="deco-hero-prop tea"
+          :src="assetUrl(stringValue(section.props.prop_tea_url))"
+          mode="aspectFill"
+        />
+        <image
+          v-if="stringValue(section.props.prop_bag_url)"
+          class="deco-hero-prop bag"
+          :src="assetUrl(stringValue(section.props.prop_bag_url))"
+          mode="aspectFill"
+        />
+
+        <view class="deco-hero-services">
+          <view
+            v-for="(item, index) in heroServiceItems(section)"
+            :key="index"
+            class="deco-hero-svc"
+            :class="`tone-${stringValue(item.tone) || 'blue'}`"
+            @click="navigate(stringValue(item.link_type), item)"
+          >
+            <view class="deco-hero-svc-ic">
+              <image
+                v-if="stringValue(item.icon_url)"
+                :src="assetUrl(stringValue(item.icon_url))"
+                mode="aspectFill"
+                class="deco-hero-svc-img"
+              />
+              <text v-else class="deco-hero-svc-mark">{{ stringValue(item.mark) || stringValue(item.label).slice(0, 1) }}</text>
+            </view>
+            <text class="deco-hero-svc-label">{{ stringValue(item.label) }}</text>
+            <text class="deco-hero-svc-sub">{{ stringValue(item.subtitle) }}</text>
+            <view class="deco-hero-svc-go"><text>GO</text><text class="deco-hero-svc-arrow">›</text></view>
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="section.type === 'banner'" class="deco-banner-wrap">
         <swiper
           class="deco-banner"
           :style="{ height: `${numberValue(section.props.height_rpx, 280)}rpx`, borderRadius: `${numberValue(section.props.radius_rpx, 24)}rpx` }"
@@ -1279,6 +1362,10 @@ function gridEntries(section: DecorationSection): Record<string, unknown>[] {
     }))
   }
   return listValue(section.props.items).filter((entry) => entry.enabled !== false)
+}
+
+function heroServiceItems(section: DecorationSection): Record<string, unknown>[] {
+  return listValue(section.props.items).filter((item) => item.enabled !== false)
 }
 
 const GRID_TONE_MAP: Record<string, { bg: string; color: string }> = {
@@ -2611,4 +2698,96 @@ function inviteRewardText(section: DecorationSection): string {
 .deco-invite-subtitle { font-size: 22rpx; opacity: .9; }
 .deco-invite-reward { align-self: flex-start; margin-top: 6rpx; padding: 4rpx 14rpx; border-radius: 999rpx; background: rgba(255,255,255,.18); font-size: 18rpx; }
 .deco-invite-btn { flex-shrink: 0; padding: 10rpx 24rpx; border-radius: 999rpx; background: #fff; color: #2f67df; font-size: 22rpx; font-weight: 800; }
+
+/* 蓝狐校园首屏：校园背景 + 吉祥物 + 3D 标题 + 四宫格服务菜单 */
+.deco-hero { position: relative; width: 100%; overflow: hidden; background: #9FD4FF; }
+.deco-hero-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.deco-hero-shade {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(28,112,220,.34) 0%, rgba(80,170,255,.12) 28%, rgba(255,255,255,0) 52%, rgba(232,246,255,.9) 92%, #EAF7FF 100%);
+}
+.deco-hero-bokeh { position: absolute; border-radius: 50%; opacity: .55; }
+.deco-hero-bokeh.b1 { left: -80rpx; top: 240rpx; width: 300rpx; height: 300rpx; background: rgba(255,255,255,.55); }
+.deco-hero-bokeh.b2 { right: -100rpx; top: 140rpx; width: 360rpx; height: 360rpx; background: rgba(165,220,255,.55); }
+.deco-hero-bokeh.b3 { left: 50%; margin-left: -120rpx; top: 60rpx; width: 240rpx; height: 240rpx; background: rgba(255,255,255,.35); }
+
+.deco-hero-brand { position: absolute; left: 32rpx; right: 32rpx; top: 104rpx; z-index: 7; display: flex; align-items: center; gap: 14rpx; }
+.deco-hero-mini { font-size: 28rpx; font-weight: 800; color: #fff; letter-spacing: .06em; text-shadow: 0 2rpx 8rpx rgba(10,60,140,.35); }
+.deco-hero-loc { padding: 6rpx 18rpx; border-radius: 999rpx; background: rgba(255,255,255,.55); font-size: 22rpx; font-weight: 600; color: #17406F; }
+.deco-hero-scan { margin-left: auto; width: 56rpx; height: 56rpx; border-radius: 50%; background: rgba(255,255,255,.72); color: #1E5AFF; font-size: 28rpx; display: flex; align-items: center; justify-content: center; }
+
+.deco-hero-call {
+  position: absolute; right: 28rpx; top: 436rpx; z-index: 8; width: 148rpx; height: 176rpx;
+  border-radius: 40rpx; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8rpx;
+  box-shadow: 0 28rpx 60rpx rgba(20,80,160,.22), 0 0 0 2rpx rgba(47,107,255,.06);
+}
+.deco-hero-call-ic {
+  width: 68rpx; height: 68rpx; border-radius: 50%; background: linear-gradient(180deg,#42D98B,#0FBF6A);
+  color: #fff; font-size: 30rpx; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 12rpx 28rpx rgba(15,191,106,.35);
+}
+.deco-hero-call-time { font-size: 24rpx; font-weight: 800; color: #123A6B; }
+.deco-hero-call-label { font-size: 16rpx; color: #9AAEC4; }
+
+.deco-hero-title { position: absolute; left: 0; right: 0; top: 184rpx; z-index: 6; display: flex; flex-direction: column; align-items: center; }
+.deco-hero-3d {
+  font-size: 120rpx; line-height: 1.05; font-weight: 900; letter-spacing: .04em; color: #FFD84D;
+  -webkit-text-stroke: 11rpx #1746D6; paint-order: stroke fill;
+  text-shadow: 0 8rpx 0 #2F6BFF, 0 16rpx 0 #0B41D8, 0 26rpx 0 rgba(9,44,150,.35), 0 36rpx 48rpx rgba(11,65,216,.28);
+}
+.deco-hero-ribbon {
+  margin-top: 14rpx; height: 64rpx; padding: 0 52rpx; border-radius: 14rpx;
+  background: linear-gradient(180deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);
+  color: #fff; font-size: 26rpx; font-weight: 700; letter-spacing: .08em;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 14rpx 0 rgba(9,44,150,.18), 0 24rpx 44rpx rgba(11,65,216,.28), inset 0 2rpx 0 rgba(255,255,255,.35);
+}
+.deco-hero-tagline { display: flex; align-items: center; gap: 10rpx; margin-top: 18rpx; font-size: 22rpx; font-weight: 700; letter-spacing: .14em; color: #2F6BFF; text-shadow: 0 2rpx 0 rgba(255,255,255,.9); }
+.deco-hero-tagline-star { font-size: 18rpx; color: #FFC93C; }
+
+.deco-hero-mascot {
+  position: absolute; left: 50%; bottom: 224rpx; transform: translateX(-50%);
+  width: 524rpx; height: 584rpx; z-index: 4;
+  -webkit-mask-image: radial-gradient(ellipse 68% 62% at 50% 42%, #000 56%, transparent 82%);
+  mask-image: radial-gradient(ellipse 68% 62% at 50% 42%, #000 56%, transparent 82%);
+}
+.deco-hero-prop { position: absolute; z-index: 5; border-radius: 28rpx; box-shadow: 0 20rpx 40rpx rgba(20,80,160,.22); }
+.deco-hero-prop.tea { left: 60rpx; bottom: 376rpx; width: 96rpx; height: 116rpx; transform: rotate(-8deg); }
+.deco-hero-prop.bag { right: 52rpx; bottom: 380rpx; width: 104rpx; height: 116rpx; transform: rotate(7deg); }
+
+.deco-hero-services {
+  position: absolute; left: 24rpx; right: 24rpx; bottom: 24rpx; z-index: 7;
+  display: flex; gap: 12rpx; padding: 12rpx; border-radius: 44rpx;
+  background: rgba(255,255,255,.38); border: 2rpx solid rgba(255,255,255,.7);
+  box-shadow: 0 32rpx 68rpx rgba(20,80,160,.16), inset 0 2rpx 0 rgba(255,255,255,.6);
+}
+.deco-hero-svc {
+  flex: 1; min-width: 0; height: 276rpx; border-radius: 34rpx; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; padding: 18rpx 10rpx 14rpx;
+  background: linear-gradient(180deg,#FFFFFF 0%,#ECF6FF 100%);
+  border: 2rpx solid rgba(255,255,255,.95); box-shadow: 0 16rpx 36rpx rgba(20,80,160,.1);
+}
+.deco-hero-svc-ic {
+  width: 116rpx; height: 116rpx; border-radius: 36rpx; overflow: hidden; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: #E6F2FF; box-shadow: 0 12rpx 28rpx rgba(47,107,255,.18), inset 0 2rpx 0 rgba(255,255,255,.45);
+}
+.deco-hero-svc-img { width: 100%; height: 100%; }
+.deco-hero-svc-mark { font-size: 44rpx; font-weight: 800; color: #1E5AFF; }
+.deco-hero-svc-label { margin-top: 12rpx; font-size: 24rpx; font-weight: 800; color: #1B3A6B; white-space: nowrap; }
+.deco-hero-svc-sub { margin-top: 2rpx; font-size: 16rpx; font-weight: 600; color: #8CA3BC; white-space: nowrap; transform: scale(.92); }
+.deco-hero-svc-go {
+  margin-top: auto; width: 100%; height: 46rpx; border-radius: 24rpx;
+  display: flex; align-items: center; justify-content: center; gap: 6rpx;
+  color: #fff; font-size: 16rpx; font-weight: 800; letter-spacing: .1em;
+}
+.deco-hero-svc-arrow { font-size: 20rpx; line-height: 1; }
+.deco-hero-svc.tone-blue .deco-hero-svc-ic { background: linear-gradient(158deg,#8FC2FF,#2F6BFF); }
+.deco-hero-svc.tone-blue .deco-hero-svc-go { background: linear-gradient(180deg,#6AA7FF,#2F6BFF); }
+.deco-hero-svc.tone-green .deco-hero-svc-ic { background: linear-gradient(158deg,#8FF0C2,#12B76A); }
+.deco-hero-svc.tone-green .deco-hero-svc-go { background: linear-gradient(180deg,#5EE3A0,#12B76A); }
+.deco-hero-svc.tone-purple .deco-hero-svc-ic { background: #E6F2FF; }
+.deco-hero-svc.tone-purple .deco-hero-svc-go { background: linear-gradient(180deg,#B79BFF,#7B5CFF); }
+.deco-hero-svc.tone-yellow .deco-hero-svc-ic { background: linear-gradient(158deg,#FFE08A,#F5A700); }
+.deco-hero-svc.tone-yellow .deco-hero-svc-go { background: linear-gradient(180deg,#FFD75E,#F5A700); }
 </style>
