@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\ExpressPickup\Services\ReceiptTemplateService;
+use App\Modules\Settings\Services\PageDecorationService;
 use App\Modules\Settings\Services\PageSchemeService;
 use App\Modules\Settings\Services\SystemSettingService;
 use Database\Seeders\RbacSeeder;
@@ -492,6 +493,26 @@ class DecorationSchemeAndReceiptTest extends TestCase
         )->assertCreated()->json('data.scheme');
         $this->assertContains('campus_hero', array_column($applied['page']['sections'], 'type'));
         $this->assertContains('quick_grid', array_column($applied['page']['sections'], 'type'));
+    }
+
+    public function test_bluefox_activation_migration_publishes_home_and_nav_only_once(): void
+    {
+        $this->admin('bluefox-activation');
+
+        $migration = require database_path('migrations/2026_12_08_980000_activate_bluefox_home_decoration.php');
+        $migration->up();
+
+        $settings = app(SystemSettingService::class);
+        $home = app(PageDecorationService::class)->published()['pages']['home'];
+        $this->assertContains('campus_hero', array_column($home['sections'], 'type'));
+
+        $nav = $settings->read('navigation.bottom_tabs');
+        $this->assertSame(1, $nav['version']);
+        $this->assertSame(['首页', '任务', '积分', '圈子', '我的'], array_column($nav['value']['items'], 'label'));
+
+        $migration->up();
+        $this->assertSame(1, $settings->read('navigation.bottom_tabs')['version']);
+        $this->assertSame(1, $settings->read('decoration.pages')['version']);
     }
 
     public function test_specialized_decoration_keys_stay_out_of_generic_settings(): void
