@@ -676,7 +676,8 @@ class YunlabaPushService
      * 云喇叭 order.create 的 order_id 必须是纯数字字符串，且需要全局唯一。
      * 仅用本地自增 ID 容易与其他环境或历史订单撞号；云喇叭按 order_id 去重时
      * 会返回成功但不再创建新单，表现为商家端看不到订单、也没有回调。
-     * 这里使用「配送单创建时间 + 自增 ID」生成唯一数字串。
+     * 这里使用「配送单创建时间 + 自增 ID」生成唯一数字串，长度固定 18 位，
+     * 避免超过 64 位整型上限导致云喇叭侧溢出、状态回调无法路由。
      */
     private function ensureExternalOrderId(YunlabaDelivery $delivery): void
     {
@@ -684,17 +685,17 @@ class YunlabaPushService
             $createdAt = $delivery->created_at ?? now();
 
             $delivery->update([
-                'external_order_id' => $createdAt->format('ymdHis').str_pad((string) $delivery->id, 8, '0', STR_PAD_LEFT),
+                'external_order_id' => $createdAt->format('ymdHis').str_pad((string) $delivery->id, 6, '0', STR_PAD_LEFT),
             ]);
         }
     }
 
     /**
-     * 强制重建推送时生成新的 20 位纯数字订单号，避免命中云喇叭的 order_id 去重。
+     * 强制重建推送时生成新的 18 位纯数字订单号，避免命中云喇叭的 order_id 去重。
      */
     private function freshExternalOrderId(): string
     {
-        return now()->format('ymdHis').str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
+        return now()->format('ymdHis').str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     }
 
     private function deliveryData(YunlabaDelivery $delivery): DeliveryOrderData
