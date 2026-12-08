@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view class="search-row" @click="focusSearch">
       <input v-model="keyword" class="search-input" placeholder="搜索团队名称或标语" confirm-type="search" :focus="searchFocused" @blur="searchFocused = false" @confirm="reload" />
       <button class="search-btn" @tap.stop="reload">搜索</button>
@@ -37,16 +43,21 @@
         <text class="cycle">{{ team.settlement_cycle === 'weekly' ? '周结' : '月结' }} · {{ team.review_hours }}h 内审核</text>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { applyPushLeader, listPushTeams, type PushTeamSummary } from '@/api/push'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const keyword = ref('')
 const searchFocused = ref(false)
 
@@ -63,6 +74,7 @@ const sorts = [
 ]
 
 async function load() {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -94,7 +106,11 @@ async function applyLeader() {
   }
 }
 
-onShow(() => { void load() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 </script>
 
 <style scoped>

@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view v-if="loading" class="tip">加载中…</view>
     <view v-else-if="!data?.membership" class="empty">
       <text class="empty-title">你还没有加入地推团队</text>
@@ -62,6 +68,7 @@
 
       <button v-if="!data.is_leader" class="leave-btn" @tap="leave">退出团队</button>
     </view>
+    </template>
   </view>
 </template>
 
@@ -69,9 +76,13 @@
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { getPushMyTeam, leavePushTeam, reviewPushApplication, type PushMyTeam } from '@/api/push'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const data = ref<PushMyTeam | null>(null)
 const loading = ref(false)
 const teamOperational = computed(() => ['recruiting', 'active'].includes(data.value?.team?.status || ''))
@@ -83,6 +94,7 @@ const teamStatusText = computed(() => ({
 } as Record<string, string>)[data.value?.team?.status || ''] || '')
 
 async function load() {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -133,7 +145,11 @@ async function leave() {
 function go(url: string) { uni.navigateTo({ url }) }
 function goPlaza() { go('/pages/push-teams/index') }
 
-onShow(() => { void load() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 </script>
 
 <style scoped>

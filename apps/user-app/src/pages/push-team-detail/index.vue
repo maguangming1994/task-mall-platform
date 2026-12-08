@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view v-if="loading" class="tip">加载中…</view>
     <view v-else-if="detail" class="wrap">
       <view class="hero">
@@ -63,6 +69,7 @@
         <button v-else class="primary-btn" :disabled="!canApply" @tap="apply">{{ canApply ? '申请入团' : '暂不可申请' }}</button>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
@@ -70,9 +77,13 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { applyPushTeam, getPushTeam, type PushTeamDetail } from '@/api/push'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const teamId = ref('')
 const detail = ref<PushTeamDetail | null>(null)
 const loading = ref(false)
@@ -97,6 +108,7 @@ const conditionsHint = computed(() => {
 })
 
 async function load() {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -127,9 +139,11 @@ async function apply() {
 
 function goMyTeam() { uni.navigateTo({ url: '/pages/push-my-team/index' }) }
 
-onLoad((options) => {
+onLoad(async (options) => {
   teamId.value = String(options?.id || '')
-  void load()
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
 })
 </script>
 

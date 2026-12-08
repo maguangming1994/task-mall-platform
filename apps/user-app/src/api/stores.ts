@@ -724,8 +724,8 @@ export function updateManagerProductStatus(managerToken: string, productId: stri
   })
 }
 
-export function managerProductImportTemplateUrl() {
-  return apiUrl('/store-manager/products/import-template')
+export function managerProductImportTemplateUrl(format: 'xlsx' | 'csv' = 'xlsx') {
+  return apiUrl(`/store-manager/products/import-template?format=${format}`)
 }
 
 export function importManagerProducts(

@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view class="tabs">
       <view :class="['tab', tab === 'positions' ? 'on' : '']" @tap="tab = 'positions'">我的推广位</view>
       <view :class="['tab', tab === 'submissions' ? 'on' : '']" @tap="switchSubmissions">交单记录</view>
@@ -50,23 +56,29 @@
         <text v-if="submission.status === 'rejected'" class="reject">驳回原因：{{ submission.reject_reason || '凭证不符合要求' }}</text>
       </view>
     </template>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { listPushPositions, listPushSubmissions, releasePushPosition, type PushPosition, type PushSubmission } from '@/api/push'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { formatDateTime } from '@/utils/dateTime'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const tab = ref<'positions' | 'submissions'>('positions')
 const positions = ref<PushPosition[]>([])
 const submissions = ref<PushSubmission[]>([])
 const loading = ref(false)
 
 async function load() {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -117,7 +129,11 @@ function isSubmitted(position: PushPosition) {
 }
 function statusText(status: string) { return ({ pending: '审核中', approved: '已通过', rejected: '已驳回' } as Record<string, string>)[status] || status }
 
-onShow(() => { void load() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 </script>
 
 <style scoped>

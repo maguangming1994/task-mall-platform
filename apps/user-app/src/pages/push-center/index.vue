@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view class="hero">
       <view class="hero-top">
         <view>
@@ -89,20 +95,26 @@
       </view>
       <text class="tiny">团队加成由平台承担；佣金与任务积分分账，提现沿用现有提现审核。</text>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getPushCenter, applyPushLeader, type PushCenter } from '@/api/push'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const center = ref<PushCenter | null>(null)
 const loadError = ref('')
 
 async function load() {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -149,7 +161,11 @@ async function applyLeader() {
   }
 }
 
-onShow(() => { void load() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 </script>
 
 <style scoped>

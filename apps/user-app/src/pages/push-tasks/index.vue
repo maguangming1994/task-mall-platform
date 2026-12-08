@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view class="banner">
       <text class="banner-title">推广任务</text>
       <text class="banner-sub">领取推广位后按任务要求完成拉新，提交凭证审核通过后按等级结算佣金。</text>
@@ -33,23 +39,29 @@
         <text class="go">{{ taskStateText(task) }}</text>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onReachBottom, onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { listPushTasks, type PushTask } from '@/api/push'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { formatDate as formatBeijingDate } from '@/utils/dateTime'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const tasks = ref<PushTask[]>([])
 const page = ref(1)
 const total = ref(0)
 const loading = ref(false)
 
 async function load(reset = false) {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -79,9 +91,13 @@ function taskStateText(task: PushTask) {
 }
 function formatDate(value: string) { return formatBeijingDate(value) }
 
-onShow(() => { void load(true) })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load(true)
+})
 onReachBottom(() => {
-  if (tasks.value.length >= total.value || loading.value) return
+  if (!modules.resolved || !moduleEnabled.value || tasks.value.length >= total.value || loading.value) return
   page.value += 1
   void load()
 })

@@ -1,5 +1,11 @@
 <template>
   <view class="page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_talent" />
+    <view v-else-if="!modules.resolved" class="card empty-card">
+      <text class="empty-title">正在加载</text>
+      <text class="empty-copy">请稍候</text>
+    </view>
+    <template v-else>
     <view class="subnav">
       <view class="subnav-back" @click="goBack">‹</view>
       <text class="subnav-title">达人任务发布人</text>
@@ -75,17 +81,22 @@
     </template>
 
     <view class="bottom-space" />
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { applyTalentPublisher, getTalentPublisherStatus, type TalentPublisherStatus } from '@/api/talentPublisher'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { formatDateTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_talent'))
 const status = ref<TalentPublisherStatus | null>(null)
 const loading = ref(true)
 const submitting = ref(false)
@@ -141,7 +152,14 @@ function goBack() {
   uni.navigateBack()
 }
 
-onShow(() => { void load() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) {
+    loading.value = false
+    return
+  }
+  await load()
+})
 </script>
 
 <style scoped>

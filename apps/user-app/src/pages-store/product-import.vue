@@ -7,16 +7,19 @@
       <text class="hint">模板列结构与美团/饿了么商品表一致：商品名称、分类、价格、库存、规格、属性、加料等。单次最多导入 500 个商品。</text>
       <view class="steps">
         <view class="step"><text class="step-index">1</text><text class="step-text">下载模板，按“填写示例”和“填写说明”填写“商品导入”工作表。</text></view>
-        <view class="step"><text class="step-index">2</text><text class="step-text">保存为 .xlsx 文件，.xls 请先在 Excel 中另存为 .xlsx。</text></view>
+        <view class="step"><text class="step-index">2</text><text class="step-text">保存为 .xlsx 或 .csv 文件，.xls 请先在 Excel 中另存为这两种格式。</text></view>
         <view class="step"><text class="step-index">3</text><text class="step-text">上传表格，确认导入结果；失败行可按提示修正后再次上传。</text></view>
       </view>
-      <button class="btn ghost" :loading="downloading" :disabled="downloading" @tap="downloadTemplate">下载导入模板</button>
+      <button class="btn ghost" :loading="downloading" :disabled="downloading" @tap="downloadTemplate('xlsx')">下载 Excel 模板（.xlsx）</button>
+      <!-- #ifdef H5 -->
+      <button class="btn ghost" :loading="downloading" :disabled="downloading" @tap="downloadTemplate('csv')">下载 CSV 模板（.csv）</button>
+      <!-- #endif -->
     </view>
 
     <view class="section">
       <text class="section-title">上传商品表格</text>
       <view class="file-row" @tap="chooseFile">
-        <text class="file-name">{{ filePath ? (fileName || '已选择表格') : '点击选择 .xlsx 文件' }}</text>
+        <text class="file-name">{{ filePath ? (fileName || '已选择表格') : '点击选择 .xlsx / .csv 文件' }}</text>
         <text class="file-action">{{ filePath ? '重新选择' : '选择文件' }}</text>
       </view>
       <view class="publish-row">
@@ -63,10 +66,10 @@ const onPublishChange = (event: any) => {
   publish.value = Boolean(event.detail.value)
 }
 
-const downloadTemplate = () => {
+const downloadTemplate = (format: 'xlsx' | 'csv' = 'xlsx') => {
   if (!session || downloading.value) return
   downloading.value = true
-  const url = managerProductImportTemplateUrl()
+  const url = managerProductImportTemplateUrl(format)
   // #ifdef H5
   void fetch(url, { headers: { Authorization: `Bearer ${session.token}` } })
     .then((response) => {
@@ -76,7 +79,7 @@ const downloadTemplate = () => {
     .then((blob) => {
       const link = document.createElement('a')
       link.href = URL.createObjectURL(blob)
-      link.download = '门店商品导入模板.xlsx'
+      link.download = `门店商品导入模板.${format}`
       link.click()
       URL.revokeObjectURL(link.href)
     })
@@ -106,7 +109,7 @@ const chooseFile = () => {
   h5Chooser({
     count: 1,
     type: 'file',
-    extension: ['.xlsx'],
+    extension: ['.xlsx', '.csv'],
     success: (response: any) => {
       filePath.value = response.tempFilePaths?.[0] ?? ''
       fileName.value = response.tempFiles?.[0]?.name ?? ''
@@ -119,7 +122,7 @@ const chooseFile = () => {
   mpChooser({
     count: 1,
     type: 'file',
-    extension: ['xlsx'],
+    extension: ['xlsx', 'csv'],
     success: (response: any) => {
       filePath.value = response.tempFiles?.[0]?.path ?? ''
       fileName.value = response.tempFiles?.[0]?.name ?? ''

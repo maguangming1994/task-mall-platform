@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view v-if="loading" class="tip">加载中…</view>
     <view v-else-if="!position" class="error-card">
       <text class="err-title">推广位不存在或已失效</text>
@@ -55,18 +61,23 @@
         <button class="primary-btn" :disabled="submitting" @tap="submit">{{ submitting ? '提交中…' : '提交审核' }}</button>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { onLoad } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
 import { listPushPositions, submitPushPosition, type PushPosition } from '@/api/push'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { formatDateTime } from '@/utils/dateTime'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const positionId = ref('')
 const position = ref<PushPosition | null>(null)
 const images = ref<Array<{ fileId: string; preview: string }>>([])
@@ -77,6 +88,7 @@ const loading = ref(false)
 const submitting = ref(false)
 
 async function load() {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -137,9 +149,11 @@ async function submit() {
 function back() { uni.navigateBack() }
 function formatTime(value: string | null) { return formatDateTime(value) }
 
-onLoad((options) => {
-  positionId.value = String(options?.id || '')
-  void load()
+onLoad((options) => { positionId.value = String(options?.id || '') })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
 })
 </script>
 

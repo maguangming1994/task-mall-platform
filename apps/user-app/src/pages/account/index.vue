@@ -266,7 +266,7 @@ const baseServices = [
 const serviceModuleMap: Record<string, ModuleCode> = {
   tasks: 'module_tasks',
   publisher: 'module_task_publish',
-  talent_publisher: 'module_task_publish',
+  talent_publisher: 'module_talent',
   orders: 'module_mall_trade',
   stores: 'module_mall_trade',
   my_stores: 'module_mall_trade',
@@ -275,6 +275,7 @@ const serviceModuleMap: Record<string, ModuleCode> = {
   chat: 'module_second_hand',
   after_sales: 'module_after_sale',
   referrals: 'module_referrals',
+  push_team: 'module_referrals',
   check_in: 'module_checkin',
   course: 'module_course',
   talent: 'module_talent',
@@ -289,7 +290,9 @@ const launchedServiceModuleMap: Record<string, ModuleCode> = {
   material: 'module_material',
 }
 const services = computed(() => baseServices
-  .filter((item) => item.id !== 'publisher' || auth.user?.can_publish_tasks === true || auth.user?.can_publish_talent_tasks === true)
+  .filter((item) => item.id !== 'publisher'
+    || auth.user?.can_publish_tasks === true
+    || (auth.user?.can_publish_talent_tasks === true && modules.isEnabled('module_talent')))
   .filter((item) => {
     const code = serviceModuleMap[item.id]
     return !code || modules.isEnabled(code)

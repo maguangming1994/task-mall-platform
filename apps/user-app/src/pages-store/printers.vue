@@ -7,8 +7,8 @@
         <view v-for="vendor in vendors" :key="vendor.code" class="type" :class="{ active: form.vendor === vendor.code }" @tap="form.vendor = vendor.code">{{ vendor.label }}</view>
       </view>
       <view class="field"><text class="label">设备编号 SN</text><input v-model="form.sn" class="input" maxlength="64" placeholder="打印机底部编号" /></view>
-      <view class="field"><text class="label">账号（选填）</text><input v-model="form.username" class="input" maxlength="64" /></view>
-      <view class="field"><text class="label">密钥（选填）</text><input v-model="form.secret" class="input" maxlength="200" password /></view>
+      <view class="field"><text class="label">账号（APPID / 飞鹅 user）</text><input v-model="form.username" class="input" maxlength="64" placeholder="云打印平台账号或 APPID" /></view>
+      <view class="field"><text class="label">密钥（APPKEY / 飞鹅 ukey）</text><input v-model="form.secret" class="input" maxlength="200" password /></view>
       <view class="field"><text class="label">默认小票机</text><switch :checked="form.isDefault" color="#08a152" @change="toggleDefault" /></view>
       <button class="save" :loading="saving" :disabled="saving" @tap="save">{{ editingId ? '保存修改' : '添加小票机' }}</button>
       <text v-if="editingId" class="cancel" @tap="resetForm">取消编辑</text>
@@ -31,7 +31,7 @@
         </view>
       </view>
     </view>
-    <text class="tip">小票机支持飞鹅云打印，订单支付后可自动打印，也可在订单列表手动补打。</text>
+    <text class="tip">小票机支持飞鹅、大趋、商鹏云打印，订单支付后可自动打印，也可在订单列表手动补打。</text>
   </view>
 </template>
 

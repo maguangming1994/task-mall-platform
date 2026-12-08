@@ -1,5 +1,11 @@
 <template>
   <view class="push-page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <view v-else-if="!modules.resolved" class="mp-skeleton">
+      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
+      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
+    </view>
+    <template v-else>
     <view v-if="loading" class="tip">加载中…</view>
     <view v-else-if="detail" class="wrap">
       <view class="hero">
@@ -43,6 +49,7 @@
         <button v-else class="primary-btn" :disabled="!canClaim" @tap="claim">{{ claimLabel }}</button>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
@@ -50,10 +57,14 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { claimPushPosition, getPushTask, type PushPosition, type PushTask } from '@/api/push'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { formatDate as formatBeijingDate } from '@/utils/dateTime'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 const taskId = ref('')
 const detail = ref<{ task: PushTask; is_member: boolean; my_positions: PushPosition[] } | null>(null)
 const loading = ref(false)
@@ -90,6 +101,7 @@ function isPositionExpired(position: PushPosition) {
 function positionStatus(position: PushPosition) { return isPositionExpired(position) ? '已过期' : '进行中' }
 
 async function load() {
+  if (!modules.resolved || !moduleEnabled.value) return
   if (!auth.accessToken) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -130,7 +142,11 @@ function goJoin() { uni.navigateTo({ url: '/pages/push-my-team/index' }) }
 function formatDate(value: string | null) { return formatBeijingDate(value) }
 
 onLoad((options) => { taskId.value = String(options?.id || '') })
-onShow(() => { void load() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 </script>
 
 <style scoped>

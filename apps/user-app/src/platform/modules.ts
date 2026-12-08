@@ -98,5 +98,5 @@ export const HOME_LINK_MODULE: Partial<Record<HomeLinkType, ModuleCode>> = {
   course: 'module_course',
   express_pickup: 'module_express_pickup',
   lottery: 'module_lottery',
-  push: 'module_tasks', // 地推暂无独立 feature flag，跟随任务大厅门禁
+  push: 'module_referrals', // 地推与邀请推荐同属增长工具，审核期统一关闭
 }
