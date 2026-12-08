@@ -410,6 +410,12 @@
       }
     },
     {
+      "path": "pages/live-code/index",
+      "style": {
+        "navigationBarTitleText": "扫码查看"
+      }
+    },
+    {
       "path": "pages/second-hand-detail/index",
       "style": {
         "navigationBarTitleText": "闲置详情"

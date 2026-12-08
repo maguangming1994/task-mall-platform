@@ -1191,6 +1191,44 @@ export interface OperationsAnalytics {
   generated_at: string
 }
 
+export interface DataScreenMetric {
+  total: number
+  today: number | null
+  change_pct: number | null
+}
+
+export interface DataScreenData {
+  summary: {
+    talents: DataScreenMetric
+    tasks: DataScreenMetric & { published: number; in_progress: number }
+    views: DataScreenMetric
+    likes: DataScreenMetric
+    comments: DataScreenMetric
+    completed: DataScreenMetric & { rate: number }
+  }
+  trends: {
+    talents: Array<{ date: string; total: number; new: number }>
+    tasks: Array<{ date: string; published: number; completed: number }>
+    engagement: Array<{ date: string; likes: number; comments: number }>
+  }
+  distributions: {
+    platforms: Array<{ code: string; label: string; count: number; ratio: number }>
+    categories: Array<{ category: string; label: string; count: number; ratio: number }>
+    category_total: number
+  }
+  rankings: {
+    campuses: Array<{ name: string; dau: number; task_count: number }>
+    talents: Array<{ name: string; platform: string; followers: number }>
+  }
+  feed: Array<{ type: string; label: string; text: string; at: string }>
+  meta: {
+    campus_id: number | null
+    days: number
+    generated_at: string
+    views_today_supported: boolean
+  }
+}
+
 export interface ManagedOrderItem {
   id: string
   product_name: string
@@ -1741,6 +1779,25 @@ export async function loadSession(): Promise<{ admin: AdminProfile; navigation: 
   ])
 
   return { admin, navigation }
+}
+
+export interface AdminPageFavorite {
+  page_path: string
+  page_title: string | null
+  created_at: string | null
+}
+
+/** 当前管理员收藏的后台页面列表（常用收藏菜单的服务端数据）。 */
+export function listAdminPageFavorites(): Promise<AdminPageFavorite[]> {
+  return adminRequest<{ items: AdminPageFavorite[] }>('/admin/page-favorites').then((result) => result.items)
+}
+
+export function createAdminPageFavorite(input: { page_path: string; page_title?: string | null }): Promise<AdminPageFavorite> {
+  return adminRequest('/admin/page-favorites', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function deleteAdminPageFavorite(pagePath: string): Promise<void> {
+  return adminRequest('/admin/page-favorites', { method: 'DELETE', body: JSON.stringify({ page_path: pagePath }) })
 }
 
 export async function logout(): Promise<void> {
@@ -3144,6 +3201,21 @@ export interface ReviewWorkbenchSummary {
 export async function getReviewWorkbenchSummary(): Promise<ReviewWorkbenchSummary> { return request('/admin/review-workbench/summary') }
 export async function getOperationsDashboard(): Promise<OperationsMetrics> { return request('/admin/operations/dashboard') }
 export async function getOperationsAnalytics(): Promise<OperationsAnalytics> { return request('/admin/operations/analytics') }
+export async function getDataScreen(params: { campus_public_id?: string; days?: number; refresh?: boolean } = {}): Promise<DataScreenData> {
+  const query = new URLSearchParams()
+  if (params.campus_public_id) query.set('campus_public_id', params.campus_public_id)
+  if (params.days) query.set('days', String(params.days))
+  if (params.refresh) query.set('refresh', '1')
+  const suffix = query.toString()
+  return request(`/admin/operations/data-screen${suffix ? `?${suffix}` : ''}`)
+}
+export async function listOperationsCampusOptions(params: { keyword?: string; limit?: number } = {}): Promise<{ items: Array<{ id: string; code: string; name: string }> }> {
+  const query = new URLSearchParams()
+  if (params.keyword?.trim()) query.set('keyword', params.keyword.trim())
+  if (params.limit) query.set('limit', String(params.limit))
+  const suffix = query.toString()
+  return request(`/admin/operations/campus-options${suffix ? `?${suffix}` : ''}`)
+}
 export async function listManagedSupportTickets(filters: { status?: string; category?: string } = {}): Promise<{ items: ManagedSupportTicket[] }> {
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as Array<[string, string]>)
   return request(`/admin/support-tickets${query.size ? `?${query.toString()}` : ''}`)
@@ -5101,6 +5173,32 @@ export interface AdminStoreMember {
   joined_at: string | null
 }
 
+export type AdminStoreStaffRole = 'manager' | 'staff' | 'cashier' | 'finance'
+
+export interface AdminStoreStaffBinding {
+  member_id: string
+  store_id: string
+  store_name: string
+  role: AdminStoreStaffRole
+  status: string
+  joined_at: string | null
+}
+
+export interface AdminStoreStaff {
+  user_id: string
+  nickname: string | null
+  phone_masked: string | null
+  store_count: number
+  roles: AdminStoreStaffRole[]
+  stores: AdminStoreStaffBinding[]
+}
+
+export interface AdminStoreStaffListResponse {
+  items: AdminStoreStaff[]
+  pagination: AdminStorePagination
+  store_options: Array<{ id: string; name: string; status: string }>
+}
+
 export interface AdminStoreUnbilled {
   item_count: number
   goods_amount: number
@@ -5134,6 +5232,7 @@ export interface AdminStoreDetail extends AdminStore {
 export interface AdminStoreListResponse {
   items: AdminStore[]
   pagination: AdminStorePagination
+  owner_store_limit: number
 }
 
 export interface AdminStoreOrderItem {
@@ -5433,6 +5532,27 @@ function storeQuery(filters: Record<string, unknown>): string {
 export function listAdminStores(filters: Record<string, unknown> = {}): Promise<AdminStoreListResponse> {
   return adminRequest(`/admin/stores${storeQuery(filters)}`)
 }
+export function updateAdminStoreOwnerLimit(ownerStoreLimit: number): Promise<{ owner_store_limit: number }> {
+  return adminRequest('/admin/stores/settings', {
+    method: 'PUT',
+    body: JSON.stringify({ owner_store_limit: ownerStoreLimit }),
+  })
+}
+export function listAdminStoreStaff(filters: Record<string, unknown> = {}): Promise<AdminStoreStaffListResponse> {
+  return adminRequest(`/admin/store-members${storeQuery(filters)}`)
+}
+export function createAdminStoreStaff(payload: { phone: string; store_id: string; role: AdminStoreStaffRole }): Promise<AdminStoreStaffBinding> {
+  return adminRequest('/admin/store-members', { method: 'POST', body: JSON.stringify(payload) })
+}
+export function bindAdminStoreStaff(payload: { user_id: string; store_id: string; role: AdminStoreStaffRole }): Promise<AdminStoreStaffBinding> {
+  return adminRequest('/admin/store-members/bind', { method: 'POST', body: JSON.stringify(payload) })
+}
+export function unbindAdminStoreStaff(memberId: string): Promise<AdminStoreStaffBinding> {
+  return adminRequest(`/admin/store-members/bindings/${encodeURIComponent(memberId)}`, { method: 'DELETE' })
+}
+export function deleteAdminStoreStaff(userId: string): Promise<{ user_id: string; unbound_count: number }> {
+  return adminRequest(`/admin/store-members/${encodeURIComponent(userId)}`, { method: 'DELETE' })
+}
 export function listAdminStoreOrders(filters: { store_id?: string; status?: string; keyword?: string; created_from?: string; created_to?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreOrder[]; pagination: AdminStorePagination }> {
   return adminRequest(`/admin/store-orders${storeQuery(filters)}`)
 }
@@ -5532,6 +5652,7 @@ export interface AdminStoreBulkImportError {
 }
 
 export interface AdminStoreBulkImportResult {
+  batch_id: string
   created_count: number
   failed_count: number
   errors: AdminStoreBulkImportError[]

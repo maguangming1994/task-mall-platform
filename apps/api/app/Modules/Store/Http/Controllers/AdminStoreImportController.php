@@ -6,9 +6,11 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Http\Middleware\RequirePlatformAdmin;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Store\Services\StoreBulkImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class AdminStoreImportController extends Controller
@@ -35,7 +37,7 @@ class AdminStoreImportController extends Controller
         ]);
     }
 
-    public function import(Request $request, StoreBulkImportService $imports): JsonResponse
+    public function import(Request $request, StoreBulkImportService $imports, AuditLogger $audit): JsonResponse
     {
         $request->validate([
             'file' => ['required', 'file', 'extensions:xlsx,csv', 'max:8192'],
@@ -55,7 +57,19 @@ class AdminStoreImportController extends Controller
             ];
         }
         $result = $imports->import($request->file('file'), (int) $admin->id, $campusScope);
+        $batchId = (string) Str::ulid();
+        $fileName = (string) $request->file('file')->getClientOriginalName();
+        $audit->record($admin, 'store.bulk_import', 'store_bulk_import', $batchId, null, [
+            'file_name' => $fileName,
+            'created_count' => $result['created_count'],
+            'failed_count' => $result['failed_count'],
+            'created_stores' => array_map(fn (array $item): array => [
+                'id' => $item['id'],
+                'name' => $item['name'],
+            ], $result['items']),
+            'errors' => $result['errors'],
+        ], "批量建店：{$fileName}，成功 {$result['created_count']} 家，失败 {$result['failed_count']} 行。");
 
-        return ApiResponse::success($result, 200, "已创建 {$result['created_count']} 家门店，失败 {$result['failed_count']} 行。");
+        return ApiResponse::success([...$result, 'batch_id' => $batchId], 200, "已创建 {$result['created_count']} 家门店，失败 {$result['failed_count']} 行。");
     }
 }

@@ -4,6 +4,8 @@ namespace App\Modules\Store\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
@@ -13,6 +15,7 @@ use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
 use App\Modules\Store\Services\StoreReceiptPrintService;
+use App\Modules\Store\Services\StoreSettingsService;
 use App\Modules\Store\Services\StoreSettlementService;
 use App\Modules\Store\Services\StoreStatsService;
 use App\Modules\Yunlaba\Jobs\SyncYunlabaStoreInfoJob;
@@ -22,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminStoreController extends Controller
 {
-    public function index(Request $request, StoreStatsService $stats): JsonResponse
+    public function index(Request $request, StoreStatsService $stats, StoreSettingsService $settings): JsonResponse
     {
         $status = trim((string) $request->query('status', ''));
         $keyword = trim((string) $request->query('keyword', ''));
@@ -65,7 +68,23 @@ class AdminStoreController extends Controller
         return ApiResponse::success([
             'items' => $items,
             'pagination' => ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()],
+            'owner_store_limit' => $settings->ownerStoreLimit(),
         ]);
+    }
+
+    public function updateSettings(Request $request, StoreSettingsService $settings, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'owner_store_limit' => ['required', 'integer', 'min:1', 'max:1000'],
+        ]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        $before = ['owner_store_limit' => $settings->ownerStoreLimit()];
+        $after = ['owner_store_limit' => $settings->updateOwnerStoreLimit($data['owner_store_limit'], $admin)];
+        $reason = "调整单人可运营门店上限为 {$after['owner_store_limit']} 家。";
+        $audit->record($admin, 'store.settings.update', 'system_setting', StoreSettingsService::SETTING_KEY, $before, $after, $reason);
+
+        return ApiResponse::success($after, 200, '门店运营上限已发布并即时生效。');
     }
 
     public function show(Store $store, StoreSettlementService $settlements, StoreCampusService $campuses, StoreStatsService $stats): JsonResponse

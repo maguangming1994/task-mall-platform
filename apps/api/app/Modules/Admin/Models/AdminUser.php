@@ -72,6 +72,12 @@ class AdminUser extends Authenticatable
         return $this->hasMany(AdminSession::class);
     }
 
+    /** 后台“常用收藏”页面，按收藏时间正序排列。 */
+    public function pageFavorites(): HasMany
+    {
+        return $this->hasMany(AdminPageFavorite::class, 'admin_id')->orderBy('created_at');
+    }
+
     public function mfaFactor(): HasOne
     {
         return $this->hasOne(AdminMfaFactor::class);

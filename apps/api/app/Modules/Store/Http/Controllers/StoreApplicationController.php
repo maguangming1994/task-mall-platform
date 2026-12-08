@@ -6,14 +6,18 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Services\StoreApplicationService;
+use App\Modules\Store\Services\StoreSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class StoreApplicationController extends Controller
 {
-    public function index(Request $request, StoreApplicationService $service): JsonResponse
+    public function index(Request $request, StoreApplicationService $service, StoreSettingsService $settings): JsonResponse
     {
-        return ApiResponse::success(['items' => $service->presentMine($request->user())]);
+        return ApiResponse::success([
+            'items' => $service->presentMine($request->user()),
+            'owner_store_limit' => $settings->ownerStoreLimit(),
+        ]);
     }
 
     public function store(Request $request, StoreApplicationService $service): JsonResponse

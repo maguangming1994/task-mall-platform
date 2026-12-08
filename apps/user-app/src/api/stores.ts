@@ -625,7 +625,7 @@ export function getStoreProduct(productId: string) {
 }
 
 export function listMyStores(token: string) {
-  return apiRequest<{ items: MyStore[] }>({ path: '/me/stores', accessToken: token })
+  return apiRequest<{ items: MyStore[]; owner_store_limit: number }>({ path: '/me/stores', accessToken: token })
 }
 
 export function applyStore(token: string, payload: {

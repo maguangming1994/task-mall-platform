@@ -11,6 +11,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
@@ -258,7 +259,7 @@ class StoreMultiCampusFlowTest extends TestCase
             'public_id' => (string) Str::ulid(),
             'nickname' => '多校区用户'.$phone,
             'phone' => $phone,
-            'phone_hash' => hash('sha256', $phone),
+            'phone_hash' => app(PhoneVerificationService::class)->phoneHash($phone),
             'phone_verified_at' => now(),
             'campus_id' => $campus->id,
             'status' => 'active',

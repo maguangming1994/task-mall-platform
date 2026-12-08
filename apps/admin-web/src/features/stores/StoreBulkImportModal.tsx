@@ -110,7 +110,7 @@ export function StoreBulkImportModal({
         showIcon
         style={{ marginBottom: 16 }}
         message="表格批量创建门店并绑定店主、店长"
-        description="支持 .xlsx 与 .csv 两种表格格式：请使用“批量建店”工作表填写数据（CSV 模板仅含表头与示例行）；“填写示例”给出示例，“填写说明”说明每一列的格式。店主、店长手机号必须是平台已注册且状态正常的用户；导入成功后门店直接为营业中。单次最多 200 家门店。校区/区域代理账号只能在本校范围内建店，所属校区留空时默认当前校区。"
+        description="支持 .xlsx 与 .csv 两种表格格式：请使用“批量建店”工作表填写数据（CSV 模板仅含表头与示例行）；“填写示例”给出示例，“填写说明”说明每一列的格式。店主、店长手机号必须是平台已注册且状态正常的用户；导入成功后门店直接为营业中。单次最多 200 家门店。校区/区域代理账号只能在本校范围内建店，所属校区留空时默认当前校区。每次导入均记录操作管理员、导入结果与失败明细。"
       />
       <Upload.Dragger
         accept=".xlsx,.csv"
@@ -140,6 +140,9 @@ export function StoreBulkImportModal({
             showIcon
             message={`成功创建 ${result.created_count} 家门店${result.failed_count ? `，失败 ${result.failed_count} 行` : ''}`}
           />
+          <Typography.Text type="secondary">
+            导入批次：<Typography.Text copyable>{result.batch_id}</Typography.Text>；操作人及导入结果已写入操作日志。
+          </Typography.Text>
           {result.items.length > 0 ? (
             <Table
               size="small"

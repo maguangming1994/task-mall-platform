@@ -2195,7 +2195,7 @@ function inviteRewardText(section: DecorationSection): string {
 </script>
 
 <style scoped>
-.deco { display: flex; flex-direction: column; gap: 0; margin: 20rpx 0; }
+.deco { display: flex; flex-direction: column; gap: 0; margin: 20rpx 0; padding: 0 24rpx; box-sizing: border-box; }
 .deco-page-title { font-size: 32rpx; font-weight: 700; color: #1f2937; margin-bottom: 16rpx; }
 .deco-placeholder { display: flex; align-items: center; justify-content: center; background: #eef2f9; color: #9aa6bc; font-size: 24rpx; }
 .deco-banner-wrap { position: relative; width: 100%; }

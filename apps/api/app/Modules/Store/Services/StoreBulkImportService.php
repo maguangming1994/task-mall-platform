@@ -4,6 +4,7 @@ namespace App\Modules\Store\Services;
 
 use App\Common\Support\XlsxSpreadsheet;
 use App\Models\User;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreMember;
@@ -26,6 +27,11 @@ class StoreBulkImportService
     private const WIDTHS = [24, 16, 26, 16, 22, 34, 20, 40, 14, 12, 12, 12, 12];
 
     private const MAX_ROWS = 200;
+
+    public function __construct(
+        private readonly PhoneVerificationService $phones,
+        private readonly StoreSettingsService $storeSettings,
+    ) {}
 
     public function template(): string
     {
@@ -144,6 +150,7 @@ class StoreBulkImportService
         if ($exists) {
             throw ValidationException::withMessages(['name' => ["门店“{$name}”已存在，请勿重复导入。"]]);
         }
+        $this->storeSettings->assertOwnerCanCreate($owner);
 
         $businessHours = $this->text($row, ['营业时间']);
         if (mb_strlen($businessHours) > 60) {
@@ -199,8 +206,7 @@ class StoreBulkImportService
     {
         $user = User::query()
             ->withoutGlobalScope('admin_campus')
-            ->where('phone_hash', hash('sha256', $phone))
-            ->orWhere('phone', $phone)
+            ->where('phone_hash', $this->phones->phoneHash($phone))
             ->first();
 
         return $user !== null && $user->status === 'active' ? $user : null;

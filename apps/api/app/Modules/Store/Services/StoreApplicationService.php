@@ -10,18 +10,12 @@ use Illuminate\Validation\ValidationException;
 
 class StoreApplicationService
 {
-    private const MAX_PENDING_STORES = 3;
+    public function __construct(private readonly StoreSettingsService $settings) {}
 
     public function apply(User $user, array $data): Store
     {
         return DB::transaction(function () use ($user, $data): Store {
-            $pending = Store::query()
-                ->where('owner_user_id', $user->id)
-                ->whereIn('status', [Store::STATUS_PENDING, Store::STATUS_ACTIVE, Store::STATUS_SUSPENDED])
-                ->count();
-            if ($pending >= self::MAX_PENDING_STORES) {
-                throw ValidationException::withMessages(['store' => ['同一账号最多同时运营 3 家门店，请先关停不再使用的门店。']]);
-            }
+            $this->settings->assertOwnerCanCreate($user);
             $store = Store::query()->create([
                 'owner_user_id' => $user->id,
                 'campus_id' => $user->campus_id,

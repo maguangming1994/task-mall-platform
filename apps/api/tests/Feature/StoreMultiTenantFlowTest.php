@@ -8,14 +8,17 @@ use App\Modules\Account\Models\UserAddress;
 use App\Modules\Account\Models\UserAssetAccount;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Audit\Models\OperationLog;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
+use App\Modules\Store\Models\StoreMember;
 use App\Modules\Store\Services\StoreBulkImportService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -327,7 +330,7 @@ class StoreMultiTenantFlowTest extends TestCase
     {
         [$owner] = $this->loginAndConsent('13800138501');
         [$manager] = $this->loginAndConsent('13800138502');
-        [, $adminToken] = $this->admin('operations_admin', 'store-bulk-ops');
+        [$admin, $adminToken] = $this->admin('operations_admin', 'store-bulk-ops');
 
         $template = $this->withToken($adminToken)->get('/api/v1/admin/stores/import-template')->assertOk();
         $this->assertStringContainsString('spreadsheetml', (string) $template->headers->get('content-type'));
@@ -358,6 +361,12 @@ class StoreMultiTenantFlowTest extends TestCase
         $this->assertDatabaseHas('store_members', ['store_id' => $store->id, 'user_id' => $owner->id, 'role' => 'owner']);
         $this->assertDatabaseHas('store_members', ['store_id' => $store->id, 'user_id' => $manager->id, 'role' => 'manager', 'status' => 'active']);
         $this->assertDatabaseMissing('stores', ['name' => '批量测试门店 B']);
+        $importLog = OperationLog::query()->where('action', 'store.bulk_import')->where('subject_id', $result['batch_id'])->firstOrFail();
+        $this->assertSame($admin->id, (int) $importLog->admin_user_id);
+        $this->assertSame('stores.xlsx', $importLog->after_value['file_name']);
+        $this->assertSame(1, $importLog->after_value['created_count']);
+        $this->assertSame(1, $importLog->after_value['failed_count']);
+        $this->assertSame('店主手机号 13800138599 未找到可用账号，请先让对方注册。', $importLog->after_value['errors'][0]['message']);
     }
 
     public function test_admin_bulk_imports_stores_from_csv_and_downloads_csv_template(): void
@@ -383,6 +392,128 @@ class StoreMultiTenantFlowTest extends TestCase
         $this->assertSame($this->campus->id, (int) $store->campus_id);
     }
 
+    public function test_owner_store_limit_defaults_to_50_and_hot_updates_for_new_applications(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138511');
+        $this->withToken($ownerToken)->getJson('/api/v1/me/stores')
+            ->assertOk()->assertJsonPath('data.owner_store_limit', 50);
+
+        for ($index = 1; $index <= 4; $index++) {
+            Store::query()->create([
+                'owner_user_id' => $owner->id,
+                'campus_id' => $this->campus->id,
+                'name' => "上限测试门店 {$index}",
+                'contact_phone' => '13800138511',
+                'status' => Store::STATUS_PENDING,
+                'applied_at' => now(),
+            ]);
+        }
+        $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '上限测试门店 5', 'contact_phone' => '13800138511',
+        ])->assertCreated();
+
+        [, $adminToken] = $this->admin('operations_admin', 'store-limit-ops');
+        $this->withToken($adminToken)->putJson('/api/v1/admin/stores/settings', ['owner_store_limit' => 5])
+            ->assertOk()->assertJsonPath('data.owner_store_limit', 5);
+        $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '上限测试门店 6', 'contact_phone' => '13800138511',
+        ])->assertUnprocessable()->assertJsonPath(
+            'details.errors.store.0',
+            '同一账号最多同时运营 5 家门店，请先关停不再使用的门店。',
+        );
+
+        $this->withToken($adminToken)->putJson('/api/v1/admin/stores/settings', ['owner_store_limit' => 6])
+            ->assertOk()->assertJsonPath('data.owner_store_limit', 6);
+        $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '上限测试门店 6', 'contact_phone' => '13800138511',
+        ])->assertCreated();
+        $this->withToken($ownerToken)->getJson('/api/v1/me/stores')
+            ->assertOk()->assertJsonPath('data.owner_store_limit', 6);
+    }
+
+    public function test_bulk_import_uses_login_phone_hash_and_enforces_hot_updated_limit(): void
+    {
+        [$owner] = $this->loginAndConsent('13800138512');
+        [, $adminToken] = $this->admin('operations_admin', 'store-bulk-limit-ops');
+        $this->withToken($adminToken)->putJson('/api/v1/admin/stores/settings', ['owner_store_limit' => 1])
+            ->assertOk();
+
+        $content = XlsxSpreadsheet::write([[
+            'name' => '批量建店',
+            'rows' => [
+                StoreBulkImportService::HEADERS,
+                ['批量上限门店 A', '13800138512', '', '13800138512', $this->campus->name, '', '', '', '', '', '', '', ''],
+                ['批量上限门店 B', '13800138512', '', '13800138512', $this->campus->name, '', '', '', '', '', '', '', ''],
+            ],
+        ]]);
+        $file = UploadedFile::fake()->createWithContent('store-owner-limit.xlsx', $content);
+        $result = $this->withToken($adminToken)->post('/api/v1/admin/stores/import', ['file' => $file])
+            ->assertOk()
+            ->assertJsonPath('data.created_count', 1)
+            ->assertJsonPath('data.failed_count', 1)
+            ->json('data');
+
+        $this->assertStringContainsString('同一账号最多同时运营 1 家门店', $result['errors'][0]['message']);
+        $this->assertSame(1, Store::query()->withoutGlobalScope('campus_context')->where('owner_user_id', $owner->id)->count());
+    }
+
+    public function test_admin_manages_staff_store_bindings_and_sessions_with_audit_logs(): void
+    {
+        [$owner] = $this->loginAndConsent('13800138521');
+        [$staff, $staffToken] = $this->loginAndConsent('13800138522');
+        [$admin, $adminToken] = $this->admin('operations_admin', 'store-staff-ops');
+        $stores = collect(['店员管理门店 A', '店员管理门店 B'])->map(fn (string $name): Store => Store::query()->create([
+            'owner_user_id' => $owner->id,
+            'campus_id' => $this->campus->id,
+            'name' => $name,
+            'contact_phone' => '13800138521',
+            'status' => Store::STATUS_ACTIVE,
+            'applied_at' => now(),
+            'reviewed_at' => now(),
+        ]));
+
+        $created = $this->withToken($adminToken)->postJson('/api/v1/admin/store-members', [
+            'phone' => '13800138522', 'store_id' => $stores[0]->public_id, 'role' => StoreMember::ROLE_STAFF,
+        ])->assertCreated()->assertJsonPath('data.role', StoreMember::ROLE_STAFF)->json('data');
+        $this->assertSame($staff->public_id, $created['user_id']);
+        $this->withToken($adminToken)->postJson('/api/v1/admin/store-members', [
+            'phone' => '13800138522', 'store_id' => $stores[0]->public_id, 'role' => StoreMember::ROLE_STAFF,
+        ])->assertUnprocessable();
+        $this->withToken($adminToken)->postJson('/api/v1/admin/store-members', [
+            'phone' => '13800138521', 'store_id' => $stores[0]->public_id, 'role' => StoreMember::ROLE_STAFF,
+        ])->assertUnprocessable();
+
+        $this->withToken($adminToken)->postJson('/api/v1/admin/store-members/bind', [
+            'user_id' => $staff->public_id, 'store_id' => $stores[1]->public_id, 'role' => StoreMember::ROLE_CASHIER,
+        ])->assertOk()->assertJsonPath('data.role', StoreMember::ROLE_CASHIER);
+        $managerToken = $this->withToken($staffToken)->postJson("/api/v1/me/stores/{$stores[1]->public_id}/manager-session")
+            ->assertCreated()->json('data.access_token');
+        $list = $this->withToken($adminToken)->getJson('/api/v1/admin/store-members?keyword=13800138522')
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.store_count', 2)
+            ->assertJsonPath('data.items.0.phone_masked', '138****8522')
+            ->json('data.items.0.stores');
+        $secondBinding = collect($list)->firstWhere('store_id', $stores[1]->public_id);
+
+        $this->withToken($adminToken)->deleteJson("/api/v1/admin/store-members/bindings/{$secondBinding['member_id']}")
+            ->assertOk()->assertJsonPath('data.status', 'disabled');
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/profile')
+            ->assertUnauthorized()->assertJsonPath('code', 'STORE_AUTH_REQUIRED');
+
+        $this->withToken($adminToken)->postJson('/api/v1/admin/store-members/bind', [
+            'user_id' => $staff->public_id, 'store_id' => $stores[1]->public_id, 'role' => StoreMember::ROLE_FINANCE,
+        ])->assertOk()->assertJsonPath('data.role', StoreMember::ROLE_FINANCE);
+        $this->withToken($adminToken)->deleteJson("/api/v1/admin/store-members/{$staff->public_id}")
+            ->assertOk()->assertJsonPath('data.unbound_count', 2);
+        $this->withToken($adminToken)->getJson('/api/v1/admin/store-members?keyword=13800138522')
+            ->assertOk()->assertJsonPath('data.pagination.total', 0);
+        $this->assertSame('active', $staff->fresh()->status);
+        $this->assertSame(0, StoreMember::query()->where('user_id', $staff->id)->where('status', 'active')->count());
+        foreach (['store.member.create', 'store.member.bind', 'store.member.unbind', 'store.member.delete'] as $action) {
+            $this->assertDatabaseHas('operation_logs', ['action' => $action, 'admin_user_id' => $admin->id]);
+        }
+    }
+
     private function userRequest(string $token, array $headers = []): static
     {
         return $this->withToken($token)->withHeaders([...$headers, 'X-Client-Platform' => 'h5-browser', 'X-Device-Id' => 'store-test-device']);
@@ -394,7 +525,7 @@ class StoreMultiTenantFlowTest extends TestCase
             'public_id' => (string) Str::ulid(),
             'nickname' => '门店用户'.$phone,
             'phone' => $phone,
-            'phone_hash' => hash('sha256', $phone),
+            'phone_hash' => app(PhoneVerificationService::class)->phoneHash($phone),
             'phone_verified_at' => now(),
             'campus_id' => $this->campus->id,
             'status' => 'active',

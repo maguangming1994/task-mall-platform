@@ -24,6 +24,7 @@ import {
   FileTextOutlined,
   FireOutlined,
   FolderOpenOutlined,
+  FundProjectionScreenOutlined,
   GiftOutlined,
   HistoryOutlined,
   IdcardOutlined,
@@ -36,6 +37,7 @@ import {
   PictureOutlined,
   PrinterOutlined,
   ProfileOutlined,
+  QrcodeOutlined,
   ReadOutlined,
   RobotOutlined,
   RocketOutlined,
@@ -114,6 +116,7 @@ const OperationsPage = lazyOf(() => import('../features/operations/OperationsPag
 const NotifyPage = lazyOf(() => import('../features/operations/NotifyPage'), 'NotifyPage')
 const LotteryPage = lazyOf(() => import('../features/growth/LotteryPage'), 'LotteryPage')
 const DataBoardPage = lazyOf(() => import('../features/dashboard/DataBoardPage'), 'DataBoardPage')
+const DataScreenPage = lazyOf(() => import('../features/dashboard/DataScreenPage'), 'DataScreenPage')
 const SettingsPage = lazyOf(() => import('../features/settings/SettingsPage'), 'SettingsPage')
 const RolesPage = lazyOf(() => import('../features/security/RolesPage'), 'RolesPage')
 const CampusManagementPage = lazyOf(() => import('../features/campuses/CampusManagementPage'), 'CampusManagementPage')
@@ -132,6 +135,7 @@ const PushSettlementsPage = lazyOf(() => import('../features/push/PushSettlement
 const MaterialAuditPage = lazyOf(() => import('../features/material/MaterialAuditPage'), 'MaterialAuditPage')
 const MaterialCategoryPage = lazyOf(() => import('../features/material/MaterialCategoryPage'), 'MaterialCategoryPage')
 const MaterialRequestPage = lazyOf(() => import('../features/material/MaterialRequestPage'), 'MaterialRequestPage')
+const LiveCodePage = lazyOf(() => import('../features/live-code/LiveCodePage'), 'LiveCodePage')
 const CourseManagementPage = lazyOf(() => import('../features/course/CourseManagementPage'), 'CourseManagementPage')
 const CourseReviewPage = lazyOf(() => import('../features/course/CourseReviewPage'), 'CourseReviewPage')
 const CourseCategoryPage = lazyOf(() => import('../features/course/CourseCategoryPage'), 'CourseCategoryPage')
@@ -240,8 +244,10 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/operations/lottery', title: '幸运大转盘', navCode: 'operations', description: '配置抽奖奖项、活动参数与中奖记录发货。', icon: <GiftOutlined />, element: LotteryPage },
     { path: '/operations/release-control', title: '功能灰度发布', navCode: 'operations', description: '按端与校区控制模块开关。', icon: <ExperimentOutlined />, element: OperationsPage },
     { path: '/operations/data-board', title: '数据看板', navCode: 'data_board', description: '业务核心数据的汇总视图。', icon: <BarChartOutlined />, element: DataBoardPage },
+    { path: '/operations/data-screen', title: '数字大屏', navCode: 'data_screen', description: '实时运营数据大屏，覆盖达人、任务、浏览与内容互动。', icon: <FundProjectionScreenOutlined />, element: DataScreenPage },
     { path: '/operations/notify', title: '消息通知', navCode: 'operations', description: '发送站内与订阅消息通知。', icon: <NotificationOutlined />, element: NotifyPage },
     { path: '/operations/carpool', title: '校园拼车', navCode: 'operations', description: '查看拼车行程、座位与报名情况，关闭异常行程。', icon: <CarOutlined />, element: CarpoolManagementPage },
+    { path: '/operations/live-codes', title: '活码管理', navCode: 'live_code', description: '自定义活码标题与目标二维码，扫码展示上传的二维码。', icon: <QrcodeOutlined />, element: LiveCodePage },
     { path: '/robot', title: 'XP 机器人', navCode: 'robot', description: '配置机器人转发与校区开放范围。', icon: <RobotOutlined />, element: RobotPage },
   ] },
   { key: 'push', label: '地推运营', icon: <RocketOutlined />, accent: '#ef4444', pages: [

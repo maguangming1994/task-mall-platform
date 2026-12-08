@@ -9,6 +9,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
@@ -336,7 +337,7 @@ class StorePickupVerificationTest extends TestCase
             'public_id' => (string) Str::ulid(),
             'nickname' => '自提用户'.$phone,
             'phone' => $phone,
-            'phone_hash' => hash('sha256', $phone),
+            'phone_hash' => app(PhoneVerificationService::class)->phoneHash($phone),
             'phone_verified_at' => now(),
             'campus_id' => $this->campus->id,
             'status' => 'active',

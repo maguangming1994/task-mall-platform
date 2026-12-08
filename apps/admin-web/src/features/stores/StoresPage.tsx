@@ -4,6 +4,7 @@
   EyeOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SettingOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
 import {
@@ -60,6 +61,7 @@ import {
   reviewAdminStore,
   updateAdminStoreActivity,
   updateAdminStoreCampus,
+  updateAdminStoreOwnerLimit,
   updateAdminStoreProductStatus,
   updateAdminStoreReviewStatus,
   updateAdminStoreSettings,
@@ -80,6 +82,7 @@ import {
 import { StorePrintersTab } from './StorePrintersTab'
 import { StoreProductBatchModal, StoreProductImportModal } from './StoreProductImportModals'
 import { StoreBulkImportModal } from './StoreBulkImportModal'
+import { StoreMembersTab } from './StoreMembersTab'
 import { PageHead, PCell, Pill } from '../../components/xq'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
@@ -167,6 +170,7 @@ export function StoresPage() {
         defaultActiveKey="stores"
         items={[
           { key: 'stores', label: '门店审核', children: <StoresTab messageApi={messageApi} canReview={canReview} canManage={canManage} isPlatformAdmin={isPlatformAdmin} /> },
+          { key: 'members', label: '店员管理', children: <StoreMembersTab canManage={canManage} messageApi={messageApi} /> },
           { key: 'products', label: '门店商品监督', children: <ProductsTab messageApi={messageApi} canManage={canManage} /> },
           { key: 'printers', label: '小票机', children: <StorePrintersTab messageApi={messageApi} canManage={canPrinter} /> },
           { key: 'analytics', label: '经营统计', children: <StoresAnalyticsTab messageApi={messageApi} /> },
@@ -212,6 +216,10 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsForm] = Form.useForm<StoreSettingsForm>()
   const [bulkImportOpen, setBulkImportOpen] = useState(false)
+  const [ownerStoreLimit, setOwnerStoreLimit] = useState(50)
+  const [ownerLimitDraft, setOwnerLimitDraft] = useState(50)
+  const [ownerLimitOpen, setOwnerLimitOpen] = useState(false)
+  const [ownerLimitSaving, setOwnerLimitSaving] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -228,6 +236,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
       })
       setItems(result.items)
       setTotal(result.pagination.total)
+      setOwnerStoreLimit(result.owner_store_limit)
     } catch (error) {
       messageApi.error(failText(error, '门店列表加载失败。'))
     } finally {
@@ -436,6 +445,20 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     }
   }
 
+  const saveOwnerLimit = async () => {
+    setOwnerLimitSaving(true)
+    try {
+      const result = await updateAdminStoreOwnerLimit(ownerLimitDraft)
+      setOwnerStoreLimit(result.owner_store_limit)
+      setOwnerLimitOpen(false)
+      messageApi.success(`已发布生效：每人最多运营 ${result.owner_store_limit} 家门店。`)
+    } catch (error) {
+      messageApi.error(failText(error, '保存门店运营上限失败。'))
+    } finally {
+      setOwnerLimitSaving(false)
+    }
+  }
+
   const columns: ColumnsType<AdminStore> = [
     {
       title: '门店', width: 280,
@@ -603,6 +626,11 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         />
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
         <Button icon={<UploadOutlined />} disabled={!canManage} onClick={() => setBulkImportOpen(true)}>批量建店</Button>
+        {isPlatformAdmin ? <Button
+          icon={<SettingOutlined />}
+          disabled={!canManage}
+          onClick={() => { setOwnerLimitDraft(ownerStoreLimit); setOwnerLimitOpen(true) }}
+        >运营上限</Button> : null}
       </Space>
       <Table
         rowKey="id"
@@ -777,6 +805,36 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           ]}
         /> : null}
       </Drawer>
+
+      <Modal
+        open={ownerLimitOpen}
+        title="门店运营上限"
+        okText="保存并生效"
+        confirmLoading={ownerLimitSaving}
+        onOk={() => void saveOwnerLimit()}
+        onCancel={() => setOwnerLimitOpen(false)}
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="保存并发布后即时生效，无需重启服务。"
+          description="统计同一店主名下待审核、营业中和已暂停的门店；已驳回、已关闭的门店不占名额。"
+        />
+        <Form layout="vertical">
+          <Form.Item label="每人最多运营门店数" required>
+            <InputNumber
+              min={1}
+              max={1000}
+              precision={0}
+              addonAfter="家"
+              style={{ width: '100%' }}
+              value={ownerLimitDraft}
+              onChange={(value) => setOwnerLimitDraft(value ?? 1)}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         open={reviewTarget !== null}

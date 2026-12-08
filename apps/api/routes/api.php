@@ -11,6 +11,7 @@ use App\Modules\Account\Http\Controllers\UserProfileController;
 use App\Modules\Admin\Http\Controllers\AdminAuthController;
 use App\Modules\Admin\Http\Controllers\AdminCurrentUserController;
 use App\Modules\Admin\Http\Controllers\AdminMfaController;
+use App\Modules\Admin\Http\Controllers\AdminPageFavoriteController;
 use App\Modules\Admin\Http\Controllers\AdminRoleController;
 use App\Modules\Admin\Http\Controllers\AdminUserManagementController;
 use App\Modules\Admin\Http\Controllers\AdminWechatAuthController;
@@ -101,6 +102,8 @@ use App\Modules\Inventory\Http\Controllers\ShippingQuoteController;
 use App\Modules\Legal\Http\Controllers\AdminLegalDocumentController;
 use App\Modules\Legal\Http\Controllers\LegalDocumentController;
 use App\Modules\Legal\Http\Controllers\UserLegalConsentController;
+use App\Modules\LiveCode\Http\Controllers\AdminLiveCodeController;
+use App\Modules\LiveCode\Http\Controllers\LiveCodeController;
 use App\Modules\Major\Http\Controllers\MajorController;
 use App\Modules\Material\Http\Controllers\AdminMaterialController;
 use App\Modules\Material\Http\Controllers\MaterialController;
@@ -110,6 +113,7 @@ use App\Modules\Media\Http\Controllers\AdminMediaController;
 use App\Modules\Media\Http\Controllers\MediaAssetController;
 use App\Modules\Notification\Http\Controllers\NotificationController;
 use App\Modules\Operations\Http\Controllers\AdminCampusModuleController;
+use App\Modules\Operations\Http\Controllers\AdminDataScreenController;
 use App\Modules\Operations\Http\Controllers\AdminOperationsController;
 use App\Modules\Operations\Http\Controllers\AdminProductionReadinessController;
 use App\Modules\Operations\Http\Controllers\HealthController;
@@ -170,6 +174,7 @@ use App\Modules\Store\Http\Controllers\AdminCateringCompanyController;
 use App\Modules\Store\Http\Controllers\AdminChainBrandController;
 use App\Modules\Store\Http\Controllers\AdminStoreController;
 use App\Modules\Store\Http\Controllers\AdminStoreImportController;
+use App\Modules\Store\Http\Controllers\AdminStoreMemberController;
 use App\Modules\Store\Http\Controllers\AdminStoreOperationController;
 use App\Modules\Store\Http\Controllers\AdminStorePrinterController;
 use App\Modules\Store\Http\Controllers\AdminStoreProductImportController;
@@ -254,6 +259,9 @@ Route::get('/poster-templates/{code}', [PosterTemplateController::class, 'show']
 // 分享二维码：优先生成微信小程序码，小程序未上线时返回 H5 链接（公开接口，限流防刷）
 Route::get('/share/qrcode', [ShareQrCodeController::class, 'show'])->middleware('throttle:120,1');
 Route::get('/share/qrcode/image', [ShareQrCodeController::class, 'image'])->middleware('throttle:120,1');
+// 活码：扫码后展示管理员上传的二维码；小程序码图片供后台预览与下载（公开接口，限流防刷）
+Route::get('/live-codes/{liveCode}', [LiveCodeController::class, 'show'])->middleware('throttle:120,1');
+Route::get('/live-codes/{liveCode}/minicode', [LiveCodeController::class, 'minicode'])->middleware('throttle:60,1');
 Route::get('/legal-documents', [LegalDocumentController::class, 'index']);
 // 公开的小程序基础配置（仅 AppID 等公开信息，凭据绝不外泄），供发布脚本/流水线自动读取
 Route::get('/app-config', [MiniProgramConfigController::class, 'show'])->middleware('throttle:60,1');
@@ -810,6 +818,10 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.recent_verification', 'throttle:5,1']);
         Route::get('/me', [AdminCurrentUserController::class, 'show']);
         Route::get('/navigation', [AdminCurrentUserController::class, 'navigation']);
+        // 管理员个人页面收藏（常用收藏菜单），属个人偏好，不挂功能权限。
+        Route::get('/page-favorites', [AdminPageFavoriteController::class, 'index']);
+        Route::post('/page-favorites', [AdminPageFavoriteController::class, 'store']);
+        Route::delete('/page-favorites', [AdminPageFavoriteController::class, 'destroy']);
         Route::get('/campuses', [AdminCampusController::class, 'index'])->middleware('admin.permission:campus.manage');
         Route::get('/campus-backfill/reports', [AdminCampusBackfillController::class, 'index'])->middleware('admin.permission:campus.manage');
         Route::get('/campus-backfill/reports/{batch}', [AdminCampusBackfillController::class, 'show'])->middleware('admin.permission:campus.manage');
@@ -888,6 +900,12 @@ Route::prefix('admin')->group(function () {
         Route::put('/material-requests/{materialRequest:public_id}', [AdminMaterialController::class, 'updateRequest'])->middleware('admin.permission:material.manage');
         Route::get('/material-reports', [AdminMaterialController::class, 'reports'])->middleware('admin.permission:material.manage');
         Route::post('/material-reports/{materialReport:public_id}/handle', [AdminMaterialController::class, 'handleReport'])->middleware('admin.permission:material.manage');
+
+        // 活码管理
+        Route::get('/live-codes', [AdminLiveCodeController::class, 'index'])->middleware('admin.permission:live_code.manage');
+        Route::post('/live-codes', [AdminLiveCodeController::class, 'store'])->middleware('admin.permission:live_code.manage');
+        Route::put('/live-codes/{liveCode}', [AdminLiveCodeController::class, 'update'])->middleware('admin.permission:live_code.manage');
+        Route::delete('/live-codes/{liveCode}', [AdminLiveCodeController::class, 'destroy'])->middleware('admin.permission:live_code.manage');
 
         // 课程中心：类目、课程审核与导师/班主任认证
         Route::get('/course/categories', [AdminCourseCategoryController::class, 'index'])->middleware('admin.permission:course.category_manage');
@@ -1415,12 +1433,14 @@ Route::prefix('admin')->group(function () {
         Route::post('/media/storage/providers/{mediaStorageProvider}/activate', [AdminMediaController::class, 'activate'])->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::get('/media/storage/migrations', [AdminMediaController::class, 'migrations'])->middleware('admin.permission:settings.manage');
         Route::post('/media/storage/migrations', [AdminMediaController::class, 'migrate'])->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
-        Route::post('/media/assets/upload', [AdminMediaController::class, 'upload'])->middleware(['admin.permission:product.manage|task.manage|community.review|legal.manage|privacy.manage|settings.manage|campus.manage|robot.message_send', 'throttle:60,1']);
-        Route::post('/media/assets/import-url', [AdminMediaController::class, 'importUrl'])->middleware(['admin.permission:product.manage|task.manage|community.review|legal.manage|privacy.manage|settings.manage|campus.manage|robot.message_send', 'throttle:30,1']);
+        Route::post('/media/assets/upload', [AdminMediaController::class, 'upload'])->middleware(['admin.permission:product.manage|task.manage|community.review|legal.manage|privacy.manage|settings.manage|campus.manage|robot.message_send|live_code.manage', 'throttle:60,1']);
+        Route::post('/media/assets/import-url', [AdminMediaController::class, 'importUrl'])->middleware(['admin.permission:product.manage|task.manage|community.review|legal.manage|privacy.manage|settings.manage|campus.manage|robot.message_send|live_code.manage', 'throttle:30,1']);
         Route::get('/production-readiness', [AdminProductionReadinessController::class, 'show'])
             ->middleware('admin.permission:settings.manage');
         Route::get('/operations/dashboard', [AdminOperationsController::class, 'dashboard'])->middleware('admin.permission:operations.manage');
         Route::get('/operations/analytics', [AdminOperationsController::class, 'analytics'])->middleware('admin.permission:operations.manage');
+        Route::get('/operations/campus-options', [AdminCampusController::class, 'options'])->middleware('admin.permission:operations.manage');
+        Route::get('/operations/data-screen', [AdminDataScreenController::class, 'show'])->middleware('admin.permission:operations.manage');
         Route::get('/operations/resilience', [AdminOperationsController::class, 'resilience'])->middleware('admin.permission:operations.manage');
         Route::get('/operations/uat-runs', [AdminOperationsController::class, 'uatRuns'])->middleware('admin.permission:operations.manage');
         Route::get('/operations/release-control', [AdminOperationsController::class, 'releaseControl'])->middleware('admin.permission:deployment.manage');
@@ -1525,6 +1545,12 @@ Route::prefix('admin')->group(function () {
         Route::post('/cloud-products/{cloudProduct}/status', [AdminCloudProductController::class, 'status'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
         // 多门店：门店审核、门店商品监督与门店结算
         Route::get('/stores', [AdminStoreController::class, 'index'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
+        Route::put('/stores/settings', [AdminStoreController::class, 'updateSettings'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
+        Route::get('/store-members', [AdminStoreMemberController::class, 'index'])->middleware('admin.permission:store.view|store.manage');
+        Route::post('/store-members', [AdminStoreMemberController::class, 'store'])->middleware(['admin.permission:store.manage', 'admin.recent_verification']);
+        Route::post('/store-members/bind', [AdminStoreMemberController::class, 'bind'])->middleware(['admin.permission:store.manage', 'admin.recent_verification']);
+        Route::delete('/store-members/bindings/{memberId}', [AdminStoreMemberController::class, 'unbind'])->middleware(['admin.permission:store.manage', 'admin.recent_verification']);
+        Route::delete('/store-members/{userId}', [AdminStoreMemberController::class, 'destroy'])->middleware(['admin.permission:store.manage', 'admin.recent_verification']);
         // 批量建店：下载模板与表格导入（含店主/店长绑定）；校区/区域代理仅可在本校范围内建店
         Route::get('/stores/import-template', [AdminStoreImportController::class, 'template'])->middleware('admin.permission:store.view|store.manage');
         Route::post('/stores/import', [AdminStoreImportController::class, 'import'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'throttle:10,1']);

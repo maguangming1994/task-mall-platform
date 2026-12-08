@@ -5,6 +5,7 @@ namespace App\Modules\Store\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Store\Http\Controllers\Concerns\ResolvesStoreContext;
 use App\Modules\Store\Models\StoreMember;
 use Illuminate\Http\JsonResponse;
@@ -28,14 +29,14 @@ class StoreManagerMemberController extends Controller
         return ApiResponse::success(['items' => $items]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, PhoneVerificationService $phones): JsonResponse
     {
         $this->assertOwner($request);
         $data = $request->validate([
             'phone' => ['required', 'string', 'regex:/^1[3-9]\d{9}$/'],
             'role' => ['sometimes', 'in:manager,staff,cashier,finance'],
         ]);
-        $user = User::query()->where('phone_hash', hash('sha256', $data['phone']))->orWhere('phone', $data['phone'])->first();
+        $user = User::query()->where('phone_hash', $phones->phoneHash($data['phone']))->first();
         if ($user === null) {
             throw ValidationException::withMessages(['phone' => ['未找到该手机号对应的平台用户，请先让对方注册。']]);
         }

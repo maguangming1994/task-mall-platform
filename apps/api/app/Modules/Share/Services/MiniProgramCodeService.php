@@ -72,18 +72,70 @@ class MiniProgramCodeService
     }
 
     /**
+     * 生成不限量小程序码（getwxacodeunlimit）。
+     *
+     * 活码需要「先印刷固定码、后发布页面」：check_path=false 允许页面尚未发布时也先生成，
+     * scene 由小程序页面通过 options.scene 读取，最长 32 字节。
+     *
+     * @param  string  $scene  场景值，扫码后传给页面
+     * @param  string  $page  小程序页面路径（不以 / 开头）
+     * @return string|null PNG 二进制内容；小程序侧不可用时返回 null
+     */
+    public function unlimitedPng(string $scene, string $page, int $width = 430): ?string
+    {
+        $scene = trim($scene);
+        $page = ltrim(trim($page), '/');
+        if ($scene === '' || strlen($scene) > 32 || $page === '' || ! $this->available()) {
+            return null;
+        }
+        $configuration = $this->settings->effective('mini');
+        $cacheKey = 'share:minicode:unlimited:'.hash('sha256', $configuration['app_id'].'|'.$page.'|'.$scene.'|'.$width);
+        $cached = Cache::get($cacheKey);
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
+        }
+        if (Cache::has($cacheKey.':unavailable')) {
+            return null;
+        }
+
+        $image = $this->postImage('https://api.weixin.qq.com/wxa/getwxacodeunlimit', [
+            'scene' => $scene,
+            'page' => $page,
+            'width' => $width,
+            'check_path' => false,
+        ], $configuration, false);
+        if ($image === null) {
+            Cache::put($cacheKey.':unavailable', true, now()->addMinutes(self::UNAVAILABLE_MINUTES));
+
+            return null;
+        }
+        Cache::put($cacheKey, $image, now()->addDays(self::CACHE_DAYS));
+
+        return $image;
+    }
+
+    /**
      * @param  array{timeout_seconds:int}  $configuration
      */
     private function request(array $configuration, string $path, int $width, bool $refreshed): ?string
     {
+        return $this->postImage('https://api.weixin.qq.com/wxa/getwxacode', [
+            'path' => $path,
+            'width' => $width,
+            'auto_color' => true,
+        ], $configuration, $refreshed);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array{timeout_seconds:int}  $configuration
+     */
+    private function postImage(string $url, array $payload, array $configuration, bool $refreshed): ?string
+    {
         try {
             $response = Http::timeout(max(5, $configuration['timeout_seconds']))
                 ->withQueryParameters(['access_token' => $this->tokens->token('mini', $refreshed)])
-                ->post('https://api.weixin.qq.com/wxa/getwxacode', [
-                    'path' => $path,
-                    'width' => $width,
-                    'auto_color' => true,
-                ]);
+                ->post($url, $payload);
         } catch (Throwable) {
             return null;
         }
@@ -95,10 +147,10 @@ class MiniProgramCodeService
             return $body !== '' ? $body : null;
         }
 
-        $payload = json_decode($response->body(), true);
-        $code = is_array($payload) ? (int) ($payload['errcode'] ?? 0) : 0;
+        $error = json_decode($response->body(), true);
+        $code = is_array($error) ? (int) ($error['errcode'] ?? 0) : 0;
         if (! $refreshed && in_array($code, [40001, 40014, 42001], true)) {
-            return $this->request($configuration, $path, $width, true);
+            return $this->postImage($url, $payload, $configuration, true);
         }
 
         return null;

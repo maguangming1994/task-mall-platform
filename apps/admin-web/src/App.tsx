@@ -33,7 +33,7 @@ import {
 } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { ApiError, changeAdminPassword, getAdminCampusScope, getRememberedAdminAccount, setAdminCampusScope, type AdminMfaChallenge } from './api/admin'
+import { ApiError, changeAdminPassword, createAdminPageFavorite, deleteAdminPageFavorite, getAdminCampusScope, getRememberedAdminAccount, listAdminPageFavorites, setAdminCampusScope, type AdminMfaChallenge } from './api/admin'
 import { useAdminAuth } from './features/auth/AdminAuthContext'
 import { AdminAuthProvider } from './features/auth/AdminAuthProvider'
 import { rememberBrowserPassword } from './features/auth/browserPassword'
@@ -151,6 +151,23 @@ function readStoredPaths(key: string): string[] {
   }
 }
 
+/** 收藏接口失败时给出可定位原因的提示，避免笼统的“收藏失败”。 */
+function favoriteFailText(error: unknown): string {
+  if (!(error instanceof ApiError)) return '收藏操作失败，请稍后重试。'
+  switch (error.status) {
+    case 401:
+      return '登录已过期，请重新登录后再收藏。'
+    case 403:
+      return '没有权限执行该操作。'
+    case 404:
+      return '页面不存在，无法收藏。'
+    case 422:
+      return error.message
+    default:
+      return '收藏操作失败，请稍后重试。'
+  }
+}
+
 function AdminShell() {
   const { admin, navigation, logout } = useAdminAuth()
   const path = useHashPath()
@@ -179,6 +196,7 @@ function AdminShell() {
   const favoritesKey = `${FAVORITES_KEY_PREFIX}:${storageScope}`
   const tabsKey = `${OPEN_TABS_KEY_PREFIX}:${storageScope}`
   const [favoritePaths, setFavoritePaths] = useState<string[]>(() => readStoredPaths(favoritesKey))
+  const [favoriteSyncing, setFavoriteSyncing] = useState(false)
   const [openPaths, setOpenPaths] = useState<string[]>(() => {
     const initial = routePagePath ?? '/workbench'
     const allowed = new Set(groups.flatMap((group) => group.pages.map((page) => page.path)))
@@ -220,6 +238,38 @@ function AdminShell() {
       // 同上：存储失败不影响当前会话使用
     }
   }, [favoritePaths, favoritesKey])
+
+  // 登录后从服务端拉取收藏；后端为准，本地仅作离线兜底。
+  // 同时把本地已有但后端缺失的收藏补传，实现历史 localStorage 数据迁移。
+  useEffect(() => {
+    if (!admin?.id) return
+    let cancelled = false
+    listAdminPageFavorites()
+      .then(async (items) => {
+        if (cancelled) return
+        const serverPaths = items.map((item) => item.page_path)
+        const serverSet = new Set(serverPaths)
+        const localMissing = readStoredPaths(favoritesKey).filter(
+          (path) => !serverSet.has(path) && findRoute(path, groups),
+        )
+        for (const path of localMissing) {
+          try {
+            const page = findRoute(path, groups)?.page
+            await createAdminPageFavorite({ page_path: path, page_title: page?.title })
+          } catch {
+            // 单条迁移失败不影响其余收藏同步
+          }
+        }
+        if (cancelled) return
+        setFavoritePaths(Array.from(new Set([...serverPaths, ...localMissing])))
+      })
+      .catch(() => {
+        // 拉取失败时保留 localStorage 中的本地收藏，不打断使用
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [admin?.id, favoritesKey, groups]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const mql = window.matchMedia('(max-width: 768px)')
@@ -281,14 +331,30 @@ function AdminShell() {
   }
 
   const toggleFavorite = () => {
-    if (!routePagePath) return
-    if (isFavorite) {
-      setFavoritePaths((prev) => prev.filter((item) => item !== routePagePath))
-      messageApi.success('已取消收藏')
-    } else {
-      setFavoritePaths((prev) => [...prev, routePagePath])
-      messageApi.success('已收藏，可在左侧「常用收藏」快速打开')
-    }
+    if (!routePagePath || favoriteSyncing) return
+    const previousPaths = favoritePaths
+    const nextPaths = isFavorite
+      ? favoritePaths.filter((item) => item !== routePagePath)
+      : [...favoritePaths, routePagePath]
+
+    // 乐观更新本地状态与 localStorage，保证离线/弱网下也有即时反馈。
+    setFavoritePaths(nextPaths)
+    setFavoriteSyncing(true)
+
+    const request = isFavorite
+      ? deleteAdminPageFavorite(routePagePath)
+      : createAdminPageFavorite({ page_path: routePagePath, page_title: route?.page.title ?? null })
+
+    request
+      .then(() => {
+        messageApi.success(isFavorite ? '已取消收藏' : '已收藏，可在左侧「常用收藏」快速打开')
+      })
+      .catch((error) => {
+        // 服务端失败则回滚本地状态，并提示可定位的具体原因。
+        setFavoritePaths(previousPaths)
+        messageApi.error(favoriteFailText(error))
+      })
+      .finally(() => setFavoriteSyncing(false))
   }
 
   const closeTab = (target: string) => {
@@ -407,6 +473,7 @@ function AdminShell() {
                 type="text"
                 className={isFavorite ? 'xq-fav-btn is-active' : 'xq-fav-btn'}
                 aria-label={isFavorite ? '取消收藏该页面' : '收藏该页面'}
+                loading={favoriteSyncing}
                 disabled={!routePagePath}
                 icon={isFavorite ? <StarFilled /> : <StarOutlined />}
                 onClick={toggleFavorite}

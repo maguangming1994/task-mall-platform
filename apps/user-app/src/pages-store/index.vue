@@ -29,7 +29,7 @@
       </view>
 
       <button class="create" @tap="goApply">＋ 我要开店</button>
-      <text class="foot-tip">同一账号最多同时运营 3 家门店；门店商品由平台统一收款并按周期结算。</text>
+      <text class="foot-tip">同一账号最多同时运营 {{ ownerStoreLimit }} 家门店；门店商品由平台统一收款并按周期结算。</text>
     </template>
   </view>
 </template>
@@ -43,6 +43,7 @@ import { saveStoreSession } from '@/utils/storeSession'
 
 const auth = useAuthStore()
 const stores = ref<MyStore[]>([])
+const ownerStoreLimit = ref(50)
 const loading = ref(false)
 const enteringId = ref('')
 
@@ -55,7 +56,9 @@ const load = async () => {
   }
   loading.value = stores.value.length === 0
   try {
-    stores.value = (await listMyStores(auth.accessToken)).items
+    const result = await listMyStores(auth.accessToken)
+    stores.value = result.items
+    ownerStoreLimit.value = result.owner_store_limit
   } catch (error) {
     toast(error instanceof Error ? error.message : '加载失败')
   } finally {
