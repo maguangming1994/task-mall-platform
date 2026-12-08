@@ -5,6 +5,9 @@
       <input v-model="keyword" class="search" placeholder="搜索商品/规格" confirm-type="search" @confirm="reload" />
       <view class="low-toggle" :class="{ active: lowStock }" @tap="toggleLow">仅看预警</view>
     </view>
+    <view class="bulk-row">
+      <text class="bulk-btn" :class="{ disabled: bulkSetting }" @tap="setAllUnlimited">{{ bulkSetting ? '设置中…' : '全部设为无限库存' }}</text>
+    </view>
 
     <view v-if="loading" class="empty">加载中…</view>
     <view v-else-if="items.length === 0" class="empty">没有匹配的库存记录。</view>
@@ -15,13 +18,17 @@
             <text class="product">{{ item.product_name }}</text>
             <text class="sku">{{ item.sku_name }}<text v-if="specText(item)"> · {{ specText(item) }}</text></text>
           </view>
-          <text class="stock" :class="{ low: item.available_quantity <= 5 }">可售 {{ item.available_quantity }}</text>
+          <text class="stock" :class="{ low: !isUnlimited(item) && item.available_quantity <= 5 }">{{ isUnlimited(item) ? '无限' : `可售 ${item.available_quantity}` }}</text>
         </view>
         <view class="numbers">
-          <text>在库 {{ item.on_hand_quantity }}</text>
+          <text>在库 {{ isUnlimited(item) ? '无限' : item.on_hand_quantity }}</text>
           <text>预占 {{ item.reserved_quantity }}</text>
         </view>
-        <button class="adjust" @tap="openAdjust(item)">调整库存</button>
+        <view class="card-actions">
+          <button class="adjust" @tap="openAdjust(item)">调整库存</button>
+          <button v-if="!isUnlimited(item)" class="adjust unlimited" @tap="setItemUnlimited(item)">设为无限</button>
+          <text v-else class="unlimited-tag">已是无限库存</text>
+        </view>
       </view>
     </view>
 
@@ -46,6 +53,8 @@ import { adjustManagerInventory, listManagerInventory, type StoreCampus, type St
 import { getSelectedStoreCampus, requireStoreSession } from '@/utils/storeSession'
 
 const session = requireStoreSession()
+// 后端库存为整数，用超大值承载“无限”，页面按此值显示为无限。
+const UNLIMITED_STOCK = 999999
 const campus = ref<StoreCampus | null>(null)
 const items = ref<StoreInventoryItem[]>([])
 const loading = ref(false)
@@ -57,6 +66,7 @@ const action = ref<'increase' | 'decrease' | 'set'>('increase')
 const quantity = ref('')
 const reason = ref('')
 const submitting = ref(false)
+const bulkSetting = ref(false)
 const actions = [
   { value: 'increase', label: '补货' },
   { value: 'decrease', label: '出库' },
@@ -65,6 +75,7 @@ const actions = [
 
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 const specText = (item: StoreInventoryItem) => Object.entries(item.specs || {}).map(([key, value]) => `${key}:${value}`).join(', ')
+const isUnlimited = (item: StoreInventoryItem) => item.on_hand_quantity >= UNLIMITED_STOCK
 
 const load = async () => {
   if (!session) return
@@ -112,6 +123,62 @@ const submitAdjust = async () => {
   }
 }
 
+const applyUnlimited = async (item: StoreInventoryItem) => {
+  if (!session) return
+  await adjustManagerInventory(
+    session.token,
+    item.sku_id,
+    { action: 'set', quantity: UNLIMITED_STOCK, version: item.version, reason: '门店一键设为无限库存。' },
+    campus.value?.campus_id,
+  )
+}
+
+const setItemUnlimited = (item: StoreInventoryItem) => {
+  if (!session) return
+  uni.showModal({
+    title: '设为无限库存',
+    content: `将「${item.product_name} · ${item.sku_name}」设为无限库存？`,
+    success: async (result) => {
+      if (!result.confirm) return
+      try {
+        await applyUnlimited(item)
+        toast('已设为无限')
+        await load()
+      } catch (error) {
+        toast(error instanceof Error ? error.message : '设置失败')
+      }
+    },
+  })
+}
+
+const setAllUnlimited = () => {
+  if (!session || bulkSetting.value) return
+  const targets = items.value.filter((item) => !isUnlimited(item))
+  if (targets.length === 0) return toast('当前列表已是无限库存')
+  uni.showModal({
+    title: '全部设为无限',
+    content: `将当前校区 ${targets.length} 个规格的库存全部设为无限？`,
+    success: async (result) => {
+      if (!result.confirm) return
+      bulkSetting.value = true
+      let done = 0
+      let failure = ''
+      try {
+        for (const item of targets) {
+          await applyUnlimited(item)
+          done += 1
+        }
+      } catch (error) {
+        failure = error instanceof Error ? error.message : '设置失败'
+      } finally {
+        bulkSetting.value = false
+        await load()
+      }
+      toast(failure ? `已完成 ${done} 个，后续失败：${failure}` : `已将 ${done} 个规格设为无限`)
+    },
+  })
+}
+
 onShow(() => {
   if (session) campus.value = getSelectedStoreCampus(session.storeId)
   void load()
@@ -126,6 +193,9 @@ onShow(() => {
 .search { flex: 1; background: #fff; border-radius: 999rpx; padding: 18rpx 28rpx; font-size: 26rpx; }
 .low-toggle { font-size: 22rpx; color: #6b7280; background: #fff; padding: 14rpx 22rpx; border-radius: 999rpx; }
 .low-toggle.active { background: #fff7ed; color: #d97706; }
+.bulk-row { display: flex; justify-content: flex-end; margin-top: 14rpx; }
+.bulk-btn { font-size: 22rpx; color: #2f6bff; background: #eef2ff; padding: 12rpx 24rpx; border-radius: 999rpx; }
+.bulk-btn.disabled { opacity: 0.6; }
 .empty { padding: 140rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .list { margin-top: 16rpx; }
 .card { background: #fff; border-radius: 20rpx; padding: 22rpx; margin-bottom: 16rpx; }
@@ -136,7 +206,10 @@ onShow(() => {
 .stock { font-size: 24rpx; color: #059669; font-weight: 600; }
 .stock.low { color: #d97706; }
 .numbers { display: flex; gap: 28rpx; margin-top: 12rpx; font-size: 22rpx; color: #6b7280; }
-.adjust { margin: 16rpx 0 0; font-size: 22rpx; height: 56rpx; line-height: 56rpx; border-radius: 999rpx; background: #eef2ff; color: #2f6bff; }
+.card-actions { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; }
+.adjust { flex: 1; margin: 0; font-size: 22rpx; height: 56rpx; line-height: 56rpx; border-radius: 999rpx; background: #eef2ff; color: #2f6bff; }
+.adjust.unlimited { background: #ecfdf5; color: #059669; }
+.unlimited-tag { font-size: 22rpx; color: #059669; }
 .mask { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); display: flex; align-items: flex-end; z-index: 20; }
 .sheet { width: 100%; background: #fff; border-radius: 28rpx 28rpx 0 0; padding: 32rpx 32rpx 56rpx; box-sizing: border-box; }
 .sheet-title { display: block; font-size: 28rpx; font-weight: 700; color: #111827; }

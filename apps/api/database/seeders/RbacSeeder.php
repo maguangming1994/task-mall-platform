@@ -116,10 +116,15 @@ class RbacSeeder extends Seeder
             'auditor' => '审计人员',
         ];
 
+        $roleScopes = [
+            'campus_agent' => Role::SCOPE_CAMPUS,
+            'region_agent' => Role::SCOPE_REGION,
+        ];
+
         foreach ($rolePermissions as $code => $permissionCodes) {
             $role = Role::query()->updateOrCreate(
                 ['code' => $code],
-                ['name' => $roleNames[$code], 'system_role' => true],
+                ['name' => $roleNames[$code], 'system_role' => true, 'scope' => $roleScopes[$code] ?? Role::SCOPE_GLOBAL],
             );
             $role->permissions()->sync(
                 Permission::query()->whereIn('code', $permissionCodes)->pluck('id'),

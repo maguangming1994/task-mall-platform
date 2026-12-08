@@ -10,6 +10,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Admin\Services\AdminAuthService;
 use App\Modules\Admin\Services\AdminMfaService;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Campus\Models\Campus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,15 +39,24 @@ class AdminUserManagementController extends Controller
             'password' => ['required', 'string', 'min:12', 'max:200'],
             'role_codes' => ['required', 'array', 'min:1'],
             'role_codes.*' => ['string', Rule::exists('roles', 'code')],
+            'campus_ids' => ['sometimes', 'array'],
+            'campus_ids.*' => ['string', 'distinct', Rule::exists('campuses', 'public_id')->where('status', 'active')],
         ]);
+        $roleScope = $this->roleScopeFor($data['role_codes']);
+        $campusIds = $data['campus_ids'] ?? [];
+        $this->assertCampusAssignment($roleScope, $campusIds);
+        $this->assertAssignableCampuses($request, $campusIds);
         /** @var AdminUser $actor */
         $actor = $request->user();
-        $admin = DB::transaction(function () use ($data): AdminUser {
+        $admin = DB::transaction(function () use ($data, $roleScope, $campusIds): AdminUser {
             $admin = AdminUser::query()->create([
                 'account' => mb_strtolower($data['account']), 'display_name' => $data['display_name'], 'email' => $data['email'] ?? null,
                 'password' => $data['password'], 'status' => 'active', 'requires_mfa' => false,
             ]);
             $admin->roles()->sync(Role::query()->whereIn('code', $data['role_codes'])->pluck('id'));
+            if ($roleScope === Role::SCOPE_CAMPUS) {
+                $this->syncCampuses($admin, $campusIds);
+            }
 
             return $admin;
         });
@@ -58,14 +68,30 @@ class AdminUserManagementController extends Controller
 
     public function roles(Request $request, AdminUser $adminUser, AdminAuthService $auth, AuditLogger $audit): JsonResponse
     {
-        $data = $request->validate(['role_codes' => ['required', 'array', 'min:1'], 'role_codes.*' => ['string', Rule::exists('roles', 'code')], 'reason' => ['required', 'string', 'min:4', 'max:500']]);
+        $data = $request->validate([
+            'role_codes' => ['required', 'array', 'min:1'],
+            'role_codes.*' => ['string', Rule::exists('roles', 'code')],
+            'campus_ids' => ['sometimes', 'array'],
+            'campus_ids.*' => ['string', 'distinct', Rule::exists('campuses', 'public_id')->where('status', 'active')],
+            'reason' => ['required', 'string', 'min:4', 'max:500'],
+        ]);
         /** @var AdminUser $actor */
         $actor = $request->user();
         if ($actor->is($adminUser) && ! in_array('super_admin', $data['role_codes'], true) && $adminUser->roles()->where('code', 'super_admin')->exists()) {
             throw ValidationException::withMessages(['role_codes' => ['不能移除自己当前的超级管理员角色。']]);
         }
+        $roleScope = $this->roleScopeFor($data['role_codes']);
+        $campusIds = $data['campus_ids'] ?? [];
+        if ($actor->isScopedAdmin() && in_array($roleScope, [Role::SCOPE_GLOBAL, Role::SCOPE_REGION], true)) {
+            throw ValidationException::withMessages(['role_codes' => ['本校范围的管理员只能分配本校范围的角色。']]);
+        }
+        $this->assertCampusAssignment($roleScope, $campusIds, $adminUser->campuses()->count());
+        $this->assertAssignableCampuses($request, $campusIds);
         $before = $auth->present($adminUser);
         $adminUser->roles()->sync(Role::query()->whereIn('code', $data['role_codes'])->pluck('id'));
+        if ($roleScope === Role::SCOPE_CAMPUS && $campusIds !== []) {
+            $this->syncCampuses($adminUser, $campusIds);
+        }
         $after = $auth->present($adminUser->fresh());
         $audit->record($actor, 'admin_user.roles_update', 'admin_user', $adminUser->public_id, $before, $after, $data['reason']);
 
@@ -140,5 +166,67 @@ class AdminUserManagementController extends Controller
         $audit->record($actor, 'admin_user.password_reset', 'admin_user', $adminUser->public_id, $before, $after, $data['reason']);
 
         return ApiResponse::success(['password_reset' => true]);
+    }
+
+    /** 角色合并后的作用范围：全局优先，其次区域，最后本校。 */
+    private function roleScopeFor(array $roleCodes): string
+    {
+        $scopes = Role::query()->whereIn('code', $roleCodes)->pluck('scope');
+        if ($scopes->contains(Role::SCOPE_GLOBAL)) {
+            return Role::SCOPE_GLOBAL;
+        }
+        if ($scopes->contains(Role::SCOPE_REGION)) {
+            return Role::SCOPE_REGION;
+        }
+        if ($scopes->contains(Role::SCOPE_CAMPUS)) {
+            return Role::SCOPE_CAMPUS;
+        }
+
+        return Role::SCOPE_GLOBAL;
+    }
+
+    /** @param array<int, string> $campusIds */
+    private function assertCampusAssignment(string $scope, array $campusIds, int $existingCount = 0): void
+    {
+        if ($scope === Role::SCOPE_CAMPUS && $campusIds === [] && $existingCount === 0) {
+            throw ValidationException::withMessages(['campus_ids' => ['本校范围的角色必须至少分配一个学校。']]);
+        }
+    }
+
+    /** @param array<int, string> $publicIds */
+    private function assertAssignableCampuses(Request $request, array $publicIds): void
+    {
+        if ($publicIds === []) {
+            return;
+        }
+        $allowed = [];
+        $regional = $request->attributes->get('regional_campus_scope_ids');
+        $campusId = $request->attributes->get('campus_database_id');
+        if (is_array($regional)) {
+            $allowed = array_map('intval', $regional);
+        } elseif ($request->attributes->get('campus_context_strict') === true && is_int($campusId)) {
+            $allowed = [$campusId];
+        }
+        if ($allowed === []) {
+            return;
+        }
+        $ids = Campus::query()->whereIn('public_id', $publicIds)->pluck('id')->map(fn ($id) => (int) $id);
+        if ($ids->diff($allowed)->isNotEmpty()) {
+            throw ValidationException::withMessages(['campus_ids' => ['只能分配当前账号权限范围内的学校。']]);
+        }
+    }
+
+    /** @param array<int, string> $publicIds */
+    private function syncCampuses(AdminUser $admin, array $publicIds): void
+    {
+        if ($publicIds === []) {
+            return;
+        }
+        $ids = Campus::query()->whereIn('public_id', $publicIds)->pluck('id')->values();
+        $sync = [];
+        foreach ($ids as $index => $id) {
+            $sync[$id] = ['is_primary' => $index === 0];
+        }
+        $admin->campuses()->sync($sync);
     }
 }

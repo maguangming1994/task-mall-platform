@@ -20,7 +20,7 @@ class AdminRoleController extends Controller
     {
         $items = Role::query()->with('permissions')->orderBy('code')->get()->map(fn (Role $role) => [
             'code' => $role->code, 'name' => $role->name, 'description' => $role->description,
-            'system_role' => $role->system_role, 'permissions' => $role->permissions->pluck('code')->sort()->values(),
+            'system_role' => $role->system_role, 'scope' => $role->scope, 'permissions' => $role->permissions->pluck('code')->sort()->values(),
             'permission_items' => $role->permissions->sortBy('code')->values()->map(fn ($permission) => [
                 'code' => $permission->code,
                 'name' => $permission->name,
@@ -45,12 +45,21 @@ class AdminRoleController extends Controller
     {
         $data = $this->validateRole($request, true);
         /** @var AdminUser $actor */ $actor = $request->user();
+        $scope = $data['scope'] ?? Role::SCOPE_GLOBAL;
+        if (in_array('rbac.manage', $data['permission_codes'], true) && $scope !== Role::SCOPE_GLOBAL) {
+            throw ValidationException::withMessages(['scope' => ['角色管理权限只能授予全局范围的角色。']]);
+        }
+        if ($actor->isScopedAdmin() && $scope === Role::SCOPE_GLOBAL) {
+            throw ValidationException::withMessages(['scope' => ['本校范围的管理员不能创建全局角色。']]);
+        }
+        $data['scope'] = $scope;
         $role = DB::transaction(function () use ($data): Role {
             $role = Role::query()->create([
                 'code' => mb_strtolower($data['code']),
                 'name' => $data['name'],
                 'description' => $data['description'] ?? null,
                 'system_role' => false,
+                'scope' => $data['scope'] ?? Role::SCOPE_GLOBAL,
             ]);
             $role->permissions()->sync(Permission::query()->whereIn('code', $data['permission_codes'])->pluck('id'));
 
@@ -66,6 +75,22 @@ class AdminRoleController extends Controller
     {
         $data = $this->validateRole($request, false);
         /** @var AdminUser $actor */ $actor = $request->user();
+        $nextScope = $data['scope'] ?? $role->scope;
+        if (in_array('rbac.manage', $data['permission_codes'], true) && $nextScope !== Role::SCOPE_GLOBAL) {
+            throw ValidationException::withMessages(['scope' => ['角色管理权限只能授予全局范围的角色。']]);
+        }
+        if ($actor->isScopedAdmin() && ($nextScope === Role::SCOPE_GLOBAL || $role->scope === Role::SCOPE_GLOBAL)) {
+            throw ValidationException::withMessages(['scope' => ['本校范围的管理员不能创建或修改全局角色。']]);
+        }
+        if ($role->system_role && $nextScope !== $role->scope) {
+            throw ValidationException::withMessages(['scope' => ['系统内置角色的作用范围不可修改。']]);
+        }
+        if ($nextScope === Role::SCOPE_CAMPUS && $role->scope !== Role::SCOPE_CAMPUS) {
+            $hasUnassignedAdmin = $role->adminUsers()->whereDoesntHave('campuses')->exists();
+            if ($hasUnassignedAdmin) {
+                throw ValidationException::withMessages(['scope' => ['该角色已有管理员未绑定学校，请先为其分配学校后再切换为本校范围。']]);
+            }
+        }
         $permissionCodes = collect($data['permission_codes'])->sort()->values();
         if ($role->code === 'super_admin') {
             $allPermissionCodes = Permission::query()->pluck('code')->sort()->values();
@@ -81,8 +106,8 @@ class AdminRoleController extends Controller
         }
 
         $before = $this->present($role->load('permissions'));
-        DB::transaction(function () use ($role, $data): void {
-            $role->update(['name' => $data['name'], 'description' => $data['description'] ?? null]);
+        DB::transaction(function () use ($role, $data, $nextScope): void {
+            $role->update(['name' => $data['name'], 'description' => $data['description'] ?? null, 'scope' => $nextScope]);
             $role->permissions()->sync(Permission::query()->whereIn('code', $data['permission_codes'])->pluck('id'));
         });
         $after = $this->present($role->fresh('permissions'));
@@ -98,6 +123,7 @@ class AdminRoleController extends Controller
             'code' => [$creating ? 'required' : 'sometimes', 'string', 'min:3', 'max:50', 'regex:/^[a-z][a-z0-9_]+$/', $creating ? Rule::unique('roles', 'code') : Rule::unique('roles', 'code')->ignore($request->route('role'))],
             'name' => ['required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:500'],
+            'scope' => ['sometimes', $creating ? Rule::in(['global', 'campus']) : Rule::in(['global', 'campus', 'region'])],
             'permission_codes' => ['required', 'array', 'min:1'],
             'permission_codes.*' => ['string', 'distinct', Rule::exists('permissions', 'code')],
             'reason' => ['required', 'string', 'min:4', 'max:500'],
@@ -112,6 +138,7 @@ class AdminRoleController extends Controller
             'name' => $role->name,
             'description' => $role->description,
             'system_role' => $role->system_role,
+            'scope' => $role->scope,
             'permissions' => $role->permissions->pluck('code')->sort()->values(),
             'permission_items' => $role->permissions->sortBy('code')->values()->map(fn ($permission) => ['code' => $permission->code, 'name' => $permission->name, 'group' => $permission->group]),
         ];

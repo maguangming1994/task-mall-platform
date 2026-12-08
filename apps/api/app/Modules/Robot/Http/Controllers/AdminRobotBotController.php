@@ -271,9 +271,7 @@ class AdminRobotBotController extends Controller
         // 平台级回调令牌不允许学校/区域代理查看，避免代理伪造入站事件发送私信。
         /** @var AdminUser|null $admin */
         $admin = $request->user();
-        if ($admin instanceof AdminUser
-            && ! $admin->roles()->where('code', 'super_admin')->exists()
-            && $admin->roles()->whereIn('code', ['campus_agent', 'region_agent'])->exists()) {
+        if ($admin instanceof AdminUser && $admin->isScopedAdmin()) {
             abort(403, '学校代理无权查看平台机器人 Webhook。');
         }
 

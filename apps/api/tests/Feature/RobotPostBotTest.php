@@ -57,6 +57,15 @@ class RobotPostBotTest extends TestCase
         $this->assertSame(1, $bot->posted_today);
         $this->assertNotNull($bot->last_posted_at);
         $this->assertSame(1, $bot->templates()->whereNotNull('used_at')->count());
+        $this->assertDatabaseHas('robot_post_bot_logs', [
+            'robot_post_bot_id' => $bot->id,
+            'trigger' => 'scheduled',
+            'status' => 'success',
+            'content_source' => 'pool',
+            'title' => '今天食堂的新窗口',
+            'community_post_id' => $post->id,
+            'error' => null,
+        ]);
 
         $this->travel(2)->minutes();
         $this->artisan('robot:post-bots')->assertExitCode(0);
@@ -213,6 +222,59 @@ class RobotPostBotTest extends TestCase
         $this->artisan('robot:post-bots')->assertExitCode(0);
         $this->assertSame(0, CommunityPost::query()->count());
         $this->assertStringContainsString('AI 返回异常', (string) $bot->refresh()->last_error);
+        $log = $bot->logs()->sole();
+        $this->assertSame('scheduled', $log->trigger);
+        $this->assertSame('failed', $log->status);
+        $this->assertSame('ai', $log->content_source);
+        $this->assertStringContainsString('AI 返回异常', (string) $log->error);
+    }
+
+    public function test_admin_can_review_and_filter_publish_logs(): void
+    {
+        [, $token] = $this->adminWithPermissions('post-bot-logs', ['robot.view', 'robot.settings_manage']);
+        AdminSession::query()->whereNull('revoked_at')->update(['verified_at' => now()->subHours(13)]);
+        $this->verify($token);
+        $campus = $this->campus();
+        $bot = $this->bot($campus, [
+            'content_source' => 'pool', 'active_start' => '00:00', 'active_end' => '00:00',
+        ]);
+        $otherBot = $this->bot($campus, ['name' => '其他发帖机器人', 'enabled' => false]);
+        $otherBot->logs()->create(['trigger' => 'scheduled', 'status' => 'success', 'content_source' => 'pool']);
+
+        $this->artisan('robot:post-bots')->assertExitCode(0);
+        $this->assertDatabaseHas('robot_post_bot_logs', [
+            'robot_post_bot_id' => $bot->id,
+            'trigger' => 'scheduled',
+            'status' => 'failed',
+            'community_post_id' => null,
+        ]);
+
+        $this->template($bot, '日志联动测试标题', '这是用于验证手动发布日志与后台查询联动的正文内容，长度足够。');
+        $postId = $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/publish')
+            ->assertOk()->json('data.post_id');
+
+        $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/logs?page_size=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.pagination.total', 2)
+            ->assertJsonPath('data.pagination.last_page', 2)
+            ->assertJsonPath('data.items.0.trigger', 'manual')
+            ->assertJsonPath('data.items.0.status', 'success')
+            ->assertJsonPath('data.items.0.title', '日志联动测试标题')
+            ->assertJsonPath('data.items.0.post_id', $postId);
+
+        $failed = $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/logs?status=failed')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.trigger', 'scheduled')
+            ->assertJsonPath('data.items.0.status', 'failed')
+            ->assertJsonPath('data.items.0.post_id', null)
+            ->json('data.items.0');
+        $this->assertStringContainsString('没有可用的内容来源', (string) $failed['error']);
+
+        $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$bot->public_id.'/logs?status=invalid')
+            ->assertStatus(422);
     }
 
     public function test_admin_can_crud_bot_templates_and_publish_now(): void

@@ -816,6 +816,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/campuses/{campus}/agents', [AdminCampusController::class, 'agents'])->middleware('admin.permission:rbac.manage');
         Route::get('/campus-agents', [AdminCampusController::class, 'agentIndex'])->middleware('admin.permission:rbac.manage');
         Route::get('/campus-agent-options', [AdminCampusController::class, 'agentOptions'])->middleware('admin.permission:rbac.manage');
+        Route::get('/campus-options', [AdminCampusController::class, 'options'])->middleware('admin.permission:rbac.manage');
         Route::get('/region-agents', [AdminRegionAgentController::class, 'index'])->middleware('admin.permission:rbac.manage');
         Route::get('/region-agent-regions', [AdminRegionAgentController::class, 'regionOptions'])->middleware('admin.permission:rbac.manage');
         Route::put('/region-agents/{adminUser}/assignments', [AdminRegionAgentController::class, 'assignments'])
@@ -1001,6 +1002,7 @@ Route::prefix('admin')->group(function () {
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification']);
             Route::post('/post-bots/{bot}/publish', [AdminRobotPostBotController::class, 'publishNow'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:10,1']);
+            Route::get('/post-bots/{bot}/logs', [AdminRobotPostBotController::class, 'logs'])->middleware('admin.permission:robot.view');
             Route::get('/post-bots/{bot}/templates', [AdminRobotPostBotController::class, 'templates'])->middleware('admin.permission:robot.view');
             Route::post('/post-bots/{bot}/templates/ai-generate', [AdminRobotPostBotController::class, 'generateTemplates'])
                 ->middleware(['admin.permission:robot.settings_manage', 'admin.recent_verification', 'throttle:10,1']);

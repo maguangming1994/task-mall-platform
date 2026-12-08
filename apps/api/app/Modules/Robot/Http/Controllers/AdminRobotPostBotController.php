@@ -10,6 +10,7 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Robot\Http\Controllers\Concerns\RestrictsRobotCampusAccess;
 use App\Modules\Robot\Models\RobotPostBot;
+use App\Modules\Robot\Models\RobotPostBotLog;
 use App\Modules\Robot\Models\RobotPostTemplate;
 use App\Modules\Robot\Services\RobotPostAiService;
 use App\Modules\Robot\Services\RobotPostBotService;
@@ -174,6 +175,34 @@ class AdminRobotPostBotController extends Controller
             'post_id' => $post->public_id,
             'title' => $post->title,
             'status' => $post->status,
+        ]]);
+    }
+
+    /** 发帖机器人发布历史：每次定时/手动尝试都有记录，便于排查失败原因。 */
+    public function logs(Request $request, RobotPostBot $bot): JsonResponse
+    {
+        $this->guardBotAccess($request, $bot);
+        $data = $request->validate([
+            'status' => ['nullable', 'string', Rule::in(['success', 'failed'])],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'page_size' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+        $pageSize = (int) ($data['page_size'] ?? 20);
+
+        $query = RobotPostBotLog::query()->with('post')->where('robot_post_bot_id', $bot->id);
+        if (! empty($data['status'])) {
+            $query->where('status', $data['status']);
+        }
+        $paginator = $query->orderByDesc('id')->paginate($pageSize);
+
+        return response()->json(['code' => 'OK', 'message' => 'success', 'data' => [
+            'items' => $paginator->getCollection()->map(fn (RobotPostBotLog $log): array => $this->logPayload($log))->values(),
+            'pagination' => [
+                'page' => $paginator->currentPage(),
+                'page_size' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
         ]]);
     }
 
@@ -358,6 +387,22 @@ class AdminRobotPostBotController extends Controller
             'sort' => $template->sort,
             'used_at' => $template->used_at?->toIso8601String(),
             'updated_at' => $template->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function logPayload(RobotPostBotLog $log): array
+    {
+        return [
+            'id' => $log->id,
+            'trigger' => $log->trigger,
+            'status' => $log->status,
+            'content_source' => $log->content_source,
+            'title' => $log->title,
+            'error' => $log->error,
+            'context' => $log->context,
+            'post_id' => $log->post?->public_id,
+            'created_at' => $log->created_at?->toIso8601String(),
         ];
     }
 

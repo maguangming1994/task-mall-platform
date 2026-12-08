@@ -8,9 +8,11 @@ import {
   listAdminAuditLogs,
   listAdminPermissions,
   listAdminRoles,
+  listCampusOptions,
   listManagedAdmins,
   resetManagedAdminPassword,
   updateAdminRole,
+  updateManagedAdminRoles,
   updateManagedAdminStatus,
   type AdminAuditLog,
   type AdminPermission,
@@ -158,8 +160,19 @@ function subjectLabel(value: string | null) {
 
 const fmtTime = (value: string | null) => (value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—')
 
-interface RoleFormValue { code: string; name: string; description?: string; permission_codes: string[]; reason: string }
-interface AccountFormValue { account: string; display_name: string; email?: string; password: string; role_codes: string[] }
+interface RoleFormValue { code: string; name: string; description?: string; scope: 'global' | 'campus'; permission_codes: string[]; reason: string }
+interface AccountFormValue { account: string; display_name: string; email?: string; password: string; role_codes: string[]; campus_ids?: string[] }
+interface AccountRolesFormValue { role_codes: string[]; campus_ids?: string[]; reason: string }
+
+const roleScopeLabels: Record<string, string> = { global: '全局', campus: '本校', region: '区域' }
+
+function scopeOfRoleCodes(roleCodes: string[], roles: AdminRole[]): 'global' | 'campus' | 'region' {
+  const scopes = roles.filter((role) => roleCodes.includes(role.code)).map((role) => role.scope)
+  if (scopes.includes('global')) return 'global'
+  if (scopes.includes('region')) return 'region'
+  if (scopes.includes('campus')) return 'campus'
+  return 'global'
+}
 
 export function RolesPage() {
   const { admin: currentAdmin } = useAdminAuth()
@@ -167,6 +180,7 @@ export function RolesPage() {
   const [roles, setRoles] = useState<AdminRole[]>([])
   const [admins, setAdmins] = useState<ManagedAdmin[]>([])
   const [permissions, setPermissions] = useState<AdminPermission[]>([])
+  const [campusOptions, setCampusOptions] = useState<Array<{ value: string; label: string }>>([])
   const [logs, setLogs] = useState<AdminAuditLog[]>([])
   const [logTotal, setLogTotal] = useState(0)
   const [logPage, setLogPage] = useState(1)
@@ -176,20 +190,25 @@ export function RolesPage() {
   const [appliedKw, setAppliedKw] = useState('')
   const [editingRole, setEditingRole] = useState<AdminRole | 'new' | null>(null)
   const [creatingAccount, setCreatingAccount] = useState(false)
+  const [editingAccountRoles, setEditingAccountRoles] = useState<ManagedAdmin | null>(null)
   const [resettingPassword, setResettingPassword] = useState<ManagedAdmin | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [roleForm] = Form.useForm<RoleFormValue>()
   const [accountForm] = Form.useForm<AccountFormValue>()
+  const [accountRolesForm] = Form.useForm<AccountRolesFormValue>()
   const [resetPasswordForm] = Form.useForm()
   const [messageApi, contextHolder] = message.useMessage()
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [roleData, adminData, permissionData] = await Promise.all([listAdminRoles(), listManagedAdmins(), listAdminPermissions()])
+      const [roleData, adminData, permissionData, campusData] = await Promise.all([
+        listAdminRoles(), listManagedAdmins(), listAdminPermissions(), listCampusOptions({ limit: 100 }),
+      ])
       setRoles(roleData.items)
       setAdmins(adminData.items)
       setPermissions(permissionData.items)
+      setCampusOptions(campusData.items.map((campus) => ({ value: campus.id, label: campus.name })))
     } catch (error) {
       messageApi.error(error instanceof ApiError ? error.message : '权限数据加载失败。')
     } finally {
@@ -213,6 +232,11 @@ export function RolesPage() {
   useEffect(() => { void load() }, [load])
   useEffect(() => { if (tab === 'logs') void loadLogs(logPage) }, [tab, logPage, loadLogs])
 
+  const accountRoleCodes = (Form.useWatch('role_codes', accountForm) ?? []) as string[]
+  const accountNeedsCampus = scopeOfRoleCodes(accountRoleCodes, roles) === 'campus'
+  const editingRoleCodes = (Form.useWatch('role_codes', accountRolesForm) ?? []) as string[]
+  const editingNeedsCampus = scopeOfRoleCodes(editingRoleCodes, roles) === 'campus'
+
   const filteredRoles = useMemo(
     () => roles.filter((role) => !appliedKw || role.name.includes(appliedKw) || role.code.includes(appliedKw)),
     [roles, appliedKw],
@@ -221,8 +245,8 @@ export function RolesPage() {
   const openRoleEditor = (role: AdminRole | 'new') => {
     setEditingRole(role)
     roleForm.setFieldsValue(role === 'new'
-      ? { code: '', name: '', description: '', permission_codes: [], reason: '根据新增岗位职责配置最小必要权限。' }
-      : { code: role.code, name: role.name, description: role.description ?? '', permission_codes: role.permissions, reason: '根据岗位职责调整角色定义和最小必要权限。' })
+      ? { code: '', name: '', description: '', scope: 'global', permission_codes: [], reason: '根据新增岗位职责配置最小必要权限。' }
+      : { code: role.code, name: role.name, description: role.description ?? '', scope: role.scope === 'campus' ? 'campus' : 'global', permission_codes: role.permissions, reason: '根据岗位职责调整角色定义和最小必要权限。' })
   }
 
   const saveRole = async () => {
@@ -231,8 +255,8 @@ export function RolesPage() {
       const values = await roleForm.validateFields()
       setSubmitting(true)
       const input = { name: values.name, description: values.description, permission_codes: values.permission_codes, reason: values.reason }
-      if (editingRole === 'new') await createAdminRole({ code: values.code, ...input })
-      else await updateAdminRole(editingRole.code, input)
+      if (editingRole === 'new') await createAdminRole({ code: values.code, ...input, scope: values.scope })
+      else await updateAdminRole(editingRole.code, { ...input, ...(editingRole.system_role ? {} : { scope: values.scope }) })
       messageApi.success(editingRole === 'new' ? '新角色已创建。' : '角色定义已更新。')
       setEditingRole(null)
       roleForm.resetFields()
@@ -248,10 +272,36 @@ export function RolesPage() {
     try {
       const values = await accountForm.validateFields()
       setSubmitting(true)
-      await createManagedAdmin(values)
+      await createManagedAdmin({ ...values, campus_ids: accountNeedsCampus ? values.campus_ids : undefined })
       messageApi.success('后台账号已创建。')
       setCreatingAccount(false)
       accountForm.resetFields()
+      await load()
+    } catch (error) {
+      if (error instanceof ApiError) messageApi.error(error.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const openAccountRoles = (item: ManagedAdmin) => {
+    setEditingAccountRoles(item)
+    accountRolesForm.setFieldsValue({
+      role_codes: item.roles,
+      campus_ids: item.campuses.map((campus) => campus.id),
+      reason: '根据岗位职责与学校范围调整账号权限。',
+    })
+  }
+
+  const saveAccountRoles = async () => {
+    if (!editingAccountRoles) return
+    try {
+      const values = await accountRolesForm.validateFields()
+      setSubmitting(true)
+      await updateManagedAdminRoles(editingAccountRoles.id, values.role_codes, values.reason, editingNeedsCampus ? values.campus_ids : undefined)
+      messageApi.success('角色与学校范围已更新。')
+      setEditingAccountRoles(null)
+      accountRolesForm.resetFields()
       await load()
     } catch (error) {
       if (error instanceof ApiError) messageApi.error(error.message)
@@ -310,6 +360,15 @@ export function RolesPage() {
         pagination={{ pageSize: 10, showTotal: (total) => `共 ${total} 条` }}
         columns={[
           { title: '角色名称', render: (_: unknown, role: AdminRole) => <strong>{role.name}</strong> },
+          {
+            title: '范围',
+            width: 100,
+            render: (_: unknown, role: AdminRole) => (
+              <Pill tone={role.scope === 'global' ? 'blue' : role.scope === 'campus' ? 'green' : 'gray'}>
+                {roleScopeLabels[role.scope] ?? role.scope}
+              </Pill>
+            ),
+          },
           { title: '权限数', width: 110, render: (_: unknown, role: AdminRole) => (role.system_role && role.code === 'super_admin' ? '全部' : role.permissions.length) },
           { title: '人数', width: 90, render: (_: unknown, role: AdminRole) => admins.filter((admin) => admin.roles.includes(role.code)).length },
           { title: '描述', render: (_: unknown, role: AdminRole) => role.description ?? '—' },
@@ -340,12 +399,14 @@ export function RolesPage() {
         columns={[
           { title: '管理员', render: (_: unknown, item: ManagedAdmin) => <UCell name={item.display_name} sub={item.account} /> },
           { title: '角色', render: (_: unknown, item: ManagedAdmin) => item.roles.map(roleNameOf).join('、') || '—' },
+          { title: '学校范围', render: (_: unknown, item: ManagedAdmin) => (item.campuses.length ? item.campuses.map((campus) => campus.name).join('、') : '全部学校') },
           { title: '状态', width: 100, dataIndex: 'status', render: (value: string) => (value === 'active' ? <Pill tone="green">正常</Pill> : <Pill tone="red">停用</Pill>) },
           { title: 'MFA', width: 100, dataIndex: 'requires_mfa', render: (value: boolean) => (value ? <Pill tone="blue">已启用</Pill> : <Pill tone="gray">未启用</Pill>) },
           { title: '最近登录', width: 170, dataIndex: 'last_login_at', render: fmtTime },
           {
-            title: '操作', width: 170, render: (_: unknown, item: ManagedAdmin) => (
+            title: '操作', width: 230, render: (_: unknown, item: ManagedAdmin) => (
               <Space size={12}>
+                <a className="xq-link" onClick={() => openAccountRoles(item)}>角色/学校</a>
                 <Popconfirm title={item.status === 'active' ? '确认停用该账号并撤销会话？' : '确认恢复该账号？'} onConfirm={() => void toggleAdminStatus(item)}>
                   <a className={`xq-link${item.status === 'active' ? ' danger' : ''}`}>{item.status === 'active' ? '禁用' : '启用'}</a>
                 </Popconfirm>
@@ -406,6 +467,22 @@ export function RolesPage() {
           <Form.Item name="code" label="角色编码" rules={[{ required: true, min: 3, max: 50, pattern: /^[a-z][a-z0-9_]+$/, message: '使用小写字母、数字和下划线，且必须以字母开头' }]}>
             <Input disabled={editingRole !== 'new'} placeholder="product_operator" />
           </Form.Item>
+          {editingRole !== 'new' && editingRole?.system_role ? (
+            <Form.Item label="权限范围" extra="系统内置角色的作用范围不可修改。">
+              <Pill tone={editingRole.scope === 'global' ? 'blue' : editingRole.scope === 'campus' ? 'green' : 'gray'}>
+                {roleScopeLabels[editingRole.scope] ?? editingRole.scope}
+              </Pill>
+            </Form.Item>
+          ) : (
+            <Form.Item
+              name="scope"
+              label="权限范围"
+              rules={[{ required: true }]}
+              extra="全局：可访问平台所有学校数据；本校：只能管理分配给该管理员的学校数据。"
+            >
+              <Select options={[{ value: 'global', label: '全局（所有学校）' }, { value: 'campus', label: '本校（仅分配学校）' }]} />
+            </Form.Item>
+          )}
           <Form.Item name="description" label="描述"><Input.TextArea rows={2} maxLength={500} placeholder="说明该角色适用的岗位和职责边界" /></Form.Item>
           <Form.Item
             name="permission_codes"
@@ -431,6 +508,33 @@ export function RolesPage() {
           <Form.Item name="role_codes" label="初始角色" rules={[{ required: true }]}>
             <Select mode="multiple" options={roles.map((role) => ({ value: role.code, label: role.name }))} />
           </Form.Item>
+          {accountNeedsCampus && (
+            <Form.Item name="campus_ids" label="本校范围" rules={[{ required: true, message: '请选择至少一个学校' }]}>
+              <Select mode="multiple" showSearch optionFilterProp="label" options={campusOptions} placeholder="选择该管理员可管理的学校" />
+            </Form.Item>
+          )}
+        </Form>
+      </Modal>
+
+      <Modal
+        title={editingAccountRoles ? `角色与学校：${editingAccountRoles.display_name}` : '角色与学校'}
+        open={Boolean(editingAccountRoles)}
+        onCancel={() => setEditingAccountRoles(null)}
+        onOk={() => void saveAccountRoles()}
+        okText="保存"
+        confirmLoading={submitting}
+        destroyOnHidden
+      >
+        <Form form={accountRolesForm} layout="vertical">
+          <Form.Item name="role_codes" label="角色" rules={[{ required: true }]}>
+            <Select mode="multiple" options={roles.map((role) => ({ value: role.code, label: role.name }))} />
+          </Form.Item>
+          {editingNeedsCampus && (
+            <Form.Item name="campus_ids" label="本校范围" rules={[{ required: true, message: '请选择至少一个学校' }]}>
+              <Select mode="multiple" showSearch optionFilterProp="label" options={campusOptions} placeholder="选择该管理员可管理的学校" />
+            </Form.Item>
+          )}
+          <Form.Item name="reason" label="调整原因" rules={[{ required: true, min: 4, max: 500 }]}><Input.TextArea rows={2} /></Form.Item>
         </Form>
       </Modal>
 

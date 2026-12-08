@@ -63,7 +63,7 @@ class AdminAgentStorageController extends Controller
 
     private function assertAgent(AdminUser $adminUser): void
     {
-        $isAgent = $adminUser->roles()->whereIn('code', ['region_agent', 'campus_agent'])->exists();
+        $isAgent = $adminUser->isScopedAdmin();
         if ($adminUser->status !== 'active' || ! $isAgent) {
             throw ValidationException::withMessages(['agent' => ['只能为状态正常且具有代理角色的账号配置独立 COS 存储。']]);
         }

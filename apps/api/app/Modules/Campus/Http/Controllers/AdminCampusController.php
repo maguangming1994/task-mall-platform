@@ -272,6 +272,32 @@ class AdminCampusController extends Controller
         return ApiResponse::success($after, 200, '学校代理已更新。');
     }
 
+    /** 角色与管理员模块使用的学校下拉，按当前账号范围过滤。 */
+    public function options(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'keyword' => ['sometimes', 'string', 'max:100'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $keyword = trim($data['keyword'] ?? '');
+        $query = Campus::query()->where('status', 'active');
+        if (is_array($request->attributes->get('regional_campus_scope_ids'))) {
+            $query->whereIn('id', $request->attributes->get('regional_campus_scope_ids'));
+        } elseif ($request->attributes->get('campus_context_strict') === true && is_int($request->attributes->get('campus_database_id'))) {
+            $query->whereKey($request->attributes->get('campus_database_id'));
+        }
+        $items = $query
+            ->when($keyword !== '', fn (Builder $builder) => $builder->where(fn (Builder $nested) => $nested
+                ->where('name', 'like', '%'.$keyword.'%')
+                ->orWhere('code', 'like', '%'.$keyword.'%')))
+            ->orderBy('name')
+            ->limit((int) ($data['limit'] ?? 50))
+            ->get(['public_id', 'code', 'name'])
+            ->map(fn (Campus $campus) => ['id' => $campus->public_id, 'code' => $campus->code, 'name' => $campus->name]);
+
+        return ApiResponse::success(['items' => $items]);
+    }
+
     public function agentOptions(): JsonResponse
     {
         $items = AdminUser::query()

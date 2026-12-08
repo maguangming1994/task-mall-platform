@@ -4,6 +4,7 @@ namespace App\Modules\Campus\Http\Middleware;
 
 use App\Common\Support\ApiResponse;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Campus\Services\RegionAgentScope;
 use Closure;
@@ -21,21 +22,21 @@ class EnforceAdminCampusScope
             return ApiResponse::error('ADMIN_AUTH_REQUIRED', '请先登录管理后台。', 401);
         }
 
-        $roles = $admin->roles()->pluck('code');
-        $isSuperAdmin = $roles->contains('super_admin');
-        $isCampusAgent = ! $isSuperAdmin && $roles->contains('campus_agent');
-        $isRegionAgent = ! $isSuperAdmin && $roles->contains('region_agent');
-        $isScopedAgent = $isCampusAgent || $isRegionAgent;
-        if ($isRegionAgent && $request->is('api/v1/admin/dealer-procurement', 'api/v1/admin/dealer-procurement/*')) {
+        $scopes = $admin->roles()->pluck('scope');
+        $hasGlobal = $scopes->contains(Role::SCOPE_GLOBAL);
+        $isCampusScoped = ! $hasGlobal && $scopes->contains(Role::SCOPE_CAMPUS);
+        $isRegionScoped = ! $hasGlobal && $scopes->contains(Role::SCOPE_REGION);
+        $isScopedAgent = $isCampusScoped || $isRegionScoped;
+        if ($isRegionScoped && $request->is('api/v1/admin/dealer-procurement', 'api/v1/admin/dealer-procurement/*')) {
             return $next($request);
         }
         $requestedId = $request->attributes->get('campus_database_id');
         $assigned = collect();
 
-        if ($isCampusAgent) {
+        if ($isCampusScoped) {
             $assigned = $admin->campuses()->pluck('campuses.id');
         }
-        if ($isRegionAgent) {
+        if ($isRegionScoped) {
             $assigned = $assigned->merge($this->regions->campusIds($admin))->unique()->values();
             $request->attributes->set('regional_campus_scope_ids', $assigned->map(fn ($id) => (int) $id)->all());
         }
@@ -46,16 +47,16 @@ class EnforceAdminCampusScope
                     return $next($request);
                 }
 
-                return ApiResponse::error('CAMPUS_NOT_ASSIGNED', '当前代理账号尚未分配学校或区域。', 403);
+                return ApiResponse::error('CAMPUS_NOT_ASSIGNED', '当前账号尚未分配学校或区域。', 403);
             }
             if (! is_int($requestedId)) {
-                $primaryId = $isCampusAgent
+                $primaryId = $isCampusScoped
                     ? $admin->campuses()->wherePivot('is_primary', true)->value('campuses.id')
                     : null;
                 $requestedId = (int) ($primaryId ?? $assigned->first());
             }
             if (! $assigned->contains($requestedId)) {
-                return ApiResponse::error('CAMPUS_SCOPE_DENIED', '当前代理账号无权管理该学校。', 403);
+                return ApiResponse::error('CAMPUS_SCOPE_DENIED', '当前账号无权管理该学校。', 403);
             }
         }
 
@@ -66,11 +67,11 @@ class EnforceAdminCampusScope
 
         $routeCampus = $request->route('campus');
         if ($isScopedAgent && $routeCampus instanceof Campus) {
-            $allowed = $isRegionAgent
+            $allowed = $isRegionScoped
                 ? $assigned->contains($routeCampus->id)
                 : $routeCampus->id === $requestedId;
             if (! $allowed) {
-                return ApiResponse::error('CAMPUS_SCOPE_DENIED', '当前代理账号无权管理该学校。', 403);
+                return ApiResponse::error('CAMPUS_SCOPE_DENIED', '当前账号无权管理该学校。', 403);
             }
         }
 

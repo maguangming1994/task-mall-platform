@@ -362,7 +362,7 @@ class YunlabaAuthorizationService
         if ($roles->contains('super_admin') || $roles->contains('operations_admin')) {
             return true;
         }
-        if (! $roles->intersect(['campus_agent', 'region_agent'])->isNotEmpty()) {
+        if (! $admin->isScopedAdmin()) {
             return false;
         }
 

@@ -59,7 +59,7 @@
         },
         "permission" : {
             "scope.userLocation" : {
-                "desc" : "用于推荐附近学校，并在发布帖子时选择位置"
+                "desc" : "用于推荐附近学校、发布帖子时选择位置，以及门店定位选点"
             }
         },
         "requiredPrivateInfos" : [ "getLocation", "chooseLocation" ],

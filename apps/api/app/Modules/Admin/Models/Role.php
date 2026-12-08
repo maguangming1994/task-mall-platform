@@ -7,7 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Role extends Model
 {
-    protected $fillable = ['code', 'name', 'description', 'system_role'];
+    public const SCOPE_GLOBAL = 'global';
+
+    public const SCOPE_CAMPUS = 'campus';
+
+    public const SCOPE_REGION = 'region';
+
+    protected $fillable = ['code', 'name', 'description', 'system_role', 'scope'];
 
     protected function casts(): array
     {

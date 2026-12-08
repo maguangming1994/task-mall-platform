@@ -144,6 +144,7 @@ export interface AdminRole {
   name: string
   description: string | null
   system_role: boolean
+  scope: 'global' | 'campus' | 'region'
   permissions: string[]
   permission_items: Array<{ code: string; name: string; group: string }>
 }
@@ -2369,20 +2370,28 @@ export async function listAdminPermissions(): Promise<{ items: AdminPermission[]
   return request('/admin/permissions')
 }
 
-export async function createAdminRole(input: { code: string; name: string; description?: string; permission_codes: string[]; reason: string }): Promise<AdminRole> {
+export async function createAdminRole(input: { code: string; name: string; description?: string; scope?: 'global' | 'campus'; permission_codes: string[]; reason: string }): Promise<AdminRole> {
   return request('/admin/roles', { method: 'POST', body: JSON.stringify(input) })
 }
 
-export async function updateAdminRole(code: string, input: { name: string; description?: string; permission_codes: string[]; reason: string }): Promise<AdminRole> {
+export async function updateAdminRole(code: string, input: { name: string; description?: string; scope?: 'global' | 'campus' | 'region'; permission_codes: string[]; reason: string }): Promise<AdminRole> {
   return request(`/admin/roles/${encodeURIComponent(code)}`, { method: 'PUT', body: JSON.stringify(input) })
 }
 
-export async function createManagedAdmin(input: { account: string; display_name: string; email?: string; password: string; role_codes: string[] }): Promise<AdminProfile> {
+export async function createManagedAdmin(input: { account: string; display_name: string; email?: string; password: string; role_codes: string[]; campus_ids?: string[] }): Promise<AdminProfile> {
   return request('/admin/admin-users', { method: 'POST', body: JSON.stringify(input) })
 }
 
-export async function updateManagedAdminRoles(id: string, roleCodes: string[], reason: string): Promise<AdminProfile> {
-  return request(`/admin/admin-users/${id}/roles`, { method: 'PUT', body: JSON.stringify({ role_codes: roleCodes, reason }) })
+export async function updateManagedAdminRoles(id: string, roleCodes: string[], reason: string, campusIds?: string[]): Promise<AdminProfile> {
+  return request(`/admin/admin-users/${id}/roles`, { method: 'PUT', body: JSON.stringify({ role_codes: roleCodes, reason, ...(campusIds ? { campus_ids: campusIds } : {}) }) })
+}
+
+export async function listCampusOptions(params: { keyword?: string; limit?: number } = {}): Promise<{ items: Array<{ id: string; code: string; name: string }> }> {
+  const query = new URLSearchParams()
+  if (params.keyword?.trim()) query.set('keyword', params.keyword.trim())
+  if (params.limit) query.set('limit', String(params.limit))
+  const suffix = query.toString()
+  return request(`/admin/campus-options${suffix ? `?${suffix}` : ''}`)
 }
 
 export async function updateManagedAdminStatus(id: string, status: 'active' | 'disabled', reason: string): Promise<AdminProfile> {
@@ -4591,6 +4600,35 @@ export function deleteXpRobotPostBot(id: string): Promise<{ deleted: boolean }> 
 export function publishXpRobotPostBotNow(id: string): Promise<{ post_id: string; title: string; status: string }> {
   return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(id)}/publish`, { method: 'POST' })
 }
+
+export interface XpRobotPostBotLog {
+  id: number
+  trigger: 'scheduled' | 'manual'
+  status: 'success' | 'failed'
+  content_source: string | null
+  title: string | null
+  error: string | null
+  context: Record<string, unknown> | null
+  post_id: string | null
+  created_at: string
+}
+
+export interface XpRobotPostBotLogPage {
+  items: XpRobotPostBotLog[]
+  pagination: { page: number; page_size: number; total: number; last_page: number }
+}
+
+export function listXpRobotPostBotLogs(
+  botId: string,
+  params: { status?: 'success' | 'failed'; page?: number; page_size?: number } = {},
+): Promise<XpRobotPostBotLogPage> {
+  const search = new URLSearchParams()
+  if (params.status) search.set('status', params.status)
+  if (params.page) search.set('page', String(params.page))
+  if (params.page_size) search.set('page_size', String(params.page_size))
+  const qs = search.toString()
+  return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(botId)}/logs${qs ? `?${qs}` : ''}`)
+}
 export function listXpRobotPostTemplates(botId: string): Promise<{ items: XpRobotPostTemplate[] }> {
   return adminRequest(`/admin/robot/post-bots/${encodeURIComponent(botId)}/templates`)
 }
@@ -5474,6 +5512,29 @@ export function importAdminStoreProducts(storeId: string, file: File, publish: b
   body.append('publish', publish ? '1' : '0')
 
   return adminRequest('/admin/store-products/import', { method: 'POST', body })
+}
+
+export interface AdminStoreBulkImportError {
+  row: number
+  message: string
+}
+
+export interface AdminStoreBulkImportResult {
+  created_count: number
+  failed_count: number
+  errors: AdminStoreBulkImportError[]
+  items: Array<{ id: string; name: string; owner_phone: string; manager_count: number }>
+}
+
+export function downloadAdminStoreImportTemplate(): Promise<Blob> {
+  return requestBlob('/admin/stores/import-template')
+}
+
+export function importAdminStores(file: File): Promise<AdminStoreBulkImportResult> {
+  const body = new FormData()
+  body.append('file', file)
+
+  return adminRequest('/admin/stores/import', { method: 'POST', body })
 }
 
 export function batchAdminStoreProducts(storeId: string, productIds: string[], payload: AdminStoreProductBatchPayload): Promise<AdminStoreProductBatchResult> {

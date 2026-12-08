@@ -60,4 +60,9 @@ class RobotPostBot extends Model
     {
         return $this->hasMany(RobotPostTemplate::class);
     }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(RobotPostBotLog::class)->orderByDesc('id');
+    }
 }

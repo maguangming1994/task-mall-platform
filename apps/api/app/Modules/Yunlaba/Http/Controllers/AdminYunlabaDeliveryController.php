@@ -365,8 +365,7 @@ class AdminYunlabaDeliveryController extends Controller
     {
         /** @var AdminUser $admin */
         $admin = $request->user();
-        $roles = $admin->roles()->pluck('code');
-        if ($roles->contains('super_admin') || ! $roles->intersect(['campus_agent', 'region_agent'])->isNotEmpty()) {
+        if (! $admin->isScopedAdmin()) {
             return null;
         }
 

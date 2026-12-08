@@ -56,27 +56,32 @@
       </view>
 
       <view class="body">
-        <scroll-view scroll-y class="nav">
-          <view class="nav-item" :class="{ active: activeCategory === '' }" @tap="activeCategory = ''">全部</view>
-          <view v-for="category in navCategories" :key="category.id" class="nav-item" :class="{ active: activeCategory === category.id }" @tap="activeCategory = category.id">{{ category.name }}</view>
+        <scroll-view scroll-y class="nav" :scroll-into-view="navTarget" scroll-with-animation>
+          <view id="nav-all" class="nav-item" :class="{ active: activeCategory === '' }" @tap="switchCategory('')">全部</view>
+          <view v-for="section in productSections" :id="`nav-${section.id}`" :key="section.id" class="nav-item" :class="{ active: activeCategory === section.id }" @tap="switchCategory(section.id)">{{ section.name }}</view>
         </scroll-view>
-        <scroll-view scroll-y class="goods">
-          <view v-if="filteredProducts.length === 0" class="empty small">该分类下暂无商品。</view>
-          <view v-for="product in filteredProducts" :key="product.id" class="product" @tap="openProduct(product)">
-            <image v-if="product.cover_url" class="cover" :src="product.cover_url" mode="aspectFill" />
-            <view v-else class="cover placeholder">品</view>
-            <view class="product-main">
-              <text class="product-name">{{ product.name }}</text>
-              <text v-if="product.subtitle" class="product-sub">{{ product.subtitle }}</text>
-              <text class="product-sold">月售 {{ product.sold_count }}</text>
-              <view class="price-row">
-                <text class="price">{{ priceText(product) }}</text>
-                <text v-if="originalPriceText(product)" class="price-original">{{ originalPriceText(product) }}</text>
-                <view v-if="product.available_quantity <= 0" class="soldout">缺货</view>
-                <view v-else class="add" @tap.stop="addToCart(product)">＋</view>
+        <scroll-view id="goods-scroll" scroll-y class="goods" :scroll-into-view="scrollTarget" scroll-with-animation @scroll="onGoodsScroll">
+          <view id="goods-top" class="goods-top-anchor"></view>
+          <view v-if="productSections.length === 0" class="empty small">该门店暂未上架商品。</view>
+          <view v-for="section in productSections" :id="`cat-${section.id}`" :key="section.id" class="category-section">
+            <view class="category-head">{{ section.name }}</view>
+            <view v-for="product in section.products" :key="product.id" class="product" @tap="openProduct(product)">
+              <image v-if="product.cover_url" class="cover" :src="product.cover_url" mode="aspectFill" @load="scheduleMeasure" />
+              <view v-else class="cover placeholder">品</view>
+              <view class="product-main">
+                <text class="product-name">{{ product.name }}</text>
+                <text v-if="product.subtitle" class="product-sub">{{ product.subtitle }}</text>
+                <text class="product-sold">月售 {{ product.sold_count }}</text>
+                <view class="price-row">
+                  <text class="price">{{ priceText(product) }}</text>
+                  <text v-if="originalPriceText(product)" class="price-original">{{ originalPriceText(product) }}</text>
+                  <view v-if="product.available_quantity <= 0" class="soldout">缺货</view>
+                  <view v-else class="add" @tap.stop="addToCart(product)">＋</view>
+                </view>
               </view>
             </view>
           </view>
+          <view v-if="productSections.length" class="goods-footer">— 已展示全部商品 —</view>
         </scroll-view>
       </view>
 
@@ -131,7 +136,7 @@
 
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
-import { computed, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref } from 'vue'
 import { addCartItem, deleteCartItem, getCart, updateCartItem, type Cart } from '@/api/cart'
 import { getStore, type StoreActivity, type StoreProductCard, type StoreReview, type StoreSummary } from '@/api/stores'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
@@ -153,6 +158,13 @@ const storeId = ref('')
 const store = ref<StoreHome | null>(null)
 const loading = ref(true)
 const activeCategory = ref('')
+const navTarget = ref('')
+const scrollTarget = ref('')
+const goodsScrollTop = ref(0)
+const sectionOffsets = ref<number[]>([])
+const instance = getCurrentInstance()
+let measureTimer: ReturnType<typeof setTimeout> | null = null
+let spyLockUntil = 0
 const showCart = ref(false)
 const posterVisible = ref(false)
 const cart = ref<Record<string, CartLine>>({})
@@ -182,18 +194,94 @@ const homeSections = computed(() => (store.value?.home_sections || []).filter((s
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const stars = (rating: number) => '★★★★★'.slice(0, rating) + '☆☆☆☆☆'.slice(0, 5 - rating)
-const navCategories = computed(() => {
-  if (!store.value) return []
-  const list = [...store.value.categories]
-  if (store.value.products.some((product) => !product.category)) {
-    list.push({ id: 'other', name: '其他' })
+// 商品按分类顺序分段渲染，右侧列表连续滚动，左侧分类只做锚点定位与高亮。
+const productSections = computed(() => {
+  const current = store.value
+  if (!current) return []
+  const sections = current.categories.map((category) => ({ id: category.id, name: category.name, products: [] as StoreProductCard[] }))
+  const sectionMap = new Map(sections.map((section) => [section.id, section]))
+  const uncategorized: StoreProductCard[] = []
+  for (const product of current.products) {
+    const category = product.category
+    if (!category) {
+      uncategorized.push(product)
+      continue
+    }
+    let section = sectionMap.get(category.id)
+    if (!section) {
+      section = { id: category.id, name: category.name, products: [] }
+      sectionMap.set(category.id, section)
+      sections.push(section)
+    }
+    section.products.push(product)
   }
-  return list
+  if (uncategorized.length) sections.push({ id: 'other', name: '其他', products: uncategorized })
+  return sections.filter((section) => section.products.length > 0)
 })
-const filteredProducts = computed(() => {
-  if (!store.value) return []
-  if (!activeCategory.value) return store.value.products
-  return store.value.products.filter((product) => (product.category?.id ?? 'other') === activeCategory.value)
+
+const switchCategory = (id: string) => {
+  activeCategory.value = id
+  navTarget.value = id ? `nav-${id}` : 'nav-all'
+  // 锚点滚动期间暂停滚动监听，避免高亮在中间分类间闪动。
+  spyLockUntil = Date.now() + 500
+  // 先清空再设置，保证重复点击同一分类也能重新定位。
+  scrollTarget.value = ''
+  nextTick(() => {
+    scrollTarget.value = id ? `cat-${id}` : 'goods-top'
+  })
+}
+
+// 预计算每个分类在滚动内容中的偏移，滚动时直接同步比对，避免逐帧查询节点造成高亮延迟。
+const measureSections = () => {
+  if (productSections.value.length === 0) {
+    sectionOffsets.value = []
+    return
+  }
+  uni.createSelectorQuery().in(instance?.proxy as never).select('#goods-scroll').boundingClientRect().selectAll('.category-section').boundingClientRect().exec((result) => {
+    const container = result?.[0] as { top?: number } | null
+    const rects = (result?.[1] || []) as Array<{ top?: number }>
+    if (!container || rects.length === 0) return
+    const base = Number(container.top || 0)
+    const scrollTop = goodsScrollTop.value
+    sectionOffsets.value = rects.map((rect) => Math.max(0, Number(rect.top || 0) - base + scrollTop))
+  })
+}
+
+const scheduleMeasure = () => {
+  if (measureTimer) clearTimeout(measureTimer)
+  measureTimer = setTimeout(measureSections, 120)
+}
+
+const updateActiveCategory = () => {
+  if (Date.now() < spyLockUntil || sectionOffsets.value.length === 0) return
+  if (goodsScrollTop.value <= 4) {
+    if (activeCategory.value !== '') activeCategory.value = ''
+    return
+  }
+  const line = goodsScrollTop.value + 8
+  let nextIndex = 0
+  for (let index = 0; index < sectionOffsets.value.length; index += 1) {
+    if (sectionOffsets.value[index] > line) break
+    nextIndex = index
+  }
+  const nextId = productSections.value[nextIndex]?.id
+  if (nextId && nextId !== activeCategory.value) {
+    activeCategory.value = nextId
+    navTarget.value = `nav-${nextId}`
+  }
+}
+
+const onGoodsScroll = (event: any) => {
+  goodsScrollTop.value = Number(event?.detail?.scrollTop) || 0
+  updateActiveCategory()
+}
+
+onBeforeUnmount(() => {
+  if (measureTimer) clearTimeout(measureTimer)
+  for (const id of Object.keys(quantityTimers)) {
+    const timer = quantityTimers[id]
+    if (timer) clearTimeout(timer)
+  }
 })
 const cartLines = computed(() => Object.values(cart.value).filter((line) => line.quantity > 0))
 const cartCount = computed(() => cartLines.value.reduce((sum, line) => sum + line.quantity, 0))
@@ -240,6 +328,9 @@ const loadStore = async () => {
   loading.value = true
   try {
     store.value = await getStore(storeId.value)
+    activeCategory.value = ''
+    // 等列表渲染完成后测量分类位置，滚动监听才能立即高亮。
+    nextTick(scheduleMeasure)
     if (auth.accessToken) {
       applyCart(await getCart(auth.accessToken))
     }
@@ -372,10 +463,10 @@ onLoad((query) => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f4f6f4; padding-bottom: 220rpx; box-sizing: border-box; }
+.page { height: 100vh; display: flex; flex-direction: column; background: #f4f6f4; padding-bottom: calc(132rpx + env(safe-area-inset-bottom)); box-sizing: border-box; overflow: hidden; }
 .empty { padding: 160rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .empty.small { padding: 80rpx 0; }
-.hero { background: #fff; padding: 28rpx 24rpx; }
+.hero { background: #fff; padding: 28rpx 24rpx; flex-shrink: 0; }
 .hero-top { display: flex; gap: 20rpx; align-items: flex-start; }
 .logo { width: 140rpx; height: 140rpx; border-radius: 22rpx; background: #e7f9ef; flex-shrink: 0; }
 .logo.placeholder { display: flex; align-items: center; justify-content: center; color: #08a152; font-size: 48rpx; font-weight: 700; }
@@ -395,13 +486,13 @@ onLoad((query) => {
 .announcement-label { flex: none; color: #f2620a; font-size: 22rpx; font-weight: 700; }
 .announcement-text { flex: 1; color: #7a4a12; font-size: 22rpx; line-height: 1.5; }
 .activities { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx; }
-.home-sections { padding: 0 24rpx; margin-top: 20rpx; }
+.home-sections { padding: 0 24rpx; margin-top: 20rpx; flex-shrink: 0; }
 .home-section { margin-bottom: 16rpx; }
 .section-banner { width: 100%; border-radius: 18rpx; background: #f2f4f3; }
 .section-notice { padding: 20rpx 24rpx; border-radius: 18rpx; background: #eef6ff; }
 .section-notice-title { color: #1d4ed8; font-size: 25rpx; font-weight: 600; line-height: 1.6; }
 .activity { font-size: 20rpx; color: #e02424; background: #ffecec; padding: 4rpx 14rpx; border-radius: 8rpx; }
-.reviews { background: #fff; margin-top: 16rpx; padding: 24rpx; }
+.reviews { background: #fff; margin-top: 16rpx; padding: 24rpx; flex-shrink: 0; }
 .reviews-head { display: flex; justify-content: space-between; align-items: center; }
 .section-title { font-size: 28rpx; font-weight: 700; color: #191b1f; }
 .more-link { font-size: 22rpx; color: #767c85; }
@@ -411,11 +502,14 @@ onLoad((query) => {
 .stars { font-size: 22rpx; color: #f2620a; letter-spacing: 2rpx; }
 .review-content { display: block; margin-top: 8rpx; font-size: 24rpx; color: #4b5563; line-height: 1.6; }
 .review-reply { display: block; margin-top: 8rpx; font-size: 22rpx; color: #08a152; }
-.body { display: flex; margin-top: 16rpx; height: calc(100vh - 760rpx); min-height: 520rpx; }
-.nav { width: 180rpx; flex: none; background: #f7f8f7; }
+.body { display: flex; flex: 1; min-height: 0; margin-top: 16rpx; }
+.nav { width: 180rpx; height: 100%; flex: none; background: #f7f8f7; }
 .nav-item { padding: 26rpx 16rpx; font-size: 24rpx; color: #767c85; text-align: center; }
 .nav-item.active { background: #fff; color: #08a152; font-weight: 700; }
-.goods { flex: 1; background: #fff; padding: 0 20rpx; }
+.goods { flex: 1; height: 100%; background: #fff; padding: 0 20rpx; box-sizing: border-box; }
+.goods-top-anchor { height: 1rpx; }
+.category-head { position: sticky; top: 0; z-index: 2; padding: 20rpx 0 12rpx; background: #fff; font-size: 26rpx; font-weight: 700; color: #191b1f; }
+.goods-footer { padding: 30rpx 0 40rpx; text-align: center; font-size: 20rpx; color: #c2c8c4; }
 .product { display: flex; gap: 18rpx; padding: 22rpx 0; border-bottom: 1rpx solid #f2f4f3; }
 .cover { width: 150rpx; height: 150rpx; border-radius: 18rpx; background: #e7f9ef; flex-shrink: 0; }
 .cover.placeholder { display: flex; align-items: center; justify-content: center; color: #08a152; font-size: 44rpx; font-weight: 700; }

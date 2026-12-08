@@ -78,6 +78,7 @@ import {
 } from '../../api/admin'
 import { StorePrintersTab } from './StorePrintersTab'
 import { StoreProductBatchModal, StoreProductImportModal } from './StoreProductImportModals'
+import { StoreBulkImportModal } from './StoreBulkImportModal'
 import { PageHead, PCell, Pill } from '../../components/xq'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
@@ -208,6 +209,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [editTarget, setEditTarget] = useState<AdminStore | null>(null)
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsForm] = Form.useForm<StoreSettingsForm>()
+  const [bulkImportOpen, setBulkImportOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -576,6 +578,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           onSearch={(value) => { setAppliedKeyword(value.trim()); setPage(1) }}
         />
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+        <Button icon={<UploadOutlined />} disabled={!canManage || !isPlatformAdmin} onClick={() => setBulkImportOpen(true)}>批量建店</Button>
       </Space>
       <Table
         rowKey="id"
@@ -633,7 +636,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
                 { key: 'packaging', label: '餐盒费', children: money(detail.package_fee_amount) },
                 { key: 'delivery', label: '配送费 / 包邮门槛', children: `${money(detail.shipping_fee_amount)} / ${detail.free_shipping_threshold === null ? '未设置' : money(detail.free_shipping_threshold)}` },
                 { key: 'minutes', label: '预计送达', children: `${detail.delivery_minutes} 分钟` },
-                { key: 'radius', label: '配送范围', children: `${detail.delivery_radius_meters} 米` },
+                { key: 'radius', label: '配送范围', children: detail.delivery_radius_meters > 0 ? `${detail.delivery_radius_meters} 米` : '不限' },
                 { key: 'support', label: '配送 / 自提', children: `${detail.support_delivery ? '支持配送' : '不配送'} · ${detail.support_pickup ? '支持自提' : '不自提'}` },
                 { key: 'heat', label: '热度 / 排序权重', children: `${detail.heat} / ${detail.sort_weight}` },
                 { key: 'recommended', label: '平台推荐', children: detail.is_recommended ? <Tag color="blue">推荐</Tag> : '否' },
@@ -824,8 +827,8 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
             <Form.Item name="delivery_minutes" label="预计送达（分钟）" rules={[{ required: true }]}>
               <InputNumber min={1} max={240} />
             </Form.Item>
-            <Form.Item name="delivery_radius" label="配送范围（米）" rules={[{ required: true }]}>
-              <InputNumber min={100} max={50000} step={100} />
+            <Form.Item name="delivery_radius" label="配送范围（米）" rules={[{ required: true }]} extra="0 表示不限配送范围">
+              <InputNumber min={0} max={50000} step={100} />
             </Form.Item>
             <Form.Item name="support_delivery" label="支持配送" valuePropName="checked">
               <Switch />
@@ -868,6 +871,14 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           </Space>
         </Form>
       </Modal>
+
+      <StoreBulkImportModal
+        open={bulkImportOpen}
+        canManage={canManage}
+        messageApi={messageApi}
+        onClose={() => setBulkImportOpen(false)}
+        onDone={() => void load()}
+      />
     </>
   )
 }

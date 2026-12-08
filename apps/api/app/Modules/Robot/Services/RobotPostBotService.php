@@ -8,6 +8,7 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Services\CommunityContentService;
 use App\Modules\Robot\Models\RobotPostBot;
+use App\Modules\Robot\Models\RobotPostBotLog;
 use App\Modules\Robot\Models\RobotPostTemplate;
 use Illuminate\Support\Str;
 use Throwable;
@@ -66,55 +67,100 @@ class RobotPostBotService
 
     private function publishOne(RobotPostBot $bot, ?AdminUser $admin = null, ?int $sequence = null): ?CommunityPost
     {
-        $admin ??= $this->admin($bot);
-        if ($admin === null) {
-            $bot->forceFill(['last_error' => '缺少可用的管理员账号，无法以运营身份发布。'])->save();
-
-            return null;
-        }
-
-        $content = $this->resolveContent($bot);
-        if ($content === null) {
-            return null;
-        }
+        // 调用方传入管理员表示后台手动触发，否则为调度器自动触发；每次尝试都留痕，便于排查。
+        $attempt = [
+            'trigger' => $admin === null ? 'scheduled' : 'manual',
+            'status' => 'failed',
+            'content_source' => $bot->content_source,
+            'title' => null,
+            'community_post_id' => null,
+            'error' => null,
+            'context' => [],
+        ];
+        $post = null;
 
         try {
-            $post = $this->content->createPostAsAdmin($admin, $this->author($bot), [
-                'title' => $content['title'],
-                'content' => $content['content'],
-                'category_code' => $bot->category_code,
-                'admin_note' => '发帖机器人「'.$bot->name.'」自动发布。',
-                'idempotency_key' => 'post-bot:'.$bot->public_id.':'.now()->format('YmdHi').':'.($sequence ?? (string) Str::ulid()),
-            ]);
-        } catch (Throwable $exception) {
-            // 发布失败时释放模板占用，避免模板被永久消耗。
-            if (! empty($content['template_id'])) {
-                RobotPostTemplate::query()->whereKey($content['template_id'])->update(['used_at' => null]);
+            $admin ??= $this->admin($bot);
+            if ($admin === null) {
+                $attempt['error'] = '缺少可用的管理员账号，无法以运营身份发布。';
+                $bot->forceFill(['last_error' => $attempt['error']])->save();
+
+                return null;
             }
-            $bot->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 500)])->save();
 
-            return null;
+            $content = $this->resolveContent($bot);
+            if ($content === null) {
+                $attempt['error'] = $bot->fresh()->last_error ?: '没有可用的内容来源，请检查帖子池或历史帖子条件。';
+
+                return null;
+            }
+            $attempt['title'] = mb_substr($content['title'], 0, 200);
+
+            try {
+                $post = $this->content->createPostAsAdmin($admin, $this->author($bot), [
+                    'title' => $content['title'],
+                    'content' => $content['content'],
+                    'category_code' => $bot->category_code,
+                    'admin_note' => '发帖机器人「'.$bot->name.'」自动发布。',
+                    'idempotency_key' => 'post-bot:'.$bot->public_id.':'.now()->format('YmdHi').':'.($sequence ?? (string) Str::ulid()),
+                ]);
+            } catch (Throwable $exception) {
+                // 发布失败时释放模板占用，避免模板被永久消耗。
+                if (! empty($content['template_id'])) {
+                    RobotPostTemplate::query()->whereKey($content['template_id'])->update(['used_at' => null]);
+                }
+                $attempt['error'] = mb_substr($exception->getMessage(), 0, 2000);
+                $attempt['context'] = ['exception' => get_class($exception)];
+                $bot->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 500)])->save();
+
+                return null;
+            }
+
+            // createPostAsAdmin 不写校区，机器人帖子必须落到目标学校，前台按校区展示才能命中。
+            if ($post->campus_id !== $bot->campus_id) {
+                $post->forceFill(['campus_id' => $bot->campus_id])->save();
+            }
+
+            // 发布成功后才消费帖子池模板；失败路径不会写 used_at，模板可继续重试。
+            if (! empty($content['template_id'])) {
+                RobotPostTemplate::query()->whereKey($content['template_id'])->update(['used_at' => now()]);
+            }
+
+            $today = now()->toDateString();
+            $bot->forceFill([
+                'posted_today' => $bot->posted_date?->toDateString() === $today ? $bot->posted_today + 1 : 1,
+                'posted_date' => $today,
+                'last_posted_at' => now(),
+                'last_error' => null,
+            ])->save();
+
+            $attempt['status'] = 'success';
+            $attempt['community_post_id'] = (int) $post->id;
+            $attempt['error'] = null;
+
+            return $post;
+        } finally {
+            $this->recordLog($bot, $attempt);
         }
+    }
 
-        // createPostAsAdmin 不写校区，机器人帖子必须落到目标学校，前台按校区展示才能命中。
-        if ($post->campus_id !== $bot->campus_id) {
-            $post->forceFill(['campus_id' => $bot->campus_id])->save();
+    /** 写一条发布尝试日志；写入失败绝不影响发帖主流程。 */
+    private function recordLog(RobotPostBot $bot, array $attempt): void
+    {
+        try {
+            RobotPostBotLog::query()->create([
+                'robot_post_bot_id' => $bot->id,
+                'trigger' => $attempt['trigger'] ?? 'scheduled',
+                'status' => $attempt['status'] ?? 'failed',
+                'content_source' => $attempt['content_source'] ?? null,
+                'title' => $attempt['title'] ?? null,
+                'community_post_id' => $attempt['community_post_id'] ?? null,
+                'error' => $attempt['error'] ?? null,
+                'context' => empty($attempt['context']) ? null : $attempt['context'],
+            ]);
+        } catch (Throwable) {
+            // 忽略日志写入异常。
         }
-
-        // 发布成功后才消费帖子池模板；失败路径不会写 used_at，模板可继续重试。
-        if (! empty($content['template_id'])) {
-            RobotPostTemplate::query()->whereKey($content['template_id'])->update(['used_at' => now()]);
-        }
-
-        $today = now()->toDateString();
-        $bot->forceFill([
-            'posted_today' => $bot->posted_date?->toDateString() === $today ? $bot->posted_today + 1 : 1,
-            'posted_date' => $today,
-            'last_posted_at' => now(),
-            'last_error' => null,
-        ])->save();
-
-        return $post;
     }
 
     /** @return array{title: string, content: string, template_id?: int}|null */

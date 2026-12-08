@@ -6,9 +6,37 @@
       <view class="field"><text class="label">联系电话</text><input v-model="form.contact_phone" class="input" :disabled="!canManageIdentity" maxlength="11" /></view>
       <view class="field"><text class="label">门店简介</text><textarea v-model="form.description" class="textarea" maxlength="500" /></view>
       <view class="field"><text class="label">门店地址</text><input v-model="form.address" class="input" maxlength="255" /></view>
-      <view class="field"><text class="label">营业时间</text><input v-model="form.business_hours" class="input" maxlength="60" /></view>
-      <view class="field"><text class="label">门店 Logo</text><input v-model="form.logo_url" class="input" placeholder="https://..." /></view>
-      <button class="upload" @tap="chooseLogo">上传 Logo</button>
+      <view class="field stack">
+        <text class="label">门店 Logo</text>
+        <view class="logo-box">
+          <image v-if="form.logo_url" class="logo-preview" :src="form.logo_url" mode="aspectFill" @tap="chooseLogo" />
+          <view v-else class="logo-empty" @tap="chooseLogo">＋</view>
+          <view class="logo-actions">
+            <text class="logo-action" @tap="chooseLogo">{{ form.logo_url ? '更换 Logo' : '上传 Logo' }}</text>
+            <text v-if="form.logo_url" class="logo-action danger" @tap="form.logo_url = ''">移除</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section">
+      <text class="section-title">营业时间</text>
+      <view v-for="(period, index) in periods" :key="index" class="period-row">
+        <picker mode="time" :value="period.start" @change="onPeriodChange(index, 'start', $event)">
+          <view class="time-value">{{ period.start }}</view>
+        </picker>
+        <text class="period-sep">至</text>
+        <picker mode="time" :value="period.end" @change="onPeriodChange(index, 'end', $event)">
+          <view class="time-value">{{ period.end }}</view>
+        </picker>
+        <text class="period-remove" @tap="removePeriod(index)">×</text>
+      </view>
+      <text v-if="periods.length === 0" class="hint">未设置营业时间，将按全天营业处理。</text>
+      <view class="hours-actions">
+        <text v-if="periods.length < maxPeriods" class="hours-add" @tap="addPeriod">＋ 添加时段</text>
+        <text class="hours-all-day" @tap="setAllDay">全天营业</text>
+      </view>
+      <text class="hint">支持多时段，例如 09:00-12:00、14:00-21:00，最多 {{ maxPeriods }} 段。</text>
     </view>
 
     <view class="section">
@@ -16,10 +44,33 @@
       <view class="field"><text class="label">门店运费（元）</text><input v-model="shippingFeeYuan" class="input" type="digit" placeholder="0.00" /></view>
       <view class="field"><text class="label">餐盒费（元/单）</text><input v-model="packageFeeYuan" class="input" type="digit" placeholder="0.00" /></view>
       <view class="field"><text class="label">包邮门槛（元）</text><input v-model="freeShippingYuan" class="input" type="digit" placeholder="不设置则留空" /></view>
-      <view class="field"><text class="label">配送范围（米）</text><input v-model="radiusMeters" class="input" type="number" placeholder="如 3000，需填写门店坐标" /></view>
+      <view class="field stack">
+        <text class="label">配送范围</text>
+        <view class="stack-main">
+          <view class="switch-row">
+            <text class="switch-label">不限配送范围</text>
+            <switch :checked="unlimitedRadius" color="#2f6bff" @change="onUnlimitedChange" />
+          </view>
+          <input v-if="!unlimitedRadius" v-model="radiusMeters" class="input range-input" type="number" placeholder="100 - 50000 米" />
+          <text v-else class="hint">开启后不再按距离限制下单范围，需先确认门店坐标正确。</text>
+        </view>
+      </view>
       <view class="field"><text class="label">库存预警阈值</text><input v-model="lowStockThreshold" class="input" type="number" placeholder="可售数量低于该值时预警" /></view>
-      <view class="field"><text class="label">门店纬度</text><input v-model="latitude" class="input" type="digit" placeholder="选填，如 39.9000000" /></view>
-      <view class="field"><text class="label">门店经度</text><input v-model="longitude" class="input" type="digit" placeholder="选填，如 116.4000000" /></view>
+      <view class="field stack">
+        <text class="label">门店坐标</text>
+        <view class="stack-main">
+          <text class="location-text">{{ locationText }}</text>
+          <view class="location-actions">
+            <text class="location-btn" @tap="pickMapLocation">地图选点</text>
+            <text class="location-btn ghost" @tap="manualLocation = !manualLocation">{{ manualLocation ? '收起手填' : '手动填写' }}</text>
+            <text v-if="hasLocation" class="location-btn danger" @tap="clearLocation">清除</text>
+          </view>
+          <view v-if="manualLocation" class="location-inputs">
+            <input v-model="latitude" class="input" type="digit" placeholder="纬度，如 39.9000000" />
+            <input v-model="longitude" class="input" type="digit" placeholder="经度，如 116.4000000" />
+          </view>
+        </view>
+      </view>
       <text class="hint">平台统一收款，按门店商品实付金额扣除平台抽成后结算。</text>
     </view>
 
@@ -69,9 +120,14 @@ import {
 } from '@/api/stores'
 import { requireStoreSession } from '@/utils/storeSession'
 
+type BusinessPeriod = { start: string; end: string }
+
+const maxPeriods = 4
 const session = requireStoreSession()
 const canManageIdentity = ref(false)
-const form = reactive({ name: '', contact_phone: '', description: '', address: '', business_hours: '', logo_url: '' })
+const form = reactive({ name: '', contact_phone: '', description: '', address: '', logo_url: '' })
+const periods = ref<BusinessPeriod[]>([])
+const unlimitedRadius = ref(false)
 const shippingFeeYuan = ref('')
 const packageFeeYuan = ref('')
 const freeShippingYuan = ref('')
@@ -79,6 +135,7 @@ const radiusMeters = ref('')
 const lowStockThreshold = ref('5')
 const latitude = ref('')
 const longitude = ref('')
+const manualLocation = ref(false)
 const members = ref<StoreMemberView[]>([])
 const saving = ref(false)
 const memberModal = ref(false)
@@ -86,8 +143,57 @@ const memberPhone = ref('')
 const memberRole = ref<'staff' | 'cashier' | 'finance' | 'manager'>('staff')
 const adding = ref(false)
 const isOwner = computed(() => members.value.some((member) => member.role === 'owner' && member.status === 'active'))
+const hasLocation = computed(() => latitude.value.trim() !== '' && longitude.value.trim() !== '')
+const locationText = computed(() => (hasLocation.value ? `纬度 ${latitude.value}，经度 ${longitude.value}` : '尚未设置门店坐标'))
 
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
+
+const padTime = (value: string) => {
+  const [hour, minute] = value.split(':')
+  return `${(hour || '00').padStart(2, '0')}:${(minute || '00').slice(0, 2)}`
+}
+
+const parseBusinessHours = (raw: string | null): BusinessPeriod[] => {
+  if (!raw) return []
+  const result: BusinessPeriod[] = []
+  const pattern = /(\d{1,2}:\d{2})\s*[-~至]\s*(\d{1,2}:\d{2})/g
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(raw)) !== null && result.length < maxPeriods) {
+    result.push({ start: padTime(match[1]), end: padTime(match[2]) })
+  }
+  return result
+}
+
+const serializeBusinessHours = (): string | null => {
+  if (periods.value.length === 0) return null
+  return periods.value.map((period) => `${period.start}-${period.end}`).join(',')
+}
+
+const onPeriodChange = (index: number, field: 'start' | 'end', event: any) => {
+  const period = periods.value[index]
+  if (!period) return
+  period[field] = padTime(String(event.detail.value))
+}
+
+const addPeriod = () => {
+  if (periods.value.length >= maxPeriods) return
+  periods.value.push({ start: '09:00', end: '21:00' })
+}
+
+const removePeriod = (index: number) => {
+  periods.value.splice(index, 1)
+}
+
+const setAllDay = () => {
+  periods.value = [{ start: '00:00', end: '23:59' }]
+}
+
+const onUnlimitedChange = (event: any) => {
+  unlimitedRadius.value = Boolean(event.detail.value)
+  if (!unlimitedRadius.value && radiusMeters.value.trim() === '') {
+    radiusMeters.value = '3000'
+  }
+}
 
 const load = async () => {
   if (!session) return
@@ -98,12 +204,14 @@ const load = async () => {
     form.contact_phone = profile.store.contact_phone
     form.description = profile.store.description || ''
     form.address = profile.store.address || ''
-    form.business_hours = profile.store.business_hours || ''
     form.logo_url = profile.store.logo_url || ''
+    periods.value = parseBusinessHours(profile.store.business_hours)
     shippingFeeYuan.value = (profile.store.shipping_fee_amount / 100).toFixed(2)
     packageFeeYuan.value = ((profile.store.package_fee_amount || 0) / 100).toFixed(2)
     freeShippingYuan.value = profile.store.free_shipping_threshold === null ? '' : (profile.store.free_shipping_threshold / 100).toFixed(2)
-    radiusMeters.value = String(profile.store.delivery_radius_meters || '')
+    const radius = profile.store.delivery_radius_meters ?? 0
+    unlimitedRadius.value = radius <= 0
+    radiusMeters.value = radius > 0 ? String(radius) : ''
     lowStockThreshold.value = String(profile.store.low_stock_threshold ?? 5)
     latitude.value = profile.store.latitude == null ? '' : String(profile.store.latitude)
     longitude.value = profile.store.longitude == null ? '' : String(profile.store.longitude)
@@ -132,12 +240,71 @@ const chooseLogo = () => {
   })
 }
 
+const pickMapLocation = async () => {
+  // #ifndef MP-WEIXIN
+  manualLocation.value = true
+  toast('当前平台请手动填写门店坐标')
+  return
+  // #endif
+  // #ifdef MP-WEIXIN
+  try {
+    const options: UniApp.ChooseLocationOptions = {}
+    if (hasLocation.value) {
+      options.latitude = Number(latitude.value)
+      options.longitude = Number(longitude.value)
+    }
+    const picked = await uni.chooseLocation(options)
+    latitude.value = String(picked.latitude)
+    longitude.value = String(picked.longitude)
+    if (!form.address.trim()) {
+      form.address = (picked.address || picked.name || '').slice(0, 255)
+    }
+  } catch (error) {
+    const message = String((error as { errMsg?: unknown } | null)?.errMsg || '')
+    if (/cancel/i.test(message)) return
+    if (/auth deny|auth denied|authorize denied|user denied|permission denied/i.test(message)) {
+      const guide = await uni.showModal({
+        title: '需要位置权限',
+        content: '请在设置中允许使用位置，再重新进行地图选点；也可以选择手动填写坐标。',
+        confirmText: '去设置',
+        cancelText: '手动填写',
+      }).catch(() => null)
+      if (guide?.confirm) uni.openSetting({ fail: () => toast('无法打开设置，请手动填写坐标') })
+      else if (guide) manualLocation.value = true
+      return
+    }
+    toast('地图选点失败，可重试或手动填写')
+  }
+  // #endif
+}
+
+const clearLocation = () => {
+  latitude.value = ''
+  longitude.value = ''
+}
+
 const save = async () => {
   if (!session) return
+  const businessHours = serializeBusinessHours()
+  if (businessHours !== null && businessHours.length > 60) return toast('营业时间过长，请减少时段')
+  if (periods.value.some((period) => period.start === period.end)) return toast('营业时段的开始与结束时间不能相同')
+  const onlyOneCoordinate = (latitude.value.trim() === '') !== (longitude.value.trim() === '')
+  if (onlyOneCoordinate) return toast('请同时填写纬度与经度，或清除坐标')
+  if (hasLocation.value) {
+    const lat = Number(latitude.value)
+    const lng = Number(longitude.value)
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return toast('门店坐标格式不正确')
+  }
+  let radius = 0
+  if (!unlimitedRadius.value) {
+    const parsed = Number(radiusMeters.value)
+    if (!Number.isInteger(parsed) || parsed < 100 || parsed > 50000) return toast('配送范围需在 100 - 50000 米之间')
+    radius = parsed
+  }
   const payload: Record<string, unknown> = {
     description: form.description.trim() || null,
     address: form.address.trim() || null,
-    business_hours: form.business_hours.trim() || null,
+    business_hours: businessHours,
     logo_url: form.logo_url.trim() || null,
     shipping_fee_amount: Math.round(Number(shippingFeeYuan.value || 0) * 100),
     package_fee_amount: Math.round(Number(packageFeeYuan.value || 0) * 100),
@@ -145,9 +312,7 @@ const save = async () => {
     latitude: latitude.value.trim() === '' ? null : Number(latitude.value),
     longitude: longitude.value.trim() === '' ? null : Number(longitude.value),
     low_stock_threshold: Math.max(0, Math.round(Number(lowStockThreshold.value || 5))),
-  }
-  if (radiusMeters.value.trim() !== '') {
-    payload.delivery_radius_meters = Math.round(Number(radiusMeters.value))
+    delivery_radius_meters: radius,
   }
   if (canManageIdentity.value) {
     payload.name = form.name.trim()
@@ -211,10 +376,33 @@ onMounted(() => { void load() })
 .add { font-size: 24rpx; color: #2f6bff; }
 .field { display: flex; align-items: center; padding: 20rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .field:last-child { border-bottom: none; }
+.field.stack { align-items: flex-start; }
+.stack-main { flex: 1; min-width: 0; }
 .label { width: 210rpx; font-size: 24rpx; color: #6b7280; flex-shrink: 0; }
 .input, .textarea { flex: 1; font-size: 27rpx; color: #111827; }
 .textarea { height: 120rpx; padding-top: 12rpx; }
-.upload { margin: 8rpx 0 0; font-size: 22rpx; background: #eef2ff; color: #2f6bff; border-radius: 999rpx; }
+.logo-box { flex: 1; display: flex; align-items: center; gap: 20rpx; }
+.logo-preview, .logo-empty { width: 112rpx; height: 112rpx; border-radius: 20rpx; background: #eef2ff; }
+.logo-empty { display: flex; align-items: center; justify-content: center; color: #2f6bff; font-size: 44rpx; }
+.logo-actions { display: flex; flex-direction: column; gap: 14rpx; }
+.logo-action { font-size: 24rpx; color: #2f6bff; }
+.logo-action.danger { color: #dc2626; }
+.period-row { display: flex; align-items: center; gap: 12rpx; padding: 16rpx 0; border-bottom: 1rpx solid #f3f4f6; }
+.time-value { min-width: 132rpx; text-align: center; padding: 14rpx 0; border-radius: 14rpx; background: #f3f4f6; font-size: 26rpx; color: #111827; }
+.period-sep { font-size: 24rpx; color: #9ca3af; }
+.period-remove { margin-left: auto; width: 56rpx; text-align: center; font-size: 36rpx; color: #9ca3af; }
+.hours-actions { display: flex; align-items: center; gap: 28rpx; padding-top: 18rpx; }
+.hours-add, .hours-all-day { font-size: 24rpx; color: #2f6bff; }
+.hours-all-day { color: #6b7280; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; }
+.switch-label { font-size: 26rpx; color: #374151; }
+.range-input { margin-top: 12rpx; }
+.location-text { display: block; font-size: 24rpx; color: #374151; }
+.location-actions { display: flex; flex-wrap: wrap; gap: 20rpx; margin-top: 12rpx; }
+.location-btn { font-size: 24rpx; color: #2f6bff; }
+.location-btn.ghost { color: #6b7280; }
+.location-btn.danger { color: #dc2626; }
+.location-inputs { display: flex; flex-direction: column; gap: 12rpx; margin-top: 14rpx; }
 .hint { display: block; padding: 16rpx 0 0; font-size: 20rpx; color: #9ca3af; line-height: 1.6; }
 .save { background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; margin-bottom: 20rpx; }
 .members { padding-bottom: 12rpx; }

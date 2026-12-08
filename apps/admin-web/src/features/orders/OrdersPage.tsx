@@ -6,10 +6,12 @@ import {
   createManagedFulfillment,
   getManagedOrder,
   listManagedOrders,
+  printAdminStoreOrder,
   type ManagedOrder,
 } from '../../api/admin'
 import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
 import { businessLabel, fulfillmentLabel, orderStatusLabels } from '../../constants/businessLabels'
+import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const formatMoney = (cents = 0) => `¥${(cents / 100).toFixed(2)}`
 const formatDate = (value: string | null | undefined) =>
@@ -37,6 +39,10 @@ const fulfillable = (order: ManagedOrder) =>
 const cancellable = (order: ManagedOrder) =>
   order.status === 'pending_payment' || (order.status === 'pending_fulfillment' && !order.shipped_at)
 
+const printableReceipt = (order: ManagedOrder) =>
+  ['pending_fulfillment', 'fulfilled', 'completed', 'partially_refunded'].includes(order.status) &&
+  order.paid_at !== null
+
 interface ShipForm {
   method: 'logistics' | 'no_logistics'
   carrier_code?: string
@@ -54,6 +60,8 @@ function orderAddress(order: ManagedOrder) {
 }
 
 export function OrdersPage() {
+  const { admin } = useAdminAuth()
+  const canPrintReceipt = admin?.permissions.includes('store.printer_manage') ?? false
   const [items, setItems] = useState<ManagedOrder[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -70,6 +78,7 @@ export function OrdersPage() {
   const [cancelTarget, setCancelTarget] = useState<ManagedOrder | null>(null)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelling, setCancelling] = useState(false)
+  const [printingId, setPrintingId] = useState<string | null>(null)
   const [messageApi, contextHolder] = message.useMessage()
 
   const load = useCallback(async () => {
@@ -144,6 +153,18 @@ export function OrdersPage() {
       messageApi.error(cause instanceof ApiError ? cause.message : '取消订单失败。')
     } finally {
       setCancelling(false)
+    }
+  }
+
+  const reprintReceipt = async (order: ManagedOrder) => {
+    setPrintingId(order.id)
+    try {
+      await printAdminStoreOrder(order.id)
+      messageApi.success('小票已重新提交打印。')
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '小票打印失败。')
+    } finally {
+      setPrintingId(null)
     }
   }
 
@@ -226,6 +247,7 @@ export function OrdersPage() {
                 <Links items={[
                   { label: '详情', onClick: () => void openDetail(order) },
                   fulfillable(order) && { label: '发货', onClick: () => { shipForm.resetFields(); shipForm.setFieldsValue({ method: order.fulfillment_type === 'no_logistics' ? 'no_logistics' : 'logistics' }); setShipTarget(order) } },
+                  canPrintReceipt && printableReceipt(order) && { label: printingId === order.id ? '打印中' : '重打小票', onClick: () => void reprintReceipt(order) },
                   cancellable(order) && { label: '取消订单', danger: true, onClick: () => { setCancelReason(''); setCancelTarget(order) } },
                 ]} />
               ),

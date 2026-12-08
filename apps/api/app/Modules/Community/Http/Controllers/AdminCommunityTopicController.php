@@ -126,11 +126,8 @@ class AdminCommunityTopicController extends Controller
         if (! $admin instanceof AdminUser) {
             return false;
         }
-        if ($admin->roles()->where('code', 'super_admin')->exists()) {
-            return false;
-        }
 
-        return $admin->roles()->whereIn('code', ['campus_agent', 'region_agent'])->exists();
+        return $admin->isScopedAdmin();
     }
 
     /** @return Collection<int, int> */

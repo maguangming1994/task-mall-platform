@@ -77,6 +77,35 @@ class AdminUser extends Authenticatable
         return $this->hasOne(AdminMfaFactor::class);
     }
 
+    /**
+     * 角色作用范围的合并结果：全局优先，其次区域，最后本校。
+     */
+    public function roleScope(): string
+    {
+        $scopes = $this->roles()->pluck('scope');
+        if ($scopes->contains(Role::SCOPE_GLOBAL)) {
+            return Role::SCOPE_GLOBAL;
+        }
+        if ($scopes->contains(Role::SCOPE_REGION)) {
+            return Role::SCOPE_REGION;
+        }
+        if ($scopes->contains(Role::SCOPE_CAMPUS)) {
+            return Role::SCOPE_CAMPUS;
+        }
+
+        return Role::SCOPE_GLOBAL;
+    }
+
+    public function hasGlobalRoleScope(): bool
+    {
+        return $this->roleScope() === Role::SCOPE_GLOBAL;
+    }
+
+    public function isScopedAdmin(): bool
+    {
+        return ! $this->hasGlobalRoleScope();
+    }
+
     public function hasPermission(string $permission): bool
     {
         return $this->roles()

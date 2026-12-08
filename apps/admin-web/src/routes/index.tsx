@@ -280,7 +280,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/config/readiness', title: '上线检查', navCode: 'readiness', description: '上线前的配置与依赖自检清单。', icon: <CheckCircleOutlined />, element: ReadinessPage },
   ] },
   { key: 'security', label: '权限与审计', icon: <SafetyCertificateOutlined />, accent: '#475569', pages: [
-    { path: '/security/roles', title: '角色权限', navCode: 'security', description: '配置角色与菜单权限范围。', icon: <LockOutlined />, element: RolesPage },
+    { path: '/security/roles', title: '角色权限', navCode: 'security_roles', description: '配置角色、功能权限、全局/本校范围与管理员账号。', icon: <LockOutlined />, element: RolesPage },
     { path: '/security/campuses', title: '学校与校园代理', navCode: 'campuses', description: '维护学校信息与单校校园代理归属。', icon: <BankOutlined />, element: CampusManagementPage },
     { path: '/security/campus-backfill', title: '校区归属回填', navCode: 'campuses', description: '查看强隔离存量数据回填报告、校验结果与回滚映射。', icon: <CloudSyncOutlined />, element: CampusBackfillReportsPage },
     { path: '/security/campus-addresses', title: '特定地址与费用', navCode: 'campus_addresses', description: '按校区维护楼栋、点位、配送费与跑腿费。', icon: <EnvironmentOutlined />, element: CampusAddressesPage },

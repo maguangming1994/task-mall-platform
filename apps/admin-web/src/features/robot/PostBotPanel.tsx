@@ -1,5 +1,5 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SendOutlined, ThunderboltOutlined } from '@ant-design/icons'
-import { Alert, Button, Checkbox, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd'
+import { DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SendOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { Alert, Button, Checkbox, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -12,6 +12,7 @@ import {
   generateXpRobotPostTemplates,
   listXpRobotForwardFilterOptions,
   listXpRobotPostBots,
+  listXpRobotPostBotLogs,
   listXpRobotPostTemplates,
   publishXpRobotPostBotNow,
   updateXpRobotPostBot,
@@ -20,6 +21,7 @@ import {
   type XpRobotForumCategory,
   type XpRobotPostBot,
   type XpRobotPostBotInput,
+  type XpRobotPostBotLog,
   type XpRobotPostTemplate,
   type XpRobotPostTemplateDraft,
   type XpRobotSchoolOption,
@@ -74,6 +76,12 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
   const [aiGenerating, setAiGenerating] = useState(false)
   const [aiSaving, setAiSaving] = useState(false)
   const [aiDrafts, setAiDrafts] = useState<Array<XpRobotPostTemplateDraft & { picked: boolean }>>([])
+  const [logsFor, setLogsFor] = useState<XpRobotPostBot | null>(null)
+  const [logs, setLogs] = useState<XpRobotPostBotLog[]>([])
+  const [logsLoading, setLogsLoading] = useState(false)
+  const [logsPage, setLogsPage] = useState(1)
+  const [logsTotal, setLogsTotal] = useState(0)
+  const [logsStatus, setLogsStatus] = useState<'all' | 'success' | 'failed'>('all')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -89,6 +97,34 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
   }, [messageApi])
 
   useEffect(() => { void load() }, [load])
+
+  const loadLogs = useCallback(async (
+    bot: XpRobotPostBot,
+    page = 1,
+    status: 'all' | 'success' | 'failed' = 'all',
+  ) => {
+    setLogsLoading(true)
+    try {
+      const result = await listXpRobotPostBotLogs(bot.id, {
+        page, page_size: 20, status: status === 'all' ? undefined : status,
+      })
+      setLogs(result.items)
+      setLogsTotal(result.pagination.total)
+      setLogsPage(page)
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '发布日志加载失败。')
+    } finally {
+      setLogsLoading(false)
+    }
+  }, [messageApi])
+
+  const openLogs = (record: XpRobotPostBot) => {
+    setLogsFor(record)
+    setLogsStatus('all')
+    setLogs([])
+    setLogsTotal(0)
+    void loadLogs(record, 1, 'all')
+  }
 
   const loadCategories = async (campusId?: string) => {
     if (!campusId) {
@@ -193,6 +229,8 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
     setPublishingId(record.id)
     try {
       const result = await runWrite(() => publishXpRobotPostBotNow(record.id), '立即发帖失败。')
+      // 手动发布后立即打开日志抽屉，成功/失败原因一目了然。
+      openLogs(record)
       if (!result) return
       messageApi.success(`已发布帖子：${result.title}`)
       void load()
@@ -343,17 +381,20 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
       render: (_, record) => <div>
         {formatRobotTime(record.last_posted_at)}
         {record.last_error
-          ? <Tooltip title={record.last_error}><Typography.Text type="danger" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>最近一次失败</Typography.Text></Tooltip>
+          ? <Tooltip title={record.last_error}>
+              <Typography.Link type="danger" style={{ display: 'block', marginTop: 4, fontSize: 12 }} onClick={() => openLogs(record)}>最近一次失败</Typography.Link>
+            </Tooltip>
           : null}
       </div>,
     },
     {
-      title: '操作', width: 300, fixed: 'right',
+      title: '操作', width: 380, fixed: 'right',
       render: (_, record) => <Space size={0} wrap>
         <Button type="link" size="small" icon={<EditOutlined />} disabled={!canManage} onClick={() => openEditor(record)}>编辑</Button>
         <Button type="link" size="small" disabled={!canManage} onClick={() => openDuplicate(record)}>复制</Button>
         <Button type="link" size="small" disabled={!canManage || record.content_source !== 'pool'} onClick={() => void openTemplates(record)}>帖子池</Button>
         <Button type="link" size="small" icon={<SendOutlined />} loading={publishingId === record.id} disabled={!canManage} onClick={() => void publishNow(record)}>立即发一条</Button>
+        <Button type="link" size="small" icon={<FileTextOutlined />} onClick={() => openLogs(record)}>发布日志</Button>
         <Popconfirm title="删除该发帖机器人？" description="已发布的帖子不会删除。" disabled={!canManage} onConfirm={() => void remove(record)}>
           <Button type="link" size="small" danger icon={<DeleteOutlined />} disabled={!canManage} loading={busyId === record.id}>删除</Button>
         </Popconfirm>
@@ -374,6 +415,36 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
           <Button type="link" size="small" danger disabled={!canManage}>删除</Button>
         </Popconfirm>
       </Space>,
+    },
+  ]
+
+  const logColumns: ColumnsType<XpRobotPostBotLog> = [
+    { title: '时间', width: 160, dataIndex: 'created_at', render: (value: string) => formatRobotTime(value) },
+    {
+      title: '触发', width: 90, dataIndex: 'trigger',
+      render: (value: string) => <Tag color={value === 'manual' ? 'blue' : 'default'}>{value === 'manual' ? '手动' : '调度'}</Tag>,
+    },
+    {
+      title: '状态', width: 90, dataIndex: 'status',
+      render: (value: string) => <Tag color={value === 'success' ? 'green' : 'red'}>{value === 'success' ? '成功' : '失败'}</Tag>,
+    },
+    {
+      title: '标题', dataIndex: 'title',
+      render: (value: string | null) => value
+        ? <Typography.Text ellipsis={{ tooltip: value }}>{value}</Typography.Text>
+        : <Typography.Text type="secondary">—</Typography.Text>,
+    },
+    {
+      title: '错误信息', dataIndex: 'error',
+      render: (value: string | null) => value
+        ? <Typography.Text type="danger" style={{ whiteSpace: 'pre-wrap', display: 'block' }}>{value}</Typography.Text>
+        : <Typography.Text type="secondary">—</Typography.Text>,
+    },
+    {
+      title: '关联帖子', width: 190, dataIndex: 'post_id',
+      render: (value: string | null) => value
+        ? <Typography.Text copyable={{ text: value }} style={{ fontSize: 12 }}>{value}</Typography.Text>
+        : <Typography.Text type="secondary">—</Typography.Text>,
     },
   ]
 
@@ -499,6 +570,38 @@ export function PostBotPanel({ canManage, requiresMfa }: Props) {
           也可点右上角「AI 生成」按该机器人的学校与分类批量产出候选内容，确认后加入池中。
         </Typography.Paragraph>
         <Table rowKey="id" size="small" loading={templatesLoading} columns={templateColumns} dataSource={templates} pagination={false} />
+      </Drawer>
+
+      <Drawer
+        title={logsFor ? `发布日志 · ${logsFor.name}` : '发布日志'} width={820} open={Boolean(logsFor)}
+        onClose={() => setLogsFor(null)} destroyOnHidden
+        extra={<Space size={8}>
+          <Radio.Group
+            size="small" value={logsStatus} optionType="button" buttonStyle="solid"
+            onChange={(event) => {
+              const next = event.target.value as 'all' | 'success' | 'failed'
+              setLogsStatus(next)
+              if (logsFor) void loadLogs(logsFor, 1, next)
+            }}
+            options={[
+              { label: '全部', value: 'all' },
+              { label: '成功', value: 'success' },
+              { label: '失败', value: 'failed' },
+            ]}
+          />
+          <Button size="small" icon={<ReloadOutlined />} loading={logsLoading} onClick={() => logsFor && void loadLogs(logsFor, logsPage, logsStatus)}>刷新</Button>
+        </Space>}
+      >
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+          每次调度或手动发帖都会留痕：成功会关联生成的帖子 ID，失败会记录具体错误。便于排查机器人为何停发。
+        </Typography.Paragraph>
+        <Table
+          rowKey="id" size="small" loading={logsLoading} columns={logColumns} dataSource={logs} scroll={{ x: 760 }}
+          pagination={{
+            current: logsPage, pageSize: 20, total: logsTotal, showSizeChanger: false,
+            onChange: (page) => { if (logsFor) void loadLogs(logsFor, page, logsStatus) },
+          }}
+        />
       </Drawer>
 
       <Modal

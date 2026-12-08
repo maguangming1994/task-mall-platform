@@ -110,6 +110,10 @@ class RobotCampusAgentScopeTest extends TestCase
         $items = $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots')->assertOk()->json('data.items');
         $this->assertSame(['本校小助手'], array_column($items, 'name'), '列表只返回代理本校的机器人');
 
+        $ownBot->logs()->create(['trigger' => 'scheduled', 'status' => 'success', 'content_source' => 'pool']);
+        $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$ownBot->public_id.'/logs')
+            ->assertOk()->assertJsonCount(1, 'data.items');
+        $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id.'/logs')->assertForbidden();
         $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$ownBot->public_id.'/templates')->assertOk();
         $this->withToken($token)->getJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id.'/templates')->assertForbidden();
         $this->withToken($token)->postJson('/api/v1/admin/robot/post-bots/'.$outsideBot->public_id.'/templates/ai-generate', ['count' => 2])

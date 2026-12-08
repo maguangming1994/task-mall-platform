@@ -65,7 +65,8 @@ class AdminNavigationService
             ['code' => 'data_board', 'label' => '数据看板', 'icon' => 'BarChartOutlined', 'path' => '/data-board', 'permissions' => ['operations.manage']],
             ['code' => 'settings', 'label' => '配置中心', 'icon' => 'SettingOutlined', 'path' => '/settings', 'permissions' => ['settings.manage']],
             ['code' => 'readiness', 'label' => '上线准备', 'icon' => 'SafetyCertificateOutlined', 'path' => '/readiness', 'permissions' => ['settings.manage']],
-            ['code' => 'security', 'label' => '权限与审计', 'icon' => 'SafetyCertificateOutlined', 'path' => '/security', 'permissions' => ['rbac.manage', 'audit.view', 'audit.view_own']],
+            ['code' => 'security_roles', 'label' => '角色与管理员', 'icon' => 'SafetyCertificateOutlined', 'path' => '/security/roles', 'permissions' => ['rbac.manage']],
+            ['code' => 'security', 'label' => '权限与审计', 'icon' => 'SafetyCertificateOutlined', 'path' => '/security', 'permissions' => ['audit.view', 'audit.view_own']],
         ];
 
         return array_values(array_filter($items, function (array $item) use ($permissions, $roles): bool {

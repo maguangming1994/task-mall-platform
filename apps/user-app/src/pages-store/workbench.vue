@@ -8,7 +8,10 @@
             <text class="hero-name">{{ overview?.store.name || session.storeName }}</text>
             <text class="hero-role">{{ profile?.member.role_label }} · {{ overview?.store.status === 'active' ? '营业中' : '已停用' }}</text>
           </view>
-          <text class="hero-rate">平台抽成 {{ ((overview?.store.commission_rate_bps || 0) / 100).toFixed(2) }}%</text>
+          <view class="hero-side">
+            <text class="hero-rate">平台抽成 {{ ((overview?.store.commission_rate_bps || 0) / 100).toFixed(2) }}%</text>
+            <text class="hero-edit" @tap="goSettings">编辑资料</text>
+          </view>
         </view>
         <view v-if="campus" class="campus-line">
           <text class="campus-label">经营校区</text>
@@ -140,7 +143,7 @@ const entries = computed(() => [
   { mark: '营', label: '门店营销', note: '满减与优惠活动', action: () => uni.navigateTo({ url: '/pages-store/activities' }) },
   { mark: '印', label: '小票机', note: '自助配置与测试', action: () => uni.navigateTo({ url: '/pages-store/printers' }) },
   { mark: '饰', label: '主页装修', note: '横幅与公告', action: () => uni.navigateTo({ url: '/pages-store/store-decorate' }) },
-  { mark: '店', label: '门店设置', note: '资料与成员', action: () => uni.navigateTo({ url: '/pages-store/settings' }) },
+  { mark: '店', label: '门店设置', note: '资料·Logo·营业时间', action: () => uni.navigateTo({ url: '/pages-store/settings' }) },
   { mark: '客', label: '门店主页', note: '查看对外展示', action: () => uni.navigateTo({ url: `/pages-store/store-home?id=${session.value?.storeId}` }) },
 ])
 
@@ -183,6 +186,7 @@ const onCampusChange = async (event: any) => {
 }
 
 const goSettlements = () => uni.navigateTo({ url: '/pages-store/settlements' })
+const goSettings = () => uni.navigateTo({ url: '/pages-store/settings' })
 
 const leave = () => {
   uni.showModal({
@@ -211,6 +215,8 @@ onPullDownRefresh(() => { void load() })
 .hero-name { font-size: 34rpx; font-weight: 700; display: block; }
 .hero-role { font-size: 22rpx; opacity: 0.8; margin-top: 6rpx; display: block; }
 .hero-rate { font-size: 20rpx; background: rgba(255, 255, 255, 0.18); padding: 6rpx 14rpx; border-radius: 999rpx; }
+.hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 14rpx; }
+.hero-edit { font-size: 22rpx; color: #fff; border-bottom: 1rpx solid rgba(255, 255, 255, 0.6); }
 .campus-line { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 20rpx; padding-top: 20rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.2); font-size: 22rpx; }
 .campus-picker { flex: 1; }
 .campus-value { display: block; text-align: right; }

@@ -15,10 +15,10 @@ class RequirePlatformAdmin
 {
     public static function isCampusAgent(AdminUser $admin): bool
     {
-        $roles = $admin->roles()->pluck('code');
+        $scopes = $admin->roles()->pluck('scope');
 
-        return ! $roles->contains('super_admin')
-            && ($roles->contains('campus_agent') || $roles->contains('region_agent'));
+        return ! $scopes->contains('global')
+            && ($scopes->contains('campus') || $scopes->contains('region'));
     }
 
     public function handle(Request $request, Closure $next): Response
