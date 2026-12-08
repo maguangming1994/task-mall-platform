@@ -1311,8 +1311,10 @@ class YunlabaIntegrationTest extends TestCase
 
             return is_array($body)
                 && ($body['shop_id'] ?? null) === 'payload-shop'
-                && ($body['order_id'] ?? null) === (string) $delivery->id
                 && ctype_digit((string) ($body['order_id'] ?? ''))
+                && str_starts_with((string) ($body['order_id'] ?? ''), $delivery->created_at->format('ymdHis'))
+                && strlen((string) ($body['order_id'] ?? '')) === 20
+                && ($body['order_id'] ?? null) !== (string) $delivery->id
                 && is_string($body['created_time'] ?? null)
                 && ($body['extra_platform_order_id'] ?? null) === $order->order_no
                 && ($body['recipient_latitude'] ?? null) === '30.123456'
