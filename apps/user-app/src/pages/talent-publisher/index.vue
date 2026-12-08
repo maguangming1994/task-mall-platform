@@ -82,6 +82,7 @@
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { applyTalentPublisher, getTalentPublisherStatus, type TalentPublisherStatus } from '@/api/talentPublisher'
+import { formatDateTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -96,7 +97,7 @@ function money(cents: number) {
 }
 
 function formatTime(value: string | null) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+  return formatDateTime(value)
 }
 
 async function load() {
