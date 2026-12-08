@@ -20,6 +20,8 @@ import { SchemeEditor } from './SchemeEditor'
 
 interface Props {
   onOpenLiveEditor?: () => void
+  /** 校园代理模式：只能装修本校页面，不允许创建全站方案。 */
+  campusScoped?: boolean
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -30,7 +32,7 @@ function formatTime(value: string): string {
   return value ? value.slice(0, 19).replace('T', ' ') : '—'
 }
 
-export function SchemeListPage({ onOpenLiveEditor }: Props) {
+export function SchemeListPage({ onOpenLiveEditor, campusScoped = false }: Props) {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
   const [overview, setOverview] = useState<DecorationSchemeOverview | null>(null)
@@ -70,12 +72,23 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
         result.items.forEach((item) => merged.set(item.id, { value: item.id, label: item.name }))
         return Array.from(merged.values())
       })
+      return result.items
     } catch {
       // 学校列表加载失败不阻断新建流程，可稍后重试。
+      return []
     } finally {
       setCampusLoading(false)
     }
   }, [])
+
+  const openCreate = async () => {
+    createForm.setFieldsValue({ name: '', page_key: 'home', campus_id: campusScoped ? undefined : null })
+    setCreateOpen(true)
+    const items = await loadCampuses('')
+    if (campusScoped && items.length > 0 && createForm.getFieldValue('campus_id') === undefined) {
+      createForm.setFieldValue('campus_id', items[0].id)
+    }
+  }
 
   const handleCampusSearch = useCallback((keyword: string) => {
     if (campusSearchTimer.current) window.clearTimeout(campusSearchTimer.current)
@@ -150,7 +163,9 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
       showIcon
       type="info"
       style={{ marginBottom: 12 }}
-      message="同一页面可以按学校保存多套方案：所属区域选「全站」对所有学校生效，选具体学校则只替换该校页面，未配置的学校自动沿用全站装修。打开「公众号」开关后立即生效；「小程序」开关只记录状态。"
+      message={campusScoped
+        ? '只能装修本校页面：保存并打开「公众号」开关后立即对本校生效；「小程序」开关只记录状态。其他学校继续沿用全站装修。'
+        : '同一页面可以按学校保存多套方案：所属区域选「全站」对所有学校生效，选具体学校则只替换该校页面，未配置的学校自动沿用全站装修。打开「公众号」开关后立即生效；「小程序」开关只记录状态。'}
       action={onOpenLiveEditor ? <Button size="small" onClick={onOpenLiveEditor}>直接编辑线上</Button> : undefined}
     />
     <Card bordered={false}>
@@ -161,11 +176,7 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
         </Space>
         <Space>
           <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
-          <Button type="primary" icon={<PlusOutlined />} disabled={!overview} onClick={() => {
-            createForm.setFieldsValue({ name: '', page_key: 'home', campus_id: null })
-            void loadCampuses('')
-            setCreateOpen(true)
-          }}>新建页面</Button>
+          <Button type="primary" icon={<PlusOutlined />} disabled={!overview} onClick={() => void openCreate()}>新建页面</Button>
         </Space>
       </div>
       <Table
@@ -257,7 +268,7 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
       onCancel={() => setCreateOpen(false)}
       destroyOnHidden
     >
-      <Form form={createForm} layout="vertical" initialValues={{ page_key: 'home', campus_id: null }}>
+      <Form form={createForm} layout="vertical" initialValues={{ page_key: 'home', campus_id: campusScoped ? undefined : null }}>
         <Form.Item name="name" label="页面名称" rules={[{ required: true, message: '请填写页面名称。' }, { max: 40, message: '不能超过 40 个字符。' }]}>
           <Input placeholder="如：国庆活动首页" maxLength={40} />
         </Form.Item>
@@ -267,14 +278,17 @@ export function SchemeListPage({ onOpenLiveEditor }: Props) {
         <Form.Item
           name="campus_id"
           label="所属区域"
-          extra="留空为全站方案；选择学校后只对该校生效，未选择的学校继续使用全站装修。"
+          rules={campusScoped ? [{ required: true, message: '请选择本校。' }] : []}
+          extra={campusScoped
+            ? '只能选择本人负责的学校；方案只对该校生效。'
+            : '留空为全站方案；选择学校后只对该校生效，未选择的学校继续使用全站装修。'}
         >
           <Select
-            allowClear
+            allowClear={!campusScoped}
             showSearch
             filterOption={false}
             loading={campusLoading}
-            placeholder="全站（不限学校）"
+            placeholder={campusScoped ? '选择本校' : '全站（不限学校）'}
             options={campusOptions}
             onSearch={handleCampusSearch}
             notFoundContent={campusLoading ? '加载中…' : '输入学校名称或编码搜索'}

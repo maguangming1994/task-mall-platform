@@ -13,11 +13,13 @@ class AdminNavigationService
     {
         $permissions = $admin->permissionCodes();
         $roles = $admin->roles()->pluck('code');
+        $roleScopes = $admin->roles()->pluck('scope');
         $items = [
             ['code' => 'workbench', 'label' => '工作台', 'icon' => 'DashboardOutlined', 'path' => '/', 'permissions' => []],
             ['code' => 'users', 'label' => '用户中心', 'icon' => 'TeamOutlined', 'path' => '/users', 'permissions' => ['user.view_masked', 'user.view_sensitive']],
             ['code' => 'campuses', 'label' => '学校与校园代理', 'icon' => 'EnvironmentOutlined', 'path' => '/campuses', 'permissions' => ['campus.manage']],
             ['code' => 'campus_addresses', 'label' => '特定地址', 'icon' => 'EnvironmentOutlined', 'path' => '/security/campus-addresses', 'permissions' => ['campus_address.manage']],
+            ['code' => 'campus_decoration', 'label' => '本校装修', 'icon' => 'BgColorsOutlined', 'path' => '/campus-decoration', 'permissions' => ['campus.decoration_manage']],
             ['code' => 'region_agents', 'label' => '省市区经销商', 'icon' => 'EnvironmentOutlined', 'path' => '/security/region-agents', 'permissions' => ['rbac.manage']],
             ['code' => 'dealer_procurement', 'label' => '经销商进货', 'icon' => 'ShoppingCartOutlined', 'path' => '/dealer/procurement', 'permissions' => ['dealer.procurement']],
             ['code' => 'dealer_orders', 'label' => '经销商订单', 'icon' => 'FileDoneOutlined', 'path' => '/dealer/orders', 'permissions' => ['dealer.order_manage']],
@@ -69,9 +71,14 @@ class AdminNavigationService
             ['code' => 'security', 'label' => '权限与审计', 'icon' => 'SafetyCertificateOutlined', 'path' => '/security', 'permissions' => ['audit.view', 'audit.view_own']],
         ];
 
-        return array_values(array_filter($items, function (array $item) use ($permissions, $roles): bool {
+        return array_values(array_filter($items, function (array $item) use ($permissions, $roles, $roleScopes): bool {
             if ($item['code'] === 'dealer_procurement') {
                 return $roles->contains('region_agent') && ! $roles->contains('super_admin');
+            }
+
+            if ($item['code'] === 'campus_decoration') {
+                // 本校范围的角色使用本校装修；全局账号继续使用完整装修中心。
+                return $roleScopes->contains('campus') && ! $roleScopes->contains('global');
             }
 
             return $item['permissions'] === []

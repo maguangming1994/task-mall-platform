@@ -19,9 +19,25 @@ class AdminPageSchemeController extends Controller
 {
     public function __construct(private readonly PageSchemeService $schemes) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        return ApiResponse::success($this->schemes->overview());
+        $overview = $this->schemes->overview();
+        if (! $this->isCampusScoped($request)) {
+            return ApiResponse::success($overview);
+        }
+
+        $allowed = $this->allowedCampusIds($request);
+        $overview['schemes'] = array_values(array_filter(
+            $overview['schemes'],
+            fn (array $scheme): bool => isset($scheme['campus_id'])
+                && in_array((int) $scheme['campus_id'], $allowed, true),
+        ));
+        $overview['pages'] = array_intersect_key(
+            $overview['pages'],
+            array_flip(array_map('strval', $allowed)),
+        );
+
+        return ApiResponse::success($overview);
     }
 
     /** 装修模板库：平台预置模板，可按页面类型筛选后套用为学校自己的方案。 */
@@ -79,6 +95,9 @@ class AdminPageSchemeController extends Controller
         $admin = $request->user();
         $name = trim((string) ($data['name'] ?? '')) ?: (string) $source['name'];
         $campusId = isset($data['campus_id']) && $data['campus_id'] !== null ? (int) $data['campus_id'] : null;
+        if ($this->isCampusScoped($request)) {
+            $campusId = $this->scopedCampusId($request, $campusId);
+        }
         $scheme = $this->schemes->createWithPage(
             mb_substr($name, 0, 40),
             (string) $source['page_key'],
@@ -112,6 +131,9 @@ class AdminPageSchemeController extends Controller
         /** @var AdminUser $admin */
         $admin = $request->user();
         $campusId = isset($data['campus_id']) && $data['campus_id'] !== null ? (int) $data['campus_id'] : null;
+        if ($this->isCampusScoped($request)) {
+            $campusId = $this->scopedCampusId($request, $campusId);
+        }
         $scheme = $this->schemes->create(trim($data['name']), $data['page_key'], $campusId, $admin);
         $audit->record($admin, 'page_scheme.create', 'system_setting', PageSchemeService::SETTING_KEY, null, $scheme, '新建页面方案。');
 
@@ -128,6 +150,7 @@ class AdminPageSchemeController extends Controller
             'page' => ['required', 'array'],
             'reason' => ['sometimes', 'nullable', 'string', 'max:200'],
         ]);
+        $this->assertSchemeAccess($request, $scheme);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $saved = $this->schemes->update($scheme, trim($data['name']), $data['page'], $admin);
@@ -149,6 +172,7 @@ class AdminPageSchemeController extends Controller
 
     public function duplicate(Request $request, string $scheme, AuditLogger $audit): JsonResponse
     {
+        $this->assertSchemeAccess($request, $scheme);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $copy = $this->schemes->duplicate($scheme, $admin);
@@ -166,6 +190,7 @@ class AdminPageSchemeController extends Controller
             'channel' => ['required', Rule::in(PageSchemeService::CHANNELS)],
             'enabled' => ['required', 'boolean'],
         ]);
+        $this->assertSchemeAccess($request, $scheme);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $overview = $this->schemes->setChannel($scheme, $data['channel'], (bool) $data['enabled'], $admin);
@@ -184,6 +209,7 @@ class AdminPageSchemeController extends Controller
 
     public function destroy(Request $request, string $scheme, AuditLogger $audit): JsonResponse
     {
+        $this->assertSchemeAccess($request, $scheme);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $this->schemes->remove($scheme, $admin);
@@ -205,8 +231,11 @@ class AdminPageSchemeController extends Controller
         $keyword = trim((string) ($data['keyword'] ?? ''));
         $limit = (int) ($data['limit'] ?? 500);
 
-        $items = Campus::query()
-            ->where('status', 'active')
+        $query = Campus::query()->where('status', 'active');
+        if ($this->isCampusScoped($request)) {
+            $query->whereIn('id', $this->allowedCampusIds($request));
+        }
+        $items = $query
             ->when($keyword !== '', fn ($query) => $query->where(
                 fn ($inner) => $inner
                     ->where('name', 'like', '%'.$keyword.'%')
@@ -222,5 +251,68 @@ class AdminPageSchemeController extends Controller
             ->all();
 
         return ApiResponse::success(['items' => $items]);
+    }
+
+    /**
+     * 校园代理仅能装修本校页面；具备系统设置权限的平台账号不受校区限制。
+     */
+    private function isCampusScoped(Request $request): bool
+    {
+        $admin = $request->user();
+        if (! $admin instanceof AdminUser) {
+            return true;
+        }
+        if ($admin->hasPermission('settings.manage')) {
+            return false;
+        }
+
+        return $admin->hasPermission('campus.decoration_manage');
+    }
+
+    /** @return array<int, int> */
+    private function allowedCampusIds(Request $request): array
+    {
+        $admin = $request->user();
+        if (! $admin instanceof AdminUser) {
+            return [];
+        }
+
+        return $admin->campuses()->pluck('campuses.id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    private function scopedCampusId(Request $request, ?int $requested): int
+    {
+        $allowed = $this->allowedCampusIds($request);
+        $campusId = $requested ?? $this->primaryCampusId($request) ?? ($allowed[0] ?? null);
+        if ($campusId === null || ! in_array($campusId, $allowed, true)) {
+            throw new SettingException('DECORATION_CAMPUS_FORBIDDEN', '只能装修本校页面，无权选择其他学校。', 403);
+        }
+
+        return $campusId;
+    }
+
+    private function primaryCampusId(Request $request): ?int
+    {
+        $admin = $request->user();
+        if (! $admin instanceof AdminUser) {
+            return null;
+        }
+        $primary = $admin->campuses()->wherePivot('is_primary', true)->value('campuses.id');
+
+        return $primary === null ? null : (int) $primary;
+    }
+
+    private function assertSchemeAccess(Request $request, string $schemeId): void
+    {
+        if (! $this->isCampusScoped($request)) {
+            return;
+        }
+        $scheme = $this->schemes->find($schemeId);
+        $allowed = $this->allowedCampusIds($request);
+        if ($scheme === null
+            || ($scheme['campus_id'] ?? null) === null
+            || ! in_array((int) $scheme['campus_id'], $allowed, true)) {
+            throw new SettingException('DECORATION_SCHEME_FORBIDDEN', '无权操作其他学校的页面方案。', 403);
+        }
     }
 }

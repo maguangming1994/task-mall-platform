@@ -144,6 +144,7 @@ const CampusCalendarPage = lazyOf(() => import('../features/calendar/CampusCalen
 const CarpoolManagementPage = lazyOf(() => import('../features/carpool/CarpoolManagementPage'), 'CarpoolManagementPage')
 const RiderReviewPage = lazyOf(() => import('../features/rider/RiderReviewPage'), 'RiderReviewPage')
 const DecorationPage = lazyOf(() => import('../features/decoration/DecorationPage'), 'DecorationPage')
+const CampusDecorationPage = lazyOf(() => import('../features/decoration/CampusDecorationPage'), 'CampusDecorationPage')
 const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage')
 const ExpressPickupPage = lazyOf(() => import('../features/express-pickup/ExpressPickupPage'), 'ExpressPickupPage')
 const YunlabaDeliveryPage = lazyOf(() => import('../features/yunlaba/YunlabaDeliveryPage'), 'YunlabaDeliveryPage')
@@ -268,6 +269,9 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/cps/settlements', title: '佣金结算', navCode: 'cps_settlements', description: '同步结算单、核对佣金入账与退款冲回。', icon: <AccountBookOutlined />, element: CpsSettlementsPage },
     { path: '/cps/proxy', title: '代购中心', navCode: 'cps_proxy', description: '维护代购商品与代购订单，管理服务费与履约状态。', icon: <ShopOutlined />, element: CpsProxyPage },
     { path: '/cps/callbacks', title: '回调日志', navCode: 'cps_callbacks', description: '查看云瞻业务回调事件、处理结果与重试记录。', icon: <HistoryOutlined />, element: CpsCallbacksPage },
+  ] },
+  { key: 'campus-decoration', label: '页面装修', icon: <BgColorsOutlined />, accent: '#0ea5e9', pages: [
+    { path: '/campus-decoration', title: '本校装修', navCode: 'campus_decoration', description: '装修本校首页、社区、商城与个人中心页面。', icon: <BgColorsOutlined />, element: CampusDecorationPage },
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
     { path: '/config', title: '配置中心', navCode: 'settings', description: '平台参数、支付与三方服务配置。', icon: <SettingOutlined />, element: SettingsPage },

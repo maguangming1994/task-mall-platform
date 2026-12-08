@@ -1201,31 +1201,31 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         // 装修中心：页面方案（同一页面多套方案，启用公众号渠道后镜像到页面装修）
         Route::get('/decoration/campuses', [AdminPageSchemeController::class, 'campuses'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|campus.decoration_manage');
         Route::get('/decoration/schemes', [AdminPageSchemeController::class, 'index'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|campus.decoration_manage');
         Route::get('/decoration/templates', [AdminPageSchemeController::class, 'templates'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|campus.decoration_manage');
         Route::put('/decoration/templates/{template}', [AdminPageSchemeController::class, 'updateTemplate'])
             ->where('template', '[A-Za-z0-9_-]+')
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::post('/decoration/templates/{template}/apply', [AdminPageSchemeController::class, 'applyTemplate'])
             ->where('template', '[A-Za-z0-9_-]+')
-            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+            ->middleware(['admin.permission:settings.manage|campus.decoration_manage', 'admin.recent_verification']);
         Route::post('/decoration/schemes', [AdminPageSchemeController::class, 'store'])
-            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+            ->middleware(['admin.permission:settings.manage|campus.decoration_manage', 'admin.recent_verification']);
         Route::put('/decoration/schemes/{scheme}', [AdminPageSchemeController::class, 'update'])
             ->where('scheme', '[A-Za-z0-9_-]+')
-            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+            ->middleware(['admin.permission:settings.manage|campus.decoration_manage', 'admin.recent_verification']);
         Route::post('/decoration/schemes/{scheme}/duplicate', [AdminPageSchemeController::class, 'duplicate'])
             ->where('scheme', '[A-Za-z0-9_-]+')
-            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+            ->middleware(['admin.permission:settings.manage|campus.decoration_manage', 'admin.recent_verification']);
         Route::put('/decoration/schemes/{scheme}/channel', [AdminPageSchemeController::class, 'channel'])
             ->where('scheme', '[A-Za-z0-9_-]+')
-            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+            ->middleware(['admin.permission:settings.manage|campus.decoration_manage', 'admin.recent_verification']);
         Route::delete('/decoration/schemes/{scheme}', [AdminPageSchemeController::class, 'destroy'])
             ->where('scheme', '[A-Za-z0-9_-]+')
-            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+            ->middleware(['admin.permission:settings.manage|campus.decoration_manage', 'admin.recent_verification']);
         // 装修中心：小票打印模板（设计、启停、场景绑定与预览）
         Route::get('/decoration/receipt-templates', [AdminReceiptTemplateController::class, 'index'])
             ->middleware('admin.permission:settings.manage');

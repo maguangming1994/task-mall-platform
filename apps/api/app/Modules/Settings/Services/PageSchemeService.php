@@ -154,6 +154,12 @@ class PageSchemeService
         return $published;
     }
 
+    /** 读取已落库的单个方案，用于代理越权校验。 @return array<string, mixed>|null */
+    public function find(string $id): ?array
+    {
+        return $this->findScheme($this->storedConfig(), $id);
+    }
+
     /** @return array<string, mixed> */
     public function create(string $name, string $pageKey, ?int $campusId, AdminUser $actor): array
     {
