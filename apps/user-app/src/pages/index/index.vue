@@ -401,12 +401,13 @@ const categoryIconMap: Record<string, string> = {
   'cat-teamup': '/static/icons/cat-teamup.svg',
   'cat-research': '/static/icons/cat-research.svg',
   'cat-all': '/static/icons/cat-all.svg',
+  'cat-ai-lab': '/static/icons/module-ai-lab.svg',
 }
 /** 首页入口开关：新增模块 fail-close，其余模块沿用原有策略 */
 function linkAvailable(linkType: HomeLinkType) {
   const code = HOME_LINK_MODULE[linkType]
   if (!code) return true
-  return (linkType === 'material' || linkType === 'lottery') ? modules.isLaunched(code) : modules.isEnabled(code)
+  return (linkType === 'material' || linkType === 'lottery' || linkType === 'ai_lab') ? modules.isLaunched(code) : modules.isEnabled(code)
 }
 const quickEntries = computed(() => {
   // 后端首页配置可能仍是旧版本（不含快递代取），模块开启时兜底注入一个入口。
@@ -444,6 +445,19 @@ const quickEntries = computed(() => {
       tone: 'orange',
       icon_url: '/static/icons/module-lottery.svg',
       link_type: 'lottery',
+    })
+  }
+
+  // AI 实验室：新增模块 fail-close，开关开启时兜底注入入口。
+  if (modules.isLaunched('module_ai_lab') && !entries.some((item) => item.id === 'cat-ai-lab')) {
+    entries.splice(Math.min(1, entries.length), 0, {
+      id: 'cat-ai-lab',
+      label: 'AI 实验室',
+      note: '文案·图片·视频',
+      mark: 'AI',
+      tone: 'violet',
+      icon_url: '/static/icons/module-ai-lab.svg',
+      link_type: 'ai_lab',
     })
   }
 
@@ -911,6 +925,7 @@ function navigateHomeLink(link: HomeLinkType) {
   if (link === 'second_hand' || link === 'secondhand') return openSecondHand()
   if (link === 'material') return openMaterial()
   if (link === 'express_pickup') return openExpressPickup()
+  if (link === 'ai_lab') return uni.navigateTo({ url: '/pages-ai-lab/index?scope=user' })
 }
 
 // 金刚区跳转：支持 tasks:<category> 直达大厅指定分类。
@@ -920,6 +935,7 @@ function handleKingLink(link: string, id: string) {
   if (link === 'course' || id === 'cat-course') return uni.navigateTo({ url: '/pages-course/index' })
   if (link === 'express_pickup' || id === 'cat-express') return openExpressPickup()
   if (link === 'lottery' || id === 'cat-lottery') return uni.navigateTo({ url: '/pages/lottery/index' })
+  if (link === 'ai_lab' || id === 'cat-ai-lab') return uni.navigateTo({ url: '/pages-ai-lab/index?scope=user' })
   if (link === 'push' || id === 'pt-center') return openPushCenter()
   if (link.startsWith('tasks:')) {
     const categoryValue = link.slice('tasks:'.length)

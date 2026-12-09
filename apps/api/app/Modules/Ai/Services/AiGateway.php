@@ -56,6 +56,18 @@ class AiGateway
     }
 
     /**
+     * 与 text() 相同，但返回 content/tokens/call_id，供业务侧对账。
+     *
+     * @param  list<array{role:string,content:string}>  $messages
+     * @param  array<string,mixed>  $context
+     * @return array{content:string,prompt_tokens:int,completion_tokens:int,call_id:string}
+     */
+    public function textWithUsage(string $scene, array $messages, array $context = []): array
+    {
+        return $this->complete($scene, $messages, $context);
+    }
+
+    /**
      * @param  list<array{role:string,content:string}>  $messages
      * @param  array<string,mixed>  $context
      * @return array<string,mixed>
@@ -192,6 +204,8 @@ class AiGateway
                     );
                 }
             }
+
+            $result['call_id'] = $callId;
 
             return $result;
         }

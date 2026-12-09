@@ -24,23 +24,34 @@ class AdminOrderController extends Controller
             'page_size' => ['sometimes', 'integer', 'min:10', 'max:100'],
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'status' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'tab' => ['sometimes', 'nullable', 'in:all,pending_payment,pending_fulfillment,shipped,completed,after_sale,store_delivery'],
             'fulfillment_type' => ['sometimes', 'nullable', 'in:logistics,no_logistics,virtual_delivery'],
             'cash_payment_method' => ['sometimes', 'nullable', 'in:wallet,wechat,saobei'],
             'created_from' => ['sometimes', 'nullable', 'date'],
             'created_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:created_from'],
         ]);
 
-        $query = Order::query()->with(['user', 'items', 'fulfillments', 'refunds', 'exchanges']);
-        $this->applyFilters($query, $filters, $phoneVerification);
-
-        $summaryQuery = clone $query;
+        $summaryQuery = Order::query();
+        $this->applyFilters($summaryQuery, [...$filters, 'status' => null], $phoneVerification);
         $statusCounts = (clone $summaryQuery)
             ->reorder()
             ->selectRaw('status, COUNT(*) AS aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status')
             ->map(fn ($value): int => (int) $value);
+        $tabCounts = [
+            'all' => (int) $statusCounts->sum(),
+            'pending_payment' => (int) ($statusCounts->get('pending_payment') ?? 0),
+            'pending_fulfillment' => (int) ($statusCounts->get('pending_fulfillment') ?? 0),
+            'shipped' => (int) $statusCounts->only(['partially_fulfilled', 'fulfilled', 'shipped', 'delivered'])->sum(),
+            'completed' => (int) ($statusCounts->get('completed') ?? 0),
+            'after_sale' => (int) $statusCounts->only(['refund_processing', 'refunded', 'partially_refunded'])->sum(),
+            'store_delivery' => (clone $summaryQuery)->where('store_fulfillment_mode', 'delivery')->count(),
+        ];
 
+        $query = Order::query()->with(['user', 'items', 'fulfillments', 'refunds', 'exchanges']);
+        $this->applyFilters($query, $filters, $phoneVerification);
+        $this->applyTab($query, $filters['tab'] ?? 'all');
         $paginator = $query->latest('orders.id')->paginate((int) ($filters['page_size'] ?? 20));
         /** @var AdminUser $admin */
         $admin = $request->user();
@@ -54,9 +65,10 @@ class AdminOrderController extends Controller
                 'last_page' => $paginator->lastPage(),
             ],
             'summary' => [
-                'total' => $statusCounts->sum(),
+                'total' => $tabCounts['all'],
                 'status_counts' => $statusCounts,
-                'pending_fulfillment' => (int) ($statusCounts->get('pending_fulfillment') ?? 0),
+                'tab_counts' => $tabCounts,
+                'pending_fulfillment' => $tabCounts['pending_fulfillment'],
                 'paid_cash_amount' => (int) (clone $summaryQuery)
                     ->reorder()
                     ->selectRaw('COALESCE(SUM(paid_wallet_amount + paid_external_amount), 0) AS aggregate')
@@ -104,6 +116,17 @@ class AdminOrderController extends Controller
         }
 
         return ApiResponse::success($after, 200, '订单已取消。');
+    }
+
+    private function applyTab(Builder $query, string $tab): void
+    {
+        match ($tab) {
+            'pending_payment', 'pending_fulfillment', 'completed' => $query->where('orders.status', $tab),
+            'shipped' => $query->whereIn('orders.status', ['partially_fulfilled', 'fulfilled', 'shipped', 'delivered']),
+            'after_sale' => $query->whereIn('orders.status', ['refund_processing', 'refunded', 'partially_refunded']),
+            'store_delivery' => $query->where('orders.store_fulfillment_mode', 'delivery'),
+            default => null,
+        };
     }
 
     /** @param array<string, mixed> $filters */

@@ -132,6 +132,14 @@ return [
                 'daily_calls' => (int) env('AI_SCENE_SUPPORT_QA_DAILY_CALLS', 3000),
                 'fail_mode' => 'open',
             ],
+            'ai_lab_copy' => [
+                'enabled' => true,
+                'temperature' => 0.7,
+                'max_tokens' => 900,
+                'timeout' => 25,
+                'daily_calls' => (int) env('AI_SCENE_AI_LAB_COPY_DAILY_CALLS', 5000),
+                'fail_mode' => 'open',
+            ],
         ],
         // 阿里云内容安全判定 review 后，是否允许 AI 复核直接放行（默认只加严、不自动放行）
         'content_moderation' => [
@@ -144,6 +152,60 @@ return [
         ],
         // 0 = 只记 input_hash，不落 prompt 原文
         'log_prompt_chars' => (int) env('AI_LOG_PROMPT_CHARS', 0),
+    ],
+
+    /*
+    | AI 实验室：文案复用 AI 网关，图片/视频走拆分的 DashScope 适配器。
+    | 未配置时只做显式提示，不发起请求、不写任务、不占额度。
+    */
+    'ai_lab' => [
+        'module_code' => 'module_ai_lab',
+        'capabilities' => [
+            'copy' => ['enabled' => filter_var(env('AI_LAB_COPY_ENABLED', true), FILTER_VALIDATE_BOOL)],
+            'image' => ['enabled' => filter_var(env('AI_LAB_IMAGE_ENABLED', true), FILTER_VALIDATE_BOOL)],
+            'video' => ['enabled' => filter_var(env('AI_LAB_VIDEO_ENABLED', true), FILTER_VALIDATE_BOOL)],
+        ],
+        'providers' => [
+            'image' => [
+                'name' => 'dashscope',
+                'base_url' => env('AI_LAB_IMAGE_BASE_URL', 'https://dashscope.aliyuncs.com'),
+                'api_key' => env('AI_LAB_IMAGE_API_KEY', env('DASHSCOPE_API_KEY', '')),
+                'model' => env('AI_LAB_IMAGE_MODEL', 'wanx2.1-t2i-turbo'),
+                'submit_path' => env('AI_LAB_IMAGE_SUBMIT_PATH', '/api/v1/services/aigc/text2image/image-synthesis'),
+                'task_path' => env('AI_LAB_IMAGE_TASK_PATH', '/api/v1/tasks/{taskId}'),
+                'timeout_seconds' => (int) env('AI_LAB_IMAGE_TIMEOUT_SECONDS', 30),
+                'poll_timeout_seconds' => (int) env('AI_LAB_IMAGE_POLL_TIMEOUT_SECONDS', 300),
+            ],
+            'video' => [
+                'name' => 'dashscope',
+                'base_url' => env('AI_LAB_VIDEO_BASE_URL', 'https://dashscope.aliyuncs.com'),
+                'api_key' => env('AI_LAB_VIDEO_API_KEY', env('DASHSCOPE_API_KEY', '')),
+                'model' => env('AI_LAB_VIDEO_MODEL', 'wan2.5-i2v-preview'),
+                'submit_path' => env('AI_LAB_VIDEO_SUBMIT_PATH', '/api/v1/services/aigc/video-generation/video-synthesis'),
+                'task_path' => env('AI_LAB_VIDEO_TASK_PATH', '/api/v1/tasks/{taskId}'),
+                'timeout_seconds' => (int) env('AI_LAB_VIDEO_TIMEOUT_SECONDS', 30),
+                'poll_timeout_seconds' => (int) env('AI_LAB_VIDEO_POLL_TIMEOUT_SECONDS', 900),
+            ],
+        ],
+        'pricing' => [
+            'image_micros_per_image' => (int) env('AI_LAB_PRICE_IMAGE_MICROS', 0),
+            'video_micros_per_second' => [
+                '480P' => (int) env('AI_LAB_PRICE_VIDEO_480P_MICROS', 0),
+                '720P' => (int) env('AI_LAB_PRICE_VIDEO_720P_MICROS', 0),
+                '1080P' => (int) env('AI_LAB_PRICE_VIDEO_1080P_MICROS', 0),
+            ],
+        ],
+        'defaults' => [
+            'user' => ['copy' => 20, 'image' => 5, 'video' => 1],
+            'store' => ['copy' => 100, 'image' => 20, 'video' => 4],
+        ],
+        'limits' => [
+            'max_prompt_chars' => (int) env('AI_LAB_MAX_PROMPT_CHARS', 1500),
+            'max_active' => ['copy' => 2, 'image' => 3, 'video' => 1],
+            'max_regenerate' => 2,
+        ],
+        'asset_disk' => env('AI_LAB_ASSET_DISK', 'local'),
+        'retention_days' => (int) env('AI_LAB_RETENTION_DAYS', 30),
     ],
 
 ];

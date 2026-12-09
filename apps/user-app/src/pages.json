@@ -878,6 +878,48 @@
       ]
     },
     {
+      "root": "pages-ai-lab",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "AI 实验室"
+          }
+        },
+        {
+          "path": "copy",
+          "style": {
+            "navigationBarTitleText": "AI 文案"
+          }
+        },
+        {
+          "path": "image",
+          "style": {
+            "navigationBarTitleText": "AI 图片"
+          }
+        },
+        {
+          "path": "video",
+          "style": {
+            "navigationBarTitleText": "AI 视频"
+          }
+        },
+        {
+          "path": "tasks",
+          "style": {
+            "navigationBarTitleText": "生成记录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "task",
+          "style": {
+            "navigationBarTitleText": "任务详情"
+          }
+        }
+      ]
+    },
+    {
       "root": "pages-store",
       "pages": [
         {

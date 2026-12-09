@@ -566,9 +566,55 @@ export interface ManagedTaskRewardDelivery {
 export interface ManagedTaskAppeal { id: string; claim_id: string; appeal_no: number; status: string; reason: string; result_reason: string | null; created_at: string }
 export interface ManagedTaskRiskCase { id: string; task_id: string; source: string; risk_level: string; status: string; reward_frozen: boolean; conclusion: string | null; response_due_at: string; overdue: boolean }
 export type ProductPurchaseMode = 'cash' | 'points' | 'cash_points'
-export interface ManagedPurchaseOption { id: string; purchase_mode: ProductPurchaseMode; cash_amount: number; points: number; enabled: boolean; channels: string[]; version: number }
-export interface ManagedProductSku { id: string; sku_code: string; name: string; specs: Record<string, string>; fulfillment_type: 'logistics' | 'no_logistics' | 'virtual_delivery'; shipping_template_id: string | null; stock: number; status: string; purchase_options: ManagedPurchaseOption[] }
-export interface ManagedProduct { id: string; product_type: 'retail' | 'dealer'; name: string; subtitle: string | null; description: string; category: { id: string; name: string } | null; gallery_images: Array<{ asset_id?: string; url: string; alt?: string | null; sort_order: number }>; status: 'draft' | 'on_sale' | 'off_shelf'; distribution_l1_bps: number; distribution_l2_bps: number; version: number; definition_version: number; skus: ManagedProductSku[] }
+export type ProductFulfillmentType = 'logistics' | 'no_logistics' | 'virtual_delivery'
+export interface ManagedPurchaseOption { id: string; purchase_mode: ProductPurchaseMode; cash_amount: number; points: number; enabled: boolean; channels: string[]; starts_at: string | null; ends_at: string | null; version: number }
+export interface ManagedProductSku {
+  id: string
+  sku_code: string
+  name: string
+  specs: Record<string, string>
+  image_file_id: string | null
+  fulfillment_type: ProductFulfillmentType
+  shipping_template_id: string | null
+  weight_grams: number | null
+  free_shipping: boolean
+  low_stock_threshold: number | null
+  purchase_limits: { per_order: number | null; per_day: number | null; campaign: number | null; lifetime: number | null }
+  stock: number
+  status: 'active' | 'inactive'
+  purchase_options: ManagedPurchaseOption[]
+}
+export interface ManagedProductGalleryImage { asset_id?: string; url: string; alt?: string | null; sort_order: number }
+export interface ManagedProduct { id: string; product_type: 'retail' | 'dealer'; name: string; subtitle: string | null; description: string; cover_file_id: string | null; category: { id: string; name: string } | null; gallery_images: ManagedProductGalleryImage[]; status: 'draft' | 'on_sale' | 'off_shelf'; distribution_l1_bps: number; distribution_l2_bps: number; version: number; definition_version: number; skus: ManagedProductSku[] }
+export interface ManagedPurchaseOptionInput { purchase_mode: ProductPurchaseMode; cash_amount: number; points: number; enabled: boolean; starts_at?: string | null; ends_at?: string | null }
+export interface ManagedProductSkuInput {
+  sku_code: string
+  name: string
+  specs: Record<string, string>
+  image_file_public_id?: string | null
+  fulfillment_type: ProductFulfillmentType
+  shipping_template_id?: string | null
+  weight_grams?: number | null
+  free_shipping: boolean
+  low_stock_threshold?: number | null
+  limit_per_order?: number | null
+  limit_per_day?: number | null
+  limit_campaign?: number | null
+  limit_lifetime?: number | null
+  status: 'active' | 'inactive'
+  sort_order: number
+  purchase_options: ManagedPurchaseOptionInput[]
+}
+export interface ManagedProductInput {
+  category_id: string
+  name: string
+  subtitle?: string | null
+  product_type: 'retail' | 'dealer'
+  description: string
+  cover_file_id?: string | null
+  gallery_images: ManagedProductGalleryImage[]
+  skus: ManagedProductSkuInput[]
+}
 export type AdminDistributionProductType = 'platform' | 'store'
 export type AdminDistributionCommissionStatus = 'settled' | 'partially_reversed' | 'reversed'
 export interface AdminDistributionSummary {
@@ -1265,11 +1311,30 @@ export interface ManagedOrderFulfillment {
   fulfilled_at: string | null
 }
 
+export type ManagedOrderTab = 'all' | 'pending_payment' | 'pending_fulfillment' | 'shipped' | 'completed' | 'after_sale' | 'store_delivery'
+export interface ManagedOrderDelivery {
+  id: string
+  status: string
+  status_label: string
+  rider_name: string | null
+  rider_phone: string | null
+  last_event_at: string | null
+}
+export interface ManagedOrderSummary {
+  total: number
+  status_counts: Record<string, number>
+  tab_counts: Record<ManagedOrderTab, number>
+  pending_fulfillment: number
+  paid_cash_amount: number
+  refunded_cash_amount: number
+}
 export interface ManagedOrder {
   id: string
   order_no: string
   status: string
   fulfillment_type: string
+  store_fulfillment_mode?: 'delivery' | 'pickup' | null
+  delivery?: ManagedOrderDelivery | null
   cash_payment_method: string
   payable_cash_amount: number
   payable_points: number
@@ -2800,10 +2865,11 @@ export async function resolveReconciliationEntry(id: string, action: 'confirmed_
 }
 
 export async function listManagedProducts(): Promise<{ items: ManagedProduct[] }> { return request('/admin/products') }
-export async function createManagedProduct(input: Record<string, unknown>): Promise<ManagedProduct> {
+export async function getManagedProduct(id: string): Promise<ManagedProduct> { return request(`/admin/products/${encodeURIComponent(id)}`) }
+export async function createManagedProduct(input: ManagedProductInput): Promise<ManagedProduct> {
   return request('/admin/products', { method: 'POST', headers: { 'Idempotency-Key': `admin-product-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify(input) })
 }
-export async function updateManagedProduct(id: string, input: Record<string, unknown>): Promise<ManagedProduct> {
+export async function updateManagedProduct(id: string, input: ManagedProductInput & { version: number }): Promise<ManagedProduct> {
   return request(`/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(input) })
 }
 export async function updateManagedProductDistribution(id: string, input: { distribution_l1_bps: number; distribution_l2_bps: number; version: number }): Promise<ManagedProduct> {
@@ -2987,7 +3053,7 @@ export async function listReturnShippingCompensations(): Promise<{ items: Return
 export async function reviewReturnShippingCompensation(id: string, input: { decision: 'approve' | 'reject'; approved_amount?: number; note: string }): Promise<ReturnShippingCompensation> { return request(`/admin/return-shipping-compensations/${id}/review`, { method: 'POST', headers: { 'Idempotency-Key': `shipping-compensation-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify(input) }) }
 export async function downloadReturnShippingProof(id: string): Promise<Blob> { return requestBlob(`/admin/return-shipping-compensations/${id}/proof`) }
 export async function updateManagedAfterSaleReason(reason: ManagedAfterSaleReason): Promise<ManagedAfterSaleReason> { return request(`/admin/after-sale-reasons/${reason.id}`, { method: 'PUT', body: JSON.stringify(reason) }) }
-export async function listManagedOrders(filters: { keyword?: string; status?: string; fulfillment_type?: string; page?: number; page_size?: number } = {}): Promise<{ items: ManagedOrder[]; pagination: { page: number; page_size: number; total: number; last_page: number }; summary?: Record<string, number> }> {
+export async function listManagedOrders(filters: { keyword?: string; status?: string; tab?: ManagedOrderTab; fulfillment_type?: string; page?: number; page_size?: number } = {}): Promise<{ items: ManagedOrder[]; pagination: { page: number; page_size: number; total: number; last_page: number }; summary?: ManagedOrderSummary }> {
   const query = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
     if (value !== undefined && value !== '') query.set(key === 'keyword' ? 'search' : key, String(value))
@@ -5258,7 +5324,7 @@ export interface AdminStoreStaff {
 export interface AdminStoreStaffListResponse {
   items: AdminStoreStaff[]
   pagination: AdminStorePagination
-  store_options: Array<{ id: string; name: string; status: string }>
+  store_options: Array<{ id: string; name: string; status: string; campus_id: string | null; campus_name: string | null; campus_ids: string[] }>
 }
 
 export interface AdminStoreUnbilled {
@@ -5422,6 +5488,7 @@ export interface AdminStoreProduct {
   status: AdminStoreProductStatus
   admin_off_shelf_reason: string | null
   store: { id: string; name: string } | null
+  campus: { id: string; name: string } | null
   sku_count: number
   price_from: number | null
   price_to: number | null
@@ -5659,6 +5726,16 @@ export function getAdminStoreAnalytics(filters: Record<string, unknown> = {}): P
 export function listAdminStores(filters: Record<string, unknown> = {}): Promise<AdminStoreListResponse> {
   return adminRequest(`/admin/stores${storeQuery(filters)}`)
 }
+export interface AdminStoreOption {
+  id: string
+  name: string
+  campus_id: string | null
+  campus_name: string | null
+  campus_ids: string[]
+}
+export function listAdminStoreOptions(filters: { campus_id?: string; keyword?: string } = {}): Promise<{ items: AdminStoreOption[] }> {
+  return adminRequest(`/admin/store-options${storeQuery(filters)}`)
+}
 export function updateAdminStoreOwnerLimit(ownerStoreLimit: number): Promise<{ owner_store_limit: number }> {
   return adminRequest('/admin/stores/settings', {
     method: 'PUT',
@@ -5761,6 +5838,9 @@ export function listAdminStoreProducts(filters: Record<string, unknown> = {}): P
 }
 export function updateAdminStoreProductStatus(id: string, input: { action: 'off_shelf' | 'clear_block'; reason?: string }): Promise<{ id: string; status: AdminStoreProductStatus; admin_off_shelf_reason: string | null }> {
   return adminRequest(`/admin/store-products/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify(input) })
+}
+export function batchAdminStoreProductStatus(productIds: string[], input: { action: 'off_shelf' | 'clear_block'; reason?: string }): Promise<{ total: number; succeeded: number; skipped: number; errors: string[] }> {
+  return adminRequest('/admin/store-products/batch-status', { method: 'POST', body: JSON.stringify({ product_ids: productIds, ...input }) })
 }
 
 export function downloadAdminStoreProductTemplate(format: 'xlsx' | 'csv' = 'xlsx'): Promise<Blob> {

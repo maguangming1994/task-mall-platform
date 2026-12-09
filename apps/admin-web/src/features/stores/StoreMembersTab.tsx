@@ -15,6 +15,7 @@ import {
   type AdminStoreStaffBinding,
   type AdminStoreStaffRole,
 } from '../../api/admin'
+import { useCampusOptions } from './useCampusOptions'
 
 const roleOptions: Array<{ value: AdminStoreStaffRole; label: string }> = [
   { value: 'manager', label: '店长' },
@@ -34,7 +35,7 @@ interface StaffFormValues {
 export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean; messageApi: MessageInstance }) {
   const [form] = Form.useForm<StaffFormValues>()
   const [items, setItems] = useState<AdminStoreStaff[]>([])
-  const [storeOptions, setStoreOptions] = useState<Array<{ id: string; name: string; status: string }>>([])
+  const [storeOptions, setStoreOptions] = useState<Array<{ id: string; name: string; status: string; campus_id: string | null; campus_name: string | null; campus_ids: string[] }>>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
@@ -42,6 +43,8 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
   const [keyword, setKeyword] = useState('')
   const [storeId, setStoreId] = useState<string>()
   const [role, setRole] = useState<AdminStoreStaffRole>()
+  const { options: campusOptions, loading: campusOptionsLoading } = useCampusOptions(messageApi)
+  const [campusId, setCampusId] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [target, setTarget] = useState<AdminStoreStaff | null>(null)
@@ -57,6 +60,7 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
       const result = await listAdminStoreStaff({
         keyword: keyword || undefined,
         store_id: storeId,
+        campus_id: campusId,
         role,
         page,
         page_size: pageSize,
@@ -69,9 +73,11 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
     } finally {
       setLoading(false)
     }
-  }, [keyword, messageApi, page, pageSize, role, storeId])
+  }, [campusId, keyword, messageApi, page, pageSize, role, storeId])
 
   useEffect(() => { void load() }, [load])
+
+  const visibleStoreOptions = campusId ? storeOptions.filter((store) => store.campus_ids.includes(campusId)) : storeOptions
 
   useEffect(() => {
     if (!modalOpen) return
@@ -225,11 +231,22 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
           allowClear
           showSearch
           optionFilterProp="label"
+          placeholder="全部学校"
+          style={{ width: 200 }}
+          value={campusId}
+          loading={campusOptionsLoading}
+          onChange={(value) => { setPage(1); setCampusId(value); setStoreId(undefined) }}
+          options={campusOptions}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
           placeholder="筛选店铺"
           style={{ width: 220 }}
           value={storeId}
           onChange={(value) => { setPage(1); setStoreId(value) }}
-          options={storeOptions.map((store) => ({ value: store.id, label: store.name }))}
+          options={visibleStoreOptions.map((store) => ({ value: store.id, label: store.name }))}
         />
         <Select
           allowClear
@@ -287,7 +304,7 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
               showSearch
               optionFilterProp="label"
               placeholder="请选择店铺"
-              options={storeOptions.map((store) => ({ value: store.id, label: store.status === 'active' ? store.name : `${store.name}（${store.status}）` }))}
+              options={visibleStoreOptions.map((store) => ({ value: store.id, label: store.status === 'active' ? store.name : `${store.name}（${store.status}）` }))}
             />
           </Form.Item>
           <Form.Item name="role" label="门店角色" rules={[{ required: true }]}>

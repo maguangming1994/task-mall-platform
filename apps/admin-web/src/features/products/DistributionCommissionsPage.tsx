@@ -6,7 +6,7 @@ import {
   ApiError,
   getAdminDistributionCommission,
   listAdminDistributionCommissions,
-  listManagedCampuses,
+  listCampusOptions,
   type AdminDistributionCommission,
   type AdminDistributionCommissionDetail,
   type AdminDistributionCommissionList,
@@ -74,7 +74,7 @@ export function DistributionCommissionsPage() {
   useEffect(() => {
     let active = true
     setCampusLoading(true)
-    listManagedCampuses({ page: 1, page_size: 100 })
+    listCampusOptions({ limit: 5000 })
       .then((result) => {
         if (active) setCampusOptions(result.items.map((campus) => ({ value: campus.id, label: campus.name })))
       })

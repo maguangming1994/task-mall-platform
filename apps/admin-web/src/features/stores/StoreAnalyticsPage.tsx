@@ -8,11 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ApiError,
   getAdminStoreAnalytics,
-  listManagedCampuses,
+  listCampusOptions,
   type AdminStoreAnalyticsOverview,
   type AdminStoreAnalyticsRankingItem,
   type AdminStoreAnalyticsRow,
-  type ManagedCampus,
 } from '../../api/admin'
 import { PageHead, Pill, UCell, type PillTone } from '../../components/xq'
 import { navigate } from '../../routes'
@@ -62,7 +61,7 @@ export function StoreAnalyticsPage() {
   const [range, setRange] = useState('today')
   const [custom, setCustom] = useState<[string, string] | null>(null)
   const [campusId, setCampusId] = useState('')
-  const [campuses, setCampuses] = useState<ManagedCampus[]>([])
+  const [campuses, setCampuses] = useState<Array<{ id: string; name: string }>>([])
   const [pickerKey, setPickerKey] = useState(0)
   const [sort, setSort] = useState<'revenue' | 'orders'>('revenue')
   const [rankKey, setRankKey] = useState<'revenue' | 'orders'>('revenue')
@@ -98,7 +97,7 @@ export function StoreAnalyticsPage() {
 
   useEffect(() => {
     if (!isPlatformView) return
-    listManagedCampuses({ page: 1, page_size: 200 })
+    listCampusOptions({ limit: 5000 })
       .then((result) => setCampuses(result.items))
       .catch(() => setCampuses([]))
   }, [isPlatformView])

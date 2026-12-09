@@ -13,7 +13,7 @@ import {
   listAdminStores,
   listChainBrandCloneLogs,
   listChainBrands,
-  listManagedCampuses,
+  listCampusOptions,
   updateChainBrand,
   type AdminStore,
   type ChainBrand as ChainBrandType,
@@ -102,7 +102,7 @@ function BrandList({ messageApi, canManage, canSettle }: { messageApi: MessageIn
 
   const loadCampusOptions = useCallback(async () => {
     try {
-      const result = await listManagedCampuses({ status: 'active', page: 1, page_size: 200 })
+      const result = await listCampusOptions({ limit: 5000 })
       setCampusOptions(result.items.map((c) => ({ value: c.id, label: c.name })))
     } catch { /* 非关键路径 */ }
   }, [])

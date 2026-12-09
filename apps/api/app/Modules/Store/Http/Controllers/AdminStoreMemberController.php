@@ -8,7 +8,9 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Auth\Services\PhoneVerificationService;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Store\Models\Store;
+use App\Modules\Store\Models\StoreCampus;
 use App\Modules\Store\Models\StoreManagerSession;
 use App\Modules\Store\Models\StoreMember;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +28,7 @@ class AdminStoreMemberController extends Controller
         $filters = $request->validate([
             'keyword' => ['sometimes', 'string', 'max:100'],
             'store_id' => ['sometimes', 'string', 'max:26'],
+            'campus_id' => ['sometimes', 'string', 'max:26'],
             'role' => ['sometimes', 'in:'.self::ROLES],
             'page' => ['sometimes', 'integer', 'min:1'],
             'page_size' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -38,6 +41,16 @@ class AdminStoreMemberController extends Controller
         }
         if (! empty($filters['role'])) {
             $matchingMembers->where('role', $filters['role']);
+        }
+        if (! empty($filters['campus_id'])) {
+            $campusId = Campus::query()->where('public_id', $filters['campus_id'])->value('id');
+            if (! $campusId) {
+                $matchingMembers->whereRaw('1 = 0');
+            } else {
+                $matchingMembers->whereHas('store', fn (Builder $inner) => $inner->whereHas('campuses', fn (Builder $campuses) => $campuses
+                    ->where('campus_id', (int) $campusId)
+                    ->where('status', StoreCampus::STATUS_ACTIVE)));
+            }
         }
 
         $users = User::query()
@@ -90,10 +103,13 @@ class AdminStoreMemberController extends Controller
                 'total' => $paginator->total(),
                 'last_page' => $paginator->lastPage(),
             ],
-            'store_options' => Store::query()->orderBy('name')->get()->map(fn (Store $store): array => [
+            'store_options' => Store::query()->with(['campus', 'activeCampuses.campus'])->orderBy('name')->get()->map(fn (Store $store): array => [
                 'id' => $store->public_id,
                 'name' => $store->name,
                 'status' => $store->status,
+                'campus_id' => $store->campus?->public_id,
+                'campus_name' => $store->campus?->name,
+                'campus_ids' => $store->activeCampuses->map(fn (StoreCampus $link) => $link->campus?->public_id)->filter()->values(),
             ])->values(),
         ]);
     }

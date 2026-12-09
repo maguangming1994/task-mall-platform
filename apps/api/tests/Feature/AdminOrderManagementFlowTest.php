@@ -14,6 +14,7 @@ use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductSku;
+use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use Database\Seeders\AfterSaleReasonSeeder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
@@ -91,6 +92,62 @@ class AdminOrderManagementFlowTest extends TestCase
             ->getJson('/api/v1/test-admin/orders?search=13800139001&page_size=10')
             ->assertOk()
             ->assertJsonPath('data.pagination.total', 12);
+    }
+
+    public function test_store_delivery_tabs_counts_and_latest_delivery_summary_are_consistent(): void
+    {
+        $this->seed(RbacSeeder::class);
+        [$admin, $token] = $this->admin('warehouse-delivery-tabs', 'warehouse');
+        $user = $this->customer('13800139003');
+        [$withoutDelivery] = $this->order($admin, $user, 'DELIVERY-FILTER-01', 'pending_fulfillment');
+        $withoutDelivery->forceFill(['store_fulfillment_mode' => 'delivery'])->save();
+        [$deliveryOrder] = $this->order($admin, $user, 'STORE-DELIVERY-02', 'fulfilled');
+        $deliveryOrder->forceFill(['store_fulfillment_mode' => 'delivery'])->save();
+        [$afterSale] = $this->order($admin, $user, 'STORE-DELIVERY-03', 'partially_refunded');
+        $afterSale->forceFill(['store_fulfillment_mode' => 'delivery'])->save();
+        $this->order($admin, $user, 'NORMAL-COMPLETED-04', 'completed');
+        YunlabaDelivery::query()->create([
+            'order_id' => $deliveryOrder->id,
+            'external_order_no' => $deliveryOrder->order_no,
+            'status' => YunlabaDelivery::STATUS_ACCEPTED,
+            'rider_name' => '旧骑手',
+            'last_event_at' => now()->subMinutes(10),
+        ]);
+        $latest = YunlabaDelivery::query()->create([
+            'order_id' => $deliveryOrder->id,
+            'external_order_no' => $deliveryOrder->order_no,
+            'status' => YunlabaDelivery::STATUS_DELIVERING,
+            'rider_name' => '配送骑手',
+            'rider_phone' => '13800138000',
+            'last_event_at' => now(),
+        ]);
+
+        $response = $this->withToken($token)->getJson('/api/v1/test-admin/orders?tab=store_delivery&page_size=10')
+            ->assertOk()
+            ->assertJsonCount(3, 'data.items')
+            ->assertJsonPath('data.summary.total', 4)
+            ->assertJsonPath('data.summary.tab_counts.all', 4)
+            ->assertJsonPath('data.summary.tab_counts.pending_fulfillment', 1)
+            ->assertJsonPath('data.summary.tab_counts.shipped', 1)
+            ->assertJsonPath('data.summary.tab_counts.after_sale', 1)
+            ->assertJsonPath('data.summary.tab_counts.completed', 1)
+            ->assertJsonPath('data.summary.tab_counts.store_delivery', 3);
+        $row = collect($response->json('data.items'))->firstWhere('id', $deliveryOrder->public_id);
+        $this->assertSame($latest->public_id, $row['delivery']['id']);
+        $this->assertSame('delivering', $row['delivery']['status']);
+        $this->assertSame('配送中', $row['delivery']['status_label']);
+        $this->assertSame('配送骑手', $row['delivery']['rider_name']);
+        $missing = collect($response->json('data.items'))->firstWhere('id', $withoutDelivery->public_id);
+        $this->assertNull($missing['delivery']);
+
+        $this->withToken($token)->getJson('/api/v1/test-admin/orders?tab=shipped&page_size=10')
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.summary.tab_counts.store_delivery', 3);
+        $this->withToken($token)->getJson('/api/v1/test-admin/orders?tab=store_delivery&search=DELIVERY-FILTER&page_size=10')
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.summary.tab_counts.all', 1)
+            ->assertJsonPath('data.summary.tab_counts.store_delivery', 1);
+        $this->withToken($token)->getJson('/api/v1/test-admin/orders/'.$deliveryOrder->public_id)
+            ->assertOk()->assertJsonPath('data.status', 'fulfilled')->assertJsonPath('data.delivery.id', $latest->public_id)
+            ->assertJsonPath('data.delivery.status', 'delivering');
     }
 
     public function test_detail_includes_fulfillment_counts_timeline_and_permission_aware_address(): void

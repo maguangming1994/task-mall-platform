@@ -33,6 +33,7 @@ export type ModuleCode =
   | 'module_identity_verification'
   | 'module_feedback'
   | 'module_talent'
+  | 'module_ai_lab'
 
 export interface ModuleDefinition {
   code: ModuleCode
@@ -77,6 +78,7 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_identity_verification: { code: 'module_identity_verification', name: '实名认证', parent: null, icon: '/static/icons/service-verify.svg' },
   module_feedback: { code: 'module_feedback', name: '意见反馈', parent: null, icon: '/static/icons/service-support.svg' },
   module_talent: { code: 'module_talent', name: '达人中心', parent: null, icon: '/static/icons/service-verify.svg' },
+  module_ai_lab: { code: 'module_ai_lab', name: 'AI 实验室', parent: null, icon: '/static/icons/module-ai-lab.svg' },
 }
 
 export const MODULE_CODES = Object.keys(MODULE_REGISTRY) as ModuleCode[]
@@ -99,4 +101,5 @@ export const HOME_LINK_MODULE: Partial<Record<HomeLinkType, ModuleCode>> = {
   express_pickup: 'module_express_pickup',
   lottery: 'module_lottery',
   push: 'module_referrals', // 地推与邀请推荐同属增长工具，审核期统一关闭
+  ai_lab: 'module_ai_lab',
 }

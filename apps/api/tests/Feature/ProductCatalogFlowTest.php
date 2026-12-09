@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Product\Models\ProductVersion;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,24 @@ class ProductCatalogFlowTest extends TestCase
         $this->assertDatabaseHas('sku_purchase_options', ['purchase_mode' => 'cash', 'cash_amount' => 1990, 'points' => 0]);
         $this->assertDatabaseHas('sku_purchase_options', ['purchase_mode' => 'points', 'cash_amount' => 0, 'points' => 2600]);
         $this->assertDatabaseHas('sku_purchase_options', ['purchase_mode' => 'cash_points', 'cash_amount' => 990, 'points' => 1200]);
+    }
+
+    public function test_platform_product_list_and_category_count_are_consistent_across_legacy_campuses(): void
+    {
+        $token = $this->adminToken('product-campus-root');
+        $category = $this->category($token, 'campus-goods');
+        $campusA = Campus::query()->create(['code' => 'product-campus-a', 'name' => '商品校区 A', 'status' => 'active', 'isolation_mode' => 'legacy']);
+        $campusB = Campus::query()->create(['code' => 'product-campus-b', 'name' => '商品校区 B', 'status' => 'active', 'isolation_mode' => 'legacy']);
+        $created = $this->withToken($token)->withHeaders([
+            'Idempotency-Key' => 'product-campus-create-001',
+            'X-Campus-Id' => $campusB->public_id,
+        ])->postJson('/api/v1/admin/products', $this->product($category, 'CAMPUS-GOODS-001'))
+            ->assertCreated()->json('data');
+
+        $this->withToken($token)->withHeader('X-Campus-Id', $campusA->public_id)->getJson('/api/v1/admin/products')
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $created['id']);
+        $this->withToken($token)->withHeader('X-Campus-Id', $campusA->public_id)->getJson('/api/v1/admin/product-categories')
+            ->assertOk()->assertJsonPath('data.items.0.id', $category)->assertJsonPath('data.items.0.product_count', 1);
     }
 
     public function test_price_rules_and_unique_modes_are_fail_closed(): void
@@ -170,6 +189,39 @@ class ProductCatalogFlowTest extends TestCase
         $this->withToken($token)->deleteJson('/api/v1/admin/product-categories/'.$daily)->assertUnprocessable();
         $this->withToken($token)->deleteJson('/api/v1/admin/product-categories/'.$unused)->assertNoContent();
         $this->assertDatabaseMissing('product_categories', ['public_id' => $unused]);
+    }
+
+    public function test_on_sale_product_update_rechecks_purchasable_definition_and_rolls_back(): void
+    {
+        $token = $this->adminToken('product-on-sale-editor');
+        $category = $this->category($token, 'on-sale-editor');
+        $template = $this->shippingTemplate($token);
+        $created = $this->createProduct($token, $category, 'ON-SALE-EDITOR-001', 'on-sale-editor-create', $template);
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'on-sale-editor-publish'])
+            ->postJson('/api/v1/admin/products/'.$created['id'].'/status', ['action' => 'publish', 'reason' => '商品资料已复核。'])
+            ->assertOk();
+        $detail = $this->withToken($token)->getJson('/api/v1/admin/products/'.$created['id'])->assertOk()->json('data');
+
+        $withoutActiveSku = $this->product($category, 'ON-SALE-EDITOR-001', $template);
+        $withoutActiveSku['version'] = $detail['version'];
+        $withoutActiveSku['skus'][0]['status'] = 'inactive';
+        $this->withToken($token)->putJson('/api/v1/admin/products/'.$created['id'], $withoutActiveSku)
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
+        $this->withToken($token)->getJson('/api/v1/admin/products/'.$created['id'])
+            ->assertOk()->assertJsonPath('data.status', 'on_sale')->assertJsonPath('data.skus.0.status', 'active')
+            ->assertJsonPath('data.version', $detail['version']);
+
+        $withoutPurchaseOption = $this->product($category, 'ON-SALE-EDITOR-001', $template);
+        $withoutPurchaseOption['version'] = $detail['version'];
+        foreach ($withoutPurchaseOption['skus'][0]['purchase_options'] as &$option) {
+            $option['enabled'] = false;
+        }
+        unset($option);
+        $this->withToken($token)->putJson('/api/v1/admin/products/'.$created['id'], $withoutPurchaseOption)
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
+        $this->withToken($token)->getJson('/api/v1/admin/products/'.$created['id'])
+            ->assertOk()->assertJsonPath('data.skus.0.purchase_options.0.enabled', true)
+            ->assertJsonPath('data.version', $detail['version']);
     }
 
     private function category(string $token, string $slug = 'daily-goods'): string

@@ -4,15 +4,15 @@ import {
   ApiError,
   adjustInventory,
   changeManagedProductStatus,
-  createManagedProduct,
   listInventories,
   listManagedProducts,
-  updateManagedProduct,
   updateManagedProductDistribution,
   type ManagedInventory,
   type ManagedProduct,
 } from '../../api/admin'
+import { listProductCategories, type ManagedProductCategory } from '../../api/product-categories'
 import { Links, PCell, PageHead, Pill, type PillTone } from '../../components/xq'
+import { navigate } from '../../routes'
 
 const formatMoney = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const LOW_STOCK = 10
@@ -58,16 +58,16 @@ interface DistributionForm {
 
 export function ProductsPage() {
   const [items, setItems] = useState<ManagedProduct[]>([])
+  const [categories, setCategories] = useState<ManagedProductCategory[]>([])
   const [inventories, setInventories] = useState<ManagedInventory[]>([])
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [status, setStatus] = useState('')
+  const [categoryId, setCategoryId] = useState('')
   const [keywordInput, setKeywordInput] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [editor, setEditor] = useState<{ product: ManagedProduct | null } | null>(null)
   const [restockTarget, setRestockTarget] = useState<ManagedProduct | null>(null)
   const [distributionTarget, setDistributionTarget] = useState<ManagedProduct | null>(null)
-  const [editorForm] = Form.useForm<{ name: string }>()
   const [restockForm] = Form.useForm<RestockForm>()
   const [distributionForm] = Form.useForm<DistributionForm>()
   const [messageApi, contextHolder] = message.useMessage()
@@ -75,9 +75,10 @@ export function ProductsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [productResult, inventoryResult] = await Promise.all([listManagedProducts(), listInventories()])
+      const [productResult, inventoryResult, categoryResult] = await Promise.all([listManagedProducts(), listInventories(), listProductCategories()])
       setItems(productResult.items)
       setInventories(inventoryResult.items)
+      setCategories(categoryResult.items)
     } catch (cause) {
       messageApi.error(cause instanceof ApiError ? cause.message : '商品列表加载失败。')
     } finally {
@@ -88,6 +89,7 @@ export function ProductsPage() {
   useEffect(() => { void load() }, [load])
 
   const filtered = useMemo(() => items.filter((item) => {
+    if (categoryId && item.category?.id !== categoryId) return false
     if (status && item.status !== status) return false
     if (keyword) {
       const lower = keyword.toLowerCase()
@@ -96,7 +98,7 @@ export function ProductsPage() {
       if (!hitName && !hitSku) return false
     }
     return true
-  }), [items, status, keyword])
+  }), [items, categoryId, status, keyword])
 
   const transition = (product: ManagedProduct, action: 'publish' | 'off_shelf') => Modal.confirm({
     title: action === 'publish' ? `上架“${product.name}”` : `下架“${product.name}”`,
@@ -113,27 +115,6 @@ export function ProductsPage() {
       }
     },
   })
-
-  const saveEditor = async (values: { name: string }) => {
-    if (!editor) return
-    setSubmitting(true)
-    try {
-      if (editor.product) {
-        await updateManagedProduct(editor.product.id, { name: values.name })
-        messageApi.success('商品已更新。')
-      } else {
-        await createManagedProduct({ name: values.name, description: '' })
-        messageApi.success('商品草稿已创建，请完善价格与库存后上架。')
-      }
-      setEditor(null)
-      editorForm.resetFields()
-      await load()
-    } catch (cause) {
-      messageApi.error(cause instanceof ApiError ? cause.message : '商品保存失败。')
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   const saveDistribution = async (values: DistributionForm) => {
     if (!distributionTarget) return
@@ -182,10 +163,18 @@ export function ProductsPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="商品管理" extra={<Button type="primary" onClick={() => { editorForm.resetFields(); setEditor({ product: null }) }}>+ 新增商品</Button>} />
+      <PageHead title="商品管理" extra={<Button type="primary" onClick={() => navigate('/mall/products/editor')}>+ 新增商品</Button>} />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
-        <Select value="all" style={{ minWidth: 130 }} options={[{ value: 'all', label: '全部分类' }]} />
+        <Select
+          value={categoryId || 'all'}
+          style={{ minWidth: 160 }}
+          onChange={(value) => setCategoryId(value === 'all' ? '' : value)}
+          options={[
+            { value: 'all', label: '全部分类' },
+            ...categories.map((category) => ({ value: category.id, label: category.parent_name ? `${category.parent_name} / ${category.name}` : category.name })),
+          ]}
+        />
         <Select
           value={status || 'all'}
           style={{ minWidth: 130 }}
@@ -206,7 +195,7 @@ export function ProductsPage() {
           allowClear
         />
         <Button type="primary" onClick={() => setKeyword(keywordInput.trim())}>查询</Button>
-        <Button onClick={() => { setStatus(''); setKeywordInput(''); setKeyword('') }}>重置</Button>
+        <Button onClick={() => { setCategoryId(''); setStatus(''); setKeywordInput(''); setKeyword('') }}>重置</Button>
       </div>
 
       <div className="xq-card xq-table">
@@ -240,7 +229,7 @@ export function ProductsPage() {
               title: '操作',
               render: (_: unknown, item: ManagedProduct) => (
                 <Links items={[
-                  { label: '编辑', onClick: () => { editorForm.setFieldsValue({ name: item.name }); setEditor({ product: item }) } },
+                  { label: '编辑', onClick: () => navigate(`/mall/products/editor?id=${encodeURIComponent(item.id)}`) },
                   { label: '分佣', onClick: () => {
                     distributionForm.setFieldsValue({ level1_percent: item.distribution_l1_bps / 100, level2_percent: item.distribution_l2_bps / 100 })
                     setDistributionTarget(item)
@@ -255,23 +244,6 @@ export function ProductsPage() {
           ]}
         />
       </div>
-
-      <Modal
-        title={editor?.product ? '编辑商品' : '新增商品'}
-        open={editor !== null}
-        onCancel={() => setEditor(null)}
-        onOk={() => editorForm.submit()}
-        okText="保存"
-        cancelText="取消"
-        confirmLoading={submitting}
-        destroyOnHidden
-      >
-        <Form form={editorForm} layout="vertical" onFinish={saveEditor}>
-          <Form.Item name="name" label="商品名称" rules={[{ required: true, message: '请输入商品名称' }]}>
-            <Input maxLength={120} placeholder="例如 校圈定制帆布包" />
-          </Form.Item>
-        </Form>
-      </Modal>
 
       <Modal
         title={distributionTarget ? `分销配置 · ${distributionTarget.name}` : '分销配置'}

@@ -17,6 +17,10 @@ use App\Modules\Admin\Http\Controllers\AdminUserManagementController;
 use App\Modules\Admin\Http\Controllers\AdminWechatAuthController;
 use App\Modules\Admin\Http\Controllers\IdentityConflictController;
 use App\Modules\Admin\Http\Controllers\ReviewWorkbenchController;
+use App\Modules\AiLab\Http\Controllers\AdminAiLabController;
+use App\Modules\AiLab\Http\Controllers\AiLabAssetController;
+use App\Modules\AiLab\Http\Controllers\AiLabUserController;
+use App\Modules\AiLab\Http\Controllers\StoreManagerAiLabController;
 use App\Modules\Assets\Http\Controllers\AdminAssetAdjustmentController;
 use App\Modules\Assets\Http\Controllers\AdminCouponTemplateController;
 use App\Modules\Assets\Http\Controllers\AdminWalletRechargeController;
@@ -439,11 +443,40 @@ Route::middleware(['auth.store', 'store.console.audit'])->prefix('store-manager'
     Route::get('/members', [StoreManagerMemberController::class, 'index']);
     Route::post('/members', [StoreManagerMemberController::class, 'store'])->middleware('throttle:20,1');
     Route::delete('/members/{member}', [StoreManagerMemberController::class, 'destroy']);
+
+    // AI 实验室（门店版）：三类能力的任务与额度按门店隔离
+    Route::prefix('ai-lab')->middleware(['module.gate:module_ai_lab', 'throttle:60,1'])->group(function () {
+        Route::get('/catalog', [StoreManagerAiLabController::class, 'catalog']);
+        Route::post('/copy/tasks', [StoreManagerAiLabController::class, 'createCopy'])->middleware('throttle:10,1');
+        Route::post('/image/tasks', [StoreManagerAiLabController::class, 'createImage'])->middleware('throttle:5,1');
+        Route::post('/video/tasks', [StoreManagerAiLabController::class, 'createVideo'])->middleware('throttle:3,1');
+        Route::get('/tasks', [StoreManagerAiLabController::class, 'index']);
+        Route::get('/tasks/{task}', [StoreManagerAiLabController::class, 'show']);
+        Route::post('/tasks/{task}/cancel', [StoreManagerAiLabController::class, 'cancel'])->middleware('throttle:10,1');
+        Route::post('/tasks/{task}/regenerate', [StoreManagerAiLabController::class, 'regenerate'])->middleware('throttle:5,1');
+    });
 });
+
+// AI 实验室产物：短期签名 URL，供小程序 image/video 组件免鉴权播放
+Route::get('/ai-lab/assets/{asset}/content', [AiLabAssetController::class, 'show'])
+    ->middleware('signed')
+    ->name('ai-lab.assets.show');
 
 Route::middleware('auth.access')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/me', [CurrentUserController::class, 'show']);
+
+    // AI 实验室（用户版）：文案/图片/视频，额度按用户隔离
+    Route::prefix('ai-lab')->middleware(['module.gate:module_ai_lab', 'throttle:60,1'])->group(function () {
+        Route::get('/catalog', [AiLabUserController::class, 'catalog']);
+        Route::post('/copy/tasks', [AiLabUserController::class, 'createCopy'])->middleware('throttle:10,1');
+        Route::post('/image/tasks', [AiLabUserController::class, 'createImage'])->middleware('throttle:5,1');
+        Route::post('/video/tasks', [AiLabUserController::class, 'createVideo'])->middleware('throttle:3,1');
+        Route::get('/tasks', [AiLabUserController::class, 'index']);
+        Route::get('/tasks/{task}', [AiLabUserController::class, 'show']);
+        Route::post('/tasks/{task}/cancel', [AiLabUserController::class, 'cancel'])->middleware('throttle:10,1');
+        Route::post('/tasks/{task}/regenerate', [AiLabUserController::class, 'regenerate'])->middleware('throttle:5,1');
+    });
     // 多门店：用户开店申请与门店工作台令牌
     Route::get('/me/stores', [StoreApplicationController::class, 'index']);
     Route::post('/me/stores', [StoreApplicationController::class, 'store'])->middleware('throttle:5,60');
@@ -841,7 +874,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/campuses/{campus}/agents', [AdminCampusController::class, 'agents'])->middleware('admin.permission:rbac.manage');
         Route::get('/campus-agents', [AdminCampusController::class, 'agentIndex'])->middleware('admin.permission:rbac.manage');
         Route::get('/campus-agent-options', [AdminCampusController::class, 'agentOptions'])->middleware('admin.permission:rbac.manage');
-        Route::get('/campus-options', [AdminCampusController::class, 'options'])->middleware('admin.permission:rbac.manage');
+        Route::get('/campus-options', [AdminCampusController::class, 'options'])->middleware('admin.permission:rbac.manage|campus.manage');
         Route::get('/region-agents', [AdminRegionAgentController::class, 'index'])->middleware('admin.permission:rbac.manage');
         Route::get('/region-agent-regions', [AdminRegionAgentController::class, 'regionOptions'])->middleware('admin.permission:rbac.manage');
         Route::put('/region-agents/{adminUser}/assignments', [AdminRegionAgentController::class, 'assignments'])
@@ -1555,6 +1588,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/cloud-products/{cloudProduct}/status', [AdminCloudProductController::class, 'status'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
         // 多门店：门店审核、门店商品监督与门店结算
         Route::get('/store-analytics/overview', [AdminStoreAnalyticsController::class, 'overview'])->middleware('admin.permission:store.view|store.manage');
+        Route::get('/store-options', [AdminStoreController::class, 'options'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
         Route::get('/stores', [AdminStoreController::class, 'index'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
         Route::put('/stores/settings', [AdminStoreController::class, 'updateSettings'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         Route::get('/store-members', [AdminStoreMemberController::class, 'index'])->middleware('admin.permission:store.view|store.manage');
@@ -1584,6 +1618,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/store-printer-jobs/{job}/reprint', [AdminStorePrinterController::class, 'reprint'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
         Route::post('/store-orders/{order}/print', [AdminStorePrinterController::class, 'printOrder'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
         Route::post('/store-products/{storeProduct}/status', [AdminStoreController::class, 'productStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
+        Route::post('/store-products/batch-status', [AdminStoreController::class, 'batchProductStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         // 门店商品表格导入与批量编辑
         Route::get('/store-products/import-template', [AdminStoreProductImportController::class, 'template'])->middleware('admin.permission:store.view|store.manage');
         Route::post('/store-products/import', [AdminStoreProductImportController::class, 'import'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform', 'throttle:20,1']);
@@ -1740,5 +1775,37 @@ Route::prefix('admin')->group(function () {
             ->middleware('admin.permission:settings.manage');
         Route::post('/settings/{settingKey}/rollback', [AdminSystemSettingController::class, 'rollback'])
             ->middleware('admin.permission:settings.manage');
+
+        // AI 实验室运营管理：任务、模板、额度成本、内容审核
+        Route::prefix('ai-lab')->group(function () {
+            Route::get('/capabilities', [AdminAiLabController::class, 'capabilities'])
+                ->middleware('admin.permission:ai_lab.task_view');
+            Route::get('/tasks', [AdminAiLabController::class, 'tasks'])
+                ->middleware('admin.permission:ai_lab.task_view');
+            Route::get('/tasks/{task}', [AdminAiLabController::class, 'task'])
+                ->middleware('admin.permission:ai_lab.task_view');
+            Route::post('/tasks/{task}/retry', [AdminAiLabController::class, 'retry'])
+                ->middleware(['admin.permission:ai_lab.task_manage', 'admin.recent_verification']);
+            Route::post('/tasks/{task}/cancel', [AdminAiLabController::class, 'cancel'])
+                ->middleware(['admin.permission:ai_lab.task_manage', 'admin.recent_verification']);
+
+            Route::get('/templates', [AdminAiLabController::class, 'templates'])
+                ->middleware('admin.permission:ai_lab.template_manage');
+            Route::post('/templates', [AdminAiLabController::class, 'storeTemplate'])
+                ->middleware(['admin.permission:ai_lab.template_manage', 'admin.recent_verification']);
+            Route::put('/templates/{template}', [AdminAiLabController::class, 'updateTemplate'])
+                ->middleware(['admin.permission:ai_lab.template_manage', 'admin.recent_verification']);
+
+            Route::get('/quotas', [AdminAiLabController::class, 'quotas'])
+                ->middleware('admin.permission:ai_lab.quota_manage');
+            Route::put('/quotas/{quota}', [AdminAiLabController::class, 'updateQuota'])
+                ->middleware(['admin.permission:ai_lab.quota_manage', 'admin.recent_verification']);
+            Route::get('/usage', [AdminAiLabController::class, 'usage'])
+                ->middleware('admin.permission:ai_lab.task_view');
+            Route::get('/reviews', [AdminAiLabController::class, 'reviews'])
+                ->middleware('admin.permission:ai_lab.review');
+            Route::post('/reviews/{review}/decision', [AdminAiLabController::class, 'decideReview'])
+                ->middleware(['admin.permission:ai_lab.review', 'admin.recent_verification']);
+        });
     });
 });

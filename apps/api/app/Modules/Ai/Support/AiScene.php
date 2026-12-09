@@ -14,4 +14,6 @@ final class AiScene
     public const MATERIAL_SUMMARY = 'material_summary';
 
     public const SUPPORT_QA = 'support_qa';
+
+    public const AI_LAB_COPY = 'ai_lab_copy';
 }

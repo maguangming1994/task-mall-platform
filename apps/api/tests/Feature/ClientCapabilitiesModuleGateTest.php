@@ -26,7 +26,7 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         return $headers;
     }
 
-    public function test_payload_is_version_7_with_32_modules_and_experimental_flags(): void
+    public function test_payload_is_version_7_with_33_modules_and_experimental_flags(): void
     {
         $response = $this->getJson('/api/v1/client-capabilities', $this->baseHeaders('cap-device-1'));
 
@@ -52,6 +52,7 @@ class ClientCapabilitiesModuleGateTest extends TestCase
             'module_course_apply',
             'module_course_tutor',
             'module_talent',
+            'module_ai_lab',
         ];
         foreach (app(ModuleRegistry::class)->codes() as $code) {
             $this->assertArrayHasKey($code, $flags, "缺少模块开关 {$code}");

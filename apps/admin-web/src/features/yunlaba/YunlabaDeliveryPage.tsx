@@ -30,7 +30,7 @@ import {
   getYunlabaDelivery,
   getYunlabaDeliveryChannels,
   getYunlabaMapping,
-  listManagedCampuses,
+  listCampusOptions,
   listYunlabaDeliveries,
   listYunlabaMappings,
   pushYunlabaDelivery,
@@ -42,7 +42,6 @@ import {
   updateYunlabaMappingExternalShopId,
   urgeYunlabaDelivery,
   verifyAdminRecent,
-  type ManagedCampus,
   type YunlabaBusinessType,
   type YunlabaCallbackLog,
   type YunlabaDeliveryChannels,
@@ -155,6 +154,12 @@ function JsonBlock({ title, value }: { title: string; value: unknown }) {
 export function YunlabaDeliveryPage() {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
+  const [deepLink] = useState(() => {
+    const query = window.location.hash.replace(/^#/, '').split('?')[1] ?? ''
+    const params = new URLSearchParams(query)
+    return { tab: params.get('tab'), deliveryId: params.get('delivery_id') ?? '' }
+  })
+  const [activeTab, setActiveTab] = useState(deepLink.tab === 'deliveries' || deepLink.deliveryId ? 'deliveries' : 'mappings')
   const canManage = admin?.permissions.includes('yunlaba.manage') ?? false
   const canManageChannels = admin?.permissions.includes('settings.manage') ?? false
 
@@ -163,10 +168,11 @@ export function YunlabaDeliveryPage() {
     <PageHead title="云喇叭配送" extra={<Pill tone="blue">店铺授权 · 配送推送 · 状态回调</Pill>} />
     <DeliveryChannelsCard canManage={canManageChannels} messageApi={messageApi} />
     <Tabs
-      defaultActiveKey="mappings"
+      activeKey={activeTab}
+      onChange={setActiveTab}
       items={[
         { key: 'mappings', label: '店铺映射', children: <MappingsTab messageApi={messageApi} canManage={canManage} requiresMfa={admin?.requires_mfa ?? false} /> },
-        { key: 'deliveries', label: '配送单', children: <DeliveriesTab messageApi={messageApi} canManage={canManage} requiresMfa={admin?.requires_mfa ?? false} /> },
+        { key: 'deliveries', label: '配送单', children: <DeliveriesTab messageApi={messageApi} canManage={canManage} requiresMfa={admin?.requires_mfa ?? false} initialDeliveryId={deepLink.deliveryId} /> },
       ]}
     />
   </div>
@@ -242,7 +248,7 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
   const [detail, setDetail] = useState<YunlabaStoreMapping | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [campusOpen, setCampusOpen] = useState(false)
-  const [campuses, setCampuses] = useState<ManagedCampus[]>([])
+  const [campuses, setCampuses] = useState<Array<{ id: string; name: string }>>([])
   const [campusLoading, setCampusLoading] = useState(false)
   const [campusSubmitting, setCampusSubmitting] = useState(false)
   const [campusForm] = Form.useForm()
@@ -270,7 +276,7 @@ function MappingsTab({ messageApi, canManage, requiresMfa }: { messageApi: Messa
     setCampusOpen(true)
     setCampusLoading(true)
     try {
-      const result = await listManagedCampuses({ status: 'active', page_size: 200 })
+      const result = await listCampusOptions({ limit: 5000 })
       setCampuses(result.items)
     } catch (error) {
       messageApi.error(failText(error, '校区列表加载失败。'))
@@ -633,7 +639,7 @@ interface WriteFormValues {
   mfa_code?: string
 }
 
-function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: MessageInstance; canManage: boolean; requiresMfa: boolean }) {
+function DeliveriesTab({ messageApi, canManage, requiresMfa, initialDeliveryId }: { messageApi: MessageInstance; canManage: boolean; requiresMfa: boolean; initialDeliveryId?: string }) {
   const [data, setData] = useState<YunlabaList<YunlabaDelivery> | null>(null)
   const [keyword, setKeyword] = useState('')
   const [filters, setFilters] = useState<YunlabaDeliveryFilters>({ page: 1, page_size: 20 })
@@ -671,6 +677,13 @@ function DeliveriesTab({ messageApi, canManage, requiresMfa }: { messageApi: Mes
   }, [messageApi])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (!initialDeliveryId) return
+    setDetailId(initialDeliveryId)
+    setDetail(null)
+    void loadDetail(initialDeliveryId)
+  }, [initialDeliveryId, loadDetail])
 
   const openDetail = (record: YunlabaDelivery) => {
     setDetailId(record.id)

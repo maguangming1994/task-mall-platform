@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
  */
 class ModuleRegistryTest extends TestCase
 {
-    public function test_registry_contains_exactly_the_32_module_codes(): void
+    public function test_registry_contains_exactly_the_33_module_codes(): void
     {
         $registry = new ModuleRegistry;
 
@@ -47,9 +47,10 @@ class ModuleRegistryTest extends TestCase
             'module_identity_verification',
             'module_feedback',
             'module_talent',
+            'module_ai_lab',
         ], $registry->codes());
 
-        $this->assertCount(32, $registry->all());
+        $this->assertCount(33, $registry->all());
     }
 
     public function test_parent_chain_matches_frontend_registry(): void
@@ -89,6 +90,7 @@ class ModuleRegistryTest extends TestCase
             'module_identity_verification' => null,
             'module_feedback' => null,
             'module_talent' => null,
+            'module_ai_lab' => null,
         ];
 
         foreach ($expectedParents as $code => $parent) {

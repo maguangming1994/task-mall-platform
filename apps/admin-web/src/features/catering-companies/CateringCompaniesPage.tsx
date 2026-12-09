@@ -13,7 +13,7 @@ import {
   getCateringCompanySettlements,
   listAdminStores,
   listCateringCompanies,
-  listManagedCampuses,
+  listCampusOptions,
   removeCateringCompanyStore,
   updateCateringCompany,
   type AdminStore,
@@ -98,7 +98,7 @@ function CompanyList({ messageApi, canManage, canSettle }: { messageApi: Message
 
   const loadCampusOptions = useCallback(async () => {
     try {
-      const result = await listManagedCampuses({ status: 'active', page: 1, page_size: 200 })
+      const result = await listCampusOptions({ limit: 5000 })
       setCampusOptions(result.items.map((c) => ({ value: c.id, label: c.name })))
     } catch { /* 忽略 */ }
   }, [])

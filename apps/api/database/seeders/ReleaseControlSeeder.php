@@ -83,6 +83,7 @@ class ReleaseControlSeeder extends Seeder
             ['code' => 'module_course_apply', 'name' => '导师/班主任认证'],
             ['code' => 'module_course_tutor', 'name' => '导师工作台'],
             ['code' => 'module_talent', 'name' => '达人中心'],
+            ['code' => 'module_ai_lab', 'name' => 'AI 实验室'],
         ] as $flag) {
             FeatureFlag::query()->firstOrCreate(
                 ['code' => $flag['code']],

@@ -17,8 +17,10 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
+use App\Modules\Store\Models\StoreCampus;
 use App\Modules\Store\Models\StoreInventory;
 use App\Modules\Store\Models\StoreMember;
+use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Services\StoreBulkImportService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -134,6 +136,60 @@ class StoreMultiTenantFlowTest extends TestCase
         $this->withToken($otherToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")->assertUnprocessable();
         $this->withToken($otherToken)->getJson('/api/v1/store-manager/profile')->assertUnauthorized();
         $this->assertNotSame($owner->id, $other->id);
+    }
+
+    public function test_admin_can_batch_off_shelf_store_products_and_list_shows_campus(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138410');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '批量下架测试店', 'contact_phone' => '13800138410', 'address' => '东区生活广场 2 号',
+        ])->assertCreated()->json('data.id');
+        [, $operationsToken] = $this->admin('operations_admin', 'store-ops-batch');
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/stores/{$storeId}/review", [
+            'action' => 'approve', 'commission_rate_bps' => 800,
+        ])->assertOk();
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")->assertCreated()->json('data.access_token');
+
+        $categoryId = $this->withToken($managerToken)->postJson('/api/v1/store-manager/categories', ['name' => '批量分类'])->assertCreated()->json('data.id');
+        $productIds = [];
+        foreach (['批量商品一', '批量商品二'] as $name) {
+            $productIds[] = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
+                'name' => $name, 'category_id' => $categoryId, 'status' => 'on_sale',
+                'skus' => [['name' => '标准款', 'cash_amount' => 1990, 'fulfillment_type' => 'no_logistics', 'stock_quantity' => 5]],
+            ])->assertCreated()->json('data.id');
+        }
+
+        $campusName = Store::query()->where('public_id', $storeId)->firstOrFail()->campus?->name;
+        $this->withToken($operationsToken)->getJson('/api/v1/admin/store-products')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.store.id', $storeId)
+            ->assertJsonPath('data.items.0.campus.name', $campusName)
+            ->assertJsonPath('data.items.1.campus.name', $campusName);
+
+        $this->withToken($operationsToken)->postJson('/api/v1/admin/store-products/batch-status', [
+            'product_ids' => $productIds, 'action' => 'off_shelf', 'reason' => '批量违规下架',
+        ])->assertOk()->assertJsonPath('data.succeeded', 2)->assertJsonPath('data.skipped', 0);
+
+        $listed = $this->withToken($operationsToken)->getJson('/api/v1/admin/store-products')->assertOk()->json('data.items');
+        $this->assertCount(2, $listed);
+        foreach ($listed as $item) {
+            $this->assertSame('批量违规下架', $item['admin_off_shelf_reason']);
+        }
+
+        // 已被平台下架的商品再次批量下架会被跳过
+        $this->withToken($operationsToken)->postJson('/api/v1/admin/store-products/batch-status', [
+            'product_ids' => $productIds, 'action' => 'off_shelf', 'reason' => '重复下架',
+        ])->assertOk()->assertJsonPath('data.succeeded', 0)->assertJsonPath('data.skipped', 2);
+
+        // 批量解除下架限制
+        $this->withToken($operationsToken)->postJson('/api/v1/admin/store-products/batch-status', [
+            'product_ids' => $productIds, 'action' => 'clear_block',
+        ])->assertOk()->assertJsonPath('data.succeeded', 2);
+
+        // 无效动作被拒绝
+        $this->withToken($operationsToken)->postJson('/api/v1/admin/store-products/batch-status', [
+            'product_ids' => $productIds, 'action' => 'delete',
+        ])->assertUnprocessable();
     }
 
     public function test_store_skus_flow_through_cart_checkout_and_admin_settlement(): void
@@ -512,6 +568,132 @@ class StoreMultiTenantFlowTest extends TestCase
         foreach (['store.member.create', 'store.member.bind', 'store.member.unbind', 'store.member.delete'] as $action) {
             $this->assertDatabaseHas('operation_logs', ['action' => $action, 'admin_user_id' => $admin->id]);
         }
+    }
+
+    public function test_admin_store_products_list_can_be_filtered_by_campus(): void
+    {
+        $campusB = Campus::query()->create(['code' => 'filter-b', 'name' => '过滤学校 B', 'status' => 'active']);
+        [$owner] = $this->loginAndConsent('13800138601');
+        [, $operationsToken] = $this->admin('operations_admin', 'store-ops-filter');
+
+        $storeA = Store::query()->create([
+            'owner_user_id' => $owner->id, 'campus_id' => $this->campus->id,
+            'name' => '过滤门店 A', 'contact_phone' => '13800138601',
+            'status' => Store::STATUS_ACTIVE, 'applied_at' => now(), 'reviewed_at' => now(),
+        ]);
+        $storeB = Store::query()->create([
+            'owner_user_id' => $owner->id, 'campus_id' => $campusB->id,
+            'name' => '过滤门店 B', 'contact_phone' => '13800138601',
+            'status' => Store::STATUS_ACTIVE, 'applied_at' => now(), 'reviewed_at' => now(),
+        ]);
+        StoreProduct::query()->create(['store_id' => $storeA->id, 'name' => 'A 校商品', 'status' => StoreProduct::STATUS_ON_SALE, 'created_by_user_id' => $owner->id]);
+        StoreProduct::query()->create(['store_id' => $storeB->id, 'name' => 'B 校商品', 'status' => StoreProduct::STATUS_ON_SALE, 'created_by_user_id' => $owner->id]);
+
+        $this->withToken($operationsToken)->getJson('/api/v1/admin/store-products?campus_id='.$this->campus->public_id)
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.campus.name', $this->campus->name)
+            ->assertJsonPath('data.items.0.name', 'A 校商品');
+
+        $this->withToken($operationsToken)->getJson('/api/v1/admin/store-products?campus_id='.$campusB->public_id)
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.name', 'B 校商品');
+
+        // 不存在的校区返回空结果
+        $this->withToken($operationsToken)->getJson('/api/v1/admin/store-products?campus_id=01INVALIDCAMPUS0000000000')
+            ->assertOk()->assertJsonPath('data.pagination.total', 0);
+    }
+
+    public function test_admin_store_members_list_can_be_filtered_by_campus_and_store_options_carry_campus(): void
+    {
+        $campusB = Campus::query()->create(['code' => 'member-b', 'name' => '店员学校 B', 'status' => 'active']);
+        [$owner] = $this->loginAndConsent('13800138611');
+        [$staff] = $this->loginAndConsent('13800138612');
+        [, $adminToken] = $this->admin('operations_admin', 'store-staff-filter');
+
+        $storeA = Store::query()->create([
+            'owner_user_id' => $owner->id, 'campus_id' => $this->campus->id,
+            'name' => '店员门店 A', 'contact_phone' => '13800138611',
+            'status' => Store::STATUS_ACTIVE, 'applied_at' => now(), 'reviewed_at' => now(),
+        ]);
+        $storeB = Store::query()->create([
+            'owner_user_id' => $owner->id, 'campus_id' => $campusB->id,
+            'name' => '店员门店 B', 'contact_phone' => '13800138611',
+            'status' => Store::STATUS_ACTIVE, 'applied_at' => now(), 'reviewed_at' => now(),
+        ]);
+
+        $this->withToken($adminToken)->postJson('/api/v1/admin/store-members', [
+            'phone' => '13800138612', 'store_id' => $storeA->public_id, 'role' => StoreMember::ROLE_STAFF,
+        ])->assertCreated();
+
+        $this->withToken($adminToken)->getJson('/api/v1/admin/store-members?campus_id='.$this->campus->public_id)
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.user_id', $staff->public_id);
+
+        $this->withToken($adminToken)->getJson('/api/v1/admin/store-members?campus_id='.$campusB->public_id)
+            ->assertOk()->assertJsonPath('data.pagination.total', 0);
+
+        $options = $this->withToken($adminToken)->getJson('/api/v1/admin/store-members')
+            ->assertOk()->json('data.store_options');
+        $optionA = collect($options)->firstWhere('id', $storeA->public_id);
+        $optionB = collect($options)->firstWhere('id', $storeB->public_id);
+        $this->assertSame($this->campus->public_id, $optionA['campus_id']);
+        $this->assertSame($this->campus->name, $optionA['campus_name']);
+        $this->assertSame($campusB->public_id, $optionB['campus_id']);
+    }
+
+    public function test_store_options_and_campus_filters_share_active_campus_semantics(): void
+    {
+        $campusB = Campus::query()->create(['code' => 'multi-b', 'name' => '多校区学校 B', 'status' => 'active']);
+        [$owner] = $this->loginAndConsent('13800138621');
+        [, $adminToken] = $this->admin('operations_admin', 'store-multi-filter');
+
+        // 活跃门店超过 50 家时，下拉接口不截断
+        $stores = [];
+        for ($index = 1; $index <= 55; $index++) {
+            $stores[] = Store::query()->create([
+                'owner_user_id' => $owner->id, 'campus_id' => $this->campus->id,
+                'name' => sprintf('下拉门店 %02d', $index), 'contact_phone' => '13800138621',
+                'status' => Store::STATUS_ACTIVE, 'applied_at' => now(), 'reviewed_at' => now(),
+            ]);
+        }
+        $options = $this->withToken($adminToken)->getJson('/api/v1/admin/store-options')
+            ->assertOk()->json('data.items');
+        $this->assertCount(55, $options);
+
+        // 多校区门店：主校区 A、同时开通 B；按 B 过滤命中，campus_ids 同时含 A/B
+        $multi = $stores[0];
+        StoreCampus::query()->create(['store_id' => $multi->id, 'campus_id' => $campusB->id, 'status' => StoreCampus::STATUS_ACTIVE]);
+        StoreProduct::query()->create(['store_id' => $multi->id, 'name' => '多校区商品', 'status' => StoreProduct::STATUS_ON_SALE, 'created_by_user_id' => $owner->id]);
+        [$staff] = $this->loginAndConsent('13800138622');
+        $this->withToken($adminToken)->postJson('/api/v1/admin/store-members', [
+            'phone' => '13800138622', 'store_id' => $multi->public_id, 'role' => StoreMember::ROLE_STAFF,
+        ])->assertCreated();
+
+        $byB = collect($this->withToken($adminToken)->getJson('/api/v1/admin/store-options?campus_id='.$campusB->public_id)
+            ->assertOk()->json('data.items'));
+        $this->assertCount(1, $byB);
+        $multiOption = $byB->first();
+        $this->assertSame($multi->public_id, $multiOption['id']);
+        $this->assertSame($this->campus->public_id, $multiOption['campus_id']);
+        $this->assertEqualsCanonicalizing([$this->campus->public_id, $campusB->public_id], $multiOption['campus_ids']);
+
+        // 商品按 B 过滤命中，展示的学校仍为主校区 A（与筛选语义一致、列含义明确）
+        $this->withToken($adminToken)->getJson('/api/v1/admin/store-products?campus_id='.$campusB->public_id)
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.campus.name', $this->campus->name);
+
+        // 店员按 B 过滤命中；store_options 的 campus_ids 含 A/B，前端门店下拉联动可匹配
+        $members = $this->withToken($adminToken)->getJson('/api/v1/admin/store-members?campus_id='.$campusB->public_id)
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)->json('data');
+        $this->assertSame($staff->public_id, $members['items'][0]['user_id']);
+        $memberOptions = $this->withToken($adminToken)->getJson('/api/v1/admin/store-members')->assertOk()->json('data.store_options');
+        $multiStoreOption = collect($memberOptions)->firstWhere('id', $multi->public_id);
+        $this->assertContains($campusB->public_id, $multiStoreOption['campus_ids']);
+        $this->assertContains($this->campus->public_id, $multiStoreOption['campus_ids']);
+
+        // 不存在的校区返回空
+        $this->withToken($adminToken)->getJson('/api/v1/admin/store-options?campus_id=01INVALIDCAMPUS0000000000')
+            ->assertOk()->assertJsonCount(0, 'data.items');
     }
 
     private function userRequest(string $token, array $headers = []): static

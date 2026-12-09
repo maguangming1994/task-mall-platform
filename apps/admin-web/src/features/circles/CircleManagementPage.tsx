@@ -1,5 +1,5 @@
 import { DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons'
-import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd'
+import { Button, Card, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Switch, Table, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { listCommunityPosts, listDecorationCampuses, type ManagedCommunityPost } from '../../api/admin'
 import {
@@ -314,17 +314,23 @@ export function CircleManagementPage() {
           <Form.Item name="description" label="简介">
             <Input.TextArea rows={3} maxLength={1000} placeholder="介绍圈子主题与加入须知" />
           </Form.Item>
-          <Space style={{ width: '100%' }} size="middle">
-            <Form.Item name="campus_id" label="所属校区" style={{ width: 220 }}>
-              <Select allowClear placeholder="留空为全校通用" options={campuses.map((campus) => ({ value: campus.id, label: campus.name }))} />
-            </Form.Item>
-            <Form.Item name="category" label="分类" style={{ width: 160 }}>
-              <Select options={categoryOptions} />
-            </Form.Item>
-            <Form.Item name="sort_order" label="排序" style={{ width: 110 }}>
-              <InputNumber min={0} max={9999} style={{ width: '100%' }} />
-            </Form.Item>
-          </Space>
+          <Row gutter={12}>
+            <Col span={10}>
+              <Form.Item name="campus_id" label="所属校区">
+                <Select allowClear placeholder="留空为全校通用" style={{ width: '100%' }} options={campuses.map((campus) => ({ value: campus.id, label: campus.name }))} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="category" label="分类">
+                <Select options={categoryOptions} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="sort_order" label="排序">
+                <InputNumber min={0} max={9999} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item name="cover_url" label="封面图地址">
             <Input placeholder="https://..." maxLength={255} />
           </Form.Item>

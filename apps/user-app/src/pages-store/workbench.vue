@@ -92,6 +92,7 @@ import {
 } from '@/api/stores'
 import { listManagerYunlabaDeliveries } from '@/api/yunlaba'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import {
   clearStoreSession,
   getSelectedStoreCampus,
@@ -101,6 +102,7 @@ import {
 } from '@/utils/storeSession'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
 const session = ref(getStoreSession())
 const overview = ref<StoreOverview | null>(null)
 const profile = ref<StoreManagerProfile | null>(null)
@@ -130,6 +132,9 @@ const loadDeliveryCount = async () => {
 }
 
 const entries = computed(() => [
+  ...(modules.isLaunched('module_ai_lab')
+    ? [{ mark: 'AI', label: 'AI 实验室', note: '文案·图片·视频', action: () => uni.navigateTo({ url: '/pages-ai-lab/index?scope=store' }) }]
+    : []),
   { mark: '配', label: '配送接单', note: pendingDeliveries.value ? `${pendingDeliveries.value} 单待确认` : '云喇叭配送', action: () => uni.navigateTo({ url: '/pages-store/orders' }) },
   { mark: '品', label: '商品管理', note: '上下架·编辑·删除', action: () => uni.navigateTo({ url: '/pages-store/products' }) },
   { mark: '导', label: '表格导入', note: 'Excel 批量建品', action: () => uni.navigateTo({ url: '/pages-store/product-import' }) },
@@ -203,7 +208,7 @@ const leave = () => {
   })
 }
 
-onShow(() => { session.value = getStoreSession(); void load() })
+onShow(() => { session.value = getStoreSession(); void modules.ensureReady(); void load() })
 onPullDownRefresh(() => { void load() })
 </script>
 

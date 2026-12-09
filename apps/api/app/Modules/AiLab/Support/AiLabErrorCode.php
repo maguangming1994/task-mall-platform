@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Modules\AiLab\Support;
+
+final class AiLabErrorCode
+{
+    public const NOT_CONFIGURED = 'AI_LAB_NOT_CONFIGURED';
+
+    public const CAPABILITY_DISABLED = 'AI_LAB_CAPABILITY_DISABLED';
+
+    public const QUOTA_EXHAUSTED = 'AI_LAB_QUOTA_EXHAUSTED';
+
+    public const ACTIVE_TASK_EXISTS = 'AI_LAB_ACTIVE_TASK_EXISTS';
+
+    public const IDEMPOTENCY_CONFLICT = 'AI_LAB_IDEMPOTENCY_CONFLICT';
+
+    public const PROVIDER_FAILED = 'AI_LAB_PROVIDER_FAILED';
+
+    public const PROVIDER_TIMEOUT = 'AI_LAB_PROVIDER_TIMEOUT';
+
+    public const INVALID_INPUT = 'AI_LAB_INVALID_INPUT';
+
+    public const CONTENT_BLOCKED = 'AI_LAB_CONTENT_BLOCKED';
+
+    public const TASK_NOT_FOUND = 'AI_LAB_TASK_NOT_FOUND';
+
+    public const TASK_STATE_INVALID = 'AI_LAB_TASK_STATE_INVALID';
+
+    public const ASSET_UNAVAILABLE = 'AI_LAB_ASSET_UNAVAILABLE';
+
+    public const RENDER_UNAVAILABLE = 'AI_LAB_RENDER_UNAVAILABLE';
+}

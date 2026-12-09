@@ -1,7 +1,7 @@
 import { ApartmentOutlined, DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, Upload, message } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ApiError, getAdminCampusScope, listManagedCampuses, setAdminCampusScope, type ManagedCampus } from '../../api/admin'
+import { ApiError, getAdminCampusScope, listCampusOptions, setAdminCampusScope } from '../../api/admin'
 import {
   batchCreateCampusAddressNodes,
   commitCampusAddressFees,
@@ -36,7 +36,7 @@ const money = (value: number | null) => value === null ? '未设置' : `¥${(val
 export function CampusAddressesPage() {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
-  const [campuses, setCampuses] = useState<ManagedCampus[]>([])
+  const [campuses, setCampuses] = useState<Array<{ id: string; name: string }>>([])
   const [campusId, setCampusId] = useState<string>(() => getAdminCampusScope() ?? admin?.campuses.find((item) => item.is_primary)?.id ?? admin?.campuses[0]?.id ?? '')
   const [overview, setOverview] = useState<CampusAddressOverview | null>(null)
   const [settings, setSettings] = useState<CampusAddressSettings>(defaults)
@@ -56,7 +56,7 @@ export function CampusAddressesPage() {
   const scoped = Boolean(admin && !admin.roles.includes('super_admin') && (admin.roles.includes('campus_agent') || admin.roles.includes('region_agent')))
 
   useEffect(() => {
-    void listManagedCampuses({ page: 1, page_size: 100 }).then((result) => {
+    void listCampusOptions({ limit: 5000 }).then((result) => {
       setCampuses(result.items)
       if (!campusId && result.items[0]) setCampusId(result.items[0].id)
     }).catch((error) => messageApi.error(error instanceof ApiError ? error.message : '校区列表加载失败。'))

@@ -1,4 +1,4 @@
-import { Button, Descriptions, Drawer, Form, Input, Modal, Select, Table, Timeline, message } from 'antd'
+import { Button, Descriptions, Drawer, Form, Input, Modal, Select, Table, Tabs, Timeline, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
@@ -8,9 +8,12 @@ import {
   listManagedOrders,
   printAdminStoreOrder,
   type ManagedOrder,
+  type ManagedOrderSummary,
+  type ManagedOrderTab,
 } from '../../api/admin'
 import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
 import { businessLabel, fulfillmentLabel, orderStatusLabels } from '../../constants/businessLabels'
+import { navigate } from '../../routes'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const formatMoney = (cents = 0) => `¥${(cents / 100).toFixed(2)}`
@@ -32,7 +35,24 @@ const statusTone: Record<string, PillTone> = {
   partially_refunded: 'gray',
 }
 
+const deliveryTone: Record<string, PillTone> = {
+  pending: 'orange', awaiting_confirmation: 'orange', accepted: 'blue', arrived: 'blue',
+  picked_up: 'blue', delivering: 'blue', delivered: 'green', cancelled: 'gray',
+  refunded: 'gray', exception: 'orange', timeout: 'orange',
+}
+
+const orderTabs: Array<{ key: ManagedOrderTab; label: string }> = [
+  { key: 'all', label: '全部' },
+  { key: 'pending_payment', label: '待付款' },
+  { key: 'pending_fulfillment', label: '已付款 · 待履约' },
+  { key: 'shipped', label: '已发货' },
+  { key: 'completed', label: '已完成' },
+  { key: 'after_sale', label: '售后 · 退款' },
+  { key: 'store_delivery', label: '门店配送' },
+]
+
 const fulfillable = (order: ManagedOrder) =>
+  order.store_fulfillment_mode !== 'delivery' &&
   ['pending_fulfillment', 'partially_fulfilled'].includes(order.status) &&
   order.items.some((item) => item.remaining_fulfillment_quantity > 0)
 
@@ -62,12 +82,14 @@ function orderAddress(order: ManagedOrder) {
 export function OrdersPage() {
   const { admin } = useAdminAuth()
   const canPrintReceipt = admin?.permissions.includes('store.printer_manage') ?? false
+  const canViewDelivery = Boolean(admin?.permissions.includes('yunlaba.view') || admin?.permissions.includes('yunlaba.manage'))
   const [items, setItems] = useState<ManagedOrder[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [status, setStatus] = useState('')
+  const [tab, setTab] = useState<ManagedOrderTab>('all')
+  const [summary, setSummary] = useState<ManagedOrderSummary | null>(null)
   const [keywordInput, setKeywordInput] = useState('')
   const [keyword, setKeyword] = useState('')
   const [detail, setDetail] = useState<ManagedOrder | null>(null)
@@ -84,15 +106,16 @@ export function OrdersPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await listManagedOrders({ keyword, status, page, page_size: 10 })
+      const result = await listManagedOrders({ keyword, tab, page, page_size: 10 })
       setItems(result.items)
+      setSummary(result.summary ?? null)
       setTotal(result.pagination?.total ?? result.items.length)
     } catch (cause) {
       messageApi.error(cause instanceof ApiError ? cause.message : '订单列表加载失败。')
     } finally {
       setLoading(false)
     }
-  }, [keyword, status, page, messageApi])
+  }, [keyword, tab, page, messageApi])
 
   useEffect(() => { void load() }, [load])
 
@@ -173,16 +196,14 @@ export function OrdersPage() {
       {contextHolder}
       <PageHead title="订单管理" />
 
-      <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
-        <Select
-          value={status || 'all'}
-          style={{ minWidth: 130 }}
-          onChange={(value) => { setStatus(value === 'all' ? '' : value); setPage(1) }}
-          options={[
-            { value: 'all', label: '全部状态' },
-            ...Object.entries(orderStatusLabels).map(([value, label]) => ({ value, label })),
-          ]}
+      <div className="xq-card" style={{ marginBottom: 16, padding: '0 16px' }}>
+        <Tabs
+          activeKey={tab}
+          onChange={(value) => { setTab(value as ManagedOrderTab); setPage(1) }}
+          items={orderTabs.map((item) => ({ key: item.key, label: `${item.label} ${summary?.tab_counts[item.key] ?? 0}` }))}
         />
+      </div>
+      <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
         <Input
           placeholder="订单号/用户"
           style={{ maxWidth: 220 }}
@@ -192,7 +213,7 @@ export function OrdersPage() {
           allowClear
         />
         <Button type="primary" onClick={() => { setKeyword(keywordInput.trim()); setPage(1) }}>查询</Button>
-        <Button onClick={() => { setStatus(''); setKeywordInput(''); setKeyword(''); setPage(1) }}>重置</Button>
+        <Button onClick={() => { setTab('all'); setKeywordInput(''); setKeyword(''); setPage(1) }}>重置</Button>
       </div>
 
       <div className="xq-card xq-table">
@@ -235,10 +256,18 @@ export function OrdersPage() {
               ),
             },
             {
-              title: '状态',
+              title: '订单状态',
               render: (_: unknown, order: ManagedOrder) => (
                 <Pill tone={statusTone[order.status] ?? 'gray'}>{businessLabel(orderStatusLabels, order.status)}</Pill>
               ),
+            },
+            {
+              title: '配送状态',
+              render: (_: unknown, order: ManagedOrder) => {
+                if (order.delivery) return <Pill tone={deliveryTone[order.delivery.status] ?? 'gray'}>{order.delivery.status_label}</Pill>
+                if (order.store_fulfillment_mode === 'delivery') return <Pill tone="orange">未生成配送单</Pill>
+                return '—'
+              },
             },
             { title: '下单时间', dataIndex: 'created_at', render: (value: string) => formatDate(value) },
             {
@@ -246,6 +275,7 @@ export function OrdersPage() {
               render: (_: unknown, order: ManagedOrder) => (
                 <Links items={[
                   { label: '详情', onClick: () => void openDetail(order) },
+                  canViewDelivery && order.delivery ? { label: '配送管理', onClick: () => navigate(`/yunlaba/deliveries?tab=deliveries&delivery_id=${encodeURIComponent(order.delivery!.id)}`) } : false,
                   fulfillable(order) && { label: '发货', onClick: () => { shipForm.resetFields(); shipForm.setFieldsValue({ method: order.fulfillment_type === 'no_logistics' ? 'no_logistics' : 'logistics' }); setShipTarget(order) } },
                   canPrintReceipt && printableReceipt(order) && { label: printingId === order.id ? '打印中' : '重打小票', onClick: () => void reprintReceipt(order) },
                   cancellable(order) && { label: '取消订单', danger: true, onClick: () => { setCancelReason(''); setCancelTarget(order) } },
@@ -256,7 +286,14 @@ export function OrdersPage() {
         />
       </div>
 
-      <Drawer title={detail ? `订单详情 · ${detail.order_no}` : '订单详情'} width={560} open={detail !== null} onClose={() => setDetail(null)} loading={detailLoading}>
+      <Drawer
+        title={detail ? `订单详情 · ${detail.order_no}` : '订单详情'}
+        width={560}
+        open={detail !== null}
+        onClose={() => setDetail(null)}
+        loading={detailLoading}
+        extra={detail?.delivery && canViewDelivery ? <Button size="small" onClick={() => navigate(`/yunlaba/deliveries?tab=deliveries&delivery_id=${encodeURIComponent(detail.delivery!.id)}`)}>配送管理</Button> : null}
+      >
         {detail && (
           <>
             <Descriptions
@@ -266,7 +303,12 @@ export function OrdersPage() {
               items={[
                 { key: 'status', label: '订单状态', children: <Pill tone={statusTone[detail.status] ?? 'gray'}>{businessLabel(orderStatusLabels, detail.status)}</Pill> },
                 { key: 'buyer', label: '买家', children: `${detail.user.nickname}（ID:${detail.user.id}）` },
-                { key: 'fulfillment', label: '履约方式', children: fulfillmentLabel(detail.fulfillment_type, (detail as { store_fulfillment_mode?: string | null }).store_fulfillment_mode) },
+                { key: 'fulfillment', label: '履约方式', children: fulfillmentLabel(detail.fulfillment_type, detail.store_fulfillment_mode) },
+                { key: 'delivery', label: '配送状态', children: detail.delivery
+                  ? <Pill tone={deliveryTone[detail.delivery.status] ?? 'gray'}>{detail.delivery.status_label}</Pill>
+                  : detail.store_fulfillment_mode === 'delivery' ? <Pill tone="orange">未生成配送单</Pill> : '—' },
+                { key: 'rider', label: '配送骑手', children: detail.delivery ? [detail.delivery.rider_name, detail.delivery.rider_phone].filter(Boolean).join(' · ') || '—' : '—' },
+                { key: 'last_delivery_event', label: '最近配送事件', children: detail.delivery ? formatDate(detail.delivery.last_event_at) : '—' },
                 { key: 'amount', label: '应付金额', children: `${formatMoney(detail.payable_cash_amount)}${detail.payable_points > 0 ? ` + ${detail.payable_points} 积分` : ''}` },
                 { key: 'address', label: '收货信息', children: orderAddress(detail) },
                 { key: 'created', label: '下单时间', children: formatDate(detail.created_at) },

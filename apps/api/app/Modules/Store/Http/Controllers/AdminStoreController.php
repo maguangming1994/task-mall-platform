@@ -86,6 +86,40 @@ class AdminStoreController extends Controller
         ]);
     }
 
+    public function options(Request $request): JsonResponse
+    {
+        $campusFilter = trim((string) $request->query('campus_id', ''));
+        $keyword = trim((string) $request->query('keyword', ''));
+
+        $items = Store::query()
+            ->where('status', Store::STATUS_ACTIVE)
+            ->when($campusFilter !== '', function ($query) use ($campusFilter): void {
+                $campusId = Campus::query()->where('public_id', $campusFilter)->value('id');
+                if (! $campusId) {
+                    $query->whereRaw('1 = 0');
+
+                    return;
+                }
+                $query->whereHas('campuses', fn ($inner) => $inner
+                    ->where('campus_id', (int) $campusId)
+                    ->where('status', StoreCampus::STATUS_ACTIVE));
+            })
+            ->when($keyword !== '', fn ($query) => $query->where('name', 'like', "%{$keyword}%"))
+            ->with(['campus', 'activeCampuses.campus'])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Store $store): array => [
+                'id' => $store->public_id,
+                'name' => $store->name,
+                'campus_id' => $store->campus?->public_id,
+                'campus_name' => $store->campus?->name,
+                'campus_ids' => $store->activeCampuses->map(fn (StoreCampus $link) => $link->campus?->public_id)->filter()->values(),
+            ])
+            ->values();
+
+        return ApiResponse::success(['items' => $items]);
+    }
+
     public function updateSettings(Request $request, StoreSettingsService $settings, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate([
@@ -371,15 +405,27 @@ class AdminStoreController extends Controller
         $status = trim((string) $request->query('status', ''));
         $keyword = trim((string) $request->query('keyword', ''));
         $storeId = trim((string) $request->query('store_id', ''));
+        $campusFilter = trim((string) $request->query('campus_id', ''));
         $page = max(1, (int) $request->query('page', 1));
         $size = min(50, max(1, (int) $request->query('page_size', 20)));
 
         $paginator = StoreProduct::query()
             ->whereHas('store')
             ->when($storeId !== '', fn ($query) => $query->whereHas('store', fn ($inner) => $inner->where('public_id', $storeId)))
+            ->when($campusFilter !== '', function ($query) use ($campusFilter): void {
+                $campusId = Campus::query()->where('public_id', $campusFilter)->value('id');
+                if (! $campusId) {
+                    $query->whereRaw('1 = 0');
+
+                    return;
+                }
+                $query->whereHas('store', fn ($inner) => $inner->whereHas('campuses', fn ($campuses) => $campuses
+                    ->where('campus_id', (int) $campusId)
+                    ->where('status', StoreCampus::STATUS_ACTIVE)));
+            })
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($keyword !== '', fn ($query) => $query->where('name', 'like', "%{$keyword}%"))
-            ->with(['store', 'skus'])
+            ->with(['store.campus', 'skus'])
             ->latest('id')
             ->paginate($size, ['*'], 'page', $page);
 
@@ -391,6 +437,7 @@ class AdminStoreController extends Controller
                 'status' => $product->status,
                 'admin_off_shelf_reason' => $product->admin_off_shelf_reason,
                 'store' => $product->store === null ? null : ['id' => $product->store->public_id, 'name' => $product->store->name],
+                'campus' => $product->store?->campus === null ? null : ['id' => $product->store->campus->public_id, 'name' => $product->store->campus->name],
                 'sku_count' => $product->skus->count(),
                 'price_from' => $product->skus->min('cash_amount'),
                 'price_to' => $product->skus->max('cash_amount'),
@@ -418,6 +465,64 @@ class AdminStoreController extends Controller
             'status' => $product->status,
             'admin_off_shelf_reason' => $product->admin_off_shelf_reason,
         ], 200, '商品状态已更新。');
+    }
+
+    public function batchProductStatus(Request $request, StoreCatalogService $catalog): JsonResponse
+    {
+        $data = $request->validate([
+            'product_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'product_ids.*' => ['string'],
+            'action' => ['required', 'in:off_shelf,clear_block'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+        $admin = $request->user();
+        $products = StoreProduct::query()
+            ->whereHas('store')
+            ->whereIn('public_id', $data['product_ids'])
+            ->get();
+        $found = $products->keyBy('public_id');
+        $succeeded = 0;
+        $skipped = 0;
+        $errors = [];
+        foreach ($data['product_ids'] as $publicId) {
+            $product = $found->get($publicId);
+            if ($product === null) {
+                $skipped++;
+
+                continue;
+            }
+            try {
+                if ($data['action'] === 'off_shelf') {
+                    if ($product->admin_off_shelf_reason !== null) {
+                        $skipped++;
+
+                        continue;
+                    }
+                    $catalog->transition($product, 'off_shelf', $data['reason'] ?? '平台运营批量下架', null, $admin->id);
+                } else {
+                    if ($product->admin_off_shelf_reason === null) {
+                        $skipped++;
+
+                        continue;
+                    }
+                    $catalog->clearAdminBlock($product, $admin->id);
+                }
+                $succeeded++;
+            } catch (ValidationException $e) {
+                $skipped++;
+                $errors[] = $product->name.'：'.implode('；', $e->errors());
+            } catch (\Throwable $e) {
+                $skipped++;
+                $errors[] = $product->name.'：'.$e->getMessage();
+            }
+        }
+
+        return ApiResponse::success([
+            'total' => count($data['product_ids']),
+            'succeeded' => $succeeded,
+            'skipped' => $skipped,
+            'errors' => $errors,
+        ], 200, $succeeded > 0 ? '批量操作完成。' : '没有商品被更新。');
     }
 
     /**

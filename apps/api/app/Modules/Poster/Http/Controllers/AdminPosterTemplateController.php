@@ -39,9 +39,9 @@ class AdminPosterTemplateController extends Controller
         return ApiResponse::success(['items' => $items]);
     }
 
-    public function show(PosterTemplate $template): JsonResponse
+    public function show(PosterTemplate $posterTemplate): JsonResponse
     {
-        return ApiResponse::success(['template' => $this->serializeAdmin($template)]);
+        return ApiResponse::success(['template' => $this->serializeAdmin($posterTemplate)]);
     }
 
     public function store(Request $request): JsonResponse
@@ -70,33 +70,33 @@ class AdminPosterTemplateController extends Controller
         return ApiResponse::success(['template' => $this->serializeAdmin($template)], 201);
     }
 
-    public function update(Request $request, PosterTemplate $template): JsonResponse
+    public function update(Request $request, PosterTemplate $posterTemplate): JsonResponse
     {
         $admin = $request->user();
 
         $data = $request->validate($this->rules(true));
         $data['updated_by_admin_id'] = $admin?->id;
 
-        $this->assertDateRuleValid($data['date_rule'] ?? $template->date_rule);
+        $this->assertDateRuleValid($data['date_rule'] ?? $posterTemplate->date_rule);
         $this->normalizeBackgroundValue($data);
 
-        DB::transaction(function () use ($data, $template): void {
+        DB::transaction(function () use ($data, $posterTemplate): void {
             if (! empty($data['is_default'])) {
-                PosterTemplate::query()->where('code', $template->code)->whereKeyNot($template->id)->update(['is_default' => false]);
+                PosterTemplate::query()->where('code', $posterTemplate->code)->whereKeyNot($posterTemplate->id)->update(['is_default' => false]);
             }
-            $template->update($data);
+            $posterTemplate->update($data);
         });
 
-        $this->service->forgetResolved($template->code);
+        $this->service->forgetResolved($posterTemplate->code);
 
-        return ApiResponse::success(['template' => $this->serializeAdmin($template->fresh())]);
+        return ApiResponse::success(['template' => $this->serializeAdmin($posterTemplate->fresh())]);
     }
 
-    public function destroy(PosterTemplate $template): JsonResponse
+    public function destroy(PosterTemplate $posterTemplate): JsonResponse
     {
-        $code = $template->code;
-        $wasDefault = (bool) $template->is_default;
-        $template->delete();
+        $code = $posterTemplate->code;
+        $wasDefault = (bool) $posterTemplate->is_default;
+        $posterTemplate->delete();
 
         // 如果删的是默认模板，把同 code 下第一个活跃模板提拔为默认
         if ($wasDefault) {

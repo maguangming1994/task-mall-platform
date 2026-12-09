@@ -277,7 +277,7 @@ class AdminCampusController extends Controller
     {
         $data = $request->validate([
             'keyword' => ['sometimes', 'string', 'max:100'],
-            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:5000'],
         ]);
         $keyword = trim($data['keyword'] ?? '');
         $query = Campus::query()->where('status', 'active');

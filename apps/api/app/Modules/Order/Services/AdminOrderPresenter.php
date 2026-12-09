@@ -3,12 +3,15 @@
 namespace App\Modules\Order\Services;
 
 use App\Modules\Order\Models\Order;
+use App\Modules\Store\Services\StoreOrderStatusService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AdminOrderPresenter
 {
+    public function __construct(private readonly StoreOrderStatusService $storeOrderStatus) {}
+
     /**
      * @param  EloquentCollection<int, Order>  $orders
      * @return Collection<int, array<string, mixed>>
@@ -19,7 +22,7 @@ class AdminOrderPresenter
             return collect();
         }
 
-        $orders->loadMissing(['user', 'items', 'fulfillments', 'refunds', 'exchanges']);
+        $orders->loadMissing(['user', 'items', 'fulfillments', 'refunds', 'exchanges', 'yunlabaDeliveries']);
         $orderIds = $orders->modelKeys();
         $orderItemIds = $orders->pluck('items')->flatten()->pluck('id')->all();
         $fulfillmentIds = $orders->pluck('fulfillments')->flatten()->pluck('id')->all();
@@ -114,6 +117,7 @@ class AdminOrderPresenter
             'status' => $order->status,
             'fulfillment_type' => $order->fulfillment_type,
             'store_fulfillment_mode' => $order->store_fulfillment_mode,
+            'delivery' => $this->storeOrderStatus->present($order)['delivery'],
             'cash_payment_method' => $order->cash_payment_method,
             'items_cash_amount' => (int) $order->items_cash_amount,
             'items_points' => (int) $order->items_points,

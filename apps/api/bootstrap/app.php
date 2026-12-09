@@ -11,6 +11,7 @@ use App\Modules\Admin\Http\Middleware\EnsureAdminPasswordChanged;
 use App\Modules\Admin\Http\Middleware\RequireAdminPermission;
 use App\Modules\Admin\Http\Middleware\RequirePlatformAdmin;
 use App\Modules\Admin\Http\Middleware\RequireRecentAdminVerification;
+use App\Modules\AiLab\Exceptions\AiLabException;
 use App\Modules\Auth\Http\Middleware\AuthenticateAccessToken;
 use App\Modules\Auth\Http\Middleware\AuthenticateOptionalAccessToken;
 use App\Modules\Campus\Http\Middleware\EnforceAdminCampusScope;
@@ -75,6 +76,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (AiLabException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->status, $exception->details);
+        });
         $exceptions->render(function (IdempotencyConflictException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;

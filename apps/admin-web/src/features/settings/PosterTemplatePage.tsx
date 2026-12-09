@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch, Table, Tabs, Tag, Typography, message } from 'antd'
+import { Alert, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Switch, Table, Tabs, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { createPosterTemplate, deletePosterTemplate, listPosterTemplates, updatePosterTemplate, type PosterDateRule, type PosterTemplateInput, type PosterTemplateRow } from '../../api/poster'
 import { MediaGalleryInput } from '../../components/MediaGalleryInput'
 import { Links, PageHead, Pill } from '../../components/xq'
+import PosterVisualEditor from './PosterVisualEditor'
 
 const CODE_OPTIONS = [
   { value: 'community_post', label: '社区帖子分享 (community_post)' },
@@ -239,6 +240,7 @@ export function PosterTemplatePage() {
   const [editorTab, setEditorTab] = useState('basic')
   const [deleteTarget, setDeleteTarget] = useState<PosterTemplateRow | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [copyMode, setCopyMode] = useState<'visual' | 'json'>('visual')
 
   const [form] = Form.useForm<PosterTemplateInput>()
 
@@ -564,6 +566,33 @@ export function PosterTemplatePage() {
                 key: 'copy',
                 label: '文案配置',
                 children: <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                  <Segmented
+                    value={copyMode}
+                    onChange={(v) => setCopyMode(v as 'visual' | 'json')}
+                    options={[{ value: 'visual', label: '可视化编辑' }, { value: 'json', label: 'JSON 高级模式' }]}
+                  />
+                  {copyMode === 'visual' ? (
+                    <Form.Item noStyle shouldUpdate={() => true}>
+                      {({ getFieldValue }) => (
+                        <PosterVisualEditor
+                          draft={{
+                            canvas_width: getFieldValue('canvas_width'),
+                            canvas_height: getFieldValue('canvas_height'),
+                            background_type: getFieldValue('background_type'),
+                            background_value: getFieldValue('background_value') ?? {},
+                            banner_config: getFieldValue('banner_config') ?? {},
+                            body_config: getFieldValue('body_config') ?? {},
+                            qrcode_config: getFieldValue('qrcode_config') ?? {},
+                          }}
+                          onPatch={(key, patch) => form.setFieldValue(key, {
+                            ...((getFieldValue(key) as Record<string, unknown> | null) ?? {}),
+                            ...patch,
+                          })}
+                        />
+                      )}
+                    </Form.Item>
+                  ) : (
+                    <>
                   <Alert showIcon type="info" message="以下配置均为 JSON 对象，可直接编辑；留空时前端会使用内置默认值。" />
                   <Card size="small" title="Banner 顶部区域">
                     <Form.Item name="banner_config">
@@ -622,6 +651,8 @@ export function PosterTemplatePage() {
                       </Form.Item>
                     </Form.Item>
                   </Card>
+                    </>
+                  )}
                 </Space>,
               },
               {

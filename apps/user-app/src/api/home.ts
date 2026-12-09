@@ -1,6 +1,6 @@
 import { apiRequest } from '@/api/http'
 
-export type HomeLinkType = 'none' | 'tasks' | 'products' | 'community' | 'notifications' | 'orders' | 'assets' | 'second_hand' | 'secondhand' | 'material' | 'course' | 'push' | 'express_pickup' | 'lottery' | `tasks:${string}`
+export type HomeLinkType = 'none' | 'tasks' | 'products' | 'community' | 'notifications' | 'orders' | 'assets' | 'second_hand' | 'secondhand' | 'material' | 'course' | 'push' | 'express_pickup' | 'lottery' | 'ai_lab' | `tasks:${string}`
 
 export interface HomeBrand {
   logo_url: string

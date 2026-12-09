@@ -56,6 +56,8 @@ class ModuleRegistry
         'module_feedback' => ['name' => '意见反馈', 'parent' => null, 'group' => 'membership'],
         // 达人中心：达人入驻申请、资料与收益，独立于任务/社区模块。
         'module_talent' => ['name' => '达人中心', 'parent' => null, 'group' => 'membership'],
+        // AI 实验室：文案/图片/视频生成工具，默认关闭，运营灰度开启。
+        'module_ai_lab' => ['name' => 'AI 实验室', 'parent' => null, 'group' => 'ai'],
     ];
 
     /**
@@ -76,6 +78,7 @@ class ModuleRegistry
         'material' => '资料共享',
         'course' => '在线课程',
         'membership' => '会员与账户',
+        'ai' => 'AI 实验室',
     ];
 
     /**

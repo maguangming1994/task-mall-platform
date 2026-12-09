@@ -286,6 +286,8 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   const banner = tpl.banner_config || {}
   const body = tpl.body_config || {}
   const qr = tpl.qrcode_config || {}
+  // 后台可视化编辑的可选数值字段：缺省时回退到原硬编码布局，保证存量模板渲染不变
+  const opt = (v: unknown, d: number) => { const n = Number(v); return Number.isFinite(n) ? n : d }
 
   // 背景：图片背景按 cover 铺满，避免拉伸变形
   if (bg) {
@@ -302,45 +304,53 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
     applyBackground(ctx, width, height, scale, tpl)
   }
 
-  // 顶部 Banner 标签
+  // 顶部 Banner 标签（offset_x/offset_y 为可视化编辑的整体平移量，默认 0）
+  const bannerOx = opt(banner.offset_x, 0)
+  const bannerOy = opt(banner.offset_y, 0)
   const labelBg = (banner.label_bg as string) || '#ffdb4d'
   const labelColor = (banner.label_color as string) || '#10213a'
   const titleColor = (banner.title_color as string) || '#ffffff'
   const labelText = (banner.label_text as string) || 'TASK MALL · CAMPUS'
-  roundedRect(ctx, px(22), px(23), px(112), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
+  roundedRect(ctx, px(22 + bannerOx), px(23 + bannerOy), px(112), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
   ctx.setFillStyle(labelColor); ctx.setFontSize(px(11)); ctx.setTextAlign('center')
-  ctx.fillText(labelText, px(78), px(39)); ctx.setTextAlign('left')
+  ctx.fillText(labelText, px(78 + bannerOx), px(39 + bannerOy)); ctx.setTextAlign('left')
 
   // Banner 小标题 + 主标题
   ctx.setFillStyle(titleColor); ctx.setFontSize(px(15))
-  ctx.fillText((banner.title_text as string) || props.label, px(22), px(75))
+  ctx.fillText((banner.title_text as string) || props.label, px(22 + bannerOx), px(75 + bannerOy))
   ctx.setFontSize(px(25))
-  posterLines(props.title || props.label).forEach((line, index) => ctx.fillText(line, px(22), px(116 + index * 34)))
+  posterLines(props.title || props.label).forEach((line, index) => ctx.fillText(line, px(22 + bannerOx), px(116 + bannerOy + index * 34)))
 
-  // 主体白卡
+  // 主体白卡：x/y/bg_w/bg_h/radius 为可视化编辑的可选覆盖，内部文案随卡片联动
   const cardBg = (body.card_bg as string) || 'rgba(255,255,255,.96)'
   const categoryColor = (body.category_color as string) || '#60798d'
   const contentColor = (body.content_color as string) || '#173c58'
-  ctx.setFillStyle(cardBg); roundedRect(ctx, px(18), px(188), px(294), px(296), px(24)); ctx.fill()
+  const cardX = opt(body.x, 18)
+  const cardY = opt(body.y, 188)
+  const cardW = opt(body.bg_w, 294)
+  const cardH = opt(body.bg_h, 296)
+  ctx.setFillStyle(cardBg); roundedRect(ctx, px(cardX), px(cardY), px(cardW), px(cardH), px(opt(body.radius, 24))); ctx.fill()
   if (props.label) {
     ctx.setFillStyle(categoryColor); ctx.setFontSize(px(12))
-    ctx.fillText(`# ${props.label}`, px(38), px(220))
+    ctx.fillText(`# ${props.label}`, px(cardX + 20), px(cardY + 32))
   }
   if (props.content) {
     ctx.setFillStyle(contentColor); ctx.setFontSize(px(16))
-    posterLines(props.content, 18).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(38), px(252 + index * 25)))
+    posterLines(props.content, 18).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 25)))
   }
 
   // CTA 小标签
-  ctx.setFillStyle('#edf8fc'); roundedRect(ctx, px(36), px(315), px(258), px(48), px(14)); ctx.fill()
+  ctx.setFillStyle('#edf8fc'); roundedRect(ctx, px(cardX + 18), px(cardY + 127), px(cardW - 36), px(48), px(14)); ctx.fill()
   ctx.setFillStyle((qr.cta_color as string) || '#173c58'); ctx.setFontSize(px(12))
-  ctx.fillText((qr.cta_text as string) || '扫码查看详情', px(51), px(345))
+  ctx.fillText((qr.cta_text as string) || '扫码查看详情', px(cardX + 33), px(cardY + 157))
 
-  // 二维码：优先绘制微信小程序码，回退到 H5 链接本地二维码
+  // 二维码：优先绘制微信小程序码，回退到 H5 链接本地二维码；x/y/size 为可视化编辑可选覆盖
   const qrImage = posterQr.value.imagePath
   const qrLink = posterQr.value.link
+  const qrBaseX = opt(qr.x, 38)
+  const qrBaseY = opt(qr.y, 382)
   if (qrImage || qrLink) {
-    const qrSize = px(86); const qrX = px(38); const qrY = px(382)
+    const qrSize = px(opt(qr.size, 86)); const qrX = px(qrBaseX); const qrY = px(qrBaseY)
     ctx.setFillStyle('#fff'); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
     if (qrImage) {
       ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize)
@@ -356,11 +366,11 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
     }
   }
 
-  // 底部辅助文案与品牌水印
+  // 底部辅助文案与品牌水印（随二维码位置联动）
   ctx.setFillStyle((qr.helper_color as string) || '#173c58'); ctx.setFontSize(px(15))
-  ctx.fillText((qr.helper_text as string) || '扫码查看详情，分享给朋友', px(150), px(414))
+  ctx.fillText((qr.helper_text as string) || '扫码查看详情，分享给朋友', px(qrBaseX + 112), px(qrBaseY + 32))
   ctx.setFillStyle((qr.brand_color as string) || '#748895'); ctx.setFontSize(px(10))
-  ctx.fillText((qr.brand_watermark as string) || '任务商城 · 校园生活', px(150), px(438))
+  ctx.fillText((qr.brand_watermark as string) || '任务商城 · 校园生活', px(qrBaseX + 112), px(qrBaseY + 56))
   ctx.setFillStyle((qr.footer_color as string) || '#fff'); ctx.setFontSize(px(10))
   ctx.fillText((qr.footer_text as string) || '任务商城 · 校园成长与奖励平台', px(22), height - px(17))
 }

@@ -83,6 +83,9 @@ class ProductCatalogService
                 'current_version_no' => $product->current_version_no + 1, 'lock_version' => $product->lock_version + 1,
             ]);
             $this->syncSkus($product, $data['skus']);
+            if ($product->status === 'on_sale') {
+                $this->assertPublishable($product);
+            }
             $after = $this->snapshot($product->fresh(['category', 'skus.purchaseOptions']));
             $changed = array_values(array_keys(array_filter($after, fn ($value, $key) => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH)));
             $this->captureVersion($product, $admin, $changed);
@@ -345,8 +348,8 @@ class ProductCatalogService
         if (! $product->category || $product->category->status !== 'active') {
             throw ValidationException::withMessages(['category_id' => '商品必须绑定一个已启用的分类后才能上架。']);
         }
-        if ($product->skus->isEmpty() || $product->skus->contains(fn ($sku) => $sku->status === 'active' && ! $sku->purchaseOptions->contains('enabled', true))) {
-            throw ValidationException::withMessages(['skus' => '每个启用 SKU 至少需要一种已启用购买方式。']);
+        if ($product->skus->where('status', 'active')->isEmpty() || $product->skus->contains(fn ($sku) => $sku->status === 'active' && ! $sku->purchaseOptions->contains('enabled', true))) {
+            throw ValidationException::withMessages(['skus' => '至少保留一个启用 SKU，且每个启用 SKU 至少需要一种已启用购买方式。']);
         }
         if ($product->product_type === 'dealer' && $product->skus->contains(fn (ProductSku $sku) => $sku->status === 'active' && ! $sku->purchaseOptions->contains(
             fn (SkuPurchaseOption $option) => $option->purchase_mode === 'cash' && $option->enabled,

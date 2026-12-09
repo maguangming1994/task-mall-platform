@@ -29,7 +29,7 @@ services:
 
   queue:
     <<: *api
-    command: ["php", "artisan", "queue:work", "--queue=default,file-scans,privacy,media-migrations", "--sleep=2", "--tries=3", "--timeout=3600", "--max-time=7200"]
+    command: ["php", "artisan", "queue:work", "--queue=default,file-scans,privacy,media-migrations,ai-lab", "--sleep=2", "--tries=3", "--timeout=3600", "--max-time=7200"]
     stop_grace_period: 10m
 
   scheduler:

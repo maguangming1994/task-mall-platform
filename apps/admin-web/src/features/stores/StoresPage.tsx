@@ -56,8 +56,9 @@ import {
   listAdminStoreProducts,
   listAdminStoreReviews,
   listAdminStoreSettlements,
+  listAdminStoreOptions,
   listAdminStores,
-  listManagedCampuses,
+  listCampusOptions,
   payAdminStoreSettlement,
   previewAdminStoreSettlement,
   replyAdminStoreReview,
@@ -65,6 +66,7 @@ import {
   updateAdminStoreActivity,
   updateAdminStoreCampus,
   updateAdminStoreOwnerLimit,
+  batchAdminStoreProductStatus,
   updateAdminStoreProductStatus,
   updateAdminStoreReviewStatus,
   updateAdminStoreSettings,
@@ -86,6 +88,7 @@ import { StorePrintersTab } from './StorePrintersTab'
 import { StoreProductBatchModal, StoreProductImportModal } from './StoreProductImportModals'
 import { StoreBulkImportModal } from './StoreBulkImportModal'
 import { StoreMembersTab } from './StoreMembersTab'
+import { useCampusOptions } from './useCampusOptions'
 import { PageHead, PCell, Pill } from '../../components/xq'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
@@ -292,7 +295,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     if (!isPlatformAdmin) return
     setCampusOptionsLoading(true)
     try {
-      const result = await listManagedCampuses({ status: 'active', page: 1, page_size: 100 })
+      const result = await listCampusOptions({ limit: 5000 })
       setCampusOptions(result.items.map((campus) => ({ value: campus.id, label: campus.name })))
     } catch (error) {
       messageApi.error(failText(error, '学校候选加载失败。'))
@@ -1136,6 +1139,7 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
   const [appliedStoreId, setAppliedStoreId] = useState('')
   const [keyword, setKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
+  const [campusFilter, setCampusFilter] = useState<string | undefined>(undefined)
   const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [offTarget, setOffTarget] = useState<AdminStoreProduct | null>(null)
@@ -1145,11 +1149,16 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
   const [selectedRows, setSelectedRows] = useState<AdminStoreProduct[]>([])
   const [importOpen, setImportOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
+  const [batchOffOpen, setBatchOffOpen] = useState(false)
+  const [batchOffReason, setBatchOffReason] = useState('')
+  const [batchOffBusy, setBatchOffBusy] = useState(false)
+  const [batchOffErrors, setBatchOffErrors] = useState<string[]>([])
+  const campus = useCampusOptions(messageApi)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await listAdminStoreProducts({ store_id: appliedStoreId, status, keyword: appliedKeyword, page, page_size: pageSize })
+      const result = await listAdminStoreProducts({ store_id: appliedStoreId, status, keyword: appliedKeyword, campus_id: campusFilter, page, page_size: pageSize })
       setItems(result.items)
       setTotal(result.pagination.total)
       setSelectedKeys([])
@@ -1159,7 +1168,7 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
     } finally {
       setLoading(false)
     }
-  }, [appliedKeyword, appliedStoreId, messageApi, page, pageSize, status])
+  }, [appliedKeyword, appliedStoreId, campusFilter, messageApi, page, pageSize, status])
 
   useEffect(() => { void load() }, [load])
 
@@ -1225,12 +1234,43 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
     }
   }
 
+  const submitBatchOffShelf = async () => {
+    if (selectedKeys.length === 0) return
+    if (selectedKeys.length > 200) {
+      messageApi.warning('一次最多批量下架 200 个商品，请减少选择后重试。')
+      return
+    }
+    if (!batchOffReason.trim()) {
+      messageApi.warning('请填写平台下架原因。')
+      return
+    }
+    setBatchOffBusy(true)
+    try {
+      const result = await batchAdminStoreProductStatus(selectedKeys.map(String), { action: 'off_shelf', reason: batchOffReason.trim() })
+      setBatchOffOpen(false)
+      setBatchOffReason('')
+      void load()
+      if (result.errors.length > 0) {
+        setBatchOffErrors(result.errors)
+      } else if (result.succeeded > 0) {
+        messageApi.success(`已批量下架 ${result.succeeded} 个商品${result.skipped > 0 ? `，跳过 ${result.skipped} 个（已处于平台下架状态）` : ''}。`)
+      } else {
+        messageApi.warning('没有商品被下架（所选商品可能已处于平台下架状态）。')
+      }
+    } catch (error) {
+      messageApi.error(failText(error, '批量下架失败。'))
+    } finally {
+      setBatchOffBusy(false)
+    }
+  }
+
   const columns: ColumnsType<AdminStoreProduct> = [
     {
       title: '商品', width: 280,
       render: (_, record) => <PCell name={record.name} sub={record.id} img={record.cover_url} />,
     },
     { title: '所属门店', width: 160, render: (_, record) => record.store?.name ?? '—' },
+    { title: '学校（主校区）', width: 160, render: (_, record) => record.campus?.name ?? '—' },
     { title: '价格区间', width: 150, render: (_, record) => priceRange(record.price_from, record.price_to) },
     { title: '规格数', width: 90, render: (_, record) => record.sku_count },
     { title: '状态', width: 100, render: (_, record) => <ProductStatusTag status={record.status} /> },
@@ -1263,6 +1303,17 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="全部学校"
+          style={{ width: 200 }}
+          value={campusFilter}
+          loading={campus.loading}
+          onChange={(value) => { setCampusFilter(value); setPage(1) }}
+          options={campus.options}
+        />
         <Input
           placeholder="门店 ID（public_id）"
           allowClear
@@ -1294,6 +1345,14 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
         <Button type="primary" ghost disabled={!canManage || selectedKeys.length === 0} onClick={openBatch}>
           批量改商品{selectedKeys.length ? `（${selectedKeys.length}）` : ''}
         </Button>
+        <Button
+          danger
+          disabled={!canManage || selectedKeys.length === 0 || selectedKeys.length > 200}
+          title={selectedKeys.length > 200 ? '一次最多批量下架 200 个商品，请减少选择' : undefined}
+          onClick={() => { setBatchOffReason(''); setBatchOffOpen(true) }}
+        >
+          批量下架{selectedKeys.length ? `（${selectedKeys.length}）` : ''}
+        </Button>
       </Space>
       <Table
         rowKey="id"
@@ -1309,7 +1368,7 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
             setSelectedRows(rows as AdminStoreProduct[])
           },
         }}
-        scroll={{ x: 1380 }}
+        scroll={{ x: 1560 }}
         pagination={{ current: page, pageSize, total, showTotal: (value) => `共 ${value} 个商品`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }}
       />
 
@@ -1324,6 +1383,31 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
       >
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="平台下架后商品立即停止售卖，原因会展示给门店，门店需由平台解除限制后才能重新上架。" />
         <Input.TextArea rows={3} maxLength={500} placeholder="请填写平台下架原因（必填）" value={offReason} onChange={(event) => setOffReason(event.target.value)} />
+      </Modal>
+
+      <Modal
+        open={batchOffOpen}
+        title={`批量平台下架（已选 ${selectedKeys.length} 个商品）`}
+        okText="确认下架"
+        okButtonProps={{ danger: true }}
+        confirmLoading={batchOffBusy}
+        onOk={() => void submitBatchOffShelf()}
+        onCancel={() => setBatchOffOpen(false)}
+      >
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="批量下架后所选商品立即停止售卖，原因会展示给门店，门店需由平台解除限制后才能重新上架。已处于平台下架状态的商品会被自动跳过。" />
+        <Input.TextArea rows={3} maxLength={500} placeholder="请填写平台下架原因（必填）" value={batchOffReason} onChange={(event) => setBatchOffReason(event.target.value)} />
+      </Modal>
+
+      <Modal
+        open={batchOffErrors.length > 0}
+        title={`以下 ${batchOffErrors.length} 个商品未能下架`}
+        footer={<Button type="primary" onClick={() => setBatchOffErrors([])}>知道了</Button>}
+        onCancel={() => setBatchOffErrors([])}
+      >
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="其余商品已正常处理；以下商品因状态校验或异常未下架，请核对原因后单独处理。" />
+        <ul style={{ maxHeight: 320, overflow: 'auto', paddingLeft: 20, marginBottom: 0 }}>
+          {batchOffErrors.map((error, index) => <li key={index} style={{ marginBottom: 4 }}>{error}</li>)}
+        </ul>
       </Modal>
 
       <StoreProductImportModal
@@ -1395,7 +1479,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
     const loadCampusFilterOptions = async () => {
       setCampusFilterOptionsLoading(true)
       try {
-        const result = await listManagedCampuses({ page: 1, page_size: 100 })
+        const result = await listCampusOptions({ limit: 5000 })
         setCampusFilterOptions(result.items.map((campus) => ({ value: campus.id, label: campus.name })))
       } catch (error) {
         messageApi.error(failText(error, '校区筛选项加载失败。'))
@@ -1714,22 +1798,27 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
   )
 }
 
-function useActiveStoreOptions(messageApi: MessageInstance) {
+function useActiveStoreOptions(messageApi: MessageInstance, campusId?: string) {
   const [options, setOptions] = useState<Array<{ value: string; label: string }>>([])
+  const [loading, setLoading] = useState(false)
   useEffect(() => {
     let active = true
-    listAdminStores({ status: 'active', page: 1, page_size: 50 })
+    setLoading(true)
+    listAdminStoreOptions({ campus_id: campusId })
       .then((result) => {
         if (active) setOptions(result.items.map((store) => ({ value: store.id, label: `${store.name}${store.campus_name ? ` · ${store.campus_name}` : ''}` })))
       })
       .catch((error) => messageApi.error(failText(error, '门店候选加载失败。')))
+      .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [messageApi])
-  return options
+  }, [campusId, messageApi])
+  return { options, loading }
 }
 
 function StoresAnalyticsTab({ messageApi }: { messageApi: MessageInstance }) {
-  const storeOptions = useActiveStoreOptions(messageApi)
+  const campus = useCampusOptions(messageApi)
+  const [campusId, setCampusId] = useState<string | undefined>(undefined)
+  const { options: storeOptions, loading: storeLoading } = useActiveStoreOptions(messageApi, campusId)
   const [storeId, setStoreId] = useState<string | undefined>(undefined)
   const [range, setRange] = useState<'7' | '30'>('7')
   const [stats, setStats] = useState<AdminStoreStats | null>(null)
@@ -1750,11 +1839,23 @@ function StoresAnalyticsTab({ messageApi }: { messageApi: MessageInstance }) {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space wrap>
         <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="全部学校"
+          style={{ width: 200 }}
+          value={campusId}
+          loading={campus.loading}
+          onChange={(value) => { setCampusId(value); setStoreId(undefined) }}
+          options={campus.options}
+        />
+        <Select
           showSearch
           optionFilterProp="label"
           placeholder="选择门店"
           style={{ width: 280 }}
           value={storeId}
+          loading={storeLoading}
           onChange={setStoreId}
           options={storeOptions}
         />
@@ -1804,20 +1905,36 @@ function StoresAnalyticsTab({ messageApi }: { messageApi: MessageInstance }) {
 }
 
 function StoreActivitiesTab({ messageApi, canManage }: { messageApi: MessageInstance; canManage: boolean }) {
-  const storeOptions = useActiveStoreOptions(messageApi)
+  const campus = useCampusOptions(messageApi)
+  const [campusId, setCampusId] = useState<string | undefined>(undefined)
+  const { options: storeOptions, loading: storeLoading } = useActiveStoreOptions(messageApi, campusId)
   const [storeId, setStoreId] = useState<string | undefined>(undefined)
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Select
-        showSearch
-        optionFilterProp="label"
-        placeholder="选择门店"
-        style={{ width: 280 }}
-        value={storeId}
-        onChange={setStoreId}
-        options={storeOptions}
-      />
+      <Space wrap>
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="全部学校"
+          style={{ width: 200 }}
+          value={campusId}
+          loading={campus.loading}
+          onChange={(value) => { setCampusId(value); setStoreId(undefined) }}
+          options={campus.options}
+        />
+        <Select
+          showSearch
+          optionFilterProp="label"
+          placeholder="选择门店"
+          style={{ width: 280 }}
+          value={storeId}
+          loading={storeLoading}
+          onChange={setStoreId}
+          options={storeOptions}
+        />
+      </Space>
       {storeId
         ? <StoreActivityManager storeId={storeId} messageApi={messageApi} canManage={canManage} />
         : <Alert type="info" showIcon message="请选择门店管理营销活动。" />}

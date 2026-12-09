@@ -14,15 +14,16 @@ trait BelongsToCampus
                 return;
             }
             $request = request();
+            $model = $builder->getModel();
+            if ($model instanceof Product) {
+                // D4：平台商品目录在 legacy 与 strict 下均不按校区过滤。
+                return;
+            }
+
             $campusId = $request->attributes->get('campus_database_id');
             if (! is_int($campusId)) {
                 // strict 模式下无校区上下文：fail-close 空集
                 if ($request->attributes->get('campus_strict', false)) {
-                    $model = $builder->getModel();
-                    if ($model instanceof Product) {
-                        // D4：商品目录一期平台统一，strict 下不隔离
-                        return;
-                    }
                     if (method_exists($model, 'applyCampusScope')) {
                         $model->applyCampusScope($builder, null);
                     } else {
@@ -44,11 +45,6 @@ trait BelongsToCampus
             }
 
             // strict：D3 UGC 无 NULL 兜底，仅显式豁免模型可跨校
-            $model = $builder->getModel();
-            if ($model instanceof Product) {
-                // D4：商品目录一期平台统一，strict 下不隔离
-                return;
-            }
             if (method_exists($model, 'applyCampusScope')) {
                 $model->applyCampusScope($builder, $campusId);
             } else {

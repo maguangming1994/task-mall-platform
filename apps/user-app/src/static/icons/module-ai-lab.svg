@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ai-lab-grad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6d5efc"/>
+      <stop offset="1" stop-color="#1769ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#ai-lab-grad)"/>
+  <path d="M20 44 29 20h6l9 24h-6.2l-1.8-5.4H27.7L26 44h-6Zm9.4-10.2h4.9l-2.4-7.4-2.5 7.4Z" fill="#fff"/>
+  <circle cx="47" cy="19" r="3.5" fill="#ffbf1f"/>
+</svg>

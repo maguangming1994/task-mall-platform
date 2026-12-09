@@ -89,6 +89,7 @@ const TalentPublisherApplicationPage = lazyOf(() => import('../features/tasks/Ta
 const TaskManagementPage = lazyOf(() => import('../features/tasks/TaskManagementPage'), 'TaskManagementPage')
 const TaskTemplateCenterPage = lazyOf(() => import('../features/tasks/TaskTemplateCenterPage'), 'TaskTemplateCenterPage')
 const ProductsPage = lazyOf(() => import('../features/products/ProductsPage'), 'ProductsPage')
+const ProductEditorPage = lazyOf(() => import('../features/products/ProductEditorPage'), 'ProductEditorPage')
 const DistributionCommissionsPage = lazyOf(() => import('../features/products/DistributionCommissionsPage'), 'DistributionCommissionsPage')
 const DistributionApplicationsPage = lazyOf(() => import('../features/products/DistributionApplicationsPage'), 'DistributionApplicationsPage')
 const DistributionMembersPage = lazyOf(() => import('../features/products/DistributionMembersPage'), 'DistributionMembersPage')
@@ -179,6 +180,10 @@ const CpsOrdersPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsOrder
 const CpsSettlementsPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsSettlementsPage')
 const CpsProxyPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsProxyPage')
 const CpsCallbacksPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsCallbacksPage')
+const AiLabTasksPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabTasksPage')
+const AiLabTemplatesPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabTemplatesPage')
+const AiLabQuotasPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabQuotasPage')
+const AiLabReviewsPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabReviewsPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'manager', label: '店长工作台', icon: <ShopOutlined />, accent: '#22c55e', pages: [
@@ -201,6 +206,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'mall', label: '商城中心', icon: <ShopOutlined />, accent: '#f59e0b', pages: [
     { path: '/mall/products', title: '商品管理', navCode: 'mall', description: '商品上下架、价格与 SKU 维护。', icon: <ShoppingOutlined />, element: ProductsPage },
+    { path: '/mall/products/editor', title: '商品资料编辑', navCode: 'mall', description: '维护平台商品资料、图文详情、SKU 价格与履约规则。', icon: <ShoppingOutlined />, element: ProductEditorPage, hidden: true },
     { path: '/mall/distribution', title: '商品分销', navCode: 'distribution', description: '查询二级佣金、钱包入账与退款冲回明细。', icon: <PercentageOutlined />, element: DistributionCommissionsPage },
     { path: '/mall/distribution/applications', title: '分销申请审核', navCode: 'distribution_applications', description: '审核用户的分销员申请并绑定上级。', icon: <IdcardOutlined />, element: DistributionApplicationsPage },
     { path: '/mall/distribution/members', title: '分销员管理', navCode: 'distribution_members', description: '管理分销员状态、级别与上下级关系。', icon: <UsergroupAddOutlined />, element: DistributionMembersPage },
@@ -294,6 +300,12 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'campus-decoration', label: '页面装修', icon: <BgColorsOutlined />, accent: '#0ea5e9', pages: [
     { path: '/campus-decoration', title: '本校装修', navCode: 'campus_decoration', description: '装修本校首页、社区、商城与个人中心页面。', icon: <BgColorsOutlined />, element: CampusDecorationPage },
+  ] },
+  { key: 'ai-lab', label: 'AI 实验室', icon: <ExperimentOutlined />, accent: '#7c3aed', pages: [
+    { path: '/ai-lab/tasks', title: 'AI 生成任务', navCode: 'ai_lab_tasks', description: '查看文案、图片、视频生成任务、上游状态、成本与失败原因，支持重试与取消。', icon: <ExperimentOutlined />, element: AiLabTasksPage },
+    { path: '/ai-lab/templates', title: '模板与提示词', navCode: 'ai_lab_templates', description: '维护各能力的提示词模板、变量、尺寸与状态，保存即递增版本。', icon: <SnippetsOutlined />, element: AiLabTemplatesPage },
+    { path: '/ai-lab/quotas', title: '额度与成本', navCode: 'ai_lab_quotas', description: '按用户/门店调整月度额度与加赠，查看今日、本月成本与流水。', icon: <WalletOutlined />, element: AiLabQuotasPage },
+    { path: '/ai-lab/reviews', title: '内容审核', navCode: 'ai_lab_reviews', description: '审核 AI 生成的文案、图片与视频，通过后才可对外使用。', icon: <AuditOutlined />, element: AiLabReviewsPage },
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
     { path: '/config', title: '配置中心', navCode: 'settings', description: '平台参数、支付与三方服务配置。', icon: <SettingOutlined />, element: SettingsPage },
