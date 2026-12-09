@@ -4,6 +4,7 @@ import type { TextAreaRef } from 'antd/es/input/TextArea'
 import {
   createXpOrderBot,
   deleteXpOrderBot,
+  listAdminStores,
   duplicateXpOrderBot,
   listXpOrderBotMessages,
   listXpOrderBotScopeOptions,
@@ -30,6 +31,8 @@ import {
 import { useRobotRecentVerification } from './useRobotRecentVerification'
 
 const DEFAULT_TEMPLATE = '所属平台：{platform}\n代理区域：{agent}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n该门店当前订单号：{store_serial}'
+// 本系统订单只使用平台自有字段，避免出现外部库专属的空参数
+const INTERNAL_DEFAULT_TEMPLATE = '学校：{campus}\n门店：{store}\n收货人：{buyer}\n手机号：{mobile}\n详细地址：{address}\n预约送达：{reserve}\n商品名称：{goods_name}\n规格/属性：{goods_spec}\n订单号：{order_no}\n金额：{amount}'
 // 外部库（lala）默认查询：合并门店、代理商、平台信息，并带上 data 用于解析商品与备餐时间
 // 只取已支付订单；近 5 分钟新建的未支付订单也取出用于占住游标等待支付，未支付不会推送
 const DEFAULT_QUERY = `SELECT
@@ -100,6 +103,22 @@ const orderTemplateVariables = [
   { variable: '{items}', label: '商品明细', source: '商品名称、规格与数量的完整明细。' },
 ] as const
 
+// 本系统订单可插入的变量，全部取自平台真实订单数据
+const internalTemplateVariables = [
+  { variable: '{campus}', label: '学校', source: '订单所属学校；未绑定学校显示「全部学校」。' },
+  { variable: '{store}', label: '门店', source: '订单所属门店（门店 ID / 名称）。' },
+  { variable: '{buyer}', label: '收货人', source: '收货人姓名；自提订单取用户昵称。' },
+  { variable: '{mobile}', label: '手机号', source: '收货人手机号；自提订单无手机号时显示「—」。' },
+  { variable: '{address}', label: '详细地址', source: '收货地址；自提订单显示「到店自提」。' },
+  { variable: '{reserve}', label: '预约送达', source: '预约送达时间；未预约显示「尽快送达」。' },
+  { variable: '{goods_name}', label: '商品名称', source: '订单商品名称。' },
+  { variable: '{goods_spec}', label: '规格/属性', source: '商品规格；无规格显示「无」。' },
+  { variable: '{store_serial}', label: '门店订单号', source: '本系统订单号（与订单号一致）。' },
+  { variable: '{order_no}', label: '订单号', source: '本系统订单号。' },
+  { variable: '{amount}', label: '金额', source: '订单实付金额。' },
+  { variable: '{items}', label: '商品明细', source: '商品名称、规格与数量的完整明细。' },
+] as const
+
 interface FormValues {
   name: string
   description?: string
@@ -123,6 +142,7 @@ interface FormValues {
   platform_uniacid?: number
   agent_id?: number
   store_ids?: number[]
+  internal_store_ids?: string[]
   start_from: 'latest' | 'earliest'
   sync_mode: 'incremental' | 'full'
   sync_interval_seconds: number
@@ -157,9 +177,12 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
   const [scopeAgents, setScopeAgents] = useState<XpOrderBotScopeOption[]>([])
   const [scopeStores, setScopeStores] = useState<XpOrderBotScopeOption[]>([])
   const [scopeLoading, setScopeLoading] = useState(false)
+  const [internalStores, setInternalStores] = useState<Array<{ value: string; label: string }>>([])
+  const [internalStoresLoading, setInternalStoresLoading] = useState(false)
   const templateRef = useRef<TextAreaRef>(null)
   const platformUniacid = Form.useWatch('platform_uniacid', form)
   const agentId = Form.useWatch('agent_id', form)
+  const internalCampusId = Form.useWatch('campus_id', form)
 
   const [testBot, setTestBot] = useState<XpOrderBot | null>(null)
   const [testGroupId, setTestGroupId] = useState<string>()
@@ -186,6 +209,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
         ]
       : [
           { title: '基本信息', key: 'basic' },
+          { title: '学校与门店', key: 'scope_internal' },
           { title: '推送配置', key: 'push' },
         ]),
     [isExternal],
@@ -228,6 +252,28 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
     if (platform && agent) void loadScopeStores(platform, agent)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalOpen, isExternal, currentKey])
+
+  // 本系统门店范围：按所选学校加载平台内门店
+  useEffect(() => {
+    if (!modalOpen || currentKey !== 'scope_internal' || !internalCampusId) {
+      setInternalStores([])
+      return
+    }
+    let cancelled = false
+    setInternalStoresLoading(true)
+    void listAdminStores({ campus_id: internalCampusId, status: 'active', page_size: 50 })
+      .then((result) => {
+        if (!cancelled) setInternalStores(result.items.map((store) => ({ value: store.id, label: store.name })))
+      })
+      .catch(() => {
+        if (!cancelled) message.error('加载本系统门店失败，请稍后重试')
+      })
+      .finally(() => {
+        if (!cancelled) setInternalStoresLoading(false)
+      })
+
+    return () => { cancelled = true }
+  }, [modalOpen, currentKey, internalCampusId])
 
   const loadAccounts = async (deviceId: string) => {
     setAccounts([])
@@ -308,6 +354,23 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
     if (value) void loadScopeStores(form.getFieldValue('platform_uniacid'), value)
   }
 
+  // 切换订单来源时同步默认模板与范围字段，避免沿用另一套变量导致空参数
+  const handleSourceTypeChange = (value: XpOrderBotSourceType) => {
+    const current = (form.getFieldValue('template') as string | undefined) ?? ''
+    if (current === '' || current === DEFAULT_TEMPLATE || current === INTERNAL_DEFAULT_TEMPLATE) {
+      form.setFieldValue('template', value === 'external' ? DEFAULT_TEMPLATE : INTERNAL_DEFAULT_TEMPLATE)
+    }
+    if (value === 'external') {
+      form.setFieldValue('internal_store_ids', [])
+    } else {
+      form.setFieldValue('platform_uniacid', undefined)
+      form.setFieldValue('agent_id', undefined)
+      form.setFieldValue('store_ids', undefined)
+      setScopeAgents([])
+      setScopeStores([])
+    }
+  }
+
   const insertTemplateVariable = (variable: string) => {
     const currentValue = (form.getFieldValue('template') as string | undefined) ?? ''
     const textarea = templateRef.current?.resizableTextArea?.textArea
@@ -330,7 +393,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       source_type: 'internal',
       driver: 'mysql',
       port: 3306,
-      template: DEFAULT_TEMPLATE,
+      template: INTERNAL_DEFAULT_TEMPLATE,
       amount_unit: 'yuan',
       external_query: DEFAULT_QUERY,
       external_table: 'dx_tiny_wmall_order',
@@ -341,6 +404,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       platform_uniacid: undefined,
       agent_id: undefined,
       store_ids: undefined,
+      internal_store_ids: [],
     })
     setAccounts([])
     setGroups([])
@@ -364,7 +428,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       device_id: target?.device_id,
       wxid: target?.wxid,
       group_ids: (target?.groups ?? []).map((group) => group.group_id),
-      template: bot.template_config.template || DEFAULT_TEMPLATE,
+      template: bot.template_config.template || (bot.source_type === 'external' ? DEFAULT_TEMPLATE : INTERNAL_DEFAULT_TEMPLATE),
       footer: bot.template_config.footer ?? undefined,
       amount_unit: bot.template_config.amount_unit ?? 'yuan',
       driver: bot.external.driver,
@@ -381,6 +445,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       platform_uniacid: bot.external.scope?.uniacid ?? undefined,
       agent_id: bot.external.scope?.agent_id ?? undefined,
       store_ids: bot.external.scope?.store_ids ?? (bot.external.scope?.store_id ? [bot.external.scope.store_id] : undefined),
+      internal_store_ids: bot.internal_stores?.map((store) => store.id) ?? [],
     })
     setAccounts([])
     setGroups([])
@@ -433,6 +498,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
             store_ids: values.store_ids ?? [],
           }
         : null,
+      internal_scope: isExternal ? null : { store_ids: values.internal_store_ids ?? [] },
       sync_mode: isExternal ? values.sync_mode : undefined,
       sync_interval_seconds: isExternal ? values.sync_interval_seconds : undefined,
       start_from: isExternal ? values.start_from : undefined,
@@ -494,6 +560,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
       connection: ['driver', 'host', 'port', 'database', 'username'],
       push: ['device_id', 'wxid', 'group_ids', 'template'],
       scope: ['platform_uniacid', 'agent_id', 'store_ids'],
+      scope_internal: [],
       sync: [],
     }
     const fields = fieldsByKey[currentKey] ?? []
@@ -661,7 +728,15 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
             title: '推送门店',
             width: 100,
             render: (_, row) => {
-              if (row.source_type !== 'external') return <Typography.Text type="secondary">—</Typography.Text>
+              if (row.source_type !== 'external') {
+                const stores = row.internal_stores ?? []
+                if (stores.length === 0) return <Typography.Text type="secondary">全部</Typography.Text>
+                return (
+                  <Tooltip title={stores.map((store) => store.name).join('、')}>
+                    <Tag color="blue">{stores.length}</Tag>
+                  </Tooltip>
+                )
+              }
               const ids = botStoreIds(row)
               if (ids.length === 0) return <Typography.Text type="secondary">全部</Typography.Text>
               return <Button type="link" size="small" style={{ padding: 0 }} onClick={() => void openStores(row)}>{ids.length}</Button>
@@ -734,11 +809,16 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
               <Form.Item name="enabled" label="启用状态">
                 <Segmented options={[{ value: true, label: '启用' }, { value: false, label: '禁用' }]} />
               </Form.Item>
-              <Form.Item name="campus_id" label="学校（为空则接收全部学校订单）">
-                <Select allowClear showSearch optionFilterProp="label" placeholder="全部学校" options={schools.map((school) => ({ value: school.id, label: school.name }))} />
-              </Form.Item>
+              {isExternal ? (
+                <Form.Item name="campus_id" label="学校（为空则接收全部学校订单）">
+                  <Select allowClear showSearch optionFilterProp="label" placeholder="全部学校" options={schools.map((school) => ({ value: school.id, label: school.name }))} />
+                </Form.Item>
+              ) : null}
               <Form.Item name="source_type" label="订单来源">
-                <Segmented options={[{ value: 'internal', label: '本系统订单' }, { value: 'external', label: '外部系统' }]} />
+                <Segmented
+                  options={[{ value: 'internal', label: '本系统订单' }, { value: 'external', label: '外部系统' }]}
+                  onChange={(value: XpOrderBotSourceType) => handleSourceTypeChange(value)}
+                />
               </Form.Item>
             </>
           </div>
@@ -808,7 +888,7 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
               </Form.Item>
               <Form.Item label="插入模板变量" extra="变量取自真实订单数据，点击后插入到模板光标位置。">
                 <Space wrap>
-                  {orderTemplateVariables.map((item) => (
+                  {(isExternal ? orderTemplateVariables : internalTemplateVariables).map((item) => (
                     <Tooltip key={item.variable} title={item.source}>
                       <Button size="small" onClick={() => insertTemplateVariable(item.variable)}>{item.label} {item.variable}</Button>
                     </Tooltip>
@@ -865,6 +945,39 @@ export default function OrderBotPanel({ requiresMfa }: Props) {
                   placeholder={agentId ? '选择门店，可多选' : '请先选择代理区域'}
                   options={scopeStores}
                   onOpenChange={(open) => { if (open && platformUniacid && agentId) void loadScopeStores(platformUniacid, agentId) }}
+                />
+              </Form.Item>
+            </>
+          </div>
+
+          <div style={{ display: currentKey === 'scope_internal' ? undefined : 'none' }}>
+            <>
+              <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+                按「学校 → 门店」选择本系统订单范围，机器人只推送所选门店的订单。
+              </Typography.Text>
+              <Form.Item name="campus_id" label="学校（可按需接收全校或指定店铺订单）">
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="全部学校"
+                  options={schools.map((school) => ({ value: school.id, label: school.name }))}
+                  onChange={() => form.setFieldValue('internal_store_ids', [])}
+                />
+              </Form.Item>
+              <Form.Item
+                name="internal_store_ids"
+                label="门店（可多选）"
+                extra="不选门店时推送该校全部门店的订单；所选门店的订单都会推送到同一批群，方便骑手集中查看和配送。"
+              >
+                <Select
+                  mode="multiple"
+                  showSearch
+                  optionFilterProp="label"
+                  loading={internalStoresLoading}
+                  disabled={!internalCampusId}
+                  placeholder={internalCampusId ? '选择门店，可多选' : '请先选择学校'}
+                  options={internalStores}
                 />
               </Form.Item>
             </>

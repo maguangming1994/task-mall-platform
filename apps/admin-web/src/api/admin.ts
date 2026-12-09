@@ -268,7 +268,7 @@ export interface PageDecorationOverview {
 export interface DecorationScheme {
   id: string
   name: string
-  page_key: DecorationPageKey
+  page_key: DecorationPageKey | 'custom'
   /** null 表示全站方案，非空表示只对指定学校生效 */
   campus_id: number | null
   campus_name: string | null
@@ -287,7 +287,7 @@ export interface DecorationSchemeOverview {
   /** 作用域键：all 为全站，其余为校区数据库 ID */
   pages: Record<string, Record<DecorationPageKey, { h5: string | null; miniapp: string | null }>>
   schemes: DecorationScheme[]
-  page_types: Array<{ key: DecorationPageKey; label: string }>
+  page_types: Array<{ key: DecorationPageKey | 'custom'; label: string }>
   channels: Array<{ key: DecorationChannel; label: string; effective: boolean }>
   version: number | null
 }
@@ -1971,7 +1971,7 @@ export async function updateDecorationTemplate(
   })
 }
 
-export async function createDecorationScheme(input: { name: string; page_key: DecorationPageKey; campus_id?: number | null }): Promise<{ scheme: DecorationScheme; overview: DecorationSchemeOverview }> {
+export async function createDecorationScheme(input: { name: string; page_key: DecorationPageKey | 'custom'; campus_id?: number | null }): Promise<{ scheme: DecorationScheme; overview: DecorationSchemeOverview }> {
   return request('/admin/decoration/schemes', { method: 'POST', body: JSON.stringify(input) })
 }
 
@@ -3227,7 +3227,7 @@ export async function updateManagedSupportTicket(id: string, input: { status?: M
   return request(`/admin/support-tickets/${id}`, { method: 'PUT', body: JSON.stringify(input) })
 }
 export async function getUserCenterOverview(): Promise<UserCenterOverview> { return request('/admin/user-center/overview') }
-export async function listManagedEndUsers(filters: { keyword?: string; status?: string; verification?: string; referral?: string } = {}): Promise<{ items: ManagedEndUser[]; pagination: { page: number; page_size: number; total: number; last_page: number }; privacy: Record<string, boolean> }> {
+export async function listManagedEndUsers(filters: { keyword?: string; status?: string; verification?: string; referral?: string; page?: number; page_size?: number } = {}): Promise<{ items: ManagedEndUser[]; pagination: { page: number; page_size: number; total: number; last_page: number }; privacy: Record<string, boolean> }> {
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as Array<[string, string]>)
   const search = query.toString()
   return request(`/admin/user-center/users${search ? `?${search}` : ''}`)
@@ -4480,6 +4480,10 @@ export interface XpOrderBotExternalScope {
   store_ids?: number[] | null
 }
 
+export interface XpOrderBotInternalScope {
+  store_ids: number[]
+}
+
 export interface XpOrderBotExternalConfig {
   driver: XpOrderBotExternalDriver
   host: string
@@ -4510,6 +4514,8 @@ export interface XpOrderBot {
   robot_targets: XpOrderBotTarget[]
   template_config: XpOrderBotTemplateConfig
   external: XpOrderBotExternalConfig
+  internal_scope?: XpOrderBotInternalScope | null
+  internal_stores?: Array<{ id: string; name: string }>
   last_order_id: number
   dispatched_total: number
   sync_mode: 'incremental' | 'full'
@@ -4532,6 +4538,7 @@ export interface XpOrderBotInput {
   external_query?: string | null
   external_table?: string | null
   external_scope?: XpOrderBotExternalScope | null
+  internal_scope?: { store_ids: string[] } | null
   sync_mode?: 'incremental' | 'full'
   sync_interval_seconds?: number
   start_from?: 'latest' | 'earliest'

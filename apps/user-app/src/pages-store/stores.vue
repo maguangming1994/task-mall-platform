@@ -12,6 +12,38 @@
       <view class="chip" :class="{ active: sort === 'rating' }" @tap="changeSort('rating')">评分</view>
     </view>
 
+    <view v-if="specials.length" class="specials">
+      <view class="specials-head">
+        <text class="specials-title">今日特价</text>
+        <text class="specials-sub">本校商家限时特惠</text>
+      </view>
+      <scroll-view scroll-x class="specials-scroll" :show-scrollbar="false">
+        <view class="specials-row">
+          <view v-for="item in specials" :key="item.id" class="special" @tap="openSpecial(item)">
+            <view class="special-media">
+              <image v-if="item.cover_url" class="special-img" :src="item.cover_url" mode="aspectFill" />
+              <view v-else class="special-img placeholder">特</view>
+              <text class="special-tag">特价</text>
+            </view>
+            <text class="special-name">{{ item.name }}</text>
+            <text v-if="item.store" class="special-store">{{ item.store.name }}</text>
+            <view class="special-price-row">
+              <text class="special-price">¥{{ priceText(item.special_price_amount) }}</text>
+              <text v-if="item.original_price_amount" class="special-origin">¥{{ priceText(item.original_price_amount) }}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="promo">
+      <view class="promo-main">
+        <text class="promo-title">校园代理推广</text>
+        <text class="promo-sub">把本校好店好价分享给同学，赚推广奖励</text>
+      </view>
+      <text class="promo-btn" @tap="openPromotion">去推广</text>
+    </view>
+
     <view v-if="loading" class="empty">加载中…</view>
     <view v-else-if="stores.length === 0" class="empty">暂时还没有营业中的门店。</view>
     <view v-else class="list">
@@ -46,9 +78,10 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { listStores, type StoreSummary } from '@/api/stores'
+import { listSpecialProducts, listStores, type StoreSpecialProduct, type StoreSummary } from '@/api/stores'
 
 const stores = ref<StoreSummary[]>([])
+const specials = ref<StoreSpecialProduct[]>([])
 const loading = ref(false)
 const keyword = ref('')
 const recommended = ref(false)
@@ -81,6 +114,21 @@ const loadMore = () => { page.value += 1; void load(false) }
 const toggleRecommended = () => { recommended.value = !recommended.value; reload() }
 const changeSort = (value: 'default' | 'sales' | 'rating') => { sort.value = value; reload() }
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
+const priceText = (cents: number) => (cents / 100).toFixed(2).replace(/\.00$/, '')
+const loadSpecials = async () => {
+  try {
+    const result = await listSpecialProducts({ limit: 10 })
+    specials.value = result.items
+  } catch {
+    /* 特价读取失败时隐藏专区，不影响门店列表 */
+  }
+}
+const openSpecial = (item: StoreSpecialProduct) => {
+  uni.navigateTo({ url: `/pages-store/product?id=${encodeURIComponent(item.id)}` })
+}
+const openPromotion = () => {
+  uni.navigateTo({ url: '/pages/referrals/index' })
+}
 const open = (store: StoreSummary) => {
   if (store.business_status === 'resting') {
     toast('门店打烊中，暂不接单')
@@ -89,7 +137,10 @@ const open = (store: StoreSummary) => {
   uni.navigateTo({ url: `/pages-store/store-home?id=${store.id}` })
 }
 
-onShow(() => { void load(true) })
+onShow(() => {
+  void load(true)
+  void loadSpecials()
+})
 </script>
 
 <style scoped>
@@ -100,6 +151,27 @@ onShow(() => { void load(true) })
 .filters { display: flex; gap: 14rpx; margin-top: 18rpx; }
 .chip { padding: 10rpx 26rpx; border-radius: 999rpx; background: #fff; color: #767c85; font-size: 24rpx; }
 .chip.active { background: linear-gradient(135deg, #12d978, #08a152); color: #fff; font-weight: 600; }
+.specials { margin-top: 22rpx; background: #fff; border-radius: 24rpx; padding: 24rpx 20rpx; }
+.specials-head { display: flex; align-items: baseline; gap: 14rpx; padding: 0 4rpx; }
+.specials-title { font-size: 30rpx; font-weight: 700; color: #191b1f; }
+.specials-sub { font-size: 22rpx; color: #9ca3af; }
+.specials-scroll { margin-top: 18rpx; white-space: nowrap; }
+.specials-row { display: inline-flex; gap: 18rpx; }
+.special { width: 190rpx; flex-shrink: 0; }
+.special-media { position: relative; width: 190rpx; height: 190rpx; border-radius: 18rpx; overflow: hidden; background: #e7f9ef; }
+.special-img { width: 100%; height: 100%; }
+.special-img.placeholder { display: flex; align-items: center; justify-content: center; color: #08a152; font-size: 52rpx; font-weight: 700; }
+.special-tag { position: absolute; left: 0; top: 0; padding: 4rpx 14rpx; font-size: 18rpx; color: #fff; background: #f2620a; border-radius: 0 0 14rpx 0; }
+.special-name { display: block; margin-top: 10rpx; font-size: 24rpx; color: #191b1f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.special-store { display: block; margin-top: 2rpx; font-size: 20rpx; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.special-price-row { display: flex; align-items: baseline; gap: 8rpx; margin-top: 6rpx; }
+.special-price { font-size: 28rpx; font-weight: 700; color: #f2620a; }
+.special-origin { font-size: 20rpx; color: #b6bcc4; text-decoration: line-through; }
+.promo { display: flex; align-items: center; gap: 20rpx; margin-top: 18rpx; padding: 26rpx 28rpx; border-radius: 24rpx; background: linear-gradient(135deg, #eafcf2, #d9f7e7); }
+.promo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.promo-title { font-size: 28rpx; font-weight: 700; color: #0b6b3a; }
+.promo-sub { font-size: 22rpx; color: #3f7a5b; }
+.promo-btn { flex-shrink: 0; padding: 12rpx 28rpx; border-radius: 999rpx; background: linear-gradient(135deg, #12d978, #08a152); color: #fff; font-size: 24rpx; font-weight: 600; }
 .empty { padding: 140rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .list { margin-top: 16rpx; }
 .card { display: flex; gap: 20rpx; align-items: flex-start; background: #fff; border-radius: 24rpx; padding: 24rpx; margin-bottom: 16rpx; }

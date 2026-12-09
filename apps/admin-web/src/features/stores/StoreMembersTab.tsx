@@ -36,6 +36,7 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
   const [storeOptions, setStoreOptions] = useState<Array<{ id: string; name: string; status: string }>>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [keywordInput, setKeywordInput] = useState('')
   const [keyword, setKeyword] = useState('')
   const [storeId, setStoreId] = useState<string>()
@@ -54,7 +55,7 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
         store_id: storeId,
         role,
         page,
-        page_size: 20,
+        page_size: pageSize,
       })
       setItems(result.items)
       setTotal(result.pagination.total)
@@ -64,7 +65,7 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
     } finally {
       setLoading(false)
     }
-  }, [keyword, messageApi, page, role, storeId])
+  }, [keyword, messageApi, page, pageSize, role, storeId])
 
   useEffect(() => { void load() }, [load])
 
@@ -239,7 +240,7 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
           ),
           rowExpandable: (staff) => staff.stores.length > 0,
         }}
-        pagination={{ current: page, pageSize: 20, total, showTotal: (count) => `共 ${count} 名店员`, onChange: setPage }}
+        pagination={{ current: page, pageSize, total, showTotal: (count) => `共 ${count} 名店员`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }}
       />
 
       <Modal

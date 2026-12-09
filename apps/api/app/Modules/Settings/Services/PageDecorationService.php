@@ -18,7 +18,7 @@ class PageDecorationService
 
     /** 允许的普通跳转类型；发布直达由 PUBLISH_PAGE_PATHS 单独严格校验。 */
     public const LINK_TYPES = [
-        'none', 'tasks', 'products', 'community', 'notifications', 'orders', 'assets',
+        'none', 'tasks', 'products', 'stores', 'community', 'notifications', 'orders', 'assets',
         'push', 'second_hand', 'secondhand', 'material', 'express_pickup', 'referrals',
         'identity', 'address', 'invite', 'mall', 'custom_page', 'mini_program', 'web',
         'activity', 'activity_category', 'user', 'post',
@@ -46,6 +46,8 @@ class PageDecorationService
         'campus_hero',
         // 蓝狐二级页头部：校园背景 + 3D 标题 + 搜索（圈子 / 发现 / 消息）
         'campus_page_hero',
+        // 本校商家与特价商品
+        'campus_stores', 'special_products',
     ];
 
     public function __construct(private readonly SystemSettingService $settings) {}

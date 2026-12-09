@@ -78,7 +78,7 @@
         <b v-else>¥{{ money(assets?.wallet.available_amount ?? 0) }}</b>
         <span>{{ modules.reviewing ? '积分' : '钱包' }}</span>
       </view>
-      <view class="d" @click="openCoupons"><b>{{ assets?.coupons.available ?? 0 }}<em> 张</em></b><span>优惠券</span></view>
+      <view class="d" @click="openCoupons"><b>{{ assets?.coupons.available ?? 0 }}</b><span>优惠券</span></view>
       <view class="d" @click="openFavorites"><b>{{ centerStats.favorites.product + centerStats.favorites.second_hand + centerStats.favorites.post }}</b><span>收藏</span></view>
       <view class="d" @click="openBrowseHistory"><b>{{ centerStats.history.product + centerStats.history.second_hand + centerStats.history.post }}</b><span>足迹</span></view>
     </view>
@@ -650,7 +650,6 @@ async function logout() {
 .data-row .d{position:relative;display:flex;flex:1;align-items:center;flex-direction:column;gap:8rpx}
 .data-row .d+.d::before{content:'';position:absolute;top:16rpx;bottom:16rpx;left:0;width:1rpx;background:#EDEFEF}
 .data-row b{font-size:34rpx;font-weight:800;font-variant-numeric:tabular-nums}
-.data-row b em{font-style:normal;color:#FF3B30;font-size:20rpx;font-weight:600}
 .data-row span{color:var(--t2);font-size:22rpx}
 .my-task{margin:20rpx 24rpx 0;padding-bottom:12rpx;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
 .sec-title{display:flex;align-items:center;justify-content:space-between;padding:28rpx 28rpx 20rpx}

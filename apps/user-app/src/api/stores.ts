@@ -132,6 +132,23 @@ export interface StoreProductCard {
   available_quantity: number
 }
 
+export interface StoreSpecialProduct {
+  id: string
+  name: string
+  subtitle: string | null
+  cover_url: string | null
+  special_price_amount: number
+  original_price_amount: number | null
+  sold_count: number
+  available_quantity: number
+  store: {
+    id: string
+    name: string
+    logo_url: string | null
+    business_status: 'open' | 'resting'
+  } | null
+}
+
 export interface StoreSku {
   id: string
   name: string
@@ -451,6 +468,10 @@ export function listStores(params: { keyword?: string; recommended?: boolean; so
 
 export function getStore(storeId: string) {
   return apiRequest<StoreSummary & { categories: StoreCategoryRef[]; products: StoreProductCard[]; reviews: StoreReview[]; activities: StoreActivity[]; credentials: StoreCredentials }>({ path: `/stores/${storeId}` })
+}
+
+export function listSpecialProducts(params: { limit?: number; keyword?: string } = {}) {
+  return apiRequest<{ items: StoreSpecialProduct[] }>({ path: `/store-specials?${buildQueryString(params)}` })
 }
 
 export function listStoreReviews(storeId: string, params: { rating?: number; page?: number; page_size?: number } = {}) {

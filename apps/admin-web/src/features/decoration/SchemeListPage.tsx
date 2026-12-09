@@ -44,7 +44,7 @@ export function SchemeListPage({ onOpenLiveEditor, campusScoped = false }: Props
   const [campusOptions, setCampusOptions] = useState<Array<{ value: number; label: string }>>([])
   const [campusLoading, setCampusLoading] = useState(false)
   const campusSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [createForm] = Form.useForm<{ name: string; page_key: DecorationPageKey; campus_id?: number | null }>()
+  const [createForm] = Form.useForm<{ name: string; page_key: DecorationPageKey | 'custom'; campus_id?: number | null }>()
   const { runWrite, verificationContext } = useRobotRecentVerification(
     admin?.requires_mfa ?? false,
     '该操作会启用或修改页面方案，请输入当前管理员密码以继续。',
@@ -99,7 +99,7 @@ export function SchemeListPage({ onOpenLiveEditor, campusScoped = false }: Props
     if (campusSearchTimer.current) window.clearTimeout(campusSearchTimer.current)
   }, [])
 
-  const pageLabel = (key: DecorationPageKey) => overview?.page_types.find((item) => item.key === key)?.label ?? key
+  const pageLabel = (key: DecorationPageKey | 'custom') => overview?.page_types.find((item) => item.key === key)?.label ?? key
 
   const toggleChannel = async (scheme: DecorationScheme, channel: DecorationChannel, checked: boolean) => {
     setBusyId(scheme.id)
@@ -196,7 +196,7 @@ export function SchemeListPage({ onOpenLiveEditor, campusScoped = false }: Props
               {record.derived ? <Tag color="default">默认</Tag> : null}
             </Space>,
           },
-          { title: '页面类型', dataIndex: 'page_key', width: 110, render: (value: DecorationPageKey) => pageLabel(value) },
+          { title: '页面类型', dataIndex: 'page_key', width: 110, render: (value: DecorationPageKey | 'custom') => pageLabel(value) },
           {
             title: '视觉风格',
             width: 110,
@@ -207,22 +207,26 @@ export function SchemeListPage({ onOpenLiveEditor, campusScoped = false }: Props
           {
             title: '公众号页面状态',
             width: 130,
-            render: (_: unknown, record: DecorationScheme) => <Switch
-              size="small"
-              checked={record.active?.h5 ?? false}
-              loading={busyId === record.id}
-              onChange={(checked) => void toggleChannel(record, 'h5', checked)}
-            />,
+            render: (_: unknown, record: DecorationScheme) => record.page_key === 'custom'
+              ? <Tag>自定义页</Tag>
+              : <Switch
+                size="small"
+                checked={record.active?.h5 ?? false}
+                loading={busyId === record.id}
+                onChange={(checked) => void toggleChannel(record, 'h5', checked)}
+              />,
           },
           {
             title: '小程序页面状态',
             width: 130,
-            render: (_: unknown, record: DecorationScheme) => <Switch
-              size="small"
-              checked={record.active?.miniapp ?? false}
-              loading={busyId === record.id}
-              onChange={(checked) => void toggleChannel(record, 'miniapp', checked)}
-            />,
+            render: (_: unknown, record: DecorationScheme) => record.page_key === 'custom'
+              ? <Tag color="blue">链接直达</Tag>
+              : <Switch
+                size="small"
+                checked={record.active?.miniapp ?? false}
+                loading={busyId === record.id}
+                onChange={(checked) => void toggleChannel(record, 'miniapp', checked)}
+              />,
           },
           {
             title: '所属区域',

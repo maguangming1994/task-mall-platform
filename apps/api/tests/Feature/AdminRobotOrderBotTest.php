@@ -6,9 +6,11 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminSession;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Robot\Models\RobotOrderBot;
 use App\Modules\Robot\Services\RobotOrderBotService;
+use App\Modules\Store\Models\Store;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -153,6 +155,103 @@ class AdminRobotOrderBotTest extends TestCase
             'trigger_type' => 'ORDER_BOT',
         ]);
         $this->assertStringContainsString('ORDER-PAID-001', (string) DB::table('robot_message_requests')->value('message'));
+    }
+
+    public function test_internal_bot_scope_filters_stores_and_template_variables_use_real_order_data(): void
+    {
+        [, $token] = $this->admin('operations_admin', 'order-bot-internal-scope');
+        $this->verify($token);
+        config()->set('services.xp.api_key', 'xp-test-key');
+        Http::fake(['https://xp.vvbot.cc/api/msg/send-group' => Http::response([
+            'code' => 0, 'msg' => 'ok', 'data' => ['cmd_id' => 'cmd-order-scope'],
+        ])]);
+
+        $campus = Campus::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'code' => 'order-bot-scope-campus',
+            'name' => '测试学校',
+            'status' => 'active',
+        ]);
+        $owner = User::factory()->create();
+        $storeA = $this->makeStore($campus, $owner, '范围内门店');
+        $storeB = $this->makeStore($campus, $owner, '范围外门店');
+
+        $payload = $this->payload('本系统门店机器人');
+        $payload['campus_id'] = $campus->public_id;
+        $payload['internal_scope'] = ['store_ids' => [$storeA->public_id]];
+        $payload['template_config']['template'] = '学校：{campus}|门店：{store}|收货人：{buyer}|手机号：{mobile}|地址：{address}|预约：{reserve}|商品：{goods_name}|规格：{goods_spec}|订单号：{order_no}|金额：{amount}|明细：{items}';
+        $this->withToken($token)->postJson('/api/v1/admin/robot/order-bots', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.internal_scope.store_ids.0', (int) $storeA->id)
+            ->assertJsonPath('data.internal_stores.0.id', $storeA->public_id)
+            ->assertJsonPath('data.internal_stores.0.name', '范围内门店');
+
+        $service = app(RobotOrderBotService::class);
+        $service->notifyPaid($this->makeStoreOrder('ORDER-SCOPE-OUT', $storeB, $campus));
+        $this->assertDatabaseCount('robot_message_requests', 0);
+
+        $service->notifyPaid($this->makeStoreOrder('ORDER-SCOPE-IN', $storeA, $campus));
+        $this->assertDatabaseCount('robot_message_requests', 1);
+        $message = (string) DB::table('robot_message_requests')->value('message');
+        foreach (['测试学校', '范围内门店', '张同学', '13800002222', '江西省南昌市青山湖区测试路 1 号', '测试商品', '大杯', 'ORDER-SCOPE-IN'] as $expected) {
+            $this->assertStringContainsString($expected, $message);
+        }
+        foreach (['{campus}', '{store}', '{buyer}', '{mobile}', '{address}', '{reserve}', '{goods_name}', '{goods_spec}', '{order_no}', '{amount}', '{items}'] as $placeholder) {
+            $this->assertStringNotContainsString($placeholder, $message);
+        }
+    }
+
+    private function makeStore(Campus $campus, User $owner, string $name): Store
+    {
+        return Store::query()->create([
+            'owner_user_id' => $owner->id,
+            'campus_id' => $campus->id,
+            'name' => $name,
+            'contact_phone' => '13800003333',
+            'status' => Store::STATUS_ACTIVE,
+            'applied_at' => now(),
+            'reviewed_at' => now(),
+        ]);
+    }
+
+    private function makeStoreOrder(string $orderNo, Store $store, Campus $campus): Order
+    {
+        $order = $this->makeOrder($orderNo);
+        DB::table('orders')->where('id', $order->id)->update([
+            'campus_id' => $campus->id,
+            'address_snapshot' => json_encode([
+                'recipient_name' => '张同学',
+                'phone' => '13800002222',
+                'province' => '江西省',
+                'city' => '南昌市',
+                'district' => '青山湖区',
+                'detail' => '测试路 1 号',
+            ]),
+        ]);
+        DB::table('order_items')->insert([
+            'public_id' => (string) Str::ulid(),
+            'order_id' => $order->id,
+            'product_sku_id' => null,
+            'product_public_id' => (string) Str::ulid(),
+            'sku_public_id' => (string) Str::ulid(),
+            'product_name' => '测试商品',
+            'sku_name' => '大杯',
+            'specs_snapshot' => '{}',
+            'purchase_mode' => 'direct',
+            'fulfillment_type' => 'delivery',
+            'quantity' => 1,
+            'unit_cash_amount' => 1000,
+            'unit_points' => 0,
+            'cash_subtotal' => 1000,
+            'points_subtotal' => 0,
+            'store_id' => $store->id,
+            'store_name' => $store->name,
+            'purchase_limit_snapshot' => '{}',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $order->fresh();
     }
 
     /** @return array<string, mixed> */

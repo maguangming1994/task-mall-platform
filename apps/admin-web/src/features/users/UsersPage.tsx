@@ -46,6 +46,9 @@ export function UsersPage() {
   const [applied, setApplied] = useState({ status: '', keyword: '' })
   const [appliedRole, setAppliedRole] = useState('')
   const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [total, setTotal] = useState(0)
   const [detail, setDetail] = useState<ManagedEndUser | null>(null)
   const [forceTarget, setForceTarget] = useState<ManagedEndUser | null>(null)
   const [forceSubmitting, setForceSubmitting] = useState(false)
@@ -59,14 +62,20 @@ export function UsersPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await listManagedEndUsers({ keyword: applied.keyword || undefined, status: applied.status || undefined })
+      const result = await listManagedEndUsers({
+        keyword: applied.keyword.trim() || undefined,
+        status: applied.status || undefined,
+        page,
+        page_size: pageSize,
+      })
       setUsers(result.items)
+      setTotal(result.pagination.total)
     } catch {
       messageApi.error('用户数据加载失败，请稍后重试。')
     } finally {
       setLoading(false)
     }
-  }, [applied, messageApi])
+  }, [applied, messageApi, page, pageSize])
 
   useEffect(() => { void load() }, [load])
   useRefreshOnFocus(() => { void load() })
@@ -201,7 +210,7 @@ export function UsersPage() {
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
         <Select
           value={status || undefined}
-          onChange={(v) => { const next = v ?? ''; setStatus(next); setApplied((prev) => ({ ...prev, status: next })) }}
+          onChange={(v) => { const next = v ?? ''; setStatus(next); setPage(1); setApplied((prev) => ({ ...prev, status: next })) }}
           allowClear
           placeholder="全部状态"
           style={{ minWidth: 120 }}
@@ -220,14 +229,31 @@ export function UsersPage() {
           style={{ minWidth: 120 }}
           options={roleOptions}
         />
-        <Input placeholder="昵称/手机号/ID" value={keyword} onChange={(e) => setKeyword(e.target.value)} onPressEnter={() => { setApplied({ status, keyword }); setAppliedRole(role) }} style={{ maxWidth: 220 }} />
-        <Button type="primary" onClick={() => { setApplied({ status, keyword }); setAppliedRole(role) }}>查询</Button>
-        <Button onClick={() => { setStatus(''); setRole(''); setKeyword(''); setApplied({ status: '', keyword: '' }); setAppliedRole('') }}>重置</Button>
+        <Input placeholder="昵称/微信昵称/手机号/UID" value={keyword} onChange={(e) => setKeyword(e.target.value)} onPressEnter={() => { setPage(1); setApplied({ status, keyword }); setAppliedRole(role) }} style={{ maxWidth: 220 }} />
+        <Button type="primary" onClick={() => { setPage(1); setApplied({ status, keyword }); setAppliedRole(role) }}>查询</Button>
+        <Button onClick={() => { setStatus(''); setRole(''); setKeyword(''); setPage(1); setApplied({ status: '', keyword: '' }); setAppliedRole('') }}>重置</Button>
         <Button onClick={exportCsv}>导出</Button>
       </div>
 
       <div className="xq-card xq-table">
-        <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={rows} pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }} />
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (t) => `共 ${t} 位用户`,
+            onChange: (nextPage, nextSize) => {
+              setPage(nextSize !== pageSize ? 1 : nextPage)
+              setPageSize(nextSize)
+            },
+          }}
+        />
       </div>
 
       <Modal

@@ -200,6 +200,34 @@ class StoreMultiCampusFlowTest extends TestCase
     }
 
     /** @return array{0:string,1:string,2:string} 门店 public_id、SKU public_id、门店令牌 */
+    public function test_campus_specials_only_list_member_price_products_visible_in_current_campus(): void
+    {
+        [, $ownerToken] = $this->loginAndConsent('13800138521', $this->campusA);
+        [$storeId] = $this->createActiveStore($ownerToken, 'store-ops-specials');
+        [, $buyerToken] = $this->loginAndConsent('13800138522', $this->campusA);
+
+        // 未设置会员促销价的商品不进入特价列表。
+        $this->withToken($buyerToken)->getJson('/api/v1/store-specials')
+            ->assertOk()->assertJsonCount(0, 'data.items');
+
+        Store::query()->withoutGlobalScope('campus_context')->where('public_id', $storeId)->firstOrFail()
+            ->products()->update(['member_price_amount' => 1990, 'original_price_amount' => 2990]);
+
+        $this->withToken($buyerToken)->getJson('/api/v1/store-specials?limit=5')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.name', '校园帆布袋')
+            ->assertJsonPath('data.items.0.special_price_amount', 1990)
+            ->assertJsonPath('data.items.0.original_price_amount', 2990)
+            ->assertJsonPath('data.items.0.store.id', $storeId)
+            ->assertJsonPath('data.items.0.available_quantity', 10);
+
+        // 门店未在第二校区开通时，特价商品对该校区不可见。
+        [, $buyerBToken] = $this->loginAndConsent('13800138523', $this->campusB);
+        $this->withToken($buyerBToken)->getJson('/api/v1/store-specials')
+            ->assertOk()->assertJsonCount(0, 'data.items');
+    }
+
     private function createActiveStore(string $ownerToken, string $opsAccount): array
     {
         $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [

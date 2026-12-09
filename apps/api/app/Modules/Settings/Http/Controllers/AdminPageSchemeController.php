@@ -8,7 +8,6 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Settings\Exceptions\SettingException;
-use App\Modules\Settings\Services\PageDecorationService;
 use App\Modules\Settings\Services\PageSchemeService;
 use App\Modules\Settings\Services\PageTemplateService;
 use Illuminate\Http\JsonResponse;
@@ -120,7 +119,7 @@ class AdminPageSchemeController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:1', 'max:40'],
-            'page_key' => ['required', Rule::in(PageDecorationService::PAGES)],
+            'page_key' => ['required', Rule::in(PageSchemeService::SCHEME_PAGE_KEYS)],
             'campus_id' => [
                 'sometimes',
                 'nullable',

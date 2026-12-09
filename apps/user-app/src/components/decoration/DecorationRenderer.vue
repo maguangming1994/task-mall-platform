@@ -334,6 +334,96 @@
         </view>
       </view>
 
+      <view v-else-if="section.type === 'campus_stores'" class="deco-list">
+        <view class="deco-list-head">
+          <view class="deco-list-heading">
+            <text class="deco-list-title">{{ stringValue(section.props.title) || '本校商家' }}</text>
+            <text v-if="stringValue(section.props.subtitle)" class="deco-list-sub">{{ stringValue(section.props.subtitle) }}</text>
+          </view>
+          <text class="deco-list-more" @click="openStoreList">{{ stringValue(section.props.more_text) || '查看全部' }} ›</text>
+        </view>
+        <view
+          :class="['deco-stores', { 'is-grid': stringValue(section.props.layout) === 'grid' }]"
+          :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 2)}, minmax(0,1fr))` }"
+        >
+          <view
+            v-for="store in campusStores.slice(0, numberValue(section.props.limit, 6))"
+            :key="store.id"
+            class="deco-store"
+            @click="openStore(store.id)"
+          >
+            <image v-if="store.logo_url" :src="assetUrl(store.logo_url)" mode="aspectFill" class="deco-store-logo" />
+            <view v-else class="deco-store-logo deco-placeholder">{{ store.name.slice(0, 1) }}</view>
+            <view class="deco-store-main">
+              <view class="deco-store-row">
+                <text class="deco-store-name">{{ store.name }}</text>
+                <text v-if="section.props.show_status !== false" :class="['deco-store-status', { 'is-off': !store.is_open_now }]">{{ store.is_open_now ? '营业中' : '休息中' }}</text>
+              </view>
+              <text v-if="section.props.show_rating !== false" class="deco-store-meta">★ {{ (store.rating_avg || 5).toFixed(1) }} · 月售 {{ store.monthly_sales || 0 }}<text v-if="section.props.show_products !== false"> · {{ store.product_count || 0 }} 件商品</text></text>
+              <text v-if="store.announcement" class="deco-store-note">{{ store.announcement }}</text>
+            </view>
+          </view>
+        </view>
+        <text v-if="!campusStores.length" class="deco-empty">本校区暂未入驻商家</text>
+      </view>
+
+      <view v-else-if="section.type === 'special_products'" class="deco-list">
+        <view class="deco-list-head">
+          <view class="deco-list-heading">
+            <text class="deco-list-title">{{ stringValue(section.props.title) || '今日特价' }}</text>
+            <text v-if="stringValue(section.props.subtitle)" class="deco-list-sub">{{ stringValue(section.props.subtitle) }}</text>
+          </view>
+          <view v-if="showDealCountdown(section)" class="deco-deal-countdown">
+            <text class="deco-deal-countdown-label">{{ stringValue(section.props.countdown_text) || '距结束' }}</text>
+            <text class="deco-deal-countdown-clock">{{ countdownFor(section) }}</text>
+          </view>
+          <text v-else class="deco-list-more" @click="navigate(stringValue(section.props.link_type), section.props)">{{ stringValue(section.props.more_text) || '更多' }} ›</text>
+        </view>
+
+        <scroll-view v-if="dealLayout(section) === 'carousel'" scroll-x :show-scrollbar="false" class="deco-deals-scroll">
+          <view class="deco-deals">
+            <view v-for="deal in dealCardsFor(section)" :key="deal.key" class="deco-deal" @click="openDeal(deal)">
+              <view class="deco-deal-media">
+                <image v-if="deal.cover" :src="assetUrl(deal.cover)" mode="aspectFill" class="deco-deal-img" />
+                <view v-else class="deco-deal-img deco-placeholder">特</view>
+                <text v-if="deal.tag" class="deco-deal-tag">{{ deal.tag }}</text>
+              </view>
+              <text class="deco-deal-name">{{ deal.name }}</text>
+              <text v-if="deal.storeName" class="deco-deal-store">{{ deal.storeName }}</text>
+              <view class="deco-deal-price-row">
+                <text class="deco-deal-price"><text class="deco-deal-symbol">¥</text>{{ deal.price }}</text>
+                <text v-if="deal.original" class="deco-deal-origin">¥{{ deal.original }}</text>
+              </view>
+              <text v-if="deal.stockText" class="deco-deal-stock">{{ deal.stockText }}</text>
+              <text class="deco-deal-btn">立即抢</text>
+            </view>
+          </view>
+        </scroll-view>
+
+        <view
+          v-else
+          class="deco-deals-grid"
+          :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 2)}, minmax(0,1fr))` }"
+        >
+          <view v-for="deal in dealCardsFor(section)" :key="deal.key" class="deco-deal" @click="openDeal(deal)">
+            <view class="deco-deal-media">
+              <image v-if="deal.cover" :src="assetUrl(deal.cover)" mode="aspectFill" class="deco-deal-img" />
+              <view v-else class="deco-deal-img deco-placeholder">特</view>
+              <text v-if="deal.tag" class="deco-deal-tag">{{ deal.tag }}</text>
+            </view>
+            <text class="deco-deal-name">{{ deal.name }}</text>
+            <text v-if="deal.storeName" class="deco-deal-store">{{ deal.storeName }}</text>
+            <view class="deco-deal-price-row">
+              <text class="deco-deal-price"><text class="deco-deal-symbol">¥</text>{{ deal.price }}</text>
+              <text v-if="deal.original" class="deco-deal-origin">¥{{ deal.original }}</text>
+            </view>
+            <text v-if="deal.stockText" class="deco-deal-stock">{{ deal.stockText }}</text>
+            <text class="deco-deal-btn">立即抢</text>
+          </view>
+        </view>
+        <text v-if="!dealCardsFor(section).length" class="deco-empty">暂无可展示的特价商品</text>
+      </view>
+
       <view v-else-if="section.type === 'post_list'" class="deco-list deco-postlist">
         <view class="deco-list-head">
           <text class="deco-list-title">{{ stringValue(section.props.title) || '社区热帖' }}</text>
@@ -1203,9 +1293,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { resolveApiAssetUrl } from '@/api/http'
 import { listProductCategories, listProducts, type MallProduct, type ProductCategory } from '@/api/products'
+import { listSpecialProducts, listStores, type StoreSpecialProduct, type StoreSummary } from '@/api/stores'
 import { communityAttachmentUrl, followCommunityUser, getCurrentCommunityTopic, joinCommunityActivity, leaveCommunityActivity, likeCommunityPost, listCommunityActivities, listCommunityActivityCategories, listCommunityPosts, unfollowCommunityUser, unlikeCommunityPost, type CommunityActivity, type CommunityActivityCategory, type CommunityCategory, type CommunityPost, type CommunityTopic } from '@/api/community'
 import { listCommunityProviders, type CommunityProvider } from '@/api/express-pickup'
 import { listHallTasks, type HallTask } from '@/api/tasks'
@@ -1675,6 +1766,114 @@ async function loadTasksFor(category: string) {
   }
 }
 
+const campusStores = ref<StoreSummary[]>([])
+const specialProducts = ref<StoreSpecialProduct[]>([])
+const loadingCampusStores = ref(false)
+const loadingSpecials = ref(false)
+const dealNow = ref(Date.now())
+let dealTicker: ReturnType<typeof setInterval> | null = null
+
+const needsCampusStores = computed(() => visibleSections.value.some((section) => section.type === 'campus_stores'))
+const needsSpecialProducts = computed(() => visibleSections.value.some((section) => section.type === 'special_products' && stringValue(section.props.data_source) !== 'manual'))
+
+async function loadCampusStores() {
+  if (loadingCampusStores.value || campusStores.value.length) return
+  loadingCampusStores.value = true
+  try {
+    const result = await listStores({ page_size: 20, sort: 'rating' })
+    campusStores.value = result.items
+  } catch { /* 商家读取失败时保持空状态 */ } finally {
+    loadingCampusStores.value = false
+  }
+}
+async function loadSpecials() {
+  if (loadingSpecials.value || specialProducts.value.length) return
+  loadingSpecials.value = true
+  try {
+    const result = await listSpecialProducts({ limit: 30 })
+    specialProducts.value = result.items
+  } catch { /* 特价读取失败时保持空状态 */ } finally {
+    loadingSpecials.value = false
+  }
+}
+
+interface DealCard {
+  key: string
+  name: string
+  cover: string
+  price: string
+  original: string
+  tag: string
+  storeName: string
+  stockText: string
+  productId: string
+  source: Record<string, unknown>
+}
+
+function yuanText(cents: number | null | undefined): string {
+  if (!cents || cents <= 0) return ''
+  return (cents / 100).toFixed(2).replace(/\.00$/, '')
+}
+function dealLayout(section: DecorationSection): string {
+  return stringValue(section.props.layout) || 'carousel'
+}
+function dealCardsFor(section: DecorationSection): DealCard[] {
+  const limit = numberValue(section.props.limit, 6)
+  if (stringValue(section.props.data_source) === 'manual') {
+    const items = Array.isArray(section.props.items) ? section.props.items as Record<string, unknown>[] : []
+    return items.slice(0, limit).map((item, index) => ({
+      key: `manual-${index}`,
+      name: stringValue(item.name) || '特价商品',
+      cover: stringValue(item.cover_url),
+      price: stringValue(item.price_text).replace(/^¥/, '') || '—',
+      original: stringValue(item.original_price_text).replace(/^¥/, ''),
+      tag: stringValue(item.tag_text),
+      storeName: stringValue(item.store_name),
+      stockText: '',
+      productId: stringValue(item.product_id),
+      source: item,
+    }))
+  }
+  return specialProducts.value.slice(0, limit).map((product) => ({
+    key: product.id,
+    name: product.name,
+    cover: product.cover_url || '',
+    price: yuanText(product.special_price_amount) || '—',
+    original: yuanText(product.original_price_amount),
+    tag: '特价',
+    storeName: product.store?.name || '',
+    stockText: product.available_quantity > 0 ? `剩 ${product.available_quantity} 件` : '已抢光',
+    productId: product.id,
+    source: { link_type: 'product', link_value: product.id },
+  }))
+}
+function dealCountdownSeconds(section: DecorationSection): number {
+  const raw = stringValue(section.props.ends_at)
+  if (!raw) return 0
+  const end = new Date(raw.replace(' ', 'T')).getTime()
+  if (Number.isNaN(end)) return 0
+  return Math.max(0, Math.floor((end - dealNow.value) / 1000))
+}
+function showDealCountdown(section: DecorationSection): boolean {
+  return section.props.show_countdown !== false && dealCountdownSeconds(section) > 0
+}
+function countdownFor(section: DecorationSection): string {
+  const total = dealCountdownSeconds(section)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':')
+}
+function openDeal(deal: DealCard) {
+  if (deal.productId) {
+    uni.navigateTo({ url: `/pages-store/product?id=${encodeURIComponent(deal.productId)}` })
+    return
+  }
+  navigate(stringValue(deal.source.link_type) || 'products', deal.source)
+}
+function openStoreList() { uni.navigateTo({ url: '/pages-store/stores' }) }
+function openStore(id: string) { uni.navigateTo({ url: `/pages-store/store-home?id=${encodeURIComponent(id)}` }) }
+
 function productsFor(section: DecorationSection): MallProduct[] {
   return productsByCategory.value[stringValue(section.props.category_id)] ?? []
 }
@@ -1733,6 +1932,8 @@ watch(() => [needsInviteStats.value, auth.accessToken] as const, ([needs, token]
 watch(() => [needsPointCard.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadPointAccount() }, { immediate: true })
 watch(needsProductCategories, (value) => { if (value) void loadProductCategories() }, { immediate: true })
 watch(needsPlatformSlides, (value) => { if (value) void loadPlatformSlides() }, { immediate: true })
+watch(needsCampusStores, (value) => { if (value) void loadCampusStores() }, { immediate: true })
+watch(needsSpecialProducts, (value) => { if (value) void loadSpecials() }, { immediate: true })
 watch(needsCurrentTopic, (value) => { if (value) void loadCurrentTopic() }, { immediate: true })
 watch(needsHotPosts, (value) => { if (value) void loadHotPosts() }, { immediate: true })
 watch(() => activityCategoriesNeeded.value.join('\n'), () => { activityCategoriesNeeded.value.forEach((category) => { void loadActivitiesFor(category) }) }, { immediate: true })
@@ -1750,6 +1951,12 @@ watch(() => auth.accessToken, () => {
 watch(() => [needsSystemNotices.value, auth.accessToken] as const, ([needs, token]) => { if (needs && token) void loadSystemNotices() }, { immediate: true })
 watch(() => visibleSections.value.map((section) => section.id).join('|'), initPopups, { immediate: true })
 onMounted(initPopups)
+onMounted(() => {
+  dealTicker = setInterval(() => { dealNow.value = Date.now() }, 1000)
+})
+onUnmounted(() => {
+  if (dealTicker) clearInterval(dealTicker)
+})
 
 const CATEGORY_TILE_MAP: Record<string, string> = {
   green: 'linear-gradient(160deg,#3DDC84,#16B85C)',
@@ -2042,6 +2249,10 @@ function navigate(link: string, source: Record<string, unknown> = {}) {
     const userId = stringValue(source.user_id)
     if (!userId) return
     uni.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(userId)}` })
+    return
+  }
+  if (link === 'stores') {
+    uni.navigateTo({ url: '/pages-store/stores' })
     return
   }
   emit('navigate', link)
@@ -2865,4 +3076,42 @@ function inviteRewardText(section: DecorationSection): string {
 .deco-phero-search-ic { font-size: 30rpx; color: #7E93B0; }
 .deco-phero-search-ph { flex: 1; min-width: 0; font-size: 24rpx; color: #A9BACE; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .deco-phero-bell { flex: none; width: 56rpx; height: 56rpx; border-radius: 50%; background: #EEF5FF; color: #1E5AFF; font-size: 24rpx; display: flex; align-items: center; justify-content: center; }
+
+/* 本校商家 */
+.deco-list-heading { display: flex; flex-direction: column; gap: 4rpx; min-width: 0; }
+.deco-list-sub { font-size: 20rpx; color: #9AA6BC; }
+.deco-stores { display: flex; flex-direction: column; gap: 16rpx; }
+.deco-stores.is-grid { display: grid; gap: 16rpx; }
+.deco-store { display: flex; gap: 16rpx; align-items: center; background: #F7FAFF; border-radius: 20rpx; padding: 16rpx; box-sizing: border-box; min-width: 0; }
+.deco-stores.is-grid .deco-store { flex-direction: column; align-items: flex-start; }
+.deco-store-logo { width: 72rpx; height: 72rpx; border-radius: 20rpx; flex: none; background: #E8F0FF; color: #1E5AFF; font-size: 30rpx; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.deco-store-main { flex: 1; min-width: 0; }
+.deco-store-row { display: flex; align-items: center; gap: 10rpx; }
+.deco-store-name { flex: 1; min-width: 0; font-size: 26rpx; font-weight: 700; color: #1F2937; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deco-store-status { flex: none; font-size: 18rpx; font-weight: 600; color: #12B76A; background: #E7F9EF; border-radius: 8rpx; padding: 2rpx 10rpx; }
+.deco-store-status.is-off { color: #9AAEC4; background: #F0F5FC; }
+.deco-store-meta { display: block; margin-top: 6rpx; font-size: 20rpx; color: #8CA3BC; }
+.deco-store-note { display: block; margin-top: 6rpx; font-size: 20rpx; color: #9AAEC4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 特价商品 */
+.deco-deal-countdown { display: flex; align-items: center; gap: 8rpx; flex: none; }
+.deco-deal-countdown-label { font-size: 20rpx; color: #7E93B0; }
+.deco-deal-countdown-clock { font-size: 22rpx; font-weight: 700; color: #fff; background: #173A6B; border-radius: 8rpx; padding: 4rpx 10rpx; }
+.deco-deals-scroll { width: 100%; }
+.deco-deals { display: flex; gap: 16rpx; padding: 2rpx 0 6rpx; }
+.deco-deal { flex: none; width: 240rpx; background: #fff; border-radius: 20rpx; padding: 12rpx; box-sizing: border-box; box-shadow: 0 6rpx 18rpx rgba(20,80,160,.08); }
+.deco-deals-grid { display: grid; gap: 16rpx; }
+.deco-deals-grid .deco-deal { width: auto; }
+.deco-deal-media { position: relative; width: 100%; height: 160rpx; border-radius: 14rpx; overflow: hidden; background: #EAF3FF; }
+.deco-deal-img { width: 100%; height: 100%; }
+.deco-deal-tag { position: absolute; left: 8rpx; top: 8rpx; font-size: 18rpx; font-weight: 700; color: #fff; background: linear-gradient(135deg,#FF7A59,#FF3D6E); border-radius: 8rpx; padding: 2rpx 8rpx; }
+.deco-deal-name { display: block; margin-top: 10rpx; font-size: 24rpx; font-weight: 700; color: #1F2937; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deco-deal-store { display: block; margin-top: 4rpx; font-size: 20rpx; color: #8CA3BC; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deco-deal-price-row { display: flex; align-items: baseline; gap: 8rpx; margin-top: 8rpx; }
+.deco-deal-price { font-size: 32rpx; font-weight: 800; color: #F5456B; }
+.deco-deal-symbol { font-size: 20rpx; margin-right: 2rpx; }
+.deco-deal-origin { font-size: 20rpx; color: #A5B7CB; text-decoration: line-through; }
+.deco-deal-stock { display: block; margin-top: 6rpx; font-size: 18rpx; color: #F5456B; }
+.deco-deal-btn { display: block; margin-top: 10rpx; height: 52rpx; line-height: 52rpx; text-align: center; font-size: 22rpx; font-weight: 700; color: #fff; border-radius: 999rpx; background: linear-gradient(135deg,#FF8A5C,#FF3D6E); }
+.deco-empty { display: block; text-align: center; font-size: 22rpx; color: #9AA6BC; padding: 28rpx 0; }
 </style>

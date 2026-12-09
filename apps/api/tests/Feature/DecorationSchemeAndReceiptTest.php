@@ -731,6 +731,41 @@ class DecorationSchemeAndReceiptTest extends TestCase
         $this->assertFalse($keys->contains('decoration.pages'));
     }
 
+    public function test_custom_page_scheme_keeps_campus_store_and_special_product_sections(): void
+    {
+        [, $token] = $this->admin('custom-page-owner');
+
+        $schemeId = $this->withToken($token)->postJson('/api/v1/admin/decoration/schemes', [
+            'name' => '校园好店专题',
+            'page_key' => 'custom',
+        ])->assertCreated()->assertJsonPath('data.scheme.page_key', 'custom')->json('data.scheme.id');
+
+        $page = $this->richTextPage('欢迎来到校园好店专题');
+        $page['sections'] = [
+            ...$page['sections'],
+            [
+                'id' => 'custom-stores', 'type' => 'campus_stores', 'enabled' => true,
+                'props' => ['title' => '本校商家', 'limit' => 4, 'layout' => 'grid', 'link_type' => 'stores'],
+            ],
+            [
+                'id' => 'custom-deals', 'type' => 'special_products', 'enabled' => true,
+                'props' => ['title' => '今日特价', 'data_source' => 'auto', 'layout' => 'carousel', 'limit' => 6, 'link_type' => 'products'],
+            ],
+        ];
+        $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$schemeId}", [
+            'name' => '校园好店专题',
+            'page' => $page,
+        ])->assertOk();
+
+        $public = $this->getJson('/api/v1/decoration/schemes/'.$schemeId)->assertOk()->json('data');
+        $this->assertSame('custom', $public['page_key']);
+        $sections = collect($public['page']['sections'])->keyBy('type');
+        $this->assertSame(4, $sections['campus_stores']['props']['limit']);
+        $this->assertSame('stores', $sections['campus_stores']['props']['link_type']);
+        $this->assertSame('carousel', $sections['special_products']['props']['layout']);
+        $this->assertSame('auto', $sections['special_products']['props']['data_source']);
+    }
+
     private function publishLiveBanner(string $token): void
     {
         $this->withToken($token)->putJson('/api/v1/admin/page-decoration/draft', [

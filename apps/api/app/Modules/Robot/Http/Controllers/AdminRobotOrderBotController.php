@@ -12,6 +12,7 @@ use App\Modules\Robot\Models\RobotMessageRequest;
 use App\Modules\Robot\Models\RobotOrderBot;
 use App\Modules\Robot\Services\RobotMessageService;
 use App\Modules\Robot\Services\RobotOrderBotService;
+use App\Modules\Store\Models\Store;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -138,6 +139,7 @@ class AdminRobotOrderBotController extends Controller
             'external_query' => $orderBot->external_query,
             'external_table' => $orderBot->external_table,
             'external_scope' => $orderBot->external_scope,
+            'internal_scope' => $orderBot->internal_scope,
             // 副本一律从增量模式启动，并沿用源游标，避免重推历史订单。
             'sync_mode' => RobotOrderBot::SYNC_INCREMENTAL,
             'sync_interval_seconds' => $orderBot->sync_interval_seconds,
@@ -373,6 +375,9 @@ class AdminRobotOrderBotController extends Controller
             'external_scope.store_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'external_scope.store_ids' => ['sometimes', 'nullable', 'array'],
             'external_scope.store_ids.*' => ['integer', 'min:1'],
+            'internal_scope' => ['sometimes', 'nullable', 'array'],
+            'internal_scope.store_ids' => ['sometimes', 'nullable', 'array'],
+            'internal_scope.store_ids.*' => ['string', 'max:26'],
             'sync_mode' => ['sometimes', Rule::in([RobotOrderBot::SYNC_INCREMENTAL, RobotOrderBot::SYNC_FULL])],
             'sync_interval_seconds' => ['sometimes', 'integer', 'min:10', 'max:3600'],
             'start_from' => ['sometimes', Rule::in(['latest', 'earliest'])],
@@ -458,9 +463,40 @@ class AdminRobotOrderBotController extends Controller
             $attributes['external_query'] = null;
             $attributes['external_table'] = null;
             $attributes['external_scope'] = null;
+            $attributes['internal_scope'] = $this->internalScope($data, $campusId);
         }
 
         return $attributes;
+    }
+
+    /**
+     * 本系统门店范围：接收门店 public_id 列表，落库为本系统门店主键；未选门店表示接收所选学校全部订单。
+     *
+     * @return array{store_ids: array<int, int>}|null
+     */
+    private function internalScope(array $data, ?int $campusId): ?array
+    {
+        $scope = $data['internal_scope'] ?? null;
+        $publicIds = is_array($scope) ? array_values(array_unique(array_filter(
+            array_map(fn ($value): string => trim((string) $value), (array) ($scope['store_ids'] ?? [])),
+            fn (string $value): bool => $value !== '',
+        ))) : [];
+        if ($publicIds === []) {
+            return null;
+        }
+
+        $query = Store::query()->whereIn('public_id', $publicIds);
+        if ($campusId !== null) {
+            $query->where('campus_id', $campusId);
+        }
+        $storeIds = $query->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+        if (count($storeIds) !== count($publicIds)) {
+            throw ValidationException::withMessages([
+                'internal_scope.store_ids' => '部分门店不存在、已关闭或不属于所选学校，请重新选择。',
+            ]);
+        }
+
+        return ['store_ids' => $storeIds];
     }
 
     /** @return array<string, mixed> */
@@ -470,6 +506,14 @@ class AdminRobotOrderBotController extends Controller
             ? ($bot->campus_id ? $campuses->get($bot->campus_id) : null)
             : ($bot->campus_id ? Campus::query()->find($bot->campus_id, ['id', 'public_id', 'name']) : null);
         $connection = $bot->external_connection ?? [];
+        $internalIds = (array) ($bot->internal_scope['store_ids'] ?? []);
+        $internalScope = $internalIds !== [] ? ['store_ids' => array_map('intval', $internalIds)] : null;
+        $internalStores = $internalIds === [] ? [] : Store::query()
+            ->whereIn('id', $internalIds)
+            ->get(['public_id', 'name'])
+            ->map(fn (Store $store): array => ['id' => $store->public_id, 'name' => $store->name])
+            ->values()
+            ->all();
 
         return [
             'id' => $bot->public_id,
@@ -492,6 +536,8 @@ class AdminRobotOrderBotController extends Controller
                 'table' => $bot->external_table,
                 'scope' => $bot->external_scope,
             ],
+            'internal_scope' => $internalScope,
+            'internal_stores' => $internalStores,
             'last_order_id' => (int) $bot->last_order_id,
             'dispatched_total' => (int) $bot->dispatched_total,
             'sync_mode' => $bot->sync_mode,

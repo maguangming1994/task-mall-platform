@@ -186,6 +186,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [items, setItems] = useState<AdminStore[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [status, setStatus] = useState<string | undefined>(undefined)
   const [businessStatus, setBusinessStatus] = useState<string | undefined>(undefined)
   const [recommendedOnly, setRecommendedOnly] = useState<string | undefined>(undefined)
@@ -232,7 +233,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         credential: credentialFilter,
         sort: sortBy,
         page,
-        page_size: 20,
+        page_size: pageSize,
       })
       setItems(result.items)
       setTotal(result.pagination.total)
@@ -242,7 +243,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     } finally {
       setLoading(false)
     }
-  }, [appliedKeyword, businessStatus, credentialFilter, messageApi, page, recommendedOnly, sortBy, status])
+  }, [appliedKeyword, businessStatus, credentialFilter, messageApi, page, pageSize, recommendedOnly, sortBy, status])
 
   useEffect(() => { void load() }, [load])
 
@@ -639,7 +640,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         columns={columns}
         dataSource={items}
         scroll={{ x: 1840 }}
-        pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, showTotal: (value) => `共 ${value} 家门店`, onChange: setPage }}
+        pagination={{ current: page, pageSize, total, showTotal: (value) => `共 ${value} 家门店`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }}
       />
 
       <Drawer open={detailOpen} width={880} title={detail?.name ?? '门店详情'} onClose={() => setDetailOpen(false)} loading={detailLoading}>
@@ -1003,6 +1004,7 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
   const [items, setItems] = useState<AdminStoreProduct[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [status, setStatus] = useState<string | undefined>(undefined)
   const [storeId, setStoreId] = useState('')
   const [appliedStoreId, setAppliedStoreId] = useState('')
@@ -1021,7 +1023,7 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await listAdminStoreProducts({ store_id: appliedStoreId, status, keyword: appliedKeyword, page, page_size: 20 })
+      const result = await listAdminStoreProducts({ store_id: appliedStoreId, status, keyword: appliedKeyword, page, page_size: pageSize })
       setItems(result.items)
       setTotal(result.pagination.total)
       setSelectedKeys([])
@@ -1031,7 +1033,7 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
     } finally {
       setLoading(false)
     }
-  }, [appliedKeyword, appliedStoreId, messageApi, page, status])
+  }, [appliedKeyword, appliedStoreId, messageApi, page, pageSize, status])
 
   useEffect(() => { void load() }, [load])
 
@@ -1182,7 +1184,7 @@ function ProductsTab({ messageApi, canManage }: { messageApi: MessageInstance; c
           },
         }}
         scroll={{ x: 1380 }}
-        pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, showTotal: (value) => `共 ${value} 个商品`, onChange: setPage }}
+        pagination={{ current: page, pageSize, total, showTotal: (value) => `共 ${value} 个商品`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }}
       />
 
       <Modal
@@ -1222,6 +1224,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
   const [items, setItems] = useState<AdminStoreSettlement[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [status, setStatus] = useState<string | undefined>(undefined)
   const [storeId, setStoreId] = useState('')
   const [appliedStoreId, setAppliedStoreId] = useState('')
@@ -1250,7 +1253,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await listAdminStoreSettlements({ status, store_id: appliedStoreId, campus_id: campusFilter, page, page_size: 20 })
+      const result = await listAdminStoreSettlements({ status, store_id: appliedStoreId, campus_id: campusFilter, page, page_size: pageSize })
       setItems(result.items)
       setTotal(result.pagination.total)
     } catch (error) {
@@ -1258,7 +1261,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
     } finally {
       setLoading(false)
     }
-  }, [appliedStoreId, campusFilter, messageApi, page, status])
+  }, [appliedStoreId, campusFilter, messageApi, page, pageSize, status])
 
   useEffect(() => { void load() }, [load])
 
@@ -1472,7 +1475,7 @@ function SettlementsTab({ messageApi, canSettle }: { messageApi: MessageInstance
         columns={columns}
         dataSource={items}
         scroll={{ x: 1700 }}
-        pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, showTotal: (value) => `共 ${value} 个批次`, onChange: setPage }}
+        pagination={{ current: page, pageSize, total, showTotal: (value) => `共 ${value} 个批次`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }}
       />
 
       <Modal
@@ -1953,18 +1956,19 @@ function StoreCustomerPanel({ storeId }: { storeId: string }) {
   const [keyword, setKeyword] = useState('')
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await listAdminStoreCustomers(storeId, { keyword, level, page, page_size: 20 })
+      const result = await listAdminStoreCustomers(storeId, { keyword, level, page, page_size: pageSize })
       setItems(result.items)
       setTotal(result.pagination.total)
     } finally {
       setLoading(false)
     }
-  }, [keyword, level, page, storeId])
+  }, [keyword, level, page, pageSize, storeId])
 
   useEffect(() => { void load() }, [load])
 
@@ -2001,7 +2005,7 @@ function StoreCustomerPanel({ storeId }: { storeId: string }) {
         loading={loading}
         columns={columns}
         dataSource={items}
-        pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, onChange: setPage, showTotal: (value) => `共 ${value} 位会员` }}
+        pagination={{ current: page, pageSize, total, showTotal: (value) => `共 ${value} 位会员`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }}
         locale={{ emptyText: '暂无会员消费记录' }}
       />
     </>

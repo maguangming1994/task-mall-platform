@@ -60,6 +60,47 @@ class StoreBrowseController extends Controller
         ]);
     }
 
+    /**
+     * 本校特价商品：读取已设置特价（会员促销价）且在售的商品，供装修组件与商家页使用。
+     * 校区过滤由门店全局作用域按当前请求校区自动完成。
+     */
+    public function specials(Request $request, StoreCampusService $campuses): JsonResponse
+    {
+        $data = $request->validate([
+            'limit' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'keyword' => ['nullable', 'string', 'max:60'],
+        ]);
+        $limit = (int) ($data['limit'] ?? 10);
+        $keyword = trim((string) ($data['keyword'] ?? ''));
+        $campusId = app()->bound('request') ? request()->attributes->get('campus_database_id') : null;
+
+        $products = StoreProduct::query()
+            ->where('status', StoreProduct::STATUS_ON_SALE)
+            ->where('member_price_amount', '>', 0)
+            ->when($keyword !== '', fn ($query) => $query->where('name', 'like', "%{$keyword}%"))
+            ->whereHas('store', fn ($query) => $query->where('status', Store::STATUS_ACTIVE))
+            ->with([
+                'store',
+                'skus.inventories' => fn ($query) => is_int($campusId)
+                    ? $query->where('campus_id', $campusId)
+                    : $query,
+            ])
+            ->orderByDesc('sort_weight')
+            ->orderByDesc('sold_count')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+
+        return ApiResponse::success([
+            'items' => $products
+                ->map(fn (StoreProduct $product): array => $this->presentSpecialCard(
+                    $product,
+                    $product->store === null ? null : $campuses->contextCampusId($product->store),
+                ))
+                ->all(),
+        ]);
+    }
+
     public function show(Store $store, StoreCampusService $campuses, StoreStatsService $stats, StoreReviewService $reviews, StoreCredentialService $credentials): JsonResponse
     {
         abort_unless($store->status === Store::STATUS_ACTIVE, 404);
@@ -218,6 +259,37 @@ class StoreBrowseController extends Controller
             'license_expiring' => $this->licenseExpiring($store),
             'product_count' => (int) ($store->products_count ?? $store->products()->where('status', StoreProduct::STATUS_ON_SALE)->count()),
             'created_at' => $store->created_at?->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function presentSpecialCard(StoreProduct $product, ?int $campusId): array
+    {
+        $skus = $product->skus->where('status', 'active')->values();
+        $original = $product->original_price_amount !== null && (int) $product->original_price_amount > 0
+            ? (int) $product->original_price_amount
+            : ($skus->isEmpty() ? null : (int) $skus->max('cash_amount'));
+        $stock = $skus->sum(function (StoreProductSku $sku) use ($campusId): int {
+            $inventory = $sku->inventoryForCampus($campusId);
+
+            return $inventory === null ? 0 : $inventory->available();
+        });
+
+        return [
+            'id' => $product->public_id,
+            'name' => $product->name,
+            'subtitle' => $product->subtitle,
+            'cover_url' => $product->cover_url,
+            'special_price_amount' => (int) $product->member_price_amount,
+            'original_price_amount' => $original,
+            'sold_count' => (int) $product->sold_count,
+            'available_quantity' => $stock,
+            'store' => $product->store === null ? null : [
+                'id' => $product->store->public_id,
+                'name' => $product->store->name,
+                'logo_url' => $product->store->logo_url,
+                'business_status' => $product->store->business_status,
+            ],
         ];
     }
 

@@ -275,6 +275,8 @@ Route::middleware(['auth.optional', 'module.gate:module_mall'])->group(function 
     Route::get('/products/{product}', [ProductController::class, 'show']);
     // 多门店：门店列表、门店详情与门店商品
     Route::get('/stores', [StoreBrowseController::class, 'index']);
+    // 本校特价商品（装修组件与商家页共用）
+    Route::get('/store-specials', [StoreBrowseController::class, 'specials']);
     Route::get('/stores/{store}', [StoreBrowseController::class, 'show']);
     Route::get('/stores/{store}/products', [StoreBrowseController::class, 'products']);
     Route::get('/stores/{store}/reviews', [StoreBrowseController::class, 'reviews']);

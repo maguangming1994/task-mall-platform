@@ -33,11 +33,16 @@ class AdminStoreController extends Controller
         $recommended = (bool) $request->query('recommended', false);
         $credential = trim((string) $request->query('credential', ''));
         $sort = trim((string) $request->query('sort', 'default'));
+        $campusFilter = trim((string) $request->query('campus_id', ''));
         $page = max(1, (int) $request->query('page', 1));
         $size = min(50, max(1, (int) $request->query('page_size', 20)));
 
         $paginator = Store::query()
             ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($campusFilter !== '', function ($query) use ($campusFilter): void {
+                $campusId = Campus::query()->where('public_id', $campusFilter)->value('id');
+                $query->where('campus_id', (int) $campusId);
+            })
             ->when($businessStatus !== '', fn ($query) => $query->where('business_status', $businessStatus))
             ->when($recommended, fn ($query) => $query->where('is_recommended', true))
             ->when($credential === 'missing_business_license', fn ($query) => $query->whereNull('business_license_url'))

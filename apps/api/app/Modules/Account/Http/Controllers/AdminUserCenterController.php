@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Account\Services\UserAvatarService;
+use App\Modules\Admin\Http\Middleware\RequirePlatformAdmin;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Auth\Services\PhoneVerificationService;
@@ -94,6 +95,7 @@ class AdminUserCenterController extends Controller
             'referral' => ['sometimes', 'in:inviter,referred,none'],
             'started_at' => ['sometimes', 'date'],
             'ended_at' => ['sometimes', 'date', 'after_or_equal:started_at'],
+            'page' => ['sometimes', 'integer', 'min:1'],
             'page_size' => ['sometimes', 'integer', 'min:10', 'max:100'],
         ]);
 
@@ -105,6 +107,11 @@ class AdminUserCenterController extends Controller
             ->selectSub(fn ($sub) => $sub->from('orders')->selectRaw('COUNT(*)')->whereColumn('orders.user_id', 'users.id')->whereNotNull('orders.completed_at')->whereRaw('(orders.paid_wallet_amount + orders.paid_external_amount) > 0'), 'completed_cash_order_count')
             ->selectSub(fn ($sub) => $sub->from('referrals')->selectRaw('COUNT(*)')->whereColumn('referrals.referrer_user_id', 'users.id'), 'referral_count')
             ->selectSub(fn ($sub) => $sub->from('user_identities')->selectRaw('MAX(last_login_at)')->whereColumn('user_identities.user_id', 'users.id'), 'last_login_at');
+
+        // 平台管理员的用户列表不应被浏览器残留的校区筛选截断，只有校区/区域代理才按校区隔离。
+        if (! RequirePlatformAdmin::isCampusAgent($request->user())) {
+            $query->withoutGlobalScope('admin_campus');
+        }
 
         $this->applyUserFilters($query, $filters, $phones);
         $paginator = $query->latest('users.id')->paginate((int) ($filters['page_size'] ?? 20));
@@ -407,12 +414,19 @@ class AdminUserCenterController extends Controller
 
     private function applyUserFilters(Builder $query, array $filters, PhoneVerificationService $phones): void
     {
-        if (($filters['keyword'] ?? '') !== '') {
-            $keyword = trim($filters['keyword']);
-            $query->where(function (Builder $sub) use ($keyword, $phones): void {
-                $sub->where('public_id', 'like', "%{$keyword}%")->orWhere('nickname', 'like', "%{$keyword}%");
-                if (preg_match('/^\+?[0-9]{6,20}$/', $keyword)) {
-                    $phone = str_starts_with($keyword, '+86') ? substr($keyword, 3) : $keyword;
+        $keyword = trim((string) ($filters['keyword'] ?? ''));
+        if ($keyword !== '') {
+            // 允许直接粘贴列表里的“UID xxx”“+86 138...”“138 0013 8000”等写法。
+            $normalized = preg_replace('/[\s\-]/u', '', $keyword) ?? $keyword;
+            $normalized = preg_replace('/^(?:uid|用户id)[:：]?/iu', '', $normalized) ?? $normalized;
+            $normalized = trim($normalized);
+            $phone = str_starts_with($normalized, '+86') ? substr($normalized, 3) : ltrim($normalized, '+');
+            $query->where(function (Builder $sub) use ($keyword, $normalized, $phone, $phones): void {
+                $sub->where('public_id', 'like', "%{$normalized}%")
+                    ->orWhere('nickname', 'like', "%{$keyword}%")
+                    ->orWhereHas('identities', fn (Builder $identity) => $identity
+                        ->where('metadata->wechat_profile->nickname', 'like', "%{$keyword}%"));
+                if (preg_match('/^1[3-9]\d{9}$/', $phone)) {
                     $sub->orWhere('phone_hash', $phones->phoneHash($phone));
                 }
             });

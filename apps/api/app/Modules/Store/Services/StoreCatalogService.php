@@ -121,6 +121,8 @@ class StoreCatalogService
                 'gallery_images' => array_values($data['gallery_images'] ?? []),
                 'distribution_l1_bps' => (int) ($data['distribution_l1_bps'] ?? 0),
                 'distribution_l2_bps' => (int) ($data['distribution_l2_bps'] ?? 0),
+                'member_price_amount' => (int) ($data['member_price_amount'] ?? 0),
+                'original_price_amount' => (int) ($data['original_price_amount'] ?? 0),
                 'status' => StoreProduct::STATUS_DRAFT,
                 'created_by_user_id' => $user->id,
             ]);
@@ -156,6 +158,8 @@ class StoreCatalogService
                 'gallery_images' => array_values($data['gallery_images'] ?? []),
                 'distribution_l1_bps' => (int) ($data['distribution_l1_bps'] ?? $locked->distribution_l1_bps),
                 'distribution_l2_bps' => (int) ($data['distribution_l2_bps'] ?? $locked->distribution_l2_bps),
+                'member_price_amount' => (int) ($data['member_price_amount'] ?? $locked->member_price_amount),
+                'original_price_amount' => (int) ($data['original_price_amount'] ?? $locked->original_price_amount),
                 'lock_version' => $locked->lock_version + 1,
             ]);
             $this->syncSkus($locked, $data['skus'], $campusId);

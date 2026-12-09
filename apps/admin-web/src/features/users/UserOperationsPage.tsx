@@ -46,6 +46,9 @@ export function UserOperationsPage() {
   const [verification, setVerification] = useState('')
   const [referralFilter, setReferralFilter] = useState('')
   const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [userTotal, setUserTotal] = useState(0)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [permissionTarget, setPermissionTarget] = useState<ManagedEndUser | null>(null)
   const [permissionSubmitting, setPermissionSubmitting] = useState(false)
@@ -61,18 +64,19 @@ export function UserOperationsPage() {
     try {
       const [summary, userData, referralData, verificationData] = await Promise.all([
         getUserCenterOverview(),
-        listManagedEndUsers({ keyword: effectiveKeyword, status: userStatus, verification, referral: referralFilter }),
+        listManagedEndUsers({ keyword: effectiveKeyword, status: userStatus, verification, referral: referralFilter, page, page_size: pageSize }),
         listManagedReferrals(),
         listManagedAccountVerifications(),
       ])
-      setOverview(summary); setUsers(userData.items); setReferrals(referralData.items); setVerifications(verificationData.items)
+      setOverview(summary); setUsers(userData.items); setUserTotal(userData.pagination.total); setReferrals(referralData.items); setVerifications(verificationData.items)
     } catch (error) {
       const errorMessage = error instanceof ApiError ? error.message : '用户运营数据加载失败，请检查网络后重试。'
       setLoadError(errorMessage)
       messageApi.error(errorMessage)
     } finally { setLoading(false) }
-  }, [debouncedKeyword, messageApi, referralFilter, userStatus, verification])
+  }, [debouncedKeyword, messageApi, page, pageSize, referralFilter, userStatus, verification])
 
+  useEffect(() => { setPage(1) }, [debouncedKeyword, referralFilter, userStatus, verification])
   useEffect(() => { void load() }, [load])
   useRefreshOnFocus(() => { void load() })
 
@@ -166,7 +170,7 @@ export function UserOperationsPage() {
       <Button icon={<ReloadOutlined />} onClick={() => void load()} loading={loading}>刷新</Button>
       <Tooltip title="批量导出默认关闭；如后续开放，必须增加敏感资料权限、二次验证、水印和导出审计。"><Button disabled>导出用户</Button></Tooltip>
     </Space></Card>
-    <Card bordered={false} className="user-center-card"><Table rowKey="id" dataSource={users} loading={loading} pagination={false} scroll={{ x: 1600 }} locale={{ emptyText: loadError ? '用户列表加载失败，请重试' : '没有符合当前筛选条件的用户' }} columns={[
+    <Card bordered={false} className="user-center-card"><Table rowKey="id" dataSource={users} loading={loading} scroll={{ x: 1600 }} locale={{ emptyText: loadError ? '用户列表加载失败，请重试' : '没有符合当前筛选条件的用户' }} pagination={{ current: page, pageSize, total: userTotal, showTotal: (t) => `共 ${t} 位用户`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }} columns={[
       { title: '用户', width: 240, render: (_, row) => <Space align="start" size={10}><UserAvatar src={row.avatar_url} name={row.nickname} size={36} /><div><strong>{row.nickname}</strong><Typography.Text type="secondary" className="table-subline">{row.id}</Typography.Text><Typography.Text type="secondary" className="table-subline">{row.phone_masked ?? '未绑定手机'}</Typography.Text></div></Space> },
       { title: '成长等级', width: 100, render: (_, row) => <Tag color="blue">{row.level.name}</Tag> },
       { title: '资产', width: 180, render: (_, row) => <><span>余额 {money(row.assets.wallet_available_cents)}</span><span className="table-subline">积分 {row.assets.points_available} · 券 {row.assets.coupons_available}</span></> },

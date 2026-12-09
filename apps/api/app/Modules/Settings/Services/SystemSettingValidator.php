@@ -230,6 +230,9 @@ class SystemSettingValidator
 
     private const DECORATION_PAGES = ['home', 'community', 'discover', 'message', 'mall', 'account'];
 
+    /** 页面方案允许的页面类型：标准页面之外额外支持自由装修的自定义页面。 */
+    private const DECORATION_SCHEME_PAGES = [...self::DECORATION_PAGES, 'custom'];
+
     private const DECORATION_SECTION_TYPES = [
         'banner', 'announcement', 'quick_grid', 'image_banner', 'image_text',
         'product_grid', 'post_list', 'task_list', 'rich_text', 'spacer',
@@ -244,10 +247,11 @@ class SystemSettingValidator
         'identity_card', 'circle_group', 'teamup_group', 'service_grid', 'stat_grid',
         'provider_group', 'channel_filter', 'creator_group', 'certification_list',
         'publish_entry_group', 'price_card_group', 'join_progress', 'badge_group', 'invite_banner',
+        'campus_stores', 'special_products',
     ];
 
     private const DECORATION_LINK_TYPES = [
-        'none', 'tasks', 'products', 'community', 'notifications', 'orders',
+        'none', 'tasks', 'products', 'stores', 'community', 'notifications', 'orders',
         'assets', 'push', 'second_hand', 'secondhand', 'material', 'express_pickup',
         'referrals', 'identity', 'address', 'invite', 'mall',
         'activity', 'activity_category', 'user', 'post',
@@ -414,7 +418,7 @@ class SystemSettingValidator
             $seenIds[$id] = true;
 
             $pageKey = $scheme['page_key'] ?? null;
-            if (! is_string($pageKey) || ! in_array($pageKey, self::DECORATION_PAGES, true)) {
+            if (! is_string($pageKey) || ! in_array($pageKey, self::DECORATION_SCHEME_PAGES, true)) {
                 $this->fail($definition, "{$label}的页面类型不受支持。");
             }
             $name = $this->decorationString($definition, $scheme, 'name', 40, "{$label}的名称");
@@ -1785,6 +1789,45 @@ class SystemSettingValidator
                 'reward_text' => $string('reward_text', 30, '奖励进度'),
                 'background_url' => $url('background_url', '背景图片'),
                 'data_source' => $enum('data_source', ['manual', 'referral'], 'manual'),
+                'link_type' => $link('link_type'),
+                'link_value' => $linkValue(),
+            ],
+            'special_products' => [
+                'title' => $string('title', 20, '标题') ?: '今日特价',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'more_text' => $string('more_text', 10, '更多文案'),
+                // auto：读取本校已设置特价的在售商品；manual：使用下方手动配置的卡片。
+                'data_source' => $enum('data_source', ['auto', 'manual'], 'auto'),
+                'limit' => $integer('limit', 1, 30, 6),
+                'layout' => $enum('layout', ['carousel', 'grid'], 'carousel'),
+                'columns' => $integer('columns', 1, 3, 2),
+                'show_countdown' => $boolean('show_countdown', true),
+                'ends_at' => $string('ends_at', 32, '活动结束时间'),
+                'countdown_text' => $string('countdown_text', 20, '倒计时文案'),
+                'items' => $itemList(20, fn (array $item): array => [
+                    'product_id' => $this->decorationString($definition, $item, 'product_id', 26, "{$label} 商品标识"),
+                    'name' => $this->decorationString($definition, $item, 'name', 30, "{$label} 商品名称"),
+                    'cover_url' => $this->normalizeDecorationUrl($definition, (string) ($item['cover_url'] ?? ''), "{$label} 商品图片"),
+                    'price_text' => $this->decorationString($definition, $item, 'price_text', 12, "{$label} 特价文案"),
+                    'original_price_text' => $this->decorationString($definition, $item, 'original_price_text', 12, "{$label} 原价文案"),
+                    'tag_text' => $this->decorationString($definition, $item, 'tag_text', 6, "{$label} 角标"),
+                    'store_name' => $this->decorationString($definition, $item, 'store_name', 20, "{$label} 商家名称"),
+                    'link_type' => $itemLink($item),
+                    'link_value' => $itemLinkValue($item),
+                ]),
+                'link_type' => $link('link_type'),
+                'link_value' => $linkValue(),
+            ],
+            'campus_stores' => [
+                'title' => $string('title', 20, '标题') ?: '本校商家',
+                'subtitle' => $string('subtitle', 40, '副标题'),
+                'more_text' => $string('more_text', 10, '更多文案'),
+                'limit' => $integer('limit', 1, 20, 6),
+                'layout' => $enum('layout', ['list', 'grid'], 'list'),
+                'columns' => $integer('columns', 1, 3, 2),
+                'show_rating' => $boolean('show_rating', true),
+                'show_status' => $boolean('show_status', true),
+                'show_products' => $boolean('show_products', true),
                 'link_type' => $link('link_type'),
                 'link_value' => $linkValue(),
             ],

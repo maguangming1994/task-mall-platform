@@ -49,6 +49,18 @@ class RobotOrderBotService
             ->get();
 
         foreach ($bots as $bot) {
+            // 配置了本系统门店范围时，只推送所选门店的订单；未选择门店表示接收该校全部订单。
+            $scopeStores = array_map('intval', (array) ($bot->internal_scope['store_ids'] ?? []));
+            if ($scopeStores !== []) {
+                $orderStoreIds = $order->items()->pluck('store_id')
+                    ->filter()
+                    ->map(fn ($id): int => (int) $id)
+                    ->unique()
+                    ->all();
+                if ($orderStoreIds === [] || array_intersect($orderStoreIds, $scopeStores) === []) {
+                    continue;
+                }
+            }
             try {
                 $this->sendOrderToTargets($bot, $order);
                 $bot->forceFill(['last_error' => null, 'last_synced_at' => now()])->save();
@@ -346,6 +358,18 @@ class RobotOrderBotService
     {
         $order->loadMissing(['items', 'user']);
         $cash = (int) $order->paid_wallet_amount + (int) $order->paid_external_amount;
+        $address = is_array($order->address_snapshot) ? $order->address_snapshot : [];
+        $storeItem = $order->items->first(fn ($item): bool => filled($item->store_name)) ?? $order->items->first();
+        $storeName = trim((string) ($storeItem?->store_name ?? ''));
+        $storeId = $storeItem?->store_id;
+        $fullAddress = trim(implode('', array_filter([
+            (string) ($address['province'] ?? ''),
+            (string) ($address['city'] ?? ''),
+            (string) ($address['district'] ?? ''),
+            (string) ($address['detail'] ?? ''),
+        ], fn (string $part): bool => $part !== '')));
+        $goodsNames = $order->items->pluck('product_name')->filter()->unique()->implode('、');
+        $goodsSpecs = $order->items->pluck('sku_name')->filter()->unique()->implode('、');
         $items = $order->items
             ->map(fn ($item): string => trim($item->product_name.' '.($item->sku_name ?? '')).' × '.$item->quantity)
             ->implode('、');
@@ -355,9 +379,18 @@ class RobotOrderBotService
             'amount' => '￥'.number_format($cash / 100, 2, '.', ''),
             'points' => (string) ((int) $order->paid_points),
             'status' => (string) $order->status,
-            'buyer' => (string) ($order->user?->nickname ?? '未知用户'),
+            'buyer' => (string) ($address['recipient_name'] ?? $order->user?->nickname ?? '未知用户'),
+            'mobile' => (string) (($address['phone'] ?? '') !== '' ? $address['phone'] : '—'),
+            'address' => $fullAddress !== '' ? $fullAddress : '到店自提',
+            'reserve' => $order->fulfill_by?->format('Y-m-d H:i') ?? '尽快送达',
+            'store' => $storeName !== '' ? ($storeId !== null ? "{$storeId} / {$storeName}" : $storeName) : '—',
+            'store_name' => $storeName !== '' ? $storeName : '—',
+            'store_id' => (string) ($storeId ?? ''),
+            'store_serial' => (string) $order->order_no,
+            'goods_name' => $goodsNames !== '' ? $goodsNames : '—',
+            'goods_spec' => $goodsSpecs !== '' ? $goodsSpecs : '无',
             'items' => $items !== '' ? $items : '—',
-            'campus' => $this->campusName($order->campus_id),
+            'campus' => $this->campusName($order->campus_id) !== '' ? $this->campusName($order->campus_id) : '全部学校',
             'paid_at' => $order->paid_at?->format('Y-m-d H:i') ?? now()->format('Y-m-d H:i'),
             'link' => rtrim((string) config('app.url'), '/').'/admin/orders?order_no='.urlencode((string) $order->order_no),
         ];
@@ -631,6 +664,15 @@ class RobotOrderBotService
             'points' => '0',
             'status' => 'paid',
             'buyer' => '张三',
+            'mobile' => '13800000000',
+            'address' => '示例大学 1 号宿舍楼 101',
+            'reserve' => now()->addDay()->format('Y-m-d H:i'),
+            'store' => '示例门店',
+            'store_name' => '示例门店',
+            'store_id' => '1',
+            'store_serial' => 'SAMPLE202612020001',
+            'goods_name' => '示例商品 A、示例商品 B',
+            'goods_spec' => '大份、中份',
             'items' => '示例商品 A × 1、示例商品 B × 2',
             'campus' => '示例大学',
             'paid_at' => now()->format('Y-m-d H:i'),

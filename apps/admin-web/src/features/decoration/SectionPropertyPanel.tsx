@@ -422,6 +422,61 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_category === true} onChange={(checked) => setProp('show_category', checked)} /><span>显示分类标签</span></Space>
     </>}
 
+    {section.type === 'campus_stores' && <>
+      <TextField label="区块标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <TextField label="更多文案" value={stringProp('more_text')} maxLength={10} onChange={(value) => setProp('more_text', value)} />
+      <NumberField label="展示数量" min={1} max={20} value={numberProp('limit', 6)} onChange={(value) => setProp('limit', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>展示形态</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('layout', 'list')} options={[{ value: 'list', label: '列表' }, { value: 'grid', label: '宫格' }]} onChange={(value) => setProp('layout', value)} />
+      </div>
+      <NumberField label="宫格列数" min={1} max={3} value={numberProp('columns', 2)} onChange={(value) => setProp('columns', value)} />
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_rating !== false} onChange={(checked) => setProp('show_rating', checked)} /><span>显示评分</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_status !== false} onChange={(checked) => setProp('show_status', checked)} /><span>显示营业状态</span></Space>
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_products !== false} onChange={(checked) => setProp('show_products', checked)} /><span>显示商品数</span></Space>
+      {sectionLink('stores')}
+    </>}
+
+    {section.type === 'special_products' && <>
+      <TextField label="区块标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
+      <TextField label="副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />
+      <TextField label="更多文案" value={stringProp('more_text')} maxLength={10} onChange={(value) => setProp('more_text', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>数据来源</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('data_source', 'auto')} options={[{ value: 'auto', label: '自动读取本校特价' }, { value: 'manual', label: '手动配置商品' }]} onChange={(value) => setProp('data_source', value)} />
+      </div>
+      {stringProp('data_source', 'auto') === 'auto'
+        ? <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>自动读取本校已设置「会员促销价」且在售的商品，按商家上架顺序展示。</Typography.Text>
+        : null}
+      <NumberField label="展示数量" min={1} max={30} value={numberProp('limit', 6)} onChange={(value) => setProp('limit', value)} />
+      <div style={{ marginBottom: 12 }}>
+        <FieldLabel>展示形态</FieldLabel>
+        <Select style={{ width: '100%' }} value={stringProp('layout', 'carousel')} options={[{ value: 'carousel', label: '横向轮播' }, { value: 'grid', label: '网格' }]} onChange={(value) => setProp('layout', value)} />
+      </div>
+      <NumberField label="网格列数" min={1} max={3} value={numberProp('columns', 2)} onChange={(value) => setProp('columns', value)} />
+      <Space style={{ marginBottom: 10 }}><Switch size="small" checked={props.show_countdown !== false} onChange={(checked) => setProp('show_countdown', checked)} /><span>显示倒计时</span></Space>
+      <TextField label="活动结束时间（如 2026-12-31 22:00）" value={stringProp('ends_at')} maxLength={32} onChange={(value) => setProp('ends_at', value)} />
+      <TextField label="倒计时文案" value={stringProp('countdown_text', '距结束')} maxLength={20} onChange={(value) => setProp('countdown_text', value)} />
+      {stringProp('data_source', 'auto') === 'manual' && <>
+        {listProp('items').map((item, index) => {
+          const update = (key: string, value: unknown) => setProp('items', listProp('items').map((entry, entryIndex) => entryIndex === index ? { ...entry, [key]: value } : entry))
+          const text = (key: string, fallback = '') => typeof item[key] === 'string' ? item[key] as string : fallback
+          return <Card key={index} size="small" title={`特价商品 ${index + 1}`} extra={<Button danger size="small" onClick={() => setProp('items', listProp('items').filter((_, entryIndex) => entryIndex !== index))}>删除</Button>}>
+            <ImageField label="商品图片" value={text('cover_url')} onChange={(value) => update('cover_url', value)} />
+            <TextField label="商品名称" value={text('name')} maxLength={30} onChange={(value) => update('name', value)} />
+            <TextField label="特价文案" value={text('price_text')} maxLength={12} onChange={(value) => update('price_text', value)} />
+            <TextField label="原价文案" value={text('original_price_text')} maxLength={12} onChange={(value) => update('original_price_text', value)} />
+            <TextField label="角标文字" value={text('tag_text')} maxLength={6} onChange={(value) => update('tag_text', value)} />
+            <TextField label="商家名称" value={text('store_name')} maxLength={20} onChange={(value) => update('store_name', value)} />
+            {itemLink('items', item, index, 'products')}
+          </Card>
+        })}
+        <Button type="dashed" block onClick={() => setProp('items', [...listProp('items'), { product_id: '', name: '特价商品', cover_url: '', price_text: '¥9.9', original_price_text: '¥19.9', tag_text: '特价', store_name: '', link_type: 'products', link_value: '' }])}>新增特价商品</Button>
+      </>}
+      {sectionLink('products')}
+    </>}
+
     {section.type === 'post_list' && <>
       <TextField label="区块标题" value={stringProp('title')} maxLength={20} onChange={(value) => setProp('title', value)} />
       <TextField label="副标题" value={stringProp('subtitle')} maxLength={40} onChange={(value) => setProp('subtitle', value)} />

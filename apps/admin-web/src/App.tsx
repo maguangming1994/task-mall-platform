@@ -608,7 +608,7 @@ function AppContent() {
 
 function App() {
   return (
-    <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: '#22c55e', colorInfo: '#22c55e', colorSuccess: '#16a34a', colorWarning: '#d97706', colorError: '#dc2626', colorText: '#1f2937', colorTextSecondary: '#6b7280', colorBgLayout: '#f3f6f4', colorBgContainer: '#ffffff', colorBorder: '#d8ded9', colorBorderSecondary: '#eef1ef', borderRadius: 8, borderRadiusLG: 12, controlHeight: 36, fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif' }, components: { Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#15803d', darkItemSelectedColor: '#ffffff', darkItemHoverBg: '#10492f', darkItemColor: '#9fc3b2' }, Table: { headerBg: 'transparent', headerColor: '#6b7280' } } }}>
+    <ConfigProvider locale={zhCN} pagination={{ showSizeChanger: true, totalBoundaryShowSizeChanger: 0 }} theme={{ token: { colorPrimary: '#22c55e', colorInfo: '#22c55e', colorSuccess: '#16a34a', colorWarning: '#d97706', colorError: '#dc2626', colorText: '#1f2937', colorTextSecondary: '#6b7280', colorBgLayout: '#f3f6f4', colorBgContainer: '#ffffff', colorBorder: '#d8ded9', colorBorderSecondary: '#eef1ef', borderRadius: 8, borderRadiusLG: 12, controlHeight: 36, fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif' }, components: { Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#15803d', darkItemSelectedColor: '#ffffff', darkItemHoverBg: '#10492f', darkItemColor: '#9fc3b2' }, Table: { headerBg: 'transparent', headerColor: '#6b7280' } } }}>
       <AdminAuthProvider><AppContent /></AdminAuthProvider>
     </ConfigProvider>
   )

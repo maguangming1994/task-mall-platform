@@ -163,6 +163,9 @@ class StoreManagerProductController extends Controller
             'category_id' => ['sometimes', 'nullable', 'string', 'max:26'],
             'status' => ['sometimes', 'in:draft,on_sale,off_shelf'],
             'version' => ['sometimes', 'integer', 'min:1'],
+            // 特价商品：特价（会员促销价）与划线原价，均以分为单位；特价为空或 0 表示不参与特价。
+            'member_price_amount' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:10000000'],
+            'original_price_amount' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:10000000'],
             'distribution_l1_bps' => ['sometimes', 'integer', 'min:0', 'max:10000'],
             'distribution_l2_bps' => ['sometimes', 'integer', 'min:0', 'max:10000'],
             'skus' => ['required', 'array', 'min:1', 'max:30'],

@@ -26,6 +26,13 @@ class PageSchemeService
 
     public const SCHEMA_VERSION = 2;
 
+    /** 允许创建方案的页面类型：标准页面 + 可自由装修的自定义页面。 */
+    public const CUSTOM_PAGE_KEY = 'custom';
+
+    public const SCHEME_PAGE_KEYS = [
+        'home', 'community', 'discover', 'message', 'mall', 'account', 'custom',
+    ];
+
     /** 全站（未绑定学校）作用域键。 */
     public const ALL_SCOPE = 'all';
 
@@ -36,6 +43,7 @@ class PageSchemeService
         'message' => '消息',
         'mall' => '商城',
         'account' => '我的',
+        'custom' => '自定义页面',
     ];
 
     public function __construct(
@@ -73,7 +81,7 @@ class PageSchemeService
                 },
                 $config['schemes'],
             ),
-            'page_types' => collect(PageDecorationService::PAGES)->map(fn (string $key): array => [
+            'page_types' => collect(self::SCHEME_PAGE_KEYS)->map(fn (string $key): array => [
                 'key' => $key,
                 'label' => self::PAGE_LABELS[$key] ?? $key,
             ])->values()->all(),
@@ -343,7 +351,7 @@ class PageSchemeService
                     && ! array_is_list($scheme)
                     && is_string($scheme['id'] ?? null)
                     && is_string($scheme['page_key'] ?? null)
-                    && in_array($scheme['page_key'], PageDecorationService::PAGES, true)
+                    && in_array($scheme['page_key'], self::SCHEME_PAGE_KEYS, true)
                     && is_array($scheme['page'] ?? null)
                     && ! array_is_list($scheme['page']),
             ));
@@ -519,6 +527,11 @@ class PageSchemeService
      */
     private function basePageFor(string $pageKey, ?int $campusId): array
     {
+        // 自定义页面不属于标准页面，首次创建从空白画布开始。
+        if (! in_array($pageKey, PageDecorationService::PAGES, true)) {
+            return $this->normalizePage([]);
+        }
+
         $pages = $campusId === null
             ? $this->pages->published()['pages']
             : $this->resolve($campusId, 'h5')['pages'];

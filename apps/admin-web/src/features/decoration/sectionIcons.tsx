@@ -23,6 +23,7 @@ import {
   NotificationOutlined,
   PictureOutlined,
   PlayCircleOutlined,
+  ShopOutlined,
   ProfileOutlined,
   QrcodeOutlined,
   RobotOutlined,
@@ -100,6 +101,8 @@ const SECTION_ICONS: Record<string, ReactNode> = {
   invite_banner: <GiftOutlined />,
   campus_hero: <HomeOutlined />,
   campus_page_hero: <CompassOutlined />,
+  campus_stores: <ShopOutlined />,
+  special_products: <TagsOutlined />,
 }
 
 export function sectionIcon(type: string): ReactNode {

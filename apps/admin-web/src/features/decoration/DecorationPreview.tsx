@@ -876,6 +876,45 @@ export function SectionPreview({ section }: { section: DecorationSection }) {
         <div><div style={{ fontSize: numberValue(props, 'title_size_rpx', 32) / 2, fontWeight: 800, color: stringValue(props, 'title_color') || '#1F2937' }}>{stringValue(props, 'title') || '标题'}</div><div style={{ fontSize: 10.5, color: '#8B95A6' }}>{stringValue(props, 'subtitle')}</div></div>
         <span style={{ fontSize: 11, color: stringValue(props, 'more_color') || '#0BBF63', fontWeight: 600 }}>{stringValue(props, 'more_text') || '更多'} ›</span>
       </div>
+    case 'campus_stores': {
+      const limit = Math.min(numberValue(props, 'limit', 6), 4)
+      const layout = stringValue(props, 'layout') || 'list'
+      const columns = numberValue(props, 'columns', 2)
+      return <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+          <div><div style={{ fontSize: 13, fontWeight: 700 }}>{stringValue(props, 'title') || '本校商家'}</div><div style={{ fontSize: 10, color: '#8B95A6' }}>{stringValue(props, 'subtitle')}</div></div>
+          <span style={{ fontSize: 11, color: '#7A859B' }}>{stringValue(props, 'more_text') || '查看全部'} ›</span>
+        </div>
+        <div style={{ display: layout === 'grid' ? 'grid' : 'flex', gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))`, flexDirection: 'column', gap: 8 }}>
+          {Array.from({ length: limit }).map((_, index) => <div key={index} style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#F8FAFD', borderRadius: 10, padding: 8 }}>
+            <div style={{ width: 34, flexShrink: 0 }}><MediaPlaceholder url="" height={34} radius={9} label="店" /></div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: 11, fontWeight: 700 }}>本校商家 {index + 1}</div>
+              <div style={{ fontSize: 9.5, color: '#8B95A6' }}>{props.show_rating !== false ? '4.9 · ' : ''}月售 328{props.show_products !== false ? ' · 24 件商品' : ''}</div>
+            </div>
+            {props.show_status !== false ? <span style={{ fontSize: 9, color: '#12B76A', background: '#E7F9EF', borderRadius: 6, padding: '1px 6px' }}>营业中</span> : null}
+          </div>)}
+        </div>
+      </div>
+    }
+    case 'special_products': {
+      const limit = Math.min(numberValue(props, 'limit', 6), 4)
+      const carousel = (stringValue(props, 'layout') || 'carousel') === 'carousel'
+      return <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+          <div><div style={{ fontSize: 13, fontWeight: 700 }}>{stringValue(props, 'title') || '今日特价'}</div><div style={{ fontSize: 10, color: '#8B95A6' }}>{stringValue(props, 'subtitle')}</div></div>
+          <span style={{ fontSize: 11, color: '#7A859B' }}>{stringValue(props, 'more_text') || '全部'} ›</span>
+        </div>
+        <div style={{ display: carousel ? 'flex' : 'grid', gridTemplateColumns: carousel ? undefined : `repeat(${numberValue(props, 'columns', 2)}, minmax(0,1fr))`, gap: 8, overflow: 'hidden' }}>
+          {Array.from({ length: limit }).map((_, index) => <div key={index} style={{ flex: carousel ? '0 0 96px' : undefined, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <MediaPlaceholder url="" height={66} radius={8} label="特价图" />
+            <span style={{ fontSize: 10.5, color: '#3C4961', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>特价商品 {index + 1}</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#F5456B' }}>¥ 9.9<span style={{ fontSize: 9, color: '#B4A196', fontWeight: 400, textDecoration: 'line-through' }}> ¥19.9</span></span>
+            {props.show_countdown !== false ? <span style={{ alignSelf: 'flex-start', fontSize: 9, color: '#FF4D6D', background: '#FFF0F4', borderRadius: 4, padding: '1px 5px' }}>{stringValue(props, 'countdown_text') || '距结束'} 02:18:36</span> : null}
+          </div>)}
+        </div>
+      </div>
+    }
     default:
       return null
   }

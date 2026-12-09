@@ -223,11 +223,11 @@
         <view class="sheet-head"><view><text>在校园里发布</text><text>选择最符合内容的入口</text></view><text class="sheet-close" @click="showPublishSheet = false">×</text></view>
         <view v-if="modules.isEnabled('module_community_post')" class="publish-primary" @click="openCompose()"><view><text>发布校园动态</text><text>分享见闻、求助、经验和作品</text></view><text class="reward-chip">首发可获积分</text></view>
         <view class="publish-grid">
-          <view v-if="modules.isEnabled('module_community_post')" class="publish-option help" @click="openCompose('question')"><text class="option-icon">?</text><text>校园求助</text><small>找同学帮忙</small></view>
-          <view v-if="modules.isEnabled('module_community_post')" class="publish-option group" @click="openTarget('activity-compose')"><text class="option-icon">团</text><text>发起组团</text><small>自习·运动·拼车</small></view>
-          <view class="publish-option mall" @click="openTarget('products')"><text class="option-icon">物</text><text>校园好物</text><small>去商城逛逛</small></view>
-          <view class="publish-option task" @click="openTarget('publisher')"><text class="option-icon">任</text><text>发布任务</text><small>平台发布入口</small></view>
-          <view class="publish-option ad" @click="openTarget('community-ad')"><text class="option-icon">广</text><text>社区广告投放</text><small>多校推广·按天投放</small></view>
+          <view v-if="modules.isEnabled('module_community_post')" class="publish-option help" @click="openCompose('question')"><image class="option-icon" src="/static/icons/publish/help.svg" mode="aspectFit" /><text>校园求助</text><small>找同学帮忙</small></view>
+          <view v-if="modules.isEnabled('module_community_post')" class="publish-option group" @click="openTarget('activity-compose')"><image class="option-icon" src="/static/icons/publish/group.svg" mode="aspectFit" /><text>发起组团</text><small>自习·运动·拼车</small></view>
+          <view class="publish-option mall" @click="openTarget('products')"><image class="option-icon" src="/static/icons/publish/goods.svg" mode="aspectFit" /><text>校园好物</text><small>去商城逛逛</small></view>
+          <view class="publish-option task" @click="openTarget('publisher')"><image class="option-icon" src="/static/icons/publish/task.svg" mode="aspectFit" /><text>发布任务</text><small>平台发布入口</small></view>
+          <view class="publish-option ad" @click="openTarget('community-ad')"><image class="option-icon" src="/static/icons/publish/ad.svg" mode="aspectFit" /><text>社区广告投放</text><small>多校推广·按天投放</small></view>
         </view>
         <button class="sheet-cancel" @click="showPublishSheet = false">取消</button>
       </view>
@@ -963,7 +963,7 @@ text{box-sizing:border-box}
 .publish-option.mall{background:#E7F9EF}
 .publish-option.task{background:#F1EDFF}
 .publish-option.ad{background:#EAF2FF}
-.option-icon{position:absolute;right:16rpx;top:16rpx;display:flex;align-items:center;justify-content:center;width:44rpx;height:44rpx;border-radius:12rpx;background:#fff;font-size:13px;font-weight:900}
+.option-icon{position:absolute;right:14rpx;top:14rpx;width:48rpx;height:48rpx}
 .publish-option>text:nth-child(2){display:block;color:var(--t1);font-size:14px;font-weight:850}
 .publish-option small{display:block;margin-top:5rpx;color:var(--t2);font-size:11px}
 .sheet-cancel{height:72rpx;margin-top:20rpx;border:1rpx solid var(--c-line);border-radius:999rpx;background:#fff;color:var(--t2);font-size:13px;font-weight:700;line-height:70rpx}
