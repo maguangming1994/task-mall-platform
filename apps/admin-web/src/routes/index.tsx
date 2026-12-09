@@ -155,6 +155,7 @@ const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage
 const ExpressPickupPage = lazyOf(() => import('../features/express-pickup/ExpressPickupPage'), 'ExpressPickupPage')
 const YunlabaDeliveryPage = lazyOf(() => import('../features/yunlaba/YunlabaDeliveryPage'), 'YunlabaDeliveryPage')
 const StoresPage = lazyOf(() => import('../features/stores/StoresPage'), 'StoresPage')
+const StoreManagerWorkspace = lazyOf(() => import('../features/manager/StoreManagerWorkspace'), 'StoreManagerWorkspace')
 const StoreOrdersPage = lazyOf(() => import('../features/stores/StoreOrdersPage'), 'StoreOrdersPage')
 const CloudProductsPage = lazyOf(() => import('../features/cloud-products/CloudProductsPage'), 'CloudProductsPage')
 const ChainBrandsPage = lazyOf(() => import('../features/chain-brands/ChainBrandsPage'), 'ChainBrandsPage')
@@ -176,6 +177,9 @@ const CpsProxyPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsProxyP
 const CpsCallbacksPage = lazyOf(() => import('../features/cps/CpsPages'), 'CpsCallbacksPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
+  { key: 'manager', label: '店长工作台', icon: <ShopOutlined />, accent: '#22c55e', pages: [
+    { path: '/manager', title: '店长工作台', navCode: 'manager', description: '店长/店主在电脑上处理订单、商品库存、门店资料、评价、活动与结算。', icon: <ShopOutlined />, element: StoreManagerWorkspace },
+  ] },
   { key: 'workbench', label: '工作台', icon: <DashboardOutlined />, accent: '#22c55e', pages: [
     { path: '/workbench', title: '工作台', navCode: 'workbench', description: '按权限汇总审核待办，并展示运营关键指标。', icon: <DashboardOutlined />, element: DashboardPage },
     { path: '/apps', title: '应用中心', navCode: 'workbench', description: '全部模块与功能入口的集中导航。', icon: <AppstoreOutlined />, element: AppCenterPage },

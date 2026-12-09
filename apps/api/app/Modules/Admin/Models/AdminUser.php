@@ -2,8 +2,10 @@
 
 namespace App\Modules\Admin\Models;
 
+use App\Models\User;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Campus\Models\RegionAssignment;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -14,6 +16,7 @@ class AdminUser extends Authenticatable
 {
     protected $fillable = [
         'public_id',
+        'user_id',
         'account',
         'display_name',
         'email',
@@ -21,6 +24,7 @@ class AdminUser extends Authenticatable
         'status',
         'is_service_account',
         'requires_mfa',
+        'must_change_password',
         'last_login_at',
         'last_verified_at',
     ];
@@ -40,6 +44,7 @@ class AdminUser extends Authenticatable
             'password' => 'hashed',
             'is_service_account' => 'boolean',
             'requires_mfa' => 'boolean',
+            'must_change_password' => 'boolean',
             'last_login_at' => 'datetime',
             'last_verified_at' => 'datetime',
         ];
@@ -53,6 +58,17 @@ class AdminUser extends Authenticatable
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'admin_user_role');
+    }
+
+    /** 店长PC账号关联的平台用户（平台管理员为空）。 */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function isStoreManager(): bool
+    {
+        return $this->roles()->where('code', 'store_manager')->exists();
     }
 
     public function campuses(): BelongsToMany

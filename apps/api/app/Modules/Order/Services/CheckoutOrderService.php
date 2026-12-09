@@ -284,7 +284,7 @@ class CheckoutOrderService
                 throw ValidationException::withMessages(['items' => '门店商品仅支持现金购买。']);
             }
             $store = $storeSku->product?->store;
-            if ($store === null || ! $store->isActive() || $storeSku->product->status !== 'on_sale' || $storeSku->status !== 'active') {
+            if ($store === null || ! $store->isActive() || ! $store->is_visible || $storeSku->product->status !== 'on_sale' || $storeSku->status !== 'active') {
                 throw ValidationException::withMessages(['items' => '门店商品已下架或门店暂停营业。']);
             }
             $quantity = (int) $input['quantity'];
@@ -317,6 +317,15 @@ class CheckoutOrderService
                     throw ValidationException::withMessages(['items' => "同一商品（含不同属性/加料）单笔限购 {$limit} 件。"]);
                 }
             });
+
+        // 不同门店的商品不能合并结算；平台商品不参与该限制。
+        $storeIds = $items->where('kind', 'store')
+            ->map(fn (array $item): int => (int) $item['sku']->product->store_id)
+            ->unique()
+            ->values();
+        if ($storeIds->count() > 1) {
+            throw ValidationException::withMessages(['items' => '不同门店的商品不能同时结算，请分开下单。']);
+        }
 
         $couponIds = array_values(array_filter(array_column($request['group_options'], 'coupon_id')));
         if (count($couponIds) !== count(array_unique($couponIds))) {

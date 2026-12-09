@@ -26,6 +26,7 @@ class StoreManagerStoreController extends Controller
             'contact_phone' => ['sometimes', 'string', 'regex:/^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$/'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'business_hours' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'business_status' => ['sometimes', 'in:open,resting'],
             'shipping_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'package_fee_amount' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'free_shipping_threshold' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],

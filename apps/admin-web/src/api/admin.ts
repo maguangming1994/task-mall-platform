@@ -5,6 +5,10 @@ export interface AdminProfile {
   email: string | null
   status: string
   requires_mfa: boolean
+  /** 首次登录（店长PC账号）必须先修改默认密码。 */
+  must_change_password: boolean
+  user_id: string | null
+  is_store_manager: boolean
   roles: string[]
   permissions: string[]
   campuses: Array<{ id: string; code: string; name: string; is_primary: boolean }>
@@ -1747,6 +1751,33 @@ export function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T
 
 export function adminRequestBlob(path: string): Promise<Blob> {
   return requestBlob(path)
+}
+
+export interface AdminManagerStore {
+  id: string
+  name: string
+  logo_url: string | null
+  address: string | null
+  status: string
+  business_status: string | null
+  role: 'owner' | 'manager'
+}
+
+/** 店长PC账号当前可操作的门店列表。 */
+export function listAdminManagerStores(): Promise<AdminManagerStore[]> {
+  return adminRequest<{ items: AdminManagerStore[] }>('/admin/manager/stores').then((result) => result.items)
+}
+
+/** 平台管理员把指定手机号的店长PC密码重置为 123456。 */
+export function resetStoreManagerPassword(phone: string): Promise<{ account: string; must_change_password: boolean }> {
+  return adminRequest('/admin/store-managers/reset-password', { method: 'POST', body: JSON.stringify({ phone }) })
+}
+
+/** 店长PC工作台请求：携带后台访问令牌并通过 X-Store-Id 指定当前门店。 */
+export function managerRequest<T>(path: string, storeId: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('X-Store-Id', storeId)
+  return request<T>(path, { ...init, headers })
 }
 
 export async function login(account: string, password: string, remember = false): Promise<AdminTokens | AdminMfaChallenge> {
@@ -5074,6 +5105,9 @@ export interface AdminStore {
   description: string | null
   tags: string[]
   is_recommended: boolean
+  is_visible: boolean
+  is_pinned: boolean
+  is_good_store: boolean
   heat: number
   sort_weight: number
   business_status: 'open' | 'resting'
@@ -5613,6 +5647,9 @@ export function updateAdminStoreStatus(id: string, input: { action: 'suspend' | 
 }
 export function updateAdminStoreSettings(id: string, input: Record<string, unknown>): Promise<AdminStore> {
   return adminRequest(`/admin/stores/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function batchAdminStores(ids: string[], action: 'approve' | 'visible' | 'hidden'): Promise<{ succeeded: number; skipped: number }> {
+  return adminRequest('/admin/stores/batch', { method: 'POST', body: JSON.stringify({ ids, action }) })
 }
 export function getAdminStoreStats(id: string, range: '7' | '30' = '7'): Promise<AdminStoreStats> {
   return adminRequest(`/admin/stores/${encodeURIComponent(id)}/stats${storeQuery({ range })}`)

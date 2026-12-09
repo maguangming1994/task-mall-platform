@@ -1,4 +1,5 @@
 ﻿import {
+  CheckCircleOutlined,
   CopyOutlined,
   EditOutlined,
   EyeOutlined,
@@ -40,6 +41,7 @@ import {
   ADMIN_STORE_SETTLEMENT_STATUS_OPTIONS,
   ADMIN_STORE_STATUS_OPTIONS,
   ApiError,
+  batchAdminStores,
   confirmAdminStoreSettlement,
   createAdminStoreActivity,
   createAdminStoreSettlement,
@@ -189,6 +191,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [pageSize, setPageSize] = useState(20)
   const [status, setStatus] = useState<string | undefined>(undefined)
   const [businessStatus, setBusinessStatus] = useState<string | undefined>(undefined)
+  const [campusFilter, setCampusFilter] = useState<string | undefined>(undefined)
   const [recommendedOnly, setRecommendedOnly] = useState<string | undefined>(undefined)
   const [credentialFilter, setCredentialFilter] = useState<string | undefined>(undefined)
   const [sortBy, setSortBy] = useState<string>('default')
@@ -196,6 +199,9 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [switchBusyId, setSwitchBusyId] = useState<string | null>(null)
+  const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([])
+  const [batchBusy, setBatchBusy] = useState<string | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [detail, setDetail] = useState<AdminStoreDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -229,6 +235,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
         status,
         keyword: appliedKeyword,
         business_status: businessStatus,
+        campus_id: campusFilter,
         recommended: recommendedOnly === 'yes' ? true : undefined,
         credential: credentialFilter,
         sort: sortBy,
@@ -238,12 +245,13 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
       setItems(result.items)
       setTotal(result.pagination.total)
       setOwnerStoreLimit(result.owner_store_limit)
+      setSelectedStoreIds([])
     } catch (error) {
       messageApi.error(failText(error, '门店列表加载失败。'))
     } finally {
       setLoading(false)
     }
-  }, [appliedKeyword, businessStatus, credentialFilter, messageApi, page, pageSize, recommendedOnly, sortBy, status])
+  }, [appliedKeyword, businessStatus, campusFilter, credentialFilter, messageApi, page, pageSize, recommendedOnly, sortBy, status])
 
   useEffect(() => { void load() }, [load])
 
@@ -280,17 +288,21 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
   }, [editTarget, settingsForm])
 
   const loadCampusOptions = async () => {
-    if (!isPlatformAdmin || !canManage) return
+    if (!isPlatformAdmin) return
     setCampusOptionsLoading(true)
     try {
       const result = await listManagedCampuses({ status: 'active', page: 1, page_size: 100 })
       setCampusOptions(result.items.map((campus) => ({ value: campus.id, label: campus.name })))
     } catch (error) {
-      messageApi.error(failText(error, '校区候选加载失败。'))
+      messageApi.error(failText(error, '学校候选加载失败。'))
     } finally {
       setCampusOptionsLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (isPlatformAdmin) void loadCampusOptions()
+  }, [isPlatformAdmin])
 
   const openDetail = async (record: AdminStore) => {
     setDetailOpen(true)
@@ -396,6 +408,52 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     } finally {
       setBusyId(null)
     }
+  }
+
+  type StoreSwitchField = 'is_visible' | 'is_pinned' | 'is_good_store'
+  const switchMessages: Record<StoreSwitchField, { on: string; off: string; fail: string }> = {
+    is_visible: { on: '门店已在用户端显示。', off: '门店已在用户端隐藏。', fail: '显示开关更新失败。' },
+    is_pinned: { on: '门店已置顶。', off: '门店已取消置顶。', fail: '置顶开关更新失败。' },
+    is_good_store: { on: '已标记为好店。', off: '已取消好店标记。', fail: '好店开关更新失败。' },
+  }
+
+  const toggleSwitch = async (record: AdminStore, field: StoreSwitchField, value: boolean) => {
+    setSwitchBusyId(`${record.id}:${field}`)
+    try {
+      await updateAdminStoreSettings(record.id, { [field]: value })
+      setItems((current) => current.map((item) => (item.id === record.id ? { ...item, [field]: value } : item)))
+      messageApi.success(value ? switchMessages[field].on : switchMessages[field].off)
+    } catch (error) {
+      messageApi.error(failText(error, switchMessages[field].fail))
+    } finally {
+      setSwitchBusyId(null)
+    }
+  }
+
+  const runBatch = (action: 'approve' | 'visible' | 'hidden') => {
+    if (selectedStoreIds.length === 0) return
+    const label = action === 'approve' ? '审核通过' : action === 'visible' ? '显示' : '隐藏'
+    Modal.confirm({
+      title: `批量${label}`,
+      content: action === 'approve'
+        ? `已选择 ${selectedStoreIds.length} 家门店，仅待审核门店会被通过，其余将自动跳过。`
+        : `已选择 ${selectedStoreIds.length} 家门店，仅营业中门店会生效，其余将自动跳过。`,
+      okText: '确认',
+      cancelText: '取消',
+      onOk: async () => {
+        setBatchBusy(action)
+        try {
+          const result = await batchAdminStores(selectedStoreIds, action)
+          messageApi.success(`批量${label}完成：成功 ${result.succeeded} 家${result.skipped ? `，跳过 ${result.skipped} 家` : ''}。`)
+          setSelectedStoreIds([])
+          await load()
+        } catch (error) {
+          messageApi.error(failText(error, `批量${label}失败。`))
+        } finally {
+          setBatchBusy(null)
+        }
+      },
+    })
   }
 
   const openSettings = (record: AdminStore) => {
@@ -511,6 +569,48 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
       </div>,
     },
     { title: '在售 / 抽成', width: 110, render: (_, record) => `${record.product_count} / ${percentText(record.commission_rate_bps)}` },
+    {
+      title: '显示', width: 124,
+      render: (_, record) => <Space size={6}>
+        <Typography.Text type={record.is_visible ? 'secondary' : 'danger'} style={{ fontSize: 12 }}>隐藏中</Typography.Text>
+        <Switch
+          size="small"
+          checked={record.is_visible}
+          disabled={!canManage}
+          loading={switchBusyId === `${record.id}:is_visible`}
+          onChange={(checked) => void toggleSwitch(record, 'is_visible', checked)}
+        />
+        <Typography.Text type={record.is_visible ? undefined : 'secondary'} style={{ fontSize: 12 }}>显示</Typography.Text>
+      </Space>,
+    },
+    {
+      title: '置顶', width: 124,
+      render: (_, record) => <Space size={6}>
+        <Typography.Text type={record.is_pinned ? 'secondary' : undefined} style={{ fontSize: 12 }}>不置顶</Typography.Text>
+        <Switch
+          size="small"
+          checked={record.is_pinned}
+          disabled={!canManage}
+          loading={switchBusyId === `${record.id}:is_pinned`}
+          onChange={(checked) => void toggleSwitch(record, 'is_pinned', checked)}
+        />
+        <Typography.Text type={record.is_pinned ? undefined : 'secondary'} style={{ fontSize: 12 }}>置顶</Typography.Text>
+      </Space>,
+    },
+    {
+      title: '好店', width: 124,
+      render: (_, record) => <Space size={6}>
+        <Typography.Text type={record.is_good_store ? 'secondary' : undefined} style={{ fontSize: 12 }}>普通</Typography.Text>
+        <Switch
+          size="small"
+          checked={record.is_good_store}
+          disabled={!canManage}
+          loading={switchBusyId === `${record.id}:is_good_store`}
+          onChange={(checked) => void toggleSwitch(record, 'is_good_store', checked)}
+        />
+        <Typography.Text type={record.is_good_store ? undefined : 'secondary'} style={{ fontSize: 12 }}>好店</Typography.Text>
+      </Space>,
+    },
     { title: '申请时间', width: 170, render: (_, record) => timeText(record.applied_at ?? record.created_at) },
     {
       title: '操作', width: 300, fixed: 'right',
@@ -585,6 +685,17 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           onChange={(value) => { setBusinessStatus(value); setPage(1) }}
           options={[{ value: 'open', label: '营业中' }, { value: 'resting', label: '打烊' }]}
         />
+        {isPlatformAdmin ? <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="全部学校"
+          style={{ width: 180 }}
+          value={campusFilter}
+          onChange={(value) => { setCampusFilter(value); setPage(1) }}
+          loading={campusOptionsLoading}
+          options={campusOptions}
+        /> : null}
         <Select
           allowClear
           placeholder="是否推荐"
@@ -633,12 +744,25 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
           onClick={() => { setOwnerLimitDraft(ownerStoreLimit); setOwnerLimitOpen(true) }}
         >运营上限</Button> : null}
       </Space>
+      {selectedStoreIds.length > 0 ? (
+        <Space wrap style={{ marginBottom: 12, padding: '8px 12px', background: '#f6ffed', border: '1px solid #b7eb8f', borderRadius: 8 }}>
+          <Typography.Text strong>已选 {selectedStoreIds.length} 家门店</Typography.Text>
+          <Button size="small" type="primary" icon={<CheckCircleOutlined />} loading={batchBusy === 'approve'} disabled={!canReview} onClick={() => runBatch('approve')}>批量审核通过</Button>
+          <Button size="small" loading={batchBusy === 'visible'} disabled={!canManage} onClick={() => runBatch('visible')}>批量显示</Button>
+          <Button size="small" danger loading={batchBusy === 'hidden'} disabled={!canManage} onClick={() => runBatch('hidden')}>批量隐藏</Button>
+          <Button size="small" type="link" onClick={() => setSelectedStoreIds([])}>取消选择</Button>
+        </Space>
+      ) : null}
       <Table
         rowKey="id"
         size="small"
         loading={loading}
         columns={columns}
         dataSource={items}
+        rowSelection={{
+          selectedRowKeys: selectedStoreIds,
+          onChange: (keys) => setSelectedStoreIds(keys.map(String)),
+        }}
         scroll={{ x: 1840 }}
         pagination={{ current: page, pageSize, total, showTotal: (value) => `共 ${value} 家门店`, onChange: (nextPage, nextSize) => { setPage(nextSize !== pageSize ? 1 : nextPage); setPageSize(nextSize) } }}
       />

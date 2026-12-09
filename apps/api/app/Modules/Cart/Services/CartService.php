@@ -221,7 +221,7 @@ class CartService
         $packingFeeAmount = $sku === null ? 0 : (int) $sku->product->package_fee_amount * (int) $item->quantity;
         $reason = match (true) {
             $sku === null || $store === null => 'product_off_shelf',
-            ! $store->isActive() => 'store_inactive',
+            ! $store->isActive() || ! $store->is_visible => 'store_inactive',
             $sku->product->status !== 'on_sale' => 'product_off_shelf',
             $sku->status !== 'active' => 'sku_inactive',
             $available < $item->quantity => 'insufficient_stock',
@@ -275,7 +275,7 @@ class CartService
     private function assertStoreSelectable(StoreProductSku $sku, int $quantity): void
     {
         $store = $sku->product?->store;
-        if ($store === null || ! $store->isActive()) {
+        if ($store === null || ! $store->isActive() || ! $store->is_visible) {
             throw ValidationException::withMessages(['sku_id' => '门店当前不可用。']);
         }
         if ($sku->product->status !== 'on_sale' || $sku->status !== 'active') {

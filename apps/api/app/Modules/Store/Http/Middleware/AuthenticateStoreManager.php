@@ -4,47 +4,142 @@ namespace App\Modules\Store\Http\Middleware;
 
 use App\Common\Support\ApiResponse;
 use App\Models\User;
+use App\Modules\Admin\Models\AdminSession;
+use App\Modules\Admin\Services\AdminAccessTokenService;
+use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreManagerSession;
 use App\Modules\Store\Models\StoreMember;
 use App\Modules\Store\Services\StoreManagerAuthService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class AuthenticateStoreManager
 {
-    public function __construct(private readonly StoreManagerAuthService $auth) {}
+    public function __construct(
+        private readonly StoreManagerAuthService $auth,
+        private readonly AdminAccessTokenService $adminTokens,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         $token = $request->bearerToken();
-        $session = $token === null || $token === '' ? null : StoreManagerSession::query()
+        if ($token === null || $token === '') {
+            return ApiResponse::error('STORE_AUTH_REQUIRED', '门店工作台登录已过期，请重新进入。', 401);
+        }
+
+        $session = StoreManagerSession::query()
             ->with(['store'])
             ->where('token_hash', $this->auth->tokenHash($token))
             ->first();
-        if ($session === null || $session->expires_at->isPast() || $session->revoked_at !== null) {
+
+        // 手机端门店会话不存在时，尝试按后台管理员访问令牌（店长PC工作台）解析。
+        if ($session === null) {
+            return $this->handleAdminToken($request, $token, $next);
+        }
+
+        if ($session->expires_at->isPast() || $session->revoked_at !== null) {
             return ApiResponse::error('STORE_AUTH_REQUIRED', '门店工作台登录已过期，请重新进入。', 401);
         }
-        $store = $session->store;
-        if ($store === null || ! $store->isActive()) {
-            return ApiResponse::error('STORE_NOT_ACTIVE', '门店当前不可用，请联系平台运营。', 403);
-        }
-        $member = StoreMember::query()
-            ->where('store_id', $store->id)
-            ->where('user_id', $session->user_id)
-            ->where('status', 'active')
-            ->first();
-        if ($member === null) {
-            return ApiResponse::error('STORE_MEMBER_DISABLED', '当前账号的门店权限已被移除。', 403);
-        }
+
         $user = User::query()->find($session->user_id);
         if ($user === null || $user->status !== 'active') {
             return ApiResponse::error('STORE_AUTH_REQUIRED', '账号状态异常，请重新登录。', 401);
         }
 
         $session->update(['last_active_at' => now()]);
-        $request->setUserResolver(fn (): User => $user);
         $request->attributes->set('store_session', $session);
+
+        return $this->bindStore($request, $session->store, $user, $next);
+    }
+
+    private function handleAdminToken(Request $request, string $token, Closure $next): Response
+    {
+        try {
+            $payload = $this->adminTokens->decode($token);
+        } catch (Throwable) {
+            return ApiResponse::error('STORE_AUTH_REQUIRED', '门店工作台登录已过期，请重新进入。', 401);
+        }
+
+        $session = AdminSession::query()
+            ->with('adminUser')
+            ->where('public_id', $payload['sid'])
+            ->first();
+
+        if ($session === null
+            || $session->adminUser === null
+            || $session->adminUser->public_id !== $payload['sub']
+            || $session->revoked_at !== null
+            || $session->expires_at->isPast()
+            || $session->idle_expires_at->isPast()
+            || $session->adminUser->status !== 'active'
+            || $session->adminUser->is_service_account) {
+            return ApiResponse::error('STORE_AUTH_REQUIRED', '门店工作台登录已过期，请重新登录。', 401);
+        }
+
+        $admin = $session->adminUser;
+        if (! $admin->hasPermission('store.manager_portal')) {
+            return ApiResponse::error('STORE_AUTH_REQUIRED', '当前账号没有门店工作台权限。', 403);
+        }
+        if ((bool) $admin->must_change_password) {
+            return ApiResponse::error('ADMIN_PASSWORD_CHANGE_REQUIRED', '首次登录请先修改密码后再继续操作。', 403);
+        }
+
+        $user = $admin->user_id === null ? null : User::query()->withoutGlobalScope('admin_campus')->find($admin->user_id);
+        if ($user === null || $user->status !== 'active') {
+            return ApiResponse::error('STORE_AUTH_REQUIRED', '账号状态异常，请重新登录。', 401);
+        }
+
+        $storePublicId = trim((string) ($request->header('X-Store-Id') ?? $request->input('store_id', '')));
+        if ($storePublicId === '') {
+            return ApiResponse::error('STORE_REQUIRED', '请先选择要操作的门店。', 400);
+        }
+        $store = Store::query()->where('public_id', $storePublicId)->first();
+        if ($store === null) {
+            return ApiResponse::error('STORE_NOT_FOUND', '门店不存在或已被移除。', 404);
+        }
+
+        // 沿用后台会话的空闲续期规则，避免PC工作台在使用中被误判过期。
+        $idleConfig = $session->remembered
+            ? 'admin_auth.remember_idle_ttl_seconds'
+            : 'admin_auth.idle_ttl_seconds';
+        $idleExpiry = now()->addSeconds(max(60, (int) config($idleConfig)));
+        if ($idleExpiry->greaterThan($session->expires_at)) {
+            $idleExpiry = $session->expires_at;
+        }
+        $session->update(['last_active_at' => now(), 'idle_expires_at' => $idleExpiry]);
+
+        return $this->bindStore($request, $store, $user, $next, [StoreMember::ROLE_OWNER, StoreMember::ROLE_MANAGER]);
+    }
+
+    /** @param list<string>|null $roles 限定可进入的门店角色；为空表示沿用原有全部有效成员规则。 */
+    private function bindStore(Request $request, ?Store $store, User $user, Closure $next, ?array $roles = null): Response
+    {
+        if ($store === null || ! $store->isActive()) {
+            return ApiResponse::error('STORE_NOT_ACTIVE', '门店当前不可用，请联系平台运营。', 403);
+        }
+
+        $member = StoreMember::query()
+            ->where('store_id', $store->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'active')
+            ->when($roles !== null, fn ($query) => $query->whereIn('role', $roles))
+            ->first();
+
+        // 店长PC入口：历史门店只有 owner_user_id、缺少成员记录时，由店主访问自动补齐。
+        if ($member === null && $roles !== null && (int) $store->owner_user_id === (int) $user->id) {
+            $member = StoreMember::query()->updateOrCreate(
+                ['store_id' => $store->id, 'user_id' => $user->id],
+                ['role' => StoreMember::ROLE_OWNER, 'status' => 'active'],
+            );
+        }
+
+        if ($member === null) {
+            return ApiResponse::error('STORE_MEMBER_DISABLED', '当前账号的门店权限已被移除。', 403);
+        }
+
+        $request->setUserResolver(fn (): User => $user);
         $request->attributes->set('store', $store);
         $request->attributes->set('store_member', $member);
 

@@ -15,6 +15,7 @@ use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
+use App\Modules\Product\Models\ProductCategory;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreInventory;
 use App\Modules\Store\Services\StoreBulkImportService;
@@ -100,6 +101,11 @@ class StoreMultiCampusFlowTest extends TestCase
 
         // 校区代理可见门店与概览，但结算等敏感操作仅平台管理员
         $this->withToken($agentToken)->getJson('/api/v1/admin/stores')->assertOk()->assertJsonPath('data.items.0.id', $storeId);
+        // 平台按学校筛选：门店开通的第二校区也能被筛出，未知学校返回空。
+        $this->withToken($operationsToken)->getJson('/api/v1/admin/stores?campus_id='.$this->campusB->public_id)
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $storeId);
+        $this->withToken($operationsToken)->getJson('/api/v1/admin/stores?campus_id='.str_repeat('x', 26))
+            ->assertOk()->assertJsonCount(0, 'data.items');
         $period = ['period_start' => now()->subDay()->toDateString(), 'period_end' => now()->addDay()->toDateString()];
         $this->withToken($agentToken)->getJson("/api/v1/admin/stores/{$storeId}/settlement-preview?".http_build_query($period))
             ->assertForbidden();
@@ -226,6 +232,164 @@ class StoreMultiCampusFlowTest extends TestCase
         [, $buyerBToken] = $this->loginAndConsent('13800138523', $this->campusB);
         $this->withToken($buyerBToken)->getJson('/api/v1/store-specials')
             ->assertOk()->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_admin_store_switches_control_visibility_pinning_and_good_store_badge(): void
+    {
+        [, $ownerToken] = $this->loginAndConsent('13800138531', $this->campusA);
+        [$storeId, $skuId] = $this->createActiveStore($ownerToken, 'store-ops-switch');
+        [, $buyerToken] = $this->loginAndConsent('13800138532', $this->campusA);
+        [, $operationsToken] = $this->admin('operations_admin', 'store-ops-switch-admin');
+
+        $this->withToken($buyerToken)->getJson('/api/v1/stores')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.is_pinned', false)
+            ->assertJsonPath('data.items.0.is_good_store', false);
+
+        $this->withToken($operationsToken)->putJson("/api/v1/admin/stores/{$storeId}", [
+            'is_good_store' => true,
+            'is_pinned' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.is_good_store', true)
+            ->assertJsonPath('data.is_pinned', true);
+
+        $this->withToken($buyerToken)->getJson('/api/v1/stores')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.is_good_store', true)
+            ->assertJsonPath('data.items.0.is_pinned', true);
+
+        // 关闭显示开关后，用户端列表、特价接口与门店直链相关接口都不可访问。
+        $this->withToken($operationsToken)->putJson("/api/v1/admin/stores/{$storeId}", ['is_visible' => false])
+            ->assertOk()
+            ->assertJsonPath('data.is_visible', false);
+
+        $this->withToken($buyerToken)->getJson('/api/v1/stores')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($buyerToken)->getJson('/api/v1/store-specials')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($buyerToken)->getJson("/api/v1/stores/{$storeId}")->assertNotFound();
+        $this->withToken($buyerToken)->getJson("/api/v1/stores/{$storeId}/products")->assertNotFound();
+        $this->withToken($buyerToken)->getJson("/api/v1/stores/{$storeId}/reviews")->assertNotFound();
+        $this->withToken($buyerToken)->getJson("/api/v1/stores/{$storeId}/activities")->assertNotFound();
+        $this->withToken($buyerToken)->postJson('/api/v1/cart/items', [
+            'sku_id' => $skuId, 'purchase_mode' => 'cash', 'quantity' => 1,
+        ])->assertStatus(422);
+
+        // 重新开启显示后恢复访问。
+        $this->withToken($operationsToken)->putJson("/api/v1/admin/stores/{$storeId}", ['is_visible' => true])->assertOk();
+        $this->withToken($buyerToken)->getJson("/api/v1/stores/{$storeId}")->assertOk();
+    }
+
+    public function test_admin_can_batch_approve_and_batch_hide_stores(): void
+    {
+        [, $ownerToken] = $this->loginAndConsent('13800138541', $this->campusA);
+        [$activeStoreId] = $this->createActiveStore($ownerToken, 'store-ops-batch');
+
+        [, $pendingOwnerToken] = $this->loginAndConsent('13800138542', $this->campusA);
+        $pendingStoreId = $this->withToken($pendingOwnerToken)->postJson('/api/v1/me/stores', [
+            'name' => '待审核小吃店', 'contact_phone' => '13800138542', 'address' => '南区 2 号',
+        ])->assertCreated()->json('data.id');
+
+        [, $operationsToken] = $this->admin('operations_admin', 'store-ops-batch-admin');
+
+        // 批量审核通过：只处理待审核门店，其余自动跳过。
+        $this->withToken($operationsToken)->postJson('/api/v1/admin/stores/batch', [
+            'action' => 'approve',
+            'ids' => [$pendingStoreId, $activeStoreId],
+        ])->assertOk()
+            ->assertJsonPath('data.succeeded', 1)
+            ->assertJsonPath('data.skipped', 1);
+
+        $this->withToken($operationsToken)->getJson("/api/v1/admin/stores/{$pendingStoreId}")
+            ->assertOk()->assertJsonPath('data.status', 'active');
+
+        // 批量隐藏营业中门店后，用户端列表与直链都不可访问。
+        $this->withToken($operationsToken)->postJson('/api/v1/admin/stores/batch', [
+            'action' => 'hidden',
+            'ids' => [$pendingStoreId, $activeStoreId],
+        ])->assertOk()
+            ->assertJsonPath('data.succeeded', 2)
+            ->assertJsonPath('data.skipped', 0);
+
+        [, $buyerToken] = $this->loginAndConsent('13800138543', $this->campusA);
+        $this->withToken($buyerToken)->getJson('/api/v1/stores')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($buyerToken)->getJson("/api/v1/stores/{$activeStoreId}")->assertNotFound();
+    }
+
+    public function test_checkout_rejects_items_from_different_stores(): void
+    {
+        [, $ownerA] = $this->loginAndConsent('13800138551', $this->campusA);
+        [, $skuA] = $this->createActiveStore($ownerA, 'store-mix-a');
+        [, $ownerB] = $this->loginAndConsent('13800138552', $this->campusA);
+        [, $skuB] = $this->createActiveStore($ownerB, 'store-mix-b');
+
+        [$buyer, $buyerToken] = $this->loginAndConsent('13800138553', $this->campusA);
+        $address = $this->createAddress($buyer);
+
+        $response = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', [
+            'capability_version' => 1,
+            'items' => [
+                ['sku_id' => $skuA, 'quantity' => 1, 'purchase_mode' => 'cash'],
+                ['sku_id' => $skuB, 'quantity' => 1, 'purchase_mode' => 'cash'],
+            ],
+            'group_options' => [[
+                'fulfillment_type' => 'logistics', 'address_id' => $address->public_id,
+                'coupon_id' => null, 'cash_payment_method' => 'wallet',
+            ]],
+        ]);
+        $response->assertStatus(422)
+            ->assertJsonPath('details.errors.items.0', '不同门店的商品不能同时结算，请分开下单。');
+    }
+
+    public function test_checkout_allows_platform_product_with_one_store(): void
+    {
+        [, $ownerToken] = $this->loginAndConsent('13800138554', $this->campusA);
+        [, $storeSkuId] = $this->createActiveStore($ownerToken, 'store-mix-platform');
+
+        [, $rootToken] = $this->admin('super_admin', 'store-mix-root');
+        $category = ProductCategory::query()->firstOrCreate(
+            ['slug' => 'store-mix-platform-category'],
+            ['name' => '平台混单测试分类', 'status' => 'active', 'sort_order' => 1],
+        );
+        $product = $this->withToken($rootToken)->withHeaders(['Idempotency-Key' => 'store-mix-platform-product'])->postJson('/api/v1/admin/products', [
+            'category_id' => $category->public_id,
+            'name' => '平台自营测试商品',
+            'description' => '验证平台商品可与门店商品一起结算。',
+            'skus' => [[
+                'sku_code' => 'store-mix-platform-sku', 'name' => '标准规格', 'specs' => ['规格' => '标准'],
+                'fulfillment_type' => 'no_logistics', 'limit_per_order' => 5,
+                'purchase_options' => [['purchase_mode' => 'cash', 'cash_amount' => 990, 'points' => 0, 'enabled' => true]],
+            ]],
+        ])->assertCreated()->json('data');
+        $platformSkuId = $product['skus'][0]['id'];
+        $this->withToken($rootToken)->withHeaders(['Idempotency-Key' => 'store-mix-platform-publish'])
+            ->postJson('/api/v1/admin/products/'.$product['id'].'/status', ['action' => 'publish', 'reason' => '平台混单测试上架。'])->assertOk();
+        $this->withToken($rootToken)->withHeaders(['Idempotency-Key' => 'store-mix-platform-stock'])
+            ->postJson('/api/v1/admin/inventories/'.$platformSkuId.'/adjustments', ['action' => 'increase', 'quantity' => 10, 'version' => 1, 'reason' => '平台混单测试入库。'])->assertOk();
+
+        [$buyer, $buyerToken] = $this->loginAndConsent('13800138555', $this->campusA);
+        UserAssetAccount::query()->firstOrCreate(['user_id' => $buyer->id])->update(['wallet_available_cents' => 100000]);
+        $address = $this->createAddress($buyer);
+
+        $response = $this->userRequest($buyerToken)->postJson('/api/v1/checkout/preview', [
+            'capability_version' => 1,
+            'items' => [
+                ['sku_id' => $storeSkuId, 'quantity' => 1, 'purchase_mode' => 'cash'],
+                ['sku_id' => $platformSkuId, 'quantity' => 1, 'purchase_mode' => 'cash'],
+            ],
+            'group_options' => [
+                ['fulfillment_type' => 'logistics', 'address_id' => $address->public_id, 'coupon_id' => null, 'cash_payment_method' => 'wallet'],
+                ['fulfillment_type' => 'no_logistics', 'coupon_id' => null, 'cash_payment_method' => 'wallet'],
+            ],
+        ]);
+        $response->assertOk();
+    }
+
+    private function createAddress(User $buyer): UserAddress
+    {
+        return UserAddress::query()->create([
+            'user_id' => $buyer->id, 'recipient_name' => '测试同学', 'phone' => $buyer->phone,
+            'province' => '江西省', 'city' => '赣州市', 'district' => '章贡区', 'detail' => '校园东区 1 栋', 'is_default' => true,
+        ]);
     }
 
     private function createActiveStore(string $ownerToken, string $opsAccount): array

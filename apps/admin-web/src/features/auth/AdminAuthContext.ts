@@ -7,6 +7,8 @@ export interface AdminAuthContextValue {
   loading: boolean
   login: (account: string, password: string, remember: boolean) => Promise<AdminMfaChallenge | null>
   verifyMfa: (challenge: AdminMfaChallenge, code: string, remember: boolean) => Promise<void>
+  /** 重新拉取当前管理员资料与导航（改密后清除强制改密标记）。 */
+  refresh: () => Promise<void>
   logout: () => Promise<void>
 }
 

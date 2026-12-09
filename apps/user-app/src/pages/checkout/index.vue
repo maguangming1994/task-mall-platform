@@ -185,8 +185,16 @@ const selectedItems = computed(() => cart.value.items.filter((item) => item.sele
 const hasLogistics = computed(() => selectedItems.value.some((item) => item.fulfillment_type === 'logistics'))
 const storeMode = ref<'delivery' | 'pickup'>('delivery')
 const hasSelectedStoreItem = computed(() => selectedItems.value.some((item) => item.source === 'store'))
+const selectedStoreIds = computed(() => {
+  const ids = selectedItems.value
+    .filter((item) => item.source === 'store')
+    .map((item) => item.store?.id)
+    .filter((id): id is string => !!id)
+  return [...new Set(ids)]
+})
+const crossStoreSelected = computed(() => selectedStoreIds.value.length > 1)
 const storeOnly = computed(() => selectedItems.value.length > 0 && selectedItems.value.every((item) => item.source === 'store'))
-const pickupAvailable = computed(() => storeOnly.value && selectedItems.value.every((item) => item.store?.support_pickup === true))
+const pickupAvailable = computed(() => !crossStoreSelected.value && storeOnly.value && selectedItems.value.every((item) => item.store?.support_pickup === true))
 const isPickup = computed(() => storeMode.value === 'pickup' && pickupAvailable.value)
 const needsAddress = computed(() => !isPickup.value && hasLogistics.value)
 const addressLabels = computed(() => addresses.value.map((item) => `${item.recipient_name} · ${addressLine(item)}`))
@@ -200,7 +208,7 @@ const walletSelectionBlocked = computed(() => !!preview.value && selectedPayment
 const paymentUnavailableText = computed(() => reviewing.value
   ? '当前暂未开放在线支付，请稍后再试。'
   : (capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。'))
-const canCheckout = computed(() => selectedItems.value.length > 0 && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) && !walletSelectionBlocked.value)
+const canCheckout = computed(() => selectedItems.value.length > 0 && !crossStoreSelected.value && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) && !walletSelectionBlocked.value)
 const couponSelectionDirty = computed(() => !!preview.value?.groups.some((group) => (selectedCoupons.value[group.fulfillment_type] || null) !== group.selected_coupon_id))
 const submitText = computed(() => walletSelectionBlocked.value ? '余额不足，请先充值' : couponSelectionDirty.value ? '重新预览优惠与应付金额' : '提交订单并支付')
 

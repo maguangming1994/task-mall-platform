@@ -38,12 +38,14 @@ class StoreBrowseController extends Controller
 
         $paginator = Store::query()
             ->where('status', Store::STATUS_ACTIVE)
+            ->where('is_visible', true)
             ->when($keyword !== '', fn ($query) => $query->where(function ($inner) use ($keyword): void {
                 $inner->where('name', 'like', "%{$keyword}%")->orWhere('description', 'like', "%{$keyword}%");
             }))
             ->when((bool) ($data['recommended'] ?? false), fn ($query) => $query->where('is_recommended', true))
             ->when(! empty($data['business_status']), fn ($query) => $query->where('business_status', $data['business_status']))
             ->withCount(['products' => fn ($query) => $query->where('status', StoreProduct::STATUS_ON_SALE)])
+            ->orderByDesc('is_pinned')
             ->when($sort === 'rating', fn ($query) => $query->orderByDesc('rating_avg')->orderByDesc('rating_count')->orderByDesc('id'))
             ->when($sort !== 'rating', fn ($query) => $query->orderByDesc('sort_weight')->orderByDesc('id'))
             ->paginate($size, ['*'], 'page', $page);
@@ -51,7 +53,9 @@ class StoreBrowseController extends Controller
         $sales = $stats->monthlySales($paginator->getCollection()->pluck('id'));
         $items = $paginator->getCollection()
             ->map(fn (Store $store): array => $this->presentStore($store, (int) ($sales[$store->id] ?? 0)))
-            ->when($sort === 'sales', fn ($collection) => $collection->sortByDesc('monthly_sales')->values())
+            ->when($sort === 'sales', fn ($collection) => $collection
+                ->sort(fn (array $a, array $b): int => ($b['is_pinned'] <=> $a['is_pinned']) ?: ($b['monthly_sales'] <=> $a['monthly_sales']))
+                ->values())
             ->all();
 
         return ApiResponse::success([
@@ -78,7 +82,7 @@ class StoreBrowseController extends Controller
             ->where('status', StoreProduct::STATUS_ON_SALE)
             ->where('member_price_amount', '>', 0)
             ->when($keyword !== '', fn ($query) => $query->where('name', 'like', "%{$keyword}%"))
-            ->whereHas('store', fn ($query) => $query->where('status', Store::STATUS_ACTIVE))
+            ->whereHas('store', fn ($query) => $query->where('status', Store::STATUS_ACTIVE)->where('is_visible', true))
             ->with([
                 'store',
                 'skus.inventories' => fn ($query) => is_int($campusId)
@@ -103,7 +107,7 @@ class StoreBrowseController extends Controller
 
     public function show(Store $store, StoreCampusService $campuses, StoreStatsService $stats, StoreReviewService $reviews, StoreCredentialService $credentials): JsonResponse
     {
-        abort_unless($store->status === Store::STATUS_ACTIVE, 404);
+        $this->assertStoreVisible($store);
         $campusId = $campuses->contextCampusId($store);
         $store->load(['categories' => fn ($query) => $query->where('status', 'active')->orderBy('sort_order')->orderBy('id')]);
         $products = StoreProduct::query()
@@ -145,7 +149,7 @@ class StoreBrowseController extends Controller
 
     public function products(Request $request, Store $store, StoreCampusService $campuses): JsonResponse
     {
-        abort_unless($store->status === Store::STATUS_ACTIVE, 404);
+        $this->assertStoreVisible($store);
         $campusId = $campuses->contextCampusId($store);
         $data = $request->validate([
             'category_id' => ['nullable', 'string', 'max:26'],
@@ -179,14 +183,14 @@ class StoreBrowseController extends Controller
     {
         abort_unless($storeProduct->status === StoreProduct::STATUS_ON_SALE, 404);
         $storeProduct->loadMissing('store');
-        abort_unless($storeProduct->store?->status === Store::STATUS_ACTIVE, 404);
+        abort_unless($storeProduct->store?->isActive() && $storeProduct->store?->is_visible, 404);
 
         return ApiResponse::success($catalog->presentProduct($storeProduct));
     }
 
     public function reviews(Request $request, Store $store, StoreReviewService $service): JsonResponse
     {
-        abort_unless($store->status === Store::STATUS_ACTIVE, 404);
+        $this->assertStoreVisible($store);
         $data = $request->validate([
             'rating' => ['nullable', 'integer', 'min:1', 'max:5'],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -209,7 +213,7 @@ class StoreBrowseController extends Controller
 
     public function activities(Store $store): JsonResponse
     {
-        abort_unless($store->status === Store::STATUS_ACTIVE, 404);
+        $this->assertStoreVisible($store);
         $items = StoreActivity::query()
             ->where('store_id', $store->id)
             ->where('enabled', true)
@@ -222,6 +226,12 @@ class StoreBrowseController extends Controller
         return ApiResponse::success(['items' => $items->all()]);
     }
 
+    /** 门店被平台关闭「显示」后，用户端不再允许直接访问其主页、商品、评价与活动。 */
+    private function assertStoreVisible(Store $store): void
+    {
+        abort_unless($store->isActive() && $store->is_visible, 404);
+    }
+
     /** @return array<string, mixed> */
     private function presentStore(Store $store, int $monthlySales = 0): array
     {
@@ -232,6 +242,8 @@ class StoreBrowseController extends Controller
             'description' => $store->description,
             'tags' => $store->tags ?? [],
             'is_recommended' => (bool) $store->is_recommended,
+            'is_pinned' => (bool) $store->is_pinned,
+            'is_good_store' => (bool) $store->is_good_store,
             'business_status' => $store->business_status,
             'announcement' => $store->announcement,
             'home_sections' => $store->home_sections ?? [],

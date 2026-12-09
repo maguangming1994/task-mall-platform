@@ -13,6 +13,7 @@
         <view class="cart-ck" :class="{ on: item.selected }" @click="toggle(item, !item.selected)"><text v-if="item.selected">✓</text></view>
         <view class="cart-thumb">{{ item.product_name.slice(0, 1) }}</view>
         <view class="tx">
+          <text v-if="item.source === 'store' && item.store?.name" class="cart-store">{{ item.store.name }}</text>
           <text class="cart-name">{{ item.product_name }}</text>
           <text class="spec">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           <view class="btm">
@@ -33,6 +34,10 @@
       </view>
     </view>
     <view v-if="cart.items.length" class="quote-card">
+      <view v-if="crossStoreSelected" class="cross-store-tip">
+        <text class="cross-store-title">已选中多个门店的商品</text>
+        <text class="cross-store-copy">不同门店需分开结算；平台商品可和任一门店一起结算。</text>
+      </view>
       <view v-if="hasSelectedStoreItem" class="store-mode">
         <view class="store-mode-copy">
           <text class="store-mode-title">门店取货</text>
@@ -66,7 +71,7 @@
     </view>
     <view v-if="cart.items.length" class="cart-bar">
       <view class="all" @click="toggleAll()">
-        <view class="cart-ck" :class="{ on: cart.items.length > 0 && cart.items.every((x) => x.selected) }"><text v-if="cart.items.length > 0 && cart.items.every((x) => x.selected)">✓</text></view>
+        <view class="cart-ck" :class="{ on: allSelectableSelected }"><text v-if="allSelectableSelected">✓</text></view>
         <text>全选</text>
       </view>
       <view class="sum">合计<text class="sum-val">{{ amountText(selectedItems.reduce((s, i) => s + (i.unit_cash_amount || 0) * i.quantity, 0), selectedItems.reduce((s, i) => s + (i.unit_points || 0) * i.quantity, 0)) }}</text></view>
@@ -130,13 +135,24 @@ const selectedPaymentMethod = computed<CashPaymentMethod>(() => paymentOptions.v
 const selectedItems = computed(() => cart.value.items.filter((item) => item.selected && item.valid))
 const storeMode = ref<'delivery' | 'pickup'>('delivery')
 const hasSelectedStoreItem = computed(() => cart.value.items.some((item) => item.selected && item.source === 'store'))
+const selectedStoreIds = computed(() => {
+  const ids = cart.value.items
+    .filter((item) => item.selected && item.source === 'store')
+    .map((item) => item.store?.id)
+    .filter((id): id is string => !!id)
+  return [...new Set(ids)]
+})
+const selectedStoreId = computed(() => selectedStoreIds.value[0] || '')
+const crossStoreSelected = computed(() => selectedStoreIds.value.length > 1)
+const storeAnchorId = computed(() => selectedStoreId.value || cart.value.items.find((item) => item.source === 'store' && item.store?.id)?.store?.id || '')
+const allSelectableSelected = computed(() => cart.value.items.length > 0 && cart.value.items.every((item) => item.selected === (item.source === 'store' && storeAnchorId.value ? item.store?.id === storeAnchorId.value : true)))
 const storeOnly = computed(() => selectedItems.value.length > 0 && selectedItems.value.every((item) => item.source === 'store'))
-const pickupAvailable = computed(() => storeOnly.value && selectedItems.value.every((item) => item.store?.support_pickup === true))
+const pickupAvailable = computed(() => !crossStoreSelected.value && storeOnly.value && selectedItems.value.every((item) => item.store?.support_pickup === true))
 const isPickup = computed(() => storeMode.value === 'pickup' && pickupAvailable.value)
 const needsAddress = computed(() => !isPickup.value && selectedItems.value.some((item) => item.fulfillment_type === 'logistics'))
 const requiresCashPayment = computed(() => selectedItems.value.some((item) => (item.unit_cash_amount || 0) > 0 || item.fulfillment_type === 'logistics'))
 const paymentUnavailableText = computed(() => capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。')
-const canCheckout = computed(() => { const selected = cart.value.items.filter((item) => item.selected); return selected.length > 0 && selected.every((item) => item.valid) && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) })
+const canCheckout = computed(() => { const selected = cart.value.items.filter((item) => item.selected); return selected.length > 0 && !crossStoreSelected.value && selected.every((item) => item.valid) && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) })
 onShow(async () => { await modules.ensureReady(); if (!moduleEnabled.value) return; if (!auth.isAuthenticated) return navigateToLogin(); await load() })
 function goAddresses() { uni.navigateTo({ url: '/pages/addresses/index' }) }
 async function load() {
@@ -158,6 +174,13 @@ async function load() {
 }
 async function toggle(item: CartItem, selected: boolean) {
   if (!auth.accessToken || loading.value) return
+  if (selected && item.source === 'store' && item.store?.id) {
+    const otherStoreItem = cart.value.items.find((row) => row.selected && row.id !== item.id && row.source === 'store' && row.store?.id && row.store.id !== item.store?.id)
+    if (otherStoreItem) {
+      uni.showToast({ title: `不同门店需分开结算，已选「${otherStoreItem.store?.name || '其他门店'}」`, icon: 'none' })
+      return
+    }
+  }
   const previous = cart.value
   invalidatePreview()
   try { cart.value = await updateCartItem(auth.accessToken, item.id, { selected }); await loadQuote() }
@@ -165,9 +188,11 @@ async function toggle(item: CartItem, selected: boolean) {
 }
 async function toggleAll() {
   if (!auth.accessToken || loading.value || !cart.value.items.length) return
-  const targetOn = !cart.value.items.every((x) => x.selected)
+  const targetOn = !allSelectableSelected.value
+  const anchorStoreId = storeAnchorId.value
   for (const i of cart.value.items) {
-    if (i.selected !== targetOn) await toggle(i, targetOn)
+    const shouldSelect = targetOn && (i.source === 'store' && anchorStoreId ? i.store?.id === anchorStoreId : true)
+    if (i.selected !== shouldSelect) await toggle(i, shouldSelect)
   }
 }
 async function changeQuantity(item: CartItem, delta: number) {
@@ -234,7 +259,7 @@ function setStoreMode(mode: 'delivery' | 'pickup') {
 async function loadQuote() {
   quote.value = null
   quoteError.value = ''
-  if (!auth.accessToken || !selectedAddress.value || isPickup.value || !cart.value.items.some((item) => item.selected && item.fulfillment_type === 'logistics')) return
+  if (!auth.accessToken || !selectedAddress.value || isPickup.value || crossStoreSelected.value || !cart.value.items.some((item) => item.selected && item.fulfillment_type === 'logistics')) return
   try { quote.value = await quoteShipping(auth.accessToken, selectedAddress.value.id) }
   catch (error) { quoteError.value = error instanceof Error ? error.message : '运费试算失败，请重试'; uni.showToast({ title: quoteError.value, icon: 'none' }) }
 }
@@ -275,6 +300,7 @@ function fulfillmentText(type: string) { return ({ logistics: '物流配送', no
 function amountText(cash: number, points: number) { return [cash ? `¥${(cash / 100).toFixed(2)}` : '', points ? `${points} 积分` : ''].filter(Boolean).join(' + ') || '无需支付' }
 function openProducts() { uni.reLaunch({ url: '/pages/products/index' }) }
 function openCheckout() {
+  if (crossStoreSelected.value) { uni.showToast({ title: '不同门店的商品不能同时结算，请分开下单', icon: 'none' }); return }
   if (!canCheckout.value) return
   saveCheckoutDraft(auth.user?.id, {
     source: 'cart',
@@ -382,6 +408,10 @@ function openCheckout() {
 .store-mode-actions{display:flex;gap:10rpx}
 .store-mode-chip{padding:10rpx 22rpx;border:1rpx solid var(--tm-line);border-radius:999rpx;background:#fff;font-size:24rpx;color:var(--tm-ink-600)}
 .store-mode-chip.on{border-color:var(--tm-brand-600);background:var(--tm-brand-600);color:#fff;font-weight:700}
+.cart-store{display:inline-block;margin-bottom:6rpx;padding:3rpx 12rpx;border-radius:8rpx;background:#E7F9EF;color:#08A152;font-size:20rpx;font-weight:600}
+.cross-store-tip{margin-bottom:16rpx;padding:18rpx 20rpx;border:1rpx solid #FFE0A3;border-radius:16rpx;background:#FFF8E8}
+.cross-store-title{display:block;color:#9A5B00;font-size:24rpx;font-weight:700}
+.cross-store-copy{display:block;margin-top:6rpx;color:#A46A1A;font-size:22rpx;line-height:1.5}
 .store-mode-chip.disabled{opacity:.4}
 .store-mode-tip{display:block;margin-bottom:12rpx;font-size:22rpx;color:var(--tm-ink-500)}
 </style>

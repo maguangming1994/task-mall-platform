@@ -79,6 +79,7 @@ class StoreManagerAuthService
             'contact_phone' => $store->contact_phone,
             'address' => $store->address,
             'business_hours' => $store->business_hours,
+            'business_status' => $store->business_status,
             'status' => $store->status,
             'reject_reason' => $store->reject_reason,
             'commission_rate_bps' => (int) $store->commission_rate_bps,

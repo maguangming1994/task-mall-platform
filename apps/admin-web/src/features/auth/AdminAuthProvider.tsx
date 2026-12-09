@@ -50,6 +50,11 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       setAdmin(session.admin)
       setNavigation(session.navigation)
     },
+    refresh: async () => {
+      const session = await loadSession()
+      setAdmin(session.admin)
+      setNavigation(session.navigation)
+    },
     logout: async () => {
       try {
         await logoutRequest()

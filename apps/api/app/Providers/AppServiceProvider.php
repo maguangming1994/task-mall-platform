@@ -72,6 +72,9 @@ class AppServiceProvider extends ServiceProvider
             ->by($this->campusRateKey($request)));
         RateLimiter::for('campus-nearby', fn (Request $request) => Limit::perMinute(20)
             ->by($this->campusRateKey($request)));
+        // 门店工作台入口单独限流，避免与其他 throttle:N,1 路由共用同一个用户计数桶。
+        RateLimiter::for('store-manager-session', fn (Request $request) => Limit::perMinute(30)
+            ->by((string) $request->user()?->getAuthIdentifier()));
 
         foreach (['tencent_cos', 'qiniu_kodo'] as $provider) {
             config()->set("filesystems.disks.{$provider}", [

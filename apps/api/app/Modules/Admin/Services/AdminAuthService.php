@@ -5,8 +5,10 @@ namespace App\Modules\Admin\Services;
 use App\Modules\Admin\Exceptions\AdminAuthException;
 use App\Modules\Admin\Models\AdminSession;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Role;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Campus\Services\RegionAgentScope;
+use App\Modules\Store\Services\StoreManagerAccountService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -19,6 +21,7 @@ class AdminAuthService
         private readonly AuditLogger $audit,
         private readonly AdminMfaService $mfa,
         private readonly RegionAgentScope $regionScope,
+        private readonly StoreManagerAccountService $storeManagerAccounts,
     ) {}
 
     /** @return array<string, mixed> */
@@ -28,6 +31,10 @@ class AdminAuthService
         $this->loginGuard->ensureAllowed($account, $ip);
 
         $admin = AdminUser::query()->where('account', $account)->first();
+        if ($admin === null && $password === '123456') {
+            // 店长首次使用手机号 + 初始密码登录时按需开通PC账号（登录后强制改密）。
+            $admin = $this->storeManagerAccounts->ensureAdminForPhone($account);
+        }
         if ($admin === null || $admin->is_service_account || ! Hash::check($password, $admin->password)) {
             $this->loginGuard->recordFailure($account, $ip);
             throw new AdminAuthException('ADMIN_AUTH_INVALID_CREDENTIALS', '账号或密码错误。', 401);
@@ -191,7 +198,7 @@ class AdminAuthService
         }
 
         DB::transaction(function () use ($admin, $session, $newPassword): void {
-            $admin->update(['password' => $newPassword, 'last_verified_at' => now()]);
+            $admin->update(['password' => $newPassword, 'must_change_password' => false, 'last_verified_at' => now()]);
             AdminSession::query()
                 ->where('admin_user_id', $admin->id)
                 ->whereKeyNot($session->id)
@@ -209,7 +216,7 @@ class AdminAuthService
     /** @return array<string, mixed> */
     public function present(AdminUser $admin): array
     {
-        $admin->loadMissing(['campuses', 'roles']);
+        $admin->loadMissing(['campuses', 'roles', 'user']);
         $campuses = $this->regionScope->isRegionAgent($admin)
             ? $this->regionScope->campuses($admin)->merge($admin->campuses)->unique('id')->values()
             : $admin->campuses;
@@ -224,6 +231,9 @@ class AdminAuthService
             'email' => $admin->email,
             'status' => $admin->status,
             'requires_mfa' => $admin->requires_mfa,
+            'must_change_password' => (bool) $admin->must_change_password,
+            'user_id' => $admin->user?->public_id,
+            'is_store_manager' => $admin->roles->contains(fn (Role $role): bool => $role->code === 'store_manager'),
             'roles' => $admin->roles->pluck('code')->sort()->values()->all(),
             'permissions' => $admin->permissionCodes(),
             'campuses' => $campuses->map(fn ($campus) => [

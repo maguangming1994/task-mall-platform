@@ -189,6 +189,7 @@ use App\Modules\Store\Http\Controllers\StoreManagerInventoryController;
 use App\Modules\Store\Http\Controllers\StoreManagerMediaController;
 use App\Modules\Store\Http\Controllers\StoreManagerMemberController;
 use App\Modules\Store\Http\Controllers\StoreManagerOrderController;
+use App\Modules\Store\Http\Controllers\StoreManagerPortalController;
 use App\Modules\Store\Http\Controllers\StoreManagerPrinterController;
 use App\Modules\Store\Http\Controllers\StoreManagerProductController;
 use App\Modules\Store\Http\Controllers\StoreManagerRefundController;
@@ -446,7 +447,7 @@ Route::middleware('auth.access')->group(function () {
     Route::post('/me/stores', [StoreApplicationController::class, 'store'])->middleware('throttle:5,60');
     Route::put('/me/stores/{store}', [StoreApplicationController::class, 'update']);
     Route::post('/me/stores/{store}/resubmit', [StoreApplicationController::class, 'resubmit'])->middleware('throttle:5,60');
-    Route::post('/me/stores/{store}/manager-session', [StoreManagerSessionController::class, 'store'])->middleware('throttle:20,1');
+    Route::post('/me/stores/{store}/manager-session', [StoreManagerSessionController::class, 'store'])->middleware('throttle:store-manager-session');
     Route::get('/yunlaba/authorize/context', [YunlabaAuthorizeController::class, 'context'])->middleware('throttle:30,1');
     Route::post('/yunlaba/authorize', [YunlabaAuthorizeController::class, 'store'])->middleware('throttle:20,1');
     // 多门店：门店评价（订单完成后）
@@ -808,7 +809,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/wechat/login', [AdminWechatAuthController::class, 'login'])->middleware('throttle:10,1');
     });
 
-    Route::middleware(['auth.admin', 'admin.campus'])->group(function () {
+    Route::middleware(['auth.admin', 'admin.campus', 'admin.password_changed'])->group(function () {
         Route::post('/auth/logout', [AdminAuthController::class, 'logout']);
         Route::post('/auth/verify', [AdminAuthController::class, 'verifyRecent']);
         Route::put('/auth/password', [AdminAuthController::class, 'changePassword'])->middleware('throttle:5,1');
@@ -820,6 +821,9 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.recent_verification', 'throttle:5,1']);
         Route::get('/me', [AdminCurrentUserController::class, 'show']);
         Route::get('/navigation', [AdminCurrentUserController::class, 'navigation']);
+        // 店长PC工作台：门店列表与平台重置店长密码（首次登录仍需强制改密）
+        Route::get('/manager/stores', [StoreManagerPortalController::class, 'stores'])->middleware('admin.permission:store.manager_portal');
+        Route::post('/store-managers/reset-password', [StoreManagerPortalController::class, 'resetPassword'])->middleware('admin.permission:store.manage|rbac.manage');
         // 管理员个人页面收藏（常用收藏菜单），属个人偏好，不挂功能权限。
         Route::get('/page-favorites', [AdminPageFavoriteController::class, 'index']);
         Route::post('/page-favorites', [AdminPageFavoriteController::class, 'store']);
@@ -1559,6 +1563,7 @@ Route::prefix('admin')->group(function () {
         Route::get('/stores/{store}', [AdminStoreController::class, 'show'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
         Route::post('/stores/{store}/review', [AdminStoreController::class, 'review'])->middleware(['admin.permission:store.review', 'admin.recent_verification', 'admin.platform']);
         Route::post('/stores/{store}/status', [AdminStoreController::class, 'status'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
+        Route::post('/stores/batch', [AdminStoreController::class, 'batch'])->middleware(['admin.permission:store.manage|store.review', 'admin.recent_verification', 'admin.platform']);
         Route::put('/stores/{store}', [AdminStoreController::class, 'update'])->middleware(['admin.permission:store.manage', 'admin.platform']);
         Route::post('/stores/{store}/campuses/{campus}', [AdminStoreController::class, 'campusStatus'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         Route::get('/store-products', [AdminStoreController::class, 'products'])->middleware('admin.permission:store.view|store.manage');

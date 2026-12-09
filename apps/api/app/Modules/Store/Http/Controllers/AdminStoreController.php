@@ -10,6 +10,7 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
+use App\Modules\Store\Models\StoreCampus;
 use App\Modules\Store\Models\StorePrinter;
 use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Services\StoreCampusService;
@@ -42,7 +43,14 @@ class AdminStoreController extends Controller
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($campusFilter !== '', function ($query) use ($campusFilter): void {
                 $campusId = Campus::query()->where('public_id', $campusFilter)->value('id');
-                $query->where('campus_id', (int) $campusId);
+                if (! $campusId) {
+                    $query->whereRaw('1 = 0');
+
+                    return;
+                }
+                $query->whereHas('campuses', fn ($inner) => $inner
+                    ->where('campus_id', (int) $campusId)
+                    ->where('status', StoreCampus::STATUS_ACTIVE));
             })
             ->when($businessStatus !== '', fn ($query) => $query->where('business_status', $businessStatus))
             ->when($recommended, fn ($query) => $query->where('is_recommended', true))
@@ -177,6 +185,69 @@ class AdminStoreController extends Controller
         return ApiResponse::success($this->present($store->fresh('owner')), 200, '门店状态已更新。');
     }
 
+    /** 批量操作：审核通过待审门店，或批量显示/隐藏营业中门店。 */
+    public function batch(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:approve,visible,hidden'],
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['string', 'max:64'],
+        ]);
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+
+        $stores = Store::query()->whereIn('public_id', $data['ids'])->get();
+        if ($stores->isEmpty()) {
+            throw ValidationException::withMessages(['ids' => ['未找到可操作的门店。']]);
+        }
+
+        $succeeded = 0;
+        $skipped = 0;
+        foreach ($stores as $store) {
+            if ($data['action'] === 'approve') {
+                if ($store->status !== Store::STATUS_PENDING) {
+                    $skipped++;
+
+                    continue;
+                }
+                $store->update([
+                    'status' => Store::STATUS_ACTIVE,
+                    'reject_reason' => null,
+                    'reviewed_at' => now(),
+                    'reviewed_by_admin_id' => $admin->id,
+                ]);
+                $succeeded++;
+
+                continue;
+            }
+            if ($store->status !== Store::STATUS_ACTIVE) {
+                $skipped++;
+
+                continue;
+            }
+            $visible = $data['action'] === 'visible';
+            if ((bool) $store->is_visible === $visible) {
+                $skipped++;
+
+                continue;
+            }
+            $store->update(['is_visible' => $visible]);
+            $succeeded++;
+        }
+
+        $label = match ($data['action']) {
+            'approve' => '审核通过',
+            'visible' => '显示',
+            default => '隐藏',
+        };
+
+        return ApiResponse::success(
+            ['succeeded' => $succeeded, 'skipped' => $skipped],
+            200,
+            "批量{$label}完成：成功 {$succeeded} 家，跳过 {$skipped} 家。",
+        );
+    }
+
     public function update(Request $request, Store $store): JsonResponse
     {
         $data = $request->validate([
@@ -194,6 +265,9 @@ class AdminStoreController extends Controller
             'tags' => ['sometimes', 'nullable', 'array', 'max:6'],
             'tags.*' => ['string', 'max:20'],
             'is_recommended' => ['sometimes', 'boolean'],
+            'is_visible' => ['sometimes', 'boolean'],
+            'is_pinned' => ['sometimes', 'boolean'],
+            'is_good_store' => ['sometimes', 'boolean'],
             'heat' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             'sort_weight' => ['sometimes', 'integer', 'min:-100000', 'max:100000'],
             'min_order_amount' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
@@ -426,6 +500,9 @@ class AdminStoreController extends Controller
             'description' => $store->description,
             'tags' => $store->tags ?? [],
             'is_recommended' => (bool) $store->is_recommended,
+            'is_visible' => (bool) $store->is_visible,
+            'is_pinned' => (bool) $store->is_pinned,
+            'is_good_store' => (bool) $store->is_good_store,
             'heat' => (int) $store->heat,
             'sort_weight' => (int) $store->sort_weight,
             'business_status' => $store->business_status,

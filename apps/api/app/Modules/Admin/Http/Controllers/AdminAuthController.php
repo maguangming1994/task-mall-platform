@@ -23,7 +23,7 @@ class AdminAuthController extends Controller
     {
         $data = $request->validate([
             'account' => ['required', 'string', 'min:3', 'max:100'],
-            'password' => ['required', 'string', 'min:8', 'max:200'],
+            'password' => ['required', 'string', 'min:6', 'max:200'],
             'remember' => ['sometimes', 'boolean'],
         ]);
 
@@ -127,7 +127,7 @@ class AdminAuthController extends Controller
     public function changePassword(Request $request, AdminAuthService $auth): Response|JsonResponse
     {
         $data = $request->validate([
-            'current_password' => ['required', 'string', 'min:8', 'max:200'],
+            'current_password' => ['required', 'string', 'min:6', 'max:200'],
             'new_password' => ['required', 'string', 'min:12', 'max:200', 'confirmed', 'regex:/[A-Za-z]/', 'regex:/[0-9]/'],
             'mfa_code' => ['sometimes', 'nullable', 'string', 'min:6', 'max:20'],
         ]);

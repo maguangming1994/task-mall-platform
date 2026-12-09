@@ -53,6 +53,8 @@
         <view class="main">
           <view class="title-row">
             <text class="name">{{ store.name }}</text>
+            <text v-if="store.is_pinned" class="rec pinned">置顶</text>
+            <text v-if="store.is_good_store" class="rec good">好店</text>
             <text v-if="store.is_recommended" class="rec">推荐</text>
             <text class="status" :class="{ closed: store.business_status === 'resting' }">{{ store.business_status === 'resting' ? '打烊中' : '营业中' }}</text>
           </view>
@@ -182,6 +184,8 @@ onShow(() => {
 .title-row { display: flex; align-items: center; gap: 10rpx; }
 .name { font-size: 30rpx; font-weight: 700; color: #191b1f; max-width: 320rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec { font-size: 18rpx; color: #08a152; background: #e7f9ef; padding: 2rpx 10rpx; border-radius: 999rpx; }
+.rec.pinned { color: #c2410c; background: #fff1e6; }
+.rec.good { color: #7c3aed; background: #f3ecff; }
 .status { margin-left: auto; font-size: 20rpx; color: #08a152; }
 .status.closed { color: #9ca3af; }
 .meta-row { display: flex; gap: 16rpx; margin-top: 10rpx; font-size: 22rpx; align-items: baseline; }

@@ -1,4 +1,4 @@
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { KeyOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
 import type { MessageInstance } from 'antd/es/message/interface'
 import type { ColumnsType } from 'antd/es/table'
@@ -9,6 +9,7 @@ import {
   createAdminStoreStaff,
   deleteAdminStoreStaff,
   listAdminStoreStaff,
+  resetStoreManagerPassword,
   unbindAdminStoreStaff,
   type AdminStoreStaff,
   type AdminStoreStaffBinding,
@@ -46,6 +47,9 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
   const [target, setTarget] = useState<AdminStoreStaff | null>(null)
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string>()
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetSaving, setResetSaving] = useState(false)
+  const [resetForm] = Form.useForm<{ phone: string }>()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -119,6 +123,21 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
       messageApi.error(failText(error, '删除店员失败。'))
     } finally {
       setBusyId(undefined)
+    }
+  }
+
+  const submitReset = async () => {
+    const values = await resetForm.validateFields().catch(() => null)
+    if (!values) return
+    setResetSaving(true)
+    try {
+      await resetStoreManagerPassword(values.phone)
+      messageApi.success('店长PC登录密码已重置为 123456，首次登录需修改密码。')
+      setResetOpen(false)
+    } catch (error) {
+      messageApi.error(failText(error, '重置店长PC密码失败。'))
+    } finally {
+      setResetSaving(false)
     }
   }
 
@@ -221,6 +240,7 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
           options={roleOptions}
         />
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+        <Button icon={<KeyOutlined />} disabled={!canManage} onClick={() => { resetForm.resetFields(); setResetOpen(true) }}>重置店长PC密码</Button>
         <Button type="primary" icon={<PlusOutlined />} disabled={!canManage} onClick={() => { setTarget(null); setModalOpen(true) }}>新增店员</Button>
       </Space>
       <Table<AdminStoreStaff>
@@ -272,6 +292,36 @@ export function StoreMembersTab({ canManage, messageApi }: { canManage: boolean;
           </Form.Item>
           <Form.Item name="role" label="门店角色" rules={[{ required: true }]}>
             <Select options={roleOptions} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={resetOpen}
+        title="重置店长PC登录密码"
+        okText="重置为 123456"
+        confirmLoading={resetSaving}
+        onOk={() => void submitReset()}
+        onCancel={() => setResetOpen(false)}
+        destroyOnHidden
+      >
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="仅门店店主或店长可开通PC工作台。"
+          description="重置后密码为 123456，店长下次登录时必须先修改密码才能进入工作台；已登录的PC会话会立即失效。"
+        />
+        <Form form={resetForm} layout="vertical">
+          <Form.Item
+            name="phone"
+            label="店长手机号"
+            rules={[
+              { required: true, message: '请输入店长手机号。' },
+              { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确。' },
+            ]}
+          >
+            <Input placeholder="请输入完整手机号" maxLength={11} />
           </Form.Item>
         </Form>
       </Modal>

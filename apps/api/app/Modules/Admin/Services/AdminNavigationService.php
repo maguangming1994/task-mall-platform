@@ -14,6 +14,18 @@ class AdminNavigationService
         $permissions = $admin->permissionCodes();
         $roles = $admin->roles()->pluck('code');
         $roleScopes = $admin->roles()->pluck('scope');
+
+        // 店长PC账号只保留门店工作台，避免误入平台管理页面。
+        if ($roles->contains('store_manager')) {
+            return [[
+                'code' => 'manager',
+                'label' => '店长工作台',
+                'icon' => 'ShopOutlined',
+                'path' => '/manager',
+                'permissions' => ['store.manager_portal'],
+            ]];
+        }
+
         $items = [
             ['code' => 'workbench', 'label' => '工作台', 'icon' => 'DashboardOutlined', 'path' => '/', 'permissions' => []],
             ['code' => 'users', 'label' => '用户中心', 'icon' => 'TeamOutlined', 'path' => '/users', 'permissions' => ['user.view_masked', 'user.view_sensitive']],

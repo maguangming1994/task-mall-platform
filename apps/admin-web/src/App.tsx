@@ -53,6 +53,7 @@ const roleNames: Record<string, string> = {
   warehouse: '仓储人员',
   finance: '财务人员',
   auditor: '审计人员',
+  store_manager: '店长',
 }
 
 function LoginPage() {
@@ -129,9 +130,82 @@ function LoginPage() {
           <p className="xq-login-help">
             首位管理员由运维人员通过 <code>php artisan admin:create</code> 安全创建，不提供通用默认密码。
           </p>
+          <p style={{ marginTop: 4, marginBottom: 0, color: '#15803d', fontSize: 12 }}>
+            门店店长请使用手机号登录，初始密码 123456；首次登录必须先修改密码。
+          </p>
         </div>
       </section>
     </main>
+  )
+}
+
+/** 店长PC账号首次登录：必须修改默认密码后才能进入工作台。 */
+function ForcePasswordChangePage() {
+  const { admin, refresh, logout } = useAdminAuth()
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (values: { current_password: string; new_password: string; new_password_confirmation: string }) => {
+    setSubmitting(true)
+    setError(null)
+    try {
+      await changeAdminPassword(values)
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : '密码修改失败，请稍后重试。')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f3f6f4', padding: 24 }}>
+      <div style={{ width: '100%', maxWidth: 460, background: '#fff', borderRadius: 12, padding: 32, boxShadow: '0 20px 45px rgba(15, 23, 42, 0.08)' }}>
+        <h2 style={{ marginTop: 0, marginBottom: 8 }}>首次登录请修改密码</h2>
+        <p style={{ color: '#6b7280', marginTop: 0 }}>
+          账号 <strong>{admin?.account}</strong> 正在使用初始密码，修改成功后才能进入店长工作台。
+        </p>
+        <Alert
+          type="info"
+          showIcon
+          message="新密码至少 12 位，必须同时包含字母和数字；修改后其他设备将退出登录。"
+          style={{ marginBottom: 16 }}
+        />
+        {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+        <Form layout="vertical" requiredMark={false} onFinish={submit}>
+          <Form.Item name="current_password" label="当前密码（初始密码 123456）" rules={[{ required: true, message: '请输入当前密码' }]}>
+            <Input.Password autoComplete="current-password" />
+          </Form.Item>
+          <Form.Item
+            name="new_password"
+            label="新密码"
+            rules={[
+              { required: true, min: 12, message: '请输入至少 12 位的新密码' },
+              { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/, message: '新密码必须同时包含字母和数字' },
+            ]}
+          >
+            <Input.Password autoComplete="new-password" />
+          </Form.Item>
+          <Form.Item
+            name="new_password_confirmation"
+            label="确认新密码"
+            dependencies={['new_password']}
+            rules={[
+              { required: true, message: '请再次输入新密码' },
+              ({ getFieldValue }) => ({
+                validator: (_, value) => !value || getFieldValue('new_password') === value
+                  ? Promise.resolve()
+                  : Promise.reject(new Error('两次输入的新密码不一致')),
+              }),
+            ]}
+          >
+            <Input.Password autoComplete="new-password" />
+          </Form.Item>
+          <Button block type="primary" htmlType="submit" loading={submitting}>保存新密码并进入工作台</Button>
+          <Button block type="link" onClick={() => void logout()}>退出登录</Button>
+        </Form>
+      </div>
+    </div>
   )
 }
 
@@ -603,6 +677,7 @@ function AdminShell() {
 function AppContent() {
   const { admin, loading } = useAdminAuth()
   if (loading) return <div className="app-loading"><Skeleton active paragraph={{ rows: 4 }} /></div>
+  if (admin?.must_change_password) return <ForcePasswordChangePage />
   return admin ? <AdminShell /> : <LoginPage />
 }
 

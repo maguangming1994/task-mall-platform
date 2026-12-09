@@ -7,6 +7,7 @@ use App\Common\Middleware\AttachRequestId;
 use App\Common\Middleware\MeasureRequestPerformance;
 use App\Common\Support\ApiResponse;
 use App\Modules\Admin\Http\Middleware\AuthenticateAdminAccessToken;
+use App\Modules\Admin\Http\Middleware\EnsureAdminPasswordChanged;
 use App\Modules\Admin\Http\Middleware\RequireAdminPermission;
 use App\Modules\Admin\Http\Middleware\RequirePlatformAdmin;
 use App\Modules\Admin\Http\Middleware\RequireRecentAdminVerification;
@@ -59,6 +60,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.access' => AuthenticateAccessToken::class,
             'auth.optional' => AuthenticateOptionalAccessToken::class,
             'auth.admin' => AuthenticateAdminAccessToken::class,
+            'admin.password_changed' => EnsureAdminPasswordChanged::class,
             'admin.permission' => RequireAdminPermission::class,
             'admin.recent_verification' => RequireRecentAdminVerification::class,
             'admin.campus' => EnforceAdminCampusScope::class,

@@ -49,6 +49,8 @@ export interface StoreSummary {
   description: string | null
   tags: string[]
   is_recommended: boolean
+  is_pinned: boolean
+  is_good_store: boolean
   business_status: 'open' | 'resting'
   announcement: string | null
   contact_phone: string

@@ -357,6 +357,7 @@
             <view class="deco-store-main">
               <view class="deco-store-row">
                 <text class="deco-store-name">{{ store.name }}</text>
+                <text v-if="store.is_good_store" class="deco-store-good">好店</text>
                 <text v-if="section.props.show_status !== false" :class="['deco-store-status', { 'is-off': !store.is_open_now }]">{{ store.is_open_now ? '营业中' : '休息中' }}</text>
               </view>
               <text v-if="section.props.show_rating !== false" class="deco-store-meta">★ {{ (store.rating_avg || 5).toFixed(1) }} · 月售 {{ store.monthly_sales || 0 }}<text v-if="section.props.show_products !== false"> · {{ store.product_count || 0 }} 件商品</text></text>
@@ -3088,6 +3089,7 @@ function inviteRewardText(section: DecorationSection): string {
 .deco-store-main { flex: 1; min-width: 0; }
 .deco-store-row { display: flex; align-items: center; gap: 10rpx; }
 .deco-store-name { flex: 1; min-width: 0; font-size: 26rpx; font-weight: 700; color: #1F2937; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deco-store-good { flex-shrink: 0; padding: 2rpx 10rpx; border-radius: 999rpx; font-size: 18rpx; color: #7C3AED; background: #F3ECFF; }
 .deco-store-status { flex: none; font-size: 18rpx; font-weight: 600; color: #12B76A; background: #E7F9EF; border-radius: 8rpx; padding: 2rpx 10rpx; }
 .deco-store-status.is-off { color: #9AAEC4; background: #F0F5FC; }
 .deco-store-meta { display: block; margin-top: 6rpx; font-size: 20rpx; color: #8CA3BC; }
