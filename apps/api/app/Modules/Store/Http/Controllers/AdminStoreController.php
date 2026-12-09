@@ -14,6 +14,7 @@ use App\Modules\Store\Models\StorePrinter;
 use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Store\Services\StoreCampusService;
 use App\Modules\Store\Services\StoreCatalogService;
+use App\Modules\Store\Services\StoreOrderStatusService;
 use App\Modules\Store\Services\StoreReceiptPrintService;
 use App\Modules\Store\Services\StoreSettingsService;
 use App\Modules\Store\Services\StoreSettlementService;
@@ -225,7 +226,7 @@ class AdminStoreController extends Controller
     }
 
     /** 跨门店订单查询：只返回包含门店商品的订单，可按门店、状态、关键词与下单时间筛选。 */
-    public function orders(Request $request): JsonResponse
+    public function orders(Request $request, StoreOrderStatusService $statuses): JsonResponse
     {
         $filters = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1'],
@@ -245,7 +246,7 @@ class AdminStoreController extends Controller
 
         $paginator = Order::query()
             ->withoutGlobalScope('campus_context')
-            ->with(['user', 'items.store', 'latestStorePrintJob.printer'])
+            ->with(['user', 'items.store', 'latestStorePrintJob.printer', 'yunlabaDeliveries'])
             ->whereHas('items', fn ($query) => $query->whereNotNull('store_id'))
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($filters['created_from'] ?? null, fn ($query, string $date) => $query->where('created_at', '>=', $date))
@@ -285,7 +286,7 @@ class AdminStoreController extends Controller
 
         return ApiResponse::success([
             'items' => $paginator->getCollection()
-                ->map(fn (Order $order): array => $this->presentStoreOrder($order, $storesWithPrinters))
+                ->map(fn (Order $order): array => $this->presentStoreOrder($order, $storesWithPrinters, $statuses))
                 ->all(),
             'pagination' => ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()],
         ]);
@@ -349,7 +350,7 @@ class AdminStoreController extends Controller
      * @param  array<int, int>  $storesWithPrinters
      * @return array<string, mixed>
      */
-    private function presentStoreOrder(Order $order, array $storesWithPrinters = []): array
+    private function presentStoreOrder(Order $order, array $storesWithPrinters = [], ?StoreOrderStatusService $statuses = null): array
     {
         $items = $order->items->filter(fn (OrderItem $item): bool => $item->store_id !== null);
         $itemRows = $items->map(fn (OrderItem $item): array => [
@@ -389,7 +390,7 @@ class AdminStoreController extends Controller
             'item_quantity' => (int) $items->sum('quantity'),
             'items' => $itemRows->all(),
             'print' => $this->storePrintState($order, $storesWithPrinters),
-        ];
+        ] + ($statuses ?? app(StoreOrderStatusService::class))->present($order);
     }
 
     /**

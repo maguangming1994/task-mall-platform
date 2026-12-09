@@ -23,7 +23,7 @@
         <view class="hero-stats">
           <view class="stat"><b>{{ money(overview?.today.revenue_amount || 0) }}</b><span>今日营业额</span></view>
           <view class="stat"><b>{{ overview?.today.paid_order_count || 0 }}</b><span>今日成交订单</span></view>
-          <view class="stat"><b>{{ overview?.pending_fulfillment_count || 0 }}</b><span>待履约订单</span></view>
+          <view class="stat"><b>{{ overview?.pending_fulfillment_count || 0 }}</b><span>待处理订单</span></view>
         </view>
       </view>
 

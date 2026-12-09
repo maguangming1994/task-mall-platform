@@ -5264,10 +5264,22 @@ export interface AdminStoreOrderPrintState {
   error_message: string | null
 }
 
+export interface AdminStoreOrderDelivery {
+  id: string
+  status: string
+  status_label: string
+  rider_name: string | null
+  rider_phone: string | null
+  last_event_at: string | null
+}
+
 export interface AdminStoreOrder {
   id: string
   order_no: string
   status: string
+  status_label?: string
+  fulfillment_stage?: { code: string; label: string }
+  delivery?: AdminStoreOrderDelivery | null
   fulfillment_type: string
   created_at: string | null
   paid_at: string | null

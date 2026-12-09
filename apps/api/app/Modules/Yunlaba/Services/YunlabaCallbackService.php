@@ -57,6 +57,9 @@ class YunlabaCallbackService
             return $this->result(false, 'rejected', (string) $log->message, 422);
         }
 
+        // 验签或解析失败也尽量关联配送单，否则订单时间线看不到失败回调，与“云喇叭未发送”无法区分。
+        $this->linkDelivery($log, $payload);
+
         $signature = $this->client->callbackSignatureValidation($payload);
         if (! $signature['valid']) {
             $log->update(['result' => 'rejected', 'message' => '回调签名无效。']);
@@ -244,6 +247,25 @@ class YunlabaCallbackService
             'result' => 'error_notified',
             'message' => mb_substr(($record === null ? '未匹配推送记录；' : '').'推送异常：'.$errorMsg, 0, 500),
         ]);
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function linkDelivery(YunlabaCallbackLog $log, array $payload): void
+    {
+        try {
+            $orderNo = $this->payloads->callback($payload)->orderNo;
+        } catch (Throwable) {
+            return;
+        }
+
+        $delivery = YunlabaDelivery::query()
+            ->where('external_order_id', $orderNo)
+            ->orWhere('external_order_no', $orderNo)
+            ->first();
+
+        if ($delivery !== null) {
+            $log->update(['delivery_id' => $delivery->id]);
+        }
     }
 
     private function applyExpressCallback(YunlabaDelivery $delivery, CallbackData $data): void

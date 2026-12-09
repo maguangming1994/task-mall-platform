@@ -47,6 +47,24 @@ const statusTone: Record<string, PillTone> = {
   partially_refunded: 'gray',
 }
 
+const stageTone: Record<string, PillTone> = {
+  pending_payment: 'orange',
+  ready: 'orange',
+  accepted: 'blue',
+  arrived: 'blue',
+  picked_up: 'blue',
+  delivering: 'blue',
+  delivered: 'green',
+  completed: 'green',
+  cancelled: 'gray',
+  refunded: 'gray',
+  partially_refunded: 'gray',
+  delivery_cancelled: 'gray',
+  delivery_refunded: 'gray',
+  delivery_exception: 'orange',
+  delivery_timeout: 'orange',
+}
+
 export function StoreOrdersPage() {
   const { admin } = useAdminAuth()
   const canPrint = admin?.permissions.includes('store.printer_manage') ?? false
@@ -209,9 +227,19 @@ export function StoreOrdersPage() {
             },
             {
               title: '状态',
-              width: 120,
+              width: 150,
               render: (_, order: AdminStoreOrder) => (
-                <Pill tone={statusTone[order.status] ?? 'gray'}>{businessLabel(orderStatusLabels, order.status)}</Pill>
+                <div>
+                  <Pill tone={stageTone[order.fulfillment_stage?.code ?? order.status] ?? statusTone[order.status] ?? 'gray'}>
+                    {order.status_label ?? businessLabel(orderStatusLabels, order.status)}
+                  </Pill>
+                  {order.delivery && (
+                    <span style={{ display: 'block', marginTop: 2, color: '#6b7280', fontSize: 12 }}>
+                      {order.delivery.status_label}
+                      {order.delivery.rider_name ? ` · ${order.delivery.rider_name}` : ''}
+                    </span>
+                  )}
+                </div>
               ),
             },
             {
@@ -268,7 +296,14 @@ export function StoreOrdersPage() {
               size="small"
               bordered
               items={[
-                { key: 'status', label: '订单状态', children: <Pill tone={statusTone[detail.status] ?? 'gray'}>{businessLabel(orderStatusLabels, detail.status)}</Pill> },
+                { key: 'status', label: '订单状态', children: <Pill tone={stageTone[detail.fulfillment_stage?.code ?? detail.status] ?? statusTone[detail.status] ?? 'gray'}>{detail.status_label ?? businessLabel(orderStatusLabels, detail.status)}</Pill> },
+                {
+                  key: 'delivery',
+                  label: '配送进度',
+                  children: detail.delivery
+                    ? `${detail.delivery.status_label}${detail.delivery.rider_name ? ` · ${detail.delivery.rider_name}` : ''}${detail.delivery.rider_phone ? `（${detail.delivery.rider_phone}）` : ''}`
+                    : '—',
+                },
                 { key: 'stores', label: '门店', children: detail.store_names.join('、') || '—' },
                 { key: 'buyer', label: '买家', children: detail.user.id ? `${detail.user.nickname || '用户'}（ID:${detail.user.id}）` : (detail.user.nickname || '用户') },
                 { key: 'fulfillment', label: '履约方式', children: fulfillmentLabel(detail.fulfillment_type, (detail as { store_fulfillment_mode?: string | null }).store_fulfillment_mode) },

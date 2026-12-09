@@ -9,6 +9,7 @@ use App\Modules\Order\Services\OrderPaidCartCleaner;
 use App\Modules\Refund\Models\Exchange;
 use App\Modules\Refund\Models\Refund;
 use App\Modules\Store\Models\StorePrinterPrintJob;
+use App\Modules\Yunlaba\Models\YunlabaDelivery;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -75,5 +76,10 @@ class Order extends Model
     public function latestStorePrintJob(): HasOne
     {
         return $this->hasOne(StorePrinterPrintJob::class)->latestOfMany();
+    }
+
+    public function yunlabaDeliveries(): HasMany
+    {
+        return $this->hasMany(YunlabaDelivery::class);
     }
 }

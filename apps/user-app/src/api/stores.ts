@@ -377,10 +377,22 @@ export interface StoreOrderItemView {
   fulfillment_type: string
 }
 
+export interface StoreOrderDeliveryView {
+  id: string
+  status: string
+  status_label: string
+  rider_name: string | null
+  rider_phone: string | null
+  last_event_at: string | null
+}
+
 export interface StoreOrderView {
   id: string
   order_no: string
   status: string
+  status_label?: string
+  fulfillment_stage?: { code: string; label: string }
+  delivery?: StoreOrderDeliveryView | null
   fulfillment_type: string
   store_fulfillment_mode: string | null
   pickup_code: string | null
@@ -993,6 +1005,7 @@ export const storeOrderStatusLabel = (status: string) => {
   switch (status) {
     case 'pending_payment': return '待支付'
     case 'pending_fulfillment': return '待发货/待履约'
+    case 'fulfilled': return '已交付'
     case 'partially_refunded': return '部分退款'
     case 'completed': return '已完成'
     case 'cancelled': return '已取消'

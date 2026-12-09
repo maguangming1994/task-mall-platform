@@ -14,7 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class StoreOrderService
 {
-    public function __construct(private readonly StoreCampusService $campuses) {}
+    public function __construct(
+        private readonly StoreCampusService $campuses,
+        private readonly StoreOrderStatusService $statuses,
+    ) {}
 
     /** @param array<string, mixed> $filters */
     public function paginate(Store $store, array $filters, ?int $campusId = null): LengthAwarePaginator
@@ -30,7 +33,10 @@ class StoreOrderService
             ->withoutGlobalScope('campus_context')
             ->when($campusId !== null, fn ($query) => $this->campuses->applyOrderCampus($query, $store, $campusId))
             ->whereHas('items', fn ($query) => $query->where('store_id', $store->id))
-            ->with(['items' => fn ($query) => $query->where('store_id', $store->id)])
+            ->with([
+                'items' => fn ($query) => $query->where('store_id', $store->id),
+                'yunlabaDeliveries',
+            ])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when(! empty($filters['preorder']), fn ($query) => $query->where('is_preorder', true))
             ->when($keyword !== '', fn ($query) => $query->where('order_no', 'like', "%{$keyword}%"))
@@ -78,7 +84,7 @@ class StoreOrderService
             'packing_fee_amount' => (int) $order->packing_fee_amount,
             'shipping_amount' => (int) $order->shipping_amount,
             'items' => $items->all(),
-        ];
+        ] + $this->statuses->present($order, $order->items->first()?->store_id);
     }
 
     private function itemDescription(OrderItem $item): string

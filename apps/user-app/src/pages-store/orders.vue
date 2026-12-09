@@ -61,9 +61,13 @@
         <view class="card-top">
           <text class="no">{{ order.order_no }}</text>
           <text v-if="order.is_preorder" class="preorder-tag">预定 · {{ order.preorder_ready_at?.slice(5, 16).replace('T', ' ') || '营业后处理' }}</text>
-          <text class="status" :class="order.status">{{ storeOrderStatusLabel(order.status) }}</text>
+          <text class="status" :class="order.fulfillment_stage?.code || order.status">{{ order.status_label || storeOrderStatusLabel(order.status) }}</text>
         </view>
         <text class="time">下单 {{ order.created_at?.slice(0, 16).replace('T', ' ') || '-' }}<text v-if="order.paid_at"> · 支付 {{ order.paid_at.slice(0, 16).replace('T', ' ') }}</text></text>
+        <view v-if="order.delivery" class="delivery-row">
+          <text>云喇叭 · {{ order.delivery.status_label }}</text>
+          <text v-if="order.delivery.rider_name">{{ order.delivery.rider_name }}<text v-if="order.delivery.rider_phone"> · {{ order.delivery.rider_phone }}</text></text>
+        </view>
         <view v-if="order.store_fulfillment_mode === 'pickup'" class="pickup-row">
           <text>自提码 <text class="pickup-code">{{ order.pickup_code || '待生成' }}</text></text>
           <text :class="['pickup-state', { done: order.pickup_verified_at }]">{{ order.pickup_verified_at ? '已核销' : '待核销' }}</text>
@@ -76,10 +80,10 @@
           @tap="verifyPickup(order)"
         >自提核销</button>
         <button
-          v-if="['pending_fulfillment', 'fulfilled', 'completed'].includes(order.status)"
+          v-if="['pending_fulfillment', 'fulfilled', 'completed', 'partially_refunded'].includes(order.status)"
           class="print"
           :loading="printingId === order.id"
-          :disabled="printingId !== ''"
+          :disabled="printingId === order.id"
           @tap="printReceipt(order)"
         >打印小票</button>
         <button
@@ -163,7 +167,7 @@ const deliveryFilters = [
 const filters = [
   { value: '', label: '全部' },
   { value: 'pending_payment', label: '待支付' },
-  { value: 'pending_fulfillment', label: '待履约' },
+  { value: 'pending_fulfillment', label: '待配送/待取餐' },
   { value: 'completed', label: '已完成' },
   { value: 'cancelled', label: '已取消' },
 ]
@@ -356,6 +360,12 @@ onShow(() => {
 .preorder-tag { font-size: 20rpx; padding: 4rpx 12rpx; border-radius: 999rpx; background: #fff7e6; color: #ad6800; }
 .status.completed { background: #ecfdf5; color: #059669; }
 .status.cancelled { background: #f3f4f6; color: #9ca3af; }
+.status.ready { background: #fff7e6; color: #ad6800; }
+.status.accepted, .status.arrived, .status.picked_up, .status.delivering { background: #e7f2ff; color: #245d94; }
+.status.delivered { background: #ecfdf5; color: #059669; }
+.status.delivery_cancelled, .status.delivery_refunded { background: #f3f4f6; color: #9ca3af; }
+.status.delivery_exception, .status.delivery_timeout { background: #fef2f2; color: #b91c1c; }
+.delivery-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 10rpx; padding: 10rpx 16rpx; border-radius: 12rpx; background: #eef3fa; color: #245d94; font-size: 21rpx; }
 .time { display: block; margin-top: 8rpx; font-size: 20rpx; color: #9ca3af; }
 .pickup-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14rpx; padding: 12rpx 16rpx; border-radius: 14rpx; background: #f3f7ff; font-size: 22rpx; color: #475569; }
 .pickup-code { font-size: 28rpx; font-weight: 700; letter-spacing: 4rpx; color: #1d4ed8; }

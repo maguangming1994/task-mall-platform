@@ -255,6 +255,9 @@ class YunlabaIntegrationTest extends TestCase
         $invalid = $this->signedCallback($order->order_no, 'received', $receivedAt->toIso8601String());
         $invalid['sign'] = 'invalid';
         $this->postJson('/api/v1/yunlaba/callback', $invalid)->assertUnauthorized();
+        $rejectedLog = YunlabaCallbackLog::query()->latest('id')->firstOrFail();
+        $this->assertSame($delivery->id, $rejectedLog->delivery_id);
+        $this->assertFalse($rejectedLog->signature_valid);
 
         $received = $this->signedCallback($order->order_no, 'received', $receivedAt->toIso8601String());
         $this->postJson('/api/v1/yunlaba/callback', $received)
@@ -904,11 +907,11 @@ class YunlabaIntegrationTest extends TestCase
         $factory = app(YunlabaPayloadFactory::class);
 
         $this->assertSame(
-            ['source' => '星火校园送', 'shop_id' => 'SHOP-1', 'order_id' => 'ORDER-1'],
+            ['source' => 'source-test', 'shop_id' => 'SHOP-1', 'order_id' => 'ORDER-1'],
             $factory->urge('ORDER-1', 'SHOP-1'),
         );
         $this->assertSame(
-            ['source' => '星火校园送', 'shop_id' => 'SHOP-1', 'order_id' => 'ORDER-1', 'cancel_reason' => '不要了'],
+            ['source' => 'source-test', 'shop_id' => 'SHOP-1', 'order_id' => 'ORDER-1', 'cancel_reason' => '不要了'],
             $factory->cancel('ORDER-1', '不要了', 'SHOP-1'),
         );
     }
@@ -919,6 +922,35 @@ class YunlabaIntegrationTest extends TestCase
 
         $this->assertSame('accepted', $factory->callback(['body' => json_encode(['orderId' => 'O-4', 'logisticsStatus' => 4])])->status);
         $this->assertSame('arrived', $factory->callback(['body' => json_encode(['orderId' => 'O-5', 'logisticsStatus' => 5])])->status);
+    }
+
+    public function test_store_order_status_follows_yunlaba_delivery_progress(): void
+    {
+        AdminUser::query()->create([
+            'account' => 'yunlaba-system-stage',
+            'display_name' => '云喇叭系统操作人',
+            'password' => 'test-password',
+            'status' => 'active',
+        ]);
+        [$order, $store] = $this->storeOrder('O-YUN-STAGE-001', '配送状态门店');
+        $managerToken = $this->managerToken($this->user, $store);
+
+        // 支付即出餐：尚未产生配送回调时，门店端看到的是「已出餐」。
+        $this->withToken($managerToken)->getJson("/api/v1/store-manager/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.status_label', '已出餐');
+
+        $this->storeMapping($store, 'shop-stage');
+        $delivery = app(YunlabaPushService::class)->prepareStoreDeliveries($order)->firstOrFail();
+        $base = now()->subMinutes(5)->startOfSecond();
+
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($delivery->external_order_no, '2', $base->toIso8601String()))
+            ->assertOk()->assertJsonPath('data.result', 'processed');
+
+        $this->withToken($managerToken)->getJson("/api/v1/store-manager/orders/{$order->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.status_label', '配送中')
+            ->assertJsonPath('data.fulfillment_stage.code', 'delivering')
+            ->assertJsonPath('data.delivery.status', YunlabaDelivery::STATUS_DELIVERING);
     }
 
     public function test_full_refund_queues_store_cancel_for_active_delivery(): void

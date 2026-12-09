@@ -73,7 +73,8 @@ class StorePickupVerificationTest extends TestCase
 
         $detail = $this->withToken($managerToken)->getJson("/api/v1/store-manager/orders/{$orderId}")->assertOk()
             ->assertJsonPath('data.store_fulfillment_mode', 'pickup')
-            ->assertJsonPath('data.status', 'pending_fulfillment');
+            ->assertJsonPath('data.status', 'pending_fulfillment')
+            ->assertJsonPath('data.status_label', '待取餐');
         $pickupCode = (string) $detail->json('data.pickup_code');
         $this->assertMatchesRegularExpression('/^\d{6}$/', $pickupCode);
 
@@ -83,7 +84,7 @@ class StorePickupVerificationTest extends TestCase
 
         $this->withToken($managerToken)->postJson("/api/v1/store-manager/orders/{$orderId}/verify-pickup", [
             'pickup_code' => $pickupCode,
-        ])->assertOk()->assertJsonPath('data.status', 'fulfilled')->assertJsonPath('data.pickup_verified_at', fn ($value) => $value !== null);
+        ])->assertOk()->assertJsonPath('data.status', 'fulfilled')->assertJsonPath('data.status_label', '已取餐')->assertJsonPath('data.pickup_verified_at', fn ($value) => $value !== null);
 
         // 重复核销保持幂等，不产生重复履约
         $this->withToken($managerToken)->postJson("/api/v1/store-manager/orders/{$orderId}/verify-pickup", [

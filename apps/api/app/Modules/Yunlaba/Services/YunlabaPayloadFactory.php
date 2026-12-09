@@ -15,8 +15,18 @@ use UnexpectedValueException;
  */
 class YunlabaPayloadFactory
 {
-    /** 我方平台在云喇叭侧的来源名称（body.source，需与云喇叭后台注册的平台名称一致）。 */
-    private const PLATFORM_SOURCE = '星火校园送';
+    /** 云喇叭后台未配置来源时的兜底平台名称。 */
+    private const DEFAULT_SOURCE = '星火校园送';
+
+    public function __construct(private readonly YunlabaSettingsService $settings) {}
+
+    /** 云喇叭侧注册的平台来源，优先使用后台配置，避免正文 source 与签名 source 不一致。 */
+    private function source(): string
+    {
+        $source = trim((string) ($this->settings->effective()['source'] ?? ''));
+
+        return $source !== '' ? $source : self::DEFAULT_SOURCE;
+    }
 
     /** @return array<string, mixed> */
     public function storeMapping(StoreMappingData $mapping): array
@@ -38,7 +48,7 @@ class YunlabaPayloadFactory
         $priceYuan = number_format($order->amountCents / 100, 2, '.', '');
 
         $payload = [
-            'source' => self::PLATFORM_SOURCE,
+            'source' => $this->source(),
             'shop_id' => $order->externalShopId,
             'shop_name' => $order->pickupName,
             'shop_address' => $order->pickupAddress,
@@ -85,7 +95,7 @@ class YunlabaPayloadFactory
     public function urge(string $orderNo, string $shopId): array
     {
         return [
-            'source' => self::PLATFORM_SOURCE,
+            'source' => $this->source(),
             'shop_id' => $shopId,
             'order_id' => $orderNo,
         ];
@@ -95,7 +105,7 @@ class YunlabaPayloadFactory
     public function cancel(string $orderNo, string $reason, string $shopId): array
     {
         return [
-            'source' => self::PLATFORM_SOURCE,
+            'source' => $this->source(),
             'shop_id' => $shopId,
             'order_id' => $orderNo,
             'cancel_reason' => $reason,
