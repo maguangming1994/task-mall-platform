@@ -131,7 +131,7 @@ const loadDeliveryCount = async () => {
 
 const entries = computed(() => [
   { mark: '配', label: '配送接单', note: pendingDeliveries.value ? `${pendingDeliveries.value} 单待确认` : '云喇叭配送', action: () => uni.navigateTo({ url: '/pages-store/orders' }) },
-  { mark: '品', label: '商品管理', note: '上下架与编辑', action: () => uni.navigateTo({ url: '/pages-store/products' }) },
+  { mark: '品', label: '商品管理', note: '上下架·编辑·删除', action: () => uni.navigateTo({ url: '/pages-store/products' }) },
   { mark: '导', label: '表格导入', note: 'Excel 批量建品', action: () => uni.navigateTo({ url: '/pages-store/product-import' }) },
   { mark: '批', label: '批量改商品', note: '加料/属性/改价', action: () => uni.navigateTo({ url: '/pages-store/product-batch' }) },
   { mark: '云', label: '云商品库', note: '选品一键导入', action: () => uni.navigateTo({ url: '/pages-store/cloud-products' }) },

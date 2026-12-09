@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreMember;
+use App\Modules\Store\Services\StoreConsoleAccessService;
 use App\Modules\Store\Services\StoreManagerAccountService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,45 @@ use Illuminate\Validation\ValidationException;
 
 class StoreManagerPortalController extends Controller
 {
+    public function __construct(private readonly StoreConsoleAccessService $consoleAccess) {}
+
+    /** 后台单店控制台上下文：门店摘要、当前管理员能力、是否只读。 */
+    public function context(Request $request, Store $store): JsonResponse
+    {
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        if (! $this->consoleAccess->allows($admin, $store)) {
+            return ApiResponse::error('STORE_OUT_OF_SCOPE', '该门店不在当前账号的校区管理范围内。', 403);
+        }
+
+        $store->load(['owner', 'activeCampuses.campus']);
+        $campus = $store->activeCampuses->first()?->campus;
+
+        return ApiResponse::success([
+            'store' => [
+                'id' => $store->public_id,
+                'name' => $store->name,
+                'logo_url' => $store->logo_url,
+                'status' => $store->status,
+                'business_status' => $store->business_status,
+                'address' => $store->address,
+                'contact_phone' => $store->contact_phone,
+                'campus_name' => $campus?->name,
+                'owner' => $store->owner === null ? null : [
+                    'public_id' => $store->owner->public_id,
+                    'nickname' => $store->owner->nickname,
+                    'phone' => $store->owner->phone,
+                ],
+                'is_active' => $store->isActive(),
+            ],
+            'capabilities' => [
+                'manage' => true,
+                'settle' => $admin->hasPermission('store.settle'),
+                'print' => $admin->hasPermission('store.printer_manage'),
+            ],
+        ]);
+    }
+
     /** 当前店长PC账号可进入的门店列表（仅本人有效店主/店长身份）。 */
     public function stores(Request $request): JsonResponse
     {

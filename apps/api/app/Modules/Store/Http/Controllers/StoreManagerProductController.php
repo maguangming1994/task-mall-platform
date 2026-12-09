@@ -4,13 +4,16 @@ namespace App\Modules\Store\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Cart\Models\CartItem;
 use App\Modules\Store\Http\Controllers\Concerns\ResolvesStoreContext;
 use App\Modules\Store\Models\StoreProduct;
+use App\Modules\Store\Models\StoreProductSku;
 use App\Modules\Store\Services\StoreCatalogService;
 use App\Modules\Store\Services\StoreProductBatchService;
 use App\Modules\Store\Services\StoreProductImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class StoreManagerProductController extends Controller
@@ -143,6 +146,29 @@ class StoreManagerProductController extends Controller
         $product = $catalog->transition($storeProduct, $data['action'], $data['reason'] ?? null, $request->user());
 
         return ApiResponse::success($catalog->presentProduct($product, true, $this->currentCampusId($request, false)), 200, $data['action'] === 'publish' ? '商品已上架。' : '商品已下架。');
+    }
+
+    public function destroy(Request $request, StoreProduct $storeProduct): JsonResponse
+    {
+        $this->assertCanManage($request);
+        $this->assertProduct($request, $storeProduct);
+
+        if ($storeProduct->status === StoreProduct::STATUS_ON_SALE) {
+            return ApiResponse::error('PRODUCT_STILL_ON_SALE', '请先下架商品后再删除。', 422);
+        }
+
+        DB::transaction(function () use ($storeProduct): void {
+            $skuIds = $storeProduct->skus()->pluck('id');
+            if ($skuIds->isNotEmpty()) {
+                // 清理购物车引用，避免用户结算已删除商品。
+                CartItem::query()->whereIn('store_sku_id', $skuIds)->delete();
+                StoreProductSku::query()->whereIn('id', $skuIds)->update(['status' => 'inactive']);
+            }
+            // 软删除：保留历史订单与库存流水，前台和门店列表不再展示。
+            $storeProduct->delete();
+        });
+
+        return ApiResponse::success(['deleted' => true], 200, '商品已删除。');
     }
 
     private function assertProduct(Request $request, StoreProduct $product): void

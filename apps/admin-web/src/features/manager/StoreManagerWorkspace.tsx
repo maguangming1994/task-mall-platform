@@ -226,7 +226,7 @@ export function StoreManagerWorkspace() {
   )
 }
 
-function OrdersTab({ storeId }: { storeId: string }) {
+export function OrdersTab({ storeId }: { storeId: string }) {
   const [items, setItems] = useState<ManagerOrder[]>([])
   const [pagination, setPagination] = useState<Pagination>({ page: 1, page_size: 20, total: 0, last_page: 1 })
   const [status, setStatus] = useState<string>()
@@ -401,7 +401,7 @@ function OrdersTab({ storeId }: { storeId: string }) {
   )
 }
 
-function ProductsTab({ storeId }: { storeId: string }) {
+export function ProductsTab({ storeId }: { storeId: string }) {
   const [items, setItems] = useState<ManagerProduct[]>([])
   const [pagination, setPagination] = useState<Pagination>({ page: 1, page_size: 20, total: 0, last_page: 1 })
   const [status, setStatus] = useState<string>()
@@ -520,7 +520,7 @@ function ProductsTab({ storeId }: { storeId: string }) {
   )
 }
 
-function InventoryTab({ storeId }: { storeId: string }) {
+export function InventoryTab({ storeId }: { storeId: string }) {
   const [items, setItems] = useState<InventoryItem[]>([])
   const [pagination, setPagination] = useState<Pagination>({ page: 1, page_size: 20, total: 0, last_page: 1 })
   const [keyword, setKeyword] = useState('')
@@ -645,7 +645,7 @@ function InventoryTab({ storeId }: { storeId: string }) {
   )
 }
 
-function SettingsTab({ storeId }: { storeId: string }) {
+export function SettingsTab({ storeId }: { storeId: string }) {
   const [profile, setProfile] = useState<ManagerStoreProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -731,7 +731,7 @@ function SettingsTab({ storeId }: { storeId: string }) {
   )
 }
 
-function ReviewsTab({ storeId }: { storeId: string }) {
+export function ReviewsTab({ storeId }: { storeId: string }) {
   const [items, setItems] = useState<ManagerReview[]>([])
   const [pagination, setPagination] = useState<Pagination>({ page: 1, page_size: 20, total: 0, last_page: 1 })
   const [summary, setSummary] = useState<{ rating_avg: number; rating_count: number }>({ rating_avg: 0, rating_count: 0 })
@@ -837,7 +837,7 @@ function ReviewsTab({ storeId }: { storeId: string }) {
   )
 }
 
-function ActivitiesTab({ storeId }: { storeId: string }) {
+export function ActivitiesTab({ storeId }: { storeId: string }) {
   const [items, setItems] = useState<ManagerActivity[]>([])
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
@@ -974,7 +974,7 @@ function ActivitiesTab({ storeId }: { storeId: string }) {
   )
 }
 
-function SettlementsTab({ storeId }: { storeId: string }) {
+export function SettlementsTab({ storeId }: { storeId: string }) {
   const [items, setItems] = useState<ManagerSettlement[]>([])
   const [pagination, setPagination] = useState<Pagination>({ page: 1, page_size: 20, total: 0, last_page: 1 })
   const [unbilled, setUnbilled] = useState<Record<string, unknown> | null>(null)

@@ -8,6 +8,7 @@
   SettingOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
+import { navigate } from '../../routes'
 import {
   Alert,
   Button,
@@ -615,6 +616,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     {
       title: '操作', width: 300, fixed: 'right',
       render: (_, record) => <Space size={0} wrap>
+        <Button type="link" size="small" icon={<SettingOutlined />} disabled={!canManage} onClick={() => navigate(`/store-console?store=${encodeURIComponent(record.id)}`)}>管理</Button>
         <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>详情</Button>
         <Button type="link" size="small" icon={<CopyOutlined />} onClick={() => void copyStoreId(record.id)}>复制 ID</Button>
         {record.status === 'pending' ? <>

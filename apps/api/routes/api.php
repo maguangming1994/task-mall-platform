@@ -172,6 +172,7 @@ use App\Modules\Settings\Http\Controllers\PageDecorationController;
 use App\Modules\Share\Http\Controllers\ShareQrCodeController;
 use App\Modules\Store\Http\Controllers\AdminCateringCompanyController;
 use App\Modules\Store\Http\Controllers\AdminChainBrandController;
+use App\Modules\Store\Http\Controllers\AdminStoreAnalyticsController;
 use App\Modules\Store\Http\Controllers\AdminStoreController;
 use App\Modules\Store\Http\Controllers\AdminStoreImportController;
 use App\Modules\Store\Http\Controllers\AdminStoreMemberController;
@@ -381,7 +382,7 @@ Route::middleware(['auth.publisher', 'module.gate:module_task_publish'])->prefix
 Route::get('/yunlaba/deliveries/by-order', [BuyerYunlabaDeliveryController::class, 'show'])
     ->middleware(['auth.access', 'throttle:30,1']);
 
-Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
+Route::middleware(['auth.store', 'store.console.audit'])->prefix('store-manager')->group(function () {
     Route::delete('/session', [StoreManagerSessionController::class, 'destroy']);
     Route::get('/profile', [StoreManagerSessionController::class, 'profile']);
     Route::post('/media/assets/upload', [StoreManagerMediaController::class, 'upload'])->middleware('throttle:30,1');
@@ -403,6 +404,7 @@ Route::middleware(['auth.store'])->prefix('store-manager')->group(function () {
     Route::post('/products', [StoreManagerProductController::class, 'store'])->middleware('throttle:60,1');
     Route::get('/products/{storeProduct}', [StoreManagerProductController::class, 'show']);
     Route::put('/products/{storeProduct}', [StoreManagerProductController::class, 'update']);
+    Route::delete('/products/{storeProduct}', [StoreManagerProductController::class, 'destroy']);
     Route::post('/products/{storeProduct}/status', [StoreManagerProductController::class, 'status']);
     Route::get('/inventory', [StoreManagerInventoryController::class, 'index']);
     Route::post('/inventory/{storeSku}/adjust', [StoreManagerInventoryController::class, 'adjust']);
@@ -823,6 +825,8 @@ Route::prefix('admin')->group(function () {
         Route::get('/navigation', [AdminCurrentUserController::class, 'navigation']);
         // 店长PC工作台：门店列表与平台重置店长密码（首次登录仍需强制改密）
         Route::get('/manager/stores', [StoreManagerPortalController::class, 'stores'])->middleware('admin.permission:store.manager_portal');
+        // 平台单店管理控制台：门店摘要与当前管理员能力
+        Route::get('/stores/{store}/console-context', [StoreManagerPortalController::class, 'context'])->middleware('admin.permission:store.manage');
         Route::post('/store-managers/reset-password', [StoreManagerPortalController::class, 'resetPassword'])->middleware('admin.permission:store.manage|rbac.manage');
         // 管理员个人页面收藏（常用收藏菜单），属个人偏好，不挂功能权限。
         Route::get('/page-favorites', [AdminPageFavoriteController::class, 'index']);
@@ -1550,6 +1554,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/cloud-products/{cloudProduct}', [AdminCloudProductController::class, 'update'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
         Route::post('/cloud-products/{cloudProduct}/status', [AdminCloudProductController::class, 'status'])->middleware(['admin.permission:product.manage|store.manage', 'admin.platform']);
         // 多门店：门店审核、门店商品监督与门店结算
+        Route::get('/store-analytics/overview', [AdminStoreAnalyticsController::class, 'overview'])->middleware('admin.permission:store.view|store.manage');
         Route::get('/stores', [AdminStoreController::class, 'index'])->middleware('admin.permission:store.view|store.review|store.manage|store.settle');
         Route::put('/stores/settings', [AdminStoreController::class, 'updateSettings'])->middleware(['admin.permission:store.manage', 'admin.recent_verification', 'admin.platform']);
         Route::get('/store-members', [AdminStoreMemberController::class, 'index'])->middleware('admin.permission:store.view|store.manage');

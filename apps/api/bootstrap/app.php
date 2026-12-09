@@ -22,6 +22,7 @@ use App\Modules\Operations\Http\Middleware\RequireModuleEnabled;
 use App\Modules\Privacy\Exceptions\PrivacyException;
 use App\Modules\Refund\Exceptions\RefundException;
 use App\Modules\Settings\Exceptions\SettingException;
+use App\Modules\Store\Http\Middleware\AuditStoreConsoleAction;
 use App\Modules\Store\Http\Middleware\AuthenticateStoreManager;
 use App\Modules\Task\Http\Middleware\AuthenticateTaskPublisher;
 use App\Modules\Upload\Exceptions\UploadException;
@@ -68,6 +69,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'legal.consent' => RequireLegalConsent::class,
             'auth.publisher' => AuthenticateTaskPublisher::class,
             'auth.store' => AuthenticateStoreManager::class,
+            'store.console.audit' => AuditStoreConsoleAction::class,
             'module.gate' => RequireModuleEnabled::class,
             'campus.bound' => RequireBoundCampus::class,
         ]);

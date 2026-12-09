@@ -797,6 +797,15 @@ export function updateManagerProductStatus(managerToken: string, productId: stri
   })
 }
 
+export function deleteManagerProduct(managerToken: string, productId: string, campusId?: string) {
+  return apiRequest<{ deleted: boolean }>({
+    path: `/store-manager/products/${productId}`,
+    method: 'DELETE',
+    accessToken: managerToken,
+    ...(campusId ? { data: { campus_id: campusId } } : {}),
+  })
+}
+
 export function managerProductImportTemplateUrl(format: 'xlsx' | 'csv' = 'xlsx') {
   return apiUrl(`/store-manager/products/import-template?format=${format}`)
 }

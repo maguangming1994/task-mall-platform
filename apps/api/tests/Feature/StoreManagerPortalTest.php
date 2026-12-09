@@ -138,6 +138,78 @@ class StoreManagerPortalTest extends TestCase
         $this->assertTrue(Hash::check('123456', $record->password));
     }
 
+    public function test_platform_admin_can_open_store_console_and_write(): void
+    {
+        [$owner, $store] = $this->makeStoreManager('13800018006');
+        $token = $this->admin('operations_admin', 'console-ops');
+
+        $this->withToken($token)->getJson("/api/v1/admin/stores/{$store->public_id}/console-context")
+            ->assertOk()
+            ->assertJsonPath('data.store.id', $store->public_id)
+            ->assertJsonPath('data.capabilities.manage', true);
+
+        // 平台管理员通过后台令牌 + X-Store-Id 复用店长接口。
+        $this->withToken($token)->withHeader('X-Store-Id', $store->public_id)
+            ->getJson('/api/v1/store-manager/products')
+            ->assertOk();
+
+        $this->withToken($token)->withHeader('X-Store-Id', $store->public_id)
+            ->putJson('/api/v1/store-manager/store', ['business_status' => 'resting'])
+            ->assertOk();
+
+        $this->assertDatabaseHas('stores', ['id' => $store->id, 'business_status' => 'resting']);
+        // 平台代操作以门店店主为业务上下文，成员不缺失。
+        $this->assertDatabaseHas('store_members', [
+            'store_id' => $store->id,
+            'user_id' => $owner->id,
+            'role' => StoreMember::ROLE_OWNER,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_view_only_admin_cannot_open_store_console(): void
+    {
+        [, $store] = $this->makeStoreManager('13800018007');
+        $token = $this->admin('auditor', 'console-auditor');
+
+        $this->withToken($token)->getJson("/api/v1/admin/stores/{$store->public_id}/console-context")
+            ->assertForbidden()
+            ->assertJsonPath('code', 'ADMIN_PERMISSION_DENIED');
+
+        $this->withToken($token)->withHeader('X-Store-Id', $store->public_id)
+            ->getJson('/api/v1/store-manager/products')
+            ->assertForbidden();
+    }
+
+    public function test_campus_agent_cannot_open_store_outside_campus(): void
+    {
+        [, $store] = $this->makeStoreManager('13800018008');
+        $outside = Campus::query()->create(['code' => 'outside-console', 'name' => '外校', 'status' => 'active']);
+
+        $admin = AdminUser::query()->create([
+            'account' => 'console-campus-agent',
+            'display_name' => '校区代理',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+        $admin->roles()->attach(Role::query()->where('code', 'campus_agent')->value('id'));
+        $admin->campuses()->attach($outside->id, ['is_primary' => true]);
+        $token = $this->postJson('/api/v1/admin/auth/login', [
+            'account' => 'console-campus-agent',
+            'password' => 'AdminPassword12345!',
+        ])->assertOk()->json('data.access_token');
+
+        $this->withToken($token)->getJson("/api/v1/admin/stores/{$store->public_id}/console-context")
+            ->assertForbidden()
+            ->assertJsonPath('code', 'STORE_OUT_OF_SCOPE');
+
+        // 门店工作台接口不经过 admin.campus，由控制台权限层明确拒绝。
+        $this->withToken($token)->withHeader('X-Store-Id', $store->public_id)
+            ->getJson('/api/v1/store-manager/products')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'STORE_OUT_OF_SCOPE');
+    }
+
     public function test_non_store_user_cannot_open_portal_account(): void
     {
         User::query()->create([

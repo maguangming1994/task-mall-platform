@@ -30,6 +30,7 @@
             <button class="mini" @tap="edit(product)">编辑</button>
             <button v-if="product.status !== 'on_sale'" class="mini primary" @tap="changeStatus(product, 'publish')">上架</button>
             <button v-else class="mini" @tap="changeStatus(product, 'off_shelf')">下架</button>
+            <button class="mini danger" @tap="remove(product)">删除</button>
           </view>
         </view>
       </view>
@@ -44,6 +45,7 @@
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
 import {
+  deleteManagerProduct,
   listManagerProducts,
   storeProductStatusLabel,
   updateManagerProductStatus,
@@ -101,6 +103,29 @@ const create = () => uni.navigateTo({ url: '/pages-store/product-edit' })
 const goImport = () => uni.navigateTo({ url: '/pages-store/product-import' })
 const goBatch = () => uni.navigateTo({ url: '/pages-store/product-batch' })
 
+const remove = (product: StoreProductDetail) => {
+  if (!session) return
+  if (product.status === 'on_sale') {
+    toast('请先下架商品再删除')
+    return
+  }
+  uni.showModal({
+    title: '删除商品',
+    content: `确定删除「${product.name}」吗？删除后前台不再展示，历史订单保留。`,
+    confirmColor: '#dc2626',
+    success: async (result) => {
+      if (!result.confirm) return
+      try {
+        await deleteManagerProduct(session.token, product.id, campus.value?.campus_id)
+        toast('商品已删除')
+        await load(true)
+      } catch (error) {
+        toast(error instanceof Error ? error.message : '删除失败')
+      }
+    },
+  })
+}
+
 const changeStatus = async (product: StoreProductDetail, action: 'publish' | 'off_shelf') => {
   if (!session) return
   try {
@@ -146,6 +171,7 @@ onShow(() => {
 .ops { display: flex; gap: 12rpx; margin-top: 16rpx; }
 .mini { margin: 0; font-size: 22rpx; height: 56rpx; line-height: 56rpx; padding: 0 24rpx; border-radius: 999rpx; background: #f3f4f6; color: #374151; }
 .mini.primary { background: #2f6bff; color: #fff; }
+.mini.danger { background: #fef2f2; color: #dc2626; }
 .more { text-align: center; color: #2f6bff; font-size: 24rpx; padding: 20rpx; }
 .fab { position: fixed; right: 32rpx; bottom: 60rpx; width: 96rpx; height: 96rpx; border-radius: 50%; background: #2f6bff; color: #fff; font-size: 48rpx; line-height: 96rpx; padding: 0; box-shadow: 0 8rpx 24rpx rgba(47, 107, 255, 0.35); }
 </style>

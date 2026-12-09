@@ -74,7 +74,11 @@ export function StoreOrdersPage() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [stores, setStores] = useState<AdminStore[]>([])
-  const [storeId, setStoreId] = useState('')
+  const [storeId, setStoreId] = useState(() => {
+    const hash = window.location.hash.replace(/^#/, '')
+    const query = hash.split('?')[1] ?? ''
+    return new URLSearchParams(query).get('store_id') ?? ''
+  })
   const [status, setStatus] = useState('')
   const [keywordInput, setKeywordInput] = useState('')
   const [keyword, setKeyword] = useState('')

@@ -50,6 +50,7 @@ class AdminNavigationService
             ['code' => 'distribution_levels', 'label' => '分销等级', 'icon' => 'RiseOutlined', 'path' => '/mall/distribution/levels', 'permissions' => ['distribution.rule_manage']],
             ['code' => 'distribution_settings', 'label' => '分销配置', 'icon' => 'ControlOutlined', 'path' => '/mall/distribution/settings', 'permissions' => ['distribution.settings_manage']],
             ['code' => 'stores', 'label' => '门店管理', 'icon' => 'ShopOutlined', 'path' => '/stores', 'permissions' => ['store.view', 'store.review', 'store.manage', 'store.settle', 'store.printer_manage']],
+            ['code' => 'store_analytics', 'label' => '营业统计', 'icon' => 'BarChartOutlined', 'path' => '/stores/analytics', 'permissions' => ['store.view', 'store.manage']],
             ['code' => 'cloud_products', 'label' => '云商品库', 'icon' => 'DatabaseOutlined', 'path' => '/stores/cloud-products', 'permissions' => ['product.manage', 'store.manage']],
             ['code' => 'chain_brands', 'label' => '连锁品牌', 'icon' => 'ApartmentOutlined', 'path' => '/chain-brands', 'permissions' => ['chain_brand.view', 'chain_brand.manage', 'chain_brand.settle']],
             ['code' => 'catering_companies', 'label' => '餐饮公司', 'icon' => 'CoffeeOutlined', 'path' => '/catering-companies', 'permissions' => ['catering.view', 'catering.manage', 'catering.settle']],

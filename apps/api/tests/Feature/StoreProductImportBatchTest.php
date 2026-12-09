@@ -31,6 +31,51 @@ class StoreProductImportBatchTest extends TestCase
         $this->campus = Campus::query()->firstOrFail();
     }
 
+    public function test_store_manager_can_delete_off_shelf_product_but_not_on_sale(): void
+    {
+        [$owner, $ownerToken] = $this->loginAndConsent('13800138502');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '删除测试店', 'contact_phone' => '13800138502', 'address' => '东区二食堂旁',
+        ])->assertCreated()->json('data.id');
+        [, $operationsToken] = $this->admin('operations_admin', 'store-delete-operations');
+        $this->withToken($operationsToken)->postJson("/api/v1/admin/stores/{$storeId}/review", [
+            'action' => 'approve', 'commission_rate_bps' => 800,
+        ])->assertOk();
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")
+            ->assertCreated()->json('data.access_token');
+
+        $draft = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
+            'name' => '待删除草稿商品',
+            'status' => 'draft',
+            'skus' => [[
+                'name' => '默认规格', 'fulfillment_type' => 'no_logistics',
+                'cash_amount' => 1000, 'stock_quantity' => 5,
+            ]],
+        ])->assertCreated()->json('data.id');
+
+        $this->withToken($managerToken)->deleteJson("/api/v1/store-manager/products/{$draft}")
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+        $this->assertSoftDeleted('store_products', ['public_id' => $draft]);
+
+        $deleted = StoreProduct::query()->withTrashed()->where('public_id', $draft)->firstOrFail();
+        $this->assertSame(['inactive'], $deleted->skus()->pluck('status')->unique()->values()->all());
+
+        $onSale = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
+            'name' => '在售商品',
+            'status' => 'on_sale',
+            'skus' => [[
+                'name' => '默认规格', 'fulfillment_type' => 'no_logistics',
+                'cash_amount' => 1200, 'stock_quantity' => 5,
+            ]],
+        ])->assertCreated()->json('data.id');
+
+        $this->withToken($managerToken)->deleteJson("/api/v1/store-manager/products/{$onSale}")
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'PRODUCT_STILL_ON_SALE');
+        $this->assertDatabaseHas('store_products', ['public_id' => $onSale]);
+    }
+
     public function test_store_manager_imports_products_from_xlsx_and_runs_batch_updates(): void
     {
         [$owner, $ownerToken] = $this->loginAndConsent('13800138501');

@@ -449,9 +449,13 @@ function AdminShell() {
       : [{ key: 'fav-empty', label: <span className="xq-fav-empty">暂无收藏，点击页面右上角星标添加</span>, disabled: true }],
   }
 
+  const menuGroups = groups
+    .map((group) => ({ ...group, pages: group.pages.filter((page) => !page.hidden) }))
+    .filter((group) => group.pages.length > 0)
+
   const menuItems = [
     favoriteMenu,
-    ...groups.map((g) => g.pages.length === 1
+    ...menuGroups.map((g) => g.pages.length === 1
       ? { key: g.pages[0].path, icon: g.icon, label: g.label }
       : { key: g.key, icon: g.icon, label: g.label, children: g.pages.map((p) => ({ key: p.path, label: p.title })) }),
   ]

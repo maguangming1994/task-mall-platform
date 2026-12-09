@@ -70,6 +70,7 @@ class RbacSeeder extends Seeder
             ['code' => 'store.manage', 'name' => '管理门店与门店商品', 'group' => 'store'],
             ['code' => 'store.settle', 'name' => '管理门店结算', 'group' => 'store'],
             ['code' => 'store.printer_manage', 'name' => '管理门店小票机', 'group' => 'store'],
+            ['code' => 'store.manager_portal', 'name' => '店长PC工作台', 'group' => 'store'],
             ['code' => 'chain_brand.view', 'name' => '查看连锁品牌', 'group' => 'store'],
             ['code' => 'chain_brand.manage', 'name' => '管理连锁品牌与克隆', 'group' => 'store'],
             ['code' => 'chain_brand.settle', 'name' => '查看连锁品牌汇总结算', 'group' => 'store'],
@@ -108,6 +109,7 @@ class RbacSeeder extends Seeder
             'warehouse' => ['user.view_sensitive', 'product.manage', 'fulfillment.manage', 'store.view', 'store.manage', 'store.printer_manage', 'dealer.ship_manage', 'dealer.printer_manage', 'audit.view_own'],
             'finance' => ['user.view_masked', 'finance.manage', 'distribution.view', 'after_sale.review', 'push.view', 'push.settle', 'express_pickup.view', 'express_pickup.settle', 'store.view', 'store.settle', 'chain_brand.view', 'chain_brand.settle', 'catering.view', 'catering.settle', 'talent.view', 'talent.settle', 'cps.view', 'cps.settle', 'audit.view'],
             'auditor' => ['user.view_masked', 'task.view', 'distribution.view', 'store.view', 'talent.view', 'cps.view', 'audit.view'],
+            'store_manager' => ['store.manager_portal'],
         ];
 
         $roleNames = [
@@ -122,6 +124,7 @@ class RbacSeeder extends Seeder
             'warehouse' => '仓储人员',
             'finance' => '财务人员',
             'auditor' => '审计人员',
+            'store_manager' => '店长',
         ];
 
         $roleScopes = [

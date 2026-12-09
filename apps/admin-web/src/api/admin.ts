@@ -1768,6 +1768,27 @@ export function listAdminManagerStores(): Promise<AdminManagerStore[]> {
   return adminRequest<{ items: AdminManagerStore[] }>('/admin/manager/stores').then((result) => result.items)
 }
 
+export interface AdminStoreConsoleContext {
+  store: {
+    id: string
+    name: string
+    logo_url: string | null
+    status: string
+    business_status: string | null
+    address: string | null
+    contact_phone: string | null
+    campus_name: string | null
+    owner: { public_id: string; nickname: string | null; phone: string | null } | null
+    is_active: boolean
+  }
+  capabilities: { manage: boolean; settle: boolean; print: boolean }
+}
+
+/** 平台单店管理控制台上下文。 */
+export function getAdminStoreConsoleContext(storeId: string): Promise<AdminStoreConsoleContext> {
+  return adminRequest<AdminStoreConsoleContext>(`/admin/stores/${storeId}/console-context`)
+}
+
 /** 平台管理员把指定手机号的店长PC密码重置为 123456。 */
 export function resetStoreManagerPassword(phone: string): Promise<{ account: string; must_change_password: boolean }> {
   return adminRequest('/admin/store-managers/reset-password', { method: 'POST', body: JSON.stringify({ phone }) })
@@ -5580,6 +5601,59 @@ function storeQuery(filters: Record<string, unknown>): string {
     query.set(key, String(value))
   })
   return query.size ? `?${query.toString()}` : ''
+}
+
+export interface AdminStoreAnalyticsSummary {
+  gross_amount: number
+  refunded_amount: number
+  net_amount: number
+  valid_order_count: number
+  invalid_order_count: number
+  avg_order_amount: number
+}
+
+export interface AdminStoreAnalyticsRankingItem {
+  store_id: string | null
+  name: string
+  logo_url: string | null
+  gross_amount: number
+  order_count: number
+}
+
+export interface AdminStoreAnalyticsRow {
+  store_id: string
+  name: string
+  logo_url: string | null
+  status: string
+  business_status: string
+  order_count: number
+  gross_amount: number
+  refunded_amount: number
+  net_amount: number
+  avg_order_amount: number
+  member_count: number
+}
+
+export interface AdminStoreAnalyticsOverview {
+  campus: { id: string; name: string } | null
+  range: { from: string; to: string; days: number }
+  summary: AdminStoreAnalyticsSummary
+  compare: { gross_amount: number; valid_order_count: number; avg_order_amount: number }
+  stores: { total: number; active: number; resting: number; pending: number }
+  orders: { pending_accept: number; pending_delivery: number; completed: number; refunding: number }
+  delivery: { pending: number; delivering: number; delivered: number; exception: number }
+  members: { total: number; new_today: number; repurchase_rate: number; consumption_share: number }
+  trend: Array<{ date: string; gross_amount: number; order_count: number }>
+  ranking: { revenue: AdminStoreAnalyticsRankingItem[]; orders: AdminStoreAnalyticsRankingItem[] }
+  todos: { store_review: number; refunds: number; delivery_exceptions: number; settlements: number }
+  store_rows: {
+    items: AdminStoreAnalyticsRow[]
+    pagination: { page: number; page_size: number; total: number; last_page: number }
+  }
+}
+
+export function getAdminStoreAnalytics(filters: Record<string, unknown> = {}): Promise<AdminStoreAnalyticsOverview> {
+  return adminRequest(`/admin/store-analytics/overview${storeQuery(filters)}`)
 }
 
 export function listAdminStores(filters: Record<string, unknown> = {}): Promise<AdminStoreListResponse> {

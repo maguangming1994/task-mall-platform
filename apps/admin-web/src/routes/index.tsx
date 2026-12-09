@@ -66,6 +66,8 @@ export interface AdminPageDef {
   /** 应用中心卡片图标 */
   icon: ReactNode
   element: LazyExoticComponent<ComponentType>
+  /** 不在侧边栏展示，但仍参与路由解析（如单店控制台）。 */
+  hidden?: boolean
 }
 export interface AdminGroupDef {
   key: string
@@ -155,8 +157,10 @@ const RobotPage = lazyOf(() => import('../features/robot/RobotPage'), 'RobotPage
 const ExpressPickupPage = lazyOf(() => import('../features/express-pickup/ExpressPickupPage'), 'ExpressPickupPage')
 const YunlabaDeliveryPage = lazyOf(() => import('../features/yunlaba/YunlabaDeliveryPage'), 'YunlabaDeliveryPage')
 const StoresPage = lazyOf(() => import('../features/stores/StoresPage'), 'StoresPage')
+const StoreConsolePage = lazyOf(() => import('../features/store-console/StoreConsolePage'), 'StoreConsolePage')
 const StoreManagerWorkspace = lazyOf(() => import('../features/manager/StoreManagerWorkspace'), 'StoreManagerWorkspace')
 const StoreOrdersPage = lazyOf(() => import('../features/stores/StoreOrdersPage'), 'StoreOrdersPage')
+const StoreAnalyticsPage = lazyOf(() => import('../features/stores/StoreAnalyticsPage'), 'StoreAnalyticsPage')
 const CloudProductsPage = lazyOf(() => import('../features/cloud-products/CloudProductsPage'), 'CloudProductsPage')
 const ChainBrandsPage = lazyOf(() => import('../features/chain-brands/ChainBrandsPage'), 'ChainBrandsPage')
 const CateringCompaniesPage = lazyOf(() => import('../features/catering-companies/CateringCompaniesPage'), 'CateringCompaniesPage')
@@ -269,6 +273,8 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/dealer/printers', title: '经销商小票机', navCode: 'dealer_printers', description: '配置平台仓库经销商发货小票机与打印记录。', icon: <PrinterOutlined />, element: DealerPrintersPage },
     { path: '/security/region-agents', title: '省市区经销商', navCode: 'region_agents', description: '创建省市区经销商、分配负责区域并配置进货折扣。', icon: <EnvironmentOutlined />, element: RegionAgentsPage },
     { path: '/stores', title: '门店管理', navCode: 'stores', description: '维护合作门店资料与营业状态。', icon: <ShopOutlined />, element: StoresPage },
+    { path: '/stores/analytics', title: '营业统计', navCode: 'store_analytics', description: '按校区查看门店营业额、订单、配送、会员与排行榜。', icon: <BarChartOutlined />, element: StoreAnalyticsPage },
+    { path: '/store-console', title: '门店管理控制台', navCode: 'stores', description: '单店商品、库存、订单、评价、活动与结算管理。', icon: <SettingOutlined />, element: StoreConsolePage, hidden: true },
     { path: '/stores/orders', title: '门店订单', navCode: 'stores', description: '跨门店查询订单、金额与商品明细。', icon: <FileTextOutlined />, element: StoreOrdersPage },
     { path: '/stores/cloud-products', title: '云商品库', navCode: 'cloud_products', description: '维护可被门店一键导入的商品资料模板。', icon: <DatabaseOutlined />, element: CloudProductsPage },
     { path: '/chain-brands', title: '连锁品牌', navCode: 'chain_brands', description: '管理跨校区连锁品牌，一键复制门店到新校区并汇总各校区结算。', icon: <ApartmentOutlined />, element: ChainBrandsPage },
@@ -317,8 +323,9 @@ export function visibleGroups(navigation: NavigationItem[]): AdminGroupDef[] {
 }
 
 export function findRoute(path: string, groups: AdminGroupDef[]): { group: AdminGroupDef; page: AdminPageDef } | null {
+  const clean = path.split('?')[0]
   for (const g of groups) {
-    const p = g.pages.find((pg) => pg.path === path)
+    const p = g.pages.find((pg) => pg.path === clean)
     if (p) return { group: g, page: p }
   }
   return null
