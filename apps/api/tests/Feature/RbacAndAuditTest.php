@@ -27,7 +27,7 @@ class RbacAndAuditTest extends TestCase
 
         $this->assertTrue($admin->hasPermission('task.frontend_publish'));
         $this->assertFalse($admin->hasPermission('finance.manage'));
-        $this->assertDatabaseCount('roles', 11);
+        $this->assertDatabaseCount('roles', 12);
     }
 
     public function test_operations_admin_cannot_send_robot_messages(): void
