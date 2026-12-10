@@ -35,6 +35,7 @@ class PosterTemplateService
         $template = $this->resolveFresh($code, $date, $campus);
         if ($template === null) {
             Cache::put($cacheKey, null, self::CACHE_TTL);
+
             return null;
         }
 
@@ -94,8 +95,8 @@ class PosterTemplateService
     }
 
     /**
-     * @param array<string, mixed> $config
-     * @param array<string, string> $vars
+     * @param  array<string, mixed>  $config
+     * @param  array<string, string>  $vars
      * @return array<string, mixed>
      */
     private function replaceRecursive(array $config, array $vars): array
@@ -120,7 +121,7 @@ class PosterTemplateService
     /** 用原始属性数组重建 Eloquent Model，绕过 file cache 反序列化 __PHP_Incomplete_Class。 */
     private function rebuildFromArray(array $data): PosterTemplate
     {
-        $instance = new PosterTemplate();
+        $instance = new PosterTemplate;
         $instance->setRawAttributes($data, true);
         $instance->syncOriginal();
 

@@ -5,6 +5,7 @@ namespace App\Modules\AiLab\Services;
 use App\Modules\AiLab\Exceptions\AiLabException;
 use App\Modules\AiLab\Models\AiLabReferenceSource;
 use App\Modules\AiLab\Support\AiLabErrorCode;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -117,7 +118,7 @@ class AiLabReplicaSourceService
         ]);
     }
 
-    /** @return \Illuminate\Database\Eloquent\Collection<int, AiLabReferenceSource> */
+    /** @return Collection<int, AiLabReferenceSource> */
     public function listForScope(string $scopeType, int $scopeId, int $limit = 20)
     {
         return AiLabReferenceSource::query()

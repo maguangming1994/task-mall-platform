@@ -536,7 +536,7 @@ class AdminPosterTemplateController extends Controller
                 throw ValidationException::withMessages(['custom_params' => ['参数名只能使用小写字母、数字和下划线，且以字母开头。']]);
             }
             if (in_array($key, self::RESERVED_PARAM_KEYS, true)) {
-                throw ValidationException::withMessages(['custom_params' => ["参数名 {$key} 为系统保留参数，请更换。"] ]);
+                throw ValidationException::withMessages(['custom_params' => ["参数名 {$key} 为系统保留参数，请更换。"]]);
             }
             if (is_array($value) || is_object($value)) {
                 throw ValidationException::withMessages(['custom_params' => ['参数值必须是文本。']]);

@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use App\Modules\Community\Models\CommunityPost;
-use App\Modules\Community\Models\CommunityPostVersion;
 use App\Modules\Store\Models\StoreProduct;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 class SeedProductShareDemo extends Command
 {
     protected $signature = 'demo:share-product {--off-shelf}';
+
     protected $description = '造 2 条社区帖子：一条挂在售商品，一条挂后下架；--off-shelf 把第二条商品下架';
 
     public function handle(): int
@@ -19,15 +20,17 @@ class SeedProductShareDemo extends Command
         $productOffShelf = StoreProduct::query()->where('status', StoreProduct::STATUS_ON_SALE)->skip(1)->first();
         if (! $productOnSale) {
             $this->error('没有在售商品，先造 StoreProduct');
+
             return self::FAILURE;
         }
         if (! $productOffShelf) {
             $productOffShelf = $productOnSale;
         }
 
-        $author = \App\Models\User::query()->where('status', 'active')->first();
+        $author = User::query()->where('status', 'active')->first();
         if (! $author) {
             $this->error('没有活跃用户');
+
             return self::FAILURE;
         }
 
@@ -68,6 +71,7 @@ class SeedProductShareDemo extends Command
                 'product_store_name' => $store?->name,
             ]);
             $this->info("帖子 {$post->id} 挂商品 {$product->public_id} (status={$product->status}) price=$price");
+
             return $post;
         });
     }

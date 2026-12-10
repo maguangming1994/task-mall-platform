@@ -8,6 +8,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Services\CommunityContentService;
 use App\Modules\Community\Services\CommunityShareableProductService;
 use App\Modules\Order\Models\CheckoutPreview;
@@ -150,7 +151,7 @@ class CommunityShareProductTest extends TestCase
         ]);
     }
 
-    private function publish(array $data): \App\Modules\Community\Models\CommunityPost
+    private function publish(array $data): CommunityPost
     {
         $author = User::factory()->create(['status' => 'active']);
         $this->bindTestCampus($author);
