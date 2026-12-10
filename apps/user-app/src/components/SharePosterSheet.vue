@@ -34,7 +34,7 @@
 
 <script setup lang="ts">
 import qrcode from 'qrcode-generator'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
 import { getCachedPosterTemplate, getPosterBackground, prefetchPosterTemplate, type PosterTemplate } from '@/api/poster'
 import type { ShareQrTargetType } from '@/api/share'
 import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
@@ -91,6 +91,10 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{ (e: 'close'): void }>()
+
+// 小程序里 SharePosterSheet 是自定义组件，canvas 在组件作用域内；
+// uni.createCanvasContext / canvasToTempFilePath 必须传组件实例才能定位到组件内的 canvas。
+const instance = getCurrentInstance()
 
 const posterReady = ref(false)
 const posterWidth = ref(330)
@@ -207,7 +211,13 @@ async function drawPoster() {
     : tpl
   const background = await getPosterBackground(backgroundTemplate)
   if (!props.visible) return
-  const ctx = uni.createCanvasContext(props.canvasId)
+  let ctx: UniApp.CanvasContext
+  // #ifdef MP
+  ctx = uni.createCanvasContext(props.canvasId, instance?.proxy)
+  // #endif
+  // #ifndef MP
+  ctx = uni.createCanvasContext(props.canvasId)
+  // #endif
   paint(ctx, background)
   ctx.draw(false, () => { posterReady.value = true })
 }
@@ -357,7 +367,7 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
 
 function savePoster() {
   if (!posterReady.value) return
-  uni.canvasToTempFilePath({
+  const options: UniApp.CanvasToTempFilePathOptions = {
     canvasId: props.canvasId,
     width: posterWidth.value,
     height: posterHeight.value,
@@ -378,7 +388,13 @@ function savePoster() {
       // #endif
     },
     fail: () => uni.showToast({ title: '海报生成失败，请重试', icon: 'none' }),
-  })
+  }
+  // #ifdef MP
+  uni.canvasToTempFilePath(options, instance?.proxy)
+  // #endif
+  // #ifndef MP
+  uni.canvasToTempFilePath(options)
+  // #endif
 }
 
 function copyLink() {
