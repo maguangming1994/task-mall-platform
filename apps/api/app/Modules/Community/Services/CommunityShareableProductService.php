@@ -4,61 +4,30 @@ namespace App\Modules\Community\Services;
 
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
-use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\StoreMember;
 use App\Modules\Store\Models\StoreProduct;
-use App\Modules\Store\Models\StoreProductSku;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 /**
  * 社区帖子挂载商品的可选范围判定与快照解析。
  *
- * 身份优先级：平台管理员（全部在售）> 店长（所管理店铺在售）> 普通用户（本人购买过的在售）。
- * 前端范围仅作展示优化，服务端在校验挂载时强制收敛，防止越权挂他人店铺商品。
+ * 所有登录用户都可选"全部在售商品"（含本人购买过的、各门店在售的、平台在售的）。
+ * 服务端在挂载时强制校验在售状态，防止挂已下架商品导致读者买不到。
  */
 class CommunityShareableProductService
 {
     /**
      * 返回当前用户可选店铺商品的基础查询（已限定 on_sale）。
      * 排序、分页、搜索由调用方追加。
+     *
+     * 发帖挂商品：所有登录用户都可选"全部在售商品"——含本人购买过的、
+     * 各门店在售的、平台在售的；已下架的不可选（基础查询已过滤）。
+     * 已购商品若仍在售自然也包含在内；若已下架则不允许再挂（避免读者点进去买不到）。
      */
     public function scopeForUser(User $user): Builder
     {
-        $query = StoreProduct::query()->where('status', StoreProduct::STATUS_ON_SALE);
-
-        if ($this->isPlatformAdmin($user)) {
-            return $query;
-        }
-
-        $storeIds = $this->managedStoreIds($user);
-        if ($storeIds !== []) {
-            return $query->whereIn('store_id', $storeIds);
-        }
-
-        // 普通用户 → 本人购买过的门店商品（OrderItem 通过 store_sku_id 关联到 store_product_skus → store_product_id）
-        $storeSkuIds = OrderItem::query()
-            ->whereHas('order', fn (Builder $order) => $order->where('user_id', $user->id))
-            ->whereNotNull('store_sku_id')
-            ->distinct()
-            ->pluck('store_sku_id')
-            ->all();
-
-        if ($storeSkuIds === []) {
-            return $query->whereRaw('1=0');
-        }
-
-        $storeProductIds = StoreProductSku::query()
-            ->whereIn('id', $storeSkuIds)
-            ->distinct()
-            ->pluck('store_product_id')
-            ->all();
-
-        if ($storeProductIds === []) {
-            return $query->whereRaw('1=0');
-        }
-
-        return $query->whereIn('id', $storeProductIds);
+        return StoreProduct::query()->where('status', StoreProduct::STATUS_ON_SALE);
     }
 
     public function isPlatformAdmin(User $user): bool

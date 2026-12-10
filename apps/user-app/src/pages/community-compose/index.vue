@@ -82,11 +82,11 @@
       <view class="product-card" @click="!selectedProduct && openProductPicker()">
         <view class="product-card-head">
           <text class="product-card-title">分享好物</text>
-          <text class="product-card-sub">选你买过的好物，同学看到帖子可直接购买</text>
+          <text class="product-card-sub">选择商品，同学看到帖子可直接购买</text>
         </view>
         <view v-if="!selectedProduct" class="product-card-add" @click.stop="openProductPicker()">
           <text class="add-ic">＋</text>
-          <text class="add-label">选我买过的好物</text>
+          <text class="add-label">选择商品</text>
         </view>
         <view v-else class="product-card-picked" @click.stop="openProductPicker()">
           <image v-if="selectedProduct.cover_url" class="picked-cover" :src="productCoverUrl(selectedProduct.cover_url)" mode="aspectFill" />
@@ -353,6 +353,8 @@ onLoad(async (options?: Record<string, string | undefined>) => {
   }
   if (!followEnabled.value && visibility.value === 'followers') visibility.value = 'public'
   if (requestedCategory && categories.value.some(item => item.code === requestedCategory)) categoryCode.value = requestedCategory as CommunityCategory['code']
+  // 好物分享入口（attach=product）：自动弹出商品选择器，选完回到本页继续填内容
+  if (options?.attach === 'product' && !editingId.value) void openProductPicker()
 })
 
 async function loadEditing() {

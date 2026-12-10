@@ -181,25 +181,32 @@ class CommunityShareProductTest extends TestCase
             $shareable->scopeForUser($admin)->pluck('public_id')->all()
         );
 
-        // 店长：仅所管理店铺在售
+        // 店长：全部在售（可推荐任意门店商品，不再限本店）
         $manager = User::factory()->create(['status' => 'active']);
         $this->grantStoreManager($manager, $storeA);
         $this->assertEqualsCanonicalizing(
-            [$pA1->public_id, $pA2->public_id],
+            [$pA1->public_id, $pA2->public_id, $pB1->public_id],
             $shareable->scopeForUser($manager)->pluck('public_id')->all()
         );
 
-        // 普通用户：仅购买过且在售
+        // 普通用户（有购买记录）：全部在售
         $buyer = User::factory()->create(['status' => 'active']);
         $this->recordPurchase($buyer, $pB1);
-        $this->assertSame([$pB1->public_id], $shareable->scopeForUser($buyer)->pluck('public_id')->all());
+        $this->assertEqualsCanonicalizing(
+            [$pA1->public_id, $pA2->public_id, $pB1->public_id],
+            $shareable->scopeForUser($buyer)->pluck('public_id')->all()
+        );
 
-        // 无购买记录的普通用户：空列表
+        // 无购买记录的普通用户：同样全部在售
         $stranger = User::factory()->create(['status' => 'active']);
-        $this->assertSame([], $shareable->scopeForUser($stranger)->pluck('public_id')->all());
+        $this->assertEqualsCanonicalizing(
+            [$pA1->public_id, $pA2->public_id, $pB1->public_id],
+            $shareable->scopeForUser($stranger)->pluck('public_id')->all()
+        );
 
         // 草稿/下架商品不出现在任何范围
         $this->assertNotContains($draft->public_id, $shareable->scopeForUser($admin)->pluck('public_id')->all());
+        $this->assertNotContains($draft->public_id, $shareable->scopeForUser($stranger)->pluck('public_id')->all());
     }
 
     public function test_post_can_attach_product_and_persist_snapshot(): void
@@ -242,20 +249,17 @@ class CommunityShareProductTest extends TestCase
 
     public function test_out_of_scope_or_unavailable_product_is_rejected(): void
     {
+        // 新逻辑下所有在售商品都可挂，"越权"概念已消失；本测试覆盖"已下架商品不可挂"的拒绝场景。
         $owner = User::factory()->create(['status' => 'active']);
         $storeA = $this->makeStore('A 店', $owner);
-        $storeB = $this->makeStore('B 店', $owner);
-        $inScope = $this->makeProduct($storeA, '店内商品');
-        $outScope = $this->makeProduct($storeB, '他人店铺商品');
         $offShelf = $this->makeProduct($storeA, '已下架商品', 100, StoreProduct::STATUS_OFF_SHELF);
 
-        $manager = User::factory()->create(['status' => 'active']);
-        $this->grantStoreManager($manager, $storeA);
+        $user = User::factory()->create(['status' => 'active']);
         $shareable = app(CommunityShareableProductService::class);
 
-        // 他人店铺商品
+        // 已下架商品不在可选范围，挂载时被拒
         $this->expectException(ValidationException::class);
-        $shareable->resolveForUser($manager, $outScope->public_id);
+        $shareable->resolveForUser($user, $offShelf->public_id);
     }
 
     public function test_off_shelf_product_is_rejected_when_attaching(): void

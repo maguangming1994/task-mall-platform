@@ -6,7 +6,7 @@
         <input
           v-model="keywordInput"
           class="search-input"
-          placeholder="搜索你买过的好物"
+          placeholder="搜索商品"
           confirm-type="search"
           @input="onKeywordInput"
           @confirm="onSearch"
@@ -19,7 +19,7 @@
 
     <view v-else-if="items.length === 0" class="picker-empty">
       <view class="ic">📦</view>
-      <text>{{ keyword ? '没有找到相关好物' : '你还没有可分享的好物，去下单后再来吧' }}</text>
+      <text>{{ keyword ? '没有找到相关商品' : '暂无在售商品' }}</text>
     </view>
 
     <view v-else class="list">

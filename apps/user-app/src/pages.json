@@ -750,7 +750,7 @@
         {
           "path": "index",
           "style": {
-            "navigationBarTitleText": "选择你买过的好物"
+            "navigationBarTitleText": "选择商品"
           }
         }
       ]

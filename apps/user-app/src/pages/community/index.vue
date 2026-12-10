@@ -235,7 +235,7 @@
         <view class="publish-grid">
           <view v-if="modules.isEnabled('module_community_post')" class="publish-option help" @click="openCompose('question')"><image class="option-icon" src="/static/icons/publish/help.svg" mode="aspectFit" /><text>校园求助</text><small>找同学帮忙</small></view>
           <view v-if="modules.isEnabled('module_community_post')" class="publish-option group" @click="openTarget('activity-compose')"><image class="option-icon" src="/static/icons/publish/group.svg" mode="aspectFit" /><text>发起组团</text><small>自习·运动·拼车</small></view>
-          <view class="publish-option mall" @click="openTarget('products')"><image class="option-icon" src="/static/icons/publish/goods.svg" mode="aspectFit" /><text>校园好物</text><small>去商城逛逛</small></view>
+          <view class="publish-option mall" @click="openGoodsCompose()"><image class="option-icon" src="/static/icons/publish/goods.svg" mode="aspectFit" /><text>好物分享</text><small>选商品发帖</small></view>
           <view class="publish-option task" @click="openTarget('publisher')"><image class="option-icon" src="/static/icons/publish/task.svg" mode="aspectFit" /><text>发布任务</text><small>平台发布入口</small></view>
           <view class="publish-option ad" @click="openTarget('community-ad')"><image class="option-icon" src="/static/icons/publish/ad.svg" mode="aspectFit" /><text>社区广告投放</text><small>多校推广·按天投放</small></view>
         </view>
@@ -615,6 +615,7 @@ function openTarget(target: string) {
   if (url) uni.navigateTo({ url })
 }
 function openCompose(category?: CommunityCategory['code'], postId?: string) { if (!ensureAuth()) return; showPublishSheet.value = false; const suffix = buildQueryString({ category, postId }); uni.navigateTo({ url: `/pages/community-compose/index${suffix ? `?${suffix}` : ''}` }) }
+function openGoodsCompose() { if (!ensureAuth()) return; showPublishSheet.value = false; uni.navigateTo({ url: '/pages/community-compose/index?attach=product' }) }
 function openPost(id: string) { uni.navigateTo({ url: `/pages/community-detail/index?id=${encodeURIComponent(id)}` }) }
 function openUserProfile(id: string | null) { if (id) uni.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` }) }
 function ensureAuth() { if (auth.isAuthenticated) return true; uni.showModal({ title: '登录后参与校园社区', content: '登录后可以发帖、点赞、关注、收藏和参加组团。', confirmText: '去登录', success: result => { if (result.confirm) navigateToLogin() } }); return false }
