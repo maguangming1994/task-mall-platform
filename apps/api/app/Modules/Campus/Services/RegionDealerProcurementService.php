@@ -280,7 +280,7 @@ class RegionDealerProcurementService
     /** @return array<string,mixed> */
     public function platformOrders(array $filters): array
     {
-        $query = DealerPurchaseOrder::query()
+        $base = DealerPurchaseOrder::query()
             ->when(isset($filters['keyword']), function (Builder $query) use ($filters): void {
                 $keyword = '%'.trim($filters['keyword']).'%';
                 $query->where(fn (Builder $nested) => $nested->where('order_no', 'like', $keyword)
@@ -288,7 +288,30 @@ class RegionDealerProcurementService
                     ->orWhereHas('dealer', fn (Builder $dealer) => $dealer->where('account', 'like', $keyword)->orWhere('display_name', 'like', $keyword)));
             });
 
-        return $this->paginate($query, $filters);
+        // 与列表共用关键词过滤，唯独去掉 status 维度，保证各状态页签计数互斥且与列表一致。
+        $statusCounts = (clone $base)
+            ->reorder()
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status')
+            ->map(fn ($value): int => (int) $value);
+        $tabCounts = [
+            'all' => (int) $statusCounts->sum(),
+            'pending_payment' => (int) ($statusCounts->get('pending_payment') ?? 0),
+            'paid' => (int) ($statusCounts->get('paid') ?? 0),
+            'shipped' => (int) ($statusCounts->get('shipped') ?? 0),
+            'cancelled' => (int) ($statusCounts->get('cancelled') ?? 0),
+        ];
+        $pendingPaymentAmountCents = (int) (clone $base)->where('status', 'pending_payment')->sum('purchase_amount');
+
+        $result = $this->paginate($base, $filters);
+        $result['summary'] = [
+            'total' => $tabCounts['all'],
+            'tab_counts' => $tabCounts,
+            'pending_payment_amount_cents' => $pendingPaymentAmountCents,
+        ];
+
+        return $result;
     }
 
     public function dealerOrder(AdminUser $dealer, DealerPurchaseOrder $order): DealerPurchaseOrder

@@ -1,4 +1,4 @@
-import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, Typography, message } from 'antd'
+import { Button, Card, Form, Input, Modal, Space, Table, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, verifyAdminRecent } from '../../api/admin'
 import {
@@ -8,6 +8,8 @@ import {
   type DealerOrder,
   type DealerOrderList,
 } from '../../api/dealerProcurement'
+import { ListPageHeader } from '../../components/ListPageHeader'
+import type { ListTab } from '../../components/ListPageHeader'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const levelNames = { province: '省级', city: '市级', district: '区县级' }
@@ -17,6 +19,10 @@ const statusMeta = {
   shipped: { label: '已发货', color: 'processing' },
   cancelled: { label: '已取消', color: 'default' },
 }
+const dealerOrderStatusTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  ...Object.entries(statusMeta).map(([value, item]) => ({ key: value, label: item.label })),
+]
 const printStatusMeta: Record<string, { label: string; color: string }> = {
   pending: { label: '打印中', color: 'processing' },
   printed: { label: '已打印', color: 'success' },
@@ -88,20 +94,28 @@ export function DealerOrdersPage() {
     }
   }
 
-  return <>
+  return <div className="xq-page">
     {contextHolder}
-    <div className="page-heading">
-      <div>
-        <Typography.Text className="eyebrow">DEALER ORDERS</Typography.Text>
-        <Typography.Title level={2}>经销商订单</Typography.Title>
-        <Typography.Paragraph type="secondary">管理经销商向平台提交的进货单：确认收款、查看物流、补打发货小票。</Typography.Paragraph>
-      </div>
-    </div>
+    <ListPageHeader
+      title="经销商订单"
+      loading={loading}
+      stats={[
+        { title: '进货单总数', value: data?.summary?.total ?? 0, delta: '当前筛选范围' },
+        { title: '待收款', value: `¥${((data?.summary?.pending_payment_amount_cents ?? 0) / 100).toFixed(2)}`, delta: '待付款进货单合计', valueColor: 'var(--xq-danger)' },
+        { title: '本页应收货款', value: `¥${((data?.items ?? []).reduce((sum, order) => sum + order.purchase_amount, 0) / 100).toFixed(2)}`, delta: '当前页合计' },
+      ]}
+      tabs={dealerOrderStatusTabs}
+      activeTab={filters.status || 'all'}
+      tabCounts={data?.summary?.tab_counts ?? {}}
+      onTabChange={(key) => setFilters((current) => ({ ...current, status: key === 'all' ? '' : key, page: 1 }))}
+    />
+    <Typography.Paragraph type="secondary" style={{ marginTop: -8, marginBottom: 16 }}>
+      管理经销商向平台提交的进货单：确认收款、查看物流、补打发货小票。
+    </Typography.Paragraph>
 
     <Card variant="borderless" className="campus-filter-card">
       <Space wrap>
         <Input.Search allowClear value={keyword} onChange={(event) => setKeyword(event.target.value)} onSearch={(value) => setFilters((current) => ({ ...current, keyword: value.trim(), page: 1 }))} placeholder="进货单号 / 经销商账号 / 姓名" style={{ width: 320 }} />
-        <Select allowClear placeholder="订单状态" value={filters.status || undefined} onChange={(status) => setFilters((current) => ({ ...current, status: status ?? '', page: 1 }))} options={Object.entries(statusMeta).map(([value, item]) => ({ value, label: item.label }))} style={{ width: 140 }} />
         <Button onClick={() => { setKeyword(''); setFilters({ keyword: '', status: '', page: 1, page_size: 20 }) }}>重置</Button>
       </Space>
     </Card>
@@ -154,5 +168,5 @@ export function DealerOrdersPage() {
         {admin?.requires_mfa && <Form.Item name="mfa_code" label="动态验证码或恢复码" rules={[{ required: true }]}><Input autoComplete="one-time-code" /></Form.Item>}
       </Form>
     </Modal>
-  </>
+  </div>
 }

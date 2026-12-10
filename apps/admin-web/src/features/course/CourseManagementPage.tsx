@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Descriptions, Input, Modal, Select, Table, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { changeCourseStatus, listManagedCourses, type ManagedCourse } from '../../api/course'
-import { Links, PageHead, Pill, type PillTone } from '../../components/xq'
+import { changeCourseStatus, listManagedCourses, type ManagedCourse, type ManagedCourseSummary } from '../../api/course'
+import { ListPageHeader } from '../../components/ListPageHeader'
+import type { ListTab } from '../../components/ListPageHeader'
+import { Links, Pill, type PillTone } from '../../components/xq'
 
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—')
 const priceText = (course: ManagedCourse) => {
@@ -21,6 +23,17 @@ const statusPills: Record<string, { tone: PillTone; label: string }> = {
   archived: { tone: 'gray', label: '已归档' },
 }
 
+const emptyCourseSummary: ManagedCourseSummary = { total: 0, tab_counts: {}, pending_review: 0 }
+
+const courseStatusTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  { key: 'draft', label: '草稿' },
+  { key: 'pending', label: '待审核' },
+  { key: 'published', label: '已发布' },
+  { key: 'rejected', label: '已驳回' },
+  { key: 'suspended', label: '已下架' },
+]
+
 export function CourseManagementPage() {
   const [messageApi, contextHolder] = message.useMessage()
   const [status, setStatus] = useState('')
@@ -29,6 +42,7 @@ export function CourseManagementPage() {
   const [debouncedKeyword, flushKeyword] = useDebouncedValue(keyword, 400)
   const [items, setItems] = useState<ManagedCourse[]>([])
   const [total, setTotal] = useState(0)
+  const [summary, setSummary] = useState<ManagedCourseSummary>(emptyCourseSummary)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<ManagedCourse | null>(null)
@@ -44,6 +58,7 @@ export function CourseManagementPage() {
         page_size: 10,
       })
       setItems(result.items)
+      setSummary(result.summary)
       setTotal(result.pagination.total)
     } catch {
       messageApi.error('课程数据加载失败，请稍后重试。')
@@ -115,23 +130,23 @@ export function CourseManagementPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="课程管理" extra={<Button onClick={() => void load()}>刷新</Button>} />
+      <ListPageHeader
+        title="课程管理"
+        extra={<Button onClick={() => void load()}>刷新</Button>}
+        loading={loading}
+        stats={[
+          { title: '课程总数', value: summary.total, delta: '当前筛选范围' },
+          { title: '待审核', value: summary.tab_counts.pending ?? 0, delta: '待审核' },
+          { title: '已发布', value: summary.tab_counts.published ?? 0, delta: '已上架', valueColor: 'var(--xq-green-deep)' },
+          { title: '本页课程', value: items.length, delta: `第 ${page} 页` },
+        ]}
+        tabs={courseStatusTabs}
+        activeTab={status || 'all'}
+        tabCounts={summary.tab_counts}
+        onTabChange={(key) => { setStatus(key === 'all' ? '' : key); setPage(1) }}
+      />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
-        <Select
-          value={status || undefined}
-          onChange={(v) => { setStatus(v ?? ''); setPage(1) }}
-          allowClear
-          placeholder="全部状态"
-          style={{ minWidth: 130 }}
-          options={[
-            { value: 'draft', label: '草稿' },
-            { value: 'pending', label: '待审核' },
-            { value: 'published', label: '已发布' },
-            { value: 'rejected', label: '已驳回' },
-            { value: 'suspended', label: '已下架' },
-          ]}
-        />
         <Select
           value={type || undefined}
           onChange={(v) => { setType(v ?? ''); setPage(1) }}

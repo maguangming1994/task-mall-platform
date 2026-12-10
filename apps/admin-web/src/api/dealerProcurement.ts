@@ -80,8 +80,15 @@ export interface DealerOrder {
   items: Array<Omit<DealerQuoteItem, 'sku_id' | 'product_id'> & { id: string; dealer_level: RegionLevel; discount_bps: number }>
 }
 
+export interface DealerOrderSummary {
+  total: number
+  tab_counts: Record<string, number>
+  pending_payment_amount_cents: number
+}
+
 export interface DealerOrderList {
   items: DealerOrder[]
+  summary?: DealerOrderSummary
   pagination: { page: number; page_size: number; total: number; last_page: number }
 }
 

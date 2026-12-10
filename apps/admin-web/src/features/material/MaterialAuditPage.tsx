@@ -9,10 +9,13 @@ import {
   reviewManagedMaterial,
   updateManagedMaterial,
   type ManagedMaterial,
+  type ManagedMaterialSummary,
   type MaterialCategoryRow,
   type MaterialFormInput,
 } from '../../api/material'
-import { Links, PageHead, Pill, type PillTone } from '../../components/xq'
+import { ListPageHeader } from '../../components/ListPageHeader'
+import type { ListTab } from '../../components/ListPageHeader'
+import { Links, Pill, type PillTone } from '../../components/xq'
 
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—')
 
@@ -22,6 +25,16 @@ const statusPills: Record<string, { tone: PillTone; label: string }> = {
   rejected: { tone: 'red', label: '已驳回' },
   offline: { tone: 'gray', label: '已下架' },
 }
+
+const emptyMaterialSummary: ManagedMaterialSummary = { total: 0, tab_counts: {}, pending_review: 0 }
+
+const materialStatusTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  { key: 'pending', label: '待审核' },
+  { key: 'approved', label: '已通过' },
+  { key: 'rejected', label: '已驳回' },
+  { key: 'offline', label: '已下架' },
+]
 
 const NETDISK_OPTIONS = [
   { value: 'baidu', label: '百度网盘' },
@@ -56,6 +69,7 @@ export function MaterialAuditPage() {
   const [items, setItems] = useState<ManagedMaterial[]>([])
   const [categories, setCategories] = useState<MaterialCategoryRow[]>([])
   const [total, setTotal] = useState(0)
+  const [summary, setSummary] = useState<ManagedMaterialSummary>(emptyMaterialSummary)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<ManagedMaterial | null>(null)
@@ -78,6 +92,7 @@ export function MaterialAuditPage() {
         page_size: 10,
       })
       setItems(result.items)
+      setSummary(result.summary)
       setTotal(result.pagination.total)
     } catch {
       messageApi.error('资料数据加载失败，请稍后重试。')
@@ -230,20 +245,23 @@ export function MaterialAuditPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="资料审核" extra={<><Button onClick={() => void load()}>刷新</Button><Button type="primary" style={{ marginLeft: 8 }} onClick={openCreate}>新增资料</Button></>} />
+      <ListPageHeader
+        title="资料审核"
+        extra={<><Button onClick={() => void load()}>刷新</Button><Button type="primary" style={{ marginLeft: 8 }} onClick={openCreate}>新增资料</Button></>}
+        loading={loading}
+        stats={[
+          { title: '资料总数', value: summary.total, delta: '当前筛选范围' },
+          { title: '待审核', value: summary.tab_counts.pending ?? 0, delta: '待审核' },
+          { title: '已通过', value: summary.tab_counts.approved ?? 0, delta: '已上架', valueColor: 'var(--xq-green-deep)' },
+          { title: '本页资料', value: items.length, delta: `第 ${page} 页` },
+        ]}
+        tabs={materialStatusTabs}
+        activeTab={status || 'all'}
+        tabCounts={summary.tab_counts}
+        onTabChange={(key) => { setStatus(key === 'all' ? '' : key); setPage(1) }}
+      />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
-        <Select
-          value={status}
-          onChange={(v) => { setStatus(v); setPage(1) }}
-          style={{ minWidth: 130 }}
-          options={[
-            { value: 'pending', label: '待审核' },
-            { value: 'approved', label: '已通过' },
-            { value: 'rejected', label: '已驳回' },
-            { value: 'offline', label: '已下架' },
-          ]}
-        />
         <Select
           value={categoryId || undefined}
           onChange={(v) => { setCategoryId(v ?? ''); setPage(1) }}

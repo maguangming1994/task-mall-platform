@@ -12,6 +12,7 @@ use App\Modules\Material\Models\MaterialRequest;
 use App\Modules\Material\Services\MaterialQuotaService;
 use App\Modules\Material\Services\NetdiskShareParser;
 use App\Modules\Notification\Services\NotificationService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,23 +109,49 @@ class AdminMaterialController extends Controller
         $page = $data['page'] ?? 1;
         $size = $data['page_size'] ?? 10;
 
-        $query = Material::query()->with(['category', 'uploader'])->latest('id');
-        if (! empty($data['status'])) {
-            $query->where('status', $data['status']);
-        }
-        if (! empty($data['category_id'])) {
-            $query->whereHas('category', fn ($q) => $q->where('public_id', $data['category_id']));
-        }
-        if (! empty($data['keyword'])) {
-            $kw = $data['keyword'];
-            $query->where(fn ($q) => $q->where('title', 'like', "%{$kw}%")->orWhere('uploader_name', 'like', "%{$kw}%"));
-        }
+        // 与列表共用 category/keyword 过滤；summary 统计去掉 status 维度，保证各状态页签计数互斥且与列表一致。
+        $buildQuery = function (bool $applyStatus) use ($data): Builder {
+            $query = Material::query()->with(['category', 'uploader'])->latest('id');
+            if ($applyStatus && ! empty($data['status'])) {
+                $query->where('status', $data['status']);
+            }
+            if (! empty($data['category_id'])) {
+                $query->whereHas('category', fn ($q) => $q->where('public_id', $data['category_id']));
+            }
+            if (! empty($data['keyword'])) {
+                $kw = $data['keyword'];
+                $query->where(fn ($q) => $q->where('title', 'like', "%{$kw}%")->orWhere('uploader_name', 'like', "%{$kw}%"));
+            }
 
-        $total = $query->count();
+            return $query;
+        };
+
+        $summaryQuery = $buildQuery(false);
+        $statusCounts = (clone $summaryQuery)
+            ->reorder()
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status')
+            ->map(fn ($value): int => (int) $value);
+        $tabCounts = [
+            'all' => (int) $statusCounts->sum(),
+            'pending' => (int) ($statusCounts->get('pending') ?? 0),
+            'approved' => (int) ($statusCounts->get('approved') ?? 0),
+            'rejected' => (int) ($statusCounts->get('rejected') ?? 0),
+            'offline' => (int) ($statusCounts->get('offline') ?? 0),
+        ];
+
+        $query = $buildQuery(true);
+        $total = (clone $query)->count();
         $items = $query->forPage($page, $size)->get();
 
         return ApiResponse::success([
             'items' => $items->map(fn (Material $m) => $this->presentForAdmin($m)),
+            'summary' => [
+                'total' => $tabCounts['all'],
+                'tab_counts' => $tabCounts,
+                'pending_review' => $tabCounts['pending'],
+            ],
             'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total],
         ]);
     }

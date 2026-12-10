@@ -17,11 +17,11 @@ import {
   type CommunityReviewDecision,
   type ManagedCommunityPost,
 } from '../../api/admin'
-import { PageHead, StatCard } from '../../components/xq'
+import { ListPageHeader } from '../../components/ListPageHeader'
 import {
   auditStatusMeta,
-  auditStatusOptions,
   categoryLabel,
+  communityAuditTabs,
   categoryOptions,
   emptyAuditStats,
   errorText,
@@ -312,7 +312,35 @@ export function PostManagePage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="帖子管理" extra={<Button icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>刷新</Button>} />
+      <ListPageHeader
+        title="帖子管理"
+        extra={<Button icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>刷新</Button>}
+        loading={loading}
+        stats={[
+          { title: '总帖子', value: stats.total, delta: '当前校区全部帖子' },
+          { title: '待审核', value: stats.pending_review, delta: '当前版本等待处理', valueColor: 'var(--xq-warning)' },
+          { title: '已发布', value: stats.published, delta: '当前版本已发布', valueColor: 'var(--xq-green-deep)' },
+          { title: '已驳回', value: stats.rejected, delta: '当前版本已驳回', valueColor: 'var(--xq-danger)' },
+          { title: '已隐藏', value: stats.hidden, delta: '社区处置隐藏' },
+          { title: '已删除', value: stats.deleted, delta: '保留处置与申诉记录' },
+        ]}
+        tabs={communityAuditTabs}
+        activeTab={appliedFilters.audit_status ?? 'all'}
+        tabCounts={{
+          all: stats.total,
+          pending_review: stats.pending_review,
+          published: stats.published,
+          rejected: stats.rejected,
+          hidden: stats.hidden,
+          deleted: stats.deleted,
+        }}
+        onTabChange={(key) => {
+          const status = key === 'all' ? undefined : (key as CommunityAuditStatus)
+          setFilters((current) => ({ ...current, audit_status: status }))
+          setAppliedFilters((current) => ({ ...current, audit_status: status }))
+          setPage(1)
+        }}
+      />
 
       {loadError && <Alert type="error" showIcon message={loadError} action={<Button size="small" onClick={() => void load()}>重试</Button>} style={{ marginBottom: 16 }} />}
 
@@ -327,9 +355,6 @@ export function PostManagePage() {
           <Form.Item label="分类" style={{ marginInlineEnd: 12 }}>
             <Select value={filters.category_code} onChange={(value?: CommunityPostCategory) => setFilters((current) => ({ ...current, category_code: value }))} options={categoryOptions} placeholder="全部分类" allowClear style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item label="审核状态" style={{ marginInlineEnd: 12 }}>
-            <Select value={filters.audit_status} onChange={(value?: CommunityAuditStatus) => setFilters((current) => ({ ...current, audit_status: value }))} options={auditStatusOptions} placeholder="全部状态" allowClear style={{ width: 150 }} />
-          </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button>
@@ -337,15 +362,6 @@ export function PostManagePage() {
             </Space>
           </Form.Item>
         </Form>
-      </div>
-
-      <div className="xq-stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', marginBottom: 16 }}>
-        <StatCard title="总帖子" value={stats.total} delta="当前校区全部帖子" />
-        <StatCard title="待审核" value={stats.pending_review} delta="当前版本等待处理" valueColor="var(--xq-warning)" />
-        <StatCard title="已发布" value={stats.published} delta="当前版本已发布" valueColor="var(--xq-green-deep)" />
-        <StatCard title="已驳回" value={stats.rejected} delta="当前版本已驳回" valueColor="var(--xq-danger)" />
-        <StatCard title="已隐藏" value={stats.hidden} delta="社区处置隐藏" />
-        <StatCard title="已删除" value={stats.deleted} delta="保留处置与申诉记录" />
       </div>
 
       <div className="xq-card xq-table">

@@ -11,7 +11,7 @@ import {
   type ManagedOrderSummary,
   type ManagedOrderTab,
 } from '../../api/admin'
-import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
+import { Links, PageHead, Pill, StatCard, UCell, type PillTone } from '../../components/xq'
 import { businessLabel, fulfillmentLabel, orderStatusLabels } from '../../constants/businessLabels'
 import { navigate } from '../../routes'
 import { useAdminAuth } from '../auth/AdminAuthContext'
@@ -195,6 +195,13 @@ export function OrdersPage() {
     <div className="xq-page">
       {contextHolder}
       <PageHead title="订单管理" />
+
+      <div className="xq-stats" style={{ marginBottom: 16 }}>
+        <StatCard title="订单总数" value={summary?.total ?? 0} delta="当前筛选范围" />
+        <StatCard title="待付款" value={summary?.tab_counts.pending_payment ?? 0} delta="等待买家支付" valueColor="var(--xq-warning)" />
+        <StatCard title="待履约" value={summary?.pending_fulfillment ?? 0} delta="待发货 / 待配送" />
+        <StatCard title="已付金额" value={formatMoney(summary?.paid_cash_amount ?? 0)} delta={`已退款 ${formatMoney(summary?.refunded_cash_amount ?? 0)}`} />
+      </div>
 
       <div className="xq-card" style={{ marginBottom: 16, padding: '0 16px' }}>
         <Tabs

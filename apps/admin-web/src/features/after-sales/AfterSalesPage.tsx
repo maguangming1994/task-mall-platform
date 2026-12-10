@@ -9,7 +9,9 @@ import {
   type ManagedExchange,
   type ManagedRefund,
 } from '../../api/admin'
-import { Links, PageHead, Pill, type PillTone } from '../../components/xq'
+import { ListPageHeader } from '../../components/ListPageHeader'
+import type { ListTab } from '../../components/ListPageHeader'
+import { Links, Pill, type PillTone } from '../../components/xq'
 import { afterSaleStatusLabels, businessLabel, responsibilityLabels, shippingPayerLabels } from '../../constants/businessLabels'
 
 const formatMoney = (cents = 0) => `¥${(cents / 100).toFixed(2)}`
@@ -43,6 +45,15 @@ const statusTone = (status: string): PillTone => {
 
 const refundTypeLabel = (serviceType: string) =>
   serviceType.includes('return') ? '退货退款' : '退款'
+
+const afterSaleStatusTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  { key: 'submitted', label: '待处理' },
+  { key: 'awaiting_return', label: '处理中' },
+  { key: 'succeeded', label: '已完成' },
+  { key: 'rejected', label: '已拒绝' },
+  { key: 'closed', label: '已关闭' },
+]
 
 interface ReviewForm {
   responsibility_party?: string
@@ -111,12 +122,24 @@ export function AfterSalesPage() {
     return [...refundRows, ...exchangeRows].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
   }, [refunds, exchanges])
 
-  const filtered = useMemo(() => rows.filter((row) => {
+  // 类型 + 关键词是所有状态页签共用的“全局”筛选，状态由页签切换。
+  const baseRows = useMemo(() => rows.filter((row) => {
     if (typeFilter && row.type !== typeFilter) return false
-    if (status && row.status !== status) return false
     if (keyword && !`${row.ticketNo} ${row.orderNo} ${row.userLabel}`.toLowerCase().includes(keyword.toLowerCase())) return false
     return true
-  }), [rows, typeFilter, status, keyword])
+  }), [rows, typeFilter, keyword])
+
+  const filtered = useMemo(() => (status ? baseRows.filter((row) => row.status === status) : baseRows), [baseRows, status])
+
+  const afterSaleSummary = useMemo(() => {
+    const tabCounts: Record<string, number> = { all: baseRows.length, submitted: 0, awaiting_return: 0, succeeded: 0, rejected: 0, closed: 0 }
+    let pendingAmount = 0
+    baseRows.forEach((row) => {
+      tabCounts[row.status] = (tabCounts[row.status] ?? 0) + 1
+      if (row.status === 'submitted' && row.refund) pendingAmount += row.refund.refund_cash_amount
+    })
+    return { total: baseRows.length, tab_counts: tabCounts, pending_amount: pendingAmount }
+  }, [baseRows])
 
   const submitReview = async (values: ReviewForm) => {
     if (!review) return
@@ -162,7 +185,20 @@ export function AfterSalesPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="售后处理" />
+      <ListPageHeader
+        title="售后处理"
+        loading={loading}
+        stats={[
+          { title: '售后单总数', value: afterSaleSummary.total, delta: '当前类型/关键词范围' },
+          { title: '待处理', value: afterSaleSummary.tab_counts.submitted ?? 0, delta: '等待审核', valueColor: 'var(--xq-warning)' },
+          { title: '处理中', value: afterSaleSummary.tab_counts.awaiting_return ?? 0, delta: '退货/换货流程中' },
+          { title: '待处理金额', value: formatMoney(afterSaleSummary.pending_amount), delta: '待处理退款金额合计', valueColor: 'var(--xq-danger)' },
+        ]}
+        tabs={afterSaleStatusTabs}
+        activeTab={status || 'all'}
+        tabCounts={afterSaleSummary.tab_counts}
+        onTabChange={(key) => setStatus(key === 'all' ? '' : key)}
+      />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
         <Select
@@ -173,19 +209,6 @@ export function AfterSalesPage() {
             { value: 'all', label: '全部类型' },
             { value: 'refund', label: '退款 / 退货' },
             { value: 'exchange', label: '换货' },
-          ]}
-        />
-        <Select
-          value={status || 'all'}
-          style={{ minWidth: 130 }}
-          onChange={(value) => setStatus(value === 'all' ? '' : value)}
-          options={[
-            { value: 'all', label: '全部状态' },
-            { value: 'submitted', label: '待处理' },
-            { value: 'awaiting_return', label: '处理中' },
-            { value: 'succeeded', label: '已完成' },
-            { value: 'rejected', label: '已拒绝' },
-            { value: 'closed', label: '已关闭' },
           ]}
         />
         <Input

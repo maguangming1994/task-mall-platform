@@ -11,11 +11,20 @@ import {
   type ManagedProduct,
 } from '../../api/admin'
 import { listProductCategories, type ManagedProductCategory } from '../../api/product-categories'
-import { Links, PCell, PageHead, Pill, type PillTone } from '../../components/xq'
+import { ListPageHeader } from '../../components/ListPageHeader'
+import type { ListTab } from '../../components/ListPageHeader'
+import { Links, PCell, Pill, type PillTone } from '../../components/xq'
 import { navigate } from '../../routes'
 
 const formatMoney = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const LOW_STOCK = 10
+
+const productStatusTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  { key: 'on_sale', label: '上架中' },
+  { key: 'off_shelf', label: '已下架' },
+  { key: 'draft', label: '待上线' },
+]
 
 function priceOf(product: ManagedProduct) {
   const cash: number[] = []
@@ -88,9 +97,9 @@ export function ProductsPage() {
 
   useEffect(() => { void load() }, [load])
 
-  const filtered = useMemo(() => items.filter((item) => {
+  // 分类 + 关键词是“全局”筛选（所有状态页签共用），状态由页签切换。
+  const baseItems = useMemo(() => items.filter((item) => {
     if (categoryId && item.category?.id !== categoryId) return false
-    if (status && item.status !== status) return false
     if (keyword) {
       const lower = keyword.toLowerCase()
       const hitName = item.name.toLowerCase().includes(lower)
@@ -98,7 +107,16 @@ export function ProductsPage() {
       if (!hitName && !hitSku) return false
     }
     return true
-  }), [items, categoryId, status, keyword])
+  }), [items, categoryId, keyword])
+
+  const filtered = useMemo(() => (status ? baseItems.filter((item) => item.status === status) : baseItems), [baseItems, status])
+
+  const productSummary = useMemo(() => {
+    const tabCounts: Record<string, number> = { all: baseItems.length, on_sale: 0, off_shelf: 0, draft: 0 }
+    baseItems.forEach((item) => { tabCounts[item.status] = (tabCounts[item.status] ?? 0) + 1 })
+    const lowStock = baseItems.filter((item) => item.status === 'on_sale' && stockOf(item) <= LOW_STOCK).length
+    return { total: baseItems.length, tab_counts: tabCounts, low_stock_count: lowStock }
+  }, [baseItems])
 
   const transition = (product: ManagedProduct, action: 'publish' | 'off_shelf') => Modal.confirm({
     title: action === 'publish' ? `上架“${product.name}”` : `下架“${product.name}”`,
@@ -163,7 +181,21 @@ export function ProductsPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="商品管理" extra={<Button type="primary" onClick={() => navigate('/mall/products/editor')}>+ 新增商品</Button>} />
+      <ListPageHeader
+        title="商品管理"
+        extra={<Button type="primary" onClick={() => navigate('/mall/products/editor')}>+ 新增商品</Button>}
+        loading={loading}
+        stats={[
+          { title: '总商品', value: productSummary.total, delta: '当前分类/关键词范围' },
+          { title: '上架中', value: productSummary.tab_counts.on_sale ?? 0, delta: '可下单', valueColor: 'var(--xq-green-deep)' },
+          { title: '已下架', value: productSummary.tab_counts.off_shelf ?? 0, delta: '不可下单' },
+          { title: '库存预警', value: productSummary.low_stock_count, delta: `上架且库存 ≤ ${LOW_STOCK}`, valueColor: 'var(--xq-danger)' },
+        ]}
+        tabs={productStatusTabs}
+        activeTab={status || 'all'}
+        tabCounts={productSummary.tab_counts}
+        onTabChange={(key) => setStatus(key === 'all' ? '' : key)}
+      />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
         <Select
@@ -173,17 +205,6 @@ export function ProductsPage() {
           options={[
             { value: 'all', label: '全部分类' },
             ...categories.map((category) => ({ value: category.id, label: category.parent_name ? `${category.parent_name} / ${category.name}` : category.name })),
-          ]}
-        />
-        <Select
-          value={status || 'all'}
-          style={{ minWidth: 130 }}
-          onChange={(value) => setStatus(value === 'all' ? '' : value)}
-          options={[
-            { value: 'all', label: '全部状态' },
-            { value: 'on_sale', label: '上架中' },
-            { value: 'off_shelf', label: '已下架' },
-            { value: 'draft', label: '待上线' },
           ]}
         />
         <Input

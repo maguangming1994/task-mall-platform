@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseCategory;
 use App\Modules\Course\Models\CourseRoleApplication;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 class CourseAdminService
@@ -24,26 +25,53 @@ class CourseAdminService
         $page = (int) ($filters['page'] ?? 1);
         $size = (int) ($filters['page_size'] ?? 10);
 
-        $query = Course::query()->with(['category', 'tutor'])->latest('id');
-        if (! empty($filters['status'])) {
-            $query->where('status', $filters['status']);
-        }
-        if (! empty($filters['type'])) {
-            $query->where('type', $filters['type']);
-        }
-        if (! empty($filters['keyword'])) {
-            $keyword = $filters['keyword'];
-            $query->where(function ($q) use ($keyword): void {
-                $q->where('title', 'like', "%{$keyword}%")
-                    ->orWhere('subtitle', 'like', "%{$keyword}%");
-            });
-        }
+        // 与列表共用 type/keyword 过滤；summary 统计去掉 status 维度，保证各状态页签计数互斥且与列表一致。
+        $buildQuery = function (bool $applyStatus) use ($filters): Builder {
+            $query = Course::query()->with(['category', 'tutor'])->latest('id');
+            if ($applyStatus && ! empty($filters['status'])) {
+                $query->where('status', $filters['status']);
+            }
+            if (! empty($filters['type'])) {
+                $query->where('type', $filters['type']);
+            }
+            if (! empty($filters['keyword'])) {
+                $keyword = $filters['keyword'];
+                $query->where(function ($q) use ($keyword): void {
+                    $q->where('title', 'like', "%{$keyword}%")
+                        ->orWhere('subtitle', 'like', "%{$keyword}%");
+                });
+            }
 
+            return $query;
+        };
+
+        $summaryQuery = $buildQuery(false);
+        $statusCounts = (clone $summaryQuery)
+            ->reorder()
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status')
+            ->map(fn ($value): int => (int) $value);
+        $tabCounts = [
+            'all' => (int) $statusCounts->sum(),
+            'draft' => (int) ($statusCounts->get('draft') ?? 0),
+            'pending' => (int) ($statusCounts->get('pending') ?? 0),
+            'published' => (int) ($statusCounts->get('published') ?? 0),
+            'rejected' => (int) ($statusCounts->get('rejected') ?? 0),
+            'suspended' => (int) ($statusCounts->get('suspended') ?? 0),
+        ];
+
+        $query = $buildQuery(true);
         $total = (clone $query)->count();
         $items = $query->forPage($page, $size)->get();
 
         return [
             'items' => $items->map(fn (Course $course) => $this->presentAdminCourse($course))->values(),
+            'summary' => [
+                'total' => $tabCounts['all'],
+                'tab_counts' => $tabCounts,
+                'pending_review' => $tabCounts['pending'],
+            ],
             'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total],
         ];
     }

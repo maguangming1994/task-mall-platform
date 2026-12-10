@@ -8,8 +8,11 @@ import {
   type AdminStore,
   type AdminStoreOrder,
   type AdminStoreOrderItem,
+  type AdminStoreOrderSummary,
 } from '../../api/admin'
-import { Links, PageHead, Pill, UCell, type PillTone } from '../../components/xq'
+import { ListPageHeader } from '../../components/ListPageHeader'
+import type { ListTab } from '../../components/ListPageHeader'
+import { Links, Pill, UCell, type PillTone } from '../../components/xq'
 import { businessLabel, fulfillmentLabel, orderStatusLabels } from '../../constants/businessLabels'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
@@ -65,12 +68,20 @@ const stageTone: Record<string, PillTone> = {
   delivery_timeout: 'orange',
 }
 
+const emptyStoreOrderSummary: AdminStoreOrderSummary = { total: 0, tab_counts: {}, paid_cash_amount_cents: 0 }
+
+const storeOrderStatusTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  ...Object.entries(orderStatusLabels).map(([value, label]) => ({ key: value, label })),
+]
+
 export function StoreOrdersPage() {
   const { admin } = useAdminAuth()
   const canPrint = admin?.permissions.includes('store.printer_manage') ?? false
   const [messageApi, contextHolder] = message.useMessage()
   const [items, setItems] = useState<AdminStoreOrder[]>([])
   const [total, setTotal] = useState(0)
+  const [summary, setSummary] = useState<AdminStoreOrderSummary>(emptyStoreOrderSummary)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [stores, setStores] = useState<AdminStore[]>([])
@@ -106,6 +117,7 @@ export function StoreOrdersPage() {
         page_size: 10,
       })
       setItems(result.items)
+      setSummary(result.summary)
       setTotal(result.pagination.total)
     } catch (cause) {
       messageApi.error(cause instanceof ApiError ? cause.message : '门店订单加载失败。')
@@ -142,7 +154,20 @@ export function StoreOrdersPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="门店订单" extra={<Pill tone="blue">跨门店查询 · 金额与商品明细</Pill>} />
+      <ListPageHeader
+        title="门店订单"
+        extra={<Pill tone="blue">跨门店查询 · 金额与商品明细</Pill>}
+        loading={loading}
+        stats={[
+          { title: '订单总数', value: summary.total, delta: '当前筛选范围' },
+          { title: '门店金额', value: money(summary.paid_cash_amount_cents ?? 0), delta: '当前筛选范围合计' },
+          { title: '本页门店金额', value: money(items.reduce((sum, order) => sum + order.store_amount, 0)), delta: '当前页合计' },
+        ]}
+        tabs={storeOrderStatusTabs}
+        activeTab={status || 'all'}
+        tabCounts={summary.tab_counts}
+        onTabChange={(key) => { setStatus(key === 'all' ? '' : key); setPage(1) }}
+      />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
         <Select
@@ -154,15 +179,6 @@ export function StoreOrdersPage() {
           options={[
             { value: 'all', label: '全部门店' },
             ...stores.map((store) => ({ value: store.id, label: store.name })),
-          ]}
-        />
-        <Select
-          value={status || 'all'}
-          style={{ minWidth: 130 }}
-          onChange={(value) => { setStatus(value === 'all' ? '' : value); setPage(1) }}
-          options={[
-            { value: 'all', label: '全部状态' },
-            ...Object.entries(orderStatusLabels).map(([value, label]) => ({ value, label })),
           ]}
         />
         <DatePicker.RangePicker

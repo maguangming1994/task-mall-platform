@@ -31,8 +31,15 @@ export interface ManagedMaterial {
   reviewed_at: string | null
 }
 
+export interface ManagedMaterialSummary {
+  total: number
+  tab_counts: Record<string, number>
+  pending_review: number
+}
+
 export interface MaterialListResult {
   items: ManagedMaterial[]
+  summary: ManagedMaterialSummary
   pagination: { page: number; page_size: number; total: number }
 }
 

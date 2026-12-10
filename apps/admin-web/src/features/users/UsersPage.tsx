@@ -9,10 +9,13 @@ import {
   userCampusHistory,
   verifyAdminRecent,
   type ManagedEndUser,
+  type ManagedEndUserSummary,
   type UserCampusHistory,
   type UserCampusOption,
 } from '../../api/admin'
-import { Links, PageHead, Pill, UCell, UserAvatar, type PillTone } from '../../components/xq'
+import { ListPageHeader } from '../../components/ListPageHeader'
+import type { ListTab } from '../../components/ListPageHeader'
+import { Links, Pill, UCell, UserAvatar, type PillTone } from '../../components/xq'
 import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
@@ -36,6 +39,16 @@ const statusPills: Record<string, { tone: PillTone; label: string }> = {
   merged: { tone: 'gray', label: '已合并' },
 }
 
+const emptyUserSummary: ManagedEndUserSummary = { total: 0, tab_counts: {}, today_new: 0 }
+
+const userStatusTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  { key: 'active', label: '正常' },
+  { key: 'disabled', label: '禁用' },
+  { key: 'cancelled', label: '注销中' },
+  { key: 'merged', label: '已合并' },
+]
+
 export function UsersPage() {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
@@ -49,6 +62,7 @@ export function UsersPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
+  const [summary, setSummary] = useState<ManagedEndUserSummary>(emptyUserSummary)
   const [detail, setDetail] = useState<ManagedEndUser | null>(null)
   const [forceTarget, setForceTarget] = useState<ManagedEndUser | null>(null)
   const [forceSubmitting, setForceSubmitting] = useState(false)
@@ -69,6 +83,7 @@ export function UsersPage() {
         page_size: pageSize,
       })
       setUsers(result.items)
+      setSummary(result.summary)
       setTotal(result.pagination.total)
     } catch {
       messageApi.error('用户数据加载失败，请稍后重试。')
@@ -205,22 +220,27 @@ export function UsersPage() {
   return (
     <div className="xq-page">
       {contextHolder}
-      <PageHead title="用户管理" />
+      <ListPageHeader
+        title="用户管理"
+        loading={loading}
+        stats={[
+          { title: '总用户', value: summary.total, delta: '当前筛选范围' },
+          { title: '今日新增', value: summary.today_new, delta: '当日注册', valueColor: 'var(--xq-green-deep)' },
+          { title: '正常', value: summary.tab_counts.active ?? 0, delta: '状态正常' },
+          { title: '禁用', value: summary.tab_counts.disabled ?? 0, delta: '已停用', valueColor: 'var(--xq-danger)' },
+        ]}
+        tabs={userStatusTabs}
+        activeTab={applied.status || 'all'}
+        tabCounts={summary.tab_counts}
+        onTabChange={(key) => {
+          const next = key === 'all' ? '' : key
+          setStatus(next)
+          setPage(1)
+          setApplied((prev) => ({ ...prev, status: next }))
+        }}
+      />
 
       <div className="xq-card xq-filter" style={{ marginBottom: 16 }}>
-        <Select
-          value={status || undefined}
-          onChange={(v) => { const next = v ?? ''; setStatus(next); setPage(1); setApplied((prev) => ({ ...prev, status: next })) }}
-          allowClear
-          placeholder="全部状态"
-          style={{ minWidth: 120 }}
-          options={[
-            { value: 'active', label: '正常' },
-            { value: 'disabled', label: '禁用' },
-            { value: 'cancelled', label: '注销中' },
-            { value: 'merged', label: '已合并' },
-          ]}
-        />
         <Select
           value={role || undefined}
           onChange={(v) => { const next = v ?? ''; setRole(next); setAppliedRole(next) }}

@@ -43,8 +43,15 @@ export interface ManagedCourse {
   }>
 }
 
+export interface ManagedCourseSummary {
+  total: number
+  tab_counts: Record<string, number>
+  pending_review: number
+}
+
 export interface CourseListResult {
   items: ManagedCourse[]
+  summary: ManagedCourseSummary
   pagination: { page: number; page_size: number; total: number }
 }
 

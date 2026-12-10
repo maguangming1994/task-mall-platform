@@ -99,6 +99,26 @@ class AdminUserCenterController extends Controller
             'page_size' => ['sometimes', 'integer', 'min:10', 'max:100'],
         ]);
 
+        $summaryQuery = User::query();
+        if (! RequirePlatformAdmin::isCampusAgent($request->user())) {
+            $summaryQuery->withoutGlobalScope('admin_campus');
+        }
+        // 与列表共用过滤条件与校区隔离，但去掉 status 维度，保证各状态页签计数互斥且与列表一致。
+        $this->applyUserFilters($summaryQuery, [...$filters, 'status' => null], $phones);
+        $statusCounts = (clone $summaryQuery)
+            ->reorder()
+            ->select('status', DB::raw('COUNT(*) AS aggregate'))
+            ->groupBy('status')
+            ->pluck('aggregate', 'status')
+            ->map(fn ($value): int => (int) $value);
+        $tabCounts = [
+            'all' => (int) $statusCounts->sum(),
+            'active' => (int) ($statusCounts->get('active') ?? 0),
+            'disabled' => (int) ($statusCounts->get('disabled') ?? 0),
+            'cancelled' => (int) ($statusCounts->get('cancelled') ?? 0),
+            'merged' => (int) ($statusCounts->get('merged') ?? 0),
+        ];
+
         $query = User::query()
             ->with(['assetAccount', 'identities', 'taskPublisher', 'campus'])
             ->select('users.*')
@@ -125,6 +145,11 @@ class AdminUserCenterController extends Controller
 
         return ApiResponse::success([
             'items' => $items,
+            'summary' => [
+                'total' => $tabCounts['all'],
+                'tab_counts' => $tabCounts,
+                'today_new' => (int) (clone $summaryQuery)->whereDate('created_at', CarbonImmutable::today())->count(),
+            ],
             'pagination' => [
                 'page' => $paginator->currentPage(),
                 'page_size' => $paginator->perPage(),

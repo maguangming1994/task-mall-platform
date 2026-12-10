@@ -1,3 +1,4 @@
+import type { ListTab } from '../../components/ListPageHeader'
 import {
   ApiError,
   type CommunityAuditStats,
@@ -27,6 +28,12 @@ export const auditStatusMeta = {
 } as const
 
 export const auditStatusOptions = Object.entries(auditStatusMeta).map(([value, meta]) => ({ value, label: meta.label }))
+
+/** 审核状态页签：全部 + 各审核态，供列表页顶部带计数 Tabs 使用 */
+export const communityAuditTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  ...Object.entries(auditStatusMeta).map(([key, meta]) => ({ key, label: meta.label })),
+]
 
 export const moderationReasonLabels: Record<CommunityModerationReasonCode, string> = {
   spam: '垃圾广告或恶意刷屏',

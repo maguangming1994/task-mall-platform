@@ -1,6 +1,6 @@
 import { CheckOutlined, CloseOutlined, EditOutlined, HistoryOutlined, PlusOutlined, RocketOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Checkbox, Divider, Form, Image, Input, InputNumber, Modal, Radio, Select, Space, Table, Tag, Typography, message } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { Alert, Button, Card, Checkbox, Divider, Form, Image, Input, InputNumber, Modal, Radio, Select, Space, Table, Tabs, Tag, Typography, message } from 'antd'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ApiError,
   createManagedTask,
@@ -41,6 +41,8 @@ import {
   type TaskDataBatch,
   type TaskReviewReason,
 } from '../../api/admin'
+import { StatCard } from '../../components/xq'
+import type { ListTab } from '../../components/ListPageHeader'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { MediaGalleryInput, type GalleryImageValue } from '../../components/MediaGalleryInput'
@@ -69,12 +71,24 @@ const taskCategoryLabels = Object.fromEntries(taskCategoryOptions.map((item) => 
 
 const defaultTaskSteps: ManagedTaskStep[] = [{ id: 'step-result', kind: 'verification_image', title: '上传完成截图', description: '请上传能够证明任务已完成的清晰截图，敏感信息可先打码。', input_type: 'image', required: true, min_files: 1, max_files: 3 }]
 
+function validTaskStepUrl(value: string, httpsOnly = false) {
+  try {
+    const parsed = new URL(value.trim())
+    const validProtocol = httpsOnly ? parsed.protocol === 'https:' : ['http:', 'https:'].includes(parsed.protocol)
+    return validProtocol && !parsed.username && !parsed.password && value.trim().length <= 2048
+  } catch {
+    return false
+  }
+}
+
 function validateTaskSteps(steps: ManagedTaskStep[] = []) {
   if (!steps.length) return Promise.reject(new Error('至少添加一个任务步骤'))
   for (let index = 0; index < steps.length; index += 1) {
     const step = steps[index]
     if (!step.title.trim() || !(step.description ?? '').trim()) return Promise.reject(new Error(`请完整填写第 ${index + 1} 步的标题和说明`))
-    if (step.kind === 'link' && !step.link_url?.startsWith('https://')) return Promise.reject(new Error(`第 ${index + 1} 步必须填写 HTTPS 地址`))
+    if (step.kind === 'link' && (!step.link_url || !validTaskStepUrl(step.link_url, true))) return Promise.reject(new Error(`第 ${index + 1} 步必须填写 HTTPS 地址`))
+    if (step.kind !== 'link' && step.link_url && !validTaskStepUrl(step.link_url)) return Promise.reject(new Error(`第 ${index + 1} 步的参考链接仅支持 HTTP(S) 地址`))
+    if (step.example_video_url && !validTaskStepUrl(step.example_video_url)) return Promise.reject(new Error(`第 ${index + 1} 步的案例视频仅支持 HTTP(S) 地址`))
     if (step.kind === 'copy_text' && !step.copy_text?.trim()) return Promise.reject(new Error(`第 ${index + 1} 步必须填写复制内容`))
     if (['qr_code', 'image_guide'].includes(step.kind) && !step.example_image_url) return Promise.reject(new Error(`第 ${index + 1} 步必须上传图片`))
     if (step.kind === 'verification_image' && (step.min_files ?? 1) > (step.max_files ?? 3)) return Promise.reject(new Error(`第 ${index + 1} 步的最少上传数不能大于最多上传数`))
@@ -93,6 +107,18 @@ const taskStatusMeta: Record<string, { label: string; color: string }> = {
   closed: { label: '已关闭', color: 'default' },
   expired: { label: '已到期', color: 'default' },
   archived: { label: '已归档', color: 'default' },
+}
+
+const taskTabs: ListTab[] = [
+  { key: 'all', label: '全部' },
+  { key: 'active', label: '进行中' },
+  { key: 'todo', label: '待处理' },
+  { key: 'done', label: '已结束' },
+]
+const taskTabStatuses: Record<string, string[]> = {
+  active: ['published', 'scheduled', 'paused'],
+  todo: ['draft', 'pending_approval'],
+  done: ['ended', 'cancelled', 'closed', 'expired', 'archived'],
 }
 
 const approvalStatusLabels: Record<string, string> = {
@@ -154,6 +180,7 @@ function SubmissionEvidenceGallery({ submissionId, fileIds }: { submissionId: st
 export function TaskManagementPage() {
   const { admin } = useAdminAuth()
   const [tasks, setTasks] = useState<ManagedTask[]>([])
+  const [taskFilter, setTaskFilter] = useState('all')
   const [pools, setPools] = useState<RewardBudgetPool[]>([])
   const [couponTemplates, setCouponTemplates] = useState<ManagedCouponTemplate[]>([])
   const [submissions, setSubmissions] = useState<ManagedTaskSubmission[]>([])
@@ -189,6 +216,27 @@ export function TaskManagementPage() {
   const canReview = admin?.permissions.includes('task.review') ?? false
   const canFinance = admin?.permissions.includes('finance.manage') ?? false
   const canPlatformWide = admin?.roles.includes('super_admin') ?? false
+
+  const taskStats = useMemo(() => {
+    const count = (keys: string[]) => tasks.filter((task) => keys.includes(task.status)).length
+    const active = count(['published', 'scheduled', 'paused'])
+    const todo = count(['draft', 'pending_approval'])
+    const done = count(['ended', 'cancelled', 'closed', 'expired', 'archived'])
+    return {
+      total: tasks.length,
+      active,
+      todo,
+      done,
+      pending_approval: count(['pending_approval']),
+      has_unpublished: tasks.filter((task) => task.has_unpublished_changes).length,
+      tab_counts: { all: tasks.length, active, todo, done } as Record<string, number>,
+    }
+  }, [tasks])
+
+  const filteredTasks = useMemo(
+    () => (taskFilter === 'all' ? tasks : tasks.filter((task) => taskTabStatuses[taskFilter]?.includes(task.status))),
+    [tasks, taskFilter],
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -475,8 +523,20 @@ export function TaskManagementPage() {
         { title: '已锁定', dataIndex: 'locked_amount' }, { title: '可用', dataIndex: 'available_amount' }, { title: '版本', dataIndex: 'version' },
       ]} />
     </Card>
+    <div className="xq-stats" style={{ gridTemplateColumns: 'repeat(4, 1fr)', margin: '16px 0 0' }}>
+      <StatCard title="任务总数" value={taskStats.total} delta="全部任务" />
+      <StatCard title="进行中" value={taskStats.active} delta="发布/排期/暂停" valueColor="var(--xq-green-deep)" />
+      <StatCard title="待财务复核" value={taskStats.pending_approval} delta="等待二次复核" valueColor="var(--xq-warning)" />
+      <StatCard title="待发布版本" value={taskStats.has_unpublished} delta="编辑后未发布" valueColor="var(--xq-danger)" />
+    </div>
     <Card bordered={false} style={{ marginTop: 16 }} title="任务生命周期与版本">
-      <Table rowKey="id" loading={loading} dataSource={tasks} pagination={false} columns={[
+      <Tabs
+        activeKey={taskFilter}
+        onChange={(key) => setTaskFilter(key)}
+        style={{ marginBottom: 16 }}
+        items={taskTabs.map((tab) => ({ key: tab.key, label: `${tab.label} ${taskStats.tab_counts[tab.key] ?? 0}` }))}
+      />
+      <Table rowKey="id" loading={loading} dataSource={filteredTasks} pagination={false} columns={[
         { title: '任务', dataIndex: 'title', render: (value: string, item: ManagedTask) => <Space direction="vertical" size={0}><strong>{value}</strong><Typography.Text type="secondary">v{item.task_version.version_no} · {businessLabel(taskVersionChangeTypeLabels, item.task_version.change_type)}</Typography.Text></Space> },
         { title: '分类', dataIndex: 'category', render: (value: string) => taskCategoryLabels[value] ?? value }, { title: '奖励次数', dataIndex: 'reward_quota_total' },
         { title: '状态', dataIndex: 'status', render: (value: string, item: ManagedTask) => { const meta = taskStatusMeta[value] ?? { label: '未识别状态', color: 'default' }; return <Space direction="vertical" size={0}><Space size={4}><Tag color={meta.color}>{meta.label}</Tag>{item.is_platform_wide && <Tag color="blue">平台投放</Tag>}{item.has_unpublished_changes && <Tag color="gold">待发布版本</Tag>}</Space>{item.publish_approval && <Typography.Text type="secondary">财务复核：{businessLabel(approvalStatusLabels, item.publish_approval.status)}</Typography.Text>}</Space> } },

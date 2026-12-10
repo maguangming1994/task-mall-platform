@@ -21,12 +21,20 @@ use App\Modules\Store\Services\StoreSettingsService;
 use App\Modules\Store\Services\StoreSettlementService;
 use App\Modules\Store\Services\StoreStatsService;
 use App\Modules\Yunlaba\Jobs\SyncYunlabaStoreInfoJob;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class AdminStoreController extends Controller
 {
+    /** 门店订单状态页签：与前端 orderStatusLabels 选项保持一致。 */
+    private const STORE_ORDER_TAB_STATUSES = [
+        'pending_payment', 'pending_fulfillment', 'partially_fulfilled', 'fulfilled',
+        'shipped', 'delivered', 'completed', 'cancelled', 'closed',
+        'refund_processing', 'refunded', 'partially_refunded',
+    ];
+
     public function index(Request $request, StoreStatsService $stats, StoreSettingsService $settings): JsonResponse
     {
         $status = trim((string) $request->query('status', ''));
@@ -352,31 +360,52 @@ class AdminStoreController extends Controller
         $page = max(1, (int) ($filters['page'] ?? 1));
         $size = min(100, max(1, (int) ($filters['page_size'] ?? 20)));
 
-        $paginator = Order::query()
-            ->withoutGlobalScope('campus_context')
-            ->with(['user', 'items.store', 'latestStorePrintJob.printer', 'yunlabaDeliveries'])
-            ->whereHas('items', fn ($query) => $query->whereNotNull('store_id'))
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->when($filters['created_from'] ?? null, fn ($query, string $date) => $query->where('created_at', '>=', $date))
-            ->when($filters['created_to'] ?? null, fn ($query, string $date) => $query->where('created_at', '<=', $date.' 23:59:59'))
-            ->when($keyword !== '', fn ($query) => $query->where(function ($inner) use ($keyword): void {
-                $inner->where('order_no', 'like', "%{$keyword}%")
-                    ->orWhereHas('user', fn ($userQuery) => $userQuery
-                        ->where('nickname', 'like', "%{$keyword}%")
-                        ->orWhere('public_id', $keyword));
-            }))
-            ->when($storeId !== '', function ($query) use ($storeId): void {
-                $store = Store::query()
-                    ->withoutGlobalScope('campus_context')
-                    ->where('public_id', $storeId)
-                    ->first();
-                if ($store === null) {
-                    $query->whereRaw('1 = 0');
+        // 与列表共用门店/关键词/时间过滤与校区隔离，唯独去掉 status 维度，保证各状态页签计数互斥且与列表一致。
+        $storeDbId = null;
+        if ($storeId !== '') {
+            $storeDbId = Store::query()
+                ->withoutGlobalScope('campus_context')
+                ->where('public_id', $storeId)
+                ->value('id');
+        }
 
-                    return;
-                }
-                $query->whereHas('items', fn ($inner) => $inner->where('store_id', $store->id));
-            })
+        $buildBaseQuery = function (bool $applyStatus) use ($filters, $storeId, $storeDbId, $status, $keyword): Builder {
+            return Order::query()
+                ->withoutGlobalScope('campus_context')
+                ->whereHas('items', fn ($query) => $query->whereNotNull('store_id'))
+                ->when($applyStatus && $status !== '', fn ($query) => $query->where('status', $status))
+                ->when($filters['created_from'] ?? null, fn ($query, string $date) => $query->where('created_at', '>=', $date))
+                ->when($filters['created_to'] ?? null, fn ($query, string $date) => $query->where('created_at', '<=', $date.' 23:59:59'))
+                ->when($keyword !== '', fn ($query) => $query->where(function ($inner) use ($keyword): void {
+                    $inner->where('order_no', 'like', "%{$keyword}%")
+                        ->orWhereHas('user', fn ($userQuery) => $userQuery
+                            ->where('nickname', 'like', "%{$keyword}%")
+                            ->orWhere('public_id', $keyword));
+                }))
+                ->when($storeId !== '', function ($query) use ($storeDbId): void {
+                    if ($storeDbId === null) {
+                        $query->whereRaw('1 = 0');
+
+                        return;
+                    }
+                    $query->whereHas('items', fn ($inner) => $inner->where('store_id', $storeDbId));
+                });
+        };
+
+        $summaryQuery = $buildBaseQuery(false);
+        $statusCounts = (clone $summaryQuery)
+            ->reorder()
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status')
+            ->map(fn ($value): int => (int) $value);
+        $tabCounts = ['all' => (int) $statusCounts->sum()];
+        foreach (self::STORE_ORDER_TAB_STATUSES as $statusKey) {
+            $tabCounts[$statusKey] = (int) ($statusCounts->get($statusKey) ?? 0);
+        }
+
+        $paginator = $buildBaseQuery(true)
+            ->with(['user', 'items.store', 'latestStorePrintJob.printer', 'yunlabaDeliveries'])
             ->latest('id')
             ->paginate($size, ['*'], 'page', $page);
 
@@ -396,6 +425,14 @@ class AdminStoreController extends Controller
             'items' => $paginator->getCollection()
                 ->map(fn (Order $order): array => $this->presentStoreOrder($order, $storesWithPrinters, $statuses))
                 ->all(),
+            'summary' => [
+                'total' => $tabCounts['all'],
+                'tab_counts' => $tabCounts,
+                'paid_cash_amount_cents' => (int) (clone $summaryQuery)
+                    ->reorder()
+                    ->selectRaw('COALESCE(SUM(paid_wallet_amount + paid_external_amount), 0) AS aggregate')
+                    ->value('aggregate'),
+            ],
             'pagination' => ['page' => $paginator->currentPage(), 'page_size' => $paginator->perPage(), 'total' => $paginator->total(), 'last_page' => $paginator->lastPage()],
         ]);
     }

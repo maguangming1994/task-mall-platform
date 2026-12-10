@@ -424,6 +424,7 @@ export interface ManagedTaskStep {
   link_url?: string | null
   copy_text?: string | null
   example_image_url?: string | null
+  example_video_url?: string | null
   button_text?: string | null
   placeholder?: string | null
   min_files?: number
@@ -701,8 +702,13 @@ export interface MediaStorageProvider {
 }
 export interface MediaStorageMigration {
   id: string; from_provider: string; to_provider: string; status: 'pending' | 'running' | 'completed' | 'completed_with_errors' | 'failed';
-  total_assets: number; processed_assets: number; failed_assets: number; delete_source: boolean;
-  errors: Array<{ asset_id?: string; message: string }>; created_at: string; completed_at: string | null
+  total_assets: number; processed_assets: number; failed_assets: number;
+  total_files: number; processed_files: number; failed_files: number; delete_source: boolean;
+  errors: Array<{ asset_id?: string; file_id?: string; message: string }>; created_at: string; completed_at: string | null
+}
+export interface MediaStorageMigrationLog {
+  id: number; level: 'info' | 'warning' | 'error'; event: string; message: string
+  context: Record<string, unknown>; created_at: string | null
 }
 
 export type SmsServiceDriver = 'aliyun' | 'webhook' | 'log'
@@ -1406,6 +1412,11 @@ export interface ManagedEndUser {
   task_publishing_permission: ManagedTaskPublishingPermission
   campus: { id: string; name: string; isolation_mode: 'legacy' | 'strict' } | null
   campus_profile: { grade_year: number | null; major: string | null; college: string | null }
+}
+export interface ManagedEndUserSummary {
+  total: number
+  tab_counts: Record<string, number>
+  today_new: number
 }
 export interface UserCampusOption {
   id: string; name: string; province: string | null; city: string | null; isolation_mode: 'legacy' | 'strict'
@@ -3027,6 +3038,12 @@ export async function listMediaStorageMigrations(): Promise<{ items: MediaStorag
 export async function startMediaStorageMigration(targetProvider: string, deleteSource: boolean): Promise<MediaStorageMigration> {
   return request('/admin/media/storage/migrations', { method: 'POST', body: JSON.stringify({ target_provider: targetProvider, delete_source: deleteSource }) })
 }
+export async function retryMediaStorageMigration(id: string): Promise<MediaStorageMigration> {
+  return request(`/admin/media/storage/migrations/${id}/retry`, { method: 'POST', body: JSON.stringify({}) })
+}
+export async function listMediaStorageMigrationLogs(id: string, page = 1, pageSize = 30): Promise<{ items: MediaStorageMigrationLog[]; pagination: { page: number; page_size: number; total: number } }> {
+  return request(`/admin/media/storage/migrations/${id}/logs?page=${page}&page_size=${pageSize}`)
+}
 export async function changeManagedProductStatus(id: string, action: 'publish' | 'off_shelf', reason: string): Promise<ManagedProduct> {
   return request(`/admin/products/${id}/status`, { method: 'POST', headers: { 'Idempotency-Key': `admin-product-status-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify({ action, reason }) })
 }
@@ -3345,7 +3362,7 @@ export async function updateManagedSupportTicket(id: string, input: { status?: M
   return request(`/admin/support-tickets/${id}`, { method: 'PUT', body: JSON.stringify(input) })
 }
 export async function getUserCenterOverview(): Promise<UserCenterOverview> { return request('/admin/user-center/overview') }
-export async function listManagedEndUsers(filters: { keyword?: string; status?: string; verification?: string; referral?: string; page?: number; page_size?: number } = {}): Promise<{ items: ManagedEndUser[]; pagination: { page: number; page_size: number; total: number; last_page: number }; privacy: Record<string, boolean> }> {
+export async function listManagedEndUsers(filters: { keyword?: string; status?: string; verification?: string; referral?: string; page?: number; page_size?: number } = {}): Promise<{ items: ManagedEndUser[]; summary: ManagedEndUserSummary; pagination: { page: number; page_size: number; total: number; last_page: number }; privacy: Record<string, boolean> }> {
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as Array<[string, string]>)
   const search = query.toString()
   return request(`/admin/user-center/users${search ? `?${search}` : ''}`)
@@ -5171,6 +5188,12 @@ export interface AdminStorePagination {
   last_page: number
 }
 
+export interface AdminStoreOrderSummary {
+  total: number
+  tab_counts: Record<string, number>
+  paid_cash_amount_cents: number
+}
+
 export interface AdminStoreOwner {
   id: string
   nickname: string
@@ -5757,7 +5780,7 @@ export function unbindAdminStoreStaff(memberId: string): Promise<AdminStoreStaff
 export function deleteAdminStoreStaff(userId: string): Promise<{ user_id: string; unbound_count: number }> {
   return adminRequest(`/admin/store-members/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 }
-export function listAdminStoreOrders(filters: { store_id?: string; status?: string; keyword?: string; created_from?: string; created_to?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreOrder[]; pagination: AdminStorePagination }> {
+export function listAdminStoreOrders(filters: { store_id?: string; status?: string; keyword?: string; created_from?: string; created_to?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminStoreOrder[]; summary: AdminStoreOrderSummary; pagination: AdminStorePagination }> {
   return adminRequest(`/admin/store-orders${storeQuery(filters)}`)
 }
 export function listAdminStorePrinters(filters: { store_id?: string; status?: string } = {}): Promise<AdminStorePrinterList> {
