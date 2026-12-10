@@ -80,6 +80,8 @@ export interface CommunitySponsoredAd {
 
 export interface CommunityPost {
   id: string
+  campus_id: number | null
+  campus_name: string | null
   author: CommunityPostAuthor
   circle: { id: string; name: string } | null
   circles?: Array<{ id: string; name: string }>

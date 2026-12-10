@@ -27,7 +27,7 @@ class AiLabTaskService
     public function __construct(
         private readonly AiLabCapabilityService $capabilities,
         private readonly AiLabTemplateService $templates,
-        private readonly AiLabQuotaService $quotas,
+        private readonly AiLabBillingService $billing,
         private readonly AiLabPromptBuilder $prompts,
         private readonly AiLabCostService $costs,
         private readonly AiLabReviewService $reviews,
@@ -102,6 +102,10 @@ class AiLabTaskService
 
         $this->assertActiveLimit($scopeType, $scopeId, $capability);
 
+        $billing = $consumeQuota
+            ? $this->billing->resolve($scopeType, $scopeId, $capability, $input)
+            : ['mode' => 'admin_free', 'quota_units' => 0, 'credit_units' => 0, 'price_units' => 0];
+
         $maxActiveCost = $this->costs->estimate($capability, $input);
         $provider = $capability === AiLabCapability::COPY ? 'gateway' : 'dashscope';
         $providerModel = match ($capability) {
@@ -114,7 +118,7 @@ class AiLabTaskService
         $task = DB::transaction(function () use (
             $scopeType, $scopeId, $ownerUserId, $storeId, $storeProductId, $parentTaskId,
             $capability, $input, $requestHash, $keyHash, $template, $prompt, $maxActiveCost,
-            $provider, $providerModel, $consumeQuota, $source
+            $provider, $providerModel, $consumeQuota, $source, $billing
         ): AiLabTask {
             $task = AiLabTask::query()->create([
                 'scope_type' => $scopeType,
@@ -138,7 +142,13 @@ class AiLabTaskService
                 'provider_model' => $providerModel,
                 'review_status' => AiLabReviewStatus::NONE,
                 'ai_generated' => true,
-                'quota_units' => $consumeQuota ? 1 : 0,
+                'quota_units' => $billing['quota_units'],
+                'billing_mode' => $billing['mode'],
+                'credit_units' => $billing['credit_units'],
+                'billing_snapshot' => [
+                    'price_units' => $billing['price_units'],
+                    'priced_at' => now()->toIso8601String(),
+                ],
                 'estimated_cost_micros' => $maxActiveCost,
                 'deadline_at' => $capability === AiLabCapability::IMAGE
                     ? now()->addSeconds((int) config('services.ai_lab.providers.image.poll_timeout_seconds', 300))
@@ -148,7 +158,15 @@ class AiLabTaskService
             ]);
 
             if ($consumeQuota) {
-                $this->quotas->reserve($scopeType, $scopeId, $capability, 1, 'task:'.$task->public_id.':reserve');
+                $this->billing->reserve(
+                    $scopeType,
+                    $scopeId,
+                    $capability,
+                    (string) $billing['mode'],
+                    (int) $billing['quota_units'],
+                    (int) $billing['credit_units'],
+                    $task->public_id,
+                );
             }
 
             $this->event($task, null, AiLabTaskStatus::QUEUED, $source, '任务已创建');
@@ -241,15 +259,7 @@ class AiLabTaskService
         $task->finished_at = now();
         $task->save();
 
-        $this->quotas->refund(
-            $task->scope_type,
-            $task->scope_id,
-            $task->capability,
-            $task->quota_units,
-            'task:'.$task->public_id.':refund',
-            $task->id,
-            'cancel',
-        );
+        $this->billing->refundTask($task, 'cancel');
         $this->event($task, $from, AiLabTaskStatus::CANCELED, $source, '任务已取消，额度已退回');
 
         return $task->fresh();
@@ -309,16 +319,8 @@ class AiLabTaskService
         $task->finished_at = now();
         $task->save();
 
-        if ($refund && $task->quota_units > 0) {
-            $this->quotas->refund(
-                $task->scope_type,
-                $task->scope_id,
-                $task->capability,
-                $task->quota_units,
-                'task:'.$task->public_id.':refund',
-                $task->id,
-                'failed',
-            );
+        if ($refund && ($task->quota_units > 0 || $task->credit_units > 0)) {
+            $this->billing->refundTask($task, 'failed');
         }
 
         $this->event($task, $from, AiLabTaskStatus::FAILED, $source, $message);
@@ -395,16 +397,8 @@ class AiLabTaskService
         $task->finished_at = now();
         $task->save();
 
-        if ($task->quota_units > 0) {
-            $this->quotas->consume(
-                $task->scope_type,
-                $task->scope_id,
-                $task->capability,
-                $task->quota_units,
-                'task:'.$task->public_id.':consume',
-                $task->id,
-                $costMicros,
-            );
+        if ($task->quota_units > 0 || $task->credit_units > 0) {
+            $this->billing->consumeTask($task, $costMicros);
         }
         $this->reviews->createForTask($task, null, $reviewStatus, $hits);
         $this->event($task, AiLabTaskStatus::RUNNING, AiLabTaskStatus::SUCCEEDED, 'system', '文案生成完成');

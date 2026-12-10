@@ -45,8 +45,10 @@ import {
   type AiLabScope,
   type AiLabTemplate,
 } from '@/api/aiLab'
+import { trackAiLab } from '@/utils/aiLabTrack'
 
 const scope = ref<AiLabScope>('user')
+const source = ref('direct')
 const capability = ref<AiLabCapabilityItem | null>(null)
 const templates = ref<AiLabTemplate[]>([])
 const templateIndex = ref(0)
@@ -75,6 +77,7 @@ const load = async () => {
 const submit = async () => {
   if (!canSubmit.value) return
   submitting.value = true
+  trackAiLab('generate_submit', { page: 'ai_lab_copy', capability: 'copy', scope: scope.value, entry_source: source.value, template: templates.value[templateIndex.value]?.code })
   try {
     const task = await createAiLabCopy(scope.value, {
       template_id: templates.value[templateIndex.value] ? Number(templates.value[templateIndex.value].id) : undefined,
@@ -86,8 +89,24 @@ const submit = async () => {
     if (!result.value) {
       uni.showToast({ title: '任务已提交，请在记录中查看', icon: 'none' })
     }
+    trackAiLab(task.status === 'succeeded' ? 'generate_success' : 'generate_fail', {
+      page: 'ai_lab_copy',
+      capability: 'copy',
+      scope: scope.value,
+      entry_source: source.value,
+      task_id: task.id,
+      status: task.status,
+      error_code: task.error_code || '',
+    })
     await load()
   } catch (cause) {
+    trackAiLab('generate_fail', {
+      page: 'ai_lab_copy',
+      capability: 'copy',
+      scope: scope.value,
+      entry_source: source.value,
+      error_code: cause instanceof Error ? cause.message.slice(0, 80) : 'unknown',
+    })
     uni.showToast({ title: cause instanceof Error ? cause.message : '生成失败', icon: 'none' })
   } finally {
     submitting.value = false
@@ -100,6 +119,8 @@ const copyResult = () => {
 
 onLoad((options) => {
   scope.value = options?.scope === 'store' ? 'store' : 'user'
+  source.value = options?.source || 'direct'
+  trackAiLab('page_view', { page: 'ai_lab_copy', capability: 'copy', scope: scope.value, entry_source: source.value })
   void load()
 })
 </script>

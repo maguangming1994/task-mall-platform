@@ -329,7 +329,9 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   const cardY = opt(body.y, 188)
   const cardW = opt(body.bg_w, 294)
   const cardH = opt(body.bg_h, 296)
-  ctx.setFillStyle(cardBg); roundedRect(ctx, px(cardX), px(cardY), px(cardW), px(cardH), px(opt(body.radius, 24))); ctx.fill()
+  if (cardBg.trim().toLowerCase() !== 'transparent') {
+    ctx.setFillStyle(cardBg); roundedRect(ctx, px(cardX), px(cardY), px(cardW), px(cardH), px(opt(body.radius, 24))); ctx.fill()
+  }
   if (props.label) {
     ctx.setFillStyle(categoryColor); ctx.setFontSize(px(12))
     ctx.fillText(`# ${props.label}`, px(cardX + 20), px(cardY + 32))
@@ -340,7 +342,10 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   }
 
   // CTA 小标签
-  ctx.setFillStyle('#edf8fc'); roundedRect(ctx, px(cardX + 18), px(cardY + 127), px(cardW - 36), px(48), px(14)); ctx.fill()
+  const ctaBg = (qr.cta_bg as string) || '#edf8fc'
+  if (ctaBg.trim().toLowerCase() !== 'transparent') {
+    ctx.setFillStyle(ctaBg); roundedRect(ctx, px(cardX + 18), px(cardY + 127), px(cardW - 36), px(48), px(14)); ctx.fill()
+  }
   ctx.setFillStyle((qr.cta_color as string) || '#173c58'); ctx.setFontSize(px(12))
   ctx.fillText((qr.cta_text as string) || '扫码查看详情', px(cardX + 33), px(cardY + 157))
 
@@ -351,7 +356,10 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   const qrBaseY = opt(qr.y, 382)
   if (qrImage || qrLink) {
     const qrSize = px(opt(qr.size, 86)); const qrX = px(qrBaseX); const qrY = px(qrBaseY)
-    ctx.setFillStyle('#fff'); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
+    const qrBg = (qr.qr_bg as string) || '#ffffff'
+    if (qrBg.trim().toLowerCase() !== 'transparent') {
+      ctx.setFillStyle(qrBg); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
+    }
     if (qrImage) {
       ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize)
     } else if (qrLink) {

@@ -18,6 +18,7 @@ use App\Modules\Admin\Http\Controllers\AdminWechatAuthController;
 use App\Modules\Admin\Http\Controllers\IdentityConflictController;
 use App\Modules\Admin\Http\Controllers\ReviewWorkbenchController;
 use App\Modules\AiLab\Http\Controllers\AdminAiLabController;
+use App\Modules\AiLab\Http\Controllers\AdminAiLabCreditController;
 use App\Modules\AiLab\Http\Controllers\AiLabAssetController;
 use App\Modules\AiLab\Http\Controllers\AiLabUserController;
 use App\Modules\AiLab\Http\Controllers\StoreManagerAiLabController;
@@ -1311,17 +1312,19 @@ Route::prefix('admin')->group(function () {
         Route::delete('/decoration/receipt-templates/{receiptTemplate}', [AdminReceiptTemplateController::class, 'destroy'])
             ->where('receiptTemplate', '[A-Za-z0-9_-]+')
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
-        // 海报模板管理（与运营配置同级，平台管理员可调整所有业务场景的分享海报）
+        // 海报模板：平台维护全量，学校/区域代理维护自己归属范围内的模板。
         Route::get('/poster-templates', [AdminPosterTemplateController::class, 'index'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|poster.manage');
+        Route::get('/poster-templates/scope-options', [AdminPosterTemplateController::class, 'scopeOptions'])
+            ->middleware('admin.permission:settings.manage|poster.manage');
         Route::post('/poster-templates', [AdminPosterTemplateController::class, 'store'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|poster.manage');
         Route::get('/poster-templates/{posterTemplate:public_id}', [AdminPosterTemplateController::class, 'show'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|poster.manage');
         Route::put('/poster-templates/{posterTemplate:public_id}', [AdminPosterTemplateController::class, 'update'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|poster.manage');
         Route::delete('/poster-templates/{posterTemplate:public_id}', [AdminPosterTemplateController::class, 'destroy'])
-            ->middleware('admin.permission:settings.manage');
+            ->middleware('admin.permission:settings.manage|poster.manage');
         // 校历维护（学期事件、假期、考试与校园活动）
         Route::get('/campus-calendar', [AdminCampusCalendarController::class, 'index'])
             ->middleware('admin.permission:settings.manage');
@@ -1806,6 +1809,37 @@ Route::prefix('admin')->group(function () {
                 ->middleware('admin.permission:ai_lab.review');
             Route::post('/reviews/{review}/decision', [AdminAiLabController::class, 'decideReview'])
                 ->middleware(['admin.permission:ai_lab.review', 'admin.recent_verification']);
+
+            Route::prefix('credit')->group(function () {
+                Route::get('/packages', [AdminAiLabCreditController::class, 'packages'])
+                    ->middleware('admin.permission:ai_lab.credit_view');
+                Route::post('/packages', [AdminAiLabCreditController::class, 'storePackage'])
+                    ->middleware(['admin.permission:ai_lab.credit_package_manage', 'admin.recent_verification', 'admin.platform']);
+                Route::put('/packages/{package}', [AdminAiLabCreditController::class, 'updatePackage'])
+                    ->middleware(['admin.permission:ai_lab.credit_package_manage', 'admin.recent_verification', 'admin.platform']);
+
+                Route::get('/orders', [AdminAiLabCreditController::class, 'orders'])
+                    ->middleware('admin.permission:ai_lab.credit_view');
+                Route::post('/orders', [AdminAiLabCreditController::class, 'createOrder'])
+                    ->middleware(['admin.permission:ai_lab.credit_purchase', 'throttle:20,1']);
+                Route::post('/orders/{order}/cancel', [AdminAiLabCreditController::class, 'cancelOrder'])
+                    ->middleware(['admin.permission:ai_lab.credit_purchase']);
+                Route::post('/orders/{order}/mark-paid', [AdminAiLabCreditController::class, 'markPaid'])
+                    ->middleware(['admin.permission:ai_lab.credit_order_manage', 'admin.recent_verification', 'admin.platform']);
+                Route::post('/orders/{order}/refund', [AdminAiLabCreditController::class, 'refundOrder'])
+                    ->middleware(['admin.permission:ai_lab.credit_manage', 'admin.recent_verification', 'admin.platform']);
+
+                Route::get('/accounts', [AdminAiLabCreditController::class, 'accounts'])
+                    ->middleware('admin.permission:ai_lab.credit_view');
+                Route::post('/accounts/{account}/adjust', [AdminAiLabCreditController::class, 'adjust'])
+                    ->middleware(['admin.permission:ai_lab.credit_manage', 'admin.recent_verification', 'admin.platform']);
+                Route::post('/allocations', [AdminAiLabCreditController::class, 'allocate'])
+                    ->middleware(['admin.permission:ai_lab.credit_purchase', 'admin.recent_verification', 'throttle:20,1']);
+                Route::get('/ledger', [AdminAiLabCreditController::class, 'ledger'])
+                    ->middleware('admin.permission:ai_lab.credit_view');
+                Route::get('/stores', [AdminAiLabCreditController::class, 'stores'])
+                    ->middleware('admin.permission:ai_lab.credit_purchase');
+            });
         });
     });
 });

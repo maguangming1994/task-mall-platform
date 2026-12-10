@@ -12,6 +12,7 @@ class AiLabCatalogService
         private readonly AiLabCapabilityService $capabilities,
         private readonly AiLabTemplateService $templates,
         private readonly AiLabQuotaService $quotas,
+        private readonly AiLabCreditService $credits,
         private readonly AiLabPresenter $presenter,
     ) {}
 
@@ -53,6 +54,13 @@ class AiLabCatalogService
             'scope' => ['type' => $scopeType, 'id' => $scopeId],
             'module' => ['code' => 'module_ai_lab', 'enabled' => true],
             'capabilities' => $items,
+            'credits' => $scopeType === 'store' ? $this->credits->snapshot($scopeType, $scopeId) : null,
+            'credit_prices' => [
+                'copy' => (int) config('services.ai_lab.credits.prices.copy', 1),
+                'image' => (int) config('services.ai_lab.credits.prices.image', 10),
+                'video_base_5s' => (int) config('services.ai_lab.credits.prices.video_base_5s', 100),
+                'resolution_multiplier' => config('services.ai_lab.credits.resolution_multiplier', []),
+            ],
             'recent_tasks' => $recent,
             'active_task' => $active !== null ? $this->presenter->task($active) : null,
         ];

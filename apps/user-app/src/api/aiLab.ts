@@ -63,6 +63,8 @@ export interface AiLabTask {
   review_status: string
   ai_generated: boolean
   quota_units: number
+  billing_mode?: 'free_quota' | 'credit' | 'admin_free'
+  credit_units?: number
   estimated_cost_micros: number
   actual_cost_micros: number
   error_code: string | null
@@ -84,6 +86,13 @@ export interface AiLabTask {
 export interface AiLabCatalog {
   scope: { type: AiLabScope; id: number }
   capabilities: AiLabCapabilityItem[]
+  credits: { balance: number; reserved: number; available: number } | null
+  credit_prices: {
+    copy: number
+    image: number
+    video_base_5s: number
+    resolution_multiplier: Record<string, number>
+  }
   recent_tasks: AiLabTask[]
   active_task: AiLabTask | null
 }

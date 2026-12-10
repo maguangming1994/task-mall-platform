@@ -798,6 +798,7 @@ class CommunityPostController extends Controller
 
         return [
             'id' => $post->public_id,
+            'campus_id' => $post->campus_id,
             'campus_name' => $post->campus?->name,
             'circle' => $post->circle === null ? null : [
                 'id' => $post->circle->public_id,

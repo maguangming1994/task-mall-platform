@@ -184,6 +184,7 @@ const AiLabTasksPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'Ai
 const AiLabTemplatesPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabTemplatesPage')
 const AiLabQuotasPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabQuotasPage')
 const AiLabReviewsPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabReviewsPage')
+const AiLabCreditsPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabCreditsPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'manager', label: '店长工作台', icon: <ShopOutlined />, accent: '#22c55e', pages: [
@@ -306,12 +307,13 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/ai-lab/templates', title: '模板与提示词', navCode: 'ai_lab_templates', description: '维护各能力的提示词模板、变量、尺寸与状态，保存即递增版本。', icon: <SnippetsOutlined />, element: AiLabTemplatesPage },
     { path: '/ai-lab/quotas', title: '额度与成本', navCode: 'ai_lab_quotas', description: '按用户/门店调整月度额度与加赠，查看今日、本月成本与流水。', icon: <WalletOutlined />, element: AiLabQuotasPage },
     { path: '/ai-lab/reviews', title: '内容审核', navCode: 'ai_lab_reviews', description: '审核 AI 生成的文案、图片与视频，通过后才可对外使用。', icon: <AuditOutlined />, element: AiLabReviewsPage },
+    { path: '/ai-lab/credits', title: 'AI 创作点', navCode: 'ai_lab_credits', description: '购买创作点套餐、确认代理收款、分配门店与查看账户流水。', icon: <WalletOutlined />, element: AiLabCreditsPage },
   ] },
   { key: 'config', label: '配置中心', icon: <SettingOutlined />, accent: '#64748b', pages: [
     { path: '/config', title: '配置中心', navCode: 'settings', description: '平台参数、支付与三方服务配置。', icon: <SettingOutlined />, element: SettingsPage },
     { path: '/config/payment', title: '支付中心', navCode: 'settings', description: '统一配置支付场景、收银台、微信与扫呗支付及分账比例。', icon: <WalletOutlined />, element: PaymentCenterPage },
     { path: '/decoration', title: '装修中心', navCode: 'settings', description: '配置小程序首页与频道装修。', icon: <BgColorsOutlined />, element: DecorationPage },
-    { path: '/config/poster-templates', title: '海报模板管理', navCode: 'settings', description: '维护分享海报模板与文案。', icon: <PictureOutlined />, element: PosterTemplatePage },
+    { path: '/config/poster-templates', title: '海报模板管理', navCode: 'poster_templates', description: '维护分享海报模板与文案。', icon: <PictureOutlined />, element: PosterTemplatePage },
     { path: '/config/campus-calendar', title: '校历管理', navCode: 'settings', description: '维护学期周次、假期、考试与校园活动日历。', icon: <CalendarOutlined />, element: CampusCalendarPage },
     { path: '/content-audit/config', title: '审核配置', navCode: 'settings', description: '配置内容安全服务与审核策略。', icon: <SafetyCertificateOutlined />, element: AuditConfigPage },
     { path: '/config/privacy', title: '隐私与合规', navCode: 'privacy', description: '维护协议文本与隐私合规配置。', icon: <FileProtectOutlined />, element: PrivacyPage },

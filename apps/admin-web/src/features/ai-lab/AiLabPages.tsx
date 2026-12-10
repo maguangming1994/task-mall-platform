@@ -15,33 +15,52 @@ import {
   Typography,
   message,
 } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, verifyAdminRecent } from '../../api/admin'
 import {
+  adjustAiLabCreditAccount,
+  allocateAiLabCredits,
+  cancelAiLabCreditOrder,
   cancelAiLabTask,
   capabilityLabels,
+  createAiLabCreditOrder,
+  createAiLabCreditPackage,
   createAiLabTemplate,
+  creditLedgerTypeLabels,
+  creditOrderStatusLabels,
   decideAiLabReview,
   formatMicros,
   getAiLabCapabilities,
   getAiLabTask,
   getAiLabUsage,
+  listAiLabCreditAccounts,
+  listAiLabCreditLedger,
+  listAiLabCreditOrders,
+  listAiLabCreditPackages,
+  listAiLabCreditStores,
   listAiLabQuotas,
   listAiLabReviews,
   listAiLabTasks,
   listAiLabTemplates,
+  markAiLabCreditOrderPaid,
   retryAiLabTask,
   reviewStatusLabels,
   taskStatusLabels,
+  updateAiLabCreditPackage,
   updateAiLabQuota,
   updateAiLabTemplate,
   type AiLabCapability,
+  type AiLabCreditAccount,
+  type AiLabCreditLedger,
+  type AiLabCreditOrder,
+  type AiLabCreditPackage,
   type AiLabQuotaRow,
   type AiLabReview,
   type AiLabTask,
   type AiLabTemplate,
   type AiLabUsageSummary,
 } from '../../api/aiLab'
+import { useAdminAuth } from '../auth/AdminAuthContext'
 import { PageHead, Pill, type PillTone } from '../../components/xq'
 
 const formatDate = (value: string | null | undefined) =>
@@ -928,6 +947,541 @@ export function AiLabReviewsPage() {
         onVerified={() => {
           setVerifyOpen(false)
           void submitDecision()
+        }}
+      />
+    </div>
+  )
+}
+
+export function AiLabCreditsPage() {
+  const { admin } = useAdminAuth()
+  const canPurchase = admin?.permissions.includes('ai_lab.credit_purchase') ?? false
+  const canConfirm = admin?.permissions.includes('ai_lab.credit_order_manage') ?? false
+  const canManage = admin?.permissions.includes('ai_lab.credit_manage') ?? false
+  const isPlatform = canConfirm || canManage
+
+  const [packages, setPackages] = useState<AiLabCreditPackage[]>([])
+  const [orders, setOrders] = useState<AiLabCreditOrder[]>([])
+  const [accounts, setAccounts] = useState<AiLabCreditAccount[]>([])
+  const [ledger, setLedger] = useState<AiLabCreditLedger[]>([])
+  const [stores, setStores] = useState<Array<{ id: number; name: string }>>([])
+  const [loading, setLoading] = useState(false)
+  const [buying, setBuying] = useState<AiLabCreditPackage | null>(null)
+  const [editingPackage, setEditingPackage] = useState<AiLabCreditPackage | 'new' | null>(null)
+  const [allocating, setAllocating] = useState<AiLabCreditAccount | null>(null)
+  const [adjusting, setAdjusting] = useState<AiLabCreditAccount | null>(null)
+  const [paying, setPaying] = useState<AiLabCreditOrder | null>(null)
+  const [verifyOpen, setVerifyOpen] = useState(false)
+  const pendingAction = useRef<null | (() => void)>(null)
+  const [messageApi, contextHolder] = message.useMessage()
+
+  const [buyForm] = Form.useForm<{ remark?: string }>()
+  const [packageForm] = Form.useForm<{
+    code: string
+    name: string
+    description?: string
+    price_cents: number
+    credits: number
+    bonus_credits?: number
+    validity_days?: number
+    status: 'active' | 'inactive'
+    sort_weight?: number
+  }>()
+  const [allocateForm] = Form.useForm<{ to_store_id: number; units: number; remark?: string; from_admin_id?: number }>()
+  const [adjustForm] = Form.useForm<{ units: number; reason: string }>()
+  const [payForm] = Form.useForm<{ payment_reference?: string; remark?: string }>()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [packageResult, orderResult, accountResult, ledgerResult, storeResult] = await Promise.all([
+        listAiLabCreditPackages(),
+        listAiLabCreditOrders({ page_size: 50 }),
+        listAiLabCreditAccounts({ page_size: 50 }),
+        listAiLabCreditLedger({ page_size: 50 }),
+        listAiLabCreditStores(),
+      ])
+      setPackages(packageResult.items)
+      setOrders(orderResult.items)
+      setAccounts(accountResult.items)
+      setLedger(ledgerResult.items)
+      setStores(storeResult.items)
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '创作点数据加载失败。')
+    } finally {
+      setLoading(false)
+    }
+  }, [messageApi])
+
+  useEffect(() => { void load() }, [load])
+
+  const runVerified = (action: () => void) => {
+    pendingAction.current = action
+    setVerifyOpen(true)
+  }
+
+  const submitBuy = async () => {
+    if (!buying) return
+    const values = await buyForm.validateFields()
+    const pkg = buying
+    setBuying(null)
+    try {
+      await createAiLabCreditOrder(pkg.code, `${Date.now()}-${Math.random().toString(16).slice(2)}`, values.remark)
+      messageApi.success('订单已创建。请线下转账后等待平台确认收款。')
+      await load()
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '订单创建失败。')
+    }
+  }
+
+  const submitPackage = async () => {
+    if (!editingPackage) return
+    const values = await packageForm.validateFields()
+    try {
+      if (editingPackage === 'new') {
+        await createAiLabCreditPackage(values)
+      } else {
+        await updateAiLabCreditPackage(editingPackage.id, values)
+      }
+      messageApi.success('套餐已保存。')
+      setEditingPackage(null)
+      await load()
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '套餐保存失败。')
+    }
+  }
+
+  const submitAllocate = async () => {
+    if (!allocating) return
+    const values = await allocateForm.validateFields()
+    const account = allocating
+    setAllocating(null)
+    runVerified(() => {
+      void (async () => {
+        try {
+          await allocateAiLabCredits(
+            {
+              to_store_id: values.to_store_id,
+              units: values.units,
+              remark: values.remark,
+              from_admin_id: isPlatform ? values.from_admin_id ?? account.scope_id : undefined,
+            },
+            `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          )
+          messageApi.success('创作点已分配。')
+          await load()
+        } catch (cause) {
+          messageApi.error(cause instanceof ApiError ? cause.message : '分配失败。')
+        }
+      })()
+    })
+  }
+
+  const submitAdjust = async () => {
+    if (!adjusting) return
+    const values = await adjustForm.validateFields()
+    const account = adjusting
+    setAdjusting(null)
+    runVerified(() => {
+      void (async () => {
+        try {
+          await adjustAiLabCreditAccount(account.id, values)
+          messageApi.success('账户已调整。')
+          await load()
+        } catch (cause) {
+          messageApi.error(cause instanceof ApiError ? cause.message : '调整失败。')
+        }
+      })()
+    })
+  }
+
+  const submitPay = async () => {
+    if (!paying) return
+    const values = await payForm.validateFields()
+    const order = paying
+    setPaying(null)
+    runVerified(() => {
+      void (async () => {
+        try {
+          await markAiLabCreditOrderPaid(order.id, values)
+          messageApi.success('收款已确认，创作点已入账。')
+          await load()
+        } catch (cause) {
+          messageApi.error(cause instanceof ApiError ? cause.message : '确认收款失败。')
+        }
+      })()
+    })
+  }
+
+  const cancelOrder = async (order: AiLabCreditOrder) => {
+    try {
+      await cancelAiLabCreditOrder(order.id)
+      messageApi.success('订单已取消。')
+      await load()
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '取消失败。')
+    }
+  }
+
+  return (
+    <div className="xq-page">
+      {contextHolder}
+      <PageHead title="AI 创作点" extra={<Button onClick={() => void load()}>刷新</Button>} />
+
+      <Tabs
+        items={[
+          {
+            key: 'packages',
+            label: '套餐购买',
+            children: (
+              <div className="xq-card">
+                {canManage && (
+                  <Button
+                    type="primary"
+                    style={{ marginBottom: 16 }}
+                    onClick={() => {
+                      setEditingPackage('new')
+                      packageForm.resetFields()
+                      packageForm.setFieldsValue({ status: 'active', bonus_credits: 0, validity_days: 0, sort_weight: 0 })
+                    }}
+                  >
+                    新增套餐
+                  </Button>
+                )}
+                <Table<AiLabCreditPackage>
+                  rowKey="id"
+                  loading={loading}
+                  dataSource={packages}
+                  pagination={false}
+                  columns={[
+                    { title: '套餐', dataIndex: 'name', width: 140 },
+                    { title: '编码', dataIndex: 'code', width: 120 },
+                    { title: '价格', dataIndex: 'price_cents', width: 110, render: (value: number) => `¥${(value / 100).toFixed(2)}` },
+                    { title: '基础点数', dataIndex: 'credits', width: 110 },
+                    { title: '赠送', dataIndex: 'bonus_credits', width: 90 },
+                    { title: '到账点数', dataIndex: 'total_credits', width: 110, render: (value: number) => <Typography.Text strong>{value}</Typography.Text> },
+                    { title: '状态', dataIndex: 'status', width: 90, render: (value: string) => value === 'active' ? '上架' : '下架' },
+                    {
+                      title: '操作',
+                      width: 170,
+                      render: (_, row) => (
+                        <Space>
+                          {canPurchase && row.status === 'active' && (
+                            <Button
+                              size="small"
+                              type="primary"
+                              onClick={() => {
+                                setBuying(row)
+                                buyForm.setFieldsValue({ remark: '' })
+                              }}
+                            >
+                              购买
+                            </Button>
+                          )}
+                          {canManage && (
+                            <Button
+                              size="small"
+                              onClick={() => {
+                                setEditingPackage(row)
+                                packageForm.setFieldsValue({
+                                  code: row.code,
+                                  name: row.name,
+                                  description: row.description ?? undefined,
+                                  price_cents: row.price_cents,
+                                  credits: row.credits,
+                                  bonus_credits: row.bonus_credits,
+                                  validity_days: row.validity_days,
+                                  status: row.status,
+                                  sort_weight: row.sort_weight,
+                                })
+                              }}
+                            >
+                              编辑
+                            </Button>
+                          )}
+                        </Space>
+                      ),
+                    },
+                  ]}
+                  locale={{ emptyText: <Empty description="暂无套餐" /> }}
+                />
+              </div>
+            ),
+          },
+          {
+            key: 'orders',
+            label: '订单',
+            children: (
+              <div className="xq-card">
+                <Table<AiLabCreditOrder>
+                  rowKey="id"
+                  loading={loading}
+                  dataSource={orders}
+                  pagination={false}
+                  columns={[
+                    { title: '订单号', dataIndex: 'id', width: 220, ellipsis: true },
+                    { title: '套餐', dataIndex: 'package_name', width: 120 },
+                    { title: '金额', dataIndex: 'price_cents', width: 100, render: (value: number) => `¥${(value / 100).toFixed(2)}` },
+                    { title: '点数', dataIndex: 'total_credits', width: 100 },
+                    { title: '状态', dataIndex: 'status', width: 100, render: (value: string) => creditOrderStatusLabels[value] ?? value },
+                    { title: '下单人', width: 150, render: (_, row) => row.buyer?.display_name || row.buyer?.account || `#${row.buyer_admin_id}` },
+                    { title: '创建时间', dataIndex: 'created_at', width: 180, render: formatDate },
+                    {
+                      title: '操作',
+                      width: 200,
+                      render: (_, row) => (
+                        <Space>
+                          {canConfirm && row.status === 'pending_payment' && (
+                            <Button
+                              size="small"
+                              type="primary"
+                              onClick={() => {
+                                setPaying(row)
+                                payForm.setFieldsValue({ payment_reference: '', remark: '' })
+                              }}
+                            >
+                              确认收款
+                            </Button>
+                          )}
+                          {(canPurchase || canConfirm) && row.status === 'pending_payment' && (
+                            <Button size="small" onClick={() => void cancelOrder(row)}>取消</Button>
+                          )}
+                        </Space>
+                      ),
+                    },
+                  ]}
+                  locale={{ emptyText: <Empty description="暂无订单" /> }}
+                />
+              </div>
+            ),
+          },
+          {
+            key: 'accounts',
+            label: '账户',
+            children: (
+              <div className="xq-card">
+                <Table<AiLabCreditAccount>
+                  rowKey="id"
+                  loading={loading}
+                  dataSource={accounts}
+                  pagination={false}
+                  columns={[
+                    { title: '类型', dataIndex: 'scope_type', width: 90, render: (value: string) => value === 'agent' ? '代理' : '门店' },
+                    { title: '范围 ID', dataIndex: 'scope_id', width: 100 },
+                    { title: '余额', dataIndex: 'balance', width: 100, render: (value: number) => <Typography.Text strong>{value}</Typography.Text> },
+                    { title: '预占', dataIndex: 'reserved', width: 90 },
+                    { title: '可用', dataIndex: 'available', width: 90 },
+                    { title: '累计购买', dataIndex: 'total_purchased', width: 100 },
+                    { title: '累计分配入', dataIndex: 'total_allocated_in', width: 110 },
+                    { title: '累计分配出', dataIndex: 'total_allocated_out', width: 110 },
+                    { title: '累计消耗', dataIndex: 'total_consumed', width: 100 },
+                    {
+                      title: '操作',
+                      width: 170,
+                      render: (_, row) => (
+                        <Space>
+                          {canPurchase && row.scope_type === 'agent' && (
+                            <Button
+                              size="small"
+                              onClick={() => {
+                                setAllocating(row)
+                                allocateForm.setFieldsValue({ from_admin_id: row.scope_id, units: 0, remark: '' })
+                              }}
+                            >
+                              分配
+                            </Button>
+                          )}
+                          {canManage && (
+                            <Button
+                              size="small"
+                              onClick={() => {
+                                setAdjusting(row)
+                                adjustForm.setFieldsValue({ units: 0, reason: '' })
+                              }}
+                            >
+                              调整
+                            </Button>
+                          )}
+                        </Space>
+                      ),
+                    },
+                  ]}
+                  locale={{ emptyText: <Empty description="暂无创作点账户" /> }}
+                />
+              </div>
+            ),
+          },
+          {
+            key: 'ledger',
+            label: '流水',
+            children: (
+              <div className="xq-card">
+                <Table<AiLabCreditLedger>
+                  rowKey="id"
+                  loading={loading}
+                  dataSource={ledger}
+                  pagination={false}
+                  columns={[
+                    { title: '时间', dataIndex: 'created_at', width: 180, render: formatDate },
+                    { title: '类型', dataIndex: 'type', width: 110, render: (value: string) => creditLedgerTypeLabels[value] ?? value },
+                    { title: '范围', width: 130, render: (_, row) => `${row.scope_type === 'agent' ? '代理' : row.scope_type === 'store' ? '门店' : row.scope_type} #${row.scope_id}` },
+                    { title: '变动', dataIndex: 'units', width: 90 },
+                    { title: '余额', dataIndex: 'balance_after', width: 100 },
+                    { title: '备注', dataIndex: 'reason', ellipsis: true },
+                  ]}
+                  locale={{ emptyText: <Empty description="暂无流水" /> }}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      <Modal
+        open={buying !== null}
+        title={buying ? `购买 ${buying.name}` : '购买套餐'}
+        onCancel={() => setBuying(null)}
+        onOk={() => void submitBuy().catch(() => undefined)}
+        okText="创建订单"
+        destroyOnClose
+      >
+        {buying && (
+          <Typography.Paragraph type="secondary">
+            金额 ¥{(buying.price_cents / 100).toFixed(2)}，到账 {buying.total_credits} 创作点。创建订单后请联系平台运营获取收款账户，转账后由平台确认入账。
+          </Typography.Paragraph>
+        )}
+        <Form form={buyForm} layout="vertical">
+          <Form.Item name="remark" label="备注">
+            <Input maxLength={255} placeholder="转账备注、发票信息等" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={editingPackage !== null}
+        title={editingPackage === 'new' ? '新增套餐' : '编辑套餐'}
+        onCancel={() => setEditingPackage(null)}
+        onOk={() => {
+          void packageForm.validateFields()
+            .then(() => runVerified(() => { void submitPackage().catch(() => undefined) }))
+            .catch(() => undefined)
+        }}
+        okText="保存"
+        destroyOnClose
+      >
+        <Form form={packageForm} layout="vertical">
+          <Form.Item name="code" label="套餐编码" rules={[{ required: true }]}>
+            <Input disabled={editingPackage !== 'new'} placeholder="小写字母、数字、下划线" />
+          </Form.Item>
+          <Form.Item name="name" label="套餐名称" rules={[{ required: true }]}>
+            <Input maxLength={80} />
+          </Form.Item>
+          <Form.Item name="description" label="说明">
+            <Input maxLength={255} />
+          </Form.Item>
+          <Form.Item name="price_cents" label="价格（分）" rules={[{ required: true }]}>
+            <InputNumber min={1} max={100000000} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="credits" label="基础点数" rules={[{ required: true }]}>
+            <InputNumber min={1} max={100000000} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="bonus_credits" label="赠送点数">
+            <InputNumber min={0} max={100000000} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="validity_days" label="有效期（天，0 为不过期）">
+            <InputNumber min={0} max={3650} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="status" label="状态">
+            <Select options={[{ value: 'active', label: '上架' }, { value: 'inactive', label: '下架' }]} />
+          </Form.Item>
+          <Form.Item name="sort_weight" label="排序">
+            <InputNumber min={0} max={100000} style={{ width: '100%' }} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={allocating !== null}
+        title="分配创作点"
+        onCancel={() => setAllocating(null)}
+        onOk={() => void submitAllocate().catch(() => undefined)}
+        okText="确认分配"
+        destroyOnClose
+      >
+        <Form form={allocateForm} layout="vertical">
+          {isPlatform && (
+            <Form.Item name="from_admin_id" label="代理管理员 ID" rules={[{ required: true }]}>
+              <InputNumber min={1} style={{ width: '100%' }} />
+            </Form.Item>
+          )}
+          <Form.Item name="to_store_id" label="目标门店" rules={[{ required: true }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={stores.map((store) => ({ value: store.id, label: `${store.name} #${store.id}` }))}
+            />
+          </Form.Item>
+          <Form.Item name="units" label="分配点数" rules={[{ required: true }]}>
+            <InputNumber min={1} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="remark" label="备注">
+            <Input maxLength={255} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={adjusting !== null}
+        title="调整创作点"
+        onCancel={() => setAdjusting(null)}
+        onOk={() => void submitAdjust().catch(() => undefined)}
+        okText="确认调整"
+        destroyOnClose
+      >
+        <Form form={adjustForm} layout="vertical">
+          <Form.Item name="units" label="调整点数（正数增加，负数扣减）" rules={[{ required: true }]}>
+            <InputNumber min={-100000000} max={100000000} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="reason" label="调整原因" rules={[{ required: true }]}>
+            <Input.TextArea rows={3} maxLength={255} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={paying !== null}
+        title="确认收款"
+        onCancel={() => setPaying(null)}
+        onOk={() => void submitPay().catch(() => undefined)}
+        okText="确认并入账"
+        destroyOnClose
+      >
+        {paying && (
+          <Typography.Paragraph type="secondary">
+            订单 {paying.package_name}，金额 ¥{(paying.price_cents / 100).toFixed(2)}，到账 {paying.total_credits} 创作点。
+          </Typography.Paragraph>
+        )}
+        <Form form={payForm} layout="vertical">
+          <Form.Item name="payment_reference" label="收款流水号">
+            <Input maxLength={120} />
+          </Form.Item>
+          <Form.Item name="remark" label="备注">
+            <Input maxLength={255} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <RecentVerifyModal
+        open={verifyOpen}
+        onCancel={() => {
+          setVerifyOpen(false)
+          pendingAction.current = null
+        }}
+        onVerified={() => {
+          setVerifyOpen(false)
+          const action = pendingAction.current
+          pendingAction.current = null
+          action?.()
         }}
       />
     </div>

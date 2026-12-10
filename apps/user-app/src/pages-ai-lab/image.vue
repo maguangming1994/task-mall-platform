@@ -51,8 +51,10 @@ import {
   type AiLabTask,
   type AiLabTemplate,
 } from '@/api/aiLab'
+import { trackAiLab } from '@/utils/aiLabTrack'
 
 const scope = ref<AiLabScope>('user')
+const source = ref('direct')
 const capability = ref<AiLabCapabilityItem | null>(null)
 const templates = ref<AiLabTemplate[]>([])
 const templateIndex = ref(0)
@@ -62,6 +64,7 @@ const submitting = ref(false)
 const task = ref<AiLabTask | null>(null)
 const form = reactive({ topic: '', keywords: '' })
 let timer: ReturnType<typeof setInterval> | null = null
+let trackedTerminal = false
 
 const templateNames = computed(() => templates.value.map((item) => item.name))
 const canSubmit = computed(() => form.topic.trim().length > 0 && capability.value?.status === 'ready')
@@ -84,7 +87,16 @@ const startPolling = (id: string) => {
     try {
       const latest = await getAiLabTask(scope.value, id)
       task.value = latest
-      if (['succeeded', 'failed', 'canceled'].includes(latest.status)) stopPolling()
+      if (['succeeded', 'failed', 'canceled'].includes(latest.status)) {
+        stopPolling()
+        if (!trackedTerminal) {
+          trackedTerminal = true
+          trackAiLab(latest.status === 'succeeded' ? 'generate_success' : 'generate_fail', {
+            page: 'ai_lab_image', capability: 'image', scope: scope.value, entry_source: source.value,
+            task_id: latest.id, status: latest.status, error_code: latest.error_code || '',
+          })
+        }
+      }
     } catch {
       stopPolling()
     }
@@ -98,6 +110,8 @@ const stopPolling = () => {
 const submit = async () => {
   if (!canSubmit.value) return
   submitting.value = true
+  trackedTerminal = false
+  trackAiLab('generate_submit', { page: 'ai_lab_image', capability: 'image', scope: scope.value, entry_source: source.value, template: templates.value[templateIndex.value]?.code })
   try {
     const created = await createAiLabImage(scope.value, {
       template_code: templates.value[templateIndex.value]?.code,
@@ -108,6 +122,10 @@ const submit = async () => {
     task.value = created
     startPolling(created.id)
   } catch (cause) {
+    trackAiLab('generate_fail', {
+      page: 'ai_lab_image', capability: 'image', scope: scope.value, entry_source: source.value,
+      error_code: cause instanceof Error ? cause.message.slice(0, 80) : 'unknown',
+    })
     uni.showToast({ title: cause instanceof Error ? cause.message : '提交失败', icon: 'none' })
   } finally {
     submitting.value = false
@@ -121,6 +139,8 @@ const preview = () => {
 
 onLoad((options) => {
   scope.value = options?.scope === 'store' ? 'store' : 'user'
+  source.value = options?.source || 'direct'
+  trackAiLab('page_view', { page: 'ai_lab_image', capability: 'image', scope: scope.value, entry_source: source.value })
   void load()
 })
 onUnload(stopPolling)

@@ -169,6 +169,7 @@ import { useModulesStore } from '@/stores/modules'
 import { useIconConfigStore } from '@/stores/icons'
 import type { ModuleCode } from '@/platform/modules'
 import { navigateToLogin } from '@/utils/authRedirect'
+import { trackAiLab } from '@/utils/aiLabTrack'
 
 declare const wx: { canIUse(schema: string): boolean }
 
@@ -192,6 +193,16 @@ const centerStats = ref<CenterStats>({
 })
 const followingCount = ref(0)
 const followerCount = ref(0)
+const aiLabUsed = ref(false)
+const aiLabUsedCount = ref(0)
+function refreshAiLabEntry() {
+  aiLabUsed.value = Boolean(auth.accessToken) && modules.isLaunched('module_ai_lab') && Boolean(uni.getStorageSync('ai_lab_used'))
+  aiLabUsedCount.value = Number(uni.getStorageSync('ai_lab_used_count') || 0)
+}
+function openAiLab() {
+  trackAiLab('entry_click', { entry: 'profile', page: 'account' })
+  uni.navigateTo({ url: '/pages-ai-lab/index?scope=user&source=profile' })
+}
 const savingNickname = ref(false)
 const uploading = ref(false)
 const accountAppearance = ref<AccountAppearance>({ profile_icon_url: '', service_icons: [] })
@@ -289,7 +300,18 @@ const launchedServiceModuleMap: Record<string, ModuleCode> = {
   // 资料共享为新增模块：未明确开启时不展示入口（fail-close）
   material: 'module_material',
 }
-const services = computed(() => baseServices
+const aiLabService = computed(() => aiLabUsed.value
+  ? [{
+      id: 'ai_lab',
+      mark: 'AI',
+      label: 'AI 实验室',
+      note: aiLabUsedCount.value > 0 ? `已创作 ${aiLabUsedCount.value} 次` : '文案 · 图片 · 视频',
+      tone: 'violet',
+      action: openAiLab,
+      icon: '/static/icons/module-ai-lab.svg',
+    }]
+  : [])
+const services = computed(() => [...aiLabService.value, ...baseServices]
   .filter((item) => item.id !== 'publisher'
     || auth.user?.can_publish_tasks === true
     || (auth.user?.can_publish_talent_tasks === true && modules.isEnabled('module_talent')))
@@ -333,6 +355,11 @@ const communityServices = computed(() => [
 
 onShow(() => {
   initCapsuleInset()
+  refreshAiLabEntry()
+  void modules.ensureReady().then(() => {
+    refreshAiLabEntry()
+    if (aiLabUsed.value) trackAiLab('entry_exposure', { entry: 'profile', page: 'account' })
+  })
   void load()
   void loadDecoration()
   void detectCampusAgent()

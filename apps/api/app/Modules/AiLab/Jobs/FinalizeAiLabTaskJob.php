@@ -5,8 +5,8 @@ namespace App\Modules\AiLab\Jobs;
 use App\Modules\AiLab\Exceptions\AiLabException;
 use App\Modules\AiLab\Models\AiLabTask;
 use App\Modules\AiLab\Services\AiLabAssetStorage;
+use App\Modules\AiLab\Services\AiLabBillingService;
 use App\Modules\AiLab\Services\AiLabCostService;
-use App\Modules\AiLab\Services\AiLabQuotaService;
 use App\Modules\AiLab\Services\AiLabReviewService;
 use App\Modules\AiLab\Services\AiLabTaskService;
 use App\Modules\AiLab\Support\AiLabCapability;
@@ -45,7 +45,7 @@ class FinalizeAiLabTaskJob implements ShouldQueue
         AiLabAssetStorage $storage,
         AiLabCostService $costs,
         AiLabReviewService $reviews,
-        AiLabQuotaService $quotas,
+        AiLabBillingService $billing,
     ): void {
         $task = AiLabTask::query()->find($this->taskId);
         if ($task === null || AiLabTaskStatus::isTerminal($task->status)) {
@@ -87,16 +87,8 @@ class FinalizeAiLabTaskJob implements ShouldQueue
         $task->finished_at = now();
         $task->save();
 
-        if ($task->quota_units > 0) {
-            $quotas->consume(
-                $task->scope_type,
-                $task->scope_id,
-                $task->capability,
-                $task->quota_units,
-                'task:'.$task->public_id.':consume',
-                $task->id,
-                $costMicros,
-            );
+        if ($task->quota_units > 0 || $task->credit_units > 0) {
+            $billing->consumeTask($task, $costMicros);
         }
 
         $reviews->createForTask($task, $asset, AiLabReviewStatus::PENDING);

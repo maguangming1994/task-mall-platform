@@ -27,6 +27,8 @@ class AiLabPresenter
             'review_status' => $task->review_status,
             'ai_generated' => $task->ai_generated,
             'quota_units' => $task->quota_units,
+            'billing_mode' => $task->billing_mode,
+            'credit_units' => $task->credit_units,
             'estimated_cost_micros' => $task->estimated_cost_micros,
             'actual_cost_micros' => $task->actual_cost_micros,
             'error_code' => $task->error_code,

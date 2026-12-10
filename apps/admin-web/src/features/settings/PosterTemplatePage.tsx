@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Switch, Table, Tabs, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { createPosterTemplate, deletePosterTemplate, listPosterTemplates, updatePosterTemplate, type PosterDateRule, type PosterTemplateInput, type PosterTemplateRow } from '../../api/poster'
+import { createPosterTemplate, deletePosterTemplate, getPosterScopeOptions, listPosterTemplates, updatePosterTemplate, type PosterDateRule, type PosterScopeOptions, type PosterTemplateInput, type PosterTemplateRow } from '../../api/poster'
 import { MediaGalleryInput } from '../../components/MediaGalleryInput'
 import { Links, PageHead, Pill } from '../../components/xq'
 import PosterVisualEditor from './PosterVisualEditor'
@@ -22,6 +22,9 @@ const WEEKDAY_LABELS: Record<number, string> = { 1: '周一', 2: '周二', 3: '�
 // 校验失败时把用户带回出错字段所在的页签，避免错误提示被隐藏在未激活的标签页里
 const FIELD_TABS: Record<string, string> = {
   code: 'basic',
+  scope_type: 'basic',
+  campus_id: 'basic',
+  region_level: 'basic',
   name: 'basic',
   description: 'basic',
   canvas_width: 'basic',
@@ -39,6 +42,9 @@ const FIELD_TABS: Record<string, string> = {
 
 const FIELD_LABELS: Record<string, string> = {
   code: '业务场景',
+  scope_type: '模板归属',
+  campus_id: '所属学校',
+  region_level: '所属区域',
   name: '模板名称',
   description: '备注说明',
   canvas_width: '画布宽度',
@@ -61,6 +67,12 @@ const BACKGROUND_DEFAULTS: Record<string, Record<string, unknown>> = {
 function defaultInput(): PosterTemplateInput {
   return {
     code: 'community_post',
+    scope_type: 'global',
+    campus_id: null,
+    region_level: null,
+    region_province: null,
+    region_city: null,
+    region_district: null,
     name: '',
     description: '',
     canvas_width: 330,
@@ -75,6 +87,21 @@ function defaultInput(): PosterTemplateInput {
     is_default: false,
     is_active: true,
   }
+}
+
+type PosterConfigKey = 'banner_config' | 'body_config' | 'qrcode_config'
+type PosterConfigDraft = Pick<PosterTemplateInput, PosterConfigKey>
+
+const emptyConfigDraft = (): PosterConfigDraft => ({ banner_config: null, body_config: null, qrcode_config: null })
+
+function regionKey(region: { level: string | null; province: string | null; city: string | null; district: string | null }): string {
+  return [region.level, region.province, region.city, region.district].map((part) => part ?? '').join('|')
+}
+
+function scopeLabel(row: PosterTemplateRow): string {
+  if (row.scope_type === 'campus') return row.campus_name || `学校 #${row.campus_id ?? '-'}`
+  if (row.scope_type === 'region') return [row.region_province, row.region_city, row.region_district].filter(Boolean).join(' / ')
+  return '平台全局'
 }
 
 function formatDateRule(rule: PosterDateRule | null): string {
@@ -235,32 +262,51 @@ export function PosterTemplatePage() {
   const [items, setItems] = useState<PosterTemplateRow[]>([])
   const [loading, setLoading] = useState(false)
   const [codeFilter, setCodeFilter] = useState<string | undefined>()
+  const [scopeFilter, setScopeFilter] = useState<string | undefined>()
+  const [scopeOptions, setScopeOptions] = useState<PosterScopeOptions>({ scope: 'global', campuses: [], regions: [] })
   const [editing, setEditing] = useState<PosterTemplateRow | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editorTab, setEditorTab] = useState('basic')
   const [deleteTarget, setDeleteTarget] = useState<PosterTemplateRow | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [copyMode, setCopyMode] = useState<'visual' | 'json'>('visual')
+  const [configDraft, setConfigDraft] = useState<PosterConfigDraft>(emptyConfigDraft)
 
   const [form] = Form.useForm<PosterTemplateInput>()
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await listPosterTemplates({ code: codeFilter })
+      const res = await listPosterTemplates({ code: codeFilter, scope_type: scopeFilter })
       setItems(res.items)
     } catch {
       messageApi.error('海报模板加载失败。')
     } finally {
       setLoading(false)
     }
-  }, [codeFilter, messageApi])
+  }, [codeFilter, scopeFilter, messageApi])
 
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    void getPosterScopeOptions().then(setScopeOptions).catch(() => messageApi.error('海报归属范围加载失败。'))
+  }, [messageApi])
 
   const openCreate = () => {
+    const input = defaultInput()
+    if (scopeOptions.scope === 'campus') {
+      input.scope_type = 'campus'
+      input.campus_id = scopeOptions.campuses.length === 1 ? scopeOptions.campuses[0].id : null
+    } else if (scopeOptions.scope === 'region') {
+      input.scope_type = 'region'
+      const region = scopeOptions.regions.length === 1 ? scopeOptions.regions[0] : null
+      input.region_level = region?.level ?? null
+      input.region_province = region?.province ?? null
+      input.region_city = region?.city ?? null
+      input.region_district = region?.district ?? null
+    }
     setEditing(null)
-    form.setFieldsValue(defaultInput())
+    form.setFieldsValue(input)
+    setConfigDraft({ banner_config: null, body_config: null, qrcode_config: null })
     setEditorTab('basic')
     setEditorOpen(true)
   }
@@ -269,6 +315,12 @@ export function PosterTemplatePage() {
     setEditing(row)
     form.setFieldsValue({
       code: row.code,
+      scope_type: row.scope_type,
+      campus_id: row.campus_id,
+      region_level: row.region_level,
+      region_province: row.region_province,
+      region_city: row.region_city,
+      region_district: row.region_district,
       name: row.name,
       description: row.description ?? undefined,
       canvas_width: row.canvas_width,
@@ -283,18 +335,46 @@ export function PosterTemplatePage() {
       is_default: row.is_default,
       is_active: row.is_active,
     })
+    setConfigDraft({ banner_config: row.banner_config, body_config: row.body_config, qrcode_config: row.qrcode_config })
     setEditorTab('basic')
     setEditorOpen(true)
+  }
+
+  const setConfigValue = (key: PosterConfigKey, value: Record<string, unknown> | null) => {
+    setConfigDraft((current) => ({ ...current, [key]: value }))
+    form.setFieldValue(key, value)
+  }
+
+  const patchConfig = (key: PosterConfigKey, patch: Record<string, unknown>) => {
+    setConfigDraft((current) => {
+      const value = { ...(current[key] ?? {}), ...patch }
+      form.setFieldValue(key, value)
+      return { ...current, [key]: value }
+    })
   }
 
   const submit = async () => {
     setSubmitting(true)
     try {
-      const values = await form.validateFields()
+      const validated = await form.validateFields()
+      // Tabs 未激活时字段可能尚未注册；同时合并完整 Form 存储和受控文案配置，避免保存时丢成 null。
+      const values = {
+        ...defaultInput(),
+        ...form.getFieldsValue(true),
+        ...validated,
+        ...configDraft,
+      } as PosterTemplateInput
+      const scopeType = values.scope_type ?? scopeOptions.scope
       const backgroundValue = (values.background_value ?? {}) as Record<string, unknown>
       // 清洗 JSON 字段：空字符串/null 统一为 null；背景图保留 asset_id，避免回填后被误判为外链
       const payload: PosterTemplateInput = {
         ...values,
+        scope_type: scopeType,
+        campus_id: scopeType === 'campus' ? values.campus_id ?? null : null,
+        region_level: scopeType === 'region' ? values.region_level ?? null : null,
+        region_province: scopeType === 'region' ? values.region_province ?? null : null,
+        region_city: scopeType === 'region' ? values.region_city ?? null : null,
+        region_district: scopeType === 'region' ? values.region_district ?? null : null,
         background_value: values.background_type === 'gradient'
           ? { stops: backgroundValue.stops ?? [], angle: backgroundValue.angle ?? 135 }
           : values.background_type === 'image'
@@ -303,9 +383,9 @@ export function PosterTemplatePage() {
                 ...(backgroundValue.asset_id ? { asset_id: backgroundValue.asset_id } : {}),
               }
             : { color: backgroundValue.color ?? '#ffffff' },
-        banner_config: values.banner_config ?? null,
-        body_config: values.body_config ?? null,
-        qrcode_config: values.qrcode_config ?? null,
+        banner_config: configDraft.banner_config ?? null,
+        body_config: configDraft.body_config ?? null,
+        qrcode_config: configDraft.qrcode_config ?? null,
         date_rule: values.date_rule ?? null,
       }
 
@@ -367,6 +447,16 @@ export function PosterTemplatePage() {
       </Space>
     ) },
     {
+      title: '归属',
+      width: 180,
+      render: (_, row) => <Space size={4} direction="vertical">
+        <Tag color={row.scope_type === 'global' ? 'blue' : row.scope_type === 'campus' ? 'green' : 'purple'}>
+          {row.scope_type === 'global' ? '平台' : row.scope_type === 'campus' ? '学校' : '区域'}
+        </Tag>
+        <Typography.Text style={{ fontSize: 12 }}>{scopeLabel(row)}</Typography.Text>
+      </Space>,
+    },
+    {
       title: '背景',
       width: 110,
       render: (_, r) => <Space size={8}>
@@ -417,8 +507,18 @@ export function PosterTemplatePage() {
           placeholder="全部业务场景"
           style={{ width: 260 }}
           value={codeFilter}
-          onChange={(v) => { setCodeFilter(v); void load() }}
+          onChange={setCodeFilter}
           options={CODE_OPTIONS}
+        />
+        <Select
+          allowClear={scopeOptions.scope === 'global'}
+          placeholder="模板归属"
+          style={{ width: 180 }}
+          value={scopeFilter}
+          options={(scopeOptions.scope === 'global'
+            ? [{ value: 'global', label: '平台全局' }, { value: 'campus', label: '学校模板' }, { value: 'region', label: '区域模板' }]
+            : [{ value: scopeOptions.scope, label: scopeOptions.scope === 'campus' ? '学校模板' : '区域模板' }])}
+          onChange={setScopeFilter}
         />
       </Space>
 
@@ -457,6 +557,75 @@ export function PosterTemplatePage() {
                 key: 'basic',
                 label: '基础信息',
                 children: <Space direction="vertical" style={{ width: '100%' }}>
+                  <Card size="small" title="模板归属">
+                    <Form.Item noStyle shouldUpdate>
+                      {({ getFieldValue }) => {
+                        const currentScope = getFieldValue('scope_type') ?? scopeOptions.scope
+                        const selectedRegion = regionKey({
+                          level: getFieldValue('region_level'),
+                          province: getFieldValue('region_province'),
+                          city: getFieldValue('region_city'),
+                          district: getFieldValue('region_district'),
+                        })
+                        return <>
+                          <Alert showIcon type="info" message="帖子分享按学校匹配：学校模板 → 区县/市/省区域模板 → 平台全局模板。每个归属可独立设置默认模板。" style={{ marginBottom: 16 }} />
+                          <Form.Item name="scope_type" label="归属层级" rules={[{ required: true, message: '请选择归属层级' }]}>
+                            <Select
+                              disabled={scopeOptions.scope !== 'global'}
+                              options={(scopeOptions.scope === 'global'
+                                ? [{ value: 'global', label: '平台全局' }, { value: 'campus', label: '学校代理' }, { value: 'region', label: '区域经销商' }]
+                                : [{ value: scopeOptions.scope, label: scopeOptions.scope === 'campus' ? '学校代理' : '区域经销商' }])}
+                              onChange={(type) => form.setFieldsValue({
+                                campus_id: null,
+                                region_level: null,
+                                region_province: null,
+                                region_city: null,
+                                region_district: null,
+                                ...(type === 'campus' && scopeOptions.campuses.length === 1 ? { campus_id: scopeOptions.campuses[0].id } : {}),
+                              })}
+                            />
+                          </Form.Item>
+                          {currentScope === 'campus' && (
+                            <Form.Item name="campus_id" label="所属学校" rules={[{ required: true, message: '请选择所属学校' }]}>
+                              <Select
+                                showSearch
+                                optionFilterProp="label"
+                                placeholder="选择学校"
+                                options={scopeOptions.campuses.map((campus) => ({
+                                  value: campus.id,
+                                  label: `${campus.name}（${[campus.province, campus.city, campus.district].filter(Boolean).join(' / ') || '未设置区域'}）`,
+                                }))}
+                              />
+                            </Form.Item>
+                          )}
+                          {currentScope === 'region' && (
+                            <Form.Item label="所属区域" required>
+                              <Form.Item name="region_level" hidden rules={[{ required: true, message: '请选择所属区域' }]}><Input /></Form.Item>
+                              <Form.Item name="region_province" hidden><Input /></Form.Item>
+                              <Form.Item name="region_city" hidden><Input /></Form.Item>
+                              <Form.Item name="region_district" hidden><Input /></Form.Item>
+                              <Select
+                                showSearch
+                                optionFilterProp="label"
+                                placeholder="选择省、市或区县"
+                                value={getFieldValue('region_level') ? selectedRegion : undefined}
+                                options={scopeOptions.regions.map((region) => ({ value: regionKey(region), label: region.label }))}
+                                onChange={(value) => {
+                                  const region = scopeOptions.regions.find((item) => regionKey(item) === value)
+                                  form.setFieldsValue({
+                                    region_level: region?.level ?? null,
+                                    region_province: region?.province ?? null,
+                                    region_city: region?.city ?? null,
+                                    region_district: region?.district ?? null,
+                                  })
+                                }}
+                              />
+                            </Form.Item>
+                          )}
+                        </>
+                      }}
+                    </Form.Item>
+                  </Card>
                   <Form.Item name="code" label="业务场景" rules={[{ required: true, message: '请选择业务场景' }]}>
                     <Select options={CODE_OPTIONS} disabled={!!editing} />
                   </Form.Item>
@@ -580,14 +749,11 @@ export function PosterTemplatePage() {
                             canvas_height: getFieldValue('canvas_height'),
                             background_type: getFieldValue('background_type'),
                             background_value: getFieldValue('background_value') ?? {},
-                            banner_config: getFieldValue('banner_config') ?? {},
-                            body_config: getFieldValue('body_config') ?? {},
-                            qrcode_config: getFieldValue('qrcode_config') ?? {},
+                            banner_config: configDraft.banner_config ?? {},
+                            body_config: configDraft.body_config ?? {},
+                            qrcode_config: configDraft.qrcode_config ?? {},
                           }}
-                          onPatch={(key, patch) => form.setFieldValue(key, {
-                            ...((getFieldValue(key) as Record<string, unknown> | null) ?? {}),
-                            ...patch,
-                          })}
+                          onPatch={patchConfig}
                         />
                       )}
                     </Form.Item>
@@ -595,61 +761,37 @@ export function PosterTemplatePage() {
                     <>
                   <Alert showIcon type="info" message="以下配置均为 JSON 对象，可直接编辑；留空时前端会使用内置默认值。" />
                   <Card size="small" title="Banner 顶部区域">
-                    <Form.Item name="banner_config">
-                      <Form.Item noStyle shouldUpdate>
-                        {({ getFieldValue }) => {
-                          const value = getFieldValue('banner_config')
-                          const text = value ? JSON.stringify(value, null, 2) : ''
-                          return <Input.TextArea
-                            rows={6}
-                            placeholder={JSON.stringify({ label_text: 'CAMPUS COMMUNITY', label_color: '#10213a', label_bg: '#ffdb4d', title_text: '校园动态', title_color: '#ffffff' }, null, 2)}
-                            value={text}
-                            onChange={(e) => {
-                              const v = e.target.value.trim()
-                              form.setFieldValue('banner_config', v ? JSON.parse(v) : null)
-                            }}
-                          />
-                        }}
-                      </Form.Item>
-                    </Form.Item>
+                    <Input.TextArea
+                      rows={6}
+                      placeholder={JSON.stringify({ label_text: 'TASK MALL · CAMPUS', label_color: '#10213a', label_bg: '#ffdb4d', title_text: '校园动态', title_color: '#ffffff' }, null, 2)}
+                      value={configDraft.banner_config ? JSON.stringify(configDraft.banner_config, null, 2) : ''}
+                      onChange={(e) => {
+                        const value = e.target.value.trim()
+                        setConfigValue('banner_config', value ? JSON.parse(value) : null)
+                      }}
+                    />
                   </Card>
                   <Card size="small" title="主体卡片">
-                    <Form.Item name="body_config">
-                      <Form.Item noStyle shouldUpdate>
-                        {({ getFieldValue }) => {
-                          const value = getFieldValue('body_config')
-                          const text = value ? JSON.stringify(value, null, 2) : ''
-                          return <Input.TextArea
-                            rows={6}
-                            placeholder={JSON.stringify({ card_bg: 'rgba(255,255,255,.96)', category_color: '#60798d', content_color: '#173c58' }, null, 2)}
-                            value={text}
-                            onChange={(e) => {
-                              const v = e.target.value.trim()
-                              form.setFieldValue('body_config', v ? JSON.parse(v) : null)
-                            }}
-                          />
-                        }}
-                      </Form.Item>
-                    </Form.Item>
+                    <Input.TextArea
+                      rows={6}
+                      placeholder={JSON.stringify({ card_bg: 'rgba(255,255,255,.96)', category_color: '#60798d', content_color: '#173c58' }, null, 2)}
+                      value={configDraft.body_config ? JSON.stringify(configDraft.body_config, null, 2) : ''}
+                      onChange={(e) => {
+                        const value = e.target.value.trim()
+                        setConfigValue('body_config', value ? JSON.parse(value) : null)
+                      }}
+                    />
                   </Card>
                   <Card size="small" title="二维码区域">
-                    <Form.Item name="qrcode_config">
-                      <Form.Item noStyle shouldUpdate>
-                        {({ getFieldValue }) => {
-                          const value = getFieldValue('qrcode_config')
-                          const text = value ? JSON.stringify(value, null, 2) : ''
-                          return <Input.TextArea
-                            rows={8}
-                            placeholder={JSON.stringify({ cta_text: '扫码查看动态详情', cta_color: '#173c58', helper_text: '分享给同学，一起发现校园', helper_color: '#173c58', brand_watermark: '任务商城 · 校园社区', brand_color: '#748895', footer_text: '任务商城 · 校园成长与奖励平台', footer_color: '#ffffff' }, null, 2)}
-                            value={text}
-                            onChange={(e) => {
-                              const v = e.target.value.trim()
-                              form.setFieldValue('qrcode_config', v ? JSON.parse(v) : null)
-                            }}
-                          />
-                        }}
-                      </Form.Item>
-                    </Form.Item>
+                    <Input.TextArea
+                      rows={8}
+                      placeholder={JSON.stringify({ cta_text: '扫码查看动态详情', cta_color: '#173c58', helper_text: '分享给同学，一起发现校园', helper_color: '#173c58', brand_watermark: '任务商城 · 校园社区', brand_color: '#748895', footer_text: '任务商城 · 校园成长与奖励平台', footer_color: '#ffffff' }, null, 2)}
+                      value={configDraft.qrcode_config ? JSON.stringify(configDraft.qrcode_config, null, 2) : ''}
+                      onChange={(e) => {
+                        const value = e.target.value.trim()
+                        setConfigValue('qrcode_config', value ? JSON.parse(value) : null)
+                      }}
+                    />
                   </Card>
                     </>
                   )}

@@ -248,6 +248,172 @@ export async function decideAiLabReview(id: string, decision: 'approve' | 'rejec
   )
 }
 
+export interface AiLabCreditPackage {
+  id: string
+  code: string
+  name: string
+  description: string | null
+  price_cents: number
+  credits: number
+  bonus_credits: number
+  total_credits: number
+  validity_days: number
+  status: 'active' | 'inactive'
+  sort_weight: number
+}
+
+export interface AiLabCreditOrder {
+  id: string
+  buyer_admin_id: number
+  buyer: { id: string; account: string; display_name: string } | null
+  package_code: string
+  package_name: string
+  price_cents: number
+  credits: number
+  bonus_credits: number
+  total_credits: number
+  status: 'pending_payment' | 'paid' | 'credited' | 'canceled' | 'refunded'
+  payment_method: string
+  payment_reference: string | null
+  remark: string | null
+  paid_at: string | null
+  credited_at: string | null
+  canceled_at: string | null
+  created_at: string | null
+}
+
+export interface AiLabCreditAccount {
+  id: string
+  scope_type: 'agent' | 'store'
+  scope_id: number
+  balance: number
+  reserved: number
+  available: number
+  total_purchased: number
+  total_allocated_in: number
+  total_allocated_out: number
+  total_consumed: number
+  updated_at: string | null
+}
+
+export interface AiLabCreditLedger {
+  id: string
+  scope_type: string
+  scope_id: number
+  type: string
+  units: number
+  balance_after: number
+  task_id: number | null
+  order_id: number | null
+  allocation_id: number | null
+  reason: string | null
+  created_at: string | null
+}
+
+export async function listAiLabCreditPackages() {
+  return adminRequest<{ items: AiLabCreditPackage[] }>('/admin/ai-lab/credit/packages')
+}
+
+export async function createAiLabCreditPackage(input: Partial<AiLabCreditPackage>) {
+  return adminRequest<AiLabCreditPackage>('/admin/ai-lab/credit/packages', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateAiLabCreditPackage(id: string, input: Partial<AiLabCreditPackage>) {
+  return adminRequest<AiLabCreditPackage>(`/admin/ai-lab/credit/packages/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function listAiLabCreditOrders(filters: { status?: string; keyword?: string; page?: number; page_size?: number } = {}) {
+  return adminRequest<Paginated<AiLabCreditOrder>>(`/admin/ai-lab/credit/orders${queryString(filters)}`)
+}
+
+export async function createAiLabCreditOrder(packageCode: string, idempotencyKey: string, remark?: string) {
+  return adminRequest<AiLabCreditOrder>('/admin/ai-lab/credit/orders', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ package_code: packageCode, remark }),
+  })
+}
+
+export async function cancelAiLabCreditOrder(id: string) {
+  return adminRequest<AiLabCreditOrder>(`/admin/ai-lab/credit/orders/${encodeURIComponent(id)}/cancel`, {
+    method: 'POST',
+  })
+}
+
+export async function markAiLabCreditOrderPaid(id: string, input: { payment_reference?: string; remark?: string } = {}) {
+  return adminRequest<AiLabCreditOrder>(`/admin/ai-lab/credit/orders/${encodeURIComponent(id)}/mark-paid`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function refundAiLabCreditOrder(id: string, reason: string) {
+  return adminRequest<AiLabCreditOrder>(`/admin/ai-lab/credit/orders/${encodeURIComponent(id)}/refund`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export async function listAiLabCreditAccounts(filters: { scope_type?: string; page?: number; page_size?: number } = {}) {
+  return adminRequest<Paginated<AiLabCreditAccount>>(`/admin/ai-lab/credit/accounts${queryString(filters)}`)
+}
+
+export async function allocateAiLabCredits(input: {
+  to_store_id: number
+  units: number
+  remark?: string
+  from_admin_id?: number
+}, idempotencyKey: string) {
+  return adminRequest<{ id: string; from_admin_id: number; to_store_id: number; units: number; created_at: string | null }>(
+    '/admin/ai-lab/credit/allocations',
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(input),
+    },
+  )
+}
+
+export async function listAiLabCreditLedger(filters: { type?: string; scope_type?: string; page?: number; page_size?: number } = {}) {
+  return adminRequest<Paginated<AiLabCreditLedger>>(`/admin/ai-lab/credit/ledger${queryString(filters)}`)
+}
+
+export async function adjustAiLabCreditAccount(id: string, input: { units: number; reason: string }) {
+  return adminRequest<AiLabCreditAccount>(`/admin/ai-lab/credit/accounts/${encodeURIComponent(id)}/adjust`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function listAiLabCreditStores() {
+  return adminRequest<{ items: Array<{ id: number; public_id: string; name: string }> }>('/admin/ai-lab/credit/stores')
+}
+
+export const creditOrderStatusLabels: Record<string, string> = {
+  pending_payment: '待支付',
+  paid: '已支付',
+  credited: '已入账',
+  canceled: '已取消',
+  refunded: '已退款',
+}
+
+export const creditLedgerTypeLabels: Record<string, string> = {
+  purchase: '购买入账',
+  reserve: '预占',
+  consume: '生成消耗',
+  refund: '失败退回',
+  allocate_in: '分配转入',
+  allocate_out: '分配转出',
+  refund_order: '订单退款',
+  adjust: '后台调整',
+}
+
 export const capabilityLabels: Record<string, string> = {
   copy: 'AI 文案',
   image: 'AI 图片',

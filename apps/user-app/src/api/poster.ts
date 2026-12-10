@@ -21,7 +21,11 @@ export interface PosterTemplateResponse {
   is_date_specific: boolean
 }
 
-export function getPosterTemplate(code: string, date?: string) {
-  const path = date ? `/poster-templates/${code}?date=${encodeURIComponent(date)}` : `/poster-templates/${code}`
+export function getPosterTemplate(code: string, date?: string, campusId?: number | null) {
+  const params = new URLSearchParams()
+  if (date) params.set('date', date)
+  if (campusId) params.set('campus_id', String(campusId))
+  const query = params.toString()
+  const path = `/poster-templates/${code}${query ? `?${query}` : ''}`
   return apiRequest<PosterTemplateResponse>({ path })
 }

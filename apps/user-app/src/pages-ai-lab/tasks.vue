@@ -41,8 +41,10 @@ import {
   type AiLabScope,
   type AiLabTask,
 } from '@/api/aiLab'
+import { trackAiLab } from '@/utils/aiLabTrack'
 
 const scope = ref<AiLabScope>('user')
+const source = ref('direct')
 const capability = ref('')
 const tasks = ref<AiLabTask[]>([])
 const page = ref(1)
@@ -98,6 +100,8 @@ const open = (id: string) => uni.navigateTo({ url: `/pages-ai-lab/task?scope=${s
 
 onLoad((options) => {
   scope.value = options?.scope === 'store' ? 'store' : 'user'
+  source.value = options?.source || 'direct'
+  trackAiLab('tasks_view', { page: 'ai_lab_tasks', scope: scope.value, entry_source: source.value })
   void load(true)
 })
 onPullDownRefresh(() => { void load(true) })

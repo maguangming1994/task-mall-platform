@@ -91,7 +91,7 @@
     <view
       v-if="activeHeroSlide && !overrideHero"
       class="home-v13-promo"
-      @click="navigateHomeLink(activeHeroSlide.link_type)"
+      @click="navigateHomeLink(activeHeroSlide.link_type, 'banner')"
     >
       <view class="home-v13-promo-text">
         <text class="home-v13-promo-title">{{ activeHeroSlide.kicker || activeHeroSlide.title }}</text>
@@ -226,6 +226,7 @@ import { useCampusStore } from '@/stores/campus'
 import { useModulesStore } from '@/stores/modules'
 import { useIconConfigStore } from '@/stores/icons'
 import { HOME_LINK_MODULE } from '@/platform/modules'
+import { trackAiLab } from '@/utils/aiLabTrack'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { compactRichTextContent } from '@/utils/richText'
 import { createTopSafeAreaStyle } from '@/utils/safeArea'
@@ -642,7 +643,11 @@ function stopDecorationAutoRefresh() {
 onShow(async () => {
   // 登录用户未绑校 / 档案不完整：强制进入三步绑校向导（匿名浏览不拦截）
   void ensureCampusBinding()
-  void modules.ensureReady()
+  void modules.ensureReady().then(() => {
+    if (quickEntries.value.some((item) => item.link_type === 'ai_lab')) {
+      trackAiLab('entry_exposure', { entry: 'home_grid', page: 'home' })
+    }
+  })
   if (promotionCampusReady) await promotionCampusReady
   await loadHome()
   // 页面可见期间定时刷新装修配置；切走或销毁时停止。
@@ -910,7 +915,7 @@ function handleDecorationLink(link: string) {
   navigateHomeLink(link as HomeLinkType)
 }
 
-function navigateHomeLink(link: HomeLinkType) {
+function navigateHomeLink(link: HomeLinkType, entry = 'home_grid') {
   if (!linkAvailable(link)) {
     uni.showToast({ title: '功能开发中，敬请期待', icon: 'none' })
     return
@@ -925,7 +930,10 @@ function navigateHomeLink(link: HomeLinkType) {
   if (link === 'second_hand' || link === 'secondhand') return openSecondHand()
   if (link === 'material') return openMaterial()
   if (link === 'express_pickup') return openExpressPickup()
-  if (link === 'ai_lab') return uni.navigateTo({ url: '/pages-ai-lab/index?scope=user' })
+  if (link === 'ai_lab') {
+    trackAiLab('entry_click', { entry, page: 'home' })
+    return uni.navigateTo({ url: `/pages-ai-lab/index?scope=user&source=${encodeURIComponent(entry)}` })
+  }
 }
 
 // 金刚区跳转：支持 tasks:<category> 直达大厅指定分类。
@@ -935,7 +943,10 @@ function handleKingLink(link: string, id: string) {
   if (link === 'course' || id === 'cat-course') return uni.navigateTo({ url: '/pages-course/index' })
   if (link === 'express_pickup' || id === 'cat-express') return openExpressPickup()
   if (link === 'lottery' || id === 'cat-lottery') return uni.navigateTo({ url: '/pages/lottery/index' })
-  if (link === 'ai_lab' || id === 'cat-ai-lab') return uni.navigateTo({ url: '/pages-ai-lab/index?scope=user' })
+  if (link === 'ai_lab' || id === 'cat-ai-lab') {
+    trackAiLab('entry_click', { entry: 'home_grid', page: 'home' })
+    return uni.navigateTo({ url: '/pages-ai-lab/index?scope=user&source=home_grid' })
+  }
   if (link === 'push' || id === 'pt-center') return openPushCenter()
   if (link.startsWith('tasks:')) {
     const categoryValue = link.slice('tasks:'.length)

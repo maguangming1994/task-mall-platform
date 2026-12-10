@@ -197,7 +197,7 @@ const DEFAULT_POSTER_TEMPLATE: PosterTemplate = {
   background_type: 'gradient',
   background_value: { stops: ['#0e799d', '#19c6d1', '#76df63'], angle: 135 },
   banner_config: {
-    label_text: 'CAMPUS COMMUNITY', label_color: '#10213a', label_bg: '#ffdb4d',
+    label_text: 'TASK MALL · CAMPUS', label_color: '#10213a', label_bg: '#ffdb4d',
     title_text: '校园动态', title_color: '#ffffff',
   },
   body_config: { card_bg: 'rgba(255,255,255,.96)', category_color: '#60798d', content_color: '#173c58' },
@@ -415,7 +415,7 @@ async function openPoster() {
   posterVisible.value = true
 
   // 模板与小程序码并行获取；小程序码优先，仅超时/不可用时回退 H5 二维码。
-  const templatePromise = withTimeout(getPosterTemplate('community_post'), 3000).catch(() => null)
+  const templatePromise = withTimeout(getPosterTemplate('community_post', undefined, post.value.campus_id), 3000).catch(() => null)
   const qrPromise = loadPosterQr('community_post', post.value?.id || postId.value, shareLink())
   const [response, qr] = await Promise.all([templatePromise, qrPromise])
   if (!posterVisible.value) return
@@ -480,127 +480,95 @@ function drawQrContent(ctx: UniApp.CanvasContext, size: number, x: number, y: nu
   for (let row = 0; row < cells; row += 1) for (let col = 0; col < cells; col += 1) if (qr.isDark(row, col)) ctx.fillRect(x + col * cell, y + row * cell, Math.ceil(cell), Math.ceil(cell))
 }
 
-function drawPoster() {
+async function drawPoster() {
   if (!post.value || !posterTemplate.value) return
   const tpl = posterTemplate.value
-  const width = posterWidth.value; const height = posterHeight.value; const scale = width / 330; const px = (v: number) => v * scale
+  const imageUrl = tpl.background_type === 'image' ? tpl.background_value?.image_url as string | undefined : undefined
+  let background: { path: string; width: number; height: number } | null = null
+  if (imageUrl) {
+    background = await withTimeout(new Promise<{ path: string; width: number; height: number } | null>((resolve) => {
+      uni.getImageInfo({
+        src: imageUrl,
+        success: (info) => resolve({ path: info.path, width: info.width, height: info.height }),
+        fail: () => resolve(null),
+      })
+    }), 3000).catch(() => null)
+  }
+  if (!posterVisible.value) return
   const ctx = uni.createCanvasContext('communityPosterCanvas')
+  paintPoster(ctx, background)
+  ctx.draw(false, () => { posterReady.value = true })
+}
+
+/** 图片与纯色背景共用同一套内容绘制，避免二次绘制产生残块或配置不一致。 */
+function paintPoster(ctx: UniApp.CanvasContext, background: { path: string; width: number; height: number } | null) {
+  if (!post.value || !posterTemplate.value) return
+  const currentPost = post.value
+  const tpl = posterTemplate.value
+  const width = posterWidth.value; const height = posterHeight.value; const scale = width / 330; const px = (v: number) => v * scale
   const banner = tpl.banner_config || {}
   const body = tpl.body_config || {}
   const qr = tpl.qrcode_config || {}
+  const opt = (value: unknown, fallback: number) => { const n = Number(value); return Number.isFinite(n) ? n : fallback }
 
-  // 背景
-  applyBackground(ctx, width, height, scale, tpl)
+  if (background) {
+    const imageRatio = background.width / background.height
+    const canvasRatio = width / height
+    let drawW = width; let drawH = height; let drawX = 0; let drawY = 0
+    if (imageRatio > canvasRatio) { drawW = height * imageRatio; drawX = (width - drawW) / 2 }
+    else { drawH = width / imageRatio; drawY = (height - drawH) / 2 }
+    ctx.drawImage(background.path, drawX, drawY, drawW, drawH)
+  } else {
+    applyBackground(ctx, width, height, scale, tpl)
+  }
 
-  // 顶部 Banner 标签 + 标题
+  const bannerOx = opt(banner.offset_x, 0)
+  const bannerOy = opt(banner.offset_y, 0)
   const labelBg = (banner.label_bg as string) || '#ffdb4d'
   const labelColor = (banner.label_color as string) || '#10213a'
   const titleColor = (banner.title_color as string) || '#ffffff'
-  roundedRect(ctx, px(22), px(23), px(112), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
+  roundedRect(ctx, px(22 + bannerOx), px(23 + bannerOy), px(112), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
   ctx.setFillStyle(labelColor); ctx.setFontSize(px(11)); ctx.setTextAlign('center')
-  ctx.fillText((banner.label_text as string) || 'CAMPUS COMMUNITY', px(78), px(39)); ctx.setTextAlign('left')
+  ctx.fillText((banner.label_text as string) || 'TASK MALL · CAMPUS', px(78 + bannerOx), px(39 + bannerOy)); ctx.setTextAlign('left')
   ctx.setFillStyle(titleColor); ctx.setFontSize(px(15))
-  ctx.fillText((banner.title_text as string) || '校园动态', px(22), px(75))
+  ctx.fillText((banner.title_text as string) || '校园动态', px(22 + bannerOx), px(75 + bannerOy))
   ctx.setFontSize(px(25))
-  posterLines(post.value.title).forEach((line, index) => ctx.fillText(line, px(22), px(116 + index * 34)))
+  posterLines(currentPost.title).forEach((line, index) => ctx.fillText(line, px(22 + bannerOx), px(116 + bannerOy + index * 34)))
 
-  // 主体卡片
   const cardBg = (body.card_bg as string) || 'rgba(255,255,255,.96)'
   const catColor = (body.category_color as string) || '#60798d'
   const contentColor = (body.content_color as string) || '#173c58'
-  ctx.setFillStyle(cardBg); roundedRect(ctx, px(18), px(188), px(294), px(296), px(24)); ctx.fill()
+  const cardX = opt(body.x, 18); const cardY = opt(body.y, 188)
+  const cardW = opt(body.bg_w, 294); const cardH = opt(body.bg_h, 296)
+  if (cardBg.trim().toLowerCase() !== 'transparent') {
+    ctx.setFillStyle(cardBg); roundedRect(ctx, px(cardX), px(cardY), px(cardW), px(cardH), px(opt(body.radius, 24))); ctx.fill()
+  }
   ctx.setFillStyle(catColor); ctx.setFontSize(px(12))
-  ctx.fillText(`# ${post.value.category_label}`, px(38), px(220))
+  ctx.fillText(`# ${currentPost.category_label}`, px(cardX + 20), px(cardY + 32))
   ctx.setFillStyle(contentColor); ctx.setFontSize(px(16))
-  posterLines(post.value.content, 18).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(38), px(252 + index * 25)))
+  posterLines(currentPost.content, 18).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 25)))
 
-  // CTA 小标签
-  ctx.setFillStyle('#edf8fc'); roundedRect(ctx, px(36), px(315), px(258), px(48), px(14)); ctx.fill()
+  const ctaBg = (qr.cta_bg as string) || '#edf8fc'
+  if (ctaBg.trim().toLowerCase() !== 'transparent') {
+    ctx.setFillStyle(ctaBg); roundedRect(ctx, px(cardX + 18), px(cardY + 127), px(cardW - 36), px(48), px(14)); ctx.fill()
+  }
   ctx.setFillStyle((qr.cta_color as string) || '#173c58'); ctx.setFontSize(px(12))
-  ctx.fillText((qr.cta_text as string) || '扫码查看动态详情', px(51), px(345))
+  ctx.fillText((qr.cta_text as string) || '扫码查看动态详情', px(cardX + 33), px(cardY + 157))
 
-  // 二维码：优先绘制微信小程序码，回退到 H5 链接本地二维码
-  const qrSize = px(86); const qrX = px(38); const qrY = px(382)
-  ctx.setFillStyle('#fff'); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
+  const qrSize = px(opt(qr.size, 86)); const qrX = px(opt(qr.x, 38)); const qrY = px(opt(qr.y, 382))
+  const qrBg = (qr.qr_bg as string) || '#ffffff'
+  if (qrBg.trim().toLowerCase() !== 'transparent') {
+    ctx.setFillStyle(qrBg); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
+  }
   drawQrContent(ctx, qrSize, qrX, qrY)
 
-  // 底部辅助文案 + 水印
+  const qrBaseX = opt(qr.x, 38); const qrBaseY = opt(qr.y, 382)
   ctx.setFillStyle((qr.helper_color as string) || '#173c58'); ctx.setFontSize(px(15))
-  ctx.fillText((qr.helper_text as string) || '分享给同学，一起发现校园', px(150), px(414))
+  ctx.fillText((qr.helper_text as string) || '分享给同学，一起发现校园', px(qrBaseX + 112), px(qrBaseY + 32))
   ctx.setFillStyle((qr.brand_color as string) || '#748895'); ctx.setFontSize(px(10))
-  ctx.fillText((qr.brand_watermark as string) || '任务商城 · 校园社区', px(150), px(438))
+  ctx.fillText((qr.brand_watermark as string) || '任务商城 · 校园社区', px(qrBaseX + 112), px(qrBaseY + 56))
   ctx.setFillStyle((qr.footer_color as string) || '#fff'); ctx.setFontSize(px(10))
   ctx.fillText((qr.footer_text as string) || '任务商城 · 校园成长与奖励平台', px(22), height - px(17))
-
-  // 如果是图片背景，加载后再绘一次
-  if (tpl.background_type === 'image') {
-    const imageUrl = (tpl.background_value?.image_url as string | undefined)
-    if (imageUrl) {
-      let settled = false
-      const fallback = () => {
-        if (settled || !posterVisible.value) return
-        settled = true
-        ctx.draw(false, () => { posterReady.value = true })
-      }
-      const timer = setTimeout(fallback, 3000)
-      uni.getImageInfo({
-        src: imageUrl,
-        success: (info) => {
-          if (settled || !posterVisible.value) { clearTimeout(timer); return }
-          settled = true
-          clearTimeout(timer)
-          const rctx = uni.createCanvasContext('communityPosterCanvas')
-          // 先铺图片背景（cover 模式）
-          const imgRatio = info.width / info.height
-          const canvasRatio = width / height
-          let drawW = width; let drawH = height; let drawX = 0; let drawY = 0
-          if (imgRatio > canvasRatio) { drawW = height * imgRatio; drawX = (width - drawW) / 2 }
-          else { drawH = width / imgRatio; drawY = (height - drawH) / 2 }
-          rctx.drawImage(info.path, drawX, drawY, drawW, drawH)
-          // 复用当前函数的其余绘制逻辑：重绘在最上层
-          // 简化：用新的 ctx 把所有元素再画一遍
-          // 这里不重复调用 applyBackground，直接跳过背景绘制
-          // Banner
-          rctx.setFillStyle(labelBg); roundedRect(rctx, px(22), px(23), px(112), px(24), px(12)); rctx.fill()
-          rctx.setFillStyle(labelColor); rctx.setFontSize(px(11)); rctx.setTextAlign('center')
-          rctx.fillText((banner.label_text as string) || 'CAMPUS COMMUNITY', px(78), px(39)); rctx.setTextAlign('left')
-          rctx.setFillStyle(titleColor); rctx.setFontSize(px(15))
-          rctx.fillText((banner.title_text as string) || '校园动态', px(22), px(75))
-          rctx.setFontSize(px(25))
-          posterLines(post.value!.title).forEach((line, index) => rctx.fillText(line, px(22), px(116 + index * 34)))
-          // Body
-          rctx.setFillStyle(cardBg); roundedRect(rctx, px(18), px(188), px(294), px(296), px(24)); rctx.fill()
-          rctx.setFillStyle(catColor); rctx.setFontSize(px(12))
-          rctx.fillText(`# ${post.value!.category_label}`, px(38), px(220))
-          rctx.setFillStyle(contentColor); rctx.setFontSize(px(16))
-          posterLines(post.value!.content, 18).slice(0, 2).forEach((line, index) => rctx.fillText(line, px(38), px(252 + index * 25)))
-          // CTA box
-          rctx.setFillStyle('#edf8fc'); roundedRect(rctx, px(36), px(315), px(258), px(48), px(14)); rctx.fill()
-          rctx.setFillStyle((qr.cta_color as string) || '#173c58'); rctx.setFontSize(px(12))
-          rctx.fillText((qr.cta_text as string) || '扫码查看动态详情', px(51), px(345))
-          // QR
-          rctx.setFillStyle('#fff'); rctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
-          drawQrContent(rctx, qrSize, qrX, qrY)
-          // Bottom text
-          rctx.setFillStyle((qr.helper_color as string) || '#173c58'); rctx.setFontSize(px(15))
-          rctx.fillText((qr.helper_text as string) || '分享给同学，一起发现校园', px(150), px(414))
-          rctx.setFillStyle((qr.brand_color as string) || '#748895'); rctx.setFontSize(px(10))
-          rctx.fillText((qr.brand_watermark as string) || '任务商城 · 校园社区', px(150), px(438))
-          rctx.setFillStyle((qr.footer_color as string) || '#fff'); rctx.setFontSize(px(10))
-          rctx.fillText((qr.footer_text as string) || '任务商城 · 校园成长与奖励平台', px(22), height - px(17))
-          rctx.draw(false, () => { posterReady.value = true })
-        },
-        fail: () => {
-          // 图片加载失败，保底完成渲染
-          clearTimeout(timer)
-          fallback()
-        },
-      })
-      return
-    }
-  }
-
-  ctx.draw(false, () => { posterReady.value = true })
 }
 function savePoster() {
   if (!posterReady.value) return

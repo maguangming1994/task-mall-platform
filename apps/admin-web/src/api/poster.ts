@@ -4,6 +4,13 @@ export interface PosterTemplateRow {
   id: number
   public_id: string
   code: string
+  scope_type: 'global' | 'campus' | 'region'
+  campus_id: number | null
+  campus_name: string | null
+  region_level: 'province' | 'city' | 'district' | null
+  region_province: string | null
+  region_city: string | null
+  region_district: string | null
   name: string
   description: string | null
   canvas_width: number
@@ -30,6 +37,12 @@ export interface PosterDateRule {
 
 export interface PosterTemplateInput {
   code: string
+  scope_type?: 'global' | 'campus' | 'region'
+  campus_id?: number | null
+  region_level?: 'province' | 'city' | 'district' | null
+  region_province?: string | null
+  region_city?: string | null
+  region_district?: string | null
   name: string
   description?: string | null
   canvas_width?: number
@@ -45,9 +58,21 @@ export interface PosterTemplateInput {
   is_active?: boolean
 }
 
-export async function listPosterTemplates(filters: { code?: string; is_active?: boolean } = {}): Promise<{ items: PosterTemplateRow[] }> {
+export interface PosterScopeOptions {
+  scope: 'global' | 'campus' | 'region'
+  campuses: { id: number; name: string; province: string | null; city: string | null; district: string | null }[]
+  regions: { level: 'province' | 'city' | 'district'; province: string; city: string | null; district: string | null; label: string }[]
+}
+
+export async function getPosterScopeOptions(): Promise<PosterScopeOptions> {
+  return adminRequest('/admin/poster-templates/scope-options')
+}
+
+export async function listPosterTemplates(filters: { code?: string; is_active?: boolean; scope_type?: string; campus_id?: number } = {}): Promise<{ items: PosterTemplateRow[] }> {
   const params = new URLSearchParams()
   if (filters.code) params.set('code', filters.code)
+  if (filters.scope_type) params.set('scope_type', filters.scope_type)
+  if (filters.campus_id) params.set('campus_id', String(filters.campus_id))
   if (typeof filters.is_active === 'boolean') params.set('is_active', filters.is_active ? '1' : '0')
   const qs = params.toString()
   return adminRequest(`/admin/poster-templates${qs ? `?${qs}` : ''}`)

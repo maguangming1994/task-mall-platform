@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Input, InputNumber } from 'antd';
+import { Button, Input, InputNumber } from 'antd';
 
 type ConfigKey = 'banner_config' | 'body_config' | 'qrcode_config';
 type ElementKey = 'banner' | 'body' | 'qrcode';
@@ -56,7 +56,9 @@ function useLayout(draft: PosterVisualDraft) {
     y: num(qc.y, 382),
     size: num(qc.size, 86),
     cta: qc.cta_text || '扫码查看详情',
+    ctaBg: qc.cta_bg || '#edf8fc',
     ctaColor: qc.cta_color || '#173c58',
+    qrBg: qc.qr_bg || '#ffffff',
     helper: qc.helper_text || '扫码查看详情，分享给朋友',
     helperColor: qc.helper_color || '#173c58',
     brand: qc.brand_watermark || '任务商城 · 校园生活',
@@ -212,6 +214,7 @@ export default function PosterVisualEditor({ draft, onPatch }: Props) {
         <Field label="圆角"><InputNumber size="small" style={{ width: '100%' }} value={body.radius} min={0} max={40} onChange={(v) => onPatch('body_config', { radius: num(v, 24) })} /></Field>
       </div>
       <Field label="卡片底色（支持 rgba）"><Input size="small" value={body.bg} onChange={(e) => onPatch('body_config', { card_bg: e.target.value })} /></Field>
+      <Button size="small" style={{ marginBottom: 10 }} onClick={() => onPatch('body_config', { card_bg: 'transparent' })}>移除卡片白底（完整显示背景）</Button>
       <ColorField label="分类标签颜色" value={body.categoryColor} onChange={(v) => onPatch('body_config', { category_color: v })} />
       <ColorField label="正文颜色" value={body.contentColor} onChange={(v) => onPatch('body_config', { content_color: v })} />
       <AlertHint text="分类、正文、CTA 标签随卡片自动联动排版；帖子头像与正文由小程序绘制真实内容。" />
@@ -226,7 +229,9 @@ export default function PosterVisualEditor({ draft, onPatch }: Props) {
         <Field label="码尺寸"><InputNumber size="small" style={{ width: '100%' }} value={qrcode.size} min={40} max={120} onChange={(v) => onPatch('qrcode_config', { size: num(v, 86) })} /></Field>
       </div>
       <Field label="CTA 标签文字"><Input size="small" value={qrcode.cta} maxLength={20} onChange={(e) => onPatch('qrcode_config', { cta_text: e.target.value })} /></Field>
+      <Field label="CTA 底色（可填 transparent）"><Input size="small" value={qrcode.ctaBg} onChange={(e) => onPatch('qrcode_config', { cta_bg: e.target.value })} /></Field>
       <ColorField label="CTA 文字色" value={qrcode.ctaColor} onChange={(v) => onPatch('qrcode_config', { cta_color: v })} />
+      <Field label="二维码底色（可填 transparent，注意扫码识别）"><Input size="small" value={qrcode.qrBg} onChange={(e) => onPatch('qrcode_config', { qr_bg: e.target.value })} /></Field>
       <Field label="扫码提示"><Input size="small" value={qrcode.helper} maxLength={30} onChange={(e) => onPatch('qrcode_config', { helper_text: e.target.value })} /></Field>
       <ColorField label="提示颜色" value={qrcode.helperColor} onChange={(v) => onPatch('qrcode_config', { helper_color: v })} />
       <Field label="品牌水印"><Input size="small" value={qrcode.brand} maxLength={30} onChange={(e) => onPatch('qrcode_config', { brand_watermark: e.target.value })} /></Field>
@@ -262,12 +267,12 @@ export default function PosterVisualEditor({ draft, onPatch }: Props) {
             <div style={{ color: body.contentColor, fontSize: 13, fontWeight: 600, marginTop: 8, lineHeight: 1.6 }}>
               这里是帖子正文内容示意，实际海报绘制真实摘要。
             </div>
-            <div style={{ marginTop: 12, background: '#edf8fc', borderRadius: 999, padding: '8px 12px', color: qrcode.ctaColor, fontSize: 11, textAlign: 'center' }}>{qrcode.cta}</div>
+            <div style={{ marginTop: 12, background: qrcode.ctaBg, borderRadius: 999, padding: '8px 12px', color: qrcode.ctaColor, fontSize: 11, textAlign: 'center' }}>{qrcode.cta}</div>
             {handle('body')}
           </div>
           {/* 二维码 + 提示文案 */}
           <div
-            style={{ ...elementStyle('qrcode'), background: '#fff', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 4px rgba(255,255,255,.85)' }}
+            style={{ ...elementStyle('qrcode'), background: qrcode.qrBg, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: qrcode.qrBg === 'transparent' ? 'none' : '0 0 0 4px rgba(255,255,255,.85)' }}
             {...dragEvents('qrcode')}
           >
             <span style={{ fontSize: Math.max(12, qrcode.size * scale * 0.4), color: '#11344f', fontWeight: 700 }}>码</span>

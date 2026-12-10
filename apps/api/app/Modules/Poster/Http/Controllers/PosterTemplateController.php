@@ -19,10 +19,14 @@ class PosterTemplateController extends Controller
      */
     public function show(Request $request, string $code): JsonResponse
     {
-        $dateInput = $request->input('date');
-        $date = $dateInput ? Carbon::parse($dateInput) : Carbon::now();
+        $data = $request->validate([
+            'date' => ['nullable', 'date'],
+            'campus_id' => ['nullable', 'integer', 'min:1', 'exists:campuses,id'],
+        ]);
+        $date = ! empty($data['date']) ? Carbon::parse($data['date']) : Carbon::now();
+        $campusId = isset($data['campus_id']) ? (int) $data['campus_id'] : null;
 
-        $template = $this->service->resolve($code, $date);
+        $template = $this->service->resolve($code, $date, $campusId);
         if ($template === null) {
             return ApiResponse::error('POSTER_TEMPLATE_NOT_FOUND', '未找到可用海报模板。', 404);
         }

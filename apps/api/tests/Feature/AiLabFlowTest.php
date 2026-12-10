@@ -8,9 +8,15 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Admin\Services\AdminNavigationService;
 use App\Modules\AiLab\Exceptions\AiLabException;
 use App\Modules\AiLab\Jobs\SubmitAiLabTaskJob;
+use App\Modules\AiLab\Models\AiLabCreditAccount;
+use App\Modules\AiLab\Models\AiLabCreditLedger;
+use App\Modules\AiLab\Models\AiLabCreditOrder;
 use App\Modules\AiLab\Models\AiLabQuota;
 use App\Modules\AiLab\Models\AiLabUsageLedger;
+use App\Modules\AiLab\Services\AiLabCreditOrderService;
+use App\Modules\AiLab\Services\AiLabCreditService;
 use App\Modules\AiLab\Services\AiLabTaskService;
+use App\Modules\Store\Models\Store;
 use App\Modules\AiLab\Services\Providers\ProviderFactory;
 use App\Modules\AiLab\Support\AiLabErrorCode;
 use Database\Seeders\DatabaseSeeder;
@@ -135,6 +141,155 @@ class AiLabFlowTest extends TestCase
         $this->assertSame('vid-1', $task->fresh()->provider_task_id);
     }
 
+    public function test_store_uses_credits_after_free_quota_and_consumes_on_success(): void
+    {
+        config([
+            'services.ai.providers.primary' => [
+                'base_url' => 'https://ai.test',
+                'api_key' => 'sk-test',
+                'model' => 'test-chat',
+            ],
+            'services.ai.providers.fallback' => ['base_url' => '', 'api_key' => '', 'model' => ''],
+            'services.ai.scenes.ai_lab_copy.daily_calls' => 1000,
+        ]);
+        Http::fake([
+            'https://ai.test/*' => Http::response([
+                'choices' => [['message' => ['content' => '门店优惠文案，欢迎到店。']]],
+                'usage' => ['prompt_tokens' => 20, 'completion_tokens' => 10],
+            ], 200),
+        ]);
+
+        $storeId = 9001;
+        AiLabQuota::query()->create([
+            'scope_type' => 'store',
+            'scope_id' => $storeId,
+            'capability' => 'copy',
+            'period' => now()->format('Y-m'),
+            'monthly_limit' => 1,
+            'used_units' => 1,
+        ]);
+
+        $credits = app(AiLabCreditService::class);
+        $account = $credits->account('store', $storeId);
+        $credits->adjust($account, 100, 1, '测试充值');
+
+        $task = app(AiLabTaskService::class)->create('store', $storeId, null, $storeId, null, 'copy', [
+            'template_code' => 'store_product',
+            'topic' => '门店招牌套餐',
+        ]);
+
+        $this->assertSame('credit', $task->billing_mode);
+        $this->assertSame(1, $task->credit_units);
+        $this->assertSame('succeeded', $task->status);
+
+        $account->refresh();
+        $this->assertSame(99, $account->balance);
+        $this->assertSame(0, $account->reserved_units);
+        $this->assertSame(1, $account->total_consumed);
+        $this->assertDatabaseHas('ai_lab_credit_ledger', [
+            'account_id' => $account->id,
+            'type' => 'consume',
+            'task_id' => $task->id,
+        ]);
+    }
+
+    public function test_store_without_free_quota_or_credits_is_rejected(): void
+    {
+        config([
+            'services.ai.providers.primary' => [
+                'base_url' => 'https://ai.test',
+                'api_key' => 'sk-test',
+                'model' => 'test-chat',
+            ],
+            'services.ai.providers.fallback' => ['base_url' => '', 'api_key' => '', 'model' => ''],
+        ]);
+
+        $storeId = 9002;
+        AiLabQuota::query()->create([
+            'scope_type' => 'store',
+            'scope_id' => $storeId,
+            'capability' => 'copy',
+            'period' => now()->format('Y-m'),
+            'monthly_limit' => 0,
+        ]);
+
+        try {
+            app(AiLabTaskService::class)->create('store', $storeId, null, $storeId, null, 'copy', [
+                'template_code' => 'store_product',
+                'topic' => '门店招牌套餐',
+            ]);
+            $this->fail('免费额度和创作点都不足时不应创建任务。');
+        } catch (AiLabException $exception) {
+            $this->assertSame(AiLabErrorCode::CREDITS_EXHAUSTED, $exception->errorCode);
+            $this->assertSame(402, $exception->status);
+        }
+
+        $this->assertDatabaseCount('ai_lab_tasks', 0);
+    }
+
+    public function test_credit_order_is_credited_once(): void
+    {
+        $admin = AdminUser::query()->create([
+            'account' => 'credit-agent',
+            'display_name' => 'Credit Agent',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+
+        $orders = app(AiLabCreditOrderService::class);
+        $order = $orders->createOrder((int) $admin->id, 'starter', 'agent-order-1');
+
+        $this->assertSame(AiLabCreditOrder::STATUS_PENDING, $order->status);
+
+        $credited = app(AiLabCreditService::class)->creditPurchase($order, (int) $admin->id);
+        $this->assertSame(AiLabCreditOrder::STATUS_CREDITED, $credited->status);
+
+        $account = AiLabCreditAccount::query()
+            ->where('scope_type', 'agent')
+            ->where('scope_id', $admin->id)
+            ->firstOrFail();
+        $this->assertSame(1000, $account->balance);
+        $this->assertSame(1000, $account->total_purchased);
+        $this->assertSame(1, AiLabCreditLedger::query()->where('type', 'purchase')->count());
+
+        app(AiLabCreditService::class)->creditPurchase($order->fresh(), (int) $admin->id);
+
+        $this->assertSame(1000, $account->fresh()->balance);
+        $this->assertSame(1, AiLabCreditLedger::query()->where('type', 'purchase')->count());
+    }
+
+    public function test_agent_allocates_credits_to_store(): void
+    {
+        $owner = User::query()->create([
+            'phone' => '13800009999',
+            'nickname' => 'Store Owner',
+            'status' => 'active',
+        ]);
+        $store = Store::query()->create([
+            'owner_user_id' => $owner->id,
+            'name' => '测试门店',
+            'contact_phone' => '13800009999',
+            'status' => Store::STATUS_ACTIVE,
+        ]);
+        $agent = AdminUser::query()->create([
+            'account' => 'allocate-agent',
+            'display_name' => 'Allocate Agent',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+
+        $credits = app(AiLabCreditService::class);
+        $credits->adjust($credits->account('agent', (int) $agent->id), 100, (int) $agent->id, '测试充值');
+
+        $allocation = $credits->allocate((int) $agent->id, (int) $store->id, 40, (int) $agent->id, 'allocate-test-1');
+
+        $this->assertSame(40, $allocation->units);
+        $this->assertSame(60, $credits->account('agent', (int) $agent->id)->balance);
+        $this->assertSame(40, $credits->account('store', (int) $store->id)->balance);
+        $this->assertDatabaseHas('ai_lab_credit_ledger', ['allocation_id' => $allocation->id, 'type' => 'allocate_out', 'units' => -40]);
+        $this->assertDatabaseHas('ai_lab_credit_ledger', ['allocation_id' => $allocation->id, 'type' => 'allocate_in', 'units' => 40]);
+    }
+
     public function test_admin_navigation_contains_ai_lab_entries(): void
     {
         $admin = AdminUser::query()->create([
@@ -151,6 +306,7 @@ class AiLabFlowTest extends TestCase
         $this->assertContains('ai_lab_tasks', $codes);
         $this->assertContains('ai_lab_templates', $codes);
         $this->assertContains('ai_lab_quotas', $codes);
+        $this->assertContains('ai_lab_credits', $codes);
         $this->assertContains('ai_lab_reviews', $codes);
     }
 }

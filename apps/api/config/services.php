@@ -195,6 +195,18 @@ return [
                 '1080P' => (int) env('AI_LAB_PRICE_VIDEO_1080P_MICROS', 0),
             ],
         ],
+        'credits' => [
+            'prices' => [
+                'copy' => (int) env('AI_LAB_CREDIT_COPY', 1),
+                'image' => (int) env('AI_LAB_CREDIT_IMAGE', 10),
+                'video_base_5s' => (int) env('AI_LAB_CREDIT_VIDEO_BASE_5S', 100),
+            ],
+            'resolution_multiplier' => [
+                '480P' => (float) env('AI_LAB_CREDIT_480P_MULTIPLIER', 1.0),
+                '720P' => (float) env('AI_LAB_CREDIT_720P_MULTIPLIER', 1.8),
+                '1080P' => (float) env('AI_LAB_CREDIT_1080P_MULTIPLIER', 3.0),
+            ],
+        ],
         'defaults' => [
             'user' => ['copy' => 20, 'image' => 5, 'video' => 1],
             'store' => ['copy' => 100, 'image' => 20, 'video' => 4],

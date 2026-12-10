@@ -3,6 +3,7 @@
 namespace App\Modules\Poster\Models;
 
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Campus\Models\Campus;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,11 @@ class PosterTemplate extends Model
     protected $fillable = [
         'public_id',
         'code',
+        'campus_id',
+        'region_level',
+        'region_province',
+        'region_city',
+        'region_district',
         'name',
         'description',
         'canvas_width',
@@ -48,6 +54,7 @@ class PosterTemplate extends Model
     ];
 
     protected $casts = [
+        'campus_id' => 'integer',
         'canvas_width' => 'integer',
         'canvas_height' => 'integer',
         'background_value' => 'array',
@@ -68,6 +75,23 @@ class PosterTemplate extends Model
                 $model->public_id = (string) Str::ulid();
             }
         });
+    }
+
+    public function campus(): BelongsTo
+    {
+        return $this->belongsTo(Campus::class);
+    }
+
+    public function scopeType(): string
+    {
+        if ($this->campus_id !== null) {
+            return 'campus';
+        }
+        if ($this->region_level !== null) {
+            return 'region';
+        }
+
+        return 'global';
     }
 
     public function createdByAdmin(): BelongsTo
