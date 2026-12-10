@@ -7,6 +7,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\StoreMember;
 use App\Modules\Store\Models\StoreProduct;
+use App\Modules\Store\Models\StoreProductSku;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
@@ -35,16 +36,29 @@ class CommunityShareableProductService
             return $query->whereIn('store_id', $storeIds);
         }
 
-        $publicIds = OrderItem::query()
+        // 普通用户 → 本人购买过的门店商品（OrderItem 通过 store_sku_id 关联到 store_product_skus → store_product_id）
+        $storeSkuIds = OrderItem::query()
             ->whereHas('order', fn (Builder $order) => $order->where('user_id', $user->id))
-            ->whereNotNull('store_id')
-            ->whereNotNull('product_public_id')
+            ->whereNotNull('store_sku_id')
             ->distinct()
-            ->pluck('product_public_id')
+            ->pluck('store_sku_id')
             ->all();
 
-        // 空数组 whereIn 在 Laravel 中永不匹配，语义正确（无可分享商品）。
-        return $query->whereIn('public_id', $publicIds);
+        if ($storeSkuIds === []) {
+            return $query->whereRaw('1=0');
+        }
+
+        $storeProductIds = StoreProductSku::query()
+            ->whereIn('id', $storeSkuIds)
+            ->distinct()
+            ->pluck('store_product_id')
+            ->all();
+
+        if ($storeProductIds === []) {
+            return $query->whereRaw('1=0');
+        }
+
+        return $query->whereIn('id', $storeProductIds);
     }
 
     public function isPlatformAdmin(User $user): bool

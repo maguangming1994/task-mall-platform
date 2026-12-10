@@ -81,12 +81,12 @@
 
       <view class="product-card" @click="!selectedProduct && openProductPicker()">
         <view class="product-card-head">
-          <text class="product-card-title">分享商品</text>
-          <text class="product-card-sub">选一个本系统商品，同学看到帖子可直接购买</text>
+          <text class="product-card-title">分享好物</text>
+          <text class="product-card-sub">选你买过的好物，同学看到帖子可直接购买</text>
         </view>
         <view v-if="!selectedProduct" class="product-card-add" @click.stop="openProductPicker()">
           <text class="add-ic">＋</text>
-          <text class="add-label">添加商品</text>
+          <text class="add-label">选我买过的好物</text>
         </view>
         <view v-else class="product-card-picked" @click.stop="openProductPicker()">
           <image v-if="selectedProduct.cover_url" class="picked-cover" :src="productCoverUrl(selectedProduct.cover_url)" mode="aspectFill" />
