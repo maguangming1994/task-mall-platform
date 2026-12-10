@@ -7,13 +7,13 @@ const assets = [
   {
     source: 'static/home/hero-campus-reward.png',
     target: 'static/home/hero-campus-reward.jpg',
-    maxWidth: 750,
+    maxWidth: 640,
     quality: 76,
   },
   {
     source: 'static/tasks/hero-task-campus-v09-final.png',
     target: 'static/tasks/hero-task-campus-v09-final.jpg',
-    maxWidth: 960,
+    maxWidth: 800,
     quality: 76,
   },
 ]
