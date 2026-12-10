@@ -17,10 +17,12 @@ interface Props {
   primaryLabel?: string
   itemLabel?: string
   helperText?: string
+  mediaType?: 'image' | 'video'
 }
 
-export function MediaGalleryInput({ value = [], onChange, max = 9, primaryLabel = '商品主图', itemLabel = '轮播图', helperText }: Props) {
+export function MediaGalleryInput({ value = [], onChange, max = 9, primaryLabel = '商品主图', itemLabel = '轮播图', helperText, mediaType = 'image' }: Props) {
   const [sourceOpen, setSourceOpen] = useState(false)
+  const isVideo = mediaType === 'video'
 
   const append = (image: ImageSourceValue) => {
     if (value.length >= max) return
@@ -38,10 +40,12 @@ export function MediaGalleryInput({ value = [], onChange, max = 9, primaryLabel 
   return <>
     <Space direction="vertical" style={{ width: '100%' }}>
       {value.map((item, index) => <div key={`${item.asset_id ?? item.url}-${index}`} style={{ display: 'grid', gridTemplateColumns: '72px minmax(180px, 1fr) auto', alignItems: 'center', gap: 12, padding: 10, border: '1px solid #e8ecf2', borderRadius: 10 }}>
-        <Image width={72} height={72} src={item.url} style={{ objectFit: 'cover', borderRadius: 8 }} />
+        {isVideo
+          ? <video width={72} height={72} src={item.url} controls playsInline preload="metadata" aria-label={item.alt || `${primaryLabel} ${index + 1}`} style={{ objectFit: 'cover', borderRadius: 8 }} />
+          : <Image width={72} height={72} src={item.url} style={{ objectFit: 'cover', borderRadius: 8 }} />}
         <Space direction="vertical" size={4} style={{ width: '100%' }}>
           <Space>{index === 0 ? <Tag color="blue">{primaryLabel}</Tag> : <Tag>{itemLabel} {index + 1}</Tag>}<Typography.Text type="secondary">{item.asset_id ? '已纳入素材存储' : '外部或历史链接'}</Typography.Text></Space>
-          <Input value={item.alt} maxLength={120} placeholder="图片说明，例如：白色款正面" onChange={(event) => update(index, { alt: event.target.value })} />
+          <Input value={item.alt} maxLength={120} placeholder={isVideo ? '视频说明，例如：操作演示' : '图片说明，例如：白色款正面'} onChange={(event) => update(index, { alt: event.target.value })} />
         </Space>
         <Space>
           <Button type="text" icon={<ArrowUpOutlined />} disabled={index === 0} onClick={() => move(index, -1)} aria-label="上移" />
@@ -50,10 +54,10 @@ export function MediaGalleryInput({ value = [], onChange, max = 9, primaryLabel 
         </Space>
       </div>)}
       <Space wrap>
-        <Button icon={<PlusOutlined />} disabled={value.length >= max} onClick={() => setSourceOpen(true)}>添加图片</Button>
-        <Typography.Text type="secondary">{helperText ?? `${value.length}/${max} 张；支持本地上传、链接转存和直接外链，首张自动作为主图`}</Typography.Text>
+        <Button icon={<PlusOutlined />} disabled={value.length >= max} onClick={() => setSourceOpen(true)}>添加{isVideo ? '视频' : '图片'}</Button>
+        <Typography.Text type="secondary">{helperText ?? (isVideo ? `${value.length}/${max} 个；支持本地上传和直接外链，不支持链接转存，单个视频不超过 100MB` : `${value.length}/${max} 张；支持本地上传、链接转存和直接外链，首张自动作为主图`)}</Typography.Text>
       </Space>
     </Space>
-    <ImageSourceModal open={sourceOpen} onCancel={() => setSourceOpen(false)} onSelect={append} />
+    <ImageSourceModal open={sourceOpen} onCancel={() => setSourceOpen(false)} onSelect={append} mediaType={mediaType} />
   </>
 }

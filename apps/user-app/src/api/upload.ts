@@ -18,6 +18,12 @@ function chooseImage(): Promise<UniApp.ChooseImageSuccessCallbackResult> {
   return new Promise((resolve, reject) => uni.chooseImage({ count: 1, sizeType: ['compressed'], success: resolve, fail: reject }))
 }
 
+function chooseVideo(): Promise<UniNamespace.ChooseVideoSuccess> {
+  return new Promise((resolve, reject) => uni.chooseVideo({
+    sourceType: ['album', 'camera'], compressed: true, extension: ['mp4', 'mov', 'webm'], success: resolve, fail: reject,
+  }))
+}
+
 function readFile(path: string): Promise<ArrayBuffer> {
   // #ifdef H5
   return fetch(path).then((response) => response.arrayBuffer())
@@ -39,6 +45,32 @@ function putFile(url: string, data: ArrayBuffer, headers: Record<string, string>
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+interface PrivateUploadOptions {
+  purpose: string
+  filename: string
+  contentType: string
+  size: number
+  data: ArrayBuffer
+  mediaLabel: string
+}
+
+async function uploadPrivateFile(token: string, options: PrivateUploadOptions): Promise<string> {
+  const ticket = await apiRequest<UploadTicket>({
+    path: '/files/upload-tickets', method: 'POST', accessToken: token,
+    headers: { 'Idempotency-Key': `${options.purpose}-${Date.now()}-${Math.random().toString(36).slice(2)}` },
+    data: { filename: options.filename, content_type: options.contentType, size: options.size, purpose: options.purpose },
+  })
+  await putFile(ticket.upload_url, options.data, ticket.headers)
+  let file = await apiRequest<PrivateFile>({ path: `/files/${ticket.file_id}/complete`, method: 'POST', accessToken: token, data: {} })
+  for (let attempt = 0; attempt < 10 && ['uploaded', 'scanning'].includes(file.status); attempt += 1) {
+    await delay(800)
+    file = await apiRequest<PrivateFile>({ path: `/files/${ticket.file_id}`, accessToken: token })
+  }
+  if (file.status !== 'clean') throw new Error(file.rejection_code ? `${options.mediaLabel}未通过安全检查：${file.rejection_code}` : `${options.mediaLabel}仍在安全检查中，请稍后重试。`)
+
+  return ticket.file_id
 }
 
 function detectImageFormat(data: ArrayBuffer) {
@@ -118,18 +150,41 @@ export async function chooseAndUploadPrivateImage(token: string, purpose: Privat
   const size = selectedFiles[0]?.size ?? data.byteLength
   const extension = /\.png(?:$|\?)/i.test(path) ? 'png' : 'jpg'
   const contentType = extension === 'png' ? 'image/png' : 'image/jpeg'
-  const ticket = await apiRequest<UploadTicket>({
-    path: '/files/upload-tickets', method: 'POST', accessToken: token,
-    headers: { 'Idempotency-Key': `${purpose}-${Date.now()}-${Math.random().toString(36).slice(2)}` },
-    data: { filename: `${purpose}-${Date.now()}.${extension}`, content_type: contentType, size, purpose },
+  const fileId = await uploadPrivateFile(token, {
+    purpose, filename: `${purpose}-${Date.now()}.${extension}`, contentType, size, data, mediaLabel: '图片',
   })
-  await putFile(ticket.upload_url, data, ticket.headers)
-  let file = await apiRequest<PrivateFile>({ path: `/files/${ticket.file_id}/complete`, method: 'POST', accessToken: token, data: {} })
-  for (let attempt = 0; attempt < 10 && ['uploaded', 'scanning'].includes(file.status); attempt += 1) {
-    await delay(800)
-    file = await apiRequest<PrivateFile>({ path: `/files/${ticket.file_id}`, accessToken: token })
-  }
-  if (file.status !== 'clean') throw new Error(file.rejection_code ? `图片未通过安全检查：${file.rejection_code}` : '图片仍在安全检查中，请稍后重试。')
 
-  return { fileId: ticket.file_id, previewUrl: path }
+  return { fileId, previewUrl: path }
+}
+
+const MAX_PRIVATE_VIDEO_SIZE = 100 * 1024 * 1024
+
+function detectVideoFormat(selected: UniNamespace.ChooseVideoSuccess) {
+  const candidates = [selected.name, selected.tempFile?.name, selected.tempFilePath]
+  let extension = ''
+  for (const candidate of candidates) {
+    extension = /\.(mp4|mov|webm)(?:$|[?#])/i.exec(candidate || '')?.[1]?.toLowerCase() || ''
+    if (extension) break
+  }
+  if (!extension) {
+    const mimeExtensions: Record<string, string> = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }
+    extension = mimeExtensions[selected.tempFile?.type?.toLowerCase() || ''] || ''
+  }
+  const contentTypes: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }
+  if (!contentTypes[extension]) throw new Error('视频仅支持 MP4、MOV 或 WebM 格式。')
+  return { extension, contentType: contentTypes[extension]! }
+}
+
+export async function chooseAndUploadPrivateVideo(token: string): Promise<{ fileId: string; previewUrl: string }> {
+  const selected = await chooseVideo()
+  if (Number.isFinite(selected.size) && selected.size > MAX_PRIVATE_VIDEO_SIZE) throw new Error('视频大小不能超过 100MB。')
+  const path = selected.tempFilePath
+  const { extension, contentType } = detectVideoFormat(selected)
+  const data = await readFile(path)
+  if (data.byteLength > MAX_PRIVATE_VIDEO_SIZE) throw new Error('视频大小不能超过 100MB。')
+  const fileId = await uploadPrivateFile(token, {
+    purpose: 'community', filename: `community-${Date.now()}.${extension}`, contentType, size: data.byteLength, data, mediaLabel: '视频',
+  })
+
+  return { fileId, previewUrl: path }
 }

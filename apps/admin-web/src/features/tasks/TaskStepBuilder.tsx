@@ -32,6 +32,7 @@ function makeStep(kind: TaskStepKind): ManagedTaskStep {
     link_url: null,
     copy_text: null,
     example_image_url: null,
+    example_video_url: null,
     button_text: null,
     placeholder: null,
     min_files: undefined,
@@ -63,6 +64,7 @@ export function TaskStepBuilder({ value = [], onChange }: Props) {
     onChange?.([...value, makeStep(kind)])
   }
   const imageValue = (step: ManagedTaskStep): GalleryImageValue[] => step.example_image_url ? [{ url: step.example_image_url, alt: step.title, sort_order: 0 }] : []
+  const videoValue = (step: ManagedTaskStep): GalleryImageValue[] => step.example_video_url ? [{ url: step.example_video_url, alt: step.title, sort_order: 0 }] : []
 
   return <Space direction="vertical" size={12} style={{ width: '100%' }}>
     <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
@@ -80,9 +82,10 @@ export function TaskStepBuilder({ value = [], onChange }: Props) {
           <label className="task-step-required-field"><span className="task-step-field-label">是否必做</span><Switch checked={step.required} checkedChildren="必做" unCheckedChildren="选做" onChange={(required) => update(index, { required })} /></label>
         </div>
         <Input.TextArea value={step.description ?? ''} rows={2} maxLength={2000} showCount placeholder="说明用户要做什么、什么样的结果可以通过审核" onChange={(event) => update(index, { description: event.target.value })} />
-        {step.kind === 'link' && <Space direction="vertical" style={{ width: '100%' }}><Input addonBefore="HTTPS 地址" value={step.link_url ?? ''} placeholder="https://example.com/activity" onChange={(event) => update(index, { link_url: event.target.value.trim() })} /><Input addonBefore="按钮文字" value={step.button_text ?? ''} maxLength={20} onChange={(event) => update(index, { button_text: event.target.value })} /></Space>}
+        <Space direction="vertical" style={{ width: '100%' }}><Input addonBefore={step.kind === 'link' ? 'HTTPS 地址' : '参考链接'} value={step.link_url ?? ''} placeholder={step.kind === 'link' ? 'https://example.com/activity' : 'https://example.com/reference（选填）'} onChange={(event) => update(index, { link_url: event.target.value.trim() })} />{step.kind === 'link' && <Input addonBefore="按钮文字" value={step.button_text ?? ''} maxLength={20} onChange={(event) => update(index, { button_text: event.target.value })} />}</Space>
         {step.kind === 'copy_text' && <Space direction="vertical" style={{ width: '100%' }}><Input.TextArea value={step.copy_text ?? ''} rows={3} maxLength={5000} placeholder="用户需要一键复制的口令、邀请码或文案" onChange={(event) => update(index, { copy_text: event.target.value })} /><Input addonBefore="按钮文字" value={step.button_text ?? ''} maxLength={20} onChange={(event) => update(index, { button_text: event.target.value })} /></Space>}
-        {['qr_code', 'image_guide', 'verification_image'].includes(step.kind) && <MediaGalleryInput max={1} value={imageValue(step)} onChange={(images) => update(index, { example_image_url: images[0]?.url ?? null })} primaryLabel={step.kind === 'qr_code' ? '二维码' : step.kind === 'verification_image' ? '凭证示例' : '说明图'} itemLabel="图片" helperText="支持本地上传、HTTPS 链接转存和直接外链；长期使用的图片建议转存" />}
+        <MediaGalleryInput max={1} value={imageValue(step)} onChange={(images) => update(index, { example_image_url: images[0]?.url ?? null })} primaryLabel={step.kind === 'qr_code' ? '二维码' : step.kind === 'verification_image' ? '凭证示例' : step.kind === 'image_guide' ? '说明图' : '案例图'} itemLabel="案例图" helperText={`${['qr_code', 'image_guide'].includes(step.kind) ? '当前步骤图片必填；' : '案例图选填；'}支持本地上传、HTTP(S) 链接转存和直接外链；长期使用的图片建议转存`} />
+        <MediaGalleryInput mediaType="video" max={1} value={videoValue(step)} onChange={(videos) => update(index, { example_video_url: videos[0]?.url ?? null })} primaryLabel="案例视频" itemLabel="案例视频" helperText="案例视频选填；支持本地上传 MP4、MOV、WebM（单个不超过 100MB）和 HTTP(S) 直接外链，不支持链接转存" />
         {step.kind === 'verification_image' && <Space wrap><div><Typography.Text>最少上传</Typography.Text><InputNumber style={{ display: 'block', marginTop: 6 }} min={1} max={9} value={step.min_files ?? 1} onChange={(min_files) => update(index, { min_files: min_files ?? 1 })} /></div><div><Typography.Text>最多上传</Typography.Text><InputNumber style={{ display: 'block', marginTop: 6 }} min={1} max={9} value={step.max_files ?? 3} onChange={(max_files) => update(index, { max_files: max_files ?? 3 })} /></div></Space>}
         {step.kind === 'form_input' && <Input addonBefore="输入提示" value={step.placeholder ?? ''} maxLength={120} placeholder="例如：请输入订单号" onChange={(event) => update(index, { placeholder: event.target.value })} />}
         <Typography.Text type="secondary">{typeMeta[step.kind]?.note}</Typography.Text>

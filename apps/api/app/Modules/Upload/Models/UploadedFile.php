@@ -11,7 +11,7 @@ class UploadedFile extends Model
 {
     protected $fillable = [
         'public_id', 'owner_user_id', 'purpose', 'original_name', 'extension', 'declared_mime',
-        'detected_mime', 'declared_size', 'actual_size', 'sha256', 'disk', 'quarantine_path',
+        'detected_mime', 'declared_size', 'actual_size', 'sha256', 'disk', 'quarantine_path', 'public_url',
         'status', 'rejection_code', 'upload_token_hash', 'upload_token_ciphertext', 'idempotency_key_hash',
         'ticket_expires_at', 'uploaded_at', 'scanned_at',
     ];

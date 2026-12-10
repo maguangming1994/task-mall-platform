@@ -8,6 +8,7 @@ use App\Modules\Settings\Models\SystemSettingDefinition;
 use App\Modules\Settings\Models\SystemSettingVersion;
 use App\Modules\Task\Models\RewardBudgetPool;
 use App\Modules\Task\Models\RewardBudgetTransaction;
+use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskVersion;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
@@ -38,6 +39,9 @@ class TaskDefinitionAndBudgetFlowTest extends TestCase
             'description' => '按示例遮挡非必要个人信息后上传。',
             'input_type' => 'text_image',
             'required' => true,
+            'example_image_url' => 'https://static.example.com/tasks/example.png',
+            'example_video_url' => 'https://static.example.com/tasks/example.mp4',
+            'link_url' => 'https://example.com/tasks/reference',
             'min_files' => 1,
             'max_files' => 3,
         ]];
@@ -52,7 +56,10 @@ class TaskDefinitionAndBudgetFlowTest extends TestCase
             ->assertJsonPath('data.tags', [])
             ->assertJsonPath('data.virtual_view_count', 120)
             ->assertJsonPath('data.steps.0.input_type', 'text_image')
-            ->assertJsonPath('data.steps.0.kind', 'verification_image');
+            ->assertJsonPath('data.steps.0.kind', 'verification_image')
+            ->assertJsonPath('data.steps.0.example_image_url', 'https://static.example.com/tasks/example.png')
+            ->assertJsonPath('data.steps.0.example_video_url', 'https://static.example.com/tasks/example.mp4')
+            ->assertJsonPath('data.steps.0.link_url', 'https://example.com/tasks/reference');
         $taskId = $created->json('data.id');
         $this->withToken($token)->withHeaders($headers)->postJson('/api/v1/admin/tasks', $payload)
             ->assertCreated()->assertJsonPath('data.id', $taskId);
@@ -71,7 +78,10 @@ class TaskDefinitionAndBudgetFlowTest extends TestCase
         $this->assertDatabaseCount('reward_budget_transactions', 4);
         $this->assertDatabaseHas('operation_logs', ['action' => 'task.publish', 'subject_id' => $taskId]);
         $this->flushHeaders();
-        $this->getJson("/api/v1/tasks/{$taskId}")->assertOk()->assertJsonPath('data.view_count', 121);
+        $this->getJson("/api/v1/tasks/{$taskId}")->assertOk()
+            ->assertJsonPath('data.view_count', 121)
+            ->assertJsonPath('data.steps.0.example_video_url', 'https://static.example.com/tasks/example.mp4')
+            ->assertJsonPath('data.steps.0.link_url', 'https://example.com/tasks/reference');
 
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'task-pause-action-0001'])->postJson("/api/v1/admin/tasks/{$taskId}/status", [
             'action' => 'pause', 'reason' => '运营暂停新参与。',
@@ -253,6 +263,55 @@ class TaskDefinitionAndBudgetFlowTest extends TestCase
             ->assertJsonPath('data.review_deadline_hours', 72)
             ->assertJsonPath('data.appeal_deadline_days', 9)
             ->assertJsonPath('data.appeal_limit', 2);
+    }
+
+    public function test_publisher_step_case_media_and_reference_link_survive_new_versions(): void
+    {
+        $adminToken = $this->adminToken('task-case-media-root');
+        $points = $this->pool($adminToken, '案例积分池', 'points', 10000, 'case-points-pool-01');
+        $wallet = $this->pool($adminToken, '案例余额池', 'wallet_cash', 100000, 'case-wallet-pool-01');
+        $publisher = AdminUser::query()->create([
+            'account' => 'task-case-media-publisher',
+            'display_name' => '案例视频发布者',
+            'password' => 'AdminPassword12345!',
+        ]);
+        $publisher->roles()->attach(Role::query()->where('code', 'platform_admin')->value('id'));
+        $publisherToken = $this->postJson('/api/v1/task-publisher/session', [
+            'account' => 'task-case-media-publisher',
+            'password' => 'AdminPassword12345!',
+        ])->assertCreated()->json('data.access_token');
+        $payload = $this->task([$points['id'], $wallet['id']], 3);
+        $payload['steps'] = [[
+            'id' => 'step-1',
+            'kind' => 'confirmation',
+            'title' => '参考案例后完成',
+            'description' => '查看案例和参考资料后确认完成。',
+            'input_type' => 'none',
+            'required' => true,
+            'example_image_url' => 'https://static.example.com/tasks/publisher-example.png',
+            'example_video_url' => 'https://static.example.com/tasks/publisher-example.mp4',
+            'link_url' => 'https://example.com/tasks/publisher-reference',
+        ]];
+        $created = $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-case-media-create'])
+            ->postJson('/api/v1/task-publisher/tasks', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.steps.0.example_video_url', 'https://static.example.com/tasks/publisher-example.mp4')
+            ->assertJsonPath('data.steps.0.link_url', 'https://example.com/tasks/publisher-reference');
+        $taskId = $created->json('data.id');
+
+        $payload['steps'][0]['example_video_url'] = 'https://static.example.com/tasks/publisher-example-v2.webm';
+        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-case-media-update'])
+            ->putJson("/api/v1/task-publisher/tasks/{$taskId}", [...$payload, 'version' => 1])
+            ->assertOk()
+            ->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.steps.0.example_video_url', 'https://static.example.com/tasks/publisher-example-v2.webm');
+        $version = TaskVersion::query()->where('task_id', Task::query()->where('public_id', $taskId)->value('id'))->where('version_no', 2)->firstOrFail();
+        $this->assertSame('https://static.example.com/tasks/publisher-example-v2.webm', $version->content['steps'][0]['example_video_url']);
+
+        $payload['steps'][0]['link_url'] = 'javascript:alert(1)';
+        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-case-media-invalid'])
+            ->postJson('/api/v1/task-publisher/tasks', $payload)
+            ->assertUnprocessable();
     }
 
     /** @return array<string,mixed> */

@@ -29,6 +29,9 @@ class UploadService
         }
         $validated = $this->policy->validate($data['filename'], $data['content_type'], $data['size'], $data['purpose']);
         $token = Str::random(64);
+        $disk = $this->disks->diskNameForPurpose($user, $data['purpose']);
+        $isPublic = $this->disks->isPublicDisk($disk);
+        $objectPath = ($isPublic ? 'media/community/' : 'quarantine/').now()->format('Y/m/d').'/'.Str::uuid().'.'.$validated['extension'];
         $file = UploadedFile::query()->create([
             'owner_user_id' => $user->id,
             'purpose' => $data['purpose'],
@@ -36,8 +39,9 @@ class UploadService
             'extension' => $validated['extension'],
             'declared_mime' => strtolower($data['content_type']),
             'declared_size' => $data['size'],
-            'disk' => $this->disks->diskNameForUser($user),
-            'quarantine_path' => 'quarantine/'.now()->format('Y/m/d').'/'.Str::uuid().'.'.$validated['extension'],
+            'disk' => $disk,
+            'quarantine_path' => $objectPath,
+            'public_url' => $isPublic ? $this->disks->publicUrlForDisk($disk, $objectPath) : null,
             'status' => 'issued',
             'upload_token_hash' => $this->fingerprint($token),
             'upload_token_ciphertext' => Crypt::encryptString($token),
@@ -50,7 +54,7 @@ class UploadService
 
     public function proxyUpload(Request $request, UploadedFile $file): UploadedFile
     {
-        if (config('uploads.mode') !== 'local_proxy' && $file->disk !== 'local') {
+        if (config('uploads.mode') !== 'local_proxy' && ! $this->disks->isLocalDisk($file->disk)) {
             throw new UploadException('UPLOAD_PROXY_DISABLED', '当前环境不开放代理上传。', 404);
         }
         $token = (string) $request->header('X-Upload-Token');
@@ -64,8 +68,9 @@ class UploadService
         if (strlen($content) !== $file->declared_size) {
             throw new UploadException('UPLOAD_SIZE_MISMATCH', '实际文件大小与票据不一致。', 422);
         }
-        if (! $this->disks->disk($file->disk)->put($file->quarantine_path, $content, ['visibility' => 'private'])) {
-            throw new UploadException('UPLOAD_STORAGE_FAILED', '文件写入隔离区失败。', 503);
+        $visibility = $this->disks->isPublicDisk($file->disk) ? 'public' : 'private';
+        if (! $this->disks->disk($file->disk)->put($file->quarantine_path, $content, ['visibility' => $visibility])) {
+            throw new UploadException('UPLOAD_STORAGE_FAILED', '文件写入存储失败。', 503);
         }
         $file->update(['status' => 'uploaded', 'actual_size' => strlen($content), 'uploaded_at' => now(), 'upload_token_hash' => null, 'upload_token_ciphertext' => null]);
 
@@ -107,11 +112,13 @@ class UploadService
     /** @return array<string,mixed> */
     private function ticketFor(UploadedFile $file, ?string $token): array
     {
-        if (config('uploads.mode') === 's3_presigned' && $file->disk !== 'local') {
-            $signed = $this->disks->disk($file->disk)->temporaryUploadUrl($file->quarantine_path, $file->ticket_expires_at, [
-                'ContentType' => $file->declared_mime,
-                'ACL' => 'private',
-            ]);
+        if (config('uploads.mode') === 's3_presigned' && $this->disks->supportsTemporaryUpload($file->disk)) {
+            $options = ['ContentType' => $file->declared_mime];
+            // 公共桶由桶策略授予匿名读取，避免部分 COS 空间禁止对象级 ACL。
+            if (! $this->disks->isPublicDisk($file->disk)) {
+                $options['ACL'] = 'private';
+            }
+            $signed = $this->disks->disk($file->disk)->temporaryUploadUrl($file->quarantine_path, $file->ticket_expires_at, $options);
 
             return ['file_id' => $file->public_id, 'upload_url' => $signed['url'], 'method' => 'PUT', 'headers' => $signed['headers'], 'expires_at' => $file->ticket_expires_at->toIso8601String(), 'status' => $file->status];
         }

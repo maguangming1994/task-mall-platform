@@ -100,7 +100,22 @@
       <view v-else-if="stage===3" class="card">
         <text class="card-title">做单步骤与验收材料</text>
         <text class="section-copy">每一步明确动作和证据类型。网址、二维码或复制内容建议放在第一步。</text>
-        <view v-for="(item,index) in steps" :key="item.id" class="step-editor"><view class="step-editor-head"><text>第 {{ index+1 }} 步</text><text v-if="steps.length>1" class="delete-link" @click="removeStep(index)">删除</text></view><input v-model="item.title" class="input" maxlength="100" placeholder="步骤标题" /><textarea v-model="item.description" class="textarea short" maxlength="1000" placeholder="操作说明和审核标准" /><picker :range="inputTypeOptions" range-key="label" @change="item.input_type=inputTypeOptions[Number($event.detail.value)].value"><view class="picker-field">提交材料：{{ optionLabel(inputTypeOptions,item.input_type) }}<text>›</text></view></picker><input v-if="item.input_type==='link'" v-model="item.link_url" class="input" placeholder="HTTPS 访问链接" /><input v-if="item.input_type==='link'" v-model="item.copy_text" class="input" placeholder="需要复制的内容（选填）" /><view class="required-row" @click="item.required=!item.required"><text :class="['check',{checked:item.required}]">✓</text><text>设为必做步骤</text></view></view>
+        <view v-for="(item,index) in steps" :key="item.id" class="step-editor">
+          <view class="step-editor-head"><text>第 {{ index+1 }} 步</text><text v-if="steps.length>1" class="delete-link" @click="removeStep(index)">删除</text></view>
+          <input v-model="item.title" class="input" maxlength="100" placeholder="步骤标题" />
+          <textarea v-model="item.description" class="textarea short" maxlength="1000" placeholder="操作说明和审核标准" />
+          <picker :range="inputTypeOptions" range-key="label" @change="item.input_type=inputTypeOptions[Number($event.detail.value)].value"><view class="picker-field">提交材料：{{ optionLabel(inputTypeOptions,item.input_type) }}<text>›</text></view></picker>
+          <input v-model="item.link_url" class="input" maxlength="2048" :placeholder="item.input_type==='link'?'HTTPS 访问链接（必填）':'参考链接（选填），例如活动说明或教程'" />
+          <input v-if="item.input_type==='link'" v-model="item.copy_text" class="input" placeholder="需要复制的内容（选填）" />
+          <text class="field-label">案例图片（选填）</text>
+          <view class="step-media-row"><input v-model="item.example_image_url" class="input" maxlength="2048" placeholder="上传或填写图片 URL" /><button class="step-upload" :disabled="Boolean(stepMediaWorking[item.id])" @click="uploadStepImage(item)">{{ stepMediaWorking[item.id]==='image'?'上传中…':'上传图片' }}</button></view>
+          <image v-if="item.example_image_url" class="step-case-image" :src="item.example_image_url" mode="widthFix" @click="previewStepImage(item.example_image_url)" />
+          <text class="field-label">案例视频（选填）</text>
+          <view class="step-media-row"><input v-model="item.example_video_url" class="input" maxlength="2048" placeholder="上传或填写 MP4/MOV/WebM 视频 URL" /><button class="step-upload" :disabled="Boolean(stepMediaWorking[item.id])" @click="uploadStepVideo(item)">{{ stepMediaWorking[item.id]==='video'?'上传中…':'上传视频' }}</button></view>
+          <video v-if="item.example_video_url" class="step-case-video" :src="item.example_video_url" controls :show-center-play-btn="true" object-fit="contain" />
+          <text class="field-help">视频支持本地上传或直接视频文件地址，单个不超过 100MB；第三方视频网页请填在参考链接。</text>
+          <view class="required-row" @click="item.required=!item.required"><text :class="['check',{checked:item.required}]">✓</text><text>设为必做步骤</text></view>
+        </view>
         <button class="add-step" @click="addStep">＋ 添加步骤</button>
       </view>
 
@@ -126,11 +141,11 @@
     </template>
 
     <view v-if="accessGranted && publisherToken && !sessionWorking && !sessionError" class="action-bar">
-      <button v-if="stage>0" class="ab-duo ghost" :disabled="working || coverWorking" @click="stage--">上一步</button>
-      <button v-if="stage<4" class="ab-duo primary" :disabled="working || coverWorking" @click="nextStage">下一步</button>
+      <button v-if="stage>0" class="ab-duo ghost" :disabled="working || coverWorking || stepMediaBusy" @click="stage--">上一步</button>
+      <button v-if="stage<4" class="ab-duo primary" :disabled="working || coverWorking || stepMediaBusy" @click="nextStage">下一步</button>
       <template v-else>
-        <button class="ab-duo ghost" :disabled="working" :loading="working" @click="saveTask(false)">{{ editingTaskId ? '保存新版本' : '存草稿' }}</button>
-        <button v-if="!editingTaskId" class="ab-duo primary" :disabled="working || !agreed || !matchingPool" :loading="working" @click="saveTask(true)">发布任务</button>
+        <button class="ab-duo ghost" :disabled="working || stepMediaBusy" :loading="working" @click="saveTask(false)">{{ editingTaskId ? '保存新版本' : '存草稿' }}</button>
+        <button v-if="!editingTaskId" class="ab-duo primary" :disabled="working || stepMediaBusy || !agreed || !matchingPool" :loading="working" @click="saveTask(true)">发布任务</button>
       </template>
     </view>
   </view>
@@ -139,7 +154,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { chooseAndUploadPublisherMedia, createMyPublisherSession, createPublisherTask, getPublisherTask, importPublisherMediaUrl, listPublisherPools, listPublisherTasks, publishPublisherTask, updatePublisherTask, type PublisherPool, type PublisherStep, type PublisherTask } from '@/api/publisher'
+import { chooseAndUploadPublisherMedia, chooseAndUploadPublisherVideo, createMyPublisherSession, createPublisherTask, getPublisherTask, importPublisherMediaUrl, listPublisherPools, listPublisherTasks, publishPublisherTask, updatePublisherTask, type PublisherPool, type PublisherStep, type PublisherTask } from '@/api/publisher'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { clearPublisherSession, isPublisherAccessError, persistPublisherSession, readPublisherSession } from '@/utils/publisherSession'
@@ -164,6 +179,8 @@ const scenario=ref('user_bounty');const category=ref('campaign');const device=re
 const claimDays=ref(7);const completionHours=ref(24);const reviewHours=ref(48);const submissionLimit=ref(3);const taskType=ref('one_time')
 const rewardType=ref<'points'|'wallet_balance'>('points');const rewardUnit=ref(100);const quota=ref(10);const rulesText=ref('');const agreed=ref(false)
 const steps=ref<PublisherStep[]>([{id:'step-1',title:'完成任务并提交凭证',description:'按照任务说明完成操作，并提交能够验证结果的截图和文字说明。',input_type:'text_image',required:true}])
+const stepMediaWorking=ref<Record<string,'image'|'video'|null>>({})
+const stepMediaBusy=computed(()=>Object.values(stepMediaWorking.value).some(Boolean))
 
 const requiredBudget=computed(()=>rewardType.value==='points'?Math.max(0,Math.round(rewardUnit.value))*Math.max(0,Math.round(quota.value)):Math.max(0,Math.round(rewardUnit.value*100))*Math.max(0,Math.round(quota.value)))
 const selectedPool=computed(()=>pools.value.find(item=>item.id===selectedBudgetPoolId.value)||null)
@@ -222,12 +239,40 @@ async function loadEditTask(id:string){if(!publisherToken.value)return;working.v
 async function changeRewardType(value:'points'|'wallet_balance'){rewardType.value=value;rewardUnit.value=value==='points'?100:1;selectedBudgetPoolId.value='';await loadPools()}
 async function uploadCover(){if(!publisherToken.value)return;coverAction.value='upload';try{const asset=await chooseAndUploadPublisherMedia(publisherToken.value);coverImageUrl.value=asset.url;uni.showToast({title:'封面已保存到当前存储',icon:'success'})}catch(error){if(!(error instanceof Error&&error.message==='已取消选择图片。'))toastError(error,'封面上传失败')}finally{coverAction.value=null}}
 async function rehostCover(){const url=coverImageUrl.value.trim();if(!publisherToken.value||!validCoverUrl(url))return uni.showToast({title:'请先填写有效的 HTTPS 图片链接',icon:'none'});coverAction.value='import';try{const asset=await importPublisherMediaUrl(publisherToken.value,url);coverImageUrl.value=asset.url;uni.showToast({title:'图片已转存',icon:'success'})}catch(error){toastError(error,'链接转存失败')}finally{coverAction.value=null}}
+async function uploadStepImage(step:PublisherStep){
+  if(!publisherToken.value||stepMediaWorking.value[step.id])return
+  stepMediaWorking.value={...stepMediaWorking.value,[step.id]:'image'}
+  try{const asset=await chooseAndUploadPublisherMedia(publisherToken.value);step.example_image_url=asset.url;uni.showToast({title:'案例图片已保存',icon:'success'})}catch(error){if(!(error instanceof Error&&error.message==='已取消选择图片。'))toastError(error,'案例图片上传失败')}finally{const next={...stepMediaWorking.value};delete next[step.id];stepMediaWorking.value=next}
+}
+async function uploadStepVideo(step:PublisherStep){
+  if(!publisherToken.value||stepMediaWorking.value[step.id])return
+  stepMediaWorking.value={...stepMediaWorking.value,[step.id]:'video'}
+  try{const asset=await chooseAndUploadPublisherVideo(publisherToken.value);step.example_video_url=asset.url;uni.showToast({title:'案例视频已保存',icon:'success'})}catch(error){if(!(error instanceof Error&&error.message==='已取消选择视频。'))toastError(error,'案例视频上传失败')}finally{const next={...stepMediaWorking.value};delete next[step.id];stepMediaWorking.value=next}
+}
+function previewStepImage(value:string){uni.previewImage({urls:[value],current:value})}
 function optionLabel(options:Array<{value:string;label:string}>,value:string){return options.find(item=>item.value===value)?.label||'未配置'}
 function poolAmountText(value:number){return rewardType.value==='points'?`${value} 积分`:`¥${(value/100).toFixed(2)}`}
 function addStep(){if(steps.value.length>=20)return uni.showToast({title:'最多添加 20 个步骤',icon:'none'});steps.value.push({id:`step-${Date.now()}`,title:'',description:'',input_type:'image',required:true})}
 function removeStep(index:number){steps.value.splice(index,1)}
 function jumpStage(index:number){if(index<stage.value)stage.value=index}
-function validateStage(index:number){if(index===0&&(!title.value.trim()||!description.value.trim()))return '请填写任务标题和说明';if(index===0&&coverImageUrl.value.trim()&&!validCoverUrl(coverImageUrl.value))return '任务封面必须使用 HTTPS 图片地址';if(index===1&&(claimDays.value<1||completionHours.value<1||reviewHours.value<1||submissionLimit.value<1))return '时限和提交次数必须大于 0';if(index===2&&(!rewardUnit.value||!quota.value||!matchingPool.value))return '奖励、名额或预算池校验未通过';if(index===3&&(!steps.value.length||steps.value.some(item=>!item.title.trim()||!item.description.trim())))return '请完整填写每个任务步骤';return ''}
+function validateStage(index:number){
+  if(index===0&&(!title.value.trim()||!description.value.trim()))return '请填写任务标题和说明'
+  if(index===0&&coverImageUrl.value.trim()&&!validCoverUrl(coverImageUrl.value))return '任务封面必须使用 HTTPS 图片地址'
+  if(index===1&&(claimDays.value<1||completionHours.value<1||reviewHours.value<1||submissionLimit.value<1))return '时限和提交次数必须大于 0'
+  if(index===2&&(!rewardUnit.value||!quota.value||!matchingPool.value))return '奖励、名额或预算池校验未通过'
+  if(index===3){
+    if(stepMediaBusy.value)return '案例素材仍在上传，请等待完成'
+    if(!steps.value.length||steps.value.some(item=>!item.title.trim()||!item.description.trim()))return '请完整填写每个任务步骤'
+    for(const [stepIndex,item] of steps.value.entries()){
+      const number=stepIndex+1
+      if(item.input_type==='link'&&!item.link_url?.trim())return `第 ${number} 步必须填写访问链接`
+      if(item.link_url?.trim()&&!validCoverUrl(item.link_url.trim()))return `第 ${number} 步的参考链接格式不正确`
+      if(item.example_image_url?.trim()&&!validCoverUrl(item.example_image_url.trim()))return `第 ${number} 步的案例图片地址格式不正确`
+      if(item.example_video_url?.trim()&&!validCoverUrl(item.example_video_url.trim()))return `第 ${number} 步的案例视频地址格式不正确`
+    }
+  }
+  return ''
+}
 function validCoverUrl(value:string){
   if(!value||value.length>2048||value!==value.trim()||/\s/.test(value))return false
   const match=/^(https?):\/\/([^/?#]+)(?:[/?#]|$)/i.exec(value)
@@ -243,7 +288,7 @@ function validCoverUrl(value:string){
   return true
 }
 function nextStage(){const error=validateStage(stage.value);if(error)return uni.showToast({title:error,icon:'none'});stage.value++}
-async function saveTask(publishAfter:boolean){if(!publisherToken.value)return;for(let index=0;index<4;index++){const error=validateStage(index);if(error){stage.value=index;return uni.showToast({title:error,icon:'none'})}}if(publishAfter&&!agreed.value)return uni.showToast({title:'请先同意悬赏发布规则',icon:'none'});working.value=true;try{await loadPools();const budgetPool=matchingPool.value;if(!budgetPool)throw new Error('请先选择可用预算池');if(publishAfter&&budgetPool.available_amount<requiredBudget.value)throw new Error('奖励预算不足，请调整奖励或名额');const now=Date.now();const claimStart=editingTaskId.value&&editClaimStartsAt.value?editClaimStartsAt.value:new Date(now+60000).toISOString();const claimEnd=editingTaskId.value&&editClaimEndsAt.value?editClaimEndsAt.value:new Date(now+claimDays.value*86400000).toISOString();const submitEnd=editingTaskId.value&&editSubmitEndsAt.value?editSubmitEndsAt.value:new Date(new Date(claimEnd).getTime()+completionHours.value*3600000).toISOString();const reward=rewardType.value==='points'?{type:'points',points:Math.round(rewardUnit.value)}:{type:'wallet_balance',balance_amount:Math.round(rewardUnit.value*100)};const payload={business_scenario:scenario.value,project_name:projectName.value.trim()||null,cover_image_url:coverImageUrl.value.trim()||null,supported_devices:device.value==='all'?['android','ios']:[device.value],visibility:'public',category:category.value,task_type:taskType.value,participation_mode:'claim_and_submit',verification_mode:'manual',title:title.value.trim(),description:description.value.trim(),tags:tagsText.value.split(/[,，]/).map(item=>item.trim()).filter(Boolean).slice(0,10),rewards:[reward],reward_budgets:[{reward_sequence:1,budget_pool_id:budgetPool.id}],reward_quota_total:Math.round(quota.value),reward_quota_per_cycle:taskType.value==='one_time'?null:Math.round(quota.value),completion_window_hours:Math.round(completionHours.value),submission_limit:Math.round(submissionLimit.value),review_deadline_hours:Math.round(reviewHours.value),appeal_deadline_days:7,appeal_limit:1,attachment_rules:{max_count:9,max_images:9,max_image_bytes:10485760},steps:steps.value.map(item=>({...item,link_url:item.link_url||null,copy_text:item.copy_text||null})),claim_starts_at:claimStart,claim_ends_at:claimEnd,submit_ends_at:submitEnd,talent_only:auth.user?.can_publish_talent_tasks===true&&auth.user?.can_publish_tasks!==true,rules:rulesText.value.split('\n').map(item=>item.trim()).filter(Boolean)};const task=editingTaskId.value?await updatePublisherTask(publisherToken.value,editingTaskId.value,payload,editingVersion.value||1):await createPublisherTask(publisherToken.value,payload);if(publishAfter&&!editingTaskId.value)await publishPublisherTask(publisherToken.value,task.id);await load();const wasEditing=Boolean(editingTaskId.value);editingTaskId.value=null;editingTaskTitle.value='';editingVersion.value=null;editingStatus.value='';pendingEditId.value='';uni.showToast({title:wasEditing?'新版本已保存':'草稿已保存',icon:'success'})}catch(error){toastError(error,'保存失败')}finally{working.value=false}}
+async function saveTask(publishAfter:boolean){if(!publisherToken.value)return;for(let index=0;index<4;index++){const error=validateStage(index);if(error){stage.value=index;return uni.showToast({title:error,icon:'none'})}}if(publishAfter&&!agreed.value)return uni.showToast({title:'请先同意悬赏发布规则',icon:'none'});working.value=true;try{await loadPools();const budgetPool=matchingPool.value;if(!budgetPool)throw new Error('请先选择可用预算池');if(publishAfter&&budgetPool.available_amount<requiredBudget.value)throw new Error('奖励预算不足，请调整奖励或名额');const now=Date.now();const claimStart=editingTaskId.value&&editClaimStartsAt.value?editClaimStartsAt.value:new Date(now+60000).toISOString();const claimEnd=editingTaskId.value&&editClaimEndsAt.value?editClaimEndsAt.value:new Date(now+claimDays.value*86400000).toISOString();const submitEnd=editingTaskId.value&&editSubmitEndsAt.value?editSubmitEndsAt.value:new Date(new Date(claimEnd).getTime()+completionHours.value*3600000).toISOString();const reward=rewardType.value==='points'?{type:'points',points:Math.round(rewardUnit.value)}:{type:'wallet_balance',balance_amount:Math.round(rewardUnit.value*100)};const payload={business_scenario:scenario.value,project_name:projectName.value.trim()||null,cover_image_url:coverImageUrl.value.trim()||null,supported_devices:device.value==='all'?['android','ios']:[device.value],visibility:'public',category:category.value,task_type:taskType.value,participation_mode:'claim_and_submit',verification_mode:'manual',title:title.value.trim(),description:description.value.trim(),tags:tagsText.value.split(/[,，]/).map(item=>item.trim()).filter(Boolean).slice(0,10),rewards:[reward],reward_budgets:[{reward_sequence:1,budget_pool_id:budgetPool.id}],reward_quota_total:Math.round(quota.value),reward_quota_per_cycle:taskType.value==='one_time'?null:Math.round(quota.value),completion_window_hours:Math.round(completionHours.value),submission_limit:Math.round(submissionLimit.value),review_deadline_hours:Math.round(reviewHours.value),appeal_deadline_days:7,appeal_limit:1,attachment_rules:{max_count:9,max_images:9,max_image_bytes:10485760},steps:steps.value.map(item=>({...item,link_url:item.link_url?.trim()||null,copy_text:item.copy_text||null,example_image_url:item.example_image_url?.trim()||null,example_video_url:item.example_video_url?.trim()||null})),claim_starts_at:claimStart,claim_ends_at:claimEnd,submit_ends_at:submitEnd,talent_only:auth.user?.can_publish_talent_tasks===true&&auth.user?.can_publish_tasks!==true,rules:rulesText.value.split('\n').map(item=>item.trim()).filter(Boolean)};const task=editingTaskId.value?await updatePublisherTask(publisherToken.value,editingTaskId.value,payload,editingVersion.value||1):await createPublisherTask(publisherToken.value,payload);if(publishAfter&&!editingTaskId.value)await publishPublisherTask(publisherToken.value,task.id);await load();const wasEditing=Boolean(editingTaskId.value);editingTaskId.value=null;editingTaskTitle.value='';editingVersion.value=null;editingStatus.value='';pendingEditId.value='';uni.showToast({title:wasEditing?'新版本已保存':'草稿已保存',icon:'success'})}catch(error){toastError(error,'保存失败')}finally{working.value=false}}
 async function publishExisting(id:string){if(!publisherToken.value)return;try{await publishPublisherTask(publisherToken.value,id);await load();uni.showToast({title:'已提交发布流程',icon:'success'})}catch(error){toastError(error,'发布失败')}}
 function statusText(value:string){return({draft:'草稿',pending_approval:'待财务复核',published:'发布中',scheduled:'待开始',paused:'已暂停',closed:'已关闭'} as Record<string,string>)[value]||'状态待同步'}
 function toastError(error:unknown,fallback:string){if(handlePublisherAccessError(error))return;uni.showToast({title:error instanceof Error?error.message:fallback,icon:'none'})}
@@ -353,6 +398,13 @@ function toastError(error:unknown,fallback:string){if(handlePublisherAccessError
 /* 步骤编辑器 */
 .step-editor{margin-top:18rpx;padding:22rpx;border:1rpx solid #EDEFEF;border-radius:20rpx;background:#FAFAFA}
 .step-editor-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:850;color:#191B1F}
+.step-media-row{display:flex;align-items:center;gap:12rpx}
+.step-media-row .input{flex:1;min-width:0}
+.step-upload{width:160rpx;height:64rpx;flex:none;margin:0;padding:0;border:0;border-radius:14rpx;background:#E7F9EF;color:#08A152;font-size:12px;line-height:64rpx}
+.step-upload::after{border:0}
+.step-case-image{display:block;width:100%;max-height:420rpx;margin-top:14rpx;border-radius:16rpx;background:#EDEFEF}
+.step-case-video{display:block;width:100%;height:360rpx;margin-top:14rpx;border-radius:16rpx;background:#111}
+.field-help{display:block;margin-top:10rpx;color:#767C85;font-size:12px;line-height:1.55}
 .delete-link{color:#FF3B30;font-size:13px;font-weight:500}
 .required-row,.agreement-row{display:flex;align-items:flex-start;gap:12rpx;margin-top:18rpx;color:#767C85;font-size:14px;line-height:1.55}
 .check{display:flex;align-items:center;justify-content:center;width:34rpx;height:34rpx;flex:none;border:1rpx solid #EDEFEF;border-radius:9rpx;color:transparent}

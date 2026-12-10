@@ -6,10 +6,13 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Permission;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Media\Jobs\MigrateMediaStorage;
 use App\Modules\Media\Models\MediaAsset;
+use App\Modules\Media\Models\MediaStorageMigration;
 use App\Modules\Media\Models\MediaStorageProvider;
 use App\Modules\Media\Services\MediaStorageService;
 use App\Modules\Upload\Models\UploadedFile as ControlledUploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -51,6 +54,25 @@ class MediaStorageFlowTest extends TestCase
         Storage::build(['driver' => 'local', 'root' => storage_path('app/public')])->delete($asset->object_path);
     }
 
+    public function test_admin_can_upload_real_mp4_case_video_to_managed_storage(): void
+    {
+        $token = $this->adminToken('media-video-admin');
+        $video = $this->uploadedVideo('admin-case.mp4');
+        $response = $this->withToken($token)->post('/api/v1/admin/media/assets/upload', [
+            'file' => $video,
+        ], ['Accept' => 'application/json'])->assertCreated()
+            ->assertJsonPath('data.mime_type', 'video/mp4')
+            ->assertJsonPath('data.provider', 'local');
+
+        $asset = MediaAsset::query()->where('public_id', $response->json('data.id'))->firstOrFail();
+        $this->assertSame(strlen($this->mp4Bytes()), $asset->size_bytes);
+        $this->assertSame(['delivery_url_version' => 1], $asset->metadata);
+        $disk = Storage::build(['driver' => 'local', 'root' => storage_path('app/public')]);
+        $this->assertSame($this->mp4Bytes(), $disk->get($asset->object_path));
+        $disk->delete($asset->object_path);
+        @unlink($video->getRealPath());
+    }
+
     public function test_task_publisher_can_upload_managed_cover_with_publisher_session(): void
     {
         $this->seed(RbacSeeder::class);
@@ -78,7 +100,23 @@ class MediaStorageFlowTest extends TestCase
             'subject_type' => 'media_asset',
             'subject_id' => $asset->public_id,
         ]);
-        Storage::build(['driver' => 'local', 'root' => storage_path('app/public')])->delete($asset->object_path);
+
+        $video = $this->uploadedVideo('publisher-case.mp4');
+        $videoResponse = $this->withToken($token)->post('/api/v1/task-publisher/media/assets/upload', [
+            'file' => $video,
+        ], ['Accept' => 'application/json'])->assertCreated()
+            ->assertJsonPath('data.mime_type', 'video/mp4');
+        $videoAsset = MediaAsset::query()->where('public_id', $videoResponse->json('data.id'))->firstOrFail();
+        $this->assertDatabaseHas('operation_logs', [
+            'action' => 'media.asset.publisher_upload',
+            'subject_type' => 'media_asset',
+            'subject_id' => $videoAsset->public_id,
+        ]);
+
+        $disk = Storage::build(['driver' => 'local', 'root' => storage_path('app/public')]);
+        $this->assertSame($this->mp4Bytes(), $disk->get($videoAsset->object_path));
+        $disk->delete([$asset->object_path, $videoAsset->object_path]);
+        @unlink($video->getRealPath());
     }
 
     public function test_cloud_credentials_are_encrypted_and_never_returned_to_admin(): void
@@ -352,6 +390,127 @@ class MediaStorageFlowTest extends TestCase
         }
     }
 
+    public function test_community_uploads_route_to_the_public_bucket_and_return_cdn_urls(): void
+    {
+        $this->activeQiniuProvider();
+        $user = User::query()->create(['nickname' => '帖子媒体用户', 'status' => 'active']);
+        $disks = app(ControlledUploadDiskResolver::class);
+
+        $this->assertSame('public:qiniu_kodo', $disks->diskNameForPurpose($user, 'community'));
+        $this->assertSame('qiniu_kodo', $disks->diskNameForPurpose($user, 'avatar'));
+        $this->assertTrue($disks->isPublicDisk('public:qiniu_kodo'));
+        $this->assertSame(
+            'https://images.example.test/media/community/2026/12/a.png',
+            $disks->publicUrlForDisk('public:qiniu_kodo', 'media/community/2026/12/a.png'),
+        );
+    }
+
+    public function test_migration_moves_posts_to_the_public_bucket_and_other_files_to_the_private_bucket(): void
+    {
+        $admin = AdminUser::query()->create(['account' => 'media-migration-owner', 'display_name' => '迁移管理员', 'password' => 'AdminPassword12345!']);
+        $user = User::query()->create(['nickname' => '迁移用户', 'status' => 'active']);
+        MediaStorageProvider::query()->where('provider', 'local')->update(['active' => true, 'enabled' => true]);
+        $target = MediaStorageProvider::query()->where('provider', 'qiniu_kodo')->firstOrFail();
+        $target->update([
+            'enabled' => true, 'endpoint' => 'https://s3.cn-south-1.qiniucs.com', 'region' => 'cn-south-1',
+            'bucket' => 'task-mall-public', 'private_bucket' => 'task-mall-private',
+            'public_base_url' => 'https://images.example.test',
+            'access_key' => 'QINIU_ACCESS_KEY', 'secret_key' => 'QINIU_SECRET_KEY',
+        ]);
+
+        $localPrivate = Storage::fake('local');
+        $localPublic = Storage::fake('local-media-public');
+        $cloudPublic = Storage::fake('qiniu-public');
+        $cloudPrivate = Storage::fake('qiniu-private');
+        Storage::shouldReceive('disk')->andReturnUsing(fn (string $name) => $name === 'local' ? $localPrivate : throw new RuntimeException('意外的磁盘：'.$name));
+        Storage::shouldReceive('build')->andReturnUsing(function (array $config) use ($localPublic, $cloudPublic, $cloudPrivate) {
+            if (($config['driver'] ?? '') === 'local') {
+                return $localPublic;
+            }
+
+            return ($config['bucket'] ?? '') === 'task-mall-private' ? $cloudPrivate : $cloudPublic;
+        });
+
+        $postBytes = 'post-image-bytes';
+        $avatarBytes = 'avatar-image-bytes';
+        $localPrivate->put('quarantine/2026/12/post.png', $postBytes);
+        $localPrivate->put('quarantine/2026/12/avatar.png', $avatarBytes);
+        $post = $this->controllableFile($user, 'community', 'quarantine/2026/12/post.png', strlen($postBytes));
+        $avatar = $this->controllableFile($user, 'avatar', 'quarantine/2026/12/avatar.png', strlen($avatarBytes));
+
+        $migration = MediaStorageMigration::query()->create([
+            'from_provider' => 'local', 'to_provider' => 'qiniu_kodo', 'status' => 'pending',
+            'total_assets' => 0, 'total_files' => 2, 'delete_source' => false,
+            'requested_by_admin_id' => $admin->id,
+        ]);
+        (new MigrateMediaStorage($migration->id))->handle(app(MediaStorageService::class));
+
+        $post->refresh();
+        $avatar->refresh();
+        $this->assertSame('public:qiniu_kodo', $post->disk);
+        $this->assertSame('media/community/2026/12/post.png', $post->quarantine_path);
+        $this->assertSame('https://images.example.test/media/community/2026/12/post.png', $post->public_url);
+        $this->assertSame($postBytes, $cloudPublic->get($post->quarantine_path));
+        $this->assertSame('qiniu_kodo', $avatar->disk);
+        $this->assertSame('quarantine/2026/12/avatar.png', $avatar->quarantine_path);
+        $this->assertNull($avatar->public_url);
+        $this->assertSame($avatarBytes, $cloudPrivate->get($avatar->quarantine_path));
+
+        $migration->refresh();
+        $this->assertSame('completed', $migration->status);
+        $this->assertSame(2, $migration->processed_files);
+        $this->assertSame(0, $migration->failed_files);
+        $this->assertDatabaseHas('media_storage_migration_logs', ['media_storage_migration_id' => $migration->id, 'event' => 'executing']);
+        $this->assertDatabaseHas('media_storage_migration_logs', ['media_storage_migration_id' => $migration->id, 'event' => 'completed', 'level' => 'info']);
+    }
+
+    public function test_retry_reprocesses_only_files_that_remain_on_the_source_storage(): void
+    {
+        $admin = AdminUser::query()->create(['account' => 'media-retry-owner', 'display_name' => '重试管理员', 'password' => 'AdminPassword12345!']);
+        $user = User::query()->create(['nickname' => '重试用户', 'status' => 'active']);
+        MediaStorageProvider::query()->where('provider', 'local')->update(['active' => true, 'enabled' => true]);
+        $target = MediaStorageProvider::query()->where('provider', 'qiniu_kodo')->firstOrFail();
+        $target->update([
+            'enabled' => true, 'endpoint' => 'https://s3.cn-south-1.qiniucs.com', 'region' => 'cn-south-1',
+            'bucket' => 'task-mall-public', 'private_bucket' => 'task-mall-private',
+            'public_base_url' => 'https://images.example.test',
+            'access_key' => 'QINIU_ACCESS_KEY', 'secret_key' => 'QINIU_SECRET_KEY',
+        ]);
+
+        $localPrivate = Storage::fake('local');
+        $cloudPublic = Storage::fake('qiniu-public');
+        $cloudPrivate = Storage::fake('qiniu-private');
+        Storage::shouldReceive('disk')->andReturnUsing(fn (string $name) => $name === 'local' ? $localPrivate : throw new RuntimeException('意外的磁盘：'.$name));
+        Storage::shouldReceive('build')->andReturnUsing(function (array $config) use ($cloudPublic, $cloudPrivate) {
+            return ($config['bucket'] ?? '') === 'task-mall-private' ? $cloudPrivate : $cloudPublic;
+        });
+
+        $bytes = 'retry-avatar-bytes';
+        $localPrivate->put('quarantine/2026/12/retry-avatar.png', $bytes);
+        $this->controllableFile($user, 'avatar', 'quarantine/2026/12/migrated-avatar.png', 10, 'qiniu_kodo');
+        $remaining = $this->controllableFile($user, 'avatar', 'quarantine/2026/12/retry-avatar.png', strlen($bytes));
+
+        $migration = MediaStorageMigration::query()->create([
+            'from_provider' => 'local', 'to_provider' => 'qiniu_kodo', 'status' => 'completed_with_errors',
+            'total_assets' => 0, 'processed_assets' => 0, 'failed_assets' => 0,
+            'total_files' => 2, 'processed_files' => 1, 'failed_files' => 1,
+            'delete_source' => false, 'requested_by_admin_id' => $admin->id,
+            'error_summary' => [['file_id' => $remaining->public_id, 'message' => '首次迁移读取失败。']],
+            'completed_at' => now(),
+        ]);
+
+        $result = app(MediaStorageService::class)->retryMigration($migration);
+
+        $this->assertSame('completed', $result->status);
+        $this->assertSame(2, $result->processed_files);
+        $this->assertSame(0, $result->failed_files);
+        $remaining->refresh();
+        $this->assertSame('qiniu_kodo', $remaining->disk);
+        $this->assertSame($bytes, $cloudPrivate->get($remaining->quarantine_path));
+        $this->assertDatabaseHas('media_storage_migration_logs', ['media_storage_migration_id' => $migration->id, 'event' => 'retry_requested']);
+        $this->assertDatabaseHas('media_storage_migration_logs', ['media_storage_migration_id' => $migration->id, 'event' => 'completed']);
+    }
+
     public function test_remote_image_is_streamed_from_a_pinned_public_address_and_import_is_audited(): void
     {
         $this->fakePublicDns(['8.8.8.8']);
@@ -407,6 +566,41 @@ class MediaStorageFlowTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonPath('code', 'VALIDATION_FAILED')
             ->assertJsonPath('details.errors.url.0', '链接转存只允许使用标准 HTTPS 端口。');
+    }
+
+    private function controllableFile(User $user, string $purpose, string $path, int $size, string $disk = 'local'): ControlledUploadedFile
+    {
+        return ControlledUploadedFile::query()->create([
+            'owner_user_id' => $user->id,
+            'purpose' => $purpose,
+            'original_name' => basename($path),
+            'extension' => 'png',
+            'declared_mime' => 'image/png',
+            'detected_mime' => 'image/png',
+            'declared_size' => $size,
+            'actual_size' => $size,
+            'sha256' => hash('sha256', (string) $path),
+            'disk' => $disk,
+            'quarantine_path' => $path,
+            'status' => 'clean',
+            'idempotency_key_hash' => hash('sha256', 'media-migration-'.$path),
+            'ticket_expires_at' => now()->addHour(),
+            'uploaded_at' => now(),
+            'scanned_at' => now(),
+        ]);
+    }
+
+    private function uploadedVideo(string $name): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'task-mall-video-');
+        file_put_contents($path, $this->mp4Bytes());
+
+        return new UploadedFile($path, $name, 'video/mp4', null, true);
+    }
+
+    private function mp4Bytes(): string
+    {
+        return "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2mp41\x00\x00\x00\x08free".str_repeat("\x00", 64);
     }
 
     private function adminToken(string $account = 'media-root', string $roleCode = 'super_admin'): string

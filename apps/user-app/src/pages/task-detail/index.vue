@@ -48,6 +48,7 @@
             <view class="step-title-row"><text class="step-title">{{ step.title }}</text><text v-if="step.required" class="required-badge">必做</text></view>
             <text v-if="step.description" class="step-description">{{ step.description }}</text>
             <view v-if="step.example_image_url" class="step-guide-link" @click="previewStepImage(step.example_image_url)">查看示例图</view>
+            <video v-if="step.example_video_url" class="step-guide-video" :src="step.example_video_url" controls :show-center-play-btn="true" object-fit="contain" />
             <view v-if="step.link_url || step.copy_text" class="step-actions"><button v-if="step.link_url" class="step-action" @click="openStepLink(step.link_url)">{{ step.button_text || '打开链接' }}</button><button class="step-action secondary" @click="copyStepValue(step.copy_text || step.link_url || '')">复制{{ step.copy_text ? '内容' : '链接' }}</button></view>
             <text class="step-input-tip">{{ stepInputText(step.input_type) }}</text>
           </view>
@@ -171,6 +172,7 @@ import { navigateToLogin } from '@/utils/authRedirect'
 import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
 import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
 import { richTextContent } from '@/utils/richText'
+import { openExternalLink } from '@/utils/externalLink'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 
@@ -339,14 +341,7 @@ function reasonText(reason: string | null) { return ({ not_started: '尚未开�
 function ruleText(rule: string | Record<string, unknown>, index: number) { if (typeof rule === 'string') return `${index + 1}. ${rule}`; return `${index + 1}. ${String(rule.title || rule.description || JSON.stringify(rule))}` }
 function stepInputText(value: string) { return ({ none: '按说明完成，无需单独填写', text: '需要填写文字结果', image: '需要上传截图凭证', text_image: '需要填写文字并上传截图', link: '需要访问或复制指定链接' } as Record<string, string>)[value] || '' }
 function copyStepValue(value: string) { uni.setClipboardData({ data: value, success: () => uni.showToast({ title: '已复制', icon: 'success' }) }) }
-function openStepLink(value: string) {
-  // #ifdef H5
-  window.open(value, '_blank', 'noopener,noreferrer')
-  // #endif
-  // #ifndef H5
-  copyStepValue(value)
-  // #endif
-}
+function openStepLink(value: string) { void openExternalLink(value) }
 function previewStepImage(value: string) { uni.previewImage({ urls: [value], current: value }) }
 
 function taskDescriptionContent(value?: string | null) {
@@ -480,12 +475,16 @@ function drawTaskPoster() {
   const scale = width / 330
   const ctx = uni.createCanvasContext('taskPosterCanvas')
   const px = (value: number) => value * scale
+
+  // 渐变背景 + 装饰
   const gradient = ctx.createLinearGradient(0, 0, width, height)
   gradient.addColorStop(0, '#1268dc'); gradient.addColorStop(0.56, '#159ad9'); gradient.addColorStop(1, '#28c7bd')
   ctx.setFillStyle(gradient); ctx.fillRect(0, 0, width, height)
   ctx.setFillStyle('rgba(255,255,255,.10)'); ctx.beginPath(); ctx.arc(px(292), px(48), px(82), 0, Math.PI * 2); ctx.fill()
-  ctx.setFillStyle('#ffdc53'); roundedRect(ctx, px(22), px(23), px(92), px(24), px(12)); ctx.fill()
-  ctx.setFillStyle('#073764'); ctx.setFontSize(px(11)); ctx.setTextAlign('center'); ctx.fillText('CAMPUS TASK', px(68), px(39)); ctx.setTextAlign('left')
+
+  // Banner 区：标签胶囊 + 小标题 + 主标题
+  ctx.setFillStyle('#ffdc53'); roundedRect(ctx, px(22), px(23), px(108), px(24), px(12)); ctx.fill()
+  ctx.setFillStyle('#073764'); ctx.setFontSize(px(11)); ctx.setTextAlign('center'); ctx.fillText('CAMPUS TASK', px(76), px(39)); ctx.setTextAlign('left')
   ctx.setFillStyle('#ffffff'); ctx.setFontSize(px(15)); ctx.fillText('值得完成的校园任务', px(22), px(75))
   ctx.setFontSize(px(26))
   const titleMaxWidth = width - px(44)
@@ -579,6 +578,7 @@ function savePoster() {
 .step-title{font-size:28rpx;font-weight:700;color:#191B1F}
 .required-badge{padding:4rpx 10rpx;border-radius:8rpx;background:#FFEEEA;color:#FF3B30;font-size:20rpx}
 .step-description{display:block;margin-top:10rpx;color:#767C85;font-size:24rpx;line-height:1.55}
+.step-guide-video{display:block;width:100%;height:360rpx;margin-top:14rpx;border-radius:16rpx;background:#111}
 .step-input-tip{display:inline-block;margin-top:10rpx;padding:5rpx 12rpx;border-radius:999rpx;background:#E7F9EF;color:#08A152;font-size:22rpx}
 .step-actions{display:flex;gap:16rpx;margin-top:14rpx}
 .step-action{height:58rpx;margin:0;padding:0 24rpx;border:0;border-radius:16rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:24rpx;line-height:58rpx}

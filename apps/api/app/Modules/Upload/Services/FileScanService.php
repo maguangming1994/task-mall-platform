@@ -67,6 +67,14 @@ class FileScanService
     private function reject(UploadedFile $file, string $code, ?string $detectedMime = null): void
     {
         $file->update(['status' => 'rejected', 'rejection_code' => $code, 'detected_mime' => $detectedMime, 'scanned_at' => now()]);
+        // 帖子媒体位于公共桶，未通过检查的对象必须立即删除，避免被直接访问。
+        if ($this->disks->isPublicDisk($file->disk)) {
+            try {
+                $this->disks->disk($file->disk)->delete($file->quarantine_path);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 
     private function scanWithWebhook(UploadedFile $file): void

@@ -21,7 +21,7 @@ export interface TaskClaimWorkflow {
 }
 export interface TaskStepReviewResult { step_id: string; step_title: string; decision: 'approve' | 'reject'; reason_code: string | null; note: string | null }
 export type TaskStepKind = 'instruction' | 'link' | 'qr_code' | 'copy_text' | 'image_guide' | 'verification_image' | 'form_input' | 'confirmation'
-export interface TaskStep { id: string; kind?: TaskStepKind; title: string; description?: string | null; input_type: 'none' | 'text' | 'image' | 'text_image' | 'link'; required: boolean; link_url?: string | null; copy_text?: string | null; example_image_url?: string | null; button_text?: string | null; placeholder?: string | null; min_files?: number; max_files?: number }
+export interface TaskStep { id: string; kind?: TaskStepKind; title: string; description?: string | null; input_type: 'none' | 'text' | 'image' | 'text_image' | 'link'; required: boolean; link_url?: string | null; copy_text?: string | null; example_image_url?: string | null; example_video_url?: string | null; button_text?: string | null; placeholder?: string | null; min_files?: number; max_files?: number }
 export interface HallTask {
   id: string
   talent_only?: boolean

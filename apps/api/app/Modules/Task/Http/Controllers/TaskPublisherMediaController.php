@@ -14,7 +14,7 @@ class TaskPublisherMediaController extends Controller
 {
     public function upload(Request $request, MediaStorageService $storage, AuditLogger $audit): JsonResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:10240', 'mimes:jpg,jpeg,png,webp']]);
+        $request->validate(['file' => ['required', 'file', 'max:102400', 'mimes:jpg,jpeg,png,webp,mp4,mov,webm']]);
         $publisher = $this->publisher($request);
         $asset = $storage->upload($request->file('file'), $publisher->adminUser);
         $presented = $storage->presentAsset($asset);

@@ -80,7 +80,8 @@
             <view class="step-title-row"><text class="step-title">{{ step.title }}</text><text v-if="isStepEditable(step.id) && step.required" class="required-badge">必填</text><text v-if="!isStepEditable(step.id)" class="passed-badge">已通过并沿用</text></view>
             <text v-if="step.description" class="step-description">{{ step.description }}</text>
             <image v-if="step.example_image_url" class="step-guide-image" :src="step.example_image_url" mode="widthFix" @click="previewStepImage(step.example_image_url)" />
-            <view v-if="isStepEditable(step.id) && (step.link_url || step.copy_text)" class="link-actions"><button v-if="step.link_url" class="mini-action primary" @click="openStepLink(step.link_url)">{{ step.button_text || '打开链接' }}</button><button class="mini-action" @click="copyStepContent(step.copy_text || step.link_url || '')">复制{{ step.copy_text ? '内容' : '链接' }}</button></view>
+            <video v-if="step.example_video_url" class="step-guide-video" :src="step.example_video_url" controls :show-center-play-btn="true" object-fit="contain" />
+            <view v-if="step.link_url || step.copy_text" class="link-actions"><button v-if="step.link_url" class="mini-action primary" @click="openStepLink(step.link_url)">{{ step.button_text || '打开链接' }}</button><button class="mini-action" @click="copyStepContent(step.copy_text || step.link_url || '')">复制{{ step.copy_text ? '内容' : '链接' }}</button></view>
             <textarea v-if="isStepEditable(step.id) && ['text', 'text_image'].includes(step.input_type)" v-model="stepFields[step.id]" class="step-textarea" maxlength="5000" :placeholder="step.placeholder || `填写“${step.title}”的完成结果`" />
             <view v-if="isStepEditable(step.id) && ['image', 'text_image'].includes(step.input_type)" class="preview-grid">
               <view v-for="(fileId, fileIndex) in stepFiles[step.id] || []" :key="fileId" class="preview-item" @click="previewUploaded(step.id, fileIndex)">
@@ -163,6 +164,7 @@ import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { richTextContent } from '@/utils/richText'
+import { openExternalLink } from '@/utils/externalLink'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 
@@ -297,14 +299,7 @@ function previewAppealImage(url:string){uni.previewImage({urls:appealPreviews.va
 async function submitAppeal(){if(!claim.value||!auth.accessToken)return;if(appealReason.value.trim().length<10)return uni.showToast({title:'请至少填写 10 个字的申诉说明',icon:'none'});appealSubmitting.value=true;try{await appealTaskClaim(auth.accessToken,claim.value.id,appealReason.value.trim(),appealFiles.value);appealVisible.value=false;appealReason.value='';appealFiles.value=[];appealPreviews.value=[];uni.showToast({title:'申诉已提交',icon:'success'});await load()}catch(error){uni.showToast({title:error instanceof Error?error.message:'申诉失败',icon:'none'})}finally{appealSubmitting.value=false}}
 function copyStepContent(value: string) { uni.setClipboardData({ data: value, success: () => uni.showToast({ title: '已复制', icon: 'success' }) }) }
 function goBack() { uni.navigateBack({ delta: 1, fail: () => uni.reLaunch({ url: '/pages/tasks/index' }) }) }
-function openStepLink(value: string) {
-  // #ifdef H5
-  window.open(value, '_blank', 'noopener,noreferrer')
-  // #endif
-  // #ifndef H5
-  copyStepContent(value)
-  // #endif
-}
+function openStepLink(value: string) { void openExternalLink(value) }
 function previewStepImage(value: string) { uni.previewImage({ urls: [value], current: value }) }
 function previewUploaded(stepId: string, index: number) { const urls = (stepPreviews.value[stepId] || []).filter(Boolean); const current = stepPreviews.value[stepId]?.[index]; if (current && urls.length) uni.previewImage({ urls, current }) }
 function removeStepImage(stepId: string, index: number) { stepFiles.value[stepId] = (stepFiles.value[stepId] || []).filter((_, itemIndex) => itemIndex !== index); stepPreviews.value[stepId] = (stepPreviews.value[stepId] || []).filter((_, itemIndex) => itemIndex !== index) }
@@ -445,6 +440,7 @@ function statusText(value: string) { return ({ claimed: '待提交', withdrawn: 
 .passed-badge{margin-left:auto;padding:4rpx 9rpx;border-radius:8rpx;background:#E7F9EF;color:#08A152;font-size:12px;font-weight:800}
 .step-description{display:block;margin-top:8rpx;color:#767C85;font-size:14px;line-height:1.55}
 .step-guide-image{display:block;width:100%;max-height:520rpx;margin-top:15rpx;border-radius:17rpx;background:#F4F6F4}
+.step-guide-video{display:block;width:100%;height:400rpx;margin-top:15rpx;border-radius:17rpx;background:#111}
 .link-actions{display:flex;gap:12rpx;flex-wrap:wrap;margin-top:14rpx}
 .mini-action{height:58rpx;margin:0;padding:0 20rpx;border:1rpx solid #0BBF63;border-radius:14rpx;background:#fff;color:#08A152;font-size:13px;line-height:58rpx}
 .mini-action.primary{border:0;background:linear-gradient(135deg,#12D978,#08A152);color:#fff}

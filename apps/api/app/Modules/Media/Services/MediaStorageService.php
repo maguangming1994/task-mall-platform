@@ -8,13 +8,16 @@ use App\Modules\Media\Jobs\MigrateMediaStorage;
 use App\Modules\Media\Models\AgentMediaStorage;
 use App\Modules\Media\Models\MediaAsset;
 use App\Modules\Media\Models\MediaStorageMigration;
+use App\Modules\Media\Models\MediaStorageMigrationLog;
 use App\Modules\Media\Models\MediaStorageProvider;
 use App\Modules\Upload\Models\UploadedFile as ControlledUploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -25,11 +28,15 @@ class MediaStorageService
 {
     private const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
+    private const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+
     private const MAX_IMAGE_DIMENSION = 12000;
 
     private const MAX_IMAGE_PIXELS = 40_000_000;
 
     private const MIME_EXTENSIONS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+
+    private const VIDEO_MIME_EXTENSIONS = ['video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm'];
 
     /** @return array<int,array<string,mixed>> */
     public function providers(): array
@@ -77,7 +84,8 @@ class MediaStorageService
             }
         }
         $refreshPublicUrls = $this->fieldChanged($provider, $data, 'public_base_url')
-            && MediaAsset::query()->where('storage_provider', $provider->provider)->exists();
+            && (MediaAsset::query()->where('storage_provider', $provider->provider)->exists()
+                || ControlledUploadedFile::query()->where('disk', $this->publicDiskName($provider))->exists());
 
         DB::transaction(function () use ($provider, $data, $refreshPublicUrls): void {
             $provider->update($data);
@@ -120,12 +128,67 @@ class MediaStorageService
 
     public function upload(UploadedFile $file, AdminUser|User $actor): MediaAsset
     {
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
+        if (isset(self::VIDEO_MIME_EXTENSIONS[$mime])) {
+            return $this->storeUploadedVideo($file, $actor, $mime);
+        }
+
         $bytes = file_get_contents($file->getRealPath());
         if ($bytes === false) {
             throw ValidationException::withMessages(['file' => '无法读取上传文件。']);
         }
 
         return $this->storeBytes($bytes, $file->getClientOriginalName(), 'local_upload', $actor, $file->getClientMimeType());
+    }
+
+    private function storeUploadedVideo(UploadedFile $file, AdminUser|User $actor, string $mime): MediaAsset
+    {
+        $path = $file->getRealPath();
+        $size = is_file($path) ? filesize($path) : false;
+        if ($size === false || $size < 1 || $size > self::MAX_VIDEO_BYTES) {
+            throw ValidationException::withMessages(['file' => '视频不能为空且不能超过 100MB。']);
+        }
+        $extension = self::VIDEO_MIME_EXTENSIONS[$mime];
+        $originalExtension = strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION));
+        $declaredMime = strtolower((string) $file->getClientMimeType());
+        if ($originalExtension !== $extension || ($declaredMime !== '' && $declaredMime !== $mime)) {
+            throw ValidationException::withMessages(['file' => '视频扩展名、声明类型与实际内容不一致。']);
+        }
+
+        $objectPath = 'media/'.now()->format('Y/m').'/'.Str::uuid().'.'.$extension;
+        $agentStorage = app(AgentMediaStorageResolver::class)->forActor($actor);
+        if ($agentStorage !== null) {
+            $disk = $this->agentPublicDisk($agentStorage);
+            $storageProvider = $agentStorage->diskName();
+            $publicUrl = $agentStorage->publicUrl($objectPath);
+        } else {
+            $provider = $this->activeProvider();
+            $disk = $this->disk($provider);
+            $storageProvider = $provider->provider;
+            $publicUrl = $this->publicUrl($provider, $objectPath);
+        }
+
+        $stream = fopen($path, 'rb');
+        if ($stream === false) {
+            throw ValidationException::withMessages(['file' => '无法读取上传视频。']);
+        }
+        try {
+            if (! $disk->put($objectPath, $stream, ['ContentType' => $mime])) {
+                throw new RuntimeException('视频写入对象存储失败。');
+            }
+        } finally {
+            fclose($stream);
+        }
+
+        return MediaAsset::query()->create([
+            'source_type' => 'local_upload', 'original_name' => Str::limit(basename(str_replace('\\', '/', $file->getClientOriginalName())), 255, ''),
+            'mime_type' => $mime, 'size_bytes' => $size, 'sha256' => hash_file('sha256', $path),
+            'storage_provider' => $storageProvider, 'object_path' => $objectPath, 'public_url' => $publicUrl,
+            'status' => 'active', 'metadata' => ['delivery_url_version' => 1],
+            ...($actor instanceof AdminUser
+                ? ['created_by_admin_id' => $actor->id]
+                : ['created_by_user_id' => $actor->id]),
+        ]);
     }
 
     public function importUrl(string $url, AdminUser|User $actor): MediaAsset
@@ -191,13 +254,96 @@ class MediaStorageService
                 'to_provider' => $target->provider,
                 'status' => 'pending',
                 'total_assets' => MediaAsset::query()->where('storage_provider', $source->provider)->where('status', 'active')->count(),
+                'total_files' => ControlledUploadedFile::query()->whereIn('disk', $this->uploadedDiskNamesForProvider($source))->count(),
                 'delete_source' => $deleteSource,
                 'requested_by_admin_id' => $admin->id,
             ]);
         });
+        $this->log($migration, 'info', 'started', '存储迁移任务已创建。', [
+            'from_provider' => $source->provider,
+            'to_provider' => $target->provider,
+            'total_assets' => $migration->total_assets,
+            'total_files' => $migration->total_files,
+            'delete_source' => $deleteSource,
+        ]);
         MigrateMediaStorage::dispatch($migration->id);
 
         return $migration;
+    }
+
+    /**
+     * 重试已结束迁移任务中仍留在源存储的失败项。
+     */
+    public function retryMigration(MediaStorageMigration $migration): MediaStorageMigration
+    {
+        if (! in_array($migration->status, ['completed_with_errors', 'failed', 'completed'], true)) {
+            throw ValidationException::withMessages(['migration' => '只有已结束或有失败项的迁移任务可以重试。']);
+        }
+        $target = MediaStorageProvider::query()
+            ->where('provider', $migration->to_provider)
+            ->where('enabled', true)
+            ->first();
+        if ($target === null) {
+            throw ValidationException::withMessages(['migration' => '迁移目标存储已停用，请先重新启用后再重试。']);
+        }
+        $busy = MediaStorageMigration::query()
+            ->whereKeyNot($migration->id)
+            ->whereIn('status', ['pending', 'running'])
+            ->exists();
+        if ($busy) {
+            throw ValidationException::withMessages(['migration' => '已有存储迁移任务正在执行。']);
+        }
+
+        $previousFailed = $migration->failed_assets + $migration->failed_files;
+        $migration->update([
+            'status' => 'pending',
+            'processed_assets' => 0,
+            'failed_assets' => 0,
+            'processed_files' => 0,
+            'failed_files' => 0,
+            'error_summary' => [],
+            'completed_at' => null,
+        ]);
+        $this->log($migration, 'info', 'retry_requested', '管理员发起失败项重试。', ['previous_failed' => $previousFailed]);
+        MigrateMediaStorage::dispatch($migration->id);
+
+        return $migration->fresh();
+    }
+
+    /** @param array<string,mixed> $context */
+    public function log(MediaStorageMigration $migration, string $level, string $event, string $message, array $context = []): void
+    {
+        try {
+            MediaStorageMigrationLog::query()->create([
+                'media_storage_migration_id' => $migration->id,
+                'level' => $level,
+                'event' => $event,
+                'message' => $message,
+                'context' => $context === [] ? null : $context,
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+        Log::log($level, '[媒体迁移] '.$message, ['migration' => $migration->public_id, 'event' => $event, ...$context]);
+    }
+
+    /** @return array{items:array<int,array<string,mixed>>,pagination:array<string,int>} */
+    public function migrationLogs(MediaStorageMigration $migration, int $page, int $size): array
+    {
+        $query = MediaStorageMigrationLog::query()
+            ->where('media_storage_migration_id', $migration->id)
+            ->latest('id');
+        $total = (clone $query)->count();
+        $items = $query->forPage($page, $size)->get()->map(fn (MediaStorageMigrationLog $log): array => [
+            'id' => $log->id,
+            'level' => $log->level,
+            'event' => $log->event,
+            'message' => $log->message,
+            'context' => $log->context ?? [],
+            'created_at' => $log->created_at?->toIso8601String(),
+        ])->all();
+
+        return ['items' => $items, 'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total]];
     }
 
     /** @return array<int,array<string,mixed>> */
@@ -209,7 +355,7 @@ class MediaStorageService
     /** @return array<string,mixed> */
     public function presentMigration(MediaStorageMigration $item): array
     {
-        return ['id' => $item->public_id, 'from_provider' => $item->from_provider, 'to_provider' => $item->to_provider, 'status' => $item->status, 'total_assets' => $item->total_assets, 'processed_assets' => $item->processed_assets, 'failed_assets' => $item->failed_assets, 'delete_source' => $item->delete_source, 'errors' => $item->error_summary ?? [], 'created_at' => $item->created_at?->toIso8601String(), 'completed_at' => $item->completed_at?->toIso8601String()];
+        return ['id' => $item->public_id, 'from_provider' => $item->from_provider, 'to_provider' => $item->to_provider, 'status' => $item->status, 'total_assets' => $item->total_assets, 'processed_assets' => $item->processed_assets, 'failed_assets' => $item->failed_assets, 'total_files' => $item->total_files, 'processed_files' => $item->processed_files, 'failed_files' => $item->failed_files, 'delete_source' => $item->delete_source, 'errors' => $item->error_summary ?? [], 'created_at' => $item->created_at?->toIso8601String(), 'completed_at' => $item->completed_at?->toIso8601String()];
     }
 
     public function disk(MediaStorageProvider $provider): FilesystemAdapter
@@ -297,6 +443,48 @@ class MediaStorageService
     public function publicUrl(MediaStorageProvider $provider, string $path): string
     {
         return rtrim((string) $provider->public_base_url, '/').'/'.ltrim($path, '/');
+    }
+
+    /** 目标供应商的公共桶磁盘名。 */
+    public function publicDiskName(MediaStorageProvider $provider): string
+    {
+        return 'public:'.($provider->provider === 'local' ? 'local' : $provider->provider);
+    }
+
+    /** 目标供应商的私有上传磁盘名。 */
+    public function privateDiskName(MediaStorageProvider $provider): string
+    {
+        if ($provider->provider === 'local') {
+            $disk = (string) config('uploads.disk', 'local');
+            if (! in_array($disk, ['local', 's3'], true)) {
+                throw ValidationException::withMessages(['provider' => '旧版本地存储磁盘配置无效。']);
+            }
+
+            return $disk;
+        }
+
+        return $provider->provider;
+    }
+
+    /** @return array<int,string> 当前供应商可能关联的全部受控上传磁盘。 */
+    public function uploadedDiskNamesForProvider(MediaStorageProvider $provider): array
+    {
+        $private = $provider->provider === 'local' ? ['local', 's3'] : [$provider->provider];
+
+        return array_values(array_unique([
+            ...$private,
+            ...array_map(fn (string $disk): string => 'public:'.$disk, $private),
+        ]));
+    }
+
+    public function controlledDisk(string $diskName): FilesystemAdapter
+    {
+        return app(ControlledUploadDiskResolver::class)->disk($diskName);
+    }
+
+    public function controlledPublicUrl(string $diskName, string $path): string
+    {
+        return app(ControlledUploadDiskResolver::class)->publicUrlForDisk($diskName, $path);
     }
 
     /** @return array<string,mixed> */
@@ -411,6 +599,18 @@ class MediaStorageService
                 foreach ($assets as $asset) {
                     MediaAsset::query()->whereKey($asset->id)->update([
                         'public_url' => $this->publicUrl($provider, $asset->object_path),
+                        'updated_at' => now(),
+                    ]);
+                }
+            });
+
+        ControlledUploadedFile::query()
+            ->where('disk', $this->publicDiskName($provider))
+            ->select(['id', 'quarantine_path'])
+            ->chunkById(500, function ($files) use ($provider): void {
+                foreach ($files as $file) {
+                    ControlledUploadedFile::query()->whereKey($file->id)->update([
+                        'public_url' => $this->publicUrl($provider, $file->quarantine_path),
                         'updated_at' => now(),
                     ]);
                 }
@@ -588,7 +788,8 @@ class MediaStorageService
     private function storedObjectState(MediaStorageProvider $provider): array
     {
         return [
-            'public' => MediaAsset::query()->where('storage_provider', $provider->provider)->exists(),
+            'public' => MediaAsset::query()->where('storage_provider', $provider->provider)->exists()
+                || ControlledUploadedFile::query()->where('disk', $this->publicDiskName($provider))->exists(),
             'private' => ControlledUploadedFile::query()->where('disk', $provider->provider)->exists(),
         ];
     }
