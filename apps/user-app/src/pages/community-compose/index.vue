@@ -55,9 +55,50 @@
             <view v-else class="upload-placeholder"><text>已保存</text><small>发布后可预览</small></view>
             <text class="upload-remove" @click="removeImage(image.fileId)">×</text>
           </view>
-          <view v-if="images.length < 9" class="upload-add" @click="addImage"><text class="upload-plus">＋</text><small>{{ uploading ? '上传中…' : '添加图片' }}</small></view>
+          <view v-if="images.length < 9" :class="['upload-add', { disabled: uploading }]" @click="addImage"><text class="upload-plus">＋</text><small>{{ uploading ? '上传中…' : '添加图片' }}</small></view>
         </view>
         <view v-if="uploadError" class="inline-error"><text>{{ uploadError }}</text><text @click="addImage">重试上传</text></view>
+      </view>
+
+      <view class="card media-card">
+        <view class="media-head"><view><text class="media-title">视频（选填）</text><text class="media-sub">上传视频或视频直链二选一，MP4/MOV/WebM 不超过 100MB</text></view></view>
+        <view v-if="video || externalVideoUrl || videoLinkEditing" class="video-editor">
+          <video v-if="videoPreviewUrl" class="editor-video" :src="videoPreviewUrl" controls />
+          <view v-else-if="video" class="video-saved"><text>视频已保存</text><small>发布后可预览</small></view>
+          <input v-if="!video" v-model="externalVideoUrl" class="video-url-input" placeholder="粘贴 http/https 视频直链" />
+          <text v-if="externalVideoUrl && !safeHttpUrl(externalVideoUrl)" class="video-url-error">请输入有效的 http/https 视频直链</text>
+          <view class="video-actions">
+            <button :disabled="uploading" @click="addVideo">{{ uploading ? '上传中…' : video ? '重新选择' : '改传视频' }}</button>
+            <button :disabled="uploading" @click="removeVideo">删除视频</button>
+          </view>
+        </view>
+        <view v-else class="video-source-grid">
+          <view :class="['video-source', { disabled: uploading }]" @click="addVideo"><text class="upload-plus">＋</text><small>{{ uploading ? '上传中…' : '上传视频' }}</small></view>
+          <view :class="['video-source', { disabled: uploading }]" @click="showVideoLinkInput"><text class="upload-plus">链</text><small>填写视频直链</small></view>
+        </view>
+        <view v-if="videoUploadError" class="inline-error"><text>{{ videoUploadError }}</text><text @click="addVideo">重试上传</text></view>
+      </view>
+
+      <view class="product-card" @click="!selectedProduct && openProductPicker()">
+        <view class="product-card-head">
+          <text class="product-card-title">分享商品</text>
+          <text class="product-card-sub">选一个本系统商品，同学看到帖子可直接购买</text>
+        </view>
+        <view v-if="!selectedProduct" class="product-card-add" @click.stop="openProductPicker()">
+          <text class="add-ic">＋</text>
+          <text class="add-label">添加商品</text>
+        </view>
+        <view v-else class="product-card-picked" @click.stop="openProductPicker()">
+          <image v-if="selectedProduct.cover_url" class="picked-cover" :src="productCoverUrl(selectedProduct.cover_url)" mode="aspectFill" />
+          <view v-else class="picked-cover picked-cover-placeholder"><text>🛍</text></view>
+          <view class="picked-info">
+            <text class="picked-name">{{ selectedProduct.name }}</text>
+            <text class="picked-store">{{ selectedProduct.store_name || '门店商品' }}</text>
+            <text class="picked-price">¥{{ formatYuan(selectedProduct.price_amount) }}</text>
+          </view>
+          <text class="picked-change">换</text>
+          <view class="picked-remove" @click.stop="clearProduct">×</view>
+        </view>
       </view>
 
       <view class="form-card">
@@ -140,12 +181,14 @@
         <view class="preview-head"><text>发布预览</text><text class="preview-edit" @click="previewing = false">继续编辑</text></view>
         <text class="preview-category"># {{ selectedCategoryLabel }}</text>
         <text class="preview-title">{{ title || '未填写标题' }}</text>
-        <text class="preview-content">{{ content || '未填写正文' }}</text>
+        <view class="preview-content"><template v-for="(segment, index) in splitContentByUrl(content || '未填写正文')" :key="`${segment.type}-${index}`"><text v-if="segment.type === 'url'" class="content-link" @click="openExternalLink(segment.value)">{{ segment.value }}</text><text v-else>{{ segment.value }}</text></template></view>
         <text class="preview-meta">{{ locationName || '未添加位置' }} · {{ currentVisibility.label }}</text>
         <view v-if="images.length" class="preview-images"><image v-for="image in images.filter(item => item.previewUrl)" :key="image.fileId" :src="image.previewUrl" mode="aspectFill" /></view>
+        <video v-if="videoPreviewUrl" class="preview-video" :src="videoPreviewUrl" controls />
+        <view v-else-if="video" class="video-saved preview-video-saved"><text>视频已保存</text><small>发布后可预览</small></view>
       </view>
 
-      <view v-if="submitError" class="submit-error"><text>提交没有成功</text><text>{{ submitError }}</text><text>内容和已上传图片均已保留，可以直接重试。</text></view>
+      <view v-if="submitError" class="submit-error"><text>提交没有成功</text><text>{{ submitError }}</text><text>正文、图片和视频设置均已保留，可以直接重试。</text></view>
 
       <view class="action-bar">
         <button class="ab-ghost" :disabled="submitting || uploading" @click="saveDraft">存草稿</button>
@@ -174,13 +217,17 @@ import {
   type CommunityPostPayload,
   type CommunityPublishingRules,
   type CommunityTopic,
+  type CommunityShareableProduct,
   type CommunityVisibility,
 } from '@/api/community'
-import { chooseAndUploadPrivateImage } from '@/api/upload'
+import { chooseAndUploadPrivateImage, chooseAndUploadPrivateVideo } from '@/api/upload'
 import { listCircles, type Circle } from '@/api/circles'
+import { apiUrl } from '@/api/http'
+import { openExternalLink, safeHttpUrl, splitContentByUrl } from '@/utils/externalLink'
 import { useAuthStore } from '@/stores/auth'
 import { redirectToLogin } from '@/utils/authRedirect'
 import { insertTextAtCursor, unicodeLength } from '@/utils/textInput'
+import { formatYuan } from '@/utils/communityPromotion'
 import { primeCommunitySubscription, requestCommunitySubscriptionAndWait } from '@/utils/wechatSubscription'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
@@ -190,6 +237,15 @@ const moduleEnabled = computed(() => modules.isEnabled('module_community_post'))
 const followEnabled = computed(() => modules.isLaunched('module_follow'))
 
 interface EditableImage { fileId: string; previewUrl: string }
+interface EditableVideo { fileId: string; previewUrl: string }
+interface SelectedProduct {
+  id: string
+  name: string
+  cover_url: string | null
+  price_amount: number
+  store_id: number | null
+  store_name: string | null
+}
 interface SavedDraft {
   title?: string
   content?: string
@@ -199,8 +255,12 @@ interface SavedDraft {
   locationLongitude?: number | null
   visibility?: CommunityVisibility
   images?: EditableImage[]
+  video?: EditableVideo | null
+  externalVideoUrl?: string
+  videoLinkEditing?: boolean
   joinTopic?: boolean
   circleIds?: string[]
+  product?: SelectedProduct | null
   requestKey?: string
 }
 interface TextareaEvent { detail?: { cursor?: number } }
@@ -243,6 +303,11 @@ const joinTopic = ref(true)
 const publishingRules = ref<CommunityPublishingRules>(DEFAULT_COMMUNITY_PUBLISHING_RULES)
 const postRewardPoints = ref(0)
 const images = ref<EditableImage[]>([])
+const video = ref<EditableVideo | null>(null)
+const externalVideoUrl = ref('')
+const videoLinkEditing = ref(false)
+const selectedProduct = ref<SelectedProduct | null>(null)
+const videoUploadError = ref('')
 const reviewNote = ref('')
 const previewing = ref(false)
 const submitting = ref(false)
@@ -254,6 +319,7 @@ const submitError = ref('')
 const submitRequestKey = ref(createCommunityRequestKey('post'))
 const selectedCategoryLabel = computed(() => categories.value.find(item => item.code === categoryCode.value)?.label || '经验分享')
 const currentVisibility = computed(() => visibilityOptions.value.find(item => item.value === visibility.value) || visibilityOptions.value[0]!)
+const videoPreviewUrl = computed(() => video.value?.previewUrl || safeHttpUrl(externalVideoUrl.value))
 const submitLabel = computed(() => editingId.value ? (reviewNote.value ? '修改并重新提交' : '提交新版本') : '发布')
 
 onLoad(async (options?: Record<string, string | undefined>) => {
@@ -306,8 +372,26 @@ async function loadEditing() {
     locationLatitude.value = post.location_latitude ?? null
     locationLongitude.value = post.location_longitude ?? null
     visibility.value = post.visibility || 'public'
-    images.value = (version?.attachments || post.attachments).filter(item => item.type === 'image').map(item => ({ fileId: item.file_id, previewUrl: communityAttachmentUrl(item) }))
+    const attachments = version?.attachments || post.attachments
+    images.value = attachments.filter(item => item.type === 'image').map(item => ({ fileId: item.file_id, previewUrl: communityAttachmentUrl(item) }))
+    const uploadedVideo = attachments.find(item => item.type === 'video')
+    video.value = uploadedVideo ? { fileId: uploadedVideo.file_id, previewUrl: communityAttachmentUrl(uploadedVideo) } : null
+    const externalUrl = version && version.external_video_url !== undefined ? version.external_video_url : post.external_video_url
+    externalVideoUrl.value = uploadedVideo ? '' : externalUrl || ''
+    videoLinkEditing.value = Boolean(externalVideoUrl.value)
+    videoUploadError.value = ''
     reviewNote.value = version?.review_status === 'rejected' ? version.review_note || '内容暂未通过审核，请修改后重新提交。' : ''
+    const p = post.product
+    if (p && p.id) {
+      selectedProduct.value = {
+        id: p.id,
+        name: p.name,
+        cover_url: p.cover_url,
+        price_amount: p.price_amount,
+        store_id: p.store_id,
+        store_name: p.store_name,
+      }
+    }
     restoreDraft()
   } catch (error) { loadError.value = errorMessage(error) }
   finally { loading.value = false }
@@ -361,8 +445,12 @@ function restoreDraft() {
   locationLongitude.value = draft.locationLongitude === undefined ? locationLongitude.value : draft.locationLongitude
   visibility.value = draft.visibility ?? visibility.value
   images.value = Array.isArray(draft.images) ? draft.images : images.value
+  video.value = draft.video === undefined ? video.value : draft.video
+  externalVideoUrl.value = draft.externalVideoUrl ?? externalVideoUrl.value
+  videoLinkEditing.value = draft.videoLinkEditing ?? (draft.externalVideoUrl === undefined ? videoLinkEditing.value : Boolean(draft.externalVideoUrl))
   joinTopic.value = draft.joinTopic ?? joinTopic.value
   selectedCircleIds.value = Array.isArray(draft.circleIds) ? draft.circleIds : selectedCircleIds.value
+  selectedProduct.value = draft.product === undefined ? selectedProduct.value : (draft.product ?? null)
   submitRequestKey.value = draft.requestKey || submitRequestKey.value
 }
 function validate() {
@@ -374,6 +462,7 @@ function validate() {
   if (titleLength > titleRule.max_length) return `标题最多输入 ${titleRule.max_length} 个字符`
   if (contentLength < contentRule.min_length) return `正文至少需要 ${contentRule.min_length} 个字符`
   if (contentLength > contentRule.max_length) return `正文最多输入 ${contentRule.max_length} 个字符`
+  if (externalVideoUrl.value.trim() && !safeHttpUrl(externalVideoUrl.value)) return '视频直链仅支持有效的 http/https 地址'
   return ''
 }
 function persistDraft() {
@@ -386,8 +475,12 @@ function persistDraft() {
     locationLongitude: locationLongitude.value,
     visibility: visibility.value,
     images: images.value,
+    video: video.value,
+    externalVideoUrl: externalVideoUrl.value,
+    videoLinkEditing: videoLinkEditing.value,
     joinTopic: joinTopic.value,
     circleIds: selectedCircleIds.value,
+    product: selectedProduct.value,
     requestKey: submitRequestKey.value,
     savedAt: Date.now(),
   })
@@ -458,6 +551,30 @@ async function addImage() {
   finally { uploading.value = false }
 }
 function removeImage(fileId: string) { images.value = images.value.filter(item => item.fileId !== fileId) }
+async function addVideo() {
+  if (!auth.accessToken || uploading.value) return
+  uploading.value = true; videoUploadError.value = ''
+  try {
+    const uploaded = await chooseAndUploadPrivateVideo(auth.accessToken)
+    video.value = { fileId: uploaded.fileId, previewUrl: uploaded.previewUrl }
+    externalVideoUrl.value = ''
+    videoLinkEditing.value = false
+  } catch (error) { videoUploadError.value = errorMessage(error) }
+  finally { uploading.value = false }
+}
+function showVideoLinkInput() {
+  if (uploading.value) return
+  video.value = null
+  videoLinkEditing.value = true
+  videoUploadError.value = ''
+}
+function removeVideo() {
+  if (uploading.value) return
+  video.value = null
+  externalVideoUrl.value = ''
+  videoLinkEditing.value = false
+  videoUploadError.value = ''
+}
 function trackContentCursor(event: Event) {
   const nextCursor = Number((event as unknown as TextareaEvent).detail?.cursor)
   if (Number.isFinite(nextCursor) && nextCursor >= 0) contentCursor.value = nextCursor
@@ -474,7 +591,7 @@ function insertContentEmoji(emoji: string) {
   contentCursor.value = result.cursor
 }
 async function submit() {
-  if (submitting.value) return
+  if (submitting.value || uploading.value) return
   const message = validate()
   if (message) return uni.showToast({ title: message, icon: 'none' })
   if (!auth.isAuthenticated) return redirectToLogin()
@@ -492,6 +609,9 @@ async function submit() {
     location_latitude: locationLatitude.value,
     location_longitude: locationLongitude.value,
     image_file_ids: images.value.map(item => item.fileId),
+    video_file_id: video.value?.fileId || null,
+    external_video_url: video.value ? null : safeHttpUrl(externalVideoUrl.value) || null,
+    product_public_id: selectedProduct.value?.id || null,
   }
   try {
     // 发布前先完成社区订阅授权，额度留给后续他人评论/回复时的推送提醒。
@@ -511,6 +631,31 @@ async function submit() {
 }
 function goBack() { uni.navigateBack() }
 function categoryTip(code: CommunityCategory['code']) { return ({ experience: '经历与复盘', guide: '方法与步骤', question: '问题与求助', showcase: '作品与成果' } as Record<CommunityCategory['code'], string>)[code] }
+function productCoverUrl(url: string | null | undefined) {
+  if (!url) return ''
+  if (/^(https?:|data:|blob:)/i.test(url) || url.startsWith('/api/')) return url
+  return apiUrl(url.startsWith('/') ? url : `/${url}`)
+}
+function productCardDisabled() { return !auth.isAuthenticated }
+async function openProductPicker() {
+  if (!auth.isAuthenticated) return redirectToLogin()
+  uni.navigateTo({
+    url: '/pages/community-product-picker/index',
+    events: {
+      select: (picked: CommunityShareableProduct) => {
+        selectedProduct.value = {
+          id: picked.id,
+          name: picked.name,
+          cover_url: picked.cover_url,
+          price_amount: picked.price_amount,
+          store_id: picked.store_id,
+          store_name: picked.store_name,
+        }
+      },
+    },
+  })
+}
+function clearProduct() { selectedProduct.value = null }
 function errorMessage(error: unknown) { return error instanceof Error ? error.message : '操作失败，请稍后重试。' }
 </script>
 
@@ -559,6 +704,34 @@ function errorMessage(error: unknown) { return error instanceof Error ? error.me
 .upload-add small{margin-top:6rpx;font-size:20rpx}
 .inline-error{display:flex;justify-content:space-between;gap:16rpx;margin-top:16rpx;color:#FF3B30;font-size:24rpx}
 .inline-error text:last-child{flex:none;color:#08A152;font-weight:700}
+.upload-add.disabled,.video-source.disabled{opacity:.5}
+.video-source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14rpx;margin-top:20rpx}
+.video-source{display:flex;flex-direction:column;align-items:center;justify-content:center;height:140rpx;border:2rpx dashed #D7DBD8;border-radius:20rpx;background:#F7F9F8;color:#AEB3BB}
+.video-source small{margin-top:6rpx;font-size:22rpx}
+.editor-video,.preview-video{display:block;width:100%;height:360rpx;margin-top:20rpx;border-radius:20rpx;background:#111}
+.video-saved{display:flex;flex-direction:column;align-items:center;justify-content:center;height:200rpx;margin-top:20rpx;border-radius:20rpx;background:#F7F9F8;color:#767C85}
+.video-saved small{margin-top:6rpx;color:#AEB3BB;font-size:20rpx}
+.video-url-input{box-sizing:border-box;width:100%;height:76rpx;margin-top:16rpx;padding:0 20rpx;border:1rpx solid #EDEFEF;border-radius:16rpx;background:#F7F9F8;font-size:24rpx}
+.video-url-error{display:block;margin-top:10rpx;color:#FF3B30;font-size:22rpx}
+.video-actions{display:flex;gap:14rpx;margin-top:16rpx}
+.video-actions button{flex:1;height:64rpx;margin:0;padding:0;border:1rpx solid #EDEFEF;border-radius:999rpx;background:#F2F4F3;color:#767C85;font-size:24rpx;line-height:62rpx}
+.video-actions button::after{border:0}
+.video-actions button[disabled]{opacity:.5}
+.product-card{margin:20rpx 24rpx 0;padding:24rpx;border-radius:32rpx;background:#fff}
+.product-card-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16rpx}
+.product-card-title{font-size:28rpx;font-weight:700;color:#191b1f}
+.product-card-sub{font-size:22rpx;color:#aeb3bb}
+.product-card-add{display:flex;align-items:center;justify-content:center;gap:12rpx;height:96rpx;background:#f2fbf6;border:2rpx dashed #0bbf63;border-radius:24rpx;color:#08a152;font-size:26rpx}
+.product-card-add .add-ic{font-size:40rpx;font-weight:700}
+.product-card-picked{position:relative;display:flex;align-items:center;gap:20rpx;padding:16rpx;border-radius:24rpx;background:#fafcf8;border:2rpx solid #edefef}
+.picked-cover{width:112rpx;height:112rpx;border-radius:16rpx;background:#eef0ee;flex:none}
+.picked-cover-placeholder{display:flex;align-items:center;justify-content:center;font-size:48rpx;background:linear-gradient(135deg,#ffe4cc,#ffd0a8)}
+.picked-info{flex:1;min-width:0}
+.picked-name{display:block;font-size:26rpx;font-weight:700;color:#191b1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picked-store{display:block;font-size:22rpx;color:#767c85;margin-top:4rpx}
+.picked-price{display:block;font-size:28rpx;font-weight:800;color:#f2620a;margin-top:6rpx}
+.picked-change{width:60rpx;height:60rpx;line-height:60rpx;text-align:center;font-size:24rpx;color:#08a152;background:#f2fbf6;border-radius:50%;flex:none}
+.picked-remove{position:absolute;top:-16rpx;right:-16rpx;width:44rpx;height:44rpx;line-height:40rpx;text-align:center;color:#fff;background:#767c85;border-radius:50%;font-size:32rpx;font-weight:700;box-shadow:0 2rpx 8rpx rgba(0,0,0,.1)}
 .form-card{margin:20rpx 24rpx 0;padding:4rpx 28rpx;border-radius:32rpx;background:#fff}
 .frow{display:flex;align-items:center;gap:20rpx;min-height:104rpx;padding:24rpx 0;border-bottom:1rpx solid #F5F6F6}
 .frow:last-child{border-bottom:0}
@@ -595,10 +768,12 @@ function errorMessage(error: unknown) { return error instanceof Error ? error.me
 .preview-edit{color:#08A152;font-size:24rpx}
 .preview-category{display:block;margin-top:18rpx;color:#08A152;font-size:24rpx;font-weight:700}
 .preview-title{display:block;margin-top:10rpx;font-size:32rpx;font-weight:800}
-.preview-content{display:block;margin-top:12rpx;color:#3A3D43;font-size:26rpx;line-height:1.75;white-space:pre-wrap}
+.preview-content{display:block;margin-top:12rpx;color:#3A3D43;font-size:26rpx;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.content-link{color:#1677FF;text-decoration:underline;word-break:break-all}
 .preview-meta{display:block;margin-top:14rpx;color:#767C85;font-size:22rpx}
 .preview-images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10rpx;margin-top:18rpx}
 .preview-images image{width:100%;height:160rpx;border-radius:16rpx}
+.preview-video-saved{height:160rpx}
 .review-alert,.submit-error{margin:20rpx 24rpx 0;padding:24rpx 28rpx;border-radius:24rpx;background:#FFEEEA;color:#FF3B30;font-size:24rpx;line-height:1.55}
 .review-alert text,.submit-error text{display:block}
 .review-alert text:first-child,.submit-error text:first-child{font-weight:800}

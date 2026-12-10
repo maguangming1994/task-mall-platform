@@ -76,6 +76,29 @@ class CommunityPostApiFlowTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
+    public function test_published_post_attachments_prefer_the_public_cdn_url(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $admin = AdminUser::query()->create(['account' => 'community-cdn-reviewer', 'display_name' => '社区审核员', 'password' => 'AdminPassword12345!']);
+        $file = $this->cleanCommunityImage($user, 'community-cdn.png');
+        $file->update(['public_url' => 'https://cdn.example.test/media/community/community-cdn.png']);
+
+        $service = app(CommunityContentService::class);
+        $post = $service->createPost($user, [
+            'title' => '这是一篇使用 CDN 图片的帖子',
+            'content' => '这是一段用于验证帖子图片直接使用公共桶 CDN 地址的正文内容。',
+            'category_code' => 'guide',
+            'image_file_ids' => [$file->public_id],
+        ], 'community-cdn-post');
+        $service->reviewPost($admin, $post, ['decision' => 'approve', 'note' => '审核通过。']);
+
+        $this->getJson("/api/v1/community/posts/{$post->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.attachments.0.url', 'https://cdn.example.test/media/community/community-cdn.png');
+        $this->get("/api/v1/community/media/{$file->public_id}")
+            ->assertRedirect('https://cdn.example.test/media/community/community-cdn.png');
+    }
+
     public function test_expired_login_state_does_not_block_guest_reading_published_post(): void
     {
         $author = User::factory()->create(['status' => 'active']);
@@ -474,6 +497,106 @@ class CommunityPostApiFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.items.0.author.id', $author->public_id)
             ->assertJsonPath('data.items.0.visibility', 'anonymous');
+    }
+
+    public function test_external_video_url_is_versioned_validated_and_returned_after_review(): void
+    {
+        CommunityContentSecuritySetting::query()->updateOrCreate(['name' => 'default'], ['enabled' => false]);
+        [$token, $user] = $this->phoneLoginWithCommunityConsent('13800138140');
+        $admin = AdminUser::query()->create(['account' => 'community-external-video-reviewer', 'display_name' => '视频审核员', 'password' => 'AdminPassword12345!']);
+        $url = 'https://media.example.test/campus/showcase.mp4';
+        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'community-external-video-post'])
+            ->postJson('/api/v1/community/posts', [
+                'title' => '校园活动视频案例',
+                'content' => '这是一段用于验证社区外部视频直链保存与版本回显的完整正文内容。',
+                'category_code' => 'showcase',
+                'external_video_url' => $url,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.latest_version.external_video_url', $url);
+        $post = CommunityPost::query()->where('public_id', $created->json('data.id'))->firstOrFail();
+        $this->assertSame($user->id, $post->user_id);
+        app(CommunityContentService::class)->reviewPost($admin, $post, ['decision' => 'approve', 'note' => '视频链接审核通过。']);
+
+        $this->getJson("/api/v1/community/posts/{$post->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.external_video_url', $url);
+        $this->withToken($token)->getJson('/api/v1/community/my-posts')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.latest_version.external_video_url', $url);
+
+        $updatedUrl = 'https://media.example.test/campus/showcase-v2.webm';
+        $this->withToken($token)->putJson("/api/v1/community/posts/{$post->public_id}", [
+            'title' => '校园活动视频案例更新',
+            'content' => '修改后的正文继续满足长度要求，并验证外部视频直链随新版本一起保存。',
+            'category_code' => 'showcase',
+            'external_video_url' => $updatedUrl,
+            'image_file_ids' => [],
+        ])->assertOk()->assertJsonPath('data.latest_version.external_video_url', $updatedUrl);
+
+        $this->withToken($token)->postJson('/api/v1/community/posts', [
+            'title' => '非法视频链接测试',
+            'content' => '这是一段用于验证非法视频地址不会被社区帖子接口接受的完整正文内容。',
+            'external_video_url' => 'javascript:alert(1)',
+        ])->assertUnprocessable();
+        $this->withToken($token)->postJson('/api/v1/community/posts', [
+            'title' => '重复视频来源测试',
+            'content' => '这是一段用于验证上传视频与外部视频直链不能同时提交的完整正文内容。',
+            'external_video_url' => $url,
+            'video_file_id' => str_repeat('a', 26),
+        ])->assertUnprocessable();
+    }
+
+    public function test_published_uploaded_video_supports_single_range_responses(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $admin = AdminUser::query()->create(['account' => 'community-range-reviewer', 'display_name' => '视频审核员', 'password' => 'AdminPassword12345!']);
+        $file = $this->cleanCommunityVideo($user, 'community-range.mp4');
+        $post = app(CommunityContentService::class)->createPost($user, [
+            'title' => '私有视频分段播放',
+            'content' => '这是一段用于验证社区私有视频分段响应和访问权限的完整正文内容。',
+            'category_code' => 'showcase',
+            'video_file_id' => $file->public_id,
+        ], 'community-range-video-post');
+        app(CommunityContentService::class)->reviewPost($admin, $post, ['decision' => 'approve', 'note' => '视频审核通过。']);
+
+        $response = $this->get("/api/v1/community/media/{$file->public_id}", ['Range' => 'bytes=2-5']);
+        $response->assertStatus(206)
+            ->assertHeader('Content-Type', 'video/mp4')
+            ->assertHeader('Content-Range', 'bytes 2-5/16')
+            ->assertHeader('Content-Length', '4')
+            ->assertHeader('Accept-Ranges', 'bytes');
+        $this->assertSame('2345', $response->streamedContent());
+
+        $this->get("/api/v1/community/media/{$file->public_id}", ['Range' => 'bytes=99-120'])
+            ->assertStatus(416)
+            ->assertHeader('Content-Range', 'bytes */16');
+    }
+
+    private function cleanCommunityVideo(User $user, string $name): UploadedFile
+    {
+        $path = 'quarantine/community/'.$name;
+        $bytes = '0123456789abcdef';
+        Storage::disk('s3')->put($path, $bytes);
+
+        return UploadedFile::query()->create([
+            'owner_user_id' => $user->id,
+            'purpose' => 'community',
+            'original_name' => $name,
+            'extension' => 'mp4',
+            'declared_mime' => 'video/mp4',
+            'detected_mime' => 'video/mp4',
+            'declared_size' => strlen($bytes),
+            'actual_size' => strlen($bytes),
+            'sha256' => hash('sha256', $bytes),
+            'disk' => 's3',
+            'quarantine_path' => $path,
+            'status' => 'clean',
+            'idempotency_key_hash' => hash('sha256', 'community-file-'.$name),
+            'ticket_expires_at' => now()->addHour(),
+            'uploaded_at' => now(),
+            'scanned_at' => now(),
+        ]);
     }
 
     private function cleanCommunityImage(User $user, string $name): UploadedFile

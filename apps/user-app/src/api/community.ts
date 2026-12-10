@@ -48,6 +48,7 @@ export interface CommunityPostVersion {
   review_reason_code: string | null
   review_note: string | null
   attachments: CommunityAttachment[]
+  external_video_url?: string | null
 }
 
 export type CommunityFeed = 'discover' | 'following' | 'nearby' | 'featured'
@@ -76,6 +77,16 @@ export interface CommunitySponsoredAd {
   section: string
   content: string
   images: string[]
+}
+
+export interface CommunityPostProduct {
+  id: string | null
+  name: string
+  cover_url: string | null
+  price_amount: number
+  store_id: number | null
+  store_name: string | null
+  available: boolean
 }
 
 export interface CommunityPost {
@@ -110,12 +121,14 @@ export interface CommunityPost {
   favorited_by_me: boolean
   reward_granted: boolean
   attachments: CommunityAttachment[]
+  external_video_url?: string | null
   latest_version: CommunityPostVersion | null
   can_edit: boolean
   can_delete: boolean
   published_at: string | null
   created_at: string
   pin?: CommunityPostPinSummary | null
+  product: CommunityPostProduct | null
 }
 
 export interface CommunitySocialStats {
@@ -334,6 +347,9 @@ export interface CommunityPostPayload {
   location_latitude?: number | null
   location_longitude?: number | null
   image_file_ids?: string[]
+  video_file_id?: string | null
+  external_video_url?: string | null
+  product_public_id?: string | null
 }
 
 export interface CommunityPostListPage {
@@ -569,4 +585,32 @@ export function listMyModerationActions(token: string) {
 
 export function appealModerationAction(token: string, id: string, reason: string) {
   return apiRequest<{ id: string; status: string }>({ path: `/community/moderation-actions/${id}/appeals`, method: 'POST', accessToken: token, data: { reason }, headers: { 'Idempotency-Key': `community-appeal-${Date.now()}-${Math.random()}` } })
+}
+
+export interface CommunityShareableProduct {
+  id: string
+  name: string
+  cover_url: string | null
+  price_amount: number
+  store_id: number
+  store_name: string | null
+  status: string
+}
+
+export interface CommunityShareableProductsResult {
+  items: CommunityShareableProduct[]
+  pagination: { page: number; page_size: number; total: number }
+}
+
+/** 发帖时可选的商品范围（按当前登录身份收敛）。 */
+export function listShareableProducts(
+  token: string,
+  params: { keyword?: string; page?: number; page_size?: number } = {},
+) {
+  const query = buildQueryString({
+    keyword: params.keyword,
+    page: params.page ?? 1,
+    page_size: params.page_size ?? 20,
+  })
+  return apiRequest<CommunityShareableProductsResult>({ path: `/community/shareable-products?${query}`, accessToken: token })
 }

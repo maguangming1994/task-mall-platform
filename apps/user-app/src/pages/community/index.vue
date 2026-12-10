@@ -121,6 +121,7 @@
                   <text v-if="post.author.verified" class="verified-badge">校园认证</text>
                   <text v-if="post.author.is_talent" class="talent-badge">达人</text>
                   <text v-if="isPinnedPost(post.id)" class="pin-flag">置顶</text>
+                  <text v-if="post.product?.id" class="goods-flag">好物</text>
                 </view>
                 <text class="post-time">{{ formatRelativeTime(post.published_at || post.created_at) }}<text v-if="post.location_name || post.author.campus_name"> · {{ post.location_name || post.author.campus_name }}</text></text>
               </view>
@@ -136,10 +137,19 @@
             </view>
           </view>
           <text class="post-title" @click="openPost(post.id)"><text class="topic-prefix">#{{ post.category_label }}</text> {{ post.title }}</text>
-          <text :class="['post-content', { collapsed: !isExpanded(post.id) }]" @click="openPost(post.id)">{{ post.content }}</text>
+          <view :class="['post-content', { collapsed: !isExpanded(post.id) }]" @click="openPost(post.id)"><template v-for="(segment, index) in splitContentByUrl(post.content)" :key="`${segment.type}-${index}`"><text v-if="segment.type === 'url'" class="content-link" @click.stop="openExternalLink(segment.value)">{{ segment.value }}</text><text v-else>{{ segment.value }}</text></template></view>
           <text v-if="unicodeLength(post.content) > 92" class="expand-link" @click="toggleExpanded(post.id)">{{ isExpanded(post.id) ? '收起' : '展开全文' }}</text>
           <view v-if="postImages(post).length" :class="['media-grid', `count-${Math.min(postImages(post).length, 3)}`]">
             <image v-for="(attachment, imageIndex) in postImages(post).slice(0, 6)" :key="attachment.file_id" class="post-image" :src="communityAttachmentUrl(attachment)" mode="aspectFill" @click="previewPostImages(post, imageIndex)" />
+          </view>
+          <video v-if="postVideoUrl(post)" class="post-video" :src="postVideoUrl(post)" controls @click.stop />
+          <view v-if="post.product?.id" :class="['goods-chip', { disabled: !post.product.available }]" @click.stop="openProductFromList(post.product)">
+            <image v-if="post.product.cover_url" class="goods-chip-cover" :src="goodsCoverUrl(post.product.cover_url)" mode="aspectFill" />
+            <text v-else class="goods-chip-placeholder">🛍</text>
+            <text class="goods-chip-name">{{ post.product.name }}</text>
+            <text class="goods-chip-price">¥{{ formatYuan(post.product.price_amount) }}</text>
+            <text v-if="post.product.available" class="goods-chip-buy">购买</text>
+            <text v-else class="goods-chip-buy goods-chip-buy-disabled">下架</text>
           </view>
           <view v-if="post.location_name" class="loc-chip"><text class="loc-pin">⌖</text><text>{{ post.location_name }}</text></view>
           <view class="post-meta">
@@ -319,6 +329,7 @@ import {
   type CommunityPaymentCapabilities,
   type CommunityPromotionPaymentMethod,
 } from '@/api/community-promotion'
+import { apiUrl } from '@/api/http'
 import { formatYuan, pinBadgeMeta } from '@/utils/communityPromotion'
 import { requestCommunityWechatPayment } from '@/utils/communityPay'
 import { useAuthStore } from '@/stores/auth'
@@ -326,6 +337,7 @@ import { navigateToLogin } from '@/utils/authRedirect'
 import { buildQueryString } from '@/utils/query'
 import { createTopSafeAreaStyle } from '@/utils/safeArea'
 import { unicodeLength } from '@/utils/textInput'
+import { openExternalLink, safeHttpUrl, splitContentByUrl } from '@/utils/externalLink'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import { emptyDecorationPage, loadPageDecoration, type DecorationPageConfig } from '@/api/decoration'
@@ -608,6 +620,10 @@ function openUserProfile(id: string | null) { if (id) uni.navigateTo({ url: `/pa
 function ensureAuth() { if (auth.isAuthenticated) return true; uni.showModal({ title: '登录后参与校园社区', content: '登录后可以发帖、点赞、关注、收藏和参加组团。', confirmText: '去登录', success: result => { if (result.confirm) navigateToLogin() } }); return false }
 function avatarText(name: string) { return (name || '同').trim().slice(0, 1) }
 function postImages(post: CommunityPost) { return (post.attachments || []).filter(item => item.type === 'image') }
+function postVideoUrl(post: CommunityPost) {
+  const attachment = (post.attachments || []).find(item => item.type === 'video')
+  return (attachment ? communityAttachmentUrl(attachment) : '') || safeHttpUrl(post.external_video_url)
+}
 function toggleExpanded(id: string) { expandedIds.value = expandedIds.value.includes(id) ? expandedIds.value.filter(item => item !== id) : [...expandedIds.value, id] }
 function isExpanded(id: string) { return expandedIds.value.includes(id) }
 function previewPostImages(post: CommunityPost, current: number) { const urls = postImages(post).map(communityAttachmentUrl).filter(Boolean); if (urls.length) uni.previewImage({ urls, current: urls[current] }) }
@@ -616,6 +632,15 @@ function previewSponsoredImages(current: number) {
   if (urls.length) uni.previewImage({ urls, current })
 }
 function isPinnedPost(id: string) { return pinnedPosts.value.some(post => post.id === id) }
+function goodsCoverUrl(url: string | null | undefined) {
+  if (!url) return ''
+  if (/^(https?:|data:|blob:)/i.test(url) || url.startsWith('/api/')) return url
+  return apiUrl(url.startsWith('/') ? url : `/${url}`)
+}
+function openProductFromList(product: CommunityPost['product']) {
+  if (!product?.available || !product.id) return
+  uni.navigateTo({ url: `/pages-store/product?id=${encodeURIComponent(product.id)}` })
+}
 function pinBadgeLabel(post: CommunityPost) { return pinBadgeMeta(post.pin)?.label || '' }
 function pinBadgeTone(post: CommunityPost) { return pinBadgeMeta(post.pin)?.tone || 'pending' }
 function openPinSheet(post: CommunityPost) {
@@ -847,14 +872,24 @@ text{box-sizing:border-box}
 .more{padding:10rpx 6rpx;color:var(--t3);font-weight:900}
 .post-title{display:block;margin-top:18rpx;color:var(--t1);font-size:15px;font-weight:850;line-height:1.5}
 .topic-prefix{color:var(--c-green)}
-.post-content{display:block;margin-top:8rpx;color:#3E454D;font-size:14px;line-height:1.7;white-space:pre-wrap}
+.post-content{display:block;margin-top:8rpx;color:#3E454D;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
 .post-content.collapsed{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.content-link{color:#1677FF;text-decoration:underline;word-break:break-all}
 .expand-link{display:block;margin-top:8rpx;color:var(--c-deep);font-size:13px;font-weight:700}
 .media-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8rpx;margin-top:16rpx}
 .media-grid.count-1{grid-template-columns:1fr}
 .media-grid.count-2{grid-template-columns:repeat(2,1fr)}
 .post-image{width:100%;height:180rpx;border-radius:14rpx;background:var(--c-canvas)}
 .count-1 .post-image{height:320rpx}
+.post-video{display:block;width:100%;height:360rpx;margin-top:16rpx;border-radius:14rpx;background:#111}
+.goods-chip{display:flex;align-items:center;gap:14rpx;margin-top:16rpx;padding:14rpx 18rpx;border-radius:16rpx;background:#f7fbf8;border:1rpx solid #d3ecd8}
+.goods-chip.disabled{background:#f5f5f5;border-color:#e5e5e5;opacity:.75}
+.goods-chip-cover{width:72rpx;height:72rpx;border-radius:10rpx;background:#eef0ee;flex:none}
+.goods-chip-placeholder{width:72rpx;height:72rpx;line-height:72rpx;text-align:center;border-radius:10rpx;background:linear-gradient(135deg,#ffe4cc,#ffd0a8);font-size:32rpx;flex:none}
+.goods-chip-name{flex:1;min-width:0;font-size:24rpx;font-weight:700;color:#191b1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.goods-chip-price{font-size:26rpx;font-weight:800;color:#f2620a;flex:none}
+.goods-chip-buy{padding:6rpx 14rpx;border-radius:999rpx;background:#08a152;color:#fff;font-size:20rpx;font-weight:700;flex:none}
+.goods-chip-buy-disabled{background:#b8b8b8}
 .loc-chip{display:inline-flex;align-items:center;gap:8rpx;margin-top:14rpx;padding:8rpx 16rpx;border-radius:999rpx;background:#F2F6F4;color:var(--t2);font-size:11px}
 .loc-pin{color:var(--c-deep);font-size:12px}
 .post-meta{display:flex;align-items:center;justify-content:space-between;margin-top:18rpx;padding-top:16rpx;border-top:1rpx solid #F2F4F3;color:var(--t3);font-size:12px}
@@ -905,6 +940,7 @@ text{box-sizing:border-box}
 .sponsored-images image:only-child{grid-column:span 3;height:260rpx}
 .post-pinned{border:1rpx solid #CDEFDC}
 .pin-flag{margin-left:2rpx;padding:3rpx 10rpx;border-radius:8rpx;background:#E7F9EF;color:#08A152;font-size:10px;font-weight:800}
+.goods-flag{margin-left:2rpx;padding:3rpx 10rpx;border-radius:8rpx;background:#FFF4E5;color:#F2620A;font-size:10px;font-weight:800}
 
 /* 我的发布 */
 .mine-hero{display:flex;align-items:center;justify-content:space-between;margin-top:20rpx;padding:28rpx;border-radius:24rpx;background:linear-gradient(135deg,#E7F9EF,#F0FBF5);box-shadow:0 10rpx 26rpx rgba(11,191,99,.1)}
@@ -1048,7 +1084,7 @@ text{box-sizing:border-box}
 .style-v2 .post-title{margin-top:20rpx;font-size:15px;font-weight:800;line-height:1.5;color:#12211A}
 .style-v2 .topic-prefix{color:#0B7A46}
 .style-v2 .post-content{margin-top:10rpx;color:#34473C;font-size:13px;line-height:1.75}
-.style-v2 .post-image{border-radius:18rpx}
+.style-v2 .post-image,.style-v2 .post-video{border-radius:18rpx}
 .style-v2 .loc-chip{border-radius:12rpx;background:#F4F2EB;color:#63776B}
 .style-v2 .post-meta{border-top:1rpx solid #F4F2EB;color:#93A49A}
 .style-v2 .post-pinned{border-color:#DDF4E7;background:linear-gradient(180deg,#F7FDF9,#fff)}

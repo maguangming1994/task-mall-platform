@@ -82,6 +82,7 @@ class CommunityContentService
                 'circle_id' => $data['circle_id'] ?? null,
                 'title' => $data['title'],
                 'content' => $data['content'],
+                'external_video_url' => $data['external_video_url'] ?? null,
                 'category_code' => $data['category_code'] ?? 'experience',
                 'location_name' => $this->normalizeLocation($data['location_name'] ?? null),
                 'visibility' => $data['visibility'] ?? 'public',
@@ -91,12 +92,19 @@ class CommunityContentService
                 'published_version_no' => $auto ? 1 : null,
                 'idempotency_key_hash' => $hash,
                 'published_at' => $auto ? now() : null,
+                'store_product_id' => $data['store_product_id'] ?? null,
+                'product_name' => $data['product_name'] ?? null,
+                'product_cover_url' => $data['product_cover_url'] ?? null,
+                'product_price_amount' => $data['product_price_amount'] ?? null,
+                'product_store_id' => $data['product_store_id'] ?? null,
+                'product_store_name' => $data['product_store_name'] ?? null,
             ]);
             $version = CommunityPostVersion::query()->create([
                 'community_post_id' => $post->id,
                 'version_no' => 1,
                 'title' => $data['title'],
                 'content' => $data['content'],
+                'external_video_url' => $data['external_video_url'] ?? null,
                 'category_code' => $data['category_code'] ?? 'experience',
                 'review_status' => $auto ? 'approved' : 'pending',
                 'rule_snapshot' => $rules,
@@ -135,6 +143,7 @@ class CommunityContentService
                 'circle_id' => $data['circle_id'] ?? null,
                 'title' => $data['title'],
                 'content' => $data['content'],
+                'external_video_url' => $data['external_video_url'] ?? null,
                 'category_code' => $data['category_code'] ?? 'experience',
                 'location_name' => $this->normalizeLocation($data['location_name'] ?? null),
                 'visibility' => $data['visibility'] ?? 'public',
@@ -146,12 +155,19 @@ class CommunityContentService
                 'reviewed_by_admin_id' => $admin->id,
                 'review_note' => $note,
                 'published_at' => now(),
+                'store_product_id' => $data['store_product_id'] ?? null,
+                'product_name' => $data['product_name'] ?? null,
+                'product_cover_url' => $data['product_cover_url'] ?? null,
+                'product_price_amount' => $data['product_price_amount'] ?? null,
+                'product_store_id' => $data['product_store_id'] ?? null,
+                'product_store_name' => $data['product_store_name'] ?? null,
             ]);
             $version = CommunityPostVersion::query()->create([
                 'community_post_id' => $post->id,
                 'version_no' => 1,
                 'title' => $data['title'],
                 'content' => $data['content'],
+                'external_video_url' => $data['external_video_url'] ?? null,
                 'category_code' => $data['category_code'] ?? 'experience',
                 'review_status' => 'approved',
                 'rule_snapshot' => $rules,
@@ -194,6 +210,7 @@ class CommunityContentService
                 'version_no' => $versionNo,
                 'title' => $data['title'],
                 'content' => $data['content'],
+                'external_video_url' => $data['external_video_url'] ?? null,
                 'category_code' => $data['category_code'] ?? $locked->category_code,
                 'review_status' => $auto ? 'approved' : 'pending',
                 'rule_snapshot' => $rules,
@@ -210,6 +227,14 @@ class CommunityContentService
                 'location_latitude' => array_key_exists('location_latitude', $data) ? $data['location_latitude'] : $locked->location_latitude,
                 'location_longitude' => array_key_exists('location_longitude', $data) ? $data['location_longitude'] : $locked->location_longitude,
             ];
+            if (array_key_exists('store_product_id', $data)) {
+                $updates['store_product_id'] = $data['store_product_id'];
+                $updates['product_name'] = $data['product_name'];
+                $updates['product_cover_url'] = $data['product_cover_url'];
+                $updates['product_price_amount'] = $data['product_price_amount'];
+                $updates['product_store_id'] = $data['product_store_id'];
+                $updates['product_store_name'] = $data['product_store_name'];
+            }
             if ($auto) {
                 $updates += ['title' => $data['title'], 'content' => $data['content'], 'category_code' => $data['category_code'] ?? $locked->category_code, 'status' => 'published', 'published_version_no' => $versionNo, 'published_at' => now()];
             } elseif ($locked->published_version_no === null) {

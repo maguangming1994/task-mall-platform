@@ -20,6 +20,8 @@ use App\Modules\Community\Models\UserBlock;
 use App\Modules\Community\Models\UserFollow;
 use App\Modules\Community\Services\CommunityContentService;
 use App\Modules\Community\Services\CommunityPromotionService;
+use App\Modules\Community\Services\CommunityShareableProductService;
+use App\Modules\Store\Models\StoreProduct;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Operations\Services\ModuleGateService;
 use App\Modules\Robot\Models\RobotPostForwardLog;
@@ -28,6 +30,7 @@ use App\Modules\Upload\Models\UploadedFile;
 use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +70,7 @@ class CommunityPostController extends Controller
         }
 
         $query = CommunityPost::query()->where('status', 'published')->visibleTo($viewer, $followEnabled)
-            ->with(['circle:id,public_id,name', 'circles:id,public_id,name'])
+            ->with(['circle:id,public_id,name', 'circles:id,public_id,name', 'product:id,public_id,status'])
             ->when($circle !== null, fn ($query) => $query->whereHas('circles', fn ($circleQuery) => $circleQuery->where('circles.id', $circle->id)))
             ->when($data['category'] ?? null, fn ($query, $category) => $query->where('category_code', $category));
         $query = UserBlock::excludeFromQuery($query, $viewer, 'community_posts.user_id');
@@ -158,7 +161,42 @@ class CommunityPostController extends Controller
         ]);
     }
 
-    public function media(Request $request, UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
+    public function shareableProducts(Request $request, CommunityShareableProductService $shareable): JsonResponse
+    {
+        $data = $request->validate([
+            'keyword' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+        $page = (int) ($data['page'] ?? 1);
+        $size = (int) ($data['page_size'] ?? 20);
+        $keyword = trim((string) ($data['keyword'] ?? ''));
+
+        $query = $shareable->scopeForUser($request->user())
+            ->with(['store:id,name'])
+            ->when($keyword !== '', fn ($q) => $q->where('name', 'like', '%'.$keyword.'%'))
+            ->orderByDesc('sold_count')
+            ->orderByDesc('id');
+
+        $total = $query->count();
+        $items = $query->forPage($page, $size)->get()
+            ->map(fn (StoreProduct $product): array => [
+                'id' => $product->public_id,
+                'name' => $product->name,
+                'cover_url' => $product->cover_url,
+                'price_amount' => $shareable->displayPriceAmount($product),
+                'store_id' => $product->store_id,
+                'store_name' => $product->store?->name,
+                'status' => $product->status,
+            ])->values()->all();
+
+        return ApiResponse::success([
+            'items' => $items,
+            'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total],
+        ]);
+    }
+
+    public function media(Request $request, UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse|RedirectResponse
     {
         $attachmentPost = DB::table('community_attachments as attachment')
             ->join('community_post_versions as version', 'version.id', '=', 'attachment.community_post_version_id')
@@ -169,28 +207,96 @@ class CommunityPostController extends Controller
             ->whereColumn('post.published_version_no', 'version.version_no')
             ->first(['post.visibility']);
         abort_unless($attachmentPost !== null && $file->purpose === 'community' && $file->status === 'clean', 404);
-        // 关注者可见帖子的图片仅在有权读取帖子的接口中签发限时地址，不能凭文件 ID 绕过可见范围。
+        // 关注者可见帖子的附件仅在有权读取帖子的接口中签发限时地址，不能凭文件 ID 绕过可见范围。
         abort_if($attachmentPost->visibility === 'followers' && ! $request->hasValidSignature(), 404);
+
+        // 已写入公共桶的帖子媒体直接 302 到 CDN，图片/视频带宽不再经过服务器。
+        if (filled($file->public_url)) {
+            return redirect()->away($file->public_url, 302, [
+                'Cache-Control' => 'public, max-age=300',
+                'X-Robots-Tag' => 'noindex',
+            ]);
+        }
 
         abort_unless($disks->disk($file->disk)->exists($file->quarantine_path), 404);
 
-        return response()->stream(function () use ($file, $disks): void {
-            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
-            if (is_resource($stream)) {
-                fpassthru($stream);
-                fclose($stream);
-            }
-        }, 200, [
-            'Content-Type' => $file->detected_mime ?? $file->declared_mime,
+        $mime = (string) ($file->detected_mime ?? $file->declared_mime);
+        $isVideo = str_starts_with($mime, 'video/');
+        $size = max(0, (int) $file->actual_size);
+        $start = 0;
+        $end = $size - 1;
+        $status = 200;
+        $headers = [
+            'Content-Type' => $mime,
             'Content-Disposition' => 'inline',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
-        ]);
+        ];
+        if ($isVideo) {
+            $headers['Accept-Ranges'] = 'bytes';
+        }
+
+        if ($isVideo && $request->headers->has('Range')) {
+            $range = trim((string) $request->headers->get('Range'));
+            $matched = $size > 0 && preg_match('/^bytes=(\d*)-(\d*)$/', $range, $matches) === 1 && ($matches[1] !== '' || $matches[2] !== '');
+            if ($matched) {
+                if ($matches[1] === '') {
+                    $suffixLength = (int) $matches[2];
+                    $matched = $suffixLength > 0;
+                    $start = max(0, $size - $suffixLength);
+                } else {
+                    $start = (int) $matches[1];
+                    $end = $matches[2] === '' ? $size - 1 : min((int) $matches[2], $size - 1);
+                }
+            }
+            if (! $matched || $start >= $size || $start > $end) {
+                return response()->stream(static function (): void {}, 416, [
+                    'Content-Range' => "bytes */{$size}",
+                    'Accept-Ranges' => 'bytes',
+                    'Content-Length' => 0,
+                ]);
+            }
+            $status = 206;
+            $headers['Content-Range'] = "bytes {$start}-{$end}/{$size}";
+        }
+
+        $length = $size > 0 ? $end - $start + 1 : 0;
+        $headers['Content-Length'] = $length;
+
+        return response()->stream(function () use ($file, $disks, $start, $length): void {
+            $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
+            if (! is_resource($stream)) {
+                return;
+            }
+            if ($start > 0 && fseek($stream, $start) !== 0) {
+                $skip = $start;
+                while ($skip > 0 && ! feof($stream)) {
+                    $chunk = fread($stream, min(64 * 1024, $skip));
+                    if ($chunk === false || $chunk === '') {
+                        fclose($stream);
+
+                        return;
+                    }
+                    $skip -= strlen($chunk);
+                }
+            }
+            $remaining = $length;
+            while ($remaining > 0 && ! feof($stream) && ! connection_aborted()) {
+                $chunk = fread($stream, min(64 * 1024, $remaining));
+                if ($chunk === false || $chunk === '') {
+                    break;
+                }
+                echo $chunk;
+                $remaining -= strlen($chunk);
+            }
+            fclose($stream);
+        }, $status, $headers);
     }
 
-    public function store(Request $request, CommunityContentService $service): JsonResponse
+    public function store(Request $request, CommunityContentService $service, CommunityShareableProductService $shareable): JsonResponse
     {
         $data = $this->input($request);
+        $data += $shareable->mergeIntoData($request->user(), $data);
         if (($data['visibility'] ?? null) === 'followers' && ! $this->followEnabled($request)) {
             return $this->followDisabled();
         }
@@ -217,9 +323,10 @@ class CommunityPostController extends Controller
         return ApiResponse::success($this->data($service->createPost($request->user(), $data, $this->key($request)), true, true), 201);
     }
 
-    public function update(Request $request, CommunityPost $post, CommunityContentService $service): JsonResponse
+    public function update(Request $request, CommunityPost $post, CommunityContentService $service, CommunityShareableProductService $shareable): JsonResponse
     {
         $data = $this->input($request);
+        $data += $shareable->mergeIntoData($request->user(), $data);
         // 帖子归属圈子在创建时确定，编辑不改变圈子，避免跨圈迁移带来权限问题。
         unset($data['circle_id'], $data['circle_ids']);
         if (($data['visibility'] ?? $post->visibility) === 'followers' && ! $this->followEnabled($request)) {
@@ -241,7 +348,7 @@ class CommunityPostController extends Controller
         $data = $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'page_size' => ['nullable', 'integer', 'min:1', 'max:50']]);
         $page = $data['page'] ?? 1;
         $size = $data['page_size'] ?? 20;
-        $query = CommunityPost::withTrashed()->where('user_id', $request->user()->id)->with(['circle:id,public_id,name', 'circles:id,public_id,name'])->latest();
+        $query = CommunityPost::withTrashed()->where('user_id', $request->user()->id)->with(['circle:id,public_id,name', 'circles:id,public_id,name', 'product:id,public_id,status'])->latest();
         $total = $query->count();
         $posts = $query->forPage($page, $size)->get();
         $pins = CommunityPostPin::query()
@@ -282,7 +389,7 @@ class CommunityPostController extends Controller
         $page = (int) ($data['page'] ?? 1);
         $size = (int) ($data['page_size'] ?? 20);
         $circle = $this->resolveCircle($request, $data['circle_id'] ?? null, false, true);
-        $base = CommunityPost::with(['campus', 'circle:id,public_id,name', 'circles:id,public_id,name'])->withTrashed();
+        $base = CommunityPost::with(['campus', 'circle:id,public_id,name', 'circles:id,public_id,name', 'product:id,public_id,status'])->withTrashed();
         if ($circle !== null) {
             $base->whereHas('circles', fn ($circles) => $circles->where('circles.id', $circle->id));
         }
@@ -455,7 +562,7 @@ class CommunityPostController extends Controller
         ])->values()]);
     }
 
-    public function adminStore(Request $request, CommunityContentService $service, AuditLogger $audit): JsonResponse
+    public function adminStore(Request $request, CommunityContentService $service, AuditLogger $audit, CommunityShareableProductService $shareable): JsonResponse
     {
         $data = $this->resolveTopic($request->validate([
             'author_id' => ['required', 'string', 'size:26'],
@@ -471,6 +578,7 @@ class CommunityPostController extends Controller
             'circle_id' => ['nullable', 'string', 'size:26'],
             'circle_ids' => ['nullable', 'array', 'max:5'],
             'circle_ids.*' => ['string', 'size:26'],
+            'product_public_id' => ['nullable', 'string', 'size:26'],
         ]));
         $author = User::query()->where('public_id', $data['author_id'])->first();
         if ($author === null || $author->status !== 'active') {
@@ -488,6 +596,7 @@ class CommunityPostController extends Controller
         $admin = $request->user();
         $data['idempotency_key'] = (string) $request->header('Idempotency-Key');
         try {
+            $data += $shareable->mergeIntoData($admin, $data);
             $post = $service->createPostAsAdmin($admin, $author, $data);
         } catch (ValidationException $exception) {
             return ApiResponse::error('POST_CREATE_REJECTED', (string) collect($exception->errors())->flatten()->first(), 422);
@@ -595,7 +704,7 @@ class CommunityPostController extends Controller
 
     private function input(Request $request): array
     {
-        return $this->resolveTopic($request->validate([
+        $data = $this->resolveTopic($request->validate([
             'title' => ['required', 'string', 'max:120'],
             'content' => ['required', 'string', 'max:20000'],
             'category_code' => ['nullable', Rule::in(array_keys(CommunityPost::CATEGORIES))],
@@ -610,7 +719,14 @@ class CommunityPostController extends Controller
             'image_file_ids' => ['nullable', 'array', 'max:9'],
             'image_file_ids.*' => ['string', 'size:26'],
             'video_file_id' => ['nullable', 'string', 'size:26'],
+            'external_video_url' => ['nullable', app()->environment('production') ? 'url:https' : 'url:http,https', 'max:2048'],
+            'product_public_id' => ['nullable', 'string', 'size:26'],
         ]));
+        if (! empty($data['video_file_id']) && ! empty($data['external_video_url'])) {
+            throw ValidationException::withMessages(['external_video_url' => '上传视频与外部视频直链只能选择一种。']);
+        }
+
+        return $data;
     }
 
     /** 前端传话题公开 ID，落库前转换为内部外键。 */
@@ -770,6 +886,7 @@ class CommunityPostController extends Controller
             'version_no' => (int) $latestVersion->version_no,
             'title' => $latestVersion->title,
             'content' => $latestVersion->content,
+            'external_video_url' => $latestVersion->external_video_url,
             'category_code' => $latestVersion->category_code,
             'review_status' => $latestVersion->review_status,
             'review_reason_code' => $latestVersion->review_reason_code,
@@ -795,6 +912,13 @@ class CommunityPostController extends Controller
             && ($post->circle_pinned_until === null || $post->circle_pinned_until->greaterThan($now));
         $featuredActive = $post->circle_featured_at !== null
             && ($post->circle_featured_until === null || $post->circle_featured_until->greaterThan($now));
+        $publishedVersion = $post->published_version_no === null ? null : (
+            $latestVersion !== null && (int) $latestVersion->version_no === $post->published_version_no
+                ? $latestVersion
+                : DB::table('community_post_versions')->where('community_post_id', $post->id)->where('version_no', $post->published_version_no)->first(['external_video_url'])
+        );
+
+        $post->loadMissing('product:id,public_id,status');
 
         return [
             'id' => $post->public_id,
@@ -818,6 +942,7 @@ class CommunityPostController extends Controller
             'author' => $author,
             'title' => $post->title,
             'content' => $post->content,
+            'external_video_url' => $publishedVersion?->external_video_url,
             'category_code' => $post->category_code,
             'category_label' => CommunityPost::CATEGORIES[$post->category_code] ?? '经验分享',
             'location_name' => $post->location_name,
@@ -843,6 +968,31 @@ class CommunityPostController extends Controller
             'can_delete' => $includeOwnerActions && ! $post->trashed(),
             'published_at' => $post->published_at?->toIso8601String(),
             'created_at' => $post->created_at->toIso8601String(),
+            'product' => $this->productData($post),
+        ];
+    }
+
+    /**
+     * 帖子挂载商品的展示数据：快照字段 + 实时可购状态。
+     * 商品下架/删除后快照仍返回，available=false 供前端置灰。
+     *
+     * @return array<string,mixed>|null
+     */
+    private function productData(CommunityPost $post): ?array
+    {
+        if ($post->store_product_id === null) {
+            return null;
+        }
+        $product = $post->product;
+
+        return [
+            'id' => $product?->public_id,
+            'name' => $post->product_name,
+            'cover_url' => $post->product_cover_url,
+            'price_amount' => $post->product_price_amount,
+            'store_id' => $post->product_store_id,
+            'store_name' => $post->product_store_name,
+            'available' => $product !== null && $product->status === StoreProduct::STATUS_ON_SALE,
         ];
     }
 
@@ -859,15 +1009,20 @@ class CommunityPostController extends Controller
             ->where('version.version_no', $versionNo)
             ->where('file.status', 'clean')
             ->orderBy('attachment.sort_order')
-            ->get(['file.public_id as file_id', 'attachment.file_type as type'])
-            ->map(fn ($attachment) => [
-                'file_id' => $attachment->file_id,
-                'type' => $attachment->type,
-                'url' => $versionNo === $post->published_version_no && $post->status === 'published' && ! $post->trashed()
-                    ? ($post->visibility === 'followers'
-                        ? URL::temporarySignedRoute('community.media', now()->addHour(), ['file' => $attachment->file_id])
-                        : "/community/media/{$attachment->file_id}")
-                    : null,
-            ])->all();
+            ->get(['file.public_id as file_id', 'file.public_url', 'attachment.file_type as type'])
+            ->map(function ($attachment) use ($post, $versionNo): array {
+                $published = $versionNo === $post->published_version_no && $post->status === 'published' && ! $post->trashed();
+                $url = null;
+                if ($published) {
+                    // 已写入公共桶的媒体直接下发 CDN 地址，避免客户端再请求一次 302。
+                    $url = filled($attachment->public_url)
+                        ? $attachment->public_url
+                        : ($post->visibility === 'followers'
+                            ? URL::temporarySignedRoute('community.media', now()->addHour(), ['file' => $attachment->file_id])
+                            : "/community/media/{$attachment->file_id}");
+                }
+
+                return ['file_id' => $attachment->file_id, 'type' => $attachment->type, 'url' => $url];
+            })->all();
     }
 }

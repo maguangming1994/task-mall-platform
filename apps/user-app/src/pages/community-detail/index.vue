@@ -52,10 +52,25 @@
         <view class="post-body">
           <text class="post-topic"># {{ post.category_label }}</text>
           <text class="post-title">{{ post.title }}</text>
-          <text class="post-content">{{ post.content }}</text>
+          <view class="post-content"><template v-for="(segment, index) in splitContentByUrl(post.content)" :key="`${segment.type}-${index}`"><text v-if="segment.type === 'url'" class="content-link" @click="openExternalLink(segment.value)">{{ segment.value }}</text><text v-else>{{ segment.value }}</text></template></view>
         </view>
         <view v-if="images.length" :class="['post-imgs', `count-${Math.min(images.length, 3)}`]">
           <image v-for="(item, index) in images" :key="item.file_id" :src="communityAttachmentUrl(item)" mode="aspectFill" @click="previewImages(index)" />
+        </view>
+        <video v-if="videoUrl" class="post-video" :src="videoUrl" controls />
+        <view v-if="post.product?.id" :class="['goods-card', { disabled: !post.product.available }]" @click="openProduct(post.product)">
+          <image v-if="post.product.cover_url" class="goods-cover" :src="goodsCoverUrl(post.product.cover_url)" mode="aspectFill" />
+          <view v-else class="goods-cover goods-cover-placeholder"><text>🛍</text></view>
+          <view class="goods-info">
+            <text class="goods-label">好物推荐</text>
+            <text class="goods-name">{{ post.product.name }}</text>
+            <text class="goods-store">{{ post.product.store_name || '门店商品' }}</text>
+            <view class="goods-bottom">
+              <text class="goods-price">¥{{ formatYuan(post.product.price_amount) }}</text>
+              <text v-if="post.product.available" class="goods-buy">去购买</text>
+              <text v-else class="goods-buy goods-buy-disabled">已下架</text>
+            </view>
+          </view>
         </view>
         <view class="metrics">
           <text :class="['metric-like', { liked: post.liked_by_me }]" @click="toggleLike">{{ post.liked_by_me ? '♥' : '♡' }} {{ post.like_count }} 赞</text>
@@ -149,15 +164,18 @@ import { computed, nextTick, ref } from 'vue'
 import CommunityCommentComposer from '@/components/CommunityCommentComposer.vue'
 import { communityAttachmentUrl, createCommunityComment, createCommunityRequestKey, DEFAULT_COMMUNITY_PUBLISHING_RULES, deleteCommunityComment, favoriteCommunityPost, getCommunityPost, likeCommunityPost, listCommunityCategories, listCommunityComments, reportCommunityContent, unfavoriteCommunityPost, unlikeCommunityPost, type CommunityComment, type CommunityPost, type CommunityPublishingRules } from '@/api/community'
 import { recordBrowseView } from '@/api/activity'
-import { getPosterTemplate, type PosterTemplate } from '@/api/poster'
+import { getCachedPosterTemplate, getPosterBackground, prefetchPosterTemplate, type PosterTemplate } from '@/api/poster'
 import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
+import { applyPosterVars, buildPosterVars } from '@/utils/posterVars'
 import { primeCommunitySubscription, requestCommunitySubscription } from '@/utils/wechatSubscription'
-import { ApiError } from '@/api/http'
+import { ApiError, apiUrl } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { useCommunityStyle } from '@/composables/useCommunityStyle'
+import { openExternalLink, safeHttpUrl, splitContentByUrl } from '@/utils/externalLink'
+import { formatYuan } from '@/utils/communityPromotion'
 
 const { styleVersion, ensureStyle } = useCommunityStyle()
 
@@ -209,6 +227,10 @@ const DEFAULT_POSTER_TEMPLATE: PosterTemplate = {
   },
 }
 const images = computed(() => (post.value?.attachments || []).filter((item) => item.type === 'image'))
+const videoUrl = computed(() => {
+  const attachment = (post.value?.attachments || []).find((item) => item.type === 'video')
+  return (attachment ? communityAttachmentUrl(attachment) : '') || safeHttpUrl(post.value?.external_video_url)
+})
 const posterCanvasStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
 const posterPreviewStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
 const sharePath = computed(() => `/pages/community-detail/index?id=${encodeURIComponent(post.value?.id || postId.value)}`)
@@ -249,6 +271,7 @@ async function loadPost() {
     post.value = await getCommunityPost(postId.value, auth.accessToken || undefined)
     if (post.value) {
       prefetchPosterQr('community_post', post.value.id, shareLink())
+      prefetchPosterTemplate('community_post', post.value.campus_id)
       if (auth.isAuthenticated) void recordBrowseView(auth.accessToken, 'post', post.value.id).catch(() => undefined)
     }
   } catch (error) {
@@ -415,12 +438,12 @@ async function openPoster() {
   posterVisible.value = true
 
   // 模板与小程序码并行获取；小程序码优先，仅超时/不可用时回退 H5 二维码。
-  const templatePromise = withTimeout(getPosterTemplate('community_post', undefined, post.value.campus_id), 3000).catch(() => null)
+  const templatePromise = getCachedPosterTemplate('community_post', post.value.campus_id)
   const qrPromise = loadPosterQr('community_post', post.value?.id || postId.value, shareLink())
   const [response, qr] = await Promise.all([templatePromise, qrPromise])
   if (!posterVisible.value) return
 
-  if (response?.template) posterTemplate.value = response.template
+  if (response) posterTemplate.value = response
   posterQr.value = qr
 
   const system = uni.getSystemInfoSync()
@@ -433,15 +456,6 @@ async function openPoster() {
   nextTick(() => setTimeout(drawPoster, 30))
 }
 
-function withTimeout<T>(task: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('海报模板请求超时')), timeoutMs)
-    task.then(
-      (value) => { clearTimeout(timer); resolve(value) },
-      (error) => { clearTimeout(timer); reject(error) },
-    )
-  })
-}
 function closePoster() { posterVisible.value = false }
 function roundedRect(ctx: UniApp.CanvasContext, x: number, y: number, width: number, height: number, radius: number) {
   const r = Math.min(radius, width / 2, height / 2)
@@ -483,17 +497,7 @@ function drawQrContent(ctx: UniApp.CanvasContext, size: number, x: number, y: nu
 async function drawPoster() {
   if (!post.value || !posterTemplate.value) return
   const tpl = posterTemplate.value
-  const imageUrl = tpl.background_type === 'image' ? tpl.background_value?.image_url as string | undefined : undefined
-  let background: { path: string; width: number; height: number } | null = null
-  if (imageUrl) {
-    background = await withTimeout(new Promise<{ path: string; width: number; height: number } | null>((resolve) => {
-      uni.getImageInfo({
-        src: imageUrl,
-        success: (info) => resolve({ path: info.path, width: info.width, height: info.height }),
-        fail: () => resolve(null),
-      })
-    }), 3000).catch(() => null)
-  }
+  const background = await getPosterBackground(tpl)
   if (!posterVisible.value) return
   const ctx = uni.createCanvasContext('communityPosterCanvas')
   paintPoster(ctx, background)
@@ -510,6 +514,15 @@ function paintPoster(ctx: UniApp.CanvasContext, background: { path: string; widt
   const body = tpl.body_config || {}
   const qr = tpl.qrcode_config || {}
   const opt = (value: unknown, fallback: number) => { const n = Number(value); return Number.isFinite(n) ? n : fallback }
+  // 文案占位符：保留后端已替换的学校变量，同时支持分类/标题/正文/年份/自定义参数
+  const vars = buildPosterVars({
+    label: currentPost.category_label,
+    title: currentPost.title,
+    content: currentPost.content,
+    campusName: currentPost.campus_name,
+    customParams: tpl.custom_params,
+  })
+  const txt = (value: unknown, fallback: string) => applyPosterVars((value as string) || fallback, vars)
 
   if (background) {
     const imageRatio = background.width / background.height
@@ -524,16 +537,18 @@ function paintPoster(ctx: UniApp.CanvasContext, background: { path: string; widt
 
   const bannerOx = opt(banner.offset_x, 0)
   const bannerOy = opt(banner.offset_y, 0)
-  const labelBg = (banner.label_bg as string) || '#ffdb4d'
-  const labelColor = (banner.label_color as string) || '#10213a'
+  const labelBg = (banner.label_bg as string) || '#ffdc53'
+  const labelColor = (banner.label_color as string) || '#073764'
   const titleColor = (banner.title_color as string) || '#ffffff'
-  roundedRect(ctx, px(22 + bannerOx), px(23 + bannerOy), px(112), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
+  // 胶囊宽 140，容纳 "TASK MALL · CAMPUS"，中心 x=22+140/2=92
+  roundedRect(ctx, px(22 + bannerOx), px(23 + bannerOy), px(140), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
   ctx.setFillStyle(labelColor); ctx.setFontSize(px(11)); ctx.setTextAlign('center')
-  ctx.fillText((banner.label_text as string) || 'TASK MALL · CAMPUS', px(78 + bannerOx), px(39 + bannerOy)); ctx.setTextAlign('left')
+  ctx.fillText(txt(banner.label_text, 'TASK MALL · CAMPUS'), px(92 + bannerOx), px(39 + bannerOy)); ctx.setTextAlign('left')
   ctx.setFillStyle(titleColor); ctx.setFontSize(px(15))
-  ctx.fillText((banner.title_text as string) || '校园动态', px(22 + bannerOx), px(75 + bannerOy))
-  ctx.setFontSize(px(25))
-  posterLines(currentPost.title).forEach((line, index) => ctx.fillText(line, px(22 + bannerOx), px(116 + bannerOy + index * 34)))
+  ctx.fillText(txt(banner.title_text, '校园动态'), px(22 + bannerOx), px(75 + bannerOy))
+  // 标题字号 26、行高 35（和任务海报一致）；基准可用宽 286px，286/26=11，故每行最多 11 字
+  ctx.setFontSize(px(26))
+  posterLines(currentPost.title, 11).forEach((line, index) => ctx.fillText(line, px(22 + bannerOx), px(116 + bannerOy + index * 35)))
 
   const cardBg = (body.card_bg as string) || 'rgba(255,255,255,.96)'
   const catColor = (body.category_color as string) || '#60798d'
@@ -543,32 +558,43 @@ function paintPoster(ctx: UniApp.CanvasContext, background: { path: string; widt
   if (cardBg.trim().toLowerCase() !== 'transparent') {
     ctx.setFillStyle(cardBg); roundedRect(ctx, px(cardX), px(cardY), px(cardW), px(cardH), px(opt(body.radius, 24))); ctx.fill()
   }
+  // 卡片内文字：和任务海报对齐（category 起始 y=220，正文 y=252，行高 28）
   ctx.setFillStyle(catColor); ctx.setFontSize(px(12))
   ctx.fillText(`# ${currentPost.category_label}`, px(cardX + 20), px(cardY + 32))
-  ctx.setFillStyle(contentColor); ctx.setFontSize(px(16))
-  posterLines(currentPost.content, 18).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 25)))
+  ctx.setFillStyle(contentColor); ctx.setFontSize(px(15))
+  const contentMaxWidth = px(cardW - 40)
+  // 卡片宽 294，内边距 40，可用 254px；254/15≈16.9，故每行最多 16 字
+  posterLines(currentPost.content, 16).slice(0, 3).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 28), contentMaxWidth))
 
   const ctaBg = (qr.cta_bg as string) || '#edf8fc'
+  // CTA 位置对齐任务海报：胶囊 x=cardX+18, y=cardY+116（≈304-188）
   if (ctaBg.trim().toLowerCase() !== 'transparent') {
-    ctx.setFillStyle(ctaBg); roundedRect(ctx, px(cardX + 18), px(cardY + 127), px(cardW - 36), px(48), px(14)); ctx.fill()
+    ctx.setFillStyle(ctaBg); roundedRect(ctx, px(cardX + 18), px(cardY + 116), px(cardW - 36), px(40), px(20)); ctx.fill()
   }
   ctx.setFillStyle((qr.cta_color as string) || '#173c58'); ctx.setFontSize(px(12))
-  ctx.fillText((qr.cta_text as string) || '扫码查看动态详情', px(cardX + 33), px(cardY + 157))
+  const ctaText = txt(qr.cta_text, '扫码查看详情')
+  const ctaCenterX = px(cardX + 18 + (cardW - 36) / 2)
+  const ctaCenterY = px(cardY + 116 + 20)
+  ctx.setTextAlign('center'); ctx.setTextBaseline('middle')
+  ctx.fillText(ctaText, ctaCenterX, ctaCenterY, px(cardW - 60))
+  ctx.setTextAlign('left'); ctx.setTextBaseline('normal')
 
-  const qrSize = px(opt(qr.size, 86)); const qrX = px(opt(qr.x, 38)); const qrY = px(opt(qr.y, 382))
+  // QR 码（和任务海报对齐：38, 382, 84）
+  const qrSize = px(84); const qrX = px(opt(qr.x, 38)); const qrY = px(opt(qr.y, 382))
   const qrBg = (qr.qr_bg as string) || '#ffffff'
   if (qrBg.trim().toLowerCase() !== 'transparent') {
     ctx.setFillStyle(qrBg); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
   }
   drawQrContent(ctx, qrSize, qrX, qrY)
 
-  const qrBaseX = opt(qr.x, 38); const qrBaseY = opt(qr.y, 382)
-  ctx.setFillStyle((qr.helper_color as string) || '#173c58'); ctx.setFontSize(px(15))
-  ctx.fillText((qr.helper_text as string) || '分享给同学，一起发现校园', px(qrBaseX + 112), px(qrBaseY + 32))
+  // Helper + Brand：x=151, helper Y=414, brand Y=438；helper 字号 13 避免长文案被 maxWidth 压缩
+  ctx.setFillStyle((qr.helper_color as string) || '#173c58'); ctx.setFontSize(px(13))
+  ctx.fillText(txt(qr.helper_text, '分享给同学，一起发现校园'), px(151), px(414), px(160))
   ctx.setFillStyle((qr.brand_color as string) || '#748895'); ctx.setFontSize(px(10))
-  ctx.fillText((qr.brand_watermark as string) || '任务商城 · 校园社区', px(qrBaseX + 112), px(qrBaseY + 56))
+  ctx.fillText(txt(qr.brand_watermark, '任务商城 · 校园社区'), px(151), px(438))
+  // Footer：和任务海报对齐 px(22), height - px(17)
   ctx.setFillStyle((qr.footer_color as string) || '#fff'); ctx.setFontSize(px(10))
-  ctx.fillText((qr.footer_text as string) || '任务商城 · 校园成长与奖励平台', px(22), height - px(17))
+  ctx.fillText(txt(qr.footer_text, '任务商城 · 校园成长与奖励平台'), px(22), height - px(17))
 }
 function savePoster() {
   if (!posterReady.value) return
@@ -585,6 +611,15 @@ function avatarText(value: string) { return (value || '同').trim().slice(0, 1) 
 function openUserProfile(id: string | null) { if (id) uni.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` }) }
 function toast(error: unknown) { uni.showToast({ title: error instanceof Error ? error.message : '操作失败', icon: 'none' }) }
 function goCommunity() { uni.reLaunch({ url: '/pages/community/index' }) }
+function goodsCoverUrl(url: string | null | undefined) {
+  if (!url) return ''
+  if (/^(https?:|data:|blob:)/i.test(url) || url.startsWith('/api/')) return url
+  return apiUrl(url.startsWith('/') ? url : `/${url}`)
+}
+function openProduct(product: CommunityPost['product']) {
+  if (!product?.available || !product.id) return
+  uni.navigateTo({ url: `/pages-store/product?id=${encodeURIComponent(product.id)}` })
+}
 </script>
 <style scoped>
 .page{min-height:100vh;padding-bottom:150rpx;background:#F4F6F4;color:#191B1F}
@@ -623,11 +658,25 @@ function goCommunity() { uni.reLaunch({ url: '/pages/community/index' }) }
 .post-body{padding:8rpx 30rpx 0}
 .post-topic{display:inline-block;padding:8rpx 16rpx;border-radius:999rpx;background:#E7F9EF;color:#08A152;font-size:22rpx;font-weight:700}
 .post-title{display:block;margin-top:16rpx;font-size:34rpx;font-weight:800;line-height:1.4}
-.post-content{display:block;margin-top:12rpx;color:#26282D;font-size:28rpx;line-height:1.75;white-space:pre-wrap}
+.post-content{display:block;margin-top:12rpx;color:#26282D;font-size:28rpx;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.content-link{color:#1677FF;text-decoration:underline;word-break:break-all}
 .post-imgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10rpx;margin:12rpx 30rpx 0}
 .post-imgs.count-1{grid-template-columns:1fr}
 .post-imgs image{width:100%;height:300rpx;border-radius:20rpx;background:#F2F4F3}
 .post-imgs.count-1 image{height:420rpx}
+.post-video{display:block;width:calc(100% - 60rpx);height:420rpx;margin:16rpx 30rpx 0;border-radius:20rpx;background:#111}
+.goods-card{display:flex;gap:24rpx;margin:20rpx 28rpx 0;padding:24rpx;border-radius:24rpx;background:#f7fbf8;border:2rpx solid #d3ecd8;box-shadow:0 4rpx 16rpx rgba(12,145,72,.06)}
+.goods-card.disabled{background:#f5f5f5;border-color:#e5e5e5;opacity:.75}
+.goods-cover{width:160rpx;height:160rpx;border-radius:16rpx;background:#eef0ee;flex:none}
+.goods-cover-placeholder{display:flex;align-items:center;justify-content:center;font-size:64rpx;background:linear-gradient(135deg,#ffe4cc,#ffd0a8)}
+.goods-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.goods-label{font-size:20rpx;color:#08a152;background:#e7f9ef;padding:2rpx 10rpx;border-radius:8rpx;align-self:flex-start;font-weight:700}
+.goods-name{font-size:28rpx;font-weight:700;color:#191b1f;margin-top:10rpx;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+.goods-store{font-size:22rpx;color:#767c85;margin-top:4rpx}
+.goods-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:10rpx}
+.goods-price{font-size:32rpx;font-weight:800;color:#f2620a}
+.goods-buy{padding:6rpx 18rpx;border-radius:999rpx;background:linear-gradient(135deg,#12d978,#08a152);color:#fff;font-size:22rpx;font-weight:700}
+.goods-buy-disabled{background:#b8b8b8}
 .metrics{display:flex;align-items:center;gap:48rpx;margin:20rpx 14rpx 0;padding:20rpx 16rpx 0;border-top:1rpx solid #F5F6F6;color:#767C85;font-size:24rpx}
 .metric-like{color:#767C85}
 .metric-like.liked{color:#FF3B30;font-weight:700}
@@ -706,7 +755,7 @@ function goCommunity() { uni.reLaunch({ url: '/pages/community/index' }) }
 .style-v2 .post-title{margin-top:18rpx;color:#12211A;font-size:36rpx;line-height:1.42;letter-spacing:-.3rpx}
 .style-v2 .post-content{margin-top:14rpx;color:#34473C;font-size:27rpx;line-height:1.82}
 .style-v2 .post-imgs{gap:10rpx;margin:16rpx 30rpx 0}
-.style-v2 .post-imgs image{border-radius:24rpx}
+.style-v2 .post-imgs image,.style-v2 .post-video{border-radius:24rpx}
 .style-v2 .metrics{margin:22rpx 18rpx 0;padding:20rpx 0 0;border-top:1rpx solid #F4F2EB;color:#93A49A}
 .style-v2 .comment-bubble::after{background:#fff}
 .style-v2 .comments-card{padding-bottom:12rpx}
