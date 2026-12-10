@@ -141,17 +141,23 @@
       </view>
     </view>
 
-    <view v-if="posterVisible" class="poster-mask" @click.self="closePoster">
-      <view class="poster-sheet">
-        <view class="poster-head"><view><text class="poster-kicker">POSTER</text><text class="poster-title">动态分享海报</text></view><button class="poster-close" @click="closePoster">×</button></view>
-        <view class="poster-preview" :style="posterPreviewStyle">
-          <canvas id="communityPosterCanvas" canvas-id="communityPosterCanvas" class="poster-canvas" :style="posterCanvasStyle" :width="posterWidth" :height="posterHeight" />
-          <view v-if="!posterReady" class="poster-loading"><view class="poster-loading-dot" /><text>正在生成分享海报</text></view>
-        </view>
-        <text class="poster-tip">保存海报后可发送给好友或发布到朋友圈。</text>
-        <view class="poster-actions"><button class="poster-copy" @click="copyCommunityLink">复制链接</button><button class="poster-save" :disabled="!posterReady" @click="savePoster">保存海报</button></view>
-      </view>
-    </view>
+    <SharePosterSheet
+      :visible="posterVisible"
+      template-code="community_post"
+      kicker="COMMUNITY POSTER"
+      heading="动态分享海报"
+      qr-target-type="community_post"
+      :qr-target-id="post?.id || ''"
+      :link="shareLink()"
+      :title="post?.title || post?.category_label || '校园动态'"
+      :label="post?.category_label"
+      :content="post?.content"
+      :campus-id="post?.campus_id ?? null"
+      :campus-name="post?.campus_name || ''"
+      :image-url="images[0] ? communityAttachmentUrl(images[0]) : ''"
+      canvas-id="communityPosterCanvas"
+      @close="posterVisible = false"
+    />
     </template>
   </view>
 </template>
@@ -159,14 +165,11 @@
 import { formatDateTime as formatTime } from '@/utils/dateTime'
 import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { enableWechatShare } from '@/platform/wechatJssdk'
-import qrcode from 'qrcode-generator'
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import CommunityCommentComposer from '@/components/CommunityCommentComposer.vue'
+import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { communityAttachmentUrl, createCommunityComment, createCommunityRequestKey, DEFAULT_COMMUNITY_PUBLISHING_RULES, deleteCommunityComment, favoriteCommunityPost, getCommunityPost, likeCommunityPost, listCommunityCategories, listCommunityComments, reportCommunityContent, unfavoriteCommunityPost, unlikeCommunityPost, type CommunityComment, type CommunityPost, type CommunityPublishingRules } from '@/api/community'
 import { recordBrowseView } from '@/api/activity'
-import { getCachedPosterTemplate, getPosterBackground, prefetchPosterTemplate, type PosterTemplate } from '@/api/poster'
-import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
-import { applyPosterVars, buildPosterVars } from '@/utils/posterVars'
 import { primeCommunitySubscription, requestCommunitySubscription } from '@/utils/wechatSubscription'
 import { ApiError, apiUrl } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
@@ -200,39 +203,12 @@ const invalidId = ref(false)
 const notFound = ref(false)
 const shareVisible = ref(false)
 const posterVisible = ref(false)
-const posterReady = ref(false)
-const posterWidth = ref(330)
-const posterHeight = ref(520)
-const posterTemplate = ref<PosterTemplate | null>(null)
-const posterQr = ref<PosterQr>({ link: '' })
 const postId = ref('')
-const DEFAULT_POSTER_TEMPLATE: PosterTemplate = {
-  public_id: 'default',
-  code: 'community_post',
-  name: '默认模板',
-  canvas_width: 330,
-  canvas_height: 520,
-  background_type: 'gradient',
-  background_value: { stops: ['#0e799d', '#19c6d1', '#76df63'], angle: 135 },
-  banner_config: {
-    label_text: 'TASK MALL · CAMPUS', label_color: '#10213a', label_bg: '#ffdb4d',
-    title_text: '校园动态', title_color: '#ffffff',
-  },
-  body_config: { card_bg: 'rgba(255,255,255,.96)', category_color: '#60798d', content_color: '#173c58' },
-  qrcode_config: {
-    cta_text: '扫码查看动态详情', cta_color: '#173c58',
-    helper_text: '分享给同学，一起发现校园', helper_color: '#173c58',
-    brand_watermark: '任务商城 · 校园社区', brand_color: '#748895',
-    footer_text: '任务商城 · 校园成长与奖励平台', footer_color: '#ffffff',
-  },
-}
 const images = computed(() => (post.value?.attachments || []).filter((item) => item.type === 'image'))
 const videoUrl = computed(() => {
   const attachment = (post.value?.attachments || []).find((item) => item.type === 'video')
   return (attachment ? communityAttachmentUrl(attachment) : '') || safeHttpUrl(post.value?.external_video_url)
 })
-const posterCanvasStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
-const posterPreviewStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
 const sharePath = computed(() => `/pages/community-detail/index?id=${encodeURIComponent(post.value?.id || postId.value)}`)
 
 onLoad(async (query) => {
@@ -270,8 +246,6 @@ async function loadPost() {
   try {
     post.value = await getCommunityPost(postId.value, auth.accessToken || undefined)
     if (post.value) {
-      prefetchPosterQr('community_post', post.value.id, shareLink())
-      prefetchPosterTemplate('community_post', post.value.campus_id)
       if (auth.isAuthenticated) void recordBrowseView(auth.accessToken, 'post', post.value.id).catch(() => undefined)
     }
   } catch (error) {
@@ -430,183 +404,9 @@ async function shareToTimeline() {
 function isShareAbort(error: unknown) { return Boolean(error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') }
 function copyCommunityLink() { closeSharePanel(); uni.setClipboardData({ data: shareLink(), success: () => uni.showToast({ title: '链接已复制', icon: 'success' }) }) }
 
-async function openPoster() {
-  if (!post.value) return
-  closeSharePanel()
-  posterReady.value = false
-  posterTemplate.value = DEFAULT_POSTER_TEMPLATE
-  posterVisible.value = true
-
-  // 模板与小程序码并行获取；小程序码优先，仅超时/不可用时回退 H5 二维码。
-  const templatePromise = getCachedPosterTemplate('community_post', post.value.campus_id)
-  const qrPromise = loadPosterQr('community_post', post.value?.id || postId.value, shareLink())
-  const [response, qr] = await Promise.all([templatePromise, qrPromise])
-  if (!posterVisible.value) return
-
-  if (response) posterTemplate.value = response
-  posterQr.value = qr
-
-  const system = uni.getSystemInfoSync()
-  const baseW = posterTemplate.value?.canvas_width || 330
-  const baseH = posterTemplate.value?.canvas_height || 520
-  const fitW = Math.max(300, Math.min(360, system.windowWidth - 48))
-  posterWidth.value = fitW
-  posterHeight.value = Math.round(fitW * (baseH / baseW))
-
-  nextTick(() => setTimeout(drawPoster, 30))
-}
+function openPoster() { closeSharePanel(); posterVisible.value = true }
 
 function closePoster() { posterVisible.value = false }
-function roundedRect(ctx: UniApp.CanvasContext, x: number, y: number, width: number, height: number, radius: number) {
-  const r = Math.min(radius, width / 2, height / 2)
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + width - r, y); ctx.arcTo(x + width, y, x + width, y + r, r); ctx.lineTo(x + width, y + height - r); ctx.arcTo(x + width, y + height, x + width - r, y + height, r); ctx.lineTo(x + r, y + height); ctx.arcTo(x, y + height, x, y + height - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath()
-}
-function posterLines(value: string, limit = 14) { const chars = Array.from(value); return [chars.slice(0, limit).join(''), chars.slice(limit, limit * 2).join('')].filter(Boolean) }
-
-function applyBackground(ctx: UniApp.CanvasContext, width: number, height: number, scale: number, template: PosterTemplate) {
-  const bg = template.background_value || {}
-  const type = template.background_type
-
-  if (type === 'gradient') {
-    const stops = Array.isArray(bg.stops) && bg.stops.length >= 2 ? (bg.stops as string[]) : ['#0e799d', '#19c6d1', '#76df63']
-    const gradient = ctx.createLinearGradient(0, 0, width, height)
-    stops.forEach((c, i) => gradient.addColorStop(i / Math.max(1, stops.length - 1), c))
-    ctx.setFillStyle(gradient); ctx.fillRect(0, 0, width, height)
-    // 圆角装饰（和原设计一致）
-    ctx.setFillStyle('rgba(255,255,255,.14)'); ctx.beginPath(); ctx.arc(scale * 288, scale * 56, scale * 82, 0, Math.PI * 2); ctx.fill()
-  } else if (type === 'solid') {
-    ctx.setFillStyle((bg.color as string) || '#ffffff'); ctx.fillRect(0, 0, width, height)
-  } else {
-    // image 背景：先铺底色兜底，图片加载完成后重绘
-    ctx.setFillStyle('#ffffff'); ctx.fillRect(0, 0, width, height)
-  }
-}
-
-/** 绘制二维码：有微信小程序码时直接贴图，否则用 H5 链接本地生成 */
-function drawQrContent(ctx: UniApp.CanvasContext, size: number, x: number, y: number) {
-  if (posterQr.value.imagePath) {
-    ctx.drawImage(posterQr.value.imagePath, x, y, size, size)
-    return
-  }
-  const qr = qrcode(0, 'M'); qr.addData(posterQr.value.link || shareLink()); qr.make()
-  const cells = qr.getModuleCount(); const cell = size / cells
-  ctx.setFillStyle('#11344f')
-  for (let row = 0; row < cells; row += 1) for (let col = 0; col < cells; col += 1) if (qr.isDark(row, col)) ctx.fillRect(x + col * cell, y + row * cell, Math.ceil(cell), Math.ceil(cell))
-}
-
-async function drawPoster() {
-  if (!post.value || !posterTemplate.value) return
-  const tpl = posterTemplate.value
-  const background = await getPosterBackground(tpl)
-  if (!posterVisible.value) return
-  const ctx = uni.createCanvasContext('communityPosterCanvas')
-  paintPoster(ctx, background)
-  ctx.draw(false, () => { posterReady.value = true })
-}
-
-/** 图片与纯色背景共用同一套内容绘制，避免二次绘制产生残块或配置不一致。 */
-function paintPoster(ctx: UniApp.CanvasContext, background: { path: string; width: number; height: number } | null) {
-  if (!post.value || !posterTemplate.value) return
-  const currentPost = post.value
-  const tpl = posterTemplate.value
-  const width = posterWidth.value; const height = posterHeight.value; const scale = width / 330; const px = (v: number) => v * scale
-  const banner = tpl.banner_config || {}
-  const body = tpl.body_config || {}
-  const qr = tpl.qrcode_config || {}
-  const opt = (value: unknown, fallback: number) => { const n = Number(value); return Number.isFinite(n) ? n : fallback }
-  // 文案占位符：保留后端已替换的学校变量，同时支持分类/标题/正文/年份/自定义参数
-  const vars = buildPosterVars({
-    label: currentPost.category_label,
-    title: currentPost.title,
-    content: currentPost.content,
-    campusName: currentPost.campus_name,
-    customParams: tpl.custom_params,
-  })
-  const txt = (value: unknown, fallback: string) => applyPosterVars((value as string) || fallback, vars)
-
-  if (background) {
-    const imageRatio = background.width / background.height
-    const canvasRatio = width / height
-    let drawW = width; let drawH = height; let drawX = 0; let drawY = 0
-    if (imageRatio > canvasRatio) { drawW = height * imageRatio; drawX = (width - drawW) / 2 }
-    else { drawH = width / imageRatio; drawY = (height - drawH) / 2 }
-    ctx.drawImage(background.path, drawX, drawY, drawW, drawH)
-  } else {
-    applyBackground(ctx, width, height, scale, tpl)
-  }
-
-  const bannerOx = opt(banner.offset_x, 0)
-  const bannerOy = opt(banner.offset_y, 0)
-  const labelBg = (banner.label_bg as string) || '#ffdc53'
-  const labelColor = (banner.label_color as string) || '#073764'
-  const titleColor = (banner.title_color as string) || '#ffffff'
-  // 胶囊宽 140，容纳 "TASK MALL · CAMPUS"，中心 x=22+140/2=92
-  roundedRect(ctx, px(22 + bannerOx), px(23 + bannerOy), px(140), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
-  ctx.setFillStyle(labelColor); ctx.setFontSize(px(11)); ctx.setTextAlign('center')
-  ctx.fillText(txt(banner.label_text, 'TASK MALL · CAMPUS'), px(92 + bannerOx), px(39 + bannerOy)); ctx.setTextAlign('left')
-  ctx.setFillStyle(titleColor); ctx.setFontSize(px(15))
-  ctx.fillText(txt(banner.title_text, '校园动态'), px(22 + bannerOx), px(75 + bannerOy))
-  // 标题字号 26、行高 35（和任务海报一致）；基准可用宽 286px，286/26=11，故每行最多 11 字
-  ctx.setFontSize(px(26))
-  posterLines(currentPost.title, 11).forEach((line, index) => ctx.fillText(line, px(22 + bannerOx), px(116 + bannerOy + index * 35)))
-
-  const cardBg = (body.card_bg as string) || 'rgba(255,255,255,.96)'
-  const catColor = (body.category_color as string) || '#60798d'
-  const contentColor = (body.content_color as string) || '#173c58'
-  const cardX = opt(body.x, 18); const cardY = opt(body.y, 188)
-  const cardW = opt(body.bg_w, 294); const cardH = opt(body.bg_h, 296)
-  if (cardBg.trim().toLowerCase() !== 'transparent') {
-    ctx.setFillStyle(cardBg); roundedRect(ctx, px(cardX), px(cardY), px(cardW), px(cardH), px(opt(body.radius, 24))); ctx.fill()
-  }
-  // 卡片内文字：和任务海报对齐（category 起始 y=220，正文 y=252，行高 28）
-  ctx.setFillStyle(catColor); ctx.setFontSize(px(12))
-  ctx.fillText(`# ${currentPost.category_label}`, px(cardX + 20), px(cardY + 32))
-  ctx.setFillStyle(contentColor); ctx.setFontSize(px(15))
-  const contentMaxWidth = px(cardW - 40)
-  // 卡片宽 294，内边距 40，可用 254px；254/15≈16.9，故每行最多 16 字
-  posterLines(currentPost.content, 16).slice(0, 3).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 28), contentMaxWidth))
-
-  const ctaBg = (qr.cta_bg as string) || '#edf8fc'
-  // CTA 位置对齐任务海报：胶囊 x=cardX+18, y=cardY+116（≈304-188）
-  if (ctaBg.trim().toLowerCase() !== 'transparent') {
-    ctx.setFillStyle(ctaBg); roundedRect(ctx, px(cardX + 18), px(cardY + 116), px(cardW - 36), px(40), px(20)); ctx.fill()
-  }
-  ctx.setFillStyle((qr.cta_color as string) || '#173c58'); ctx.setFontSize(px(12))
-  const ctaText = txt(qr.cta_text, '扫码查看详情')
-  const ctaCenterX = px(cardX + 18 + (cardW - 36) / 2)
-  const ctaCenterY = px(cardY + 116 + 20)
-  ctx.setTextAlign('center'); ctx.setTextBaseline('middle')
-  ctx.fillText(ctaText, ctaCenterX, ctaCenterY, px(cardW - 60))
-  ctx.setTextAlign('left'); ctx.setTextBaseline('normal')
-
-  // QR 码（和任务海报对齐：38, 382, 84）
-  const qrSize = px(84); const qrX = px(opt(qr.x, 38)); const qrY = px(opt(qr.y, 382))
-  const qrBg = (qr.qr_bg as string) || '#ffffff'
-  if (qrBg.trim().toLowerCase() !== 'transparent') {
-    ctx.setFillStyle(qrBg); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
-  }
-  drawQrContent(ctx, qrSize, qrX, qrY)
-
-  // Helper + Brand：x=151, helper Y=414, brand Y=438；helper 字号 13 避免长文案被 maxWidth 压缩
-  ctx.setFillStyle((qr.helper_color as string) || '#173c58'); ctx.setFontSize(px(13))
-  ctx.fillText(txt(qr.helper_text, '分享给同学，一起发现校园'), px(151), px(414), px(160))
-  ctx.setFillStyle((qr.brand_color as string) || '#748895'); ctx.setFontSize(px(10))
-  ctx.fillText(txt(qr.brand_watermark, '任务商城 · 校园社区'), px(151), px(438))
-  // Footer：和任务海报对齐 px(22), height - px(17)
-  ctx.setFillStyle((qr.footer_color as string) || '#fff'); ctx.setFontSize(px(10))
-  ctx.fillText(txt(qr.footer_text, '任务商城 · 校园成长与奖励平台'), px(22), height - px(17))
-}
-function savePoster() {
-  if (!posterReady.value) return
-  uni.canvasToTempFilePath({ canvasId: 'communityPosterCanvas', width: posterWidth.value, height: posterHeight.value, destWidth: posterWidth.value * 3, destHeight: posterHeight.value * 3, success: (result) => {
-    // #ifdef H5
-    const anchor = document.createElement('a'); anchor.href = result.tempFilePath; anchor.download = `${post.value?.title || '校园动态'}-分享海报.png`; anchor.click(); uni.showToast({ title: '海报已下载', icon: 'success' })
-    // #endif
-    // #ifndef H5
-    uni.saveImageToPhotosAlbum({ filePath: result.tempFilePath, success: () => uni.showToast({ title: '海报已保存', icon: 'success' }), fail: () => uni.showToast({ title: '请允许保存到相册', icon: 'none' }) })
-    // #endif
-  }, fail: () => uni.showToast({ title: '海报生成失败，请重试', icon: 'none' }) })
-}
 function avatarText(value: string) { return (value || '同').trim().slice(0, 1) }
 function openUserProfile(id: string | null) { if (id) uni.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` }) }
 function toast(error: unknown) { uni.showToast({ title: error instanceof Error ? error.message : '操作失败', icon: 'none' }) }

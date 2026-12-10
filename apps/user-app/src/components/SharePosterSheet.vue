@@ -67,6 +67,8 @@ const props = withDefaults(defineProps<{
   imageUrl?: string
   /** 学校名称，用于替换模板中的 {campus_name}/{campus_short} */
   campusName?: string
+  /** 学校 ID，用于解析校区/区域级海报模板 */
+  campusId?: number | null
   /** 门店名称，用于替换模板中的 {store} */
   storeName?: string
   /** canvas 元素 id，同一页面只挂载一个海报弹层时保持默认即可 */
@@ -83,6 +85,7 @@ const props = withDefaults(defineProps<{
   shareToken: '',
   imageUrl: '',
   campusName: '',
+  campusId: null,
   storeName: '',
   canvasId: 'sharePosterCanvas',
 })
@@ -122,13 +125,13 @@ watch(() => props.visible, (open) => {
 
 // 页面加载后预取小程序码和模板，点击生成海报时通常直接命中缓存。
 watch(
-  () => [props.qrTargetType, props.qrTargetId, props.shareToken, props.link, props.templateCode] as const,
+  () => [props.qrTargetType, props.qrTargetId, props.shareToken, props.link, props.templateCode, props.campusId] as const,
   () => {
     if (props.visible) return
     if (props.qrTargetType && props.qrTargetId) {
       prefetchPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken)
     }
-    if (props.templateCode) prefetchPosterTemplate(props.templateCode)
+    if (props.templateCode) prefetchPosterTemplate(props.templateCode, props.campusId)
   },
   { immediate: true },
 )
@@ -183,7 +186,7 @@ async function preparePoster() {
 }
 
 async function loadTemplate(code: string): Promise<PosterTemplate | null> {
-  return getCachedPosterTemplate(code)
+  return getCachedPosterTemplate(code, props.campusId)
 }
 
 // 根据屏幕宽度与模板比例计算展示尺寸

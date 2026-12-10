@@ -23,10 +23,11 @@ class PosterTemplateSeeder extends Seeder
                     'angle' => 135,
                 ],
                 'banner_config' => [
-                    'label_text' => 'CAMPUS COMMUNITY',
+                    // 与前端 SharePosterSheet 的默认模板保持同一套文案，避免各业务海报风格不一致
+                    'label_text' => 'TASK MALL · CAMPUS',
                     'label_color' => '#10213a',
                     'label_bg' => '#ffdb4d',
-                    'title_text' => '校园动态',
+                    'title_text' => '',
                     'title_color' => '#ffffff',
                 ],
                 'body_config' => [
@@ -35,11 +36,11 @@ class PosterTemplateSeeder extends Seeder
                     'content_color' => '#173c58',
                 ],
                 'qrcode_config' => [
-                    'cta_text' => '扫码查看动态详情',
+                    'cta_text' => '扫码查看详情',
                     'cta_color' => '#173c58',
-                    'helper_text' => '分享给同学，一起发现校园',
+                    'helper_text' => '扫码查看详情，分享给朋友',
                     'helper_color' => '#173c58',
-                    'brand_watermark' => '任务商城 · 校园社区',
+                    'brand_watermark' => '任务商城 · 校园生活',
                     'brand_color' => '#748895',
                     'footer_text' => '任务商城 · 校园成长与奖励平台',
                     'footer_color' => '#ffffff',

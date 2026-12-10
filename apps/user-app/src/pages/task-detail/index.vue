@@ -143,17 +143,20 @@
         </view>
       </template>
 
-      <view v-if="posterVisible" class="poster-mask" @click.self="closePoster">
-        <view class="poster-sheet">
-          <view class="poster-head"><view><text class="poster-kicker">TASK POSTER</text><text class="poster-title">任务分享海报</text></view><button class="poster-close" @click="closePoster">×</button></view>
-          <view class="poster-preview" :style="posterPreviewStyle">
-            <canvas id="taskPosterCanvas" canvas-id="taskPosterCanvas" class="poster-canvas" :style="posterCanvasStyle" :width="posterWidth" :height="posterHeight" />
-            <view v-if="!posterReady" class="poster-loading"><view class="poster-loading-dot" /><text>正在生成任务海报</text></view>
-          </view>
-          <text class="poster-tip">保存后可发送给好友或分享到朋友圈，扫码即可查看任务详情。</text>
-          <view class="poster-actions"><button class="poster-copy" @click="copyTaskLink">复制任务链接</button><button class="poster-save" :disabled="!posterReady" @click="savePoster">保存海报</button></view>
-        </view>
-      </view>
+      <SharePosterSheet
+        :visible="posterVisible"
+        template-code="task"
+        kicker="TASK POSTER"
+        heading="任务分享海报"
+        qr-target-type="task"
+        :qr-target-id="task?.id || ''"
+        :link="taskShareLink()"
+        :title="task?.title || '校园任务'"
+        :label="categoryLabel(task?.category)"
+        :content="task?.description"
+        canvas-id="taskPosterCanvas"
+        @close="posterVisible = false"
+      />
     </template>
     </template>
   </view>
@@ -163,14 +166,13 @@
 import { formatDateTime as formatTime } from '@/utils/dateTime'
 import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { enableWechatShare } from '@/platform/wechatJssdk'
-import qrcode from 'qrcode-generator'
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
+import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { ApiError } from '@/api/http'
 import { claimTask, getHallTask, reportTask, type HallTask, type TaskReward } from '@/api/tasks'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
-import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
 import { richTextContent } from '@/utils/richText'
 import { openExternalLink } from '@/utils/externalLink'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -187,17 +189,11 @@ const claiming = ref(false)
 const claimConfirmVisible = ref(false)
 const shareVisible = ref(false)
 const posterVisible = ref(false)
-const posterReady = ref(false)
-const posterQr = ref<PosterQr>({ link: '' })
-const posterWidth = ref(330)
-const posterHeight = ref(520)
 const heroImageFallback = ref(false)
 const heroImageSrc = computed(() => {
   const configured = task.value?.cover_image_url?.trim()
   return !heroImageFallback.value && configured ? configured : '/static/tasks/hero-task-campus-v09-final.png'
 })
-const posterCanvasStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
-const posterPreviewStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
 const evidenceSummary = computed(() => {
   const required = (task.value?.steps ?? []).filter((step) => step.required)
   return {
@@ -240,7 +236,6 @@ async function loadTask() {
   heroImageFallback.value = false
   try {
     task.value = await getHallTask(taskId)
-    if (task.value) prefetchPosterQr('task', task.value.id, taskShareLink())
   }
   catch (error) { task.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试。' }
   finally { loading.value = false }
@@ -412,129 +407,9 @@ function copyTaskLink() {
   uni.setClipboardData({ data: taskShareLink(), success: () => uni.showToast({ title: '任务链接已复制', icon: 'success' }) })
 }
 
-async function openPoster() {
-  if (!task.value) return
-  closeSharePanel()
-  const system = uni.getSystemInfoSync()
-  posterWidth.value = Math.max(300, Math.min(360, system.windowWidth - 48))
-  posterHeight.value = Math.round(posterWidth.value * 1.56)
-  posterReady.value = false
-  posterVisible.value = true
-  // 小程序码优先；只有接口超时或不可用时才回退 H5 二维码。
-  const qr = await loadPosterQr('task', task.value.id, taskShareLink())
-  if (!posterVisible.value) return
-  posterQr.value = qr
-  nextTick(() => setTimeout(drawTaskPoster, 30))
-}
+function openPoster() { closeSharePanel(); posterVisible.value = true }
 
 function closePoster() { posterVisible.value = false }
-
-function roundedRect(ctx: UniApp.CanvasContext, x: number, y: number, width: number, height: number, radius: number) {
-  const r = Math.min(radius, width / 2, height / 2)
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + width - r, y); ctx.arcTo(x + width, y, x + width, y + r, r); ctx.lineTo(x + width, y + height - r); ctx.arcTo(x + width, y + height, x + width - r, y + height, r); ctx.lineTo(x + r, y + height); ctx.arcTo(x, y + height, x, y + height - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath()
-}
-
-function splitPosterText(ctx: UniApp.CanvasContext, value: string, maxWidth: number, fontSize: number, maxLines = 2) {
-  const chars = Array.from(value.trim())
-  const measure = (text: string) => {
-    try {
-      const width = ctx.measureText(text)?.width
-      if (typeof width === 'number' && width > 0) return width
-    } catch {
-      // 旧基础库不支持测量时按字符宽度估算
-    }
-    return Array.from(text).reduce((sum, char) => sum + (/^[\u0000-\u00ff]$/.test(char) ? fontSize * 0.55 : fontSize), 0)
-  }
-
-  const lines: string[] = []
-  let line = ''
-  for (const char of chars) {
-    const next = line + char
-    if (line && measure(next) > maxWidth) {
-      lines.push(line)
-      line = char
-    } else {
-      line = next
-    }
-  }
-  if (line) lines.push(line)
-
-  if (lines.length > maxLines) {
-    let last = lines.slice(maxLines - 1).join('')
-    lines.length = maxLines
-    while (last && measure(`${last}…`) > maxWidth) last = Array.from(last).slice(0, -1).join('')
-    lines[maxLines - 1] = `${last}…`
-  }
-  return lines
-}
-
-function drawTaskPoster() {
-  if (!task.value) return
-  const width = posterWidth.value
-  const height = posterHeight.value
-  const scale = width / 330
-  const ctx = uni.createCanvasContext('taskPosterCanvas')
-  const px = (value: number) => value * scale
-
-  // 渐变背景 + 装饰
-  const gradient = ctx.createLinearGradient(0, 0, width, height)
-  gradient.addColorStop(0, '#1268dc'); gradient.addColorStop(0.56, '#159ad9'); gradient.addColorStop(1, '#28c7bd')
-  ctx.setFillStyle(gradient); ctx.fillRect(0, 0, width, height)
-  ctx.setFillStyle('rgba(255,255,255,.10)'); ctx.beginPath(); ctx.arc(px(292), px(48), px(82), 0, Math.PI * 2); ctx.fill()
-
-  // Banner 区：标签胶囊 + 小标题 + 主标题
-  ctx.setFillStyle('#ffdc53'); roundedRect(ctx, px(22), px(23), px(108), px(24), px(12)); ctx.fill()
-  ctx.setFillStyle('#073764'); ctx.setFontSize(px(11)); ctx.setTextAlign('center'); ctx.fillText('CAMPUS TASK', px(76), px(39)); ctx.setTextAlign('left')
-  ctx.setFillStyle('#ffffff'); ctx.setFontSize(px(15)); ctx.fillText('值得完成的校园任务', px(22), px(75))
-  ctx.setFontSize(px(26))
-  const titleMaxWidth = width - px(44)
-  splitPosterText(ctx, task.value.title, titleMaxWidth, px(26)).forEach((line, index) => ctx.fillText(line, px(22), px(116 + index * 35), titleMaxWidth))
-
-  ctx.setFillStyle('rgba(255,255,255,.96)'); roundedRect(ctx, px(18), px(188), px(294), px(296), px(24)); ctx.fill()
-  ctx.setFillStyle('#60798d'); ctx.setFontSize(px(12)); ctx.fillText(`${categoryLabel(task.value.category)} · ${taskTypeLabel(task.value.task_type)}`, px(38), px(220))
-  ctx.setFillStyle('#f05f22'); ctx.setFontSize(px(30)); ctx.fillText(primaryRewardText(task.value), px(38), px(263))
-  ctx.setFillStyle('#718699'); ctx.setFontSize(px(11)); ctx.fillText('完成奖励', px(39), px(282))
-
-  ctx.setFillStyle('#edf8fc'); roundedRect(ctx, px(36), px(304), px(258), px(58), px(14)); ctx.fill()
-  ctx.setFillStyle('#173c58'); ctx.setFontSize(px(12)); ctx.fillText(`剩余 ${task.value.remaining_reward_slots} 份`, px(51), px(329)); ctx.fillText(`限时 ${task.value.completion_window_hours} 小时`, px(177), px(329))
-  ctx.setFillStyle('#6f8392'); ctx.setFontSize(px(10)); ctx.fillText('扫码进入任务详情，领取后按步骤完成', px(51), px(349))
-
-  // 二维码：优先绘制微信小程序码，回退到 H5 链接本地二维码
-  const qrSize = px(84); const qrX = px(38); const qrY = px(382)
-  ctx.setFillStyle('#ffffff'); ctx.fillRect(qrX - px(7), qrY - px(7), qrSize + px(14), qrSize + px(14))
-  if (posterQr.value.imagePath) {
-    ctx.drawImage(posterQr.value.imagePath, qrX, qrY, qrSize, qrSize)
-  } else {
-    const qr = qrcode(0, 'M'); qr.addData(posterQr.value.link || taskShareLink()); qr.make()
-    const cells = qr.getModuleCount(); const cell = qrSize / cells
-    ctx.setFillStyle('#11344f')
-    for (let row = 0; row < cells; row += 1) for (let col = 0; col < cells; col += 1) if (qr.isDark(row, col)) ctx.fillRect(qrX + col * cell, qrY + row * cell, Math.ceil(cell), Math.ceil(cell))
-  }
-  ctx.setFillStyle('#173c58'); ctx.setFontSize(px(15)); ctx.fillText('扫码查看任务', px(151), px(414))
-  ctx.setFillStyle('#748895'); ctx.setFontSize(px(10)); ctx.fillText('分享给同学，一起完成', px(151), px(438))
-  ctx.setFillStyle('#ffffff'); ctx.setFontSize(px(10)); ctx.fillText('任务商城 · 校园成长与奖励平台', px(22), height - px(17))
-  ctx.draw(false, () => { posterReady.value = true })
-}
-
-function savePoster() {
-  if (!posterReady.value) return
-  uni.canvasToTempFilePath({
-    canvasId: 'taskPosterCanvas',
-    width: posterWidth.value,
-    height: posterHeight.value,
-    destWidth: posterWidth.value * 3,
-    destHeight: posterHeight.value * 3,
-    success: (result) => {
-      // #ifdef H5
-      const anchor = document.createElement('a'); anchor.href = result.tempFilePath; anchor.download = `${task.value?.title || '校园任务'}-分享海报.png`; anchor.click(); uni.showToast({ title: '海报已下载', icon: 'success' })
-      // #endif
-      // #ifndef H5
-      uni.saveImageToPhotosAlbum({ filePath: result.tempFilePath, success: () => uni.showToast({ title: '海报已保存', icon: 'success' }), fail: () => uni.showToast({ title: '请允许保存到相册', icon: 'none' }) })
-      // #endif
-    },
-    fail: () => uni.showToast({ title: '海报生成失败，请重试', icon: 'none' }),
-  })
-}
 </script>
 
 <style scoped>

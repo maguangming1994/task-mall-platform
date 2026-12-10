@@ -19,23 +19,10 @@ function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
   ctx.closePath();
 }
 
-// 简易文字分行（按字符宽度估算，和 SharePosterSheet.posterLines 对齐思路）
-function posterLines(text: string, ctx: CanvasRenderingContext2D, maxWidth: number): string[] {
-  if (!text) return [];
-  const chars = Array.from(text);
-  const lines: string[] = [];
-  let cur = '';
-  for (const ch of chars) {
-    const test = cur + ch;
-    if (ctx.measureText(test).width > maxWidth && cur) {
-      lines.push(cur);
-      cur = ch;
-    } else {
-      cur = test;
-    }
-  }
-  if (cur) lines.push(cur);
-  return lines;
+// 与 SharePosterSheet.posterLines 完全一致：按字符数切两行，超出截断
+function posterLines(text: string, limit = 14): string[] {
+  const chars = Array.from(text || '');
+  return [chars.slice(0, limit).join(''), chars.slice(limit, limit * 2).join('')].filter(Boolean);
 }
 
 function num(v: unknown, d: number) {
@@ -130,8 +117,7 @@ export default function PosterCanvasPreview({
     if (!ctx) { setErr('Canvas 2D 不可用'); return; }
     ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
 
-    // px 辅助函数（和 SharePosterSheet.px 完全相同：px(v) = v * scale）
-    const px = (v: number) => v * scale;
+    // 基准坐标系：setTransform 已按 scale 缩放，绘制时直接使用模板基准坐标与字号
     const banner = draft.banner_config || {};
     const body = draft.body_config || {};
     const qr = draft.qrcode_config || {};
@@ -175,28 +161,26 @@ export default function PosterCanvasPreview({
         }
         ctx.drawImage(bgImage, drawX, drawY, drawW, drawH);
       } else if (draft.background_type === 'gradient') {
-        const stops = Array.isArray(bg.stops) ? bg.stops as string[] : ['#0e799d', '#19c6d1', '#76df63'];
-        const angle = Number(bg.angle) || 135;
-        // 简化：支持 0 / 90 / 135 / 45 角度，其他 fallback 135
-        const rad = (angle * Math.PI) / 180;
-        const cx = W / 2, cy = H / 2;
-        const len = Math.max(W, H);
-        const x0 = cx - Math.cos(rad) * len / 2;
-        const y0 = cy - Math.sin(rad) * len / 2;
-        const x1 = cx + Math.cos(rad) * len / 2;
-        const y1 = cy + Math.sin(rad) * len / 2;
-        const g = ctx.createLinearGradient(x0, y0, x1, y1);
-        stops.forEach((color, i) => g.addColorStop(i / (stops.length - 1), color));
+        // 与 paint/applyBackground 一致：从左下到右上的线性渐变（忽略 angle）+ 右上角装饰圆
+        const stops = Array.isArray(bg.stops) && bg.stops.length >= 2 ? bg.stops as string[] : ['#0e799d', '#19c6d1', '#76df63'];
+        const g = ctx.createLinearGradient(0, 0, W, H);
+        stops.forEach((color, i) => g.addColorStop(i / Math.max(1, stops.length - 1), color));
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(255,255,255,.14)';
+        ctx.beginPath();
+        ctx.arc(288, 56, 82, 0, Math.PI * 2);
+        ctx.fill();
       } else if (draft.background_type === 'solid') {
         ctx.fillStyle = (bg.color as string) || '#ffffff';
         ctx.fillRect(0, 0, W, H);
       } else {
-        // 默认兜底：渐变 + 装饰圆
+        // 默认兜底：与前端 createDefaultTemplate 相同的三段渐变 + 装饰圆
         const g = ctx.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, '#1268dc'); g.addColorStop(0.56, '#159ad9'); g.addColorStop(1, '#28c7bd');
+        g.addColorStop(0, '#0e799d'); g.addColorStop(0.5, '#19c6d1'); g.addColorStop(1, '#76df63');
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(255,255,255,.14)';
+        ctx.beginPath(); ctx.arc(288, 56, 82, 0, Math.PI * 2); ctx.fill();
       }
 
       // 2. Banner 区：标签胶囊 + 小标题 + 主标题
@@ -211,19 +195,20 @@ export default function PosterCanvasPreview({
       ctx.fillStyle = labelBg; ctx.fill();
 
       ctx.fillStyle = labelColor;
-      ctx.font = `600 ${px(11)}px -apple-system, "PingFang SC", sans-serif`;
+      ctx.font = `600 11px -apple-system, "PingFang SC", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, 22 + bannerOx + 70, 23 + bannerOy + 12);
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
 
       ctx.fillStyle = titleColor;
-      ctx.font = `500 ${px(15)}px -apple-system, "PingFang SC", sans-serif`;
-      ctx.fillText(txt(banner.title_text, '校园动态'), 22 + bannerOx, 23 + bannerOy + 52);
+      ctx.font = `500 15px -apple-system, "PingFang SC", sans-serif`;
+      ctx.fillText(txt(banner.title_text, sampleCategory), 22 + bannerOx, 23 + bannerOy + 52);
 
-      ctx.font = `700 ${px(25)}px -apple-system, "PingFang SC", sans-serif`;
-      posterLines(sampleTitle, ctx, W - 44 - bannerOx).forEach((line, i) => {
-        ctx.fillText(line, 22 + bannerOx, 23 + bannerOy + 82 + i * px(34));
+      ctx.font = `700 25px -apple-system, "PingFang SC", sans-serif`;
+      // 与 paint 一致：标题按 11 字/行切两行，基线 116，行高 34
+      posterLines(sampleTitle || sampleCategory, 11).forEach((line, i) => {
+        ctx.fillText(line, 22 + bannerOx, 116 + bannerOy + i * 34);
       });
 
       // 3. 主体卡片（transparent 跳过填充）
@@ -241,33 +226,35 @@ export default function PosterCanvasPreview({
         ctx.fillStyle = cardBg; ctx.fill();
       }
 
-      // 分类标签
-      ctx.fillStyle = categoryColor;
-      ctx.font = `600 ${px(12)}px -apple-system, "PingFang SC", sans-serif`;
-      ctx.fillText(`# ${sampleCategory}`, cardX + 12, cardY + 30);
+      // 分类标签（与 paint 一致：cardX+20 / cardY+32 / 12px）
+      if (sampleCategory) {
+        ctx.fillStyle = categoryColor;
+        ctx.font = `600 12px -apple-system, "PingFang SC", sans-serif`;
+        ctx.fillText(`# ${sampleCategory}`, cardX + 20, cardY + 32);
+      }
 
-      // 正文
-      ctx.fillStyle = contentColor;
-      ctx.font = `${px(15)}px -apple-system, "PingFang SC", sans-serif`;
-      posterLines(sampleContent, ctx, cardW - 24).slice(0, 3).forEach((line, i) => {
-        ctx.fillText(line, cardX + 12, cardY + 54 + i * px(24));
-      });
+      // 正文（与 paint 一致：16px，每行 15 字，最多 2 行，行距 25）
+      if (sampleContent) {
+        ctx.fillStyle = contentColor;
+        ctx.font = `16px -apple-system, "PingFang SC", sans-serif`;
+        posterLines(sampleContent, 15).slice(0, 2).forEach((line, i) => {
+          ctx.fillText(line, cardX + 20, cardY + 64 + i * 25);
+        });
+      }
 
-      // 4. CTA 小标签（transparent 跳过）
+      // 4. CTA 小标签（与 paint 一致：cardY+127 / 高 48 / 圆角 14 / 左对齐文字）
       const ctaBg = (qr.cta_bg as string) || '#edf8fc';
       const ctaX = cardX + 18;
-      const ctaY = cardY + cardH - 56;
+      const ctaY = cardY + 127;
       const ctaW = cardW - 36;
-      const ctaH = 40;
+      const ctaH = 48;
       if (ctaBg.trim().toLowerCase() !== 'transparent') {
-        roundedRect(ctx, ctaX, ctaY, ctaW, ctaH, 20);
+        roundedRect(ctx, ctaX, ctaY, ctaW, ctaH, 14);
         ctx.fillStyle = ctaBg; ctx.fill();
       }
       ctx.fillStyle = (qr.cta_color as string) || '#173c58';
-      ctx.font = `600 ${px(12)}px -apple-system, "PingFang SC", sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(txt(qr.cta_text, '扫码查看详情'), ctaX + ctaW / 2, ctaY + ctaH / 2);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.font = `12px -apple-system, "PingFang SC", sans-serif`;
+      ctx.fillText(txt(qr.cta_text, '扫码查看详情'), cardX + 33, cardY + 157);
 
       // 5. 二维码 + 提示文案
       const qrBaseX = opt(qr.x, 38);
@@ -289,18 +276,18 @@ export default function PosterCanvasPreview({
         }
       }
 
-      // 6. 辅助文案 + 品牌水印 + 底部文字
+      // 6. 辅助文案 + 品牌水印 + 底部文字（与 paint 的偏移量完全一致）
       ctx.fillStyle = (qr.helper_color as string) || '#173c58';
-      ctx.font = `${px(13)}px -apple-system, "PingFang SC", sans-serif`;
-      ctx.fillText(txt(qr.helper_text, '扫码查看详情，分享给朋友'), qrBaseX + qrSize + 12, qrBaseY + 30);
+      ctx.font = `13px -apple-system, "PingFang SC", sans-serif`;
+      ctx.fillText(txt(qr.helper_text, '扫码查看详情，分享给朋友'), qrBaseX + 112, qrBaseY + 32);
 
       ctx.fillStyle = (qr.brand_color as string) || '#748895';
-      ctx.font = `${px(9)}px -apple-system, "PingFang SC", sans-serif`;
-      ctx.fillText(txt(qr.brand_watermark, '任务商城 · 校园生活'), qrBaseX + qrSize + 12, qrBaseY + 50);
+      ctx.font = `10px -apple-system, "PingFang SC", sans-serif`;
+      ctx.fillText(txt(qr.brand_watermark, '任务商城 · 校园生活'), qrBaseX + 112, qrBaseY + 56);
 
       ctx.fillStyle = (qr.footer_color as string) || '#ffffff';
-      ctx.font = `${px(9)}px -apple-system, "PingFang SC", sans-serif`;
-      ctx.fillText(txt(qr.footer_text, '任务商城 · 校园成长与奖励平台'), 22, H - 10);
+      ctx.font = `10px -apple-system, "PingFang SC", sans-serif`;
+      ctx.fillText(txt(qr.footer_text, '任务商城 · 校园成长与奖励平台'), 22, H - 17);
     };
 
     // 异步加载背景图（如果是 image 类型）

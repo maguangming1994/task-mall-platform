@@ -1,3 +1,4 @@
+import { buildQueryString } from '@/utils/query'
 import { apiRequest } from '@/api/http'
 
 export type PosterBackgroundType = 'gradient' | 'image' | 'solid'
@@ -23,10 +24,7 @@ export interface PosterTemplateResponse {
 }
 
 export function getPosterTemplate(code: string, date?: string, campusId?: number | null) {
-  const params = new URLSearchParams()
-  if (date) params.set('date', date)
-  if (campusId) params.set('campus_id', String(campusId))
-  const query = params.toString()
+  const query = buildQueryString({ date, campus_id: campusId ?? undefined })
   const path = `/poster-templates/${code}${query ? `?${query}` : ''}`
   return apiRequest<PosterTemplateResponse>({ path })
 }
