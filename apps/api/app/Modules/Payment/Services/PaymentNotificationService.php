@@ -35,14 +35,28 @@ class PaymentNotificationService
     {
         $notificationId = (string) ($trade['notification_id'] ?? '');
         if ($notificationId === '') {
-            return;
+            Log::warning('支付通知缺少事件编号', ['provider' => $trade['provider'] ?? null]);
+
+            abort(400, '支付通知缺少事件编号。');
         }
         $provider = (string) ($trade['provider'] ?? 'wechat');
         $notificationRow = ['provider' => $provider, 'notification_id' => $notificationId, 'event_type' => (string) ($trade['event_type'] ?? ''), 'trade_state' => (string) ($trade['trade_state'] ?? ''), 'resource_hash' => hash('sha256', json_encode($trade['raw_resource'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'headers_summary' => json_encode($headersSummary), 'status' => 'received', 'occurred_at' => $trade['success_time'] ?? null, 'created_at' => now(), 'updated_at' => now()];
-        if (DB::table('payment_notifications')->insertOrIgnore($notificationRow) === 0) {
-            return;
+        $inserted = DB::table('payment_notifications')->insertOrIgnore($notificationRow);
+        $existing = DB::table('payment_notifications')->where(['provider' => $provider, 'notification_id' => $notificationId])->first(['id', 'status']);
+        if ($existing === null) {
+            throw ValidationException::withMessages(['payment' => '支付通知记录写入失败。']);
         }
-        $notificationDbId = DB::table('payment_notifications')->where(['provider' => $provider, 'notification_id' => $notificationId])->value('id');
+        // 已处理成功的重复通知直接跳过；上次处理失败的通知必须重试，
+        // 否则微信重试会被当作重复通知吞掉，导致已付款订单永远不入账。
+        if ($inserted === 0) {
+            if (! in_array((string) $existing->status, ['received', 'rejected'], true)) {
+                return;
+            }
+            DB::table('payment_notifications')->where('id', $existing->id)->update([
+                'status' => 'received', 'error_message' => null, 'processed_at' => null, 'updated_at' => now(),
+            ]);
+        }
+        $notificationDbId = $existing->id;
         try {
             $payment = Payment::query()->where('payment_no', $trade['payment_no'] ?? '')->first();
             if (! $payment) {

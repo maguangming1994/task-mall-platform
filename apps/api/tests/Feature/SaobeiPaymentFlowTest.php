@@ -9,6 +9,7 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
 use App\Modules\ExpressPickup\Services\ExpressPickupSettlementService;
 use App\Modules\Payment\Models\Payment;
+use App\Modules\Payment\Services\PaymentNotificationService;
 use App\Modules\Saobei\Models\PaymentSplitPlan;
 use App\Modules\Saobei\Models\SaobeiAccount;
 use App\Modules\Saobei\Models\SaobeiSetting;
@@ -16,8 +17,10 @@ use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
 class SaobeiPaymentFlowTest extends TestCase
@@ -218,6 +221,55 @@ class SaobeiPaymentFlowTest extends TestCase
 
         $snapshot = app(SaobeiPaymentSettingsService::class)->update(['enabled' => false], $admin);
         $this->assertFalse((bool) $snapshot['enabled']);
+    }
+
+    public function test_rejected_notification_is_retried_and_settles_payment(): void
+    {
+        $buyer = User::factory()->create();
+        $runner = User::factory()->create();
+        $order = $this->expressOrder($buyer, $runner);
+        $payment = $this->pendingPayment($order, 1000);
+
+        // 模拟上一次通知处理失败被标记为 rejected，微信/扫呗重试同一事件号时必须重新入账。
+        DB::table('payment_notifications')->insert([
+            'provider' => 'saobei',
+            'notification_id' => 'sb-notify-retry',
+            'event_type' => 'TRANSACTION',
+            'trade_state' => 'SUCCESS',
+            'resource_hash' => hash('sha256', 'stale'),
+            'headers_summary' => '{}',
+            'status' => 'rejected',
+            'error_message' => '上次处理失败',
+            'processed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/payment-notifications/saobei', [
+            'payment_no' => $payment->payment_no,
+            'trade_state' => 'SUCCESS',
+            'cash_amount' => 1000,
+            'notification_id' => 'sb-notify-retry',
+        ])->assertOk();
+
+        $this->assertSame('succeeded', $payment->fresh()->status);
+        $row = DB::table('payment_notifications')->where('notification_id', 'sb-notify-retry')->first();
+        $this->assertSame('processed', $row->status);
+        $this->assertNull($row->error_message);
+    }
+
+    public function test_notification_without_event_id_is_rejected(): void
+    {
+        try {
+            app(PaymentNotificationService::class)->process([
+                'provider' => 'wechat',
+                'trade_state' => 'SUCCESS',
+                'payment_no' => 'P-UNKNOWN',
+            ]);
+            $this->fail('缺少通知编号时应拒绝处理。');
+        } catch (HttpExceptionInterface $exception) {
+            $this->assertSame(400, $exception->getStatusCode());
+        }
     }
 
     private function configureSaobei(): void
