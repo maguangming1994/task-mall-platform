@@ -54,7 +54,7 @@ class AiLabBillingService
         }
 
         $units = $this->unitsFor($capability, $input);
-        if ($scopeType !== 'store') {
+        if (! in_array($scopeType, ['store', 'user'], true)) {
             throw new AiLabException(
                 AiLabErrorCode::QUOTA_EXHAUSTED,
                 '本月 AI 额度已用完，请下月再试。',

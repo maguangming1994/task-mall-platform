@@ -27,6 +27,23 @@
         <text v-if="allQuotaUsed" class="quota-empty">{{ creditBalance > 0 ? '本月免费额度已用完，生成将消耗创作点。' : '本月免费额度已用完，下月 1 日自动恢复。' }}</text>
       </view>
 
+      <view v-if="scope === 'user'" class="buy-credit-card">
+        <view class="buy-credit-main">
+          <text class="buy-credit-title">创作点</text>
+          <text class="buy-credit-desc">免费额度用完后按点计费，购买后立即到账</text>
+        </view>
+        <button class="buy-credit-btn" @tap="goCredits">{{ creditBalance > 0 ? '购买更多' : '购买套餐' }}</button>
+      </view>
+
+      <view class="replica-card" @tap="goReplica">
+        <view class="replica-icon">复</view>
+        <view class="replica-main">
+          <text class="replica-title">复刻爆品视频</text>
+          <text class="replica-desc">粘贴抖音/快手链接，分析钩子、节奏和分镜结构</text>
+        </view>
+        <text class="replica-arrow">›</text>
+      </view>
+
       <view v-for="item in catalog?.capabilities || []" :key="item.code" class="cap-card" :class="{ disabled: item.status !== 'ready' || isExhausted(item) }">
         <view class="cap-head">
           <view>
@@ -36,7 +53,7 @@
           <text class="cap-state" :class="item.status">{{ stateLabel(item.status) }}</text>
         </view>
         <text v-if="item.status !== 'ready'" class="cap-reason">{{ item.reason || '暂不可用' }}</text>
-        <text v-else-if="isExhausted(item)" class="cap-reason">创作点不足，请联系上级代理分配或购买套餐。</text>
+        <text v-else-if="isExhausted(item)" class="cap-reason">{{ scope === 'user' ? '创作点不足，请购买创作点套餐。' : '创作点不足，请联系上级代理分配或购买套餐。' }}</text>
         <text v-else-if="needsCredit(item)" class="cap-reason">免费额度已用完，本次预计消耗 {{ creditCostText(item.code) }}。</text>
         <text v-else class="cap-reason">支持 {{ item.templates.length }} 个模板</text>
         <button class="cap-btn" :disabled="item.status !== 'ready' || isExhausted(item)" @tap="open(item.code)">
@@ -105,6 +122,12 @@ const allQuotaUsed = computed(() => {
   const items = catalog.value?.capabilities || []
   return items.length > 0 && items.every((item) => item.status !== 'ready' || item.quota.available <= 0)
 })
+const goCredits = () => {
+  uni.navigateTo({ url: '/pages-ai-lab/credits' })
+}
+const goReplica = () => {
+  uni.navigateTo({ url: `/pages-ai-lab/replica?scope=${scope.value}` })
+}
 
 const load = async () => {
   if (scope.value === 'user' && !auth.accessToken) {
@@ -167,6 +190,17 @@ onShow(() => { void load() })
 .credit-line { display: flex; justify-content: space-between; align-items: center; margin-top: 18rpx; padding-top: 18rpx; border-top: 1rpx solid #eef1f6; }
 .credit-label { font-size: 24rpx; color: #6b7280; }
 .credit-value { font-size: 28rpx; font-weight: 700; color: #7c3aed; }
+.buy-credit-card { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-top: 20rpx; padding: 24rpx; border-radius: 20rpx; background: #ffffff; box-shadow: 0 8rpx 24rpx rgba(31, 41, 55, 0.05); }
+.buy-credit-main { flex: 1; min-width: 0; }
+.buy-credit-title { display: block; font-size: 28rpx; font-weight: 600; color: #111827; }
+.buy-credit-desc { display: block; margin-top: 8rpx; font-size: 22rpx; color: #9ca3af; line-height: 1.5; }
+.buy-credit-btn { flex: 0 0 168rpx; height: 64rpx; line-height: 64rpx; padding: 0; border-radius: 999rpx; background: #7c3aed; color: #ffffff; font-size: 24rpx; font-weight: 600; }
+.replica-card { display: flex; align-items: center; gap: 18rpx; margin-top: 20rpx; padding: 24rpx; background: #ffffff; border-radius: 20rpx; box-shadow: 0 8rpx 24rpx rgba(31, 41, 55, 0.05); }
+.replica-icon { display: flex; align-items: center; justify-content: center; width: 58rpx; height: 58rpx; flex: 0 0 auto; background: #f5f3ff; border-radius: 16rpx; color: #7c3aed; font-size: 26rpx; font-weight: 700; }
+.replica-main { flex: 1; min-width: 0; }
+.replica-title { display: block; color: #111827; font-size: 28rpx; font-weight: 600; }
+.replica-desc { display: block; margin-top: 6rpx; color: #9ca3af; font-size: 22rpx; line-height: 1.5; }
+.replica-arrow { flex: 0 0 auto; color: #c4c9d4; font-size: 36rpx; }
 .quota-empty { display: block; margin-top: 16rpx; font-size: 22rpx; color: #d97706; }
 .empty { padding: 120rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .cap-card { background: #fff; border-radius: 20rpx; padding: 26rpx; margin-top: 20rpx; }

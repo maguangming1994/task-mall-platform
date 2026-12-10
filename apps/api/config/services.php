@@ -216,6 +216,22 @@ return [
             'max_active' => ['copy' => 2, 'image' => 3, 'video' => 1],
             'max_regenerate' => 2,
         ],
+        'replica' => [
+            'limits' => [
+                'max_bytes' => (int) env('AI_LAB_REPLICA_MAX_BYTES', 104_857_600),
+                'max_duration_seconds' => (int) env('AI_LAB_REPLICA_MAX_DURATION', 60),
+            ],
+            'platforms' => [
+                'douyin' => [
+                    'api_base' => env('AI_LAB_DOUYIN_API_BASE', ''),
+                    'access_token' => env('AI_LAB_DOUYIN_ACCESS_TOKEN', ''),
+                ],
+                'kuaishou' => [
+                    'api_base' => env('AI_LAB_KUAISHOU_API_BASE', ''),
+                    'access_token' => env('AI_LAB_KUAISHOU_ACCESS_TOKEN', ''),
+                ],
+            ],
+        ],
         'asset_disk' => env('AI_LAB_ASSET_DISK', 'local'),
         'retention_days' => (int) env('AI_LAB_RETENTION_DAYS', 30),
     ],

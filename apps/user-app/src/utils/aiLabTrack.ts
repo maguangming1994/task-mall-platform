@@ -15,6 +15,14 @@ export type AiLabTrackEvent =
   | 'generate_fail'
   | 'quota_exhausted'
   | 'tasks_view'
+  | 'credit_page_view'
+  | 'credit_purchase_submit'
+  | 'credit_purchase_success'
+  | 'credit_purchase_fail'
+  | 'replica_page_view'
+  | 'replica_link_resolve'
+  | 'replica_upload'
+  | 'replica_source_ready'
 
 export type AiLabTrackParams = Record<string, string | number | boolean | null | undefined>
 

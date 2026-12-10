@@ -95,11 +95,12 @@ class AdminAiLabCreditController extends Controller
         $platform = ! RequirePlatformAdmin::isCampusAgent($request->user());
         $paginator = $this->orders->listOrders(
             $request->only(['status', 'keyword']),
+            $platform ? null : 'agent',
             $platform ? null : (int) $request->user()->id,
             (int) $request->query('page_size', 20),
         );
 
-        $paginator->getCollection()->load('buyer');
+        $paginator->getCollection()->load(['buyer', 'buyerUser']);
 
         return ApiResponse::success([
             'items' => collect($paginator->items())->map(fn (AiLabCreditOrder $order) => $this->orders->presentOrder($order))->all(),
@@ -120,6 +121,7 @@ class AdminAiLabCreditController extends Controller
         ]);
 
         $order = $this->orders->createOrder(
+            'agent',
             (int) $request->user()->id,
             $data['package_code'],
             $request->header('Idempotency-Key'),

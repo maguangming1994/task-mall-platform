@@ -1224,7 +1224,7 @@ export function AiLabCreditsPage() {
                     { title: '金额', dataIndex: 'price_cents', width: 100, render: (value: number) => `¥${(value / 100).toFixed(2)}` },
                     { title: '点数', dataIndex: 'total_credits', width: 100 },
                     { title: '状态', dataIndex: 'status', width: 100, render: (value: string) => creditOrderStatusLabels[value] ?? value },
-                    { title: '下单人', width: 150, render: (_, row) => row.buyer?.display_name || row.buyer?.account || `#${row.buyer_admin_id}` },
+                    { title: '下单人', width: 150, render: (_, row) => row.buyer?.display_name || row.buyer?.phone || row.buyer?.account || `${row.buyer_scope_type === 'user' ? '用户' : '代理'} #${row.buyer_scope_id}` },
                     { title: '创建时间', dataIndex: 'created_at', width: 180, render: formatDate },
                     {
                       title: '操作',

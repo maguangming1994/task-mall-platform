@@ -1,4 +1,4 @@
-import { apiRequest } from './http'
+import { apiRequest, apiUrl } from './http'
 import { useAuthStore } from '@/stores/auth'
 import { getStoreSession } from '@/utils/storeSession'
 
@@ -176,6 +176,132 @@ export function cancelAiLabTask(scope: AiLabScope, id: string) {
 export function regenerateAiLabTask(scope: AiLabScope, id: string) {
   return request<AiLabTask>(scope, `/tasks/${encodeURIComponent(id)}/regenerate`, 'POST', undefined, {
     'Idempotency-Key': newIdempotencyKey(),
+  })
+}
+
+export interface AiLabCreditPackage {
+  id: string
+  code: string
+  name: string
+  description: string | null
+  price_cents: number
+  credits: number
+  bonus_credits: number
+  total_credits: number
+  validity_days: number
+  status: string
+  sort_weight: number
+}
+
+export interface AiLabCreditOrder {
+  id: string
+  buyer_scope_type: 'agent' | 'user'
+  package_name: string
+  price_cents: number
+  total_credits: number
+  status: 'pending_payment' | 'credited' | 'canceled' | 'refunded' | 'paid'
+  payment_method: string
+  created_at: string | null
+}
+
+export interface AiLabCreditOverview {
+  credits: { balance: number; reserved: number; available: number }
+  wallet: { available_cents: number; frozen_cents: number }
+}
+
+export function getAiLabCreditPackages() {
+  return request<{ items: AiLabCreditPackage[] }>('user', '/credits/packages')
+}
+
+export function getAiLabCreditOverview() {
+  return request<AiLabCreditOverview>('user', '/credits/account')
+}
+
+export function purchaseAiLabCredits(packageCode: string) {
+  return request<{ order: AiLabCreditOrder; credits: { balance: number; reserved: number; available: number } }>(
+    'user',
+    '/credits/orders',
+    'POST',
+    { package_code: packageCode },
+    { 'Idempotency-Key': newIdempotencyKey() },
+  )
+}
+
+export function listAiLabCreditOrders() {
+  return request<{ items: AiLabCreditOrder[] }>('user', '/credits/orders')
+}
+
+export function listAiLabCreditLedger() {
+  return request<{ items: Array<{ id: string; type: string; units: number; balance_after: number; reason: string | null; created_at: string | null }> }>(
+    'user',
+    '/credits/ledger',
+  )
+}
+
+export const creditOrderStatusLabels: Record<string, string> = {
+  pending_payment: '待支付',
+  paid: '已支付',
+  credited: '已到账',
+  canceled: '已取消',
+  refunded: '已退款',
+}
+
+export const creditLedgerTypeLabels: Record<string, string> = {
+  purchase: '购买到账',
+  consume: '生成消耗',
+  refund: '失败退回',
+  adjust: '后台调整',
+}
+
+export interface AiLabReferenceSource {
+  id: string
+  platform: 'douyin' | 'kuaishou' | 'upload'
+  source_url: string | null
+  platform_video_id: string | null
+  title: string | null
+  author_name: string | null
+  cover_url: string | null
+  duration_seconds: number | null
+  media_status: 'ready' | 'requires_upload' | 'unauthorized'
+  fetch_status: string
+  rights_confirmed: boolean
+  can_analyze: boolean
+  created_at: string | null
+}
+
+export function resolveAiLabReplicaLink(scope: AiLabScope, url: string) {
+  return request<AiLabReferenceSource>(scope, '/replica/resolve-link', 'POST', { url })
+}
+
+export function listAiLabReplicaSources(scope: AiLabScope) {
+  return request<{ items: AiLabReferenceSource[] }>(scope, '/replica/sources')
+}
+
+export function uploadAiLabReplicaSource(scope: AiLabScope, filePath: string) {
+  const ctx = context(scope)
+  return new Promise<AiLabReferenceSource>((resolve, reject) => {
+    uni.uploadFile({
+      url: apiUrl(`${ctx.prefix}/replica/sources`),
+      filePath,
+      name: 'file',
+      formData: { rights_confirmed: '1' },
+      header: { Authorization: `Bearer ${ctx.token}` },
+      success(response) {
+        try {
+          const payload = JSON.parse(response.data) as { data?: AiLabReferenceSource; message?: string }
+          if (response.statusCode >= 200 && response.statusCode < 300 && payload.data) {
+            resolve(payload.data)
+            return
+          }
+          reject(new Error(payload.message || '参考视频上传失败'))
+        } catch {
+          reject(new Error('参考视频上传失败'))
+        }
+      },
+      fail(error) {
+        reject(new Error(error.errMsg || '参考视频上传失败'))
+      },
+    })
   })
 }
 

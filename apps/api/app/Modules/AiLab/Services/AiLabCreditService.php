@@ -2,17 +2,21 @@
 
 namespace App\Modules\AiLab\Services;
 
+use App\Models\User;
 use App\Modules\AiLab\Exceptions\AiLabException;
 use App\Modules\AiLab\Models\AiLabCreditAccount;
 use App\Modules\AiLab\Models\AiLabCreditAllocation;
 use App\Modules\AiLab\Models\AiLabCreditLedger;
 use App\Modules\AiLab\Models\AiLabCreditOrder;
 use App\Modules\AiLab\Support\AiLabErrorCode;
+use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Store\Models\Store;
 use Illuminate\Support\Facades\DB;
 
 class AiLabCreditService
 {
+    public function __construct(private readonly AssetLedgerService $assets) {}
+
     public function account(string $scopeType, int $scopeId, bool $create = true): ?AiLabCreditAccount
     {
         $query = AiLabCreditAccount::query()
@@ -248,7 +252,10 @@ class AiLabCreditService
                 throw new AiLabException(AiLabErrorCode::CREDIT_ORDER_STATE_INVALID, '当前订单状态不可确认收款。', 409);
             }
 
-            $account = $this->lockedAccount('agent', $locked->buyer_admin_id);
+            $account = $this->lockedAccount(
+                $locked->buyer_scope_type ?: 'agent',
+                (int) ($locked->buyer_scope_id ?: $locked->buyer_admin_id),
+            );
             $account->balance += $locked->total_credits;
             $account->total_purchased += $locked->total_credits;
             $account->version += 1;
@@ -287,14 +294,30 @@ class AiLabCreditService
                 throw new AiLabException(AiLabErrorCode::CREDIT_ORDER_STATE_INVALID, '只有已入账订单可退款。', 409);
             }
 
-            $account = $this->lockedAccount('agent', $locked->buyer_admin_id);
+            $account = $this->lockedAccount(
+                $locked->buyer_scope_type ?: 'agent',
+                (int) ($locked->buyer_scope_id ?: $locked->buyer_admin_id),
+            );
             if ($account->balance < $locked->total_credits || $account->balance - $locked->total_credits < $account->reserved_units) {
-                throw new AiLabException(AiLabErrorCode::CREDIT_ORDER_STATE_INVALID, '代理当前可用余额不足，无法原路退回该订单。', 409);
+                throw new AiLabException(AiLabErrorCode::CREDIT_ORDER_STATE_INVALID, '当前账户可用余额不足，无法原路退回该订单。', 409);
             }
 
             $account->balance -= $locked->total_credits;
             $account->version += 1;
             $account->save();
+
+            // 钱包购买的订单退款时把现金原路退回，避免出现“积分收回但钱不退”。
+            if ($locked->payment_method === 'wallet' && (int) $locked->price_cents > 0) {
+                $buyer = User::query()->find((int) $locked->buyer_scope_id);
+                if ($buyer !== null) {
+                    $this->assets->changeWallet(
+                        $buyer,
+                        (int) $locked->price_cents,
+                        'AI 创作点退款：'.$locked->package_name,
+                        'ai_lab_credit_order:'.$locked->public_id.':refund',
+                    );
+                }
+            }
 
             $locked->status = AiLabCreditOrder::STATUS_REFUNDED;
             $locked->operator_admin_id = $operatorAdminId;

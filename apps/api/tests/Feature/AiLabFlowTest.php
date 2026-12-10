@@ -18,6 +18,7 @@ use App\Modules\AiLab\Services\AiLabCreditService;
 use App\Modules\AiLab\Services\AiLabTaskService;
 use App\Modules\AiLab\Services\Providers\ProviderFactory;
 use App\Modules\AiLab\Support\AiLabErrorCode;
+use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Store\Models\Store;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -237,7 +238,7 @@ class AiLabFlowTest extends TestCase
         ]);
 
         $orders = app(AiLabCreditOrderService::class);
-        $order = $orders->createOrder((int) $admin->id, 'starter', 'agent-order-1');
+        $order = $orders->createOrder('agent', (int) $admin->id, 'starter', 'agent-order-1');
 
         $this->assertSame(AiLabCreditOrder::STATUS_PENDING, $order->status);
 
@@ -288,6 +289,152 @@ class AiLabFlowTest extends TestCase
         $this->assertSame(40, $credits->account('store', (int) $store->id)->balance);
         $this->assertDatabaseHas('ai_lab_credit_ledger', ['allocation_id' => $allocation->id, 'type' => 'allocate_out', 'units' => -40]);
         $this->assertDatabaseHas('ai_lab_credit_ledger', ['allocation_id' => $allocation->id, 'type' => 'allocate_in', 'units' => 40]);
+    }
+
+    public function test_user_uses_credits_after_free_quota(): void
+    {
+        config([
+            'services.ai.providers.primary' => [
+                'base_url' => 'https://ai.test',
+                'api_key' => 'sk-test',
+                'model' => 'test-chat',
+            ],
+            'services.ai.providers.fallback' => ['base_url' => '', 'api_key' => '', 'model' => ''],
+            'services.ai.scenes.ai_lab_copy.daily_calls' => 1000,
+        ]);
+        Http::fake([
+            'https://ai.test/*' => Http::response([
+                'choices' => [['message' => ['content' => '校园活动文案。']]],
+                'usage' => ['prompt_tokens' => 20, 'completion_tokens' => 10],
+            ], 200),
+        ]);
+
+        $user = User::query()->create([
+            'phone' => '13800006666',
+            'nickname' => 'Student User',
+            'status' => 'active',
+        ]);
+
+        AiLabQuota::query()->create([
+            'scope_type' => 'user',
+            'scope_id' => $user->id,
+            'capability' => 'copy',
+            'period' => now()->format('Y-m'),
+            'monthly_limit' => 1,
+            'used_units' => 1,
+        ]);
+
+        $credits = app(AiLabCreditService::class);
+        $account = $credits->account('user', (int) $user->id);
+        $credits->adjust($account, 100, 1, '测试充值');
+
+        $task = app(AiLabTaskService::class)->create('user', (int) $user->id, null, null, null, 'copy', [
+            'template_code' => 'campus_note',
+            'topic' => '校园社团招新',
+        ]);
+
+        $this->assertSame('credit', $task->billing_mode);
+        $this->assertSame(1, $task->credit_units);
+        $this->assertSame('succeeded', $task->status);
+        $this->assertSame(99, $account->fresh()->balance);
+    }
+
+    public function test_user_purchases_credits_with_wallet_once(): void
+    {
+        $user = User::query()->create([
+            'phone' => '13800008888',
+            'nickname' => 'Credit User',
+            'status' => 'active',
+        ]);
+
+        $assets = app(AssetLedgerService::class);
+        $assets->changeWallet($user, 15000, '测试充值', 'user-wallet-fund-1');
+
+        $orders = app(AiLabCreditOrderService::class);
+        $order = $orders->purchaseWithWallet($user, 'starter', 'user-order-1');
+
+        $this->assertSame(AiLabCreditOrder::STATUS_CREDITED, $order->status);
+        $this->assertSame('user', $order->buyer_scope_type);
+        $this->assertSame('wallet', $order->payment_method);
+        $this->assertSame(5000, $assets->account($user)->wallet_available_cents);
+
+        $account = app(AiLabCreditService::class)->account('user', (int) $user->id);
+        $this->assertSame(1000, $account->balance);
+
+        $orders->purchaseWithWallet($user, 'starter', 'user-order-1');
+
+        $this->assertSame(5000, $assets->account($user)->wallet_available_cents);
+        $this->assertSame(1000, $account->fresh()->balance);
+        $this->assertSame(1, AiLabCreditLedger::query()->where('type', 'purchase')->where('scope_type', 'user')->count());
+    }
+
+    public function test_user_purchase_rejects_insufficient_wallet(): void
+    {
+        $user = User::query()->create([
+            'phone' => '13800007777',
+            'nickname' => 'No Wallet User',
+            'status' => 'active',
+        ]);
+
+        try {
+            app(AiLabCreditOrderService::class)->purchaseWithWallet($user, 'starter', 'user-order-no-wallet');
+            $this->fail('钱包余额不足时不应创建已入账订单。');
+        } catch (AiLabException $exception) {
+            $this->assertSame(AiLabErrorCode::WALLET_INSUFFICIENT, $exception->errorCode);
+            $this->assertSame(402, $exception->status);
+        }
+
+        $this->assertSame(0, AiLabCreditOrder::query()->where('buyer_scope_type', 'user')->count());
+    }
+
+    public function test_user_credit_refund_returns_wallet_balance(): void
+    {
+        $user = User::query()->create([
+            'phone' => '13800006666',
+            'nickname' => 'Refund User',
+            'status' => 'active',
+        ]);
+        $admin = AdminUser::query()->create([
+            'account' => 'credit-refund-admin',
+            'display_name' => 'Credit Refund Admin',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+
+        $assets = app(AssetLedgerService::class);
+        $assets->changeWallet($user, 15000, '测试充值', 'user-wallet-fund-refund');
+        $order = app(AiLabCreditOrderService::class)->purchaseWithWallet($user, 'starter', 'user-order-refund');
+        $this->assertSame(5000, $assets->account($user)->wallet_available_cents);
+
+        $refunded = app(AiLabCreditService::class)->refundOrder($order, (int) $admin->id, '用户申请退款');
+
+        $this->assertSame(AiLabCreditOrder::STATUS_REFUNDED, $refunded->status);
+        $this->assertSame(15000, $assets->account($user)->wallet_available_cents);
+        $this->assertSame(0, app(AiLabCreditService::class)->account('user', (int) $user->id)->balance);
+    }
+
+    public function test_credit_order_idempotency_key_is_scoped_to_buyer(): void
+    {
+        $first = AdminUser::query()->create([
+            'account' => 'credit-scope-1',
+            'display_name' => 'Credit Scope 1',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+        $second = AdminUser::query()->create([
+            'account' => 'credit-scope-2',
+            'display_name' => 'Credit Scope 2',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
+
+        $orders = app(AiLabCreditOrderService::class);
+        $firstOrder = $orders->createOrder('agent', (int) $first->id, 'starter', 'shared-key');
+        $secondOrder = $orders->createOrder('agent', (int) $second->id, 'starter', 'shared-key');
+
+        $this->assertNotSame($firstOrder->id, $secondOrder->id);
+        $this->assertSame(2, AiLabCreditOrder::query()->count());
+        $this->assertSame($firstOrder->id, $orders->createOrder('agent', (int) $first->id, 'starter', 'shared-key')->id);
     }
 
     public function test_admin_navigation_contains_ai_lab_entries(): void

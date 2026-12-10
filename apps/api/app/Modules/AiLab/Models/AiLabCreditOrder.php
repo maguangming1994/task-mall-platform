@@ -2,6 +2,7 @@
 
 namespace App\Modules\AiLab\Models;
 
+use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ class AiLabCreditOrder extends Model
 
     protected $fillable = [
         'public_id',
+        'buyer_scope_type',
+        'buyer_scope_id',
         'buyer_admin_id',
         'package_id',
         'package_code',
@@ -44,6 +47,7 @@ class AiLabCreditOrder extends Model
     {
         return [
             'buyer_admin_id' => 'integer',
+            'buyer_scope_id' => 'integer',
             'package_id' => 'integer',
             'price_cents' => 'integer',
             'credits' => 'integer',
@@ -64,6 +68,11 @@ class AiLabCreditOrder extends Model
     public function buyer(): BelongsTo
     {
         return $this->belongsTo(AdminUser::class, 'buyer_admin_id');
+    }
+
+    public function buyerUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'buyer_scope_id');
     }
 
     public function package(): BelongsTo

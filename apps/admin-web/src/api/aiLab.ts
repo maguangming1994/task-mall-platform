@@ -264,8 +264,10 @@ export interface AiLabCreditPackage {
 
 export interface AiLabCreditOrder {
   id: string
-  buyer_admin_id: number
-  buyer: { id: string; account: string; display_name: string } | null
+  buyer_scope_type: 'agent' | 'user'
+  buyer_scope_id: number
+  buyer_admin_id: number | null
+  buyer: { scope_type: string; id: string; account: string | null; display_name: string | null; phone: string | null } | null
   package_code: string
   package_name: string
   price_cents: number

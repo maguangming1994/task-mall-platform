@@ -2,18 +2,26 @@
 
 namespace App\Modules\AiLab\Services;
 
+use App\Models\User;
 use App\Modules\AiLab\Exceptions\AiLabException;
 use App\Modules\AiLab\Models\AiLabCreditAccount;
 use App\Modules\AiLab\Models\AiLabCreditLedger;
 use App\Modules\AiLab\Models\AiLabCreditOrder;
 use App\Modules\AiLab\Models\AiLabCreditPackage;
 use App\Modules\AiLab\Support\AiLabErrorCode;
+use App\Modules\Assets\Services\AssetLedgerService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AiLabCreditOrderService
 {
-    public function __construct(private readonly AiLabCreditService $credits) {}
+    public function __construct(
+        private readonly AiLabCreditService $credits,
+        private readonly AssetLedgerService $assets,
+    ) {}
 
     /** @return array<int, array<string, mixed>> */
     public function packages(bool $onlyActive = true): array
@@ -29,7 +37,7 @@ class AiLabCreditOrderService
             ->all();
     }
 
-    public function createOrder(int $buyerAdminId, string $packageCode, ?string $idempotencyKey = null, ?string $remark = null): AiLabCreditOrder
+    public function createOrder(string $buyerScopeType, int $buyerScopeId, string $packageCode, ?string $idempotencyKey = null, ?string $remark = null): AiLabCreditOrder
     {
         $package = AiLabCreditPackage::query()
             ->where('code', $packageCode)
@@ -44,7 +52,8 @@ class AiLabCreditOrderService
             : null;
         if ($keyHash !== null) {
             $existing = AiLabCreditOrder::query()
-                ->where('buyer_admin_id', $buyerAdminId)
+                ->where('buyer_scope_type', $buyerScopeType)
+                ->where('buyer_scope_id', $buyerScopeId)
                 ->where('idempotency_key_hash', $keyHash)
                 ->first();
             if ($existing !== null) {
@@ -52,20 +61,79 @@ class AiLabCreditOrderService
             }
         }
 
-        return AiLabCreditOrder::query()->create([
-            'buyer_admin_id' => $buyerAdminId,
-            'package_id' => $package->id,
-            'package_code' => $package->code,
-            'package_name' => $package->name,
-            'price_cents' => $package->price_cents,
-            'credits' => $package->credits,
-            'bonus_credits' => $package->bonus_credits,
-            'total_credits' => $package->totalCredits(),
-            'status' => AiLabCreditOrder::STATUS_PENDING,
-            'payment_method' => 'offline_transfer',
-            'remark' => $remark,
-            'idempotency_key_hash' => $keyHash,
-        ]);
+        try {
+            return AiLabCreditOrder::query()->create([
+                'buyer_scope_type' => $buyerScopeType,
+                'buyer_scope_id' => $buyerScopeId,
+                'buyer_admin_id' => $buyerScopeType === 'agent' ? $buyerScopeId : null,
+                'package_id' => $package->id,
+                'package_code' => $package->code,
+                'package_name' => $package->name,
+                'price_cents' => $package->price_cents,
+                'credits' => $package->credits,
+                'bonus_credits' => $package->bonus_credits,
+                'total_credits' => $package->totalCredits(),
+                'status' => AiLabCreditOrder::STATUS_PENDING,
+                'payment_method' => 'offline_transfer',
+                'remark' => $remark,
+                'idempotency_key_hash' => $keyHash,
+            ]);
+        } catch (QueryException $exception) {
+            // 并发提交相同幂等键时由唯一索引兜底，回查已有订单避免重复下单/重复扣款。
+            if ($keyHash !== null) {
+                $existing = AiLabCreditOrder::query()
+                    ->where('buyer_scope_type', $buyerScopeType)
+                    ->where('buyer_scope_id', $buyerScopeId)
+                    ->where('idempotency_key_hash', $keyHash)
+                    ->first();
+                if ($existing !== null) {
+                    return $existing;
+                }
+            }
+            throw $exception;
+        }
+    }
+
+    public function purchaseWithWallet(User $user, string $packageCode, ?string $idempotencyKey = null): AiLabCreditOrder
+    {
+        try {
+            return DB::transaction(function () use ($user, $packageCode, $idempotencyKey): AiLabCreditOrder {
+                $order = $this->createOrder('user', (int) $user->id, $packageCode, $idempotencyKey);
+                if ($order->status === AiLabCreditOrder::STATUS_CREDITED) {
+                    return $order;
+                }
+                if ($order->status !== AiLabCreditOrder::STATUS_PENDING) {
+                    throw new AiLabException(AiLabErrorCode::CREDIT_ORDER_STATE_INVALID, '当前订单状态不可支付。', 409);
+                }
+
+                /** @var AiLabCreditOrder $locked */
+                $locked = AiLabCreditOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status === AiLabCreditOrder::STATUS_CREDITED) {
+                    return $locked;
+                }
+
+                $this->assets->changeWallet(
+                    $user,
+                    -$locked->price_cents,
+                    '购买 AI 创作点：'.$locked->package_name,
+                    'ai_lab_credit_order:'.$locked->public_id.':wallet',
+                    null,
+                    'ai_lab_credit_purchase',
+                );
+
+                $locked->payment_method = 'wallet';
+                $locked->payment_reference = 'wallet';
+                $locked->save();
+
+                return $this->credits->creditPurchase($locked, 0);
+            });
+        } catch (ValidationException $exception) {
+            throw new AiLabException(
+                AiLabErrorCode::WALLET_INSUFFICIENT,
+                '钱包余额不足，请先充值后再购买创作点。',
+                402,
+            );
+        }
     }
 
     public function cancelOrder(AiLabCreditOrder $order, int $adminId, bool $platformAdmin): AiLabCreditOrder
@@ -73,7 +141,7 @@ class AiLabCreditOrderService
         if ($order->status !== AiLabCreditOrder::STATUS_PENDING) {
             throw new AiLabException(AiLabErrorCode::CREDIT_ORDER_STATE_INVALID, '只有待支付订单可取消。', 409);
         }
-        if (! $platformAdmin && $order->buyer_admin_id !== $adminId) {
+        if (! $platformAdmin && ! ($order->buyer_scope_type === 'agent' && (int) $order->buyer_scope_id === $adminId)) {
             throw new AiLabException(AiLabErrorCode::INVALID_INPUT, '无权操作该订单。', 403);
         }
 
@@ -85,11 +153,14 @@ class AiLabCreditOrderService
     }
 
     /** @param array<string, mixed> $filters */
-    public function listOrders(array $filters, ?int $buyerAdminId = null, int $perPage = 20): LengthAwarePaginator
+    public function listOrders(array $filters, ?string $buyerScopeType = null, ?int $buyerScopeId = null, int $perPage = 20): LengthAwarePaginator
     {
         $query = AiLabCreditOrder::query();
-        if ($buyerAdminId !== null) {
-            $query->where('buyer_admin_id', $buyerAdminId);
+        if ($buyerScopeType !== null) {
+            $query->where('buyer_scope_type', $buyerScopeType);
+        }
+        if ($buyerScopeId !== null) {
+            $query->where('buyer_scope_id', $buyerScopeId);
         }
         if (! empty($filters['status'])) {
             $query->where('status', (string) $filters['status']);
@@ -163,12 +234,32 @@ class AiLabCreditOrderService
     /** @return array<string, mixed> */
     public function presentOrder(AiLabCreditOrder $order): array
     {
+        $buyer = null;
+        if ($order->buyer_scope_type === 'agent' && $order->relationLoaded('buyer') && $order->buyer !== null) {
+            $buyer = [
+                'scope_type' => 'agent',
+                'id' => $order->buyer->public_id,
+                'account' => $order->buyer->account,
+                'display_name' => $order->buyer->display_name,
+                'phone' => null,
+            ];
+        }
+        if ($order->buyer_scope_type === 'user' && $order->relationLoaded('buyerUser') && $order->buyerUser !== null) {
+            $buyer = [
+                'scope_type' => 'user',
+                'id' => $order->buyerUser->public_id,
+                'account' => null,
+                'display_name' => $order->buyerUser->nickname,
+                'phone' => $order->buyerUser->phone,
+            ];
+        }
+
         return [
             'id' => $order->public_id,
+            'buyer_scope_type' => $order->buyer_scope_type,
+            'buyer_scope_id' => $order->buyer_scope_id,
             'buyer_admin_id' => $order->buyer_admin_id,
-            'buyer' => $order->relationLoaded('buyer') && $order->buyer !== null
-                ? ['id' => $order->buyer->public_id, 'account' => $order->buyer->account, 'display_name' => $order->buyer->display_name]
-                : null,
+            'buyer' => $buyer,
             'package_code' => $order->package_code,
             'package_name' => $order->package_name,
             'price_cents' => $order->price_cents,

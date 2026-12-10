@@ -21,6 +21,7 @@ use App\Modules\AiLab\Http\Controllers\AdminAiLabController;
 use App\Modules\AiLab\Http\Controllers\AdminAiLabCreditController;
 use App\Modules\AiLab\Http\Controllers\AiLabAssetController;
 use App\Modules\AiLab\Http\Controllers\AiLabUserController;
+use App\Modules\AiLab\Http\Controllers\AiLabUserCreditController;
 use App\Modules\AiLab\Http\Controllers\StoreManagerAiLabController;
 use App\Modules\Assets\Http\Controllers\AdminAssetAdjustmentController;
 use App\Modules\Assets\Http\Controllers\AdminCouponTemplateController;
@@ -455,6 +456,9 @@ Route::middleware(['auth.store', 'store.console.audit'])->prefix('store-manager'
         Route::get('/tasks/{task}', [StoreManagerAiLabController::class, 'show']);
         Route::post('/tasks/{task}/cancel', [StoreManagerAiLabController::class, 'cancel'])->middleware('throttle:10,1');
         Route::post('/tasks/{task}/regenerate', [StoreManagerAiLabController::class, 'regenerate'])->middleware('throttle:5,1');
+        Route::post('/replica/resolve-link', [StoreManagerAiLabController::class, 'resolveReplicaLink'])->middleware('throttle:10,1');
+        Route::post('/replica/sources', [StoreManagerAiLabController::class, 'uploadReplicaSource'])->middleware('throttle:5,1');
+        Route::get('/replica/sources', [StoreManagerAiLabController::class, 'replicaSources']);
     });
 });
 
@@ -477,6 +481,20 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/tasks/{task}', [AiLabUserController::class, 'show']);
         Route::post('/tasks/{task}/cancel', [AiLabUserController::class, 'cancel'])->middleware('throttle:10,1');
         Route::post('/tasks/{task}/regenerate', [AiLabUserController::class, 'regenerate'])->middleware('throttle:5,1');
+        Route::post('/replica/resolve-link', [AiLabUserController::class, 'resolveReplicaLink'])->middleware('throttle:10,1');
+        Route::post('/replica/sources', [AiLabUserController::class, 'uploadReplicaSource'])->middleware('throttle:5,1');
+        Route::get('/replica/sources', [AiLabUserController::class, 'replicaSources']);
+
+        // C 端创作点：套餐、钱包支付、账户、订单与流水
+        Route::prefix('credits')->group(function () {
+            Route::get('/packages', [AiLabUserCreditController::class, 'packages']);
+            Route::get('/account', [AiLabUserCreditController::class, 'account']);
+            Route::get('/orders', [AiLabUserCreditController::class, 'orders']);
+            Route::post('/orders', [AiLabUserCreditController::class, 'purchase'])
+                ->middleware(['legal.consent:wallet', 'throttle:10,1']);
+            Route::post('/orders/{order}/cancel', [AiLabUserCreditController::class, 'cancel'])->middleware('throttle:10,1');
+            Route::get('/ledger', [AiLabUserCreditController::class, 'ledger']);
+        });
     });
     // 多门店：用户开店申请与门店工作台令牌
     Route::get('/me/stores', [StoreApplicationController::class, 'index']);
@@ -579,6 +597,7 @@ Route::middleware('auth.access')->group(function () {
     // 社区发帖/互动（浏览门禁在公开区；父链 module_community 关闭时由 gate 服务级联关闭）
     Route::middleware('module.gate:module_community_post')->group(function () {
         Route::get('/community/my-posts', [CommunityPostController::class, 'mine'])->middleware('legal.consent:community');
+        Route::get('/community/shareable-products', [CommunityPostController::class, 'shareableProducts'])->middleware('legal.consent:community');
         // 付费置顶与社区广告投放
         Route::get('/community/ad-packages', [CommunityPromotionController::class, 'packages'])->middleware('legal.consent:community');
         Route::post('/community/posts/{post}/pin', [CommunityPromotionController::class, 'pinPost'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
@@ -1479,6 +1498,8 @@ Route::prefix('admin')->group(function () {
         Route::post('/media/storage/providers/{mediaStorageProvider}/activate', [AdminMediaController::class, 'activate'])->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::get('/media/storage/migrations', [AdminMediaController::class, 'migrations'])->middleware('admin.permission:settings.manage');
         Route::post('/media/storage/migrations', [AdminMediaController::class, 'migrate'])->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::post('/media/storage/migrations/{mediaStorageMigration}/retry', [AdminMediaController::class, 'retry'])->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::get('/media/storage/migrations/{mediaStorageMigration}/logs', [AdminMediaController::class, 'logs'])->middleware('admin.permission:settings.manage');
         Route::post('/media/assets/upload', [AdminMediaController::class, 'upload'])->middleware(['admin.permission:product.manage|task.manage|community.review|legal.manage|privacy.manage|settings.manage|campus.manage|robot.message_send|live_code.manage', 'throttle:60,1']);
         Route::post('/media/assets/import-url', [AdminMediaController::class, 'importUrl'])->middleware(['admin.permission:product.manage|task.manage|community.review|legal.manage|privacy.manage|settings.manage|campus.manage|robot.message_send|live_code.manage', 'throttle:30,1']);
         Route::get('/production-readiness', [AdminProductionReadinessController::class, 'show'])

@@ -745,6 +745,17 @@
       ]
     },
     {
+      "root": "pages/community-product-picker",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "选择商品"
+          }
+        }
+      ]
+    },
+    {
       "root": "pages/community-detail",
       "pages": [
         {
@@ -915,6 +926,18 @@
           "path": "task",
           "style": {
             "navigationBarTitleText": "任务详情"
+          }
+        },
+        {
+          "path": "credits",
+          "style": {
+            "navigationBarTitleText": "购买创作点"
+          }
+        },
+        {
+          "path": "replica",
+          "style": {
+            "navigationBarTitleText": "复刻爆品视频"
           }
         }
       ]

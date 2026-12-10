@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\AiLab\Exceptions\AiLabException;
 use App\Modules\AiLab\Services\AiLabCatalogService;
 use App\Modules\AiLab\Services\AiLabPresenter;
+use App\Modules\AiLab\Services\AiLabReplicaSourceService;
 use App\Modules\AiLab\Services\AiLabTaskService;
 use App\Modules\AiLab\Support\AiLabCapability;
 use App\Modules\AiLab\Support\AiLabErrorCode;
@@ -19,6 +20,7 @@ abstract class AiLabBaseController extends Controller
         protected readonly AiLabCatalogService $catalog,
         protected readonly AiLabTaskService $tasks,
         protected readonly AiLabPresenter $presenter,
+        protected readonly AiLabReplicaSourceService $replicaSources,
     ) {}
 
     /** @return array{type: string, id: int, owner_user_id: ?int, store_id: ?int} */
@@ -39,6 +41,58 @@ abstract class AiLabBaseController extends Controller
     public function createImage(Request $request): JsonResponse
     {
         return $this->createFor($request, AiLabCapability::IMAGE);
+    }
+
+    public function resolveReplicaLink(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'url' => ['required', 'string', 'max:500'],
+        ]);
+        $scope = $this->scope($request);
+        $source = $this->replicaSources->resolveLink(
+            $scope['type'],
+            $scope['id'],
+            $scope['owner_user_id'],
+            $scope['store_id'],
+            $data['url'],
+        );
+
+        return ApiResponse::success($this->replicaSources->present($source), 201, '链接已解析为参考视频。');
+    }
+
+    public function uploadReplicaSource(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimetypes:video/mp4,video/quicktime', 'max:102400'],
+            'rights_confirmed' => ['required', 'boolean'],
+        ]);
+        if (! $data['rights_confirmed']) {
+            throw new AiLabException(AiLabErrorCode::INVALID_INPUT, '请先确认你拥有该视频的使用权。', 422);
+        }
+
+        $scope = $this->scope($request);
+        $source = $this->replicaSources->storeUpload(
+            $scope['type'],
+            $scope['id'],
+            $scope['owner_user_id'],
+            $scope['store_id'],
+            $request->file('file'),
+        );
+
+        return ApiResponse::success($this->replicaSources->present($source), 201, '参考视频已上传。');
+    }
+
+    public function replicaSources(Request $request): JsonResponse
+    {
+        $scope = $this->scope($request);
+
+        return ApiResponse::success([
+            'items' => $this->replicaSources->listForScope(
+                $scope['type'],
+                $scope['id'],
+                (int) $request->query('limit', 20),
+            )->map(fn ($source) => $this->replicaSources->present($source))->all(),
+        ]);
     }
 
     public function createVideo(Request $request): JsonResponse
