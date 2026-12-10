@@ -45,6 +45,7 @@ class PosterTemplate extends Model
         'banner_config',
         'body_config',
         'qrcode_config',
+        'custom_params',
         'date_rule',
         'priority',
         'is_default',
@@ -61,6 +62,7 @@ class PosterTemplate extends Model
         'banner_config' => 'array',
         'body_config' => 'array',
         'qrcode_config' => 'array',
+        'custom_params' => 'array',
         'date_rule' => 'array',
         'priority' => 'integer',
         'is_default' => 'boolean',
@@ -166,6 +168,7 @@ class PosterTemplate extends Model
             'banner_config' => $this->banner_config,
             'body_config' => $this->body_config,
             'qrcode_config' => $this->qrcode_config,
+            'custom_params' => $this->custom_params,
         ];
     }
 }

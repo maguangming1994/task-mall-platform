@@ -94,6 +94,31 @@ class AdminPosterTemplateManagementTest extends TestCase
             ->assertJsonPath('data.template.name', '新名称生效');
     }
 
+    public function test_custom_params_round_trip_and_reject_reserved_keys(): void
+    {
+        [, $token] = $this->settingsAdmin('poster-param-manager');
+        $template = $this->createTemplate();
+
+        $this->withToken($token)
+            ->putJson('/api/v1/admin/poster-templates/'.$template->public_id, [
+                'custom_params' => ['service_wechat' => '客服微信 abc123', 'activity_code' => ' 2026 '],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.template.custom_params.service_wechat', '客服微信 abc123');
+
+        // 公共接口同步返回自定义参数，供小程序端替换 {key}
+        $this->getJson('/api/v1/poster-templates/'.PosterTemplate::CODE_COMMUNITY_POST)
+            ->assertOk()
+            ->assertJsonPath('data.template.custom_params.activity_code', '2026');
+
+        $this->withToken($token)
+            ->putJson('/api/v1/admin/poster-templates/'.$template->public_id, [
+                'custom_params' => ['title' => '占用系统参数'],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('details.errors.custom_params.0', '参数名 title 为系统保留参数，请更换。');
+    }
+
     public function test_public_resolution_prefers_campus_then_district_city_province_and_global(): void
     {
         $schoolCampus = $this->createCampus('poster-school', '学校模板学校', '浙江省', '杭州市', '西湖区');

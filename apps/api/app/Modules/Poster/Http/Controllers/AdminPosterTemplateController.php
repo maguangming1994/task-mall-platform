@@ -29,6 +29,18 @@ class AdminPosterTemplateController extends Controller
         'region_district',
     ];
 
+    // 系统内置占位符，自定义参数不可占用，避免替换结果被覆盖
+    private const RESERVED_PARAM_KEYS = [
+        'campus_name',
+        'campus_short',
+        'label',
+        'title',
+        'content',
+        'store',
+        'year',
+        'date',
+    ];
+
     public function __construct(private readonly PosterTemplateService $service) {}
 
     public function index(Request $request): JsonResponse
@@ -126,6 +138,7 @@ class AdminPosterTemplateController extends Controller
 
         $this->assertDateRuleValid($data['date_rule'] ?? null);
         $this->normalizeBackgroundValue($data);
+        $this->normalizeCustomParams($data);
         $this->resolveDefaultFlag($data);
 
         $template = DB::transaction(function () use ($data): PosterTemplate {
@@ -154,6 +167,7 @@ class AdminPosterTemplateController extends Controller
 
         $this->assertDateRuleValid($data['date_rule'] ?? $posterTemplate->date_rule);
         $this->normalizeBackgroundValue($data);
+        $this->normalizeCustomParams($data);
 
         DB::transaction(function () use ($data, $posterTemplate): void {
             $effectiveDefault = (bool) ($data['is_default'] ?? $posterTemplate->is_default);
@@ -223,6 +237,7 @@ class AdminPosterTemplateController extends Controller
             'banner_config' => ['nullable', 'array'],
             'body_config' => ['nullable', 'array'],
             'qrcode_config' => ['nullable', 'array'],
+            'custom_params' => ['nullable', 'array'],
             'date_rule' => ['nullable', 'array'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_default' => ['nullable', 'boolean'],
@@ -495,6 +510,54 @@ class AdminPosterTemplateController extends Controller
         }
     }
 
+    /** 规范化自定义固定参数：只允许小写 key，禁止与系统占位符重名。 */
+    private function normalizeCustomParams(array &$data): void
+    {
+        if (! array_key_exists('custom_params', $data)) {
+            return;
+        }
+        $params = $data['custom_params'];
+        if ($params === null) {
+            $data['custom_params'] = null;
+
+            return;
+        }
+        if (! is_array($params)) {
+            throw ValidationException::withMessages(['custom_params' => ['自定义参数格式不正确。']]);
+        }
+
+        $normalized = [];
+        foreach ($params as $key => $value) {
+            $key = is_string($key) ? trim($key) : '';
+            if ($key === '') {
+                continue;
+            }
+            if (! preg_match('/^[a-z][a-z0-9_]{0,31}$/', $key)) {
+                throw ValidationException::withMessages(['custom_params' => ['参数名只能使用小写字母、数字和下划线，且以字母开头。']]);
+            }
+            if (in_array($key, self::RESERVED_PARAM_KEYS, true)) {
+                throw ValidationException::withMessages(['custom_params' => ["参数名 {$key} 为系统保留参数，请更换。"] ]);
+            }
+            if (is_array($value) || is_object($value)) {
+                throw ValidationException::withMessages(['custom_params' => ['参数值必须是文本。']]);
+            }
+            $value = trim((string) $value);
+            if ($value === '') {
+                continue;
+            }
+            if (mb_strlen($value) > 120) {
+                throw ValidationException::withMessages(['custom_params' => ['单个参数值不能超过 120 字。']]);
+            }
+            $normalized[$key] = $value;
+        }
+
+        if (count($normalized) > 20) {
+            throw ValidationException::withMessages(['custom_params' => ['自定义参数最多 20 个。']]);
+        }
+
+        $data['custom_params'] = $normalized === [] ? null : $normalized;
+    }
+
     private function serializeAdmin(PosterTemplate $template): array
     {
         $template->loadMissing('campus:id,name');
@@ -519,6 +582,7 @@ class AdminPosterTemplateController extends Controller
             'banner_config' => $template->banner_config,
             'body_config' => $template->body_config,
             'qrcode_config' => $template->qrcode_config,
+            'custom_params' => $template->custom_params,
             'date_rule' => $template->date_rule,
             'priority' => (int) $template->priority,
             'is_default' => (bool) $template->is_default,

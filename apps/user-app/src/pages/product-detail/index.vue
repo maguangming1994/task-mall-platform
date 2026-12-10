@@ -87,6 +87,7 @@
       <!-- 分享朋友圈：生成带二维码的海报后保存转发 -->
       <SharePosterSheet
         :visible="posterVisible"
+        template-code="product"
         kicker="PRODUCT POSTER"
         heading="商品分享海报"
         label="校园好物"

@@ -83,9 +83,11 @@
 
       <SharePosterSheet
         :visible="posterVisible"
+        template-code="store_product"
         kicker="STORE PRODUCT"
         heading="校区商品分享海报"
         :label="product.store?.name || '校区好物'"
+        :store-name="product.store?.name || ''"
         :title="product.name"
         :content="shareDesc()"
         :link="posterLink"

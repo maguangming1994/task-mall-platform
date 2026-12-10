@@ -35,9 +35,10 @@
 <script setup lang="ts">
 import qrcode from 'qrcode-generator'
 import { computed, nextTick, ref, watch } from 'vue'
-import { getPosterTemplate, type PosterTemplate } from '@/api/poster'
+import { getCachedPosterTemplate, getPosterBackground, prefetchPosterTemplate, type PosterTemplate } from '@/api/poster'
 import type { ShareQrTargetType } from '@/api/share'
 import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
+import { applyPosterVars, buildPosterVars } from '@/utils/posterVars'
 
 const props = withDefaults(defineProps<{
   /** 是否显示海报弹层 */
@@ -64,6 +65,10 @@ const props = withDefaults(defineProps<{
   shareToken?: string
   /** 可选图片，模板使用图片背景但未配置图片时作为兜底 */
   imageUrl?: string
+  /** 学校名称，用于替换模板中的 {campus_name}/{campus_short} */
+  campusName?: string
+  /** 门店名称，用于替换模板中的 {store} */
+  storeName?: string
   /** canvas 元素 id，同一页面只挂载一个海报弹层时保持默认即可 */
   canvasId?: string
 }>(), {
@@ -77,6 +82,8 @@ const props = withDefaults(defineProps<{
   qrTargetId: '',
   shareToken: '',
   imageUrl: '',
+  campusName: '',
+  storeName: '',
   canvasId: 'sharePosterCanvas',
 })
 
@@ -90,10 +97,7 @@ const previewImage = ref('')
 const template = ref<PosterTemplate>(createDefaultTemplate())
 const posterQr = ref<PosterQr>({ link: '' })
 
-const TEMPLATE_TIMEOUT_MS = 3000
-const backgroundImageTimeoutMs = 3000
 let prepareToken = 0
-const templateCache = new Map<string, { expiresAt: number; template: PosterTemplate }>()
 
 const previewStyle = computed(() => `width:${posterWidth.value}px;height:${posterHeight.value}px`)
 
@@ -124,7 +128,7 @@ watch(
     if (props.qrTargetType && props.qrTargetId) {
       prefetchPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken)
     }
-    if (props.templateCode) void loadTemplate(props.templateCode)
+    if (props.templateCode) prefetchPosterTemplate(props.templateCode)
   },
   { immediate: true },
 )
@@ -170,6 +174,7 @@ async function preparePoster() {
   if (nextTemplate) {
     template.value = nextTemplate
     fitCanvas()
+    void getPosterBackground(nextTemplate)
   }
   posterQr.value = nextQr
 
@@ -177,32 +182,8 @@ async function preparePoster() {
   setTimeout(() => { if (token === prepareToken && props.visible) drawPoster() }, 30)
 }
 
-// 模板按编码短时缓存，避免每次打开海报都请求一次模板接口。
 async function loadTemplate(code: string): Promise<PosterTemplate | null> {
-  const cached = templateCache.get(code)
-  if (cached && cached.expiresAt > Date.now()) return cached.template
-
-  try {
-    const response = await withTimeout(getPosterTemplate(code), TEMPLATE_TIMEOUT_MS)
-    if (response.template) {
-      templateCache.set(code, { expiresAt: Date.now() + 10 * 60 * 1000, template: response.template })
-      return response.template
-    }
-  } catch {
-    // 模板接口失败或超时：沿用默认模板，不阻塞海报
-  }
-
-  return null
-}
-
-function withTimeout<T>(task: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('海报模板请求超时')), timeoutMs)
-    task.then(
-      (value) => { clearTimeout(timer); resolve(value) },
-      (error) => { clearTimeout(timer); reject(error) },
-    )
-  })
+  return getCachedPosterTemplate(code)
 }
 
 // 根据屏幕宽度与模板比例计算展示尺寸
@@ -215,40 +196,16 @@ function fitCanvas() {
   posterHeight.value = Math.round(fitW * (baseH / baseW))
 }
 
-function drawPoster() {
+async function drawPoster() {
   if (!props.visible) return
   const tpl = template.value
-  const bgImage = tpl.background_type === 'image'
-    ? (String(tpl.background_value?.image_url || '') || props.imageUrl)
-    : ''
-
-  if (bgImage) {
-    let settled = false
-    const fallback = () => {
-      if (settled || !props.visible) return
-      settled = true
-      const ctx = uni.createCanvasContext(props.canvasId)
-      paint(ctx, null)
-      ctx.draw(false, () => { posterReady.value = true })
-    }
-    const timer = setTimeout(fallback, backgroundImageTimeoutMs)
-    uni.getImageInfo({
-      src: bgImage,
-      success: (info) => {
-        if (settled || !props.visible) { clearTimeout(timer); return }
-        settled = true
-        clearTimeout(timer)
-        const ctx = uni.createCanvasContext(props.canvasId)
-        paint(ctx, { path: info.path, width: info.width, height: info.height })
-        ctx.draw(false, () => { posterReady.value = true })
-      },
-      fail: () => { clearTimeout(timer); fallback() },
-    })
-    return
-  }
-
+  const backgroundTemplate = tpl.background_type === 'image' && !tpl.background_value?.image_url && props.imageUrl
+    ? { ...tpl, background_value: { ...tpl.background_value, image_url: props.imageUrl } }
+    : tpl
+  const background = await getPosterBackground(backgroundTemplate)
+  if (!props.visible) return
   const ctx = uni.createCanvasContext(props.canvasId)
-  paint(ctx, null)
+  paint(ctx, background)
   ctx.draw(false, () => { posterReady.value = true })
 }
 
@@ -288,6 +245,16 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   const qr = tpl.qrcode_config || {}
   // 后台可视化编辑的可选数值字段：缺省时回退到原硬编码布局，保证存量模板渲染不变
   const opt = (v: unknown, d: number) => { const n = Number(v); return Number.isFinite(n) ? n : d }
+  // 文案占位符：后台可在标签/标题/CTA/水印中插入参数，绘制时用真实数据替换
+  const vars = buildPosterVars({
+    label: props.label,
+    title: props.title,
+    content: props.content,
+    campusName: props.campusName,
+    storeName: props.storeName,
+    customParams: tpl.custom_params,
+  })
+  const txt = (value: unknown, fallback: string) => applyPosterVars((value as string) || fallback, vars)
 
   // 背景：图片背景按 cover 铺满，避免拉伸变形
   if (bg) {
@@ -310,16 +277,17 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   const labelBg = (banner.label_bg as string) || '#ffdb4d'
   const labelColor = (banner.label_color as string) || '#10213a'
   const titleColor = (banner.title_color as string) || '#ffffff'
-  const labelText = (banner.label_text as string) || 'TASK MALL · CAMPUS'
-  roundedRect(ctx, px(22 + bannerOx), px(23 + bannerOy), px(112), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
+  const labelText = txt(banner.label_text, 'TASK MALL · CAMPUS')
+  roundedRect(ctx, px(22 + bannerOx), px(23 + bannerOy), px(140), px(24), px(12)); ctx.setFillStyle(labelBg); ctx.fill()
   ctx.setFillStyle(labelColor); ctx.setFontSize(px(11)); ctx.setTextAlign('center')
-  ctx.fillText(labelText, px(78 + bannerOx), px(39 + bannerOy)); ctx.setTextAlign('left')
+  ctx.fillText(labelText, px(92 + bannerOx), px(39 + bannerOy)); ctx.setTextAlign('left')
 
   // Banner 小标题 + 主标题
   ctx.setFillStyle(titleColor); ctx.setFontSize(px(15))
-  ctx.fillText((banner.title_text as string) || props.label, px(22 + bannerOx), px(75 + bannerOy))
+  ctx.fillText(txt(banner.title_text, props.label), px(22 + bannerOx), px(75 + bannerOy))
   ctx.setFontSize(px(25))
-  posterLines(props.title || props.label).forEach((line, index) => ctx.fillText(line, px(22 + bannerOx), px(116 + bannerOy + index * 34)))
+  // 基准画布宽 330，左右边距 44，可用 286px；286/25≈11，故每行最多 11 字
+  posterLines(props.title || props.label, 11).forEach((line, index) => ctx.fillText(line, px(22 + bannerOx), px(116 + bannerOy + index * 34)))
 
   // 主体白卡：x/y/bg_w/bg_h/radius 为可视化编辑的可选覆盖，内部文案随卡片联动
   const cardBg = (body.card_bg as string) || 'rgba(255,255,255,.96)'
@@ -338,7 +306,8 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   }
   if (props.content) {
     ctx.setFillStyle(contentColor); ctx.setFontSize(px(16))
-    posterLines(props.content, 18).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 25)))
+    // 卡片宽 294，内边距 40，可用 254px；254/16≈15.9，故每行最多 15 字
+    posterLines(props.content, 15).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 25)))
   }
 
   // CTA 小标签
@@ -347,7 +316,7 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
     ctx.setFillStyle(ctaBg); roundedRect(ctx, px(cardX + 18), px(cardY + 127), px(cardW - 36), px(48), px(14)); ctx.fill()
   }
   ctx.setFillStyle((qr.cta_color as string) || '#173c58'); ctx.setFontSize(px(12))
-  ctx.fillText((qr.cta_text as string) || '扫码查看详情', px(cardX + 33), px(cardY + 157))
+  ctx.fillText(txt(qr.cta_text, '扫码查看详情'), px(cardX + 33), px(cardY + 157))
 
   // 二维码：优先绘制微信小程序码，回退到 H5 链接本地二维码；x/y/size 为可视化编辑可选覆盖
   const qrImage = posterQr.value.imagePath
@@ -375,12 +344,12 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   }
 
   // 底部辅助文案与品牌水印（随二维码位置联动）
-  ctx.setFillStyle((qr.helper_color as string) || '#173c58'); ctx.setFontSize(px(15))
-  ctx.fillText((qr.helper_text as string) || '扫码查看详情，分享给朋友', px(qrBaseX + 112), px(qrBaseY + 32))
+  ctx.setFillStyle((qr.helper_color as string) || '#173c58'); ctx.setFontSize(px(13))
+  ctx.fillText(txt(qr.helper_text, '扫码查看详情，分享给朋友'), px(qrBaseX + 112), px(qrBaseY + 32))
   ctx.setFillStyle((qr.brand_color as string) || '#748895'); ctx.setFontSize(px(10))
-  ctx.fillText((qr.brand_watermark as string) || '任务商城 · 校园生活', px(qrBaseX + 112), px(qrBaseY + 56))
+  ctx.fillText(txt(qr.brand_watermark, '任务商城 · 校园生活'), px(qrBaseX + 112), px(qrBaseY + 56))
   ctx.setFillStyle((qr.footer_color as string) || '#fff'); ctx.setFontSize(px(10))
-  ctx.fillText((qr.footer_text as string) || '任务商城 · 校园成长与奖励平台', px(22), height - px(17))
+  ctx.fillText(txt(qr.footer_text, '任务商城 · 校园成长与奖励平台'), px(22), height - px(17))
 }
 
 function savePoster() {

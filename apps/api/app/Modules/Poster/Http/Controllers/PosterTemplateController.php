@@ -32,7 +32,7 @@ class PosterTemplateController extends Controller
         }
 
         return ApiResponse::success([
-            'template' => $template->toPublicArray(),
+            'template' => $this->service->renderForPublic($template, $campusId),
             'matched_date' => $date->toDateString(),
             'is_date_specific' => $template->date_rule !== null,
         ]);

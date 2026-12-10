@@ -20,6 +20,7 @@ export interface PosterTemplateRow {
   banner_config: Record<string, unknown> | null
   body_config: Record<string, unknown> | null
   qrcode_config: Record<string, unknown> | null
+  custom_params: Record<string, string> | null
   date_rule: PosterDateRule | null
   priority: number
   is_default: boolean
@@ -52,6 +53,7 @@ export interface PosterTemplateInput {
   banner_config?: Record<string, unknown> | null
   body_config?: Record<string, unknown> | null
   qrcode_config?: Record<string, unknown> | null
+  custom_params?: Record<string, string> | null
   date_rule?: PosterDateRule | null
   priority?: number
   is_default?: boolean

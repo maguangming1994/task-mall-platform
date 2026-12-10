@@ -163,11 +163,13 @@
 
       <SharePosterSheet
         :visible="posterVisible"
+        template-code="store"
         kicker="STORE SHARE"
         heading="门店分享海报"
         label="校园门店"
         :title="store.name"
         :content="posterContent"
+        :store-name="store.name"
         :link="posterLink"
         qr-target-type="store"
         :qr-target-id="storeId"

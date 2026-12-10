@@ -86,11 +86,13 @@
     <!-- 分享朋友圈：生成带二维码的海报后保存转发 -->
     <SharePosterSheet
       :visible="posterVisible"
+      template-code="second_hand"
       kicker="SECOND-HAND POSTER"
       heading="闲置分享海报"
       label="校内闲置"
       :title="item.title"
       :content="posterContent"
+      :campus-name="item.campus_name || ''"
       :link="posterLink"
       qr-target-type="second_hand"
       :qr-target-id="item.id"

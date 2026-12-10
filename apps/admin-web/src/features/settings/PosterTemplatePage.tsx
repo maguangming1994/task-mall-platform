@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Switch, Table, Tabs, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { createPosterTemplate, deletePosterTemplate, getPosterScopeOptions, listPosterTemplates, updatePosterTemplate, type PosterDateRule, type PosterScopeOptions, type PosterTemplateInput, type PosterTemplateRow } from '../../api/poster'
@@ -7,8 +7,14 @@ import { Links, PageHead, Pill } from '../../components/xq'
 import PosterVisualEditor from './PosterVisualEditor'
 
 const CODE_OPTIONS = [
-  { value: 'community_post', label: '社区帖子分享 (community_post)' },
+  { value: 'product', label: '商品分享 (product)' },
+  { value: 'second_hand', label: '二手闲置分享 (second_hand)' },
   { value: 'material_share', label: '资料分享 (material_share)' },
+  { value: 'community_post', label: '社区帖子分享 (community_post)' },
+  { value: 'task', label: '任务分享 (task)' },
+  { value: 'store_product', label: '店铺商品分享 (store_product)' },
+  { value: 'store', label: '店铺首页分享 (store)' },
+  { value: 'referral', label: '推荐邀请海报 (referral)' },
 ]
 
 const BG_TYPE_OPTIONS = [
@@ -18,6 +24,16 @@ const BG_TYPE_OPTIONS = [
 ]
 
 const WEEKDAY_LABELS: Record<number, string> = { 1: '周一', 2: '周二', 3: '周三', 4: '周四', 5: '周五', 6: '周六', 7: '周日' }
+
+// 自定义参数：与后端保持一致，禁止占用系统内置占位符
+const PARAM_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/
+const RESERVED_PARAM_KEYS = new Set(['campus_name', 'campus_short', 'label', 'title', 'content', 'store', 'year', 'date'])
+
+type CustomParamRow = { key: string; value: string }
+
+function paramsToRows(params: Record<string, string> | null | undefined): CustomParamRow[] {
+  return Object.entries(params ?? {}).map(([key, value]) => ({ key, value }))
+}
 
 // 校验失败时把用户带回出错字段所在的页签，避免错误提示被隐藏在未激活的标签页里
 const FIELD_TABS: Record<string, string> = {
@@ -82,6 +98,7 @@ function defaultInput(): PosterTemplateInput {
     banner_config: null,
     body_config: null,
     qrcode_config: null,
+    custom_params: null,
     date_rule: null,
     priority: 0,
     is_default: false,
@@ -271,6 +288,17 @@ export function PosterTemplatePage() {
   const [submitting, setSubmitting] = useState(false)
   const [copyMode, setCopyMode] = useState<'visual' | 'json'>('visual')
   const [configDraft, setConfigDraft] = useState<PosterConfigDraft>(emptyConfigDraft)
+  const [customParams, setCustomParams] = useState<CustomParamRow[]>([])
+
+  const customParamsObject = useMemo<Record<string, string>>(() => {
+    const entries: [string, string][] = []
+    for (const row of customParams) {
+      const key = row.key.trim()
+      const value = row.value.trim()
+      if (key && value && PARAM_KEY_RE.test(key) && !RESERVED_PARAM_KEYS.has(key)) entries.push([key, value])
+    }
+    return Object.fromEntries(entries)
+  }, [customParams])
 
   const [form] = Form.useForm<PosterTemplateInput>()
 
@@ -307,6 +335,7 @@ export function PosterTemplatePage() {
     setEditing(null)
     form.setFieldsValue(input)
     setConfigDraft({ banner_config: null, body_config: null, qrcode_config: null })
+    setCustomParams([])
     setEditorTab('basic')
     setEditorOpen(true)
   }
@@ -336,6 +365,7 @@ export function PosterTemplatePage() {
       is_active: row.is_active,
     })
     setConfigDraft({ banner_config: row.banner_config, body_config: row.body_config, qrcode_config: row.qrcode_config })
+    setCustomParams(paramsToRows(row.custom_params))
     setEditorTab('basic')
     setEditorOpen(true)
   }
@@ -357,6 +387,17 @@ export function PosterTemplatePage() {
     setSubmitting(true)
     try {
       const validated = await form.validateFields()
+      const invalidParam = customParams.find((row) => {
+        const key = row.key.trim()
+        const value = row.value.trim()
+        if (!key && !value) return false
+        return !PARAM_KEY_RE.test(key) || RESERVED_PARAM_KEYS.has(key) || !value
+      })
+      if (invalidParam) {
+        setEditorTab('copy')
+        messageApi.error('自定义参数名需以小写字母开头（可含数字/下划线），且不能使用系统参数名，参数值不能为空。')
+        return
+      }
       // Tabs 未激活时字段可能尚未注册；同时合并完整 Form 存储和受控文案配置，避免保存时丢成 null。
       const values = {
         ...defaultInput(),
@@ -386,6 +427,7 @@ export function PosterTemplatePage() {
         banner_config: configDraft.banner_config ?? null,
         body_config: configDraft.body_config ?? null,
         qrcode_config: configDraft.qrcode_config ?? null,
+        custom_params: Object.keys(customParamsObject).length > 0 ? customParamsObject : null,
         date_rule: values.date_rule ?? null,
       }
 
@@ -752,6 +794,7 @@ export function PosterTemplatePage() {
                             banner_config: configDraft.banner_config ?? {},
                             body_config: configDraft.body_config ?? {},
                             qrcode_config: configDraft.qrcode_config ?? {},
+                            custom_params: customParamsObject,
                           }}
                           onPatch={patchConfig}
                         />
@@ -795,6 +838,39 @@ export function PosterTemplatePage() {
                   </Card>
                     </>
                   )}
+                  <Card
+                    size="small"
+                    title="自定义固定参数"
+                    extra={<Button size="small" onClick={() => setCustomParams((rows) => [...rows, { key: '', value: '' }])}>新增参数</Button>}
+                  >
+                    <Alert
+                      showIcon
+                      type="info"
+                      message="在文案中插入 {参数名} 即可显示这里的固定内容；参数名仅支持小写字母、数字、下划线，且不能使用系统参数名。"
+                      style={{ marginBottom: 12 }}
+                    />
+                    {customParams.length === 0 && (
+                      <Typography.Text type="secondary">暂无自定义参数，点击右上角「新增参数」添加。</Typography.Text>
+                    )}
+                    {customParams.map((row, index) => (
+                      <div key={index} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                        <Input
+                          value={row.key}
+                          maxLength={32}
+                          placeholder="参数名，如 service_wechat"
+                          style={{ width: 220 }}
+                          onChange={(e) => setCustomParams((rows) => rows.map((item, i) => i === index ? { ...item, key: e.target.value } : item))}
+                        />
+                        <Input
+                          value={row.value}
+                          maxLength={120}
+                          placeholder="参数内容，如：客服微信 abc123"
+                          onChange={(e) => setCustomParams((rows) => rows.map((item, i) => i === index ? { ...item, value: e.target.value } : item))}
+                        />
+                        <Button danger onClick={() => setCustomParams((rows) => rows.filter((_, i) => i !== index))}>删除</Button>
+                      </div>
+                    ))}
+                  </Card>
                 </Space>,
               },
               {

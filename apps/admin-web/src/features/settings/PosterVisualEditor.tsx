@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Button, Input, InputNumber } from 'antd';
+import { Button, Input, InputNumber, Space } from 'antd';
+import type { InputRef } from 'antd';
+import PosterCanvasPreview from './PosterCanvasPreview';
 
 type ConfigKey = 'banner_config' | 'body_config' | 'qrcode_config';
 type ElementKey = 'banner' | 'body' | 'qrcode';
@@ -12,7 +14,20 @@ export interface PosterVisualDraft {
   banner_config: Record<string, any>;
   body_config: Record<string, any>;
   qrcode_config: Record<string, any>;
+  custom_params?: Record<string, string> | null;
 }
+
+// 与海报渲染端保持一致的系统占位符
+const SYSTEM_VARIABLES = [
+  { token: '{campus_name}', label: '学校名称' },
+  { token: '{campus_short}', label: '学校简称' },
+  { token: '{label}', label: '分类标签' },
+  { token: '{title}', label: '标题' },
+  { token: '{content}', label: '正文摘要' },
+  { token: '{store}', label: '门店名称' },
+  { token: '{year}', label: '年份' },
+  { token: '{date}', label: '日期' },
+]
 
 interface Props {
   draft: PosterVisualDraft;
@@ -69,17 +84,6 @@ function useLayout(draft: PosterVisualDraft) {
   return { W, H, banner, body, qrcode };
 }
 
-function backgroundStyle(draft: PosterVisualDraft): React.CSSProperties {
-  const bg = draft.background_value || {};
-  if (draft.background_type === 'image' && bg.image_url) {
-    return { backgroundImage: `url(${bg.image_url})`, backgroundSize: 'cover', backgroundPosition: 'center' };
-  }
-  if (draft.background_type === 'solid') return { background: bg.color || '#ffffff' };
-  return {
-    background: `linear-gradient(${bg.direction || 'to bottom'}, ${(bg.stops || ['#0e799d', '#19c6d1', '#76df63']).join(', ')})`,
-  };
-}
-
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 10 }}>
@@ -103,12 +107,63 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
 export default function PosterVisualEditor({ draft, onPatch }: Props) {
   const { W, H, banner, body, qrcode } = useLayout(draft);
   const [selected, setSelected] = useState<ElementKey>('body');
+  // 预览内容（仅用于后台实时预览，不保存到模板）
+  const [sampleTitle, setSampleTitle] = useState('这里是帖子标题示意，实际海报绘制真实标题');
+  const [sampleContent, setSampleContent] = useState('这里是帖子正文内容示意，实际海报绘制真实摘要。支持多行分行展示。');
+  const [sampleCategory, setSampleCategory] = useState('校园动态')
+  const [sampleCampus, setSampleCampus] = useState('示例大学')
+  const [sampleStore, setSampleStore] = useState('示例门店');
   // 小程序 paint 以 330 为基准宽等比缩放（scale=画布显示宽/330），模板宽高仅决定比例；
   // 因此编辑器固定在 330 基准坐标系内编辑，BH 为换算后的基准高
   const BW = 330;
   const BH = Math.round((H * 330) / W);
   const scale = 340 / BW;
   const dragRef = useRef<{ key: ElementKey; mode: 'move' | 'resize'; startX: number; startY: number; orig: Record<string, number> } | null>(null);
+  // 参数插入：记录最近聚焦的文案输入框，点击参数后插入到光标位置
+  const [activeField, setActiveField] = useState('label_text');
+  const fieldRefs = useRef<Record<string, InputRef | null>>({});
+
+  const fieldValues: Record<string, string> = {
+    label_text: banner.label,
+    title_text: banner.title,
+    cta_text: qrcode.cta,
+    helper_text: qrcode.helper,
+    brand_watermark: qrcode.brand,
+    footer_text: qrcode.footer,
+  };
+  const fieldConfigOf: Record<string, ConfigKey> = {
+    label_text: 'banner_config',
+    title_text: 'banner_config',
+    cta_text: 'qrcode_config',
+    helper_text: 'qrcode_config',
+    brand_watermark: 'qrcode_config',
+    footer_text: 'qrcode_config',
+  };
+
+  const bindField = (key: string) => ({
+    ref: (node: InputRef | null) => { fieldRefs.current[key] = node; },
+    onFocus: () => setActiveField(key),
+  });
+
+  const insertVariable = (token: string) => {
+    const key = fieldConfigOf[activeField] ? activeField : 'label_text';
+    const input = fieldRefs.current[key]?.input;
+    const current = fieldValues[key] ?? '';
+    const start = input?.selectionStart ?? current.length;
+    const end = input?.selectionEnd ?? start;
+    const next = `${current.slice(0, start)}${token}${current.slice(end)}`;
+    onPatch(fieldConfigOf[key], { [key]: next });
+    requestAnimationFrame(() => {
+      input?.focus();
+      const position = start + token.length;
+      try { input?.setSelectionRange(position, position); } catch { /* 部分浏览器不支持时忽略 */ }
+    });
+  };
+
+  const variables = [
+    ...SYSTEM_VARIABLES,
+    ...Object.keys(draft.custom_params ?? {}).map((key) => ({ token: `{${key}}`, label: key })),
+  ];
 
   const configKeyOf = (key: ElementKey): ConfigKey => (key === 'banner' ? 'banner_config' : key === 'body' ? 'body_config' : 'qrcode_config');
 
@@ -196,10 +251,10 @@ export default function PosterVisualEditor({ draft, onPatch }: Props) {
         <Field label="水平偏移 X"><InputNumber size="small" style={{ width: '100%' }} value={banner.offsetX} min={-100} max={100} onChange={(v) => onPatch('banner_config', { offset_x: num(v, 0) })} /></Field>
         <Field label="垂直偏移 Y"><InputNumber size="small" style={{ width: '100%' }} value={banner.offsetY} min={-100} max={100} onChange={(v) => onPatch('banner_config', { offset_y: num(v, 0) })} /></Field>
       </div>
-      <Field label="标签文字"><Input size="small" value={banner.label} maxLength={30} onChange={(e) => onPatch('banner_config', { label_text: e.target.value })} /></Field>
+      <Field label="标签文字"><Input size="small" value={banner.label} maxLength={60} onChange={(e) => onPatch('banner_config', { label_text: e.target.value })} {...bindField('label_text')} /></Field>
       <ColorField label="标签底色" value={banner.labelBg} onChange={(v) => onPatch('banner_config', { label_bg: v })} />
       <ColorField label="标签文字色" value={banner.labelColor} onChange={(v) => onPatch('banner_config', { label_color: v })} />
-      <Field label="小标题（留空用栏目标签）"><Input size="small" value={banner.title} maxLength={20} onChange={(e) => onPatch('banner_config', { title_text: e.target.value })} /></Field>
+      <Field label="小标题（留空用栏目标签）"><Input size="small" value={banner.title} maxLength={60} onChange={(e) => onPatch('banner_config', { title_text: e.target.value })} {...bindField('title_text')} /></Field>
       <ColorField label="标题颜色" value={banner.titleColor} onChange={(v) => onPatch('banner_config', { title_color: v })} />
     </>
   );
@@ -228,65 +283,62 @@ export default function PosterVisualEditor({ draft, onPatch }: Props) {
         <Field label="Y"><InputNumber size="small" style={{ width: '100%' }} value={qrcode.y} min={0} max={BH - qrcode.size} onChange={(v) => onPatch('qrcode_config', { y: num(v, 0) })} /></Field>
         <Field label="码尺寸"><InputNumber size="small" style={{ width: '100%' }} value={qrcode.size} min={40} max={120} onChange={(v) => onPatch('qrcode_config', { size: num(v, 86) })} /></Field>
       </div>
-      <Field label="CTA 标签文字"><Input size="small" value={qrcode.cta} maxLength={20} onChange={(e) => onPatch('qrcode_config', { cta_text: e.target.value })} /></Field>
+      <Field label="CTA 标签文字"><Input size="small" value={qrcode.cta} maxLength={60} onChange={(e) => onPatch('qrcode_config', { cta_text: e.target.value })} {...bindField('cta_text')} /></Field>
       <Field label="CTA 底色（可填 transparent）"><Input size="small" value={qrcode.ctaBg} onChange={(e) => onPatch('qrcode_config', { cta_bg: e.target.value })} /></Field>
       <ColorField label="CTA 文字色" value={qrcode.ctaColor} onChange={(v) => onPatch('qrcode_config', { cta_color: v })} />
       <Field label="二维码底色（可填 transparent，注意扫码识别）"><Input size="small" value={qrcode.qrBg} onChange={(e) => onPatch('qrcode_config', { qr_bg: e.target.value })} /></Field>
-      <Field label="扫码提示"><Input size="small" value={qrcode.helper} maxLength={30} onChange={(e) => onPatch('qrcode_config', { helper_text: e.target.value })} /></Field>
+      <Field label="扫码提示"><Input size="small" value={qrcode.helper} maxLength={60} onChange={(e) => onPatch('qrcode_config', { helper_text: e.target.value })} {...bindField('helper_text')} /></Field>
       <ColorField label="提示颜色" value={qrcode.helperColor} onChange={(v) => onPatch('qrcode_config', { helper_color: v })} />
-      <Field label="品牌水印"><Input size="small" value={qrcode.brand} maxLength={30} onChange={(e) => onPatch('qrcode_config', { brand_watermark: e.target.value })} /></Field>
+      <Field label="品牌水印"><Input size="small" value={qrcode.brand} maxLength={60} onChange={(e) => onPatch('qrcode_config', { brand_watermark: e.target.value })} {...bindField('brand_watermark')} /></Field>
       <ColorField label="水印颜色" value={qrcode.brandColor} onChange={(v) => onPatch('qrcode_config', { brand_color: v })} />
-      <Field label="底部文字"><Input size="small" value={qrcode.footer} maxLength={30} onChange={(e) => onPatch('qrcode_config', { footer_text: e.target.value })} /></Field>
+      <Field label="底部文字"><Input size="small" value={qrcode.footer} maxLength={60} onChange={(e) => onPatch('qrcode_config', { footer_text: e.target.value })} {...bindField('footer_text')} /></Field>
       <ColorField label="底部文字颜色" value={qrcode.footerColor} onChange={(v) => onPatch('qrcode_config', { footer_color: v })} />
     </>
   );
 
   return (
     <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
-      <div>
+      <div style={{ position: 'relative', width: 340 }}>
+        {/* 底层：真实 Canvas 渲染（与小程序 SharePosterSheet 1:1 对齐） */}
+        <PosterCanvasPreview draft={draft} displayWidth={340} sampleTitle={sampleTitle} sampleContent={sampleContent} sampleCategory={sampleCategory} sampleCampus={sampleCampus} sampleStore={sampleStore} />
+        {/* 上层：透明拖拽手柄 overlay（只有 outline + resize handle） */}
         <div
           style={{
-            position: 'relative', width: 340, height: BH * scale, borderRadius: 8, overflow: 'hidden',
-            boxShadow: '0 4px 20px rgba(15,23,42,.15)', ...backgroundStyle(draft),
+            position: 'absolute', left: 0, top: 0, width: 340, height: BH * scale,
+            pointerEvents: 'none',  // overlay 默认穿透，只让手柄接收事件
           }}
         >
-          {/* Banner 区：标签胶囊 + 小标题 + 主标题（整体平移） */}
-          <div style={{ ...elementStyle('banner'), background: 'rgba(255,255,255,.06)', borderRadius: 8 }} {...dragEvents('banner')}>
-            <div style={{ display: 'inline-block', background: banner.labelBg, color: banner.labelColor, borderRadius: 999, padding: '3px 10px', fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              {banner.label}
-            </div>
-            <div style={{ color: banner.titleColor, fontSize: 12, marginTop: 8 }}>{banner.title}</div>
-            <div style={{ color: banner.titleColor, fontSize: 20, fontWeight: 700, marginTop: 8, lineHeight: 1.35 }}>帖子标题示意</div>
-          </div>
+          {/* Banner 区：整体平移 */}
+          <div style={{ ...elementStyle('banner'), pointerEvents: 'auto', background: 'transparent' }} {...dragEvents('banner')} />
           {/* 主体卡片 */}
-          <div
-            style={{ ...elementStyle('body'), borderRadius: body.radius * scale, background: body.bg, padding: 12 }}
-            {...dragEvents('body')}
-          >
-            <div style={{ color: body.categoryColor, fontSize: 11, fontWeight: 600 }}># 分类标签</div>
-            <div style={{ color: body.contentColor, fontSize: 13, fontWeight: 600, marginTop: 8, lineHeight: 1.6 }}>
-              这里是帖子正文内容示意，实际海报绘制真实摘要。
-            </div>
-            <div style={{ marginTop: 12, background: qrcode.ctaBg, borderRadius: 999, padding: '8px 12px', color: qrcode.ctaColor, fontSize: 11, textAlign: 'center' }}>{qrcode.cta}</div>
+          <div style={{ ...elementStyle('body'), pointerEvents: 'auto', borderRadius: body.radius * scale, background: 'transparent' }} {...dragEvents('body')}>
             {handle('body')}
           </div>
-          {/* 二维码 + 提示文案 */}
-          <div
-            style={{ ...elementStyle('qrcode'), background: qrcode.qrBg, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: qrcode.qrBg === 'transparent' ? 'none' : '0 0 0 4px rgba(255,255,255,.85)' }}
-            {...dragEvents('qrcode')}
-          >
-            <span style={{ fontSize: Math.max(12, qrcode.size * scale * 0.4), color: '#11344f', fontWeight: 700 }}>码</span>
+          {/* 二维码 */}
+          <div style={{ ...elementStyle('qrcode'), pointerEvents: 'auto', borderRadius: 6, background: 'transparent' }} {...dragEvents('qrcode')}>
             {handle('qrcode')}
           </div>
-          <div style={{ position: 'absolute', left: (qrcode.x + 112) * scale, top: (qrcode.y + 32) * scale, color: qrcode.helperColor, fontSize: 11, pointerEvents: 'none', maxWidth: 140 }}>{qrcode.helper}</div>
-          <div style={{ position: 'absolute', left: (qrcode.x + 112) * scale, top: (qrcode.y + 56) * scale, color: qrcode.brandColor, fontSize: 9, pointerEvents: 'none' }}>{qrcode.brand}</div>
-          <div style={{ position: 'absolute', left: 22 * scale, bottom: 10, color: qrcode.footerColor, fontSize: 9, pointerEvents: 'none' }}>{qrcode.footer}</div>
         </div>
-        <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8', textAlign: 'center' }}>
-          输出 {W}×{H} · 按 330 基准布局等比缩放 · 拖拽移动，手柄调尺寸
+        <div style={{ marginTop: 4, fontSize: 12, color: '#94a3b8', textAlign: 'center' }}>
+          真实 Canvas 预览 · {W}×{H} · 拖拽移动，手柄调尺寸
         </div>
       </div>
       <div style={{ flex: 1, minWidth: 260, maxHeight: 560, overflowY: 'auto', paddingRight: 4 }}>
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ fontSize: 12, color: '#64748b', marginBottom: 6 }}>插入参数（点击后插入到当前输入框光标处）</div>
+          <Space wrap size={4}>
+            {variables.map((item) => (
+              <Button key={item.token} size="small" onClick={() => insertVariable(item.token)}>{item.label} {item.token}</Button>
+            ))}
+          </Space>
+        </div>
+        <AlertHint text="参数会在小程序绘制海报时替换为真实数据：学校/分类/标题/正文/门店取自当前分享内容，年份/日期按生成当天计算，自定义参数取模板里的固定值。" />
+        <Field label="预览标题"><Input size="small" value={sampleTitle} maxLength={60} onChange={(e) => setSampleTitle(e.target.value)} /></Field>
+        <Field label="预览正文"><Input.TextArea size="small" value={sampleContent} maxLength={200} rows={3} onChange={(e) => setSampleContent(e.target.value)} /></Field>
+        <Field label="预览分类标签"><Input size="small" value={sampleCategory} maxLength={15} onChange={(e) => setSampleCategory(e.target.value)} /></Field>
+        <Field label="预览学校名称"><Input size="small" value={sampleCampus} maxLength={30} onChange={(e) => setSampleCampus(e.target.value)} /></Field>
+        <Field label="预览门店名称"><Input size="small" value={sampleStore} maxLength={30} onChange={(e) => setSampleStore(e.target.value)} /></Field>
+        <div style={{ height: 1, background: '#e2e8f0', margin: '14px 0' }} />
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
           {([['banner', 'Banner 区'], ['body', '主体卡片'], ['qrcode', '二维码']] as const).map(([key, text]) => (
             <button
