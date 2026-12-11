@@ -64,6 +64,7 @@ import {
   type ExamQuestionType,
   type ExamRequirementRow,
 } from '../../api/exam'
+import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const typeLabels: Record<string, string> = { single: '单选题', judge: '判断题', fill: '填空题' }
 const statusLabels: Record<string, string> = {
@@ -101,7 +102,14 @@ interface ArticleDraft {
 }
 
 export function ExamManagementPage() {
+  const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
+  // 后台按钮需与接口侧 admin.permission 保持一致，避免无权限角色看到必然失败的写操作。
+  const permissions = admin?.permissions ?? []
+  const canManageQuestions = permissions.includes('exam.question_manage')
+  const canManagePapers = permissions.includes('exam.paper_manage')
+  const canManageRequirements = permissions.includes('exam.requirement_manage')
+  const canViewAttempts = permissions.includes('exam.attempt_view')
   const [meta, setMeta] = useState<ExamMeta | null>(null)
   const [tab, setTab] = useState('questions')
 
@@ -601,16 +609,20 @@ export function ExamManagementPage() {
       title: '操作',
       width: 130,
       render: (_, record) => (
-        <Space>
-          <Button size="small" onClick={() => openQuestion(record)}>
-            编辑
-          </Button>
-          <Popconfirm title="确认删除这道试题？" onConfirm={() => removeQuestion(record)}>
-            <Button size="small" danger>
-              删除
+        canManageQuestions ? (
+          <Space>
+            <Button size="small" onClick={() => openQuestion(record)}>
+              编辑
             </Button>
-          </Popconfirm>
-        </Space>
+            <Popconfirm title="确认删除这道试题？" onConfirm={() => removeQuestion(record)}>
+              <Button size="small" danger>
+                删除
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">无权限</Typography.Text>
+        )
       ),
     },
   ]
@@ -632,16 +644,20 @@ export function ExamManagementPage() {
       title: '操作',
       width: 130,
       render: (_, record) => (
-        <Space>
-          <Button size="small" onClick={() => void openPaper(record)}>
-            编辑
-          </Button>
-          <Popconfirm title="确认删除这张试卷？" onConfirm={() => removePaper(record)}>
-            <Button size="small" danger>
-              删除
+        canManagePapers ? (
+          <Space>
+            <Button size="small" onClick={() => void openPaper(record)}>
+              编辑
             </Button>
-          </Popconfirm>
-        </Space>
+            <Popconfirm title="确认删除这张试卷？" onConfirm={() => removePaper(record)}>
+              <Button size="small" danger>
+                删除
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">无权限</Typography.Text>
+        )
       ),
     },
   ]
@@ -664,16 +680,20 @@ export function ExamManagementPage() {
       title: '操作',
       width: 130,
       render: (_, record) => (
-        <Space>
-          <Button size="small" onClick={() => void openRequirement(record)}>
-            编辑
-          </Button>
-          <Popconfirm title="确认删除该考核规则？" onConfirm={() => removeRequirement(record)}>
-            <Button size="small" danger>
-              删除
+        canManageRequirements ? (
+          <Space>
+            <Button size="small" onClick={() => void openRequirement(record)}>
+              编辑
             </Button>
-          </Popconfirm>
-        </Space>
+            <Popconfirm title="确认删除该考核规则？" onConfirm={() => removeRequirement(record)}>
+              <Button size="small" danger>
+                删除
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">无权限</Typography.Text>
+        )
       ),
     },
   ]
@@ -763,7 +783,7 @@ export function ExamManagementPage() {
             disabled={record.remaining === 0}
             onConfirm={() => void rollbackBatch(record)}
           >
-            <Button size="small" type="link" danger disabled={record.remaining === 0}>
+            <Button size="small" type="link" danger disabled={!canManageQuestions || record.remaining === 0}>
               回滚
             </Button>
           </Popconfirm>
@@ -822,10 +842,14 @@ export function ExamManagementPage() {
                 setQuestionKeyword(value)
               }}
             />
-            <Button type="primary" onClick={() => openQuestion(null)}>
-              新建试题
-            </Button>
-            <Button onClick={openImport}>表格导入</Button>
+            {canManageQuestions && (
+              <>
+                <Button type="primary" onClick={() => openQuestion(null)}>
+                  新建试题
+                </Button>
+                <Button onClick={openImport}>表格导入</Button>
+              </>
+            )}
             <Button onClick={() => void downloadExamTemplate()}>下载模板</Button>
           </Space>
           <Table
@@ -869,9 +893,11 @@ export function ExamManagementPage() {
       children: (
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <Space>
-            <Button type="primary" onClick={() => void openPaper(null)}>
-              新建试卷
-            </Button>
+            {canManagePapers && (
+              <Button type="primary" onClick={() => void openPaper(null)}>
+                新建试卷
+              </Button>
+            )}
             <Alert type="info" showIcon message="试卷发布后才能在考核规则中选用；及格分按百分制计算。" />
           </Space>
           <Table rowKey="id" size="middle" loading={paperLoading} columns={paperColumns} dataSource={papers} pagination={false} />
@@ -884,9 +910,11 @@ export function ExamManagementPage() {
       children: (
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <Space>
-            <Button type="primary" onClick={() => void openRequirement(null)}>
-              新建考核规则
-            </Button>
+            {canManageRequirements && (
+              <Button type="primary" onClick={() => void openRequirement(null)}>
+                新建考核规则
+              </Button>
+            )}
             <Alert
               type="info"
               showIcon
@@ -981,7 +1009,7 @@ export function ExamManagementPage() {
           </Space>
         }
       >
-        <Tabs activeKey={tab} onChange={setTab} items={tabItems} />
+        <Tabs activeKey={tab} onChange={setTab} items={canViewAttempts ? tabItems : tabItems.filter((item) => item.key !== 'records')} />
       </Card>
 
       <Modal

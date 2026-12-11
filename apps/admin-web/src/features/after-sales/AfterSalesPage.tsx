@@ -43,8 +43,8 @@ const statusTone = (status: string): PillTone => {
   return 'blue'
 }
 
-const refundTypeLabel = (serviceType: string) =>
-  serviceType.includes('return') ? '退货退款' : '退款'
+const refundTypeLabel = (item: ManagedRefund) =>
+  item.origin === 'system' ? '系统自动退款' : item.service_type.includes('return') ? '退货退款' : '退款'
 
 const afterSaleStatusTabs: ListTab[] = [
   { key: 'all', label: '全部' },
@@ -96,9 +96,9 @@ export function AfterSalesPage() {
     const refundRows: AfterSaleRow[] = refunds.map((item) => ({
       key: `refund-${item.id}`,
       type: 'refund',
-      typeLabel: refundTypeLabel(item.service_type),
+      typeLabel: refundTypeLabel(item),
       ticketNo: item.refund_no,
-      orderNo: item.order_no ?? '—',
+      orderNo: item.order_no ?? (item.payment_no ? `支付单 ${item.payment_no}` : '—'),
       userLabel: item.user?.nickname ?? '—',
       amount: `${formatMoney(item.refund_cash_amount)}${item.refund_points > 0 ? ` + ${item.refund_points} 积分` : ''}`,
       status: item.status,
