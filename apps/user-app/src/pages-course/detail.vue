@@ -5,7 +5,7 @@ import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { enrollCourse, getCourse, type CourseDetail, type CourseEnrollment, type CoursePaymentResult } from '@/api/courses'
+import { enrollCourse, getCourse, payEnrollment, type CourseDetail, type CourseEnrollment, type CoursePaymentResult } from '@/api/courses'
 import { resolveApiAssetUrl } from '@/api/http'
 import { clientPlatform } from '@/platform/runtime'
 import { invokeSaobeiPayment } from '@/platform/saobeiPay'
@@ -121,9 +121,20 @@ async function startEnroll() {
 async function continuePay() {
   if (!enrollment.value) return
   if (!auth.isAuthenticated) return navigateToLogin(`/pages-course/detail?id=${courseId.value}`)
+  if (submitting.value) return
   const method = await chooseScenePayment('course_enrollment')
   if (!method) return
-  void enroll(method)
+  submitting.value = true
+  try {
+    // 待支付报名必须复用报名自身的支付接口，重新报名会被后端判为已存在报名而无法换渠道续付。
+    const key = `course-pay-${enrollment.value.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const result = await payEnrollment(enrollment.value.id, { method, scene: clientPlatform }, auth.accessToken as string, key)
+    await handlePaid(result)
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '支付失败', icon: 'none' })
+  } finally {
+    submitting.value = false
+  }
 }
 
 function goLearn() {

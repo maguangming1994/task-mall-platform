@@ -80,6 +80,8 @@ export interface ExamAttemptPaper {
   paper: { title: string; pass_score: number; duration_minutes: number; total_score: number }
   expires_at: string | null
   questions: ExamQuestion[]
+  /** 断点续考回传的已保存作答。 */
+  answers?: Record<string, string>
 }
 
 export interface ExamResultDetail {
@@ -147,6 +149,16 @@ export function submitExam(attemptId: string, answers: Record<string, string>, a
   return apiRequest<ExamResult>({
     path: `/exam/attempts/${attemptId}/submit`,
     method: 'POST',
+    data: { answers },
+    accessToken,
+  })
+}
+
+/** 保存答题草稿：仅进行中的答卷有效，刷新或换端后可续考。 */
+export function saveExamAnswers(attemptId: string, answers: Record<string, string>, accessToken: string) {
+  return apiRequest<{ attempt_id: string; answered: number; saved_at: string }>({
+    path: `/exam/attempts/${attemptId}/answers`,
+    method: 'PUT',
     data: { answers },
     accessToken,
   })

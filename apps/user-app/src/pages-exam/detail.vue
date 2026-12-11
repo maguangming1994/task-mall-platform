@@ -6,6 +6,7 @@ import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { getExamRequirement, type ExamRequirementDetail } from '@/api/exam'
+import { formatDateTime } from '@/utils/dateTime'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -149,7 +150,7 @@ onShow(() => {
         <view v-for="attempt in detail.attempts" :key="attempt.id" class="record" @click="openAttempt(attempt)">
           <text class="record-score">{{ attempt.score }} 分</text>
           <text :class="['record-status', attempt.status]">{{ attemptStatusText(attempt.status) }}</text>
-          <text class="record-time">{{ attempt.submitted_at ? attempt.submitted_at.slice(0, 16).replace('T', ' ') : '—' }}</text>
+          <text class="record-time">{{ formatDateTime(attempt.submitted_at) }}</text>
           <text class="record-link">{{ attempt.status === 'in_progress' ? '继续作答' : '查看解析' }} ›</text>
         </view>
       </view>

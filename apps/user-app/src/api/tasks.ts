@@ -171,10 +171,9 @@ export interface TaskClaim {
   last_review: { decision: string; reason_code: string | null; note: string | null; reviewed_at: string; step_results: TaskStepReviewResult[] } | null
 }
 
-export function listHallTasks(filters: { category?: string; talent_category?: string; level_code?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort } = {}, accessToken?: string | null) {
+export function listHallTasks(filters: { category?: string; level_code?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort } = {}, accessToken?: string | null) {
   const suffix = buildQueryString({
     category: filters.category,
-    talent_category: filters.talent_category,
     level_code: filters.level_code,
     claimable_only: filters.claimable_only ? 1 : undefined,
     keyword: filters.keyword,

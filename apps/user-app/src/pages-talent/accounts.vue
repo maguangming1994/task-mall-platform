@@ -10,12 +10,16 @@ import {
   deleteTalentAccount,
   getTalentCenter,
   getTalentMeta,
+  listTalentProfileChangeRequests,
+  sendTalentProfileChangePhoneCode,
   updateTalentAccount,
   updateTalentProfile,
   type TalentCenter,
   type TalentMeta,
   type TalentOption,
 } from '@/api/talent'
+
+type ChangeRequestItem = NonNullable<Awaited<ReturnType<typeof listTalentProfileChangeRequests>>['latest']>
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -34,6 +38,24 @@ const profileForm = reactive({
   wechat: '',
   phone: '',
 })
+
+const originalPhone = ref('')
+const phoneCode = ref('')
+const codeSending = ref(false)
+// 后端要求变更手机号时提供验证码，前端据此决定是否展示验证码输入。
+const phoneChanged = computed(() => profileForm.phone.trim() !== originalPhone.value)
+
+// 最近一次资料变更的复核进度，让用户能看到待审状态与驳回原因。
+const latestChange = ref<ChangeRequestItem | null>(null)
+const changeStatusLabels: Record<string, string> = {
+  pending: '资料变更待平台复核',
+  approved: '资料变更已通过',
+  rejected: '资料变更被驳回',
+}
+
+function changeStatusText(item: ChangeRequestItem) {
+  return changeStatusLabels[item.status] ?? '资料变更已处理'
+}
 
 const accountForm = reactive({
   platform: null as TalentOption | null,
@@ -76,6 +98,8 @@ function applyCenter(data: TalentCenter) {
     profileForm.wechat = data.profile.wechat ?? ''
     profileForm.phone = data.profile.phone ?? ''
     profileForm.gender = data.profile.gender
+    originalPhone.value = data.profile.phone ?? ''
+    phoneCode.value = ''
   }
 }
 
@@ -86,6 +110,11 @@ async function load() {
   } catch {
     uni.showToast({ title: '达人资料加载失败', icon: 'none' })
   }
+  try {
+    latestChange.value = (await listTalentProfileChangeRequests(auth.accessToken as string)).latest
+  } catch {
+    // 变更记录失败不影响资料编辑
+  }
 }
 
 function toCount(value: string): number {
@@ -93,10 +122,29 @@ function toCount(value: string): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 
+async function sendPhoneCode() {
+  if (codeSending.value) return
+  const phone = profileForm.phone.trim()
+  if (!/^1[3-9]\d{9}$/.test(phone)) return uni.showToast({ title: '请填写有效手机号', icon: 'none' })
+  codeSending.value = true
+  try {
+    await sendTalentProfileChangePhoneCode(phone)
+    uni.showToast({ title: '验证码已发送', icon: 'success' })
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '验证码发送失败', icon: 'none' })
+  } finally {
+    codeSending.value = false
+  }
+}
+
 async function saveProfile() {
   if (!profileForm.displayName.trim()) return uni.showToast({ title: '达人昵称不能为空', icon: 'none' })
   if (profileForm.phone && !/^1[3-9]\d{9}$/.test(profileForm.phone.trim())) {
     return uni.showToast({ title: '请填写有效手机号', icon: 'none' })
+  }
+  // 手机号属于身份信息，后端要求验证码，避免被改成未验证号码。
+  if (phoneChanged.value && !phoneCode.value.trim()) {
+    return uni.showToast({ title: '变更手机号请先获取并填写验证码', icon: 'none' })
   }
   saving.value = true
   try {
@@ -106,6 +154,7 @@ async function saveProfile() {
       intro: profileForm.intro.trim(),
       wechat: profileForm.wechat.trim() || undefined,
       phone: profileForm.phone.trim() || undefined,
+      phone_verification_code: phoneChanged.value ? phoneCode.value.trim() : undefined,
     }, auth.accessToken as string)
     // 关键字段变更需平台复核，提示语必须区分「已保存」与「已提交复核」。
     uni.showToast({ title: result.change_request ? '已提交资料复核' : '资料已保存', icon: 'success' })
@@ -224,6 +273,14 @@ onLoad(async () => {
     <template v-else-if="center?.profile">
       <view class="card">
         <text class="sec-title">基础资料</text>
+        <view v-if="latestChange" :class="['change-tip', latestChange.status]">
+          <text class="change-text">
+            {{ changeStatusText(latestChange) }}
+          </text>
+          <text v-if="latestChange.status === 'rejected' && latestChange.review_note" class="change-note">
+            驳回原因：{{ latestChange.review_note }}
+          </text>
+        </view>
         <view class="field">
           <text class="label">达人昵称</text>
           <input v-model="profileForm.displayName" class="input" maxlength="80" />
@@ -239,6 +296,15 @@ onLoad(async () => {
         <view class="field">
           <text class="label">手机号</text>
           <input v-model="profileForm.phone" class="input" type="number" maxlength="11" />
+        </view>
+        <view v-if="phoneChanged" class="field">
+          <text class="label">验证码</text>
+          <view class="code-row">
+            <input v-model="phoneCode" class="input" type="number" maxlength="6" placeholder="变更手机号需短信验证" />
+            <text class="code-send" :class="{ disabled: codeSending }" @click="sendPhoneCode">
+              {{ codeSending ? '发送中…' : '获取验证码' }}
+            </text>
+          </view>
         </view>
         <view class="field column">
           <text class="label">个人简介</text>
@@ -317,6 +383,14 @@ onLoad(async () => {
 .field.column { display: block; }
 .label { width: 190rpx; font-size: 26rpx; color: var(--ink); font-weight: 600; }
 .input { flex: 1; font-size: 26rpx; }
+.code-row { flex: 1; display: flex; align-items: center; gap: 16rpx; }
+.code-send { flex: none; font-size: 24rpx; color: var(--brand, #2f6bff); }
+.code-send.disabled { opacity: .5; }
+.change-tip { margin: 16rpx 0; padding: 16rpx 20rpx; border-radius: 12rpx; background: #FFF7E6; }
+.change-tip.rejected { background: #FFF1F0; }
+.change-tip.approved { background: #F6FFED; }
+.change-text { display: block; font-size: 24rpx; color: var(--ink); }
+.change-note { display: block; margin-top: 6rpx; font-size: 22rpx; color: #D4380D; }
 .picker { flex: 1; font-size: 26rpx; color: #42526A; }
 .textarea { width: 100%; height: 140rpx; margin-top: 12rpx; font-size: 25rpx; color: #42526A; }
 .btn { margin-top: 24rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 27rpx; font-weight: 800; }

@@ -188,6 +188,8 @@ export interface TalentProfileUpdate {
   avatar_url?: string
   wechat?: string
   phone?: string
+  /** 变更手机号时必须携带，用途 talent_profile_change。 */
+  phone_verification_code?: string
 }
 
 export interface TalentAccountUpdate {
@@ -227,6 +229,15 @@ export function sendTalentPhoneCode(phone: string) {
   })
 }
 
+/** 发送达人资料变更（改手机号）验证码，用途 talent_profile_change。 */
+export function sendTalentProfileChangePhoneCode(phone: string) {
+  return apiRequest<null>({
+    path: '/auth/phone/verification-codes',
+    method: 'POST',
+    data: { phone, purpose: 'talent_profile_change' },
+  })
+}
+
 export function getTalentCenter(accessToken: string) {
   return apiRequest<TalentCenter>({ path: '/me/talent/center', accessToken })
 }
@@ -238,6 +249,14 @@ export function updateTalentProfile(payload: TalentProfileUpdate, accessToken: s
     data: { ...payload } as Record<string, unknown>,
     accessToken,
   })
+}
+
+/** 达人资料变更记录（含待复核进度与驳回原因）。 */
+export function listTalentProfileChangeRequests(accessToken: string) {
+  return apiRequest<{
+    latest: (TalentProfileChangeRequestView & { reviewed_at?: string | null }) | null
+    items: Array<TalentProfileChangeRequestView & { reviewed_at?: string | null }>
+  }>({ path: '/me/talent/profile-change-requests', accessToken })
 }
 
 export function withdrawTalentApplication(id: string, accessToken: string) {

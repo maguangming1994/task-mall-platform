@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { cancelCoursePackageEnrollment, listMyCoursePackageEnrollments, type CoursePackageEnrollment } from '@/api/courses'
 import { resolveApiAssetUrl } from '@/api/http'
+import { formatDateTime } from '@/utils/dateTime'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -135,7 +136,7 @@ onPullDownRefresh(async () => {
                 <text :class="['pill', item.status]">{{ statusLabel(item.status) }}</text>
               </view>
               <text class="meta">{{ item.package?.course_count ?? 0 }} 门课程 · {{ sourceLabel(item.source) }}报名</text>
-              <text class="time">{{ item.created_at ? new Date(item.created_at).toLocaleString('zh-CN', { hour12: false }) : '' }}</text>
+              <text class="time">{{ formatDateTime(item.created_at, '') }}</text>
             </view>
           </view>
           <view class="card-foot">

@@ -38,10 +38,6 @@
         <view :class="['cat-chip', 'level-chip', { on: levelCode === '' }]" @click="levelCode = ''; loadHall()">全部等级</view>
         <view v-for="item in levelOptions" :key="item.code" :class="['cat-chip', 'level-chip', { on: levelCode === item.code }]" @click="levelCode = item.code; loadHall()">{{ item.code.replace('L', 'Lv.') }} 及以下可接</view>
       </scroll-view>
-      <scroll-view v-if="talentCategoryOptions.length" scroll-x class="cats talent-cats" :show-scrollbar="false">
-        <view :class="['cat-chip', 'talent-chip', { on: talentCategory === '' }]" @click="talentCategory = ''; loadHall()">全部达人任务</view>
-        <view v-for="item in talentCategoryOptions" :key="item.code" :class="['cat-chip', 'talent-chip', { on: talentCategory === item.code }]" @click="talentCategory = item.code; loadHall()">{{ item.name }}</view>
-      </scroll-view>
       <view class="filter-row">
         <view v-for="item in sortOptions.slice(0, 3)" :key="item.value" :class="['sort-item', { on: sortMode === item.value }]" @click="selectSort(item.value)">{{ item.value === 'reward' ? '积分最高' : item.label }}</view>
         <view class="sp" />
@@ -87,9 +83,6 @@
             <text :class="['tag', task.is_platform_wide ? 'tag-platform' : 'tag-campus']">{{ task.is_platform_wide ? '平台·全校' : '本校' }}</text>
             <text v-if="task.bounty" class="tag tag-red">悬赏</text>
             <text v-if="task.urgent" class="tag tag-orange">加急</text>
-            <text v-if="task.talent_only" class="tag tag-talent">达人专属</text>
-          <text v-if="task.talent_category_name" class="tag tag-talent-cat">{{ task.talent_category_name }}</text>
-          <text v-if="task.min_level_code" class="tag tag-level">Lv.{{ task.min_level_code.replace('L', '') }}+ 可领</text>
             <text v-for="tag in displayTags(task)" :key="tag" class="tag" :class="tagClass(tag)">{{ tag }}</text>
           </view>
           <view class="t-meta">
@@ -189,8 +182,6 @@ const strictCampus = computed(() => campusProfile.isStrict)
 const auth = useAuthStore()
 const tab = ref<'hall' | 'mine'>('hall')
 const category = ref('')
-const talentCategory = ref('')
-const talentCategoryOptions = ref<Array<{ code: string; name: string }>>([])
 const levelCode = ref('')
 const levelOptions = ref<Array<{ code: string; name: string; min_growth_score: number }>>([])
 const myLevel = ref<Pick<TalentLevelInfo, 'code' | 'name'> | null>(null)
@@ -277,15 +268,9 @@ async function loadHall() {
   loading.value = tasks.value.length === 0
   loadError.value = ''
   try {
-    const data = await listHallTasks({ category: category.value || undefined, talent_category: talentCategory.value || undefined, level_code: levelCode.value || undefined, sort: sortMode.value }, auth.accessToken)
+    const data = await listHallTasks({ category: category.value || undefined, level_code: levelCode.value || undefined, sort: sortMode.value }, auth.accessToken)
     tasks.value = data.items
     levelOptions.value = data.levels || []
-    if (talentCategoryOptions.value.length === 0) {
-      const seen = new Set<string>()
-      talentCategoryOptions.value = data.items
-        .filter((task) => task.talent_category_code && task.talent_category_name && !seen.has(task.talent_category_code) && seen.add(task.talent_category_code))
-        .map((task) => ({ code: task.talent_category_code as string, name: task.talent_category_name as string }))
-    }
     withdrawalNotices.value = data.withdrawal_notices || []
     activityFeed.value = data.activity_feed || []
   } catch (error) {
@@ -401,14 +386,9 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .cats::-webkit-scrollbar{display:none;width:0;height:0}
 .cat-chip{display:inline-flex;align-items:center;height:60rpx;margin-right:16rpx;padding:0 28rpx;border:1rpx solid var(--line);border-radius:30rpx;background:#fff;color:var(--t2);font-size:24rpx;vertical-align:top}
 .cat-chip.on{border-color:var(--green);background:var(--green);color:#fff;font-weight:600}
-.talent-cats{margin-top:12rpx}
-.talent-chip{height:52rpx;padding:0 22rpx;font-size:22rpx;background:#F7F5FF;border-color:#EDE7FF;color:#6D28D9}
-.talent-chip.on{background:#7E22CE;border-color:#7E22CE;color:#fff}
 .level-cats{margin-top:12rpx}
 .level-chip{height:52rpx;padding:0 22rpx;font-size:22rpx;background:#F5F7FF;border-color:#E3E8FF;color:#3B5BDB}
 .level-chip.on{background:#3B5BDB;border-color:#3B5BDB;color:#fff}
-.tag-talent-cat{background:#FFF2E5;color:#F2620A;font-weight:700}
-.tag-level{background:#F3E8FF;color:#7E22CE;font-weight:700}
 .my-level-bar{display:flex;align-items:center;gap:12rpx;margin:16rpx 12rpx 0;padding:18rpx 22rpx;border-radius:18rpx;background:linear-gradient(135deg,#F7F2FF,#FFF);border:1rpx solid #EDE4FF}
 .my-level-badge{padding:4rpx 14rpx;border-radius:10rpx;background:#7E22CE;color:#fff;font-size:22rpx;font-weight:800}
 .my-level-name{font-size:25rpx;font-weight:700;color:#3B1E63}
@@ -444,7 +424,6 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .tag-red{background:#FFEEEA;color:var(--price)}
 .tag-orange{background:var(--orange-soft);color:var(--orange-deep)}
 .tag-green{background:var(--green-soft);color:var(--green-deep)}
-.tag-talent{background:#F3E8FF;color:#7E22CE;font-weight:700}
 .tag-blue{background:#EAF2FF;color:#3B82F6}
 .tag-gray{background:#F0F2F5;color:#8A919C}
 .tag-yellow{background:#FFF6DC;color:#C98A06}

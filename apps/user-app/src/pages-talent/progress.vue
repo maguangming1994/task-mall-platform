@@ -6,6 +6,7 @@ import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { listMyTalentApplications, withdrawTalentApplication, type TalentApplication } from '@/api/talent'
+import { formatDateTime } from '@/utils/dateTime'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -85,7 +86,7 @@ onShow(() => {
             <text :class="['status', item.status]">{{ statusText[item.status] ?? item.status }}</text>
           </view>
           <text class="meta">{{ item.primary_platform_name || item.primary_platform_code }} · {{ item.talent_types.map((t) => t.name).join(' / ') }}</text>
-          <text class="meta">提交时间：{{ item.created_at ? new Date(item.created_at).toLocaleString() : '—' }}</text>
+          <text class="meta">提交时间：{{ formatDateTime(item.created_at) }}</text>
           <view v-for="account in item.accounts" :key="account.platform_code + account.account_id" class="account">
             <text class="account-name">{{ account.platform_name }} · {{ account.account_nickname || account.account_id }}</text>
             <text class="account-meta">粉丝 {{ account.follower_count }} · 点赞 {{ account.like_count }} · 收藏 {{ account.collect_count }}</text>

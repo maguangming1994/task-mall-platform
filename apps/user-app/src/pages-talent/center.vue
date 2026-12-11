@@ -6,6 +6,7 @@ import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { getTalentCenter, type TalentCenter } from '@/api/talent'
+import { formatDate, formatDateTime } from '@/utils/dateTime'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -202,7 +203,7 @@ onShow(() => {
               <text class="coop-title">{{ item.title }}</text>
               <text class="coop-stage">{{ item.stage_label }}</text>
             </view>
-            <text class="account-meta">{{ item.cooperation_start_at ? new Date(item.cooperation_start_at).toLocaleDateString() : '—' }} 至 {{ item.cooperation_end_at ? new Date(item.cooperation_end_at).toLocaleDateString() : '—' }}</text>
+            <text class="account-meta">{{ formatDate(item.cooperation_start_at) }} 至 {{ formatDate(item.cooperation_end_at) }}</text>
             <text class="account-meta">结算：{{ item.settlement_status ? (settlementText[item.settlement_status] ?? item.settlement_status) : '未生成' }}<template v-if="item.settled_amount_cents > 0"> · ¥{{ money(item.settled_amount_cents) }}</template></text>
           </view>
         </view>
@@ -216,7 +217,7 @@ onShow(() => {
               <text class="coop-title">{{ item.settlement_no }}</text>
               <text class="coop-stage">+¥{{ money(item.amount_cents) }}</text>
             </view>
-            <text class="account-meta">{{ item.credited_at ? new Date(item.credited_at).toLocaleString() : '—' }}</text>
+            <text class="account-meta">{{ formatDateTime(item.credited_at) }}</text>
           </view>
           <text class="tip">收益已入账到钱包，可前往钱包发起提现。</text>
         </view>

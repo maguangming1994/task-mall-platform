@@ -5,7 +5,7 @@ import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { getExamAttempt, startExam, submitExam, type ExamAttemptPaper, type ExamQuestion } from '@/api/exam'
+import { getExamAttempt, saveExamAnswers, startExam, submitExam, type ExamAttemptPaper, type ExamQuestion } from '@/api/exam'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -20,6 +20,8 @@ const submitting = ref(false)
 const remainingSeconds = ref(0)
 const autoSubmitting = ref(false)
 let timer: ReturnType<typeof setInterval> | null = null
+let draftTimer: ReturnType<typeof setTimeout> | null = null
+let submittedOnce = false
 
 const answeredCount = computed(() => paper.value?.questions.filter((question) => (answers.value[question.id] ?? '').trim() !== '').length ?? 0)
 const timerText = computed(() => {
@@ -55,6 +57,10 @@ async function load() {
       remainingSeconds.value = Math.max(0, Math.floor((expireAt - Date.now()) / 1000))
       startTimer(expireAt)
     }
+    if (paper.value) {
+      // 服务端已存答案优先，本地草稿兜底，避免刷新后作答丢失。
+      answers.value = { ...readDraft(), ...(paper.value.answers ?? {}) }
+    }
   } catch (error) {
     errorText.value = error instanceof Error ? error.message : '考试加载失败'
   } finally {
@@ -80,8 +86,70 @@ function stopTimer() {
   }
 }
 
+function draftKey(): string {
+  return attemptId.value || paper.value?.attempt_id || ''
+}
+
+// 本地暂存草稿：小程序切后台或误触返回时也能恢复已选答案。
+function readDraft(): Record<string, string> {
+  const key = draftKey()
+  if (!key) return {}
+  try {
+    const raw = uni.getStorageSync(`exam-draft:${key}`)
+    return raw && typeof raw === 'object' ? (raw as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveDraft() {
+  const key = draftKey()
+  if (!key || submittedOnce) return
+  try {
+    uni.setStorageSync(`exam-draft:${key}`, answers.value)
+  } catch {
+    // 存储失败不影响作答，仅退化为不保留草稿。
+  }
+}
+
+function clearDraft() {
+  const key = draftKey()
+  if (!key) return
+  try {
+    uni.removeStorageSync(`exam-draft:${key}`)
+  } catch {
+    // 忽略清理失败。
+  }
+}
+
 function pickAnswer(question: ExamQuestion, key: string) {
   answers.value = { ...answers.value, [question.id]: key }
+  saveDraft()
+  scheduleDraftSync()
+}
+
+// 草稿上报做节流：连续点选只发一次，后台失败也不影响作答。
+function scheduleDraftSync() {
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = setTimeout(() => {
+    draftTimer = null
+    syncDraft()
+  }, 800)
+}
+
+function syncDraft() {
+  if (submittedOnce || !paper.value || !auth.accessToken) return
+  const snapshot = { ...answers.value }
+  void saveExamAnswers(paper.value.attempt_id, snapshot, auth.accessToken).catch(() => {
+    // 草稿保存失败属可恢复问题，保留本地暂存即可。
+  })
+}
+
+function flushDraftSync() {
+  if (!draftTimer) return
+  clearTimeout(draftTimer)
+  draftTimer = null
+  syncDraft()
 }
 
 function confirmSubmit() {
@@ -116,6 +184,8 @@ async function doSubmit(auto: boolean) {
   try {
     await submitExam(paper.value.attempt_id, answers.value, auth.accessToken)
     stopTimer()
+    submittedOnce = true
+    clearDraft()
     uni.redirectTo({
       url: `/pages-exam/result?attempt=${paper.value.attempt_id}&requirement=${requirementId.value}`,
     })
@@ -148,6 +218,8 @@ onLoad(async (query) => {
 })
 
 onUnload(() => {
+  flushDraftSync()
+  saveDraft()
   stopTimer()
 })
 </script>
