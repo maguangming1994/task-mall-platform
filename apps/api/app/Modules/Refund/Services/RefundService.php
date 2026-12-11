@@ -332,7 +332,7 @@ class RefundService
         if ($refund->status !== 'processing' || $component === null || ! in_array($component->status, ['pending_provider', 'processing', 'failed'], true)) {
             throw ValidationException::withMessages(['refund' => '退款当前不处于可提交外部渠道的状态。']);
         }
-        $payment = Payment::query()->where('order_id', $refund->order_id)->where('status', 'succeeded')->latest('id')->first();
+        $payment = $this->paymentForRefund($refund);
         if ($payment === null) {
             throw ValidationException::withMessages(['refund' => '没有找到该订单已成功的支付单，已阻止外部退款。']);
         }
@@ -360,7 +360,7 @@ class RefundService
             return $refund->fresh();
         }
         try {
-            $payment = Payment::query()->where('order_id', $refund->order_id)->where('status', 'succeeded')->latest('id')->first();
+            $payment = $this->paymentForRefund($refund);
             $this->processProviderResult($this->gateways->for($payment?->channel ?? 'wechat')->queryRefund($refund));
         } catch (Throwable $exception) {
             DB::table('refund_components')->where('refund_id', $refund->id)->where('component_type', 'external')->update([
@@ -387,6 +387,38 @@ class RefundService
                     report($exception);
                 }
             });
+
+        return $count;
+    }
+
+    /**
+     * 重试「非订单类支付」的系统自动退款：只有当外部渠道组件仍停留在本地
+     * 待提交（pending_provider）或已失败（failed）时才重新发起，避免重复扣款。
+     */
+    public function retrySystemRefunds(int $limit = 50): int
+    {
+        $count = 0;
+        $ids = Refund::query()
+            ->whereNull('order_id')
+            ->where('status', 'processing')
+            ->where('refund_external_amount', '>', 0)
+            ->whereExists(function ($query): void {
+                $query->from('refund_components')
+                    ->whereColumn('refund_components.refund_id', 'refunds.id')
+                    ->where('component_type', 'external')
+                    ->whereIn('status', ['pending_provider', 'failed']);
+            })
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('id');
+        foreach ($ids as $id) {
+            try {
+                $this->dispatchProviderRefund(Refund::query()->findOrFail($id));
+                $count++;
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
 
         return $count;
     }
@@ -471,6 +503,25 @@ class RefundService
         }
     }
 
+    /**
+     * 退款对应的支付单：非订单类支付（课程报名、充值、推广等）按 payment_id 归属，
+     * 订单退款仍沿用「订单下最新成功支付单」的历史语义。
+     */
+    private function paymentForRefund(Refund $refund): ?Payment
+    {
+        if ($refund->payment_id !== null) {
+            $payment = Payment::query()->find($refund->payment_id);
+            if ($payment !== null) {
+                return $payment;
+            }
+        }
+        if ($refund->order_id === null) {
+            return null;
+        }
+
+        return Payment::query()->where('order_id', $refund->order_id)->where('status', 'succeeded')->latest('id')->first();
+    }
+
     private function recordProviderFailure(Refund $refund, string $operation, Throwable $exception): void
     {
         $attempt = (int) DB::table('refund_components')->where('refund_id', $refund->id)->where('component_type', 'external')->value('retry_count');
@@ -527,6 +578,13 @@ class RefundService
                 'error_message' => null,
                 'updated_at' => now(),
             ]);
+            // 非订单类支付（课程报名、充值、推广等）没有订单可结算，
+            // 渠道确认成功即完成退款落库，不能走退券/取消配送/佣金回滚的订单语义。
+            if ($locked->order_id === null) {
+                $locked->update(['status' => 'succeeded', 'completed_at' => now()]);
+
+                return $locked->fresh();
+            }
             $admin = $locked->reviewed_by_admin_id
                 ? AdminUser::query()->find($locked->reviewed_by_admin_id)
                 : null;

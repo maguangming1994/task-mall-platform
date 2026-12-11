@@ -291,6 +291,44 @@ class PaymentService
         });
     }
 
+    /**
+     * 返回课程报名仍在有效期内、可继续支付的线上单；已过期的调起参数顺带关单。
+     * 调用方需持有报名行锁，否则与新建支付的并发判断不可靠。
+     */
+    public function resolveActiveCoursePayment(CourseEnrollment $enrollment): ?Payment
+    {
+        return $this->firstFreshCoursePayment('course_enrollment_id', (int) $enrollment->id);
+    }
+
+    /**
+     * 返回课程包报名仍在有效期内、可继续支付的线上单；调用方需持有报名行锁。
+     */
+    public function resolveActiveCoursePackagePayment(CoursePackageEnrollment $enrollment): ?Payment
+    {
+        return $this->firstFreshCoursePayment('course_package_enrollment_id', (int) $enrollment->id);
+    }
+
+    private function firstFreshCoursePayment(string $foreignKey, int $enrollmentId): ?Payment
+    {
+        $payments = Payment::query()
+            ->where($foreignKey, $enrollmentId)
+            ->whereIn('status', ['pending', 'processing'])
+            ->latest('id')
+            ->get();
+
+        foreach ($payments as $payment) {
+            if ($this->clientPayloadExpired($payment)) {
+                $this->closeStale($payment);
+
+                continue;
+            }
+
+            return $payment;
+        }
+
+        return null;
+    }
+
     public function createCoursePayment(CourseEnrollment $enrollment, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment
     {
         abort_unless($enrollment->user_id === $user->id, 404);
@@ -309,19 +347,17 @@ class PaymentService
                 return $existing;
             }
 
-            $active = Payment::query()
-                ->where('course_enrollment_id', $locked->id)
-                ->whereIn('status', ['pending', 'processing'])
-                ->latest('id')
-                ->first();
+            $active = $this->resolveActiveCoursePayment($locked);
             if ($active) {
+                // 已有在途单时必须沿用原渠道，否则旧单仍可被支付，造成重复收款。
+                if ($active->channel !== $channel) {
+                    throw ValidationException::withMessages(['payment' => '该课程已有其他支付渠道的在途订单，请使用原渠道继续支付或等待订单过期后重试。']);
+                }
                 if ($active->scene !== $scene) {
                     throw ValidationException::withMessages(['payment' => '该课程已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
                 }
-                if (! $this->clientPayloadExpired($active)) {
-                    return $active;
-                }
-                $this->closeStale($active);
+
+                return $active;
             }
 
             if ($locked->status !== CourseEnrollment::STATUS_PENDING_PAYMENT || $locked->price_cents < 1) {
@@ -377,19 +413,17 @@ class PaymentService
                 return $existing;
             }
 
-            $active = Payment::query()
-                ->where('course_package_enrollment_id', $locked->id)
-                ->whereIn('status', ['pending', 'processing'])
-                ->latest('id')
-                ->first();
+            $active = $this->resolveActiveCoursePackagePayment($locked);
             if ($active) {
+                // 已有在途单时必须沿用原渠道，否则旧单仍可被支付，造成重复收款。
+                if ($active->channel !== $channel) {
+                    throw ValidationException::withMessages(['payment' => '该课程包已有其他支付渠道的在途订单，请使用原渠道继续支付或等待订单过期后重试。']);
+                }
                 if ($active->scene !== $scene) {
                     throw ValidationException::withMessages(['payment' => '该课程包已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
                 }
-                if (! $this->clientPayloadExpired($active)) {
-                    return $active;
-                }
-                $this->closeStale($active);
+
+                return $active;
             }
 
             if ($locked->status !== CoursePackageEnrollment::STATUS_PENDING_PAYMENT || $locked->price_cents < 1) {

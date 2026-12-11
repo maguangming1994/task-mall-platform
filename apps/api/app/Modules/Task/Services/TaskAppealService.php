@@ -83,6 +83,11 @@ class TaskAppealService
                 throw ValidationException::withMessages(['reviewer' => ['申诉必须由不同于原审核人的管理员处理。']]);
             }
             $claim = TaskClaim::query()->lockForUpdate()->findOrFail($locked->task_claim_id);
+            // 加锁后必须复查领取记录状态：任务关闭结算、后台取消等路径可能在申诉提交后改写过 claim，
+            // 直接覆盖会造成重复发奖或状态错乱，这里一律拒绝而不是静默改写。
+            if ($claim->status !== 'appealed') {
+                throw ValidationException::withMessages(['appeal' => ['该申诉对应的任务状态已变更，不能继续审核。']]);
+            }
             $locked->update([
                 'status' => $decision === 'approve' ? 'approved' : 'rejected', 'reviewer_admin_id' => $admin->id,
                 'decision' => $decision, 'result_reason' => $reason, 'review_idempotency_key_hash' => $hash, 'reviewed_at' => now(),

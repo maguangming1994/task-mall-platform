@@ -4,6 +4,8 @@ namespace App\Modules\Payment\Services;
 
 use App\Models\User;
 use App\Modules\Assets\Services\WalletRechargeService;
+use App\Modules\Community\Models\CommunityAdCampaign;
+use App\Modules\Community\Models\CommunityPostPin;
 use App\Modules\Community\Services\CommunityPromotionService;
 use App\Modules\Course\Models\CourseEnrollment;
 use App\Modules\Course\Models\CoursePackageEnrollment;
@@ -13,6 +15,7 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
+use App\Modules\Refund\Services\PaymentAnomalyRefundService;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use App\Modules\SecondHand\Services\SecondHandNotificationService;
@@ -20,10 +23,11 @@ use App\Modules\Store\Jobs\PrintStoreReceiptJob;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class PaymentNotificationService
 {
-    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments, private readonly CoursePackageEnrollmentService $packageEnrollments, private readonly CommunityPromotionService $promotions, private readonly SaobeiSplitPlanService $splits) {}
+    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments, private readonly CoursePackageEnrollmentService $packageEnrollments, private readonly CommunityPromotionService $promotions, private readonly SaobeiSplitPlanService $splits, private readonly PaymentAnomalyRefundService $anomalyRefunds) {}
 
     /** @param array<string,string|null> $headers */
     public function handle(array $headers, string $body): void
@@ -72,7 +76,19 @@ class PaymentNotificationService
                 }
                 $paidExpressPickup = null;
                 $paidStoreOrder = null;
-                DB::transaction(function () use ($payment, $trade, &$paidExpressPickup, &$paidStoreOrder) {
+                // 「支付成功但业务未落地」的入账结果统一收集，事务提交后再走原路退款，
+                // 绝不能在事务内调用外部渠道接口。
+                $anomalies = [];
+                DB::transaction(function () use ($payment, $trade, &$paidExpressPickup, &$paidStoreOrder, &$anomalies) {
+                    // 课程支付与钱包/过期关单统一按“报名 → 支付单”加锁，避免并发回调形成循环等待。
+                    $courseEnrollment = null;
+                    $packageEnrollment = null;
+                    if ($payment->course_enrollment_id) {
+                        $courseEnrollment = CourseEnrollment::query()->lockForUpdate()->findOrFail($payment->course_enrollment_id);
+                    } elseif ($payment->course_package_enrollment_id) {
+                        $packageEnrollment = CoursePackageEnrollment::query()->lockForUpdate()->findOrFail($payment->course_package_enrollment_id);
+                    }
+
                     $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
                     if ($locked->status === 'succeeded') {
                         return;
@@ -82,9 +98,25 @@ class PaymentNotificationService
                     }
                     $user = User::query()->findOrFail($locked->user_id);
                     if ($locked->wallet_recharge_id) {
-                        $this->recharges->settleOnline($locked->walletRecharge);
+                        $rechargeStatus = $locked->walletRecharge?->status;
+                        // 充值单已由其他支付入账时不能再重复入账，本笔支付必须原路退回。
+                        if ($rechargeStatus === 'succeeded') {
+                            $anomalies[] = [
+                                'reason_code' => 'duplicate_payment',
+                                'reason' => '钱包充值已由其他支付完成，本笔支付自动原路退款。',
+                            ];
+                        } elseif ($rechargeStatus !== 'pending_payment') {
+                            // 充值单已过期或取消（或目标不存在），钱已实收但无法入账，同样原路退回。
+                            $anomalies[] = [
+                                'reason_code' => 'business_unavailable',
+                                'reason' => '充值单已失效，本笔支付自动原路退款。',
+                            ];
+                        } else {
+                            $this->recharges->settleOnline($locked->walletRecharge);
+                        }
                     } elseif ($locked->second_hand_order_id) {
                         $shOrder = SecondHandOrder::query()->lockForUpdate()->findOrFail($locked->second_hand_order_id);
+                        $shStatusBefore = $shOrder->status;
                         if ($shOrder->status === 'pending_payment') {
                             $shOrder->update([
                                 'status' => 'paid',
@@ -96,19 +128,83 @@ class PaymentNotificationService
                             $shOrder->loadMissing(['item', 'buyer', 'seller']);
                             $this->secondHandNotify->orderPaid($shOrder);
                         }
+                        // 结算后仍不是 paid，说明本笔支付未生效（订单已被其他支付占用或已取消）。
+                        if ($shStatusBefore !== 'pending_payment' || $shOrder->fresh()->status !== 'paid') {
+                            $anomalies[] = [
+                                'reason_code' => $shStatusBefore === 'paid' ? 'duplicate_payment' : 'business_unavailable',
+                                'reason' => '二手订单未因本笔支付生效，本笔支付自动原路退款。',
+                            ];
+                        }
                     } elseif ($locked->express_pickup_order_id) {
                         $epOrder = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($locked->express_pickup_order_id);
+                        $epStatusBefore = $epOrder->status;
                         $paidExpressPickup = $this->expressPickup->markPaidInTransaction($epOrder, $locked->channel, (int) $locked->cash_amount);
+                        // 代取单结算后仍未进入待接单，说明本笔支付没有真正换取到服务。
+                        if ($epStatusBefore !== ExpressPickupOrder::STATUS_PENDING_PAYMENT
+                            || $paidExpressPickup->status !== ExpressPickupOrder::STATUS_PENDING_ACCEPT) {
+                            $anomalies[] = [
+                                'reason_code' => $epOrder->paid_at !== null ? 'duplicate_payment' : 'business_unavailable',
+                                'reason' => '代取订单未因本笔支付生效，本笔支付自动原路退款。',
+                            ];
+                            // 未生效的支付不能触发接单小票打印。
+                            $paidExpressPickup = null;
+                        }
                     } elseif ($locked->course_enrollment_id) {
-                        $enrollment = CourseEnrollment::query()->lockForUpdate()->findOrFail($locked->course_enrollment_id);
-                        $this->courseEnrollments->markPaidInTransaction($enrollment, $locked->channel, (int) $locked->cash_amount);
+                        $enrollmentStatusBefore = $courseEnrollment->status;
+                        $settledEnrollment = $this->courseEnrollments->markPaidInTransaction($courseEnrollment, $locked->channel, (int) $locked->cash_amount);
+                        // 钱已实收但报名没有被本笔支付激活（已取消、已过期或已由其他支付报名），原路退回。
+                        if ($enrollmentStatusBefore !== CourseEnrollment::STATUS_PENDING_PAYMENT
+                            || $settledEnrollment->status !== CourseEnrollment::STATUS_ACTIVE) {
+                            $alreadyDelivered = in_array($enrollmentStatusBefore, [
+                                CourseEnrollment::STATUS_ACTIVE,
+                                CourseEnrollment::STATUS_LEARNING,
+                                CourseEnrollment::STATUS_COMPLETED,
+                            ], true);
+                            $anomalies[] = [
+                                'reason_code' => $alreadyDelivered ? 'duplicate_payment' : 'enrollment_cancelled',
+                                'reason' => $alreadyDelivered
+                                    ? '课程报名已由其他支付完成，本笔支付自动原路退款。'
+                                    : '课程报名已取消或已过期，本笔支付自动原路退款。',
+                            ];
+                        }
                     } elseif ($locked->course_package_enrollment_id) {
-                        $packageEnrollment = CoursePackageEnrollment::query()->lockForUpdate()->findOrFail($locked->course_package_enrollment_id);
-                        $this->packageEnrollments->markPaidInTransaction($packageEnrollment, $locked->channel, (int) $locked->cash_amount);
+                        $packageStatusBefore = $packageEnrollment->status;
+                        $settledPackage = $this->packageEnrollments->markPaidInTransaction($packageEnrollment, $locked->channel, (int) $locked->cash_amount);
+                        if ($packageStatusBefore !== CoursePackageEnrollment::STATUS_PENDING_PAYMENT
+                            || $settledPackage->status !== CoursePackageEnrollment::STATUS_ACTIVE) {
+                            $alreadyDelivered = in_array($packageStatusBefore, [CoursePackageEnrollment::STATUS_ACTIVE], true);
+                            $anomalies[] = [
+                                'reason_code' => $alreadyDelivered ? 'duplicate_payment' : 'enrollment_cancelled',
+                                'reason' => $alreadyDelivered
+                                    ? '课程包报名已由其他支付完成，本笔支付自动原路退款。'
+                                    : '课程包报名已取消或已过期，本笔支付自动原路退款。',
+                            ];
+                        }
                     } elseif ($locked->community_post_pin_id) {
+                        $pinStatusBefore = CommunityPostPin::query()->whereKey($locked->community_post_pin_id)->value('status');
                         $this->promotions->markPinPaidInTransaction($locked);
+                        $pin = CommunityPostPin::query()->whereKey($locked->community_post_pin_id)->first(['status', 'payment_id']);
+                        // 只有本笔支付把置顶单推进到待审核才算业务落地，否则是重复收款。
+                        if ($pinStatusBefore !== 'pending_payment'
+                            || $pin?->status !== 'pending_review'
+                            || (int) $pin?->payment_id !== (int) $locked->id) {
+                            $anomalies[] = [
+                                'reason_code' => 'duplicate_payment',
+                                'reason' => '帖子置顶已由其他支付完成，本笔支付自动原路退款。',
+                            ];
+                        }
                     } elseif ($locked->community_ad_campaign_id) {
+                        $campaignStatusBefore = CommunityAdCampaign::query()->whereKey($locked->community_ad_campaign_id)->value('status');
                         $this->promotions->markCampaignPaidInTransaction($locked);
+                        $campaign = CommunityAdCampaign::query()->whereKey($locked->community_ad_campaign_id)->first(['status', 'payment_id']);
+                        if ($campaignStatusBefore !== 'pending_payment'
+                            || $campaign?->status !== 'pending_review'
+                            || (int) $campaign?->payment_id !== (int) $locked->id) {
+                            $anomalies[] = [
+                                'reason_code' => 'duplicate_payment',
+                                'reason' => '社区广告投放已由其他支付完成，本笔支付自动原路退款。',
+                            ];
+                        }
                     } else {
                         $paidStoreOrder = $this->settlement->settleExternal($locked->order, $user, $locked->cash_amount);
                     }
@@ -118,13 +214,28 @@ class PaymentNotificationService
                 if ($payment->course_enrollment_id) {
                     $this->splits->settleForBusiness('course_enrollment', (int) $payment->course_enrollment_id);
                 }
+                // 事务已提交，非订单类支付的「已收款但业务未落地」在这里自动原路退款。
+                foreach ($anomalies as $anomaly) {
+                    try {
+                        $this->anomalyRefunds->refund($payment->fresh(), $anomaly['reason_code'], $anomaly['reason']);
+                    } catch (Throwable $exception) {
+                        // 退款单自身落库失败（如唯一键冲突）时不阻断回调，必须留痕待人工核对。
+                        Log::critical('非订单类支付业务未落地且自动退款创建失败，需人工处理', [
+                            'payment_no' => $payment->payment_no,
+                            'reason_code' => $anomaly['reason_code'],
+                            'channel' => $payment->channel,
+                            'amount' => (int) $payment->cash_amount,
+                            'error' => $exception->getMessage(),
+                        ]);
+                    }
+                }
                 if ($paidExpressPickup !== null) {
                     $this->expressPickup->printReceipt($paidExpressPickup);
                 }
                 if ($paidStoreOrder !== null && $paidStoreOrder->items->contains(fn ($item): bool => $item->store_id !== null)) {
                     try {
                         PrintStoreReceiptJob::dispatch($paidStoreOrder->id);
-                    } catch (\Throwable $exception) {
+                    } catch (Throwable $exception) {
                         Log::warning('门店小票打印任务投递失败', [
                             'order' => $paidStoreOrder->public_id,
                             'error' => $exception->getMessage(),
@@ -156,7 +267,7 @@ class PaymentNotificationService
                 });
             }
             DB::table('payment_notifications')->where('id', $notificationDbId)->update(['status' => 'processed', 'processed_at' => now(), 'updated_at' => now()]);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             DB::table('payment_notifications')->where('id', $notificationDbId)->update(['status' => 'rejected', 'error_message' => mb_substr($exception->getMessage(), 0, 500), 'processed_at' => now(), 'updated_at' => now()]);
             throw $exception;
         }

@@ -330,15 +330,29 @@ class CourseEnrollmentService
         }
 
         if ($method === 'wallet') {
-            $this->ledger->changeWallet(
-                $user,
-                -$enrollment->price_cents,
-                '课程报名：'.$enrollment->public_id,
-                'course-wallet:'.$enrollment->public_id.':'.$key,
-                null,
-                'course',
-            );
-            $paid = $this->markPaidInTransaction($enrollment, 'wallet', $enrollment->price_cents);
+            $paid = DB::transaction(function () use ($user, $enrollment, $key): CourseEnrollment {
+                // 与线上支付创建共用报名行锁，避免在途单检查与扣款之间被并发改写渠道。
+                $locked = CourseEnrollment::query()->lockForUpdate()->findOrFail($enrollment->id);
+                if ($locked->status !== CourseEnrollment::STATUS_PENDING_PAYMENT) {
+                    return $locked;
+                }
+                if ($this->payments->resolveActiveCoursePayment($locked) !== null) {
+                    throw ValidationException::withMessages([
+                        'payment' => ['该课程已有进行中的线上支付，请先完成原渠道支付或等待订单过期后再试。'],
+                    ]);
+                }
+
+                $this->ledger->changeWallet(
+                    $user,
+                    -$locked->price_cents,
+                    '课程报名：'.$locked->public_id,
+                    'course-wallet:'.$locked->public_id.':'.$key,
+                    null,
+                    'course',
+                );
+
+                return $this->markPaidInTransaction($locked, 'wallet', $locked->price_cents);
+            });
 
             return ['enrollment' => $this->present($paid->load('course')), 'payment' => null];
         }

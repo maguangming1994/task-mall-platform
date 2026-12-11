@@ -11,10 +11,13 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseEnrollment;
 use App\Modules\Operations\Models\FeatureFlag;
+use App\Modules\Payment\Models\Payment;
+use App\Modules\Payment\Services\PaymentService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class CourseEnrollmentTest extends TestCase
@@ -92,6 +95,82 @@ class CourseEnrollmentTest extends TestCase
         $enrollment = CourseEnrollment::query()->where('public_id', $created->json('data.enrollment.id'))->firstOrFail();
         $this->assertSame('wallet', $enrollment->payment_method);
         $this->assertSame(9900, (int) $enrollment->paid_amount_cents);
+    }
+
+    public function test_wallet_payment_is_rejected_while_online_payment_is_in_flight(): void
+    {
+        [$student, $token] = $this->makeUser('13900000105');
+        $course = $this->course(['sale_type' => Course::SALE_CASH, 'price_cents' => 9900]);
+        app(AssetLedgerService::class)->changeWallet($student, 20000, '测试充值', 'course-test-wallet-2');
+
+        $enrollment = CourseEnrollment::query()->create([
+            'campus_id' => $this->campus->id,
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'source' => CourseEnrollment::SOURCE_CASH,
+            'status' => CourseEnrollment::STATUS_PENDING_PAYMENT,
+            'price_cents' => 9900,
+            'idempotency_key_hash' => hash('sha256', 'course-wallet-guard-enroll'),
+        ]);
+        // 模拟已存在可继续支付的微信在途单。
+        Payment::query()->create([
+            'payment_no' => 'P'.now()->format('YmdHis').'INFLIGHT01',
+            'course_enrollment_id' => $enrollment->id,
+            'user_id' => $student->id,
+            'channel' => 'wechat',
+            'scene' => 'wechat-mini',
+            'cash_amount' => 9900,
+            'status' => 'pending',
+            'idempotency_key_hash' => hash('sha256', 'course-wallet-guard-payment'),
+            'client_payload' => ['kind' => 'mini_program', 'generated_at' => now()->toIso8601String()],
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        $this->withToken($token)
+            ->withHeaders(['Idempotency-Key' => 'course-wallet-guard-key-1'])
+            ->postJson('/api/v1/courses/'.$course->public_id.'/enrollments', ['method' => 'wallet'])
+            ->assertStatus(422);
+
+        $this->assertSame(CourseEnrollment::STATUS_PENDING_PAYMENT, $enrollment->fresh()->status);
+        $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+    }
+
+    public function test_online_payment_channel_cannot_be_switched_while_in_flight(): void
+    {
+        [$student, $token] = $this->makeUser('13900000106');
+        $course = $this->course(['sale_type' => Course::SALE_CASH, 'price_cents' => 9900]);
+
+        $enrollment = CourseEnrollment::query()->create([
+            'campus_id' => $this->campus->id,
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'source' => CourseEnrollment::SOURCE_CASH,
+            'status' => CourseEnrollment::STATUS_PENDING_PAYMENT,
+            'price_cents' => 9900,
+            'idempotency_key_hash' => hash('sha256', 'course-channel-guard-enroll'),
+        ]);
+        Payment::query()->create([
+            'payment_no' => 'P'.now()->format('YmdHis').'INFLIGHT02',
+            'course_enrollment_id' => $enrollment->id,
+            'user_id' => $student->id,
+            'channel' => 'wechat',
+            'scene' => 'wechat-mini',
+            'cash_amount' => 9900,
+            'status' => 'pending',
+            'idempotency_key_hash' => hash('sha256', 'course-channel-guard-payment'),
+            'client_payload' => ['kind' => 'mini_program', 'generated_at' => now()->toIso8601String()],
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        // 换渠道时必须拒绝，否则旧单仍可支付，形成重复收款。
+        $this->expectException(ValidationException::class);
+        app(PaymentService::class)->createCoursePayment(
+            $enrollment->fresh(),
+            $student,
+            'wechat-mini',
+            'course-channel-guard-key-1',
+            'saobei',
+        );
     }
 
     private function makeUser(string $phone): array

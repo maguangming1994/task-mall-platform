@@ -252,6 +252,8 @@ class ExamTakingService
                     'answers' => [],
                     // 冻结本次考试的题目与答案，试卷后续调整不影响本次判分。
                     'paper_snapshot' => $this->paperSnapshot($paper),
+                    // 及格线同样冻结：管理员中途改卷子不能改变已开考答卷的判定标准。
+                    'pass_score' => (int) $paper->pass_score,
                     'started_at' => now(),
                     'expires_at' => now()->addMinutes(max(1, $paper->duration_minutes)),
                     'ip' => request()->ip(),
@@ -278,6 +280,74 @@ class ExamTakingService
         }
 
         return $this->presentAttempt($attempt, $attempt->paper);
+    }
+
+    /**
+     * 批量结算已超时但仍停留在进行中的答卷。
+     * 考试端只在查询/交卷时才懒更新过期状态，超时未提交的答卷会长期停留在 in_progress，
+     * 由 exam:expire-attempts 定时命令调用这里收敛。
+     */
+    public function expireStaleAttempts(int $limit = 500): int
+    {
+        $ids = ExamAttempt::query()
+            ->where('status', ExamAttempt::STATUS_IN_PROGRESS)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<', now())
+            ->orderBy('id')
+            ->limit(max(1, $limit))
+            ->pluck('id');
+
+        $expired = 0;
+        foreach ($ids as $id) {
+            // 条件更新：并发交卷成功时不覆盖已落定的成绩与状态。
+            $expired += ExamAttempt::query()
+                ->whereKey($id)
+                ->where('status', ExamAttempt::STATUS_IN_PROGRESS)
+                ->update(['status' => ExamAttempt::STATUS_EXPIRED, 'updated_at' => now()]);
+        }
+
+        return $expired;
+    }
+
+    /**
+     * 保存答题草稿：只落在快照内的题目上，且仅进行中、未超时的答卷可写。
+     * 交卷时才做正式判分，草稿只用于刷新/换端后续考，不影响成绩。
+     *
+     * @param  array<string, mixed>  $answers
+     * @return array{attempt_id: string, answered: int, saved_at: string}
+     */
+    public function saveDraft(User $user, ExamAttempt $attempt, array $answers): array
+    {
+        $this->assertAttemptOwner($user, $attempt);
+        if ($attempt->status !== ExamAttempt::STATUS_IN_PROGRESS) {
+            throw ValidationException::withMessages(['attempt' => ['该答卷已结束，不能再保存作答。']]);
+        }
+        if ($attempt->expires_at !== null && $attempt->expires_at->isPast()) {
+            throw ValidationException::withMessages(['attempt' => ['考试已超时，请重新开始。']]);
+        }
+
+        // 只保留试卷里真实存在的题目，避免客户端写入无关键把 answers 字段撑大。
+        $allowed = array_column($this->attemptQuestions($attempt), 'id');
+        $allowed = array_map('strval', $allowed);
+        $draft = [];
+        foreach ($answers as $questionId => $value) {
+            $key = (string) $questionId;
+            if (! in_array($key, $allowed, true)) {
+                continue;
+            }
+            $picked = is_scalar($value) ? trim((string) $value) : '';
+            if ($picked !== '') {
+                $draft[$key] = mb_substr($picked, 0, 255);
+            }
+        }
+
+        $attempt->update(['answers' => $draft]);
+
+        return [
+            'attempt_id' => $attempt->public_id,
+            'answered' => count($draft),
+            'saved_at' => now()->toIso8601String(),
+        ];
     }
 
     /**
@@ -326,7 +396,8 @@ class ExamTakingService
                 }
 
                 $score = $totalPoints > 0 ? (int) round($earned / $totalPoints * 100) : 0;
-                $passed = $totalPoints > 0 && $score >= $paper->pass_score;
+                $passScore = (int) ($attempt->pass_score ?? $paper->pass_score);
+                $passed = $totalPoints > 0 && $score >= $passScore;
 
                 $granted = false;
                 DB::transaction(function () use ($attempt, $paper, $user, $answers, $detail, $earned, $totalPoints, $score, $passed, &$granted): void {
@@ -605,11 +676,13 @@ class ExamTakingService
             'attempt_id' => $attempt->public_id,
             'paper' => [
                 'title' => $paper->title,
-                'pass_score' => $paper->pass_score,
+                'pass_score' => (int) ($attempt->pass_score ?? $paper->pass_score),
                 'duration_minutes' => $paper->duration_minutes,
                 'total_score' => (int) array_sum(array_column($items, 'score')),
             ],
             'expires_at' => $attempt->expires_at?->toIso8601String(),
+            // 断点续考：回传已持久化的作答，刷新页面后不必从零重填。
+            'answers' => $attempt->answers ?? [],
             'questions' => array_map(fn (array $item): array => [
                 'id' => $item['id'],
                 'type' => $item['type'],
@@ -679,7 +752,7 @@ class ExamTakingService
             'status' => $attempt->status,
             'score' => $attempt->score,
             'passed' => $attempt->status === ExamAttempt::STATUS_PASSED,
-            'pass_score' => $paper?->pass_score,
+            'pass_score' => $attempt->pass_score ?? $paper?->pass_score,
             'earned_points' => $attempt->earned_points,
             'total_points' => $attempt->total_points,
             'submitted_at' => $attempt->submitted_at?->toIso8601String(),

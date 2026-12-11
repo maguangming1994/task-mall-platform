@@ -11,11 +11,15 @@ use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Models\TaskRewardDelivery;
 use App\Modules\Task\Models\TaskRewardReservation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class TaskRewardDeliveryService
 {
+    /** pending 投递单的悬挂窗口（分钟）：超过该时间仍未推进视为进程中断遗留，纳入对账重试。 */
+    private const STALE_PENDING_MINUTES = 10;
+
     public function __construct(
         private readonly AssetLedgerService $assets,
         private readonly RewardBudgetService $budgets,
@@ -48,17 +52,78 @@ class TaskRewardDeliveryService
         return $claim->fresh('rewardDeliveries');
     }
 
+    /**
+     * 奖励投递对账：以 approved 的领取记录为准补建缺失投递单，并重试失败与悬挂的投递。
+     *
+     * 只扫 status=failed 会让「审核通过但从未建投递单」和「停在 pending」的记录永远得不到修复，
+     * 因此这里分两段处理，两段都有条数上限避免一次扫全表，所有动作保持幂等。
+     *
+     * @return int 本次实际发起投递尝试的条数
+     */
     public function retryDue(int $limit = 100): int
     {
-        $count = 0;
-        TaskRewardDelivery::query()->where('status', 'failed')->where(fn ($query) => $query->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now()))
-            ->orderBy('id')->limit($limit)->get()->each(function (TaskRewardDelivery $delivery) use (&$count): void {
-                $this->attempt($delivery);
-                $this->syncClaimRewardStatus(TaskClaim::query()->findOrFail($delivery->task_claim_id));
-                $count++;
+        $limit = max(1, $limit);
+        $processed = 0;
+
+        // 1) 对账补建：approved 但完全没有投递单的领取记录（审核通过后进程中断 / 历史数据缺失）。
+        TaskClaim::query()
+            ->where('status', 'approved')
+            ->whereHas('reservations')
+            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
+                ->from('task_reward_deliveries')
+                ->whereColumn('task_reward_deliveries.task_claim_id', 'task_claims.id'))
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->each(function (TaskClaim $claim) use (&$processed): void {
+                // prepare 用 firstOrCreate 按预留唯一键补建，重复执行不会产生重复投递单。
+                $this->prepare($claim);
+                TaskRewardDelivery::query()
+                    ->where('task_claim_id', $claim->id)
+                    ->whereIn('status', ['pending', 'failed'])
+                    ->orderBy('id')
+                    ->get()
+                    ->each(function (TaskRewardDelivery $delivery) use (&$processed): void {
+                        $this->attempt($delivery);
+                        $processed++;
+                    });
+                $this->syncClaimRewardStatus($claim->fresh());
             });
 
-        return $count;
+        // 2) 重试：failed 已到重试时间，或 pending 超过等待窗口仍未推进的投递单。
+        $this->dueDeliveries()
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->each(function (TaskRewardDelivery $delivery) use (&$processed): void {
+                $this->attempt($delivery);
+                $this->syncClaimRewardStatus(TaskClaim::query()->findOrFail($delivery->task_claim_id));
+                $processed++;
+            });
+
+        return $processed;
+    }
+
+    /** failed 已到重试时间、或 pending 超过等待窗口仍未推进（进程中断遗留）的投递单。 */
+    private function dueDeliveries(): Builder
+    {
+        $staleBefore = now()->subMinutes(self::STALE_PENDING_MINUTES);
+
+        return TaskRewardDelivery::query()
+            // attempt 只对 approved 的领取记录发奖，非 approved 的投递单重试只会持续报错。
+            ->whereHas('claim', fn (Builder $query) => $query->where('status', 'approved'))
+            ->where(function (Builder $query) use ($staleBefore): void {
+                $query->where(function (Builder $failed): void {
+                    $failed->where('status', 'failed')
+                        ->where(fn (Builder $due) => $due->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now()));
+                })->orWhere(function (Builder $pending) use ($staleBefore): void {
+                    $pending->where('status', 'pending')
+                        ->where(function (Builder $stale) use ($staleBefore): void {
+                            $stale->where(fn (Builder $never) => $never->whereNull('last_attempted_at')->where('created_at', '<=', $staleBefore))
+                                ->orWhere(fn (Builder $tried) => $tried->whereNotNull('last_attempted_at')->where('last_attempted_at', '<=', $staleBefore));
+                        });
+                });
+            });
     }
 
     public function attempt(TaskRewardDelivery $delivery): TaskRewardDelivery

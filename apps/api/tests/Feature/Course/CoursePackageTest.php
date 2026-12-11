@@ -25,6 +25,7 @@ use App\Modules\Payment\Models\Payment;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -103,6 +104,57 @@ class CoursePackageTest extends TestCase
             ->where('package_enrollment_id', $enrollment->id)
             ->where('status', CourseEnrollment::STATUS_ACTIVE)
             ->count());
+    }
+
+    public function test_wallet_payment_is_rejected_while_online_payment_is_in_flight(): void
+    {
+        [$student, $token] = $this->makeUser('13900000431');
+        $course = $this->course('课程包钱包守卫课程');
+        $package = $this->package([
+            'access_type' => CoursePackage::ACCESS_PAID,
+            'sale_type' => CoursePackage::SALE_CASH,
+            'price_cents' => 9900,
+        ], [$course]);
+        app(AssetLedgerService::class)->changeWallet($student, 20000, '课程包守卫测试充值', 'course-package-wallet-guard-topup');
+        $walletTransactions = DB::table('wallet_transactions')->count();
+
+        $enrollment = CoursePackageEnrollment::query()->create([
+            'campus_id' => $this->campus->id,
+            'package_id' => $package->id,
+            'user_id' => $student->id,
+            'source' => CoursePackageEnrollment::SOURCE_CASH,
+            'status' => CoursePackageEnrollment::STATUS_PENDING_PAYMENT,
+            'price_cents' => 9900,
+            'idempotency_key_hash' => hash('sha256', 'course-package-wallet-guard-enrollment'),
+        ]);
+
+        // pending 与 processing 都属于在途支付，两种状态均应在扣款前拒绝。
+        foreach (['pending', 'processing'] as $status) {
+            Payment::query()->create([
+                'payment_no' => 'PAY-PACKAGE-GUARD-'.strtoupper($status),
+                'course_package_enrollment_id' => $enrollment->id,
+                'user_id' => $student->id,
+                'channel' => 'wechat',
+                'scene' => 'wechat-mini',
+                'cash_amount' => 9900,
+                'status' => $status,
+                'idempotency_key_hash' => hash('sha256', 'course-package-wallet-guard-payment-'.$status),
+                'client_payload' => ['kind' => 'mini_program', 'generated_at' => now()->toIso8601String()],
+                'expires_at' => now()->addMinutes(10),
+            ]);
+
+            $this->withToken($token)
+                ->withHeaders(['Idempotency-Key' => 'course-package-wallet-guard-'.$status])
+                ->postJson('/api/v1/course-packages/'.$package->public_id.'/enrollments', ['method' => 'wallet'])
+                ->assertUnprocessable();
+        }
+
+        $this->assertSame(CoursePackageEnrollment::STATUS_PENDING_PAYMENT, $enrollment->fresh()->status);
+        $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+        $this->assertSame($walletTransactions, DB::table('wallet_transactions')->count());
+        $this->assertSame(0, CourseEnrollment::query()->where('package_enrollment_id', $enrollment->id)->count());
+        $this->assertSame(0, (int) $package->fresh()->student_count);
+        $this->assertSame(0, (int) $course->fresh()->student_count);
     }
 
     public function test_permission_package_blocks_ineligible_user(): void

@@ -261,41 +261,55 @@ class TalentLevelService
 
     /**
      * 按已通过任务重新校准单个达人的累计数据（只升不降）。
+     *
+     * 与 creditForClaim 共用主档行锁，避免批量重算读到过期等级后把并发入账的结果写回旧值；
+     * 聚合积分低于当前已达成等级的积分门槛时保留当前等级，growth_score 仍记录真实积分。
      */
     public function reconcile(TalentProfile $profile): TalentProfile
     {
         if ($profile->user_id === null) {
             return $profile;
         }
-        $accepted = (int) TaskClaim::query()->where('user_id', $profile->user_id)->whereNotNull('approved_at')->count();
-        $aggregate = TaskSubmission::query()
-            ->where('user_id', $profile->user_id)
-            ->where('status', 'approved')
-            ->selectRaw('COALESCE(SUM(play_count), 0) as play_total, COALESCE(SUM(view_count), 0) as view_total')
-            ->first();
-        $play = (int) ($aggregate->play_total ?? 0);
-        $view = (int) ($aggregate->view_total ?? 0);
-        $score = $this->calculateScore($accepted, $play, $view);
-        $levelBefore = $profile->level_code;
-        $level = $this->resolveLevelCode($score, $levelBefore);
 
-        $attributes = [
-            'accepted_task_count' => $accepted,
-            'total_play_count' => $play,
-            'total_view_count' => $view,
-            'growth_score' => $score,
-            'level_code' => $level,
-        ];
-        if ($level !== $levelBefore) {
-            $attributes['level_updated_at'] = now();
+        [$fresh, $levelBefore, $levelAfter] = DB::transaction(function () use ($profile): array {
+            $locked = TalentProfile::query()->lockForUpdate()->findOrFail($profile->id);
+            if ($locked->user_id === null) {
+                return [$locked->fresh(), null, null];
+            }
+
+            $accepted = (int) TaskClaim::query()->where('user_id', $locked->user_id)->whereNotNull('approved_at')->count();
+            $aggregate = TaskSubmission::query()
+                ->where('user_id', $locked->user_id)
+                ->where('status', 'approved')
+                ->selectRaw('COALESCE(SUM(play_count), 0) as play_total, COALESCE(SUM(view_count), 0) as view_total')
+                ->first();
+            $play = (int) ($aggregate->play_total ?? 0);
+            $view = (int) ($aggregate->view_total ?? 0);
+            $score = $this->calculateScore($accepted, $play, $view);
+            $levelBefore = $locked->level_code;
+            // resolveLevelCode 按积分门槛取较高等级，聚合结果低于当前等级时保留当前等级。
+            $level = $this->resolveLevelCode($score, $levelBefore);
+
+            $attributes = [
+                'accepted_task_count' => $accepted,
+                'total_play_count' => $play,
+                'total_view_count' => $view,
+                'growth_score' => $score,
+                'level_code' => $level,
+            ];
+            if ($level !== $levelBefore) {
+                $attributes['level_updated_at'] = now();
+            }
+            $locked->update($attributes);
+
+            return [$locked->fresh(), $levelBefore, $level];
+        });
+
+        if ($fresh !== null && $levelAfter !== null && $levelAfter !== $levelBefore) {
+            $this->notifications->levelUpgraded($fresh, (string) $levelBefore, (string) $levelAfter);
         }
-        $profile->update($attributes);
 
-        if ($level !== $levelBefore) {
-            $this->notifications->levelUpgraded($profile->fresh(), (string) $levelBefore, (string) $level);
-        }
-
-        return $profile->fresh();
+        return $fresh ?? $profile;
     }
 
     public function reconcileAll(): int

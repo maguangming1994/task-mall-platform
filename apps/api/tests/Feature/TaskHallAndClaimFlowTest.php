@@ -152,23 +152,23 @@ class TaskHallAndClaimFlowTest extends TestCase
             'user_id' => $suspended->id, 'source' => 'application', 'display_name' => '停用达人',
             'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_SUSPENDED,
         ]);
+        $service = app(TaskClaimService::class);
 
-        // 游客可见但锁定，并明确提示需要达人认证。
+        // 任务大厅已与达人任务分流：游客在大厅看不到达人专属任务。
         $this->flushHeaders();
-        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(1, 'data.items')
-            ->assertJsonPath('data.items.0.talent_only', true)
-            ->assertJsonPath('data.items.0.can_claim', false)
-            ->assertJsonPath('data.items.0.claim_unavailable_reason', 'talent_required')
-            ->assertJsonPath('data.items.0.requires_talent', true);
-        $this->getJson('/api/v1/tasks/'.$task->public_id)->assertOk()
-            ->assertJsonPath('data.can_claim', false)
-            ->assertJsonPath('data.claim_unavailable_reason', 'talent_required');
+        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
 
-        // 停用达人：达人专属任务完全不展示、详情 404、领取被拒。
+        // 详情直达不受列表分流影响：游客仍可访问，但锁定并提示需要达人认证。
+        $this->getJson('/api/v1/tasks/'.$task->public_id)->assertOk()
+            ->assertJsonPath('data.talent_only', true)
+            ->assertJsonPath('data.can_claim', false)
+            ->assertJsonPath('data.claim_unavailable_reason', 'talent_required')
+            ->assertJsonPath('data.requires_talent', true);
+
+        // 停用达人：达人专属任务在大厅不展示、详情 404、领取被拒。
         $suspendedToken = $this->userToken($suspended);
         $this->withToken($suspendedToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
         $this->withToken($suspendedToken)->getJson('/api/v1/tasks/'.$task->public_id)->assertNotFound();
-        $service = app(TaskClaimService::class);
         try {
             $service->claim($suspended->fresh(), $task, 'talent-suspended-claim');
             $this->fail('Expected suspended talent claim to be rejected.');
@@ -176,11 +176,9 @@ class TaskHallAndClaimFlowTest extends TestCase
             $this->assertDatabaseCount('task_claims', 0);
         }
 
-        // 非达人登录：可见但锁定，不能仅看 can_claim 就展示接单按钮。
+        // 非达人：大厅不展示，领取被拒。
         $nonTalentToken = $this->userToken($nonTalent);
-        $this->withToken($nonTalentToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(1, 'data.items')
-            ->assertJsonPath('data.items.0.can_claim', false)
-            ->assertJsonPath('data.items.0.claim_unavailable_reason', 'talent_required');
+        $this->withToken($nonTalentToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
         try {
             $service->claim($nonTalent, $task, 'talent-only-claim-denied');
             $this->fail('Expected non-talent claim to be rejected.');
@@ -188,16 +186,16 @@ class TaskHallAndClaimFlowTest extends TestCase
             $this->assertDatabaseCount('task_claims', 0);
         }
 
-        // 正常达人：可见且可领取。
-        $talentToken = $this->userToken($talent);
-        $this->withToken($talentToken)->getJson('/api/v1/tasks')
-            ->assertOk()->assertJsonCount(1, 'data.items')
-            ->assertJsonPath('data.items.0.can_claim', true);
+        // 达人专属任务只在达人中心链路返回：正常达人可领取。
+        $exclusive = $service->talentExclusiveTasks($talent->fresh());
+        $this->assertCount(1, $exclusive);
+        $this->assertSame($task->public_id, $exclusive[0]['id']);
+        $this->assertTrue($exclusive[0]['can_claim']);
         $claim = $service->claim($talent->fresh(), $task, 'talent-only-claim-allowed');
         $this->assertSame('claimed', $claim->status);
     }
 
-    public function test_task_min_level_blocks_lower_talent_and_supports_hall_level_filter(): void
+    public function test_task_min_level_blocks_lower_talent(): void
     {
         FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
         [, $task] = $this->publishedTask(2, 'min-level-root', 'claim_and_submit', true, ['min_level_code' => 'L3']);
@@ -212,26 +210,28 @@ class TaskHallAndClaimFlowTest extends TestCase
             'level_code' => 'L2',
             'growth_score' => 500,
         ]);
-        $token = $this->userToken($user);
 
-        $this->withToken($token)->getJson('/api/v1/tasks')
-            ->assertOk()
-            ->assertJsonPath('data.items.0.min_level_code', 'L3')
-            ->assertJsonPath('data.items.0.can_claim', false)
-            ->assertJsonPath('data.items.0.claim_unavailable_reason', 'level_required');
+        // 达人任务已分流，不在任务大厅展示。
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
 
-        // 等级筛选按“该等级可接”计算：Lv.2 看不到 Lv.3 门槛任务，Lv.3 可以看到。
-        $this->withToken($token)->getJson('/api/v1/tasks?level_code=L2')->assertOk()->assertJsonCount(0, 'data.items');
-        $this->withToken($token)->getJson('/api/v1/tasks?level_code=L3')->assertOk()->assertJsonCount(1, 'data.items');
+        // Lv.2 达人在达人中心可见该任务，但因等级门槛无法领取。
+        $service = app(TaskClaimService::class);
+        $exclusive = $service->talentExclusiveTasks($user->fresh());
+        $this->assertCount(1, $exclusive);
+        $this->assertSame('L3', $exclusive[0]['min_level_code']);
+        $this->assertFalse($exclusive[0]['can_claim']);
+        $this->assertSame('level_required', $exclusive[0]['claim_unavailable_reason']);
 
         try {
-            app(TaskClaimService::class)->claim($user, $task, 'min-level-claim-l2');
+            $service->claim($user, $task, 'min-level-claim-l2');
             $this->fail('Expected Lv.2 talent claim to be rejected.');
         } catch (ValidationException) {
             $this->assertDatabaseCount('task_claims', 0);
         }
 
         TalentProfile::query()->where('user_id', $user->id)->update(['level_code' => 'L3', 'growth_score' => 1500]);
+        // 用新实例读取，避免复用上面缓存的 Lv.2 等级。
         $claim = app(TaskClaimService::class)->claim($user->fresh(), $task, 'min-level-claim-l3');
         $this->assertSame('claimed', $claim->status);
     }

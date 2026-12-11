@@ -37,6 +37,9 @@ class ExamRequirement extends Model
     protected static function booted(): void
     {
         static::creating(fn (ExamRequirement $requirement) => $requirement->public_id ??= (string) Str::ulid());
+        // 数据库唯一约束落在 (category, campus_key) 上：MySQL 的唯一索引认为多个 NULL 互不相同，
+        // 区域级规则（campus_id 为空）必须落成 0 才能被唯一约束拦住。
+        static::saving(fn (ExamRequirement $requirement) => $requirement->campus_key = (int) ($requirement->campus_id ?? 0));
     }
 
     public function getRouteKeyName(): string

@@ -11,6 +11,7 @@ use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Talent\Models\TalentTaskCategory;
 use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskAppeal;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskDataItem;
 use App\Modules\Task\Models\TaskReview;
@@ -28,6 +29,12 @@ use Illuminate\Validation\ValidationException;
 
 class TaskClaimService
 {
+    /**
+     * 任务关闭时需要按 existing_claim_policy 结算的在途领取状态。
+     * 申诉中（appealed）与申诉终结（appeal_rejected）都必须纳入，否则任务关闭后申诉单会悬挂。
+     */
+    private const IN_FLIGHT_CLAIM_STATUSES = ['claimed', 'withdrawn', 'submitted', 'reviewing', 'rejected', 'appealed', 'appeal_rejected'];
+
     public function __construct(
         private readonly TaskDataBatchService $dataBatches,
         private readonly TaskBlacklistService $blacklists,
@@ -117,7 +124,7 @@ class TaskClaimService
     }
 
     /** @return array<int,array<string,mixed>> */
-    public function hall(array $filters = [], ?User $user = null): array
+    public function hall(array $filters = [], ?User $user = null, bool $includeTalentOnly = false): array
     {
         $tasks = Task::query()->where('status', 'published')->latest('published_at')->get();
         $profileStatus = $this->talentProfileStatus($user);
@@ -128,12 +135,16 @@ class TaskClaimService
 
         return $tasks
             ->map(fn (Task $task) => $this->publicTask($task, false, $user, $userClaims, $profileStatus, $moduleEnabled))
-            ->filter(function (array $task) use ($filters, $moduleEnabled, $profileStatus): bool {
+            ->filter(function (array $task) use ($filters, $moduleEnabled, $profileStatus, $includeTalentOnly): bool {
                 if ($task['visibility'] !== 'public') {
                     return false;
                 }
                 // 达人专属任务：达人模块关闭或达人被停用时完全隐藏；其余人可见但锁定。
                 if (($task['talent_only'] ?? false) && (! $moduleEnabled || $profileStatus === TalentProfile::STATUS_SUSPENDED)) {
+                    return false;
+                }
+                // 任务大厅默认不混入达人专属任务，仅达人中心等显式包含时返回。
+                if (! $includeTalentOnly && ($task['talent_only'] ?? false)) {
                     return false;
                 }
                 if (($filters['category'] ?? null) && $task['category'] !== $filters['category']) {
@@ -182,7 +193,7 @@ class TaskClaimService
         }
 
         return array_values(array_filter(
-            $this->hall([], $user),
+            $this->hall([], $user, true),
             fn (array $task): bool => (bool) ($task['talent_only'] ?? false),
         ));
     }
@@ -674,6 +685,8 @@ class TaskClaimService
      * - terminate_without_compensation：终止在途领取，释放奖励预留与名额，不发奖。
      * - terminate_with_compensation：终止在途领取并视为通过，发放预留奖励作为补偿。
      *
+     * 申诉中的领取同样属于在途：任务关闭后申诉单不能悬挂，必须与其领取记录一并终结。
+     *
      * @return array<int, int> 受影响的用户 ID（用于通知）
      */
     public function settleInFlightForClosedTask(Task $task, AdminUser $admin, string $policy, string $reason, string $idempotencyKey): array
@@ -688,13 +701,13 @@ class TaskClaimService
         TaskClaim::query()
             ->where('task_id', $task->id)
             ->where('slot_status', '!=', 'released')
-            ->whereNotIn('status', ['approved', 'cancelled', 'expired'])
+            ->whereIn('status', self::IN_FLIGHT_CLAIM_STATUSES)
             ->orderBy('id')
             ->get(['id', 'user_id', 'status'])
             ->each(function (TaskClaim $claim) use ($admin, $reason, $idempotencyKey, $compensate, &$affected, &$compensatedClaimIds): void {
                 DB::transaction(function () use ($claim, $admin, $reason, $idempotencyKey, $compensate, &$affected, &$compensatedClaimIds): void {
                     $locked = TaskClaim::query()->lockForUpdate()->findOrFail($claim->id);
-                    if ($locked->slot_status === 'released' || in_array($locked->status, ['approved', 'cancelled', 'expired'], true)) {
+                    if ($locked->slot_status === 'released' || ! in_array($locked->status, self::IN_FLIGHT_CLAIM_STATUSES, true)) {
                         return;
                     }
                     $from = $locked->status;
@@ -705,6 +718,14 @@ class TaskClaimService
                         ->update([
                             'status' => 'cancelled', 'withdrawn_at' => now(),
                             'reviewer_admin_id' => null, 'review_assigned_at' => null, 'review_lock_expires_at' => null,
+                        ]);
+                    // 未处理的申诉单随任务关闭终结，避免申诉队列里长期悬挂。
+                    TaskAppeal::query()
+                        ->where('task_claim_id', $locked->id)
+                        ->where('status', 'submitted')
+                        ->update([
+                            'status' => 'cancelled', 'decision' => 'cancelled', 'result_reason' => $reason,
+                            'reviewer_admin_id' => $admin->id, 'reviewed_at' => now(), 'updated_at' => now(),
                         ]);
                     if ($compensate) {
                         $locked->update([

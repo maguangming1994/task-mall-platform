@@ -5,6 +5,7 @@ use App\Modules\Circle\Services\CircleAutoPinService;
 use App\Modules\Course\Services\CoursePackageEnrollmentService;
 use App\Modules\Cps\Services\CpsService;
 use App\Modules\Cps\Services\CpsSettingsService;
+use App\Modules\Exam\Services\ExamTakingService;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Operations\Models\DeploymentRelease;
@@ -14,6 +15,7 @@ use App\Modules\Operations\Services\ResilienceService;
 use App\Modules\Operations\Services\UatService;
 use App\Modules\Privacy\Services\AccountCancellationService;
 use App\Modules\Privacy\Services\DataDeletionService;
+use App\Modules\Refund\Console\RetrySystemRefunds;
 use App\Modules\Refund\Services\ExchangeService;
 use App\Modules\Refund\Services\RefundService;
 use App\Modules\Robot\Services\RobotForwardDispatchService;
@@ -87,6 +89,10 @@ Artisan::command('tasks:reconcile-growth-credit {--limit=100}', function (Talent
     $this->info('Reconciled task growth credits: '.$service->reconcileDue((int) $this->option('limit')));
 })->purpose('Re-apply idempotent growth credit to approved claims whose credit was missed');
 
+Artisan::command('exam:expire-attempts {--limit=500}', function (ExamTakingService $service) {
+    $this->info('Expired exam attempts: '.$service->expireStaleAttempts((int) $this->option('limit')));
+})->purpose('Settle in-progress exam attempts whose time limit has passed');
+
 Artisan::command('courses:expire-pending-enrollments {--ttl=30}', function (CoursePackageEnrollmentService $service) {
     $this->info('Expired pending package enrollments: '.$service->expireStalePending((int) $this->option('ttl')));
 })->purpose('Cancel stale pending package enrollments with no in-flight payment');
@@ -108,6 +114,10 @@ Artisan::command('after-sales:close-expired {--limit=100}', function (RefundServ
 Artisan::command('refunds:sync-provider {--limit=100}', function (RefundService $service) {
     $this->info('Synced provider refunds: '.$service->syncPendingProviderRefunds((int) $this->option('limit')));
 })->purpose('Query processing WeChat refunds and apply authoritative provider states');
+
+Artisan::command('refunds:retry-system {--limit=50}', function (RetrySystemRefunds $retrySystemRefunds) {
+    $this->info('Retried system refunds: '.$retrySystemRefunds->handle((int) $this->option('limit')));
+})->purpose('Retry non-order system refunds whose external provider submission is still pending');
 
 Artisan::command('second-hand:auto-approve-refunds {--limit=100}', function (SecondHandRefundController $controller) {
     $this->info('Auto-approved second-hand refunds: '.$controller->autoApproveExpired((int) $this->option('limit')));
@@ -240,6 +250,7 @@ Schedule::command('tasks:retry-reward-deliveries')->everyFiveMinutes()->withoutO
 Schedule::command('tasks:reconcile-growth-credit --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('courses:expire-pending-enrollments --ttl=30')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('tasks:expire-appeal-windows')->hourly()->withoutOverlapping();
+Schedule::command('exam:expire-attempts --limit=500')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('talent:settle-levels')->dailyAt('00:20')->withoutOverlapping();
 Schedule::command('payments:sync-pending --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('payments:saobei-split-retry --limit=50')->everyFiveMinutes()->withoutOverlapping();
@@ -252,6 +263,7 @@ Schedule::command('dealer:retry-prints --limit=50')->everyTenMinutes()->withoutO
 Schedule::command('growth:scan-first-cash-orders --limit=500')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('after-sales:close-expired --limit=500')->hourly()->withoutOverlapping();
 Schedule::command('refunds:sync-provider --limit=100')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('refunds:retry-system --limit=50')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('second-hand:auto-approve-refunds --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('community:expire-promotions')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('withdrawals:sync-payouts --limit=100')->everyFiveMinutes()->withoutOverlapping();

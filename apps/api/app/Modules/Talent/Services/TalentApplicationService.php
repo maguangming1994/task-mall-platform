@@ -185,32 +185,29 @@ class TalentApplicationService
 
     public function review(AdminUser $admin, TalentApplication $application, string $decision, ?string $remark = null): TalentApplication
     {
-        if ($application->status !== TalentApplication::STATUS_PENDING) {
-            throw ValidationException::withMessages(['application' => ['该申请已处理。']]);
-        }
         if (! in_array($decision, ['approve', 'reject'], true)) {
             throw ValidationException::withMessages(['decision' => ['审核结论无效。']]);
         }
-
-        if ($decision === 'reject') {
-            if ($remark === null || trim($remark) === '') {
-                throw ValidationException::withMessages(['remark' => ['驳回时必须填写原因。']]);
-            }
-            $application->forceFill([
-                'status' => TalentApplication::STATUS_REJECTED,
-                'reviewer_id' => $admin->id,
-                'review_remark' => $remark,
-                'reviewed_at' => now(),
-            ])->save();
-            $this->notifications->reviewed($application->fresh(), false);
-
-            return $application->fresh();
+        if ($decision === 'reject' && ($remark === null || trim($remark) === '')) {
+            throw ValidationException::withMessages(['remark' => ['驳回时必须填写原因。']]);
         }
 
-        DB::transaction(function () use ($admin, $application): void {
+        // 通过/驳回统一在事务内先锁定申请行，避免并发审核各自基于过期状态写入而互相覆盖结论。
+        $reviewed = DB::transaction(function () use ($admin, $application, $decision, $remark): TalentApplication {
             $application = TalentApplication::query()->lockForUpdate()->findOrFail($application->id);
             if ($application->status !== TalentApplication::STATUS_PENDING) {
                 throw ValidationException::withMessages(['application' => ['该申请已处理。']]);
+            }
+
+            if ($decision === 'reject') {
+                $application->forceFill([
+                    'status' => TalentApplication::STATUS_REJECTED,
+                    'reviewer_id' => $admin->id,
+                    'review_remark' => $remark,
+                    'reviewed_at' => now(),
+                ])->save();
+
+                return $application->fresh();
             }
 
             $user = User::query()->findOrFail($application->user_id);
@@ -273,12 +270,13 @@ class TalentApplicationService
                 'is_talent' => true,
                 'talent_approved_at' => now(),
             ])->save();
+
+            return $application->fresh();
         });
 
-        $application = $application->fresh();
-        $this->notifications->reviewed($application, true);
+        $this->notifications->reviewed($reviewed, $decision === 'approve');
 
-        return $application;
+        return $reviewed;
     }
 
     /**

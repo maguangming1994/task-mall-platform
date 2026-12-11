@@ -699,6 +699,8 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/attempts', [ExamController::class, 'attempts']);
         Route::get('/attempts/{attempt}', [ExamController::class, 'attempt']);
         Route::post('/attempts/{attempt}/submit', [ExamController::class, 'submit'])->middleware('throttle:30,1');
+        // 答题草稿：刷新或换端后可续考，不参与判分。
+        Route::put('/attempts/{attempt}/answers', [ExamController::class, 'saveAnswers'])->middleware('throttle:120,1');
         Route::get('/qualifications', [ExamController::class, 'qualifications']);
         Route::get('/status', [ExamController::class, 'status']);
     });
@@ -848,6 +850,7 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/applications/{application}/withdraw', [TalentApplicationController::class, 'withdraw'])->middleware('throttle:10,1');
         Route::get('/center', [TalentApplicationController::class, 'center']);
         Route::put('/profile', [TalentApplicationController::class, 'updateProfile'])->middleware('throttle:20,1');
+        Route::get('/profile-change-requests', [TalentApplicationController::class, 'profileChangeRequests']);
         Route::post('/accounts', [TalentApplicationController::class, 'storeAccount'])->middleware('throttle:20,1');
         Route::put('/accounts/{account}', [TalentApplicationController::class, 'updateAccount'])->middleware('throttle:20,1');
         Route::delete('/accounts/{account}', [TalentApplicationController::class, 'destroyAccount'])->middleware('throttle:20,1');
@@ -1097,13 +1100,14 @@ Route::prefix('admin')->group(function () {
         Route::post('/talent/settlements/{settlement}/confirm', [AdminTalentSettlementController::class, 'confirm'])->middleware(['admin.permission:talent.settle', 'throttle:30,1']);
         Route::get('/talent/levels', [AdminTalentLevelController::class, 'index'])->middleware('admin.permission:talent.view');
         Route::get('/talent/growth-logs', [AdminTalentLevelController::class, 'growthLogs'])->middleware('admin.permission:talent.view');
-        Route::post('/talent/levels/recalculate', [AdminTalentLevelController::class, 'recalculate'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:10,1']);
-        Route::post('/talent/levels', [AdminTalentLevelController::class, 'store'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
-        Route::put('/talent/levels/{level}', [AdminTalentLevelController::class, 'update'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
+        // 等级与任务分类属于全局配置，写操作额外要求平台级管理员，避免校区角色改动全平台规则。
+        Route::post('/talent/levels/recalculate', [AdminTalentLevelController::class, 'recalculate'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'admin.platform', 'throttle:10,1']);
+        Route::post('/talent/levels', [AdminTalentLevelController::class, 'store'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
+        Route::put('/talent/levels/{level}', [AdminTalentLevelController::class, 'update'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
         Route::get('/talent/task-categories', [AdminTalentTaskCategoryController::class, 'index'])->middleware('admin.permission:talent.view');
-        Route::put('/talent/task-categories/sort', [AdminTalentTaskCategoryController::class, 'sort'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
-        Route::post('/talent/task-categories', [AdminTalentTaskCategoryController::class, 'store'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
-        Route::put('/talent/task-categories/{category}', [AdminTalentTaskCategoryController::class, 'update'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::put('/talent/task-categories/sort', [AdminTalentTaskCategoryController::class, 'sort'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
+        Route::post('/talent/task-categories', [AdminTalentTaskCategoryController::class, 'store'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
+        Route::put('/talent/task-categories/{category}', [AdminTalentTaskCategoryController::class, 'update'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
 
         // 快递代取：订单处理、跑腿审核、结算批次与校区小票机
         Route::prefix('express-pickup')->group(function () {

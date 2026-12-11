@@ -128,7 +128,8 @@ class NotificationBusinessObserver
             return;
         }
 
-        if ($model instanceof Refund && $model->wasChanged('status') && $model->status === 'succeeded') {
+        // 系统自动退款（课程报名、充值、推广等非订单类支付）没有订单，不产生订单退款通知。
+        if ($model instanceof Refund && $model->order_id !== null && $model->wasChanged('status') && $model->status === 'succeeded') {
             $this->refund($model);
 
             return;

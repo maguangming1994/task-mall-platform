@@ -15,7 +15,8 @@ class AdminTaskAppealController extends Controller
 {
     public function index(Request $request, TaskAppealService $appeals): JsonResponse
     {
-        $status = $request->validate(['status' => ['sometimes', 'in:submitted,approved,rejected']])['status'] ?? 'submitted';
+        // cancelled：任务关闭结算时由系统终结的申诉，可单独查询留痕。
+        $status = $request->validate(['status' => ['sometimes', 'in:submitted,approved,rejected,cancelled']])['status'] ?? 'submitted';
         $items = TaskAppeal::query()->with('claim')->where('status', $status)->latest('id')->get()->map(fn (TaskAppeal $appeal) => $appeals->present($appeal));
 
         return ApiResponse::success(['items' => $items, 'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()]]);

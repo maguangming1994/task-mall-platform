@@ -6,6 +6,7 @@ use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Talent\Models\TalentApplication;
 use App\Modules\Talent\Models\TalentLevel;
 use App\Modules\Talent\Models\TalentProfile;
+use App\Modules\Talent\Models\TalentProfileChangeRequest;
 use App\Modules\Talent\Models\TalentSettlement;
 
 class TalentNotificationService
@@ -71,6 +72,61 @@ class TalentNotificationService
             true, ['in_app', 'wechat_mini'],
             ['settlement_id' => $settlement->public_id],
         );
+    }
+
+    /** 资料变更复核结果通知本人，避免用户长期停留在「待复核」状态。 */
+    public function profileChangeReviewed(TalentProfileChangeRequest $request, bool $approved): void
+    {
+        $user = $request->user()->first();
+        if ($user === null) {
+            return;
+        }
+        $labels = $this->changedFieldLabels($request);
+        $fields = $labels === [] ? '资料' : implode('、', $labels);
+        if ($approved) {
+            $this->notifications->create(
+                $user, 'talent', 'talent_profile_change_approved',
+                '达人资料变更已通过',
+                "你的{$fields}变更已通过平台复核并生效。",
+                'talent-profile-change:'.$request->public_id.':approved',
+                false, ['in_app', 'wechat_mini'],
+                ['change_request_id' => $request->public_id],
+            );
+
+            return;
+        }
+
+        $this->notifications->create(
+            $user, 'talent', 'talent_profile_change_rejected',
+            '达人资料变更未通过',
+            "你的{$fields}变更未通过平台复核：".($request->review_note ?: '请修改后重新提交'),
+            'talent-profile-change:'.$request->public_id.':rejected',
+            false, ['in_app', 'wechat_mini'],
+            ['change_request_id' => $request->public_id],
+        );
+    }
+
+    /**
+     * 变更字段中文名（changes 仅值加密，字段名可直接读取）。
+     *
+     * @return list<string>
+     */
+    private function changedFieldLabels(TalentProfileChangeRequest $request): array
+    {
+        $map = [
+            'display_name' => '昵称',
+            'gender' => '性别',
+            'wechat' => '微信',
+            'phone' => '手机号',
+            'intro' => '简介',
+            'avatar_url' => '头像',
+        ];
+
+        return collect(array_keys($request->changes ?? []))
+            ->map(fn (string $key): ?string => $map[$key] ?? null)
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /** 等级提升时通知本人，并附带新等级权益入口。 */

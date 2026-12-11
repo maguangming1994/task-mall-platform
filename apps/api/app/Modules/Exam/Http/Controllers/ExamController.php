@@ -61,6 +61,15 @@ class ExamController extends Controller
         return ApiResponse::success($this->service->submit($request->user(), $attempt, $data['answers']));
     }
 
+    public function saveAnswers(Request $request, ExamAttempt $attempt): JsonResponse
+    {
+        $data = $request->validate([
+            'answers' => ['present', 'array'],
+        ]);
+
+        return ApiResponse::success($this->service->saveDraft($request->user(), $attempt, $data['answers']));
+    }
+
     public function attempts(Request $request): JsonResponse
     {
         return ApiResponse::success(['items' => $this->service->attempts($request->user())]);

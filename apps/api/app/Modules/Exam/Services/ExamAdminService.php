@@ -115,10 +115,18 @@ class ExamAdminService
 
     public function destroyQuestion(ExamQuestion $question): void
     {
-        if (ExamPaperQuestion::query()->where('question_id', $question->id)->exists()) {
-            throw ValidationException::withMessages(['question' => ['该试题已被试卷引用，请先从试卷中移除。']]);
-        }
-        $question->delete();
+        // 先查引用再删除存在竞态：并发把题目加入试卷会留下引用已删题目的空壳组卷，
+        // 因此放进事务并对题目行加锁，让组卷与该删除互斥。
+        DB::transaction(function () use ($question): void {
+            $locked = ExamQuestion::query()->whereKey($question->getKey())->lockForUpdate()->first();
+            if ($locked === null) {
+                throw ValidationException::withMessages(['question' => ['该试题已被删除。']]);
+            }
+            if (ExamPaperQuestion::query()->where('question_id', $locked->id)->exists()) {
+                throw ValidationException::withMessages(['question' => ['该试题已被试卷引用，请先从试卷中移除。']]);
+            }
+            $locked->delete();
+        });
     }
 
     /** @param array<string, mixed> $filters @return array<string, mixed> */
@@ -317,6 +325,9 @@ class ExamAdminService
                 'course_id' => $requirement->course_id,
                 'lessons' => $this->lessonMaterialIds($requirement),
                 'materials' => $this->materialFingerprint($requirement),
+                'category' => $requirement->category,
+                'campus_id' => $requirement->campus_id,
+                'require_materials' => (bool) $requirement->require_materials,
                 'status' => $requirement->status,
             ];
 
@@ -742,7 +753,10 @@ class ExamAdminService
 
     private function assertRequirementUnique(string $category, ?int $campusId, ?int $ignoreId = null): void
     {
-        $query = ExamRequirement::query()->where('category', $category)->where('campus_id', $campusId);
+        // 与数据库唯一约束 (category, campus_key) 保持一致：campus_key 用 0 代表区域级规则。
+        $query = ExamRequirement::query()
+            ->where('category', $category)
+            ->where('campus_key', (int) ($campusId ?? 0));
         if ($ignoreId !== null) {
             $query->whereKeyNot($ignoreId);
         }
@@ -957,16 +971,19 @@ class ExamAdminService
     }
 
     /**
-     * 试卷、课程包或学习资料发生变化后，旧资格不再代表新的学习与考试内容，
+     * 分类、覆盖校区、学习门槛、试卷、课程包或学习资料发生变化后，旧资格不再代表新的学习与考试内容，
      * 需要清空资格让用户重新学习并通过考试。考试端与任务端共用这一处逻辑。
      *
-     * @param  array{paper_id: int, course_id: ?int, lessons: array<int, int>, materials: string, status: string}  $previous
+     * @param  array{paper_id: int, course_id: ?int, lessons: array<int, int>, materials: string, category: string, campus_id: ?int, require_materials: bool, status: string}  $previous
      */
     private function invalidateQualificationsOnContentChange(ExamRequirement $requirement, array $previous): void
     {
         $changed = (int) $previous['paper_id'] !== (int) $requirement->paper_id
             || (int) ($previous['course_id'] ?? 0) !== (int) ($requirement->course_id ?? 0)
-            || $previous['materials'] !== $this->materialFingerprint($requirement);
+            || $previous['materials'] !== $this->materialFingerprint($requirement)
+            || (string) ($previous['category'] ?? '') !== (string) $requirement->category
+            || (int) ($previous['campus_id'] ?? 0) !== (int) ($requirement->campus_id ?? 0)
+            || (bool) ($previous['require_materials'] ?? false) !== (bool) $requirement->require_materials;
         if (! $changed) {
             return;
         }

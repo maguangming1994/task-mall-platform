@@ -92,6 +92,12 @@ class TalentApplicationController extends Controller
         return ApiResponse::success($this->queries->talentCenter($request->user()));
     }
 
+    /** 达人资料变更记录：让用户能看到待复核进度与驳回原因。 */
+    public function profileChangeRequests(Request $request): JsonResponse
+    {
+        return ApiResponse::success($this->changes->historyFor($request->user()));
+    }
+
     public function updateProfile(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -101,6 +107,8 @@ class TalentApplicationController extends Controller
             'avatar_url' => ['nullable', 'url', 'max:500'],
             'wechat' => ['nullable', 'string', 'min:2', 'max:64'],
             'phone' => ['nullable', 'regex:/^1[3-9]\d{9}$/'],
+            // 变更手机号需携带新号码的短信验证码（场景 talent_profile_change），由服务层校验。
+            'phone_verification_code' => ['nullable', 'string', 'min:4', 'max:10'],
         ], [
             'phone.regex' => '请填写有效的手机号。',
         ]);

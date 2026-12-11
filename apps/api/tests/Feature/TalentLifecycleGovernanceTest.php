@@ -119,6 +119,8 @@ class TalentLifecycleGovernanceTest extends TestCase
 
     public function test_critical_profile_change_requires_review_before_applying(): void
     {
+        // 复核结果会向本人发送站内通知，通知偏好依赖系统配置定义。
+        $this->seed(SystemSettingDefinitionSeeder::class);
         $user = $this->user();
         $profile = $this->profile($user, TalentProfile::STATUS_ACTIVE);
 

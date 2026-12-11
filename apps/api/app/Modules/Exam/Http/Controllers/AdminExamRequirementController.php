@@ -9,6 +9,7 @@ use App\Modules\Exam\Models\ExamRequirement;
 use App\Modules\Exam\Services\ExamAdminService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class AdminExamRequirementController extends Controller
 {
@@ -33,12 +34,7 @@ class AdminExamRequirementController extends Controller
     {
         /** @var AdminUser $admin */
         $admin = $request->user();
-        $data = $this->validated($request);
-        // 校区管理员创建规则时只能落在自己可管理的校区，避免误建全平台规则。
-        $scope = $this->campusScopeIds($request);
-        if ($scope !== null) {
-            $data['campus_id'] = $scope[0];
-        }
+        $data = $this->applyCampusScope($request, $this->validated($request));
         $requirement = $service->storeRequirement($admin, $data);
 
         return ApiResponse::success($service->presentRequirement($requirement), 201, '考核规则已创建。');
@@ -47,11 +43,7 @@ class AdminExamRequirementController extends Controller
     public function update(Request $request, ExamRequirement $requirement, ExamAdminService $service): JsonResponse
     {
         $this->assertAccessible($request, $requirement);
-        $data = $this->validated($request);
-        $scope = $this->campusScopeIds($request);
-        if ($scope !== null) {
-            $data['campus_id'] = $scope[0];
-        }
+        $data = $this->applyCampusScope($request, $this->validated($request));
         $requirement = $service->updateRequirement($requirement, $data);
 
         return ApiResponse::success($service->presentRequirement($requirement), 200, '考核规则已更新。');
@@ -106,6 +98,44 @@ class AdminExamRequirementController extends Controller
             'materials.*.duration_seconds' => ['nullable', 'integer', 'min:0'],
             'materials.*.sort_order' => ['sometimes', 'integer', 'min:0'],
         ]);
+    }
+
+    /**
+     * 按管理员权限范围收敛规则的归属校区：
+     * - 平台管理员：原样保留（campus_id 为空表示全平台规则）。
+     * - 区域管理员：未指定校区时保留为空，即覆盖本区域的区域级规则，不再被强制绑定到第一所学校。
+     * - 单校区管理员：未指定校区时仍落到自己可管理的校区；显式指定的校区必须在权限范围内。
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyCampusScope(Request $request, array $data): array
+    {
+        $scope = $this->campusScopeIds($request);
+        if ($scope === null) {
+            return $data;
+        }
+
+        $requested = isset($data['campus_id']) ? (int) $data['campus_id'] : null;
+        if ($requested !== null) {
+            if (! in_array($requested, $scope, true)) {
+                throw ValidationException::withMessages(['campus_id' => ['只能选择自己管理范围内的学校。']]);
+            }
+
+            return $data;
+        }
+
+        if (! $this->isRegionScoped($request)) {
+            $data['campus_id'] = $scope[0];
+        }
+
+        return $data;
+    }
+
+    /** 区域管理员（省市区经销商）拥有多所学校范围，可以维护区域级规则。 */
+    private function isRegionScoped(Request $request): bool
+    {
+        return is_array($request->attributes->get('regional_campus_scope_ids'));
     }
 
     /**

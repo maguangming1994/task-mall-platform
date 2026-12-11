@@ -19,7 +19,7 @@ class ExamAttempt extends Model
 
     protected $fillable = [
         'public_id', 'paper_id', 'requirement_id', 'user_id', 'status', 'score',
-        'earned_points', 'total_points', 'answers', 'paper_snapshot', 'detail', 'started_at',
+        'earned_points', 'total_points', 'pass_score', 'answers', 'paper_snapshot', 'detail', 'started_at',
         'expires_at', 'submitted_at', 'ip',
     ];
 
@@ -27,6 +27,7 @@ class ExamAttempt extends Model
         'score' => 'integer',
         'earned_points' => 'integer',
         'total_points' => 'integer',
+        'pass_score' => 'integer',
         'answers' => 'array',
         'paper_snapshot' => 'array',
         'detail' => 'array',

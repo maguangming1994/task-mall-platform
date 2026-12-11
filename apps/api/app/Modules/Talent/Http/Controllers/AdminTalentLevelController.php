@@ -4,6 +4,8 @@ namespace App\Modules\Talent\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Admin\Http\Middleware\RequirePlatformAdmin;
+use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Talent\Jobs\RecalculateTalentLevelsJob;
 use App\Modules\Talent\Models\TalentGrowthLog;
@@ -117,6 +119,9 @@ class AdminTalentLevelController extends Controller
      */
     public function recalculate(Request $request, TalentLevelService $levels, AuditLogger $audit): JsonResponse
     {
+        if ($denied = $this->platformOnly($request)) {
+            return $denied;
+        }
         if (config('queue.default') === 'sync') {
             $count = $levels->reconcileAll();
             $audit->record($request->user(), 'talent.level.recalculate', 'talent_level', null, null, ['profile_count' => $count], '立即重算达人等级。');
@@ -132,6 +137,9 @@ class AdminTalentLevelController extends Controller
 
     public function store(Request $request, AuditLogger $audit): JsonResponse
     {
+        if ($denied = $this->platformOnly($request)) {
+            return $denied;
+        }
         $data = $this->validated($request, null);
         $level = TalentLevel::query()->create($data);
         $audit->record($request->user(), 'talent.level.create', 'talent_level', (string) $level->id, null, $data);
@@ -141,6 +149,9 @@ class AdminTalentLevelController extends Controller
 
     public function update(Request $request, TalentLevel $level, AuditLogger $audit): JsonResponse
     {
+        if ($denied = $this->platformOnly($request)) {
+            return $denied;
+        }
         $before = $this->present($level);
         $data = $this->validated($request, $level);
         // 等级编码被积分流水与达人档案引用，创建后不允许修改。
@@ -177,6 +188,19 @@ class AdminTalentLevelController extends Controller
             'sort' => $level->sort,
             'enabled' => $level->enabled,
         ];
+    }
+
+    /**
+     * 等级规则是平台级全局配置（影响所有校区达人），校区代理与区域经销商只读。
+     */
+    private function platformOnly(Request $request): ?JsonResponse
+    {
+        $admin = $request->user();
+        if ($admin instanceof AdminUser && RequirePlatformAdmin::isCampusAgent($admin)) {
+            return ApiResponse::error('PLATFORM_ADMIN_REQUIRED', '该操作仅平台管理员可执行，校园代理和省市区经销商仅可查看。', 403);
+        }
+
+        return null;
     }
 
     private function campusId(Request $request): ?int

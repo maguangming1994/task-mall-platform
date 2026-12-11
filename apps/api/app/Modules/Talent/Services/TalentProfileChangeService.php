@@ -5,6 +5,7 @@ namespace App\Modules\Talent\Services;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Talent\Models\TalentProfileChangeRequest;
 use Illuminate\Support\Facades\Crypt;
@@ -20,6 +21,9 @@ use Illuminate\Validation\ValidationException;
  */
 class TalentProfileChangeService
 {
+    /** 变更手机号时的短信验证码场景。 */
+    public const PHONE_CHANGE_SCENE = 'talent_profile_change';
+
     /** 变更字段 => 主档列名。 */
     private const COLUMN_MAP = [
         'display_name' => 'display_name',
@@ -30,62 +34,53 @@ class TalentProfileChangeService
 
     private const ENCRYPTED_KEYS = ['wechat', 'phone'];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly PhoneVerificationService $phones,
+        private readonly TalentNotificationService $notifications,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
      */
     public function submit(User $user, TalentProfile $profile, array $data): ?TalentProfileChangeRequest
     {
-        $changes = [];
-        foreach (self::COLUMN_MAP as $key => $column) {
-            if (! array_key_exists($key, $data)) {
-                continue;
+        return DB::transaction(function () use ($user, $profile, $data): ?TalentProfileChangeRequest {
+            // 锁定主档行，串行化同一达人的提交，避免并发请求各自看不到对方的待审记录而重复生成。
+            $locked = TalentProfile::query()->lockForUpdate()->findOrFail($profile->id);
+            $changes = $this->collectChanges($locked, $data);
+            if ($changes === []) {
+                return null;
             }
-            $value = is_string($data[$key]) ? trim($data[$key]) : $data[$key];
-            // 与原值一致时不生成复核单，避免用户仅保存账号也触发一次无意义复核。
-            if ((string) ($value ?? '') === (string) ($profile->{$column} ?? '')) {
-                continue;
-            }
-            $changes[$key] = $value;
-        }
-        foreach (self::ENCRYPTED_KEYS as $key) {
-            if (empty($data[$key])) {
-                continue;
-            }
-            $value = (string) $data[$key];
-            $column = $key === 'wechat' ? 'wechat_encrypted' : 'phone_encrypted';
-            if ($value === (string) ($profile->{$column} ?? '')) {
-                continue;
-            }
-            $changes[$key] = $value;
-        }
 
-        if ($changes === []) {
-            return null;
-        }
+            $pending = TalentProfileChangeRequest::query()
+                ->where('talent_profile_id', $locked->id)
+                ->where('status', TalentProfileChangeRequest::STATUS_PENDING)
+                ->lockForUpdate()
+                ->exists();
+            if ($pending) {
+                throw ValidationException::withMessages(['profile' => ['你已有资料变更正在复核，请等待审核结果后再提交。']]);
+            }
 
-        $pending = TalentProfileChangeRequest::query()
-            ->where('talent_profile_id', $profile->id)
-            ->where('status', TalentProfileChangeRequest::STATUS_PENDING)
-            ->first();
-        if ($pending !== null) {
-            throw ValidationException::withMessages(['profile' => ['你已有资料变更正在复核，请等待审核结果后再提交。']]);
-        }
+            // 手机号是结算与找回的关键触达渠道，变更必须由新号码完成短信验证。
+            if (array_key_exists('phone', $changes)) {
+                $this->assertPhoneChangeVerified((string) $changes['phone'], $data);
+            }
 
-        return TalentProfileChangeRequest::query()->create([
-            'talent_profile_id' => $profile->id,
-            'user_id' => $user->id,
-            'campus_id' => $profile->campus_id,
-            'status' => TalentProfileChangeRequest::STATUS_PENDING,
-            'changes' => $this->encodeChanges($changes),
-            'reason' => $data['reason'] ?? null,
-        ]);
+            return TalentProfileChangeRequest::query()->create([
+                'talent_profile_id' => $locked->id,
+                'user_id' => $user->id,
+                'campus_id' => $locked->campus_id,
+                'status' => TalentProfileChangeRequest::STATUS_PENDING,
+                'changes' => $this->encodeChanges($changes),
+                'reason' => $data['reason'] ?? null,
+            ]);
+        });
     }
 
     public function review(AdminUser $admin, TalentProfileChangeRequest $request, bool $approved, ?string $note): TalentProfileChangeRequest
     {
-        return DB::transaction(function () use ($admin, $request, $approved, $note): TalentProfileChangeRequest {
+        $reviewed = DB::transaction(function () use ($admin, $request, $approved, $note): TalentProfileChangeRequest {
             $locked = TalentProfileChangeRequest::query()->lockForUpdate()->findOrFail($request->id);
             if ($locked->status !== TalentProfileChangeRequest::STATUS_PENDING) {
                 throw ValidationException::withMessages(['status' => ['该变更已处理，请勿重复审核。']]);
@@ -117,18 +112,47 @@ class TalentProfileChangeService
 
             return $fresh;
         });
+
+        // 审核结论需要触达本人，避免用户长期停留在「待复核」状态。
+        $this->notifications->profileChangeReviewed($reviewed, $approved);
+
+        return $reviewed;
     }
 
-    /** @return array<string, mixed>|null */
-    public function pendingFor(User $user): ?array
+    /**
+     * 待复核记录；$status 传 null 时返回该用户最近一次任意状态的记录（用于查询历史）。
+     *
+     * @return array<string, mixed>|null
+     */
+    public function pendingFor(User $user, ?string $status = TalentProfileChangeRequest::STATUS_PENDING): ?array
     {
         $pending = TalentProfileChangeRequest::query()
             ->where('user_id', $user->id)
-            ->where('status', TalentProfileChangeRequest::STATUS_PENDING)
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->latest('id')
             ->first();
 
         return $pending === null ? null : $this->present($pending);
+    }
+
+    /**
+     * 用户侧的变更记录：最新一条用于展示当前进度，列表用于回看历史与驳回原因。
+     *
+     * @return array{latest: array<string, mixed>|null, items: array<int, array<string, mixed>>}
+     */
+    public function historyFor(User $user, int $limit = 10): array
+    {
+        $requests = TalentProfileChangeRequest::query()
+            ->with('reviewer')
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->limit(max(1, $limit))
+            ->get()
+            ->map(fn (TalentProfileChangeRequest $request): array => $this->present($request))
+            ->values()
+            ->all();
+
+        return ['latest' => $requests[0] ?? null, 'items' => $requests];
     }
 
     /** @return array<string, mixed> */
@@ -151,6 +175,53 @@ class TalentProfileChangeService
             'reviewed_at' => $request->reviewed_at?->toIso8601String(),
             'submitted_at' => $request->created_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * 收集相对主档真实发生变化的字段；与原值一致时不生成复核单，避免用户仅保存账号也触发一次无意义复核。
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function collectChanges(TalentProfile $profile, array $data): array
+    {
+        $changes = [];
+        foreach (self::COLUMN_MAP as $key => $column) {
+            if (! array_key_exists($key, $data)) {
+                continue;
+            }
+            $value = is_string($data[$key]) ? trim($data[$key]) : $data[$key];
+            if ((string) ($value ?? '') === (string) ($profile->{$column} ?? '')) {
+                continue;
+            }
+            $changes[$key] = $value;
+        }
+        foreach (self::ENCRYPTED_KEYS as $key) {
+            if (empty($data[$key])) {
+                continue;
+            }
+            $value = (string) $data[$key];
+            $column = $key === 'wechat' ? 'wechat_encrypted' : 'phone_encrypted';
+            if ($value === (string) ($profile->{$column} ?? '')) {
+                continue;
+            }
+            $changes[$key] = $value;
+        }
+
+        return $changes;
+    }
+
+    /**
+     * 新手机号必须通过 talent_profile_change 场景的短信验证码，避免资料变更把联系方式改成任意未验证号码。
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertPhoneChangeVerified(string $phone, array $data): void
+    {
+        $code = (string) ($data['phone_verification_code'] ?? '');
+        if ($code === '' || ! $this->phones->verify($phone, self::PHONE_CHANGE_SCENE, $code)) {
+            throw ValidationException::withMessages(['phone_verification_code' => ['手机验证码无效或已过期，请重新获取。']]);
+        }
     }
 
     /** @param array<string, mixed> $changes */
