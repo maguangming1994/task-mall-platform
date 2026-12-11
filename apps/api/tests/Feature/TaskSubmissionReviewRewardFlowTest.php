@@ -534,11 +534,22 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         [$token] = $this->admin('talent-category-admin');
         $this->publishedTask('talent-category-filter', [['type' => 'points', 'points' => 10]], 'claim_and_submit', [], true, 'fun');
 
+        // 大厅与达人任务已分流：达人专属任务只走达人中心，不再混入大厅列表。
         $this->flushHeaders();
-        $this->getJson('/api/v1/tasks?talent_category=fun')->assertOk()
-            ->assertJsonCount(1, 'data.items')
-            ->assertJsonPath('data.items.0.talent_category_code', 'fun')
-            ->assertJsonPath('data.items.0.talent_category_name', '趣味类');
+        $this->getJson('/api/v1/tasks?talent_category=fun')->assertOk()->assertJsonCount(0, 'data.items');
+
+        $talent = $this->eligibleUser();
+        $talent->forceFill(['is_talent' => true])->save();
+        TalentProfile::query()->create([
+            'user_id' => $talent->id, 'source' => 'application', 'display_name' => '类目测试达人',
+            'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_ACTIVE,
+            'level_code' => 'L1', 'growth_score' => 0,
+        ]);
+        $exclusive = app(TaskClaimService::class)->talentExclusiveTasks($talent->fresh());
+        $this->assertCount(1, $exclusive);
+        $this->assertSame('fun', $exclusive[0]['talent_category_code']);
+        $this->assertSame('趣味类', $exclusive[0]['talent_category_name']);
+
         $this->getJson('/api/v1/tasks?talent_category=talk')->assertOk()->assertJsonCount(0, 'data.items');
 
         // 后台可新增类目，并在字典接口即时生效。
