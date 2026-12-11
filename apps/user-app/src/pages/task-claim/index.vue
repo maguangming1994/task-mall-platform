@@ -7,7 +7,7 @@
     </view>
     <template v-else>
     <view v-if="loading" class="claim-loading"><view class="claim-skeleton claim-skeleton-summary" /><view class="claim-skeleton claim-skeleton-card" /><view class="claim-skeleton claim-skeleton-card short" /></view>
-    <view v-else-if="loadError" class="state-error"><text class="state-error-icon">!</text><text class="state-error-title">任务状态加载失败</text><text class="state-error-copy">{{ loadError }}</text><button class="state-error-action" @click="load">重试</button></view>
+    <view v-else-if="loadError" class="state-error"><text class="state-error-icon">!</text><text class="state-error-title">任务状态加载失败</text><text class="state-error-copy">{{ loadError }}</text><button class="state-error-action" @click="load()">重试</button></view>
     <view v-else-if="!auth.accessToken" class="state-error login-required"><text class="state-error-icon">登</text><text class="state-error-title">登录后查看任务</text><text class="state-error-copy">登录后才能查看执行进度、提交材料和审核结果。</text><button class="state-error-action" @click="goLogin">去登录</button></view>
     <view v-else-if="!claim" class="state-text">任务记录不存在</view>
     <template v-else>
@@ -25,7 +25,7 @@
           <view class="sum-tags">
             <text class="tag tag-orange">{{ categoryLabel(claim.category) }}</text>
             <text class="tag">{{ taskTypeLabel(claim.task_type) }}</text>
-            <text :class="['tag', 'tag-status', `status-${claim.status}`]">{{ claim.execution_status_label || statusText(claim.status) }}</text>
+            <text :class="['tag', 'tag-status', `status-${claim.status}`]">{{ claimStatusLabel(claim) }}</text>
             <text v-if="claim.review_status_label" class="tag tag-review">{{ claim.review_status_label }}</text>
           </view>
         </view>
@@ -38,7 +38,7 @@
         <view><text class="metric-value">{{ claim.submission_count }}/{{ claim.submission_limit }}</text><text class="metric-label">已用提交次数</text></view>
       </view>
 
-      <view class="card dual-state-card"><view><text>执行状态</text><strong>{{ claim.execution_status_label || statusText(claim.status) }}</strong></view><view><text>审核状态</text><strong>{{ claim.review_status_label || '尚未提交审核' }}</strong></view></view>
+      <view class="card dual-state-card"><view><text>执行状态</text><strong>{{ claimStatusLabel(claim) }}</strong></view><view><text>审核状态</text><strong>{{ claim.review_status_label || '尚未提交审核' }}</strong></view></view>
 
       <view class="workflow-guide">
         <view><text class="workflow-eyebrow">下一步</text><text class="workflow-title">{{ primaryActionLabel }}</text></view>
@@ -48,7 +48,7 @@
       <view v-if="claim.progress && claim.progress.target > 1" class="card cycle-progress-card"><view class="reward-section-head"><view><text class="card-title">本周期成长进度</text><text class="reward-overview">{{ cycleWindowText }}</text></view><text class="progress-percent">{{ claim.progress.percent }}%</text></view><view class="cycle-progress-track"><view :style="{ width: `${claim.progress.percent}%` }" /></view><view class="row"><text>当前 {{ claim.progress.current }} / {{ claim.progress.target }}</text><text>{{ claim.progress.percent >= 100 ? '目标已达成，等待结算' : `还差 ${Math.max(0, claim.progress.target - claim.progress.current)}` }}</text></view></view>
 
       <view :class="['countdown-card', { urgent: remainingMs > 0 && remainingMs < 3600000 }]">
-        <text class="countdown-label">{{ editable ? '距离提交截止' : '当前任务状态' }}</text><text class="countdown-value">{{ editable ? countdownText : statusText(claim.status) }}</text>
+        <text class="countdown-label">{{ editable ? '距离提交截止' : '当前任务状态' }}</text><text class="countdown-value">{{ editable ? countdownText : claimStatusLabel(claim) }}</text>
       </view>
 
       <view v-if="claim.last_review?.decision === 'reject'" class="review-alert">
@@ -58,6 +58,62 @@
 
       <view class="card">
         <text class="card-title">任务说明</text><rich-text class="section-copy rich-content" :nodes="richTextContent(claim.description)" />
+      </view>
+
+      <view v-if="editable && claim.public_data_verification?.enabled" class="card public-data-card">
+        <view class="section-head"><text class="card-title">公开数据核验</text><text class="section-note">链接 + 公开截图</text></view>
+        <text class="submission-hint">请提交小红书笔记链接和公开页面截图。系统会分别采集链接数据、识别截图数据，仅用于审核比对，不会因差异自动驳回。</text>
+        <view class="public-field">
+          <text class="public-label">笔记链接</text>
+          <textarea v-model="publicDataUrl" class="public-url-input" maxlength="2048" placeholder="粘贴小红书笔记长链接或 xhslink.com 短链接" />
+        </view>
+        <view class="public-upload-row">
+          <view v-if="publicScreenshotPreview" class="public-shot" @click="previewPublicScreenshot">
+            <image :src="publicScreenshotPreview" mode="aspectFill" />
+            <text @click.stop="removePublicScreenshot">删除</text>
+          </view>
+          <view v-else class="upload-box public-upload" @click="uploadPublicScreenshot">
+            <text class="camera-mark">＋</text>
+            <text class="upload-title">{{ uploadingPublicShot ? '上传中…' : '上传公开页面截图' }}</text>
+            <text class="upload-note">需完整显示点赞、评论等数据</text>
+          </view>
+        </view>
+        <view class="public-threshold">差异预警规则：相对差 ≥ {{ claim.public_data_verification.relative_threshold_percent }}% 且绝对差 ≥ {{ claim.public_data_verification.absolute_threshold }} 时提醒人工复核。</view>
+      </view>
+
+      <view v-if="currentPublicData" class="card public-evidence-card">
+        <view class="section-head"><text class="card-title">公开数据核验</text><text :class="['public-source-tag', `public-source-${currentPublicData.source_state}`]">{{ publicSourceLabel(currentPublicData.source_state) }}</text></view>
+        <text class="public-evidence-url">{{ currentPublicData.normalized_url || currentPublicData.original_url }}</text>
+        <view class="public-status-grid">
+          <view><text class="public-status-label">链接采集</text><text class="public-status-value">{{ publicSourceStatusLabel(currentPublicData.link.status) }}</text><text v-if="currentPublicData.link.error" class="public-status-error">{{ currentPublicData.link.error }}</text></view>
+          <view><text class="public-status-label">截图识别</text><text class="public-status-value">{{ publicSourceStatusLabel(currentPublicData.ocr.status) }}</text><text v-if="currentPublicData.ocr.error" class="public-status-error">{{ currentPublicData.ocr.error }}</text></view>
+        </view>
+        <view v-if="publicMetricRows.length" class="public-metric-list">
+          <view class="public-metric-head"><text>指标</text><text>链接</text><text>截图</text></view>
+          <view v-for="row in publicMetricRows" :key="row.key" class="public-metric-row">
+            <text class="public-metric-name">{{ row.label }}</text>
+            <text>{{ publicMetricText(row.linkValue) }}</text>
+            <text>{{ publicMetricText(row.ocrValue) }}</text>
+            <text v-if="row.warning" class="public-warning-tag">预警</text>
+          </view>
+        </view>
+        <text v-else class="section-copy">暂未识别到公开互动数据，审核人员将结合截图人工核验。</text>
+        <view v-if="currentPublicData.warning_count" class="public-warning-note">有 {{ currentPublicData.warning_count }} 项数据差异超过任务阈值，已提醒审核人员复核，不会自动驳回。</view>
+        <view v-else-if="currentPublicData.source_state === 'dual_source'" class="public-ok-note">双来源已完成逐字段比对，当前未触发差异预警。</view>
+        <view v-else-if="currentPublicData.source_state === 'pending'" class="public-pending-note">正在采集链接并识别截图，页面会自动刷新结果。</view>
+      </view>
+
+      <view v-if="editable && claim.talent_only" class="card">
+        <text class="card-title">作品数据回填</text>
+        <text class="submission-hint">填写作品发布后的播放量与浏览量，审核通过后按每 1 万播放 / 浏览累计成长积分；平台审核时可修正。</text>
+        <view class="measure-row">
+          <text class="measure-label">播放量</text>
+          <input v-model="playCount" class="measure-input" type="number" inputmode="numeric" placeholder="如 62000" />
+        </view>
+        <view class="measure-row">
+          <text class="measure-label">浏览量</text>
+          <input v-model="viewCount" class="measure-input" type="number" inputmode="numeric" placeholder="如 81000" />
+        </view>
       </view>
 
       <view v-if="editable" class="card">
@@ -159,7 +215,7 @@
 import { formatDate, formatDateTime as formatTime } from '@/utils/dateTime'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { appealTaskClaim, cancelTaskClaim, getTaskClaim, getTaskClaimRewards, listTaskSubmissions, submitTaskClaim, withdrawTaskSubmission, type TaskClaim, type TaskClaimRewardSummary, type TaskReward, type TaskStep, type TaskSubmission } from '@/api/tasks'
+import { appealTaskClaim, cancelTaskClaim, getTaskClaim, getTaskClaimRewards, listTaskSubmissions, submitTaskClaim, withdrawTaskSubmission, type PublicDataVerification, type TaskClaim, type TaskClaimRewardSummary, type TaskReward, type TaskStep, type TaskSubmission } from '@/api/tasks'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -189,9 +245,30 @@ const stepFields = ref<Record<string, string>>({})
 const stepFiles = ref<Record<string, string[]>>({})
 const stepPreviews = ref<Record<string, string[]>>({})
 const stepChecks = ref<Record<string, boolean>>({})
+const playCount = ref('')
+const viewCount = ref('')
+const publicDataUrl = ref('')
+const publicScreenshotFileId = ref('')
+const publicScreenshotPreview = ref('')
+const uploadingPublicShot = ref(false)
 const nowEpoch = ref(Date.now())
 let claimId = ''
 let clock: ReturnType<typeof setInterval> | undefined
+let evidencePollTimer: ReturnType<typeof setTimeout> | undefined
+let evidencePollAttempts = 0
+
+const currentPublicData = computed<PublicDataVerification | null>(() => claim.value?.current_submission?.public_data_verification ?? null)
+const publicMetricRows = computed(() => {
+  const evidence = currentPublicData.value
+  if (!evidence) return []
+  const labels: Record<string, string> = { like: '点赞', comment: '评论', collect: '收藏', share: '分享', play: '播放', view: '浏览' }
+  return Object.keys(labels).map((key) => {
+    const linkValue = evidence.link.metrics[key as keyof typeof evidence.link.metrics] ?? null
+    const ocrValue = evidence.ocr.metrics[key as keyof typeof evidence.ocr.metrics] ?? null
+    const comparison = evidence.comparisons[key as keyof typeof evidence.comparisons]
+    return { key, label: labels[key], linkValue, ocrValue, warning: Boolean(comparison?.warning) }
+  }).filter((row) => row.linkValue !== null || row.ocrValue !== null || row.warning)
+})
 
 const normalizedSteps = computed<TaskStep[]>(() => claim.value?.steps.length ? claim.value.steps : [{ id: 'result', title: '提交任务结果', description: '按照任务说明填写完成情况，并上传必要截图。', input_type: 'text_image', required: true }])
 const editable = computed(() => Boolean(claim.value?.workflow?.allowed_actions.some(action => ['submit', 'resubmit_failed_steps'].includes(action)) ?? (claim.value && ['claimed', 'withdrawn', 'rejected'].includes(claim.value.status) && claim.value.submission_count < claim.value.submission_limit && remainingMs.value > 0)))
@@ -227,12 +304,12 @@ onLoad(async (options) => {
   claimId = typeof options?.id === 'string' ? options.id : ''; restoreDraft(); await load()
 })
 onMounted(() => { clock = setInterval(() => { nowEpoch.value = Date.now() }, 1000) })
-onUnmounted(() => { if (clock) clearInterval(clock) })
-watch([stepFields, stepFiles, stepChecks], persistDraft, { deep: true })
+onUnmounted(() => { if (clock) clearInterval(clock); if (evidencePollTimer) clearTimeout(evidencePollTimer) })
+watch([stepFields, stepFiles, stepChecks, publicDataUrl, publicScreenshotFileId, publicScreenshotPreview], persistDraft, { deep: true })
 
-async function load() {
+async function load(silent = false) {
   if (!auth.accessToken || !claimId) { loading.value = false; return }
-  loading.value = true
+  if (!silent) loading.value = true
   loadError.value = ''
   try {
     const [claimResult, submissionResult, rewardResult] = await Promise.all([
@@ -243,8 +320,9 @@ async function load() {
     claim.value = claimResult
     submissions.value = submissionResult.items
     claimRewards.value = rewardResult
+    scheduleEvidencePoll()
   }
-  catch (error) { claim.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试。' }
+  catch (error) { if (!silent) { claim.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试。' } }
   finally { loading.value = false }
 }
 
@@ -262,6 +340,27 @@ async function uploadStepImage(step: TaskStep) {
   finally { uploadingStep.value = '' }
 }
 
+async function uploadPublicScreenshot() {
+  if (!auth.accessToken || uploadingPublicShot.value) return
+  uploadingPublicShot.value = true
+  try {
+    const file = await chooseAndUploadPrivateImage(auth.accessToken, 'task_submission')
+    publicScreenshotFileId.value = file.fileId
+    publicScreenshotPreview.value = file.previewUrl
+    uni.showToast({ title: '公开截图已添加', icon: 'success' })
+  } catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '截图上传失败', icon: 'none' }) }
+  finally { uploadingPublicShot.value = false }
+}
+
+function removePublicScreenshot() {
+  publicScreenshotFileId.value = ''
+  publicScreenshotPreview.value = ''
+}
+
+function previewPublicScreenshot() {
+  if (publicScreenshotPreview.value) uni.previewImage({ urls: [publicScreenshotPreview.value], current: publicScreenshotPreview.value })
+}
+
 async function submitCurrent() {
   if (!claim.value || !auth.accessToken) return
   const stepsToSubmit = normalizedSteps.value.filter(step => isStepEditable(step.id))
@@ -271,8 +370,16 @@ async function submitCurrent() {
     if (['image', 'text_image'].includes(step.input_type) && (stepFiles.value[step.id] || []).length < (step.min_files || 1)) return uni.showToast({ title: `请上传：${step.title}`, icon: 'none' })
     if (['none', 'link'].includes(step.input_type) && !stepChecks.value[step.id]) return uni.showToast({ title: `请确认：${step.title}`, icon: 'none' })
   }
+  const needsPublicData = Boolean(claim.value.public_data_verification?.enabled)
+  if (needsPublicData) {
+    if (!publicDataUrl.value.trim()) return uni.showToast({ title: '请填写小红书笔记链接', icon: 'none' })
+    if (!publicScreenshotFileId.value) return uni.showToast({ title: '请上传公开页面截图', icon: 'none' })
+  }
   const confirmed = await uni.showModal({ title: '确认提交审核', content: `这是第 ${claim.value.submission_count + 1} 次提交，撤回也不会返还提交次数。` })
   if (!confirmed.confirm) return
+  const play = playCount.value.trim() === '' ? 0 : Number(playCount.value)
+  const view = viewCount.value.trim() === '' ? 0 : Number(viewCount.value)
+  if (!Number.isFinite(play) || play < 0 || !Number.isFinite(view) || view < 0) return uni.showToast({ title: '播放量和浏览量需为非负整数', icon: 'none' })
   submitting.value = true
   try {
     const submittedIds = new Set(stepsToSubmit.map(step => step.id))
@@ -281,10 +388,34 @@ async function submitCurrent() {
     const submittedFiles = Object.fromEntries(Object.entries(stepFiles.value).filter(([stepId]) => submittedIds.has(stepId)))
     const files = Object.values(submittedFiles).flat()
     const text = stepsToSubmit.map((step) => submittedFields[step.id] ? `${step.title}：${submittedFields[step.id]}` : '').filter(Boolean).join('\n')
-    await submitTaskClaim(auth.accessToken, claim.value.id, text, files, { steps: submittedFields, completed_steps: submittedChecks, step_files: submittedFiles })
+    const publicData = needsPublicData ? { url: publicDataUrl.value.trim(), screenshot_file_id: publicScreenshotFileId.value } : null
+    await submitTaskClaim(auth.accessToken, claim.value.id, text, files, { steps: submittedFields, completed_steps: submittedChecks, step_files: submittedFiles }, claim.value.talent_only ? { play_count: Math.floor(play), view_count: Math.floor(view) } : {}, publicData)
     clearDraft(); uni.showToast({ title: '已提交审核', icon: 'success' }); await load()
   } catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '提交失败', icon: 'none' }) }
   finally { submitting.value = false }
+}
+
+function publicSourceLabel(value: string) {
+  return ({ pending: '采集识别中', dual_source: '双来源已比对', link_only: '仅链接来源', ocr_only: '仅截图来源', unavailable: '暂无可用来源' } as Record<string, string>)[value] || '待核验'
+}
+
+function publicSourceStatusLabel(value: string) {
+  return ({ pending: '等待处理', running: '处理中', succeeded: '已完成', failed: '处理失败', unavailable: '未启用' } as Record<string, string>)[value] || '待处理'
+}
+
+function publicMetricText(value: number | null) {
+  return value === null || value === undefined ? '未提供' : value.toLocaleString('zh-CN')
+}
+
+function scheduleEvidencePoll() {
+  if (evidencePollTimer) clearTimeout(evidencePollTimer)
+  const state = claim.value?.current_submission?.public_data_verification?.source_state
+  if (!state || state !== 'pending') { evidencePollAttempts = 0; return }
+  if (evidencePollAttempts >= 10) return
+  evidencePollTimer = setTimeout(async () => {
+    evidencePollAttempts += 1
+    await load(true)
+  }, 2500)
 }
 
 function isStepEditable(stepId: string) { return editableStepIds.value.includes(stepId) }
@@ -304,8 +435,8 @@ function previewStepImage(value: string) { uni.previewImage({ urls: [value], cur
 function previewUploaded(stepId: string, index: number) { const urls = (stepPreviews.value[stepId] || []).filter(Boolean); const current = stepPreviews.value[stepId]?.[index]; if (current && urls.length) uni.previewImage({ urls, current }) }
 function removeStepImage(stepId: string, index: number) { stepFiles.value[stepId] = (stepFiles.value[stepId] || []).filter((_, itemIndex) => itemIndex !== index); stepPreviews.value[stepId] = (stepPreviews.value[stepId] || []).filter((_, itemIndex) => itemIndex !== index) }
 function draftKey() { return `task_claim_draft_${claimId}` }
-function persistDraft() { if (!claimId) return; uni.setStorageSync(draftKey(), { stepFields: stepFields.value, stepFiles: stepFiles.value, stepChecks: stepChecks.value, savedAt: Date.now() }) }
-function restoreDraft() { if (!claimId) return; const draft = uni.getStorageSync(draftKey()); if (!draft || typeof draft !== 'object') return; stepFields.value = draft.stepFields || {}; stepFiles.value = draft.stepFiles || {}; stepChecks.value = draft.stepChecks || {} }
+function persistDraft() { if (!claimId) return; uni.setStorageSync(draftKey(), { stepFields: stepFields.value, stepFiles: stepFiles.value, stepChecks: stepChecks.value, publicDataUrl: publicDataUrl.value, publicScreenshotFileId: publicScreenshotFileId.value, publicScreenshotPreview: publicScreenshotPreview.value, savedAt: Date.now() }) }
+function restoreDraft() { if (!claimId) return; const draft = uni.getStorageSync(draftKey()); if (!draft || typeof draft !== 'object') return; stepFields.value = draft.stepFields || {}; stepFiles.value = draft.stepFiles || {}; stepChecks.value = draft.stepChecks || {}; publicDataUrl.value = draft.publicDataUrl || ''; publicScreenshotFileId.value = draft.publicScreenshotFileId || ''; publicScreenshotPreview.value = draft.publicScreenshotPreview || '' }
 function clearDraft() { if (claimId) uni.removeStorageSync(draftKey()) }
 function rewardText(reward?: { type: string; points?: number; balance_amount?: number }) { if (!reward) return '任务奖励'; if (reward.type === 'points') return `+${reward.points} 积分`; if (reward.type === 'wallet_balance') return `+¥${((reward.balance_amount || 0) / 100).toFixed(2)}`; return '优惠券奖励' }
 function rewardAmount(reward: TaskReward) { if (reward.type === 'points') return reward.points || 0; if (reward.type === 'wallet_balance') return reward.balance_amount || 0; return reward.quantity || 1 }
@@ -319,6 +450,8 @@ function categoryLabel(value: string) { return ({ onboarding: '新手', daily: '
 function categoryMark(value: string) { return ({ onboarding: '新', daily: '学', community: '享', commerce: '购', research: '研', campaign: '活' } as Record<string, string>)[value] || '任' }
 function taskTypeLabel(value: string) { return ({ one_time: '单次任务', daily: '每日任务', weekly: '每周任务', repeatable: '可重复任务' } as Record<string, string>)[value] || '常规任务' }
 function statusText(value: string) { return ({ claimed: '待提交', withdrawn: '待重新提交', submitted: '已提交', reviewing: '审核中', rejected: '未通过', approved: '已完成', cancelled: '已放弃', expired: '已过期', appealed: '申诉中', appeal_reviewing: '申诉审核中', appeal_rejected: '申诉未通过' } as Record<string, string>)[value] || '状态待同步' }
+// 后台取消与用户主动撤回共用 cancelled 状态，按执行状态区分，避免显示成「已放弃」。
+function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' && claim.execution_status === 'terminated') return '平台已取消'; return claim.execution_status_label || statusText(claim.status) }
 </script>
 
 <style scoped>
@@ -446,6 +579,41 @@ function statusText(value: string) { return ({ claimed: '待提交', withdrawn: 
 .mini-action.primary{border:0;background:linear-gradient(135deg,#12D978,#08A152);color:#fff}
 .mini-action::after{border:0}
 .step-textarea{width:100%;height:150rpx;margin-top:15rpx;padding:16rpx;box-sizing:border-box;border:0;border-radius:16rpx;background:#F4F6F4;color:#191B1F;font-size:14px}
+.measure-row{display:flex;align-items:center;gap:18rpx;margin-top:18rpx}
+.measure-label{width:110rpx;font-size:24rpx;color:#42526A;flex:none}
+.measure-input{flex:1;height:70rpx;padding:0 20rpx;box-sizing:border-box;border:0;border-radius:14rpx;background:#F4F6F4;font-size:25rpx;color:#191B1F}
+
+/* 公开数据核验 */
+.public-field{margin-top:18rpx}
+.public-label{display:block;margin-bottom:10rpx;color:#191B1F;font-size:14px;font-weight:800}
+.public-url-input{width:100%;height:132rpx;padding:16rpx;box-sizing:border-box;border:0;border-radius:16rpx;background:#F4F6F4;color:#191B1F;font-size:14px;line-height:1.5}
+.public-upload-row{margin-top:16rpx}
+.public-shot{position:relative;width:100%;height:280rpx;overflow:hidden;border-radius:18rpx;background:#F4F6F4}
+.public-shot image{width:100%;height:100%}
+.public-shot>text{position:absolute;top:10rpx;right:10rpx;padding:6rpx 12rpx;border-radius:9rpx;background:rgba(25,27,31,.72);color:#fff;font-size:12px}
+.public-upload{display:flex;align-items:center;justify-content:center;flex-direction:column;height:200rpx;border:2rpx dashed #0BBF63;border-radius:18rpx;background:#F7F9F8;text-align:center}
+.public-threshold{margin-top:16rpx;padding:14rpx 16rpx;border-radius:14rpx;background:#FFF7E6;color:#B45309;font-size:12px;line-height:1.55}
+.public-source-tag{flex:none;padding:6rpx 12rpx;border-radius:999rpx;background:#F4F6F4;color:#767C85;font-size:12px;font-weight:800}
+.public-source-dual_source{background:#E7F9EF;color:#08A152}
+.public-source-link_only,.public-source-ocr_only{background:#FFF7E6;color:#F2620A}
+.public-source-unavailable{background:#FFF0EE;color:#FF3B30}
+.public-evidence-url{display:block;margin-top:10rpx;color:#08A152;font-size:12px;line-height:1.5;word-break:break-all}
+.public-status-grid{display:grid;grid-template-columns:1fr 1fr;gap:14rpx;margin-top:16rpx}
+.public-status-grid>view{padding:16rpx;border-radius:16rpx;background:#F7F9F8}
+.public-status-label,.public-status-value,.public-status-error{display:block}
+.public-status-label{color:#767C85;font-size:12px}
+.public-status-value{margin-top:5rpx;color:#191B1F;font-size:14px;font-weight:800}
+.public-status-error{margin-top:6rpx;color:#FF3B30;font-size:11px;line-height:1.4;word-break:break-all}
+.public-metric-list{margin-top:16rpx;overflow:hidden;border-radius:16rpx;background:#F7F9F8}
+.public-metric-head,.public-metric-row{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;align-items:center;gap:8rpx;padding:12rpx 16rpx}
+.public-metric-head{background:#EDEFEF;color:#767C85;font-size:12px}
+.public-metric-row{border-top:1rpx solid #EDEFEF;color:#191B1F;font-size:13px}
+.public-metric-name{font-weight:800}
+.public-warning-tag{padding:3rpx 8rpx;border-radius:7rpx;background:#FFF0EE;color:#FF3B30;font-size:11px;font-weight:800}
+.public-warning-note,.public-ok-note,.public-pending-note{margin-top:14rpx;padding:14rpx 16rpx;border-radius:14rpx;font-size:12px;line-height:1.55}
+.public-warning-note{background:#FFF0EE;color:#D92D20}
+.public-ok-note{background:#E7F9EF;color:#08A152}
+.public-pending-note{background:#F4F6F4;color:#767C85}
 .preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12rpx;margin-top:15rpx}
 .preview-item,.preview-grid .upload-box{position:relative;height:156rpx;min-height:0;margin:0;padding:0;overflow:hidden}
 .preview-item{border-radius:15rpx;background:#F4F6F4}

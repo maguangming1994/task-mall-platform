@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>余额充值 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-recharge .bg{object-position:50% 36%}
+  .h-recharge .hd-wrap{padding-bottom:26px}
+
+  .balance{
+    display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;
+    padding:14px;margin-top:2px;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .balance .ic{
+    width:40px;height:40px;border-radius:12px;flex:none;
+    background:linear-gradient(180deg,#5EE3A0,#12B76A);
+    display:grid;place-items:center;color:#fff;font-size:17px;font-weight:900;
+    box-shadow:0 5px 10px rgba(18,183,106,.28);
+  }
+  .balance .m{flex:1}
+  .balance .m b{font-size:10.5px;color:#8CA3BC;font-weight:700}
+  .balance .m .val{font-size:22px;font-weight:900;color:#183A6A}
+
+  .card{
+    background:#fff;border-radius:18px;padding:15px;margin-top:11px;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .form-title{font-size:14px;font-weight:900;color:#183A6A}
+  .form-desc{font-size:10px;color:#8CA3BC;margin-top:4px;line-height:1.6;font-weight:600}
+
+  .frow-label{font-size:11px;font-weight:800;color:#5D7CA3;margin:13px 0 8px}
+  .chip-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .chip-sel{
+    height:40px;border-radius:12px;border:1.5px solid #E0EAF8;background:#F9FBFF;
+    display:grid;place-items:center;font-size:13px;font-weight:900;color:#183A6A;
+    cursor:pointer;transition:all .15s;
+  }
+  .chip-sel.on{
+    border-color:#1E5AFF;background:linear-gradient(180deg,#E8F0FF,#DCEBFF);
+    color:#1E5AFF;box-shadow:0 4px 10px rgba(47,107,255,.15);
+  }
+  .input{
+    width:100%;height:42px;border:1.5px solid #E0EAF8;border-radius:12px;
+    padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;
+    font-family:inherit;margin-top:8px;
+  }
+  .input:focus{border-color:#1E5AFF}
+
+  .pay-row{display:flex;align-items:center;gap:10px;padding:11px;border-radius:12px;background:#F9FBFF;margin-top:8px;border:1.5px solid transparent;cursor:pointer}
+  .pay-row.on{border-color:#1E5AFF;background:#E8F0FF}
+  .pay-row .pay-ic{width:27px;height:27px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:900;flex:none}
+  .pay-row .pay-ic.wx{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .pay-row .pay-ic.wallet{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .pay-m{flex:1}
+  .pay-m b{font-size:12px;font-weight:800;color:#183A6A}
+  .pay-m span{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .check{width:17px;height:17px;border-radius:50%;border:2px solid #C5DBFF;flex:none;display:grid;place-items:center}
+  .pay-row.on .check{border-color:#1E5AFF;background:#1E5AFF}
+  .pay-row.on .check::after{content:"✓";color:#fff;font-size:9px;font-weight:900}
+
+  .tip-card{
+    background:linear-gradient(180deg,#FFF8E3,#FFEFD0);border:1px solid #FFE0A8;
+    border-radius:12px;padding:10px 12px;font-size:10px;color:#B8780A;
+    margin-top:12px;line-height:1.6;font-weight:600;
+  }
+  .submit{
+    width:100%;height:48px;border-radius:24px;border:0;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;
+    font-size:14px;font-weight:900;margin-top:16px;letter-spacing:.02em;
+    box-shadow:0 12px 24px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3);
+  }
+
+  .section-head{margin:4px 0 8px}
+  .rec-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid #F0F5FC}
+  .rec-row:first-of-type{border-top:0;padding-top:0}
+  .rec-row .m b{font-size:11.5px;font-weight:800;color:#183A6A}
+  .rec-row .m span{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .rec-row .st{font-size:10px;font-weight:800;padding:3px 9px;border-radius:999px}
+  .rec-row .st.ok{background:#E6F9F0;color:#12B76A}
+  .rec-row .st.wait{background:#FFF1E6;color:#F5811F}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-recharge">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="wallet.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="余额充值">余额充值</div>
+        <div><span class="hd-ribbon">安全到账 · 即时可用</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="balance">
+        <div class="ic">¥</div>
+        <div class="m"><b>当前余额</b><div class="val">86<small style="font-size:12px">.50</small></div></div>
+      </div>
+
+      <div class="chip-rail" style="margin-top:12px">
+        <span class="chip">卡密兑换</span>
+        <span class="chip is-active">线上支付</span>
+        <span class="chip">线下转账</span>
+      </div>
+
+      <div class="card">
+        <div class="form-title">线上支付充值</div>
+        <div class="form-desc">选择金额后使用在线支付，支付回调成功才会增加余额，请勿重复付款。</div>
+
+        <div class="frow-label">充值金额</div>
+        <div class="chip-pick">
+          <div class="chip-sel on">¥10</div>
+          <div class="chip-sel">¥50</div>
+          <div class="chip-sel">¥100</div>
+          <div class="chip-sel">¥200</div>
+        </div>
+
+        <div class="frow-label">自定义金额</div>
+        <input class="input" type="text" value="10.00" placeholder="输入金额，最低1元，最高50000元" />
+
+        <div class="frow-label">支付方式</div>
+        <div class="pay-row on">
+          <div class="pay-ic wx">微</div>
+          <div class="pay-m"><b>微信支付</b><span>推荐 · 即时到账</span></div>
+          <div class="check"></div>
+        </div>
+        <div class="pay-row">
+          <div class="pay-ic wallet">余</div>
+          <div class="pay-m"><b>校圈余额</b><span>可用 ¥86.50</span></div>
+          <div class="check"></div>
+        </div>
+
+        <div class="tip-card">充值即时到账；余额可用于校园闲置担保交易，确认收货后结算给卖家。</div>
+
+        <button class="submit">确认充值 ¥10.00</button>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>充值记录</h2>
+          <span class="more">最近 50 笔</span>
+        </div>
+        <div class="rec-row">
+          <div class="m"><b>线上支付 · ¥50.00</b><span>12-07 20:15 · RC20261207201522</span></div>
+          <span class="st ok">已到账</span>
+        </div>
+        <div class="rec-row">
+          <div class="m"><b>卡密兑换 · ¥20.00</b><span>12-05 14:30 · RC20261205143011</span></div>
+          <span class="st ok">已到账</span>
+        </div>
+        <div class="rec-row">
+          <div class="m"><b>线下转账 · ¥100.00</b><span>12-03 09:12 · 审核中</span></div>
+          <span class="st wait">待审核</span>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一镜上桌 · 商家 AI 菜品视频｜产品方案与页面设计</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fbf6ec; --paper-2:#f6efe1; --ink:#0b1b2b; --ink-soft:#334155;
+  --muted:#6b7280; --line:rgba(11,27,43,.12); --line-soft:rgba(11,27,43,.07);
+  --blue:#1769ff; --blue-deep:#0b43b6; --violet:#6d5efc;
+  --green:#00a86b; --green-deep:#0a3a29; --yellow:#ffbf1f; --coral:#ff5a5f;
+  --white:#fff; --radius:22px; --shadow:0 24px 60px rgba(11,27,43,.12);
+  --serif:"Noto Serif SC","Songti SC","STSong",serif;
+  --sans:"Noto Sans SC","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);font-family:var(--sans);background:var(--paper);
+  background-image:
+    radial-gradient(circle at 12% 0%,rgba(23,105,255,.10),transparent 34%),
+    radial-gradient(circle at 88% 8%,rgba(255,191,31,.20),transparent 30%),
+    radial-gradient(rgba(11,27,43,.035) 1px,transparent 1px);
+  background-size:auto,auto,22px 22px;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.35;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
+  mix-blend-mode:multiply;
+}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+button{font-family:inherit}
+.wrap{width:min(1240px,calc(100% - 48px));margin:0 auto;position:relative;z-index:1}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:50;backdrop-filter:blur(16px);
+  background:rgba(251,246,236,.82);border-bottom:1px solid var(--line);
+}
+.topbar-inner{width:min(1240px,calc(100% - 48px));margin:0 auto;height:64px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.02em}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;display:grid;place-items:center;font-size:14px;box-shadow:0 6px 16px rgba(23,105,255,.3)}
+.brand small{display:block;font-weight:500;color:var(--muted);font-size:10px;letter-spacing:.14em}
+.nav{display:flex;gap:26px;font-size:13px;color:var(--ink-soft)}
+.nav a{position:relative;padding:6px 0}
+.nav a::after{content:"";position:absolute;left:0;bottom:0;width:0;height:2px;background:var(--blue);transition:.25s}
+.nav a:hover::after{width:100%}
+.top-meta{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.08em}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(0,168,107,.14)}
+
+/* ---------- hero ---------- */
+.hero{padding:70px 0 84px;position:relative;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:54px;align-items:center}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--blue-deep);text-transform:uppercase}
+.kicker::before{content:"";width:34px;height:1px;background:var(--blue-deep)}
+.hero h1{
+  font-family:var(--serif);font-size:clamp(54px,7.4vw,104px);line-height:.98;margin:20px 0 24px;font-weight:900;letter-spacing:-.04em;
+}
+.hero h1 em{font-style:normal;color:var(--blue);position:relative;display:inline-block}
+.hero h1 em::after{content:"";position:absolute;left:2%;right:0;bottom:8px;height:14px;background:var(--yellow);z-index:-1;transform:rotate(-1.5deg);opacity:.75}
+.hero-lead{max-width:540px;color:var(--ink-soft);font-size:16px;line-height:1.9;margin:0 0 28px}
+.hero-chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:34px}
+.chip{border:1px solid var(--line);background:rgba(255,255,255,.6);border-radius:999px;padding:8px 16px;font-size:12px;font-weight:600;color:var(--ink-soft);display:inline-flex;gap:8px;align-items:center}
+.chip b{color:var(--blue)}
+.hero-stats{display:flex;gap:34px;border-top:1px solid var(--line);padding-top:22px}
+.hero-stat b{display:block;font-family:var(--serif);font-size:30px;line-height:1;letter-spacing:-.03em}
+.hero-stat span{display:block;margin-top:7px;font-size:11px;color:var(--muted);letter-spacing:.06em}
+.hero-note{display:flex;align-items:center;gap:8px;margin-top:26px;font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+
+/* phone stage */
+.stage{position:relative;display:flex;justify-content:center}
+.stage::before{content:"";position:absolute;inset:-30px -20px;background:radial-gradient(circle at 55% 45%,rgba(23,105,255,.16),transparent 62%);filter:blur(8px)}
+.stage-tag{
+  position:absolute;font-family:var(--mono);font-size:10px;letter-spacing:.08em;background:var(--ink);color:#fff;
+  padding:7px 11px;border-radius:8px;box-shadow:var(--shadow);z-index:4;
+}
+.tag-a{top:6%;left:-2%;transform:rotate(-4deg)}
+.tag-b{bottom:16%;right:-4%;transform:rotate(3deg);background:var(--coral)}
+.tag-c{top:47%;right:-6%;transform:rotate(2deg);background:var(--yellow);color:var(--ink)}
+.stage-ticket{
+  position:absolute;left:-6%;bottom:5%;background:#fff;border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);
+  border:1px dashed rgba(11,27,43,.2);z-index:4;min-width:158px;transform:rotate(-2deg);
+}
+.stage-ticket small{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--muted);margin-bottom:6px}
+.stage-ticket b{font-family:var(--serif);font-size:19px;letter-spacing:-.02em}
+.stage-ticket i{font-style:normal;color:var(--green);font-size:11px;font-weight:700;display:block;margin-top:4px}
+
+/* phone shell */
+.phone{
+  width:318px;height:660px;border-radius:46px;background:#0b1b2b;padding:9px;position:relative;
+  box-shadow:0 40px 80px rgba(11,27,43,.28),inset 0 0 0 1px rgba(255,255,255,.12);
+}
+.phone::after{content:"";position:absolute;top:14px;left:50%;transform:translateX(-50%);width:86px;height:22px;border-radius:12px;background:#0b1b2b;z-index:5}
+.screen{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#f5f6f8;display:flex;flex-direction:column}
+.screen .statusbar{height:38px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px 6px;font-size:11px;font-weight:700;color:#fff;position:relative;z-index:3}
+.screen.light .statusbar{color:var(--ink)}
+.statusbar .right{display:flex;gap:5px;align-items:center;font-size:9px}
+
+/* hero phone content: video cover */
+.video-cover{position:absolute;inset:0;background:url("assets/frame-dish.jpg") center/cover no-repeat}
+.video-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,18,34,.55) 0%,transparent 28%,transparent 52%,rgba(6,18,34,.88) 100%)}
+.cover-ui{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:46px 18px 20px;color:#fff;z-index:2}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start}
+.live-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(8px);border-radius:999px;padding:5px 10px;font-size:9px;letter-spacing:.06em}
+.live-chip i{width:5px;height:5px;border-radius:50%;background:var(--yellow)}
+.ai-badge{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.25);padding:5px 8px;border-radius:6px}
+.cover-copy h3{font-family:var(--serif);font-size:31px;line-height:1.15;margin:0 0 8px;letter-spacing:-.03em;text-shadow:0 2px 20px rgba(0,0,0,.35)}
+.cover-copy p{margin:0;font-size:11px;color:rgba(255,255,255,.82)}
+.play{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;margin:18px auto 14px;color:var(--ink);position:relative}
+.play::before{content:"";width:0;height:0;border-left:14px solid var(--ink);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:4px}
+.progress-line{height:3px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
+.progress-line i{display:block;width:62%;height:100%;background:var(--yellow);border-radius:99px}
+.cover-meta{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-family:var(--mono);font-size:9px;color:rgba(255,255,255,.75)}
+
+/* ---------- section shell ---------- */
+.section{padding:78px 0;position:relative}
+.section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:36px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--muted);display:flex;align-items:center;gap:10px}
+.eyebrow b{color:var(--blue);font-weight:700}
+.eyebrow::after{content:"";width:56px;height:1px;background:var(--line)}
+.section h2{font-family:var(--serif);font-size:clamp(32px,4vw,50px);line-height:1.08;margin:12px 0 0;letter-spacing:-.03em;font-weight:900}
+.section-head p{max-width:420px;color:var(--muted);font-size:13.5px;line-height:1.9;margin:0}
+.divider{height:1px;background:var(--line);margin:0}
+
+/* ---------- film strip ---------- */
+.film{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:20px;border-radius:var(--radius);
+  background:var(--ink);box-shadow:var(--shadow);position:relative;overflow:hidden;
+}
+.film::before,.film::after{content:"";position:absolute;top:0;bottom:0;width:12px;background:repeating-linear-gradient(180deg,#0b1b2b 0 8px,#243549 8px 16px)}
+.film::before{left:5px}.film::after{right:5px}
+.frame{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:9/14;background:#111}
+.frame img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.frame:hover img{transform:scale(1.05)}
+.frame::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(5,14,26,.8))}
+.frame-label{position:absolute;left:14px;right:14px;bottom:12px;z-index:2;color:#fff;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.frame-label b{font-family:var(--serif);font-size:18px;letter-spacing:-.02em}
+.frame-label span{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:rgba(255,255,255,.7)}
+.frame-no{position:absolute;top:10px;left:12px;z-index:2;font-family:var(--mono);font-size:9px;color:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:4px 6px;background:rgba(0,0,0,.2)}
+.film-note{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.06em}
+
+/* ---------- concept cards ---------- */
+.concept{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.concept-card{background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:var(--radius);padding:26px 24px;position:relative;overflow:hidden;transition:.3s}
+.concept-card:hover{transform:translateY(-4px);box-shadow:var(--shadow);background:#fff}
+.concept-no{font-family:var(--serif);font-size:44px;line-height:1;color:rgba(11,27,43,.12);font-weight:900}
+.concept-card h3{font-family:var(--serif);font-size:21px;margin:14px 0 8px;letter-spacing:-.02em}
+.concept-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.85}
+.concept-card .tag{position:absolute;top:20px;right:20px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;padding:5px 8px;border-radius:999px;background:var(--paper-2);color:var(--ink-soft)}
+
+/* ---------- mobile screens ---------- */
+.mobile-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-items:start}
+.mock-col{display:flex;flex-direction:column;gap:12px}
+.mock-cap{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.06em;padding:0 4px}
+.mock-cap b{color:var(--ink);font-size:11px;letter-spacing:.02em}
+.mini-phone{
+  width:100%;aspect-ratio:390/760;border-radius:34px;background:#0b1b2b;padding:7px;position:relative;
+  box-shadow:0 24px 50px rgba(11,27,43,.2);
+}
+.mini-phone::after{content:"";position:absolute;top:11px;left:50%;transform:translateX(-50%);width:66px;height:17px;border-radius:10px;background:#0b1b2b;z-index:6}
+.mini-screen{position:relative;width:100%;height:100%;border-radius:28px;overflow:hidden;background:#f5f6f8;display:flex;flex-direction:column}
+.mini-screen .sb{height:30px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 14px 5px;font-size:9px;font-weight:700;color:var(--ink);z-index:3;position:relative}
+.mini-screen .sb.dark{color:#fff}
+.ms-body{flex:1;overflow:hidden;position:relative}
+
+/* screen 1: entry */
+.entry-hero{background:linear-gradient(150deg,#2f6bff,#6d5efc);color:#fff;padding:14px 14px 18px;border-radius:0 0 20px 20px;position:relative;overflow:hidden}
+.entry-hero::before{content:"";position:absolute;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.09);right:-60px;top:-70px}
+.entry-hero .store{display:flex;justify-content:space-between;align-items:flex-start;position:relative}
+.entry-hero .store b{font-size:15px;display:block;letter-spacing:-.01em}
+.entry-hero .store span{font-size:8px;opacity:.8;display:block;margin-top:2px}
+.entry-hero .badge{font-size:7px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);padding:3px 6px;border-radius:99px}
+.entry-stats{display:flex;gap:16px;margin-top:14px}
+.entry-stats b{display:block;font-size:15px;font-family:var(--serif)}
+.entry-stats span{display:block;font-size:7px;opacity:.75;margin-top:2px}
+.ms-pad{padding:12px}
+.ai-entry{
+  background:linear-gradient(135deg,#0b1b2b,#16365c);border-radius:16px;padding:12px;color:#fff;position:relative;overflow:hidden;
+}
+.ai-entry::after{content:"";position:absolute;right:-30px;top:-30px;width:100px;height:100px;border-radius:50%;background:rgba(255,191,31,.22);filter:blur(2px)}
+.ai-entry .new{font-family:var(--mono);font-size:6.5px;background:var(--yellow);color:var(--ink);padding:3px 5px;border-radius:4px;letter-spacing:.08em}
+.ai-entry h4{font-family:var(--serif);font-size:17px;margin:8px 0 4px;letter-spacing:-.02em;position:relative;z-index:2}
+.ai-entry p{font-size:7.5px;color:rgba(255,255,255,.65);margin:0 0 10px;position:relative;z-index:2}
+.ai-entry .row{display:flex;gap:6px;position:relative;z-index:2}
+.ai-entry .thumb{flex:1;aspect-ratio:9/13;border-radius:7px;overflow:hidden;border:1px solid rgba(255,255,255,.14)}
+.ai-entry .thumb img{width:100%;height:100%;object-fit:cover}
+.ai-entry .cta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;position:relative;z-index:2}
+.ai-entry .cta b{font-size:8.5px;color:var(--yellow)}
+.ai-entry .cta span{font-size:7px;background:#fff;color:var(--ink);padding:4px 8px;border-radius:99px;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.grid2 .g{background:#fff;border-radius:10px;padding:9px 6px;text-align:center}
+.grid2 .g i{display:block;width:20px;height:20px;margin:0 auto 5px;border-radius:6px;background:#eef2ff;color:#2f6bff;font-style:normal;font-size:9px;display:grid;place-items:center;font-weight:800}
+.grid2 .g b{font-size:7.5px;display:block;color:#374151}
+.grid2 .g span{font-size:6px;color:#9ca3af;display:block;margin-top:1px}
+
+/* screen 2: create */
+.navbar{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;border-bottom:1px solid #eef0f4;flex:none}
+.navbar .back{width:18px;height:18px;border-radius:50%;border:1px solid #e5e7eb;display:grid;place-items:center;font-size:9px;color:#374151}
+.navbar b{font-size:11px;letter-spacing:-.01em}
+.navbar .step{margin-left:auto;font-family:var(--mono);font-size:6.5px;color:#9ca3af;letter-spacing:.04em}
+.form{padding:10px 12px 12px;overflow:hidden}
+.field-label{font-size:8px;font-weight:700;color:#374151;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
+.field-label span{font-weight:400;color:#9ca3af;font-size:6.5px}
+.product{background:#fff;border-radius:11px;padding:8px;display:flex;gap:8px;align-items:center}
+.product img{width:40px;height:40px;border-radius:8px;object-fit:cover}
+.product b{font-size:9px;display:block}
+.product span{font-size:7px;color:#9ca3af;display:block;margin-top:2px}
+.product .price{margin-left:auto;font-family:var(--serif);font-size:13px;color:#ff5a5f;font-weight:700}
+.refs{display:flex;gap:6px;margin-top:7px}
+.ref{width:38px;height:38px;border-radius:8px;overflow:hidden;position:relative;border:1px solid #e5e7eb}
+.ref img{width:100%;height:100%;object-fit:cover}
+.ref.add{display:grid;place-items:center;background:#fff;border:1px dashed #cbd5e1;color:#94a3b8;font-size:13px}
+.ref em{position:absolute;right:2px;top:2px;font-style:normal;font-size:5px;background:rgba(0,0,0,.55);color:#fff;border-radius:3px;padding:1px 2px}
+.templates{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}
+.tpl{border-radius:9px;overflow:hidden;border:1.5px solid transparent;position:relative}
+.tpl.active{border-color:var(--blue)}
+.tpl img{width:100%;aspect-ratio:1/1.1;object-fit:cover}
+.tpl b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:6.5px;padding:8px 4px 3px;display:block}
+.tpl.active::after{content:"✓";position:absolute;top:4px;right:4px;width:12px;height:12px;border-radius:50%;background:var(--blue);color:#fff;font-size:7px;display:grid;place-items:center}
+.chips{display:flex;gap:5px;margin-top:7px}
+.pill{font-size:6.5px;border:1px solid #e2e8f0;background:#fff;color:#64748b;border-radius:99px;padding:4px 7px}
+.pill.on{background:#eef4ff;border-color:#bfd3ff;color:#2f6bff;font-weight:700}
+.cost{background:#fff8e8;border:1px solid #ffe4a3;border-radius:9px;padding:7px 8px;display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.cost small{font-size:6.5px;color:#9a6b12;display:block}
+.cost b{font-family:var(--serif);font-size:12px;color:#b45309}
+.cost .free{font-size:6px;background:#ffbf1f;color:#0b1b2b;padding:2px 5px;border-radius:99px;font-weight:800}
+.bottom-cta{margin-top:8px;background:linear-gradient(135deg,#2f6bff,#6d5efc);color:#fff;border-radius:10px;text-align:center;padding:9px;font-size:9px;font-weight:800;box-shadow:0 8px 18px rgba(47,107,255,.3)}
+
+/* screen 3: generating */
+.gen{background:#0b1b2b;color:#fff;height:100%;padding:12px;position:relative;overflow:hidden}
+.gen::before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(23,105,255,.3);filter:blur(40px);right:-80px;top:-60px}
+.gen .top{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2}
+.gen .top b{font-size:10px}
+.gen .top span{font-family:var(--mono);font-size:6.5px;color:rgba(255,255,255,.55)}
+.gen-preview{margin-top:12px;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:9/11;border:1px solid rgba(255,255,255,.14)}
+.gen-preview img{width:100%;height:100%;object-fit:cover;opacity:.45;filter:blur(1px) saturate(.8)}
+.gen-preview::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,27,43,.1),rgba(11,27,43,.8))}
+.gen-ring{position:absolute;inset:0;display:grid;place-items:center;z-index:2}
+.ring{width:76px;height:76px;border-radius:50%;background:conic-gradient(var(--yellow) 0 68%,rgba(255,255,255,.16) 68% 100%);display:grid;place-items:center;position:relative}
+.ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#0b1b2b}
+.ring b{position:relative;z-index:2;font-family:var(--serif);font-size:20px}
+.gen-steps{margin-top:10px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:2}
+.gstep{display:flex;align-items:center;gap:7px;font-size:7px;color:rgba(255,255,255,.5)}
+.gstep.done{color:#fff}
+.gstep .tick{width:13px;height:13px;border-radius:50%;border:1px solid rgba(255,255,255,.22);display:grid;place-items:center;font-size:6px;flex:none}
+.gstep.done .tick{background:var(--green);border-color:var(--green)}
+.gstep.active .tick{border-color:var(--yellow);color:var(--yellow)}
+.gen-note{margin-top:10px;font-size:6.5px;color:rgba(255,255,255,.45);line-height:1.6;position:relative;z-index:2}
+.gen-cancel{margin-top:8px;text-align:center;font-size:7px;color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.16);border-radius:99px;padding:6px}
+
+/* screen 4: result */
+.result-head{padding:10px 12px 0;background:#f5f6f8}
+.result-title{display:flex;justify-content:space-between;align-items:center}
+.result-title b{font-size:11px}
+.result-title span{font-family:var(--mono);font-size:6px;color:var(--green);background:#e8fbf3;padding:3px 5px;border-radius:99px}
+.video-box{margin:8px 12px 0;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:9/11;background:#000}
+.video-box img{width:100%;height:100%;object-fit:cover;opacity:.92}
+.video-box::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.6))}
+.video-box .play{position:absolute;inset:0;margin:auto;z-index:2;width:38px;height:38px}
+.video-box .play::before{border-left-width:10px;border-top-width:6px;border-bottom-width:6px}
+.video-box .ai{position:absolute;right:8px;top:8px;z-index:2;font-family:var(--mono);font-size:5.5px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);color:#fff;padding:3px 5px;border-radius:4px}
+.video-box .meta{position:absolute;left:9px;bottom:8px;z-index:2;color:#fff;font-size:6.5px;display:flex;gap:6px;align-items:center}
+.video-box .bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.2);z-index:3}
+.video-box .bar i{display:block;width:18%;height:100%;background:var(--yellow)}
+.result-info{padding:9px 12px 0}
+.result-info b{font-size:10px;display:block}
+.result-info p{margin:3px 0 0;font-size:6.5px;color:#9ca3af;line-height:1.6}
+.actions{display:flex;gap:6px;padding:8px 12px 0}
+.actions .act{flex:1;text-align:center;font-size:7px;padding:7px 0;border-radius:8px;background:#fff;border:1px solid #e5e7eb;color:#374151}
+.actions .act.primary{background:linear-gradient(135deg,#2f6bff,#6d5efc);border:0;color:#fff;font-weight:700;flex:1.5}
+.result-tip{margin:7px 12px 0;background:#fff;border-radius:8px;padding:6px 8px;font-size:6px;color:#9ca3af;display:flex;justify-content:space-between;align-items:center}
+.result-tip b{color:#16a34a;font-size:6px}
+
+/* ---------- admin mock ---------- */
+.admin-wrap{background:#0b1b2b;border-radius:24px;padding:10px;box-shadow:var(--shadow);position:relative}
+.browser-bar{height:34px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#16283d;border-radius:14px 14px 0 0}
+.browser-bar i{width:8px;height:8px;border-radius:50%;background:#ff5f57}
+.browser-bar i:nth-child(2){background:#febc2e}
+.browser-bar i:nth-child(3){background:#28c840}
+.browser-bar span{margin-left:12px;font-family:var(--mono);font-size:8px;color:rgba(255,255,255,.4);background:rgba(255,255,255,.06);padding:4px 10px;border-radius:5px;flex:1;text-align:center}
+.admin-app{display:flex;height:560px;background:#f3f6f4;border-radius:0 0 14px 14px;overflow:hidden}
+.admin-side{width:150px;flex:none;background:#0a3a29;color:#9fc3b2;padding:14px 10px;display:flex;flex-direction:column;gap:3px}
+.as-brand{display:flex;align-items:center;gap:6px;color:#fff;font-size:10px;font-weight:800;margin-bottom:14px;padding:0 6px}
+.as-brand i{width:18px;height:18px;border-radius:5px;background:var(--green);display:grid;place-items:center;font-style:normal;font-size:8px}
+.as-item{font-size:7.5px;padding:6px 8px;border-radius:6px;display:flex;align-items:center;gap:6px;color:#9fc3b2}
+.as-item.on{background:#15803d;color:#fff;font-weight:600}
+.as-item.dim{color:rgba(159,195,178,.5)}
+.as-user{margin-top:auto;font-size:6.5px;padding:8px;border-top:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.5)}
+.admin-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.admin-head{height:38px;background:#fff;border-bottom:1px solid #e8ece9;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:7px;color:#6b7280}
+.admin-head b{font-size:8px;color:#1f2937}
+.admin-head .right{display:flex;gap:9px;align-items:center}
+.admin-head .avatar{width:16px;height:16px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:6px;font-weight:700}
+.admin-content{padding:12px 14px;overflow:hidden}
+.admin-title{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px}
+.admin-title h4{font-size:13px;margin:0;color:#1f2937;letter-spacing:-.01em}
+.admin-title p{margin:3px 0 0;font-size:6.5px;color:#6b7280}
+.admin-btn{background:var(--green);color:#fff;font-size:7px;padding:6px 10px;border-radius:5px;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.kpi{background:#fff;border-radius:7px;padding:9px 10px;border:1px solid #e8ece9}
+.kpi small{font-size:6px;color:#6b7280;display:block}
+.kpi b{font-family:var(--serif);font-size:15px;display:block;margin-top:3px;letter-spacing:-.02em}
+.kpi i{font-style:normal;font-size:5.5px;color:var(--green);margin-left:3px}
+.kpi i.warn{color:#d97706}
+.filters{display:flex;gap:5px;margin-bottom:8px}
+.filters span{font-size:6px;padding:4px 7px;border-radius:4px;background:#fff;border:1px solid #e8ece9;color:#6b7280}
+.filters span.on{background:#ecfdf5;border-color:#a7f3d0;color:#047857;font-weight:700}
+.table{background:#fff;border-radius:8px;border:1px solid #e8ece9;overflow:hidden}
+.tr{display:grid;grid-template-columns:1.5fr 1.6fr 1fr .8fr .8fr .9fr;gap:6px;align-items:center;padding:7px 9px;border-bottom:1px solid #f0f3f1;font-size:6.2px;color:#374151}
+.tr:last-child{border-bottom:0}
+.tr.head{background:#f9fbfa;color:#6b7280;font-size:5.8px;font-weight:600}
+.tr .prod{display:flex;align-items:center;gap:5px}
+.tr .prod img{width:18px;height:18px;border-radius:4px;object-fit:cover}
+.tr .prod b{font-size:6.2px;display:block;color:#1f2937}
+.tr .prod span{font-size:5.2px;color:#9ca3af;display:block}
+.pill2{font-size:5.5px;padding:2px 5px;border-radius:99px;display:inline-block}
+.pill2.done{background:#ecfdf5;color:#047857}
+.pill2.run{background:#eff6ff;color:#1d4ed8}
+.pill2.wait{background:#fffbeb;color:#b45309}
+.pill2.fail{background:#fef2f2;color:#b91c1c}
+.tr .cost2{font-family:var(--mono);font-size:6px}
+.tr .op{color:var(--green);font-weight:700;font-size:6px}
+
+/* admin template screen */
+.tpl-layout{display:grid;grid-template-columns:1fr 1.25fr;gap:10px}
+.tpl-card{background:#fff;border-radius:8px;border:1px solid #e8ece9;padding:10px}
+.tpl-card h5{margin:0 0 3px;font-size:8px;color:#1f2937}
+.tpl-card p{margin:0 0 8px;font-size:6px;color:#9ca3af;line-height:1.6}
+.tpl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tpl-thumb{border-radius:6px;overflow:hidden;position:relative;aspect-ratio:3/4}
+.tpl-thumb img{width:100%;height:100%;object-fit:cover}
+.tpl-thumb b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:5.5px;padding:9px 4px 3px;display:block}
+.tpl-thumb.on{outline:2px solid var(--green)}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f0f3f1;font-size:6.3px;color:#374151}
+.setting-row:last-child{border-bottom:0}
+.setting-row small{display:block;color:#9ca3af;font-size:5.4px;margin-top:2px}
+.switch{width:22px;height:12px;border-radius:99px;background:var(--green);position:relative;flex:none}
+.switch::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;top:2px;right:2px}
+.switch.off{background:#cbd5e1}
+.switch.off::after{left:2px;right:auto}
+.mini-input{font-family:var(--mono);font-size:6px;border:1px solid #e2e8f0;border-radius:4px;padding:4px 6px;color:#475569;background:#fff;min-width:56px;text-align:right}
+.tpl-note{margin-top:6px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:6px 7px;font-size:5.7px;color:#047857;line-height:1.6}
+
+/* ---------- plan content ---------- */
+.plan-grid{display:grid;grid-template-columns:260px 1fr;gap:48px;align-items:start}
+.plan-aside{position:sticky;top:88px}
+.plan-aside .no{font-family:var(--serif);font-size:64px;color:rgba(11,27,43,.1);line-height:1;font-weight:900}
+.plan-aside h3{font-family:var(--serif);font-size:23px;margin:8px 0 12px;letter-spacing:-.02em}
+.plan-aside p{font-size:12.5px;color:var(--muted);line-height:1.85;margin:0}
+.plan-aside .rule{height:1px;background:var(--line);margin:18px 0}
+.plan-aside ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--ink-soft)}
+.plan-aside li{display:flex;gap:8px;align-items:baseline}
+.plan-aside li::before{content:"—";color:var(--blue)}
+.plan-main{min-width:0}
+.block{margin-bottom:46px}
+.block:last-child{margin-bottom:0}
+.block h3{font-family:var(--serif);font-size:24px;margin:0 0 8px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.block h3 span{font-family:var(--mono);font-size:10px;color:var(--blue);letter-spacing:.08em;border:1px solid rgba(23,105,255,.25);border-radius:4px;padding:3px 6px}
+.block .sub{font-size:12.5px;color:var(--muted);line-height:1.85;margin:0 0 18px;max-width:720px}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;counter-reset:f}
+.flow-step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 12px;position:relative;counter-increment:f}
+.flow-step::before{content:"0" counter(f);font-family:var(--mono);font-size:9px;color:var(--blue);letter-spacing:.06em}
+.flow-step b{display:block;font-size:12px;margin:7px 0 5px}
+.flow-step p{margin:0;font-size:10px;color:var(--muted);line-height:1.65}
+.flow-step:not(:last-child)::after{content:"→";position:absolute;right:-9px;top:50%;transform:translateY(-50%);z-index:2;color:var(--blue);font-size:12px;background:var(--paper);width:18px;text-align:center}
+table.plan{width:100%;border-collapse:collapse;font-size:12px;background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+table.plan th{text-align:left;font-size:10px;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:12px 14px;background:rgba(11,27,43,.035);border-bottom:1px solid var(--line)}
+table.plan td{padding:13px 14px;border-bottom:1px solid var(--line-soft);color:var(--ink-soft);vertical-align:top;line-height:1.7}
+table.plan tr:last-child td{border-bottom:0}
+table.plan b{color:var(--ink)}
+.tag-p0,.tag-p1,.tag-p2{font-family:var(--mono);font-size:9px;padding:3px 6px;border-radius:4px;letter-spacing:.06em;white-space:nowrap}
+.tag-p0{background:#e8f0ff;color:#0b43b6}
+.tag-p1{background:#e8fbf3;color:#047857}
+.tag-p2{background:#f3f4f6;color:#6b7280}
+.tpl-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tpl-card2{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tpl-card2 .cover{aspect-ratio:16/10;overflow:hidden;position:relative}
+.tpl-card2 .cover img{width:100%;height:100%;object-fit:cover;transition:.5s}
+.tpl-card2:hover .cover img{transform:scale(1.04)}
+.tpl-card2 .body{padding:14px 16px 16px}
+.tpl-card2 h4{margin:0 0 6px;font-size:15px}
+.tpl-card2 p{margin:0 0 10px;font-size:11px;color:var(--muted);line-height:1.7}
+.tpl-card2 code{font-family:var(--mono);font-size:9.5px;background:var(--paper-2);border-radius:6px;padding:6px 8px;display:block;color:var(--ink-soft);line-height:1.6}
+.cost-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+.cost-box{background:var(--ink);color:#fff;border-radius:18px;padding:24px;position:relative;overflow:hidden}
+.cost-box::after{content:"";position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(255,191,31,.18);right:-50px;bottom:-60px}
+.cost-box h4{margin:0 0 4px;font-size:13px;font-weight:600;color:rgba(255,255,255,.65)}
+.cost-box .big{font-family:var(--serif);font-size:42px;letter-spacing:-.04em;line-height:1;margin:8px 0 4px}
+.cost-box .big small{font-family:var(--sans);font-size:12px;color:rgba(255,255,255,.5);letter-spacing:0}
+.cost-box ul{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:11px;color:rgba(255,255,255,.6)}
+.cost-box li{display:flex;justify-content:space-between;border-bottom:1px dashed rgba(255,255,255,.14);padding-bottom:7px}
+.cost-box li b{color:#fff;font-family:var(--mono);font-size:10.5px}
+.cost-note{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
+.cost-note h4{margin:0 0 12px;font-size:13px}
+.cost-note .line{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:7px 0;border-bottom:1px solid var(--line-soft)}
+.cost-note .line b{color:var(--ink);font-family:var(--mono);font-size:11px}
+.cost-note .tip{margin-top:12px;font-size:10.5px;color:var(--ink-soft);background:var(--paper-2);border-radius:8px;padding:10px 12px;line-height:1.7}
+.arch{background:#0b1b2b;border-radius:18px;padding:26px;color:#fff;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;position:relative;overflow:hidden}
+.arch::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 0%,rgba(23,105,255,.25),transparent 40%)}
+.arch-col{position:relative;z-index:2}
+.arch-col h5{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:rgba(255,255,255,.45);margin:0 0 8px;text-transform:uppercase}
+.arch-col .box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:11px 12px;font-size:10.5px;margin-bottom:7px;line-height:1.5}
+.arch-col .box b{display:block;font-size:11px;margin-bottom:2px}
+.arch-col .box span{color:rgba(255,255,255,.5);font-size:9px}
+.arch-col .box.accent{background:rgba(255,191,31,.12);border-color:rgba(255,191,31,.35)}
+.code-block{background:#0b1b2b;border-radius:14px;padding:18px 20px;color:#dbeafe;font-family:var(--mono);font-size:11px;line-height:1.8;overflow:auto}
+.code-block .c{color:#64748b}
+.code-block .k{color:#fbbf24}
+.code-block .s{color:#86efac}
+.code-block .m{color:#93c5fd}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.note-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px}
+.note-card h4{margin:0 0 8px;font-size:14px;display:flex;gap:8px;align-items:center}
+.note-card h4 i{width:20px;height:20px;border-radius:6px;background:#eef2ff;color:var(--blue);display:grid;place-items:center;font-style:normal;font-size:11px}
+.note-card ul{margin:0;padding-left:16px;font-size:11.5px;color:var(--muted);line-height:1.9}
+.note-card ul b{color:var(--ink-soft)}
+.milestones{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.ms-card{border-top:2px solid var(--ink);padding:12px 2px 0}
+.ms-card span{font-family:var(--mono);font-size:9px;color:var(--blue);letter-spacing:.1em}
+.ms-card b{display:block;margin:7px 0 5px;font-size:13px}
+.ms-card p{margin:0;font-size:10.5px;color:var(--muted);line-height:1.7}
+.risks{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.risk{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.risk b{font-size:12px;display:flex;gap:8px;align-items:center}
+.risk b::before{content:"!";width:16px;height:16px;border-radius:50%;background:#fff4e5;color:#b45309;display:grid;place-items:center;font-size:9px;font-weight:900}
+.risk p{margin:6px 0 0 24px;font-size:10.5px;color:var(--muted);line-height:1.75}
+.footer{margin-top:60px;padding:40px 0 60px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;gap:30px}
+.footer h3{font-family:var(--serif);font-size:28px;margin:0 0 6px;letter-spacing:-.02em}
+.footer p{margin:0;font-size:11px;color:var(--muted);line-height:1.8}
+.footer .meta{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.08em;text-align:right;line-height:1.9}
+
+/* reveal */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+
+@media (max-width:1100px){
+  .hero-grid{grid-template-columns:1fr;gap:40px}
+  .stage{order:-1}
+  .mobile-grid{grid-template-columns:repeat(2,1fr)}
+  .flow{grid-template-columns:repeat(3,1fr)}
+  .flow-step:nth-child(3)::after{display:none}
+  .plan-grid{grid-template-columns:1fr;gap:24px}
+  .plan-aside{position:static}
+  .arch{grid-template-columns:repeat(2,1fr)}
+  .milestones{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:760px){
+  .wrap,.topbar-inner{width:calc(100% - 28px)}
+  .nav{display:none}
+  .hero{padding:42px 0 56px}
+  .hero-stats{gap:22px}
+  .section{padding:54px 0}
+  .section-head{flex-direction:column;align-items:flex-start;gap:14px}
+  .film{grid-template-columns:1fr;padding:16px}
+  .frame{aspect-ratio:16/10}
+  .concept{grid-template-columns:1fr}
+  .mobile-grid{grid-template-columns:1fr;max-width:340px;margin:0 auto}
+  .flow{grid-template-columns:1fr}
+  .flow-step::after{display:none}
+  .tpl-cards{grid-template-columns:1fr}
+  .cost-grid,.two-col,.risks{grid-template-columns:1fr}
+  .arch{grid-template-columns:1fr}
+  .milestones{grid-template-columns:1fr}
+  .footer{flex-direction:column;align-items:flex-start}
+  .footer .meta{text-align:left}
+  .admin-app{height:480px}
+  .admin-side{width:110px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .tpl-layout{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">校</span>
+      <span>校圈增长实验室<small>MERCHANT AI STUDIO</small></span>
+    </div>
+    <nav class="nav">
+      <a href="#idea">方案定位</a>
+      <a href="#film">成片示意</a>
+      <a href="#screens">页面设计</a>
+      <a href="#plan">详细方案</a>
+      <a href="#risk">风险边界</a>
+    </nav>
+    <div class="top-meta"><span class="dot"></span>内部评审版 · 2026.12</div>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="kicker">Product concept / 商家 AI 菜品视频</span>
+        <h1>一镜<br><em>上桌</em></h1>
+        <p class="hero-lead">不会拍视频的校园商家，选 3–5 张菜品图，挑一个模板，<br>就能生成 15–45 秒竖版菜品视频，直接挂到店铺和商品详情。</p>
+        <div class="hero-chips">
+          <span class="chip"><b>15–45s</b> 一次成片</span>
+          <span class="chip"><b>9:16</b> 竖版原生</span>
+          <span class="chip"><b>3–5 张</b> 参考图</span>
+          <span class="chip"><b>¥4.5 起</b> 预览成本</span>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat"><b>3 分钟</b><span>从选品到出预览</span></div>
+          <div class="hero-stat"><b>0 拍摄</b><span>商家零门槛</span></div>
+          <div class="hero-stat"><b>1 键</b><span>应用到商品</span></div>
+        </div>
+        <div class="hero-note"><span class="dot"></span>基于 HappyWan 45 秒视频模型 · 阿里云百炼 API</div>
+      </div>
+
+      <div class="stage">
+        <span class="stage-tag tag-a">TEMPLATE / 刚出锅</span>
+        <span class="stage-tag tag-b">AI 生成标识</span>
+        <span class="stage-tag tag-c">9:16 · 1080P</span>
+        <div class="phone">
+          <div class="screen light">
+            <div class="statusbar"><span>9:41</span><span class="right">5G ▮▮▮</span></div>
+            <div class="video-cover"></div>
+            <div class="cover-ui">
+              <div class="cover-top">
+                <span class="live-chip"><i></i>AI 菜品视频</span>
+                <span class="ai-badge">AI 生成</span>
+              </div>
+              <div class="cover-copy">
+                <h3>刚出锅的<br>铁板鸡腿饭</h3>
+                <p>校园食堂 · 每日现做 · 15 秒竖版</p>
+              </div>
+              <div>
+                <div class="play"></div>
+                <div class="progress-line"><i></i></div>
+                <div class="cover-meta"><span>00:09 / 00:15</span><span>点击预览</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="stage-ticket">
+          <small>ESTIMATED COST</small>
+          <b>¥4.50</b>
+          <i>15s · 480P 预览</i>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- IDEA -->
+  <section class="section" id="idea">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="eyebrow"><b>01</b> 方案定位</div>
+          <h2>不是视频工具，<br>是商家的「上桌动作」。</h2>
+        </div>
+        <p>把生成能力藏进商家已有的经营链路：选商品、选模板、出片、应用。商家不需要写提示词，也不需要懂运镜。</p>
+      </div>
+
+      <div class="concept">
+        <article class="concept-card reveal">
+          <span class="tag">WHY NOW</span>
+          <div class="concept-no">01</div>
+          <h3>商家缺的不是流量，是素材</h3>
+          <p>校园商家大多只有菜品图，没有拍摄、剪辑能力。短视频是商品详情里转化最高、但最难持续生产的内容。</p>
+        </article>
+        <article class="concept-card reveal">
+          <span class="tag">PRODUCT</span>
+          <div class="concept-no">02</div>
+          <h3>把「生成」变成「模板 + 商品」</h3>
+          <p>模板固定镜头语言，商品数据自动带入菜名、价格、卖点。商家只做三件事：选图、选风格、点生成。</p>
+        </article>
+        <article class="concept-card reveal">
+          <span class="tag">MOAT</span>
+          <div class="concept-no">03</div>
+          <h3>平台侧的审核与数据闭环</h3>
+          <p>AI 生成标识、广告法词库、价格一致性校验，再把曝光、点击、下单回收到商家工作台，形成可衡量的增长工具。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- FILM -->
+  <section class="section" id="film">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="eyebrow"><b>02</b> 成片示意</div>
+          <h2>一条 15 秒视频，<br>讲完「好吃」这件事。</h2>
+        </div>
+        <p>三段式结构：菜品特写建立食欲 → 出餐动作建立信任 → 学生用餐建立场景。45 秒版本可扩展到套餐、门店与活动。</p>
+      </div>
+      <div class="film reveal">
+        <div class="frame">
+          <span class="frame-no">FRAME 01 · 0–5s</span>
+          <img src="assets/frame-dish.jpg" alt="铁板鸡腿饭特写，蒸汽升腾" />
+          <div class="frame-label"><b>食欲特写</b><span>蒸汽 / 酱汁 / 45°</span></div>
+        </div>
+        <div class="frame">
+          <span class="frame-no">FRAME 02 · 5–10s</span>
+          <img src="assets/frame-store.jpg" alt="店员递出餐袋" />
+          <div class="frame-label"><b>出餐动作</b><span>现做 / 打包 / 交付</span></div>
+        </div>
+        <div class="frame">
+          <span class="frame-no">FRAME 03 · 10–15s</span>
+          <img src="assets/frame-student.jpg" alt="学生在校园草坪用餐" />
+          <div class="frame-label"><b>校园场景</b><span>同学 / 午后 / 分享</span></div>
+        </div>
+      </div>
+      <div class="film-note"><span>↑ 以上为 AI 生成的故事板示意，实际成片由商家素材 + 模板生成</span><span>9:16 · 24fps · 带环境音</span></div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- SCREENS -->
+  <section class="section" id="screens">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="eyebrow"><b>03</b> 页面设计</div>
+          <h2>商家端 4 屏，<br>后台 2 屏。</h2>
+        </div>
+        <p>移动端沿用门店工作台的蓝紫渐变与卡片体系；后台沿用校圈 Admin 的绿色侧栏。下面是可直接对照开发的高保真页面。</p>
+      </div>
+
+      <!-- mobile screens -->
+      <div class="mobile-grid">
+        <div class="mock-col reveal">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb dark"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="ms-body">
+                <div class="entry-hero">
+                  <div class="store"><div><b>阿香铁板饭</b><span>店长 · 营业中</span></div><span class="badge">平台抽成 8%</span></div>
+                  <div class="entry-stats">
+                    <div><b>¥1,286</b><span>今日营业额</span></div>
+                    <div><b>42</b><span>今日订单</span></div>
+                    <div><b>6</b><span>待处理</span></div>
+                  </div>
+                </div>
+                <div class="ms-pad">
+                  <div class="ai-entry">
+                    <span class="new">NEW · AI</span>
+                    <h4>一镜上桌</h4>
+                    <p>用菜品图，生成一条能挂店的视频</p>
+                    <div class="row">
+                      <div class="thumb"><img src="assets/frame-dish.jpg" alt=""></div>
+                      <div class="thumb"><img src="assets/frame-store.jpg" alt=""></div>
+                      <div class="thumb"><img src="assets/frame-student.jpg" alt=""></div>
+                    </div>
+                    <div class="cta"><b>3 分钟出预览</b><span>去生成 →</span></div>
+                  </div>
+                  <div class="grid2">
+                    <div class="g"><i>单</i><b>商品管理</b><span>12 个在售</span></div>
+                    <div class="g"><i>单</i><b>订单</b><span>6 待处理</span></div>
+                    <div class="g"><i>券</i><b>优惠券</b><span>配置</span></div>
+                    <div class="g"><i>结</i><b>结算</b><span>查看账单</span></div>
+                    <div class="g"><i>设</i><b>店铺设置</b><span>营业时间</span></div>
+                    <div class="g"><i>配</i><b>云喇叭</b><span>配送</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>01 工作台入口</b><span>ENTRY</span></div>
+        </div>
+
+        <div class="mock-col reveal">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="navbar"><span class="back">‹</span><b>生成菜品视频</b><span class="step">STEP 1/3</span></div>
+              <div class="ms-body">
+                <div class="form">
+                  <div class="field-label">选择商品 <span>从在售商品带入</span></div>
+                  <div class="product">
+                    <img src="assets/frame-dish.jpg" alt="">
+                    <div><b>铁板鸡腿饭</b><span>月售 326 · 在售</span></div>
+                    <div class="price">¥16</div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">参考素材 <span>已选 3 张</span></div>
+                  <div class="refs">
+                    <div class="ref"><img src="assets/frame-dish.jpg" alt=""><em>主图</em></div>
+                    <div class="ref"><img src="assets/frame-store.jpg" alt=""></div>
+                    <div class="ref"><img src="assets/frame-student.jpg" alt=""></div>
+                    <div class="ref add">+</div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">视频模板</div>
+                  <div class="templates">
+                    <div class="tpl active"><img src="assets/frame-dish.jpg" alt=""><b>刚出锅</b></div>
+                    <div class="tpl"><img src="assets/frame-store.jpg" alt=""><b>今日食堂</b></div>
+                    <div class="tpl"><img src="assets/frame-student.jpg" alt=""><b>限时开饭</b></div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">时长与清晰度</div>
+                  <div class="chips"><span class="pill on">15s 预览</span><span class="pill">30s</span><span class="pill">45s</span><span class="pill on">480P</span><span class="pill">720P</span></div>
+                  <div class="cost"><div><small>本次预计消耗</small><b>¥4.50</b></div><span class="free">新店免费 1 条</span></div>
+                  <div class="bottom-cta">开始生成预览</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>02 创建视频</b><span>CREATE</span></div>
+        </div>
+
+        <div class="mock-col reveal">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb dark"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="ms-body">
+                <div class="gen">
+                  <div class="top"><b>正在生成预览</b><span>约 40 秒</span></div>
+                  <div class="gen-preview">
+                    <img src="assets/frame-dish.jpg" alt="">
+                    <div class="gen-ring">
+                      <div class="ring"><b>68%</b></div>
+                    </div>
+                  </div>
+                  <div class="gen-steps">
+                    <div class="gstep done"><span class="tick">✓</span>理解菜品与卖点</div>
+                    <div class="gstep done"><span class="tick">✓</span>生成 3 段镜头</div>
+                    <div class="gstep active"><span class="tick">●</span>合成画面与配音</div>
+                    <div class="gstep"><span class="tick"></span>输出 9:16 预览</div>
+                  </div>
+                  <div class="gen-note">生成期间可以退出，完成后会在工作台提醒你。每条视频最多可重新生成 2 次。</div>
+                  <div class="gen-cancel">取消本次生成</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>03 生成中</b><span>PROGRESS</span></div>
+        </div>
+
+        <div class="mock-col reveal">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="navbar"><span class="back">‹</span><b>预览成片</b><span class="step">STEP 3/3</span></div>
+              <div class="ms-body">
+                <div class="result-head">
+                  <div class="result-title"><b>铁板鸡腿饭 · 刚出锅</b><span>生成成功</span></div>
+                </div>
+                <div class="video-box">
+                  <img src="assets/frame-dish.jpg" alt="">
+                  <span class="ai">AI 生成</span>
+                  <div class="play"></div>
+                  <div class="meta">15s · 9:16 · 480P</div>
+                  <div class="bar"><i></i></div>
+                </div>
+                <div class="result-info">
+                  <b>刚出锅的铁板鸡腿饭</b>
+                  <p>每日现做 · 酱汁浓郁 · 校园食堂</p>
+                </div>
+                <div class="actions">
+                  <span class="act">重新生成</span>
+                  <span class="act">换模板</span>
+                  <span class="act primary">应用到商品</span>
+                </div>
+                <div class="result-tip"><span>预览满意后，可生成 1080P 正式版</span><b>去生成 →</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>04 结果与应用</b><span>RESULT</span></div>
+        </div>
+      </div>
+
+      <!-- admin screens -->
+      <div style="margin-top:52px">
+        <div class="section-head reveal" style="margin-bottom:20px">
+          <div>
+            <div class="eyebrow"><b>03.2</b> 平台后台</div>
+            <h2 style="font-size:30px">任务、成本、模板，<br>都在一个工作台里。</h2>
+          </div>
+          <p>运营看得见每条任务的状态与成本；模板和配额由平台统一管理，商家端不暴露提示词。</p>
+        </div>
+
+        <div class="admin-wrap reveal" style="margin-bottom:22px">
+          <div class="browser-bar"><i></i><i></i><i></i><span>admin.xiaoxiao.com / ai-video / tasks</span></div>
+          <div class="admin-app">
+            <aside class="admin-side">
+              <div class="as-brand"><i>校</i>校圈 Admin</div>
+              <div class="as-item">总览</div>
+              <div class="as-item on">AI 视频任务</div>
+              <div class="as-item">模板中心</div>
+              <div class="as-item">商家配额</div>
+              <div class="as-item dim">订单管理</div>
+              <div class="as-item dim">门店管理</div>
+              <div class="as-item dim">结算</div>
+              <div class="as-user">超级管理员 · admin@xiaoxiao.com</div>
+            </aside>
+            <div class="admin-main">
+              <div class="admin-head"><span>运营中心 / 内容增长 / <b>AI 视频任务</b></span><div class="right"><span>帮助</span><span>消息</span><span class="avatar">A</span></div></div>
+              <div class="admin-content">
+                <div class="admin-title">
+                  <div><h4>AI 菜品视频任务</h4><p>2026-12-09 当日 · 数据每 5 分钟刷新</p></div>
+                  <span class="admin-btn">+ 新建平台任务</span>
+                </div>
+                <div class="kpis">
+                  <div class="kpi"><small>今日生成</small><b>128<i>↑18%</i></b></div>
+                  <div class="kpi"><small>成功率</small><b>94.6%<i>↑2.1%</i></b></div>
+                  <div class="kpi"><small>今日成本</small><b>¥1,842</b></div>
+                  <div class="kpi"><small>应用率</small><b>61%<i class="warn">待提升</i></b></div>
+                </div>
+                <div class="filters"><span class="on">全部 128</span><span>生成中 6</span><span>待审核 9</span><span>已完成 108</span><span>失败 5</span></div>
+                <div class="table">
+                  <div class="tr head"><span>商家 / 商品</span><span>模板</span><span>规格</span><span>成本</span><span>状态</span><span>操作</span></div>
+                  <div class="tr"><span class="prod"><img src="assets/frame-dish.jpg" alt=""><span><b>阿香铁板饭</b><span>铁板鸡腿饭</span></span></span><span>刚出锅</span><span>15s · 480P</span><span class="cost2">¥4.50</span><span><span class="pill2 done">已完成</span></span><span class="op">查看</span></div>
+                  <div class="tr"><span class="prod"><img src="assets/frame-store.jpg" alt=""><span><b>好味砂锅</b><span>砂锅米线</span></span></span><span>今日食堂</span><span>30s · 720P</span><span class="cost2">¥18.00</span><span><span class="pill2 run">生成中</span></span><span class="op">日志</span></div>
+                  <div class="tr"><span class="prod"><img src="assets/frame-student.jpg" alt=""><span><b>青春炸鸡</b><span>双人套餐</span></span></span><span>限时开饭</span><span>45s · 1080P</span><span class="cost2">¥54.00</span><span><span class="pill2 wait">待审核</span></span><span class="op">审核</span></div>
+                  <div class="tr"><span class="prod"><img src="assets/frame-dish.jpg" alt=""><span><b>一碗香面馆</b><span>红烧牛肉面</span></span></span><span>刚出锅</span><span>15s · 480P</span><span class="cost2">¥4.50</span><span><span class="pill2 fail">失败</span></span><span class="op">重试</span></div>
+                  <div class="tr"><span class="prod"><img src="assets/frame-store.jpg" alt=""><span><b>豆花甜品站</b><span>芋圆豆花</span></span></span><span>今日食堂</span><span>30s · 720P</span><span class="cost2">¥18.00</span><span><span class="pill2 done">已完成</span></span><span class="op">查看</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-wrap reveal">
+          <div class="browser-bar"><i></i><i></i><i></i><span>admin.xiaoxiao.com / ai-video / templates</span></div>
+          <div class="admin-app">
+            <aside class="admin-side">
+              <div class="as-brand"><i>校</i>校圈 Admin</div>
+              <div class="as-item">总览</div>
+              <div class="as-item">AI 视频任务</div>
+              <div class="as-item on">模板中心</div>
+              <div class="as-item">商家配额</div>
+              <div class="as-item dim">订单管理</div>
+              <div class="as-item dim">门店管理</div>
+              <div class="as-item dim">结算</div>
+              <div class="as-user">超级管理员 · admin@xiaoxiao.com</div>
+            </aside>
+            <div class="admin-main">
+              <div class="admin-head"><span>运营中心 / 内容增长 / <b>模板中心</b></span><div class="right"><span>帮助</span><span>消息</span><span class="avatar">A</span></div></div>
+              <div class="admin-content">
+                <div class="admin-title">
+                  <div><h4>视频模板与生成策略</h4><p>模板决定镜头语言，商家只选择、不改提示词</p></div>
+                  <span class="admin-btn">保存配置</span>
+                </div>
+                <div class="tpl-layout">
+                  <div class="tpl-card">
+                    <h5>模板库</h5>
+                    <p>3 个上线模板 · 1 个草稿</p>
+                    <div class="tpl-grid">
+                      <div class="tpl-thumb on"><img src="assets/frame-dish.jpg" alt=""><b>刚出锅</b></div>
+                      <div class="tpl-thumb"><img src="assets/frame-store.jpg" alt=""><b>今日食堂</b></div>
+                      <div class="tpl-thumb"><img src="assets/frame-student.jpg" alt=""><b>限时开饭</b></div>
+                    </div>
+                    <div class="tpl-note">当前选中「刚出锅」：适合单品爆款，默认 15 秒、9:16、菜品特写优先。</div>
+                  </div>
+                  <div class="tpl-card">
+                    <h5>刚出锅 · 生成策略</h5>
+                    <p>平台统一维护提示词与镜头结构</p>
+                    <div class="setting-row"><span>默认时长<small>预览与正式版分开</small></span><span class="mini-input">15s / 45s</span></div>
+                    <div class="setting-row"><span>默认清晰度<small>预览低成本，正式版高清</small></span><span class="mini-input">480P / 1080P</span></div>
+                    <div class="setting-row"><span>开放给商家<small>关闭后仅平台运营可用</small></span><span class="switch"></span></div>
+                    <div class="setting-row"><span>AI 生成标识<small>成片右下角常驻水印</small></span><span class="switch"></span></div>
+                    <div class="setting-row"><span>价格一致性校验<small>菜名/价格与商品信息比对</small></span><span class="switch"></span></div>
+                    <div class="setting-row"><span>商家每月免费额度<small>新店冷启动补贴</small></span><span class="mini-input">2 条</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- PLAN -->
+  <section class="section" id="plan">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="eyebrow"><b>04</b> 详细方案</div>
+          <h2>从一条视频，<br>到一套增长工具。</h2>
+        </div>
+        <p>首期只做「单商品 → 单条视频 → 应用到商品」的最小闭环，把成本、审核、失败兜底先跑通，再扩模板和批量。</p>
+      </div>
+
+      <div class="plan-grid">
+        <aside class="plan-aside reveal">
+          <div class="no">04</div>
+          <h3>方案目录</h3>
+          <p>面向产品、设计、研发、运营四方对齐。所有页面与字段以本稿为准。</p>
+          <div class="rule"></div>
+          <ul>
+            <li>功能范围与优先级</li>
+            <li>商家操作流程</li>
+            <li>模板与提示词策略</li>
+            <li>成本与配额</li>
+            <li>技术架构与数据模型</li>
+            <li>权限、审核与合规</li>
+            <li>指标与验收标准</li>
+            <li>阶段计划</li>
+          </ul>
+        </aside>
+
+        <div class="plan-main">
+          <div class="block reveal">
+            <h3><span>SCOPE</span> 功能范围</h3>
+            <p class="sub">首期控制在一屏能讲清的范围内：商家只生成自己店铺、自己在售商品的视频；平台侧负责模板、额度与审核。</p>
+            <table class="plan">
+              <thead><tr><th>功能</th><th>说明</th><th>优先级</th></tr></thead>
+              <tbody>
+                <tr><td><b>工作台入口</b></td><td>门店工作台新增「一镜上桌」卡片，展示示例成片、预计耗时与剩余额度</td><td><span class="tag-p0">P0</span></td></tr>
+                <tr><td><b>选商品与素材</b></td><td>从在售商品带入菜名/价格/主图；支持补传门头、后厨、出餐图，最多 5 张</td><td><span class="tag-p0">P0</span></td></tr>
+                <tr><td><b>模板选择</b></td><td>刚出锅 / 今日食堂 / 限时开饭，固定镜头结构与提示词，商家不可编辑</td><td><span class="tag-p0">P0</span></td></tr>
+                <tr><td><b>预览与重生成</b></td><td>先生成 15s 480P 预览；最多重新生成 2 次；支持换模板</td><td><span class="tag-p0">P0</span></td></tr>
+                <tr><td><b>应用到商品</b></td><td>1080P 正式版生成后，写入商品视频字段，展示在商品详情/店铺首页</td><td><span class="tag-p0">P0</span></td></tr>
+                <tr><td><b>平台审核</b></td><td>AI 标识、广告法词库、价格/菜名一致性、图片版权确认</td><td><span class="tag-p0">P0</span></td></tr>
+                <tr><td><b>后台任务与成本</b></td><td>任务列表、失败日志、重试、按商家/模板统计成本</td><td><span class="tag-p0">P0</span></td></tr>
+                <tr><td><b>模板与配额管理</b></td><td>模板上下架、默认规格、商家月度额度、平台补贴</td><td><span class="tag-p1">P1</span></td></tr>
+                <tr><td><b>批量生成</b></td><td>一次选多个商品，队列生成，适合连锁/多校区商家</td><td><span class="tag-p2">P2</span></td></tr>
+                <tr><td><b>数据看板</b></td><td>视频曝光、点击、下单转化，与商品/门店维度打通</td><td><span class="tag-p2">P2</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>FLOW</span> 商家操作流程</h3>
+            <p class="sub">目标：从工作台点击到看到预览，不超过 3 分钟；任何一步失败都能回到上一步，不产生重复扣费。</p>
+            <div class="flow">
+              <div class="flow-step"><b>选商品</b><p>默认带入菜名、价格、主图与月售，减少输入。</p></div>
+              <div class="flow-step"><b>补素材</b><p>主图必选，门头/出餐/学生场景可选，最多 5 张。</p></div>
+              <div class="flow-step"><b>选模板</b><p>用成片封面而不是文字描述，让商家一眼选风格。</p></div>
+              <div class="flow-step"><b>出预览</b><p>15s 480P，约 40 秒，先看效果再决定是否出高清。</p></div>
+              <div class="flow-step"><b>应用</b><p>审核通过后写入商品视频，回到商品详情立即生效。</p></div>
+            </div>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>TEMPLATES</span> 模板与提示词策略</h3>
+            <p class="sub">提示词由平台维护，商家只提供素材与商品信息。每个模板对应固定的镜头结构、节奏与字幕规范，保证成片稳定可审。</p>
+            <div class="tpl-cards">
+              <article class="tpl-card2">
+                <div class="cover"><img src="assets/frame-dish.jpg" alt=""></div>
+                <div class="body">
+                  <h4>刚出锅</h4>
+                  <p>单品爆款。特写 → 淋汁 → 出餐，15 秒强食欲。</p>
+                  <code>菜品特写，蒸汽升腾，45° 俯拍，暖色侧光，慢推镜头，突出酱汁与分量</code>
+                </div>
+              </article>
+              <article class="tpl-card2">
+                <div class="cover"><img src="assets/frame-store.jpg" alt=""></div>
+                <div class="body">
+                  <h4>今日食堂</h4>
+                  <p>新店/套餐。门头 → 后厨 → 打包，建立信任。</p>
+                  <code>明亮校园食堂档口，厨师现炒，递出餐袋，真实纪录片质感，稳定手持</code>
+                </div>
+              </article>
+              <article class="tpl-card2">
+                <div class="cover"><img src="assets/frame-student.jpg" alt=""></div>
+                <div class="body">
+                  <h4>限时开饭</h4>
+                  <p>活动/满减。学生场景 → 菜品 → 价格贴纸，节奏更快。</p>
+                  <code>午后校园草坪，同学分享外卖，金色逆光，轻快剪辑，结尾留出价格贴纸区域</code>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>COST</span> 成本与配额</h3>
+            <p class="sub">用「低价预览 + 高清成片」两段式控制成本；商家先看到效果，再为正式版付费或消耗平台补贴。</p>
+            <div class="cost-grid">
+              <div class="cost-box">
+                <h4>一条 45 秒正式片的模型成本</h4>
+                <div class="big">¥27<small> 起 / 720P</small></div>
+                <ul>
+                  <li><span>15s · 480P 预览</span><b>¥4.50</b></li>
+                  <li><span>30s · 720P</span><b>¥18.00</b></li>
+                  <li><span>45s · 720P</span><b>¥27.00</b></li>
+                  <li><span>45s · 1080P</span><b>¥54.00</b></li>
+                </ul>
+              </div>
+              <div class="cost-note">
+                <h4>建议的商家侧定价</h4>
+                <div class="line"><span>新店首条</span><b>免费</b></div>
+                <div class="line"><span>月度额度</span><b>2 条 / 店</b></div>
+                <div class="line"><span>超出后预览</span><b>¥6 / 条</b></div>
+                <div class="line"><span>超出后 720P 成片</span><b>¥39 / 条</b></div>
+                <div class="line"><span>平台补贴比例</span><b>50% 起</b></div>
+                <div class="tip">按 100 家店、每月 2 条 720P 计算，平台补贴 50% 时月成本约 ¥2,700；先把「应用率」跑起来，再决定是否转商家付费。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>TECH</span> 技术架构</h3>
+            <p class="sub">复用现有 Laravel + uni-app + React 技术栈，新增独立 AiVideo 模块；生成走队列，接口不阻塞商家操作。</p>
+            <div class="arch">
+              <div class="arch-col">
+                <h5>Client</h5>
+                <div class="box"><b>uni-app 商家端</b><span>入口 / 创建 / 进度 / 结果</span></div>
+                <div class="box"><b>admin-web 后台</b><span>任务 / 模板 / 配额 / 审核</span></div>
+              </div>
+              <div class="arch-col">
+                <h5>API</h5>
+                <div class="box"><b>AiVideoController</b><span>创建、查询、应用、重试</span></div>
+                <div class="box"><b>AiVideoTaskService</b><span>状态机 / 计费 / 配额</span></div>
+                <div class="box"><b>ContentReviewService</b><span>词库 / 价格 / 标识</span></div>
+              </div>
+              <div class="arch-col">
+                <h5>Async</h5>
+                <div class="box"><b>Queue Worker</b><span>提交、轮询、下载、转封面</span></div>
+                <div class="box"><b>OSS</b><span>预览/成片/封面，签名访问</span></div>
+                <div class="box"><b>Cost Ledger</b><span>按任务记账与对账</span></div>
+              </div>
+              <div class="arch-col">
+                <h5>Provider</h5>
+                <div class="box accent"><b>阿里云百炼</b><span>DashScope · happywan</span></div>
+                <div class="box"><b>异步任务接口</b><span>video-synthesis</span></div>
+                <div class="box"><b>内容安全</b><span>文本/图像审核</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>DATA</span> 数据模型与接口</h3>
+            <p class="sub">最小闭环只需要 4 张表；生成参数与结果全部留痕，便于复盘成本与失败原因。</p>
+            <div class="two-col">
+              <div class="note-card">
+                <h4><i>表</i>数据表</h4>
+                <ul>
+                  <li><b>ai_video_templates</b>：名称、封面、提示词模板、默认规格、状态</li>
+                  <li><b>ai_video_tasks</b>：店铺/商品/模板、素材、规格、状态、成本、provider_task_id</li>
+                  <li><b>ai_video_assets</b>：视频/封面地址、时长、分辨率、审核状态、AI 标识</li>
+                  <li><b>ai_video_quotas</b>：店铺月度额度、已用、补贴比例</li>
+                </ul>
+              </div>
+              <div class="note-card">
+                <h4><i>API</i>核心接口</h4>
+                <ul>
+                  <li><b>GET</b> /store-manager/ai-video/overview</li>
+                  <li><b>POST</b> /store-manager/ai-video/tasks</li>
+                  <li><b>GET</b> /store-manager/ai-video/tasks/{id}</li>
+                  <li><b>POST</b> /store-manager/ai-video/tasks/{id}/regenerate</li>
+                  <li><b>POST</b> /store-manager/ai-video/tasks/{id}/apply</li>
+                  <li><b>GET</b> /admin/ai-video/tasks · /templates · /quotas</li>
+                </ul>
+              </div>
+            </div>
+            <div class="code-block" style="margin-top:14px">
+<span class="c">// POST /store-manager/ai-video/tasks</span>
+{
+  <span class="k">"product_id"</span>: <span class="s">"prd_9f2c"</span>,
+  <span class="k">"template_id"</span>: <span class="s">"tpl_fresh"</span>,
+  <span class="k">"references"</span>: [<span class="s">"oss://dish-1.jpg"</span>, <span class="s">"oss://store-1.jpg"</span>],
+  <span class="k">"duration"</span>: <span class="m">15</span>,
+  <span class="k">"resolution"</span>: <span class="s">"480P"</span>,
+  <span class="k">"idempotency_key"</span>: <span class="s">"store_12_prd_9f2c_20261209"</span>
+}
+            </div>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>REVIEW</span> 权限、审核与合规</h3>
+            <div class="two-col">
+              <div class="note-card">
+                <h4><i>权</i>权限</h4>
+                <ul>
+                  <li>店长/店员：仅能为自己门店、在售商品生成与应用</li>
+                  <li>平台运营：模板、配额、全量任务与成本</li>
+                  <li>审核员：只读成片与审核结论，不改价</li>
+                  <li>所有生成任务记录操作人、IP 与素材来源</li>
+                </ul>
+              </div>
+              <div class="note-card">
+                <h4><i>审</i>审核与合规</h4>
+                <ul>
+                  <li>成片常驻「AI 生成」标识，不可由商家关闭</li>
+                  <li>广告法禁用词、绝对化用语、虚假价格拦截</li>
+                  <li>菜名/价格/分量与商品信息一致性校验</li>
+                  <li>商家需勾选素材授权，禁止上传他人肖像/品牌</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>METRICS</span> 指标与验收</h3>
+            <table class="plan">
+              <thead><tr><th>指标</th><th>首期目标</th><th>怎么测</th></tr></thead>
+              <tbody>
+                <tr><td><b>生成成功率</b></td><td>≥ 90%</td><td>成功任务 / 提交任务，失败需有可读原因</td></tr>
+                <tr><td><b>预览出片时长</b></td><td>≤ 60 秒</td><td>提交到可播放预览的 P90</td></tr>
+                <tr><td><b>商家使用率</b></td><td>首周 ≥ 30% 活跃门店</td><td>至少生成 1 条预览的门店占比</td></tr>
+                <tr><td><b>应用到商品率</b></td><td>≥ 50%</td><td>生成后点击「应用到商品」的任务占比</td></tr>
+                <tr><td><b>商品点击提升</b></td><td>+15%</td><td>同商品应用前后 7 天 CTR 对比</td></tr>
+                <tr><td><b>单条成本</b></td><td>预览 ≤ ¥5，成片 ≤ ¥30</td><td>模型账单按任务归集</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="block reveal">
+            <h3><span>PHASES</span> 阶段计划</h3>
+            <div class="milestones">
+              <div class="ms-card"><span>PHASE 1</span><b>技术验证</b><p>用 3 个真实菜品跑通百炼异步生成、下载、封面与播放。</p></div>
+              <div class="ms-card"><span>PHASE 2</span><b>最小闭环</b><p>商家端 4 屏 + 任务表 + 应用到商品；先内部店铺灰度。</p></div>
+              <div class="ms-card"><span>PHASE 3</span><b>审核与运营</b><p>后台任务/模板/配额，AI 标识与词库审核，开放 20 家店。</p></div>
+              <div class="ms-card"><span>PHASE 4</span><b>数据优化</b><p>接入点击/下单数据，按模板与商品品类调优。</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- RISK -->
+  <section class="section" id="risk">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="eyebrow"><b>05</b> 风险边界</div>
+          <h2>先明确不做什么，<br>再决定怎么做快。</h2>
+        </div>
+        <p>AI 视频最容易高估的是「自动化」，最容易低估的是「审核与成本」。首期主动收窄，反而更容易跑出真实数据。</p>
+      </div>
+      <div class="risks">
+        <div class="risk reveal"><b>不生成真人营销口播</b><p>避免肖像权与虚假代言风险；学生场景只做环境与背影/侧脸示意。</p></div>
+        <div class="risk reveal"><b>不开放自由提示词</b><p>商家只选模板与素材，防止生成违规内容与不可控成本。</p></div>
+        <div class="risk reveal"><b>不自动改价/自动上架</b><p>视频只做内容，不改商品价格与库存；应用后仍需商家确认。</p></div>
+        <div class="risk reveal"><b>不做超高频批量</b><p>并发有限，首期按门店月度额度控制，避免账单失控与排队。</p></div>
+        <div class="risk reveal"><b>不承诺「所见即所得」</b><p>AI 成片需标注生成属性，菜品分量/摆盘以实物为准，避免虚假宣传。</p></div>
+        <div class="risk reveal"><b>不在首期做多语言</b><p>先把中文校园场景与 9:16 竖版跑稳，再扩方言与出海。</p></div>
+      </div>
+
+      <footer class="footer">
+        <div>
+          <h3>一镜上桌</h3>
+          <p>商家 AI 菜品视频 · 产品方案与页面设计<br>基于 HappyWan 45 秒视频模型能力设计，首期聚焦校园外卖商家。</p>
+        </div>
+        <div class="meta">INTERNAL REVIEW / V1.0<br>2026.12.09<br>校圈增长实验室</div>
+      </footer>
+    </div>
+  </section>
+</main>
+
+<script>
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach((e)=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+},{threshold:.08});
+document.querySelectorAll('.reveal').forEach((el, i)=>{
+  el.style.transitionDelay = `${Math.min(i%4,3)*60}ms`;
+  io.observe(el);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>圈子详情 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hero{position:relative;background:linear-gradient(135deg,#5EE3A0 0%,#12B76A 100%);padding:56px 16px 16px;color:#fff;overflow:hidden}
+  .hero::before{content:"";position:absolute;top:-30px;right:-20px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.12)}
+  .hero::after{content:"";position:absolute;bottom:-40px;left:-20px;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.08)}
+  .nav-row{position:relative;z-index:2;display:flex;align-items:center;margin-bottom:14px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.22);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .hero-top{position:relative;z-index:2;display:flex;align-items:flex-start;gap:12px}
+  .cover{width:58px;height:58px;border-radius:16px;background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:24px;font-weight:900;flex:none;backdrop-filter:blur(6px)}
+  .hero-info{flex:1}
+  .hero-name{font-size:18px;font-weight:900}
+  .cat-tag{display:inline-block;font-size:10px;padding:2px 9px;border-radius:8px;background:rgba(255,255,255,.25);margin-top:4px;font-weight:800}
+  .hero-desc{font-size:11px;opacity:.9;margin-top:6px;line-height:1.5;font-weight:600;position:relative;z-index:2}
+  .hero-foot{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+  .member-count{font-size:11px;opacity:.92;font-weight:700}
+  .join-btn{height:32px;padding:0 18px;border-radius:16px;border:0;background:#fff;color:#12B76A;font-size:12px;font-weight:900;box-shadow:0 6px 12px rgba(0,0,0,.12)}
+  .join-btn.joined{background:rgba(255,255,255,.25);color:#fff}
+
+  .tabs{display:flex;background:#fff;margin:0 12px;border-radius:14px;box-shadow:0 6px 12px rgba(20,80,160,.06);transform:translateY(-10px);position:relative;z-index:3}
+  .tab{flex:1;text-align:center;padding:12px 0;font-size:12px;font-weight:800;color:#5D7CA3;cursor:pointer;border-bottom:2px solid transparent}
+  .tab.on{color:#1E5AFF;border-color:#1E5AFF}
+  .tab .c{font-size:10px;color:#9AAEC4;font-weight:700}
+
+  .feed-action{display:flex;align-items:center;justify-content:space-between;padding:0 16px;margin-top:4px}
+  .feed-action .compose-btn{height:34px;padding:0 16px;border-radius:17px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:11.5px;font-weight:800;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+  .feed-action .hint{font-size:11px;color:#9AAEC4;font-weight:700}
+
+  .post-card{background:#fff;border-radius:16px;padding:13px;margin:10px 12px;box-shadow:0 8px 16px rgba(20,80,160,.06)}
+  .post-head{display:flex;align-items:center;gap:9px}
+  .avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(180deg,#BFE0FF,#8FC2FF);display:grid;place-items:center;color:#1E5AFF;font-size:12px;font-weight:900}
+  .au-name{font-size:12px;font-weight:800;color:#183A6A}
+  .au-sub{font-size:9.5px;color:#9AAEC4;font-weight:600}
+  .post-title{font-size:12.5px;font-weight:800;color:#183A6A;margin-top:8px;line-height:1.35}
+  .post-title .topic{color:#1E5AFF}
+  .post-content{font-size:11px;color:#5D7CA3;margin-top:5px;line-height:1.55;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .post-meta{display:flex;align-items:center;gap:14px;margin-top:10px}
+  .post-meta span{font-size:10px;color:#9AAEC4;font-weight:700}
+
+  .member-card{background:#fff;border-radius:16px;padding:14px;margin:10px 12px;box-shadow:0 8px 16px rgba(20,80,160,.06)}
+  .member-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .member{display:flex;align-items:center;gap:8px;padding:6px}
+  .member .av{width:34px;height:34px;border-radius:50%;background:linear-gradient(180deg,#BFE0FF,#8FC2FF);display:grid;place-items:center;color:#1E5AFF;font-size:12px;font-weight:900;flex:none}
+  .member b{font-size:11.5px;font-weight:800;color:#183A6A}
+  .member span{font-size:9.5px;color:#9AAEC4;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hero">
+      <div class="statusbar" style="color:#fff">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="nav-row"><span class="back">‹</span></div>
+      <div class="hero-top">
+        <div class="cover">学</div>
+        <div class="hero-info">
+          <div class="hero-name">期末复习互助圈</div>
+          <span class="cat-tag">学习</span>
+        </div>
+      </div>
+      <div class="hero-desc">期末冲刺，资料共享，答疑互助。挂科不挂，考神附体！</div>
+      <div class="hero-foot">
+        <span class="member-count">1,286 位成员 · 342 条动态</span>
+        <button class="join-btn joined">已加入</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab on">动态 <span class="c">342</span></div>
+      <div class="tab">成员 <span class="c">1286</span></div>
+    </div>
+
+    <div class="feed-action">
+      <span class="hint">加入圈子即可发布动态</span>
+      <button class="compose-btn">＋ 发布动态</button>
+    </div>
+
+    <div class="post-card">
+      <div class="post-head">
+        <div class="avatar">王</div>
+        <div>
+          <div class="au-name">王学姐</div>
+          <div class="au-sub">2 小时前</div>
+        </div>
+      </div>
+      <div class="post-title"><span class="topic">#资料分享</span> 高数期末复习思维导图（完整版）</div>
+      <div class="post-content">把这学期高数的重点章节整理了一份思维导图和笔记，涵盖极限、导数、积分三大块，需要的同学评论区留邮箱……</div>
+      <div class="post-meta"><span>♥ 152</span><span>💬 64</span><span>★ 98</span></div>
+    </div>
+
+    <div class="post-card">
+      <div class="post-head">
+        <div class="avatar">李</div>
+        <div>
+          <div class="au-name">李同学</div>
+          <div class="au-sub">5 小时前</div>
+        </div>
+      </div>
+      <div class="post-title"><span class="topic">#答疑</span> 这道极限题有人会做吗？卡住了</div>
+      <div class="post-content">lim(x→0) (sin3x - 3sinx) / x³，我算出来是 -1/2 但答案是 -3，哪里错了……</div>
+      <div class="post-meta"><span>♥ 28</span><span>💬 19</span><span>★ 5</span></div>
+    </div>
+
+    <div class="post-card">
+      <div class="post-head">
+        <div class="avatar">张</div>
+        <div>
+          <div class="au-name">张同学</div>
+          <div class="au-sub">昨天</div>
+        </div>
+      </div>
+      <div class="post-title"><span class="topic">#组队</span> 图书馆三楼自习组队，互相监督</div>
+      <div class="post-content">每天 9:00-21:00 图书馆三楼固定位置，一起复习不摸鱼，来的扣 1～</div>
+      <div class="post-meta"><span>♥ 46</span><span>💬 23</span><span>★ 12</span></div>
+    </div>
+
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

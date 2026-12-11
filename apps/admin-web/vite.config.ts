@@ -25,14 +25,16 @@ export default defineConfig({
     },
   },
   server: {
-    host: '127.0.0.1',
+    host: '0.0.0.0',
     port: 5174,
     proxy: {
       '/api': {
-        // 默认连线上环境；本地联调用 VITE_DEV_API_TARGET=http://127.0.0.1:8000 覆盖。
-        target: process.env.VITE_DEV_API_TARGET || 'https://rwsc.jxgxnxs.cn',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
-        secure: true,
+      },
+      '/content': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
       },
     },
   },

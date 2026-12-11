@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+  .phone{width:390px;height:844px;background:#f5f5f5;overflow:hidden;position:relative}
+  .statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600;color:#000}
+  .nav{height:44px;display:flex;align-items:center;padding:0 16px;background:#fff;border-bottom:1px solid #eee}
+  .nav .back{font-size:22px;color:#333;margin-right:10px}
+  .nav h1{font-size:17px;font-weight:700;color:#333}
+  .wallet-head{background:linear-gradient(135deg,#22c55e,#16a34a);padding:20px 16px 30px;color:#fff}
+  .wallet-head .lbl{font-size:13px;opacity:.9}
+  .wallet-head .amt{font-size:38px;font-weight:800;margin-top:4px}
+  .pts-row{display:flex;gap:12px;margin:16px}
+  .pts{flex:1;background:#fff;border-radius:12px;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  .pts b{font-size:20px;font-weight:800;color:#22c55e;display:block}
+  .pts span{font-size:11px;color:#999}
+  .acts{display:flex;justify-content:space-around;background:#fff;margin:0 16px 12px;border-radius:12px;padding:16px 0;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  .act{text-align:center}
+  .act-ic{width:40px;height:40px;border-radius:10px;background:#f0f9ff;display:grid;place-items:center;margin:0 auto 6px;color:#22c55e;font-size:18px}
+  .act b{font-size:12px;color:#333;font-weight:600}
+  .card{background:#fff;margin:0 16px 12px;border-radius:12px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .card h3{font-size:14px;font-weight:700;color:#333;margin-bottom:10px}
+  .rec{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f0f0f0}
+  .rec:first-of-type{border-top:0}
+  .rec-ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+  .rec-ic.in{background:#22c55e}
+  .rec-ic.out{background:#f59e0b}
+  .rec-m{flex:1}
+  .rec-m b{font-size:13px;color:#333;font-weight:600}
+  .rec-m span{font-size:11px;color:#999}
+  .rec-val{font-size:14px;font-weight:700}
+  .rec-val.in{color:#22c55e}
+  .rec-val.out{color:#f59e0b}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>📶 4G 🔋</span></div>
+  <div class="nav"><span class="back">‹</span><h1>我的钱包</h1></div>
+  <div class="wallet-head">
+    <div class="lbl">账户余额（元）</div>
+    <div class="amt">86.50</div>
+  </div>
+  <div class="pts-row">
+    <div class="pts"><b>1,280</b><span>我的积分</span></div>
+    <div class="pts"><b>6</b><span>优惠券</span></div>
+  </div>
+  <div class="acts">
+    <div class="act"><div class="act-ic">↑</div><b>充值</b></div>
+    <div class="act"><div class="act-ic">↓</div><b>提现</b></div>
+    <div class="act"><div class="act-ic">券</div><b>优惠券</b></div>
+    <div class="act"><div class="act-ic">≡</div><b>明细</b></div>
+  </div>
+  <div class="card">
+    <h3>收支明细</h3>
+    <div class="rec"><div class="rec-ic in">入</div><div class="rec-m"><b>任务收入</b><span>12-08 跑腿任务</span></div><div class="rec-val in">+¥15.00</div></div>
+    <div class="rec"><div class="rec-ic out">出</div><div class="rec-m"><b>商城消费</b><span>12-08 校园奶茶铺</span></div><div class="rec-val out">-¥22.80</div></div>
+    <div class="rec"><div class="rec-ic in">入</div><div class="rec-m"><b>余额充值</b><span>12-07 微信支付</span></div><div class="rec-val in">+¥50.00</div></div>
+  </div>
+</div>
+</body>
+</html>

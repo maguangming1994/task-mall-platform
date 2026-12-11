@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>动态详情 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:92px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .more{margin-left:auto;color:#fff;font-size:18px;font-weight:900;letter-spacing:2px}
+
+  .scroll{padding:12px;}
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+
+  .publisher{display:flex;align-items:center;gap:10px}
+  .avatar{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(180deg,#BFE0FF,#8FC2FF);display:grid;place-items:center;color:#1E5AFF;font-size:15px;font-weight:900}
+  .pub-main{flex:1}
+  .pub-name{font-size:13px;font-weight:800;color:#183A6A}
+  .pub-sub{font-size:10px;color:#8CA3BC;font-weight:600;margin-top:2px}
+  .share-btn{height:30px;padding:0 14px;border-radius:15px;background:#E8F0FF;color:#1E5AFF;font-size:11px;font-weight:800;border:0}
+
+  .post-body{margin-top:12px}
+  .post-topic{font-size:12px;color:#1E5AFF;font-weight:800}
+  .post-title{font-size:16px;font-weight:900;color:#183A6A;margin-top:6px;line-height:1.4}
+  .post-content{font-size:12.5px;color:#3A5A8A;line-height:1.7;margin-top:8px;font-weight:600}
+
+  .img-grid{display:grid;gap:6px;margin-top:12px;border-radius:12px;overflow:hidden}
+  .img-grid.c3{grid-template-columns:1fr 1fr 1fr}
+  .img-grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+
+  .loc-chip{display:inline-flex;align-items:center;gap:4px;background:#F0F6FF;border-radius:8px;padding:4px 10px;margin-top:10px;font-size:10px;color:#5D7CA3;font-weight:700}
+  .loc-chip .ic{width:9px;height:9px}
+
+  .metrics{display:flex;align-items:center;gap:18px;margin-top:14px;padding-top:12px;border-top:1px solid #F0F5FC}
+  .metric{font-size:11.5px;color:#5D7CA3;font-weight:800;display:flex;align-items:center;gap:4px;cursor:pointer}
+  .metric.like.on{color:#F5456B}
+  .metric.fav.on{color:#F5A700}
+
+  .sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .sec-head .t{font-size:13px;font-weight:900;color:#183A6A}
+  .sec-head .cnt{font-size:10px;color:#9AAEC4;font-weight:700}
+
+  .cmt{display:flex;gap:10px;padding:10px 0;border-top:1px solid #F0F5FC}
+  .cmt:first-of-type{border-top:0;padding-top:0}
+  .cmt-av{width:32px;height:32px;border-radius:50%;flex:none;background:linear-gradient(180deg,#BFE0FF,#8FC2FF);display:grid;place-items:center;color:#1E5AFF;font-size:12px;font-weight:900}
+  .cmt-main{flex:1;min-width:0}
+  .cmt-nm{display:flex;align-items:center;gap:6px}
+  .cmt-nm b{font-size:11.5px;font-weight:800;color:#183A6A}
+  .cmt-nm .rt{font-size:10px;color:#9AAEC4;font-weight:600}
+  .cmt-text{font-size:11.5px;color:#3A5A8A;margin-top:3px;line-height:1.5;font-weight:600}
+  .cmt-foot{display:flex;align-items:center;gap:12px;margin-top:5px}
+  .cmt-foot span{font-size:10px;color:#9AAEC4;font-weight:700}
+  .cmt-foot .reply{color:#1E5AFF}
+
+  .input-row{display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #F0F5FC}
+  .input-row input{flex:1;height:36px;border:1.5px solid #E0EAF8;border-radius:18px;padding:0 14px;font-size:11.5px;background:#F9FBFF;outline:none;font-family:inherit}
+  .input-row button{height:36px;padding:0 16px;border-radius:18px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:11.5px;font-weight:800;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+
+  .bottom-bar{position:absolute;left:0;right:0;bottom:0;height:60px;background:#fff;border-top:1px solid #E6EEF9;padding:9px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 -8px 18px rgba(20,80,160,.06)}
+  .bottom-bar input{flex:1;height:40px;border-radius:20px;background:#F3F8FF;border:1px solid #E0EAF8;padding:0 14px;font-size:11.5px;outline:none;font-family:inherit}
+  .bb-acts{display:flex;gap:14px}
+  .bb-act{text-align:center;min-width:38px}
+  .bb-act .g{font-size:16px}
+  .bb-act .t{font-size:9px;color:#5D7CA3;font-weight:700;display:block;margin-top:1px}
+  .bb-act.on.like .g{color:#F5456B}
+  .bb-act.on.fav .g{color:#F5A700}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <span class="back">‹</span>
+        <span class="more">•••</span>
+      </div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="card">
+        <div class="publisher">
+          <div class="avatar">陈</div>
+          <div class="pub-main">
+            <div class="pub-name">陈一一</div>
+            <div class="pub-sub">校园伙伴 · 12 分钟前</div>
+          </div>
+          <button class="share-btn">分享</button>
+        </div>
+        <div class="post-body">
+          <div class="post-topic">#校园活动</div>
+          <div class="post-title">周六篮球场 3v3 缺一个队友！</div>
+          <div class="post-content">周六下午 3 点天工校区篮球场，我们组了个 3v3 小比赛，现在缺一个后卫位置，水平不限，想来的同学评论区扣 1～</div>
+        </div>
+        <div class="img-grid c3">
+          <img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="" />
+          <img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="" />
+          <img src="../xiaoquan-ui/assets/gen/processed/icon-shop.jpg" alt="" />
+        </div>
+        <div class="loc-chip"><i class="ic" data-icon="pin"></i>天工校区 · 篮球场</div>
+        <div class="metrics">
+          <span class="metric like on">♥ 86 赞</span>
+          <span class="metric fav on">★ 12 收藏</span>
+          <span class="metric">💬 27 评论</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-head"><span class="t">全部评论</span><span class="cnt">27</span></div>
+
+        <div class="cmt">
+          <div class="cmt-av">林</div>
+          <div class="cmt-main">
+            <div class="cmt-nm"><b>林同学</b><span class="rt">· 8 分钟前</span></div>
+            <div class="cmt-text">我来！打后卫刚好，加我微信 chenyiyi 约时间</div>
+            <div class="cmt-foot"><span>♥ 5</span><span class="reply">回复</span></div>
+          </div>
+        </div>
+
+        <div class="cmt">
+          <div class="cmt-av">赵</div>
+          <div class="cmt-main">
+            <div class="cmt-nm"><b>小赵</b><span class="rt">· 6 分钟前</span></div>
+            <div class="cmt-text">水平菜可以来吗哈哈，想学习一下</div>
+            <div class="cmt-foot"><span>♥ 2</span><span class="reply">回复</span></div>
+          </div>
+        </div>
+
+        <div class="cmt">
+          <div class="cmt-av">王</div>
+          <div class="cmt-main">
+            <div class="cmt-nm"><b>王学姐</b><span class="rt">· 3 分钟前</span></div>
+            <div class="cmt-text">围观一下，加油加油！</div>
+            <div class="cmt-foot"><span>♥ 1</span><span class="reply">回复</span></div>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <input type="text" placeholder="说点什么……" />
+          <button>发送</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="bottom-bar">
+      <input type="text" placeholder="写下你的评论……" />
+      <div class="bb-acts">
+        <div class="bb-act on like"><span class="g">♥</span><span class="t">86</span></div>
+        <div class="bb-act on fav"><span class="g">★</span><span class="t">12</span></div>
+        <div class="bb-act"><span class="g">↗</span><span class="t">分享</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

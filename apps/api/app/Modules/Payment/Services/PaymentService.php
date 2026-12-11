@@ -5,6 +5,7 @@ namespace App\Modules\Payment\Services;
 use App\Models\User;
 use App\Modules\Assets\Models\WalletRecharge;
 use App\Modules\Course\Models\CourseEnrollment;
+use App\Modules\Course\Models\CoursePackageEnrollment;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Models\Payment;
@@ -152,7 +153,7 @@ class PaymentService
     /** @return array<string,mixed> */
     public function present(Payment $payment): array
     {
-        return ['id' => $payment->public_id, 'payment_no' => $payment->payment_no, 'order_id' => $payment->order?->public_id ?? $payment->order()->value('public_id'), 'wallet_recharge_id' => $payment->walletRecharge?->public_id ?? $payment->walletRecharge()->value('public_id'), 'second_hand_order_id' => $payment->secondHandOrder?->public_id ?? $payment->secondHandOrder()->value('public_id'), 'express_pickup_order_id' => $payment->expressPickupOrder?->public_id ?? $payment->expressPickupOrder()->value('public_id'), 'course_enrollment_id' => $payment->courseEnrollment?->public_id ?? $payment->courseEnrollment()->value('public_id'), 'channel' => $payment->channel, 'scene' => $payment->scene, 'cash_amount' => $payment->cash_amount, 'status' => $payment->status, 'client_payload' => $payment->client_payload, 'expires_at' => $payment->expires_at?->toIso8601String(), 'succeeded_at' => $payment->succeeded_at?->toIso8601String(), 'created_at' => $payment->created_at->toIso8601String()];
+        return ['id' => $payment->public_id, 'payment_no' => $payment->payment_no, 'order_id' => $payment->order?->public_id ?? $payment->order()->value('public_id'), 'wallet_recharge_id' => $payment->walletRecharge?->public_id ?? $payment->walletRecharge()->value('public_id'), 'second_hand_order_id' => $payment->secondHandOrder?->public_id ?? $payment->secondHandOrder()->value('public_id'), 'express_pickup_order_id' => $payment->expressPickupOrder?->public_id ?? $payment->expressPickupOrder()->value('public_id'), 'course_enrollment_id' => $payment->courseEnrollment?->public_id ?? $payment->courseEnrollment()->value('public_id'), 'course_package_enrollment_id' => $payment->coursePackageEnrollment?->public_id ?? $payment->coursePackageEnrollment()->value('public_id'), 'channel' => $payment->channel, 'scene' => $payment->scene, 'cash_amount' => $payment->cash_amount, 'status' => $payment->status, 'client_payload' => $payment->client_payload, 'expires_at' => $payment->expires_at?->toIso8601String(), 'succeeded_at' => $payment->succeeded_at?->toIso8601String(), 'created_at' => $payment->created_at->toIso8601String()];
     }
 
     public function createSecondHandPayment(SecondHandOrder $order, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment
@@ -346,6 +347,74 @@ class PaymentService
 
             try {
                 $payload = $this->gateways->for($channel)->prepare($payment->load('courseEnrollment'), $user);
+                $payment->update(['client_payload' => $this->stampPayload($payload)]);
+                $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
+            } catch (Throwable $exception) {
+                $payment->update(['status' => 'failed']);
+                $this->attempt($payment, 'failed', ['scene' => $scene, 'amount' => $payment->cash_amount], null, $exception);
+                throw $exception;
+            }
+
+            return $payment->fresh();
+        });
+    }
+
+    public function createCoursePackagePayment(CoursePackageEnrollment $enrollment, User $user, string $scene, string $idempotencyKey, string $channel = 'wechat'): Payment
+    {
+        abort_unless($enrollment->user_id === $user->id, 404);
+        if (! in_array($channel, ['wechat', 'saobei'], true)) {
+            throw ValidationException::withMessages(['payment_method' => '不支持的支付方式。']);
+        }
+        $this->sceneChannels->assertAllowed('course_package', $channel);
+        $hash = hash('sha256', 'course-package-enrollment-payment:'.$idempotencyKey);
+
+        return DB::transaction(function () use ($enrollment, $user, $scene, $hash, $channel): Payment {
+            $locked = CoursePackageEnrollment::query()->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
+            $existing = Payment::query()->where('idempotency_key_hash', $hash)->first();
+            if ($existing) {
+                abort_unless($existing->user_id === $user->id && $existing->course_package_enrollment_id === $locked->id, 404);
+
+                return $existing;
+            }
+
+            $active = Payment::query()
+                ->where('course_package_enrollment_id', $locked->id)
+                ->whereIn('status', ['pending', 'processing'])
+                ->latest('id')
+                ->first();
+            if ($active) {
+                if ($active->scene !== $scene) {
+                    throw ValidationException::withMessages(['payment' => '该课程包已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
+                }
+                if (! $this->clientPayloadExpired($active)) {
+                    return $active;
+                }
+                $this->closeStale($active);
+            }
+
+            if ($locked->status !== CoursePackageEnrollment::STATUS_PENDING_PAYMENT || $locked->price_cents < 1) {
+                throw ValidationException::withMessages(['payment' => '该课程包报名当前不可支付。']);
+            }
+
+            $capability = $this->capabilities->forPlatform($scene)[$channel];
+            if (! $capability['enabled']) {
+                throw ValidationException::withMessages(['payment' => $capability['reason'] ?? '当前线上支付不可用。']);
+            }
+
+            $payment = Payment::query()->create([
+                'payment_no' => 'P'.now()->format('YmdHis').strtoupper(Str::random(10)),
+                'course_package_enrollment_id' => $locked->id,
+                'user_id' => $user->id,
+                'channel' => $channel,
+                'scene' => $scene,
+                'cash_amount' => $locked->price_cents,
+                'status' => 'pending',
+                'idempotency_key_hash' => $hash,
+                'expires_at' => now()->addMinutes(15),
+            ]);
+
+            try {
+                $payload = $this->gateways->for($channel)->prepare($payment->load('coursePackageEnrollment'), $user);
                 $payment->update(['client_payload' => $this->stampPayload($payload)]);
                 $this->attempt($payment, 'prepared', ['scene' => $scene, 'amount' => $payment->cash_amount], ['kind' => $payload['kind'] ?? 'unknown']);
             } catch (Throwable $exception) {

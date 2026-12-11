@@ -1,0 +1,95 @@
+{
+  "note": "Phase 0 POC 配置。仅用于 scripts/poc 下的校准脚本，不参与生产运行。",
+  "endpoint": {
+    "baseUrl": "https://dashscope.aliyuncs.com",
+    "submitPath": "/api/v1/services/aigc/video-generation/video-synthesis",
+    "taskPath": "/api/v1/tasks/{taskId}"
+  },
+  "stages": {
+    "preview": {
+      "model": "wan2.5-i2v-preview",
+      "resolution": "480P",
+      "duration": 10,
+      "audio": null
+    },
+    "final": {
+      "model": "wan2.6-i2v-flash",
+      "resolution": "1080P",
+      "duration": 15,
+      "audio": true
+    }
+  },
+  "pricingCnyPerSecond": {
+    "480P": 0.3,
+    "720P": 0.6,
+    "1080P": 1.0
+  },
+  "limits": {
+    "promptMaxChars": 1500,
+    "negativePromptMaxChars": 500,
+    "imageMaxBytes": 20971520,
+    "imageMinSide": 240,
+    "imageMaxSide": 8000,
+    "videoMaxBytes": 524288000
+  },
+  "poll": {
+    "scheduleSeconds": [5, 10, 15, 20, 30],
+    "steadySeconds": 30,
+    "timeoutSeconds": 900
+  },
+  "mock": {
+    "queueMs": 2500,
+    "generateMs": 5000,
+    "pollScheduleMs": [800, 1200, 2000, 3000]
+  },
+  "cases": [
+    {
+      "id": "dish-01",
+      "dishName": "招牌鸡腿煎蛋饭",
+      "stage": "preview",
+      "image": "design/merchant-ai-dish-video/assets/frame-dish.jpg",
+      "publicImageUrl": null,
+      "prompt": "镜头从斜上方 45 度缓慢推近一碗刚出锅的卤鸡腿煎蛋饭：金黄溏心煎蛋、酱汁油亮的鸡腿、翠绿小油菜与白米饭，热气持续升腾，暖色侧光，木质桌面背景，食物质感真实，轻微手持呼吸感，推近后保持特写。",
+      "negativePrompt": "低清晰度，画面模糊，食物变形，手指，人物正脸，文字，水印，过曝，塑料感，CG 渲染感",
+      "params": {
+        "duration": 10,
+        "resolution": "480P",
+        "prompt_extend": false,
+        "watermark": true,
+        "seed": 20261210
+      }
+    },
+    {
+      "id": "dish-02",
+      "dishName": "红油麻辣米线",
+      "stage": "preview",
+      "image": "design/exports/xiaoquan-bluefox-2026-12-08/源码页面/xiaoquan-ui/assets/gen/photo-noodle.jpg",
+      "publicImageUrl": null,
+      "prompt": "俯拍一碗刚端上桌的红油麻辣米线，红油汤面泛着光泽，花生、酸菜、葱花层次分明，热气升腾，镜头缓慢环绕半圈后定格特写，暖色灯光，校园小馆氛围，食物细节真实。",
+      "negativePrompt": "低清晰度，画面模糊，食物变形，手指，人物正脸，文字，水印，过曝，塑料感，CG 渲染感",
+      "params": {
+        "duration": 10,
+        "resolution": "480P",
+        "prompt_extend": false,
+        "watermark": true,
+        "seed": 20261211
+      }
+    },
+    {
+      "id": "dish-03",
+      "dishName": "冰镇柠檬茶",
+      "stage": "preview",
+      "image": "design/exports/xiaoquan-bluefox-2026-12-08/源码页面/xiaoquan-ui/assets/gen/product-tea.jpg",
+      "publicImageUrl": null,
+      "prompt": "一杯加冰柠檬茶置于浅蓝背景，杯壁布满凝结水珠，冰块与柠檬片清晰可见，镜头从正面缓慢上升并轻微旋转，冷色调柔光，突出清凉解渴的汽水感，产品广告级质感。",
+      "negativePrompt": "低清晰度，画面模糊，杯身变形，手指，人物正脸，文字，水印，过曝，塑料感，CG 渲染感",
+      "params": {
+        "duration": 10,
+        "resolution": "480P",
+        "prompt_extend": false,
+        "watermark": true,
+        "seed": 20261212
+      }
+    }
+  ]
+}

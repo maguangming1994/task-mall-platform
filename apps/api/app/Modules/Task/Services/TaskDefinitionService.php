@@ -3,11 +3,14 @@
 namespace App\Modules\Task\Services;
 
 use App\Common\Support\RichTextSanitizer;
+use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Assets\Models\CouponTemplate;
+use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Task\Models\RewardBudgetPool;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskPublishApproval;
 use App\Modules\Task\Models\TaskPublisher;
 use App\Modules\Task\Models\TaskRewardBudget;
@@ -25,6 +28,8 @@ class TaskDefinitionService
         private readonly RichTextSanitizer $richText,
         private readonly TaskDataBatchService $dataBatches,
         private readonly PublisherDepositService $deposits,
+        private readonly NotificationBusinessEventService $events,
+        private readonly TaskClaimService $claims,
     ) {}
 
     public function create(AdminUser $admin, array $content, string $idempotencyKey, string $channel = 'admin_web'): Task
@@ -279,7 +284,10 @@ class TaskDefinitionService
             return $task->fresh();
         }
 
-        return DB::transaction(function () use ($admin, $task, $action, $reason, $key, $claimPolicy): Task {
+        $inFlightUserIds = [];
+        $policyAffectedUserIds = [];
+        $targetStatus = '';
+        $task = DB::transaction(function () use ($admin, $task, $action, $reason, $key, $claimPolicy, $idempotencyKey, &$inFlightUserIds, &$policyAffectedUserIds, &$targetStatus): Task {
             $locked = Task::query()->lockForUpdate()->findOrFail($task->id);
             $from = $locked->status;
             $to = match ($action) {
@@ -296,7 +304,14 @@ class TaskDefinitionService
                 throw ValidationException::withMessages(['action' => ['仍有奖励预留，任务尚不能归档。']]);
             }
             if ($action === 'close') {
+                $policy = $claimPolicy ?? 'continue';
+                // 先按 policy 结算在途领取（终止会释放奖励预留），再释放未分配预算；
+                // 选择终止时任务不会再自然走完奖励发放，需主动退还发布人保证金，避免死单与资金锁死。
+                $policyAffectedUserIds = $this->claims->settleInFlightForClosedTask($locked, $admin, $policy, $reason, $idempotencyKey);
                 $this->releaseUnallocatedBudgets($admin, $locked, $reason, $key);
+                if (in_array($policy, ['terminate_without_compensation', 'terminate_with_compensation'], true)) {
+                    $this->deposits->releaseForClosedTask($locked->fresh(), $admin, '任务关闭（'.$policy.'），退还发布人保证金。');
+                }
             }
             $locked->update([
                 'status' => $to, 'closed_at' => $to === 'closed' ? now() : $locked->closed_at,
@@ -308,15 +323,58 @@ class TaskDefinitionService
                 'reason' => $reason, 'existing_claim_policy' => $claimPolicy, 'admin_user_id' => $admin->id,
                 'idempotency_key_hash' => $key, 'created_at' => now(), 'updated_at' => now(),
             ]);
+            if (in_array($to, ['paused', 'closed'], true)) {
+                $targetStatus = $to;
+                // 终止结算后在途领取已变为终态，需把受影响用户并入通知列表。
+                $inFlightUserIds = array_values(array_unique(array_merge($policyAffectedUserIds, $this->inFlightClaimantIds($locked))));
+            }
 
             return $locked->fresh();
         });
+
+        // 任务被暂停/关闭会直接影响已领取用户，必须主动通知，不能只靠用户自己进任务页发现。
+        $this->notifyStatusChange($task, $targetStatus, $reason, $inFlightUserIds);
+
+        return $task;
     }
 
     public function activateScheduled(): int
     {
         return Task::query()->where('status', 'scheduled')->where('scheduled_at', '<=', now())
             ->update(['status' => 'published', 'published_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** 仍处在「已领取但未结束」状态的用户，任务暂停/关闭时需要通知到他们。 */
+    private function inFlightClaimantIds(Task $task): array
+    {
+        return TaskClaim::query()
+            ->where('task_id', $task->id)
+            ->whereIn('status', ['claimed', 'withdrawn', 'submitted', 'reviewing', 'appealed', 'appeal_reviewing'])
+            ->pluck('user_id')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** @param array<int, int> $userIds */
+    private function notifyStatusChange(Task $task, string $to, string $reason, array $userIds): void
+    {
+        if ($userIds === []) {
+            return;
+        }
+        $scene = $to === 'closed' ? 'task_closed' : 'task_paused';
+        $variables = [
+            'task_title' => $task->title,
+            'task_id' => $task->public_id,
+            'status_text' => $to === 'closed' ? '已关闭' : '已暂停',
+            'review_note' => $reason !== '' ? $reason : '平台调整任务状态',
+            'occurred_at' => now()->format('Y-m-d H:i'),
+        ];
+        foreach (User::query()->whereIn('id', $userIds)->get() as $user) {
+            $this->events->record($user, $scene, $variables, 'task:'.$task->public_id.':'.$scene.':'.$task->lock_version, [
+                'task_id' => $task->public_id,
+            ]);
+        }
     }
 
     public function present(Task $task): array
@@ -620,12 +678,16 @@ class TaskDefinitionService
 
     private function changedFields(array $before, array $after): array
     {
-        return array_values(array_filter(array_unique([...array_keys($before), ...array_keys($after)]), fn (string $key) => ($before[$key] ?? null) !== ($after[$key] ?? null)));
+        // 用 JSON 归一化后再比较：内容最终按 JSON 落库，20.0 与 20 落库后完全相同，
+        // 直接严格比较会把「未改动」误判成改版，并顺带把版本升级成 major。
+        return array_values(array_filter(array_unique([...array_keys($before), ...array_keys($after)]), function (string $key) use ($before, $after): bool {
+            return json_encode($before[$key] ?? null) !== json_encode($after[$key] ?? null);
+        }));
     }
 
     private function changeType(array $fields): string
     {
-        $major = ['business_scenario', 'supported_devices', 'description', 'steps', 'attachment_rules', 'rewards', 'reward_budgets', 'reward_quota_total', 'reward_quota_per_cycle', 'participation_mode', 'verification_mode', 'progress_target', 'progress_event_type', 'rules', 'claim_starts_at', 'claim_ends_at', 'submit_ends_at', 'completion_window_hours', 'submission_limit', 'review_deadline_hours', 'appeal_deadline_days'];
+        $major = ['business_scenario', 'supported_devices', 'description', 'steps', 'attachment_rules', 'rewards', 'reward_budgets', 'reward_quota_total', 'reward_quota_per_cycle', 'participation_mode', 'verification_mode', 'progress_target', 'progress_event_type', 'rules', 'claim_starts_at', 'claim_ends_at', 'submit_ends_at', 'completion_window_hours', 'submission_limit', 'review_deadline_hours', 'appeal_deadline_days', 'talent_only', 'publisher_alias', 'hide_material_pack_before_claim', 'public_data_verification'];
 
         return array_intersect($major, $fields) === [] ? 'minor' : 'major';
     }

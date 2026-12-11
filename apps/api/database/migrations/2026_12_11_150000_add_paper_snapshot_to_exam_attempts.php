@@ -1,0 +1,23 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('exam_attempts', function (Blueprint $table): void {
+            // 开考时的题目快照：试卷后续被修改也不影响本次判分。
+            $table->json('paper_snapshot')->nullable()->after('answers');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('exam_attempts', function (Blueprint $table): void {
+            $table->dropColumn('paper_snapshot');
+        });
+    }
+};

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的资产 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0}
+  .h-asset .bg{object-position:50% 34%}
+  .h-asset .hd-wrap{padding-bottom:16px}
+
+  .wallet{background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:20px;padding:16px;color:#fff;margin-bottom:11px;position:relative;overflow:hidden;box-shadow:0 14px 28px rgba(30,90,255,.26)}
+  .wallet::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,216,77,.18)}
+  .wlab{font-size:10.5px;color:rgba(255,255,255,.78);font-weight:700}
+  .wrow{display:flex;align-items:center;margin-top:4px;position:relative;z-index:1}
+  .wnum{font-size:30px;font-weight:900}
+  .wnum small{font-size:14px;margin-right:2px}
+  .wbtn{margin-left:auto;height:31px;padding:0 16px;border-radius:16px;background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;font-size:11px;font-weight:900;display:flex;align-items:center}
+  .wfoot{display:flex;justify-content:space-between;margin-top:10px;font-size:10px;color:rgba(255,255,255,.8);font-weight:600}
+  .wfoot b{color:#FFD84D}
+
+  .points{background:linear-gradient(160deg,#FFE47A,#F5A700);border-radius:20px;padding:16px;color:#173A6B;margin-bottom:11px;position:relative;overflow:hidden;box-shadow:0 14px 26px rgba(245,167,0,.22)}
+  .points::after{content:"";position:absolute;left:-30px;bottom:-45px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.28)}
+  .plab{font-size:10.5px;font-weight:800;color:#8A5D00}
+  .pnum{font-size:32px;font-weight:900;margin-top:2px;position:relative;z-index:1}
+  .pstats{display:flex;gap:8px;margin-top:12px;position:relative;z-index:1}
+  .pstats .s{flex:1;background:rgba(255,255,255,.42);border-radius:11px;padding:7px 4px;text-align:center}
+  .pstats .v{font-size:12.5px;font-weight:900}
+  .pstats .l{font-size:9px;color:#8A5D00;font-weight:700;margin-top:1px}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .sec-title b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .sec-title b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .sec-title span{font-size:9.5px;color:#8CA3BC;font-weight:700}
+
+  .win{display:flex;gap:8px;margin-bottom:10px}
+  .win .w{flex:1;background:#F5F9FF;border-radius:11px;padding:8px 10px}
+  .win .l{font-size:9px;color:#8CA3BC;font-weight:600}
+  .win .v{font-size:12px;font-weight:900;color:#183A6A;margin-top:2px}
+  .win .v.urgent{color:#F5811F}
+
+  .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #F0F5FC}
+  .row:first-of-type{border-top:0;padding-top:0}
+  .ric{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:900;flex:none;color:#fff}
+  .ric.g{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .ric.o{background:linear-gradient(180deg,#FFB74D,#F5811F)}
+  .ric.b{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .rmain{flex:1;min-width:0}
+  .rmain b{font-size:11.5px;color:#183A6A;font-weight:800;display:block}
+  .rmain span{font-size:9.5px;color:#9AAEC4;font-weight:600}
+  .ramt{font-size:12.5px;font-weight:900}
+  .ramt.in{color:#12B76A}
+  .ramt.out{color:#F5811F}
+  .rdate{font-size:9px;color:#A9BACE;font-weight:600;text-align:right;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-asset">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="我的资产">我的资产</div>
+        <div><span class="hd-ribbon">钱包 · 积分 · 优惠券</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="wallet">
+        <div class="wlab">钱包余额（元）</div>
+        <div class="wrow"><div class="wnum"><small>¥</small>1,286.50</div><a class="wbtn" href="wallet-recharge.html">充值</a></div>
+        <div class="wfoot"><span>冻结余额 <b>¥120.00</b></span><a href="wallet.html" style="color:#fff">余额明细 ›</a></div>
+      </div>
+
+      <div class="points">
+        <div class="plab">当前可用积分</div>
+        <div class="pnum">3,280</div>
+        <div class="pstats">
+          <div class="s"><div class="v">860</div><div class="l">即将到期</div></div>
+          <div class="s"><div class="v">220</div><div class="l">7 天内到期</div></div>
+          <div class="s"><div class="v">6</div><div class="l">可用优惠券</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>积分到期计划</b><span>2026-12-31 到期</span></div>
+        <div class="win">
+          <div class="w"><div class="l">30 天内到期</div><div class="v urgent">220 积分</div></div>
+          <div class="w"><div class="l">最近到期日</div><div class="v">12-31</div></div>
+        </div>
+        <div class="row">
+          <span class="ric o">签</span>
+          <div class="rmain"><b>每日签到</b><span>获得 120 · 剩余 60</span></div>
+          <div class="rdate"><div style="color:#F5811F;font-weight:800">5 天后到期</div>12-15</div>
+        </div>
+        <div class="row">
+          <span class="ric g">单</span>
+          <div class="rmain"><b>任务完成奖励</b><span>获得 300 · 剩余 160</span></div>
+          <div class="rdate"><div style="color:#F5811F;font-weight:800">12 天后到期</div>12-22</div>
+        </div>
+        <div class="row">
+          <span class="ric b">评</span>
+          <div class="rmain"><b>评价奖励</b><span>获得 100 · 剩余 100</span></div>
+          <div class="rdate"><div style="color:#9AAEC4;font-weight:700">长期有效</div>无到期日</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>积分明细</b><span>来源与到账时间</span></div>
+        <div class="row">
+          <span class="ric g">签</span>
+          <div class="rmain"><b>每日签到 · 连续 7 天</b><span>12-08 08:12</span></div>
+          <div class="ramt in">+20</div>
+        </div>
+        <div class="row">
+          <span class="ric g">单</span>
+          <div class="rmain"><b>任务完成 · 快递代取</b><span>12-07 19:40</span></div>
+          <div class="ramt in">+30</div>
+        </div>
+        <div class="row">
+          <span class="ric o">兑</span>
+          <div class="rmain"><b>积分兑换 · 奶茶券</b><span>12-06 12:05</span></div>
+          <div class="ramt out">-200</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>收支明细</b><span>余额无有效期</span></div>
+        <div class="row">
+          <span class="ric g">佣</span>
+          <div class="rmain"><b>分销佣金入账</b><span>12-07 21:00 · 订单结算</span></div>
+          <div class="ramt in">+3.00</div>
+        </div>
+        <div class="row">
+          <span class="ric o">提</span>
+          <div class="rmain"><b>余额提现</b><span>12-05 10:22 · 审核中</span></div>
+          <div class="ramt out">-200.00</div>
+        </div>
+        <div class="row">
+          <span class="ric g">充</span>
+          <div class="rmain"><b>余额充值</b><span>12-03 15:30 · 微信支付</span></div>
+          <div class="ramt in">+100.00</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

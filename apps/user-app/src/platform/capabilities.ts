@@ -4,7 +4,7 @@ import type { ModuleCode } from './modules'
 
 export type LoginMethod = 'wechat_mini' | 'wechat_oa' | 'phone'
 export type CashPaymentMethodCode = 'wechat' | 'saobei' | 'wallet'
-export type PaymentSceneCode = 'mall_order' | 'second_hand_order' | 'express_pickup' | 'course_enrollment' | 'community_promotion' | 'wallet_recharge'
+export type PaymentSceneCode = 'mall_order' | 'second_hand_order' | 'express_pickup' | 'course_enrollment' | 'course_package' | 'community_promotion' | 'wallet_recharge'
 export type ReviewStatus = 'reviewing' | 'reviewed'
 export type CampusIsolationMode = 'legacy' | 'strict'
 

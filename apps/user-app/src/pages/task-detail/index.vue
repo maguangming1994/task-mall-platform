@@ -34,10 +34,26 @@
       </view>
 
       <view class="card">
+        <view v-if="task.talent_category_name" class="info-row"><text class="info-ic">#</text><text>任务类目</text><text class="sp" /><text class="v">{{ task.talent_category_name }}</text></view>
+        <view v-if="task.min_level_name" class="info-row"><text class="info-ic">★</text><text>参与等级</text><text class="sp" /><text class="v">Lv.{{ task.min_level_code?.replace('L', '') }} {{ task.min_level_name }} 及以上</text></view>
         <view class="info-row"><text class="info-ic">⏱</text><text>限时完成</text><text class="sp" /><text class="v">领取后 {{ task.completion_window_hours }} 小时</text></view>
         <view class="info-row"><text class="info-ic">📅</text><text>领取截止</text><text class="sp" /><text class="v">{{ formatTime(task.claim_ends_at) }}</text></view>
         <view class="info-row"><text class="info-ic">✓</text><text>通过率</text><text class="sp" /><text class="v">{{ passRateText(task.pass_rate_percent) }} · 已完成 {{ task.completed_user_count }} 单</text></view>
         <view class="info-row"><text class="info-ic">☎</text><text>联系方式</text><text class="sp" /><text class="v">接单后按步骤指引联系</text></view>
+      </view>
+
+      <view v-if="task.training && task.training.required && !task.training.passed" class="card training-card">
+        <view class="sec-title"><text class="sec-h2">接单前需完成培训考核</text></view>
+        <text class="training-copy">{{ task.training.message || '该分类任务需先完成课程学习并通过考试后才能接单。' }}</text>
+        <view v-if="task.training.course_title" class="training-meta">
+          <text class="training-meta-label">学习课程</text>
+          <text class="training-meta-value">{{ task.training.course_title }}（{{ task.training.lesson_count }} 课时）</text>
+        </view>
+        <view v-if="task.training.paper_title" class="training-meta">
+          <text class="training-meta-label">考核试卷</text>
+          <text class="training-meta-value">{{ task.training.paper_title }}（{{ task.training.pass_score }} 分及格）</text>
+        </view>
+        <button class="training-btn" @click="goTraining">去学习并考试</button>
       </view>
 
       <view v-if="task.steps.length" class="card steps-card">
@@ -58,8 +74,10 @@
       <view class="card">
         <view class="sec-title"><text class="sec-h2">任务说明</text><text class="sec-more">{{ task.view_count }} 次浏览</text></view>
         <rich-text class="desc rich-content" :nodes="taskDescriptionContent(task.description)" />
-        <view v-if="task.tags.length || task.talent_only" class="tag-row">
+        <view v-if="task.tags.length || task.talent_only || task.talent_category_name" class="tag-row">
           <text v-if="task.talent_only" class="tag tag-talent">达人专属</text>
+          <text v-if="task.talent_category_name" class="tag tag-orange">{{ task.talent_category_name }}</text>
+          <text v-if="task.min_level_name" class="tag">Lv.{{ task.min_level_code?.replace('L', '') }}+ 可领</text>
           <text v-for="tag in task.tags" :key="tag" class="tag tag-green">{{ tag }}</text>
         </view>
       </view>
@@ -80,12 +98,23 @@
 
       <view class="card">
         <view class="publisher">
-          <view class="av">{{ (task.publisher.display_name || '校').charAt(0) }}</view>
+          <view class="av">{{ (task.publisher?.display_name || '校').charAt(0) }}</view>
           <view class="publisher-main">
-            <view class="nm"><text>{{ task.publisher.display_name }}</text><text class="tag tag-orange">{{ task.publisher.publisher_badge }}</text></view>
-            <text class="sub">已完成 {{ task.completed_user_count }} 单 · 通过率 {{ passRateText(task.pass_rate_percent) }}</text>
+            <view class="nm">
+              <text>{{ task.publisher?.display_name }}</text>
+              <text v-if="!task.publisher?.masked && task.publisher?.publisher_badge" class="tag tag-orange">{{ task.publisher.publisher_badge }}</text>
+            </view>
+            <text class="sub">{{ task.publisher?.masked ? '接单后可见完整发布人信息与认证标识' : '已完成 ' + task.completed_user_count + ' 单 · 通过率 ' + passRateText(task.pass_rate_percent) }}</text>
           </view>
           <text class="sp" />
+        </view>
+      </view>
+
+      <view v-if="task.material_pack_hidden === true" class="card">
+        <view class="sec-title"><text class="sec-h2">任务素材包</text></view>
+        <view class="locked-material">
+          <text class="locked-title">接单后可查看素材包</text>
+          <text class="locked-copy">示例图、示例视频、外链与复制内容在接单前隐藏，接单后自动展示。</text>
         </view>
       </view>
 
@@ -95,7 +124,7 @@
       <view class="action-bar">
         <view class="ab-ic" @click="openSharePanel"><text class="ab-ic-glyph">↗</text><text>分享</text></view>
         <view class="ab-ic" @click="reportCurrentTask"><text class="ab-ic-glyph">!</text><text>举报</text></view>
-        <button class="ab-main" :disabled="claiming || (!task.can_claim && auth.isAuthenticated)" :loading="claiming" @click="claimCurrentTask">{{ !auth.isAuthenticated ? '登录后接单' : task.can_claim ? `我要接单 · ${primaryRewardText(task)}` : reasonText(task.claim_unavailable_reason) }}</button>
+        <button class="ab-main" :disabled="claiming || (!task.can_claim && auth.isAuthenticated && !['talent_required', 'training_required'].includes(task.claim_unavailable_reason || ''))" :loading="claiming" @click="claimCurrentTask">{{ !auth.isAuthenticated ? '登录后接单' : task.can_claim ? `我要接单 · ${primaryRewardText(task)}` : task.claim_unavailable_reason === 'talent_required' ? '达人专属 · 去认证' : task.claim_unavailable_reason === 'training_required' ? '先完成培训考核' : reasonText(task.claim_unavailable_reason) }}</button>
       </view>
 
       <template v-if="claimConfirmVisible">
@@ -164,7 +193,7 @@
 
 <script setup lang="ts">
 import { formatDateTime as formatTime } from '@/utils/dateTime'
-import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
+import { onLoad, onShareAppMessage, onShareTimeline, onShow } from '@dcloudio/uni-app'
 import { enableWechatShare } from '@/platform/wechatJssdk'
 import { computed, ref } from 'vue'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
@@ -230,12 +259,22 @@ onShareTimeline(() => ({
   query: `id=${encodeURIComponent(task.value?.id || taskId)}`,
 }))
 
+// 从登录页或培训考核返回时刷新任务数据，避免沿用未登录/未通过考核时的旧领取资格。
+let pageShown = false
+onShow(() => {
+  if (!pageShown) {
+    pageShown = true
+    return
+  }
+  if (taskId && auth.isAuthenticated) void loadTask()
+})
+
 async function loadTask() {
   loading.value = true
   loadError.value = ''
   heroImageFallback.value = false
   try {
-    task.value = await getHallTask(taskId)
+    task.value = await getHallTask(taskId, auth.accessToken)
   }
   catch (error) { task.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试。' }
   finally { loading.value = false }
@@ -248,9 +287,28 @@ function onHeroImageError() {
 async function claimCurrentTask() {
   if (!task.value) return
   if (!auth.isAuthenticated) return navigateToLogin()
+  // 达人专属任务对非达人不再只报错：直接引导到达人入驻。
+  if (task.value.claim_unavailable_reason === 'talent_required') {
+    uni.navigateTo({ url: '/pages-talent/apply' })
+    return
+  }
+  if (task.value.claim_unavailable_reason === 'level_required') {
+    uni.navigateTo({ url: '/pages-talent/center?tab=level' })
+    return
+  }
+  if (task.value.claim_unavailable_reason === 'training_required') {
+    const requirementId = task.value.training?.requirement_id
+    uni.navigateTo({ url: requirementId ? `/pages-exam/index?requirement=${requirementId}` : '/pages-exam/index' })
+    return
+  }
   // 在点击回调内同步拉起任务进度订阅授权，未配置模板时会自动跳过。
   requestSubscription(auth.accessToken, 'task')
   claimConfirmVisible.value = true
+}
+
+function goTraining() {
+  const requirementId = task.value?.training?.requirement_id
+  uni.navigateTo({ url: requirementId ? `/pages-exam/index?requirement=${requirementId}` : '/pages-exam/index' })
 }
 
 function closeClaimConfirm() {
@@ -332,7 +390,7 @@ function categoryLabel(value: string) { return ({ onboarding: '新手', daily: '
 function taskTypeLabel(value: string) { return ({ one_time: '单次任务', daily: '每日任务', weekly: '每周任务', repeatable: '可重复任务' } as Record<string, string>)[value] || '常规任务' }
 function durationText(value: number | null) { if (value === null) return '暂无'; if (value < 60) return `${value} 分钟`; return `${(value / 60).toFixed(value % 60 === 0 ? 0 : 1)} 小时` }
 function passRateText(value: number | null) { return value === null ? '暂无' : `${value}%` }
-function reasonText(reason: string | null) { return ({ not_started: '尚未开始', ended: '已结束', quota_exhausted: '名额已满', ineligible: '系统自动加入' } as Record<string, string>)[reason || ''] || '暂不可领取' }
+function reasonText(reason: string | null) { return ({ not_started: '尚未开始', ended: '已结束', quota_exhausted: '名额已满', ineligible: '系统自动加入', login_required: '登录后接单', account_disabled: '账号已停用', phone_unverified: '请先验证手机', blacklisted: '已被限制领取', talent_required: '达人专属', level_required: '等级不足', training_required: '需先完成培训考核', already_claimed_cycle: '本周期已领取', cycle_quota_exhausted: '本周期名额已满' } as Record<string, string>)[reason || ''] || '暂不可领取' }
 function ruleText(rule: string | Record<string, unknown>, index: number) { if (typeof rule === 'string') return `${index + 1}. ${rule}`; return `${index + 1}. ${String(rule.title || rule.description || JSON.stringify(rule))}` }
 function stepInputText(value: string) { return ({ none: '按说明完成，无需单独填写', text: '需要填写文字结果', image: '需要上传截图凭证', text_image: '需要填写文字并上传截图', link: '需要访问或复制指定链接' } as Record<string, string>)[value] || '' }
 function copyStepValue(value: string) { uni.setClipboardData({ data: value, success: () => uni.showToast({ title: '已复制', icon: 'success' }) }) }
@@ -469,6 +527,17 @@ function closePoster() { posterVisible.value = false }
 .publisher{display:flex;align-items:center;gap:20rpx;padding:18rpx 0}
 .av{width:84rpx;height:84rpx;border-radius:50%;background:linear-gradient(135deg,#12D978,#08A152);display:flex;align-items:center;justify-content:center;color:#fff;font-size:34rpx;font-weight:700;flex:none}
 .publisher-main{min-width:0;flex:1}
+.locked-av{background:#EEF2F0;color:#8A94A6;font-size:26rpx}
+.locked-material{padding:20rpx;border-radius:16rpx;background:#F7F9F8;border:1rpx dashed #DDE4E0}
+.locked-title{display:block;font-size:25rpx;font-weight:700;color:#42526A}
+.locked-copy{display:block;margin-top:8rpx;font-size:22rpx;line-height:1.6;color:#8A94A6}
+.training-card{border:2rpx solid #FFE0B2;background:#FFF8EC}
+.training-copy{display:block;margin-top:10rpx;font-size:25rpx;line-height:1.7;color:#8A5B00}
+.training-meta{display:flex;align-items:center;gap:12rpx;margin-top:12rpx;font-size:23rpx;color:#8A5B00}
+.training-meta-label{flex:0 0 auto;padding:2rpx 12rpx;border-radius:8rpx;background:rgba(255,167,38,.14);font-size:21rpx;color:#B26A00}
+.training-meta-value{flex:1;min-width:0;word-break:break-all}
+.training-btn{height:64rpx;margin:18rpx 0 8rpx;border:0;border-radius:16rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:26rpx;line-height:64rpx}
+.training-btn::after{border:0}
 .nm{display:flex;align-items:center;gap:10rpx;font-size:28rpx;font-weight:700;color:#191B1F}
 .sub{font-size:22rpx;color:#AEB3BB;margin-top:4rpx}
 .report-link{display:block;padding:28rpx 0;text-align:center;color:#767C85;font-size:26rpx}

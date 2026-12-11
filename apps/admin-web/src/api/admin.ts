@@ -431,6 +431,50 @@ export interface ManagedTaskStep {
   max_files?: number
 }
 
+export interface ManagedPublicDataMetricValues { like: number | null; comment: number | null; collect: number | null; share: number | null; play: number | null; view: number | null }
+export interface ManagedPublicDataSourceState {
+  status: 'pending' | 'running' | 'succeeded' | 'failed' | 'unavailable'
+  metrics: ManagedPublicDataMetricValues
+  raw_metrics: Record<string, unknown>
+  error: string | null
+  started_at: string | null
+  finished_at: string | null
+}
+export interface ManagedPublicDataComparison {
+  link_value: number | null
+  ocr_value: number | null
+  absolute_difference: number | null
+  relative_difference_percent: number | null
+  status: 'compared' | 'missing_source'
+  warning: boolean
+}
+export interface TaskPublicDataCollectorState {
+  mode: 'server' | 'local_agent'
+  server_enabled: boolean
+  agent_configured: boolean
+  agent_lease_seconds: number
+  agent_max_attempts: number
+  stats: { pending: number; running: number; failed_24h: number }
+  updated_at: string | null
+  dispatched?: number
+}
+
+export interface ManagedPublicDataVerification {  id: string
+  original_url: string
+  normalized_url: string | null
+  note_id: string | null
+  screenshot_file_id: string
+  threshold_snapshot: { relative_threshold_percent: number; absolute_threshold: number }
+  link: ManagedPublicDataSourceState
+  ocr: ManagedPublicDataSourceState
+  ocr_text: string | null
+  source_state: 'pending' | 'dual_source' | 'link_only' | 'ocr_only' | 'unavailable'
+  comparisons: Partial<Record<'like' | 'comment' | 'collect' | 'share' | 'play' | 'view', ManagedPublicDataComparison>>
+  warning_count: number
+  compared_at: string | null
+  created_at: string | null
+}
+
 export interface ManagedTask {
   id: string
   business_scenario: string
@@ -454,6 +498,7 @@ export interface ManagedTask {
   progress_event_type?: string | null
   data_batch?: { id: string; name: string; snapshot_hash: string; field_mapping: Record<string, string>; item_count: number } | null
   virtual_view_count?: number
+  public_data_verification?: { enabled: boolean; relative_threshold_percent: number; absolute_threshold: number }
   completion_window_hours: number
   submission_limit: number
   review_deadline_hours: number
@@ -468,6 +513,10 @@ export interface ManagedTask {
   version: number
   is_platform_wide: boolean
   talent_only?: boolean
+  talent_category_code?: string | null
+  min_level_code?: string | null
+  publisher_alias?: string | null
+  hide_material_pack_before_claim?: boolean
   current_published_version?: number | null
   has_unpublished_changes?: boolean
   task_version: { version_no: number; change_type: string; status: string }
@@ -502,8 +551,13 @@ export interface ManagedTaskSubmission {
   task_title: string
   task_steps: ManagedTaskStep[]
   talent_only?: boolean
+  talent_category_code?: string | null
+  talent_category_name?: string | null
+  min_level_code?: string | null
+  publisher_alias?: string | null
+  hide_material_pack_before_claim?: boolean
   submission_no: number
-  status: 'submitted' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn'
+  status: 'submitted' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn' | 'cancelled'
   execution_status?: string | null
   execution_status_label?: string | null
   review_status?: string | null
@@ -521,6 +575,9 @@ export interface ManagedTaskSubmission {
     step_results: Array<{ step_id: string; step_title: string; decision: 'approve' | 'reject'; reason_code: string | null; note: string | null; file_ids: string[] }>
   } | null
   content: { text?: string | null; fields?: Record<string, unknown> }
+  public_data_verification?: ManagedPublicDataVerification | null
+  play_count?: number
+  view_count?: number
   file_ids: string[]
   submitted_at: string
   review_due_at: string
@@ -566,6 +623,64 @@ export interface ManagedTaskRewardDelivery {
 
 export interface ManagedTaskAppeal { id: string; claim_id: string; appeal_no: number; status: string; reason: string; result_reason: string | null; created_at: string }
 export interface ManagedTaskRiskCase { id: string; task_id: string; source: string; risk_level: string; status: string; reward_frozen: boolean; conclusion: string | null; response_due_at: string; overdue: boolean }
+export interface ManagedTaskClaim {
+  id: string
+  task_id: string | null
+  task_title: string | null
+  user: { id: string; nickname: string } | null
+  status: string
+  execution_status: string | null
+  execution_status_label: string
+  review_status: string | null
+  review_status_label: string | null
+  slot_status: string
+  submission_count: number
+  cancel_count: number
+  reward_status: string
+  progress: { current: number; target: number }
+  latest_submission: null | { id: string; submission_no: number; status: string; submitted_at: string | null }
+  completion_deadline_at: string | null
+  created_at: string | null
+  cancellable: boolean
+}
+export interface ManagedTaskBlacklist {
+  id: string
+  user_id: string | null
+  user_nickname: string | null
+  status: 'active' | 'revoked'
+  reason: string
+  created_by: string | null
+  created_at: string | null
+  starts_at: string | null
+  ends_at: string | null
+  revoked_reason: string | null
+  revoked_by: string | null
+  revoked_at: string | null
+}
+export interface TaskBlacklistUserCandidate { id: string; nickname: string | null; blacklisted: boolean }
+export interface TaskCategoryQualificationRequirement {
+  id: string
+  title: string
+  status: string
+  /** platform：平台统一规则（校区继承）；campus：本校规则覆盖平台规则 */
+  scope: 'platform' | 'campus'
+  course: { id: string; title: string; lesson_count: number; status: string } | null
+  paper: { id: string; title: string; pass_score: number; question_count: number; status: string } | null
+  material_count: number
+  qualified_count: number
+  validity_days: number | null
+  updated_at: string | null
+}
+export interface TaskCategoryQualificationItem {
+  category: string
+  label: string
+  requirement: TaskCategoryQualificationRequirement | null
+}
+export interface TaskCategoryQualificationOverview { module_enabled: boolean; items: TaskCategoryQualificationItem[] }
+export interface TaskCategoryQualificationOptions {
+  courses: Array<{ id: string; title: string; lesson_count: number; cover: string | null }>
+  papers: Array<{ id: string; title: string; pass_score: number; question_count: number }>
+}
 export type ProductPurchaseMode = 'cash' | 'points' | 'cash_points'
 export type ProductFulfillmentType = 'logistics' | 'no_logistics' | 'virtual_delivery'
 export interface ManagedPurchaseOption { id: string; purchase_mode: ProductPurchaseMode; cash_amount: number; points: number; enabled: boolean; channels: string[]; starts_at: string | null; ends_at: string | null; version: number }
@@ -2689,6 +2804,17 @@ export async function listManagedTasks(): Promise<{ items: ManagedTask[] }> {
   return request('/admin/tasks')
 }
 
+export async function getTaskPublicDataCollector(): Promise<TaskPublicDataCollectorState> {
+  return request('/admin/task-public-data-collector')
+}
+
+export async function updateTaskPublicDataCollector(mode: 'server' | 'local_agent', reason: string): Promise<TaskPublicDataCollectorState> {
+  return request('/admin/task-public-data-collector', {
+    method: 'PUT',
+    body: JSON.stringify({ mode, reason }),
+  })
+}
+
 export async function listTaskPublishApprovals(): Promise<{ items: ManagedTask[] }> {
   return request('/admin/tasks/publish-approvals')
 }
@@ -2742,6 +2868,12 @@ export async function reviewManagedTaskPublish(id: string, decision: 'approve' |
 export interface ManagedTalentPublisherApplication {
   id: string
   status: 'pending' | 'approved' | 'rejected'
+  applicant_type: 'individual' | 'mcn'
+  applicant_type_label: string
+  organization_name: string | null
+  organization_code: string | null
+  contact_name: string | null
+  contact_phone: string | null
   application_reason: string | null
   review_note: string | null
   user: { id: string | null; nickname: string | null }
@@ -2804,10 +2936,27 @@ export async function downloadTaskSubmissionFile(submissionId: string, fileId: s
   return requestBlob(`/admin/task-submissions/${encodeURIComponent(submissionId)}/files/${encodeURIComponent(fileId)}`)
 }
 
-export async function reviewTaskSubmission(id: string, decision: 'approve' | 'reject', reasonCode: string | null, note: string, stepResults: Array<{ step_id: string; decision: 'approve' | 'reject'; reason_code?: string | null; note?: string | null }> = []): Promise<ManagedTaskSubmission> {
+export interface TaskOrderExportField { key: string; label: string; type: 'text' | 'file' }
+export interface TaskOrderExportOptions {
+  system_fields: TaskOrderExportField[]
+  submission_fields: TaskOrderExportField[]
+  default_fields: string[]
+  file_ttl_days: number
+}
+
+export async function getTaskOrderExportOptions(taskId: string): Promise<TaskOrderExportOptions> {
+  return request(`/admin/tasks/${encodeURIComponent(taskId)}/orders/export-options`)
+}
+
+export async function downloadTaskOrders(taskId: string, fields?: string[]): Promise<Blob> {
+  const query = fields && fields.length ? `?fields=${encodeURIComponent(fields.join(','))}` : ''
+  return requestBlob(`/admin/tasks/${encodeURIComponent(taskId)}/orders/export${query}`)
+}
+
+export async function reviewTaskSubmission(id: string, decision: 'approve' | 'reject', reasonCode: string | null, note: string, stepResults: Array<{ step_id: string; decision: 'approve' | 'reject'; reason_code?: string | null; note?: string | null }> = [], measurements: { play_count?: number | null; view_count?: number | null } = {}): Promise<ManagedTaskSubmission> {
   return request(`/admin/task-submissions/${id}/review`, {
     method: 'POST', headers: { 'Idempotency-Key': `admin-submission-review-${Date.now()}-${crypto.randomUUID()}` },
-    body: JSON.stringify({ decision, reason_code: reasonCode, note, step_results: stepResults }),
+    body: JSON.stringify({ decision, reason_code: reasonCode, note, step_results: stepResults, ...measurements }),
   })
 }
 
@@ -2829,6 +2978,52 @@ export async function reviewTaskAppeal(id: string, decision: 'approve' | 'reject
 export async function listTaskRiskCases(): Promise<{ items: ManagedTaskRiskCase[] }> { return request('/admin/task-risk-cases?status=open') }
 export async function reviewTaskRiskCase(id: string, decision: 'clear' | 'request_more_information' | 'confirm_violation', actions: string[], reason: string): Promise<ManagedTaskRiskCase> {
   return request(`/admin/task-risk-cases/${id}/review`, { method: 'POST', headers: { 'Idempotency-Key': `admin-risk-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify({ decision, actions, reason }) })
+}
+
+export async function listManagedTaskClaims(filters: { task_id?: string; status?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<{ items: ManagedTaskClaim[]; pagination: { page: number; page_size: number; total: number; last_page: number } }> {
+  const params = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== '') params.set(key, String(value)) })
+  const search = params.toString()
+  return request(`/admin/task-claims${search ? `?${search}` : ''}`)
+}
+
+export async function cancelManagedTaskClaim(id: string, reason: string): Promise<ManagedTaskClaim> {
+  return request(`/admin/task-claims/${encodeURIComponent(id)}/cancel`, {
+    method: 'POST', headers: { 'Idempotency-Key': `admin-task-claim-cancel-${Date.now()}-${crypto.randomUUID()}` }, body: JSON.stringify({ reason }),
+  })
+}
+
+export async function listTaskBlacklist(status: 'active' | 'revoked' | 'all' = 'active'): Promise<{ items: ManagedTaskBlacklist[] }> {
+  return request(`/admin/task-blacklist?status=${encodeURIComponent(status)}`)
+}
+
+export async function searchTaskBlacklistUsers(keyword: string): Promise<{ items: TaskBlacklistUserCandidate[] }> {
+  return request(`/admin/task-blacklist/users?keyword=${encodeURIComponent(keyword)}`)
+}
+
+export async function addTaskBlacklist(input: { user_id: string; reason: string; ends_at?: string | null }): Promise<ManagedTaskBlacklist> {
+  return request('/admin/task-blacklist', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export async function revokeTaskBlacklist(id: string, reason: string): Promise<ManagedTaskBlacklist> {
+  return request(`/admin/task-blacklist/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) })
+}
+
+export async function listTaskCategoryQualifications(): Promise<TaskCategoryQualificationOverview> {
+  return request('/admin/task-categories/qualifications')
+}
+
+export async function listTaskCategoryQualificationOptions(keyword = ''): Promise<TaskCategoryQualificationOptions> {
+  const search = keyword.trim() ? `?keyword=${encodeURIComponent(keyword.trim())}` : ''
+  return request(`/admin/task-categories/qualification-options${search}`)
+}
+
+export async function saveTaskCategoryQualification(category: string, input: { course_id: string; paper_id: string; validity_days?: number | null }): Promise<TaskCategoryQualificationItem> {
+  return request(`/admin/task-categories/${encodeURIComponent(category)}/qualification`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export async function removeTaskCategoryQualification(category: string): Promise<null> {
+  return request(`/admin/task-categories/${encodeURIComponent(category)}/qualification`, { method: 'DELETE' })
 }
 
 export async function getAdminUserAssets(userId: string): Promise<UserAssetSummary> {
@@ -3411,6 +3606,7 @@ export async function getOperationsResilience(): Promise<RuntimeResilience> { re
 export async function listUatRuns(): Promise<{ items: UatRun[] }> { return request('/admin/operations/uat-runs') }
 export async function getReleaseControl(): Promise<{ feature_flags: ManagedFeatureFlag[]; releases: ManagedRelease[] }> { return request('/admin/operations/release-control') }
 export async function updateFeatureFlag(code: string, input: Record<string, unknown>): Promise<ManagedFeatureFlag> { return request(`/admin/operations/feature-flags/${code}`, { method: 'PUT', body: JSON.stringify(input) }) }
+export async function openAllFeaturesOnH5(reason: string): Promise<{ updated: number; created: number; total: number }> { return request('/admin/operations/feature-flags/open-h5', { method: 'POST', body: JSON.stringify({ reason }) }) }
 export async function listNotificationTemplates(): Promise<{ items: ManagedNotificationTemplate[] }> { return request('/admin/notification-templates') }
 export async function getNotificationTemplate(id: string): Promise<ManagedNotificationTemplate> { return request(`/admin/notification-templates/${encodeURIComponent(id)}`) }
 export async function saveNotificationTemplate(input: Record<string, unknown>): Promise<ManagedNotificationTemplate> { return request('/admin/notification-templates', { method: 'POST', body: JSON.stringify(input) }) }
@@ -3821,6 +4017,36 @@ export interface PushSettlementList {
   summary: { pending_amount: string; paid_amount: string }
 }
 
+export interface PushAdminAccount {
+  id: string
+  account: string
+  display_name: string
+  email: string | null
+  status: 'active' | 'disabled'
+  role_code: 'push_operator' | 'region_push_operator' | 'campus_push_operator'
+  role_name: string
+  role_scope: 'global' | 'region' | 'campus'
+  campuses: Array<{ id: string; name: string }>
+  regions: Array<{ level: string; label: string }>
+  last_login_at: string | null
+}
+export interface PushAdminAccountList {
+  items: PushAdminAccount[]
+  pagination: { page: number; page_size: number; total: number; last_page: number }
+}
+export interface PushAdminCampusOption {
+  id: string
+  name: string
+  province: string | null
+  city: string | null
+  district: string | null
+}
+export interface PushAdminAccountInput {
+  scope: 'campus' | 'region'
+  campus_id?: string
+  regions?: Array<{ level: 'province' | 'city' | 'district'; province: string; city?: string | null; district?: string | null }>
+}
+
 const pushQuery = (filters: Record<string, unknown>) => {
   const query = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
@@ -3888,6 +4114,29 @@ export function confirmPushSettlement(id: string): Promise<PushSettlementMember>
 }
 export function payPushSettlement(id: string): Promise<PushSettlementMember> {
   return request(`/admin/push/settlements/${encodeURIComponent(id)}/pay`, { method: 'POST', body: JSON.stringify({}) })
+}
+export function listPushAdminAccounts(filters: Record<string, unknown> = {}): Promise<PushAdminAccountList> {
+  return request(`/admin/push/admins${pushQuery(filters)}`)
+}
+export function listPushAdminCampusOptions(): Promise<{ items: PushAdminCampusOption[] }> {
+  return request('/admin/push/campus-options')
+}
+export function createPushAdminAccount(input: PushAdminAccountInput & {
+  account: string
+  display_name: string
+  password: string
+  email?: string | null
+}): Promise<PushAdminAccount> {
+  return request('/admin/push/admins', { method: 'POST', body: JSON.stringify(input) })
+}
+export function updatePushAdminAccountRoles(id: string, input: PushAdminAccountInput & { reason: string }): Promise<PushAdminAccount> {
+  return request(`/admin/push/admins/${encodeURIComponent(id)}/roles`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function updatePushAdminAccountStatus(id: string, input: { status: 'active' | 'disabled'; reason: string }): Promise<PushAdminAccount> {
+  return request(`/admin/push/admins/${encodeURIComponent(id)}/status`, { method: 'PUT', body: JSON.stringify(input) })
+}
+export function resetPushAdminAccountPassword(id: string, input: { password: string; reason: string }): Promise<{ password_reset: boolean }> {
+  return request(`/admin/push/admins/${encodeURIComponent(id)}/password`, { method: 'PUT', body: JSON.stringify(input) })
 }
 
 export interface XpRobotSettings {
@@ -6237,6 +6486,12 @@ export interface CpsPaged<T> {
   pagination: { page: number; page_size: number; total: number; last_page: number }
 }
 
+export interface CpsOrderSummary {
+  total: number
+  tab_counts: Record<string, number>
+  pending_commission_cents: number
+}
+
 function cpsQuery(params: Record<string, string | number | undefined>): string {
   const query = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
@@ -6281,7 +6536,7 @@ export function listCpsLinks(params: { keyword?: string; biz?: string; page?: nu
 export function createCpsLink(input: Record<string, unknown>): Promise<CpsLinkRow> {
   return adminRequest('/admin/cps/links', { method: 'POST', body: JSON.stringify(input) })
 }
-export function listCpsOrders(params: { settle_status?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsOrderRow>> {
+export function listCpsOrders(params: { settle_status?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<CpsPaged<CpsOrderRow> & { summary: CpsOrderSummary }> {
   return adminRequest(`/admin/cps/orders${cpsQuery(params)}`)
 }
 export function syncCpsOrders(input: Record<string, unknown> = {}): Promise<{ synced: number }> {

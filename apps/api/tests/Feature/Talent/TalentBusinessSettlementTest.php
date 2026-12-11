@@ -9,6 +9,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Operations\Models\FeatureFlag;
@@ -214,13 +215,17 @@ class TalentBusinessSettlementTest extends TestCase
      */
     private function applicationPayload(): array
     {
+        $phone = '13900002999';
+        app(PhoneVerificationService::class)->issue($phone, 'talent_apply');
+
         return [
             'primary_platform_code' => 'xiaohongshu',
             'nickname' => '达人小张',
             'gender' => 'female',
             'talent_types' => ['beauty'],
             'wechat' => 'zhang_talent',
-            'phone' => '13900002999',
+            'phone' => $phone,
+            'phone_verification_code' => (string) config('auth_tokens.phone_verification.development_code'),
             'intro' => '校园美妆博主',
             'accounts' => [
                 [

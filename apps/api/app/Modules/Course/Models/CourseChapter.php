@@ -19,6 +19,6 @@ class CourseChapter extends Model
 
     public function lessons(): HasMany
     {
-        return $this->hasMany(CourseLesson::class)->orderBy('sort_order')->orderBy('id');
+        return $this->hasMany(CourseLesson::class, 'chapter_id')->orderBy('sort_order')->orderBy('id');
     }
 }

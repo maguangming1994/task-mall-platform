@@ -16,6 +16,7 @@ class PaymentSceneChannelService
         'second_hand_order' => ['name' => '二手闲置', 'channels' => ['wechat', 'saobei', 'wallet']],
         'express_pickup' => ['name' => '快递跑腿', 'channels' => ['wechat', 'saobei', 'wallet']],
         'course_enrollment' => ['name' => '课程报名', 'channels' => ['wechat', 'saobei', 'wallet']],
+        'course_package' => ['name' => '课程包报名', 'channels' => ['wechat', 'wallet']],
         'community_promotion' => ['name' => '社区置顶 / 广告', 'channels' => ['wechat', 'saobei', 'wallet']],
         'wallet_recharge' => ['name' => '余额充值', 'channels' => ['wechat', 'saobei']],
     ];

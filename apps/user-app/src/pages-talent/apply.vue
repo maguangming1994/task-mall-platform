@@ -1,23 +1,27 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { applyTalent, getTalentMeta, type TalentAccountPayload, type TalentMeta, type TalentOption } from '@/api/talent'
+import { applyTalent, getTalentMeta, sendTalentPhoneCode, type TalentAccountPayload, type TalentMeta, type TalentOption } from '@/api/talent'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_talent'))
 
-const meta = ref<TalentMeta>({ platforms: [], types: [], genders: [] })
+const meta = ref<TalentMeta>({ platforms: [], types: [], task_categories: [], levels: [], genders: [] })
 const nickname = ref('')
 const gender = ref('unknown')
 const primaryPlatform = ref<TalentOption | null>(null)
 const typeCodes = ref<string[]>([])
 const wechat = ref('')
 const phone = ref('')
+const phoneCode = ref('')
+const sendingCode = ref(false)
+const countdown = ref(0)
+let countdownTimer: ReturnType<typeof setInterval> | null = null
 const intro = ref('')
 const materialsText = ref('')
 const submitting = ref(false)
@@ -79,6 +83,34 @@ function toCount(value: string): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 
+function startCountdown() {
+  countdown.value = 60
+  if (countdownTimer) clearInterval(countdownTimer)
+  countdownTimer = setInterval(() => {
+    countdown.value -= 1
+    if (countdown.value <= 0 && countdownTimer) {
+      clearInterval(countdownTimer)
+      countdownTimer = null
+    }
+  }, 1000)
+}
+
+async function sendCode() {
+  if (!/^1[3-9]\d{9}$/.test(phone.value.trim())) {
+    return uni.showToast({ title: '请先填写有效手机号', icon: 'none' })
+  }
+  sendingCode.value = true
+  try {
+    await sendTalentPhoneCode(phone.value.trim())
+    uni.showToast({ title: '验证码已发送', icon: 'success' })
+    startCountdown()
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '验证码发送失败', icon: 'none' })
+  } finally {
+    sendingCode.value = false
+  }
+}
+
 async function submit() {
   if (!auth.isAuthenticated) return navigateToLogin('/pages-talent/apply')
   if (auth.user?.real_name_status !== 'verified') {
@@ -91,6 +123,7 @@ async function submit() {
   if (!typeCodes.value.length) return uni.showToast({ title: '请至少选择一个达人类型', icon: 'none' })
   if (!wechat.value.trim()) return uni.showToast({ title: '请填写达人微信', icon: 'none' })
   if (!/^1[3-9]\d{9}$/.test(phone.value.trim())) return uni.showToast({ title: '请填写有效手机号', icon: 'none' })
+  if (!/^\d{4,6}$/.test(phoneCode.value.trim())) return uni.showToast({ title: '请填写手机验证码', icon: 'none' })
 
   const payloadAccounts: TalentAccountPayload[] = []
   for (const account of accounts.value) {
@@ -118,6 +151,7 @@ async function submit() {
       talent_types: typeCodes.value,
       wechat: wechat.value.trim(),
       phone: phone.value.trim(),
+      phone_verification_code: phoneCode.value.trim(),
       intro: intro.value.trim() || undefined,
       materials: materials.length ? materials : undefined,
       accounts: payloadAccounts,
@@ -130,6 +164,10 @@ async function submit() {
     submitting.value = false
   }
 }
+
+onUnmounted(() => {
+  if (countdownTimer) clearInterval(countdownTimer)
+})
 
 onLoad(async () => {
   await modules.ensureReady()
@@ -183,6 +221,14 @@ onLoad(async () => {
         <view class="field">
           <text class="label">手机号</text>
           <input v-model="phone" class="input" type="number" placeholder="11 位手机号" maxlength="11" />
+        </view>
+        <view class="field column">
+          <text class="label">手机验证码</text>
+          <view class="code-row">
+            <input v-model="phoneCode" class="input code-input" type="number" placeholder="填写收到的验证码" maxlength="6" />
+            <button class="code-btn" :disabled="sendingCode || countdown > 0" @click="sendCode">{{ countdown > 0 ? `${countdown}s 后重发` : sendingCode ? '发送中' : '获取验证码' }}</button>
+          </view>
+          <text class="hint">用于接收达人合作通知，验证码 5 分钟内有效。</text>
         </view>
         <view class="field column">
           <text class="label">个人简介</text>
@@ -251,6 +297,11 @@ onLoad(async () => {
 .field.column { display: block; }
 .label { width: 200rpx; font-size: 26rpx; color: var(--ink); font-weight: 600; }
 .input { flex: 1; font-size: 26rpx; }
+.code-row { display: flex; align-items: center; margin-top: 14rpx; gap: 16rpx; }
+.code-input { flex: 1; height: 72rpx; padding: 0 20rpx; box-sizing: border-box; border-radius: 12rpx; background: #F7F8FA; }
+.code-btn { flex-shrink: 0; margin: 0; padding: 0 22rpx; height: 72rpx; line-height: 72rpx; font-size: 23rpx; border-radius: 12rpx; background: #EAF7EF; color: var(--green-deep); }
+.code-btn[disabled] { opacity: .55; }
+.hint { display: block; margin-top: 10rpx; font-size: 21rpx; color: #8A94A6; }
 .picker { flex: 1; font-size: 26rpx; color: #42526A; }
 .textarea { width: 100%; height: 140rpx; margin-top: 12rpx; font-size: 25rpx; color: #42526A; }
 .chips { display: flex; flex-wrap: wrap; margin-top: 12rpx; }

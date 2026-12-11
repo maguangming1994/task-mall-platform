@@ -8,6 +8,8 @@ export interface CourseCategoryRow {
   course_count: number
 }
 
+export type CourseAccessType = 'free' | 'paid' | 'permission'
+
 export interface ManagedCourse {
   id: string
   title: string
@@ -15,6 +17,12 @@ export interface ManagedCourse {
   cover: string | null
   type: 'video' | 'column'
   sale_type: 'free' | 'points' | 'cash'
+  access_type: CourseAccessType
+  access_label: string
+  access_rules: string[]
+  access_rule_labels: string[]
+  access_granted: boolean
+  access_hint: string
   price_cents: number
   original_price_cents: number
   points_price: number
@@ -98,11 +106,12 @@ export async function deleteCourseCategory(id: string) {
 }
 
 export async function listManagedCourses(
-  filters: { status?: string; type?: string; keyword?: string; page?: number; page_size?: number } = {},
+  filters: { status?: string; type?: string; access_type?: string; keyword?: string; page?: number; page_size?: number } = {},
 ): Promise<CourseListResult> {
   const query = new URLSearchParams()
   if (filters.status) query.set('status', filters.status)
   if (filters.type) query.set('type', filters.type)
+  if (filters.access_type) query.set('access_type', filters.access_type)
   if (filters.keyword) query.set('keyword', filters.keyword)
   if (filters.page) query.set('page', String(filters.page))
   if (filters.page_size) query.set('page_size', String(filters.page_size))
@@ -127,6 +136,144 @@ export async function changeCourseStatus(id: string, status: 'published' | 'susp
     method: 'POST',
     body: JSON.stringify({ status }),
   })
+}
+
+export async function updateCourseAccess(
+  id: string,
+  input: {
+    access_type: CourseAccessType
+    access_rules?: string[]
+    sale_type?: 'points' | 'cash'
+    price_cents?: number
+    original_price_cents?: number
+    points_price?: number
+  },
+) {
+  return adminRequest<{ course: ManagedCourse }>(`/admin/courses/${encodeURIComponent(id)}/access`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
+
+export interface ManagedCoursePackage extends ManagedCourse {
+  status: 'draft' | 'published' | 'suspended'
+  course_count: number
+  courses?: Array<{
+    id: string
+    title: string
+    cover: string | null
+    status: string
+    sale_type: string
+    access_label: string
+    lesson_count: number
+  }>
+}
+
+export interface CoursePackageInput {
+  title: string
+  subtitle?: string | null
+  cover?: string | null
+  intro?: string | null
+  category_id?: string | null
+  visible_scope?: 'campus' | 'all'
+  access_type: CourseAccessType
+  access_rules?: string[]
+  sale_type?: 'points' | 'cash'
+  price_cents?: number
+  original_price_cents?: number
+  points_price?: number
+  course_ids: string[]
+}
+
+export interface ManagedCoursePackageSummary {
+  total: number
+  tab_counts: Record<string, number>
+}
+
+export async function listManagedCoursePackages(
+  filters: { status?: string; access_type?: string; keyword?: string; page?: number; page_size?: number } = {},
+): Promise<{ items: ManagedCoursePackage[]; summary: ManagedCoursePackageSummary; pagination: { page: number; page_size: number; total: number } }> {
+  const query = new URLSearchParams()
+  if (filters.status) query.set('status', filters.status)
+  if (filters.access_type) query.set('access_type', filters.access_type)
+  if (filters.keyword) query.set('keyword', filters.keyword)
+  if (filters.page) query.set('page', String(filters.page))
+  if (filters.page_size) query.set('page_size', String(filters.page_size))
+  const suffix = query.toString()
+
+  return adminRequest(`/admin/course-packages${suffix ? `?${suffix}` : ''}`)
+}
+
+export async function getManagedCoursePackage(id: string) {
+  return adminRequest<ManagedCoursePackage>(`/admin/course-packages/${encodeURIComponent(id)}`)
+}
+
+export async function createManagedCoursePackage(input: CoursePackageInput) {
+  return adminRequest<{ package: ManagedCoursePackage }>('/admin/course-packages', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateManagedCoursePackage(id: string, input: Partial<CoursePackageInput>) {
+  return adminRequest<{ package: ManagedCoursePackage }>(`/admin/course-packages/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateCoursePackageAccess(
+  id: string,
+  input: {
+    access_type: CourseAccessType
+    access_rules?: string[]
+    sale_type?: 'points' | 'cash'
+    price_cents?: number
+    original_price_cents?: number
+    points_price?: number
+  },
+) {
+  return adminRequest<{ package: ManagedCoursePackage }>(`/admin/course-packages/${encodeURIComponent(id)}/access`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function changeCoursePackageStatus(id: string, status: 'published' | 'suspended') {
+  return adminRequest<{ package: ManagedCoursePackage }>(`/admin/course-packages/${encodeURIComponent(id)}/status`, {
+    method: 'POST',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export interface CoursePackageEnrollmentRow {
+  id: string
+  status: 'active' | 'pending_payment' | 'cancelled'
+  source: string
+  price_cents: number
+  paid_amount_cents: number
+  payment_method: string | null
+  paid_at: string | null
+  created_at: string | null
+  user: { id: string; nickname: string | null; phone: string | null } | null
+}
+
+export async function listCoursePackageEnrollments(
+  id: string,
+  filters: { status?: string; keyword?: string; page?: number; page_size?: number } = {},
+): Promise<{
+  items: CoursePackageEnrollmentRow[]
+  summary: ManagedCoursePackageSummary
+  pagination: { page: number; page_size: number; total: number }
+}> {
+  const query = new URLSearchParams()
+  if (filters.status) query.set('status', filters.status)
+  if (filters.keyword) query.set('keyword', filters.keyword)
+  if (filters.page) query.set('page', String(filters.page))
+  if (filters.page_size) query.set('page_size', String(filters.page_size))
+  const suffix = query.toString()
+
+  return adminRequest(`/admin/course-packages/${encodeURIComponent(id)}/enrollments${suffix ? `?${suffix}` : ''}`)
 }
 
 export async function listCourseApplications(

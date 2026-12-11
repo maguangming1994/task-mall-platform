@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Talent\Models\TalentLevel;
 use App\Modules\Talent\Models\TalentPlatform;
+use App\Modules\Talent\Models\TalentTaskCategory;
 use App\Modules\Talent\Models\TalentType;
 use Illuminate\Database\Seeder;
 
@@ -56,6 +58,36 @@ class TalentDictionarySeeder extends Seeder
             TalentType::query()->updateOrCreate(
                 ['code' => $type['code']],
                 ['name' => $type['name'], 'sort' => $index + 1, 'enabled' => true],
+            );
+        }
+
+        $levels = [
+            ['code' => 'L1', 'name' => '新芽达人', 'min_growth_score' => 0, 'benefits' => ['完成入驻，可领取基础达人任务']],
+            ['code' => 'L2', 'name' => '创作新人', 'min_growth_score' => 500, 'benefits' => ['解锁全部普通达人任务']],
+            ['code' => 'L3', 'name' => '优质创作者', 'min_growth_score' => 1500, 'benefits' => ['任务列表优先推荐', '专属等级标识']],
+            ['code' => 'L4', 'name' => '内容达人', 'min_growth_score' => 3000, 'benefits' => ['解锁高价任务', '结算加速 T+1']],
+            ['code' => 'L5', 'name' => '头部达人', 'min_growth_score' => 5000, 'benefits' => ['平台签约合作', '首页达人曝光位', '专属运营支持']],
+        ];
+        foreach ($levels as $index => $level) {
+            TalentLevel::query()->updateOrCreate(
+                ['code' => $level['code']],
+                ['name' => $level['name'], 'min_growth_score' => $level['min_growth_score'], 'benefits' => $level['benefits'], 'sort' => $index + 1, 'enabled' => true],
+            );
+        }
+
+        $categories = [
+            ['code' => 'fun', 'name' => '趣味类', 'color' => 'green', 'description' => '街采、整活、趣味互动等轻松向内容'],
+            ['code' => 'talk', 'name' => '口播类', 'color' => 'purple', 'description' => '好物讲解、口播种草等出镜讲解内容'],
+            ['code' => 'shop', 'name' => '探店类', 'color' => 'blue', 'description' => '门店、餐饮、校园周边探店体验'],
+            ['code' => 'story', 'name' => '剧情类', 'color' => 'orange', 'description' => '短剧、情景演绎等剧情向内容'],
+            ['code' => 'review', 'name' => '测评类', 'color' => 'gray', 'description' => '产品、服务实测与横向对比'],
+            ['code' => 'seed', 'name' => '种草类', 'color' => 'red', 'description' => '好物分享、使用体验种草'],
+            ['code' => 'challenge', 'name' => '挑战类', 'color' => 'dark', 'description' => '话题挑战、打卡任务等互动内容'],
+        ];
+        foreach ($categories as $index => $category) {
+            TalentTaskCategory::query()->updateOrCreate(
+                ['code' => $category['code']],
+                ['name' => $category['name'], 'color' => $category['color'], 'description' => $category['description'], 'sort' => $index + 1, 'enabled' => true],
             );
         }
     }

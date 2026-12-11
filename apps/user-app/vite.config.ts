@@ -12,18 +12,18 @@ export default defineConfig({
     },
   },
   server: {
-    host: '127.0.0.1',
+    host: '0.0.0.0',
     proxy: {
       '/api': {
-        target: 'https://rwsc.jxgxnxs.cn',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
       '/content': {
-        target: 'https://rwsc.jxgxnxs.cn',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
       '/storage': {
-        target: 'https://rwsc.jxgxnxs.cn',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

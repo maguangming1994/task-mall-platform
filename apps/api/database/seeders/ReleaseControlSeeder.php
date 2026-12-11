@@ -33,6 +33,7 @@ class ReleaseControlSeeder extends Seeder
             ['code' => 'module_after_sale', 'name' => '售后服务', 'reviewing' => ['功能升级中', '售后服务正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '售后服务正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_community', 'name' => '社区浏览', 'reviewing' => ['功能升级中', '校园社区正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园社区正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_community_post', 'name' => '社区发帖', 'reviewing' => ['功能升级中', '发帖功能正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '发帖功能正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
+            ['code' => 'module_community_ad', 'name' => '社区广告投放', 'reviewing' => ['功能升级中', '广告投放功能正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '广告投放功能正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_wallet', 'name' => '钱包资产', 'reviewing' => ['功能升级中', '钱包资产正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '钱包资产正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_wallet_recharge', 'name' => '余额充值', 'reviewing' => ['功能升级中', '余额充值正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '余额充值正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_withdraw', 'name' => '提现', 'reviewing' => ['功能升级中', '提现功能正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '提现功能正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
@@ -84,6 +85,8 @@ class ReleaseControlSeeder extends Seeder
             ['code' => 'module_course_tutor', 'name' => '导师工作台'],
             ['code' => 'module_talent', 'name' => '达人中心'],
             ['code' => 'module_ai_lab', 'name' => 'AI 实验室'],
+            // 培训考核：默认关闭，配置好题库与考核规则后在后台开启；关闭时不做接单前考试拦截。
+            ['code' => 'module_exam', 'name' => '培训考核'],
         ] as $flag) {
             FeatureFlag::query()->firstOrCreate(
                 ['code' => $flag['code']],

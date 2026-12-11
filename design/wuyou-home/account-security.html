@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>账号与安全 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0}
+  .h-acc .bg{object-position:50% 38%}
+  .h-acc .hd-wrap{padding-bottom:16px}
+
+  .prof{background:linear-gradient(165deg,#3A7BFF,#0B41D8);border-radius:20px;padding:20px 16px 18px;margin:0 12px 12px;text-align:center;color:#fff;position:relative;overflow:hidden;box-shadow:0 14px 28px rgba(30,90,255,.26)}
+  .prof::before{content:"";position:absolute;right:-35px;top:-35px;width:130px;height:130px;border-radius:50%;background:rgba(255,216,77,.16)}
+  .prof::after{content:"";position:absolute;left:-30px;bottom:-45px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.09)}
+  .pav{width:66px;height:66px;border-radius:50%;margin:0 auto;background:linear-gradient(135deg,#8FD3FF,#4F8DFF);border:2.5px solid rgba(255,255,255,.8);display:grid;place-items:center;font-size:24px;font-weight:900;position:relative;z-index:1}
+  .pname{font-size:16px;font-weight:900;margin-top:9px;position:relative;z-index:1}
+  .uid{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 12px;border-radius:14px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.26);font-size:10px;font-weight:700;position:relative;z-index:1}
+  .uid .copy{color:#FFD84D;font-weight:900}
+  .uid-hint{font-size:9px;color:rgba(255,255,255,.72);line-height:1.55;margin-top:9px;position:relative;z-index:1;font-weight:600;padding:0 8px}
+
+  .rows{background:#fff;border-radius:18px;margin:0 12px;padding:4px 14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .row{display:flex;align-items:center;gap:11px;padding:14px 0;border-top:1px solid #F0F5FC}
+  .row:first-child{border-top:0}
+  .ric{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;flex:none}
+  .ric .ic{width:14px;height:14px}
+  .ric.blue{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .ric.green{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .ric.gold{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B}
+  .ric.pink{background:linear-gradient(180deg,#FF9DB2,#F5456B)}
+  .rlabel{font-size:12.5px;font-weight:800;color:#183A6A;flex:1}
+  .rval{font-size:10.5px;color:#9AAEC4;font-weight:700}
+  .rval.ok{color:#12B76A}
+  .arr{color:#C5DBFF;font-size:16px;font-weight:900}
+  .note{text-align:center;font-size:9.5px;color:#9AAEC4;line-height:1.6;padding:14px 24px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-acc">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="账号安全">账号安全</div>
+        <div><span class="hd-ribbon">资料 · 手机 · 实名 · 隐私</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="prof">
+        <div class="pav">林</div>
+        <div class="pname">林同学</div>
+        <div class="uid"><span>UID</span><span>100238</span><span class="copy">复制</span></div>
+        <div class="uid-hint">UID 与后台「用户管理」中的用户 ID 一致，可复制后提供给客服定位账号</div>
+      </div>
+
+      <div class="rows">
+        <div class="row">
+          <span class="ric blue"><i class="ic" data-icon="edit"></i></span>
+          <span class="rlabel">昵称</span>
+          <span class="rval">林同学</span>
+          <span class="arr">›</span>
+        </div>
+        <div class="row">
+          <span class="ric green"><i class="ic" data-icon="phone"></i></span>
+          <span class="rlabel">手机号</span>
+          <span class="rval">138****8888</span>
+          <span class="arr">›</span>
+        </div>
+        <div class="row">
+          <span class="ric gold"><i class="ic" data-icon="shield"></i></span>
+          <span class="rlabel">实名认证</span>
+          <span class="rval ok">已认证</span>
+          <span class="arr">›</span>
+        </div>
+        <div class="row">
+          <span class="ric pink"><i class="ic" data-icon="lock"></i></span>
+          <span class="rlabel">隐私与注销</span>
+          <span class="rval">数据副本 · 注销账号</span>
+          <span class="arr">›</span>
+        </div>
+      </div>
+
+      <p class="note">账号资料仅用于身份核验与交易履约，修改手机号、实名信息需通过安全验证。</p>
+    </section>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

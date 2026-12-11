@@ -209,7 +209,12 @@ export function TalentApplicationPage() {
                 { key: 'types', label: '达人类型', children: detail.talent_types.map((item) => item.name).join(' / ') || '—' },
                 { key: 'status', label: '状态', children: statusPills[detail.status]?.label ?? detail.status },
                 { key: 'wechat', label: '达人微信', children: detail.wechat || '—' },
-                { key: 'phone', label: '手机号', children: detail.phone || '—' },
+                { key: 'phone', label: '手机号', children: (
+                  <span>
+                    {detail.phone || '—'}
+                    {detail.phone_verified ? <Pill tone="green">已验证</Pill> : <Pill tone="orange">未验证</Pill>}
+                  </span>
+                ) },
                 { key: 'intro', label: '个人简介', span: 2, children: detail.intro || '—' },
                 {
                   key: 'materials',

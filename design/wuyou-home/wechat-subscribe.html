@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>订阅消息 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px;}
+  .tip-card{background:linear-gradient(135deg,#E8F0FF,#F3F8FF);border:1px solid #DCEBFF;border-radius:16px;padding:14px;display:flex;gap:10px;align-items:flex-start}
+  .tip-ic{width:36px;height:36px;border-radius:11px;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);display:grid;place-items:center;color:#fff;font-size:16px;flex:none}
+  .tip-card b{font-size:13px;font-weight:800;color:#183A6A}
+  .tip-card p{font-size:11px;color:#5D7CA3;margin-top:4px;line-height:1.5;font-weight:600}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:12px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sec-title{font-size:13px;font-weight:900;color:#183A6A;margin-bottom:4px}
+  .sec-sub{font-size:10px;color:#8CA3BC;font-weight:600;margin-bottom:12px}
+
+  .sub-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #F0F5FC}
+  .sub-row:first-of-type{border-top:0;padding-top:0}
+  .sub-info{flex:1}
+  .sub-line{display:flex;align-items:center;gap:8px}
+  .sub-name{font-size:12.5px;font-weight:800;color:#183A6A}
+  .sub-status{font-size:9.5px;padding:2px 8px;border-radius:8px;font-weight:800}
+  .sub-status.ok{background:#E6F9F0;color:#12B76A}
+  .sub-status.low{background:#FFF1E6;color:#F5811F}
+  .sub-desc{font-size:10px;color:#8CA3BC;margin-top:4px;font-weight:600}
+  .sub-btn{height:30px;padding:0 14px;border-radius:15px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:11px;font-weight:800;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+  .sub-btn.ghost{background:#F3F8FF;color:#1E5AFF;border:1px solid #C5DBFF;box-shadow:none}
+
+  .set-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid #F0F5FC}
+  .set-row:first-of-type{border-top:0;padding-top:0}
+  .set-row .sb b{font-size:12px;font-weight:800;color:#183A6A;display:block}
+  .set-row .sb span{font-size:10px;color:#8CA3BC;font-weight:600}
+  .switch{width:38px;height:22px;border-radius:11px;background:#E0EAF8;position:relative;cursor:pointer;transition:.2s;flex:none}
+  .switch.on{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.15);transition:.2s}
+  .switch.on::after{left:18px}
+
+  .freq-bar{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .freq-track{flex:1;height:6px;border-radius:3px;background:#F0F5FC;overflow:hidden}
+  .freq-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#6AA7FF,#2F6BFF)}
+  .freq-text{font-size:10px;color:#1E5AFF;font-weight:800;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <span class="back">‹</span>
+        <h1>订阅消息</h1>
+      </div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="tip-card">
+        <span class="tip-ic">🔔</span>
+        <div><b>消息订阅说明</b><p>一次授权可接收一次微信通知。当授权次数不足时，相关提醒将无法推送，请及时补充授权次数。</p></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">小程序订阅提醒</div>
+        <div class="sec-sub">配置后，以下场景的消息会推送到你的微信</div>
+
+        <div class="sub-row">
+          <div class="sub-info">
+            <div class="sub-line"><span class="sub-name">订单状态提醒</span><span class="sub-status ok">已授权</span></div>
+            <div class="sub-desc">下单成功、发货、签收、退款进度</div>
+          </div>
+          <button class="sub-btn ghost">增加次数</button>
+        </div>
+
+        <div class="sub-row">
+          <div class="sub-info">
+            <div class="sub-line"><span class="sub-name">任务进度提醒</span><span class="sub-status low">次数不足</span></div>
+            <div class="sub-desc">任务接单、送达、完成状态变更</div>
+          </div>
+          <button class="sub-btn">补充授权</button>
+        </div>
+
+        <div class="sub-row">
+          <div class="sub-info">
+            <div class="sub-line"><span class="sub-name">互动消息提醒</span><span class="sub-status ok">已授权</span></div>
+            <div class="sub-desc">评论、点赞、关注、回复通知</div>
+          </div>
+          <button class="sub-btn ghost">增加次数</button>
+        </div>
+
+        <div class="sub-row">
+          <div class="sub-info">
+            <div class="sub-line"><span class="sub-name">活动报名提醒</span><span class="sub-status low">次数不足</span></div>
+            <div class="sub-desc">组团活动报名成功、活动开始提醒</div>
+          </div>
+          <button class="sub-btn">补充授权</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">推送设置</div>
+        <div class="sec-sub">管理各类消息的推送渠道</div>
+        <div class="set-row">
+          <div class="sb"><b>服务通知</b><span>任务、订单、资产提醒</span></div>
+          <span class="switch on"></span>
+        </div>
+        <div class="set-row">
+          <div class="sb"><b>短信通知</b><span>重要状态及安全验证</span></div>
+          <span class="switch on"></span>
+        </div>
+        <div class="set-row">
+          <div class="sb"><b>营销订阅</b><span>校园活动与优惠推荐</span></div>
+          <span class="switch"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">本周推送统计</div>
+        <div class="freq-bar">
+          <div class="freq-track"><div class="freq-fill" style="width:68%"></div></div>
+          <span class="freq-text">68%</span>
+        </div>
+        <div style="font-size:10px;color:#8CA3BC;margin-top:6px;font-weight:600">本周已推送 23 条，授权使用率 68%</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

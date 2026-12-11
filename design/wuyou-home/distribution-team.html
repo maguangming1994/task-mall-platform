@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的团队 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sum-head{display:flex;justify-content:space-between;align-items:center}
+  .sum-title{font-size:13px;font-weight:900;color:#183A6A}
+  .sum-count{font-size:10.5px;color:#1E5AFF;background:#E8F0FF;padding:3px 9px;border-radius:8px;font-weight:800}
+  .sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .sum-cell{background:#F5F9FF;border-radius:12px;padding:9px 10px}
+  .sum-cell .lab{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .sum-cell .val{font-size:13px;font-weight:900;color:#183A6A;margin-top:2px}
+  .sum-tip{font-size:9.5px;color:#8CA3BC;margin-top:10px;line-height:1.5;font-weight:600}
+
+  .list-head{display:flex;justify-content:space-between;margin-bottom:8px}
+  .list-title{font-size:13px;font-weight:900;color:#183A6A}
+  .list-total{font-size:10px;color:#8CA3BC;font-weight:700}
+  .m-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #F0F5FC}
+  .m-item:first-child{border-top:0;padding-top:0}
+  .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:900;flex:none}
+  .av.a{background:linear-gradient(135deg,#6AA7FF,#1E5AFF)}
+  .av.b{background:linear-gradient(135deg,#5EE3A0,#12B76A)}
+  .av.c{background:linear-gradient(135deg,#FFB74D,#F5811F)}
+  .m-main{flex:1;min-width:0}
+  .m-name{font-size:12.5px;color:#183A6A;font-weight:800}
+  .m-meta{font-size:10px;color:#8CA3BC;margin-top:2px;font-weight:600}
+  .m-right{text-align:right;flex:none}
+  .m-money{font-size:12px;color:#12B76A;font-weight:900}
+  .m-status{font-size:9px;color:#1E5AFF;margin-top:2px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><span class="back">‹</span><h1>我的团队</h1></div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="card">
+        <div class="sum-head">
+          <span class="sum-title">我的分销团队</span>
+          <span class="sum-count">12 位直属下级</span>
+        </div>
+        <div class="sum-grid">
+          <div class="sum-cell"><div class="lab">我的等级</div><div class="val">L2 · 银狐</div></div>
+          <div class="sum-cell"><div class="lab">上级</div><div class="val">蓝学姐</div></div>
+          <div class="sum-cell"><div class="lab">累计佣金</div><div class="val">¥2,846.50</div></div>
+          <div class="sum-cell"><div class="lab">成交单数</div><div class="val">128 单</div></div>
+        </div>
+        <div class="sum-tip">团队成员下单时，你可以获得二级佣金；最多支持两级上下级关系。</div>
+      </div>
+
+      <div class="card">
+        <div class="list-head"><span class="list-title">直属下级</span><span class="list-total">12 人</span></div>
+
+        <div class="m-item">
+          <div class="av a">陈</div>
+          <div class="m-main"><div class="m-name">陈一一</div><div class="m-meta">L1 · 成交 36 单</div></div>
+          <div class="m-right"><div class="m-money">¥612.00</div><div class="m-status">活跃</div></div>
+        </div>
+        <div class="m-item">
+          <div class="av b">王</div>
+          <div class="m-main"><div class="m-name">王学姐</div><div class="m-meta">L1 · 成交 28 单</div></div>
+          <div class="m-right"><div class="m-money">¥486.50</div><div class="m-status">活跃</div></div>
+        </div>
+        <div class="m-item">
+          <div class="av c">赵</div>
+          <div class="m-main"><div class="m-name">小赵</div><div class="m-meta">L1 · 成交 15 单</div></div>
+          <div class="m-right"><div class="m-money">¥203.00</div><div class="m-status">活跃</div></div>
+        </div>
+        <div class="m-item">
+          <div class="av a">李</div>
+          <div class="m-main"><div class="m-name">李同学</div><div class="m-meta">L1 · 成交 8 单</div></div>
+          <div class="m-right"><div class="m-money">¥96.00</div><div class="m-status">待审核</div></div>
+        </div>
+        <div class="m-item">
+          <div class="av b">周</div>
+          <div class="m-main"><div class="m-name">周周</div><div class="m-meta">L1 · 成交 3 单</div></div>
+          <div class="m-right"><div class="m-money">¥34.50</div><div class="m-status">活跃</div></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

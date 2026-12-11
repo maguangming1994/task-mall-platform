@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community_post" />
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community_ad" />
     <template v-else>
       <view class="hero">
         <view class="hero-copy">
@@ -120,7 +120,7 @@ interface EditableAdImage {
 }
 
 const modules = useModulesStore()
-const moduleEnabled = computed(() => modules.isEnabled('module_community_post'))
+const moduleEnabled = computed(() => modules.isEnabled('module_community_ad'))
 const auth = useAuthStore()
 const schools = ref<SelectedAdSchool[]>([])
 const content = ref('')

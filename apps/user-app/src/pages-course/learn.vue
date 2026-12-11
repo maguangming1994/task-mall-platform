@@ -5,6 +5,7 @@ import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
+import { resolveApiAssetUrl } from '@/api/http'
 import {
   getEnrollmentOutline,
   saveLessonProgress,
@@ -165,7 +166,7 @@ onLoad(async (query) => {
           <video
             v-if="current.media_url"
             class="video"
-            :src="current.media_url"
+            :src="resolveApiAssetUrl(current.media_url)"
             controls
             @timeupdate="onTimeUpdate"
             @ended="onVideoEnded"

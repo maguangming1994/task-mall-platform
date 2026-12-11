@@ -13,15 +13,16 @@ const items = ref<CourseCard[]>([])
 const loading = ref(false)
 const keyword = ref('')
 const type = ref('')
-const saleType = ref('')
+const accessType = ref('')
 const categoryId = ref('')
 const sort = ref('latest')
 
 const typeTabs = computed(() => [{ value: '', label: '全部' }, ...(meta.value?.types ?? [])])
-const saleTabs = computed(() => [{ value: '', label: '全部' }, ...(meta.value?.sale_types ?? [])])
+const accessTabs = computed(() => [{ value: '', label: '全部' }, ...(meta.value?.access_types ?? [])])
 
 function priceText(course: CourseCard) {
-  if (course.sale_type === 'free') return '免费'
+  if (course.access_type === 'permission') return '权限准入'
+  if (course.access_type === 'free' || course.sale_type === 'free') return '免费'
   if (course.sale_type === 'points') return `${course.points_price} 积分`
   return `¥${(course.price_cents / 100).toFixed(2)}`
 }
@@ -35,7 +36,7 @@ async function load() {
   try {
     const result = await listCourses({
       type: type.value || undefined,
-      sale_type: saleType.value || undefined,
+      access_type: accessType.value || undefined,
       category_id: categoryId.value || undefined,
       keyword: keyword.value.trim() || undefined,
       sort: sort.value,
@@ -65,6 +66,14 @@ function openDetail(id: string) {
   uni.navigateTo({ url: `/pages-course/detail?id=${id}` })
 }
 
+function openPackages() {
+  uni.navigateTo({ url: '/pages-course/packages' })
+}
+
+function openCatalog() {
+  uni.navigateTo({ url: '/pages-course/catalog' })
+}
+
 function onSearch() {
   void load()
 }
@@ -74,8 +83,8 @@ function pickType(value: string) {
   void load()
 }
 
-function pickSale(value: string) {
-  saleType.value = value
+function pickAccess(value: string) {
+  accessType.value = value
   void load()
 }
 
@@ -104,6 +113,17 @@ onPullDownRefresh(async () => {
         </view>
       </view>
 
+      <view class="quick">
+        <view class="quick-item" @click="openPackages">
+          <text class="quick-title">课程包</text>
+          <text class="quick-desc">多门课程一次报名</text>
+        </view>
+        <view class="quick-item" @click="openCatalog">
+          <text class="quick-title">课程目录</text>
+          <text class="quick-desc">分类浏览章节课时</text>
+        </view>
+      </view>
+
       <scroll-view scroll-x class="tabs">
         <view
           v-for="tab in typeTabs"
@@ -115,10 +135,10 @@ onPullDownRefresh(async () => {
 
       <view class="chips">
         <view
-          v-for="tab in saleTabs"
+          v-for="tab in accessTabs"
           :key="tab.value"
-          :class="['chip', saleType === tab.value ? 'on' : '']"
-          @click="pickSale(tab.value)"
+          :class="['chip', accessType === tab.value ? 'on' : '']"
+          @click="pickAccess(tab.value)"
         >{{ tab.label }}</view>
       </view>
 
@@ -147,6 +167,7 @@ onPullDownRefresh(async () => {
             <view class="tags">
               <text class="tag">{{ course.type === 'column' ? '图文专栏' : '录播课' }}</text>
               <text v-if="course.visible_scope === 'all'" class="tag cross">跨校</text>
+              <text v-if="course.access_type === 'permission'" class="tag permission">{{ course.access_label }}</text>
               <text v-if="course.category" class="tag">{{ course.category.name }}</text>
             </view>
             <view class="foot">
@@ -168,6 +189,11 @@ onPullDownRefresh(async () => {
 .search { display: flex; align-items: center; margin-top: 24rpx; padding: 0 20rpx; height: 76rpx; border-radius: 38rpx; background: rgba(255,255,255,.96); }
 .search-input { flex: 1; font-size: 26rpx; color: var(--ink); }
 .search-btn { font-size: 26rpx; font-weight: 700; color: var(--green-deep); padding-left: 16rpx; }
+.quick { display: flex; padding: 20rpx 24rpx 0; }
+.quick-item { flex: 1; margin-right: 16rpx; padding: 20rpx; background: #fff; border-radius: 20rpx; }
+.quick-item:last-child { margin-right: 0; }
+.quick-title { display: block; font-size: 27rpx; font-weight: 800; color: var(--ink); }
+.quick-desc { display: block; margin-top: 6rpx; font-size: 21rpx; color: var(--muted); }
 .tabs { white-space: nowrap; padding: 20rpx 24rpx 0; }
 .tab { display: inline-block; margin-right: 24rpx; font-size: 28rpx; color: var(--muted); padding-bottom: 10rpx; }
 .tab.on { color: var(--ink); font-weight: 800; border-bottom: 4rpx solid var(--green); }
@@ -185,6 +211,7 @@ onPullDownRefresh(async () => {
 .tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; }
 .tag { padding: 2rpx 12rpx; margin-right: 10rpx; border-radius: 8rpx; background: #F1F4F7; font-size: 20rpx; color: #5B6B80; }
 .tag.cross { background: #E7F9EF; color: var(--green-deep); }
+.tag.permission { background: #FFF3E0; color: #B26A00; }
 .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; }
 .price { font-size: 30rpx; font-weight: 800; color: #F04438; }
 .meta { font-size: 20rpx; color: var(--muted); }

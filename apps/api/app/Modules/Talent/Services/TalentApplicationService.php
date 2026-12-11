@@ -4,6 +4,7 @@ namespace App\Modules\Talent\Services;
 
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Talent\Models\TalentAccount;
 use App\Modules\Talent\Models\TalentApplication;
 use App\Modules\Talent\Models\TalentApplicationAccount;
@@ -17,6 +18,7 @@ class TalentApplicationService
     public function __construct(
         private readonly TalentDictionaryService $dictionary,
         private readonly TalentNotificationService $notifications,
+        private readonly PhoneVerificationService $phones,
     ) {}
 
     /**
@@ -24,8 +26,8 @@ class TalentApplicationService
      */
     public function apply(User $user, array $data): TalentApplication
     {
-        if ($user->is_talent) {
-            throw ValidationException::withMessages(['application' => ['你已是达人，无需重复申请。']]);
+        if (TalentProfile::query()->where('user_id', $user->id)->exists()) {
+            throw ValidationException::withMessages(['application' => ['你已拥有达人身份（含停用状态），如需恢复请联系平台管理员。']]);
         }
         if ($user->identityVerification()->first()?->status !== 'verified') {
             throw ValidationException::withMessages(['real_name' => ['请先完成实名认证后再申请。']]);
@@ -107,6 +109,13 @@ class TalentApplicationService
             throw ValidationException::withMessages(['accounts' => ['该平台账号已在其他申请中，请勿重复提交。']]);
         }
 
+        $phone = (string) $data['phone'];
+        $phoneCode = (string) ($data['phone_verification_code'] ?? '');
+        // 手机号必须通过短信验证码校验，避免填写他人号码或未验证号码进入审核。
+        if ($phoneCode === '' || ! $this->phones->verify($phone, 'talent_apply', $phoneCode)) {
+            throw ValidationException::withMessages(['phone_verification_code' => ['手机验证码无效或已过期，请重新获取。']]);
+        }
+
         $application = DB::transaction(function () use ($user, $data, $primaryPlatform, $talentTypes, $normalized): TalentApplication {
             $application = TalentApplication::query()->create([
                 'user_id' => $user->id,
@@ -120,6 +129,7 @@ class TalentApplicationService
                 'wechat_hash' => hash('sha256', (string) $data['wechat']),
                 'phone_encrypted' => (string) $data['phone'],
                 'phone_hash' => hash('sha256', (string) $data['phone']),
+                'phone_verified_at' => now(),
                 'intro' => $data['intro'] ?? null,
                 'materials' => $data['materials'] ?? [],
             ]);
@@ -134,6 +144,28 @@ class TalentApplicationService
         $this->notifications->submitted($application);
 
         return $application->load('accounts');
+    }
+
+    /**
+     * 用户撤回审核中的入驻申请；已审核的申请不可撤回。
+     */
+    public function withdraw(User $user, TalentApplication $application): TalentApplication
+    {
+        return DB::transaction(function () use ($user, $application): TalentApplication {
+            $locked = TalentApplication::query()->lockForUpdate()->findOrFail($application->id);
+            if ((int) $locked->user_id !== (int) $user->id) {
+                throw ValidationException::withMessages(['application' => ['申请不存在。']]);
+            }
+            if ($locked->status !== TalentApplication::STATUS_PENDING) {
+                throw ValidationException::withMessages(['application' => ['仅审核中的申请可以撤回。']]);
+            }
+            $locked->forceFill([
+                'status' => TalentApplication::STATUS_WITHDRAWN,
+                'reviewed_at' => now(),
+            ])->save();
+
+            return $locked->fresh();
+        });
     }
 
     /**
@@ -276,6 +308,8 @@ class TalentApplicationService
             'created_at' => $application->created_at?->toIso8601String(),
             'wechat' => $sensitive ? $application->wechat_encrypted : $this->maskContact($application->wechat_encrypted),
             'phone' => $sensitive ? $application->phone_encrypted : $this->maskContact($application->phone_encrypted),
+            'phone_verified' => $application->phone_verified_at !== null,
+            'phone_verified_at' => $application->phone_verified_at?->toIso8601String(),
             'accounts' => $application->accounts->map(fn (TalentApplicationAccount $account) => [
                 'platform_code' => $account->platform_code,
                 'platform_name' => $platformMap[$account->platform_code] ?? $account->platform_code,

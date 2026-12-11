@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>闲置市场 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-sh .bg{object-position:50% 40%}
+  .h-sh .hd-wrap{padding-bottom:24px}
+
+  .search{
+    display:flex;align-items:center;gap:8px;
+    height:40px;padding:0 6px 0 14px;border-radius:20px;
+    background:#fff;
+    box-shadow:0 8px 18px rgba(20,80,160,.1),0 0 0 1px rgba(47,107,255,.05);
+  }
+  .search .ic{width:15px;height:15px;color:#91A6BF}
+  .search input{flex:1;min-width:0;border:none;outline:none;background:none;font-size:11px;color:#173A6B;font-family:var(--font)}
+  .search input::placeholder{color:#A9BACE}
+  .search button{
+    flex:none;height:30px;padding:0 15px;border-radius:15px;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;
+    font-size:10px;font-weight:800;box-shadow:0 5px 10px rgba(47,107,255,.26);
+  }
+
+  .sort-bar{display:flex;gap:6px;margin-top:12px}
+  .sort-bar .sort{
+    padding:7px 14px;border-radius:12px;background:#fff;font-size:11px;
+    font-weight:700;color:#5D7CA3;box-shadow:0 4px 10px rgba(20,80,160,.06);
+  }
+  .sort-bar .sort.active{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+
+  .tip-card{
+    display:flex;gap:8px;align-items:center;background:linear-gradient(135deg,#E8F5FF,#F0FAFF);
+    border:1px solid rgba(94,158,255,.18);border-radius:14px;padding:10px 12px;margin-top:12px;
+  }
+  .tip-ic{width:20px;height:20px;border-radius:50%;background:linear-gradient(180deg,#5EE3A0,#12B76A);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:900;flex:none}
+  .tip-text{font-size:10px;color:#3A6A99;font-weight:600;line-height:1.5}
+
+  .sh-item{
+    display:flex;gap:11px;background:#fff;border-radius:17px;padding:11px;margin-top:11px;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .sh-cover{width:84px;height:84px;border-radius:13px;overflow:hidden;flex:none;background:#EAF4FF}
+  .sh-cover img{width:100%;height:100%;object-fit:cover}
+  .sh-main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .sh-title{font-size:12.5px;font-weight:800;color:#183A6A;line-height:1.35}
+  .sh-tags{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+  .sh-tags .tag{font-size:9px;padding:2px 7px}
+  .sh-meta{font-size:9.5px;color:#9AAEC4;margin-top:5px;font-weight:600}
+  .sh-prow{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px}
+  .sh-price{font-size:17px;font-weight:900;color:#F5811F;line-height:1}
+  .sh-price small{font-size:10px;font-weight:800}
+  .sh-fav{font-size:10px;color:#9AAEC4;font-weight:700;margin-left:auto}
+
+  .fab-publish{
+    position:absolute;right:16px;bottom:82px;z-index:18;
+    display:flex;align-items:center;gap:5px;height:44px;padding:0 16px;
+    border-radius:22px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;
+    font-size:12px;font-weight:900;
+    box-shadow:0 12px 24px rgba(30,90,255,.36),inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .fab-publish .plus{font-size:16px;font-weight:900}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-sh">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="index.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="闲置市场">闲置市场</div>
+        <div><span class="hd-ribbon">校内交易 · 物尽其用</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="search">
+        <i class="ic" data-icon="search"></i>
+        <input type="text" placeholder="搜索闲置物品" />
+        <button type="button">搜索</button>
+      </div>
+
+      <div class="chip-rail" style="margin-top:12px">
+        <span class="chip is-active">全部</span>
+        <span class="chip">数码电子</span>
+        <span class="chip">教材教辅</span>
+        <span class="chip">生活用品</span>
+        <span class="chip">服饰鞋包</span>
+        <span class="chip">运动器材</span>
+      </div>
+
+      <div class="sort-bar">
+        <span class="sort active">最新</span>
+        <span class="sort">价格 ↑</span>
+        <span class="sort">价格 ↓</span>
+      </div>
+
+      <div class="tip-card">
+        <span class="tip-ic">✓</span>
+        <span class="tip-text">买卖沟通请使用平台私信，面交请选择校内人多场所</span>
+      </div>
+
+      <div class="sh-item">
+        <div class="sh-cover"><img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="帆布包" /></div>
+        <div class="sh-main">
+          <div class="sh-title">校圈限定帆布包（米白色）</div>
+          <div class="sh-tags"><span class="tag tag-green">九成新</span><span class="tag">文创周边</span></div>
+          <div class="sh-meta">小鹿 · 仙女湖校区 · 浏览 128</div>
+          <div class="sh-prow">
+            <span class="sh-price"><small>¥</small>25</span>
+            <span class="sh-fav">♡ 24</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sh-item">
+        <div class="sh-cover"><img src="../xiaoquan-ui/assets/gen/processed/icon-shop.jpg" alt="教材" /></div>
+        <div class="sh-main">
+          <div class="sh-title">高等数学第七版（同济版）上下册</div>
+          <div class="sh-tags"><span class="tag tag-blue">八成新</span><span class="tag">教材教辅</span></div>
+          <div class="sh-meta">阿泽 · 天工校区 · 浏览 86</div>
+          <div class="sh-prow">
+            <span class="sh-price"><small>¥</small>35</span>
+            <span class="sh-fav">♡ 12</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sh-item">
+        <div class="sh-cover"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="台灯" /></div>
+        <div class="sh-main">
+          <div class="sh-title">护眼 LED 台灯（可调光调色）</div>
+          <div class="sh-tags"><span class="tag tag-green">几乎全新</span><span class="tag">生活用品</span></div>
+          <div class="sh-meta">程程 · 仙女湖校区 · 浏览 204</div>
+          <div class="sh-prow">
+            <span class="sh-price"><small>¥</small>48</span>
+            <span class="sh-fav">♡ 31</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sh-item">
+        <div class="sh-cover"><img src="../xiaoquan-ui/assets/gen/processed/icon-task.jpg" alt="耳机" /></div>
+        <div class="sh-main">
+          <div class="sh-title">蓝牙耳机（白色，续航 24h）</div>
+          <div class="sh-tags"><span class="tag tag-orange">七成新</span><span class="tag">数码电子</span></div>
+          <div class="sh-meta">蓝小圈 · 仙女湖校区 · 浏览 312</div>
+          <div class="sh-prow">
+            <span class="sh-price"><small>¥</small>89</span>
+            <span class="sh-fav">♡ 45</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="list-end">— 已为你匹配 24 件闲置 —</p>
+    </section>
+  </div>
+
+  <a class="fab-publish" href="#"><span class="plus">＋</span>发布</a>
+
+  <nav class="tabbar">
+    <a href="circle.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab" href="index.html"><span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span><span>首页</span></a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

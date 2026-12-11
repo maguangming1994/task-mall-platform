@@ -17,12 +17,16 @@ class ModuleRegistry
     private const MODULES = [
         'module_tasks' => ['name' => '任务大厅', 'parent' => null, 'group' => 'task'],
         'module_task_publish' => ['name' => '任务发布中心', 'parent' => 'module_tasks', 'group' => 'task'],
+        // 培训考核：按任务分类绑定学习资料与试卷，通过后才可接单。
+        'module_exam' => ['name' => '培训考核', 'parent' => 'module_tasks', 'group' => 'task'],
         'module_mall' => ['name' => '积分商城', 'parent' => null, 'group' => 'mall'],
         'module_mall_trade' => ['name' => '商城交易', 'parent' => 'module_mall', 'group' => 'mall'],
         'module_after_sale' => ['name' => '售后服务', 'parent' => 'module_mall_trade', 'group' => 'mall'],
         'module_distribution' => ['name' => '商品分销', 'parent' => 'module_mall_trade', 'group' => 'mall'],
         'module_community' => ['name' => '校园社区', 'parent' => null, 'group' => 'community'],
         'module_community_post' => ['name' => '社区发帖', 'parent' => 'module_community', 'group' => 'community'],
+        // 社区广告投放：付费推广/置顶，涉广告类目，独立开关便于审核期单独下线。
+        'module_community_ad' => ['name' => '社区广告投放', 'parent' => 'module_community', 'group' => 'community'],
         // 校园圈子：独立开关，关闭后圈子列表/详情与圈子互动统一不可用。
         'module_circle' => ['name' => '校园圈子', 'parent' => null, 'group' => 'community'],
         'module_wallet' => ['name' => '钱包资产', 'parent' => null, 'group' => 'wallet'],
@@ -56,6 +60,8 @@ class ModuleRegistry
         'module_feedback' => ['name' => '意见反馈', 'parent' => null, 'group' => 'membership'],
         // 达人中心：达人入驻申请、资料与收益，独立于任务/社区模块。
         'module_talent' => ['name' => '达人中心', 'parent' => null, 'group' => 'membership'],
+        // 达人专区：聚合达人身份、任务、发布与收益页面入口，默认关闭，便于测试后下线。
+        'module_talent_hub' => ['name' => '达人专区', 'parent' => 'module_talent', 'group' => 'membership'],
         // AI 实验室：文案/图片/视频生成工具，默认关闭，运营灰度开启。
         'module_ai_lab' => ['name' => 'AI 实验室', 'parent' => null, 'group' => 'ai'],
     ];

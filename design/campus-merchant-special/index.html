@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>新功能设计 · 本校商家 / 特价商品 / 自定义页面</title>
+<style>
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+  --blue:#1E5AFF;--blue-deep:#0B41D8;--sky:#8FD3FF;
+  --ink:#173A6B;--ink-2:#2B4E7E;--muted:#7E93B0;
+  --line:rgba(47,107,255,.10);
+  --bg:#EAF7FF;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;padding:36px 40px 48px;
+  background:radial-gradient(1100px 520px at 30% -8%,#DDF2FF 0%,transparent 62%),linear-gradient(180deg,#BFE3FF 0%,#EAF7FF 42%,#F5FAFF 100%);
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+}
+a{text-decoration:none;color:inherit}
+img{display:block;max-width:100%}
+
+.doc-head{max-width:1290px;margin:0 auto 26px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.doc-head h1{font-size:26px;font-weight:900;color:var(--ink);letter-spacing:.01em}
+.doc-head h1 span{color:var(--blue)}
+.doc-head p{margin-top:8px;font-size:12.5px;color:#5B789D;font-weight:600}
+.doc-tags{display:flex;gap:8px;flex-wrap:wrap}
+.doc-tags em{font-style:normal;font-size:11px;font-weight:800;color:var(--blue);background:#fff;border:1px solid #D8E8FF;padding:6px 12px;border-radius:999px;box-shadow:0 6px 14px rgba(20,80,160,.07)}
+
+.stages{max-width:1290px;margin:0 auto;display:flex;gap:30px;align-items:flex-start;flex-wrap:wrap}
+.stage{flex:none}
+.caption{margin-top:14px;text-align:center}
+.caption b{display:block;font-size:14px;color:var(--ink);font-weight:900}
+.caption span{display:block;margin-top:4px;font-size:11px;color:#7290B4;font-weight:600}
+
+/* ================= phone shell ================= */
+.phone{
+  position:relative;width:390px;height:844px;overflow:hidden;background:var(--bg);border-radius:40px;
+  box-shadow:0 34px 70px rgba(28,86,160,.24),0 0 0 1px rgba(20,70,180,.08);
+}
+.statusbar{position:absolute;left:0;right:0;top:0;z-index:30;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 6px rgba(10,50,120,.28);pointer-events:none}
+.island{position:absolute;left:50%;top:9px;transform:translateX(-50%);z-index:31;width:92px;height:26px;border-radius:14px;background:#06080C}
+.sb-right{display:flex;align-items:center;gap:5px}
+.signal{display:flex;align-items:flex-end;gap:2px;height:9px}
+.signal i{width:2.5px;border-radius:1px;background:currentColor}
+.signal i:nth-child(1){height:3px}.signal i:nth-child(2){height:5px}.signal i:nth-child(3){height:7px}.signal i:nth-child(4){height:9px}
+.battery{width:21px;height:10px;border:1.4px solid currentColor;border-radius:2.5px;position:relative}
+.battery::after{content:"";position:absolute;inset:1.5px;right:6px;background:#FFB020;border-radius:1px}
+
+.page{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden;background:linear-gradient(180deg,#EAF7FF 0%,#F7FCFF 100%)}
+.page.has-tab{bottom:64px}
+.scroll{height:100%;overflow:hidden}
+
+.sky-head{position:relative;overflow:hidden;background:#9FD4FF}
+.sky-head .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;filter:saturate(1.08) contrast(1.02)}
+.sky-head::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,112,220,.38) 0%,rgba(80,170,255,.14) 34%,rgba(255,255,255,0) 58%,rgba(234,247,255,.94) 92%,#F7FBFF 100%)}
+.brandbar{position:relative;z-index:5;display:flex;align-items:center;gap:8px;padding:52px 16px 0}
+.back-btn,.scan-btn{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.42);backdrop-filter:blur(10px)}
+.scan-btn{margin-left:auto}
+.mini-brand{font-size:18px;font-weight:900;color:#fff;letter-spacing:.02em;-webkit-text-stroke:1px #2F6BFF;text-shadow:0 2px 0 #2F6BFF,0 5px 10px rgba(11,65,216,.3)}
+.location{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#fff;text-shadow:0 1px 6px rgba(10,50,120,.35)}
+.hd-wrap{position:relative;z-index:4;text-align:center;padding-top:10px}
+.hd-3d{position:relative;display:inline-block;font-size:42px;line-height:1.05;font-weight:900;letter-spacing:.05em;color:#FFD84D;-webkit-text-stroke:4px #1746D6;paint-order:stroke fill;text-shadow:0 3px 0 #2F6BFF,0 6px 0 #0B41D8,0 10px 16px rgba(11,65,216,.26)}
+.hd-3d::before{content:attr(data-word);position:absolute;left:0;top:0;background:linear-gradient(180deg,#FFFBD6 0%,#FFE04D 42%,#FFB020 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.hd-ribbon{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 20px;margin-top:7px;border-radius:6px;background:linear-gradient(180deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);box-shadow:0 5px 0 rgba(9,44,150,.18),0 9px 18px rgba(11,65,216,.26),inset 0 1px 0 rgba(255,255,255,.35);color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em}
+.head-space{position:relative;z-index:4;height:26px}
+
+/* ================= white sheet ================= */
+.sheet{position:relative;z-index:6;margin:-26px 12px 0;background:linear-gradient(180deg,#F9FDFF 0%,#F2FAFF 100%);border-radius:26px 26px 0 0;padding:16px 14px 20px;box-shadow:0 -10px 26px rgba(20,80,160,.06)}
+.pane{height:100%;overflow:hidden;padding-bottom:12px}
+
+/* ================= screen 1 ================= */
+.search{display:flex;align-items:center;gap:8px;height:42px;background:#fff;border-radius:21px;padding:0 15px;box-shadow:0 8px 18px rgba(20,80,160,.07);margin-bottom:10px}
+.search .s-ic{width:15px;height:15px;border-radius:50%;border:2px solid #8CA3BC;position:relative;flex:none}
+.search .s-ic::after{content:"";position:absolute;right:-5px;bottom:-3px;width:6px;height:2px;background:#8CA3BC;transform:rotate(45deg);border-radius:2px}
+.search input{flex:1;border:0;outline:none;font-size:12.5px;color:#183A6A;font-family:inherit;background:none}
+.search .go{font-size:10.5px;font-weight:900;color:var(--blue);background:#E8F0FF;padding:5px 11px;border-radius:11px}
+
+.special-strip{display:flex;align-items:center;gap:10px;border-radius:18px;padding:11px 12px;margin-bottom:11px;background:linear-gradient(135deg,#FF7A59 0%,#FF4D6D 52%,#FF3D8B 100%);box-shadow:0 12px 24px rgba(255,77,109,.26)}
+.ss-left{flex:1;min-width:0}
+.ss-eyebrow{display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:900;color:#FFE1E8;letter-spacing:.06em}
+.ss-title{margin-top:3px;font-size:16px;font-weight:900;color:#fff;letter-spacing:.02em}
+.ss-title b{color:#FFEB8A;font-size:19px}
+.ss-sub{margin-top:2px;font-size:9px;color:rgba(255,255,255,.86);font-weight:600}
+.ss-thumbs{display:flex;gap:6px;flex:none}
+.ss-thumb{width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.92);display:grid;place-items:center;font-size:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+.ss-go{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;color:#fff;font-size:14px;font-weight:900;flex:none}
+
+.chip-rail{display:flex;gap:7px;overflow:hidden;margin-bottom:11px}
+.chip{flex:none;font-size:10px;font-weight:700;color:#5D7CA3;background:#fff;border:1px solid #E4EEFA;padding:7px 13px;border-radius:999px}
+.chip.is-active{color:#fff;background:linear-gradient(135deg,#5A9BFF,#1E5AFF);border-color:transparent;box-shadow:0 8px 16px rgba(30,90,255,.24)}
+
+.store{display:flex;gap:11px;background:#fff;border-radius:18px;padding:12px;margin-bottom:9px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+.slogo{width:54px;height:54px;border-radius:16px;flex:none;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:900}
+.smain{flex:1;min-width:0}
+.srow{display:flex;align-items:center;gap:5px}
+.sname{font-size:13px;font-weight:900;color:#183A6A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec{font-size:7.5px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:1.5px 6px;border-radius:5px;flex:none}
+.open{font-size:8px;font-weight:800;color:#12B76A;background:#E7F9EF;padding:2px 6px;border-radius:6px;margin-left:auto;flex:none}
+.open.off{color:#9AAEC4;background:#F0F5FC}
+.smeta{display:flex;gap:8px;margin-top:5px;font-size:9px;color:#8CA3BC;font-weight:600}
+.smeta b{color:#F5A700;font-weight:900}
+.snotice{font-size:9.5px;color:#9AAEC4;margin-top:5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stags{display:flex;gap:5px;margin-top:7px}
+.stags span{font-size:8px;font-weight:700;color:#5D7CA3;background:#F5F9FF;border:1px solid #E8F0FF;padding:2px 7px;border-radius:6px}
+.stags .deal{color:#F5456B;background:#FFF0F4;border-color:#FFE0E8}
+
+.agent-bar{display:flex;align-items:center;gap:8px;margin-top:2px;padding:10px 12px;border-radius:16px;background:linear-gradient(135deg,#EAF2FF,#F4F9FF);border:1px dashed #BCD6FF}
+.agent-bar b{font-size:10px;color:#2B4E7E;font-weight:900;display:block}
+.agent-bar span{font-size:8.5px;color:#7E93B0;font-weight:600}
+.agent-share{margin-left:auto;font-size:9.5px;font-weight:900;color:#fff;background:linear-gradient(135deg,#5A9BFF,#1E5AFF);padding:6px 11px;border-radius:999px;flex:none}
+
+/* tabbar */
+.tabbar{position:absolute;left:0;right:0;bottom:0;z-index:20;height:64px;display:flex;align-items:center;justify-content:space-around;background:rgba(255,255,255,.96);border-top:1px solid rgba(47,107,255,.08);backdrop-filter:blur(12px)}
+.tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9px;font-weight:700;color:#91A6BF}
+.tabbar a.active{color:var(--blue)}
+.tabbar .t-ic{font-size:17px;line-height:1}
+
+/* ================= screen 2 ================= */
+.topbar{position:relative;z-index:5;display:flex;align-items:center;gap:10px;padding:52px 16px 12px}
+.topbar .tb-title{font-size:17px;font-weight:900;color:#fff;text-shadow:0 2px 8px rgba(10,50,120,.34)}
+.topbar .tb-sub{margin-left:auto;font-size:10px;font-weight:700;color:#fff;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.36);padding:5px 10px;border-radius:999px}
+.deal-hero{position:relative;z-index:5;margin:0 16px 10px;padding:14px 16px;border-radius:20px;background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(255,255,255,.78));box-shadow:0 16px 30px rgba(20,80,160,.14)}
+.dh-row{display:flex;align-items:center;justify-content:space-between}
+.dh-title{font-size:16px;font-weight:900;color:#173A6B}
+.dh-title em{font-style:normal;color:#F5456B}
+.countdown{display:flex;align-items:center;gap:4px}
+.countdown i{font-style:normal;min-width:24px;height:24px;border-radius:7px;background:#173A6B;color:#fff;font-size:12px;font-weight:900;display:grid;place-items:center}
+.countdown span{font-size:10px;color:#7E93B0;font-weight:700}
+.dh-sub{margin-top:6px;font-size:10px;color:#7E93B0;font-weight:600}
+.progress-track{margin-top:10px;height:7px;border-radius:999px;background:#FFE3EA;overflow:hidden}
+.progress-track i{display:block;height:100%;width:68%;border-radius:999px;background:linear-gradient(90deg,#FF8A5C,#FF3D6E)}
+
+.swiper{position:relative;z-index:6;margin:14px 0 0;padding:0 16px;display:flex;gap:11px;overflow:hidden}
+.deal-card{flex:none;width:152px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 14px 26px rgba(20,80,160,.12)}
+.dc-img{position:relative;height:108px;display:grid;place-items:center;font-size:38px}
+.dc-tag{position:absolute;left:8px;top:8px;font-size:8px;font-weight:900;color:#fff;background:linear-gradient(135deg,#FF7A59,#FF3D6E);padding:3px 7px;border-radius:6px}
+.dc-stock{position:absolute;right:8px;bottom:8px;font-size:8px;font-weight:800;color:#fff;background:rgba(23,58,107,.55);padding:3px 7px;border-radius:6px}
+.dc-body{padding:9px 9px 11px}
+.dc-name{font-size:11px;font-weight:900;color:#173A6B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-desc{margin-top:3px;font-size:8.5px;color:#8CA3BC;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-price-row{margin-top:7px;display:flex;align-items:baseline;gap:5px}
+.dc-price{font-size:16px;font-weight:900;color:#F5456B}
+.dc-price small{font-size:10px}
+.dc-origin{font-size:9px;color:#A5B7CB;text-decoration:line-through;font-weight:600}
+.dc-btn{margin-top:8px;height:26px;border-radius:999px;display:grid;place-items:center;font-size:10px;font-weight:900;color:#fff;background:linear-gradient(135deg,#FF8A5C,#FF3D6E);box-shadow:0 8px 16px rgba(255,61,110,.24)}
+.dots{display:flex;justify-content:center;gap:5px;margin:10px 0 4px}
+.dots i{width:5px;height:5px;border-radius:50%;background:#C9DDF2}
+.dots i.on{width:14px;border-radius:999px;background:var(--blue)}
+
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:8px 16px 8px}
+.section-title b{font-size:13px;font-weight:900;color:#173A6B}
+.section-title span{font-size:9.5px;color:#91A6BF;font-weight:700}
+.deal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px}
+.grid-card{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 10px 20px rgba(20,80,160,.09)}
+.gc-img{height:76px;display:grid;place-items:center;font-size:26px;position:relative}
+.gc-tag{position:absolute;left:6px;top:6px;font-size:7.5px;font-weight:900;color:#fff;background:#FF4D6D;padding:2px 6px;border-radius:5px}
+.gc-body{padding:7px 8px 9px}
+.gc-name{font-size:10px;font-weight:800;color:#2B4E7E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-price-row{display:flex;align-items:baseline;gap:4px;margin-top:4px}
+.gc-price{font-size:13px;font-weight:900;color:#F5456B}
+.gc-origin{font-size:8px;color:#A5B7CB;text-decoration:line-through}
+
+/* ================= screen 3 ================= */
+.custom-page{padding-bottom:24px}
+.cp-banner{margin:0 12px;border-radius:20px;overflow:hidden;position:relative;height:118px;background:linear-gradient(135deg,#6AA7FF,#1E5AFF);display:grid;place-items:center;color:#fff}
+.cp-banner b{font-size:20px;font-weight:900;letter-spacing:.04em}
+.cp-banner span{display:block;margin-top:5px;font-size:9px;font-weight:600;opacity:.9;text-align:center}
+.cp-banner .cp-stamp{position:absolute;right:-14px;top:-14px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.16)}
+.cp-text{margin:10px 16px 0;font-size:10.5px;line-height:1.7;color:#5D7CA3;font-weight:600}
+.cp-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin:12px 16px 0}
+.cp-action{background:#fff;border-radius:16px;padding:12px 8px;text-align:center;box-shadow:0 10px 20px rgba(20,80,160,.08)}
+.cp-action .ic{width:34px;height:34px;margin:0 auto 7px;border-radius:12px;display:grid;place-items:center;font-size:16px;color:#fff}
+.cp-action b{font-size:10px;font-weight:900;color:#2B4E7E;display:block}
+.cp-action span{font-size:8px;color:#8CA3BC;font-weight:600;display:block;margin-top:2px}
+.cp-list{margin:12px 16px 0;background:#fff;border-radius:18px;padding:6px 12px;box-shadow:0 10px 20px rgba(20,80,160,.08)}
+.cp-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #EFF5FD}
+.cp-item:last-child{border-bottom:0}
+.cp-thumb{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex:none}
+.cp-item b{font-size:11px;font-weight:900;color:#173A6B;display:block}
+.cp-item span{font-size:8.5px;color:#8CA3BC;font-weight:600}
+.cp-item .price{margin-left:auto;font-size:12px;font-weight:900;color:#F5456B}
+.cp-cta{margin:14px 16px 0;height:42px;border-radius:999px;display:grid;place-items:center;font-size:12.5px;font-weight:900;color:#fff;background:linear-gradient(135deg,#5A9BFF,#1E5AFF);box-shadow:0 12px 22px rgba(30,90,255,.28)}
+
+/* ================= admin panel ================= */
+.admin-wrap{max-width:1290px;margin:34px auto 0}
+.admin-card{background:#fff;border-radius:20px;box-shadow:0 24px 50px rgba(20,80,160,.14);overflow:hidden;border:1px solid #E6F0FB}
+.ac-head{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid #EEF4FB;background:linear-gradient(180deg,#FBFDFF,#F6FAFF)}
+.ac-head b{font-size:15px;font-weight:900;color:#173A6B}
+.ac-head span{font-size:11px;color:#7E93B0;font-weight:600}
+.ac-badge{margin-left:auto;font-size:10px;font-weight:800;color:#1E5AFF;background:#EAF2FF;padding:5px 10px;border-radius:999px}
+.ac-body{display:grid;grid-template-columns:1.15fr 1fr;gap:0}
+.ac-form{padding:20px 22px;border-right:1px solid #EEF4FB}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;font-weight:800;color:#5D7CA3;margin-bottom:7px}
+.field .input{height:36px;display:flex;align-items:center;padding:0 12px;border:1px solid #DCE8F6;border-radius:10px;font-size:12px;color:#2B4E7E;background:#FBFDFF}
+.field .input em{font-style:normal;color:#A5B7CB}
+.field-row{display:flex;gap:10px}
+.field-row .field{flex:1}
+.seg{display:flex;gap:6px}
+.seg span{font-size:10.5px;font-weight:800;padding:7px 12px;border-radius:8px;color:#5D7CA3;background:#F3F8FE;border:1px solid #E4EEFA}
+.seg span.on{color:#fff;background:linear-gradient(135deg,#5A9BFF,#1E5AFF);border-color:transparent}
+.comp-palette{padding:20px 22px}
+.comp-palette h4{font-size:11px;font-weight:900;color:#5D7CA3;margin-bottom:10px}
+.comp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.comp{background:#F8FBFF;border:1px solid #E6F0FB;border-radius:12px;padding:12px 8px;text-align:center}
+.comp .cc{width:30px;height:30px;margin:0 auto 7px;border-radius:10px;display:grid;place-items:center;font-size:14px;color:#fff;background:linear-gradient(135deg,#6AA7FF,#1E5AFF)}
+.comp b{font-size:10px;font-weight:800;color:#2B4E7E;display:block}
+.comp.new{border-color:#BFD8FF;background:#F2F7FF}
+.comp.new .cc{background:linear-gradient(135deg,#FF8A5C,#FF3D6E)}
+.ac-foot{display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid #EEF4FB;background:#FBFDFF}
+.ac-foot .hint{font-size:10.5px;color:#8CA3BC;font-weight:600}
+.ac-foot .save{margin-left:auto;height:36px;padding:0 20px;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff;background:linear-gradient(135deg,#5A9BFF,#1E5AFF);box-shadow:0 10px 20px rgba(30,90,255,.24)}
+
+.note{max-width:1290px;margin:22px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.note-card{background:rgba(255,255,255,.8);border:1px solid #E2EEFA;border-radius:14px;padding:14px 16px}
+.note-card b{font-size:12px;font-weight:900;color:#173A6B;display:block;margin-bottom:6px}
+.note-card p{font-size:10.5px;line-height:1.65;color:#6E89AA;font-weight:600}
+</style>
+</head>
+<body>
+<div class="doc-head">
+  <div>
+    <h1>新功能设计稿 <span>· 本校商家 / 特价商品 / 自定义页面</span></h1>
+    <p>沿用当前蓝白天空风格：天空头图负责情绪，白色面板负责信息，蓝色只做品牌与主行动。</p>
+  </div>
+  <div class="doc-tags">
+    <em>高保真</em><em>390 × 844</em><em>待确认后开发</em>
+  </div>
+</div>
+
+<div class="stages">
+  <!-- ============ 1. 本校商家列表页 ============ -->
+  <section class="stage">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span>4G</span><span class="battery"></span></div></div>
+      <div class="island"></div>
+      <div class="page has-tab">
+        <div class="scroll">
+          <header class="sky-head" style="height:214px">
+            <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="" />
+            <div class="brandbar">
+              <span class="back-btn">‹</span>
+              <span class="mini-brand">校圈</span>
+              <span class="location">◎ 江西工程学院</span>
+              <span class="scan-btn">⌗</span>
+            </div>
+            <div class="hd-wrap">
+              <div class="hd-3d" data-word="本校商家">本校商家</div>
+              <div><span class="hd-ribbon">校内好店 · 到店自提</span></div>
+            </div>
+            <div class="head-space"></div>
+          </header>
+
+          <section class="sheet">
+            <div class="pane">
+              <div class="search">
+                <span class="s-ic"></span>
+                <input placeholder="搜索本校商家、商品" />
+                <span class="go">搜索</span>
+              </div>
+
+              <a class="special-strip" href="#">
+                <div class="ss-left">
+                  <span class="ss-eyebrow">⚡ 今日特价 · 限时</span>
+                  <div class="ss-title">特价商品 <b>¥9.9</b> 起</div>
+                  <div class="ss-sub">本校商家直供 · 学生专享价</div>
+                </div>
+                <div class="ss-thumbs">
+                  <span class="ss-thumb">🧋</span>
+                  <span class="ss-thumb">🍰</span>
+                </div>
+                <span class="ss-go">›</span>
+              </a>
+
+              <div class="chip-rail">
+                <span class="chip is-active">推荐商家</span>
+                <span class="chip">美食</span>
+                <span class="chip">文创</span>
+                <span class="chip">数码</span>
+                <span class="chip">服务</span>
+              </div>
+
+              <div class="store">
+                <div class="slogo" style="background:linear-gradient(135deg,#FFB74D,#F5811F)">青</div>
+                <div class="smain">
+                  <div class="srow"><span class="sname">青禾文创店</span><span class="rec">推荐</span><span class="open">营业中</span></div>
+                  <div class="smeta"><b>4.9</b><span>月售 328</span><span>起送 ¥15</span><span>免配送费</span></div>
+                  <div class="snotice">开学季文创周边上新，到店自提立减 3 元</div>
+                  <div class="stags"><span>文创</span><span>礼品</span><span class="deal">3 件特价</span></div>
+                </div>
+              </div>
+
+              <div class="store">
+                <div class="slogo" style="background:linear-gradient(135deg,#5EE3A0,#12B76A)">茶</div>
+                <div class="smain">
+                  <div class="srow"><span class="sname">茶园小站 · 奶茶</span><span class="rec">推荐</span><span class="open">营业中</span></div>
+                  <div class="smeta"><b>4.8</b><span>月售 1,286</span><span>起送 ¥10</span><span>配送 ¥1</span></div>
+                  <div class="snotice">第二杯半价，宿舍楼下 15 分钟送达</div>
+                  <div class="stags"><span>奶茶</span><span>甜品</span><span class="deal">6 件特价</span></div>
+                </div>
+              </div>
+
+              <div class="store">
+                <div class="slogo" style="background:linear-gradient(135deg,#B78BFF,#8B5CF6)">花</div>
+                <div class="smain">
+                  <div class="srow"><span class="sname">一束花艺工作室</span><span class="open off">打烊中</span></div>
+                  <div class="smeta"><b>4.9</b><span>月售 96</span><span>起送 ¥30</span><span>免配送费</span></div>
+                  <div class="snotice">生日花束可当日预订，支持手写贺卡</div>
+                  <div class="stags"><span>花艺</span><span>礼物</span><span>18 件商品</span></div>
+                </div>
+              </div>
+
+              <div class="agent-bar">
+                <div>
+                  <b>本页由校园代理维护</b>
+                  <span>装修本页 · 生成推广海报</span>
+                </div>
+                <span class="agent-share">推广本页</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <a href="#"><span class="t-ic">⌂</span><span>首页</span></a>
+        <a href="#"><span class="t-ic">◉</span><span>发现</span></a>
+        <a class="active" href="#"><span class="t-ic">▤</span><span>商家</span></a>
+        <a href="#"><span class="t-ic">✉</span><span>消息</span></a>
+        <a href="#"><span class="t-ic">☺</span><span>我的</span></a>
+      </nav>
+    </div>
+    <div class="caption"><b>① 本校商家列表页</b><span>按本校聚合商家 · 特价入口 · 代理推广位</span></div>
+  </section>
+
+  <!-- ============ 2. 特价商品组件 ============ -->
+  <section class="stage">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span>4G</span><span class="battery"></span></div></div>
+      <div class="island"></div>
+      <div class="page has-tab">
+        <div class="scroll">
+          <header class="sky-head" style="height:178px">
+            <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="" />
+            <div class="topbar">
+              <span class="back-btn">‹</span>
+              <span class="tb-title">限时特价</span>
+              <span class="tb-sub">本校专享</span>
+            </div>
+            <div class="deal-hero">
+              <div class="dh-row">
+                <span class="dh-title">今日特价 <em>20:00</em> 场</span>
+                <div class="countdown"><span>距结束</span><i>02</i><i>18</i><i>36</i></div>
+              </div>
+              <div class="dh-sub">本校商家直供 · 每人限购 2 件 · 到店自提</div>
+              <div class="progress-track"><i></i></div>
+            </div>
+          </header>
+
+          <div class="swiper">
+            <div class="deal-card">
+              <div class="dc-img" style="background:linear-gradient(135deg,#FFF1D6,#FFD9A8)">🧋<span class="dc-tag">今日特价</span><span class="dc-stock">剩 12 件</span></div>
+              <div class="dc-body">
+                <div class="dc-name">招牌珍珠奶茶</div>
+                <div class="dc-desc">茶园小站 · 中杯</div>
+                <div class="dc-price-row"><span class="dc-price"><small>¥</small>9.9</span><span class="dc-origin">¥18</span></div>
+                <div class="dc-btn">立即抢</div>
+              </div>
+            </div>
+            <div class="deal-card">
+              <div class="dc-img" style="background:linear-gradient(135deg,#E8F3FF,#C6E0FF)">🎧<span class="dc-tag">今日特价</span><span class="dc-stock">剩 6 件</span></div>
+              <div class="dc-body">
+                <div class="dc-name">无线蓝牙耳机</div>
+                <div class="dc-desc">数码配件铺 · 质保 1 年</div>
+                <div class="dc-price-row"><span class="dc-price"><small>¥</small>39</span><span class="dc-origin">¥79</span></div>
+                <div class="dc-btn">立即抢</div>
+              </div>
+            </div>
+            <div class="deal-card">
+              <div class="dc-img" style="background:linear-gradient(135deg,#FFEDF2,#FFC9D8)">🌸<span class="dc-tag">今日特价</span><span class="dc-stock">剩 9 件</span></div>
+              <div class="dc-body">
+                <div class="dc-name">迷你花束</div>
+                <div class="dc-desc">一束花艺 · 当日自提</div>
+                <div class="dc-price-row"><span class="dc-price"><small>¥</small>19.9</span><span class="dc-origin">¥36</span></div>
+                <div class="dc-btn">立即抢</div>
+              </div>
+            </div>
+          </div>
+          <div class="dots"><i class="on"></i><i></i><i></i></div>
+
+          <div class="section-title"><b>更多特价</b><span>全部 ›</span></div>
+          <div class="deal-grid">
+            <div class="grid-card">
+              <div class="gc-img" style="background:linear-gradient(135deg,#FFF4E0,#FFE0B2)">🍰<span class="gc-tag">特价</span></div>
+              <div class="gc-body"><div class="gc-name">奶油小方蛋糕</div><div class="gc-price-row"><span class="gc-price">¥12.9</span><span class="gc-origin">¥22</span></div></div>
+            </div>
+            <div class="grid-card">
+              <div class="gc-img" style="background:linear-gradient(135deg,#EAF3FF,#CFE3FF)">📝<span class="gc-tag">特价</span></div>
+              <div class="gc-body"><div class="gc-name">A4 打印 20 页</div><div class="gc-price-row"><span class="gc-price">¥5</span><span class="gc-origin">¥10</span></div></div>
+            </div>
+            <div class="grid-card">
+              <div class="gc-img" style="background:linear-gradient(135deg,#EAFBF3,#C9F2DF)">🧴<span class="gc-tag">特价</span></div>
+              <div class="gc-body"><div class="gc-name">宿舍收纳盒</div><div class="gc-price-row"><span class="gc-price">¥8.8</span><span class="gc-origin">¥16</span></div></div>
+            </div>
+            <div class="grid-card">
+              <div class="gc-img" style="background:linear-gradient(135deg,#F4EDFF,#E1D2FF)">🖊️<span class="gc-tag">特价</span></div>
+              <div class="gc-body"><div class="gc-name">考试文具套装</div><div class="gc-price-row"><span class="gc-price">¥6.9</span><span class="gc-origin">¥15</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <a href="#"><span class="t-ic">⌂</span><span>首页</span></a>
+        <a href="#"><span class="t-ic">◉</span><span>发现</span></a>
+        <a class="active" href="#"><span class="t-ic">▤</span><span>商家</span></a>
+        <a href="#"><span class="t-ic">✉</span><span>消息</span></a>
+        <a href="#"><span class="t-ic">☺</span><span>我的</span></a>
+      </nav>
+    </div>
+    <div class="caption"><b>② 特价商品装修组件（可轮播）</b><span>倒计时 + 划线价 + 库存 + 抢购 · 支持自动/手动选品</span></div>
+  </section>
+
+  <!-- ============ 3. 自定义页面 ============ -->
+  <section class="stage">
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span>4G</span><span class="battery"></span></div></div>
+      <div class="island"></div>
+      <div class="page">
+        <div class="scroll">
+          <header class="sky-head" style="height:190px">
+            <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="" />
+            <div class="brandbar">
+              <span class="back-btn">‹</span>
+              <span class="mini-brand">校圈</span>
+              <span class="location">◎ 江西工程学院</span>
+              <span class="scan-btn">⌗</span>
+            </div>
+            <div class="hd-wrap">
+              <div class="hd-3d" style="font-size:34px" data-word="开学福利社">开学福利社</div>
+              <div><span class="hd-ribbon">自定义页面 · 任意组合</span></div>
+            </div>
+            <div class="head-space"></div>
+          </header>
+
+          <section class="sheet" style="margin-top:-24px;padding-bottom:8px">
+            <div class="pane custom-page">
+              <div class="cp-banner">
+                <span class="cp-stamp"></span>
+                <div><b>新生开学礼包</b><span>领券 · 进群 · 选好物，一站搞定</span></div>
+              </div>
+              <p class="cp-text">本页由校园代理通过装修后台自由搭建：可放轮播、图片、富文本、按钮、商家列表、特价商品等任意组件，并生成专属链接分享给同学。</p>
+
+              <div class="cp-actions">
+                <div class="cp-action"><span class="ic" style="background:linear-gradient(135deg,#FFB05C,#FF8A3D)">🎟</span><b>领优惠券</b><span>先领后用</span></div>
+                <div class="cp-action"><span class="ic" style="background:linear-gradient(135deg,#5EE3A0,#12B76A)">💬</span><b>进新生群</b><span>答疑互助</span></div>
+                <div class="cp-action"><span class="ic" style="background:linear-gradient(135deg,#6AA7FF,#1E5AFF)">🛍</span><b>看特价</b><span>限时好价</span></div>
+              </div>
+
+              <div class="cp-list">
+                <div class="cp-item">
+                  <span class="cp-thumb" style="background:#FFF3E0">🧋</span>
+                  <div><b>招牌奶茶 · 新生价</b><span>茶园小站 · 到店自提</span></div>
+                  <span class="price">¥9.9</span>
+                </div>
+                <div class="cp-item">
+                  <span class="cp-thumb" style="background:#EAF3FF">🎧</span>
+                  <div><b>蓝牙耳机 · 开学特惠</b><span>数码配件铺 · 质保 1 年</span></div>
+                  <span class="price">¥39</span>
+                </div>
+              </div>
+
+              <div class="cp-cta">立即参与活动</div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>③ 自定义页面装修</b><span>任意组件自由组合 · 独立链接 · 可被按钮/页面跳转</span></div>
+  </section>
+</div>
+
+<!-- ================= 后台配置 ================= -->
+<div class="admin-wrap">
+  <div class="admin-card">
+    <div class="ac-head">
+      <b>装修 → 页面方案 → 新建自定义页面</b>
+      <span>各校代理可创建本页并生成推广链接</span>
+      <span class="ac-badge">自定义页面</span>
+    </div>
+    <div class="ac-body">
+      <div class="ac-form">
+        <div class="field"><label>页面名称</label><div class="input">开学福利社</div></div>
+        <div class="field-row">
+          <div class="field"><label>链接标识（slug）</label><div class="input">kaixue-fuli</div></div>
+          <div class="field"><label>所属学校</label><div class="input">江西工程学院</div></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>页面类型</label><div class="seg"><span class="on">自定义页面</span><span>首页</span><span>商家页</span></div></div>
+          <div class="field"><label>状态</label><div class="seg"><span class="on">启用</span><span>停用</span></div></div>
+        </div>
+        <div class="field"><label>访问链接</label><div class="input"><em>pages/decoration/index?id=kaixue-fuli</em></div></div>
+      </div>
+      <div class="comp-palette">
+        <h4>可用装修组件</h4>
+        <div class="comp-grid">
+          <div class="comp"><span class="cc">🖼</span><b>轮播图</b></div>
+          <div class="comp new"><span class="cc">⚡</span><b>特价商品</b></div>
+          <div class="comp new"><span class="cc">🏪</span><b>商家列表</b></div>
+          <div class="comp"><span class="cc">🔘</span><b>按钮组</b></div>
+          <div class="comp"><span class="cc">📝</span><b>富文本</b></div>
+          <div class="comp"><span class="cc">🛍</span><b>商品网格</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="ac-foot">
+      <span class="hint">保存后即可在任意按钮/页面的「跳转」中选择本页，并生成推广海报。</span>
+      <span class="save">保存并发布</span>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <div class="note-card"><b>本校范围</b><p>商家页与特价商品默认按当前学校/校区过滤；全站方案可被指定学校方案覆盖，代理只维护本校内容。</p></div>
+  <div class="note-card"><b>特价数据</b><p>支持后台手动选品，也支持按商家/分类自动取「已设特价」的商品；组件可配置轮播、数量、倒计时与跳转。</p></div>
+  <div class="note-card"><b>自定义页面</b><p>沿用现有页面方案与 pages/decoration/index 承载，新增独立 slug、校区归属与链接选择，可作活动页/落地页/导航页。</p></div>
+</div>
+</body>
+</html>

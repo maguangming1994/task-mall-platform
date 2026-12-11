@@ -16,6 +16,7 @@ import {
   retryNotificationDelivery,
   saveNotificationTemplate,
   updateNotificationRule,
+  openAllFeaturesOnH5,
   updateFeatureFlag,
   type ManagedFeatureFlag,
   type ManagedNotificationCampaign,
@@ -54,9 +55,11 @@ const deliveryStatusNames: Record<string, string> = { retrying: '等待重试', 
 // 审核模式一键切换清单：与 scripts/one-shot/{enable,disable}-modules.mjs 保持一致。
 // module_withdraw 不在清单里，它由后端 ModuleGateService 在 review_in_progress=enabled 时动态关闭。
 const REVIEW_MODULES = [
+  'module_wallet_recharge',
   'module_distribution',
   'module_community',
   'module_community_post',
+  'module_community_ad',
   'module_circle',
   'module_lottery',
   'module_referrals',
@@ -351,27 +354,17 @@ export function OperationsPage() {
 
   const openAllH5 = () => {
     if (!canDeploy) return
-    const targets = featureFlags.filter((flag) => flag.code !== 'review_in_progress' && flag.code !== 'module_withdraw')
     Modal.confirm({
       title: 'H5 端全量开放',
-      content: `将把 ${targets.length} 个功能在 H5 端设为开启，小程序端配置保持不变；提现与审核状态开关不会被修改。`,
+      content: '将把服务端已登记的全部功能在 H5 端设为开启，缺失的开关会自动补齐；提现与审核状态除外，小程序端配置保持不变。',
       okText: '确认全量开放',
       cancelText: '取消',
       onOk: async () => {
         setSubmitting(true)
         try {
-          for (const flag of targets) {
-            await updateFeatureFlag(flag.code, {
-              mode: flag.mode,
-              rollout_percentage: flag.rollout_percentage,
-              audience: flag.audience ?? {},
-              platform_modes: { ...(flag.platform_modes ?? {}), h5: 'enabled' },
-              expected_version: flag.version,
-              reason: 'H5 测试环境全量开放功能。',
-            })
-          }
+          const result = await openAllFeaturesOnH5('运营在发布控制台将全部功能在 H5 端开放。')
           await load()
-          messageApi.success(`H5 端已开放 ${targets.length} 个功能`)
+          messageApi.success(`H5 端已开放：新增 ${result.created} 项，更新 ${result.updated} 项`)
         } catch (error) { messageApi.error(error instanceof Error ? error.message : 'H5 全量开放失败') }
         finally { setSubmitting(false) }
       },

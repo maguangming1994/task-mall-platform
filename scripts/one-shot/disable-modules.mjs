@@ -22,9 +22,11 @@ const REASON = '进入小程序审核期，关闭可能触发审核拒绝的功�
 // module_withdraw 不在列表里，它会被 review_in_progress=enabled 动态关闭。
 const TARGETS = [
   { code: 'review_in_progress', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_wallet_recharge', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_distribution', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_community', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_community_post', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_community_ad', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_circle', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_lottery', mode: 'disabled', rollout_percentage: 0 },
   { code: 'module_referrals', mode: 'disabled', rollout_percentage: 0 },

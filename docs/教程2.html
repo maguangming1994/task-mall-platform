@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教程2 · 任务商城系统使用与运维教程</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --teal: #0f766e;
+      --teal-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.7;
+      font-size: 15px;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.92em;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      line-height: 1.6;
+      font-size: 13px;
+    }
+    pre code { background: transparent; color: inherit; padding: 0; }
+    .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      padding: 28px 20px;
+    }
+    .brand { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+    .brand span { color: var(--primary); }
+    .brand-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .toc-title { margin: 28px 0 10px; font-size: 12px; color: var(--muted); letter-spacing: 1px; }
+    .toc a { display: block; color: #475569; padding: 7px 10px; border-radius: 7px; font-size: 14px; }
+    .toc a:hover { background: var(--primary-soft); color: var(--primary); text-decoration: none; }
+    .main { padding: 42px 56px 80px; max-width: 1180px; }
+    .hero {
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 55%, #ecfdf5 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 34px 36px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0; font-size: 34px; letter-spacing: 1px; }
+    .hero p { margin: 10px 0 0; color: var(--muted); max-width: 760px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .pill {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: #475569;
+    }
+    section { margin-top: 38px; scroll-margin-top: 20px; }
+    h2 {
+      font-size: 22px;
+      margin: 0 0 16px;
+      padding-left: 12px;
+      border-left: 4px solid var(--primary);
+      line-height: 1.3;
+    }
+    h3 { font-size: 17px; margin: 24px 0 10px; }
+    p { margin: 10px 0; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      margin: 14px 0;
+    }
+    .grid { display: grid; gap: 14px; }
+    .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat { font-size: 26px; font-weight: 700; color: var(--primary); margin-bottom: 2px; }
+    .stat.teal { color: var(--teal); }
+    .stat.amber { color: var(--amber); }
+    .label { color: var(--muted); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+    th, td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 600; color: #334155; }
+    tr:nth-child(even) td { background: #fcfdff; }
+    .tag { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; line-height: 1.6; }
+    .tag.done { background: var(--teal-soft); color: var(--teal); }
+    .tag.ing { background: var(--primary-soft); color: var(--primary); }
+    .tag.wait { background: var(--amber-soft); color: var(--amber); }
+    .tag.block { background: var(--red-soft); color: var(--red); }
+    .note {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    .warn {
+      border-left: 4px solid var(--amber);
+      background: var(--amber-soft);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    ol, ul { padding-left: 22px; }
+    li { margin: 6px 0; }
+    .step-title { font-weight: 600; color: #0f172a; }
+    .footer { margin-top: 50px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { padding: 28px 20px 60px; }
+      .grid.cols-3, .grid.cols-2 { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: #fff; }
+      .sidebar { display: none; }
+      .layout { display: block; }
+      .main { padding: 0; max-width: none; }
+      .card, .hero { box-shadow: none; break-inside: avoid; }
+      section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">教程<span>2</span></div>
+    <div class="brand-sub">任务商城系统 · 使用与运维教程</div>
+    <div class="toc-title">目录</div>
+    <nav class="toc">
+      <a href="#overview">1. 系统概览</a>
+      <a href="#status">2. 当前进度与状态</a>
+      <a href="#setup">3. 环境准备与本地启动</a>
+      <a href="#user">4. 用户端使用流程</a>
+      <a href="#admin">5. 管理后台操作</a>
+      <a href="#flags">6. 功能开关与灰度</a>
+      <a href="#deploy">7. 版本核对与部署</a>
+      <a href="#verify">8. 验证、排错与常见问题</a>
+      <a href="#next">9. 下一步建议</a>
+      <a href="#appendix">附录：关键路径</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="hero">
+      <h1>教程2</h1>
+      <p>任务商城系统使用与运维教程。本教程基于项目截至 <strong>2026-12-11</strong> 的真实代码与文档状态编写，覆盖系统结构、本地启动、用户端与管理后台操作、功能开关、部署核对和常见排错。</p>
+      <div class="meta">
+        <span class="pill">适用对象： product / 开发 / 运营 / 运维</span>
+        <span class="pill">本地 HEAD：4a32a6dc</span>
+        <span class="pill">线上最近复核：ae332c7</span>
+        <span class="pill">生产 API：https://rwsc.jxgxnxs.cn/api/v1</span>
+      </div>
+    </header>
+
+    <div class="note">
+      <strong>阅读约定：</strong>本教程中的体验账号和本地验证码仅用于本地演示环境；真实微信、支付、短信凭据不得写入仓库、文档或截图。线上状态以 <code>release.json</code> 与健康检查的实时返回为准。
+    </div>
+
+    <section id="overview">
+      <h2>1. 系统概览</h2>
+      <p>任务商城系统是面向校园场景的任务激励与商城一体化平台，首发覆盖微信小程序与 H5，并保留 Android / iOS 扩展能力。核心闭环为：登录 → 领取任务 → 提交与审核 → 发放积分 → 商城兑换或购买 → 支付 → 履约/售后 → 对账。</p>
+
+      <div class="grid cols-3">
+        <div class="card">
+          <div class="stat">3 端</div>
+          <div class="label">uni-app 用户端 · React 管理后台 · Laravel API</div>
+        </div>
+        <div class="card">
+          <div class="stat teal">13 个</div>
+          <div class="label">受控功能模块，支持全局与校区级灰度</div>
+        </div>
+        <div class="card">
+          <div class="stat amber">222 屏</div>
+          <div class="label">在线 UI 基线：C 端 154 + 后台 68</div>
+        </div>
+      </div>
+
+      <h3>技术栈与目录</h3>
+      <table>
+        <thead>
+          <tr><th>目录</th><th>职责</th><th>主要技术</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>apps/user-app</code></td><td>用户端，覆盖任务、商城、社区、资产、门店等页面</td><td>uni-app + Vue 3 + TypeScript + Pinia</td></tr>
+          <tr><td><code>apps/admin-web</code></td><td>运营、审核、财务、门店与系统配置后台</td><td>React + TypeScript + Ant Design</td></tr>
+          <tr><td><code>apps/api</code></td><td>业务 API、任务/订单/支付/通知等领域模块</td><td>PHP 8.5 + Laravel 13</td></tr>
+          <tr><td><code>packages</code></td><td>跨应用共享类型、接口契约与规范</td><td>TypeScript / YAML</td></tr>
+          <tr><td><code>design</code></td><td>设计稿、原型、图标与交付资源</td><td>HTML / PNG / JPG</td></tr>
+          <tr><td><code>docs</code></td><td>架构、业务、接口、质量、运维与项目文档</td><td>Markdown</td></tr>
+          <tr><td><code>infra</code></td><td>Docker、Nginx、生产编排与部署配置</td><td>Docker Compose / Nginx</td></tr>
+          <tr><td><code>scripts</code></td><td>本地启动、检查、部署与一键脚本</td><td>PowerShell / Shell / Node</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="status">
+      <h2>2. 当前进度与状态</h2>
+      <p>下面状态综合 README、产品化状态、连续开发监督表、任务清单、检查清单、最近工作记录与 Git 快照整理。</p>
+
+      <table>
+        <thead>
+          <tr><th>工作项</th><th>状态</th><th>依据 / 说明</th><th>下一步</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>需求基线、I0、I1 与第 5–30 批</td>
+            <td><span class="tag done">本地完成</span></td>
+            <td>治理、任务、商城、订单、支付、售后、社区、通知、安全韧性、UAT、部署运维均已落地。</td>
+            <td>真实渠道联调与生产授权。</td>
+          </tr>
+          <tr>
+            <td>产品化第一阶段</td>
+            <td><span class="tag done">已完成</span></td>
+            <td>V1 视觉系统、用户端五栏导航、运营工作台、幂等演示数据；本地 UAT 为 <code>product-preview-v1 / passed_local</code>。</td>
+            <td>二级页面逐页走查；正式品牌素材替换。</td>
+          </tr>
+          <tr>
+            <td>多门店板块优化阶段 A–D、E1–E4</td>
+            <td><span class="tag done">已完成</span></td>
+            <td>数据层、后端服务、后台 Web、小程序与自动化检查均已完成。</td>
+            <td>E5 浏览器 / 真机走查。</td>
+          </tr>
+          <tr>
+            <td>多门店新增运营能力</td>
+            <td><span class="tag ing">代码就位</span></td>
+            <td>评价回复、营销活动、打印、看板、结算对账、自提核销、主页装修等已实现。</td>
+            <td>与 E5 合并做浏览器 / 真机验收。</td>
+          </tr>
+          <tr>
+            <td>CPS 分销、社区广告、社区分享、拼车/校历/骑手等增量</td>
+            <td><span class="tag ing">本地推进中</span></td>
+            <td>工作区存在未提交改动与新增文件；本地 HEAD 为 <code>4a32a6dc</code>。</td>
+            <td>专项测试、设计稿、生产部署复核。</td>
+          </tr>
+          <tr>
+            <td>质量门禁</td>
+            <td><span class="tag done">本地通过</span></td>
+            <td>2026-12-08 记录：后端 890 通过 / 1 跳过 / 20117 断言；admin-web <code>tsc</code>、user-app <code>vue-tsc</code> 通过；三端构建通过。</td>
+            <td>新增模块补齐专项测试后再跑全量。</td>
+          </tr>
+          <tr>
+            <td>生产环境</td>
+            <td><span class="tag wait">需复核</span></td>
+            <td>2026-12-08 复核线上版本 <code>ae332c7</code>，健康检查 <code>status: ok</code>；当前本地已推进到 <code>4a32a6dc</code>。</td>
+            <td>以 <code>release.json</code> 复核真实线上版本。</td>
+          </tr>
+          <tr>
+            <td>微信真机与真实支付</td>
+            <td><span class="tag block">外部阻塞</span></td>
+            <td>需要 AppID / AppSecret、合法域名、支付商户号与证书、iOS / Android 真机、测试微信号。</td>
+            <td>凭据与设备到位后进入第 9 / 19 / 29 批真实联调。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="warn">
+        <strong>关键结论：</strong>系统功能与本地工程质量已基本就绪，当前主要不是“写不完”，而是“验不完、发不上”：浏览器/真机走查、新增模块测试、设计稿补齐、生产部署复核和真实渠道凭据是下一阶段的重点。
+      </div>
+
+      <h3>如何实时核对线上版本</h3>
+      <pre><code>curl https://rwsc.jxgxnxs.cn/release.json
+curl https://rwsc.jxgxnxs.cn/api/v1/health</code></pre>
+    </section>
+
+    <section id="setup">
+      <h2>3. 环境准备与本地启动</h2>
+
+      <h3>3.1 版本要求</h3>
+      <table>
+        <thead><tr><th>组件</th><th>锁定版本</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>Node.js</td><td>24.19.0</td><td>根 <code>package.json</code> 约束为 <code>&gt;=24 &lt;25</code></td></tr>
+          <tr><td>pnpm</td><td>11.9.0</td><td>根目录统一包管理器</td></tr>
+          <tr><td>PHP</td><td>8.5</td><td>Laravel 13 运行环境</td></tr>
+          <tr><td>Composer</td><td>已安装</td><td>用于 API 依赖</td></tr>
+        </tbody>
+      </table>
+
+      <h3>3.2 首次启动</h3>
+      <p>在 PowerShell 中依次执行：</p>
+      <pre><code>powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1
+powershell -ExecutionPolicy Bypass -File scripts/dev-infra.ps1
+cd apps/api
+php artisan migrate
+php artisan serve</code></pre>
+
+      <p>另开终端启动用户端 H5 或管理后台：</p>
+      <pre><code>pnpm.cmd run dev:user:h5
+pnpm.cmd run dev:admin</code></pre>
+
+      <p>微信小程序构建与完整检查：</p>
+      <pre><code>pnpm.cmd run build:user:wechat
+powershell -ExecutionPolicy Bypass -File scripts/check.ps1</code></pre>
+
+      <p>API 健康检查地址：</p>
+      <pre><code>http://127.0.0.1:8000/api/v1/health</code></pre>
+
+      <h3>3.3 创建首位后台账号</h3>
+      <p>项目不会自动创建默认后台账号或通用密码。首次需要迁移后交互创建：</p>
+      <pre><code>cd apps/api
+php artisan migrate --seed
+php artisan admin:create first-admin --role=super_admin --name="首位管理员"</code></pre>
+
+      <h3>3.4 本地演示数据</h3>
+      <table>
+        <thead><tr><th>项目</th><th>值</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>用户端体验手机号</td><td><code>13800000001</code></td><td>本地演示账号</td></tr>
+          <tr><td>本地验证码</td><td><code>246810</code></td><td>仅本地环境有效</td></tr>
+          <tr><td>初始积分 / 余额</td><td>3200 / 88.80 元</td><td>含一条默认收货地址</td></tr>
+          <tr><td>后台演示账号</td><td><code>preview_admin</code></td><td>平台管理员 + 超级管理员角色</td></tr>
+          <tr><td>演示数据脚本</td><td><code>scripts/seed-demo.ps1</code></td><td>幂等，可重复执行；生产环境拒绝执行</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="user">
+      <h2>4. 用户端使用流程</h2>
+
+      <h3>4.1 登录与首页</h3>
+      <ol>
+        <li>进入 H5 或微信小程序，同意协议后使用手机号验证码登录。</li>
+        <li>首页承载品牌入口、任务/商城/社区推荐与校区选择。</li>
+        <li>切换校区后，模块可用状态会按校区覆盖规则重新拉取。</li>
+      </ol>
+
+      <h3>4.2 任务大厅</h3>
+      <ol>
+        <li>在任务 tab 进入任务大厅，按分类筛选公开任务。</li>
+        <li>查看奖励、剩余名额、领取期限和参与方式后领取任务。</li>
+        <li>在“我的任务”中按说明提交文字、图片、附件或结构化成果。</li>
+        <li>人工任务进入审核队列；自动任务由可信服务端事件核验进度。</li>
+        <li>审核通过后积分、优惠券或余额奖励按组件独立发放；驳回可在剩余次数与期限内补交。</li>
+      </ol>
+
+      <h3>4.3 商城、结算与订单</h3>
+      <ol>
+        <li>商城浏览商品详情，SKU 可支持积分、现金、现金加积分三种购买方式。</li>
+        <li>加入购物车后选择地址与支付方式；运费始终按现金计算。</li>
+        <li>确认订单页展示拆单、优惠、运费与应付快照；提交时再次校验价格、库存与优惠。</li>
+        <li>含现金订单可选择余额或微信支付；纯积分订单直接扣减并进入待履约。</li>
+        <li>订单完成后可申请售后；退款按现金与积分分别计算并保存明细。</li>
+      </ol>
+
+      <h3>4.4 门店流程</h3>
+      <ol>
+        <li>门店列表查看评分、月售、起送、配送费、营业状态、标签与公告。</li>
+        <li>进入门店主页，左侧分类切换商品，右侧加购，底部悬浮购物车结算。</li>
+        <li>结算页支持配送/自提切换、地址、打包费、配送费、备注；未达起送金额不可提交。</li>
+        <li>已完成订单的门店商品可提交星级、文字、图片评价，也可匿名评价。</li>
+      </ol>
+
+      <h3>4.5 资产、社区与消息</h3>
+      <ul>
+        <li><span class="step-title">资产：</span>查看积分批次、钱包流水、券包、提现申请与冻结/欠额状态。</li>
+        <li><span class="step-title">社区：</span>浏览帖子、发帖、评论、举报与申诉；内容默认先审后发。</li>
+        <li><span class="step-title">消息：</span>站内消息优先保存，微信/短信为独立投递通道，可配置免打扰与订阅偏好。</li>
+      </ul>
+    </section>
+
+    <section id="admin">
+      <h2>5. 管理后台操作</h2>
+
+      <h3>5.1 角色与权限</h3>
+      <p>后台采用 RBAC，高风险操作要求二次审核。常见职责：</p>
+      <table>
+        <thead><tr><th>角色</th><th>主要职责</th></tr></thead>
+        <tbody>
+          <tr><td>超级管理员</td><td>全部管理权限、授权与应急管理、审计查看</td></tr>
+          <tr><td>平台管理员</td><td>创建/编辑/发布/管理本人任务，可在用户端任务发布中心操作</td></tr>
+          <tr><td>运营管理员</td><td>任务、商品、优惠券与运营配置管理</td></tr>
+          <tr><td>任务审核员 / 社区审核员</td><td>对应队列审核与申诉处理</td></tr>
+          <tr><td>客服人员</td><td>脱敏只读、售后初审与判责</td></tr>
+          <tr><td>仓储人员</td><td>库存、履约与收货确认</td></tr>
+          <tr><td>财务人员</td><td>提现、对账、账变与支付配置</td></tr>
+          <tr><td>审计人员</td><td>只读审计，不执行写操作</td></tr>
+        </tbody>
+      </table>
+
+      <div class="warn">
+        <strong>高风险动作：</strong>单笔现金退款超过 200 元、单次余额调整超过 200 元、单次积分调整超过 1000 分、余额清零、批量发券超过 1000 人，均需不同账号二次审核。申请人与审核人不能相同。
+      </div>
+
+      <h3>5.2 日常操作路径</h3>
+      <ul>
+        <li><span class="step-title">任务：</span>任务模板中心 → 任务草稿 → 发布 → 待审队列 → 奖励发放与申诉复核。</li>
+        <li><span class="step-title">商城：</span>分类/SPU/SKU → 购买方式 → 上下架 → 库存调整 → 订单与履约。</li>
+        <li><span class="step-title">售后：</span>退款/退货/换货队列 → 原因配置 → 判责与运费承担 → 财务复核。</li>
+        <li><span class="step-title">门店：</span>门店审核 → 商品监督 → 经营统计 → 营销活动 → 评价回复 → 会员 → 结算。</li>
+        <li><span class="step-title">财务：</span>支付记录 → 账单导入 → 差异处置 → 提现审核 → 用户资产调账。</li>
+        <li><span class="step-title">消息与运营：</span>通知模板 → 运营活动 → 失败投递 → 指标看板。</li>
+        <li><span class="step-title">系统：</span>配置中心 → 角色权限 → 功能开关 → UAT 报告 → 发布登记。</li>
+      </ul>
+    </section>
+
+    <section id="flags">
+      <h2>6. 功能开关与灰度</h2>
+      <p>功能模块采用“全局总闸门 + 校区三态覆盖 + 父子依赖”的模型。后端单一事实源为 <code>ModuleRegistry.php</code>，小程序镜像为 <code>modules.ts</code>。</p>
+
+      <h3>6.1 三种阶段套餐</h3>
+      <table>
+        <thead><tr><th>套餐</th><th>包含</th><th>适用场景</th></tr></thead>
+        <tbody>
+          <tr><td><code>basic</code></td><td>任务大厅、社区浏览、每日签到</td><td>冷启动 / 试点</td></tr>
+          <tr><td><code>standard</code></td><td>basic + 商城浏览 + 校园闲置</td><td>社区活跃与种草浏览，不含交易和资金</td></tr>
+          <tr><td><code>full</code></td><td>全部 13 个模块，覆盖清空后跟随全局</td><td>全校完整运营</td></tr>
+        </tbody>
+      </table>
+
+      <h3>6.2 生效顺序</h3>
+      <ol>
+        <li>全局 <code>disabled</code> 或记录缺失 → 关闭（fail-close）。</li>
+        <li>校区 <code>enabled</code> → 开启；校区 <code>disabled</code> → 关闭。</li>
+        <li>校区 <code>inherit</code> → 取全局，包括 percentage 灰度分桶。</li>
+        <li>父链任一祖先关闭 → 子模块关闭。</li>
+      </ol>
+
+      <h3>6.3 审核模式建议</h3>
+      <p>提交微信审核前，先执行 <code>php artisan db:seed --class=ReleaseControlSeeder --force</code>，然后在“运营管理 → 功能开关”将 <code>module_wallet_recharge</code>、<code>module_withdraw</code>、<code>module_referrals</code>、<code>module_community_post</code> 置为 <code>disabled</code>；如需仅展示商城，再关闭 <code>module_mall_trade</code>。审核模式只用 enabled / disabled，禁止 percentage。审核通过后恢复 enabled，用户冷启动即生效。</p>
+
+      <h3>6.4 后台入口</h3>
+      <p>“学校与代理运营 → 学校库 → 功能模块”。仅平台超级管理员拥有 <code>campus.module_manage</code> 写权限；学校代理只读。写操作会触发近期身份验证。</p>
+    </section>
+
+    <section id="deploy">
+      <h2>7. 版本核对与部署</h2>
+
+      <h3>7.1 当前版本快照</h3>
+      <ul>
+        <li>本地 HEAD：<code>4a32a6dc</code>，分支 <code>main</code> / <code>cnb/main</code>。</li>
+        <li>线上最近复核：<code>ae332c7</code>，健康检查 <code>status: ok</code>（2026-12-08）。</li>
+        <li>12-08 文档记录待部署版本为 <code>43028bc</code>，含人才发单、拼车、圈子、校历、骑手认证。</li>
+        <li>工作区存在未提交改动：CPS 分销、社区广告开关、多项新增设计稿与脚本。</li>
+      </ul>
+
+      <h3>7.2 标准部署</h3>
+      <pre><code>cd /opt/task-mall-platform
+RELEASE_VERSION=&lt;提交号&gt; bash scripts/deploy-production.sh</code></pre>
+      <p>脚本完成拉镜像、迁移、RbacSeeder、ReleaseControlSeeder、启动服务、优化与健康检查。生产 API、队列、调度、Nginx、PostgreSQL 与 Redis 使用 <code>infra/compose.production.yaml</code> 编排。</p>
+
+      <h3>7.3 部署后冒烟</h3>
+      <pre><code>.\scripts\smoke-module-gates.ps1 -CampusId &lt;校区public_id&gt;
+.\scripts\smoke-module-gates.ps1 -CampusId &lt;校区public_id&gt; -Token &lt;access_token&gt;</code></pre>
+      <p>通过标准：任务/商城/社区/闲置各一条受控接口返回 200；<code>client-capabilities</code> 为 version=5 且包含 13 个模块键；<code>campus_id</code> 回显一致。</p>
+
+      <h3>7.4 回滚</h3>
+      <ul>
+        <li>校区误配：改回“继承全局”。</li>
+        <li>套餐误应用：重新应用目标套餐或逐行改回。</li>
+        <li>全局应急：功能开关一键 enabled / disabled。</li>
+        <li>代码回滚：按发布登记选择已构建版本；新表对旧代码无害。</li>
+      </ul>
+    </section>
+
+    <section id="verify">
+      <h2>8. 验证、排错与常见问题</h2>
+
+      <h3>8.1 常用检查命令</h3>
+      <pre><code>pnpm.cmd run typecheck
+pnpm.cmd run lint
+pnpm.cmd run build
+powershell -ExecutionPolicy Bypass -File scripts/check.ps1
+cd apps/api &amp;&amp; php artisan test</code></pre>
+
+      <h3>8.2 常见问题</h3>
+      <table>
+        <thead><tr><th>现象</th><th>可能原因</th><th>处理</th></tr></thead>
+        <tbody>
+          <tr><td>接口返回 <code>403 MODULE_DISABLED</code></td><td>全局或校区模块开关关闭，或父模块被关闭</td><td>核对功能开关矩阵与 <code>client-capabilities</code> 返回，不要只改前端入口</td></tr>
+          <tr><td>本地健康失败</td><td>API 未启动、数据库/缓存/存储未就绪</td><td>检查 <code>dev-infra.ps1</code> 与 <code>/api/v1/health</code></td></tr>
+          <tr><td>门店结算金额与页面不一致</td><td>前端本地展示未以接口预览为准</td><td>提交前调用 <code>previewCheckout</code>，以接口返回金额为准</td></tr>
+          <tr><td>审核通过后模块仍不可用</td><td>小程序缓存未刷新或校区覆盖仍为 disabled</td><td>冷启动小程序，检查校区三态与缓存 key <code>task_mall_module_flags</code></td></tr>
+          <tr><td>支付无法真实调起</td><td>缺少真实微信凭据、商户号、证书或合法域名</td><td>这是外部阻塞；本地环境只使用模拟驱动</td></tr>
+          <tr><td>UAT 状态为 <code>passed_local</code></td><td>真机与真实渠道未执行</td><td>补齐凭据与设备后再执行完整验收矩阵</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="next">
+      <h2>9. 下一步建议</h2>
+      <ol>
+        <li>先用 <code>release.json</code> 与 <code>/api/v1/health</code> 复核线上真实版本，确认 <code>43028bc</code> 是否已上线。</li>
+        <li>完成多门店 E5：后台门店列表/详情/统计/活动，以及小程序门店 → 加购 → 结算 → 评价的浏览器与真机走查。</li>
+        <li>为 CPS 分销、社区广告、拼车、校历、骑手认证等增量补齐专项 Feature 测试与全量回归。</li>
+        <li>补齐新模块独立设计稿，并按 V1 视觉系统逐页走查二级页面。</li>
+        <li>取得微信 AppID / Secret、支付商户号、合法域名、测试微信号和 iOS / Android 真机后，进入真实联调与 UAT。</li>
+        <li>将本地未提交改动按模块拆分提交，避免 CPS、社区广告、设计资源与配置文件混在一次发布中。</li>
+      </ol>
+    </section>
+
+    <section id="appendix">
+      <h2>附录：关键路径</h2>
+      <table>
+        <thead><tr><th>用途</th><th>路径</th></tr></thead>
+        <tbody>
+          <tr><td>项目总览与启动</td><td><code>README.md</code></td></tr>
+          <tr><td>路线图</td><td><code>docs/PROJECT_ROADMAP.md</code></td></tr>
+          <tr><td>产品化状态</td><td><code>docs/project/PRODUCTIZATION_STATUS.md</code></td></tr>
+          <tr><td>连续开发监督表</td><td><code>docs/project/CONTINUOUS_DELIVERY_RUNBOOK.md</code></td></tr>
+          <tr><td>功能模块开关</td><td><code>docs/product/MODULE_FEATURE_FLAGS.md</code></td></tr>
+          <tr><td>角色与权限</td><td><code>docs/business/ROLES_PERMISSIONS.md</code></td></tr>
+          <tr><td>多门店规格与任务</td><td><code>spec.md</code>、<code>tasks.md</code>、<code>checklist.md</code></td></tr>
+          <tr><td>部署与生产发布</td><td><code>docs/operations/DEPLOYMENT_RUNBOOK.md</code>、<code>docs/operations/PRODUCTION_TCR.md</code></td></tr>
+          <tr><td>项目思维导图</td><td><code>xmind/任务商城系统-项目总览-v2-20261211.xmind</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="footer">
+      教程2 · 基于 task-mall-platform 项目快照生成 · 生成日期 2026-12-11。文档中的状态会随代码与部署变化，请以项目内最新文档和线上实时返回为准。
+    </div>
+  </main>
+</div>
+</body>
+</html>

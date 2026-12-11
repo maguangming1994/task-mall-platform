@@ -235,9 +235,9 @@
         <view class="publish-grid">
           <view v-if="modules.isEnabled('module_community_post')" class="publish-option help" @click="openCompose('question')"><image class="option-icon" src="/static/icons/publish/help.svg" mode="aspectFit" /><text>校园求助</text><small>找同学帮忙</small></view>
           <view v-if="modules.isEnabled('module_community_post')" class="publish-option group" @click="openTarget('activity-compose')"><image class="option-icon" src="/static/icons/publish/group.svg" mode="aspectFit" /><text>发起组团</text><small>自习·运动·拼车</small></view>
-          <view class="publish-option mall" @click="openGoodsCompose()"><image class="option-icon" src="/static/icons/publish/goods.svg" mode="aspectFit" /><text>好物分享</text><small>选商品发帖</small></view>
+          <view v-if="modules.isEnabled('module_community_post')" class="publish-option mall" @click="openGoodsCompose()"><image class="option-icon" src="/static/icons/publish/goods.svg" mode="aspectFit" /><text>好物分享</text><small>选商品发帖</small></view>
           <view class="publish-option task" @click="openTarget('publisher')"><image class="option-icon" src="/static/icons/publish/task.svg" mode="aspectFit" /><text>发布任务</text><small>平台发布入口</small></view>
-          <view class="publish-option ad" @click="openTarget('community-ad')"><image class="option-icon" src="/static/icons/publish/ad.svg" mode="aspectFit" /><text>社区广告投放</text><small>多校推广·按天投放</small></view>
+          <view v-if="modules.isEnabled('module_community_ad')" class="publish-option ad" @click="openTarget('community-ad')"><image class="option-icon" src="/static/icons/publish/ad.svg" mode="aspectFit" /><text>社区广告投放</text><small>多校推广·按天投放</small></view>
         </view>
         <button class="sheet-cancel" @click="showPublishSheet = false">取消</button>
       </view>
@@ -301,7 +301,7 @@
     <button v-if="modules.isEnabled('module_community_post') && activeView === 'square'" class="publish-fab" aria-label="发布动态" @click="showPublishSheet = true">＋</button>
     </template>
 
-    <view v-if="hasPageHero" class="publish-fab" @click="showPublishSheet = true">＋ 发布</view>
+    <view v-if="hasPageHero && modules.isEnabled('module_community_post')" class="publish-fab" @click="showPublishSheet = true">＋ 发布</view>
     <AppTabBar current-target="community" @compose="showPublishSheet = true" />
   </view>
 </template>

@@ -15,6 +15,7 @@ class CourseEnrollmentService
 {
     public function __construct(
         private readonly CourseCatalogService $catalog,
+        private readonly CourseAccessService $access,
         private readonly AssetLedgerService $ledger,
         private readonly PaymentService $payments,
         private readonly PaymentSceneChannelService $sceneChannels,
@@ -31,6 +32,11 @@ class CourseEnrollmentService
         }
 
         $course = $this->catalog->visibleCourse($course->public_id, (int) $user->campus_id);
+
+        if (! $this->access->allows($user, $course)) {
+            throw ValidationException::withMessages(['course' => [$this->access->hint($user, $course)]]);
+        }
+
         $hash = hash('sha256', 'course-enroll:'.$course->id.':'.$user->id.':'.$idempotencyKey);
 
         $existing = CourseEnrollment::query()->where('idempotency_key_hash', $hash)->first();
@@ -61,12 +67,14 @@ class CourseEnrollmentService
             return $this->payPending($user, $pending, $options);
         }
 
-        $enrollment = match ($course->sale_type) {
-            Course::SALE_FREE => $this->createFree($user, $course, $hash),
-            Course::SALE_POINTS => $this->createPoints($user, $course, $hash),
-            Course::SALE_CASH => $this->createCash($user, $course, $hash),
-            default => throw ValidationException::withMessages(['course' => ['课程售卖方式无效。']]),
-        };
+        $enrollment = $course->access_type === Course::ACCESS_PERMISSION
+            ? $this->createPermission($user, $course, $hash)
+            : match ($course->sale_type) {
+                Course::SALE_FREE => $this->createFree($user, $course, $hash),
+                Course::SALE_POINTS => $this->createPoints($user, $course, $hash),
+                Course::SALE_CASH => $this->createCash($user, $course, $hash),
+                default => throw ValidationException::withMessages(['course' => ['课程售卖方式无效。']]),
+            };
 
         if ($course->sale_type === Course::SALE_CASH) {
             return $this->payPending($user, $enrollment, $options);
@@ -123,7 +131,7 @@ class CourseEnrollmentService
         $canCancel = $enrollment->status === CourseEnrollment::STATUS_PENDING_PAYMENT
             || (in_array($enrollment->status, [CourseEnrollment::STATUS_ACTIVE, CourseEnrollment::STATUS_LEARNING], true)
                 && $enrollment->progress === 0
-                && in_array($enrollment->source, [CourseEnrollment::SOURCE_FREE, CourseEnrollment::SOURCE_POINTS], true));
+                && in_array($enrollment->source, [CourseEnrollment::SOURCE_FREE, CourseEnrollment::SOURCE_POINTS, CourseEnrollment::SOURCE_PERMISSION], true));
 
         if (! $canCancel) {
             throw ValidationException::withMessages([
@@ -220,6 +228,27 @@ class CourseEnrollmentService
                 'price_cents' => 0,
                 'paid_amount_cents' => 0,
                 'payment_method' => 'free',
+                'paid_at' => now(),
+                'idempotency_key_hash' => $hash,
+            ]);
+            Course::query()->withoutGlobalScope('campus_context')->whereKey($course->id)->increment('student_count');
+
+            return $enrollment;
+        });
+    }
+
+    private function createPermission(User $user, Course $course, string $hash): CourseEnrollment
+    {
+        return DB::transaction(function () use ($user, $course, $hash): CourseEnrollment {
+            $enrollment = CourseEnrollment::query()->create([
+                'campus_id' => (int) $user->campus_id,
+                'course_id' => $course->id,
+                'user_id' => $user->id,
+                'source' => CourseEnrollment::SOURCE_PERMISSION,
+                'status' => CourseEnrollment::STATUS_ACTIVE,
+                'price_cents' => 0,
+                'paid_amount_cents' => 0,
+                'payment_method' => 'permission',
                 'paid_at' => now(),
                 'idempotency_key_hash' => $hash,
             ]);

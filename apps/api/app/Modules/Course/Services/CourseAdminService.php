@@ -6,6 +6,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseCategory;
 use App\Modules\Course\Models\CourseRoleApplication;
+use App\Modules\Exam\Models\ExamRequirement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
@@ -14,6 +15,7 @@ class CourseAdminService
     public function __construct(
         private readonly CourseCatalogService $catalog,
         private readonly CourseApplicationService $applications,
+        private readonly CourseAccessService $access,
     ) {}
 
     /**
@@ -33,6 +35,9 @@ class CourseAdminService
             }
             if (! empty($filters['type'])) {
                 $query->where('type', $filters['type']);
+            }
+            if (! empty($filters['access_type'])) {
+                $query->where('access_type', $filters['access_type']);
             }
             if (! empty($filters['keyword'])) {
                 $keyword = $filters['keyword'];
@@ -122,8 +127,34 @@ class CourseAdminService
         if (! in_array($status, $allowed[$course->status] ?? [], true)) {
             throw ValidationException::withMessages(['status' => ['当前状态不支持该操作。']]);
         }
+        // 课程包下线会让已发布的接单门槛无法完成学习，需先解除考核规则关联。
+        if ($status === Course::STATUS_SUSPENDED
+            && ExamRequirement::query()->where('course_id', $course->id)->where('status', ExamRequirement::STATUS_PUBLISHED)->exists()) {
+            throw ValidationException::withMessages(['status' => ['该课程包已被接单门槛的考核规则引用，请先在任务管理解除关联或停用规则后再下线。']]);
+        }
 
         $course->forceFill(['status' => $status])->save();
+
+        return $course->fresh();
+    }
+
+    /**
+     * 后台配置课程类型（免费/收费/权限）与准入条件。
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateAccess(Course $course, array $data): Course
+    {
+        $normalized = $this->access->normalizeForSave(
+            $data['access_type'],
+            $data['sale_type'] ?? $course->sale_type,
+            (int) ($data['price_cents'] ?? $course->price_cents),
+            (int) ($data['original_price_cents'] ?? $course->original_price_cents),
+            (int) ($data['points_price'] ?? $course->points_price),
+            $data['access_rules'] ?? $course->access_rules,
+        );
+
+        $course->forceFill($normalized)->save();
 
         return $course->fresh();
     }

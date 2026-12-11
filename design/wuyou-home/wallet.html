@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的钱包 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-wallet .bg{object-position:50% 32%}
+  .h-wallet .hd-wrap{padding-bottom:30px}
+
+  .balance-card{
+    position:relative;margin-top:-10px;z-index:5;
+    background:linear-gradient(135deg,#2F6BFF 0%,#1E5AFF 60%,#0B41D8 100%);
+    border-radius:20px;padding:18px 18px 16px;color:#fff;overflow:hidden;
+    box-shadow:0 16px 32px rgba(30,90,255,.3);
+  }
+  .balance-card::after{content:"";position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(255,216,77,.3),transparent 70%)}
+  .balance-card .lbl{font-size:11px;color:rgba(255,255,255,.82);font-weight:700;position:relative;z-index:2}
+  .balance-card .amt{font-size:36px;font-weight:900;margin-top:4px;position:relative;z-index:2;text-shadow:0 3px 8px rgba(9,44,150,.3)}
+  .balance-card .amt small{font-size:14px;font-weight:700;color:rgba(255,255,255,.8)}
+  .balance-card .tip{font-size:9.5px;color:rgba(255,255,255,.7);margin-top:4px;font-weight:600;position:relative;z-index:2}
+
+  .pts-row{display:flex;gap:10px;margin-top:12px}
+  .pts{
+    flex:1;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);
+    border-radius:14px;padding:11px;display:flex;align-items:center;gap:9px;
+    border:1px solid rgba(255,255,255,.2);position:relative;z-index:2;
+  }
+  .pts-ic{
+    width:30px;height:30px;border-radius:10px;flex:none;
+    background:linear-gradient(180deg,#FFD75E,#F5A700);
+    display:grid;place-items:center;color:#173A6B;font-size:13px;font-weight:900;
+    box-shadow:0 4px 8px rgba(245,167,0,.3);
+  }
+  .pts-m{flex:1}
+  .pts-m b{font-size:15px;font-weight:900;display:block}
+  .pts-m span{font-size:9.5px;color:rgba(255,255,255,.75);font-weight:600}
+
+  .actions{
+    background:#fff;border-radius:18px;padding:16px 10px;margin-top:12px;
+    display:flex;justify-content:space-around;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .act{text-align:center}
+  .act-ic{
+    width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
+    margin:0 auto 6px;color:#fff;font-size:17px;font-weight:900;
+  }
+  .act-ic.r{background:linear-gradient(180deg,#5EE3A0,#12B76A);box-shadow:0 6px 12px rgba(18,183,106,.28)}
+  .act-ic.b{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);box-shadow:0 6px 12px rgba(47,107,255,.28)}
+  .act-ic.o{background:linear-gradient(180deg,#FFB86B,#F5811F);box-shadow:0 6px 12px rgba(245,129,31,.28)}
+  .act-ic.p{background:linear-gradient(180deg,#FFD75E,#F5A700);box-shadow:0 6px 12px rgba(245,167,0,.28)}
+  .act-ic .ic{width:19px;height:19px}
+  .act b{font-size:11px;font-weight:800;color:#183A6A}
+
+  .card{
+    background:#fff;border-radius:18px;padding:14px;margin-top:11px;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .stat{
+    background:linear-gradient(180deg,#F3F8FF,#EAF4FF);border-radius:14px;
+    padding:12px 8px;text-align:center;border:1px solid #DCEBFF;
+  }
+  .stat b{font-size:16px;font-weight:900;color:#1E5AFF;display:block}
+  .stat span{font-size:9.5px;color:#5D7CA3;font-weight:700}
+
+  .section-head{margin-bottom:8px}
+
+  .record{display:flex;align-items:center;gap:11px;padding:10px 0;border-top:1px solid #F0F5FC}
+  .record:first-of-type{border-top:0;padding-top:0}
+  .rec-ic{
+    width:34px;height:34px;border-radius:11px;flex:none;
+    display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff;
+  }
+  .rec-ic.in{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .rec-ic.out{background:linear-gradient(180deg,#FFB86B,#F5811F)}
+  .rec-ic.pt{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B}
+  .rec-m{flex:1;min-width:0}
+  .rec-m b{font-size:12px;font-weight:800;color:#183A6A}
+  .rec-m span{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .rec-val{font-size:13px;font-weight:900;text-align:right}
+  .rec-val.in{color:#12B76A}
+  .rec-val.out{color:#F5811F}
+  .rec-val.pt{color:#F5A700}
+
+  .list-end{text-align:center;font-size:10px;color:#A9BACE;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-wallet">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="我的钱包">我的钱包</div>
+        <div><span class="hd-ribbon">余额积分 · 清晰可见</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="balance-card">
+        <div class="lbl">账户余额（元）</div>
+        <div class="amt">86<small>.50</small></div>
+        <div class="tip">余额无有效期，可用于商城现金部分全额支付</div>
+        <div class="pts-row">
+          <div class="pts">
+            <div class="pts-ic">积</div>
+            <div class="pts-m"><b>1,280</b><span>我的积分</span></div>
+          </div>
+          <div class="pts">
+            <div class="pts-ic">券</div>
+            <div class="pts-m"><b>6</b><span>可用优惠券</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 快捷操作 -->
+      <div class="actions">
+        <div class="act"><div class="act-ic r"><i class="ic" data-icon="plus"></i></div><b>充值</b></div>
+        <div class="act"><div class="act-ic b"><i class="ic" data-icon="arrowRight"></i></div><b>提现</b></div>
+        <div class="act"><div class="act-ic o"><i class="ic" data-icon="ticket"></i></div><b>优惠券</b></div>
+        <div class="act"><div class="act-ic p"><i class="ic" data-icon="list"></i></div><b>明细</b></div>
+      </div>
+
+      <!-- 本月统计 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>本月收支</h2>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><b>¥128.50</b><span>本月收入</span></div>
+          <div class="stat"><b>¥234.00</b><span>本月支出</span></div>
+          <div class="stat"><b>+320</b><span>积分变动</span></div>
+        </div>
+      </div>
+
+      <!-- 收支明细 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>收支明细</h2>
+          <a class="more" href="#">全部 <i class="ic" data-icon="chevron"></i></a>
+        </div>
+        <div class="record">
+          <div class="rec-ic in">入</div>
+          <div class="rec-m"><b>任务收入</b><span>12-08 09:30 · 跑腿任务完成</span></div>
+          <div class="rec-val in">+¥15.00</div>
+        </div>
+        <div class="record">
+          <div class="rec-ic out">出</div>
+          <div class="rec-m"><b>商城消费</b><span>12-08 09:14 · 校园奶茶铺</span></div>
+          <div class="rec-val out">-¥22.80</div>
+        </div>
+        <div class="record">
+          <div class="rec-ic pt">积</div>
+          <div class="rec-m"><b>签到奖励</b><span>12-08 08:00 · 连续签到第7天</span></div>
+          <div class="rec-val pt">+50积分</div>
+        </div>
+        <div class="record">
+          <div class="rec-ic in">入</div>
+          <div class="rec-m"><b>余额充值</b><span>12-07 20:15 · 微信支付</span></div>
+          <div class="rec-val in">+¥50.00</div>
+        </div>
+      </div>
+
+      <p class="list-end">— 仅展示最近 4 条记录 —</p>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <a href="circle.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab" href="index.html"><span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span><span>首页</span></a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html" class="active"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

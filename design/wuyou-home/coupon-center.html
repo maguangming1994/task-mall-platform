@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>领券中心 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-ccenter .bg{object-position:50% 36%}
+  .h-ccenter .hd-wrap{padding-bottom:24px}
+
+  .hero{
+    position:relative;margin-top:2px;background:linear-gradient(135deg,#FFD75E 0%,#F5A700 100%);
+    border-radius:20px;padding:18px 18px 20px;overflow:hidden;
+    box-shadow:0 14px 28px rgba(245,167,0,.3);
+  }
+  .hero::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.22)}
+  .hero h2{position:relative;z-index:2;font-size:19px;font-weight:900;color:#173A6B}
+  .hero p{position:relative;z-index:2;font-size:10.5px;color:#5A3E0A;margin-top:4px;font-weight:700}
+  .hero .count{
+    position:relative;z-index:2;display:inline-flex;align-items:center;gap:5px;
+    margin-top:10px;background:rgba(255,255,255,.35);padding:5px 12px;
+    border-radius:12px;font-size:10.5px;font-weight:800;color:#173A6B;
+  }
+
+  .cp{
+    display:flex;background:#fff;border-radius:16px;margin-top:11px;overflow:hidden;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .cp-left{width:96px;flex:none;padding:16px 8px;text-align:center;color:#fff}
+  .cp-left.cash{background:linear-gradient(160deg,#6AA7FF,#2F6BFF)}
+  .cp-left.points{background:linear-gradient(160deg,#FFD75E,#F5A700);color:#173A6B}
+  .cp-left .amount{font-size:24px;font-weight:900;line-height:1}
+  .cp-left .amount small{font-size:11px;font-weight:700}
+  .cp-left .kind{font-size:9.5px;font-weight:800;margin-top:5px;opacity:.9}
+  .cp-sep{width:1px;background:repeating-linear-gradient(180deg,transparent,transparent 5px,#E0EAF8 5px,#E0EAF8 7px)}
+  .cp-mid{flex:1;padding:12px;min-width:0}
+  .cp-name{font-size:12.5px;font-weight:900;color:#183A6A}
+  .cp-desc{font-size:10px;color:#5D7CA3;margin-top:4px;font-weight:600}
+  .stock-row{margin-top:8px}
+  .stock-bar{height:6px;border-radius:3px;background:#E0EAF8;overflow:hidden}
+  .stock-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#6AA7FF,#2F6BFF)}
+  .stock-text{font-size:9px;color:#8CA3BC;margin-top:3px;font-weight:700}
+  .cp-right{width:68px;flex:none;display:flex;align-items:center;justify-content:center;padding-right:8px}
+  .claim-btn{
+    height:28px;padding:0 12px;border-radius:14px;border:0;
+    background:linear-gradient(180deg,#5EE3A0,#12B76A);color:#fff;
+    font-size:10.5px;font-weight:900;box-shadow:0 5px 10px rgba(18,183,106,.28);
+  }
+  .stale-text{font-size:10.5px;color:#9AAEC4;font-weight:700}
+  .cp.disabled{opacity:.6}
+  .cp.disabled .claim-btn{background:#D8E0EC;box-shadow:none;color:#7E93B0}
+
+  .tip{
+    display:flex;gap:8px;align-items:flex-start;background:#FFF8E3;
+    border:1px solid #FFE0A8;border-radius:12px;padding:10px 12px;margin-top:14px;
+  }
+  .tip-ic{
+    width:16px;height:16px;border-radius:50%;background:#F5A700;color:#fff;
+    display:grid;place-items:center;font-size:9.5px;font-weight:900;flex:none;
+  }
+  .tip-copy{font-size:10px;color:#B8780A;line-height:1.6;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-ccenter">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="coupons.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="领券中心">领券中心</div>
+        <div><span class="hd-ribbon">福利天天领 · 省钱不停歇</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="hero">
+        <h2>校园福利券</h2>
+        <p>下单自动匹配最优券 · 每人每种限领一张</p>
+        <div class="count">🎁 本周已发放 1,286 张</div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left cash"><div class="amount">¥3<small>.00</small></div><div class="kind">现金券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">外卖满减券</div>
+          <div class="cp-desc">满 20 元可用</div>
+          <div class="stock-row"><div class="stock-bar"><div class="stock-fill" style="width:68%"></div></div><div class="stock-text">剩 680 / 1,000 张</div></div>
+        </div>
+        <div class="cp-right"><button class="claim-btn">立即领取</button></div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left cash"><div class="amount">¥5<small>.00</small></div><div class="kind">现金券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">商城通用券</div>
+          <div class="cp-desc">满 30 元可用，全品类通用</div>
+          <div class="stock-row"><div class="stock-bar"><div class="stock-fill" style="width:92%"></div></div><div class="stock-text">剩 920 / 1,000 张</div></div>
+        </div>
+        <div class="cp-right"><button class="claim-btn">立即领取</button></div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left points"><div class="amount">50<small>积分</small></div><div class="kind">积分券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">签到积分券</div>
+          <div class="cp-desc">无门槛，下单时抵扣积分</div>
+          <div class="stock-row"><div class="stock-bar"><div class="stock-fill" style="width:45%"></div></div><div class="stock-text">剩 450 / 1,000 张</div></div>
+        </div>
+        <div class="cp-right"><button class="claim-btn">立即领取</button></div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left cash"><div class="amount">¥12<small>.00</small></div><div class="kind">现金券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">奶茶专享券</div>
+          <div class="cp-desc">满 25 元可用，限奶茶品类</div>
+          <div class="stock-row"><div class="stock-bar"><div class="stock-fill" style="width:100%"></div></div><div class="stock-text">剩 1,000 / 1,000 张</div></div>
+        </div>
+        <div class="cp-right"><button class="claim-btn">立即领取</button></div>
+      </div>
+
+      <div class="cp disabled">
+        <div class="cp-left points"><div class="amount">100<small>积分</small></div><div class="kind">积分券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">新人专享券</div>
+          <div class="cp-desc">无门槛，新用户专享</div>
+          <div class="stock-row"><div class="stock-bar"><div class="stock-fill" style="width:0%"></div></div><div class="stock-text">剩 0 / 500 张</div></div>
+        </div>
+        <div class="cp-right"><span class="stale-text">已抢光</span></div>
+      </div>
+
+      <div class="tip">
+        <span class="tip-ic">!</span>
+        <span class="tip-copy">优惠券在领取后按券面天数计算有效期，下单时自动匹配最优方案，积分券与现金券不可叠加使用。</span>
+      </div>
+
+    </section>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

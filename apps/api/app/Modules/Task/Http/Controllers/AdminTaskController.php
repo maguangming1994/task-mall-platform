@@ -9,11 +9,13 @@ use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Robot\Services\RobotForwardDispatchService;
 use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\SystemSettingService;
+use App\Modules\Talent\Services\TalentDictionaryService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Services\TaskDataBatchService;
 use App\Modules\Task\Services\TaskDefinitionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AdminTaskController extends Controller
 {
@@ -52,9 +54,9 @@ class AdminTaskController extends Controller
         return ApiResponse::success($result, 200, '任务转发已提交，请根据消息状态确认最终投递结果。');
     }
 
-    public function store(Request $request, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches): JsonResponse
+    public function store(Request $request, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary): JsonResponse
     {
-        $content = $this->definition($request, $settings, $batches);
+        $content = $this->definition($request, $settings, $batches, $dictionary);
         $this->ensurePlatformWideAllowed($request, $content);
         /** @var AdminUser $admin */ $admin = $request->user();
         $task = $tasks->create($admin, $content, $this->key($request));
@@ -64,9 +66,9 @@ class AdminTaskController extends Controller
         return ApiResponse::success($presented, 201);
     }
 
-    public function update(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches): JsonResponse
+    public function update(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary): JsonResponse
     {
-        $content = $this->definition($request, $settings, $batches);
+        $content = $this->definition($request, $settings, $batches, $dictionary);
         $this->ensurePlatformWideAllowed($request, $content, $task);
         $version = $request->validate(['version' => ['required', 'integer', 'min:1']])['version'];
         /** @var AdminUser $admin */ $admin = $request->user();
@@ -125,7 +127,7 @@ class AdminTaskController extends Controller
     }
 
     /** @return array<string,mixed> */
-    private function definition(Request $request, SystemSettingService $settings, TaskDataBatchService $batches): array
+    private function definition(Request $request, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary): array
     {
         $data = $request->validate([
             'business_scenario' => ['sometimes', 'in:platform_task,user_bounty,growth_challenge,referral_milestone'],
@@ -148,6 +150,10 @@ class AdminTaskController extends Controller
             'submission_limit' => ['sometimes', 'integer', 'min:1'], 'review_deadline_hours' => ['sometimes', 'integer', 'min:1'],
             'appeal_deadline_days' => ['sometimes', 'integer', 'min:1'], 'appeal_limit' => ['sometimes', 'integer', 'min:0'],
             'virtual_view_count' => ['sometimes', 'integer', 'min:0', 'max:100000000'],
+            'public_data_verification' => ['sometimes', 'array'],
+            'public_data_verification.enabled' => ['sometimes', 'boolean'],
+            'public_data_verification.relative_threshold_percent' => ['sometimes', 'numeric', 'min:0', 'max:1000'],
+            'public_data_verification.absolute_threshold' => ['sometimes', 'integer', 'min:0', 'max:100000000'],
             'attachment_rules' => ['sometimes', 'array'],
             'steps' => ['sometimes', 'array', 'max:20'], 'steps.*.id' => ['required', 'string', 'max:40'], 'steps.*.title' => ['required', 'string', 'max:100'],
             'steps.*.description' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -165,6 +171,12 @@ class AdminTaskController extends Controller
             'is_platform_wide' => ['sometimes', 'boolean'],
             // 达人专属任务：仅拥有达人身份的用户可见、可领取。
             'talent_only' => ['sometimes', 'boolean'],
+            'talent_category_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->taskCategoryCodes())],
+            'min_level_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->levelCodes())],
+            // 发布人昵称在接单前强制隐藏，可用模糊代称替代（如「某知名奶茶」）。
+            'publisher_alias' => ['sometimes', 'nullable', 'string', 'max:40'],
+            // 素材包是否在接单前隐藏由任务主决定，默认不隐藏。
+            'hide_material_pack_before_claim' => ['sometimes', 'boolean'],
         ]);
 
         $content = [
@@ -180,12 +192,21 @@ class AdminTaskController extends Controller
             'appeal_deadline_days' => $data['appeal_deadline_days'] ?? $this->integerSetting($settings, 'tasks.default_appeal_days', 7),
             'appeal_limit' => $data['appeal_limit'] ?? $this->integerSetting($settings, 'tasks.default_appeal_limit', 1),
             'virtual_view_count' => $data['virtual_view_count'] ?? 0,
+            'public_data_verification' => [
+                'enabled' => (bool) ($data['public_data_verification']['enabled'] ?? false),
+                'relative_threshold_percent' => (float) ($data['public_data_verification']['relative_threshold_percent'] ?? 20),
+                'absolute_threshold' => (int) ($data['public_data_verification']['absolute_threshold'] ?? 10),
+            ],
             'progress_target' => $data['progress_target'] ?? 1,
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
             'steps' => $data['steps'] ?? [],
             'is_platform_wide' => (bool) ($data['is_platform_wide'] ?? false),
             'talent_only' => (bool) ($data['talent_only'] ?? false),
+            'talent_category_code' => ! empty($data['talent_only']) ? ($data['talent_category_code'] ?? null) : null,
+            'min_level_code' => ! empty($data['talent_only']) ? ($data['min_level_code'] ?? null) : null,
+            'publisher_alias' => filled($data['publisher_alias'] ?? null) ? trim((string) $data['publisher_alias']) : null,
+            'hide_material_pack_before_claim' => (bool) ($data['hide_material_pack_before_claim'] ?? false),
         ];
         unset($content['data_batch_id']);
         if (! empty($data['data_batch_id'])) {

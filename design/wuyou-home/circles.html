@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校园圈子 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-cr .bg{object-position:50% 45%}
+  .h-cr .hd-wrap{padding-bottom:18px}
+
+  .search-row{display:flex;gap:8px;padding:0 16px;margin-top:8px}
+  .search-box{flex:1;height:38px;background:rgba(255,255,255,.92);border-radius:19px;display:flex;align-items:center;gap:6px;padding:0 14px;box-shadow:0 6px 14px rgba(20,80,160,.12)}
+  .search-box .ic{width:13px;height:13px;color:#7E93B0}
+  .search-box input{flex:1;border:none;outline:none;background:none;font-size:11px;color:#173A6B;font-family:var(--font)}
+  .search-box input::placeholder{color:#A9BACE}
+  .scope-btn{height:38px;padding:0 14px;border-radius:19px;background:rgba(255,255,255,.3);color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;white-space:nowrap;backdrop-filter:blur(6px)}
+
+  .circle-card{background:#fff;border-radius:18px;padding:12px;margin:10px 12px;display:flex;gap:12px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .cover{width:72px;height:72px;border-radius:14px;flex:none;display:grid;place-items:center;color:#fff;font-size:26px;font-weight:900;position:relative;overflow:hidden}
+  .cover.general{background:linear-gradient(135deg,#6AA7FF,#2F6BFF)}
+  .cover.study{background:linear-gradient(135deg,#5EE3A0,#12B76A)}
+  .cover.sports{background:linear-gradient(135deg,#FF8FA8,#F5456B)}
+  .cover.music{background:linear-gradient(135deg,#C9A3FF,#8B5CF6)}
+  .cover.tech{background:linear-gradient(135deg,#5DD3E0,#0EA5B7)}
+  .cover.life{background:linear-gradient(135deg,#FFD75E,#F5A700)}
+  .cover img{width:100%;height:100%;object-fit:cover}
+  .cm-main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .cm-head{display:flex;align-items:center;gap:8px}
+  .cm-name{font-size:14px;font-weight:900;color:#183A6A}
+  .cat-tag{font-size:9px;padding:2px 7px;border-radius:6px;font-weight:800;background:#F0F6FF;color:#1E5AFF}
+  .cm-desc{font-size:11px;color:#5D7CA3;margin-top:5px;line-height:1.5;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cm-foot{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px}
+  .member-count{font-size:10px;color:#8CA3BC;font-weight:700}
+  .join-btn{margin-left:auto;font-size:10.5px;font-weight:800;padding:6px 16px;border-radius:14px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+  .join-btn.joined{background:#E6EEF9;color:#5D7CA3;box-shadow:none}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-cr">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="index.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="校园圈子">校园圈子</div>
+        <div><span class="hd-ribbon">找到同频的同学，一起学习与生活</span></div>
+      </div>
+
+      <div class="search-row">
+        <div class="search-box">
+          <i class="ic" data-icon="search"></i>
+          <input type="text" placeholder="搜索圈子名称" />
+        </div>
+        <span class="scope-btn">全部圈子</span>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="circle-card">
+        <div class="cover study">学</div>
+        <div class="cm-main">
+          <div class="cm-head"><span class="cm-name">期末复习互助圈</span><span class="cat-tag">学习</span></div>
+          <div class="cm-desc">期末冲刺，资料共享，答疑互助。挂科不挂，考神附体！</div>
+          <div class="cm-foot"><span class="member-count">1,286 位成员</span><button class="join-btn joined">已加入</button></div>
+        </div>
+      </div>
+
+      <div class="circle-card">
+        <div class="cover sports">🏀</div>
+        <div class="cm-main">
+          <div class="cm-head"><span class="cm-name">篮球约球群</span><span class="cat-tag">运动</span></div>
+          <div class="cm-desc">每周三/六下午天工球场固定局，水平不限，来就组队～</div>
+          <div class="cm-foot"><span class="member-count">642 位成员</span><button class="join-btn">加入</button></div>
+        </div>
+      </div>
+
+      <div class="circle-card">
+        <div class="cover music">🎵</div>
+        <div class="cm-main">
+          <div class="cm-head"><span class="cm-name">校园音乐节</span><span class="cat-tag">音乐</span></div>
+          <div class="cm-desc">民谣、摇滚、翻唱分享，不定期线下 open mic，等你来唱。</div>
+          <div class="cm-foot"><span class="member-count">358 位成员</span><button class="join-btn">加入</button></div>
+        </div>
+      </div>
+
+      <div class="circle-card">
+        <div class="cover tech">💻</div>
+        <div class="cm-main">
+          <div class="cm-head"><span class="cm-name">编程技术交流</span><span class="cat-tag">科技</span></div>
+          <div class="cm-desc">Python/Java/前端，项目组队，算法刷题，校招内推。</div>
+          <div class="cm-foot"><span class="member-count">894 位成员</span><button class="join-btn">加入</button></div>
+        </div>
+      </div>
+
+      <div class="circle-card">
+        <div class="cover life">🍜</div>
+        <div class="cm-main">
+          <div class="cm-head"><span class="cm-name">干饭人集合</span><span class="cat-tag">生活</span></div>
+          <div class="cm-desc">食堂测评、外卖拼单、新店探店，一起发现好吃的。</div>
+          <div class="cm-foot"><span class="member-count">1,523 位成员</span><button class="join-btn joined">已加入</button></div>
+        </div>
+      </div>
+
+      <div class="circle-card">
+        <div class="cover general">综</div>
+        <div class="cm-main">
+          <div class="cm-head"><span class="cm-name">校园综合圈</span><span class="cat-tag">综合</span></div>
+          <div class="cm-desc">校园新鲜事、失物招领、校园求助，有问题就来这儿问。</div>
+          <div class="cm-foot"><span class="member-count">2,041 位成员</span><button class="join-btn">加入</button></div>
+        </div>
+      </div>
+
+      <p class="list-end">— 已加载全部 12 个圈子 —</p>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <a href="community.html" class="active"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab" href="index.html"><span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span><span>首页</span></a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

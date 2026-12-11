@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>分销等级 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .hero-card{background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:20px;padding:18px 16px;color:#fff;position:relative;overflow:hidden}
+  .hero-card::after{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:rgba(255,216,77,.18)}
+  .hk{font-size:10px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.7)}
+  .hlv{font-size:22px;font-weight:900;margin-top:4px}
+  .hdesc{font-size:10.5px;color:rgba(255,255,255,.8);margin-top:5px;line-height:1.5;font-weight:600}
+  .hstats{display:flex;gap:10px;margin-top:14px}
+  .hstats .st{flex:1;background:rgba(255,255,255,.15);border-radius:12px;padding:8px 6px;text-align:center}
+  .hstats .sv{font-size:15px;font-weight:900}
+  .hstats .sl{font-size:9.5px;color:rgba(255,255,255,.8);margin-top:2px;font-weight:600}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .card-title{font-size:13px;font-weight:900;color:#183A6A;margin-bottom:12px}
+  .prow{display:flex;justify-content:space-between;margin-bottom:5px}
+  .prow .pl{font-size:11px;color:#5D7CA3;font-weight:700}
+  .prow .pv{font-size:11px;color:#183A6A;font-weight:900}
+  .bar{height:8px;background:#F0F5FC;border-radius:5px;overflow:hidden;margin-bottom:10px}
+  .bar-inner{height:100%;border-radius:5px;background:linear-gradient(90deg,#6AA7FF,#1E5AFF)}
+  .bar-inner.gold{background:linear-gradient(90deg,#FFD75E,#F5A700)}
+  .ptip{font-size:9.5px;color:#8CA3BC;line-height:1.5;font-weight:600}
+
+  .lvl-item{display:flex;align-items:center;justify-content:space-between;padding:11px 12px;border-radius:14px;margin-bottom:8px;border:1.5px solid #F0F5FC}
+  .lvl-item:last-child{margin-bottom:0}
+  .lvl-item.cur{border-color:#1E5AFF;background:linear-gradient(180deg,#E8F0FF,#F5F9FF);box-shadow:0 6px 14px rgba(30,90,255,.1)}
+  .lvl-name{font-size:13px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .cur-badge{font-size:9px;padding:2px 7px;border-radius:6px;background:#1E5AFF;color:#fff;font-weight:800}
+  .lvl-rule{font-size:9.5px;color:#8CA3BC;margin-top:3px;font-weight:600}
+  .lvl-coef{font-size:16px;font-weight:900;color:#F5A700}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><span class="back">‹</span><h1>分销等级</h1></div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="hero-card">
+        <div class="hk">DISTRIBUTION LEVEL</div>
+        <div class="hlv">L2 · 银狐</div>
+        <div class="hdesc">当前等级系数 ×1.2，系数越高，同样商品可获得更高佣金。</div>
+        <div class="hstats">
+          <div class="st"><div class="sv">¥2,846.50</div><div class="sl">累计佣金</div></div>
+          <div class="st"><div class="sv">128</div><div class="sl">成交单数</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">升级到 L3 · 金狐</div>
+        <div class="prow"><span class="pl">累计佣金</span><span class="pv">¥2,846.50 / ¥5,000.00</span></div>
+        <div class="bar"><div class="bar-inner" style="width:57%"></div></div>
+        <div class="prow"><span class="pl">成交单数</span><span class="pv">128 / 200 单</span></div>
+        <div class="bar"><div class="bar-inner gold" style="width:64%"></div></div>
+        <div class="ptip">两项条件同时满足后自动升级（等级只升不降）。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">等级体系</div>
+
+        <div class="lvl-item">
+          <div>
+            <div class="lvl-name">L1 · 铜狐</div>
+            <div class="lvl-rule">佣金满 ¥0 且成交 0 单</div>
+          </div>
+          <div class="lvl-coef">×1.0</div>
+        </div>
+        <div class="lvl-item cur">
+          <div>
+            <div class="lvl-name">L2 · 银狐 <span class="cur-badge">当前</span></div>
+            <div class="lvl-rule">佣金满 ¥1,000 且成交 50 单</div>
+          </div>
+          <div class="lvl-coef">×1.2</div>
+        </div>
+        <div class="lvl-item">
+          <div>
+            <div class="lvl-name">L3 · 金狐</div>
+            <div class="lvl-rule">佣金满 ¥5,000 且成交 200 单</div>
+          </div>
+          <div class="lvl-coef">×1.5</div>
+        </div>
+        <div class="lvl-item">
+          <div>
+            <div class="lvl-name">L4 · 钻石狐</div>
+            <div class="lvl-rule">佣金满 ¥20,000 且成交 800 单</div>
+          </div>
+          <div class="lvl-coef">×2.0</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

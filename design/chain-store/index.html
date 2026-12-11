@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>连锁店功能 · 高保真原型</title>
+<style>
+  :root{
+    --xq-green:#22c55e; --xq-green-deep:#16a34a; --xq-green-dark:#15803d;
+    --xq-sider:#0a3a29; --xq-sider-hover:#10492f; --xq-sider-text:#9fc3b2;
+    --xq-bg:#f3f6f4; --xq-card:#ffffff; --xq-line:#e8ece9; --xq-line-soft:#f0f3f1;
+    --xq-text:#1f2937; --xq-muted:#6b7280; --xq-link:#2563eb; --xq-danger:#dc2626; --xq-warning:#d97706;
+    --accent:#06b6d4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--xq-text);background:var(--xq-bg);font-size:14px}
+  a{color:var(--xq-link);text-decoration:none}
+  .app{display:flex;min-height:100vh}
+  /* sidebar */
+  .sider{width:216px;background:var(--xq-sider);color:#fff;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+  .brand{height:60px;display:flex;align-items:center;gap:10px;padding:0 18px;font-size:17px;font-weight:800}
+  .brand .logo{width:28px;height:28px;border-radius:8px;background:var(--xq-green);display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+  .menu{padding:6px 10px;flex:1;overflow:auto}
+  .menu-group{margin-bottom:4px}
+  .menu-group-title{padding:8px 12px;font-size:12px;color:rgba(255,255,255,.45);letter-spacing:.08em}
+  .menu-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;color:var(--xq-sider-text);cursor:pointer;font-size:13px;margin:2px 0}
+  .menu-item:hover{background:var(--xq-sider-hover);color:#fff}
+  .menu-item.active{background:var(--xq-green-dark);color:#fff;font-weight:600}
+  .menu-item .ic{width:16px;text-align:center;opacity:.9}
+  .menu-sub{padding-left:8px}
+  .menu-sub .menu-item{padding-left:36px;font-size:13px}
+  .sider-foot{padding:14px 18px;color:rgba(255,255,255,.42);font-size:12px}
+  /* main */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .header{height:56px;background:#fff;border-bottom:1px solid var(--xq-line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:30}
+  .crumb{font-size:13px;color:var(--xq-muted)}
+  .crumb b{color:var(--xq-text);font-weight:600}
+  .header-right{display:flex;align-items:center;gap:18px;color:var(--xq-muted);font-size:13px}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--xq-green);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+  .content{padding:22px 26px 60px}
+  /* proto navigator */
+  .proto-nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;background:#fff;border:1px dashed var(--xq-line);border-radius:12px;padding:10px 12px}
+  .proto-nav .lbl{font-size:12px;color:var(--xq-muted);align-self:center;margin-right:6px;font-weight:600}
+  .proto-nav button{border:1px solid var(--xq-line);background:#fff;color:var(--xq-text);border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer}
+  .proto-nav button:hover{border-color:var(--xq-green);color:var(--xq-green-deep)}
+  .proto-nav button.on{background:var(--xq-green);border-color:var(--xq-green);color:#fff;font-weight:600}
+  /* page head */
+  .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .page-head h2{font-size:20px;font-weight:800;margin:0}
+  .page-head .sub{font-size:13px;color:var(--xq-muted);margin-top:4px}
+  /* card */
+  .card{background:var(--xq-card);border-radius:12px;padding:18px 20px;box-shadow:0 1px 2px rgba(16,24,40,.03);margin-bottom:16px}
+  .card-title{font-size:15px;font-weight:700;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between}
+  .card-title .more{font-size:12px;font-weight:400}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+  .stat{background:#fff;border-radius:12px;padding:18px 20px 14px}
+  .stat .t{color:var(--xq-muted);font-size:13px;margin-bottom:8px}
+  .stat .v{font-size:28px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+  .stat .d{font-size:12px;margin-top:6px;color:var(--xq-muted)}
+  .stat .d.up{color:var(--xq-green-deep)}
+  .stat .d.warn{color:var(--xq-warning)}
+  .stat .v.green{color:var(--xq-green-deep)} .stat .v.warn{color:var(--xq-warning)} .stat .v.muted{color:var(--xq-muted)}
+  /* filter */
+  .filter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .input,.select{height:36px;border:1px solid var(--xq-line);border-radius:8px;padding:0 12px;font-size:13px;background:#fff;min-width:140px}
+  .input:focus,.select:focus{outline:none;border-color:var(--xq-green)}
+  .grow{flex:1}
+  /* buttons */
+  .btn{height:36px;border-radius:8px;padding:0 16px;font-size:13px;border:1px solid var(--xq-line);background:#fff;color:var(--xq-text);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{border-color:var(--xq-green);color:var(--xq-green-deep)}
+  .btn.primary{background:var(--xq-green);border-color:var(--xq-green);color:#fff;font-weight:600}
+  .btn.primary:hover{background:var(--xq-green-deep);border-color:var(--xq-green-deep);color:#fff}
+  .btn.dashed{border-style:dashed}
+  .btn.link{border:none;background:none;color:var(--xq-link);padding:0 6px}
+  .btn.sm{height:28px;padding:0 10px;font-size:12px}
+  .btn.danger{color:var(--xq-danger)}
+  /* table */
+  table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+  table.tbl th{text-align:left;color:var(--xq-muted);font-weight:500;padding:10px 12px;border-bottom:1px solid var(--xq-line-soft);background:transparent;white-space:nowrap}
+  table.tbl td{padding:12px;border-bottom:1px solid var(--xq-line-soft);vertical-align:middle}
+  table.tbl tr:last-child td{border-bottom:none}
+  table.tbl tr:hover td{background:#fafbfb}
+  .cell-main{font-weight:600}
+  .cell-sub{color:var(--xq-muted);font-size:12px}
+  /* pills / tags */
+  .pill{display:inline-block;border-radius:6px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+  .pill.green{background:#dcfce7;color:#16a34a}
+  .pill.orange{background:#fdf0d5;color:#d97706}
+  .pill.red{background:#fee2e2;color:#dc2626}
+  .pill.blue{background:#dbeafe;color:#2563eb}
+  .pill.gray{background:#f1f5f9;color:#64748b}
+  .pill.cyan{background:#cffafe;color:#0e7490}
+  .tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;background:var(--xq-line-soft);color:var(--xq-muted);margin-right:4px}
+  /* tabs */
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--xq-line);margin-bottom:16px}
+  .tab{padding:10px 16px;font-size:14px;color:var(--xq-muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab.on{color:var(--xq-green-deep);font-weight:600;border-bottom-color:var(--xq-green)}
+  /* brand header */
+  .entity-head{display:flex;gap:16px;align-items:center}
+  .entity-logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+  .entity-head h1{font-size:22px;font-weight:800;margin:0}
+  .entity-head .meta{color:var(--xq-muted);font-size:13px;margin-top:4px}
+  /* modal */
+  .modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+  .modal{background:#fff;border-radius:14px;width:560px;max-width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .modal-h{padding:18px 22px;border-bottom:1px solid var(--xq-line);display:flex;justify-content:space-between;align-items:center}
+  .modal-h h3{margin:0;font-size:16px;font-weight:700}
+  .modal-b{padding:22px}
+  .modal-f{padding:14px 22px;border-top:1px solid var(--xq-line);display:flex;justify-content:flex-end;gap:10px}
+  .form-row{margin-bottom:16px}
+  .form-row label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+  .form-row .hint{font-size:12px;color:var(--xq-muted);margin-top:4px}
+  .full{width:100%}
+  .check-row{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:13px}
+  .check-row input{width:16px;height:16px;accent-color:var(--xq-green)}
+  .check-row .desc{color:var(--xq-muted);font-size:12px;margin-left:4px}
+  /* wizard steps */
+  .steps{display:flex;gap:0;margin-bottom:22px}
+  .step{flex:1;text-align:center;position:relative;font-size:12px;color:var(--xq-muted)}
+  .step .dot{width:26px;height:26px;border-radius:50%;background:#e5e7eb;color:var(--xq-muted);display:inline-flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:6px}
+  .step.done .dot{background:var(--xq-green);color:#fff}
+  .step.active .dot{background:var(--xq-green);color:#fff;box-shadow:0 0 0 4px #dcfce7}
+  .step.active{color:var(--xq-text);font-weight:600}
+  /* money */
+  .money{font-variant-numeric:tabular-nums}
+  .money.big{font-size:24px;font-weight:800}
+  .text-muted{color:var(--xq-muted)}
+  .text-right{text-align:right}
+  /* breakdown bar */
+  .bar{height:8px;border-radius:4px;background:var(--xq-line-soft);overflow:hidden;display:flex}
+  .bar>span{height:100%}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--xq-muted);margin-top:8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .hidden{display:none!important}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .kv{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--xq-line-soft);font-size:13px}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--xq-muted)}
+  .screen{display:none}
+  .screen.show{display:block}
+  .empty{text-align:center;color:var(--xq-muted);padding:40px 0;font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===== Sidebar ===== -->
+  <aside class="sider">
+    <div class="brand"><span class="logo">校</span><span>校圈 Admin</span></div>
+    <nav class="menu">
+      <div class="menu-group"><div class="menu-group-title">工作台</div>
+        <div class="menu-item"><span class="ic">▦</span>工作台</div>
+      </div>
+      <div class="menu-group"><div class="menu-group-title">渠道与门店</div>
+        <div class="menu-item"><span class="ic">🛒</span>经销商进货</div>
+        <div class="menu-item"><span class="ic">🏪</span>门店管理</div>
+        <div class="menu-item active" id="navChain"><span class="ic">🔗</span>连锁品牌</div>
+        <div class="menu-item" id="navCater"><span class="ic">🍱</span>餐饮公司</div>
+        <div class="menu-item"><span class="ic">🗄</span>云商品库</div>
+      </div>
+      <div class="menu-group"><div class="menu-group-title">资产与财务</div>
+        <div class="menu-item"><span class="ic">💰</span>资产与提现复核</div>
+        <div class="menu-item"><span class="ic">📒</span>扫呗分账</div>
+      </div>
+      <div class="menu-group"><div class="menu-group-title">权限与审计</div>
+        <div class="menu-item"><span class="ic">🔒</span>角色权限</div>
+      </div>
+    </nav>
+    <div class="sider-foot">校圈 v3.2.0 · 原型预览</div>
+  </aside>
+
+  <!-- ===== Main ===== -->
+  <div class="main">
+    <header class="header">
+      <div class="crumb">首页 / <span id="crumbGroup">渠道与门店</span> / <b id="crumbPage">连锁品牌</b></div>
+      <div class="header-right"><span>🔔</span><span style="display:inline-flex;align-items:center;gap:8px"><span class="avatar">运</span>运营管理员</span></div>
+    </header>
+
+    <div class="content">
+      <!-- prototype navigator -->
+      <div class="proto-nav">
+        <span class="lbl">原型导航：</span>
+        <button class="on" data-goto="s1">① 连锁品牌列表</button>
+        <button data-goto="s2">② 品牌详情 + 克隆向导</button>
+        <button data-goto="s3">③ 餐饮公司列表</button>
+        <button data-goto="s4">④ 公司详情：档口与汇总结算</button>
+      </div>
+
+      <!-- ============ SCREEN 1 : 连锁品牌列表 ============ -->
+      <section class="screen show" id="s1">
+        <div class="page-head">
+          <div><h2>连锁品牌</h2><div class="sub">管理跨校区连锁品牌，指定模板门店后可一键复制到新校区</div></div>
+          <div><button class="btn dashed">＋ 导入品牌</button> <button class="btn primary">＋ 新建品牌</button></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="t">品牌总数</div><div class="v">12</div><div class="d up">本月 +2</div></div>
+          <div class="stat"><div class="t">覆盖校区数</div><div class="v">28</div><div class="d">跨 6 个城市</div></div>
+          <div class="stat"><div class="t">门店总数</div><div class="v">47</div><div class="d up">较上月 +5</div></div>
+          <div class="stat"><div class="t">本月结算总额</div><div class="v green">¥ 386,420.00</div><div class="d up">↑ 12.4%</div></div>
+        </div>
+
+        <div class="card">
+          <div class="filter">
+            <input class="input grow" placeholder="搜索品牌名称 / 联系人" />
+            <select class="select"><option>全部状态</option><option>营业中</option><option>已停用</option></select>
+            <select class="select"><option>全部校区</option><option>A 大学</option><option>B 大学</option></select>
+            <button class="btn primary">查询</button>
+            <button class="btn">重置</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <table class="tbl">
+            <thead><tr><th>品牌</th><th>模板门店</th><th>覆盖校区</th><th>门店数</th><th>本月营业额</th><th>默认佣金</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:10px"><div class="entity-logo" style="width:40px;height:40px;font-size:15px;border-radius:10px">雪</div><div><div class="cell-main">蜜雪冰城</div><div class="cell-sub">联系人：张经理 · 138****6688</div></div></div></td>
+                <td>蜜雪冰城（C 大学店）<div class="cell-sub">模板 · 92 个商品</div></td>
+                <td><span class="pill cyan">A 大学</span> <span class="pill cyan">B 大学</span> <span class="pill cyan">C 大学</span></td>
+                <td>3 家</td>
+                <td class="money">¥ 128,560.00</td>
+                <td>5.00%</td>
+                <td><span class="pill green">营业中</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">复制到校区</button> <button class="btn link">编辑</button></td>
+              </tr>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:10px"><div class="entity-logo" style="width:40px;height:40px;font-size:15px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706)">正</div><div><div class="cell-main">正新鸡排</div><div class="cell-sub">联系人：李总 · 139****2233</div></div></div></td>
+                <td>正新鸡排（A 大学店）<div class="cell-sub">模板 · 56 个商品</div></td>
+                <td><span class="pill cyan">A 大学</span> <span class="pill cyan">D 大学</span></td>
+                <td>2 家</td>
+                <td class="money">¥ 86,200.00</td>
+                <td>5.00%</td>
+                <td><span class="pill green">营业中</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">复制到校区</button> <button class="btn link">编辑</button></td>
+              </tr>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:10px"><div class="entity-logo" style="width:40px;height:40px;font-size:15px;border-radius:10px;background:linear-gradient(135deg,#ef4444,#dc2626)">兰</div><div><div class="cell-main">兰州拉面</div><div class="cell-sub">联系人：王老板 · 137****0011</div></div></div></td>
+                <td>兰州拉面（A 大学店）<div class="cell-sub">模板 · 38 个商品</div></td>
+                <td><span class="pill cyan">A 大学</span></td>
+                <td>1 家</td>
+                <td class="money">¥ 42,180.00</td>
+                <td>6.00%</td>
+                <td><span class="pill green">营业中</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">复制到校区</button> <button class="btn link">编辑</button></td>
+              </tr>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:10px"><div class="entity-logo" style="width:40px;height:40px;font-size:15px;border-radius:10px;background:linear-gradient(135deg,#a855f7,#7c3aed)">茶</div><div><div class="cell-main">茶百道</div><div class="cell-sub">联系人：陈经理 · 136****9988</div></div></div></td>
+                <td><span class="pill gray">未指定模板</span></td>
+                <td>—</td>
+                <td>0 家</td>
+                <td class="money text-muted">¥ 0.00</td>
+                <td>5.00%</td>
+                <td><span class="pill orange">待配置</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link" disabled style="color:#cbd5e1;cursor:not-allowed">复制到校区</button> <button class="btn link">编辑</button></td>
+              </tr>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:10px"><div class="entity-logo" style="width:40px;height:40px;font-size:15px;border-radius:10px;background:linear-gradient(135deg,#94a3b8,#64748b)">黄</div><div><div class="cell-main">黄焖鸡米饭</div><div class="cell-sub">联系人：赵老板 · 135****5566</div></div></div></td>
+                <td>黄焖鸡（A 大学店）<div class="cell-sub">模板 · 24 个商品</div></td>
+                <td><span class="pill cyan">A 大学</span> <span class="pill cyan">E 大学</span></td>
+                <td>2 家</td>
+                <td class="money">¥ 58,900.00</td>
+                <td>5.00%</td>
+                <td><span class="pill gray">已停用</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">编辑</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:14px;color:var(--xq-muted);font-size:13px">
+            <button class="btn sm">‹</button> <button class="btn sm primary">1</button> <button class="btn sm">2</button> <button class="btn sm">›</button>
+            <span style="align-self:center;margin-left:8px">共 12 条</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN 2 : 品牌详情 + 克隆向导 ============ -->
+      <section class="screen" id="s2">
+        <div class="page-head">
+          <div style="display:flex;gap:12px;align-items:center">
+            <button class="btn" onclick="go('s1')">← 返回</button>
+            <div class="entity-logo">雪</div>
+            <div>
+              <h2 style="margin:0">蜜雪冰城 <span class="pill green">营业中</span> <span class="pill blue">连锁品牌</span></h2>
+              <div class="sub">模板门店：蜜雪冰城（C 大学店）· 创建于 2026-09-12 · 联系人 张经理 138****6688</div>
+            </div>
+          </div>
+          <div><button class="btn">编辑品牌</button> <button class="btn primary" id="openClone">＋ 复制到校区</button></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="t">覆盖校区</div><div class="v">3</div><div class="d">A / B / C 大学</div></div>
+          <div class="stat"><div class="t">门店总数</div><div class="v">3</div><div class="d">含 1 家模板店</div></div>
+          <div class="stat"><div class="t">本月营业额</div><div class="v green">¥ 128,560.00</div><div class="d up">↑ 12.4%</div></div>
+          <div class="stat"><div class="t">待结算金额</div><div class="v warn">¥ 32,140.00</div><div class="d">4 笔待确认</div></div>
+        </div>
+
+        <div class="card">
+          <div class="tabs">
+            <div class="tab on" id="tStores">门店分布</div>
+            <div class="tab" id="tSettle">汇总结算</div>
+            <div class="tab" id="tLogs">克隆记录</div>
+          </div>
+
+          <!-- 门店分布 -->
+          <div id="paneStores">
+            <table class="tbl">
+              <thead><tr><th>门店</th><th>所属校区</th><th>角色</th><th>商品数</th><th>本月营业额</th><th>营业状态</th><th style="text-align:right">操作</th></tr></thead>
+              <tbody>
+                <tr><td><div class="cell-main">蜜雪冰城（C 大学店）</div><div class="cell-sub">店主：张经理</div></td><td><span class="pill cyan">C 大学</span></td><td><span class="pill blue">模板门店</span></td><td>92</td><td class="money">¥ 48,200.00</td><td><span class="pill green">营业中</span></td><td style="text-align:right"><button class="btn link">查看门店</button></td></tr>
+                <tr><td><div class="cell-main">蜜雪冰城（A 大学店）</div><div class="cell-sub">店主：张经理</div></td><td><span class="pill cyan">A 大学</span></td><td><span class="pill gray">分店</span></td><td>88</td><td class="money">¥ 45,360.00</td><td><span class="pill green">营业中</span></td><td style="text-align:right"><button class="btn link">查看门店</button></td></tr>
+                <tr><td><div class="cell-main">蜜雪冰城（B 大学店）</div><div class="cell-sub">店主：张经理</div></td><td><span class="pill cyan">B 大学</span></td><td><span class="pill gray">分店</span></td><td>90</td><td class="money">¥ 35,000.00</td><td><span class="pill orange">打烊</span></td><td style="text-align:right"><button class="btn link">查看门店</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 汇总结算 -->
+          <div id="paneSettle" class="hidden">
+            <div class="row2">
+              <div class="card" style="margin:0">
+                <div class="card-title">本月汇总（2026-12）</div>
+                <div class="kv"><span class="k">营业额合计</span><span class="money big">¥ 128,560.00</span></div>
+                <div class="kv"><span class="k">退款金额</span><span class="money" style="color:var(--xq-danger)">- ¥ 3,200.00</span></div>
+                <div class="kv"><span class="k">平台佣金</span><span class="money">¥ 6,428.00</span></div>
+                <div class="kv"><span class="k">分销佣金</span><span class="money">¥ 1,280.00</span></div>
+                <div class="kv"><span class="k"><b>应结净额</b></span><span class="money big green" style="color:var(--xq-green-deep)">¥ 117,652.00</span></div>
+              </div>
+              <div class="card" style="margin:0">
+                <div class="card-title">各校区占比</div>
+                <div class="bar"><span style="width:37.5%;background:#22c55e"></span><span style="width:35.3%;background:#06b6d4"></span><span style="width:27.2%;background:#f59e0b"></span></div>
+                <div class="legend"><span><i style="background:#22c55e"></i>C 大学 ¥48,200 (37.5%)</span><span><i style="background:#06b6d4"></i>A 大学 ¥45,360 (35.3%)</span><span><i style="background:#f59e0b"></i>B 大学 ¥35,000 (27.2%)</span></div>
+                <div style="margin-top:18px"><button class="btn primary">导出汇总报表</button> <button class="btn">导出结算明细</button></div>
+              </div>
+            </div>
+            <div class="card" style="margin-top:16px">
+              <div class="card-title">结算单明细 <span class="more text-muted">按门店 + 校区聚合，资金流仍按单店结算</span></div>
+              <table class="tbl">
+                <thead><tr><th>账期</th><th>门店</th><th>校区</th><th>营业额</th><th>净额</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr><td>2026-12-01 ~ 12-15</td><td>蜜雪冰城（A 大学店）</td><td><span class="pill cyan">A 大学</span></td><td class="money">¥ 23,100.00</td><td class="money">¥ 21,180.00</td><td><span class="pill orange">待确认</span></td><td><button class="btn link">查看</button></td></tr>
+                  <tr><td>2026-12-01 ~ 12-15</td><td>蜜雪冰城（C 大学店）</td><td><span class="pill cyan">C 大学</span></td><td class="money">¥ 24,600.00</td><td class="money">¥ 22,560.00</td><td><span class="pill green">已打款</span></td><td><button class="btn link">查看</button></td></tr>
+                  <tr><td>2026-11-16 ~ 11-30</td><td>蜜雪冰城（B 大学店）</td><td><span class="pill cyan">B 大学</span></td><td class="money">¥ 18,200.00</td><td class="money">¥ 16,680.00</td><td><span class="pill green">已打款</span></td><td><button class="btn link">查看</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 克隆记录 -->
+          <div id="paneLogs" class="hidden">
+            <table class="tbl">
+              <thead><tr><th>时间</th><th>源门店</th><th>目标校区</th><th>生成门店</th><th>操作人</th><th>结果</th></tr></thead>
+              <tbody>
+                <tr><td>2026-12-02 14:22</td><td>蜜雪冰城（C 大学店）</td><td><span class="pill cyan">B 大学</span></td><td>蜜雪冰城（B 大学店）</td><td>运营管理员</td><td><span class="pill green">成功</span></td></tr>
+                <tr><td>2026-11-18 10:05</td><td>蜜雪冰城（C 大学店）</td><td><span class="pill cyan">A 大学</span></td><td>蜜雪冰城（A 大学店）</td><td>运营管理员</td><td><span class="pill green">成功</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 克隆向导 Modal -->
+        <div class="modal-mask" id="cloneModal">
+          <div class="modal">
+            <div class="modal-h"><h3>复制品牌到新校区</h3><span style="color:var(--xq-muted);cursor:pointer" onclick="closeClone()">✕</span></div>
+            <div class="modal-b">
+              <div class="steps">
+                <div class="step done"><div class="dot">✓</div>选择品牌</div>
+                <div class="step active"><div class="dot">2</div>配置与复制</div>
+                <div class="step"><div class="dot">3</div>完成</div>
+              </div>
+              <div class="form-row">
+                <label>源模板门店</label>
+                <input class="input full" value="蜜雪冰城（C 大学店）· C 大学 · 92 个商品" disabled style="background:#f8fafc;color:var(--xq-muted)" />
+                <div class="hint">将以此门店为模板，复制商品 / 分类 / 装修 / 营业设置到目标校区，生成一家全新的独立门店。</div>
+              </div>
+              <div class="form-row">
+                <label>目标校区 <span style="color:var(--xq-danger)">*</span></label>
+                <select class="select full"><option>请选择目标校区</option><option>D 大学（推荐 · 同城市）</option><option>E 大学</option><option>F 大学</option></select>
+              </div>
+              <div class="form-row">
+                <label>新门店名称 <span style="color:var(--xq-danger)">*</span></label>
+                <input class="input full" value="蜜雪冰城（D 大学店）" />
+                <div class="hint">默认「品牌名（校区名店）」，可修改。</div>
+              </div>
+              <div class="form-row">
+                <label>复制内容</label>
+                <div class="check-row"><input type="checkbox" checked /> 商品分类 <span class="desc">（复制分类结构）</span></div>
+                <div class="check-row"><input type="checkbox" checked /> 商品与规格 <span class="desc">（复制为<b>草稿</b>，价格预填，新店复核库存后上架）</span></div>
+                <div class="check-row"><input type="checkbox" checked /> 首页装修 <span class="desc">（home_sections 配置）</span></div>
+                <div class="check-row"><input type="checkbox" checked /> 营业设置 <span class="desc">（营业时间 / 起送价 / 配送费 / 佣金）</span></div>
+                <div class="check-row"><input type="checkbox" /> 门店活动 <span class="desc">（满减 / 新客立减等，默认不复制）</span></div>
+              </div>
+              <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:12px;color:#166534">
+                ℹ️ 新门店将<strong>直接开业（active）</strong>，品牌已审核；商品为草稿状态需上架后销售；库存初始为 0，独立结算。成员与历史评价不复制。
+              </div>
+            </div>
+            <div class="modal-f">
+              <button class="btn" onclick="closeClone()">取消</button>
+              <button class="btn primary">开始复制</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN 3 : 餐饮公司列表 ============ -->
+      <section class="screen" id="s3">
+        <div class="page-head">
+          <div><h2>餐饮公司</h2><div class="sub">按校区管理餐饮公司，归组本校区食堂档口，统一查看跨档口汇总结算</div></div>
+          <div><button class="btn primary">＋ 新建餐饮公司</button></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="t">餐饮公司总数</div><div class="v">8</div><div class="d">覆盖 5 个校区</div></div>
+          <div class="stat"><div class="t">管理档口数</div><div class="v">34</div><div class="d up">本月 +3</div></div>
+          <div class="stat"><div class="t">本月档口营业额</div><div class="v green">¥ 214,800.00</div><div class="d up">↑ 8.1%</div></div>
+          <div class="stat"><div class="t">待结算金额</div><div class="v warn">¥ 58,620.00</div><div class="d">7 笔待确认</div></div>
+        </div>
+
+        <div class="card">
+          <div class="filter">
+            <input class="input grow" placeholder="搜索公司名称 / 联系人" />
+            <select class="select"><option>全部校区</option><option>A 大学</option><option>B 大学</option></select>
+            <select class="select"><option>全部状态</option><option>营业中</option><option>已停用</option></select>
+            <button class="btn primary">查询</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <table class="tbl">
+            <thead><tr><th>公司名称</th><th>所属校区</th><th>管理档口</th><th>联系人</th><th>本月营业额</th><th>待结算</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><div class="cell-main">学府餐饮管理有限公司</div><div class="cell-sub">一食堂 · 营业执照 9133****</div></td>
+                <td><span class="pill cyan">A 大学</span></td>
+                <td>4 个档口</td>
+                <td>周总 · 138****1122</td>
+                <td class="money">¥ 96,400.00</td>
+                <td class="money" style="color:var(--xq-warning)">¥ 24,100.00</td>
+                <td><span class="pill green">营业中</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">编辑</button></td>
+              </tr>
+              <tr>
+                <td><div class="cell-main">味道江湖餐饮</div><div class="cell-sub">二食堂</div></td>
+                <td><span class="pill cyan">A 大学</span></td>
+                <td>6 个档口</td>
+                <td>孙经理 · 139****3344</td>
+                <td class="money">¥ 128,300.00</td>
+                <td class="money" style="color:var(--xq-warning)">¥ 31,200.00</td>
+                <td><span class="pill green">营业中</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">编辑</button></td>
+              </tr>
+              <tr>
+                <td><div class="cell-main">B 校后勤餐饮服务部</div><div class="cell-sub">综合食堂</div></td>
+                <td><span class="pill cyan">B 大学</span></td>
+                <td>5 个档口</td>
+                <td>吴主任 · 137****5566</td>
+                <td class="money">¥ 74,200.00</td>
+                <td class="money" style="color:var(--xq-warning)">¥ 18,600.00</td>
+                <td><span class="pill green">营业中</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">编辑</button></td>
+              </tr>
+              <tr>
+                <td><div class="cell-main">鲜果时光餐饮</div><div class="cell-sub">风味食堂</div></td>
+                <td><span class="pill cyan">D 大学</span></td>
+                <td>3 个档口</td>
+                <td>郑老板 · 136****7788</td>
+                <td class="money">¥ 42,600.00</td>
+                <td class="money">¥ 0.00</td>
+                <td><span class="pill gray">已停用</span></td>
+                <td style="text-align:right"><button class="btn link">详情</button> <button class="btn link">编辑</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN 4 : 餐饮公司详情 ============ -->
+      <section class="screen" id="s4">
+        <div class="page-head">
+          <div style="display:flex;gap:12px;align-items:center">
+            <button class="btn" onclick="go('s3')">← 返回</button>
+            <div class="entity-logo" style="background:linear-gradient(135deg,#06b6d4,#0891b2)">餐</div>
+            <div>
+              <h2 style="margin:0">学府餐饮管理有限公司 <span class="pill green">营业中</span> <span class="pill cyan">A 大学 · 一食堂</span></h2>
+              <div class="sub">营业执照 9133**** · 联系人 周总 138****1122 · 创建于 2026-08-20</div>
+            </div>
+          </div>
+          <div><button class="btn">编辑资料</button></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="t">管理档口</div><div class="v">4</div><div class="d">本校区内归组</div></div>
+          <div class="stat"><div class="t">本月营业额</div><div class="v green">¥ 96,400.00</div><div class="d up">↑ 8.1%</div></div>
+          <div class="stat"><div class="t">应结净额</div><div class="v">¥ 88,260.00</div><div class="d">佣金 ¥6,420 + 分销 ¥1,720</div></div>
+          <div class="stat"><div class="t">待结算金额</div><div class="v warn">¥ 24,100.00</div><div class="d">3 笔待确认</div></div>
+        </div>
+
+        <div class="card">
+          <div class="tabs">
+            <div class="tab on" id="ctPorts">档口管理</div>
+            <div class="tab" id="ctSettle">汇总结算</div>
+          </div>
+
+          <!-- 档口管理 -->
+          <div id="panePorts">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div class="text-muted">归组本校区（A 大学）下的档口门店；档口即现有门店，归组后在此统一查看与汇总，不改变门店本身归属。</div>
+              <button class="btn primary sm">＋ 分配档口</button>
+            </div>
+            <table class="tbl">
+              <thead><tr><th>档口门店</th><th>所属品牌</th><th>商品数</th><th>本月营业额</th><th>营业状态</th><th style="text-align:right">操作</th></tr></thead>
+              <tbody>
+                <tr><td><div class="cell-main">蜜雪冰城（A 大学店）</div><div class="cell-sub">店主：张经理</div></td><td><span class="pill blue">蜜雪冰城</span></td><td>88</td><td class="money">¥ 45,360.00</td><td><span class="pill green">营业中</span></td><td style="text-align:right"><button class="btn link">查看门店</button> <button class="btn link danger">移除</button></td></tr>
+                <tr><td><div class="cell-main">正新鸡排（A 大学店）</div><div class="cell-sub">店主：李总</div></td><td><span class="pill blue">正新鸡排</span></td><td>56</td><td class="money">¥ 28,900.00</td><td><span class="pill green">营业中</span></td><td style="text-align:right"><button class="btn link">查看门店</button> <button class="btn link danger">移除</button></td></tr>
+                <tr><td><div class="cell-main">兰州拉面（A 大学店）</div><div class="cell-sub">店主：王老板</div></td><td><span class="pill blue">兰州拉面</span></td><td>38</td><td class="money">¥ 14,200.00</td><td><span class="pill orange">打烊</span></td><td style="text-align:right"><button class="btn link">查看门店</button> <button class="btn link danger">移除</button></td></tr>
+                <tr><td><div class="cell-main">黄焖鸡米饭（A 大学店）</div><div class="cell-sub">店主：赵老板</div></td><td><span class="pill blue">黄焖鸡</span></td><td>24</td><td class="money">¥ 7,940.00</td><td><span class="pill green">营业中</span></td><td style="text-align:right"><button class="btn link">查看门店</button> <button class="btn link danger">移除</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 汇总结算 -->
+          <div id="paneCaterSettle" class="hidden">
+            <div class="row2">
+              <div class="card" style="margin:0">
+                <div class="card-title">本月汇总（2026-12）</div>
+                <div class="kv"><span class="k">营业额合计</span><span class="money big">¥ 96,400.00</span></div>
+                <div class="kv"><span class="k">退款金额</span><span class="money" style="color:var(--xq-danger)">- ¥ 2,100.00</span></div>
+                <div class="kv"><span class="k">平台佣金</span><span class="money">¥ 4,820.00</span></div>
+                <div class="kv"><span class="k">分销佣金</span><span class="money">¥ 1,220.00</span></div>
+                <div class="kv"><span class="k"><b>应结净额</b></span><span class="money big green" style="color:var(--xq-green-deep)">¥ 88,260.00</span></div>
+              </div>
+              <div class="card" style="margin:0">
+                <div class="card-title">各档口占比</div>
+                <div class="bar"><span style="width:47%;background:#22c55e"></span><span style="width:30%;background:#06b6d4"></span><span style="width:14.7%;background:#f59e0b"></span><span style="width:8.3%;background:#a855f7"></span></div>
+                <div class="legend">
+                  <span><i style="background:#22c55e"></i>蜜雪冰城 ¥45,360 (47%)</span>
+                  <span><i style="background:#06b6d4"></i>正新鸡排 ¥28,900 (30%)</span>
+                  <span><i style="background:#f59e0b"></i>兰州拉面 ¥14,200 (14.7%)</span>
+                  <span><i style="background:#a855f7"></i>黄焖鸡 ¥7,940 (8.3%)</span>
+                </div>
+                <div style="margin-top:18px"><button class="btn primary">导出公司汇总报表</button> <button class="btn">导出档口明细</button></div>
+              </div>
+            </div>
+            <div class="card" style="margin-top:16px">
+              <div class="card-title">结算单明细 <span class="more text-muted">按档口聚合，资金流仍按单个档口门店结算与打款</span></div>
+              <table class="tbl">
+                <thead><tr><th>账期</th><th>档口门店</th><th>营业额</th><th>净额</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr><td>2026-12-01 ~ 12-15</td><td>蜜雪冰城（A 大学店）</td><td class="money">¥ 23,100.00</td><td class="money">¥ 21,180.00</td><td><span class="pill orange">待确认</span></td><td><button class="btn link">查看</button></td></tr>
+                  <tr><td>2026-12-01 ~ 12-15</td><td>正新鸡排（A 大学店）</td><td class="money">¥ 14,800.00</td><td class="money">¥ 13,590.00</td><td><span class="pill orange">待确认</span></td><td><button class="btn link">查看</button></td></tr>
+                  <tr><td>2026-12-01 ~ 12-15</td><td>兰州拉面（A 大学店）</td><td class="money">¥ 7,100.00</td><td class="money">¥ 6,500.00</td><td><span class="pill orange">待确认</span></td><td><button class="btn link">查看</button></td></tr>
+                  <tr><td>2026-11-16 ~ 11-30</td><td>黄焖鸡米饭（A 大学店）</td><td class="money">¥ 4,100.00</td><td class="money">¥ 3,760.00</td><td><span class="pill green">已打款</span></td><td><button class="btn link">查看</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  function go(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('show'));
+    document.getElementById(id).classList.add('show');
+    document.querySelectorAll('.proto-nav button').forEach(b=>b.classList.toggle('on', b.dataset.goto===id));
+    const map={s1:['连锁品牌','连锁品牌'],s2:['连锁品牌','品牌详情'],s3:['餐饮公司','餐饮公司'],s4:['餐饮公司','公司详情']};
+    document.getElementById('crumbGroup').textContent = map[id][0];
+    document.getElementById('crumbPage').textContent = map[id][1];
+    document.getElementById('navChain').classList.toggle('active', id==='s1'||id==='s2');
+    document.getElementById('navCater').classList.toggle('active', id==='s3'||id==='s4');
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('.proto-nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.goto)));
+  document.getElementById('navChain').addEventListener('click',()=>go('s1'));
+  document.getElementById('navCater').addEventListener('click',()=>go('s3'));
+
+  // tabs in screen 2
+  function tab2(name){
+    ['Stores','Settle','Logs'].forEach(n=>{
+      document.getElementById('t'+n).classList.toggle('on', n===name);
+      document.getElementById('pane'+n).classList.toggle('hidden', n!==name);
+    });
+  }
+  ['Stores','Settle','Logs'].forEach(n=>document.getElementById('t'+n).addEventListener('click',()=>tab2(n)));
+  // tabs in screen 4
+  function tab4(name){
+    ['Ports','Settle'].forEach(n=>{
+      document.getElementById('ct'+n).classList.toggle('on', n===name);
+      document.getElementById('pane'+ (n==='Ports'?'Ports':'CaterSettle')).classList.toggle('hidden', n!==name);
+    });
+  }
+  ['Ports','Settle'].forEach(n=>document.getElementById('ct'+n).addEventListener('click',()=>tab4(n)));
+
+  // clone modal
+  document.getElementById('openClone').addEventListener('click',()=>document.getElementById('cloneModal').style.display='flex');
+  function closeClone(){document.getElementById('cloneModal').style.display='none'}
+</script>
+</body>
+</html>

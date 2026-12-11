@@ -11,6 +11,27 @@ export interface TaskRewardDelivery {
   delivered_at: string | null
 }
 export interface TaskClaimRewardSummary { reward_status: string; items: TaskRewardDelivery[] }
+export interface PublicDataVerificationConfig { enabled: boolean; relative_threshold_percent: number; absolute_threshold: number }
+export type PublicDataMetricKey = 'like' | 'comment' | 'collect' | 'share' | 'play' | 'view'
+export interface PublicDataMetricValues { like: number | null; comment: number | null; collect: number | null; share: number | null; play: number | null; view: number | null }
+export interface PublicDataSourceState { status: 'pending' | 'running' | 'succeeded' | 'failed' | 'unavailable'; metrics: PublicDataMetricValues; raw_metrics: Record<string, unknown>; error: string | null; started_at: string | null; finished_at: string | null }
+export interface PublicDataComparison { link_value: number | null; ocr_value: number | null; absolute_difference: number | null; relative_difference_percent: number | null; status: 'compared' | 'missing_source'; warning: boolean }
+export interface PublicDataVerification {
+  id: string
+  original_url: string
+  normalized_url: string | null
+  note_id: string | null
+  screenshot_file_id: string
+  threshold_snapshot: { relative_threshold_percent: number; absolute_threshold: number }
+  link: PublicDataSourceState
+  ocr: PublicDataSourceState
+  ocr_text: string | null
+  source_state: 'pending' | 'dual_source' | 'link_only' | 'ocr_only' | 'unavailable'
+  comparisons: Partial<Record<PublicDataMetricKey, PublicDataComparison>>
+  warning_count: number
+  compared_at: string | null
+  created_at: string | null
+}
 export interface TaskClaimWorkflow {
   primary_action: { code: 'submit' | 'resubmit_failed_steps' | 'withdraw' | 'appeal' | 'view_rewards' | 'wait'; label: string }
   allowed_actions: string[]
@@ -25,6 +46,10 @@ export interface TaskStep { id: string; kind?: TaskStepKind; title: string; desc
 export interface HallTask {
   id: string
   talent_only?: boolean
+  talent_category_code?: string | null
+  talent_category_name?: string | null
+  min_level_code?: string | null
+  min_level_name?: string | null
   title: string
   description: string
   description_text?: string
@@ -55,9 +80,34 @@ export interface HallTask {
   /** 平台投放任务：strict 校区下可跨校展示 */
   is_platform_wide?: boolean
   gallery?: string[]
-  publisher: { id?: string; publisher_type?: string; display_name: string; publisher_badge: string; verification_status: string; avatar_url?: string | null; credit_score?: number | null }
+  publisher: { id?: string | null; publisher_type?: string; display_name: string; publisher_badge: string | null; verification_status: string; avatar_url?: string | null; credit_score?: number | null; masked?: boolean } | null
+  /** 未接单阶段不返回发布人信息 */
+  publisher_hidden?: boolean
+  /** 未接单阶段隐藏素材包 */
+  material_pack_hidden?: boolean
+  /** 任务关键信息（发布人 / 素材包）是否已解锁 */
+  key_info_visible?: boolean
+  key_info_hint?: string | null
+  viewer_stage?: 'guest' | 'unclaimed' | 'claimed'
   can_claim: boolean
   claim_unavailable_reason: string | null
+  claim_block_message?: string | null
+  /** 达人专属任务：非达人可见但锁定，前端应引导去认证而不是直接报错 */
+  requires_talent?: boolean
+  talent_module_enabled?: boolean
+  /** 培训考核：未通过时接单按钮引导去学习考试 */
+  training?: {
+    required: boolean
+    passed: boolean
+    requirement_id: string | null
+    title: string | null
+    message: string | null
+    /** 需要学习的课程包与考试卷信息，用于在接单区说明「学什么、考什么」 */
+    course_title?: string | null
+    lesson_count?: number
+    paper_title?: string | null
+    pass_score?: number | null
+  } | null
 }
 export interface WithdrawalNotice { id: string; user_masked: string; withdrawal_amount: number; completed_at: string }
 export interface TaskActivityEvent {
@@ -69,8 +119,10 @@ export interface TaskActivityEvent {
   reward_text: string
   occurred_at: string
 }
+export interface HallLevelOption { code: string; name: string; min_growth_score: number }
 export interface HallListResponse {
   items: HallTask[]
+  levels: HallLevelOption[]
   withdrawal_notices: WithdrawalNotice[]
   activity_feed: TaskActivityEvent[]
   pagination: { page: number; page_size: number; total: number }
@@ -83,11 +135,16 @@ export interface TaskClaim {
   description: string
   description_text?: string
   category: string
+  talent_only?: boolean
+  talent_category_code?: string | null
+  talent_category_name?: string | null
+  min_level_name?: string | null
   task_type: string
   tags: string[]
   steps: TaskStep[]
   rules: Array<string | Record<string, unknown>>
   attachment_rules: Record<string, unknown>
+  public_data_verification?: PublicDataVerificationConfig
   enrollment_source: string
   cycle_key: string
   cycle_starts_at?: string | null
@@ -110,20 +167,22 @@ export interface TaskClaim {
   completion_deadline_at: string
   rewards: TaskReward[]
   created_at: string
-  current_submission: { id: string; submission_no: number; status: string; submitted_at: string; review_due_at: string; review_started_at: string | null; revision_step_ids: string[] } | null
+  current_submission: { id: string; submission_no: number; status: string; submitted_at: string; review_due_at: string; review_started_at: string | null; revision_step_ids: string[]; public_data_verification: PublicDataVerification | null } | null
   last_review: { decision: string; reason_code: string | null; note: string | null; reviewed_at: string; step_results: TaskStepReviewResult[] } | null
 }
 
-export function listHallTasks(filters: { category?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort } = {}) {
+export function listHallTasks(filters: { category?: string; talent_category?: string; level_code?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort } = {}, accessToken?: string | null) {
   const suffix = buildQueryString({
     category: filters.category,
+    talent_category: filters.talent_category,
+    level_code: filters.level_code,
     claimable_only: filters.claimable_only ? 1 : undefined,
     keyword: filters.keyword,
     sort: filters.sort && filters.sort !== 'default' ? filters.sort : undefined,
   })
-  return apiRequest<HallListResponse>({ path: `/tasks${suffix ? `?${suffix}` : ''}` })
+  return apiRequest<HallListResponse>({ path: `/tasks${suffix ? `?${suffix}` : ''}`, accessToken })
 }
-export function getHallTask(taskId: string) { return apiRequest<HallTask>({ path: `/tasks/${taskId}` }) }
+export function getHallTask(taskId: string, accessToken?: string | null) { return apiRequest<HallTask>({ path: `/tasks/${taskId}`, accessToken }) }
 export function claimTask(token: string, taskId: string, idempotencyKey = `task-claim-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
   return apiRequest<TaskClaim>({ path: `/tasks/${taskId}/claims`, method: 'POST', accessToken: token, headers: { 'Idempotency-Key': idempotencyKey } })
 }
@@ -142,14 +201,17 @@ export interface TaskSubmission {
   status: string
   content: { text: string | null; fields: Record<string, unknown> }
   file_ids: string[]
+  play_count?: number
+  view_count?: number
+  public_data_verification?: PublicDataVerification | null
   submitted_at: string
   review_due_at: string
 }
 
-export function submitTaskClaim(token: string, claimId: string, text: string, fileIds: string[] = [], fields: Record<string, unknown> = {}) {
+export function submitTaskClaim(token: string, claimId: string, text: string, fileIds: string[] = [], fields: Record<string, unknown> = {}, measurements: { play_count?: number; view_count?: number } = {}, publicData: { url: string; screenshot_file_id: string } | null = null) {
   return apiRequest<TaskSubmission>({
     path: `/task-claims/${claimId}/submissions`, method: 'POST', accessToken: token,
-    data: { text, fields, file_ids: fileIds },
+    data: { text, fields, file_ids: fileIds, ...measurements, ...(publicData ? { public_data: publicData } : {}) },
     headers: { 'Idempotency-Key': `task-submit-${Date.now()}-${Math.random().toString(36).slice(2)}` },
   })
 }

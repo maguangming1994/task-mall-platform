@@ -5,7 +5,7 @@ import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { listMyTalentApplications, type TalentApplication } from '@/api/talent'
+import { listMyTalentApplications, withdrawTalentApplication, type TalentApplication } from '@/api/talent'
 
 const modules = useModulesStore()
 const auth = useAuthStore()
@@ -39,6 +39,18 @@ function goApply() {
 
 function goCenter() {
   uni.navigateTo({ url: '/pages-talent/center' })
+}
+
+async function withdraw(item: TalentApplication) {
+  const choice = await uni.showModal({ title: '撤回申请', content: '撤回后本次申请作废，可修改资料后重新提交。', confirmText: '撤回', cancelText: '取消' }).catch(() => null)
+  if (!choice?.confirm || !auth.accessToken) return
+  try {
+    await withdrawTalentApplication(item.id, auth.accessToken)
+    uni.showToast({ title: '已撤回', icon: 'success' })
+    await load()
+  } catch (cause) {
+    uni.showToast({ title: cause instanceof Error ? cause.message : '撤回失败', icon: 'none' })
+  }
 }
 
 onLoad(async () => {
@@ -79,6 +91,7 @@ onShow(() => {
             <text class="account-meta">粉丝 {{ account.follower_count }} · 点赞 {{ account.like_count }} · 收藏 {{ account.collect_count }}</text>
           </view>
           <text v-if="item.review_remark" class="remark">驳回原因：{{ item.review_remark }}</text>
+          <view v-if="item.status === 'pending'" class="btn ghost" @click="withdraw(item)">撤回申请</view>
           <view v-if="item.status === 'rejected'" class="btn small" @click="goApply">修改后重新提交</view>
           <view v-if="item.status === 'approved'" class="btn small" @click="goCenter">进入达人中心</view>
         </view>
@@ -108,4 +121,5 @@ onShow(() => {
 .remark { display: block; margin-top: 14rpx; font-size: 22rpx; color: #F04438; line-height: 1.6; }
 .btn { margin-top: 24rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 27rpx; font-weight: 800; }
 .btn.small { margin-top: 18rpx; height: 72rpx; line-height: 72rpx; font-size: 25rpx; }
+.btn.ghost { background: #EAF7EF; color: var(--green-deep); }
 </style>

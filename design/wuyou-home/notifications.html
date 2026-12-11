@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>消息中心 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-msg .bg{object-position:50% 40%}
+  .h-msg .hd-wrap{padding-bottom:20px}
+  .hd-actions{display:flex;gap:10px;margin-top:8px;padding:0 16px}
+  .hd-actions .act{font-size:10.5px;color:#fff;background:rgba(255,255,255,.22);padding:6px 14px;border-radius:14px;font-weight:800;backdrop-filter:blur(6px)}
+
+  .msg-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:#fff;border-radius:18px;padding:14px 10px;margin:12px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .m-cell{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+  .m-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:18px;position:relative}
+  .m-icon.sys{background:linear-gradient(135deg,#E8F0FF,#DCEBFF)}
+  .m-icon.task{background:linear-gradient(135deg,#E7F9EF,#D4F5E1)}
+  .m-icon.order{background:linear-gradient(135deg,#FFF2E5,#FFE0C2)}
+  .m-icon.inter{background:linear-gradient(135deg,#FFEAF1,#FFD3E2)}
+  .m-icon.idle{background:linear-gradient(135deg,#F1EAFF,#E4D6FF)}
+  .m-icon .badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#F5456B;color:#fff;font-size:9px;font-weight:900;display:grid;place-items:center;line-height:1}
+  .m-cell .lbl{font-size:10px;color:#5D7CA3;font-weight:800}
+
+  .chip-rail{margin:0 12px}
+
+  .msg-card{background:#fff;border-radius:16px;margin:10px 12px;padding:13px;display:flex;gap:11px;box-shadow:0 8px 16px rgba(20,80,160,.06)}
+  .msg-icon{width:44px;height:44px;border-radius:13px;flex:none;display:grid;place-items:center;font-size:18px;position:relative}
+  .msg-icon.sys{background:linear-gradient(135deg,#6AA7FF,#2F6BFF);color:#fff}
+  .msg-icon.task{background:linear-gradient(135deg,#5EE3A0,#12B76A);color:#fff}
+  .msg-icon.order{background:linear-gradient(135deg,#FFB76B,#F5811F);color:#fff}
+  .msg-icon.inter{background:linear-gradient(135deg,#FF8FA8,#F5456B);color:#fff}
+  .msg-icon .dot{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:#F5456B;border:2px solid #fff}
+  .msg-main{flex:1;min-width:0}
+  .msg-top{display:flex;justify-content:space-between;align-items:center}
+  .msg-title{font-size:12.5px;font-weight:800;color:#183A6A}
+  .msg-time{font-size:9.5px;color:#9AAEC4;font-weight:600}
+  .msg-body{font-size:11px;color:#5D7CA3;margin-top:4px;line-height:1.5;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  .settings-card{background:#fff;border-radius:18px;margin:12px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .set-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .set-head .ic{width:32px;height:32px;border-radius:10px;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);display:grid;place-items:center;color:#fff;font-size:14px}
+  .set-head b{font-size:13px;font-weight:800;color:#183A6A;display:block}
+  .set-head span{font-size:10px;color:#8CA3BC;font-weight:600}
+  .set-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid #F0F5FC}
+  .set-row:first-of-type{border-top:0;padding-top:0}
+  .set-row .sb b{font-size:12px;font-weight:800;color:#183A6A;display:block}
+  .set-row .sb span{font-size:10px;color:#8CA3BC;font-weight:600}
+  .switch{width:38px;height:22px;border-radius:11px;background:#E0EAF8;position:relative;cursor:pointer;transition:.2s;flex:none}
+  .switch.on{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.15);transition:.2s}
+  .switch.on::after{left:18px}
+  .quiet{display:flex;align-items:center;gap:8px}
+  .quiet .tv{font-size:11px;font-weight:800;color:#1E5AFF;background:#E8F0FF;padding:4px 10px;border-radius:8px}
+  .set-note{font-size:9.5px;color:#9AAEC4;margin-top:8px;line-height:1.5;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-msg">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="index.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="消息中心">消息中心</div>
+        <div><span class="hd-ribbon">你有 5 条未读消息</span></div>
+      </div>
+
+      <div class="hd-actions">
+        <span class="act">全部已读</span>
+        <span class="act">通知设置</span>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="msg-grid">
+        <div class="m-cell">
+          <div class="m-icon sys">🔔<span class="badge">3</span></div>
+          <span class="lbl">系统通知</span>
+        </div>
+        <div class="m-cell">
+          <div class="m-icon task">📋<span class="badge">1</span></div>
+          <span class="lbl">任务消息</span>
+        </div>
+        <div class="m-cell">
+          <div class="m-icon order">📦</div>
+          <span class="lbl">订单物流</span>
+        </div>
+        <div class="m-cell">
+          <div class="m-icon inter">❤️<span class="badge">1</span></div>
+          <span class="lbl">互动消息</span>
+        </div>
+        <div class="m-cell">
+          <div class="m-icon idle">🏷️</div>
+          <span class="lbl">闲置订单</span>
+        </div>
+      </div>
+
+      <div class="chip-rail">
+        <span class="chip is-active">全部</span>
+        <span class="chip">系统</span>
+        <span class="chip">任务</span>
+        <span class="chip">订单</span>
+        <span class="chip">互动</span>
+        <span class="chip">闲置</span>
+      </div>
+
+      <div class="msg-card">
+        <div class="msg-icon sys">🔔<span class="dot"></span></div>
+        <div class="msg-main">
+          <div class="msg-top"><span class="msg-title">系统通知</span><span class="msg-time">10:24</span></div>
+          <div class="msg-body">你的「周六篮球场 3v3」帖子已通过审核，现已发布到校园广场，快去看看同学们的评论吧～</div>
+        </div>
+      </div>
+
+      <div class="msg-card">
+        <div class="msg-icon task">📋<span class="dot"></span></div>
+        <div class="msg-main">
+          <div class="msg-top"><span class="msg-title">任务消息</span><span class="msg-time">昨天</span></div>
+          <div class="msg-body">你发布的快递代取任务已被骑手「蓝小圈」接单，预计 15 分钟内送达，请保持手机畅通。</div>
+        </div>
+      </div>
+
+      <div class="msg-card">
+        <div class="msg-icon inter">❤️<span class="dot"></span></div>
+        <div class="msg-main">
+          <div class="msg-top"><span class="msg-title">互动消息</span><span class="msg-time">昨天</span></div>
+          <div class="msg-body">林同学 评论了你的帖子：「图书馆三楼哪个位置有插座呀？」—— 三楼东侧靠窗那排插座最多！</div>
+        </div>
+      </div>
+
+      <div class="msg-card">
+        <div class="msg-icon order">📦</div>
+        <div class="msg-main">
+          <div class="msg-top"><span class="msg-title">订单物流</span><span class="msg-time">12-06</span></div>
+          <div class="msg-body">你的奶茶订单已送达，请前往宿舍楼下取餐，如有问题请联系骑手。</div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="set-head">
+          <span class="ic">🔔</span>
+          <div><b>通知偏好</b><span>外部渠道可关闭，站内关键记录始终保留</span></div>
+        </div>
+        <div class="set-row">
+          <div class="sb"><b>服务通知</b><span>接收任务、订单与资产提醒</span></div>
+          <span class="switch on"></span>
+        </div>
+        <div class="set-row">
+          <div class="sb"><b>短信通知</b><span>用于重要状态及安全验证</span></div>
+          <span class="switch on"></span>
+        </div>
+        <div class="set-row">
+          <div class="sb"><b>营销订阅</b><span>接收校园活动与优惠推荐</span></div>
+          <span class="switch"></span>
+        </div>
+        <div class="set-row">
+          <div class="sb"><b>免打扰时间</b><span>非关键消息将在此时段静默</span></div>
+          <div class="quiet"><span class="tv">23:00</span><span style="color:#9AAEC4">至</span><span class="tv">07:00</span></div>
+        </div>
+        <div class="set-note">* 支付、退款、提现和安全类关键消息不受免打扰限制。</div>
+      </div>
+
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <a href="community.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab" href="index.html"><span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span><span>首页</span></a>
+    <a href="message.html" class="active"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">5</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

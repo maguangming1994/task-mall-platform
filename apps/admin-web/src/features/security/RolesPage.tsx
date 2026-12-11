@@ -26,12 +26,12 @@ import { useAdminAuth } from '../auth/AdminAuthContext'
 type TabKey = 'roles' | 'accounts' | 'logs'
 
 const permissionGroupNames: Record<string, string> = {
-  user: '用户与隐私', task: '任务', community: '社区', mall: '商城与履约', cps: 'CPS/代购', after_sale: '售后',
+  user: '用户与隐私', task: '任务', push: '地推运营', community: '社区', mall: '商城与履约', cps: 'CPS/代购', after_sale: '售后',
   finance: '财务', operations: '运营', campus: '校区', system: '系统治理', audit: '审计',
 }
 
 // 固定分组展示顺序，与权限树原型一致
-const permissionGroupOrder = ['user', 'task', 'community', 'mall', 'cps', 'after_sale', 'finance', 'operations', 'campus', 'system', 'audit']
+const permissionGroupOrder = ['user', 'task', 'push', 'community', 'mall', 'cps', 'after_sale', 'finance', 'operations', 'campus', 'system', 'audit']
 
 // 分组节点 key 前缀，保证不会与真实权限编码混淆，也不会被提交给后端
 const GROUP_KEY_PREFIX = 'group::'

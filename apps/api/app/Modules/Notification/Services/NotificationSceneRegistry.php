@@ -19,12 +19,20 @@ class NotificationSceneRegistry
             'task_revision_required' => $this->scene('task', '需要修改', '任务材料需要修改', '“{{task_title}}”暂未通过：{{review_note}}', ['in_app', 'wechat_mini'], 50),
             'task_completed' => $this->scene('task', '审核通过', '任务已完成', '“{{task_title}}”已审核通过，奖励将按规则发放。', ['in_app', 'wechat_mini'], 60),
             'task_claim_cancelled' => $this->scene('task', '取消领取', '任务领取已取消', '你已取消“{{task_title}}”，本次名额已释放。', ['in_app'], 70),
+            'task_claim_cancelled_by_platform' => $this->scene('task', '平台取消', '任务已被平台取消', '“{{task_title}}”已被平台取消：{{review_note}}，本次名额已释放。', ['in_app'], 72),
             'task_claim_expired' => $this->scene('task', '任务到期', '任务已到期', '“{{task_title}}”未在 {{deadline}} 前完成，本次领取已结束。', ['in_app', 'wechat_mini'], 80),
             'task_appeal_submitted' => $this->scene('task', '申诉已提交', '任务申诉已提交', '“{{task_title}}”的申诉已提交，请等待复核。', ['in_app'], 90),
             'task_appeal_approved' => $this->scene('task', '申诉通过', '任务申诉通过', '“{{task_title}}”的申诉已通过，任务按完成处理。', ['in_app', 'wechat_mini'], 100),
             'task_appeal_rejected' => $this->scene('task', '申诉未通过', '任务申诉未通过', '“{{task_title}}”的申诉未通过：{{review_note}}', ['in_app', 'wechat_mini'], 110),
             'task_reward_delivered' => $this->scene('task', '奖励到账', '任务奖励已到账', '“{{task_title}}”的奖励已发放：{{reward_summary}}。', ['in_app', 'wechat_mini'], 120, true),
             'task_reward_failed' => $this->scene('task', '奖励处理中', '任务奖励发放异常', '“{{task_title}}”的奖励暂未全部到账，平台正在处理。', ['in_app', 'wechat_mini'], 130, true),
+            'task_blacklist_added' => $this->scene('task', '任务限制', '任务领取已受限', '你暂时不能领取任务：{{review_note}}{{deadline}}', ['in_app'], 140, true, 'pages/tasks/index'),
+            'task_blacklist_revoked' => $this->scene('task', '限制解除', '任务领取限制已解除', '你的任务领取限制已解除：{{review_note}}，可以继续领取任务了。', ['in_app'], 145, true, 'pages/tasks/index'),
+            'task_paused' => $this->scene('task', '任务暂停', '任务已暂停', '“{{task_title}}”已暂停接单：{{review_note}}，已提交的内容仍会正常审核。', ['in_app'], 150, true),
+            'task_closed' => $this->scene('task', '任务关闭', '任务已关闭', '“{{task_title}}”已被平台关闭：{{review_note}}，请留意任务页后续处理说明。', ['in_app'], 155, true),
+
+            'exam_requirement_published' => $this->scene('exam', '考核上线', '新的培训考核要求', '「{{requirement_title}}」已生效：需完成{{material_summary}}的学习并通过考试（{{pass_score}} 分及格）后才能接单该分类任务。', ['in_app'], 10),
+            'exam_requirement_updated' => $this->scene('exam', '考核变更', '培训考核要求已更新', '「{{requirement_title}}」的学习或考试内容已调整：{{review_note}}', ['in_app'], 20),
 
             'order_pending_payment' => $this->scene('order', '等待支付', '订单待支付', '订单 {{order_no}} 已创建，请在有效期内完成支付。', ['in_app', 'wechat_mini'], 10),
             'order_paid' => $this->scene('order', '支付成功', '订单支付成功', '订单 {{order_no}} 已支付，正在准备履约。', ['in_app', 'wechat_mini'], 20, true),
@@ -76,6 +84,9 @@ class NotificationSceneRegistry
             'talent_application_approved' => $this->scene('talent', '审核通过', '达人入驻审核通过', '恭喜你已通过达人入驻审核，可前往达人中心查看资料与收益。', ['in_app', 'wechat_mini'], 20, false, 'pages-talent/center'),
             'talent_application_rejected' => $this->scene('talent', '审核未通过', '达人入驻审核未通过', '你的达人入驻申请暂未通过：{{review_note}}', ['in_app', 'wechat_mini'], 30, false, 'pages-talent/progress'),
             'talent_settlement_credited' => $this->scene('talent', '结算到账', '达人合作结算到账', '合作结算 ¥{{amount}} 已入账到你的钱包。', ['in_app', 'wechat_mini'], 40, true, 'pages-talent/center'),
+            'talent_level_upgraded' => $this->scene('talent', '等级提升', '达人等级提升', '恭喜你升级为 {{level_name}}，可前往达人中心查看新的等级权益。', ['in_app', 'wechat_mini'], 45, false, 'pages-talent/center'),
+            'talent_profile_suspended' => $this->scene('talent', '身份停用', '达人身份已停用', '你的达人身份已被平台停用：{{review_note}}。达人专属任务将不再展示，如有异议请联系客服。', ['in_app', 'wechat_mini'], 46, true, 'pages-talent/center'),
+            'talent_profile_resumed' => $this->scene('talent', '身份恢复', '达人身份已恢复', '你的达人身份已恢复，可继续查看与领取达人专属任务。', ['in_app', 'wechat_mini'], 47, true, 'pages-talent/center'),
         ];
     }
 
@@ -100,18 +111,24 @@ class NotificationSceneRegistry
     {
         $variables = match ($domain) {
             'task' => ['task_title', 'status_text', 'task_claim_id', 'task_id', 'deadline', 'review_note', 'reward_summary', 'progress_summary', 'occurred_at'],
+            'exam' => ['requirement_title', 'requirement_id', 'material_summary', 'pass_score', 'status_text', 'review_note', 'deadline', 'occurred_at'],
             'order' => ['order_no', 'status_text', 'order_id', 'amount', 'refund_amount', 'refunded_points', 'refund_summary', 'tracking_text', 'occurred_at'],
             'second_hand' => ['item_title', 'item_id', 'order_id', 'amount', 'score', 'review_note', 'occurred_at'],
             'material' => ['material_title', 'material_id', 'report_id', 'review_note', 'occurred_at'],
-            'talent' => ['application_id', 'settlement_id', 'amount', 'review_note', 'status_text', 'occurred_at'],
+            'talent' => ['application_id', 'settlement_id', 'amount', 'review_note', 'status_text', 'level_name', 'level_code', 'profile_id', 'occurred_at'],
             default => ['post_title', 'status_text', 'post_id', 'review_note', 'comment_author', 'comment_excerpt', 'occurred_at'],
         };
 
         return [
             'domain' => $domain,
-            'domain_name' => ['task' => '任务进度', 'order' => '订单状态', 'community' => '社区互动', 'second_hand' => '闲置交易', 'material' => '资料共享', 'talent' => '达人合作'][$domain],
+            'domain_name' => ['task' => '任务进度', 'exam' => '培训考核', 'order' => '订单状态', 'community' => '社区互动', 'second_hand' => '闲置交易', 'material' => '资料共享', 'talent' => '达人合作'][$domain],
             'name' => $name,
-            'category' => $domain === 'community' ? 'community' : $domain,
+            // 培训考核与任务门槛同属任务场景，统一归到任务消息分类，避免新增无法筛选的消息分类。
+            'category' => match ($domain) {
+                'exam' => 'task',
+                'community' => 'community',
+                default => $domain,
+            },
             'default_subject' => $subject,
             'default_body' => $body,
             'default_channels' => $channels,
@@ -119,6 +136,7 @@ class NotificationSceneRegistry
             'allowed_variables' => $variables,
             'deep_link' => $deepLink ?? match ($domain) {
                 'task' => 'pages/task-claim/index?id={{task_claim_id}}',
+                'exam' => 'pages-exam/index?requirement={{requirement_id}}',
                 'order' => 'pages/order-detail/index?id={{order_id}}',
                 'second_hand' => 'pages/second-hand/order-detail?id={{order_id}}',
                 default => 'pages/community-detail/index?id={{post_id}}',

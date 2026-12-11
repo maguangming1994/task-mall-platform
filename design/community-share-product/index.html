@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>社区分享商品 · 高保真设计稿</title>
+<style>
+  :root{
+    --bg:#F4F6F4; --card:#fff; --ink:#191B1F; --sub:#767C85; --muted:#AEB3BB;
+    --line:#F5F6F6; --line2:#EDEFEF; --dash:#D7DBD8;
+    --green:#08A152; --green2:#0BBF63; --green-bg:#E7F9EF;
+    --orange:#F2620A; --orange-bg:#FFF2E5;
+    --blue:#3B82F6; --blue-bg:#EAF2FF;
+    --red:#FF3B30; --red-bg:#FFEEEA;
+    --radius:16px; --radius-lg:20px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+  body{background:#EAEEEA;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);padding:48px 24px 80px}
+  h1{font-size:26px;text-align:center;margin-bottom:6px}
+  .lead{text-align:center;color:var(--sub);font-size:14px;margin-bottom:40px}
+  .gallery{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;align-items:flex-start}
+  .frame-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .frame-label{font-size:15px;font-weight:700;color:var(--ink)}
+  .frame-sub{font-size:12px;color:var(--sub);margin-top:-8px}
+  /* iPhone 外壳 */
+  .phone{width:375px;height:760px;background:var(--bg);border-radius:42px;box-shadow:0 24px 60px rgba(20,40,30,.18),0 0 0 10px #1f2225,0 0 0 11px #3a3f44;overflow:hidden;position:relative}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:130px;height:26px;background:#1f2225;border-radius:0 0 18px 18px;z-index:50}
+  .screen{height:100%;overflow-y:auto;overflow-x:hidden;padding-bottom:90px}
+  .screen::-webkit-scrollbar{display:none}
+
+  /* 顶部导航 */
+  .subnav{display:flex;align-items:center;height:48px;padding:0 10px;background:#fff;position:sticky;top:0;z-index:10}
+  .nav-back,.nav-more{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--ink)}
+  .nav-title{flex:1;text-align:center;font-size:16px;font-weight:700}
+  .nav-draft{font-size:13px;color:var(--sub);padding:0 6px}
+
+  /* 卡片通用 */
+  .card{margin:12px 14px 0;padding:16px;border-radius:var(--radius-lg);background:#fff}
+  .field-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700}
+  .field-count{color:var(--muted);font-size:11px;font-weight:400}
+  .divider{height:1px;margin:9px 0;background:var(--line)}
+  .title-input{height:44px;font-size:16px;font-weight:700;color:var(--ink);display:flex;align-items:center}
+  .chip-pick{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .chip-pick span{padding:7px 13px;border-radius:7px;background:#F2F4F3;color:var(--sub);font-size:13px}
+  .chip-pick span.on{background:var(--green-bg);color:var(--green);font-weight:700;box-shadow:inset 0 0 0 1px var(--green2)}
+  .content-input{width:100%;min-height:110px;margin-top:8px;font-size:14px;line-height:1.7;color:var(--ink)}
+
+  /* 商品区卡片 */
+  .product-card{margin:12px 14px 0;padding:16px;border-radius:var(--radius-lg);background:#fff}
+  .pc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .pc-title{font-size:14px;font-weight:700}
+  .pc-sub{font-size:11px;color:var(--muted);margin-top:3px}
+  .pc-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--green-bg);color:var(--green);font-size:11px;font-weight:700}
+  .pc-badge .dot{width:5px;height:5px;border-radius:50%;background:var(--green2)}
+
+  /* 未选态：添加商品入口 */
+  .pc-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;height:108px;border:1.5px dashed var(--dash);border-radius:12px;background:#F7F9F8;color:var(--muted)}
+  .pc-empty .plus{font-size:22px;color:var(--green2)}
+  .pc-empty small{font-size:12px}
+
+  /* 选中态：商品卡片 */
+  .pc-selected{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:#F7F9F8;border:1px solid var(--line2)}
+  .pc-cover{width:72px;height:72px;border-radius:10px;background:linear-gradient(135deg,#FFE4CC,#FFD0A8);flex:none;display:flex;align-items:center;justify-content:center;font-size:30px}
+  .pc-info{flex:1;min-width:0}
+  .pc-name{font-size:14px;font-weight:700;color:var(--ink);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pc-store{font-size:11px;color:var(--sub);margin-top:5px;display:flex;align-items:center;gap:4px}
+  .pc-store .ic{width:14px;height:14px;border-radius:4px;background:var(--orange-bg);color:var(--orange);font-size:9px;display:inline-flex;align-items:center;justify-content:center;font-weight:800}
+  .pc-price{font-size:17px;font-weight:800;color:var(--orange);margin-top:6px}
+  .pc-price small{font-size:11px;font-weight:600}
+  .pc-remove{width:30px;height:30px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,.08);flex:none}
+
+  /* 媒体区缩略 */
+  .media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+  .media-grid .m{height:100px;border-radius:10px;background:linear-gradient(135deg,#E7F9EF,#D8F3E4);display:flex;align-items:center;justify-content:center;color:var(--green);font-size:20px}
+  .media-add{height:100px;border-radius:10px;border:1.5px dashed var(--dash);background:#F7F9F8;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:11px;gap:4px}
+
+  /* 表单行 */
+  .frow{display:flex;align-items:center;gap:10px;min-height:52px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .frow:last-child{border-bottom:0}
+  .frow-ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex:none}
+  .frow-ic.green{background:var(--green-bg);color:var(--green)}
+  .frow-ic.orange{background:var(--orange-bg);color:var(--orange)}
+  .frow-val{font-size:14px;color:var(--ink)}
+  .frow-val.dim{color:var(--muted)}
+  .spacer{flex:1}
+  .frow-arrow{color:var(--muted);font-size:15px}
+
+  /* 底部操作栏 */
+  .action-bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 14px 14px;background:#fff;border-top:1px solid var(--line2)}
+  .action-bar button{height:42px;border-radius:999px;font-size:14px;font-weight:700;border:none;flex:1}
+  .ab-ghost{background:#F2F4F3;color:var(--sub);flex:.7}
+  .ab-main{background:linear-gradient(135deg,#12D978,#08A152);color:#fff;box-shadow:0 6px 14px rgba(11,191,99,.3);flex:1.4}
+
+  /* 商品选择页 */
+  .picker-search{position:sticky;top:0;z-index:10;background:#fff;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .search-box{height:36px;border-radius:999px;background:#F2F4F3;display:flex;align-items:center;padding:0 14px;gap:8px;color:var(--sub);font-size:13px}
+  .picker-tabs{display:flex;gap:8px;padding:10px 14px 0;background:var(--bg)}
+  .picker-tabs .tab{padding:5px 12px;border-radius:999px;background:#fff;color:var(--sub);font-size:12px;border:1px solid var(--line2)}
+  .picker-tabs .tab.on{background:var(--green-bg);color:var(--green);border-color:var(--green2);font-weight:700}
+  .picker-item{display:flex;gap:12px;align-items:center;margin:10px 14px;padding:12px;border-radius:var(--radius);background:#fff;position:relative}
+  .picker-item.selected{box-shadow:inset 0 0 0 2px var(--green2);background:#F2FBF6}
+  .picker-cover{width:64px;height:64px;border-radius:10px;background:linear-gradient(135deg,#FFE4CC,#FFD0A8);flex:none;display:flex;align-items:center;justify-content:center;font-size:26px}
+  .picker-info{flex:1;min-width:0}
+  .picker-name{font-size:14px;font-weight:700;line-height:1.35}
+  .picker-store{font-size:11px;color:var(--sub);margin-top:4px}
+  .picker-price{font-size:16px;font-weight:800;color:var(--orange);margin-top:5px}
+  .picker-check{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--dash);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex:none}
+  .picker-item.selected .picker-check{background:var(--green2);border-color:var(--green2)}
+  .picker-empty{text-align:center;padding:80px 20px;color:var(--muted);font-size:13px}
+  .picker-empty .ic{font-size:40px;margin-bottom:12px;opacity:.5}
+  .picker-confirm{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:#fff;border-top:1px solid var(--line2)}
+  .picker-confirm button{width:100%;height:44px;border-radius:999px;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:15px;font-weight:700;border:none}
+  .picker-confirm button:disabled{opacity:.5}
+
+  /* 帖子详情页 */
+  .post-card{margin:12px 14px 0;padding:16px;border-radius:var(--radius-lg);background:#fff}
+  .publisher{display:flex;align-items:center;gap:10px}
+  .avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#0BBF63,#08A152);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex:none}
+  .pub-main{flex:1}
+  .pub-name{font-size:14px;font-weight:700}
+  .pub-sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .btn-follow{padding:5px 14px;border-radius:999px;background:#F2F4F3;color:var(--sub);font-size:12px;border:none}
+  .post-body{margin-top:14px}
+  .post-topic{font-size:12px;color:var(--green);font-weight:700}
+  .post-title{font-size:18px;font-weight:800;margin-top:6px;line-height:1.35}
+  .post-content{font-size:14px;line-height:1.7;color:#3A3D43;margin-top:10px}
+  .post-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+  .post-imgs .img{height:110px;border-radius:8px;background:linear-gradient(135deg,#E7F9EF,#D8F3E4)}
+  .metrics{display:flex;align-items:center;gap:18px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);color:var(--sub);font-size:13px}
+
+  /* 详情页商品卡片（插入在正文与互动之间） */
+  .detail-product{margin-top:14px;border-radius:12px;overflow:hidden;background:#F7F9F8;border:1px solid var(--line2)}
+  .detail-product.off{background:#F2F4F3}
+  .dp-row{display:flex;gap:12px;align-items:center;padding:12px}
+  .dp-cover{width:76px;height:76px;border-radius:10px;background:linear-gradient(135deg,#FFE4CC,#FFD0A8);flex:none;display:flex;align-items:center;justify-content:center;font-size:30px;position:relative;overflow:hidden}
+  .detail-product.off .dp-cover{filter:grayscale(1);opacity:.55}
+  .dp-mask{position:absolute;inset:0;background:rgba(25,27,31,.55);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
+  .dp-info{flex:1;min-width:0}
+  .dp-name{font-size:14px;font-weight:700;line-height:1.35}
+  .detail-product.off .dp-name{color:var(--sub)}
+  .dp-store{font-size:11px;color:var(--sub);margin-top:5px}
+  .dp-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+  .dp-price{font-size:18px;font-weight:800;color:var(--orange)}
+  .detail-product.off .dp-price{color:var(--muted);text-decoration:line-through;font-size:14px}
+  .dp-btn{padding:7px 16px;border-radius:999px;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:12px;font-weight:700}
+  .dp-btn.off{background:#D7DBD8;color:#fff}
+  .dp-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;background:var(--orange-bg);color:var(--orange);font-size:10px;font-weight:700;margin-bottom:4px}
+
+  /* 列表卡片好物角标 */
+  .list-card{margin:12px 14px 0;padding:14px;border-radius:var(--radius-lg);background:#fff;position:relative}
+  .list-good-tag{position:absolute;top:14px;right:14px;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--orange-bg);color:var(--orange);font-size:10px;font-weight:800}
+  .list-title{font-size:15px;font-weight:700;padding-right:60px;line-height:1.4}
+  .list-content{font-size:13px;color:var(--sub);margin-top:6px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .list-mini-product{display:flex;gap:10px;align-items:center;margin-top:12px;padding:10px;border-radius:10px;background:#F7F9F8}
+  .list-mini-cover{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#FFE4CC,#FFD0A8);flex:none;display:flex;align-items:center;justify-content:center;font-size:18px}
+  .list-mini-name{font-size:12px;font-weight:600;flex:1;color:var(--ink)}
+  .list-mini-price{font-size:14px;font-weight:800;color:var(--orange)}
+
+  .annotations{max-width:1100px;margin:48px auto 0;padding:24px 28px;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(20,40,30,.06)}
+  .annotations h2{font-size:17px;margin-bottom:14px}
+  .annotations ul{list-style:none}
+  .annotations li{font-size:13px;color:#3A3D43;line-height:1.9;padding-left:18px;position:relative}
+  .annotations li::before{content:"";position:absolute;left:0;top:11px;width:6px;height:6px;border-radius:50%;background:var(--green2)}
+  .annotations code{background:#F2F4F3;padding:2px 6px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+  <h1>社区分享商品 · 高保真设计稿</h1>
+  <p class="lead">风格对齐现有社区页（绿色主色 #08A152 / 圆角卡片 / 既有字阶），仅新增区块，不改动原有颜色与图标</p>
+
+  <div class="gallery">
+
+    <!-- 屏 1：发布动态页 - 商品区选中态 -->
+    <div class="frame-wrap">
+      <div class="frame-label">① 发布动态 · 新增「分享商品」区块</div>
+      <div class="frame-sub">选中商品后展示卡片，可移除；未选时为添加入口</div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="subnav">
+            <div class="nav-back">‹</div>
+            <div class="nav-title">发布动态</div>
+            <div class="nav-draft">存草稿</div>
+          </div>
+
+          <div class="card">
+            <div class="field-head">帖子标题 <span class="field-count">12/60</span></div>
+            <div class="title-input">这家店的招牌奶茶真的绝了！</div>
+            <div class="divider"></div>
+            <div class="field-head">内容分类 <span class="field-count">帮助大家快速找到内容</span></div>
+            <div class="chip-pick"><span class="on">经验分享</span><span>实用攻略</span><span>互助问答</span><span>成果展示</span></div>
+            <div class="divider"></div>
+            <div class="field-head">正文内容 <span class="field-count">58/5000</span></div>
+            <div class="content-input">排队半小时终于喝到，茶底清香不涩，珍珠Q弹，性价比超高，强烈安利给宿舍的兄弟们～</div>
+          </div>
+
+          <div class="card">
+            <div class="field-head"><span>图片</span><span class="field-count">2/9</span></div>
+            <div class="media-grid">
+              <div class="m">🥤</div><div class="m">🧋</div>
+              <div class="media-add"><span style="font-size:18px">＋</span><span>添加图片</span></div>
+            </div>
+          </div>
+
+          <!-- 新增：分享商品区（选中态） -->
+          <div class="product-card">
+            <div class="pc-head">
+              <div>
+                <div class="pc-title">分享商品</div>
+                <div class="pc-sub">从你可分享的商品中选择，读者可直接点击下单</div>
+              </div>
+              <span class="pc-badge"><span class="dot"></span>已选 1 件</span>
+            </div>
+            <div class="pc-selected">
+              <div class="pc-cover">🧋</div>
+              <div class="pc-info">
+                <div class="pc-name">招牌珍珠奶茶 · 大杯 700ml</div>
+                <div class="pc-store"><span class="ic">店</span>蓝狐奶茶店（校区东门店）</div>
+                <div class="pc-price"><small>¥</small>12.90</div>
+              </div>
+              <div class="pc-remove">×</div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:6px 16px">
+            <div class="frow"><div class="frow-ic green">#</div><div class="frow-val">#经验分享</div></div>
+            <div class="frow"><div class="frow-ic orange">位</div><div class="frow-val dim">添加位置（选填）</div><span class="spacer"></span><span class="frow-arrow">›</span></div>
+            <div class="frow"><div class="frow-ic green">见</div><div class="frow-main" style="flex:1"><div class="frow-val">所有人可见</div><div style="font-size:11px;color:var(--muted)">公开帖子，展示你的作者信息</div></div><span class="frow-arrow">›</span></div>
+          </div>
+
+          <div class="action-bar">
+            <button class="ab-ghost">存草稿</button>
+            <button class="ab-ghost">预览</button>
+            <button class="ab-main">发布</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 屏 2：商品选择页 -->
+    <div class="frame-wrap">
+      <div class="frame-label">② 选择分享商品</div>
+      <div class="frame-sub">按身份返回可选范围：管理员全部 / 店长本店 / 用户买过</div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="subnav">
+            <div class="nav-back">‹</div>
+            <div class="nav-title">选择商品</div>
+            <div class="nav-more"></div>
+          </div>
+          <div class="picker-search">
+            <div class="search-box">🔍 搜索商品名称</div>
+          </div>
+          <div class="picker-tabs">
+            <span class="tab on">全部</span>
+            <span class="tab">最近购买</span>
+          </div>
+
+          <div class="picker-item selected">
+            <div class="picker-cover">🧋</div>
+            <div class="picker-info">
+              <div class="picker-name">招牌珍珠奶茶 · 大杯 700ml</div>
+              <div class="picker-store">蓝狐奶茶店（校区东门店）</div>
+              <div class="picker-price">¥12.90</div>
+            </div>
+            <div class="picker-check">✓</div>
+          </div>
+
+          <div class="picker-item">
+            <div class="picker-cover">🍔</div>
+            <div class="picker-info">
+              <div class="picker-name">双层牛肉堡套餐</div>
+              <div class="picker-store">蓝狐汉堡店</div>
+              <div class="picker-price">¥28.00</div>
+            </div>
+            <div class="picker-check"></div>
+          </div>
+
+          <div class="picker-item">
+            <div class="picker-cover">🍱</div>
+            <div class="picker-info">
+              <div class="picker-name">日式照烧鸡腿饭</div>
+              <div class="picker-store">校园轻食工坊</div>
+              <div class="picker-price">¥16.50</div>
+            </div>
+            <div class="picker-check"></div>
+          </div>
+
+          <div class="picker-item">
+            <div class="picker-cover">🥗</div>
+            <div class="picker-info">
+              <div class="picker-name">鸡胸肉蔬菜沙拉</div>
+              <div class="picker-store">校园轻食工坊</div>
+              <div class="picker-price">¥19.90</div>
+            </div>
+            <div class="picker-check"></div>
+          </div>
+
+          <div class="picker-confirm">
+            <button>确认选择（1）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 屏 3：帖子详情 - 商品卡片（正常 + 下架） -->
+    <div class="frame-wrap">
+      <div class="frame-label">③ 帖子详情 · 商品卡片</div>
+      <div class="frame-sub">可点直接跳商品详情下单；下架态置灰展示快照</div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="subnav">
+            <div class="nav-back">‹</div>
+            <div class="nav-spacer" style="flex:1"></div>
+            <div class="nav-more">•••</div>
+          </div>
+
+          <div class="post-card">
+            <div class="publisher">
+              <div class="avatar">狐</div>
+              <div class="pub-main">
+                <div class="pub-name">校园吃货狐</div>
+                <div class="pub-sub">校园伙伴 · 2 小时前</div>
+              </div>
+              <button class="btn-follow">分享</button>
+            </div>
+            <div class="post-body">
+              <div class="post-topic"># 经验分享</div>
+              <div class="post-title">这家店的招牌奶茶真的绝了！</div>
+              <div class="post-content">排队半小时终于喝到，茶底清香不涩，珍珠Q弹，性价比超高，强烈安利给宿舍的兄弟们～</div>
+              <div class="post-imgs"><div class="img"></div><div class="img"></div></div>
+
+              <!-- 新增：详情页商品卡片 -->
+              <div class="detail-product">
+                <div class="dp-row">
+                  <div class="dp-cover">🧋</div>
+                  <div class="dp-info">
+                    <span class="dp-tag">🛍 分享好物</span>
+                    <div class="dp-name">招牌珍珠奶茶 · 大杯 700ml</div>
+                    <div class="dp-store">蓝狐奶茶店（校区东门店）</div>
+                    <div class="dp-bottom">
+                      <div class="dp-price">¥12.90</div>
+                      <div class="dp-btn">去购买 ›</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="metrics">
+              <span>♡ 128 赞</span><span>☆ 36 收藏</span><span>💬 24 评论</span>
+            </div>
+          </div>
+
+          <!-- 下架态示例（小卡） -->
+          <div class="post-card" style="margin-top:12px">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:10px;font-weight:700">↓ 商品已下架时的卡片表现（快照保留，不可点击）</div>
+            <div class="detail-product off">
+              <div class="dp-row">
+                <div class="dp-cover">🍔<div class="dp-mask">已下架</div></div>
+                <div class="dp-info">
+                  <span class="dp-tag" style="background:#F2F4F3;color:var(--muted)">🛍 分享好物</span>
+                  <div class="dp-name">双层牛肉堡套餐</div>
+                  <div class="dp-store">蓝狐汉堡店</div>
+                  <div class="dp-bottom">
+                    <div class="dp-price">¥28.00</div>
+                    <div class="dp-btn off">暂不可买</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 列表角标示意 -->
+          <div class="list-card">
+            <span class="list-good-tag">🛍 好物</span>
+            <div class="list-title">这家店的招牌奶茶真的绝了！</div>
+            <div class="list-content">排队半小时终于喝到，茶底清香不涩，珍珠Q弹，性价比超高…</div>
+            <div class="list-mini-product">
+              <div class="list-mini-cover">🧋</div>
+              <div class="list-mini-name">招牌珍珠奶茶 · 大杯</div>
+              <div class="list-mini-price">¥12.90</div>
+            </div>
+          </div>
+
+          <div style="height:30px"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="annotations">
+    <h2>设计说明与交互要点</h2>
+    <ul>
+      <li><b>发布页商品区</b>位于图片/视频卡片之后、圈子/位置表单之前，与现有卡片视觉统一；未选时为虚线入口（同图片上传区语言），选中后展示商品卡片 + 右上角移除按钮。</li>
+      <li><b>商品选择页</b>顶部搜索 + 分类 Tab，列表项单选（选中态绿色描边 + 勾选圆），底部固定"确认选择"按钮；空范围显示"暂无可分享的商品"。</li>
+      <li><b>详情页商品卡片</b>插在正文媒体之后、互动数据之前；带"分享好物"橙色角标，点击绿色"去购买"按钮跳 <code>/pages-store/product?id=</code> 进入商品详情下单。</li>
+      <li><b>下架保护</b>：商品下架/删除后卡片置灰（封面灰度 + "已下架"遮罩），价格划线，按钮变"暂不可买"不可点，但发帖时的名称/封面/价格快照仍展示，避免死链。</li>
+      <li><b>列表角标</b>：社区列表中挂载商品的帖子显示"🛍 好物"角标，并可附一行迷你商品条，点击进入详情（不在列表直接下单）。</li>
+      <li>所有新增元素仅复用现有颜色变量（绿/橙/蓝）与圆角规格，未引入新色板或图标库，符合"仅调边距、不改原有设计元素"的约束。</li>
+    </ul>
+  </div>
+</body>
+</html>

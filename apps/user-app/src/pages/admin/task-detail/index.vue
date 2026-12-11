@@ -218,7 +218,7 @@ onLoad((query) => {
 })
 
 function statusLabel(status: string) {
-  return { submitted: '待领取', reviewing: '审核中', approved: '已通过', rejected: '已驳回', withdrawn: '已撤回' }[status] || status
+  return { submitted: '待领取', reviewing: '审核中', approved: '已通过', rejected: '已驳回', withdrawn: '已撤回', cancelled: '后台取消' }[status] || status
 }
 
 /** 后端列表没有单条详情接口，用列表接口在各状态里定位该提交 */

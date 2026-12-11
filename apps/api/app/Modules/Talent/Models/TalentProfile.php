@@ -18,7 +18,8 @@ class TalentProfile extends Model
     protected $fillable = [
         'public_id', 'user_id', 'campus_id', 'source', 'display_name', 'gender',
         'primary_platform_code', 'wechat_encrypted', 'phone_encrypted', 'intro', 'avatar_url',
-        'status', 'follower_count', 'like_count', 'collect_count', 'approved_at', 'approved_by_admin_id',
+        'status', 'level_code', 'level_updated_at', 'growth_score', 'accepted_task_count', 'total_play_count', 'total_view_count',
+        'follower_count', 'like_count', 'collect_count', 'approved_at', 'approved_by_admin_id',
     ];
 
     protected $hidden = ['wechat_encrypted', 'phone_encrypted'];
@@ -29,6 +30,11 @@ class TalentProfile extends Model
         'follower_count' => 'integer',
         'like_count' => 'integer',
         'collect_count' => 'integer',
+        'growth_score' => 'integer',
+        'accepted_task_count' => 'integer',
+        'total_play_count' => 'integer',
+        'total_view_count' => 'integer',
+        'level_updated_at' => 'datetime',
         'approved_at' => 'datetime',
     ];
 
@@ -70,5 +76,10 @@ class TalentProfile extends Model
     public function settlements(): HasMany
     {
         return $this->hasMany(TalentSettlement::class, 'talent_profile_id');
+    }
+
+    public function growthLogs(): HasMany
+    {
+        return $this->hasMany(TalentGrowthLog::class, 'talent_profile_id')->latest('id');
     }
 }

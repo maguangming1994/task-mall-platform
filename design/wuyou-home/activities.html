@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校园活动 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0}
+  .h-act .bg{object-position:50% 32%}
+  .h-act .hd-wrap{padding-bottom:16px}
+
+  .mode-tabs{display:flex;background:#fff;border-radius:14px;padding:4px;margin-bottom:11px;box-shadow:0 8px 18px rgba(20,80,160,.07),0 0 0 1px rgba(47,107,255,.04)}
+  .mode-tabs .mt{flex:1;text-align:center;padding:9px 0;font-size:11.5px;font-weight:800;color:#5D7CA3;border-radius:11px}
+  .mode-tabs .mt.on{background:linear-gradient(180deg,#5A9BFF,#1E5AFF);color:#fff;box-shadow:0 6px 14px rgba(30,90,255,.28)}
+
+  .cat-rail{padding:1px 0 2px}
+  .act-card{display:flex;gap:12px;background:#fff;border-radius:18px;padding:12px;margin-top:10px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .cover{width:88px;height:88px;border-radius:14px;flex:none;display:grid;place-items:center;position:relative;overflow:hidden;color:#fff;font-size:28px;font-weight:900}
+  .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0))}
+  .cover .pdot{position:absolute;left:7px;bottom:7px;font-size:8.5px;font-weight:800;background:rgba(0,0,0,.28);border-radius:6px;padding:2px 6px;z-index:2}
+  .act-main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .act-title{font-size:13.5px;font-weight:900;color:#183A6A;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+  .act-meta{display:flex;align-items:center;gap:4px;font-size:10px;color:#8CA3BC;font-weight:600;margin-top:5px}
+  .act-meta .ic{width:10px;height:10px;flex:none}
+  .act-foot{display:flex;align-items:center;gap:5px;margin-top:auto;padding-top:8px}
+  .cap{margin-left:auto;font-size:9.5px;color:#7E93B0;font-weight:700}
+  .cap b{color:#F5811F;font-size:11.5px;font-weight:900}
+
+  .empty-note{text-align:center;font-size:10px;color:#9AAEC4;padding:14px 0;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-act">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="community.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="校园活动">校园活动</div>
+        <div><span class="hd-ribbon">组团参与 · 做任务赚积分</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="mode-tabs">
+        <div class="mt on">发现活动</div>
+        <div class="mt">我发起的</div>
+        <div class="mt">我的参与</div>
+      </div>
+
+      <div class="chip-rail cat-rail">
+        <span class="chip is-active">全部</span>
+        <span class="chip">自习</span>
+        <span class="chip">电影</span>
+        <span class="chip">聚餐</span>
+        <span class="chip">拼车</span>
+        <span class="chip">拼单</span>
+        <span class="chip">游戏</span>
+        <span class="chip">运动</span>
+        <span class="chip">旅行</span>
+      </div>
+
+      <div class="act-card">
+        <div class="cover" style="background:linear-gradient(150deg,#63C8FF,#2F6BFF)">篮<span class="pdot">运动</span></div>
+        <div class="act-main">
+          <div class="act-title">秋季篮球 3V3 挑战赛</div>
+          <div class="act-meta"><i class="ic" data-icon="clock"></i>11-15 18:30 · 风雨操场</div>
+          <div class="act-foot">
+            <span class="tag tag-green">报名中</span>
+            <span class="cap">已报名 <b>12</b>/24 人</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="act-card">
+        <div class="cover" style="background:linear-gradient(150deg,#8B7BFF,#5B4BFF)">习<span class="pdot">自习</span></div>
+        <div class="act-main">
+          <div class="act-title">期末自习搭子 · 图书馆闭关</div>
+          <div class="act-meta"><i class="ic" data-icon="clock"></i>12-10 19:00 · 图书馆 3F</div>
+          <div class="act-foot">
+            <span class="tag tag-green">报名中</span>
+            <span class="cap">已报名 <b>8</b>/10 人</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="act-card">
+        <div class="cover" style="background:linear-gradient(150deg,#FFB74D,#F5811F)">锅<span class="pdot">聚餐</span></div>
+        <div class="act-main">
+          <div class="act-title">周末火锅拼单 · 后街老火锅</div>
+          <div class="act-meta"><i class="ic" data-icon="clock"></i>12-08 17:30 · 后街老火锅</div>
+          <div class="act-foot">
+            <span class="tag tag-green">报名中</span>
+            <span class="cap">已报名 <b>5</b>/6 人</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="act-card">
+        <div class="cover" style="background:linear-gradient(150deg,#5EE3A0,#12B76A)">车<span class="pdot">拼车</span></div>
+        <div class="act-main">
+          <div class="act-title">高铁站拼车回家 · 分摊油费</div>
+          <div class="act-meta"><i class="ic" data-icon="clock"></i>12-12 14:00 · 校门口集合</div>
+          <div class="act-foot">
+            <span class="tag tag-orange">已满员</span>
+            <span class="cap">已报名 <b>4</b>/4 人</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="act-card">
+        <div class="cover" style="background:linear-gradient(150deg,#FF8FB1,#F5456B)">影<span class="pdot">电影</span></div>
+        <div class="act-main">
+          <div class="act-title">一起看《流浪地球 3》</div>
+          <div class="act-meta"><i class="ic" data-icon="clock"></i>12-09 19:30 · 万达影城</div>
+          <div class="act-foot">
+            <span class="tag tag-blue">审核中</span>
+            <span class="cap">已报名 <b>2</b>/6 人</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="empty-note">已经到底啦 · 发起你自己的校园活动</p>
+    </section>
+  </div>
+
+  <a class="fab" href="activity-compose.html" style="bottom:22px"><i class="ic" data-icon="plus"></i>发起活动</a>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

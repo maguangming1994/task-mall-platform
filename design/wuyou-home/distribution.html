@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>分销中心 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-dist .bg{object-position:50% 30%}
+  .h-dist .hd-wrap{padding-bottom:14px}
+
+  /* 佣金 hero 卡 */
+  .hero-amt{background:linear-gradient(160deg,#3A7BFF 0%,#1E5AFF 55%,#0B41D8 100%);border-radius:20px;margin:0 12px 12px;padding:18px 16px;color:#fff;position:relative;overflow:hidden;box-shadow:0 14px 28px rgba(30,90,255,.28)}
+  .hero-amt::before{content:"";position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;background:rgba(255,216,77,.16)}
+  .hero-amt::after{content:"";position:absolute;right:30px;bottom:-50px;width:100px;height:100px;border-radius:50%;background:rgba(255,216,77,.12)}
+  .hk{font-size:10px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.7)}
+  .hl{font-size:11px;color:rgba(255,255,255,.8);margin-top:4px;font-weight:600}
+  .amount{font-size:34px;font-weight:900;margin-top:4px;display:flex;align-items:baseline}
+  .amount .cur{font-size:16px;margin-right:3px;font-weight:800}
+  .hstats{display:flex;gap:10px;margin-top:14px}
+  .hstats .st{flex:1;background:rgba(255,255,255,.15);border-radius:12px;padding:8px 6px;text-align:center}
+  .hstats .sv{font-size:13px;font-weight:900}
+  .hstats .sl{font-size:9.5px;color:rgba(255,255,255,.8);margin-top:2px;font-weight:600}
+
+  .identity-card{background:#fff;border-radius:18px;margin:0 12px 12px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .id-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .id-title{font-size:13px;font-weight:900;color:#183A6A}
+  .id-status{font-size:10px;padding:3px 9px;border-radius:8px;background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;font-weight:800}
+  .id-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .id-cell{background:#F5F9FF;border-radius:12px;padding:9px 10px}
+  .id-cell .lab{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .id-cell .val{font-size:13px;font-weight:900;color:#183A6A;margin-top:2px}
+  .id-links{display:flex;gap:8px;margin-top:12px}
+  .id-link{flex:1;text-align:center;font-size:11px;color:#1E5AFF;background:#E8F0FF;border-radius:10px;padding:8px;font-weight:800}
+
+  .finance-note{background:#FFF8E6;border:1px solid #FFE8A8;border-radius:14px;margin:0 12px 12px;padding:12px}
+  .fn-row{display:flex;justify-content:space-between;margin-bottom:6px}
+  .fn-row:last-child{margin-bottom:0}
+  .fn-row .lab{font-size:11px;color:#9A7A1E;font-weight:700}
+  .fn-row .val{font-size:11px;color:#5A4200;font-weight:900}
+  .fn-row .val.warn{color:#E8590C}
+  .fn-copy{font-size:9.5px;color:#B8960E;margin-top:6px;line-height:1.5;font-weight:600}
+
+  .records{background:#fff;border-radius:18px;margin:0 12px 12px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .rec-head{display:flex;justify-content:space-between;margin-bottom:10px}
+  .rec-title{font-size:13px;font-weight:900;color:#183A6A}
+  .rec-total{font-size:10px;color:#8CA3BC;font-weight:700}
+  .ltabs{display:flex;background:#F0F5FC;border-radius:12px;padding:3px;margin-bottom:12px}
+  .ltab{flex:1;text-align:center;padding:7px;font-size:11px;color:#5D7CA3;font-weight:800;border-radius:9px;cursor:pointer}
+  .ltab.on{background:#1E5AFF;color:#fff;box-shadow:0 4px 10px rgba(30,90,255,.3)}
+
+  .c-item{display:flex;gap:10px;padding:11px 0;border-top:1px solid #F0F5FC}
+  .c-item:first-of-type{border-top:0;padding-top:0}
+  .c-main{flex:1;min-width:0}
+  .c-pline{display:flex;align-items:center;gap:6px}
+  .lv-badge{font-size:9px;padding:2px 7px;border-radius:6px;font-weight:800}
+  .lv-badge.l1{background:#E8F0FF;color:#1E5AFF}
+  .lv-badge.l2{background:#FFF2E5;color:#F5811F}
+  .c-pname{font-size:12px;color:#183A6A;font-weight:800}
+  .c-meta{font-size:10px;color:#8CA3BC;margin-top:4px;line-height:1.5;font-weight:600}
+  .c-right{text-align:right;flex:none}
+  .c-money{font-size:14px;color:#12B76A;font-weight:900}
+  .c-order{font-size:9px;color:#1E5AFF;margin-top:3px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-dist">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="分销中心">分销中心</div>
+        <div><span class="hd-ribbon">分享商品 · 赚取佣金</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="hero-amt">
+        <div class="hk">DISTRIBUTION</div>
+        <div class="hl">累计净佣金</div>
+        <div class="amount"><span class="cur">¥</span>2,846.50</div>
+        <div class="hstats">
+          <div class="st"><div class="sv">¥2,310.00</div><div class="sl">一级佣金</div></div>
+          <div class="st"><div class="sv">¥536.50</div><div class="sl">二级佣金</div></div>
+          <div class="st"><div class="sv">¥1,820.00</div><div class="sl">已入钱包</div></div>
+        </div>
+      </div>
+
+      <div class="identity-card">
+        <div class="id-head">
+          <span class="id-title">我的分销身份</span>
+          <span class="id-status">分销员 Lv.2</span>
+        </div>
+        <div class="id-grid">
+          <div class="id-cell"><div class="lab">分销等级</div><div class="val">L2 · 银狐</div></div>
+          <div class="id-cell"><div class="lab">邀请码</div><div class="val">FX8866</div></div>
+          <div class="id-cell"><div class="lab">累计佣金</div><div class="val">¥2,846.50</div></div>
+          <div class="id-cell"><div class="lab">成交单数</div><div class="val">128 单</div></div>
+        </div>
+        <div class="id-links">
+          <a class="id-link" href="distribution-team.html">我的团队 ›</a>
+          <a class="id-link" href="distribution-level.html">分销等级 ›</a>
+          <a class="id-link" href="distribution-invite.html">邀请码 ›</a>
+        </div>
+      </div>
+
+      <div class="finance-note">
+        <div class="fn-row"><span class="lab">累计冲回</span><span class="val">¥128.00</span></div>
+        <div class="fn-row"><span class="lab">待回收佣金</span><span class="val warn">¥46.50</span></div>
+        <div class="fn-copy">订单完成后佣金进入钱包；退款会按比例冲回，余额不足部分从后续佣金中抵扣。</div>
+      </div>
+
+      <div class="records">
+        <div class="rec-head"><span class="rec-title">佣金明细</span><span class="rec-total">共 128 笔</span></div>
+        <div class="ltabs"><div class="ltab on">全部</div><div class="ltab">一级</div><div class="ltab">二级</div></div>
+
+        <div class="c-item">
+          <div class="c-main">
+            <div class="c-pline"><span class="lv-badge l1">一级</span><span class="c-pname">校圈限定帆布包</span></div>
+            <div class="c-meta">平台商品 · 比例 12% · 2024-12-06 已结算</div>
+          </div>
+          <div class="c-right"><div class="c-money">+¥3.00</div><div class="c-order">订单详情 ›</div></div>
+        </div>
+
+        <div class="c-item">
+          <div class="c-main">
+            <div class="c-pline"><span class="lv-badge l2">二级</span><span class="c-pname">奶茶优惠券 ¥10</span></div>
+            <div class="c-meta">校区商品 · 比例 6% · 2024-12-05 已结算</div>
+          </div>
+          <div class="c-right"><div class="c-money">+¥0.60</div><div class="c-order">订单详情 ›</div></div>
+        </div>
+
+        <div class="c-item">
+          <div class="c-main">
+            <div class="c-pline"><span class="lv-badge l1">一级</span><span class="c-pname">校园手账本</span></div>
+            <div class="c-meta">平台商品 · 比例 10% · 已冲回 ¥2.50</div>
+          </div>
+          <div class="c-right"><div class="c-money" style="color:#F5456B">-¥2.50</div><div class="c-order">订单详情 ›</div></div>
+        </div>
+
+        <div class="c-item">
+          <div class="c-main">
+            <div class="c-pline"><span class="lv-badge l1">一级</span><span class="c-pname">食堂餐券 ¥20</span></div>
+            <div class="c-meta">校区商品 · 比例 8% · 2024-12-03 待结算</div>
+          </div>
+          <div class="c-right"><div class="c-money" style="color:#F5811F">+¥1.60</div><div class="c-order">订单详情 ›</div></div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

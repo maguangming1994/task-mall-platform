@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>达人中心 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0}
+  .h-talent .bg{object-position:50% 34%}
+  .h-talent .hd-wrap{padding-bottom:16px}
+
+  .hero{background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:20px;padding:16px;color:#fff;position:relative;overflow:hidden;box-shadow:0 14px 28px rgba(30,90,255,.26);margin-bottom:11px}
+  .hero::after{content:"";position:absolute;right:-34px;top:-44px;width:132px;height:132px;border-radius:50%;background:rgba(255,216,77,.16)}
+  .htop{display:flex;align-items:center;gap:11px;position:relative;z-index:1}
+  .ava{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#FFE28A,#FFC53D);display:grid;place-items:center;font-size:19px;font-weight:900;color:#7A5200;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.45)}
+  .hmain{flex:1;min-width:0}
+  .hname{display:flex;align-items:center;gap:6px}
+  .hname b{font-size:16.5px;font-weight:900}
+  .hname .st{display:inline-flex;align-items:center;gap:2px;font-size:8px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:2px 7px;border-radius:6px}
+  .hname .st .ic{width:9px;height:9px}
+  .hsub{font-size:9.5px;color:rgba(255,255,255,.8);margin-top:4px;font-weight:600}
+  .htags{display:flex;gap:5px;margin-top:9px;position:relative;z-index:1;flex-wrap:wrap}
+  .htags span{font-size:8.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.26);padding:3px 8px;border-radius:7px}
+  .hstats{display:flex;gap:8px;margin-top:13px;position:relative;z-index:1}
+  .hstats .s{flex:1;background:rgba(255,255,255,.15);border-radius:11px;padding:8px 6px;text-align:center}
+  .hstats .v{font-size:15px;font-weight:900}
+  .hstats .l{font-size:8.5px;color:rgba(255,255,255,.78);font-weight:600;margin-top:1px}
+
+  .quick{display:flex;background:#fff;border-radius:18px;padding:13px 6px;margin-bottom:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .q{flex:1;text-align:center;color:inherit}
+  .qic{width:34px;height:34px;border-radius:11px;margin:0 auto 6px;display:grid;place-items:center;color:#fff}
+  .qic .ic{width:16px;height:16px}
+  .q span{font-size:9.5px;color:#183A6A;font-weight:800}
+
+  .tabs{display:flex;gap:4px;background:#fff;border-radius:15px;padding:5px;margin-bottom:11px;box-shadow:0 8px 18px rgba(20,80,160,.06)}
+  .t{flex:1;height:32px;display:grid;place-items:center;border-radius:11px;font-size:11.5px;font-weight:800;color:#8CA3BC}
+  .t.on{background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;box-shadow:0 6px 13px rgba(30,90,255,.26)}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+  .sec-title b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .sec-title b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .sec-title a,.sec-title span.lk{font-size:9px;color:#1E5AFF;font-weight:800}
+
+  .acc{padding:9px 0;border-top:1px solid #F0F5FC}
+  .acc:first-of-type{border-top:0;padding-top:0}
+  .acc .row{display:flex;align-items:center;gap:6px}
+  .pf{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:900;flex:none}
+  .acc .nm{font-size:11.5px;font-weight:800;color:#183A6A}
+  .acc .id{margin-left:auto;font-size:8.5px;color:#A9BACE;font-weight:600;font-family:monospace}
+  .acc .meta{font-size:9px;color:#8CA3BC;font-weight:600;margin-top:4px}
+  .acc .num{font-size:9px;color:#5D7CA3;font-weight:700;margin-top:3px}
+  .acc .num b{color:#F5A700;font-weight:900}
+  .pri{font-size:7.5px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:1.5px 5px;border-radius:5px}
+
+  .intro{font-size:10px;color:#5D7CA3;line-height:1.7;font-weight:600}
+  .coop{padding:9px 0;border-top:1px solid #F0F5FC}
+  .coop:first-of-type{border-top:0;padding-top:0}
+  .coop .row{display:flex;align-items:center;gap:6px}
+  .coop .tt{font-size:11px;font-weight:800;color:#183A6A}
+  .coop .meta{font-size:9px;color:#8CA3BC;font-weight:600;margin-top:4px}
+
+  .earn{display:flex;align-items:flex-end;gap:12px}
+  .earn .main{flex:1}
+  .earn .lab{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .earn .amt{font-size:26px;font-weight:900;color:#183A6A;margin-top:1px}
+  .earn .amt small{font-size:13px}
+  .earn .sub{font-size:9px;color:#A9BACE;margin-top:3px;font-weight:600}
+  .earn .btn{flex:none;height:34px;padding:0 15px;border-radius:17px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;box-shadow:0 7px 14px rgba(30,90,255,.28)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-talent">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="达人中心">达人中心</div>
+        <div><span class="hd-ribbon">内容创作 · 合作收益</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="hero">
+        <div class="htop">
+          <div class="ava">满</div>
+          <div class="hmain">
+            <div class="hname"><b>林小满</b><span class="st"><i class="ic" data-icon="shield"></i>已认证</span></div>
+            <div class="hsub">抖音 · 校园生活博主 · 粉丝 12.8w</div>
+          </div>
+        </div>
+        <div class="htags">
+          <span>校园生活</span><span>美食探店</span><span>好物分享</span>
+        </div>
+        <div class="hstats">
+          <div class="s"><div class="v">12.8w</div><div class="l">全平台粉丝</div></div>
+          <div class="s"><div class="v">86.4w</div><div class="l">累计点赞</div></div>
+          <div class="s"><div class="v">6</div><div class="l">商务合作</div></div>
+        </div>
+      </div>
+
+      <div class="quick">
+        <a class="q" href="talent-accounts.html"><span class="qic" style="background:linear-gradient(180deg,#6AA7FF,#2F6BFF)"><i class="ic" data-icon="edit"></i></span><span>资料账号</span></a>
+        <a class="q" href="talent-progress.html"><span class="qic" style="background:linear-gradient(180deg,#FFD75E,#F5A700)"><i class="ic" data-icon="clock"></i></span><span>入驻进度</span></a>
+        <a class="q" href="talent-apply.html"><span class="qic" style="background:linear-gradient(180deg,#5EE3A0,#12B76A)"><i class="ic" data-icon="plus"></i></span><span>新增账号</span></a>
+        <a class="q" href="withdraw.html"><span class="qic" style="background:linear-gradient(180deg,#B48CFF,#7B5CFF)"><i class="ic" data-icon="trophy"></i></span><span>去提现</span></a>
+      </div>
+
+      <div class="tabs">
+        <span class="t on">资料</span>
+        <span class="t">合作</span>
+        <span class="t">收益</span>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>平台账号</b><a href="talent-accounts.html">管理资料与账号 ›</a></div>
+        <div class="acc">
+          <div class="row"><span class="pf" style="background:linear-gradient(135deg,#2B2B2B,#555)">抖</span><span class="nm">抖音</span><span class="pri">主营</span><span class="id">dy_linxm</span></div>
+          <div class="meta">小满的校园日记</div>
+          <div class="num">粉丝 <b>5.2w</b> · 点赞 32.1w · 收藏 8.6k</div>
+        </div>
+        <div class="acc">
+          <div class="row"><span class="pf" style="background:linear-gradient(135deg,#FF5C7A,#F0364F)">红</span><span class="nm">小红书</span><span class="id">xhs_linxm</span></div>
+          <div class="meta">小满在江工</div>
+          <div class="num">粉丝 <b>4.6w</b> · 点赞 28.4w · 收藏 12.5k</div>
+        </div>
+        <div class="acc">
+          <div class="row"><span class="pf" style="background:linear-gradient(135deg,#3AAF6E,#1F9E5C)">视</span><span class="nm">视频号</span><span class="id">sph_linxm</span></div>
+          <div class="meta">小满的日常</div>
+          <div class="num">粉丝 <b>3.0w</b> · 点赞 25.9w · 收藏 6.2k</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>个人简介</b><span class="lk">已完善 90%</span></div>
+        <div class="intro">江西工程学院大二在读，记录校园生活与食堂探店，每周更新 3 条短视频。擅长校园场景种草与好物开箱，欢迎品牌方私信合作。</div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>合作动态</b><a href="talent-progress.html">全部 ›</a></div>
+        <div class="coop">
+          <div class="row"><span class="tt">校园文创开学季推广</span><span class="tag tag-green">执行中</span></div>
+          <div class="meta">2026-11-20 至 2026-12-20 · 结算：待复核</div>
+        </div>
+        <div class="coop">
+          <div class="row"><span class="tt">奶茶店新品试饮视频</span><span class="tag tag-blue">已验收</span></div>
+          <div class="meta">2026-10-08 至 2026-11-08 · 结算：已到账 ¥1,800.00</div>
+        </div>
+        <div class="coop">
+          <div class="row"><span class="tt">数码配件宿舍场景植入</span><span class="tag tag-orange">待开始</span></div>
+          <div class="meta">2026-12-15 至 2027-01-15 · 结算：未生成</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>收益概览</b><span class="lk">结算规则 ›</span></div>
+        <div class="earn">
+          <div class="main">
+            <div class="lab">累计已到账</div>
+            <div class="amt"><small>¥</small>12,860.00</div>
+            <div class="sub">可提现 ¥3,280.00 · 待复核 ¥1,200.00</div>
+          </div>
+          <span class="btn">提现</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

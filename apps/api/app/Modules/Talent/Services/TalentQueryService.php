@@ -3,12 +3,14 @@
 namespace App\Modules\Talent\Services;
 
 use App\Models\User;
+use App\Modules\Operations\Services\ModuleGateService;
 use App\Modules\Talent\Models\TalentAccount;
 use App\Modules\Talent\Models\TalentApplication;
 use App\Modules\Talent\Models\TalentBusinessRecord;
 use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Talent\Models\TalentProfileType;
 use App\Modules\Talent\Models\TalentSettlement;
+use App\Modules\Task\Services\TaskClaimService;
 
 class TalentQueryService
 {
@@ -23,6 +25,10 @@ class TalentQueryService
     public function __construct(
         private readonly TalentApplicationService $applications,
         private readonly TalentDictionaryService $dictionary,
+        private readonly TaskClaimService $claims,
+        private readonly ModuleGateService $modules,
+        private readonly TalentProfileChangeService $changes,
+        private readonly TalentLevelService $levels,
     ) {}
 
     /**
@@ -117,6 +123,7 @@ class TalentQueryService
         $profile->loadMissing(['accounts', 'types', 'user']);
         $typeMap = $this->dictionary->typeMap();
         $platformMap = $this->dictionary->platformMap();
+        $level = $this->levels->levels(false)->firstWhere('code', $profile->level_code);
 
         return [
             'id' => $profile->public_id,
@@ -126,6 +133,12 @@ class TalentQueryService
             'primary_platform_code' => $profile->primary_platform_code,
             'primary_platform_name' => $platformMap[$profile->primary_platform_code] ?? null,
             'status' => $profile->status,
+            'level_code' => $profile->level_code,
+            'level_name' => $level?->name,
+            'growth_score' => (int) $profile->growth_score,
+            'accepted_task_count' => (int) $profile->accepted_task_count,
+            'total_play_count' => (int) $profile->total_play_count,
+            'total_view_count' => (int) $profile->total_view_count,
             'intro' => $profile->intro,
             'avatar_url' => $profile->avatar_url,
             'follower_count' => $profile->follower_count,
@@ -172,13 +185,26 @@ class TalentQueryService
             ->latest('id')
             ->first();
 
+        $talentStatus = $this->talentStatus($profile, $latestApplication);
+        $isTalent = $profile !== null && $profile->status === TalentProfile::STATUS_ACTIVE;
+        $pendingProfileChange = $this->changes->pendingFor($user);
+        // 达人中心与任务模块联动：模块开启且达人正常时，直接返回可参与的专属任务。
+        $exclusiveTasks = $isTalent && $this->modules->effectiveForRequest(request(), 'module_tasks')
+            ? $this->claims->talentExclusiveTasks($user)
+            : [];
+
         if ($profile === null) {
             return [
                 'is_talent' => false,
+                'talent_status' => $talentStatus,
+                'can_manage' => false,
                 'profile' => null,
+                'level' => null,
                 'application' => $latestApplication === null ? null : $this->applications->present($latestApplication),
                 'cooperations' => [],
                 'earnings' => ['total_credited_cents' => 0, 'items' => []],
+                'exclusive_tasks' => [],
+                'pending_profile_change' => $pendingProfileChange,
             ];
         }
 
@@ -212,8 +238,11 @@ class TalentQueryService
         })->values()->all();
 
         return [
-            'is_talent' => true,
+            'is_talent' => $isTalent,
+            'talent_status' => $talentStatus,
+            'can_manage' => $isTalent,
             'profile' => $this->presentProfile($profile, true),
+            'level' => $this->levels->presentForProfile($profile),
             'application' => $latestApplication === null ? null : $this->applications->present($latestApplication),
             'cooperations' => $cooperations,
             'earnings' => [
@@ -225,7 +254,27 @@ class TalentQueryService
                     'credited_at' => $settlement->credited_at?->toIso8601String(),
                 ])->values()->all(),
             ],
+            'exclusive_tasks' => $exclusiveTasks,
+            'pending_profile_change' => $pendingProfileChange,
         ];
+    }
+
+    /**
+     * 达人态：none/pending/rejected/active/suspended，供前端展示停用态与禁用管理入口。
+     */
+    private function talentStatus(?TalentProfile $profile, ?TalentApplication $application): string
+    {
+        if ($profile !== null) {
+            return $profile->status === TalentProfile::STATUS_ACTIVE ? 'active' : 'suspended';
+        }
+        if ($application !== null && $application->status === TalentApplication::STATUS_PENDING) {
+            return 'pending';
+        }
+        if ($application !== null && $application->status === TalentApplication::STATUS_REJECTED) {
+            return 'rejected';
+        }
+
+        return 'none';
     }
 
     /**

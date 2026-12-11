@@ -20,6 +20,7 @@ class AdminCourseController extends Controller
         $data = $request->validate([
             'status' => ['nullable', Rule::in(['draft', 'pending', 'published', 'rejected', 'suspended', 'archived'])],
             'type' => ['nullable', Rule::in(['video', 'column'])],
+            'access_type' => ['nullable', Rule::in(['free', 'paid', 'permission'])],
             'keyword' => ['nullable', 'string', 'max:60'],
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
@@ -58,6 +59,23 @@ class AdminCourseController extends Controller
 
         return ApiResponse::success([
             'course' => $this->courses->presentAdminCourse($this->courses->changeStatus($course, $data['status'])),
+        ]);
+    }
+
+    public function access(Request $request, Course $course): JsonResponse
+    {
+        $data = $request->validate([
+            'access_type' => ['required', Rule::in(['free', 'paid', 'permission'])],
+            'access_rules' => ['nullable', 'array'],
+            'access_rules.*' => ['string', Rule::in(['real_name_verified', 'tutor', 'class_teacher'])],
+            'sale_type' => ['nullable', Rule::in(['points', 'cash'])],
+            'price_cents' => ['nullable', 'integer', 'min:0'],
+            'original_price_cents' => ['nullable', 'integer', 'min:0'],
+            'points_price' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        return ApiResponse::success([
+            'course' => $this->courses->presentAdminCourse($this->courses->updateAccess($course, $data)),
         ]);
     }
 }

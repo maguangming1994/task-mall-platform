@@ -612,6 +612,19 @@ class AdminPushController extends Controller
 
     private function resolveCampusId(Request $request, ?int $input, bool $required = true): ?int
     {
+        $scopeIds = $request->attributes->get('campus_scope_ids');
+        if (is_array($scopeIds)) {
+            $scopeIds = array_map('intval', $scopeIds);
+            if ($input !== null && ! in_array($input, $scopeIds, true)) {
+                throw ValidationException::withMessages(['campus_id' => ['只能选择当前账号权限范围内的学校。']]);
+            }
+            if ($input === null && count($scopeIds) === 1) {
+                $input = $scopeIds[0];
+            }
+            if ($required && $input === null && count($scopeIds) > 1) {
+                throw ValidationException::withMessages(['campus_id' => ['请先选择要管理的地推校区。']]);
+            }
+        }
         $campusId = $input ?? $request->attributes->get('campus_database_id');
         if ($required && $campusId === null) {
             throw ValidationException::withMessages(['campus_id' => ['请先选择校区。']]);

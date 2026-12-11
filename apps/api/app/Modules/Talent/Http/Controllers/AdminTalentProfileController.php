@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Talent\Services\TalentDictionaryService;
+use App\Modules\Talent\Services\TalentLevelService;
+use App\Modules\Talent\Services\TalentProfileAdminService;
 use App\Modules\Talent\Services\TalentQueryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +20,8 @@ class AdminTalentProfileController extends Controller
     public function __construct(
         private readonly TalentQueryService $queries,
         private readonly TalentDictionaryService $dictionary,
+        private readonly TalentProfileAdminService $admin,
+        private readonly TalentLevelService $levels,
     ) {}
 
     public function meta(): JsonResponse
@@ -25,6 +29,8 @@ class AdminTalentProfileController extends Controller
         return ApiResponse::success([
             'platforms' => $this->dictionary->platforms(),
             'types' => $this->dictionary->types(),
+            'task_categories' => $this->dictionary->taskCategories(),
+            'levels' => $this->levels->levelsPayload(),
         ]);
     }
 
@@ -59,6 +65,7 @@ class AdminTalentProfileController extends Controller
     {
         $data = $request->validate([
             'status' => ['required', Rule::in([TalentProfile::STATUS_ACTIVE, TalentProfile::STATUS_SUSPENDED])],
+            'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         $campusId = $request->attributes->get('campus_database_id');
@@ -66,10 +73,10 @@ class AdminTalentProfileController extends Controller
             return ApiResponse::error('CAMPUS_SCOPE_DENIED', '当前账号无权操作该达人。', 403);
         }
 
-        $profile->forceFill(['status' => $data['status']])->save();
+        $updated = $this->admin->changeStatus($request->user(), $profile, $data['status'], $data['reason'] ?? null);
 
         return ApiResponse::success([
-            'profile' => $this->queries->presentProfile($profile->fresh(), $this->sensitive($request)),
+            'profile' => $this->queries->presentProfile($updated, $this->sensitive($request)),
         ]);
     }
 

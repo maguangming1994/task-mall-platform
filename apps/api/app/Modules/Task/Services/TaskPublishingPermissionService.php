@@ -57,9 +57,9 @@ class TaskPublishingPermissionService
         });
     }
 
-    public function grantTalentPublishing(AdminUser $actor, User $user): User
+    public function grantTalentPublishing(AdminUser $actor, User $user, string $publisherType = 'individual', ?string $organizationName = null): User
     {
-        return DB::transaction(function () use ($user): User {
+        return DB::transaction(function () use ($user, $publisherType, $organizationName): User {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($locked->status !== 'active') {
                 throw ValidationException::withMessages(['granted' => ['只能向正常状态的用户授予达人任务发布权限。']]);
@@ -73,6 +73,8 @@ class TaskPublishingPermissionService
             $locked->update([
                 'can_publish_talent_tasks' => true,
                 'talent_publisher_approved_at' => now(),
+                'talent_publisher_type' => $publisherType,
+                'talent_publisher_org_name' => $organizationName,
             ]);
 
             return $locked->fresh(['taskPublisher']);
@@ -134,6 +136,8 @@ class TaskPublishingPermissionService
             'status' => $granted ? 'granted' : ($publisher === null ? null : 'revoked'),
             'publisher_id' => $publisher?->public_id,
             'can_publish_talent_tasks' => $user->status === 'active' && $user->can_publish_talent_tasks,
+            'talent_publisher_type' => $user->talent_publisher_type,
+            'talent_publisher_org_name' => $user->talent_publisher_org_name,
             'talent_publisher_approved_at' => $user->talent_publisher_approved_at?->toIso8601String(),
             'updated_at' => ($granted ? $user->task_publish_permission_granted_at : $publisher?->updated_at)?->toIso8601String(),
         ];

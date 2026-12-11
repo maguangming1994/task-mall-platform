@@ -144,6 +144,15 @@ class PublisherDepositService
     }
 
     /**
+     * 后台关闭任务（终止在途领取）时，任务不会再自然走完奖励发放，
+     * 需主动把发布人冻结的保证金退还，避免资金锁死。
+     */
+    public function releaseForClosedTask(Task $task, AdminUser $admin, string $reason): void
+    {
+        $this->release($task, $reason, $admin);
+    }
+
+    /**
      * 任务奖励全部发放完成后自动退还保证金。
      */
     public function releaseIfRewardsCompleted(int $taskId): void

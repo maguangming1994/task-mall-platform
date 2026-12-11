@@ -41,6 +41,11 @@ class EnforceAdminCampusScope
             $request->attributes->set('regional_campus_scope_ids', $assigned->map(fn ($id) => (int) $id)->all());
         }
 
+        // 地推运营：区域/学校代理按权限范围内的全部学校聚合查询。
+        if ($isScopedAgent && $request->is('api/v1/admin/push', 'api/v1/admin/push/*')) {
+            $request->attributes->set('campus_scope_ids', $assigned->map(fn ($id) => (int) $id)->all());
+        }
+
         if ($isScopedAgent) {
             if ($assigned->isEmpty()) {
                 if ($request->is('api/v1/admin/me', 'api/v1/admin/navigation', 'api/v1/admin/auth/*')) {

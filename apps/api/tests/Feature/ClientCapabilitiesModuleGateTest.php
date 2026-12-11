@@ -26,7 +26,7 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         return $headers;
     }
 
-    public function test_payload_is_version_7_with_33_modules_and_experimental_flags(): void
+    public function test_payload_is_version_7_with_36_modules_and_experimental_flags(): void
     {
         $response = $this->getJson('/api/v1/client-capabilities', $this->baseHeaders('cap-device-1'));
 
@@ -52,6 +52,8 @@ class ClientCapabilitiesModuleGateTest extends TestCase
             'module_course_apply',
             'module_course_tutor',
             'module_talent',
+            'module_exam',
+            'module_talent_hub',
             'module_ai_lab',
         ];
         foreach (app(ModuleRegistry::class)->codes() as $code) {
@@ -126,9 +128,11 @@ class ClientCapabilitiesModuleGateTest extends TestCase
     {
         $forcedOff = [
             'module_withdraw',
+            'module_wallet_recharge',
             'module_distribution',
             'module_community',
             'module_community_post',
+            'module_community_ad',
             'module_circle',
             'module_lottery',
             'module_referrals',

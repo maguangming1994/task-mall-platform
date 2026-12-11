@@ -27,6 +27,12 @@ class Course extends Model
 
     public const SALE_CASH = 'cash';
 
+    public const ACCESS_FREE = 'free';
+
+    public const ACCESS_PAID = 'paid';
+
+    public const ACCESS_PERMISSION = 'permission';
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_PENDING = 'pending';
@@ -45,12 +51,13 @@ class Course extends Model
 
     protected $fillable = [
         'public_id', 'campus_id', 'tutor_id', 'category_id', 'type', 'title', 'subtitle',
-        'cover', 'intro', 'sale_type', 'price_cents', 'original_price_cents', 'points_price',
-        'visible_scope', 'status', 'reject_reason', 'rating', 'student_count', 'lesson_count',
-        'published_at',
+        'cover', 'intro', 'sale_type', 'access_type', 'access_rules', 'price_cents',
+        'original_price_cents', 'points_price', 'visible_scope', 'status', 'reject_reason',
+        'rating', 'student_count', 'lesson_count', 'published_at',
     ];
 
     protected $casts = [
+        'access_rules' => 'array',
         'price_cents' => 'integer',
         'original_price_cents' => 'integer',
         'points_price' => 'integer',
@@ -62,7 +69,16 @@ class Course extends Model
 
     protected static function booted(): void
     {
-        static::creating(fn (self $model) => $model->public_id ??= (string) Str::ulid());
+        static::creating(function (self $model): void {
+            $model->public_id ??= (string) Str::ulid();
+
+            // 未显式指定课程类型时按售卖方式推导，避免收费课程被误判为免费课程。
+            if ($model->access_type === null) {
+                $model->access_type = in_array($model->sale_type, [self::SALE_POINTS, self::SALE_CASH], true)
+                    ? self::ACCESS_PAID
+                    : self::ACCESS_FREE;
+            }
+        });
     }
 
     public function getRouteKeyName(): string

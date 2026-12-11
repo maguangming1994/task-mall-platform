@@ -670,7 +670,7 @@ async function loadRegisteredHomeData() {
   const tasksEnabled = modules.isEnabled('module_tasks')
   const mallEnabled = modules.isEnabled('module_mall')
   const [tasksResult, claimsResult, productsResult] = await Promise.allSettled([
-    tasksEnabled ? listHallTasks({ claimable_only: false }) : Promise.resolve({ items: [] as HallTask[] }),
+    tasksEnabled ? listHallTasks({ claimable_only: false }, auth.accessToken) : Promise.resolve({ items: [] as HallTask[] }),
     auth.isAuthenticated && tasksEnabled ? listMyTaskClaims(auth.accessToken) : Promise.resolve({ items: [] as TaskClaim[] }),
     mallEnabled ? listProducts() : Promise.resolve({ items: [] as MallProduct[] }),
   ])
@@ -1030,7 +1030,7 @@ function taskActionLabel(task: HallTask) {
 }
 
 function taskReasonText(reason: string | null) {
-  return ({ not_started: '尚未开始', ended: '已结束', quota_exhausted: '名额已满', ineligible: '系统自动加入' } as Record<string, string>)[reason || ''] || '暂不可领'
+  return ({ not_started: '尚未开始', ended: '已结束', quota_exhausted: '名额已满', ineligible: '系统自动加入', login_required: '登录后接单', account_disabled: '账号已停用', phone_unverified: '请先验证手机', blacklisted: '已被限制领取', talent_required: '达人专属', training_required: '需先完成培训考核', already_claimed_cycle: '本周期已领取', cycle_quota_exhausted: '本周期名额已满' } as Record<string, string>)[reason || ''] || '暂不可领'
 }
 
 function postTags(task: HallTask) {

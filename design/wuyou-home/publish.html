@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>发布动态 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-publish .bg{object-position:50% 40%}
+  .h-publish .hd-wrap{padding-bottom:26px}
+
+  .type-row{display:flex;gap:8px;margin-bottom:14px}
+  .type-opt{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;
+    padding:12px 6px;border-radius:16px;background:#fff;
+    border:1.5px solid transparent;
+    box-shadow:0 6px 14px rgba(20,80,160,.06);
+    transition:all .18s ease;
+  }
+  .type-opt.is-active{
+    border-color:#2F6BFF;
+    background:linear-gradient(180deg,#EEF5FF,#F9FDFF);
+    box-shadow:0 8px 18px rgba(47,107,255,.18);
+  }
+  .type-opt i{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff}
+  .type-opt i .ic{width:16px;height:16px}
+  .type-opt.b1 i{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .type-opt.b2 i{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .type-opt.b3 i{background:linear-gradient(180deg,#FFD75E,#F5A700)}
+  .type-opt b{font-size:10.5px;font-weight:800;color:#2B4E7E}
+
+  .composer{padding:12px 14px}
+  .composer textarea{
+    width:100%;min-height:120px;border:none;outline:none;resize:none;
+    background:none;font-size:13px;color:#173A6B;font-family:var(--font);line-height:1.6;font-weight:600;
+  }
+  .composer textarea::placeholder{color:#A9BACE}
+
+  .media-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .media-grid .m{
+    position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#F4F9FF;
+  }
+  .media-grid .m img{width:100%;height:100%;object-fit:cover}
+  .media-grid .add{
+    display:grid;place-items:center;border:1.5px dashed #B9CEE6;background:#F9FDFF;color:#91A6BF;
+  }
+  .media-grid .add .ic{width:22px;height:22px}
+  .media-grid .del{
+    position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;
+    background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;font-size:10px;
+  }
+
+  .opt-list{margin-top:14px}
+  .opt-item{
+    display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:14px;margin-bottom:8px;
+    background:#fff;box-shadow:0 6px 14px rgba(20,80,160,.05),0 0 0 1px rgba(47,107,255,.03);
+  }
+  .opt-item .ico{
+    width:28px;height:28px;border-radius:9px;flex:none;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);
+  }
+  .opt-item .ico.purple{background:linear-gradient(180deg,#B79BFF,#7B5CFF)}
+  .opt-item .ico.green{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .opt-item .ico .ic{width:15px;height:15px}
+  .opt-item b{font-size:11.5px;font-weight:800;color:#2B4E7E}
+  .opt-item .val{margin-left:auto;font-size:11px;color:#91A6BF;font-weight:600;display:flex;align-items:center;gap:3px}
+  .opt-item .chev{width:11px;height:11px}
+
+  .publish-bar{
+    position:absolute;left:0;right:0;bottom:0;height:70px;z-index:22;
+    display:flex;align-items:center;gap:12px;padding:0 16px;
+    background:rgba(255,255,255,.97);border-top:1px solid rgba(47,107,255,.08);
+    box-shadow:0 -8px 24px rgba(20,80,160,.06);backdrop-filter:blur(14px);
+  }
+  .publish-bar .save{height:42px;padding:0 18px;border-radius:21px;background:#E8F2FF;color:#1E5AFF;font-size:12px;font-weight:800}
+  .publish-bar .submit{flex:1;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#0B41D8);color:#fff;font-size:14px;font-weight:900;letter-spacing:.08em;box-shadow:0 10px 20px rgba(47,107,255,.32)}
+  .page{bottom:70px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-publish">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="circle.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="scan-btn"><i class="ic" data-icon="close"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="发动态">发动态</div>
+        <div><span class="hd-ribbon">分享生活 · 遇见同好</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="type-row" data-group>
+        <a class="type-opt b1 is-active" href="#"><i><i class="ic" data-icon="comment"></i></i><b>动态</b></a>
+        <a class="type-opt b2" href="#"><i><i class="ic" data-icon="task"></i></i><b>任务</b></a>
+        <a class="type-opt b3" href="#"><i><i class="ic" data-icon="cart"></i></i><b>闲置</b></a>
+      </div>
+
+      <div class="card composer">
+        <textarea placeholder="这一刻，想分享什么校园故事？">今天食堂新出的干锅鸡也太好吃了吧，排队半小时值了！有没有同款宝藏窗口推荐～</textarea>
+        <div class="media-grid">
+          <div class="m"><img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="" /><span class="del">×</span></div>
+          <div class="m"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="" /><span class="del">×</span></div>
+          <div class="m add"><i class="ic" data-icon="camera"></i></div>
+        </div>
+      </div>
+
+      <div class="opt-list">
+        <a class="opt-item" href="#">
+          <span class="ico"><i class="ic" data-icon="pin"></i></span>
+          <b>所在位置</b>
+          <span class="val">江西工程学院 · 一食堂<i class="ic chev" data-icon="chevron"></i></span>
+        </a>
+        <a class="opt-item" href="#">
+          <span class="ico purple"><i class="ic" data-icon="userPlus"></i></span>
+          <b>可见范围</b>
+          <span class="val">全校可见<i class="ic chev" data-icon="chevron"></i></span>
+        </a>
+        <a class="opt-item" href="#">
+          <span class="ico green"><i class="ic" data-icon="sparkle"></i></span>
+          <b>话题标签</b>
+          <span class="val">#食堂测评#<i class="ic chev" data-icon="chevron"></i></span>
+        </a>
+      </div>
+
+      <p class="list-end">— 发布即表示遵守《社区公约》—</p>
+    </section>
+  </div>
+
+  <div class="publish-bar">
+    <button class="save" type="button" data-toast="草稿已保存">存草稿</button>
+    <button class="submit" type="button" data-toast="动态发布成功！">立即发布</button>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

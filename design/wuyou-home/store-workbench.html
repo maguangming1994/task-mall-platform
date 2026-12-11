@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>门店工作台 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0}
+  .h-wb .bg{object-position:50% 26%}
+  .h-wb .hd-wrap{padding-bottom:16px}
+
+  .hero{background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:20px;padding:16px;color:#fff;position:relative;overflow:hidden;margin-bottom:11px;box-shadow:0 14px 28px rgba(30,90,255,.26)}
+  .hero::after{content:"";position:absolute;right:-30px;top:-36px;width:120px;height:120px;border-radius:50%;background:rgba(255,216,77,.16)}
+  .hname{display:flex;align-items:center;gap:7px;position:relative;z-index:1}
+  .hname b{font-size:16px;font-weight:900}
+  .hname .st{font-size:8px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:2px 7px;border-radius:6px}
+  .hsub{font-size:9.5px;color:rgba(255,255,255,.78);margin-top:4px;font-weight:600;position:relative;z-index:1}
+  .hstats{display:flex;gap:8px;margin-top:13px;position:relative;z-index:1}
+  .hstats .s{flex:1;background:rgba(255,255,255,.15);border-radius:11px;padding:8px 6px;text-align:center}
+  .hstats .v{font-size:16px;font-weight:900}
+  .hstats .l{font-size:8.5px;color:rgba(255,255,255,.78);font-weight:600;margin-top:1px}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .sec-title b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .sec-title b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .sec-title span{font-size:9px;color:#8CA3BC;font-weight:700}
+
+  .settle{display:flex;align-items:center;gap:12px}
+  .settle .left{flex:1}
+  .settle .lab{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .settle .amt{font-size:24px;font-weight:900;color:#183A6A;margin-top:2px}
+  .settle .amt small{font-size:12px}
+  .settle .sub{font-size:9px;color:#A9BACE;margin-top:3px;font-weight:600}
+  .settle .btn{flex:none;height:34px;padding:0 15px;border-radius:17px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;box-shadow:0 7px 14px rgba(30,90,255,.28)}
+  .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .sg .c{background:#F5F9FF;border-radius:10px;padding:7px 8px}
+  .sg .l{font-size:8px;color:#8CA3BC;font-weight:600}
+  .sg .v{font-size:11px;font-weight:900;color:#183A6A;margin-top:1px}
+  .sg .v.o{color:#F5811F}
+  .sg .v.g{color:#12B76A}
+
+  .entries{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  .entry{background:#F5F9FF;border-radius:13px;padding:11px 6px;text-align:center}
+  .eic{width:34px;height:34px;border-radius:11px;margin:0 auto;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:900}
+  .entry span{display:block;font-size:9.5px;color:#183A6A;font-weight:800;margin-top:6px}
+
+  .prodstruct{display:flex;gap:8px}
+  .psc{flex:1;text-align:center;background:#F5F9FF;border-radius:11px;padding:9px 4px}
+  .psc .v{font-size:16px;font-weight:900;color:#183A6A}
+  .psc .v.o{color:#F5811F}
+  .psc .l{font-size:8.5px;color:#8CA3BC;font-weight:600;margin-top:1px}
+
+  .chart{display:flex;align-items:flex-end;gap:8px;height:86px;padding-top:6px}
+  .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .bar{width:100%;max-width:22px;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#8FC2FF,#2F6BFF);position:relative}
+  .bar.hot{background:linear-gradient(180deg,#FFE28A,#F5A700)}
+  .col .day{font-size:8px;color:#A9BACE;font-weight:700;margin-top:5px}
+  .col .num{font-size:7.5px;color:#8CA3BC;font-weight:800;margin-bottom:3px}
+
+  .hot{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #F0F5FC}
+  .hot:first-of-type{border-top:0;padding-top:0}
+  .hcover{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:900;flex:none}
+  .hmain{flex:1;min-width:0}
+  .hmain b{font-size:11px;color:#183A6A;font-weight:800;display:block}
+  .hmain span{font-size:8.5px;color:#9AAEC4;font-weight:600}
+  .hsale{text-align:right}
+  .hsale .v{font-size:11px;font-weight:900;color:#183A6A}
+  .hsale .l{font-size:8px;color:#A9BACE;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-wb">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="门店工作台">门店工作台</div>
+        <div><span class="hd-ribbon">今日经营 · 待结算</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="hero">
+        <div class="hname"><b>青禾文创店</b><span class="st">营业中</span></div>
+        <div class="hsub">管理员 · 抽成 5.00% · 江西工程学院仙女湖校区</div>
+        <div class="hstats">
+          <div class="s"><div class="v">¥1,286</div><div class="l">今日营业额</div></div>
+          <div class="s"><div class="v">26</div><div class="l">今日成交订单</div></div>
+          <div class="s"><div class="v">4</div><div class="l">待履约订单</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>结算概览</b><span>结算账单 ›</span></div>
+        <div class="settle">
+          <div class="left">
+            <div class="lab">待结算金额</div>
+            <div class="amt"><small>¥</small>2,860.00</div>
+            <div class="sub">已结算 ¥18,420.50 · 结算周期 T+1</div>
+          </div>
+          <span class="btn">申请结算</span>
+        </div>
+        <div class="sg">
+          <div class="c"><div class="l">已结算</div><div class="v g">¥18,420</div></div>
+          <div class="c"><div class="l">本周成交</div><div class="v">¥6,320</div></div>
+          <div class="c"><div class="l">退款中</div><div class="v o">¥86</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>经营入口</b><span>常用功能</span></div>
+        <div class="entries">
+          <div class="entry"><span class="eic" style="background:linear-gradient(180deg,#6AA7FF,#2F6BFF)">品</span><span>商品管理</span></div>
+          <div class="entry"><span class="eic" style="background:linear-gradient(180deg,#5EE3A0,#12B76A)">库</span><span>库存管理</span></div>
+          <div class="entry"><span class="eic" style="background:linear-gradient(180deg,#FFB74D,#F5811F)">单</span><span>门店订单</span></div>
+          <div class="entry"><span class="eic" style="background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B">账</span><span>结算账单</span></div>
+          <div class="entry"><span class="eic" style="background:linear-gradient(180deg,#FF9DB2,#F5456B)">退</span><span>售后退款</span></div>
+          <div class="entry"><span class="eic" style="background:linear-gradient(180deg,#B4C6DD,#7E93B0)">设</span><span>门店设置</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>商品结构</b><span>商品管理 ›</span></div>
+        <div class="prodstruct">
+          <div class="psc"><div class="v">28</div><div class="l">在售商品</div></div>
+          <div class="psc"><div class="v">3</div><div class="l">草稿商品</div></div>
+          <div class="psc"><div class="v o">2</div><div class="l">库存预警</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>近 7 日成交</b><span>单位：元</span></div>
+        <div class="chart">
+          <div class="col"><span class="num">860</span><div class="bar" style="height:46%"></div><span class="day">周一</span></div>
+          <div class="col"><span class="num">1020</span><div class="bar" style="height:55%"></div><span class="day">周二</span></div>
+          <div class="col"><span class="num">780</span><div class="bar" style="height:42%"></div><span class="day">周三</span></div>
+          <div class="col"><span class="num">1320</span><div class="bar" style="height:71%"></div><span class="day">周四</span></div>
+          <div class="col"><span class="num">1180</span><div class="bar" style="height:63%"></div><span class="day">周五</span></div>
+          <div class="col"><span class="num">1860</span><div class="bar hot" style="height:100%"></div><span class="day">周六</span></div>
+          <div class="col"><span class="num">1286</span><div class="bar" style="height:69%"></div><span class="day">周日</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>近 30 天热销</b><span>按销量</span></div>
+        <div class="hot">
+          <span class="hcover" style="background:linear-gradient(135deg,#FFD166,#F5A700)">包</span>
+          <div class="hmain"><b>校圈限定帆布包</b><span>单价 ¥25.00</span></div>
+          <div class="hsale"><div class="v">328</div><div class="l">销量</div></div>
+        </div>
+        <div class="hot">
+          <span class="hcover" style="background:linear-gradient(135deg,#FF8FB1,#F5456B)">贴</span>
+          <div class="hmain"><b>蓝狐贴纸套装</b><span>单价 ¥9.90</span></div>
+          <div class="hsale"><div class="v">402</div><div class="l">销量</div></div>
+        </div>
+        <div class="hot">
+          <span class="hcover" style="background:linear-gradient(135deg,#8B7BFF,#5B4BFF)">账</span>
+          <div class="hmain"><b>蓝狐校园手账本</b><span>单价 ¥19.90</span></div>
+          <div class="hsale"><div class="v">216</div><div class="l">销量</div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

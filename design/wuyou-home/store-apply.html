@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>申请开店 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;padding-bottom:86px;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .intro{background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:18px;padding:16px;color:#fff;position:relative;overflow:hidden;margin-bottom:11px;box-shadow:0 14px 26px rgba(30,90,255,.24)}
+  .intro::after{content:"";position:absolute;right:-28px;top:-28px;width:100px;height:100px;border-radius:50%;background:rgba(255,216,77,.18)}
+  .intro b{font-size:16px;font-weight:900;display:block;position:relative;z-index:1}
+  .intro p{font-size:10.5px;color:rgba(255,255,255,.85);line-height:1.6;margin-top:6px;font-weight:600;position:relative;z-index:1}
+  .perks{display:flex;gap:8px;margin-top:12px;position:relative;z-index:1}
+  .perks .p{flex:1;background:rgba(255,255,255,.15);border-radius:10px;padding:7px 8px;text-align:center}
+  .perks .p b{font-size:11px}
+  .perks .p span{font-size:8px;color:rgba(255,255,255,.78);display:block;margin-top:1px}
+
+  .card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .frow{padding:10px 0;border-top:1px solid #F0F5FC}
+  .frow:first-child{border-top:0;padding-top:0}
+  .flabel{font-size:11.5px;font-weight:800;color:#183A6A;display:flex;align-items:center;gap:5px}
+  .flabel .req{color:#F5811F}
+  .flabel .hint{font-size:8.5px;color:#A9BACE;font-weight:600}
+  .input{width:100%;height:42px;margin-top:7px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  textarea.input{min-height:76px;height:auto;padding:11px;line-height:1.6;resize:none}
+
+  .tip{display:flex;gap:8px;background:#FFF8E6;border:1px solid #FFE8A8;border-radius:13px;padding:11px 12px;margin-top:11px}
+  .tip .ic{width:13px;height:13px;color:#F5A700;flex:none;margin-top:1px}
+  .tip p{font-size:9.5px;color:#9A7A1E;line-height:1.6;font-weight:600}
+
+  .submit-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:11px 14px 16px;background:rgba(255,255,255,.97);border-top:1px solid #EAF1FA;box-shadow:0 -10px 24px rgba(20,80,160,.06)}
+  .submit{width:100%;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:13.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px rgba(30,90,255,.32),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><a class="back" href="stores.html">‹</a><h1>申请开店</h1></div>
+    </div>
+
+    <div class="scroll">
+      <div class="intro">
+        <b>开一家校园门店</b>
+        <p>提交门店资料后由平台审核，通过后可在手机端上架商品、管理库存与查看结算。</p>
+        <div class="perks">
+          <div class="p"><b>0 元</b><span>入驻费用</span></div>
+          <div class="p"><b>T+1</b><span>结算周期</span></div>
+          <div class="p"><b>校内</b><span>精准客群</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="frow">
+          <label class="flabel">门店名称 <span class="req">*</span></label>
+          <input class="input" placeholder="例如：青禾文创店" />
+        </div>
+        <div class="frow">
+          <label class="flabel">联系电话 <span class="req">*</span> <span class="hint">11 位手机号</span></label>
+          <input class="input" value="13888888888" />
+        </div>
+        <div class="frow">
+          <label class="flabel">门店简介 <span class="hint">最多 500 字</span></label>
+          <textarea class="input" placeholder="介绍你的门店与主营商品">主营校园文创、手账与礼品，支持到店自提。</textarea>
+        </div>
+        <div class="frow">
+          <label class="flabel">门店地址 <span class="req">*</span></label>
+          <input class="input" placeholder="例如：东区生活广场 1 号" />
+        </div>
+        <div class="frow">
+          <label class="flabel">营业时间</label>
+          <input class="input" value="09:00-21:00" />
+        </div>
+      </div>
+
+      <div class="tip">
+        <i class="ic" data-icon="info"></i>
+        <p>审核通过后可在「门店设置」中上传门店 Logo；平台统一收款，按结算周期打款。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="submit-bar"><div class="submit">提交开店申请</div></div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

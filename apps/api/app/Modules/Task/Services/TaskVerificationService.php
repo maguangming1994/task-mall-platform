@@ -4,6 +4,7 @@ namespace App\Modules\Task\Services;
 
 use App\Models\User;
 use App\Modules\Growth\Services\ReferralService;
+use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskVerificationEvent;
@@ -19,6 +20,7 @@ class TaskVerificationService
         private readonly TaskClaimService $claims,
         private readonly TaskRewardDeliveryService $rewards,
         private readonly ReferralService $referrals,
+        private readonly TalentLevelService $talents,
     ) {}
 
     /**
@@ -50,6 +52,24 @@ class TaskVerificationService
             $claim = TaskClaim::query()->where('task_id', $lockedTask->id)->where('user_id', $user->id)
                 ->where('cycle_key', $cycle['key'])->lockForUpdate()->first();
             if ($claim === null && $mode === 'auto_enroll') {
+                if (! $this->claims->levelRequirementMet($user, $lockedTask)) {
+                    return TaskVerificationEvent::query()->create([
+                        'task_id' => $lockedTask->id,
+                        'task_claim_id' => null,
+                        'user_id' => $user->id,
+                        'cycle_key' => $cycle['key'],
+                        'event_type' => $eventType,
+                        'source' => $source,
+                        'event_key_hash' => $hash,
+                        'payload' => $payload,
+                        'goal_met' => false,
+                        'progress_delta' => 0,
+                        'progress_after' => 0,
+                        'status' => 'ignored',
+                        'error_message' => '当前等级不满足任务参与门槛，已跳过自动报名。',
+                        'processed_at' => now(),
+                    ]);
+                }
                 $claim = $this->claims->claim($user, $lockedTask, 'verify-'.$eventKey, 'system');
                 $claim = TaskClaim::query()->lockForUpdate()->findOrFail($claim->id);
             }
@@ -109,6 +129,7 @@ class TaskVerificationService
             $claim = TaskClaim::query()->findOrFail($event->task_claim_id);
             $this->rewards->deliverForClaim($claim);
             $this->referrals->recordFirstTask($claim->fresh());
+            $this->talents->creditForClaim($claim->fresh());
         }
 
         return $event->fresh();

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>聊天 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-chat .bg{object-position:50% 40%}
+  .h-chat .hd-wrap{padding-bottom:18px}
+
+  .conv{background:#fff;border-radius:16px;margin:8px 12px;padding:13px;display:flex;gap:12px;box-shadow:0 8px 16px rgba(20,80,160,.06);cursor:pointer}
+  .avatar{width:48px;height:48px;border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(180deg,#BFE0FF,#8FC2FF);display:grid;place-items:center;color:#1E5AFF;font-size:17px;font-weight:900;position:relative}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .avatar .online{position:absolute;bottom:0;right:0;width:12px;height:12px;border-radius:50%;background:#12B76A;border:2px solid #fff}
+  .cv-main{flex:1;min-width:0}
+  .row1{display:flex;justify-content:space-between;align-items:center}
+  .name{font-size:13px;font-weight:800;color:#183A6A}
+  .name .ver{font-size:8.5px;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;padding:1px 5px;border-radius:5px;margin-left:5px;font-weight:800}
+  .time{font-size:9.5px;color:#9AAEC4;font-weight:600}
+  .row2{display:flex;justify-content:space-between;align-items:center;margin-top:5px}
+  .last{font-size:11px;color:#5D7CA3;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .unread{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#F5456B;color:#fff;font-size:9.5px;font-weight:900;display:grid;place-items:center;margin-left:8px;line-height:1}
+  .item-preview{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed #E6EEF9;align-items:center}
+  .item-cover{width:40px;height:40px;border-radius:10px;overflow:hidden;flex:none;background:#EAF4FF}
+  .item-cover img{width:100%;height:100%;object-fit:cover}
+  .item-info{flex:1;min-width:0}
+  .item-title{font-size:11px;font-weight:700;color:#183A6A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item-price{font-size:11px;color:#F5811F;font-weight:900;margin-top:2px}
+  .item-tag{font-size:9px;color:#12B76A;background:#E6F9F0;padding:2px 7px;border-radius:6px;font-weight:800}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-chat">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="index.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="聊天">聊天</div>
+        <div><span class="hd-ribbon">和同学聊聊校园大小事</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="conv">
+        <div class="avatar">林<span class="online"></span></div>
+        <div class="cv-main">
+          <div class="row1"><span class="name">林同学</span><span class="time">10:30</span></div>
+          <div class="row2"><span class="last">好的好的，那就周六下午 3 点篮球场见！</span><span class="unread">2</span></div>
+        </div>
+      </div>
+
+      <div class="conv">
+        <div class="avatar">陈</div>
+        <div class="cv-main">
+          <div class="row1"><span class="name">陈一一<span class="ver">达人</span></span><span class="time">09:15</span></div>
+          <div class="row2"><span class="last">感谢你帮我置顶那条篮球帖，效果不错～</span></div>
+        </div>
+      </div>
+
+      <div class="conv">
+        <div class="avatar">蓝</div>
+        <div class="cv-main">
+          <div class="row1"><span class="name">蓝小圈 · 跑腿骑手</span><span class="time">昨天</span></div>
+          <div class="row2"><span class="last">快递已放到宿舍楼下快递柜，取件码 8-2-3056</span></div>
+          <div class="item-preview">
+            <div class="item-cover"><img src="../xiaoquan-ui/assets/gen/processed/icon-task.jpg" alt="" /></div>
+            <div class="item-info">
+              <div class="item-title">快递代取 · 菜鸟驿站</div>
+              <div class="item-price">跑腿费 ¥3.00</div>
+            </div>
+            <span class="item-tag">已完成</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="conv">
+        <div class="avatar">王</div>
+        <div class="cv-main">
+          <div class="row1"><span class="name">王学姐</span><span class="time">昨天</span></div>
+          <div class="row2"><span class="last">高数笔记已经发你邮箱啦，查收一下～</span></div>
+        </div>
+      </div>
+
+      <div class="conv">
+        <div class="avatar">赵</div>
+        <div class="cv-main">
+          <div class="row1"><span class="name">小赵</span><span class="time">12-06</span></div>
+          <div class="row2"><span class="last">这个帆布包还在吗？我想要</span><span class="unread">1</span></div>
+          <div class="item-preview">
+            <div class="item-cover"><img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="" /></div>
+            <div class="item-info">
+              <div class="item-title">校圈限定帆布包（米白色）</div>
+              <div class="item-price">¥25</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="conv">
+        <div class="avatar">李</div>
+        <div class="cv-main">
+          <div class="row1"><span class="name">李同学</span><span class="time">12-05</span></div>
+          <div class="row2"><span class="last">期末复习互助圈欢迎你！记得看群公告哦～</span></div>
+        </div>
+      </div>
+
+      <p class="list-end">— 没有更多会话了 —</p>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <a href="community.html"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab" href="index.html"><span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span><span>首页</span></a>
+    <a href="message.html" class="active"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">3</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>任务详情 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-task .bg{object-position:50% 42%}
+  .h-task .hd-wrap{padding-bottom:26px}
+
+  .detail-head{
+    display:flex;align-items:center;gap:8px;margin-bottom:10px;
+  }
+  .detail-head h1{font-size:19px;font-weight:900;color:#173A6B;letter-spacing:.02em}
+  .detail-head .tag{margin-left:auto}
+
+  .info-list{padding:4px 4px}
+  .info-row{
+    display:flex;align-items:flex-start;gap:10px;padding:9px 0;
+    border-bottom:1px dashed #E4EEF9;
+  }
+  .info-row:last-child{border-bottom:0}
+  .info-row .ico{
+    width:26px;height:26px;border-radius:9px;flex:none;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);box-shadow:0 4px 8px rgba(47,107,255,.22);
+  }
+  .info-row .ico.green{background:linear-gradient(180deg,#5EE3A0,#12B76A);box-shadow:0 4px 8px rgba(18,183,106,.22)}
+  .info-row .ico.orange{background:linear-gradient(180deg,#FFD75E,#F5A700);box-shadow:0 4px 8px rgba(245,167,0,.22)}
+  .info-row .ico .ic{width:14px;height:14px}
+  .info-row .t{flex:1;min-width:0}
+  .info-row .t b{display:block;font-size:12px;font-weight:800;color:#2B4E7E;line-height:1.5}
+  .info-row .t span{display:block;font-size:10px;color:#91A6BF;margin-top:1px;font-weight:600}
+
+  .reward-box{
+    margin-top:12px;padding:14px;border-radius:16px;text-align:center;
+    background:linear-gradient(180deg,#FFF8EC 0%,#FFF1DC 100%);
+    border:1px solid #FFE2B0;
+  }
+  .reward-box .label{font-size:10px;font-weight:700;color:#E58A00;letter-spacing:.1em}
+  .reward-box .price{font-size:30px;font-weight:900;color:#F5811F;line-height:1.1;margin-top:2px;font-variant-numeric:tabular-nums}
+  .reward-box .price small{font-size:14px;font-weight:800}
+  .reward-box .note{font-size:9px;color:#C89A4E;margin-top:2px}
+
+  .publisher{
+    display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;border-radius:14px;background:#F4F9FF;
+  }
+  .publisher img{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:50% 22%;border:2px solid #fff;box-shadow:0 4px 10px rgba(20,80,160,.12)}
+  .publisher .name{font-size:12px;font-weight:800;color:#173A6B}
+  .publisher .meta{font-size:8.5px;color:#91A6BF;margin-top:1px}
+  .publisher .rating{margin-left:auto;display:flex;align-items:center;gap:2px;font-size:10px;font-weight:800;color:#F5A700}
+  .publisher .rating .ic{width:11px;height:11px}
+
+  .action-bar{
+    position:absolute;left:0;right:0;bottom:0;height:70px;z-index:22;
+    display:flex;align-items:center;gap:10px;padding:0 16px;
+    background:rgba(255,255,255,.97);border-top:1px solid rgba(47,107,255,.08);
+    box-shadow:0 -8px 24px rgba(20,80,160,.06);backdrop-filter:blur(14px);
+  }
+  .action-bar .chat-btn{
+    width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;color:#1E5AFF;
+    background:#E8F2FF;box-shadow:0 4px 10px rgba(47,107,255,.12);
+  }
+  .action-bar .chat-btn .ic{width:20px;height:20px}
+  .action-bar .accept{
+    flex:1;height:46px;border-radius:23px;
+    background:linear-gradient(180deg,#6AA7FF 0%,#2F6BFF 55%,#0B41D8 100%);color:#fff;
+    font-size:14px;font-weight:900;letter-spacing:.08em;
+    box-shadow:0 10px 20px rgba(47,107,255,.32),inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .page{bottom:70px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-task">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="tasks.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="scan-btn"><i class="ic" data-icon="share"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="任务详情">任务详情</div>
+        <div><span class="hd-ribbon">认真完成 · 及时到账</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="detail-head">
+        <h1>帮取菜鸟驿站快递</h1>
+        <span class="tag tag-blue"><i class="ic" data-icon="task"></i>校园任务</span>
+      </div>
+
+      <div class="card info-list">
+        <div class="info-row">
+          <span class="ico"><i class="ic" data-icon="pin"></i></span>
+          <div class="t">
+            <b>取件位置</b>
+            <span>第一食堂菜鸟驿站 · 3号储物柜</span>
+          </div>
+        </div>
+        <div class="info-row">
+          <span class="ico green"><i class="ic" data-icon="pin"></i></span>
+          <div class="t">
+            <b>送达位置</b>
+            <span>西校区宿舍3栋 201 室</span>
+          </div>
+        </div>
+        <div class="info-row">
+          <span class="ico orange"><i class="ic" data-icon="clock"></i></span>
+          <div class="t">
+            <b>截止时间</b>
+            <span>今日 23:59 前送达</span>
+          </div>
+        </div>
+        <div class="info-row">
+          <span class="ico"><i class="ic" data-icon="box"></i></span>
+          <div class="t">
+            <b>物品描述</b>
+            <span>一个中等大小纸箱，取件码 8-2-3157</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="reward-box">
+        <div class="label">任务报酬</div>
+        <div class="price"><small>¥</small>28.00</div>
+        <div class="note">完成后即时到账 · 平台担保</div>
+      </div>
+
+      <div class="section-head">
+        <span class="bar"></span>
+        <h2>发布者</h2>
+      </div>
+
+      <div class="publisher">
+        <img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="发布者" />
+        <div>
+          <div class="name">小楠同学</div>
+          <div class="meta">已发布 12 单 · 完成率 100%</div>
+        </div>
+        <span class="rating"><i class="ic" data-icon="star"></i>4.9</span>
+      </div>
+
+      <p class="list-end">— 接单前请确认物品与地址 —</p>
+    </section>
+  </div>
+
+  <div class="action-bar">
+    <a class="chat-btn" href="chat.html" aria-label="联系发布者"><i class="ic" data-icon="chat"></i></a>
+    <button class="accept" type="button" data-toast="接单成功，请尽快完成！">接受任务</button>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

@@ -6,12 +6,91 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Operations\Models\DeploymentRelease;
 use App\Modules\Operations\Models\FeatureFlag;
+use App\Modules\Operations\Support\ModuleRegistry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ReleaseControlService
 {
-    public function __construct(private readonly AuditLogger $audit, private readonly ProductionReadinessService $productionReadiness) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly ProductionReadinessService $productionReadiness,
+        private readonly ModuleRegistry $registry,
+    ) {}
+
+    /**
+     * H5 端全量开放：遍历服务端注册表补齐缺失开关，并只修改 H5 端开关。
+     * 提现与审核状态属于合规/发布控制项，不参与批量开放。
+     *
+     * @return array{updated:int,created:int,total:int}
+     */
+    public function openH5ForAll(AdminUser $admin, string $reason): array
+    {
+        $excluded = ['review_in_progress', 'module_withdraw'];
+        $experimentalNames = [
+            'checkout_v2' => '新版结算流程',
+            'community_video' => '社区视频内容',
+            'external_notifications' => '微信与短信外部投递',
+        ];
+        $codes = array_values(array_diff(
+            array_unique([...$this->registry->codes(), ...array_keys($experimentalNames)]),
+            $excluded,
+        ));
+
+        return DB::transaction(function () use ($admin, $reason, $codes, $experimentalNames): array {
+            $updated = 0;
+            $created = 0;
+            foreach ($codes as $code) {
+                $flag = FeatureFlag::query()->lockForUpdate()->where('code', $code)->first();
+                if ($flag === null) {
+                    FeatureFlag::query()->create([
+                        'code' => $code,
+                        'name' => $this->registry->name($code) ?? ($experimentalNames[$code] ?? $code),
+                        'mode' => 'disabled',
+                        'rollout_percentage' => 0,
+                        'audience' => [],
+                        'platform_modes' => ['h5' => 'enabled'],
+                        'version' => 1,
+                        'placeholder_title_reviewing' => '开发中',
+                        'placeholder_desc_reviewing' => '该功能正在开发中，敬请期待。',
+                        'placeholder_title_reviewed' => '开发中',
+                        'placeholder_desc_reviewed' => '该功能正在开发中，敬请期待。',
+                        'updated_by_admin_id' => $admin->id,
+                    ]);
+                    $created++;
+                    $this->audit->record($admin, 'feature_flag.created', 'feature_flag', $code, null, ['platform_modes' => ['h5' => 'enabled'], 'version' => 1], $reason);
+
+                    continue;
+                }
+
+                $modes = $flag->platform_modes ?? [];
+                if (($modes['h5'] ?? 'inherit') === 'enabled') {
+                    continue;
+                }
+                $before = $flag->only(['mode', 'rollout_percentage', 'audience', 'platform_modes', 'version']);
+                $version = $flag->version + 1;
+                $modes['h5'] = 'enabled';
+                $flag->versions()->create([
+                    'version' => $version,
+                    'mode' => $flag->mode,
+                    'rollout_percentage' => $flag->rollout_percentage,
+                    'audience' => $flag->audience ?? [],
+                    'platform_modes' => $modes,
+                    'reason' => $reason,
+                    'created_by_admin_id' => $admin->id,
+                ]);
+                $flag->update([
+                    'platform_modes' => $modes,
+                    'version' => $version,
+                    'updated_by_admin_id' => $admin->id,
+                ]);
+                $this->audit->record($admin, 'feature_flag.updated', 'feature_flag', $code, $before, $flag->only(['mode', 'rollout_percentage', 'audience', 'platform_modes', 'version']), $reason);
+                $updated++;
+            }
+
+            return ['updated' => $updated, 'created' => $created, 'total' => count($codes)];
+        });
+    }
 
     public function updateFlag(AdminUser $admin, FeatureFlag $flag, string $mode, int $percentage, array $audience, int $expectedVersion, string $reason, ?array $placeholder = null, ?array $platformModes = null): FeatureFlag
     {

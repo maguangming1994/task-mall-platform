@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>更换手机号 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .card{background:#fff;border-radius:18px;padding:16px 14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .tip{display:flex;gap:9px;background:#FFF8E6;border:1px solid #FFE8A8;border-radius:13px;padding:11px 12px;margin-bottom:14px}
+  .tip .ic{width:14px;height:14px;color:#F5A700;flex:none;margin-top:1px}
+  .tip p{font-size:10px;color:#9A7A1E;line-height:1.6;font-weight:600}
+
+  .section{padding-top:14px;margin-top:14px;border-top:1px solid #F0F5FC}
+  .section:first-of-type{padding-top:0;margin-top:0;border-top:0}
+  .sec-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:#183A6A;margin-bottom:10px}
+  .sec-title::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .step{font-size:8.5px;font-weight:800;color:#fff;background:linear-gradient(180deg,#5A9BFF,#1E5AFF);padding:2px 7px;border-radius:6px;margin-left:auto}
+
+  .field{display:flex;align-items:center;gap:0;height:44px;border:1.5px solid #E0EAF8;border-radius:12px;background:#F9FBFF;margin-bottom:9px;padding:0 13px}
+  .prefix{font-size:12px;font-weight:800;color:#5D7CA3;padding-right:9px;border-right:1px solid #E0EAF8;margin-right:9px}
+  .input{flex:1;border:0;background:none;outline:none;font-size:12.5px;color:#183A6A;font-family:inherit}
+  .code-field{padding-right:5px}
+  .code-btn{flex:none;height:34px;padding:0 11px;border-radius:9px;background:#E8F0FF;color:#1E5AFF;font-size:10px;font-weight:900;border:1px solid #C5DBFF;display:flex;align-items:center}
+
+  .submit{width:100%;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:13.5px;font-weight:900;margin-top:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px rgba(30,90,255,.32),inset 0 1px 0 rgba(255,255,255,.3)}
+  .secure{display:flex;align-items:center;justify-content:center;gap:5px;font-size:9.5px;color:#9AAEC4;margin-top:12px;font-weight:600}
+  .secure .ic{width:11px;height:11px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <a class="back" href="account-security.html">‹</a>
+        <h1>更换手机号</h1>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="card">
+        <div class="tip">
+          <i class="ic" data-icon="warning"></i>
+          <p>为保障账号安全，需要先验证当前手机号，再验证新手机号。换绑后旧手机号将不能再登录本账号。</p>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">当前手机号 <span class="step">第 1 步</span></div>
+          <div class="field"><span class="prefix">+86</span><input class="input" value="13888888888" /></div>
+          <div class="field code-field"><input class="input" placeholder="当前手机号验证码" /><span class="code-btn">获取验证码</span></div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">新手机号 <span class="step">第 2 步</span></div>
+          <div class="field"><span class="prefix">+86</span><input class="input" placeholder="请输入新手机号" /></div>
+          <div class="field code-field"><input class="input" placeholder="新手机号验证码" /><span class="code-btn">获取验证码</span></div>
+        </div>
+
+        <div class="submit">确认更换</div>
+        <div class="secure"><i class="ic" data-icon="lock"></i>更换成功后请使用新手机号登录</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

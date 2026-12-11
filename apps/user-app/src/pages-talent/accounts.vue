@@ -21,7 +21,7 @@ const modules = useModulesStore()
 const auth = useAuthStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_talent'))
 
-const meta = ref<TalentMeta>({ platforms: [], types: [], genders: [] })
+const meta = ref<TalentMeta>({ platforms: [], types: [], task_categories: [], levels: [], genders: [] })
 const center = ref<TalentCenter | null>(null)
 const saving = ref(false)
 const editorOpen = ref(false)
@@ -100,14 +100,15 @@ async function saveProfile() {
   }
   saving.value = true
   try {
-    await updateTalentProfile({
+    const result = await updateTalentProfile({
       display_name: profileForm.displayName.trim(),
       gender: profileForm.gender,
       intro: profileForm.intro.trim(),
       wechat: profileForm.wechat.trim() || undefined,
       phone: profileForm.phone.trim() || undefined,
     }, auth.accessToken as string)
-    uni.showToast({ title: '资料已保存', icon: 'success' })
+    // 关键字段变更需平台复核，提示语必须区分「已保存」与「已提交复核」。
+    uni.showToast({ title: result.change_request ? '已提交资料复核' : '资料已保存', icon: 'success' })
     await load()
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '保存失败', icon: 'none' })

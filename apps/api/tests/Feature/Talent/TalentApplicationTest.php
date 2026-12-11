@@ -8,6 +8,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Operations\Models\FeatureFlag;
@@ -54,6 +55,7 @@ class TalentApplicationTest extends TestCase
         $created = $this->withToken($token)->postJson('/api/v1/me/talent/applications', $this->payload())
             ->assertCreated()
             ->assertJsonPath('data.application.status', 'pending')
+            ->assertJsonPath('data.application.phone_verified', true)
             ->assertJsonPath('data.application.accounts.0.account_id', 'xh-001');
 
         $applicationId = $created->json('data.application.id');
@@ -131,6 +133,19 @@ class TalentApplicationTest extends TestCase
             ->assertJsonPath('details.errors.accounts.0', '该平台账号已在其他申请中，请勿重复提交。');
     }
 
+    public function test_application_rejects_invalid_phone_verification_code(): void
+    {
+        [, $token] = $this->makeUser('13900001008', true);
+
+        $payload = $this->payload();
+        $payload['phone_verification_code'] = '000000';
+
+        $this->withToken($token)->postJson('/api/v1/me/talent/applications', $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('details.errors.phone_verification_code.0', '手机验证码无效或已过期，请重新获取。');
+        $this->assertDatabaseCount('talent_applications', 0);
+    }
+
     public function test_invalid_dictionary_code_is_rejected(): void
     {
         [, $token] = $this->makeUser('13900001006', true);
@@ -152,11 +167,23 @@ class TalentApplicationTest extends TestCase
         $this->withToken($adminToken)->postJson("/api/v1/admin/talent/applications/{$applicationId}/review", ['decision' => 'approve'])
             ->assertOk();
 
-        $this->withToken($token)->putJson('/api/v1/me/talent/profile', [
+        $change = $this->withToken($token)->putJson('/api/v1/me/talent/profile', [
             'display_name' => '更新后的达人昵称',
             'wechat' => 'new_wechat_id',
             'intro' => '更新后的简介',
-        ])->assertOk()->assertJsonPath('data.profile.display_name', '更新后的达人昵称');
+        ])->assertOk()
+            ->assertJsonPath('data.profile.display_name', '达人小张')
+            ->json('data.change_request');
+        $this->assertNotNull($change);
+
+        // 关键字段复核通过前不生效。
+        $this->withToken($token)->getJson('/api/v1/me/talent/center')
+            ->assertOk()
+            ->assertJsonPath('data.profile.display_name', '达人小张');
+
+        $this->withToken($adminToken)->postJson('/api/v1/admin/talent/profile-change-requests/'.$change['id'].'/review', [
+            'decision' => 'approve',
+        ])->assertOk();
 
         $center = $this->withToken($token)->getJson('/api/v1/me/talent/center')
             ->assertOk()
@@ -202,13 +229,18 @@ class TalentApplicationTest extends TestCase
      */
     private function payload(): array
     {
+        $phone = '13900001999';
+        // 入驻手机号必须先通过短信验证码校验，测试环境使用固定开发验证码。
+        app(PhoneVerificationService::class)->issue($phone, 'talent_apply');
+
         return [
             'primary_platform_code' => 'xiaohongshu',
             'nickname' => '达人小张',
             'gender' => 'female',
             'talent_types' => ['beauty', 'campus_life'],
             'wechat' => 'zhang_talent',
-            'phone' => '13900001999',
+            'phone' => $phone,
+            'phone_verification_code' => (string) config('auth_tokens.phone_verification.development_code'),
             'intro' => '校园美妆博主',
             'materials' => ['https://example.com/material-1.jpg'],
             'accounts' => [

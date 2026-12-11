@@ -7,35 +7,28 @@ use App\Modules\Talent\Models\TalentAccount;
 use App\Modules\Talent\Models\TalentApplication;
 use App\Modules\Talent\Models\TalentApplicationAccount;
 use App\Modules\Talent\Models\TalentProfile;
+use App\Modules\Talent\Models\TalentProfileChangeRequest;
 use Illuminate\Validation\ValidationException;
 
 class TalentSelfService
 {
-    public function __construct(private readonly TalentDictionaryService $dictionary) {}
+    public function __construct(
+        private readonly TalentDictionaryService $dictionary,
+        private readonly TalentProfileChangeService $changes,
+    ) {}
 
     /**
+     * 关键字段变更不直接落库，转入待复核；平台通过后由 TalentProfileChangeService 写入主档。
+     *
      * @param  array<string, mixed>  $data
+     * @return array{profile:TalentProfile,change_request:?TalentProfileChangeRequest}
      */
-    public function updateProfile(User $user, array $data): TalentProfile
+    public function updateProfile(User $user, array $data): array
     {
         $profile = $this->profile($user);
+        $changeRequest = $this->changes->submit($user, $profile, $data);
 
-        $profile->fill(array_filter([
-            'display_name' => isset($data['display_name']) ? trim((string) $data['display_name']) : null,
-            'gender' => $data['gender'] ?? null,
-            'intro' => $data['intro'] ?? null,
-            'avatar_url' => $data['avatar_url'] ?? null,
-        ], fn ($value) => $value !== null));
-
-        if (! empty($data['wechat'])) {
-            $profile->wechat_encrypted = (string) $data['wechat'];
-        }
-        if (! empty($data['phone'])) {
-            $profile->phone_encrypted = (string) $data['phone'];
-        }
-        $profile->save();
-
-        return $profile->fresh();
+        return ['profile' => $profile->fresh() ?? $profile, 'change_request' => $changeRequest];
     }
 
     /**

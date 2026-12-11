@@ -89,7 +89,7 @@ export function TalentLibraryPage() {
   const changeStatus = (row: TalentProfileRow, next: 'active' | 'suspended') => {
     Modal.confirm({
       title: next === 'suspended' ? `停用达人「${row.display_name}」？` : `恢复达人「${row.display_name}」？`,
-      content: next === 'suspended' ? '停用后该达人不可再创建结算。' : '恢复后达人可继续参与合作结算。',
+      content: next === 'suspended' ? '停用后达人标识不再展示，达人专属任务不可见也不可领取，且不可再创建结算。' : '恢复后达人标识与达人专属任务资格同步还原，可继续参与合作结算。',
       okText: next === 'suspended' ? '确认停用' : '确认恢复',
       cancelText: '取消',
       okButtonProps: next === 'suspended' ? { danger: true } : undefined,
@@ -118,6 +118,13 @@ export function TalentLibraryPage() {
     },
     { title: '主营平台', width: 110, render: (_, r) => r.primary_platform_name ?? r.primary_platform_code },
     { title: '类型', render: (_, r) => r.types.map((item) => item.name).join(' / ') || '—' },
+    {
+      title: '等级',
+      width: 130,
+      render: (_, r) => r.level_code
+        ? <div><div style={{ fontWeight: 600 }}>{r.level_code.replace('L', 'Lv.')} {r.level_name ?? ''}</div><div style={{ color: '#8c8c8c', fontSize: 12 }}>{r.growth_score ?? 0} 成长分</div></div>
+        : '—',
+    },
     { title: '账号数', width: 90, render: (_, r) => r.accounts.length },
     { title: '粉丝合计', width: 110, render: (_, r) => r.follower_count.toLocaleString() },
     {
@@ -248,6 +255,8 @@ export function TalentLibraryPage() {
                 { key: 'platform', label: '主营平台', children: detail.primary_platform_name ?? detail.primary_platform_code },
                 { key: 'status', label: '状态', children: statusPills[detail.status]?.label ?? detail.status },
                 { key: 'types', label: '达人类型', children: detail.types.map((item) => item.name).join(' / ') || '—' },
+                { key: 'level', label: '成长等级', children: detail.level_code ? `${detail.level_code.replace('L', 'Lv.')} ${detail.level_name ?? ''} · ${detail.growth_score ?? 0} 分` : '—' },
+                { key: 'growth', label: '接单 / 累计播放 / 累计浏览', children: `${detail.accepted_task_count ?? 0} / ${(detail.total_play_count ?? 0).toLocaleString()} / ${(detail.total_view_count ?? 0).toLocaleString()}` },
                 { key: 'followers', label: '粉丝 / 点赞 / 收藏', children: `${detail.follower_count} / ${detail.like_count} / ${detail.collect_count}` },
                 { key: 'wechat', label: '达人微信', children: detail.wechat || '—' },
                 { key: 'phone', label: '手机号', children: detail.phone || '—' },

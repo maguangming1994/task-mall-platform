@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>门店主页 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;padding-bottom:76px;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center}
+  .subnav .share-act{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff}
+  .subnav .share-act .ic{width:14px;height:14px}
+
+  .scroll{padding:12px}
+  .hero{background:#fff;border-radius:18px;padding:14px;box-shadow:0 12px 24px rgba(20,80,160,.09),0 0 0 1px rgba(47,107,255,.04)}
+  .htop{display:flex;gap:12px}
+  .logo{width:58px;height:58px;border-radius:17px;flex:none;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:900;background:linear-gradient(135deg,#FFB74D,#F5811F)}
+  .hmain{flex:1;min-width:0}
+  .nrow{display:flex;align-items:center;gap:6px}
+  .nrow b{font-size:15px;font-weight:900;color:#183A6A}
+  .status{font-size:8px;font-weight:800;color:#12B76A;background:#E7F9EF;padding:2px 7px;border-radius:6px}
+  .meta{display:flex;gap:9px;margin-top:5px;font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .meta b{color:#F5A700;font-weight:900}
+  .delivery{font-size:9.5px;color:#5D7CA3;margin-top:5px;font-weight:700}
+  .hours{font-size:9px;color:#A9BACE;margin-top:3px;font-weight:600}
+
+  .ann{display:flex;gap:7px;margin-top:11px;padding:9px 11px;border-radius:11px;background:#FFF8E6;border:1px solid #FFE8A8}
+  .ann .lb{font-size:8px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:2px 6px;border-radius:5px;flex:none;height:16px;display:flex;align-items:center}
+  .ann p{font-size:9.5px;color:#9A7A1E;line-height:1.5;font-weight:600}
+  .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .acts span{font-size:8.5px;font-weight:800;color:#F5456B;background:#FFEFF3;border:1px solid #FFD6DF;padding:3px 8px;border-radius:7px}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+  .sec-title b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .sec-title b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .sec-title span{font-size:9px;color:#1E5AFF;font-weight:800}
+
+  .review{padding:9px 0;border-top:1px solid #F0F5FC}
+  .review:first-of-type{border-top:0;padding-top:0}
+  .rhead{display:flex;justify-content:space-between;align-items:center}
+  .rhead b{font-size:11px;font-weight:800;color:#183A6A}
+  .stars{font-size:9px;color:#F5A700;font-weight:900}
+  .review p{font-size:10px;color:#5D7CA3;line-height:1.55;margin-top:4px;font-weight:600}
+  .rreply{font-size:9px;color:#8CA3BC;margin-top:4px;font-weight:600}
+
+  .prod-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+  .prod{background:#fff;border-radius:15px;overflow:hidden;box-shadow:0 8px 18px rgba(20,80,160,.07)}
+  .pcover{height:92px;display:grid;place-items:center;color:#fff;font-size:26px;font-weight:900;position:relative}
+  .pcover .add{position:absolute;right:7px;bottom:7px;width:24px;height:24px;border-radius:50%;background:#fff;color:#1E5AFF;display:grid;place-items:center;font-size:15px;font-weight:900;box-shadow:0 4px 10px rgba(20,80,160,.2)}
+  .pmain{padding:8px 9px 10px}
+  .pmain b{font-size:11px;font-weight:800;color:#183A6A;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .prow2{display:flex;align-items:baseline;gap:5px;margin-top:5px}
+  .price{font-size:13px;font-weight:900;color:#F5456B}
+  .price small{font-size:8px}
+  .psold{font-size:8px;color:#A9BACE;font-weight:600}
+
+  .cart-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 14px 16px;background:rgba(255,255,255,.97);border-top:1px solid #EAF1FA;box-shadow:0 -10px 24px rgba(20,80,160,.06);backdrop-filter:blur(12px)}
+  .cart-ic{width:42px;height:42px;border-radius:14px;background:#E8F0FF;color:#1E5AFF;display:grid;place-items:center;position:relative;flex:none}
+  .cart-ic .ic{width:18px;height:18px}
+  .cart-badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:#F5456B;color:#fff;font-size:9px;font-weight:900;display:grid;place-items:center}
+  .cart-info{flex:1}
+  .cart-info b{font-size:13px;font-weight:900;color:#183A6A}
+  .cart-info span{display:block;font-size:9px;color:#9AAEC4;font-weight:600;margin-top:1px}
+  .cart-go{height:42px;padding:0 20px;border-radius:21px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:12.5px;font-weight:900;display:flex;align-items:center;box-shadow:0 8px 16px rgba(30,90,255,.3),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><a class="back" href="stores.html">‹</a><h1>门店主页</h1><span class="share-act"><i class="ic" data-icon="share"></i></span></div>
+    </div>
+
+    <div class="scroll">
+      <div class="hero">
+        <div class="htop">
+          <div class="logo">青</div>
+          <div class="hmain">
+            <div class="nrow"><b>青禾文创店</b><span class="status">营业中</span></div>
+            <div class="meta"><b>4.9</b><span>月售 328</span><span>评价 186</span></div>
+            <div class="delivery">起送 ¥15 · 免配送费 · 约 25 分钟</div>
+            <div class="hours">营业时间 09:00-21:00</div>
+          </div>
+        </div>
+        <div class="ann"><span class="lb">公告</span><p>开学季文创周边上新，到店自提立减 3 元</p></div>
+        <div class="acts"><span>满 30 减 5</span><span>自提立减</span><span>新客券</span></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>店铺评价</b><span>全部 186 条 ›</span></div>
+        <div class="review">
+          <div class="rhead"><b>陈一一</b><span class="stars">★★★★★</span></div>
+          <p>帆布包质量很好，设计很有校园感，到店自提也很方便。</p>
+          <div class="rreply">商家回复：谢谢喜欢，下次可以看看新款手账本～</div>
+        </div>
+        <div class="review">
+          <div class="rhead"><b>王学姐</b><span class="stars">★★★★☆</span></div>
+          <p>文具很齐全，价格也实惠，就是周末人有点多。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>在售商品</b><span>共 28 件</span></div>
+        <div class="chip-rail" style="margin-bottom:2px">
+          <span class="chip is-active">全部</span>
+          <span class="chip">文具</span>
+          <span class="chip">礼品</span>
+          <span class="chip">周边</span>
+        </div>
+        <div class="prod-grid">
+          <div class="prod">
+            <div class="pcover" style="background:linear-gradient(150deg,#FFD166,#F5A700)">包<span class="add">＋</span></div>
+            <div class="pmain"><b>校圈限定帆布包</b><div class="prow2"><span class="price"><small>¥</small>25.00</span><span class="psold">已售 328</span></div></div>
+          </div>
+          <div class="prod">
+            <div class="pcover" style="background:linear-gradient(150deg,#8B7BFF,#5B4BFF)">账<span class="add">＋</span></div>
+            <div class="pmain"><b>蓝狐校园手账本</b><div class="prow2"><span class="price"><small>¥</small>19.90</span><span class="psold">已售 216</span></div></div>
+          </div>
+          <div class="prod">
+            <div class="pcover" style="background:linear-gradient(150deg,#5EE3A0,#12B76A)">杯<span class="add">＋</span></div>
+            <div class="pmain"><b>校园马克杯</b><div class="prow2"><span class="price"><small>¥</small>29.00</span><span class="psold">已售 156</span></div></div>
+          </div>
+          <div class="prod">
+            <div class="pcover" style="background:linear-gradient(150deg,#FF8FB1,#F5456B)">贴<span class="add">＋</span></div>
+            <div class="pmain"><b>蓝狐贴纸套装</b><div class="prow2"><span class="price"><small>¥</small>9.90</span><span class="psold">已售 402</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cart-bar">
+    <div class="cart-ic"><i class="ic" data-icon="shop"></i><span class="cart-badge">2</span></div>
+    <div class="cart-info"><b>¥54.90</b><span>已选 2 件 · 免配送费</span></div>
+    <span class="cart-go">去下单</span>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

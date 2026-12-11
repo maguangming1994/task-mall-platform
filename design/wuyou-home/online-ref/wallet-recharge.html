@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+  .phone{width:390px;height:844px;background:#f5f5f5;overflow:hidden;position:relative}
+  .statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600;color:#000}
+  .nav{height:44px;display:flex;align-items:center;padding:0 16px;background:#fff;border-bottom:1px solid #eee}
+  .nav .back{font-size:22px;color:#333;margin-right:10px}
+  .nav h1{font-size:17px;font-weight:700;color:#333}
+  .bal{display:flex;align-items:center;gap:12px;background:#fff;margin:12px;padding:16px;border-radius:12px}
+  .bal-ic{width:40px;height:40px;border-radius:10px;background:#22c55e;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:800}
+  .bal-m b{font-size:12px;color:#999;font-weight:500}
+  .bal-m .v{font-size:24px;font-weight:800;color:#333}
+  .tabs{display:flex;background:#fff;margin:0 12px;border-radius:10px;padding:5px}
+  .tab{flex:1;text-align:center;padding:9px;font-size:12px;color:#666;font-weight:600}
+  .tab.on{background:#22c55e;color:#fff;border-radius:8px}
+  .card{background:#fff;margin:12px;padding:16px;border-radius:12px}
+  .card .t{font-size:15px;font-weight:700;color:#333}
+  .card .d{font-size:11px;color:#999;margin-top:4px;line-height:1.5}
+  .lbl{font-size:12px;color:#666;margin:14px 0 8px;font-weight:600}
+  .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .chip{height:40px;border-radius:8px;border:1px solid #e0e0e0;display:grid;place-items:center;font-size:13px;font-weight:700;color:#333}
+  .chip.on{border-color:#22c55e;color:#22c55e;background:#f0fdf4}
+  .input{width:100%;height:44px;border:1px solid #e0e0e0;border-radius:8px;padding:0 12px;font-size:13px;margin-top:8px}
+  .pay-row{display:flex;align-items:center;gap:10px;padding:12px;border-radius:8px;background:#f9f9f9;margin-top:8px}
+  .pay-ic{width:28px;height:28px;border-radius:6px;background:#22c55e;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
+  .pay-m{flex:1}
+  .pay-m b{font-size:13px;color:#333;font-weight:600}
+  .pay-m span{font-size:10px;color:#999}
+  .radio{width:18px;height:18px;border-radius:50%;border:2px solid #ccc}
+  .pay-row.on .radio{border-color:#22c55e;background:#22c55e}
+  .tip{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px;font-size:11px;color:#92400e;margin-top:12px;line-height:1.6}
+  .submit{width:100%;height:46px;border-radius:23px;border:0;background:#22c55e;color:#fff;font-size:15px;font-weight:700;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>📶 4G 🔋</span></div>
+  <div class="nav"><span class="back">‹</span><h1>余额充值</h1></div>
+  <div class="bal"><div class="bal-ic">¥</div><div class="bal-m"><b>当前余额</b><div class="v">86.50</div></div></div>
+  <div class="tabs"><div class="tab">卡密兑换</div><div class="tab on">线上支付</div><div class="tab">线下转账</div></div>
+  <div class="card">
+    <div class="t">线上支付充值</div>
+    <div class="d">选择金额后使用在线支付，支付回调成功才会增加余额。</div>
+    <div class="lbl">充值金额</div>
+    <div class="chips"><div class="chip on">¥10</div><div class="chip">¥50</div><div class="chip">¥100</div><div class="chip">¥200</div></div>
+    <div class="lbl">自定义金额</div>
+    <input class="input" value="10.00" />
+    <div class="lbl">支付方式</div>
+    <div class="pay-row on"><div class="pay-ic">微</div><div class="pay-m"><b>微信支付</b><span>推荐 · 即时到账</span></div><div class="radio"></div></div>
+    <div class="pay-row"><div class="pay-ic" style="background:#3b82f6">余</div><div class="pay-m"><b>校圈余额</b><span>可用 ¥86.50</span></div><div class="radio"></div></div>
+    <div class="tip">充值即时到账；余额可用于校园闲置担保交易。</div>
+    <button class="submit">确认充值 ¥10.00</button>
+  </div>
+</div>
+</body>
+</html>

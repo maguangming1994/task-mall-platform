@@ -5,6 +5,7 @@ namespace App\Modules\Task\Services;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Growth\Services\ReferralService;
+use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskReview;
 use App\Modules\Task\Models\TaskReviewReason;
@@ -14,6 +15,7 @@ use App\Modules\Task\Support\TaskClaimState;
 use App\Modules\Upload\Models\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class TaskSubmissionService
 {
@@ -21,6 +23,8 @@ class TaskSubmissionService
         private readonly TaskRewardDeliveryService $rewards,
         private readonly TaskRiskService $risk,
         private readonly ReferralService $referrals,
+        private readonly TalentLevelService $talentLevels,
+        private readonly TaskPublicDataEvidenceService $publicData,
     ) {}
 
     public function submit(User $user, TaskClaim $claim, array $content, array $fileIds, string $idempotencyKey): TaskSubmission
@@ -56,6 +60,7 @@ class TaskSubmissionService
                     [$content, $fileIds] = $this->mergeRevisionPayload($superseded, $content, $fileIds, $revisionStepIds);
                 }
             }
+            [$content, $fileIds] = $this->publicData->prepareSubmission($locked, $content, $fileIds);
             $this->validateFiles($user, $fileIds, $locked->task_snapshot['attachment_rules'] ?? []);
             $this->validateStepSubmission($locked->task_snapshot['steps'] ?? [], $content, $fileIds, $revisionStepIds === [] ? null : $revisionStepIds);
             if (trim((string) ($content['text'] ?? '')) === '' && $fileIds === [] && empty($content['fields'])) {
@@ -63,13 +68,20 @@ class TaskSubmissionService
             }
             $number = $locked->submission_count + 1;
             $reviewHours = (int) ($locked->task_snapshot['review_deadline_hours'] ?? 48);
+            // 播放/浏览量只对达人任务生效，避免普通任务被注入虚假成长数据。
+            $talentTask = (bool) ($locked->task_snapshot['talent_only'] ?? false);
             $submission = TaskSubmission::query()->create([
                 'task_claim_id' => $locked->id, 'user_id' => $user->id, 'submission_no' => $number,
                 'content_snapshot' => $content, 'file_public_ids' => array_values($fileIds),
+                'play_count' => $talentTask ? max(0, (int) ($content['play_count'] ?? 0)) : 0,
+                'view_count' => $talentTask ? max(0, (int) ($content['view_count'] ?? 0)) : 0,
                 'revision_step_ids' => $revisionStepIds === [] ? null : $revisionStepIds,
                 'supersedes_submission_id' => $superseded?->id,
                 'idempotency_key_hash' => $hash, 'submitted_at' => now(), 'review_due_at' => now()->addHours($reviewHours),
             ]);
+            if ($this->publicData->enabled($locked)) {
+                $this->publicData->createForSubmission($submission);
+            }
             $from = $locked->status;
             $locked->update([
                 'status' => 'submitted', 'execution_status' => TaskClaimState::EXECUTION_UNDER_REVIEW,
@@ -81,6 +93,7 @@ class TaskSubmissionService
             return $submission->fresh();
         });
         $this->risk->assessSubmission($submission);
+        $this->publicData->dispatchForSubmission($submission);
 
         return $submission;
     }
@@ -106,7 +119,7 @@ class TaskSubmissionService
         });
     }
 
-    public function review(AdminUser $admin, TaskSubmission $submission, string $decision, ?string $reasonCode, ?string $note, string $idempotencyKey, array $stepResults = []): TaskSubmission
+    public function review(AdminUser $admin, TaskSubmission $submission, string $decision, ?string $reasonCode, ?string $note, string $idempotencyKey, array $stepResults = [], ?int $playCount = null, ?int $viewCount = null): TaskSubmission
     {
         $hash = $this->fingerprint('task-review:'.$submission->id.':'.$idempotencyKey);
         if (TaskReview::query()->where('idempotency_key_hash', $hash)->exists()) {
@@ -116,7 +129,7 @@ class TaskSubmissionService
             throw ValidationException::withMessages(['note' => ['驳回必须选择原因并填写说明。']]);
         }
 
-        $reviewed = DB::transaction(function () use ($admin, $submission, $decision, $reasonCode, $note, $hash, $stepResults): TaskSubmission {
+        $reviewed = DB::transaction(function () use ($admin, $submission, $decision, $reasonCode, $note, $hash, $stepResults, $playCount, $viewCount): TaskSubmission {
             $locked = TaskSubmission::query()->lockForUpdate()->findOrFail($submission->id);
             if (! in_array($locked->status, ['submitted', 'reviewing'], true)) {
                 throw ValidationException::withMessages(['submission' => ['该提交已撤回或已完成审核。']]);
@@ -151,7 +164,16 @@ class TaskSubmissionService
                 ]);
             }
             if ($decision === 'approve') {
-                $locked->update(['status' => 'approved', 'revision_step_ids' => null, 'review_lock_expires_at' => null]);
+                // 审核通过时允许修正播放/浏览量，以修正后的数据作为成长积分入账依据。
+                $measurements = [];
+                $talentTask = (bool) (TaskClaim::query()->find($locked->task_claim_id)?->task_snapshot['talent_only'] ?? false);
+                if ($talentTask && $playCount !== null) {
+                    $measurements['play_count'] = max(0, $playCount);
+                }
+                if ($talentTask && $viewCount !== null) {
+                    $measurements['view_count'] = max(0, $viewCount);
+                }
+                $locked->update(['status' => 'approved', 'revision_step_ids' => null, 'review_lock_expires_at' => null, ...$measurements]);
                 $claim->update(['status' => 'approved', 'execution_status' => TaskClaimState::EXECUTION_COMPLETED, 'review_status' => TaskClaimState::REVIEW_APPROVED, 'slot_status' => 'consumed', 'approved_at' => now()]);
                 $this->recordChange($claim, 'reviewing', 'approved', 'approve_submission', $note ?: '任务材料审核通过。', 'admin', $admin->id, $hash);
             } else {
@@ -165,8 +187,23 @@ class TaskSubmissionService
 
         if ($decision === 'approve') {
             $claim = TaskClaim::query()->findOrFail($reviewed->task_claim_id);
-            $this->rewards->deliverForClaim($claim);
-            $this->referrals->recordFirstTask($claim->fresh());
+            // 审核状态已在事务内提交；发奖 / 首单 / 成长积分均为幂等动作，
+            // 任一瞬时失败不应让审核接口返回 500，由各自的补偿任务（retryDue / reconcileDue）自愈。
+            try {
+                $this->rewards->deliverForClaim($claim);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+            try {
+                $this->referrals->recordFirstTask($claim->fresh());
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+            try {
+                $this->talentLevels->creditForClaim($claim->fresh(), $reviewed->fresh());
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         return $reviewed->fresh();
@@ -248,6 +285,8 @@ class TaskSubmissionService
             'review_status' => $submission->claim?->review_status,
             'review_status_label' => $submission->claim === null ? null : TaskClaimState::reviewLabel($submission->claim->review_status),
             'content' => $submission->content_snapshot, 'file_ids' => $submission->file_public_ids ?? [],
+            'public_data_verification' => $this->publicData->presentForSubmission($submission),
+            'play_count' => (int) $submission->play_count, 'view_count' => (int) $submission->view_count,
             'reviewer' => $submission->reviewer === null ? null : ['id' => $submission->reviewer->public_id, 'display_name' => $submission->reviewer->display_name],
             'review_assigned_at' => $submission->review_assigned_at?->toIso8601String(),
             'review_lock_expires_at' => $submission->review_lock_expires_at?->toIso8601String(),
@@ -363,7 +402,11 @@ class TaskSubmissionService
         }
 
         $preservedFiles = array_values(array_diff($previous->file_public_ids ?? [], array_unique($failedOldFiles)));
-        $mergedContent = ['text' => $content['text'] ?? $previousContent['text'] ?? null, 'fields' => $mergedFields];
+        $mergedContent = [
+            'text' => $content['text'] ?? $previousContent['text'] ?? null,
+            'fields' => $mergedFields,
+            'public_data' => $content['public_data'] ?? $previousContent['public_data'] ?? null,
+        ];
 
         return [$mergedContent, array_values(array_unique([...$preservedFiles, ...$fileIds]))];
     }

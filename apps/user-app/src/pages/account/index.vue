@@ -121,6 +121,7 @@
 
     <view class="fn-list">
       <view class="fn" @click="openAddresses"><view class="fn-ic" style="background:#E7F9EF">📍</view><text class="fn-label">收货地址</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view v-if="modules.isEnabled('module_exam')" class="fn" @click="openExamCenter"><view class="fn-ic" style="background:#EAF2FF">🎓</view><text class="fn-label">培训考核</text><view class="sp" /><text class="fn-note">学习 · 考试 · 接单资格</text><text class="fn-arrow">›</text></view>
       <view v-if="modules.isLaunched('module_lottery')" class="fn" @click="openLottery"><view class="fn-ic" style="background:#FFF2E5">🎡</view><text class="fn-label">幸运大转盘</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view v-if="modules.isEnabled('module_wallet')" class="fn" @click="openAssets"><view class="fn-ic" style="background:#FFF2E5">🎫</view><text class="fn-label">积分明细</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view v-if="modules.isLaunched('module_distribution')" class="fn" @click="openDistribution"><view class="fn-ic" style="background:#E7F9EF;color:#08A152;font-weight:800">分</view><text class="fn-label">商品分销</text><view class="sp" /><text class="fn-arrow">›</text></view>
@@ -257,6 +258,7 @@ const baseServices = [
   { id: 'material', mark: '资', label: '资料共享', note: '真题 · 笔记 · 网盘', tone: 'blue', action: openMaterial, icon: '/static/icons/service-tasks.svg' },
   { id: 'course', mark: '课', label: '我的课程', note: '学习中 · 已完成', tone: 'green', action: openCourse, icon: '/static/icons/service-tasks.svg' },
   { id: 'talent', mark: '达', label: '达人中心', note: '入驻 · 合作 · 收益', tone: 'violet', action: openTalentCenter, icon: '/static/icons/service-verify.svg' },
+  { id: 'talent_hub', mark: '区', label: '达人专区', note: '全部达人页面入口', tone: 'violet', action: openTalentHub, icon: '/static/icons/service-verify.svg' },
   { id: 'second_hand_orders', mark: '订', label: '闲置订单', note: '买卖交易记录', tone: 'orange', action: () => openSecondHandOrders(), icon: '/static/icons/service-orders.svg' },
   { id: 'chat', mark: '聊', label: '消息聊天', note: '与同学沟通', tone: 'blue', action: openChat, icon: '/static/icons/service-messages.svg' },
   { id: 'after_sales', mark: '售', label: '售后服务', note: '退款与换货', tone: 'red', action: openAfterSales, icon: '/static/icons/service-aftersale.svg' },
@@ -290,6 +292,7 @@ const serviceModuleMap: Record<string, ModuleCode> = {
   check_in: 'module_checkin',
   course: 'module_course',
   talent: 'module_talent',
+  talent_hub: 'module_talent_hub',
   campus_calendar: 'module_campus_calendar',
   carpool: 'module_carpool',
   circles: 'module_circle',
@@ -600,6 +603,7 @@ function openCoupons() { uni.navigateTo({ url: '/pages/coupons/index' }) }
 function openRecharge() { uni.navigateTo({ url: '/pages/wallet-recharge/index' }) }
 function openVip() { uni.showToast({ title: '校园 PLUS 会员即将上线', icon: 'none' }) }
 function openTasks() { uni.setStorageSync('task_mall_open_my_tasks', true); uni.reLaunch({ url: '/pages/tasks/index' }) }
+function openExamCenter() { uni.navigateTo({ url: '/pages-exam/index' }) }
 function openPublisher() { uni.navigateTo({ url: '/pages/publisher/index' }) }
 function openTalentPublisher() { uni.navigateTo({ url: '/pages/talent-publisher/index' }) }
 function openOrders(status?: string) { uni.navigateTo({ url: `/pages/orders/index${status ? `?status=${status}` : ''}` }) }
@@ -615,6 +619,7 @@ function openSecondHand() { uni.navigateTo({ url: '/pages/second-hand/index' }) 
 function openMaterial() { uni.navigateTo({ url: '/pages/material/index' }) }
 function openCourse() { uni.navigateTo({ url: '/pages-course/my' }) }
 function openTalentCenter() { uni.navigateTo({ url: '/pages-talent/center' }) }
+function openTalentHub() { uni.navigateTo({ url: '/pages-talent/hub' }) }
 function openMySecondHand() { uni.navigateTo({ url: '/pages/second-hand-my/index' }) }
 function openSecondHandOrders(role?: 'buyer' | 'seller') { uni.navigateTo({ url: `/pages/second-hand-orders/index${role ? `?role=${role}` : ''}` }) }
 function openChat() { uni.navigateTo({ url: '/pages/chat/index' }) }

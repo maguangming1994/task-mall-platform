@@ -1,13 +1,16 @@
-import { apiRequest, toQueryString } from '@/api/http'
+import { apiRequest, apiUrl, toQueryString } from '@/api/http'
 
 export type CourseType = 'video' | 'column'
 export type CourseSaleType = 'free' | 'points' | 'cash'
+export type CourseAccessType = 'free' | 'paid' | 'permission'
 export type CourseStatus = 'draft' | 'pending' | 'published' | 'rejected' | 'suspended' | 'archived'
 
 export interface CourseMeta {
   categories: Array<{ id: string; name: string }>
   types: Array<{ value: CourseType; label: string }>
   sale_types: Array<{ value: CourseSaleType; label: string }>
+  access_types: Array<{ value: CourseAccessType; label: string }>
+  access_rules: Array<{ value: string; label: string }>
   cross_campus_enabled: boolean
 }
 
@@ -18,6 +21,12 @@ export interface CourseCard {
   cover: string | null
   type: CourseType
   sale_type: CourseSaleType
+  access_type: CourseAccessType
+  access_label: string
+  access_rules: string[]
+  access_rule_labels: string[]
+  access_granted: boolean
+  access_hint: string
   price_cents: number
   original_price_cents: number
   points_price: number
@@ -67,7 +76,7 @@ export interface CourseDetail extends CourseCard {
 export interface CourseEnrollment {
   id: string
   status: 'pending_payment' | 'active' | 'learning' | 'completed' | 'cancelled'
-  source: CourseSaleType
+  source: CourseSaleType | 'permission' | 'package'
   progress: number
   price_cents: number
   paid_amount_cents: number
@@ -96,6 +105,7 @@ export function getCourseMeta() {
 
 export function listCourses(filters: {
   type?: string
+  access_type?: string
   sale_type?: string
   category_id?: string
   keyword?: string
@@ -109,8 +119,11 @@ export function listCourses(filters: {
   })
 }
 
-export function getCourse(id: string) {
-  return apiRequest<{ course: CourseDetail; enrollment: CourseEnrollment | null }>({ path: `/courses/${id}` })
+export function getCourse(id: string, accessToken?: string) {
+  return apiRequest<{ course: CourseDetail; enrollment: CourseEnrollment | null }>({
+    path: `/courses/${id}`,
+    accessToken,
+  })
 }
 
 export function enrollCourse(
@@ -300,4 +313,191 @@ export function listTutorStudents(id: string, accessToken: string) {
   return apiRequest<{
     items: Array<{ id: string; status: string; source: string; progress: number; nickname: string | null; created_at: string | null }>
   }>({ path: `/course-tutor/courses/${id}/students`, accessToken })
+}
+
+export interface CoursePackageCard {
+  id: string
+  title: string
+  subtitle: string | null
+  cover: string | null
+  access_type: CourseAccessType
+  access_label: string
+  access_rules: string[]
+  access_rule_labels: string[]
+  access_granted: boolean
+  access_hint: string
+  sale_type: CourseSaleType
+  price_cents: number
+  original_price_cents: number
+  points_price: number
+  visible_scope: 'campus' | 'all'
+  course_count: number
+  student_count: number
+  category: { id: string; name: string } | null
+  published_at: string | null
+}
+
+export interface CoursePackageChapterSummary {
+  id: number
+  title: string
+  lesson_count: number
+}
+
+export interface CoursePackageCourse extends CourseCard {
+  chapters: CoursePackageChapterSummary[]
+}
+
+export interface CoursePackageDetail extends CoursePackageCard {
+  intro: string | null
+  is_enrolled: boolean
+  courses: CoursePackageCourse[]
+}
+
+export interface CoursePackageEnrollment {
+  id: string
+  status: 'pending_payment' | 'active' | 'cancelled'
+  source: CoursePackageSaleSource
+  price_cents: number
+  paid_amount_cents: number
+  payment_method: string | null
+  paid_at: string | null
+  cancelled_at: string | null
+  created_at: string | null
+  package: CoursePackageCard | null
+  courses?: Array<{ id: string; title: string; cover: string | null; status: string }>
+}
+
+export type CoursePackageSaleSource = 'free' | 'points' | 'cash' | 'permission'
+
+export interface CoursePackagePaymentResult {
+  enrollment: CoursePackageEnrollment
+  payment: {
+    id: string
+    channel: string
+    scene: string
+    cash_amount: number
+    status: string
+    client_payload: Record<string, unknown> | null
+  } | null
+}
+
+export interface CourseCatalogGroup {
+  category: { id: string | null; name: string }
+  packages: CoursePackageCard[]
+  courses: CoursePackageCourse[]
+}
+
+export function listCoursePackages(filters: {
+  access_type?: string
+  sale_type?: string
+  category_id?: string
+  keyword?: string
+  sort?: string
+  page?: number
+  page_size?: number
+} = {}) {
+  const qs = toQueryString(filters)
+  return apiRequest<{ items: CoursePackageCard[]; pagination: { page: number; page_size: number; total: number } }>({
+    path: `/course-packages${qs ? `?${qs}` : ''}`,
+  })
+}
+
+export function getCoursePackage(id: string, accessToken?: string) {
+  return apiRequest<{ package: CoursePackageDetail; enrollment: CoursePackageEnrollment | null }>({
+    path: `/course-packages/${id}`,
+    accessToken,
+  })
+}
+
+export function enrollCoursePackage(
+  packageId: string,
+  input: { method?: 'wallet' | 'wechat' | 'saobei'; scene?: string },
+  accessToken: string,
+  idempotencyKey: string,
+) {
+  return apiRequest<CoursePackagePaymentResult>({
+    path: `/course-packages/${packageId}/enrollments`,
+    method: 'POST',
+    data: { ...input, idempotency_key: idempotencyKey },
+    accessToken,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
+}
+
+export function listMyCoursePackageEnrollments(status?: string, accessToken?: string) {
+  const qs = toQueryString({ status })
+  return apiRequest<{ items: CoursePackageEnrollment[] }>({
+    path: `/course-package-enrollments${qs ? `?${qs}` : ''}`,
+    accessToken,
+  })
+}
+
+export function payCoursePackageEnrollment(
+  id: string,
+  input: { method: 'wallet' | 'wechat' | 'saobei'; scene?: string },
+  accessToken: string,
+  idempotencyKey: string,
+) {
+  return apiRequest<CoursePackagePaymentResult>({
+    path: `/course-package-enrollments/${id}/payments`,
+    method: 'POST',
+    data: input,
+    accessToken,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
+}
+
+export function cancelCoursePackageEnrollment(id: string, accessToken: string) {
+  return apiRequest<{ enrollment: CoursePackageEnrollment }>({
+    path: `/course-package-enrollments/${id}/cancel`,
+    method: 'POST',
+    data: {},
+    accessToken,
+  })
+}
+
+export function getCourseCatalog(categoryId?: string, accessToken?: string) {
+  const qs = toQueryString({ category_id: categoryId })
+  return apiRequest<{
+    categories: Array<{ id: string; name: string; package_count: number; course_count: number }>
+    groups: CourseCatalogGroup[]
+  }>({ path: `/course-catalog${qs ? `?${qs}` : ''}`, accessToken })
+}
+
+export interface CourseMediaAsset {
+  id: string
+  url: string
+  name: string
+  mime_type: string | null
+  size_bytes: number | null
+  provider: string
+}
+
+/** 课程封面 / 视频直传云存储，返回可直接在小程序播放的地址。 */
+export function uploadTutorCourseMedia(accessToken: string, filePath: string): Promise<CourseMediaAsset> {
+  return new Promise((resolve, reject) => {
+    uni.uploadFile({
+      url: apiUrl('/course-tutor/media/assets/upload'),
+      filePath,
+      name: 'file',
+      header: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
+      success(response) {
+        let payload: { data?: CourseMediaAsset; message?: string } | null = null
+        try {
+          payload = typeof response.data === 'string' ? JSON.parse(response.data) : response.data
+        } catch {
+          reject(new Error('上传响应无法解析。'))
+          return
+        }
+        if (response.statusCode >= 200 && response.statusCode < 300 && payload?.data) {
+          resolve(payload.data)
+          return
+        }
+        reject(new Error(payload?.message || '上传失败，请确认已启用云存储。'))
+      },
+      fail(error) {
+        reject(new Error(error.errMsg || '上传网络连接失败。'))
+      },
+    })
+  })
 }

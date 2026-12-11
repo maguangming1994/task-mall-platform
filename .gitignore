@@ -75,3 +75,6 @@ design/references/huaban-community-ui/
 /spec.md
 /tasks.md
 /checklist.md
+
+# AI 工具本地工作目录（记忆/运行状态，不纳入版本控制）
+.workbuddy/

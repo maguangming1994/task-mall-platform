@@ -73,7 +73,9 @@ class NotificationBusinessObserver
                     'withdrawn' => 'task_submission_withdrawn',
                     'rejected' => 'task_revision_required',
                     'approved' => $model->getOriginal('status') === 'appealed' ? 'task_appeal_approved' : 'task_completed',
-                    'cancelled' => 'task_claim_cancelled',
+                    'cancelled' => $model->execution_status === TaskClaimState::EXECUTION_TERMINATED
+                        ? 'task_claim_cancelled_by_platform'
+                        : 'task_claim_cancelled',
                     'expired' => 'task_claim_expired',
                     'appealed' => 'task_appeal_submitted',
                     'appeal_rejected' => 'task_appeal_rejected',
@@ -164,6 +166,18 @@ class NotificationBusinessObserver
             ? ($appealResultReason ?? $taskReviewNote)
             : ($taskReviewNote ?? $appealResultReason)
         ) ?: '请根据页面提示处理';
+        // 取消类通知要把取消原因带给用户，否则「平台取消」只有一个干巴巴的状态。
+        if (in_array($scene, ['task_claim_cancelled', 'task_claim_cancelled_by_platform'], true)) {
+            $cancelReason = (string) DB::table('task_claim_status_changes')
+                ->where('task_claim_id', $claim->id)
+                ->where('to_status', 'cancelled')
+                ->latest('id')
+                ->value('reason');
+            if (trim($cancelReason) !== '') {
+                $reviewNote = $cancelReason;
+            }
+        }
+
         $rewardSummary = collect($claim->task_snapshot['rewards'] ?? [])->map(function (array $reward): string {
             return match ($reward['type'] ?? '') {
                 'points' => '积分 '.(int) ($reward['points'] ?? $reward['amount'] ?? 0),

@@ -192,7 +192,7 @@ export interface TaskSubmissionItem {
   id: string
   claim_id: string | null
   submission_no: number
-  status: 'submitted' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn'
+  status: 'submitted' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn' | 'cancelled'
   execution_status: string | null
   execution_status_label: string | null
   review_status: string | null

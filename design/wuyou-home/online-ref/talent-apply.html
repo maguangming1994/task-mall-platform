@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+.p{width:390px;height:844px;background:#f5f5f5;overflow:hidden}
+.sb{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
+.nav{background:#fff;padding:12px 16px;border-bottom:1px solid #eee;display:flex;align-items:center}
+.nav .b{font-size:20px;color:#333;margin-right:10px}
+.nav h1{font-size:17px;font-weight:700;color:#333;flex:1}
+.banner{margin:10px 16px 8px;background:#22c55e;border-radius:12px;padding:12px 14px;color:#fff}
+.banner b{font-size:13px}
+.banner p{font-size:10px;color:rgba(255,255,255,.9);margin-top:4px;line-height:1.5}
+.perks{display:flex;gap:8px;margin-top:9px}
+.perks div{flex:1;background:rgba(255,255,255,.2);border-radius:8px;padding:5px;text-align:center;font-size:8px}
+.perks b{font-size:11px;display:block}
+.card{margin:0 16px 8px;background:#fff;padding:12px;border-radius:12px}
+.sec{font-size:12px;font-weight:700;color:#333;margin-bottom:4px}
+.f{padding:8px 0;border-top:1px solid #f2f2f2}
+.f:first-of-type{border-top:0}
+.fl{font-size:10.5px;color:#333;font-weight:600;display:flex;gap:4px}
+.fl .req{color:#f97316}
+.fl .h{font-size:8px;color:#bbb;font-weight:400}
+.in{width:100%;height:36px;border:1px solid #eee;border-radius:8px;margin-top:5px;padding:0 10px;font-size:11px;color:#333;background:#fafafa;outline:none}
+textarea.in{height:56px;padding:8px 10px;resize:none;line-height:1.5}
+.pick{width:100%;height:36px;border:1px solid #eee;border-radius:8px;margin-top:5px;padding:0 10px;font-size:11px;color:#333;background:#fafafa;display:flex;align-items:center;justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chips span{font-size:9px;padding:4px 9px;border-radius:12px;background:#f5f5f5;color:#666}
+.chips .on{background:#e7f9ef;color:#16a34a;border:1px solid #22c55e}
+.sub{margin:0 16px;width:calc(100% - 32px);height:42px;border-radius:21px;background:#22c55e;color:#fff;font-size:13px;font-weight:700;border:0}
+.tip{font-size:9px;color:#999;line-height:1.6;margin:8px 18px 0}
+</style></head>
+<body><div class="p">
+<div class="sb"><span>9:41</span><span>📶4G 🔋</span></div>
+<div class="nav"><span class="b">‹</span><h1>达人入驻申请</h1></div>
+<div class="banner"><b>成为校圈达人</b><p>提交资料与平台账号，审核通过即可承接校园内容合作。</p><div class="perks"><div><b>0 元</b>入驻费用</div><div><b>海量</b>校园商单</div><div><b>T+1</b>收益结算</div></div></div>
+<div class="card"><div class="sec">基础资料</div>
+  <div class="f"><label class="fl">主营平台 <span class="req">*</span></label><div class="pick"><span>抖音</span><span style="color:#bbb">›</span></div></div>
+  <div class="f"><label class="fl">达人昵称 <span class="req">*</span></label><input class="in" value="林小满" /></div>
+  <div class="f"><label class="fl">性别</label><div class="pick"><span>女</span><span style="color:#bbb">›</span></div></div>
+  <div class="f"><label class="fl">达人类型 <span class="req">*</span> <span class="h">可多选</span></label><div class="chips"><span class="on">校园生活</span><span class="on">美食探店</span><span>好物分享</span><span>学习打卡</span></div></div>
+  <div class="f"><label class="fl">达人微信 <span class="req">*</span></label><input class="in" value="linxm_2026" /></div>
+  <div class="f"><label class="fl">手机号 <span class="req">*</span></label><input class="in" value="13888888888" /></div>
+  <div class="f"><label class="fl">个人简介</label><textarea class="in">江西工程学院大二在读，记录校园生活与食堂探店。</textarea></div>
+</div>
+<div class="card"><div class="sec" style="display:flex;justify-content:space-between"><span>平台账号</span><span style="font-size:9px;color:#22c55e">+ 添加账号</span></div>
+  <div class="f"><label class="fl">平台 <span class="req">*</span></label><div class="pick"><span>抖音</span><span style="color:#bbb">›</span></div></div>
+  <div class="f"><label class="fl">达人 ID <span class="req">*</span></label><input class="in" value="dy_linxm" /></div>
+  <div class="f"><label class="fl">账号昵称</label><input class="in" value="小满的校园日记" /></div>
+  <div class="f"><label class="fl">主页链接</label><input class="in" value="https://douyin.com/@linxm" /></div>
+  <div class="f"><label class="fl">粉丝 / 点赞 / 收藏</label><div style="display:flex;gap:6px;margin-top:5px"><input class="in" value="52000" style="margin-top:0" /><input class="in" value="321000" style="margin-top:0" /><input class="in" value="8600" style="margin-top:0" /></div></div>
+</div>
+<button class="sub">提交入驻申请</button>
+<div class="tip">提交前需完成实名认证；请确保账号信息真实有效，虚假数据将被驳回。</div>
+</div></body></html>

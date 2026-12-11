@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>编辑收货地址 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px;}
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .field{margin-bottom:13px}
+  .field:last-child{margin-bottom:0}
+  .field label{font-size:11.5px;font-weight:800;color:#183A6A;margin-bottom:7px;display:block}
+  .field label .req{color:#F5811F}
+  .input{width:100%;height:42px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  .input:focus{border-color:#1E5AFF}
+  .two-col{display:flex;gap:10px}
+  .two-col .field{flex:1;margin-bottom:0}
+  .picker{width:100%;height:42px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;display:flex;align-items:center;justify-content:space-between}
+  .picker .val{color:#183A6A;font-weight:700}
+  .picker .val.pl{color:#A9BACE;font-weight:600}
+  .picker .arr{color:#C5DBFF;font-weight:900}
+  textarea.input{min-height:70px;padding:11px;line-height:1.6;resize:none;height:auto}
+
+  .def-check{display:flex;align-items:center;gap:8px;margin-top:4px}
+  .def-check .cb{width:18px;height:18px;border-radius:5px;border:2px solid #C5DBFF;display:grid;place-items:center;flex:none}
+  .def-check .cb.on{background:#1E5AFF;border-color:#1E5AFF;color:#fff;font-size:11px;font-weight:900}
+  .def-check span{font-size:12px;color:#183A6A;font-weight:700}
+
+  .save{width:100%;height:48px;border-radius:24px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:14px;font-weight:900;margin-top:16px;box-shadow:0 12px 24px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <span class="back">‹</span>
+        <h1>编辑收货地址</h1>
+      </div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="card">
+        <div class="two-col">
+          <div class="field">
+            <label>收货人 <span style="color:#F5811F">*</span></label>
+            <input class="input" value="林同学" />
+          </div>
+          <div class="field">
+            <label>联系电话 <span style="color:#F5811F">*</span></label>
+            <input class="input" value="13888888888" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label>所在地区 <span style="color:#F5811F">*</span></label>
+          <div class="picker"><span class="val">江西省 / 新余市 / 渝水区</span><span class="arr">›</span></div>
+        </div>
+        <div class="field">
+          <label>详细地址 <span style="color:#F5811F">*</span></label>
+          <textarea class="input">江西工程学院仙女湖校区 学生公寓 7 栋 305 室</textarea>
+        </div>
+        <div class="field">
+          <label>邮政编码 <span style="color:#8CA3BC">（选填）</span></label>
+          <input class="input" value="338000" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="def-check">
+          <span class="cb on">✓</span>
+          <span>设为默认收货地址</span>
+        </div>
+      </div>
+
+      <button class="save">保存地址</button>
+
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

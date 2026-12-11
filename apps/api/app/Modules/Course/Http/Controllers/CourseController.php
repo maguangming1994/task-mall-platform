@@ -24,13 +24,14 @@ class CourseController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
             'type' => ['nullable', Rule::in(['video', 'column'])],
+            'access_type' => ['nullable', Rule::in(['free', 'paid', 'permission'])],
             'sale_type' => ['nullable', Rule::in(['free', 'points', 'cash'])],
             'category_id' => ['nullable', 'string', 'max:40'],
             'keyword' => ['nullable', 'string', 'max:60'],
             'sort' => ['nullable', Rule::in(['latest', 'hot', 'price_asc'])],
         ]);
 
-        return ApiResponse::success($this->catalog->paginate($data, $this->campusId($request)));
+        return ApiResponse::success($this->catalog->paginate($data, $this->campusId($request), $request->user()));
     }
 
     public function show(Request $request, string $course): JsonResponse

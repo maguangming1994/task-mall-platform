@@ -2,7 +2,9 @@
 
 namespace App\Modules\Talent\Services;
 
+use App\Modules\Talent\Models\TalentLevel;
 use App\Modules\Talent\Models\TalentPlatform;
+use App\Modules\Talent\Models\TalentTaskCategory;
 use App\Modules\Talent\Models\TalentType;
 
 class TalentDictionaryService
@@ -35,6 +37,44 @@ class TalentDictionaryService
             ->map(fn (TalentType $type) => ['code' => $type->code, 'name' => $type->name])
             ->values()
             ->all();
+    }
+
+    /**
+     * @return list<array{code: string, name: string, color: string|null, description: string|null}>
+     */
+    public function taskCategories(): array
+    {
+        return TalentTaskCategory::query()
+            ->where('enabled', true)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (TalentTaskCategory $category) => [
+                'code' => $category->code,
+                'name' => $category->name,
+                'color' => $category->color,
+                'description' => $category->description,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** @return list<string> */
+    public function levelCodes(): array
+    {
+        return TalentLevel::query()->where('enabled', true)->orderBy('min_growth_score')->pluck('code')->all();
+    }
+
+    /** @return list<string> */
+    public function taskCategoryCodes(): array
+    {
+        return TalentTaskCategory::query()->where('enabled', true)->pluck('code')->all();
+    }
+
+    /** @return array<string, string> */
+    public function taskCategoryMap(): array
+    {
+        return TalentTaskCategory::query()->pluck('name', 'code')->all();
     }
 
     /**

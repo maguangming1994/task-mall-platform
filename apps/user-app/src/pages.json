@@ -889,6 +889,41 @@
       ]
     },
     {
+      "root": "pages-exam",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "培训考核"
+          }
+        },
+        {
+          "path": "detail",
+          "style": {
+            "navigationBarTitleText": "考核详情"
+          }
+        },
+        {
+          "path": "material",
+          "style": {
+            "navigationBarTitleText": "学习资料"
+          }
+        },
+        {
+          "path": "exam",
+          "style": {
+            "navigationBarTitleText": "考试"
+          }
+        },
+        {
+          "path": "result",
+          "style": {
+            "navigationBarTitleText": "考试结果"
+          }
+        }
+      ]
+    },
+    {
       "root": "pages-ai-lab",
       "pages": [
         {
@@ -1110,6 +1145,33 @@
           }
         },
         {
+          "path": "packages",
+          "style": {
+            "navigationBarTitleText": "课程包",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "package-detail",
+          "style": {
+            "navigationBarTitleText": "课程包详情"
+          }
+        },
+        {
+          "path": "catalog",
+          "style": {
+            "navigationBarTitleText": "课程目录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "my-packages",
+          "style": {
+            "navigationBarTitleText": "我的课程包",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
           "path": "learn",
           "style": {
             "navigationBarTitleText": "课程学习"
@@ -1175,6 +1237,12 @@
           "path": "accounts",
           "style": {
             "navigationBarTitleText": "资料与账号管理"
+          }
+        },
+        {
+          "path": "hub",
+          "style": {
+            "navigationBarTitleText": "达人专区"
           }
         }
       ]

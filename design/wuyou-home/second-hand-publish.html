@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>发布闲置 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:110px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .hd-title{position:relative;z-index:2;padding:0 16px;margin-top:6px;display:flex;align-items:center;gap:12px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .hd-title h1{font-size:18px;font-weight:900;color:#fff}
+
+  .scroll{padding:12px;}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .section-head{margin:4px 0 10px}
+
+  .upload-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .up-img{width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;position:relative}
+  .up-img img{width:100%;height:100%;object-fit:cover}
+  .up-img .del{position:absolute;top:-2px;right:-2px;width:18px;height:18px;border-radius:50%;background:#F5811F;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center}
+  .up-box{aspect-ratio:1;border-radius:12px;border:1.5px dashed #C5DBFF;background:#F9FBFF;display:grid;place-items:center;color:#5A9BFF}
+  .up-box .ic{width:24px;height:24px}
+  .up-count{font-size:10px;color:#9AAEC4;margin-top:8px;font-weight:600}
+
+  .field{margin-top:12px}
+  .field-label{font-size:11.5px;font-weight:800;color:#183A6A;margin-bottom:7px}
+  .field-label .req{color:#F5811F}
+  .input{width:100%;height:42px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  .input:focus{border-color:#1E5AFF}
+  textarea.input{height:90px;padding:11px;line-height:1.6;resize:none}
+
+  .chip-pick{display:flex;gap:8px;flex-wrap:wrap}
+  .chip-sel{height:32px;padding:0 14px;border-radius:16px;border:1.5px solid #E0EAF8;background:#F9FBFF;display:grid;place-items:center;font-size:11.5px;font-weight:800;color:#5D7CA3;cursor:pointer;transition:all .15s}
+  .chip-sel.on{border-color:#1E5AFF;background:linear-gradient(180deg,#E8F0FF,#DCEBFF);color:#1E5AFF;box-shadow:0 4px 10px rgba(47,107,255,.15)}
+
+  .trade-row{display:flex;gap:8px;margin-top:10px}
+  .trade-opt{flex:1;padding:11px;border-radius:12px;border:1.5px solid #E0EAF8;background:#F9FBFF;text-align:center;cursor:pointer}
+  .trade-opt.on{border-color:#1E5AFF;background:#E8F0FF}
+  .trade-opt b{display:block;font-size:12px;font-weight:800;color:#183A6A}
+  .trade-opt span{font-size:9.5px;color:#8CA3BC;font-weight:600}
+  .trade-opt.on b{color:#1E5AFF}
+
+  .price-row{display:flex;align-items:center;gap:8px}
+  .price-prefix{font-size:20px;font-weight:900;color:#F5811F}
+  .price-row .input{flex:1}
+
+  .tip-card{display:flex;gap:8px;align-items:flex-start;background:#FFF8E3;border:1px solid #FFE0A8;border-radius:12px;padding:10px 12px;margin-top:14px}
+  .tip-ic{width:16px;height:16px;border-radius:50%;background:#F5A700;color:#fff;display:grid;place-items:center;font-size:9.5px;font-weight:900;flex:none}
+  .tip-copy{font-size:10px;color:#B8780A;line-height:1.6;font-weight:600}
+
+  .submit{width:100%;height:48px;border-radius:24px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:14px;font-weight:900;margin-top:16px;letter-spacing:.02em;box-shadow:0 12px 24px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-title">
+        <span class="back">‹</span>
+        <h1>发布闲置</h1>
+      </div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="card">
+        <div class="section-head"><span class="bar"></span><h2>物品图片 <span style="color:#F5811F;font-size:11px">*</span></h2></div>
+        <div class="upload-grid">
+          <div class="up-img"><img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="" /><span class="del">×</span></div>
+          <div class="up-img"><img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="" /><span class="del">×</span></div>
+          <div class="up-box"><i class="ic" data-icon="camera"></i></div>
+        </div>
+        <div class="up-count">已上传 2 / 9 张，第一张为封面</div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <div class="field-label">物品标题 <span class="req">*</span></div>
+          <input class="input" value="校圈限定帆布包（米白色）" />
+        </div>
+        <div class="field">
+          <div class="field-label">所属分类 <span class="req">*</span></div>
+          <div class="chip-pick">
+            <span class="chip-sel">数码电子</span>
+            <span class="chip-sel">教材教辅</span>
+            <span class="chip-sel on">生活用品</span>
+            <span class="chip-sel">服饰鞋包</span>
+            <span class="chip-sel">运动器材</span>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label">成色 <span class="req">*</span></div>
+          <div class="chip-pick">
+            <span class="chip-sel">全新</span>
+            <span class="chip-sel on">九成新</span>
+            <span class="chip-sel">八成新</span>
+            <span class="chip-sel">七成新</span>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label">物品描述</div>
+          <textarea class="input" placeholder="描述物品的使用情况、瑕疵、配件等……">去年入手的校圈限定帆布包，米白色款，只用过几次，内里干净无污渍，肩带无磨损。容量很大，装书和电脑都没问题。毕业带不走，便宜出。</textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <div class="field-label">交易方式 <span class="req">*</span></div>
+          <div class="trade-row">
+            <div class="trade-opt on"><b>校内面交</b><span>推荐 · 免运费</span></div>
+            <div class="trade-opt"><b>邮寄</b><span>买家付运费</span></div>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label">期望价格 <span class="req">*</span></div>
+          <div class="price-row">
+            <span class="price-prefix">¥</span>
+            <input class="input" type="text" value="25" placeholder="输入价格" />
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label">联系方式</div>
+          <input class="input" value="仅平台私信" />
+        </div>
+      </div>
+
+      <div class="tip-card">
+        <span class="tip-ic">!</span>
+        <span class="tip-copy">禁止发布违禁品、虚假信息；交易请走平台担保，切勿私下转账。</span>
+      </div>
+
+      <button class="submit">发布闲置</button>
+
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

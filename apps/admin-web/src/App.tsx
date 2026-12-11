@@ -37,6 +37,7 @@ import { ApiError, changeAdminPassword, createAdminPageFavorite, deleteAdminPage
 import { useAdminAuth } from './features/auth/AdminAuthContext'
 import { AdminAuthProvider } from './features/auth/AdminAuthProvider'
 import { rememberBrowserPassword } from './features/auth/browserPassword'
+import { TutorApp } from './features/tutor/TutorApp'
 import { findRoute, navigate, useHashPath, visibleGroups, type AdminPageDef } from './routes'
 import './App.css'
 import './styles/xq.css'
@@ -48,6 +49,9 @@ const roleNames: Record<string, string> = {
   campus_agent: '学校代理',
   region_agent: '省市区经销商',
   task_reviewer: '任务审核员',
+  push_operator: '地推运营',
+  region_push_operator: '区域地推运营',
+  campus_push_operator: '本校地推运营',
   community_reviewer: '社区审核员',
   customer_service: '客服人员',
   warehouse: '仓储人员',
@@ -132,6 +136,9 @@ function LoginPage() {
           </p>
           <p style={{ marginTop: 4, marginBottom: 0, color: '#15803d', fontSize: 12 }}>
             门店店长请使用手机号登录，初始密码 123456；首次登录必须先修改密码。
+          </p>
+          <p style={{ marginTop: 4, marginBottom: 0, color: '#15803d', fontSize: 12 }}>
+            导师建课请进入 <a href="#/tutor/login">导师工作台</a>，使用已认证手机号接收验证码登录。
           </p>
         </div>
       </section>
@@ -261,7 +268,7 @@ function AdminShell() {
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.matchMedia('(max-width: 768px)').matches : false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
-  const groups = useMemo(() => visibleGroups(navigation), [navigation])
+  const groups = useMemo(() => visibleGroups(navigation, admin?.permissions ?? []), [navigation, admin])
   const routePath = path.split('?')[0]
   const route = findRoute(routePath, groups) ?? findRoute('/workbench', groups) ?? (groups[0] ? { group: groups[0], page: groups[0].pages[0] } : null)
   const routePagePath = route?.page.path
@@ -679,7 +686,9 @@ function AdminShell() {
 }
 
 function AppContent() {
+  const path = useHashPath()
   const { admin, loading } = useAdminAuth()
+  if (path === '/tutor' || path.startsWith('/tutor/')) return <TutorApp />
   if (loading) return <div className="app-loading"><Skeleton active paragraph={{ rows: 4 }} /></div>
   if (admin?.must_change_password) return <ForcePasswordChangePage />
   return admin ? <AdminShell /> : <LoginPage />

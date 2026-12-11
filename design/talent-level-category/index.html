@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>达人等级体系 × 达人任务类目 · 高保真设计稿 v1</title>
+<style>
+:root{
+  --green:#0BBF63;--green-deep:#08A152;--green-grad:linear-gradient(135deg,#12D978,#08A152);
+  --green-soft:#E7F9EF;--purple:#7E22CE;--purple-soft:#F3E8FF;
+  --orange:#F2620A;--orange-soft:#FFF2E5;--blue:#2F6BFF;--blue-soft:#EAF2FF;
+  --price:#FF3B30;--bg:#F4F6F4;--card:#fff;--t1:#191B1F;--t2:#767C85;--t3:#AEB3BB;--line:#EDEFEF;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased}
+body{background:#E8ECE9;color:var(--t1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif}
+button{font-family:inherit;border:0;background:none;cursor:pointer;color:inherit}
+img{display:block;object-fit:cover}
+ul{list-style:none}
+svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.board-head{max-width:1300px;margin:0 auto;padding:38px 30px 8px}
+.board-head .kicker{font-size:12px;font-weight:800;letter-spacing:1.6px;color:var(--green-deep)}
+.board-head h1{margin-top:8px;font-size:34px;font-weight:900;letter-spacing:-.8px;line-height:1.2}
+.board-head .sub{margin-top:10px;max-width:900px;font-size:13px;line-height:1.8;color:#5E6A63}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{height:26px;padding:0 11px;border-radius:13px;background:#fff;border:1px solid #DDE3DF;color:#4A5550;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.pill.green{background:var(--green-soft);border-color:transparent;color:var(--green-deep)}
+.pill.purple{background:var(--purple-soft);border-color:transparent;color:var(--purple)}
+.pill.warn{background:var(--orange-soft);border-color:transparent;color:var(--orange)}
+.principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px;max-width:1120px}
+.principle{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid #E1E7E3}
+.principle b{display:block;font-size:13px}
+.principle span{display:block;margin-top:6px;font-size:11.5px;line-height:1.65;color:#65716A}
+.board{max-width:1300px;margin:0 auto;padding:26px 30px 90px}
+.group{margin-top:46px}
+.group-head{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.group-head .no{height:26px;padding:0 9px;border-radius:8px;background:var(--green);color:#fff;font-size:12px;font-weight:900;display:inline-flex;align-items:center}
+.group-head h2{font-size:21px;font-weight:900;letter-spacing:-.3px}
+.group-head p{font-size:12px;color:#66716B}
+.frames{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.frame{width:390px}
+.frame-cap{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:0 2px}
+.frame-cap b{font-size:13px}
+.frame-cap span{font-size:10px;color:#7B8680}
+
+/* ===== phone ===== */
+.phone{position:relative;width:390px;height:844px;background:var(--bg);border:1px solid #DFE5E1;border-radius:32px;box-shadow:0 18px 44px rgba(20,32,25,.13);overflow:hidden;display:flex;flex-direction:column}
+.status{height:38px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:12px;font-weight:800;letter-spacing:.2px}
+.status .s-right{display:flex;align-items:center;gap:5px}
+.status .bar{width:3px;border-radius:2px;background:var(--t1)}
+.status .bar.b1{height:5px}.status .bar.b2{height:7px}.status .bar.b3{height:9px}.status .bar.b4{height:11px;opacity:.35}
+.status .battery{width:20px;height:10px;border:1.4px solid var(--t1);border-radius:3px;position:relative}
+.status .battery::after{content:"";position:absolute;left:2px;top:1.5px;width:12px;height:5px;border-radius:1px;background:var(--t1)}
+.appbar{height:46px;flex:none;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;position:relative;z-index:3}
+.appbar .title{position:absolute;left:70px;right:70px;text-align:center;font-size:15px;font-weight:800}
+.appbar .ic-btn{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--t1);flex:none}
+.appbar .right{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--t2);font-weight:700}
+.appbar .rt-pill{height:26px;padding:0 10px;border-radius:13px;background:#F3F5F4;color:#5E6A63;font-size:10px;font-weight:700;display:flex;align-items:center}
+.body{flex:1;overflow:hidden;position:relative}
+.tabbar{height:62px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;align-items:flex-end;justify-content:space-around;padding:0 8px 8px;position:relative}
+.tabbar .tab{width:58px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9px;color:#98A19B;font-weight:600}
+.tabbar .tab.on{color:var(--green-deep)}
+.tabbar .tab .cir{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:transparent}
+.tabbar .tab.on .cir{background:var(--green-soft)}
+.tabbar .fab{width:50px;height:50px;border-radius:50%;background:var(--green-grad);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(11,191,99,.35);margin-bottom:12px}
+.home-ind{height:18px;flex:none;display:flex;align-items:center;justify-content:center;background:#fff}
+.home-ind i{width:120px;height:4px;border-radius:2px;background:#161A17;opacity:.85}
+
+/* ===== shared components ===== */
+.search{height:36px;margin:8px 12px 0;border-radius:18px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 13px;font-size:11.5px;color:var(--t3)}
+.search .ic{width:15px;height:15px}
+.tabs{display:flex;gap:20px;padding:12px 16px 0;background:#fff;font-size:13px;color:var(--t2);overflow:hidden}
+.tabs .t{position:relative;padding-bottom:9px;font-weight:600;white-space:nowrap}
+.tabs .t.on{color:var(--t1);font-weight:900}
+.tabs .t.on::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:18px;height:3px;border-radius:2px;background:var(--green)}
+.chips{display:flex;gap:7px;overflow:hidden;padding:10px 12px 0}
+.chip{height:28px;padding:0 10px;border-radius:14px;background:#fff;border:1px solid var(--line);color:var(--t2);font-size:11px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:none}
+.chip.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:800}
+.chip.purple{background:var(--purple-soft);border:0;color:var(--purple);font-weight:800}
+.chip.soft{background:#F2F4F3;border:0}
+.chip.sm{height:24px;font-size:10px;padding:0 9px}
+.card{background:#fff;border-radius:16px;margin:9px 12px 0;box-shadow:0 1px 2px rgba(23,26,23,.03),0 6px 20px rgba(23,26,23,.045);overflow:hidden}
+.card-pad{padding:14px}
+.sec{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 0}
+.sec h3{font-size:14px;font-weight:900;display:flex;align-items:center;gap:7px}
+.sec h3::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--green)}
+.sec .more{font-size:10px;color:var(--t3);display:flex;align-items:center;gap:2px}
+.tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;background:#F2F4F3;color:var(--t2);font-size:9.5px;font-weight:600;margin-right:4px}
+.tag.red{background:#FFEEEA;color:var(--price)}
+.tag.orange{background:var(--orange-soft);color:var(--orange)}
+.tag.green{background:var(--green-soft);color:var(--green-deep)}
+.tag.blue{background:var(--blue-soft);color:#3B82F6}
+.tag.purple{background:var(--purple-soft);color:var(--purple)}
+.tag.gray{background:#F0F2F5;color:#8A919C}
+.tag.dark{background:#1E2A24;color:#fff}
+.btn{height:36px;padding:0 16px;border-radius:18px;background:var(--green-grad);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 6px 14px rgba(11,191,99,.24)}
+.btn.block{width:100%}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--t2);box-shadow:none}
+.btn.soft{background:var(--green-soft);color:var(--green-deep);box-shadow:none}
+.btn.warn{background:var(--orange-soft);color:#D9480F;box-shadow:none}
+.btn.dark{background:#17241E;color:#fff;box-shadow:none}
+.btn.sm{height:30px;font-size:11px;padding:0 12px;border-radius:15px}
+.btn.gray{background:#E9EDEA;color:#8B958F;box-shadow:none}
+.row{display:flex;align-items:center;gap:10px}
+.row.between{justify-content:space-between}
+.muted{color:var(--t2);font-size:11px}
+.tiny{color:var(--t3);font-size:10px}
+.hr{height:1px;background:#F4F6F5;margin:10px 0}
+.reward{color:var(--green-deep);font-weight:900}
+.reward .num{font-size:22px;letter-spacing:-.4px}
+.reward .unit{font-size:10px;font-weight:700;margin-left:2px}
+.dot{width:3px;height:3px;border-radius:50%;background:var(--t3);flex:none}
+.avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;flex:none}
+.avatar.lg{width:58px;height:58px;font-size:19px;border:2px solid rgba(255,255,255,.7)}
+.avatar.sm{width:30px;height:30px;font-size:11px}
+.thumb{width:82px;height:82px;border-radius:12px;flex:none;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:7px;color:#fff;font-size:9px;font-weight:800;letter-spacing:.4px}
+.thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.42))}
+.thumb span{position:relative;z-index:2}
+.th-fun{background:linear-gradient(135deg,#FFB86B,#F2620A)}
+.th-talk{background:linear-gradient(135deg,#8B5CF6,#4C1D95)}
+.th-shop{background:linear-gradient(135deg,#4FD1C5,#14939B)}
+.th-story{background:linear-gradient(135deg,#FF8FB6,#E03E7C)}
+.taskcard{display:flex;gap:12px;padding:13px}
+.taskcard .main{flex:1;min-width:0;display:flex;flex-direction:column}
+.taskcard h4{font-size:13.5px;font-weight:800;line-height:1.45;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.taskcard .tags{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.taskcard .meta{margin-top:6px;font-size:9.5px;color:var(--t3);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.taskcard .foot{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.taskcard .foot .btn{height:30px;font-size:11px;padding:0 14px;border-radius:15px}
+.tipbox{margin:9px 12px 0;border-radius:12px;background:#FFF9EE;border:1px solid #FBE7C4;padding:10px 12px;color:#8A5B12;font-size:10px;line-height:1.65}
+.tipbox b{font-weight:800}
+.okbox{margin:9px 12px 0;border-radius:12px;background:var(--green-soft);border:1px solid #CFF0DD;padding:10px 12px;color:var(--green-deep);font-size:10px;line-height:1.65}
+.okbox b{font-weight:800}
+.timeline{position:relative;padding-left:18px}
+.timeline::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:#E7ECE9}
+.tl{position:relative;padding:6px 0;font-size:10.5px;color:#5D6962}
+.tl::before{content:"";position:absolute;left:-17px;top:10px;width:9px;height:9px;border-radius:50%;background:#CDD8D1;border:2px solid #fff;box-shadow:0 0 0 1px #E1E8E4}
+.tl.on{color:var(--t1);font-weight:800}
+.tl.on::before{background:var(--green)}
+.tl .t{display:block;font-size:9px;color:var(--t3);font-weight:500;margin-top:2px}
+.tl .add{float:right;font-size:10px;color:var(--green-deep);font-weight:900}
+.frow{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #F4F6F5;font-size:12px}
+.frow:last-child{border-bottom:0}
+.frow .label{width:82px;flex:none;font-weight:800;font-size:12px}
+.frow .val{flex:1;color:var(--t2);font-size:12px;display:flex;align-items:center;gap:5px}
+.frow .val.ph{color:var(--t3)}
+.frow .ic{width:14px;height:14px;color:var(--t3)}
+.stepper{display:flex;align-items:center;gap:7px;padding:13px 16px 6px;background:#fff}
+.stepper .step{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--t3);white-space:nowrap}
+.stepper .dot{width:19px;height:19px;border-radius:50%;background:#EFF2F0;color:var(--t3);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900}
+.stepper .step.on{color:var(--green-deep);font-weight:800}
+.stepper .step.on .dot{background:var(--green);color:#fff}
+.stepper .line{flex:1;height:1px;background:#E4E9E6;min-width:8px}
+.actionbar{height:64px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px}
+.actionbar .ab-ic{width:44px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;color:var(--t2)}
+.actionbar .ab-ic .ic{width:19px;height:19px}
+.actionbar .main{flex:1;height:42px;border-radius:21px;background:var(--green-grad);color:#fff;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 8px 18px rgba(11,191,99,.3)}
+.actionbar .sub-btn{height:42px;padding:0 16px;border-radius:21px;background:#F2F4F3;color:#5C6861;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.notes{background:#fff;border-radius:14px;padding:13px 15px;margin-top:10px;border:1px solid #E2E8E4;font-size:11.5px;line-height:1.75;color:#4E5B54}
+.notes b{color:var(--t1)}
+.notes li{position:relative;padding-left:12px;margin-top:5px}
+.notes li::before{content:"";position:absolute;left:0;top:7px;width:4px;height:4px;border-radius:50%;background:var(--green)}
+.notes li:first-child{margin-top:0}
+
+/* ===== level hero ===== */
+.dark-hero{margin:10px 12px 0;border-radius:18px;padding:16px 15px;background:linear-gradient(135deg,#10261F,#0A4B34);color:#fff;position:relative;overflow:hidden}
+.dark-hero::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.06);right:-46px;top:-44px}
+.dh-top{display:flex;align-items:flex-start;justify-content:space-between;position:relative;z-index:2}
+.dh-label{font-size:9.5px;color:#9FE3C0;font-weight:700;letter-spacing:.4px}
+.lv-badge{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 8px;border-radius:10px;background:linear-gradient(180deg,#FFE28A,#FFC53D);color:#5A3A00;font-size:9.5px;font-weight:900}
+.lv-badge .ic{width:11px;height:11px;stroke-width:2.2}
+.level-card{margin:-16px 12px 0;position:relative;z-index:3;background:#fff;border-radius:16px;padding:14px;box-shadow:0 8px 24px rgba(20,32,25,.1)}
+.lv-row{display:flex;align-items:center;gap:11px}
+.lv-emblem{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#FFF3C4,#FFD75E);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#7A5200;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.lv-emblem b{font-size:17px;font-weight:900;letter-spacing:-.5px;line-height:1}
+.lv-emblem span{font-size:7.5px;font-weight:800;margin-top:2px;letter-spacing:.4px}
+.lv-main{flex:1;min-width:0}
+.lv-main h3{font-size:16px;font-weight:900;letter-spacing:-.2px;display:flex;align-items:center;gap:6px}
+.lv-main p{margin-top:4px;font-size:10px;color:var(--t2)}
+.progress{margin-top:11px}
+.progress .pt{display:flex;align-items:baseline;justify-content:space-between;font-size:9.5px;color:var(--t2)}
+.progress .pt b{font-size:15px;color:var(--t1);font-weight:900;letter-spacing:-.2px}
+.progress .pt b small{font-size:9px;color:var(--t3);font-weight:700;margin-left:2px}
+.bar{height:7px;border-radius:4px;background:#EEF2EF;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:71.7%;border-radius:4px;background:var(--green-grad)}
+.scoregrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
+.score{padding:9px 8px;border-radius:11px;background:#F6F8F7;position:relative}
+.score .lab{font-size:9px;color:var(--t2);display:flex;align-items:center;gap:3px}
+.score .lab .ic{width:11px;height:11px;color:var(--t3)}
+.score b{display:block;margin-top:5px;font-size:15px;font-weight:900;letter-spacing:-.3px}
+.score b small{font-size:8px;color:var(--t3);font-weight:700;margin-left:1px}
+.score .rate{margin-top:2px;font-size:8px;color:var(--t3)}
+.benefits{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 14px 14px}
+.benefit{display:flex;align-items:center;gap:7px;padding:8px 9px;border-radius:10px;background:var(--green-soft);color:var(--green-deep);font-size:10px;font-weight:700}
+.benefit .ic{width:13px;height:13px}
+.ladder{padding:2px 14px 14px}
+.rung{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F4F6F5}
+.rung:last-child{border-bottom:0}
+.rung .dotlv{width:26px;height:26px;border-radius:9px;background:#F2F4F3;color:#7C8A82;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none}
+.rung.on .dotlv{background:linear-gradient(180deg,#FFE28A,#FFC53D);color:#6B4800}
+.rung .rmain{flex:1}
+.rung .rmain b{font-size:11.5px;font-weight:800}
+.rung .rmain span{display:block;margin-top:3px;font-size:9.5px;color:var(--t2)}
+.rung .need{font-size:9.5px;color:var(--t3);font-weight:700}
+.rung.on .need{color:var(--green-deep);font-weight:900}
+.formula{margin:12px;border-radius:14px;padding:13px 14px;background:linear-gradient(135deg,#F4FCF7,#E7F9EF);border:1px solid #D4F0E0}
+.formula .fl{font-size:9px;font-weight:800;letter-spacing:.6px;color:var(--green-deep)}
+.formula .fx{margin-top:8px;font-size:12px;font-weight:900;line-height:1.7;color:#14392A}
+.formula .fx em{font-style:normal;color:var(--green-deep)}
+.formula .fd{margin-top:8px;font-size:9.5px;color:#5E6A63;line-height:1.65}
+.rulelist{padding:2px 14px 12px}
+.rule{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #F5F7F6;font-size:10.5px;color:#4E5B54;line-height:1.6}
+.rule:last-child{border-bottom:0}
+.rule .rn{width:18px;height:18px;border-radius:50%;background:var(--green-soft);color:var(--green-deep);font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+.rule b{color:var(--t1)}
+.field{padding:10px 0;border-bottom:1px solid #F4F6F5}
+.field:last-child{border-bottom:0}
+.field .fl{font-size:11px;font-weight:800;display:flex;align-items:center;gap:4px}
+.field .fl em{font-style:normal;color:var(--price)}
+.field .fx{margin-top:7px;height:36px;border-radius:10px;background:#F6F8F7;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:12px;color:var(--t1);font-weight:700}
+.field .fx .ph{color:var(--t3);font-weight:500}
+.field .fx .unit{font-size:9px;color:var(--t3);font-weight:600}
+.field .hint{margin-top:5px;font-size:9px;color:var(--t3);line-height:1.5}
+.catgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+.cat{height:52px;border-radius:10px;background:#F6F8F7;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:700;color:#4E5B54}
+.cat .ic{width:15px;height:15px;color:#7C8A82}
+.cat.on{background:var(--green-soft);border-color:var(--green);color:var(--green-deep)}
+.cat.on .ic{color:var(--green-deep)}
+.cat .add{font-size:9px;color:var(--t3);font-weight:600}
+.level-req{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.lreq{height:30px;padding:0 12px;border-radius:15px;background:#F6F8F7;display:flex;align-items:center;font-size:10.5px;font-weight:700;color:#6B7670}
+.lreq.on{background:#17241E;color:#fff}
+.estimate{margin:12px;border-radius:12px;background:#F7F9F8;padding:11px 12px}
+.estimate .er{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:#5B675F;padding:4px 0}
+.estimate .er b{font-weight:900;color:var(--t1)}
+.estimate .total{border-top:1px dashed #E2E8E4;margin-top:5px;padding-top:8px}
+.estimate .total b{color:var(--green-deep);font-size:16px;letter-spacing:-.3px}
+.data-note{display:flex;gap:7px;margin:9px 12px 0;padding:9px 11px;border-radius:10px;background:var(--blue-soft);color:#28518F;font-size:9.5px;line-height:1.6}
+.data-note .ic{width:13px;height:13px;flex:none;margin-top:1px}
+
+/* ===== admin frames ===== */
+.frame-wide{width:792px;max-width:100%}
+.admin{width:100%;background:#F4F6F4;border:1px solid #DDE4DF;border-radius:18px;box-shadow:0 18px 44px rgba(20,32,25,.1);overflow:hidden}
+.admin-top{height:44px;background:#12281F;color:#fff;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:11px;font-weight:700}
+.admin-top .logo{width:20px;height:20px;border-radius:6px;background:var(--green-grad);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900}
+.admin-top .crumb{color:#9FE3C0;font-weight:600}
+.admin-top .sp{flex:1}
+.admin-top .who{color:#C9D8D1;font-weight:600}
+.admin-body{padding:16px}
+.admin-title{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.admin-title h3{font-size:17px;font-weight:900;letter-spacing:-.3px}
+.admin-title p{font-size:10.5px;color:#66716B}
+.admin-title .sp{flex:1}
+.admin-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.astat{background:#fff;border-radius:11px;border:1px solid #E5EBE7;padding:10px 12px}
+.astat span{display:block;font-size:9.5px;color:#7B8680}
+.astat b{display:block;margin-top:4px;font-size:18px;font-weight:900;letter-spacing:-.4px}
+.astat b small{font-size:9px;color:#A0AAA4;font-weight:700;margin-left:2px}
+.atable{width:100%;margin-top:12px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(20,32,25,.05)}
+.atable th{background:#F7F9F8;text-align:left;font-size:10px;color:#5B675F;font-weight:700;padding:10px 11px;border-bottom:1px solid #E9EEEB;white-space:nowrap}
+.atable td{font-size:11px;color:#3E4A44;padding:10px 11px;border-bottom:1px solid #F1F4F2;line-height:1.5;vertical-align:middle}
+.atable tr:last-child td{border-bottom:0}
+.atable td b{font-weight:800;color:var(--t1)}
+.atable .rowtag{display:inline-flex;height:20px;padding:0 7px;border-radius:6px;align-items:center;font-size:9px;font-weight:800;background:var(--green-soft);color:var(--green-deep)}
+.atable .rowtag.gray{background:#F0F2F5;color:#8A919C}
+.atable .rowtag.gold{background:#FFF4CE;color:#8A5A00}
+.atable .ops{display:flex;gap:10px;font-size:10px;font-weight:800;color:var(--green-deep);white-space:nowrap}
+.atable .ops .off{color:#A0AAA4}
+.admin-note{display:flex;gap:8px;margin-top:11px;padding:9px 11px;border-radius:9px;background:#FFF9EE;border:1px solid #FBE7C4;color:#8A5B12;font-size:9.5px;line-height:1.6}
+.admin-note b{font-weight:800}
+.modal{position:relative;margin:14px auto 0;width:360px;max-width:100%;background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(16,32,24,.2);padding:16px}
+.modal h4{font-size:14px;font-weight:900;text-align:center}
+.modal .msub{margin-top:4px;font-size:9.5px;color:#7B8680;text-align:center}
+.modal .mrow{display:flex;align-items:center;gap:8px;margin-top:10px}
+.modal .mrow label{width:64px;flex:none;font-size:10.5px;font-weight:800}
+.modal .mrow input,.modal .mrow select{flex:1;height:32px;border:1px solid #E2E8E4;border-radius:8px;padding:0 9px;font-size:10.5px;color:#4E5B54;background:#FAFCFB}
+.modal .mbtn{display:flex;gap:8px;margin-top:14px}
+.modal .mbtn .b1{flex:1;height:34px;border-radius:9px;background:#F2F4F3;color:#5C6861;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.modal .mbtn .b2{flex:1.3;height:34px;border-radius:9px;background:var(--green-grad);color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
+
+/* ===== changes ===== */
+.changes{max-width:1300px;margin:60px auto 0;padding:0 30px}
+.changes h2{font-size:22px;font-weight:900;letter-spacing:-.3px}
+.changes p{margin-top:8px;font-size:12px;color:#65716A;line-height:1.7}
+.table{width:100%;margin-top:16px;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 6px 24px rgba(20,32,25,.06)}
+.table th{background:#F6F8F7;text-align:left;font-size:11px;color:#5B675F;padding:11px 12px;border-bottom:1px solid #E9EEEB}
+.table td{font-size:11.5px;color:#3E4A44;padding:11px 12px;border-bottom:1px solid #F1F4F2;line-height:1.6;vertical-align:top}
+.table tr:last-child td{border-bottom:0}
+.table td b{font-weight:800;color:var(--t1)}
+.table .pri{display:inline-flex;height:18px;padding:0 6px;border-radius:5px;align-items:center;font-size:9px;font-weight:900}
+.table .p0{background:#FFEEEA;color:#D92D20}
+.table .p1{background:var(--orange-soft);color:var(--orange)}
+.table .p2{background:var(--green-soft);color:var(--green-deep)}
+.decisions{margin-top:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.decision{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid #E2E8E4}
+.decision b{font-size:12.5px}
+.decision span{display:block;margin-top:5px;font-size:11px;color:#65716A;line-height:1.65}
+.foot{padding:46px 0 10px;text-align:center;font-size:10.5px;color:#8A958F}
+@media(max-width:900px){.principles{grid-template-columns:1fr}.decisions{grid-template-columns:1fr}.frame-wide{width:390px}}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20h4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3l9-16z"/><path d="M12 9v4"/><path d="M12 16.5v.1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-4 3.2-6 7-6s6.3 2 7 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></symbol>
+  <symbol id="i-task" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></symbol>
+  <symbol id="i-mall" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></symbol>
+  <symbol id="i-community" viewBox="0 0 24 24"><path d="M20 12a7 7 0 01-7 7H6l-2 2v-6a7 7 0 017-9h2a7 7 0 017 6z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M4 13h16M12 9v11"/><path d="M8 9C6 9 5.5 7.5 6.5 6.5S9 6 12 9c3-3 4.5-3.5 5.5-2.5S18 9 16 9"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.7l5.4-.8L12 4z"/></symbol>
+  <symbol id="i-setting" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17l-1-9 5 3 4-6 4 6 5-3-1 9H4z"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5l6 3.5-6 3.5z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 6l4 4"/></symbol>
+</svg>
+
+<header class="board-head">
+  <div class="kicker">TASK MALL · TALENT LEVEL &amp; CATEGORY · V1</div>
+  <h1>达人等级体系 × 达人任务类目 · 高保真设计稿</h1>
+  <p class="sub">在现有绿色主色、白色卡片与轻阴影体系上，为达人账号补上可成长的等级机制，并把达人任务从单一类型细分为趣味类、口播类、探店类、剧情类、测评类、种草类、挑战类等可运营类目。等级采用综合积分制，接单次数、播放量、浏览量三项加权；播放与浏览数据在任务提交时填写，审核通过后自动累计。</p>
+  <div class="meta">
+    <span class="pill green">2026-12-11 · v1</span>
+    <span class="pill">范围：达人中心 / 任务大厅 / 任务提交 / 发布表单 / 后台配置</span>
+    <span class="pill">宽度 390px · 高度 844px</span>
+    <span class="pill purple">仅设计稿，未改动业务代码</span>
+  </div>
+  <div class="principles">
+    <div class="principle"><b>成长可感知</b><span>等级、积分、距下一级还差多少，以及积分从哪来，全部在达人中心一屏说清。</span></div>
+    <div class="principle"><b>数据自动累计</b><span>播放量、浏览量随任务提交采集，审核通过后自动计入成长积分，达人无需额外申报。</span></div>
+    <div class="principle"><b>类目可运营</b><span>达人任务类目是独立字典，后台可新增、排序、启停，不需要发版即可扩类目。</span></div>
+  </div>
+</header>
+
+<main class="board">
+
+  <!-- ================= A 等级机制 ================= -->
+  <section class="group">
+    <div class="group-head"><span class="no">A</span><h2>达人等级机制</h2><p>综合积分制：接单次数 + 播放量 + 浏览量 → 等级只升不降</p></div>
+    <div class="frames">
+
+      <figure class="frame">
+        <div class="frame-cap"><b>A1 · 达人中心 · 等级卡</b><span>等级 / 积分 / 构成一屏可见</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="s-right"><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><i class="bar b4"></i><i class="battery" style="margin-left:4px"></i></span></div>
+          <div class="appbar"><button class="ic-btn"><svg class="ic"><use href="#i-back"/></svg></button><div class="title">达人中心</div><div class="right"><svg class="ic" style="width:18px;height:18px"><use href="#i-setting"/></svg></div></div>
+          <div class="body">
+            <div class="dark-hero">
+              <div class="dh-top">
+                <div class="row" style="gap:11px">
+                  <div class="avatar lg">林</div>
+                  <div>
+                    <div class="row" style="gap:6px"><b style="font-size:18px;font-weight:900;letter-spacing:-.3px">林小满</b><span class="lv-badge"><svg class="ic"><use href="#i-crown"/></svg>Lv.4</span></div>
+                    <div class="dh-label" style="margin-top:6px">小红书 · 内容达人 · 粉丝 12.8 万</div>
+                  </div>
+                </div>
+                <span style="width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center"><svg class="ic" style="width:14px;height:14px"><use href="#i-chev"/></svg></span>
+              </div>
+              <div class="row" style="gap:6px;margin-top:12px;position:relative;z-index:2">
+                <span class="tag" style="background:rgba(255,255,255,.14);color:#D9F7E7;margin:0">美妆护肤</span>
+                <span class="tag" style="background:rgba(255,255,255,.14);color:#D9F7E7;margin:0">校园生活</span>
+                <span class="tag" style="background:rgba(255,255,255,.14);color:#D9F7E7;margin:0">口播</span>
+              </div>
+            </div>
+
+            <div class="level-card">
+              <div class="lv-row">
+                <div class="lv-emblem"><b>Lv.4</b><span>内容达人</span></div>
+                <div class="lv-main">
+                  <h3>内容达人 <span class="tag green" style="margin:0">当前等级</span></h3>
+                  <p>累计成长积分 <b style="color:var(--t1)">3,585</b> 分 · 超过 82% 达人</p>
+                </div>
+                <svg class="ic" style="width:16px;height:16px;color:var(--t3)"><use href="#i-chev"/></svg>
+              </div>
+              <div class="progress">
+                <div class="pt"><span>距 <b style="font-size:10px;color:var(--green-deep)">Lv.5 头部达人</b> 还差</span><span><b>1,415<small>分</small></b></span></div>
+                <div class="bar"><i></i></div>
+                <div class="pt" style="margin-top:5px;font-size:9px;color:var(--t3)"><span>3,585 / 5,000</span><span>预计再完成 6 单</span></div>
+              </div>
+            </div>
+
+            <div class="card card-pad">
+              <div class="row between"><b style="font-size:12.5px">积分构成</b><span class="tiny">累计口径 · 只升不降</span></div>
+              <div class="scoregrid">
+                <div class="score">
+                  <div class="lab"><svg class="ic"><use href="#i-task"/></svg>接单任务</div>
+                  <b>1,260<small>分</small></b>
+                  <div class="rate">42 单 × 30 分</div>
+                </div>
+                <div class="score">
+                  <div class="lab"><svg class="ic"><use href="#i-play"/></svg>播放量</div>
+                  <b>1,296<small>分</small></b>
+                  <div class="rate">86.4 万 × 15 分/万</div>
+                </div>
+                <div class="score">
+                  <div class="lab"><svg class="ic"><use href="#i-eye"/></svg>浏览量</div>
+                  <b>1,029<small>分</small></b>
+                  <div class="rate">128.6 万 × 8 分/万</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:13px 14px 5px">
+              <div class="row between" style="margin-bottom:8px"><b style="font-size:12.5px">当前等级权益</b><span class="tiny" style="color:var(--green-deep);font-weight:800">全部 ›</span></div>
+              <div class="benefits" style="padding:0 0 8px">
+                <div class="benefit"><svg class="ic"><use href="#i-star"/></svg>任务优先推荐</div>
+                <div class="benefit"><svg class="ic"><use href="#i-check"/></svg>解锁高价任务</div>
+                <div class="benefit"><svg class="ic"><use href="#i-shield"/></svg>专属等级标识</div>
+                <div class="benefit"><svg class="ic"><use href="#i-wallet"/></svg>结算加速 T+1</div>
+              </div>
+            </div>
+
+            <div class="sec"><h3>最近成长</h3><span class="more">积分明细 ›</span></div>
+            <div class="card card-pad" style="margin-top:7px">
+              <div class="timeline">
+                <div class="tl on"><span class="add">+120</span>任务「校园咖啡探店」审核通过<span class="t">播放 6.2 万 · 浏览 8.1 万 · 今天 14:20</span></div>
+                <div class="tl on"><span class="add">+30</span>完成任务「趣味校园挑战」<span class="t">接单任务 +30 · 昨天 18:05</span></div>
+              </div>
+            </div>
+
+            </div>
+          <div class="tabbar">
+            <div class="tab"><span class="cir"><svg class="ic"><use href="#i-home"/></svg></span>首页</div>
+            <div class="tab"><span class="cir"><svg class="ic"><use href="#i-task"/></svg></span>任务</div>
+            <div class="fab"><svg class="ic" style="width:22px;height:22px"><use href="#i-mall"/></svg></div>
+            <div class="tab"><span class="cir"><svg class="ic"><use href="#i-community"/></svg></span>社区</div>
+            <div class="tab on"><span class="cir"><svg class="ic"><use href="#i-user"/></svg></span>我的</div>
+          </div>
+          <div class="home-ind"><i></i></div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>等级卡放在达人身份卡下方，金色等级徽章与绿色主色形成层级区分，不改变现有达人中心结构。</li>
+          <li>「积分构成」把三项来源拆开展示，达人能直接理解“接单 / 播放 / 浏览”各自贡献多少分。</li>
+          <li>「最近成长」复用现有合作动态样式，新增积分变动流水，升级结果可追溯。</li>
+        </div>
+      </figure>
+
+      <figure class="frame">
+        <div class="frame-cap"><b>A2 · 等级权益与阶梯</b><span>五级阶梯 + 每级权益</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="s-right"><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><i class="bar b4"></i><i class="battery" style="margin-left:4px"></i></span></div>
+          <div class="appbar"><button class="ic-btn"><svg class="ic"><use href="#i-back"/></svg></button><div class="title">成长等级</div><div class="right"><span class="rt-pill">规则</span></div></div>
+          <div class="body">
+            <div class="dark-hero" style="padding:15px">
+              <div class="row between" style="position:relative;z-index:2">
+                <div>
+                  <div class="dh-label">我的成长积分</div>
+                  <div style="margin-top:4px;font-size:28px;font-weight:900;letter-spacing:-.8px">3,585</div>
+                  <div class="dh-label" style="margin-top:4px">Lv.4 内容达人 · 距 Lv.5 还差 1,415 分</div>
+                </div>
+                <div class="lv-emblem" style="width:60px;height:60px;border-radius:18px"><b style="font-size:19px">Lv.4</b><span>内容达人</span></div>
+              </div>
+              <div class="bar" style="margin-top:12px;background:rgba(255,255,255,.16);position:relative;z-index:2"><i style="width:71.7%;background:linear-gradient(90deg,#7DF0B4,#FFD75E)"></i></div>
+            </div>
+
+            <div class="card" style="margin-top:9px">
+              <div class="sec" style="padding-bottom:4px"><h3>等级阶梯</h3><span class="more">只升不降</span></div>
+              <div class="ladder">
+                <div class="rung"><span class="dotlv">Lv.1</span><div class="rmain"><b>新芽达人</b><span>完成入驻，可领取基础达人任务</span></div><span class="need">0 分</span></div>
+                <div class="rung"><span class="dotlv">Lv.2</span><div class="rmain"><b>创作新人</b><span>解锁全部普通达人任务</span></div><span class="need">500 分</span></div>
+                <div class="rung"><span class="dotlv">Lv.3</span><div class="rmain"><b>优质创作者</b><span>任务列表优先推荐 + 专属标识</span></div><span class="need">1,500 分</span></div>
+                <div class="rung on"><span class="dotlv">Lv.4</span><div class="rmain"><b>内容达人</b><span>解锁高价任务 + 结算加速 T+1</span></div><span class="need">当前</span></div>
+                <div class="rung"><span class="dotlv">Lv.5</span><div class="rmain"><b>头部达人</b><span>平台签约合作 + 首页曝光位</span></div><span class="need">5,000 分</span></div>
+              </div>
+            </div>
+
+            <div class="card card-pad" style="margin-top:9px">
+              <b style="font-size:12.5px">Lv.4 已解锁权益</b>
+              <div class="benefits" style="padding:9px 0 0">
+                <div class="benefit"><svg class="ic"><use href="#i-star"/></svg>任务优先推荐</div>
+                <div class="benefit"><svg class="ic"><use href="#i-check"/></svg>高价任务解锁</div>
+                <div class="benefit"><svg class="ic"><use href="#i-shield"/></svg>专属等级标识</div>
+                <div class="benefit"><svg class="ic"><use href="#i-wallet"/></svg>结算加速 T+1</div>
+              </div>
+              <div class="tips" style="margin-top:8px;padding:9px 0 0;border-top:1px solid #F4F6F5;font-size:9.5px;color:#7B8680;line-height:1.6">Lv.5 额外解锁：平台签约合作、首页达人曝光位、专属运营对接。</div>
+            </div>
+
+            <div class="card card-pad" style="margin-top:9px">
+              <div class="row between"><b style="font-size:12.5px">升级进度</b><span class="tiny">还差 1,415 分</span></div>
+              <div class="timeline" style="margin-top:8px">
+                <div class="tl on">继续接单：每单 +30 分<span class="t">预计再完成 6 单，或播放量再增 94 万</span></div>
+                <div class="tl">提升作品播放：每 1 万播放 +15 分<span class="t">审核通过后自动累计</span></div>
+                <div class="tl">提升作品浏览：每 1 万浏览 +8 分<span class="t">审核通过后自动累计</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="home-ind"><i></i></div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>等级阶梯展示五级名称、门槛与权益，当前等级高亮，避免达人不知道“升级有什么用”。</li>
+          <li>升级进度拆成三种可执行动作，对应接单、播放、浏览三项积分来源。</li>
+          <li>等级只升不降，避免因单月数据波动导致达人权益回退。</li>
+        </div>
+      </figure>
+
+      <figure class="frame">
+        <div class="frame-cap"><b>A3 · 等级规则说明</b><span>积分公式与数据口径</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="s-right"><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><i class="bar b4"></i><i class="battery" style="margin-left:4px"></i></span></div>
+          <div class="appbar"><button class="ic-btn"><svg class="ic"><use href="#i-back"/></svg></button><div class="title">等级规则</div><div class="right"></div></div>
+          <div class="body" style="background:var(--bg)">
+            <div class="formula">
+              <div class="fl">GROWTH SCORE FORMULA</div>
+              <div class="fx">成长积分 = 接单次数 × 30<em> + </em>播放量(万) × 15<em> + </em>浏览量(万) × 8</div>
+              <div class="fd">按累计口径计算，结果向下取整；等级达到后只升不降。</div>
+            </div>
+
+            <div class="card card-pad">
+              <b style="font-size:12.5px">三项数据怎么算</b>
+              <div class="rulelist" style="padding:2px 0 0">
+                <div class="rule"><span class="rn">1</span><div><b>接单任务次数</b>：任务审核通过后计 1 单，每单 30 分；驳回、取消、超时未提交不计。</div></div>
+                <div class="rule"><span class="rn">2</span><div><b>播放量</b>：提交任务时填写作品播放量，审核通过后按「万」为单位累计，每 1 万播放 15 分。</div></div>
+                <div class="rule"><span class="rn">3</span><div><b>浏览量</b>：提交任务时填写作品浏览量，审核通过后按「万」为单位累计，每 1 万浏览 8 分。</div></div>
+              </div>
+            </div>
+
+            <div class="card card-pad" style="margin-top:9px">
+              <b style="font-size:12.5px">数据口径</b>
+              <div class="rulelist" style="padding:2px 0 0">
+                <div class="rule"><span class="rn">A</span><div>播放量、浏览量以任务提交页填写的数据为准，平台审核时可修正；以审核通过后的数据入账。</div></div>
+                <div class="rule"><span class="rn">B</span><div>同一任务多次提交仅计入一次；多平台账号数据合并计入达人主档。</div></div>
+                <div class="rule"><span class="rn">C</span><div>等级计算每日凌晨更新一次，任务审核通过后次日可见积分变化。</div></div>
+                <div class="rule"><span class="rn">D</span><div>已获得等级不会被取消；违规刷量经核实后扣除对应积分，但不低于当前等级门槛。</div></div>
+              </div>
+            </div>
+
+            <div class="tipbox"><b>为什么采用综合积分？</b>接单代表稳定合作，播放与浏览代表内容影响力；三项加权后，既能鼓励达人持续接单，也能奖励优质内容。</div>
+
+            <div class="card card-pad" style="margin-top:9px">
+              <b style="font-size:12.5px">常见问题</b>
+              <div class="rulelist" style="padding:2px 0 0">
+                <div class="rule"><span class="rn">Q</span><div>播放量和浏览量从哪里来？任务提交时填写，审核通过后自动累计，无需单独申报。</div></div>
+                <div class="rule"><span class="rn">Q</span><div>为什么积分没有立即变化？每日凌晨统一结算，审核通过后次日更新。</div></div>
+                <div class="rule"><span class="rn">Q</span><div>等级会下降吗？不会，等级只升不降；违规刷量仅扣积分。</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="home-ind"><i></i></div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>规则页直接用公式卡说明计算方式，降低客服解释成本。</li>
+          <li>明确“任务提交时填写、审核通过后入账”，与后端采集链路一致。</li>
+          <li>异常口径（重复提交、多账号合并、刷量处理）在规则页前置说明。</li>
+        </div>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- ================= B 达人任务类目 ================= -->
+  <section class="group">
+    <div class="group-head"><span class="no">B</span><h2>达人任务类目</h2><p>趣味 / 口播 / 探店 / 剧情 / 测评 / 种草 / 挑战，后台可新增</p></div>
+    <div class="frames">
+
+      <figure class="frame">
+        <div class="frame-cap"><b>B1 · 任务大厅 · 达人任务</b><span>类目 chips + 类目标签</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="s-right"><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><i class="bar b4"></i><i class="battery" style="margin-left:4px"></i></span></div>
+          <div class="appbar"><div class="title" style="position:static;flex:1;text-align:left;margin-left:4px">任务大厅</div><button class="ic-btn"><svg class="ic"><use href="#i-bell"/></svg></button></div>
+          <div class="body">
+            <div class="search"><svg class="ic"><use href="#i-search"/></svg><span>搜索任务、类目或发布方</span></div>
+            <div class="tabs"><span class="t on">推荐</span><span class="t">限时</span><span class="t">日常</span><span class="t">成长</span><span class="t">全部</span></div>
+            <div class="chips"><span class="chip on">全部</span><span class="chip">趣味类</span><span class="chip">口播类</span><span class="chip">探店类</span><span class="chip">剧情类</span><span class="chip">测评类</span><span class="chip">种草类</span><span class="chip">挑战类</span></div>
+            <div class="row between" style="padding:10px 14px 0">
+              <div class="row" style="gap:14px;font-size:11px;color:var(--t2)"><span style="color:var(--t1);font-weight:900">综合排序</span><span>最新发布</span><span>奖励最高</span></div>
+              <span class="row" style="gap:4px;font-size:10px;font-weight:800;color:var(--t1)"><svg class="ic" style="width:14px;height:14px"><use href="#i-filter"/></svg>筛选</span>
+            </div>
+
+            <div class="card" style="padding:11px 12px;background:linear-gradient(135deg,#F6F2FF,#F3E8FF);border:1px solid #E7D6FF;margin-top:9px">
+              <div class="row between">
+                <div class="row" style="gap:6px"><span class="tag purple" style="margin:0">达人任务</span><span class="tiny">按等级智能推荐</span></div>
+                <span class="tiny" style="color:var(--purple)">我的等级 Lv.4 ›</span>
+              </div>
+              <div class="row" style="gap:8px;margin-top:9px">
+                <div style="flex:1;background:#fff;border-radius:10px;padding:9px">
+                  <div class="row" style="gap:5px"><span class="tag orange" style="margin:0">口播类</span><span class="tiny">剩 3 名</span></div>
+                  <b style="display:block;margin-top:5px;font-size:11px;line-height:1.4">宿舍好物口播 30 秒</b>
+                  <div class="reward" style="margin-top:4px"><span class="num" style="font-size:15px">+80</span><span class="unit">积分</span></div>
+                </div>
+                <div style="flex:1;background:#fff;border-radius:10px;padding:9px">
+                  <div class="row" style="gap:5px"><span class="tag green" style="margin:0">趣味类</span><span class="tiny">18:00 截止</span></div>
+                  <b style="display:block;margin-top:5px;font-size:11px;line-height:1.4">校园趣味街采挑战</b>
+                  <div class="reward" style="margin-top:4px"><span class="num" style="font-size:15px">+50</span><span class="unit">积分</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card taskcard" style="margin-top:9px">
+              <div class="thumb th-talk"><span>口播类</span></div>
+              <div class="main">
+                <h4>宿舍好物口播｜30 秒横屏讲解</h4>
+                <div class="tags"><span class="tag purple">达人专属</span><span class="tag orange">口播类</span><span class="tag gray">Lv.3+ 可领</span></div>
+                <div class="meta">校园任务官<i class="dot"></i>2 小时前<i class="dot"></i>剩 3 名<span style="color:#F04438;font-weight:800">· 18:00 截止</span></div>
+                <div class="foot"><div class="reward"><span class="num">+80</span><span class="unit">积分</span></div><button class="btn">领取</button></div>
+              </div>
+            </div>
+
+            <div class="card taskcard">
+              <div class="thumb th-fun"><span>趣味类</span></div>
+              <div class="main">
+                <h4>校园趣味街采｜随机采访 5 位同学</h4>
+                <div class="tags"><span class="tag purple">达人专属</span><span class="tag green">趣味类</span><span class="tag gray">Lv.1+ 可领</span></div>
+                <div class="meta">校园任务官<i class="dot"></i>30 分钟前<i class="dot"></i>剩 12 名</div>
+                <div class="foot"><div class="reward"><span class="num">+50</span><span class="unit">积分</span></div><button class="btn">领取</button></div>
+              </div>
+            </div>
+
+            <div class="card taskcard">
+              <div class="thumb th-shop"><span>探店类</span></div>
+              <div class="main">
+                <h4>校园咖啡店探店｜到店拍摄 3 张图</h4>
+                <div class="tags"><span class="tag purple">达人专属</span><span class="tag blue">探店类</span><span class="tag green">还差 2 人</span></div>
+                <div class="meta">轻氧咖啡<i class="dot"></i>1 小时前<i class="dot"></i>剩 5 名</div>
+                <div class="foot"><div class="reward"><span class="num">+120</span><span class="unit">积分</span></div><button class="btn">领取</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="tabbar">
+            <div class="tab"><span class="cir"><svg class="ic"><use href="#i-home"/></svg></span>首页</div>
+            <div class="tab on"><span class="cir"><svg class="ic"><use href="#i-task"/></svg></span>任务</div>
+            <div class="fab"><svg class="ic" style="width:22px;height:22px"><use href="#i-mall"/></svg></div>
+            <div class="tab"><span class="cir"><svg class="ic"><use href="#i-community"/></svg></span>社区</div>
+            <div class="tab"><span class="cir"><svg class="ic"><use href="#i-user"/></svg></span>我的</div>
+          </div>
+          <div class="home-ind"><i></i></div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>达人任务类目作为任务大厅的二级 chips，位于一级栏目下方，不改变现有「推荐 / 限时 / 日常 / 成长 / 全部」结构。</li>
+          <li>类目 chips 超出屏幕横向滑动；新增类目由后台配置后自动出现在最末位。</li>
+          <li>任务卡片同时展示「达人专属」与类目标签，并用「Lv.3+ 可领」提示等级门槛（可选能力）。</li>
+        </div>
+      </figure>
+
+      <figure class="frame">
+        <div class="frame-cap"><b>B2 · 任务详情</b><span>类目 / 等级要求 / 数据提示</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="s-right"><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><i class="bar b4"></i><i class="battery" style="margin-left:4px"></i></span></div>
+          <div class="appbar"><button class="ic-btn"><svg class="ic"><use href="#i-back"/></svg></button><div class="title">任务详情</div><div class="right"><svg class="ic" style="width:18px;height:18px"><use href="#i-search"/></svg></div></div>
+          <div class="body">
+            <div class="card" style="margin-top:9px;padding:14px">
+              <div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag purple" style="margin:0">达人专属</span><span class="tag orange" style="margin:0">口播类</span><span class="tag gray" style="margin:0">可重复</span></div>
+              <h1 style="margin-top:9px;font-size:17px;font-weight:900;line-height:1.45">宿舍好物口播｜30 秒横屏讲解</h1>
+              <div class="row" style="margin-top:10px;align-items:flex-end;gap:8px">
+                <div class="reward"><span class="num">+80</span><span class="unit">积分</span></div>
+                <span class="tiny" style="margin-left:auto">剩 3 名 · 18:00 截止</span>
+              </div>
+              <div class="hr"></div>
+              <div class="row between" style="font-size:10.5px;color:#5B675F"><span>参与等级</span><b style="color:var(--t1)">Lv.3 优质创作者及以上</b></div>
+              <div class="row between" style="font-size:10.5px;color:#5B675F;margin-top:8px"><span>任务类目</span><b style="color:var(--t1)">口播类</b></div>
+              <div class="row between" style="font-size:10.5px;color:#5B675F;margin-top:8px"><span>完成时限</span><b style="color:var(--t1)">领取后 3 天内提交</b></div>
+              <div class="row between" style="font-size:10.5px;color:#5B675F;margin-top:8px"><span>作品要求</span><b style="color:var(--t1)">横屏 ≥ 30 秒 · 露脸口播</b></div>
+            </div>
+
+            <div class="okbox"><b>成长积分：</b>提交时填写播放量与浏览量，审核通过后按「30 分/单 + 15 分/万播放 + 8 分/万浏览」自动累计。</div>
+
+            <div class="sec"><h3>任务步骤</h3><span class="more">共 3 步</span></div>
+            <div class="card" style="margin-top:7px;padding:5px 14px">
+              <div class="frow"><span class="label">1 · 领取</span><span class="val">确认规则后领取任务</span><svg class="ic"><use href="#i-chev"/></svg></div>
+              <div class="frow"><span class="label">2 · 拍摄</span><span class="val">按示例完成 30 秒口播</span><svg class="ic"><use href="#i-chev"/></svg></div>
+              <div class="frow"><span class="label">3 · 提交</span><span class="val">上传作品并填写播放 / 浏览数据</span><svg class="ic"><use href="#i-chev"/></svg></div>
+            </div>
+
+            <div class="sec"><h3>发布方</h3></div>
+            <div class="card" style="margin-top:7px;padding:12px 13px">
+              <div class="row" style="gap:9px"><div class="avatar sm" style="background:#FFE8D9;color:#C2410C">任</div><div style="flex:1"><b style="font-size:11.5px">校园任务官</b><div class="tiny" style="margin-top:3px">平台认证 · 已发布 26 个任务</div></div><span class="tag green" style="margin:0">已认证</span></div>
+            </div>
+          </div>
+          <div class="actionbar">
+            <div class="ab-ic"><svg class="ic"><use href="#i-star"/></svg>收藏</div>
+            <button class="main">领取任务</button>
+          </div>
+          <div class="home-ind"><i></i></div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>详情页把「任务类目」和「参与等级」作为结构化信息展示，方便达人判断是否匹配。</li>
+          <li>成长积分提示放在奖励下方，明确播放 / 浏览数据在提交时填写。</li>
+          <li>等级要求为发布方可选配置；不设置时默认全体达人可领。</li>
+        </div>
+      </figure>
+
+      <figure class="frame">
+        <div class="frame-cap"><b>B3 · 任务提交 · 数据回填</b><span>播放量 / 浏览量 + 预计积分</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="s-right"><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><i class="bar b4"></i><i class="battery" style="margin-left:4px"></i></span></div>
+          <div class="appbar"><button class="ic-btn"><svg class="ic"><use href="#i-back"/></svg></button><div class="title">提交任务</div><div class="right"><span class="rt-pill">存草稿</span></div></div>
+          <div class="body">
+            <div class="stepper">
+              <span class="step on"><span class="dot">1</span>上传作品</span><span class="line"></span>
+              <span class="step on"><span class="dot">2</span>填写数据</span><span class="line"></span>
+              <span class="step"><span class="dot">3</span>提交审核</span>
+            </div>
+            <div class="card" style="margin-top:9px;padding:2px 14px 12px">
+              <div class="field">
+                <div class="fl">作品链接 <em>*</em></div>
+                <div class="fx"><span class="ph">粘贴抖音 / 小红书作品链接</span><svg class="ic"><use href="#i-chev"/></svg></div>
+                <div class="hint">需与领取任务时绑定的平台账号一致</div>
+              </div>
+              <div class="field">
+                <div class="fl">作品截图 <em>*</em></div>
+                <div class="catgrid" style="grid-template-columns:repeat(4,1fr);margin-top:8px">
+                  <div class="cat" style="height:58px;background:linear-gradient(135deg,#DDE7E0,#B9CCC1);border:0;color:#fff;font-size:9px">封面图</div>
+                  <div class="cat" style="height:58px;border:1px dashed #D6DDD9"><svg class="ic"><use href="#i-plus"/></svg><span class="add">上传</span></div>
+                </div>
+              </div>
+              <div class="field">
+                <div class="fl">播放量 <em>*</em></div>
+                <div class="fx"><span>86,400</span><span class="unit">次</span></div>
+                <div class="hint">填写作品后台真实播放数据，审核时可修正</div>
+              </div>
+              <div class="field">
+                <div class="fl">浏览量 <em>*</em></div>
+                <div class="fx"><span>128,600</span><span class="unit">次</span></div>
+                <div class="hint">与播放量口径一致，仅统计该作品</div>
+              </div>
+            </div>
+
+            <div class="estimate">
+              <div class="er"><span>接单任务</span><b>+30 分</b></div>
+              <div class="er"><span>播放量 8.6 万 × 15 分/万</span><b>+129 分</b></div>
+              <div class="er"><span>浏览量 12.9 万 × 8 分/万</span><b>+103 分</b></div>
+              <div class="er total"><span>审核通过后预计获得</span><b>+262 分</b></div>
+            </div>
+
+            <div class="data-note"><svg class="ic"><use href="#i-warn"/></svg><span>播放量、浏览量以审核通过后的数据为准；虚报数据将扣除对应积分并影响等级评定。</span></div>
+          </div>
+          <div class="actionbar">
+            <button class="sub-btn">保存草稿</button>
+            <button class="main">提交审核</button>
+          </div>
+          <div class="home-ind"><i></i></div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>在现有提交步骤中新增「播放量 / 浏览量」两个必填项，位置在作品截图之后，不打断原有上传流程。</li>
+          <li>实时展示预计成长积分，让达人对数据价值有预期；实际以审核结果为准。</li>
+          <li>数据口径提示前置，降低虚报与客服争议。</li>
+        </div>
+      </figure>
+
+      <figure class="frame">
+        <div class="frame-cap"><b>B4 · 发布达人任务 · 类目选择</b><span>类目必选 + 等级要求可选</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="s-right"><i class="bar b1"></i><i class="bar b2"></i><i class="bar b3"></i><i class="bar b4"></i><i class="battery" style="margin-left:4px"></i></span></div>
+          <div class="appbar"><button class="ic-btn"><svg class="ic"><use href="#i-back"/></svg></button><div class="title">发布达人任务</div><div class="right"><span class="rt-pill">草稿</span></div></div>
+          <div class="body">
+            <div class="card" style="margin-top:9px;padding:13px 14px">
+              <div class="field">
+                <div class="fl">任务类目 <em>*</em><span class="tag purple" style="margin-left:4px">达人任务必选</span></div>
+                <div class="catgrid">
+                  <div class="cat on"><svg class="ic"><use href="#i-star"/></svg>趣味类</div>
+                  <div class="cat"><svg class="ic"><use href="#i-user"/></svg>口播类</div>
+                  <div class="cat"><svg class="ic"><use href="#i-mall"/></svg>探店类</div>
+                  <div class="cat"><svg class="ic"><use href="#i-community"/></svg>剧情类</div>
+                  <div class="cat"><svg class="ic"><use href="#i-chart"/></svg>测评类</div>
+                  <div class="cat"><svg class="ic"><use href="#i-gift"/></svg>种草类</div>
+                  <div class="cat"><svg class="ic"><use href="#i-crown"/></svg>挑战类</div>
+                  <div class="cat" style="border:1px dashed #D6DDD9;background:#fff"><svg class="ic"><use href="#i-plus"/></svg><span class="add">更多</span></div>
+                </div>
+                <div class="hint">类目由平台运营统一维护，新增类目会在下一次下拉中自动出现</div>
+              </div>
+
+              <div class="field" style="padding-top:12px">
+                <div class="fl">任务标题 <em>*</em></div>
+                <div class="fx"><span class="ph">例如：校园趣味街采｜随机采访 5 位同学</span></div>
+              </div>
+
+              <div class="field">
+                <div class="fl">参与等级要求 <span class="tag gray" style="margin-left:4px">可选</span></div>
+                <div class="level-req">
+                  <span class="lreq">不限</span><span class="lreq on">Lv.3+</span><span class="lreq">Lv.4+</span><span class="lreq">Lv.5</span>
+                </div>
+                <div class="hint">不设置时全体达人可领；设置后仅达到等级的达人可见可领</div>
+              </div>
+
+              <div class="field">
+                <div class="fl">任务奖励 <em>*</em></div>
+                <div class="fx"><span>80 积分 / 人</span><span class="unit">预算 8,000 积分</span></div>
+              </div>
+
+              <div class="field">
+                <div class="fl">名额与时间 <em>*</em></div>
+                <div class="fx"><span>100 个名额</span><span class="unit">领取 7 天 · 提交 3 天</span></div>
+              </div>
+            </div>
+
+            <div class="okbox"><b>发布提示：</b>达人任务发布需支付固定服务费并冻结保证金；任务奖励全部发放完成后保证金自动退回钱包。</div>
+            <div class="tipbox"><b>类目说明：</b>当前可用类目由平台运营在「达人任务类目」中配置，发布方不可自行新增，避免类目失控。</div>
+          </div>
+          <div class="actionbar">
+            <button class="sub-btn">保存草稿</button>
+            <button class="main">下一步 · 预算确认</button>
+          </div>
+          <div class="home-ind"><i></i></div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>发布达人任务时新增「任务类目」必选项，采用宫格选择，移动端一屏可选 7 个常用类目。</li>
+          <li>「更多」展示后台新增的类目，类目总量不设前端上限；发布方只能选择运营启用的类目。</li>
+          <li>「参与等级要求」为可选配置，把等级机制与任务供给连接起来；不设置即不限等级。</li>
+        </div>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- ================= C 后台配置 ================= -->
+  <section class="group">
+    <div class="group-head"><span class="no">C</span><h2>管理后台配置</h2><p>等级规则与任务类目都可运营配置，不需要发版</p></div>
+    <div class="frames">
+
+      <figure class="frame frame-wide">
+        <div class="frame-cap"><b>C1 · 达人等级规则管理</b><span>等级门槛 + 三项积分权重 + 权益</span></div>
+        <div class="admin">
+          <div class="admin-top"><span class="logo">校</span><span>校圈管理后台</span><span class="crumb">/ 达人运营 / 达人等级规则</span><span class="sp"></span><span class="who">预览管理员</span></div>
+          <div class="admin-body">
+            <div class="admin-title">
+              <div><h3>达人等级规则</h3><p>等级按累计成长积分自动评定，修改权重只影响之后新增的积分</p></div>
+              <span class="sp"></span>
+              <button class="btn sm soft">查看积分流水</button>
+              <button class="btn sm">新增等级</button>
+            </div>
+            <div class="admin-stats">
+              <div class="astat"><span>达人总数</span><b>1,286<small>人</small></b></div>
+              <div class="astat"><span>Lv.4 及以上</span><b>214<small>人</small></b></div>
+              <div class="astat"><span>本月升级</span><b>36<small>人</small></b></div>
+              <div class="astat"><span>待处理刷量申诉</span><b>3<small>条</small></b></div>
+            </div>
+            <table class="atable">
+              <tr><th>等级</th><th>升级积分</th><th>接单 / 单</th><th>播放 / 万</th><th>浏览 / 万</th><th>核心权益</th><th>状态</th><th>操作</th></tr>
+              <tr><td><b>Lv.1 新芽达人</b></td><td>0</td><td>30 分</td><td>15 分</td><td>8 分</td><td>基础达人任务</td><td><span class="rowtag gray">启用</span></td><td><span class="ops">编辑 <span class="off">停用</span></span></td></tr>
+              <tr><td><b>Lv.2 创作新人</b></td><td>500</td><td>30 分</td><td>15 分</td><td>8 分</td><td>全部普通达人任务</td><td><span class="rowtag gray">启用</span></td><td><span class="ops">编辑 <span class="off">停用</span></span></td></tr>
+              <tr><td><b>Lv.3 优质创作者</b></td><td>1,500</td><td>30 分</td><td>15 分</td><td>8 分</td><td>优先推荐 + 专属标识</td><td><span class="rowtag gray">启用</span></td><td><span class="ops">编辑 <span class="off">停用</span></span></td></tr>
+              <tr><td><b>Lv.4 内容达人</b></td><td>3,000</td><td>30 分</td><td>15 分</td><td>8 分</td><td>高价任务 + 结算 T+1</td><td><span class="rowtag">当前最高人数</span></td><td><span class="ops">编辑 <span class="off">停用</span></span></td></tr>
+              <tr><td><b>Lv.5 头部达人</b></td><td>5,000</td><td>30 分</td><td>15 分</td><td>8 分</td><td>签约合作 + 首页曝光</td><td><span class="rowtag gold">启用</span></td><td><span class="ops">编辑 <span class="off">停用</span></span></td></tr>
+            </table>
+            <div class="admin-note"><span><b>计算口径：</b>成长积分 = 接单任务次数 × 接单分值 + 播放量(万) × 播放分值 + 浏览量(万) × 浏览分值。任务审核通过后入账，每日凌晨统一结算；等级只升不降。权重调整仅影响调整后新增积分，历史积分不回溯。</span></div>
+          </div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>等级规则表把三项权重拆成独立列，运营可直接调整每一级的分值策略。</li>
+          <li>顶部统计给出等级分布与升级趋势，便于判断门槛是否合理。</li>
+          <li>权重调整不回溯历史积分，避免已有达人等级剧烈波动。</li>
+        </div>
+      </figure>
+
+      <figure class="frame frame-wide">
+        <div class="frame-cap"><b>C2 · 达人任务类目管理</b><span>新增 / 排序 / 启停</span></div>
+        <div class="admin">
+          <div class="admin-top"><span class="logo">校</span><span>校圈管理后台</span><span class="crumb">/ 任务管理 / 达人任务类目</span><span class="sp"></span><span class="who">预览管理员</span></div>
+          <div class="admin-body">
+            <div class="admin-title">
+              <div><h3>达人任务类目</h3><p>类目用于达人任务发布与任务大厅筛选，新增后即时生效</p></div>
+              <span class="sp"></span>
+              <button class="btn sm soft">批量排序</button>
+              <button class="btn sm">新增类目</button>
+            </div>
+            <div class="admin-stats">
+              <div class="astat"><span>类目总数</span><b>7<small>个</small></b></div>
+              <div class="astat"><span>启用中</span><b>7<small>个</small></b></div>
+              <div class="astat"><span>本月新增任务</span><b>82<small>个</small></b></div>
+              <div class="astat"><span>待归类任务</span><b>0<small>个</small></b></div>
+            </div>
+            <table class="atable">
+              <tr><th>排序</th><th>类目名称</th><th>编码</th><th>适用任务</th><th>进行中任务</th><th>状态</th><th>操作</th></tr>
+              <tr><td>1</td><td><b>趣味类</b></td><td>fun</td><td>达人任务</td><td>18</td><td><span class="rowtag">启用</span></td><td><span class="ops">编辑 停用</span></td></tr>
+              <tr><td>2</td><td><b>口播类</b></td><td>oral</td><td>达人任务</td><td>26</td><td><span class="rowtag">启用</span></td><td><span class="ops">编辑 停用</span></td></tr>
+              <tr><td>3</td><td><b>探店类</b></td><td>store_visit</td><td>达人任务</td><td>14</td><td><span class="rowtag">启用</span></td><td><span class="ops">编辑 停用</span></td></tr>
+              <tr><td>4</td><td><b>剧情类</b></td><td>story</td><td>达人任务</td><td>9</td><td><span class="rowtag">启用</span></td><td><span class="ops">编辑 停用</span></td></tr>
+              <tr><td>5</td><td><b>测评类</b></td><td>review</td><td>达人任务</td><td>7</td><td><span class="rowtag">启用</span></td><td><span class="ops">编辑 停用</span></td></tr>
+              <tr><td>6</td><td><b>种草类</b></td><td>seeding</td><td>达人任务</td><td>6</td><td><span class="rowtag">启用</span></td><td><span class="ops">编辑 停用</span></td></tr>
+              <tr><td>7</td><td><b>挑战类</b></td><td>challenge</td><td>达人任务</td><td>2</td><td><span class="rowtag">启用</span></td><td><span class="ops">编辑 停用</span></td></tr>
+            </table>
+            <div class="modal">
+              <h4>新增达人任务类目</h4>
+              <div class="msub">类目创建后立即出现在发布表单与任务大厅筛选中</div>
+              <div class="mrow"><label>类目名称</label><input value="开箱类" /></div>
+              <div class="mrow"><label>类目编码</label><input value="unboxing" /></div>
+              <div class="mrow"><label>排序</label><input value="8" /></div>
+              <div class="mrow"><label>适用任务</label><select><option>达人任务</option><option>全部任务</option></select></div>
+              <div class="mrow"><label>状态</label><select><option>启用</option><option>停用</option></select></div>
+              <div class="mbtn"><span class="b1">取消</span><span class="b2">确认新增</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <b>设计说明</b>
+          <li>类目字典独立管理，支持新增、排序、启停；编码用于接口与数据落库，创建后不可修改。</li>
+          <li>类目默认只适用于达人任务，避免影响现有普通任务的分类体系。</li>
+          <li>停用类目不影响已发布任务，只从新增发布与筛选入口隐藏。</li>
+        </div>
+      </figure>
+
+    </div>
+  </section>
+</main>
+
+<section class="changes">
+  <h2>本次设计改动点</h2>
+  <p>以下为本稿相对当前实现的主要变化，按优先级标注。P0 为等级与类目主流程，P1 为体验与配置补强，P2 为可选增强。</p>
+  <table class="table">
+    <tr><th style="width:70px">优先级</th><th style="width:190px">页面 / 模块</th><th>改动</th></tr>
+    <tr><td><span class="pri p0">P0</span></td><td><b>达人中心</b></td><td>新增等级卡：等级徽章、累计成长积分、距下一级差值、积分构成（接单 / 播放 / 浏览）、当前等级权益与最近成长流水。</td></tr>
+    <tr><td><span class="pri p0">P0</span></td><td><b>成长等级页</b></td><td>新增等级阶梯页，展示五级名称、门槛、权益与升级进度；等级只升不降。</td></tr>
+    <tr><td><span class="pri p0">P0</span></td><td><b>等级规则页</b></td><td>新增规则说明：综合积分公式、三项数据口径、结算周期、重复提交与刷量处理。</td></tr>
+    <tr><td><span class="pri p0">P0</span></td><td><b>任务提交</b></td><td>新增播放量、浏览量必填项，实时展示预计成长积分；审核通过后自动累计。</td></tr>
+    <tr><td><span class="pri p0">P0</span></td><td><b>达人任务类目</b></td><td>新增独立类目字典：趣味类、口播类、探店类、剧情类、测评类、种草类、挑战类；后台可新增、排序、启停。</td></tr>
+    <tr><td><span class="pri p0">P0</span></td><td><b>任务大厅</b></td><td>达人任务区新增类目 chips 筛选；任务卡片展示类目标签与「Lv.x+ 可领」等级标签。</td></tr>
+    <tr><td><span class="pri p0">P0</span></td><td><b>发布达人任务</b></td><td>新增「任务类目」必选项；发布方只能选择运营启用的类目，不能自行新增。</td></tr>
+    <tr><td><span class="pri p1">P1</span></td><td><b>任务详情</b></td><td>展示任务类目、参与等级要求与成长积分提示。</td></tr>
+    <tr><td><span class="pri p1">P1</span></td><td><b>后台等级规则</b></td><td>新增等级规则管理：等级名称、升级积分、三项分值权重、权益说明、启停与排序；展示等级分布统计。</td></tr>
+    <tr><td><span class="pri p1">P1</span></td><td><b>后台类目管理</b></td><td>新增类目管理：名称、编码、排序、适用任务、状态；停用类目不影响已发布任务。</td></tr>
+    <tr><td><span class="pri p1">P1</span></td><td><b>管理员达人档案</b></td><td>达人档案新增当前等级、成长积分、接单次数、累计播放 / 浏览数据，支持查看积分流水。</td></tr>
+    <tr><td><span class="pri p2">P2</span></td><td><b>等级门槛任务</b></td><td>发布达人任务时可设置最低参与等级（可选）；未设置时全体达人可领。</td></tr>
+    <tr><td><span class="pri p2">P2</span></td><td><b>等级权益</b></td><td>首期仅做展示与任务排序权重；签约、结算加速等权益按运营规则人工执行，后续再自动化。</td></tr>
+  </table>
+
+  <h2 style="margin-top:34px">计算与状态口径</h2>
+  <div class="decisions">
+    <div class="decision"><b>成长积分公式</b><span>成长积分 = 接单任务次数 × 30 + 播放量(万) × 15 + 浏览量(万) × 8，向下取整。三项分值可在后台按等级配置，调整仅影响之后新增积分。</span></div>
+    <div class="decision"><b>升级规则</b><span>综合积分达到等级门槛即升级；等级只升不降。违规刷量经核实后扣减积分，但不低于当前等级门槛。</span></div>
+    <div class="decision"><b>数据来源</b><span>播放量、浏览量由达人在任务提交时填写；审核通过后按填写值入账，审核可修正。驳回、取消、超时未提交不计分。</span></div>
+    <div class="decision"><b>类目归属</b><span>达人任务类目为独立字典，默认只适用于达人任务（talent_only=true），不影响普通任务现有分类。</span></div>
+    <div class="decision"><b>类目新增</b><span>仅平台运营可在后台新增、排序、启停类目；发布方与达人只能选择启用中的类目。</span></div>
+    <div class="decision"><b>等级计算时机</b><span>任务审核通过后写入积分流水并累加达人主档；每日凌晨统一重算等级并推送升级通知。</span></div>
+  </div>
+
+  <h2 style="margin-top:34px">待确认的产品决策</h2>
+  <div class="decisions">
+    <div class="decision"><b>1. 等级名称与数量</b><span>本稿按五级设计：新芽达人 / 创作新人 / 优质创作者 / 内容达人 / 头部达人。是否沿用该命名与数量？</span></div>
+    <div class="decision"><b>2. 积分权重</b><span>本稿按接单 30 分/单、播放 15 分/万、浏览 8 分/万设计，是否按此比例实现？</span></div>
+    <div class="decision"><b>3. 等级门槛任务</b><span>是否本期就支持发布方设置「最低参与等级」？本稿标记为 P2 可选能力，先做展示与筛选。</span></div>
+    <div class="decision"><b>4. 每日结算</b><span>等级与积分是实时更新还是每日凌晨统一结算？本稿按每日结算设计，避免高频写库。</span></div>
+  </div>
+
+  <div class="foot">任务商城平台 · 达人等级体系与达人任务类目设计稿 v1 · 仅设计稿，未改动业务代码</div>
+</section>
+</body>
+</html>

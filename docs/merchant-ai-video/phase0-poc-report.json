@@ -1,0 +1,433 @@
+{
+  "generatedAt": "2026-12-09T20:35:16.980Z",
+  "mode": "all",
+  "apiKeySource": "none",
+  "apiKeyPresent": false,
+  "fieldCalibration": [
+    {
+      "design": "POST /api/v1/services/aigc/video-synthesis",
+      "actual": "POST /api/v1/services/aigc/video-generation/video-synthesis",
+      "verdict": "必修",
+      "note": "设计稿路径缺少 video-generation 段，按文档会 404。"
+    },
+    {
+      "design": "model = happywan",
+      "actual": "wan2.5-i2v-preview（480P 预览）/ wan2.6-i2v-flash（720P/1080P 正式片）",
+      "verdict": "必修",
+      "note": "百炼模型列表中没有 happywan 这个 model id，需用万相 i2v 系列。"
+    },
+    {
+      "design": "input.ref_images = [3-5 张]",
+      "actual": "input.img_url = 单张首帧（URL / OSS 临时 URL / Base64 data URL）",
+      "verdict": "必修",
+      "note": "首帧图生视频只接受单图；多参考图需改用参考生视频模型（wan2.6-r2v 等），本期不建议。"
+    },
+    {
+      "design": "parameters.resolution = \"480P\" + parameters.aspect_ratio = \"9:16\"",
+      "actual": "i2v 用 parameters.resolution（480P/720P/1080P），宽高比由 img_url 自动继承，无 aspect_ratio 字段",
+      "verdict": "必修",
+      "note": "要 9:16 必须先把参考图做成 9:16，不能靠参数强制。"
+    },
+    {
+      "design": "预览 15s / 480P",
+      "actual": "480P 仅 wan2.5-i2v-preview 支持，且时长只能 5 或 10 秒",
+      "verdict": "需改产品参数",
+      "note": "建议预览改为 10s / 480P，成本 ¥3.00；15s/480P 在万相上不成立。"
+    },
+    {
+      "design": "正式片 45s / 1080P 一次生成",
+      "actual": "万相单任务上限 15s（wan2.6-i2v-flash 2-15s）",
+      "verdict": "需改产品参数",
+      "note": "45s 必须 3 段 15s 生成后用 ffmpeg 拼接，成本约 ¥45，且要处理段间一致性。"
+    },
+    {
+      "design": "parameters.audio = true",
+      "actual": "仅 wan2.6-i2v-flash 支持 audio 布尔值（有声/无声）；wan2.5-i2v-preview 不传该字段",
+      "verdict": "按模型区分",
+      "note": "有声/无声价格不同，最终成本以控制台账单为准。"
+    },
+    {
+      "design": "parameters.watermark = true",
+      "actual": "支持，水印固定为右下角“AI生成”",
+      "verdict": "可用",
+      "note": "可直接作为 AI 标识第一道保障。"
+    },
+    {
+      "design": "parameters.prompt_extend / seed",
+      "actual": "均支持；seed 范围 0-2147483647",
+      "verdict": "可用",
+      "note": "prompt_extend=true 会增加耗时，POC 固定 false 以稳定耗时。"
+    },
+    {
+      "design": "input.prompt ≤ 1500 字符，negative_prompt ≤ 500 字符",
+      "actual": "wan2.6/2.5 提示词上限 1500，负向 500",
+      "verdict": "可用",
+      "note": "模板渲染后需截断校验。"
+    }
+  ],
+  "dryRun": [
+    {
+      "id": "dish-01",
+      "dishName": "招牌鸡腿煎蛋饭",
+      "image": "design/merchant-ai-dish-video/assets/frame-dish.jpg",
+      "dimensions": {
+        "height": 2560,
+        "width": 1440
+      },
+      "aspectRatio": "9:16（1440x2560）",
+      "sizeBytes": 323688,
+      "estimatedCostCny": 3,
+      "errors": [],
+      "warns": [],
+      "payloadFields": {
+        "model": "wan2.5-i2v-preview",
+        "input": [
+          "prompt",
+          "img_url",
+          "negative_prompt"
+        ],
+        "parameters": [
+          "resolution",
+          "duration",
+          "prompt_extend",
+          "watermark",
+          "seed"
+        ]
+      }
+    },
+    {
+      "id": "dish-02",
+      "dishName": "红油麻辣米线",
+      "image": "design/exports/xiaoquan-bluefox-2026-12-08/源码页面/xiaoquan-ui/assets/gen/photo-noodle.jpg",
+      "dimensions": {
+        "height": 1920,
+        "width": 1920
+      },
+      "aspectRatio": "1:1（1920x1920）",
+      "sizeBytes": 482595,
+      "estimatedCostCny": 3,
+      "errors": [],
+      "warns": [
+        {
+          "level": "warn",
+          "field": "input.img_url",
+          "message": "参考图不是 9:16（实际 1:1（1920x1920）），万相按输入图比例出片，需先裁切/扩图"
+        }
+      ],
+      "payloadFields": {
+        "model": "wan2.5-i2v-preview",
+        "input": [
+          "prompt",
+          "img_url",
+          "negative_prompt"
+        ],
+        "parameters": [
+          "resolution",
+          "duration",
+          "prompt_extend",
+          "watermark",
+          "seed"
+        ]
+      }
+    },
+    {
+      "id": "dish-03",
+      "dishName": "冰镇柠檬茶",
+      "image": "design/exports/xiaoquan-bluefox-2026-12-08/源码页面/xiaoquan-ui/assets/gen/product-tea.jpg",
+      "dimensions": {
+        "height": 1920,
+        "width": 1920
+      },
+      "aspectRatio": "1:1（1920x1920）",
+      "sizeBytes": 261298,
+      "estimatedCostCny": 3,
+      "errors": [],
+      "warns": [
+        {
+          "level": "warn",
+          "field": "input.img_url",
+          "message": "参考图不是 9:16（实际 1:1（1920x1920）），万相按输入图比例出片，需先裁切/扩图"
+        }
+      ],
+      "payloadFields": {
+        "model": "wan2.5-i2v-preview",
+        "input": [
+          "prompt",
+          "img_url",
+          "negative_prompt"
+        ],
+        "parameters": [
+          "resolution",
+          "duration",
+          "prompt_extend",
+          "watermark",
+          "seed"
+        ]
+      }
+    }
+  ],
+  "mock": {
+    "cases": [
+      {
+        "id": "dish-01",
+        "dishName": "招牌鸡腿煎蛋饭",
+        "model": "wan2.5-i2v-preview",
+        "estimatedCostCny": 3,
+        "submitMs": 47,
+        "polls": [
+          {
+            "index": 0,
+            "waitMs": 800,
+            "status": "PENDING"
+          },
+          {
+            "index": 1,
+            "waitMs": 1200,
+            "status": "PENDING"
+          },
+          {
+            "index": 2,
+            "waitMs": 2000,
+            "status": "RUNNING"
+          },
+          {
+            "index": 3,
+            "waitMs": 3000,
+            "status": "RUNNING"
+          },
+          {
+            "index": 4,
+            "waitMs": 3000,
+            "status": "SUCCEEDED"
+          }
+        ],
+        "timings": {
+          "submitMs": 47,
+          "queueMs": 4086,
+          "generationMs": 6036,
+          "totalMs": 10122,
+          "downloadMs": 8
+        },
+        "output": {
+          "contentType": "video/mp4",
+          "sizeBytes": 2092,
+          "sha256": "dc532e41d2c3ae5dff42b7da22f9b956eb2aafd0cfecb4007240d4b7c5240acd",
+          "path": ".tmp\\phase0-poc\\dish-01.mp4",
+          "downloadMs": 8,
+          "usage": {
+            "video_count": 1,
+            "video_duration": 10,
+            "video_resolution": "480P",
+            "video_ratio": "9:16"
+          },
+          "actualCostCny": 3
+        },
+        "error": null
+      },
+      {
+        "id": "dish-02",
+        "dishName": "红油麻辣米线",
+        "model": "wan2.5-i2v-preview",
+        "estimatedCostCny": 3,
+        "submitMs": 18,
+        "polls": [
+          {
+            "index": 0,
+            "waitMs": 800,
+            "status": "PENDING"
+          },
+          {
+            "index": 1,
+            "waitMs": 1200,
+            "status": "PENDING"
+          },
+          {
+            "index": 2,
+            "waitMs": 2000,
+            "status": "RUNNING"
+          },
+          {
+            "index": 3,
+            "waitMs": 3000,
+            "status": "RUNNING"
+          },
+          {
+            "index": 4,
+            "waitMs": 3000,
+            "status": "SUCCEEDED"
+          }
+        ],
+        "timings": {
+          "submitMs": 18,
+          "queueMs": 4078,
+          "generationMs": 6026,
+          "totalMs": 10104,
+          "downloadMs": 5
+        },
+        "output": {
+          "contentType": "video/mp4",
+          "sizeBytes": 2092,
+          "sha256": "dc532e41d2c3ae5dff42b7da22f9b956eb2aafd0cfecb4007240d4b7c5240acd",
+          "path": ".tmp\\phase0-poc\\dish-02.mp4",
+          "downloadMs": 5,
+          "usage": {
+            "video_count": 1,
+            "video_duration": 10,
+            "video_resolution": "480P",
+            "video_ratio": "9:16"
+          },
+          "actualCostCny": 3
+        },
+        "error": null
+      },
+      {
+        "id": "dish-03",
+        "dishName": "冰镇柠檬茶",
+        "model": "wan2.5-i2v-preview",
+        "estimatedCostCny": 3,
+        "submitMs": 7,
+        "polls": [
+          {
+            "index": 0,
+            "waitMs": 800,
+            "status": "PENDING"
+          },
+          {
+            "index": 1,
+            "waitMs": 1200,
+            "status": "PENDING"
+          },
+          {
+            "index": 2,
+            "waitMs": 2000,
+            "status": "RUNNING"
+          },
+          {
+            "index": 3,
+            "waitMs": 3000,
+            "status": "RUNNING"
+          },
+          {
+            "index": 4,
+            "waitMs": 3000,
+            "status": "SUCCEEDED"
+          }
+        ],
+        "timings": {
+          "submitMs": 7,
+          "queueMs": 4074,
+          "generationMs": 6029,
+          "totalMs": 10103,
+          "downloadMs": 4
+        },
+        "output": {
+          "contentType": "video/mp4",
+          "sizeBytes": 2092,
+          "sha256": "dc532e41d2c3ae5dff42b7da22f9b956eb2aafd0cfecb4007240d4b7c5240acd",
+          "path": ".tmp\\phase0-poc\\dish-03.mp4",
+          "downloadMs": 4,
+          "usage": {
+            "video_count": 1,
+            "video_duration": 10,
+            "video_resolution": "480P",
+            "video_ratio": "9:16"
+          },
+          "actualCostCny": 3
+        },
+        "error": null
+      }
+    ],
+    "timings": {
+      "samples": 3,
+      "totalMs": {
+        "p50": 10104,
+        "p90": 10122,
+        "max": 10122
+      },
+      "submitMs": {
+        "p50": 18,
+        "p90": 47
+      },
+      "queueMs": {
+        "p50": 4078,
+        "p90": 4086
+      },
+      "generationMs": {
+        "p50": 6029,
+        "p90": 6036
+      },
+      "downloadMs": {
+        "p50": 5,
+        "p90": 8
+      }
+    }
+  },
+  "live": {
+    "status": "blocked",
+    "reason": "缺少 HAPPYWAN_API_KEY / DASHSCOPE_API_KEY"
+  },
+  "blockers": [
+    {
+      "title": "缺少 API Key",
+      "detail": "HAPPYWAN_API_KEY / DASHSCOPE_API_KEY 在环境变量与 apps/api/.env 中均为空，无法发起真实调用；live 数据待补 key 后重跑。"
+    },
+    {
+      "title": "本机缺少 ffprobe/ffmpeg",
+      "detail": "无法在 POC 中校验下载视频的时长/编码/分辨率，也无法抽封面；上线镜像必须内置 ffmpeg，否则 Finalize 任务会失败。"
+    },
+    {
+      "title": "3 张菜品图中 2 张不是 9:16",
+      "detail": "红油米线与柠檬茶为 1:1，万相按输入图比例出片；正式片前需裁切或扩图为 9:16，否则成片与页面竖屏容器不匹配。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "dish-01",
+      "dishName": "招牌鸡腿煎蛋饭",
+      "image": "design/merchant-ai-dish-video/assets/frame-dish.jpg",
+      "dimensions": {
+        "height": 2560,
+        "width": 1440
+      },
+      "aspectRatio": "9:16（1440x2560）",
+      "estimatedCostCny": 3,
+      "issues": []
+    },
+    {
+      "id": "dish-02",
+      "dishName": "红油麻辣米线",
+      "image": "design/exports/xiaoquan-bluefox-2026-12-08/源码页面/xiaoquan-ui/assets/gen/photo-noodle.jpg",
+      "dimensions": {
+        "height": 1920,
+        "width": 1920
+      },
+      "aspectRatio": "1:1（1920x1920）",
+      "estimatedCostCny": 3,
+      "issues": [
+        {
+          "level": "warn",
+          "field": "input.img_url",
+          "message": "参考图不是 9:16（实际 1:1（1920x1920）），万相按输入图比例出片，需先裁切/扩图"
+        }
+      ]
+    },
+    {
+      "id": "dish-03",
+      "dishName": "冰镇柠檬茶",
+      "image": "design/exports/xiaoquan-bluefox-2026-12-08/源码页面/xiaoquan-ui/assets/gen/product-tea.jpg",
+      "dimensions": {
+        "height": 1920,
+        "width": 1920
+      },
+      "aspectRatio": "1:1（1920x1920）",
+      "estimatedCostCny": 3,
+      "issues": [
+        {
+          "level": "warn",
+          "field": "input.img_url",
+          "message": "参考图不是 9:16（实际 1:1（1920x1920）），万相按输入图比例出片，需先裁切/扩图"
+        }
+      ]
+    }
+  ]
+}

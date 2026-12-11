@@ -77,15 +77,27 @@ use App\Modules\Community\Http\Controllers\CommunityUserProfileController;
 use App\Modules\Course\Http\Controllers\AdminCourseApplicationController;
 use App\Modules\Course\Http\Controllers\AdminCourseCategoryController;
 use App\Modules\Course\Http\Controllers\AdminCourseController;
+use App\Modules\Course\Http\Controllers\AdminCoursePackageController;
 use App\Modules\Course\Http\Controllers\CourseApplicationController;
+use App\Modules\Course\Http\Controllers\CourseCatalogController;
 use App\Modules\Course\Http\Controllers\CourseController;
 use App\Modules\Course\Http\Controllers\CourseEnrollmentController;
 use App\Modules\Course\Http\Controllers\CourseLearningController;
+use App\Modules\Course\Http\Controllers\CoursePackageController;
+use App\Modules\Course\Http\Controllers\CoursePackageEnrollmentController;
 use App\Modules\Course\Http\Controllers\CourseTutorController;
+use App\Modules\Cps\Http\Controllers\AdminCpsController;
+use App\Modules\Cps\Http\Controllers\AdminCpsProxyController;
+use App\Modules\Cps\Http\Controllers\CpsCallbackController;
 use App\Modules\Distribution\Http\Controllers\AdminDistributionController;
 use App\Modules\Distribution\Http\Controllers\AdminDistributionLevelController;
 use App\Modules\Distribution\Http\Controllers\AdminDistributionSettingController;
 use App\Modules\Distribution\Http\Controllers\DistributionController;
+use App\Modules\Exam\Http\Controllers\AdminExamController;
+use App\Modules\Exam\Http\Controllers\AdminExamPaperController;
+use App\Modules\Exam\Http\Controllers\AdminExamRecordController;
+use App\Modules\Exam\Http\Controllers\AdminExamRequirementController;
+use App\Modules\Exam\Http\Controllers\ExamController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminCampusPrinterController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminExpressPickupOrderController;
 use App\Modules\ExpressPickup\Http\Controllers\AdminExpressPickupRunnerController;
@@ -141,6 +153,7 @@ use App\Modules\Privacy\Http\Controllers\PrivacyRequestController;
 use App\Modules\Product\Http\Controllers\AdminCloudProductController;
 use App\Modules\Product\Http\Controllers\AdminProductController;
 use App\Modules\Product\Http\Controllers\ProductController;
+use App\Modules\Push\Http\Controllers\AdminPushAdminController;
 use App\Modules\Push\Http\Controllers\AdminPushController;
 use App\Modules\Push\Http\Controllers\UserPushController;
 use App\Modules\Refund\Http\Controllers\AfterSaleReasonController;
@@ -209,17 +222,25 @@ use App\Modules\Support\Http\Controllers\AdminSupportTicketController;
 use App\Modules\Support\Http\Controllers\SupportTicketController;
 use App\Modules\Talent\Http\Controllers\AdminTalentApplicationController;
 use App\Modules\Talent\Http\Controllers\AdminTalentBusinessController;
+use App\Modules\Talent\Http\Controllers\AdminTalentLevelController;
+use App\Modules\Talent\Http\Controllers\AdminTalentProfileChangeController;
 use App\Modules\Talent\Http\Controllers\AdminTalentProfileController;
 use App\Modules\Talent\Http\Controllers\AdminTalentSettlementController;
+use App\Modules\Talent\Http\Controllers\AdminTalentTaskCategoryController;
 use App\Modules\Talent\Http\Controllers\TalentApplicationController;
 use App\Modules\Task\Http\Controllers\AdminRewardBudgetController;
 use App\Modules\Task\Http\Controllers\AdminTalentPublisherApplicationController;
 use App\Modules\Task\Http\Controllers\AdminTaskAppealController;
+use App\Modules\Task\Http\Controllers\AdminTaskBlacklistController;
+use App\Modules\Task\Http\Controllers\AdminTaskCategoryQualificationController;
+use App\Modules\Task\Http\Controllers\AdminTaskClaimController;
 use App\Modules\Task\Http\Controllers\AdminTaskController;
 use App\Modules\Task\Http\Controllers\AdminTaskDataBatchController;
+use App\Modules\Task\Http\Controllers\AdminTaskPublicDataCollectorController;
 use App\Modules\Task\Http\Controllers\AdminTaskRiskController;
 use App\Modules\Task\Http\Controllers\AdminTaskSubmissionController;
 use App\Modules\Task\Http\Controllers\AdminTaskTemplateController;
+use App\Modules\Task\Http\Controllers\PublicDataAgentController;
 use App\Modules\Task\Http\Controllers\TaskAppealController;
 use App\Modules\Task\Http\Controllers\TaskHallController;
 use App\Modules\Task\Http\Controllers\TaskPublisherAuthController;
@@ -245,6 +266,11 @@ Route::get('/health', [HealthController::class, 'live'])->name('api.health');
 Route::get('/health/live', [HealthController::class, 'live'])->name('api.health.live');
 Route::get('/health/ready', [HealthController::class, 'ready'])->name('api.health.ready');
 Route::get('/internal/metrics', [MonitoringController::class, 'metrics'])->middleware('throttle:60,1');
+// 本地公开数据采集 Agent：主动领取任务并回传结果，不经过用户登录态。
+Route::prefix('public-data-agent')->middleware('throttle:120,1')->group(function () {
+    Route::post('/jobs/lease', [PublicDataAgentController::class, 'lease']);
+    Route::post('/jobs/{evidence}/result', [PublicDataAgentController::class, 'result']);
+});
 
 // auth.optional：登录用户的模块判定必须以其账号校区为准，防止伪造 X-Campus-Id 绕过本校关闭策略
 Route::get('/client-capabilities', [ClientCapabilitiesController::class, 'show'])->middleware('auth.optional');
@@ -268,8 +294,8 @@ Route::get('/poster-templates/{code}', [PosterTemplateController::class, 'show']
 Route::get('/share/qrcode', [ShareQrCodeController::class, 'show'])->middleware('throttle:120,1');
 Route::get('/share/qrcode/image', [ShareQrCodeController::class, 'image'])->middleware('throttle:120,1');
 // 活码：扫码后展示管理员上传的二维码；小程序码图片供后台预览与下载（公开接口，限流防刷）
-Route::get('/live-codes/{liveCode}', [LiveCodeController::class, 'show'])->middleware('throttle:120,1');
-Route::get('/live-codes/{liveCode}/minicode', [LiveCodeController::class, 'minicode'])->middleware('throttle:60,1');
+Route::get('/live-codes/{liveCode}', [LiveCodeController::class, 'show'])->middleware(['module.gate:module_referrals', 'throttle:120,1']);
+Route::get('/live-codes/{liveCode}/minicode', [LiveCodeController::class, 'minicode'])->middleware(['module.gate:module_referrals', 'throttle:60,1']);
 Route::get('/legal-documents', [LegalDocumentController::class, 'index']);
 // 公开的小程序基础配置（仅 AppID 等公开信息，凭据绝不外泄），供发布脚本/流水线自动读取
 Route::get('/app-config', [MiniProgramConfigController::class, 'show'])->middleware('throttle:60,1');
@@ -346,6 +372,9 @@ Route::middleware(['auth.optional', 'module.gate:module_course'])->group(functio
     Route::get('/courses/meta', [CourseController::class, 'meta']);
     Route::get('/courses', [CourseController::class, 'index']);
     Route::get('/courses/{course}', [CourseController::class, 'show']);
+    Route::get('/course-packages', [CoursePackageController::class, 'index']);
+    Route::get('/course-packages/{package}', [CoursePackageController::class, 'show']);
+    Route::get('/course-catalog', [CourseCatalogController::class, 'index']);
 });
 Route::put('/files/{file}/content', [UploadController::class, 'proxyUpload'])->middleware('throttle:30,1');
 Route::post('/payment-notifications/wechat', [WechatPaymentNotificationController::class, 'store'])->middleware('throttle:120,1');
@@ -355,6 +384,7 @@ Route::post('/refund-notifications/saobei', [SaobeiRefundNotificationController:
 Route::post('/payout-notifications', [PayoutNotificationController::class, 'store'])->middleware('throttle:120,1');
 Route::post('/robot/xp/inbound', [RobotXpWebhookController::class, 'inbound'])->middleware('throttle:120,1');
 Route::post('/yunlaba/callback', [YunlabaCallbackController::class, 'store'])->middleware('throttle:120,1');
+Route::post('/cps/callback', [CpsCallbackController::class, 'store'])->middleware('throttle:120,1');
 
 Route::prefix('auth')->group(function () {
     Route::post('/wechat-mini/login', [WechatAuthController::class, 'mini'])->middleware('throttle:10,1');
@@ -598,13 +628,15 @@ Route::middleware('auth.access')->group(function () {
     Route::middleware('module.gate:module_community_post')->group(function () {
         Route::get('/community/my-posts', [CommunityPostController::class, 'mine'])->middleware('legal.consent:community');
         Route::get('/community/shareable-products', [CommunityPostController::class, 'shareableProducts'])->middleware('legal.consent:community');
-        // 付费置顶与社区广告投放
-        Route::get('/community/ad-packages', [CommunityPromotionController::class, 'packages'])->middleware('legal.consent:community');
-        Route::post('/community/posts/{post}/pin', [CommunityPromotionController::class, 'pinPost'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
-        Route::get('/community/my-pins', [CommunityPromotionController::class, 'myPins'])->middleware('legal.consent:community');
-        Route::post('/community/ad-campaigns', [CommunityPromotionController::class, 'createCampaign'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
-        Route::get('/community/my-ad-campaigns', [CommunityPromotionController::class, 'myCampaigns'])->middleware('legal.consent:community');
-        Route::post('/community/ad-campaigns/{campaign}/cancel', [CommunityPromotionController::class, 'cancelCampaign'])->middleware('legal.consent:community');
+        // 付费置顶与社区广告投放：独立开关，审核期可单独下线而不影响社区发帖
+        Route::middleware('module.gate:module_community_ad')->group(function () {
+            Route::get('/community/ad-packages', [CommunityPromotionController::class, 'packages'])->middleware('legal.consent:community');
+            Route::post('/community/posts/{post}/pin', [CommunityPromotionController::class, 'pinPost'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
+            Route::get('/community/my-pins', [CommunityPromotionController::class, 'myPins'])->middleware('legal.consent:community');
+            Route::post('/community/ad-campaigns', [CommunityPromotionController::class, 'createCampaign'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:10,1']);
+            Route::get('/community/my-ad-campaigns', [CommunityPromotionController::class, 'myCampaigns'])->middleware('legal.consent:community');
+            Route::post('/community/ad-campaigns/{campaign}/cancel', [CommunityPromotionController::class, 'cancelCampaign'])->middleware('legal.consent:community');
+        });
         Route::delete('/community/comments/{comment}', [CommunityCommentController::class, 'destroy'])->middleware('legal.consent:community');
         Route::post('/community/posts', [CommunityPostController::class, 'store'])->middleware(['campus.bound', 'legal.consent:community', 'throttle:20,1']);
         Route::put('/community/posts/{post}', [CommunityPostController::class, 'update'])->middleware('legal.consent:community');
@@ -656,6 +688,19 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/task-submissions/{taskSubmission}/withdraw', [UserTaskSubmissionController::class, 'withdraw'])->middleware('legal.consent:task');
         Route::get('/task-claims/{taskClaim}/rewards', [UserTaskSubmissionController::class, 'rewards'])->middleware('legal.consent:task');
         Route::post('/task-claims/{taskClaim}/appeals', [TaskAppealController::class, 'store'])->middleware(['legal.consent:task', 'throttle:10,1']);
+    });
+    // 培训考核：学习进度、考试与接单资格
+    Route::middleware(['module.gate:module_exam', 'legal.consent:task'])->prefix('exam')->group(function () {
+        Route::get('/requirements', [ExamController::class, 'requirements']);
+        Route::get('/requirements/{requirement}', [ExamController::class, 'requirement']);
+        Route::post('/requirements/{requirement}/attempts', [ExamController::class, 'start'])->middleware('throttle:20,1');
+        Route::get('/materials/{material}', [ExamController::class, 'material']);
+        Route::put('/materials/{material}/progress', [ExamController::class, 'progress'])->middleware('throttle:120,1');
+        Route::get('/attempts', [ExamController::class, 'attempts']);
+        Route::get('/attempts/{attempt}', [ExamController::class, 'attempt']);
+        Route::post('/attempts/{attempt}/submit', [ExamController::class, 'submit'])->middleware('throttle:30,1');
+        Route::get('/qualifications', [ExamController::class, 'qualifications']);
+        Route::get('/status', [ExamController::class, 'status']);
     });
     Route::get('/campus-address', [CampusAddressController::class, 'show'])->middleware('legal.consent:account');
     Route::get('/addresses', [UserAddressController::class, 'index'])->middleware('legal.consent:account');
@@ -774,12 +819,17 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/course-enrollments/{enrollment}/outline', [CourseLearningController::class, 'outline']);
         Route::put('/course-enrollments/{enrollment}/lessons/{lesson}/progress', [CourseLearningController::class, 'progress'])->middleware('throttle:120,1');
         Route::post('/course-enrollments/{enrollment}/quizzes/{quiz}/attempts', [CourseLearningController::class, 'quiz'])->middleware('throttle:30,1');
+        Route::post('/course-packages/{package}/enrollments', [CoursePackageEnrollmentController::class, 'store'])->middleware(['campus.bound', 'throttle:20,1']);
+        Route::get('/course-package-enrollments', [CoursePackageEnrollmentController::class, 'index']);
+        Route::post('/course-package-enrollments/{enrollment}/payments', [CoursePackageEnrollmentController::class, 'pay'])->middleware('throttle:20,1');
+        Route::post('/course-package-enrollments/{enrollment}/cancel', [CoursePackageEnrollmentController::class, 'cancel'])->middleware('throttle:20,1');
     });
     Route::middleware('module.gate:module_course_apply')->group(function () {
         Route::get('/me/course-role-applications', [CourseApplicationController::class, 'index']);
         Route::post('/me/course-role-applications', [CourseApplicationController::class, 'store'])->middleware(['campus.bound', 'throttle:5,60']);
     });
     Route::middleware('module.gate:module_course_tutor')->prefix('course-tutor')->group(function () {
+        Route::post('/media/assets/upload', [CourseTutorController::class, 'uploadMedia'])->middleware('throttle:20,1');
         Route::get('/dashboard', [CourseTutorController::class, 'dashboard']);
         Route::get('/courses', [CourseTutorController::class, 'courses']);
         Route::post('/courses', [CourseTutorController::class, 'store'])->middleware('throttle:20,1');
@@ -795,6 +845,7 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/meta', [TalentApplicationController::class, 'meta']);
         Route::get('/applications', [TalentApplicationController::class, 'index']);
         Route::post('/applications', [TalentApplicationController::class, 'store'])->middleware(['campus.bound', 'throttle:5,60']);
+        Route::post('/applications/{application}/withdraw', [TalentApplicationController::class, 'withdraw'])->middleware('throttle:10,1');
         Route::get('/center', [TalentApplicationController::class, 'center']);
         Route::put('/profile', [TalentApplicationController::class, 'updateProfile'])->middleware('throttle:20,1');
         Route::post('/accounts', [TalentApplicationController::class, 'storeAccount'])->middleware('throttle:20,1');
@@ -863,6 +914,10 @@ Route::prefix('admin')->group(function () {
         // 公众号 H5 免密登录：微信 code 匹配已绑定的管理员
         Route::post('/wechat/login', [AdminWechatAuthController::class, 'login'])->middleware('throttle:10,1');
     });
+    // 任务订单导出中的截图使用限时签名链接，供 CSV/Excel 离线打开。
+    Route::get('/task-submissions/{taskSubmission}/evidence/{file}', [AdminTaskSubmissionController::class, 'exportFile'])
+        ->middleware('signed')
+        ->name('admin.task-submission.evidence');
 
     Route::middleware(['auth.admin', 'admin.campus', 'admin.password_changed'])->group(function () {
         Route::post('/auth/logout', [AdminAuthController::class, 'logout']);
@@ -979,8 +1034,48 @@ Route::prefix('admin')->group(function () {
         Route::get('/courses/{course}', [AdminCourseController::class, 'show'])->middleware('admin.permission:course.view');
         Route::post('/courses/{course}/review', [AdminCourseController::class, 'review'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
         Route::post('/courses/{course}/status', [AdminCourseController::class, 'status'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
+        Route::put('/courses/{course}/access', [AdminCourseController::class, 'access'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
+        Route::get('/course-packages', [AdminCoursePackageController::class, 'index'])->middleware('admin.permission:course.view');
+        Route::post('/course-packages', [AdminCoursePackageController::class, 'store'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
+        Route::get('/course-packages/{package}', [AdminCoursePackageController::class, 'show'])->middleware('admin.permission:course.view');
+        Route::get('/course-packages/{package}/enrollments', [AdminCoursePackageController::class, 'enrollments'])->middleware('admin.permission:course.view');
+        Route::put('/course-packages/{package}', [AdminCoursePackageController::class, 'update'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
+        Route::put('/course-packages/{package}/access', [AdminCoursePackageController::class, 'access'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
+        Route::post('/course-packages/{package}/status', [AdminCoursePackageController::class, 'status'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
         Route::get('/course-applications', [AdminCourseApplicationController::class, 'index'])->middleware('admin.permission:course.application_review');
         Route::post('/course-applications/{application}/review', [AdminCourseApplicationController::class, 'review'])->middleware(['admin.permission:course.application_review', 'throttle:30,1']);
+
+        // 培训考核：试题库、试卷、考核规则与成绩
+        Route::prefix('exam')->group(function () {
+            Route::get('/meta', [AdminExamController::class, 'meta'])->middleware('admin.permission:exam.view');
+            Route::get('/questions', [AdminExamController::class, 'questions'])->middleware('admin.permission:exam.view');
+            Route::post('/questions', [AdminExamController::class, 'storeQuestion'])->middleware('admin.permission:exam.question_manage');
+            Route::put('/questions/{question}', [AdminExamController::class, 'updateQuestion'])->middleware('admin.permission:exam.question_manage');
+            Route::delete('/questions/{question}', [AdminExamController::class, 'destroyQuestion'])->middleware('admin.permission:exam.question_manage');
+            Route::post('/questions/import', [AdminExamController::class, 'import'])->middleware(['admin.permission:exam.question_manage', 'throttle:20,1']);
+            Route::get('/questions/template', [AdminExamController::class, 'template'])->middleware('admin.permission:exam.view');
+            Route::get('/import-batches', [AdminExamController::class, 'importBatches'])->middleware('admin.permission:exam.view');
+            Route::post('/import-batches/{batch}/rollback', [AdminExamController::class, 'rollback'])->middleware('admin.permission:exam.question_manage');
+
+            Route::get('/papers', [AdminExamPaperController::class, 'index'])->middleware('admin.permission:exam.view');
+            Route::post('/papers', [AdminExamPaperController::class, 'store'])->middleware('admin.permission:exam.paper_manage');
+            Route::get('/papers/{paper}', [AdminExamPaperController::class, 'show'])->middleware('admin.permission:exam.view');
+            Route::put('/papers/{paper}', [AdminExamPaperController::class, 'update'])->middleware('admin.permission:exam.paper_manage');
+            Route::delete('/papers/{paper}', [AdminExamPaperController::class, 'destroy'])->middleware('admin.permission:exam.paper_manage');
+
+            Route::get('/requirements', [AdminExamRequirementController::class, 'index'])->middleware('admin.permission:exam.view');
+            Route::post('/requirements', [AdminExamRequirementController::class, 'store'])->middleware('admin.permission:exam.requirement_manage');
+            Route::get('/requirements/{requirement}', [AdminExamRequirementController::class, 'show'])->middleware('admin.permission:exam.view');
+            Route::put('/requirements/{requirement}', [AdminExamRequirementController::class, 'update'])->middleware('admin.permission:exam.requirement_manage');
+            Route::delete('/requirements/{requirement}', [AdminExamRequirementController::class, 'destroy'])->middleware('admin.permission:exam.requirement_manage');
+            Route::get('/course-lessons', [AdminExamRequirementController::class, 'courseLessons'])->middleware('admin.permission:exam.view');
+            Route::get('/courses', [AdminExamRequirementController::class, 'courses'])->middleware('admin.permission:exam.view');
+
+            Route::get('/attempts', [AdminExamRecordController::class, 'attempts'])->middleware('admin.permission:exam.attempt_view');
+            Route::get('/attempts/export', [AdminExamRecordController::class, 'export'])->middleware('admin.permission:exam.attempt_view');
+            Route::get('/attempts/{attempt}', [AdminExamRecordController::class, 'show'])->middleware('admin.permission:exam.attempt_view');
+            Route::get('/qualifications', [AdminExamRecordController::class, 'qualifications'])->middleware('admin.permission:exam.attempt_view');
+        });
 
         // 达人中心：入驻审核、达人库、商务合作与结算
         Route::get('/talent/meta', [AdminTalentProfileController::class, 'meta'])->middleware('admin.permission:talent.view');
@@ -991,6 +1086,8 @@ Route::prefix('admin')->group(function () {
         Route::get('/talent/report', [AdminTalentProfileController::class, 'report'])->middleware('admin.permission:talent.view');
         Route::get('/talent/profiles/{profile}', [AdminTalentProfileController::class, 'show'])->middleware('admin.permission:talent.view');
         Route::post('/talent/profiles/{profile}/status', [AdminTalentProfileController::class, 'status'])->middleware(['admin.permission:talent.manage', 'throttle:30,1']);
+        Route::get('/talent/profile-change-requests', [AdminTalentProfileChangeController::class, 'index'])->middleware('admin.permission:talent.view');
+        Route::post('/talent/profile-change-requests/{changeRequest}/review', [AdminTalentProfileChangeController::class, 'review'])->middleware(['admin.permission:talent.review', 'throttle:30,1']);
         Route::get('/talent/business-records', [AdminTalentBusinessController::class, 'index'])->middleware('admin.permission:talent.business_manage');
         Route::post('/talent/business-records', [AdminTalentBusinessController::class, 'store'])->middleware(['admin.permission:talent.business_manage', 'throttle:30,1']);
         Route::put('/talent/business-records/{record}', [AdminTalentBusinessController::class, 'update'])->middleware(['admin.permission:talent.business_manage', 'throttle:30,1']);
@@ -998,6 +1095,15 @@ Route::prefix('admin')->group(function () {
         Route::get('/talent/settlements', [AdminTalentSettlementController::class, 'index'])->middleware('admin.permission:talent.settle');
         Route::post('/talent/settlements', [AdminTalentSettlementController::class, 'store'])->middleware(['admin.permission:talent.settle', 'throttle:30,1']);
         Route::post('/talent/settlements/{settlement}/confirm', [AdminTalentSettlementController::class, 'confirm'])->middleware(['admin.permission:talent.settle', 'throttle:30,1']);
+        Route::get('/talent/levels', [AdminTalentLevelController::class, 'index'])->middleware('admin.permission:talent.view');
+        Route::get('/talent/growth-logs', [AdminTalentLevelController::class, 'growthLogs'])->middleware('admin.permission:talent.view');
+        Route::post('/talent/levels/recalculate', [AdminTalentLevelController::class, 'recalculate'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:10,1']);
+        Route::post('/talent/levels', [AdminTalentLevelController::class, 'store'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::put('/talent/levels/{level}', [AdminTalentLevelController::class, 'update'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::get('/talent/task-categories', [AdminTalentTaskCategoryController::class, 'index'])->middleware('admin.permission:talent.view');
+        Route::put('/talent/task-categories/sort', [AdminTalentTaskCategoryController::class, 'sort'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::post('/talent/task-categories', [AdminTalentTaskCategoryController::class, 'store'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::put('/talent/task-categories/{category}', [AdminTalentTaskCategoryController::class, 'update'])->middleware(['admin.permission:talent.manage', 'admin.recent_verification', 'throttle:30,1']);
 
         // 快递代取：订单处理、跑腿审核、结算批次与校区小票机
         Route::prefix('express-pickup')->group(function () {
@@ -1024,6 +1130,17 @@ Route::prefix('admin')->group(function () {
         // 地推运营：团队/成员/等级规则/推广任务/申请与交单/结算批次
         Route::prefix('push')->group(function () {
             Route::get('/teams', [AdminPushController::class, 'teams'])->middleware('admin.permission:push.view');
+            // 区域/学校代理维护本区域地推运营账号（只允许分配本校或区域地推角色）
+            Route::get('/admins', [AdminPushAdminController::class, 'index'])->middleware('admin.permission:push.admin_manage');
+            Route::get('/campus-options', [AdminPushAdminController::class, 'campusOptions'])->middleware('admin.permission:push.admin_manage');
+            Route::post('/admins', [AdminPushAdminController::class, 'store'])
+                ->middleware(['admin.permission:push.admin_manage', 'admin.recent_verification']);
+            Route::put('/admins/{adminUser}/roles', [AdminPushAdminController::class, 'roles'])
+                ->middleware(['admin.permission:push.admin_manage', 'admin.recent_verification']);
+            Route::put('/admins/{adminUser}/status', [AdminPushAdminController::class, 'status'])
+                ->middleware(['admin.permission:push.admin_manage', 'admin.recent_verification']);
+            Route::put('/admins/{adminUser}/password', [AdminPushAdminController::class, 'password'])
+                ->middleware(['admin.permission:push.admin_manage', 'admin.recent_verification', 'throttle:10,1']);
             Route::post('/teams', [AdminPushController::class, 'storeTeam'])->middleware('admin.permission:push.team_manage');
             Route::put('/teams/{team}', [AdminPushController::class, 'updateTeam'])->middleware('admin.permission:push.team_manage');
             Route::get('/members', [AdminPushController::class, 'members'])->middleware('admin.permission:push.view');
@@ -1436,6 +1553,32 @@ Route::prefix('admin')->group(function () {
             ->middleware('admin.permission:settings.manage');
         Route::put('/yunlaba/delivery-channels', [AdminYunlabaSettingsController::class, 'updateChannels'])
             ->middleware('admin.permission:settings.manage');
+        Route::prefix('cps')->group(function () {
+            Route::get('/overview', [AdminCpsController::class, 'overview'])->middleware('admin.permission:cps.view');
+            Route::get('/settings', [AdminCpsController::class, 'settings'])->middleware('admin.permission:cps.view');
+            Route::put('/settings', [AdminCpsController::class, 'updateSettings'])->middleware('admin.permission:cps.manage');
+            Route::post('/settings/test', [AdminCpsController::class, 'testSettings'])->middleware(['admin.permission:cps.manage', 'throttle:10,1']);
+            Route::get('/businesses', [AdminCpsController::class, 'businesses'])->middleware('admin.permission:cps.view');
+            Route::post('/businesses/sync', [AdminCpsController::class, 'syncBusinesses'])->middleware(['admin.permission:cps.manage', 'throttle:10,1']);
+            Route::get('/promotions', [AdminCpsController::class, 'promotions'])->middleware('admin.permission:cps.view');
+            Route::post('/promotions', [AdminCpsController::class, 'storePromotion'])->middleware('admin.permission:cps.manage');
+            Route::put('/promotions/{promotion}', [AdminCpsController::class, 'updatePromotion'])->middleware('admin.permission:cps.manage');
+            Route::delete('/promotions/{promotion}', [AdminCpsController::class, 'destroyPromotion'])->middleware('admin.permission:cps.manage');
+            Route::get('/links', [AdminCpsController::class, 'links'])->middleware('admin.permission:cps.view');
+            Route::post('/links', [AdminCpsController::class, 'storeLink'])->middleware(['admin.permission:cps.manage', 'throttle:30,1']);
+            Route::get('/orders', [AdminCpsController::class, 'orders'])->middleware('admin.permission:cps.view');
+            Route::post('/orders/sync', [AdminCpsController::class, 'syncOrders'])->middleware(['admin.permission:cps.manage', 'throttle:10,1']);
+            Route::get('/settlements', [AdminCpsController::class, 'settlements'])->middleware('admin.permission:cps.view');
+            Route::post('/settlements/sync', [AdminCpsController::class, 'syncSettlements'])->middleware(['admin.permission:cps.settle', 'throttle:10,1']);
+            Route::get('/callbacks', [AdminCpsController::class, 'callbacks'])->middleware('admin.permission:cps.manage');
+            Route::get('/proxy/goods', [AdminCpsProxyController::class, 'goods'])->middleware('admin.permission:cps.view');
+            Route::post('/proxy/goods', [AdminCpsProxyController::class, 'storeGoods'])->middleware('admin.permission:cps.manage');
+            Route::put('/proxy/goods/{goods}', [AdminCpsProxyController::class, 'updateGoods'])->middleware('admin.permission:cps.manage');
+            Route::delete('/proxy/goods/{goods}', [AdminCpsProxyController::class, 'destroyGoods'])->middleware('admin.permission:cps.manage');
+            Route::get('/proxy/orders', [AdminCpsProxyController::class, 'orders'])->middleware('admin.permission:cps.view');
+            Route::put('/proxy/orders/{order}', [AdminCpsProxyController::class, 'updateOrder'])->middleware('admin.permission:cps.manage');
+        });
+
         Route::get('/yunlaba/mappings', [AdminYunlabaDeliveryController::class, 'mappings'])
             ->middleware('admin.permission:yunlaba.view');
         Route::get('/yunlaba/mappings/{mapping}', [AdminYunlabaDeliveryController::class, 'mapping'])
@@ -1511,6 +1654,7 @@ Route::prefix('admin')->group(function () {
         Route::get('/operations/resilience', [AdminOperationsController::class, 'resilience'])->middleware('admin.permission:operations.manage');
         Route::get('/operations/uat-runs', [AdminOperationsController::class, 'uatRuns'])->middleware('admin.permission:operations.manage');
         Route::get('/operations/release-control', [AdminOperationsController::class, 'releaseControl'])->middleware('admin.permission:deployment.manage');
+        Route::post('/operations/feature-flags/open-h5', [AdminOperationsController::class, 'openH5'])->middleware(['admin.permission:deployment.manage', 'admin.recent_verification']);
         Route::put('/operations/feature-flags/{flag:code}', [AdminOperationsController::class, 'updateFeatureFlag'])->middleware(['admin.permission:deployment.manage', 'admin.recent_verification']);
         Route::post('/operations/releases/{release}/transition', [AdminOperationsController::class, 'transitionRelease'])->middleware(['admin.permission:deployment.manage', 'admin.recent_verification']);
         Route::get('/icon-configs', [IconConfigController::class, 'index'])->middleware('admin.permission:settings.manage');
@@ -1566,12 +1710,16 @@ Route::prefix('admin')->group(function () {
         Route::post('/reward-budget-pools', [AdminRewardBudgetController::class, 'store'])->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
         Route::post('/reward-budget-pools/{budgetPool}/adjustments', [AdminRewardBudgetController::class, 'adjust'])->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
         Route::get('/tasks', [AdminTaskController::class, 'index'])->middleware('admin.permission:task.view');
+        Route::get('/task-public-data-collector', [AdminTaskPublicDataCollectorController::class, 'show'])->middleware('admin.permission:task.view');
+        Route::put('/task-public-data-collector', [AdminTaskPublicDataCollectorController::class, 'update'])->middleware(['admin.permission:task.manage', 'admin.recent_verification']);
         Route::get('/tasks/publish-approvals', [AdminTaskController::class, 'publishApprovals'])->middleware('admin.permission:finance.manage');
         Route::post('/tasks', [AdminTaskController::class, 'store'])->middleware('admin.permission:task.manage');
         Route::get('/tasks/{task}', [AdminTaskController::class, 'show'])->middleware('admin.permission:task.view');
         Route::post('/tasks/{task}/forward', [AdminTaskController::class, 'forward'])->middleware(['admin.permission:task.manage', 'throttle:20,1']);
         Route::put('/tasks/{task}', [AdminTaskController::class, 'update'])->middleware('admin.permission:task.manage');
         Route::get('/tasks/{task}/versions', [AdminTaskController::class, 'versions'])->middleware('admin.permission:task.view');
+        Route::get('/tasks/{task}/orders/export-options', [AdminTaskSubmissionController::class, 'exportOptions'])->middleware('admin.permission:task.view');
+        Route::get('/tasks/{task}/orders/export', [AdminTaskSubmissionController::class, 'exportOrders'])->middleware('admin.permission:task.view');
         Route::post('/tasks/{task}/versions/{versionNo}/rollback', [AdminTaskController::class, 'rollback'])->middleware('admin.permission:task.manage');
         Route::post('/tasks/{task}/status', [AdminTaskController::class, 'status'])->middleware(['admin.permission:task.manage', 'admin.recent_verification']);
         Route::post('/tasks/{task}/publish-approval', [AdminTaskController::class, 'reviewPublishApproval'])->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
@@ -1602,6 +1750,19 @@ Route::prefix('admin')->group(function () {
         Route::post('/task-appeals/{taskAppeal}/review', [AdminTaskAppealController::class, 'review'])->middleware('admin.permission:task.review');
         Route::get('/task-risk-cases', [AdminTaskRiskController::class, 'index'])->middleware('admin.permission:task.review');
         Route::post('/task-risk-cases/{taskRiskCase}/review', [AdminTaskRiskController::class, 'review'])->middleware('admin.permission:task.review');
+        // 后台任务领取记录：支持按任务/状态查询并由管理员取消用户任务（含已提交待审核）。
+        Route::get('/task-claims', [AdminTaskClaimController::class, 'index'])->middleware('admin.permission:task.view');
+        Route::post('/task-claims/{taskClaim}/cancel', [AdminTaskClaimController::class, 'cancel'])->middleware(['admin.permission:task.manage', 'throttle:30,1']);
+        // 任务黑名单：限制用户接单，支持解除。
+        Route::get('/task-blacklist', [AdminTaskBlacklistController::class, 'index'])->middleware('admin.permission:task.view');
+        Route::get('/task-blacklist/users', [AdminTaskBlacklistController::class, 'users'])->middleware('admin.permission:task.manage');
+        Route::post('/task-blacklist', [AdminTaskBlacklistController::class, 'store'])->middleware(['admin.permission:task.manage', 'throttle:30,1']);
+        Route::post('/task-blacklist/{taskBlacklist}/revoke', [AdminTaskBlacklistController::class, 'revoke'])->middleware(['admin.permission:task.manage', 'throttle:30,1']);
+        // 任务分类接单门槛：可选关联课程包与试题，关联后需学完课程并通过考试才能接单。
+        Route::get('/task-categories/qualifications', [AdminTaskCategoryQualificationController::class, 'index'])->middleware('admin.permission:task.view');
+        Route::get('/task-categories/qualification-options', [AdminTaskCategoryQualificationController::class, 'options'])->middleware('admin.permission:task.view');
+        Route::put('/task-categories/{category}/qualification', [AdminTaskCategoryQualificationController::class, 'save'])->where('category', '[a-z_]+')->middleware(['admin.permission:task.manage', 'throttle:30,1']);
+        Route::delete('/task-categories/{category}/qualification', [AdminTaskCategoryQualificationController::class, 'destroy'])->where('category', '[a-z_]+')->middleware(['admin.permission:task.manage', 'throttle:30,1']);
         Route::get('/coupon-templates', [AdminCouponTemplateController::class, 'index'])->middleware('admin.permission:product.manage');
         Route::get('/coupon-templates/{couponTemplate}', [AdminCouponTemplateController::class, 'show'])->middleware('admin.permission:product.manage');
         // 云商品库：平台统一维护的商品资料模板，门店可导入为门店商品快照

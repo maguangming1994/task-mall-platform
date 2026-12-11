@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>门店资质 · 营业执照 / 许可证 / 店内环境 · 校圈</title>
+<link rel="stylesheet" href="../wuyou-home/wuyou.css" />
+<style>
+  /* 页面外壳：与现网一致的浅灰底 + 白卡 */
+  body{
+    display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;
+    gap:44px;padding:44px 24px 64px;min-height:100vh;
+    background:#eef1ef;
+    font-family:var(--font);-webkit-font-smoothing:antialiased;
+  }
+  .phone{flex:none;background:#f4f6f4}
+  .frame-wrap{display:flex;flex-direction:column;align-items:center}
+  .frame-note{
+    width:390px;margin-top:-24px;padding:0 8px;
+    font-size:10.5px;line-height:1.7;color:#5b6470;font-weight:600;
+  }
+  .frame-note b{display:block;font-size:12px;color:#191b1f;font-weight:800;margin-bottom:4px}
+
+  /* ---------- 手机通用（现网 uni-app 配色） ---------- */
+  .page{background:#f4f6f4;position:absolute;left:0;right:0;top:0;bottom:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+  .page::-webkit-scrollbar{display:none}
+  .statusbar{position:absolute;left:0;right:0;top:0;z-index:30;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;color:#191b1f;font-size:12px;font-weight:700}
+  .island{position:absolute;left:50%;top:9px;transform:translateX(-50%);z-index:30;width:92px;height:26px;border-radius:14px;background:#06080C;pointer-events:none}
+  .sb-right{display:flex;align-items:center;gap:5px}
+  .signal{display:flex;align-items:flex-end;gap:2px;height:9px}
+  .signal i{width:2.5px;border-radius:1px;background:currentColor}
+  .signal i:nth-child(1){height:3px}.signal i:nth-child(2){height:5px}
+  .signal i:nth-child(3){height:7px}.signal i:nth-child(4){height:9px}
+  .fourg{font-size:9px;font-weight:700}
+  .battery{width:21px;height:10px;border:1.4px solid currentColor;border-radius:2.5px;position:relative}
+  .battery::after{content:"";position:absolute;inset:1.5px;right:6px;background:#08a152;border-radius:1px}
+  .battery span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:7px;font-weight:800;color:#123;z-index:2}
+
+  .nav{position:sticky;top:0;z-index:20;height:44px;margin-top:44px;background:#fff;border-bottom:1px solid #f0f2f1;display:flex;align-items:center;padding:0 12px;gap:10px}
+  .nav .back{width:30px;height:30px;border-radius:50%;background:#f3f4f6;display:grid;place-items:center;color:#191b1f;font-size:16px;font-weight:900}
+  .nav h1{flex:1;text-align:center;font-size:16px;font-weight:700;color:#191b1f}
+  .nav .act{width:30px;height:30px;display:grid;place-items:center;color:#08a152;font-size:12px;font-weight:700}
+  .nav .act.pill{padding:0 12px;width:auto;height:26px;border:1px solid #c9efd9;border-radius:999px}
+
+  .scroll{padding:12px}
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(17,24,39,.03)}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .sec-title b{font-size:14px;font-weight:800;color:#191b1f;display:flex;align-items:center;gap:7px}
+  .sec-title b::before{content:"";width:3px;height:14px;border-radius:2px;background:#08a152}
+  .sec-title span{font-size:11px;color:#767c85;font-weight:600}
+
+  /* ---------- C 端门店主页 ---------- */
+  .hero{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(17,24,39,.03)}
+  .htop{display:flex;gap:12px}
+  .logo{width:58px;height:58px;border-radius:12px;flex:none;display:grid;place-items:center;color:#08a152;font-size:22px;font-weight:800;background:#e7f9ef}
+  .hmain{flex:1;min-width:0}
+  .nrow{display:flex;align-items:center;gap:7px}
+  .nrow b{font-size:16px;font-weight:800;color:#191b1f}
+  .status{font-size:9px;font-weight:700;color:#08a152;background:#e7f9ef;padding:2px 8px;border-radius:999px}
+  .meta{display:flex;gap:10px;margin-top:6px;font-size:11px;color:#767c85;font-weight:600}
+  .meta b{color:#f2620a;font-weight:800}
+  .delivery,.hours{display:block;margin-top:5px;font-size:11px;color:#767c85;font-weight:600}
+  .ann{display:flex;gap:8px;margin-top:10px;padding:9px 11px;border-radius:8px;background:#fff7e8}
+  .ann .lb{font-size:9px;font-weight:800;color:#f2620a;flex:none}
+  .ann p{font-size:11px;color:#7a4a12;line-height:1.5;font-weight:600}
+  .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .acts span{font-size:9px;font-weight:700;color:#e02424;background:#ffecec;padding:3px 8px;border-radius:5px}
+
+  .license-summary{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:700;color:#ad6800;background:#fff7e6;border-radius:8px;padding:7px 10px;margin-bottom:10px}
+  .license-summary .ic{width:13px;height:13px;flex:none}
+  .doc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .doc{border:1px solid #eef0ef;border-radius:10px;padding:9px;background:#fbfcfb}
+  .doc-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+  .doc-ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800;background:linear-gradient(135deg,#12d978,#08a152);position:relative;overflow:hidden}
+  .doc-ic::after{content:"";position:absolute;inset:5px;border:1px solid rgba(255,255,255,.55);border-radius:4px}
+  .doc-ic.food{background:linear-gradient(135deg,#ffc15e,#f5a700)}
+  .badge{font-size:8px;font-weight:800;padding:2px 5px;border-radius:5px;white-space:nowrap}
+  .badge.ok{color:#08a152;background:#e7f9ef}
+  .badge.soon{color:#ad6800;background:#fff7e6}
+  .badge.miss{color:#e02424;background:#ffecec}
+  .doc b{display:block;font-size:11px;font-weight:800;color:#191b1f;margin-top:7px}
+  .doc p{font-size:9px;color:#767c85;line-height:1.5;margin-top:3px;font-weight:600;word-break:break-all}
+  .valid{display:inline-flex;align-items:center;gap:3px;margin-top:6px;font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:5px}
+  .valid.ok{color:#08a152;background:#e7f9ef}
+  .valid.soon{color:#ad6800;background:#fff7e6}
+
+  .env-head{display:flex;align-items:center;justify-content:space-between;margin:12px 0 7px}
+  .env-head b{font-size:11.5px;font-weight:800;color:#191b1f}
+  .env-head span{font-size:9px;color:#9ca3af;font-weight:600}
+  .env-rail{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .env-rail::-webkit-scrollbar{display:none}
+  .env{position:relative;flex:none;width:104px;height:70px;border-radius:9px;overflow:hidden;background:#eef0ef}
+  .env img{width:100%;height:100%;object-fit:cover}
+  .env .cap{position:absolute;left:5px;bottom:5px;font-size:8px;font-weight:700;color:#fff;background:rgba(17,24,39,.55);padding:2px 6px;border-radius:4px}
+  .env-more{display:flex;align-items:center;justify-content:center;color:#767c85;font-size:10px;font-weight:700;background:#f7f8f7;border:1px dashed #e2e6e3}
+  .license-tip{display:flex;align-items:flex-start;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid #f3f4f6;font-size:9px;line-height:1.6;color:#9ca3af;font-weight:600}
+  .license-tip .ic{width:11px;height:11px;flex:none;margin-top:1px;color:#08a152}
+  .review-row{display:flex;align-items:center;justify-content:space-between}
+  .review-row b{font-size:11.5px;font-weight:700;color:#191b1f}
+  .stars{font-size:10px;color:#f2620a;font-weight:800}
+  .review-text{font-size:11px;color:#4b5563;line-height:1.6;margin-top:5px;font-weight:500}
+
+  /* ---------- 门店管理端（现网 #2f6bff） ---------- */
+  .m-page{background:#f5f6f8}
+  .m-nav{background:#fff;border-bottom:1px solid #f3f4f6}
+  .m-nav .act{color:#2f6bff}
+  .m-card{background:#fff;border-radius:10px;padding:4px 14px 14px;margin:0 12px 10px;box-shadow:none}
+  .m-sec-title{display:block;font-size:14px;font-weight:700;color:#111827;padding:14px 0 8px}
+  .doc-row{display:flex;gap:10px;padding:11px 0;border-top:1px solid #f3f4f6}
+  .doc-row:first-of-type{border-top:0;padding-top:2px}
+  .doc-thumb{position:relative;flex:none;width:78px;height:58px;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#f7f8f8,#eef0ef);border:1px solid #eef0ef}
+  .doc-thumb .paper{position:absolute;left:9px;right:9px;top:7px;bottom:7px;background:#fff;border-radius:3px;box-shadow:0 2px 5px rgba(17,24,39,.1);padding:4px}
+  .doc-thumb .paper i{display:block;height:2px;border-radius:2px;background:#e5e7eb;margin-bottom:3px}
+  .doc-thumb .paper i:nth-child(1){width:64%;background:#d1d5db}
+  .doc-thumb .paper i:nth-child(2){width:88%}
+  .doc-thumb .paper i:nth-child(3){width:76%}
+  .doc-thumb .paper i:nth-child(4){width:52%}
+  .doc-thumb .seal{position:absolute;right:5px;bottom:4px;width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(47,107,255,.45)}
+  .doc-main{flex:1;min-width:0}
+  .doc-main .t{display:flex;align-items:center;gap:6px}
+  .doc-main .t b{font-size:12px;font-weight:700;color:#111827}
+  .ai-tag{font-size:8px;font-weight:800;padding:2px 5px;border-radius:5px;white-space:nowrap}
+  .ai-tag.ok{color:#2f6bff;background:#eef2ff}
+  .ai-tag.warn{color:#ad6800;background:#fff7e6}
+  .ai-tag.fail{color:#dc2626;background:#fef2f2}
+  .kv{display:flex;align-items:baseline;gap:6px;margin-top:4px;font-size:9px;font-weight:600;color:#9ca3af}
+  .kv b{font-size:10px;color:#374151;font-weight:700;word-break:break-all}
+  .doc-actions{display:flex;gap:12px;margin-top:5px}
+  .doc-actions span{font-size:9.5px;color:#2f6bff;font-weight:700}
+  .doc-actions .muted{color:#9ca3af}
+  .ai-note{margin-top:10px;padding:8px 10px;border-radius:8px;background:#f5f7ff;border:1px solid #e8edff;font-size:9px;line-height:1.6;color:#6b7280;font-weight:600}
+  .ai-note b{color:#2f6bff}
+  .env-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
+  .env-item{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:#f3f4f6}
+  .env-item img{width:100%;height:100%;object-fit:cover}
+  .env-item .del{position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;background:rgba(17,24,39,.55);color:#fff;font-size:9px;line-height:15px;text-align:center;font-weight:800}
+  .env-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px dashed #d1d9e6;background:#fafbfc;color:#9ca3af;font-size:8.5px;font-weight:700}
+  .env-add .ic{width:16px;height:16px;color:#2f6bff}
+  .m-check{display:flex;align-items:center;gap:7px;font-size:10px;color:#374151;font-weight:600;padding:8px 10px;border-radius:8px;background:#f9fafb;border:1px solid #f3f4f6;margin-top:7px}
+  .m-check:first-of-type{margin-top:2px}
+  .m-check .dot{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+  .m-check .dot.ok{background:#08a152}.m-check .dot.soon{background:#f5a700}
+  .m-check .dot .ic{width:10px;height:10px}
+  .m-check span{margin-left:auto;font-size:9px;color:#9ca3af;font-weight:700}
+  .save-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:10px 14px 16px;background:rgba(255,255,255,.97);border-top:1px solid #f3f4f6;box-shadow:0 -6px 18px rgba(17,24,39,.05);display:flex;gap:10px}
+  .save-bar .ghost{flex:none;height:42px;padding:0 18px;border-radius:999px;background:#f3f4f6;color:#6b7280;font-size:12px;font-weight:700;display:flex;align-items:center}
+  .save-bar .primary{flex:1;height:42px;border-radius:999px;background:#2f6bff;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+
+  /* ---------- 平台后台（现网 xq.css 绿色） ---------- */
+  .admin-wrap{width:1180px;max-width:100%;display:flex;flex-direction:column;gap:8px}
+  .admin-note{font-size:10.5px;line-height:1.7;color:#5b6470;font-weight:600;padding:0 4px}
+  .admin-note b{display:block;font-size:12px;color:#1f2937;font-weight:800;margin-bottom:4px}
+  .browser{background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(10,58,41,.14),0 0 0 1px rgba(10,58,41,.06);overflow:hidden}
+  .browser-bar{height:38px;background:#f3f6f4;border-bottom:1px solid #e8ece9;display:flex;align-items:center;gap:8px;padding:0 14px}
+  .browser-bar i{width:9px;height:9px;border-radius:50%;display:block;background:#e2e8e4}
+  .browser-bar i:nth-child(1){background:#ff7a7a}.browser-bar i:nth-child(2){background:#ffc53d}.browser-bar i:nth-child(3){background:#5ee3a0}
+  .browser-url{flex:1;height:22px;margin-left:10px;border-radius:11px;background:#fff;border:1px solid #e8ece9;display:flex;align-items:center;padding:0 12px;font-size:9.5px;color:#6b7280;font-weight:600}
+  .admin-body{display:flex;min-height:560px}
+  .admin-side{width:168px;flex:none;background:#0a3a29;padding:18px 12px;color:#fff}
+  .admin-logo{font-size:14px;font-weight:800;padding:0 8px 16px;letter-spacing:.03em}
+  .admin-nav{display:flex;flex-direction:column;gap:3px}
+  .admin-nav span{font-size:11px;font-weight:600;color:#9fc3b2;padding:9px 10px;border-radius:8px}
+  .admin-nav span.on{background:#15803d;color:#fff;font-weight:700}
+  .admin-main{flex:1;background:#f3f6f4;padding:18px 20px 22px;min-width:0}
+  .admin-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .admin-head h2{font-size:20px;font-weight:800;color:#1f2937}
+  .admin-head .pill{font-size:10px;font-weight:700;color:#16a34a;background:#dcfce7;padding:5px 11px;border-radius:999px}
+  .filter-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .filter-chip{font-size:10.5px;font-weight:700;color:#6b7280;background:#fff;border:1px solid #e8ece9;padding:6px 12px;border-radius:999px}
+  .filter-chip.on{color:#fff;background:#22c55e;border-color:#22c55e;font-weight:700}
+  .admin-cards{display:grid;grid-template-columns:1.65fr 1fr;gap:12px;align-items:start}
+  .admin-card{background:#fff;border-radius:12px;padding:0;box-shadow:0 1px 2px rgba(16,24,40,.03);overflow:hidden}
+  .admin-card-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #f0f3f1}
+  .admin-card-h b{font-size:13.5px;font-weight:700;color:#1f2937}
+  .admin-card-h span{font-size:10px;color:#6b7280;font-weight:600}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:9.5px;font-weight:500;color:#6b7280;text-align:left;padding:10px 12px;background:#fbfdfc;border-bottom:1px solid #f0f3f1;white-space:nowrap}
+  td{font-size:11px;color:#1f2937;padding:11px 12px;border-bottom:1px solid #f0f3f1;vertical-align:middle;font-weight:500}
+  tr:last-child td{border-bottom:0}
+  .store-cell b{display:block;font-size:11.5px;color:#1f2937;font-weight:700}
+  .store-cell span{font-size:9px;color:#6b7280;font-weight:500}
+  .state{display:inline-flex;align-items:center;gap:3px;font-size:8.5px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap}
+  .state.ok{color:#16a34a;background:#dcfce7}
+  .state.soon{color:#d97706;background:#fdf0d5}
+  .state.miss{color:#dc2626;background:#fee2e2}
+  .state .ic{width:9px;height:9px}
+  .op{color:#2563eb;font-size:10px;font-weight:600;white-space:nowrap}
+  .ai-panel{padding:14px 16px}
+  .ai-panel .store-line{display:flex;align-items:center;gap:9px;padding-bottom:11px;border-bottom:1px solid #f0f3f1}
+  .ai-panel .avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#08a152;background:#e7f9ef;font-size:13px;font-weight:800}
+  .ai-panel .store-line b{display:block;font-size:12px;color:#1f2937;font-weight:700}
+  .ai-panel .store-line span{display:block;font-size:9px;color:#6b7280;font-weight:500;margin-top:2px}
+  .ai-block{padding:10px 0;border-bottom:1px solid #f0f3f1}
+  .ai-block:last-child{border-bottom:0;padding-bottom:2px}
+  .ai-block .lb{display:flex;align-items:center;justify-content:space-between;font-size:9.5px;color:#6b7280;font-weight:700;margin-bottom:5px}
+  .ai-block .lb em{font-style:normal;font-size:8.5px;color:#16a34a;background:#dcfce7;padding:2px 6px;border-radius:999px;font-weight:700}
+  .ai-field{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:9.5px;color:#6b7280;font-weight:500;padding:3px 0}
+  .ai-field b{color:#1f2937;font-weight:600;text-align:right;word-break:break-all}
+  .ai-field b.warn{color:#d97706}
+  .ai-field b.danger{color:#dc2626}
+  .check-list{padding:4px 16px 16px;display:flex;flex-direction:column;gap:6px}
+  .check{display:flex;align-items:center;gap:7px;font-size:10px;color:#1f2937;font-weight:600;padding:8px 10px;border-radius:8px;background:#fbfdfc;border:1px solid #f0f3f1}
+  .check .dot{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+  .check .dot.ok{background:#22c55e}.check .dot.soon{background:#d97706}.check .dot.miss{background:#dc2626}
+  .check .dot .ic{width:10px;height:10px}
+  .check span{margin-left:auto;font-size:9px;color:#6b7280;font-weight:600}
+
+  @media (max-width:1240px){ .admin-wrap{width:100%} .frame-note{width:100%} }
+  @media (max-width:860px){ .admin-cards{grid-template-columns:1fr} .admin-side{display:none} }
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     1. C 端门店主页（现网绿色 #08a152）
+     ========================================================= -->
+<div class="frame-wrap">
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+    <div class="island"></div>
+    <div class="page">
+      <div class="nav"><span class="back">‹</span><h1>门店主页</h1><span class="act pill">分享</span></div>
+      <div class="scroll">
+        <div class="hero">
+          <div class="htop">
+            <div class="logo">青</div>
+            <div class="hmain">
+              <div class="nrow"><b>青禾文创店</b><span class="status">营业中</span></div>
+              <div class="meta"><b>4.9</b><span>月售 328</span><span>评价 186</span></div>
+              <div class="delivery">起送 ¥15 · 免配送费 · 约 25 分钟</div>
+              <div class="hours">营业时间 09:00-21:00</div>
+            </div>
+          </div>
+          <div class="ann"><span class="lb">公告</span><p>开学季文创周边上新，到店自提立减 3 元</p></div>
+          <div class="acts"><span>满 30 减 5</span><span>自提立减</span><span>新客券</span></div>
+        </div>
+
+        <!-- 新增：门店资质（与现网白卡 + 绿色主色一致） -->
+        <div class="card">
+          <div class="sec-title"><b>门店资质</b><span>查看大图 ›</span></div>
+          <div class="license-summary"><i class="ic" data-icon="shield"></i>平台已核验 2 项证照 · 1 项即将到期</div>
+          <div class="doc-grid">
+            <div class="doc">
+              <div class="doc-top"><span class="doc-ic">执</span><span class="badge ok">已核验</span></div>
+              <b>营业执照</b>
+              <p>青禾文创（江西）有限公司</p>
+              <p>91360100MA3XK2••••</p>
+              <span class="valid ok">有效期至 2027-06-30</span>
+            </div>
+            <div class="doc">
+              <div class="doc-top"><span class="doc-ic food">许</span><span class="badge soon">即将到期</span></div>
+              <b>食品经营许可证</b>
+              <p>经营项目：热食类食品制售</p>
+              <p>JY1360100••••••</p>
+              <span class="valid soon">有效期至 2026-12-15</span>
+            </div>
+          </div>
+          <div class="env-head"><b>店内环境</b><span>3 张实拍 · 持续更新</span></div>
+          <div class="env-rail">
+            <div class="env"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="店内环境" /><span class="cap">收银区</span></div>
+            <div class="env"><img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="店内环境" /><span class="cap">陈列区</span></div>
+            <div class="env"><img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="店内环境" /><span class="cap">操作间</span></div>
+            <div class="env env-more">+2 张</div>
+          </div>
+          <div class="license-tip"><i class="ic" data-icon="checkCircle"></i><span>证照由门店上传并经平台复核；如发现过期或信息不符，可向平台举报。</span></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title"><b>店铺评价</b><span>全部 186 条 ›</span></div>
+          <div class="review-row"><b>陈一一</b><span class="stars">★★★★★</span></div>
+          <p class="review-text">帆布包质量很好，设计很有校园感，到店自提也很方便。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="frame-note"><b>① C 端门店主页 · 现网绿色</b>沿用现网 #08a152 主色、浅灰底与白卡；在门店头部下方新增「门店资质」，展示营业执照、食品经营许可证有效期与证照编号，以及店内环境实拍。</div>
+</div>
+
+<!-- =========================================================
+     2. 门店管理端（现网 #2f6bff 蓝色设置页）
+     ========================================================= -->
+<div class="frame-wrap">
+  <div class="phone m-page">
+    <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+    <div class="island"></div>
+    <div class="page m-page">
+      <div class="nav m-nav"><span class="back">‹</span><h1>门店设置</h1><span style="width:30px"></span></div>
+      <div style="padding-top:12px;padding-bottom:78px">
+        <div class="m-card">
+          <span class="m-sec-title">资质与门店实拍</span>
+
+          <!-- 营业执照 -->
+          <div class="doc-row">
+            <div class="doc-thumb">
+              <span class="paper"><i></i><i></i><i></i><i></i></span>
+              <span class="seal"></span>
+            </div>
+            <div class="doc-main">
+              <div class="t"><b>营业执照</b><span class="ai-tag ok">已上传</span></div>
+              <div class="kv"><span>企业名称</span><b>青禾文创（江西）有限公司</b></div>
+              <div class="kv"><span>证照编号</span><b>91360100MA3XK2••••</b></div>
+              <div class="kv"><span>有效期至</span><b style="color:#08a152">2027-06-30</b></div>
+              <div class="doc-actions"><span>更换图片</span></div>
+            </div>
+          </div>
+
+          <!-- 食品经营许可证 -->
+          <div class="doc-row">
+            <div class="doc-thumb">
+              <span class="paper"><i></i><i></i><i></i><i></i></span>
+              <span class="seal" style="border-color:rgba(245,167,0,.5)"></span>
+            </div>
+            <div class="doc-main">
+              <div class="t"><b>食品经营许可证</b><span class="ai-tag warn">30 天后到期</span></div>
+              <div class="kv"><span>经营项目</span><b>热食类食品制售</b></div>
+              <div class="kv"><span>许可证编号</span><b>JY1360100••••••</b></div>
+              <div class="kv"><span>有效期至</span><b style="color:#ad6800">2026-12-15</b></div>
+              <div class="doc-actions"><span>更换图片</span><span class="muted">人工修正</span></div>
+            </div>
+          </div>
+
+          <div class="ai-note"><b>证照说明</b><br />上传证照后请核对并填写证照编号与有效期，平台复核后展示给顾客；后续可再接入自动识别。</div>
+
+          <div class="env-head" style="margin-top:12px"><b>店内环境</b><span>已上传 3 张 · 建议 3-6 张</span></div>
+          <div class="env-grid">
+            <div class="env-item"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="店内环境" /><span class="del">×</span></div>
+            <div class="env-item"><img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="店内环境" /><span class="del">×</span></div>
+            <div class="env-item"><img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="店内环境" /><span class="del">×</span></div>
+            <div class="env-item env-add"><i class="ic" data-icon="camera"></i><span>上传实拍</span></div>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <span class="m-sec-title">资质状态</span>
+          <div class="m-check"><span class="dot ok"><i class="ic" data-icon="check"></i></span>营业执照已上传<span>12-08 10:24</span></div>
+          <div class="m-check"><span class="dot soon"><i class="ic" data-icon="shield"></i></span>食品经营许可证 30 天后到期<span>12-08 10:24</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="save-bar">
+      <span class="ghost">预览顾客端</span>
+      <span class="primary">保存资质信息</span>
+    </div>
+  </div>
+  <div class="frame-note"><b>② 门店管理端 · 现网蓝色</b>沿用现网 #2f6bff 主色、#f5f6f8 背景与白卡分区；新增「资质与门店实拍」，上传证照后手动填写编号与有效期，支持更换图片、环境实拍与人工修正。</div>
+</div>
+
+<!-- =========================================================
+     3. 平台后台（现网 xq.css 绿色 #22c55e + 深绿侧栏）
+     ========================================================= -->
+<div class="admin-wrap">
+  <div class="browser">
+    <div class="browser-bar"><i></i><i></i><i></i><div class="browser-url">admin.xiaoquan.com / 门店管理 / 门店详情</div></div>
+    <div class="admin-body">
+      <aside class="admin-side">
+        <div class="admin-logo">校圈运营后台</div>
+        <nav class="admin-nav">
+          <span>数据看板</span>
+          <span class="on">门店管理</span>
+          <span>商品监督</span>
+          <span>订单管理</span>
+          <span>结算财务</span>
+          <span>校区管理</span>
+        </nav>
+      </aside>
+      <main class="admin-main">
+        <div class="admin-head">
+          <h2>门店管理</h2>
+          <span class="pill">资质检测已开启</span>
+        </div>
+        <div class="filter-row">
+          <span class="filter-chip on">全部门店</span>
+          <span class="filter-chip">缺营业执照</span>
+          <span class="filter-chip">缺食品许可证</span>
+          <span class="filter-chip">无店内环境</span>
+          <span class="filter-chip">30 天内到期</span>
+        </div>
+
+        <div class="admin-cards">
+          <div class="admin-card">
+            <div class="admin-card-h"><b>门店资质检测</b><span>共 3 家门店 · 2 项待处理</span></div>
+            <table>
+              <thead>
+                <tr><th>门店</th><th>营业执照</th><th>食品经营许可证</th><th>店内环境</th><th>到期预警</th><th>操作</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="store-cell"><b>青禾文创店</b><span>仙女湖校区 · 营业中</span></td>
+                  <td><span class="state ok"><i class="ic" data-icon="check"></i>已上传</span></td>
+                  <td><span class="state soon"><i class="ic" data-icon="shield"></i>30 天后到期</span></td>
+                  <td><span class="state ok"><i class="ic" data-icon="check"></i>3 张</span></td>
+                  <td><span class="state soon">2026-12-15</span></td>
+                  <td class="op">查看 ›</td>
+                </tr>
+                <tr>
+                  <td class="store-cell"><b>山林咖啡</b><span>仙女湖校区 · 营业中</span></td>
+                  <td><span class="state miss"><i class="ic" data-icon="shield"></i>缺失</span></td>
+                  <td><span class="state ok"><i class="ic" data-icon="check"></i>已上传</span></td>
+                  <td><span class="state miss">0 张</span></td>
+                  <td><span class="state miss">需补传</span></td>
+                  <td class="op">催办 ›</td>
+                </tr>
+                <tr>
+                  <td class="store-cell"><b>一食堂麻辣烫</b><span>仙女湖校区 · 营业中</span></td>
+                  <td><span class="state ok"><i class="ic" data-icon="check"></i>已上传</span></td>
+                  <td><span class="state ok"><i class="ic" data-icon="check"></i>已上传</span></td>
+                  <td><span class="state ok"><i class="ic" data-icon="check"></i>6 张</span></td>
+                  <td><span class="state ok">正常</span></td>
+                  <td class="op">查看 ›</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="admin-card">
+            <div class="admin-card-h"><b>资质详情 · 青禾文创店</b><span>上传状态 + 人工复核</span></div>
+            <div class="ai-panel">
+              <div class="store-line">
+                <span class="avatar">青</span>
+                <div><b>青禾文创店</b><span>店主：周同学 · 138••••1122</span></div>
+              </div>
+
+              <div class="ai-block">
+                <div class="lb">营业执照 <em>已上传</em></div>
+                <div class="ai-field"><span>企业名称</span><b>青禾文创（江西）有限公司</b></div>
+                <div class="ai-field"><span>统一社会信用代码</span><b>91360100MA3XK2••••</b></div>
+                <div class="ai-field"><span>经营范围</span><b>文具用品零售、预包装食品销售</b></div>
+                <div class="ai-field"><span>有效期至</span><b>2027-06-30</b></div>
+              </div>
+
+              <div class="ai-block">
+                <div class="lb">食品经营许可证 <em style="color:#d97706;background:#fdf0d5">30 天后到期</em></div>
+                <div class="ai-field"><span>许可证编号</span><b>JY1360100••••••</b></div>
+                <div class="ai-field"><span>经营项目</span><b>热食类食品制售</b></div>
+                <div class="ai-field"><span>有效期至</span><b class="warn">2026-12-15</b></div>
+              </div>
+
+              <div class="ai-block">
+                <div class="lb">店内环境 <em>3 张</em></div>
+                <div class="ai-field"><span>最近更新</span><b>2026-12-08 10:24</b></div>
+                <div class="ai-field"><span>图片内容</span><b>收银区 / 陈列区 / 操作间</b></div>
+              </div>
+            </div>
+
+            <div class="check-list">
+              <div class="check"><span class="dot ok"><i class="ic" data-icon="check"></i></span>营业执照已上传<span>通过</span></div>
+              <div class="check"><span class="dot soon"><i class="ic" data-icon="shield"></i></span>食品经营许可证 30 天内到期<span>预警</span></div>
+              <div class="check"><span class="dot ok"><i class="ic" data-icon="check"></i></span>店内环境已上传 3 张<span>通过</span></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="admin-note"><b>③ 平台后台 · 现网 xq 绿色</b>沿用 #22c55e 主色、#0a3a29 深绿侧栏与 12px 白卡；门店列表直接标记营业执照 / 食品经营许可证 / 店内环境是否已上传，支持「缺失」「30 天内到期」筛选，详情展示证照上传状态与有效期并可催办。</div>
+</div>
+
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

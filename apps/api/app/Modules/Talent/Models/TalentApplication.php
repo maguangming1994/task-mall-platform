@@ -22,7 +22,7 @@ class TalentApplication extends Model
     protected $fillable = [
         'public_id', 'user_id', 'campus_id', 'status', 'primary_platform_code', 'nickname',
         'gender', 'talent_types', 'wechat_encrypted', 'wechat_hash', 'phone_encrypted', 'phone_hash',
-        'intro', 'materials', 'reviewer_id', 'review_remark', 'reviewed_at',
+        'phone_verified_at', 'intro', 'materials', 'reviewer_id', 'review_remark', 'reviewed_at',
     ];
 
     protected $hidden = ['wechat_encrypted', 'phone_encrypted'];
@@ -33,6 +33,7 @@ class TalentApplication extends Model
         'wechat_encrypted' => 'encrypted',
         'phone_encrypted' => 'encrypted',
         'reviewed_at' => 'datetime',
+        'phone_verified_at' => 'datetime',
     ];
 
     protected static function booted(): void

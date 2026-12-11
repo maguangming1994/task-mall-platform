@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+  .phone{width:390px;height:844px;background:#f5f5f5;overflow:hidden;position:relative}
+  .statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600;color:#000}
+  .hd{background:#fff;padding:12px 16px;border-bottom:1px solid #eee;display:flex;align-items:center;gap:10px}
+  .hd h1{font-size:18px;font-weight:700;color:#333;flex:1}
+  .search{display:flex;gap:8px;padding:12px 16px;background:#fff;border-bottom:1px solid #eee}
+  .search input{flex:1;height:36px;border:1px solid #eee;border-radius:18px;padding:0 12px;font-size:13px}
+  .search .scope{height:36px;padding:0 14px;border-radius:18px;background:#f5f5f5;font-size:12px;display:grid;place-items:center;color:#666}
+  .cc{background:#fff;margin:10px 16px;padding:12px;border-radius:12px;display:flex;gap:12px}
+  .cov{width:64px;height:64px;border-radius:12px;flex:none;display:grid;place-items:center;color:#fff;font-size:24px;font-weight:800}
+  .cm{flex:1}
+  .cm b{font-size:14px;color:#333}
+  .cm .tag{font-size:10px;color:#22c55e;background:#f0fdf4;padding:2px 7px;border-radius:6px;margin-left:6px}
+  .cm p{font-size:11px;color:#999;margin-top:5px;line-height:1.4}
+  .cm .foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+  .cm .foot span{font-size:11px;color:#999}
+  .cm .foot button{font-size:11px;padding:5px 14px;border-radius:14px;border:1px solid #22c55e;background:#fff;color:#22c55e;font-weight:700}
+  .cm .foot button.joined{background:#f5f5f5;color:#999;border-color:#eee}
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:56px;background:#fff;border-top:1px solid #eee;display:flex;justify-content:space-around;align-items:center}
+  .tabbar span{font-size:10px;color:#999}
+  .tabbar span.on{color:#22c55e}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>📶 4G 🔋</span></div>
+  <div class="hd"><h1>校园圈子</h1></div>
+  <div class="search"><input placeholder="搜索圈子名称" /><span class="scope">全部圈子</span></div>
+  <div class="cc"><div class="cov" style="background:#22c55e">学</div><div class="cm"><b>期末复习互助圈</b><span class="tag">学习</span><p>期末冲刺，资料共享，答疑互助。挂科不挂，考神附体！</p><div class="foot"><span>1,286 位成员</span><button class="joined">已加入</button></div></div></div>
+  <div class="cc"><div class="cov" style="background:#f5456b">🏀</div><div class="cm"><b>篮球约球群</b><span class="tag">运动</span><p>每周三/六下午天工球场固定局，水平不限，来就组队～</p><div class="foot"><span>642 位成员</span><button>加入</button></div></div></div>
+  <div class="cc"><div class="cov" style="background:#8b5cf6">🎵</div><div class="cm"><b>校园音乐节</b><span class="tag">音乐</span><p>民谣、摇滚、翻唱分享，不定期线下 open mic，等你来唱。</p><div class="foot"><span>358 位成员</span><button>加入</button></div></div></div>
+  <div class="cc"><div class="cov" style="background:#0ea5b7">💻</div><div class="cm"><b>编程技术交流</b><span class="tag">科技</span><p>Python/Java/前端，项目组队，算法刷题，校招内推。</p><div class="foot"><span>894 位成员</span><button>加入</button></div></div></div>
+  <div class="cc"><div class="cov" style="background:#f5a700">🍜</div><div class="cm"><b>干饭人集合</b><span class="tag">生活</span><p>食堂测评、外卖拼单、新店探店，一起发现好吃的。</p><div class="foot"><span>1,523 位成员</span><button class="joined">已加入</button></div></div></div>
+  <div class="tabbar"><span class="on">圈子</span><span>发现</span><span>首页</span><span>消息</span><span>我的</span></div>
+</div>
+</body>
+</html>

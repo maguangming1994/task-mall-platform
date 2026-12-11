@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>闲置详情 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:110px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .hd-title{position:relative;z-index:2;padding:0 16px;margin-top:6px;display:flex;align-items:center;gap:12px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .hd-title h1{font-size:18px;font-weight:900;color:#fff}
+
+  .gallery{height:240px;background:#EAF4FF;position:relative;overflow:hidden}
+  .gallery img{width:100%;height:100%;object-fit:cover}
+  .dots{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+  .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5)}
+  .dots i.on{background:#fff;width:16px;border-radius:3px}
+  .share-btn{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);display:grid;place-items:center;color:#fff;border:0}
+
+  .scroll{padding:12px 12px 80px}
+
+  .title-card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .price-row{display:flex;align-items:center;gap:10px}
+  .price{font-size:28px;font-weight:900;color:#F5811F;line-height:1}
+  .price small{font-size:14px;font-weight:800}
+  .stat{font-size:10px;color:#9AAEC4;font-weight:700}
+  .fav{margin-left:auto;font-size:11px;color:#5D7CA3;font-weight:800;display:flex;align-items:center;gap:3px}
+  .fav.on{color:#F5A700}
+  .title{font-size:16px;font-weight:900;color:#183A6A;margin-top:8px;line-height:1.35}
+  .tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .tags .tag{font-size:10px;padding:3px 9px}
+  .ship-hint{font-size:10px;color:#9AAEC4;margin-top:8px;font-weight:600}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .section-head{margin-bottom:8px}
+  .info-row{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid #F0F5FC}
+  .info-row:first-of-type{border-top:0;padding-top:0}
+  .info-row .k{font-size:11.5px;color:#8CA3BC;font-weight:700}
+  .info-row .v{font-size:11.5px;color:#183A6A;font-weight:800}
+
+  .desc{font-size:12px;color:#3A5A8A;line-height:1.7;font-weight:600}
+
+  .publisher{display:flex;align-items:center;gap:11px}
+  .avatar{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(180deg,#BFE0FF,#8FC2FF);display:grid;place-items:center;color:#1E5AFF;font-size:16px;font-weight:900}
+  .pub-main{flex:1}
+  .pub-name{font-size:13px;font-weight:800;color:#183A6A}
+  .pub-sub{font-size:10px;color:#8CA3BC;font-weight:600}
+  .pub-btn{height:30px;padding:0 14px;border-radius:15px;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:11px;font-weight:800;border:0;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+
+  .bottom-bar{position:absolute;left:0;right:0;bottom:0;height:64px;background:#fff;border-top:1px solid #E6EEF9;padding:9px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 -8px 18px rgba(20,80,160,.06)}
+  .ab-ic{text-align:center;color:#5D7CA3;min-width:48px}
+  .ab-ic .g{font-size:16px;font-weight:900}
+  .ab-ic .t{font-size:9px;font-weight:700;margin-top:1px;display:block}
+  .spacer{flex:1}
+  .buy-btn{height:44px;padding:0 28px;border-radius:22px;border:0;background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;font-size:14px;font-weight:900;box-shadow:0 10px 20px rgba(245,167,0,.32),inset 0 1px 0 rgba(255,255,255,.4)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-title">
+        <span class="back">‹</span>
+        <h1>闲置详情</h1>
+      </div>
+    </div>
+
+    <div class="gallery">
+      <img src="../xiaoquan-ui/assets/gen/processed/product-bag.jpg" alt="帆布包" />
+      <div class="dots"><i class="on"></i><i></i><i></i></div>
+      <button class="share-btn">↗</button>
+    </div>
+
+    <div class="scroll">
+
+      <div class="title-card">
+        <div class="price-row">
+          <span class="price"><small>¥</small>25</span>
+          <span class="stat">浏览 128</span>
+          <span class="fav on">★ 收藏 24</span>
+        </div>
+        <div class="title">校圈限定帆布包（米白色）</div>
+        <div class="tags">
+          <span class="tag tag-green">九成新</span>
+          <span class="tag">面交优先</span>
+        </div>
+        <div class="ship-hint">校内面交免费 · 邮寄运费 ¥6</div>
+      </div>
+
+      <div class="card">
+        <div class="section-head"><span class="bar"></span><h2>物品信息</h2></div>
+        <div class="info-row"><span class="k">成色</span><span class="v">九成新</span></div>
+        <div class="info-row"><span class="k">交易方式</span><span class="v">校内面交 · 仙女湖校区</span></div>
+        <div class="info-row"><span class="k">发布时间</span><span class="v">2026-12-06</span></div>
+      </div>
+
+      <div class="card">
+        <div class="section-head"><span class="bar"></span><h2>物品描述</h2></div>
+        <p class="desc">去年入手的校圈限定帆布包，米白色款，只用过几次，内里干净无污渍，肩带无磨损。容量很大，装书和电脑都没问题。毕业带不走，便宜出，校内面交优先，可小刀。</p>
+      </div>
+
+      <div class="card">
+        <div class="section-head"><span class="bar"></span><h2>卖家信息</h2></div>
+        <div class="publisher">
+          <div class="avatar">鹿</div>
+          <div class="pub-main">
+            <div class="pub-name">小鹿</div>
+            <div class="pub-sub">卖家 · 仙女湖校区 · 信用分 98</div>
+          </div>
+          <button class="pub-btn">聊一聊</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="bottom-bar">
+      <div class="ab-ic"><span class="g">✎</span><span class="t">聊一聊</span></div>
+      <div class="ab-ic"><span class="g">↗</span><span class="t">分享</span></div>
+      <div class="spacer"></div>
+      <button class="buy-btn">立即购买</button>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

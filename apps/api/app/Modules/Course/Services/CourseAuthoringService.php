@@ -2,6 +2,7 @@
 
 namespace App\Modules\Course\Services;
 
+use App\Common\Support\RichTextSanitizer;
 use App\Models\User;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseCategory;
@@ -15,7 +16,11 @@ use Illuminate\Validation\ValidationException;
 
 class CourseAuthoringService
 {
-    public function __construct(private readonly CourseCatalogService $catalog) {}
+    public function __construct(
+        private readonly CourseCatalogService $catalog,
+        private readonly CourseAccessService $access,
+        private readonly RichTextSanitizer $richText,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -66,23 +71,33 @@ class CourseAuthoringService
     public function createDraft(User $user, array $data): Course
     {
         $this->assertApprovedTutor($user);
+        $this->assertRemoteMedia($data['cover'] ?? null, 'cover');
 
-        return Course::query()->create([
+        $saleType = $this->saleType($data['sale_type'] ?? Course::SALE_FREE);
+        $accessType = $this->accessType(
+            $data['access_type'] ?? null,
+            $saleType,
+        );
+
+        return Course::query()->create(array_merge([
             'campus_id' => (int) $user->campus_id,
             'tutor_id' => $user->id,
             'category_id' => $this->categoryId($data['category_id'] ?? null),
-            'type' => in_array($data['type'] ?? 'video', [Course::TYPE_VIDEO, Course::TYPE_COLUMN], true) ? $data['type'] : Course::TYPE_VIDEO,
+            'type' => in_array($data['type'] ?? Course::TYPE_VIDEO, [Course::TYPE_VIDEO, Course::TYPE_COLUMN], true) ? ($data['type'] ?? Course::TYPE_VIDEO) : Course::TYPE_VIDEO,
             'title' => (string) $data['title'],
             'subtitle' => $data['subtitle'] ?? null,
             'cover' => $data['cover'] ?? null,
-            'intro' => $data['intro'] ?? null,
-            'sale_type' => $this->saleType($data['sale_type'] ?? Course::SALE_FREE),
-            'price_cents' => (int) ($data['price_cents'] ?? 0),
-            'original_price_cents' => (int) ($data['original_price_cents'] ?? 0),
-            'points_price' => (int) ($data['points_price'] ?? 0),
+            'intro' => $this->sanitizeIntro($data['intro'] ?? null),
             'visible_scope' => $this->visibleScope($data['visible_scope'] ?? Course::VISIBLE_CAMPUS),
             'status' => Course::STATUS_DRAFT,
-        ]);
+        ], $this->access->normalizeForSave(
+            $accessType,
+            $saleType,
+            (int) ($data['price_cents'] ?? 0),
+            (int) ($data['original_price_cents'] ?? 0),
+            (int) ($data['points_price'] ?? 0),
+            $data['access_rules'] ?? null,
+        )));
     }
 
     /**
@@ -95,8 +110,13 @@ class CourseAuthoringService
         $attributes = [];
         foreach (['title', 'subtitle', 'cover', 'intro'] as $field) {
             if (array_key_exists($field, $data)) {
-                $attributes[$field] = $data[$field];
+                $attributes[$field] = $field === 'intro'
+                    ? $this->sanitizeIntro($data[$field])
+                    : $data[$field];
             }
+        }
+        if (array_key_exists('cover', $attributes)) {
+            $this->assertRemoteMedia($attributes['cover'], 'cover');
         }
         if (array_key_exists('category_id', $data)) {
             $attributes['category_id'] = $this->categoryId($data['category_id']);
@@ -104,13 +124,16 @@ class CourseAuthoringService
         if (array_key_exists('type', $data)) {
             $attributes['type'] = in_array($data['type'], [Course::TYPE_VIDEO, Course::TYPE_COLUMN], true) ? $data['type'] : $course->type;
         }
-        if (array_key_exists('sale_type', $data)) {
-            $attributes['sale_type'] = $this->saleType($data['sale_type']);
-        }
-        foreach (['price_cents', 'original_price_cents', 'points_price'] as $field) {
-            if (array_key_exists($field, $data)) {
-                $attributes[$field] = (int) $data[$field];
-            }
+        if (array_key_exists('sale_type', $data) || array_key_exists('access_type', $data) || array_key_exists('access_rules', $data)
+            || array_key_exists('price_cents', $data) || array_key_exists('original_price_cents', $data) || array_key_exists('points_price', $data)) {
+            $attributes = array_merge($attributes, $this->access->normalizeForSave(
+                $data['access_type'] ?? $course->access_type,
+                array_key_exists('sale_type', $data) ? $this->saleType($data['sale_type']) : $course->sale_type,
+                array_key_exists('price_cents', $data) ? (int) $data['price_cents'] : (int) $course->price_cents,
+                array_key_exists('original_price_cents', $data) ? (int) $data['original_price_cents'] : (int) $course->original_price_cents,
+                array_key_exists('points_price', $data) ? (int) $data['points_price'] : (int) $course->points_price,
+                array_key_exists('access_rules', $data) ? $data['access_rules'] : $course->access_rules,
+            ));
         }
         if (array_key_exists('visible_scope', $data)) {
             $attributes['visible_scope'] = $this->visibleScope($data['visible_scope']);
@@ -147,6 +170,7 @@ class CourseAuthoringService
 
                 foreach (array_values($chapter['lessons'] ?? []) as $lessonIndex => $lesson) {
                     $type = in_array($lesson['type'] ?? 'video', ['video', 'article', 'quiz'], true) ? $lesson['type'] : 'video';
+                    $this->assertRemoteMedia($lesson['media_url'] ?? null, 'chapters');
                     $lessonModel = CourseLesson::query()->create([
                         'chapter_id' => $chapterModel->id,
                         'type' => $type,
@@ -268,10 +292,27 @@ class CourseAuthoringService
         ]);
     }
 
-    private function assertApprovedTutor(User $user): void
+    public function assertApprovedTutor(User $user): void
     {
         if (! $this->isApprovedTutor($user)) {
             throw ValidationException::withMessages(['tutor' => ['请先通过导师认证后再建课。']]);
+        }
+    }
+
+    /**
+     * 课程资源只允许云存储地址，历史本地 /storage 链接需重新上传。
+     */
+    private function assertRemoteMedia(?string $url, string $field): void
+    {
+        $value = trim((string) $url);
+        if ($value === '') {
+            return;
+        }
+        $path = (string) (parse_url($value, PHP_URL_PATH) ?: $value);
+        $host = parse_url($value, PHP_URL_HOST);
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        if (str_starts_with($value, '/storage/') || ($host !== null && $host === $appHost && str_starts_with($path, '/storage/'))) {
+            throw ValidationException::withMessages([$field => ['课程封面与视频不能存放在本地，请重新上传到云存储。']]);
         }
     }
 
@@ -313,6 +354,17 @@ class CourseAuthoringService
             : Course::SALE_FREE;
     }
 
+    private function accessType(mixed $value, string $saleType): string
+    {
+        if (in_array($value, [Course::ACCESS_FREE, Course::ACCESS_PAID, Course::ACCESS_PERMISSION], true)) {
+            return $value;
+        }
+
+        return in_array($saleType, [Course::SALE_POINTS, Course::SALE_CASH], true)
+            ? Course::ACCESS_PAID
+            : Course::ACCESS_FREE;
+    }
+
     private function visibleScope(mixed $value): string
     {
         if ($value === Course::VISIBLE_ALL && ! config('course.cross_campus_enabled', true)) {
@@ -322,5 +374,15 @@ class CourseAuthoringService
         return in_array($value, [Course::VISIBLE_CAMPUS, Course::VISIBLE_ALL], true)
             ? $value
             : Course::VISIBLE_CAMPUS;
+    }
+
+    private function sanitizeIntro(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        $clean = $this->richText->sanitize((string) $value);
+
+        return $clean === '' ? null : $clean;
     }
 }

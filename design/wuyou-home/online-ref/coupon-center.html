@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+  .phone{width:390px;height:844px;background:#f5f5f5;overflow:hidden;position:relative}
+  .statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600;color:#000}
+  .nav{height:44px;display:flex;align-items:center;padding:0 16px;background:#fff;border-bottom:1px solid #eee}
+  .nav .back{font-size:22px;color:#333;margin-right:10px}
+  .nav h1{font-size:17px;font-weight:700;color:#333}
+  .nav .side{margin-left:auto;font-size:13px;color:#22c55e}
+  .hero{background:linear-gradient(135deg,#f59e0b,#d97706);margin:12px;border-radius:14px;padding:18px;color:#fff}
+  .hero h2{font-size:19px;font-weight:800}
+  .hero p{font-size:11px;opacity:.9;margin-top:4px}
+  .hero .c{display:inline-block;margin-top:10px;background:rgba(255,255,255,.25);padding:4px 12px;border-radius:10px;font-size:11px;font-weight:700}
+  .cp{display:flex;background:#fff;margin:0 12px 12px;border-radius:12px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.04)}
+  .cp-left{width:96px;background:#22c55e;color:#fff;padding:18px 8px;text-align:center}
+  .cp-left.points{background:#f59e0b}
+  .cp-left .amt{font-size:24px;font-weight:800}
+  .cp-left .k{font-size:10px;margin-top:4px;opacity:.9}
+  .cp-sep{width:1px;background:repeating-linear-gradient(180deg,transparent,transparent 4px,#eee 4px,#eee 6px)}
+  .cp-mid{flex:1;padding:14px}
+  .cp-mid .n{font-size:14px;font-weight:700;color:#333}
+  .cp-mid .d{font-size:11px;color:#999;margin-top:4px}
+  .bar{height:6px;border-radius:3px;background:#eee;margin-top:8px;overflow:hidden}
+  .bar div{height:100%;background:#22c55e;border-radius:3px}
+  .stk{font-size:10px;color:#999;margin-top:3px}
+  .cp-right{width:66px;display:flex;align-items:center;justify-content:center}
+  .claim{height:28px;padding:0 12px;border-radius:14px;border:0;background:#22c55e;color:#fff;font-size:11px;font-weight:700}
+  .stale{font-size:11px;color:#bbb}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>📶 4G 🔋</span></div>
+  <div class="nav"><span class="back">‹</span><h1>领券中心</h1><span class="side">我的券</span></div>
+  <div class="hero"><h2>校园福利券</h2><p>下单自动匹配最优券 · 每人每种限领一张</p><div class="c">🎁 本周已发放 1,286 张</div></div>
+  <div class="cp">
+    <div class="cp-left"><div class="amt">¥3</div><div class="k">现金券</div></div>
+    <div class="cp-sep"></div>
+    <div class="cp-mid"><div class="n">外卖满减券</div><div class="d">满20元可用</div><div class="bar"><div style="width:68%"></div></div><div class="stk">剩 680/1000 张</div></div>
+    <div class="cp-right"><button class="claim">立即领取</button></div>
+  </div>
+  <div class="cp">
+    <div class="cp-left"><div class="amt">¥5</div><div class="k">现金券</div></div>
+    <div class="cp-sep"></div>
+    <div class="cp-mid"><div class="n">商城通用券</div><div class="d">满30元可用，全品类</div><div class="bar"><div style="width:92%"></div></div><div class="stk">剩 920/1000 张</div></div>
+    <div class="cp-right"><button class="claim">立即领取</button></div>
+  </div>
+  <div class="cp">
+    <div class="cp-left points"><div class="amt">50</div><div class="k">积分券</div></div>
+    <div class="cp-sep"></div>
+    <div class="cp-mid"><div class="n">签到积分券</div><div class="d">无门槛，抵扣积分</div><div class="bar"><div style="width:45%"></div></div><div class="stk">剩 450/1000 张</div></div>
+    <div class="cp-right"><button class="claim">立即领取</button></div>
+  </div>
+  <div class="cp">
+    <div class="cp-left points"><div class="amt">100</div><div class="k">积分券</div></div>
+    <div class="cp-sep"></div>
+    <div class="cp-mid"><div class="n">新人专享券</div><div class="d">无门槛，新用户专享</div><div class="bar"><div style="width:0%"></div></div><div class="stk">剩 0/500 张</div></div>
+    <div class="cp-right"><span class="stale">已抢光</span></div>
+  </div>
+</div>
+</body>
+</html>

@@ -37,6 +37,10 @@ export interface PublisherTask {
   remaining_reward_slots?: number
   current_published_version?: number | null
   has_unpublished_changes?: boolean
+  /** 阶段控制：接单前发布人强制模糊展示，可自定义代称；素材包可配置是否隐藏 */
+  publisher_alias?: string | null
+  hide_material_pack_before_claim?: boolean
+  talent_only?: boolean
   task_version?: PublisherTaskVersion
   reward_budget_bindings?: Array<{ reward_sequence: number; budget_pool_id: string }>
   publish_approval?: { status: string; triggered_rules?: string[]; review_note?: string | null } | null

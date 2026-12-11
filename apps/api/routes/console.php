@@ -2,6 +2,9 @@
 
 use App\Modules\Assets\Services\WalletWithdrawalService;
 use App\Modules\Circle\Services\CircleAutoPinService;
+use App\Modules\Course\Services\CoursePackageEnrollmentService;
+use App\Modules\Cps\Services\CpsService;
+use App\Modules\Cps\Services\CpsSettingsService;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Operations\Models\DeploymentRelease;
@@ -21,6 +24,7 @@ use App\Modules\Robot\Services\RobotPostBotService;
 use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\SecondHand\Http\Controllers\SecondHandRefundController;
+use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\TaskSubmission;
 use App\Modules\Task\Services\TaskAppealService;
 use App\Modules\Task\Services\TaskClaimService;
@@ -79,9 +83,21 @@ Artisan::command('tasks:retry-reward-deliveries {--limit=100}', function (TaskRe
     $this->info('Retried task reward deliveries: '.$service->retryDue((int) $this->option('limit')));
 })->purpose('Retry independently failed task reward components');
 
+Artisan::command('tasks:reconcile-growth-credit {--limit=100}', function (TalentLevelService $service) {
+    $this->info('Reconciled task growth credits: '.$service->reconcileDue((int) $this->option('limit')));
+})->purpose('Re-apply idempotent growth credit to approved claims whose credit was missed');
+
+Artisan::command('courses:expire-pending-enrollments {--ttl=30}', function (CoursePackageEnrollmentService $service) {
+    $this->info('Expired pending package enrollments: '.$service->expireStalePending((int) $this->option('ttl')));
+})->purpose('Cancel stale pending package enrollments with no in-flight payment');
+
 Artisan::command('tasks:expire-appeal-windows', function (TaskAppealService $service) {
     $this->info('Finalized rejected claims after appeal window: '.$service->expireWindows());
 })->purpose('Release task slots and reward reservations after the appeal deadline');
+
+Artisan::command('talent:settle-levels', function (TalentLevelService $service) {
+    $this->info('Reconciled talent profiles: '.$service->reconcileAll());
+})->purpose('Recalculate talent growth scores and upgrade levels without downgrading');
 
 Artisan::command('after-sales:close-expired {--limit=100}', function (RefundService $refunds, ExchangeService $exchanges) {
     $limit = (int) $this->option('limit');
@@ -191,6 +207,29 @@ Artisan::command('saobei:test-connection', function (SaobeiPaymentSettingsServic
     $this->info('Saobei connection OK.');
 })->purpose('Test Saobei configuration connectivity');
 
+Artisan::command('cps:sync-orders {--days=1}', function (CpsService $service, CpsSettingsService $settings) {
+    $effective = $settings->effective();
+    $params = array_filter([
+        'promotion_id' => $effective['promotion_id'],
+        'start_time' => now()->subDays((int) $this->option('days'))->toDateTimeString(),
+        'end_time' => now()->toDateTimeString(),
+    ], static fn ($value) => $value !== null && $value !== '');
+    $this->info('Synced CPS orders: '.$service->syncOrders($params));
+})->purpose('Incrementally sync CPS orders from Yunzhan with rate limiting');
+
+Artisan::command('cps:sync-settlements {--days=30}', function (CpsService $service, CpsSettingsService $settings) {
+    $effective = $settings->effective();
+    $params = array_filter([
+        'promotion_id' => $effective['promotion_id'],
+        'start_time' => now()->subDays((int) $this->option('days'))->toDateTimeString(),
+        'end_time' => now()->toDateTimeString(),
+    ], static fn ($value) => $value !== null && $value !== '');
+    $this->info('Synced CPS settlements: '.$service->syncSettlements($params));
+})->purpose('Sync CPS settlement bills from Yunzhan');
+
+Schedule::command('cps:sync-orders --days=1')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('cps:sync-settlements --days=30')->hourly()->withoutOverlapping();
+
 Schedule::command('privacy:process-cancellations')->hourly()->withoutOverlapping();
 Schedule::command('privacy:replay-deletions')->dailyAt('03:30')->withoutOverlapping();
 Schedule::command('tasks:activate-scheduled')->everyMinute()->withoutOverlapping();
@@ -198,7 +237,10 @@ Schedule::command('assets:expire')->dailyAt('00:10')->withoutOverlapping();
 Schedule::command('tasks:expire-claims')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('tasks:remind-overdue-reviews')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('tasks:retry-reward-deliveries')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('tasks:reconcile-growth-credit --limit=100')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('courses:expire-pending-enrollments --ttl=30')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('tasks:expire-appeal-windows')->hourly()->withoutOverlapping();
+Schedule::command('talent:settle-levels')->dailyAt('00:20')->withoutOverlapping();
 Schedule::command('payments:sync-pending --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('payments:saobei-split-retry --limit=50')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('payments:saobei-split-scan --limit=50')->everyTenMinutes()->withoutOverlapping();

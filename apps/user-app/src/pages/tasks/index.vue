@@ -8,9 +8,12 @@
     <template v-else>
     <view class="page-head">
       <text class="page-head-title">{{ tab === 'hall' ? '任务大厅' : '我的任务' }}</text>
-      <view class="bell" @click="openNotifications">
-        <image class="bell-icon" src="/static/icons/service-messages.svg" mode="aspectFit" />
-        <view class="bell-dot" />
+      <view class="page-head-actions">
+        <view v-if="modules.isEnabled('module_exam')" class="exam-entry" @click="openExamCenter">培训考核</view>
+        <view class="bell" @click="openNotifications">
+          <image class="bell-icon" src="/static/icons/service-messages.svg" mode="aspectFit" />
+          <view class="bell-dot" />
+        </view>
       </view>
     </view>
     <view class="seg">
@@ -23,8 +26,21 @@
         <input v-model.trim="searchKeyword" class="search-input" placeholder="搜索任务，如「取快递」「带饭」" placeholder-class="search-ph" confirm-type="search" :focus="searchFocused" @blur="searchFocused = false" @confirm="loadHall" />
       </view>
       <text v-if="!auth.isAuthenticated" class="guest-task-note">登录后可领取任务，并在「我的任务」中查看执行进度</text>
+      <view v-if="myLevel?.code" class="my-level-bar" @click="openMyLevel">
+        <text class="my-level-badge">{{ myLevel.code.replace('L', 'Lv.') }}</text>
+        <text class="my-level-name">{{ myLevel.name }}</text>
+        <text class="my-level-hint">我的等级 · 查看规则 ›</text>
+      </view>
       <scroll-view scroll-x class="cats" :show-scrollbar="false">
         <view v-for="item in categories" :key="item.value" :class="['cat-chip', { on: category === item.value }]" @click="category = item.value; loadHall()">{{ item.label }}</view>
+      </scroll-view>
+      <scroll-view v-if="levelOptions.length > 1" scroll-x class="cats level-cats" :show-scrollbar="false">
+        <view :class="['cat-chip', 'level-chip', { on: levelCode === '' }]" @click="levelCode = ''; loadHall()">全部等级</view>
+        <view v-for="item in levelOptions" :key="item.code" :class="['cat-chip', 'level-chip', { on: levelCode === item.code }]" @click="levelCode = item.code; loadHall()">{{ item.code.replace('L', 'Lv.') }} 及以下可接</view>
+      </scroll-view>
+      <scroll-view v-if="talentCategoryOptions.length" scroll-x class="cats talent-cats" :show-scrollbar="false">
+        <view :class="['cat-chip', 'talent-chip', { on: talentCategory === '' }]" @click="talentCategory = ''; loadHall()">全部达人任务</view>
+        <view v-for="item in talentCategoryOptions" :key="item.code" :class="['cat-chip', 'talent-chip', { on: talentCategory === item.code }]" @click="talentCategory = item.code; loadHall()">{{ item.name }}</view>
       </scroll-view>
       <view class="filter-row">
         <view v-for="item in sortOptions.slice(0, 3)" :key="item.value" :class="['sort-item', { on: sortMode === item.value }]" @click="selectSort(item.value)">{{ item.value === 'reward' ? '积分最高' : item.label }}</view>
@@ -72,6 +88,8 @@
             <text v-if="task.bounty" class="tag tag-red">悬赏</text>
             <text v-if="task.urgent" class="tag tag-orange">加急</text>
             <text v-if="task.talent_only" class="tag tag-talent">达人专属</text>
+          <text v-if="task.talent_category_name" class="tag tag-talent-cat">{{ task.talent_category_name }}</text>
+          <text v-if="task.min_level_code" class="tag tag-level">Lv.{{ task.min_level_code.replace('L', '') }}+ 可领</text>
             <text v-for="tag in displayTags(task)" :key="tag" class="tag" :class="tagClass(tag)">{{ tag }}</text>
           </view>
           <view class="t-meta">
@@ -119,7 +137,7 @@
         <view class="mine-task-icon" :class="`fb-${item.category}`"><text>{{ categoryMark(item.category) }}</text></view>
         <view class="mine-card-main">
           <view class="mine-title-row"><text class="mine-title">{{ item.title }}</text><text class="mine-reward">{{ claimRewardText(item) }}</text></view>
-          <view class="mine-tag-row"><text class="tag">{{ categoryLabel(item.category) }}</text><text v-for="tag in visibleClaimTags(item)" :key="tag" class="tag">{{ tag }}</text><text :class="['status-pill', `status-${item.status}`]">{{ item.execution_status_label || claimStatusText(item.status) }}</text><text v-if="item.review_status_label" class="review-status-pill">{{ item.review_status_label }}</text></view>
+          <view class="mine-tag-row"><text class="tag">{{ categoryLabel(item.category) }}</text><text v-for="tag in visibleClaimTags(item)" :key="tag" class="tag">{{ tag }}</text><text :class="['status-pill', `status-${item.status}`]">{{ claimStatusLabel(item) }}</text><text v-if="item.review_status_label" class="review-status-pill">{{ item.review_status_label }}</text></view>
           <text class="claimed-time">领取时间：{{ formatTime(item.created_at) }}</text>
           <text v-if="item.last_review?.decision === 'reject'" class="reject-note">未通过原因：{{ item.last_review.note || '材料不符合任务要求，请修改后重新提交。' }}</text>
           <view class="mine-progress-row"><text :class="['deadline-countdown', { urgent: isUrgent(item.completion_deadline_at) }]">{{ deadlineText(item) }}</text><text class="submission-count">提交 {{ item.submission_count }}/{{ item.submission_limit }} 次</text></view>
@@ -152,6 +170,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppTabBar from '@/components/AppTabBar.vue'
 import { cancelTaskClaim, listHallTasks, listMyTaskClaims, type HallTask, type TaskActivityEvent, type TaskClaim, type TaskReward, type WithdrawalNotice } from '@/api/tasks'
 import { useAuthStore } from '@/stores/auth'
+import { getTalentCenter, type TalentLevelInfo } from '@/api/talent'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { plainTextFromRich } from '@/utils/richText'
 import { createTopSafeAreaStyle } from '@/utils/safeArea'
@@ -170,6 +189,11 @@ const strictCampus = computed(() => campusProfile.isStrict)
 const auth = useAuthStore()
 const tab = ref<'hall' | 'mine'>('hall')
 const category = ref('')
+const talentCategory = ref('')
+const talentCategoryOptions = ref<Array<{ code: string; name: string }>>([])
+const levelCode = ref('')
+const levelOptions = ref<Array<{ code: string; name: string; min_growth_score: number }>>([])
+const myLevel = ref<Pick<TalentLevelInfo, 'code' | 'name'> | null>(null)
 const tasks = ref<HallTask[]>([])
 const withdrawalNotices = ref<WithdrawalNotice[]>([])
 const activityFeed = ref<TaskActivityEvent[]>([])
@@ -219,6 +243,7 @@ onShow(async () => {
   void campusProfile.ensure()
   await modules.ensureReady()
   if (!moduleEnabled.value) return
+  void loadMyLevel()
   if (uni.getStorageSync('task_mall_open_my_tasks') && auth.accessToken) {
     uni.removeStorageSync('task_mall_open_my_tasks')
     tab.value = 'mine'
@@ -234,12 +259,33 @@ onShow(async () => {
   if (tab.value === 'hall') void loadHall(); else void loadMine()
 })
 onPullDownRefresh(async () => { try { await modules.ensureReady(); if (!moduleEnabled.value) return; if (tab.value === 'hall') await loadHall(); else await loadMine() } finally { uni.stopPullDownRefresh() } })
+async function loadMyLevel() {
+  if (!auth.accessToken || !modules.isEnabled('module_talent')) { myLevel.value = null; return }
+  try {
+    const center = await getTalentCenter(auth.accessToken)
+    myLevel.value = center.level?.code ? { code: center.level.code, name: center.level.name || '' } : null
+  } catch {
+    myLevel.value = null
+  }
+}
+
+function openMyLevel() {
+  uni.navigateTo({ url: '/pages-talent/center?tab=level' })
+}
+
 async function loadHall() {
   loading.value = tasks.value.length === 0
   loadError.value = ''
   try {
-    const data = await listHallTasks({ category: category.value || undefined, sort: sortMode.value })
+    const data = await listHallTasks({ category: category.value || undefined, talent_category: talentCategory.value || undefined, level_code: levelCode.value || undefined, sort: sortMode.value }, auth.accessToken)
     tasks.value = data.items
+    levelOptions.value = data.levels || []
+    if (talentCategoryOptions.value.length === 0) {
+      const seen = new Set<string>()
+      talentCategoryOptions.value = data.items
+        .filter((task) => task.talent_category_code && task.talent_category_name && !seen.has(task.talent_category_code) && seen.add(task.talent_category_code))
+        .map((task) => ({ code: task.talent_category_code as string, name: task.talent_category_name as string }))
+    }
     withdrawalNotices.value = data.withdrawal_notices || []
     activityFeed.value = data.activity_feed || []
   } catch (error) {
@@ -249,6 +295,7 @@ async function loadHall() {
 }
 async function openMine() { if (!auth.isAuthenticated) return navigateToLogin(); tab.value = 'mine'; await loadMine() }
 function openNotifications() { uni.navigateTo({ url: '/pages/notifications/index' }) }
+function openExamCenter() { uni.navigateTo({ url: '/pages-exam/index' }) }
 async function loadMine() {
   if (!auth.accessToken) return
   loading.value = myClaims.value.length === 0
@@ -299,11 +346,13 @@ function durationText(value: number | null) { if (value === null) return '暂无
 function reviewDurationText(task: HallTask) { return task.average_review_minutes === null ? `限时 ${task.review_deadline_hours} 小时` : durationText(task.average_review_minutes) }
 function completionDurationText(task: HallTask) { return task.average_completion_minutes === null ? `领取后 ${task.completion_window_hours} 小时` : `约 ${durationText(task.average_completion_minutes)}` }
 function formatMoney(value: number) { return (value / 100).toFixed(2) }
-function reasonText(reason: string | null) { return ({ not_started: '尚未开始', ended: '已结束', quota_exhausted: '名额已满', ineligible: '系统自动加入' } as Record<string, string>)[reason || ''] || '暂不可领取' }
+function reasonText(reason: string | null) { return ({ not_started: '尚未开始', ended: '已结束', quota_exhausted: '名额已满', ineligible: '系统自动加入', login_required: '登录后接单', account_disabled: '账号已停用', phone_unverified: '请先验证手机', blacklisted: '已被限制领取', talent_required: '达人专属', level_required: '等级不足', training_required: '需先完成培训考核', already_claimed_cycle: '本周期已领取', cycle_quota_exhausted: '本周期名额已满' } as Record<string, string>)[reason || ''] || '暂不可领取' }
 function categoryMark(value: string) { return ({ onboarding: '新', daily: '学', community: '享', commerce: '闲', research: '研', campaign: '活', errand: '跑', study: '学', skill: '技', lost_found: '失', teamup: '队' } as Record<string, string>)[value] || '任' }
 function visibleClaimTags(item: TaskClaim) { const category = categoryLabel(item.category); return [...new Set(item.tags.filter(tag => tag !== category))].slice(0, 1) }
 function claimRewardText(item: TaskClaim) { return item.rewards[0] ? rewardText(item.rewards[0]).replace(' 余额', '') : '任务奖励' }
 function claimStatusText(status: string) { return ({ claimed: '待提交', withdrawn: '待重新提交', submitted: '已提交', reviewing: '审核中', rejected: '未通过', approved: '已完成', cancelled: '已放弃', expired: '已过期', appealed: '申诉中', appeal_reviewing: '申诉审核中', appeal_rejected: '申诉未通过' } as Record<string, string>)[status] || '状态待同步' }
+// 后台取消与用户主动放弃共用 cancelled 状态，按执行状态区分展示。
+function claimStatusLabel(item: TaskClaim) { if (item.status === 'cancelled' && item.execution_status === 'terminated') return '平台已取消'; return item.execution_status_label || claimStatusText(item.status) }
 function primaryActionText(item: TaskClaim) { if (['claimed', 'withdrawn'].includes(item.status)) return '提交任务'; if (item.status === 'rejected' && item.submission_count < item.submission_limit) return '修改并重交'; if (['submitted', 'reviewing', 'appealed', 'appeal_reviewing'].includes(item.status)) return '查看进度'; if (item.status === 'approved') return '查看结果'; return '查看详情' }
 function claimProgressWidth(item: TaskClaim) { const progress = item.progress?.percent ?? (item.status === 'approved' ? 100 : item.submission_count > 0 ? 52 : 0); return `${Math.max(0, Math.min(100, progress))}%` }
 function canCancel(item: TaskClaim) { return item.status === 'claimed' && item.cancel_count === 0 && item.submission_count === 0 }
@@ -333,6 +382,8 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 /* ============ 页头 ============ */
 .page-head{display:flex;align-items:center;justify-content:space-between;padding:8rpx 8rpx 0}
 .page-head-title{color:var(--t1);font-size:40rpx;font-weight:800;line-height:1.25}
+.page-head-actions{display:flex;align-items:center;gap:12rpx}
+.exam-entry{padding:10rpx 20rpx;border-radius:999rpx;background:#E7F9EF;color:#08A152;font-size:23rpx;font-weight:800}
 .bell{position:relative;display:flex;align-items:center;justify-content:center;width:68rpx;height:68rpx;flex:none;border:1rpx solid var(--line);border-radius:50%;background:#fff}
 .bell-icon{width:36rpx;height:36rpx}
 .bell-dot{position:absolute;top:13rpx;right:15rpx;width:14rpx;height:14rpx;border:3rpx solid #fff;border-radius:50%;background:var(--price)}
@@ -350,6 +401,18 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .cats::-webkit-scrollbar{display:none;width:0;height:0}
 .cat-chip{display:inline-flex;align-items:center;height:60rpx;margin-right:16rpx;padding:0 28rpx;border:1rpx solid var(--line);border-radius:30rpx;background:#fff;color:var(--t2);font-size:24rpx;vertical-align:top}
 .cat-chip.on{border-color:var(--green);background:var(--green);color:#fff;font-weight:600}
+.talent-cats{margin-top:12rpx}
+.talent-chip{height:52rpx;padding:0 22rpx;font-size:22rpx;background:#F7F5FF;border-color:#EDE7FF;color:#6D28D9}
+.talent-chip.on{background:#7E22CE;border-color:#7E22CE;color:#fff}
+.level-cats{margin-top:12rpx}
+.level-chip{height:52rpx;padding:0 22rpx;font-size:22rpx;background:#F5F7FF;border-color:#E3E8FF;color:#3B5BDB}
+.level-chip.on{background:#3B5BDB;border-color:#3B5BDB;color:#fff}
+.tag-talent-cat{background:#FFF2E5;color:#F2620A;font-weight:700}
+.tag-level{background:#F3E8FF;color:#7E22CE;font-weight:700}
+.my-level-bar{display:flex;align-items:center;gap:12rpx;margin:16rpx 12rpx 0;padding:18rpx 22rpx;border-radius:18rpx;background:linear-gradient(135deg,#F7F2FF,#FFF);border:1rpx solid #EDE4FF}
+.my-level-badge{padding:4rpx 14rpx;border-radius:10rpx;background:#7E22CE;color:#fff;font-size:22rpx;font-weight:800}
+.my-level-name{font-size:25rpx;font-weight:700;color:#3B1E63}
+.my-level-hint{margin-left:auto;font-size:21rpx;color:#7E22CE}
 /* ============ 排序与筛选行 ============ */
 .filter-row{display:flex;align-items:center;gap:32rpx;padding:22rpx 8rpx 0;color:var(--t2);font-size:24rpx}
 .sort-item.on{color:var(--t1);font-weight:700}

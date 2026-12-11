@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>申请售后 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-asale .bg{object-position:50% 36%}
+  .h-asale .hd-wrap{padding-bottom:26px}
+
+  .card{
+    background:#fff;border-radius:18px;padding:14px;margin-top:11px;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+
+  .item{display:flex;gap:10px;align-items:center}
+  .item-thumb{width:50px;height:50px;border-radius:12px;overflow:hidden;flex:none;background:#EAF4FF}
+  .item-thumb img{width:100%;height:100%;object-fit:cover}
+  .item-main{flex:1;min-width:0}
+  .item-main .nm{font-size:12px;font-weight:800;color:#183A6A;line-height:1.3}
+  .item-main .sku{font-size:9.5px;color:#8CA3BC;margin-top:3px;font-weight:600}
+  .item .price{font-size:12.5px;font-weight:900;color:#1E5AFF}
+
+  .section-head{margin:4px 0 10px}
+
+  .type-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .type-card{
+    padding:13px 10px;border-radius:14px;border:1.5px solid #E0EAF8;
+    background:#F9FBFF;text-align:center;cursor:pointer;transition:all .15s;
+  }
+  .type-card.on{
+    border-color:#1E5AFF;background:linear-gradient(180deg,#E8F0FF,#DCEBFF);
+    box-shadow:0 6px 14px rgba(47,107,255,.15);
+  }
+  .type-card .ic{width:26px;height:26px;margin:0 auto 5px;color:#5A9BFF}
+  .type-card.on .ic{color:#1E5AFF}
+  .type-card b{display:block;font-size:11.5px;font-weight:800;color:#183A6A}
+  .type-card span{font-size:9px;color:#8CA3BC;font-weight:600}
+
+  .reason-list{display:flex;flex-direction:column;gap:8px}
+  .reason{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1.5px solid #E0EAF8;background:#F9FBFF;cursor:pointer}
+  .reason.on{border-color:#1E5AFF;background:#E8F0FF}
+  .reason .radio{width:16px;height:16px;border-radius:50%;border:2px solid #C5DBFF;flex:none;display:grid;place-items:center}
+  .reason.on .radio{border-color:#1E5AFF;background:#1E5AFF}
+  .reason.on .radio::after{content:"";width:5px;height:5px;border-radius:50%;background:#fff}
+  .reason b{font-size:11.5px;font-weight:800;color:#183A6A}
+  .reason span{font-size:9.5px;color:#8CA3BC;margin-left:auto;font-weight:600}
+
+  .amount-box{
+    display:flex;align-items:baseline;gap:4px;padding:13px;border-radius:14px;
+    background:linear-gradient(180deg,#FFF8E3,#FFEFD0);border:1px solid #FFE0A8;
+  }
+  .amount-box .lbl{font-size:10.5px;color:#B8780A;font-weight:700}
+  .amount-box .val{font-size:20px;font-weight:900;color:#F5811F;margin-left:auto}
+  .amount-box .val small{font-size:11px}
+
+  textarea.desc{
+    width:100%;height:84px;border:1.5px solid #E0EAF8;border-radius:14px;
+    padding:11px;font-size:11.5px;color:#183A6A;background:#F9FBFF;
+    outline:none;resize:none;font-family:inherit;line-height:1.6;
+  }
+  textarea.desc:focus{border-color:#1E5AFF}
+
+  .upload-row{display:flex;gap:9px;flex-wrap:wrap}
+  .up-box{
+    width:68px;height:68px;border-radius:13px;border:1.5px dashed #C5DBFF;
+    background:#F9FBFF;display:grid;place-items:center;color:#5A9BFF;
+  }
+  .up-box .ic{width:24px;height:24px}
+  .up-img{width:68px;height:68px;border-radius:13px;overflow:hidden;position:relative}
+  .up-img img{width:100%;height:100%;object-fit:cover}
+  .up-img .del{
+    position:absolute;top:-4px;right:-4px;width:17px;height:17px;border-radius:50%;
+    background:#F5811F;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;
+  }
+
+  .phone-row{display:flex;align-items:center;gap:10px}
+  .phone-row input{
+    flex:1;height:40px;border:1.5px solid #E0EAF8;border-radius:12px;
+    padding:0 12px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit;
+  }
+  .phone-row input:focus{border-color:#1E5AFF}
+
+  .submit-btn{
+    width:100%;height:48px;border-radius:24px;border:0;
+    background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;
+    font-size:14px;font-weight:900;letter-spacing:.03em;margin-top:18px;
+    box-shadow:0 12px 24px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .tips{text-align:center;font-size:9.5px;color:#9AAEC4;margin-top:10px;line-height:1.6;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-asale">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="order-detail.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="申请售后">申请售后</div>
+        <div><span class="hd-ribbon">退款退货 · 快速处理</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <!-- 商品 -->
+      <div class="card">
+        <div class="item">
+          <div class="item-thumb"><img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="奶茶" /></div>
+          <div class="item-main">
+            <div class="nm">招牌珍珠奶茶（大杯）</div>
+            <div class="sku">正常冰 · 三分糖</div>
+          </div>
+          <div class="price">¥12.8</div>
+        </div>
+      </div>
+
+      <!-- 售后类型 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>售后类型</h2>
+        </div>
+        <div class="type-grid">
+          <div class="type-card on">
+            <i class="ic" data-icon="backpack"></i>
+            <b>仅退款</b>
+            <span>未收到货 / 质量问题</span>
+          </div>
+          <div class="type-card">
+            <i class="ic" data-icon="delivery"></i>
+            <b>退货退款</b>
+            <span>已收到货，需退回</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 退款原因 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>退款原因</h2>
+        </div>
+        <div class="reason-list">
+          <div class="reason on"><span class="radio"></span><b>商品质量问题</b><span>推荐</span></div>
+          <div class="reason"><span class="radio"></span><b>少发 / 漏发商品</b></div>
+          <div class="reason"><span class="radio"></span><b>商品与描述不符</b></div>
+          <div class="reason"><span class="radio"></span><b>配送超时</b></div>
+          <div class="reason"><span class="radio"></span><b>不想要了</b></div>
+        </div>
+      </div>
+
+      <!-- 退款金额 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>退款金额</h2>
+        </div>
+        <div class="amount-box">
+          <span class="lbl">预计退款</span>
+          <span class="val">¥12.80<small>.00</small></span>
+        </div>
+      </div>
+
+      <!-- 问题描述 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>问题描述</h2>
+        </div>
+        <textarea class="desc" placeholder="请详细描述遇到的问题，以便商家快速处理……">奶茶杯盖破损，有洒漏情况，影响饮用。</textarea>
+      </div>
+
+      <!-- 凭证上传 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>上传凭证</h2>
+        </div>
+        <div class="upload-row">
+          <div class="up-img"><img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="凭证" /><span class="del">×</span></div>
+          <div class="up-box"><i class="ic" data-icon="camera"></i></div>
+        </div>
+      </div>
+
+      <!-- 联系电话 -->
+      <div class="card">
+        <div class="section-head">
+          <span class="bar"></span>
+          <h2>联系电话</h2>
+        </div>
+        <div class="phone-row">
+          <input type="tel" value="188****6688" />
+        </div>
+      </div>
+
+      <button class="submit-btn">提交售后申请</button>
+      <p class="tips">提交后商家将在 24 小时内处理，可在「售后服务」查看进度</p>
+
+    </section>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

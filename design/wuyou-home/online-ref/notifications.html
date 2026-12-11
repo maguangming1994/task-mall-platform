@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+.p{width:390px;height:844px;background:#f5f5f5;position:relative}
+.sb{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
+.nav{background:#fff;padding:12px 16px;border-bottom:1px solid #eee;display:flex;align-items:center}
+.nav .b{font-size:20px;color:#333;margin-right:10px}
+.nav h1{font-size:17px;font-weight:700;color:#333;flex:1}
+.nav .r{font-size:12px;color:#22c55e;margin-left:12px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);background:#fff;margin:10px;padding:14px 8px;border-radius:12px}
+.m{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;position:relative}
+.mi .bd{position:absolute;top:-3px;right:-3px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#f5456b;color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center}
+.m span{font-size:10px;color:#666}
+.cats{display:flex;gap:8px;padding:8px 16px;overflow-x:auto;background:#fff}
+.cats span{flex:none;padding:6px 12px;background:#f5f5f5;border-radius:16px;font-size:12px;color:#666}
+.cats span.on{background:#22c55e;color:#fff}
+.mc{background:#fff;margin:8px 16px;padding:13px;border-radius:12px;display:flex;gap:10px}
+.ii{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:18px;color:#fff}
+.mm{flex:1}
+.mt{display:flex;justify-content:space-between}
+.mt b{font-size:13px;color:#333}
+.mt .t{font-size:10px;color:#999}
+.mb{font-size:11px;color:#666;margin-top:4px;line-height:1.5}
+.sc{background:#fff;margin:12px 16px;padding:14px;border-radius:12px}
+.sc h3{font-size:13px;font-weight:700;color:#333;margin-bottom:10px}
+.sr{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #f5f5f5}
+.sr:first-child{border-top:0}
+.sr b{font-size:12px;color:#333;display:block}
+.sr span{font-size:10px;color:#999}
+.sw{width:38px;height:22px;border-radius:11px;background:#22c55e;position:relative}
+.sw::after{content:"";position:absolute;top:2px;left:18px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sw.off{background:#ddd}
+.sw.off::after{left:2px}
+</style></head>
+<body><div class="p">
+<div class="sb"><span>9:41</span><span>📶4G 🔋</span></div>
+<div class="nav"><span class="b">‹</span><h1>消息中心</h1><span class="r">全部已读</span><span class="r">设置</span></div>
+<div class="grid">
+<div class="m"><div class="mi" style="background:#EAF2FF">🔔<span class="bd">3</span></div><span>系统通知</span></div>
+<div class="m"><div class="mi" style="background:#E7F9EF">📋<span class="bd">1</span></div><span>任务消息</span></div>
+<div class="m"><div class="mi" style="background:#FFF2E5">📦</div><span>订单物流</span></div>
+<div class="m"><div class="mi" style="background:#FFEAF1">❤️<span class="bd">1</span></div><span>互动消息</span></div>
+<div class="m"><div class="mi" style="background:#F1EAFF">🏷️</div><span>闲置订单</span></div>
+</div>
+<div class="cats"><span class="on">全部</span><span>系统</span><span>任务</span><span>订单</span><span>互动</span><span>闲置</span></div>
+<div class="mc"><div class="ii" style="background:#3b82f6">🔔</div><div class="mm"><div class="mt"><b>系统通知</b><span class="t">10:24</span></div><div class="mb">你的帖子已通过审核，现已发布到校园广场。</div></div></div>
+<div class="mc"><div class="ii" style="background:#22c55e">📋</div><div class="mm"><div class="mt"><b>任务消息</b><span class="t">昨天</span></div><div class="mb">你发布的快递代取任务已被骑手接单。</div></div></div>
+<div class="mc"><div class="ii" style="background:#f43f7f">❤️</div><div class="mm"><div class="mt"><b>互动消息</b><span class="t">昨天</span></div><div class="mb">林同学评论了你的帖子。</div></div></div>
+<div class="sc"><h3>通知偏好</h3>
+<div class="sr"><div><b>服务通知</b><span>接收任务、订单与资产提醒</span></div><span class="sw"></span></div>
+<div class="sr"><div><b>短信通知</b><span>用于重要状态及安全验证</span></div><span class="sw"></span></div>
+<div class="sr"><div><b>营销订阅</b><span>接收校园活动与优惠推荐</span></div><span class="sw off"></span></div>
+</div>
+</div></body></html>

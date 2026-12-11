@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class TaskClaim extends Model
@@ -47,6 +48,11 @@ class TaskClaim extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(TaskSubmission::class);
+    }
+
+    public function latestSubmission(): HasOne
+    {
+        return $this->hasOne(TaskSubmission::class, 'task_claim_id')->latestOfMany('id');
     }
 
     public function rewardDeliveries(): HasMany

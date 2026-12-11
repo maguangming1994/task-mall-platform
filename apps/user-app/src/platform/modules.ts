@@ -3,12 +3,14 @@ import type { HomeLinkType } from '@/api/home'
 export type ModuleCode =
   | 'module_tasks'
   | 'module_task_publish'
+  | 'module_exam'
   | 'module_mall'
   | 'module_mall_trade'
   | 'module_distribution'
   | 'module_after_sale'
   | 'module_community'
   | 'module_community_post'
+  | 'module_community_ad'
   | 'module_circle'
   | 'module_wallet'
   | 'module_wallet_recharge'
@@ -33,6 +35,7 @@ export type ModuleCode =
   | 'module_identity_verification'
   | 'module_feedback'
   | 'module_talent'
+  | 'module_talent_hub'
   | 'module_ai_lab'
 
 export interface ModuleDefinition {
@@ -48,12 +51,14 @@ export interface ModuleDefinition {
 export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_tasks: { code: 'module_tasks', name: '任务大厅', parent: null, icon: '/static/icons/module-tasks.svg' },
   module_task_publish: { code: 'module_task_publish', name: '任务发布中心', parent: 'module_tasks', icon: '/static/icons/module-task-publish.svg' },
+  module_exam: { code: 'module_exam', name: '培训考核', parent: 'module_tasks', icon: '/static/icons/service-verify.svg' },
   module_mall: { code: 'module_mall', name: '积分商城', parent: null, icon: '/static/icons/module-mall.svg' },
   module_mall_trade: { code: 'module_mall_trade', name: '商城交易', parent: 'module_mall', icon: '/static/icons/module-mall-trade.svg' },
   module_distribution: { code: 'module_distribution', name: '商品分销', parent: 'module_mall_trade', icon: '/static/icons/module-mall-trade.svg' },
   module_after_sale: { code: 'module_after_sale', name: '售后服务', parent: 'module_mall_trade', icon: '/static/icons/module-after-sale.svg' },
   module_community: { code: 'module_community', name: '校园社区', parent: null, icon: '/static/icons/module-community.svg' },
   module_community_post: { code: 'module_community_post', name: '社区发帖', parent: 'module_community', icon: '/static/icons/module-community-post.svg' },
+  module_community_ad: { code: 'module_community_ad', name: '社区广告投放', parent: 'module_community', icon: '/static/icons/publish/ad.svg' },
   module_circle: { code: 'module_circle', name: '校园圈子', parent: null, icon: '/static/icons/service-messages.svg' },
   module_wallet: { code: 'module_wallet', name: '钱包资产', parent: null, icon: '/static/icons/module-wallet.svg' },
   module_wallet_recharge: { code: 'module_wallet_recharge', name: '余额充值', parent: 'module_wallet', icon: '/static/icons/module-wallet-recharge.svg' },
@@ -78,6 +83,7 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_identity_verification: { code: 'module_identity_verification', name: '实名认证', parent: null, icon: '/static/icons/service-verify.svg' },
   module_feedback: { code: 'module_feedback', name: '意见反馈', parent: null, icon: '/static/icons/service-support.svg' },
   module_talent: { code: 'module_talent', name: '达人中心', parent: null, icon: '/static/icons/service-verify.svg' },
+  module_talent_hub: { code: 'module_talent_hub', name: '达人专区', parent: 'module_talent', icon: '/static/icons/service-verify.svg' },
   module_ai_lab: { code: 'module_ai_lab', name: 'AI 实验室', parent: null, icon: '/static/icons/module-ai-lab.svg' },
 }
 

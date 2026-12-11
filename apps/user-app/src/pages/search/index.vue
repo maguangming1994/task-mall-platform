@@ -196,7 +196,7 @@ async function doSearch() {
   try {
     const kw = searchedKeyword.value
     const jobs: Array<Promise<void>> = [
-      listHallTasks({ keyword: kw }).then((res) => { tasks.value = res.items }).catch(() => { tasks.value = [] }),
+      listHallTasks({ keyword: kw }, auth.accessToken).then((res) => { tasks.value = res.items }).catch(() => { tasks.value = [] }),
       listProducts(undefined, kw).then((res) => { products.value = res.items }).catch(() => { products.value = [] }),
     ]
     jobs.push(

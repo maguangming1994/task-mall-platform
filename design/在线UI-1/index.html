@@ -149,16 +149,16 @@ details.fold .audit{margin-left:20px;margin-right:20px}
 
 <header class="hero">
   <div class="wrap">
-    <span class="badge">🎨 校圈 v13 绿色商业风 · 2026-12-08 增量</span>
+    <span class="badge">🎨 校圈 v13 绿色商业风 · 2026-12-10 增量</span>
     <h1>校园任务商城 · UI 全览（小程序 + 管理端）</h1>
-    <p>校园互助任务 + 积分商城 + 校园社区 + 校园闲置 + 资料共享 + IM 私信 + 地推模块 + 校区强隔离 + 机器人转发 + 幸运大转盘 + 快递代取 + 校园门店 + 在线课程 + 商品分销 + 校区代理 + 移动审核台 + 人才发单 + 校园拼车 + 校园圈子 + 校园校历 + 骑手认证，共 <b>222</b> 张设计图、<b>46</b> 条核心业务流程。<b>上方集中展示移动端（154 屏设计稿）</b>，<b>下方集中展示后台端（68 屏设计稿）</b>，各模块按业务归类；业务流程与核对表默认收起，点顶部导航或标题即可展开。<b style="color:#08A152">2026-12-08 增量：上线人才发单、校园拼车、校园圈子、校园校历、骑手认证 5 个平台模块，并完成门店运营增强（评价回复/营销/自助打印/看板/结算对账/权限细分/主页装修）；新增流程 41–46。上述新模块暂无独立设计稿，以线上实现为视觉基线。</b></p>
+    <p>校园互助任务 + 积分商城 + 校园社区 + 校园闲置 + 资料共享 + IM 私信 + 地推模块 + 校区强隔离 + 机器人转发 + 幸运大转盘 + 快递代取 + 校园门店 + 在线课程 + 商品分销 + 校区代理 + 移动审核台 + 人才发单 + 校园拼车 + 校园圈子 + 校园校历 + 骑手认证 + AI 实验室 + 数字大屏 + 活码 + 海报可视化编辑，共 <b>222</b> 张既有设计图、<b>55</b> 条核心业务流程。<b>上方集中展示移动端（154 屏设计稿）</b>，<b>下方集中展示后台端（68 屏设计稿）</b>；新功能另以独立交互稿或线上实现为视觉基线。业务流程与核对表默认收起。<b style="color:#08A152">2026-12-10 增量：补齐 AI 实验室、数字大屏、活码、门店控制台、商品软删除、校区联动筛选、批量下架、平台商品完整编辑、门店配送状态、营业统计导出、本系统订单机器人与海报可视化编辑；新增流程 47–55。门店控制台等已随 e85240d1 上线，其余近期增量按审计表标记为本地待部署。</b></p>
     <div class="stats">
       <div class="stat"><b>222</b><span>设计图总数</span></div>
       <div class="stat"><b>154</b><span>C 端设计稿</span></div>
       <div class="stat"><b>68</b><span>后台设计稿</span></div>
-      <div class="stat"><b>46</b><span>核心流程</span></div>
+      <div class="stat"><b>55</b><span>核心流程</span></div>
       <div class="stat"><b>0</b><span>既有 222 屏待补稿</span></div>
-      <div class="stat"><b>1</b><span>待部署提交</span></div>
+      <div class="stat"><b>多批</b><span>本地增量待部署</span></div>
     </div>
   </div>
 </header>
@@ -168,7 +168,7 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <nav class="jump">
     <a href="#mobile">移动端 · 全部页面</a>
     <a href="#admin">后台端 · 全部页面</a>
-    <a href="#flows-main">业务流程 40 条</a>
+    <a href="#flows-main">业务流程 55 条</a>
     <a href="#audit">核对与状态</a>
     <a href="#update-1129">2026-11-29 增量 · 幸运大转盘</a>
     <a href="#new-1129-c">补录 · 移动端 61 屏</a>
@@ -180,6 +180,9 @@ details.fold .audit{margin-left:20px;margin-right:20px}
     <a href="#flows-1208">2026-12-08 新增流程 41–46</a>
     <a href="#update-1208">2026-12-08 功能增量</a>
     <a href="#commits-1208">2026-12-08 提交与线上版本</a>
+    <a href="#flows-1210">2026-12-10 新增流程 47–55</a>
+    <a href="#update-1210">2026-12-10 功能增量与部署状态</a>
+    <a href="#update-1211">2026-12-11 列表页直观性统一</a>
     <a href="decoration.html">装修中心 · 页面稿与流程图</a>
     <a href="decoration-components.html">装修组件使用文档</a>
     <a href="decoration-capability-analysis.html">装修组件能力分析</a>
@@ -330,7 +333,7 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   </div>
 
   <details class="fold" id="flowsFold">
-    <summary>业务流程与核对明细（46 条流程 + 222 屏设计稿核对表）<span>点击展开</span></summary>
+    <summary>业务流程与核对明细（55 条流程 + 222 屏既有设计稿核对表）<span>点击展开</span></summary>
 
   <!-- ========== 核心流程 ========== -->
   <div class="sec-h" id="flows-main"><i></i><h2>核心业务流程（46 条）</h2><span class="sub">点击流程节点可直达对应页面图 · <b style="color:#08A152">2026-11-29 更新：新增流程 33「幸运大转盘抽奖与实物履约」，二次补录新增流程 34–38（快递代取 / 校园门店 / 在线课程 / 分销与经销商 / 内容审核），三次补录新增流程 39–40（帖子付费置顶 / 多校社区广告投放），模块默认关闭时入口不可见</b> · <b style="color:#08A152">2026-11-26：新增 7 屏（社区发布/个人主页/绑校专业/手机号登录 + 机器人转发/审核模式/账号菜单），红/橙标记保持清零</b> · <b style="color:#08A152">2026-12-08 新增流程 41–46（人才发单 / 校园拼车 / 校园圈子 / 校园校历 / 骑手认证 / 门店运营增强），新模块暂无独立设计稿</b></span></div>
@@ -993,9 +996,9 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <div class="sec-h" id="flows-1208"><i></i><h2>2026-12-08 新增业务流程（41–46）</h2><span class="sub">人才发单 / 校园拼车 / 校园圈子 / 校园校历 / 骑手认证 / 门店运营增强 · 新模块暂无独立设计稿，节点以线上实现为基线（虚线示意）</span></div>
 
   <div class="flow">
-    <div class="flow-head"><span class="no">41</span><h3>人才发单与达人结算</h3><span class="tagline">入驻申请 → 平台审核 → 达人发布任务 → 达人任务审核 → 商务合作 → 结算入账</span></div>
+    <div class="flow-head"><span class="no">41</span><h3>人才发单与达人结算</h3><span class="tagline">入驻申请 → 平台审核 → 达人发布任务（选类目） → 达人任务审核 → 播放/浏览入账 → 商务合作 → 结算入账</span></div>
     <div class="flow-chain">
-      <div class="fnode noimg"><span class="n">T1</span><b>达人中心</b><p>pages-talent/center</p></div>
+      <div class="fnode noimg"><span class="n">T1</span><b>达人中心 · 等级卡</b><p>pages-talent/center</p></div>
       <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
       <div class="fnode noimg"><span class="n">T2</span><b>入驻申请</b><p>资料 / 平台账号</p></div>
       <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -1088,8 +1091,176 @@ details.fold .audit{margin-left:20px;margin-right:20px}
     </div>
   </div>
 
+  <!-- ========== 2026-12-10 新增流程 47–55 ========== -->
+  <div class="sec-h" id="flows-1210"><i></i><h2>2026-12-10 新增业务流程（47–55）</h2><span class="sub">AI 实验室 / 数字大屏 / 活码 / 门店运营 / 商品编辑 / 门店配送 / 营业统计 / 订单机器人 / 海报编辑 · 绿色节点可打开独立交互稿</span></div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">47</span><h3>AI 实验室内容生产</h3><span class="tagline">默认关闭 · 文案同步生成 · 图片与视频独立异步队列 · 结果可追踪</span></div>
+    <div class="flow-chain">
+      <div class="fnode noimg"><span class="n">AI1</span><b>模块发布控制</b><p>开启后显示三端入口</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">AI2</span><b>文案 / 图片 / 视频</b><p>选择场景与输入素材</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <a class="fnode enter" href="../merchant-ai-dish-video/index.html" target="_blank" rel="noreferrer"><span class="n">AI3 · 交互稿</span><b>视频状态与动作</b><p>预览 / 正式片 / 异常</p></a>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">AI4</span><b>异步任务与额度</b><p>ai-lab 队列 · 配额扣减</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">AI5</span><b>结果中心</b><p>失败原因 · 重试 · 下载</p></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">48</span><h3>数字大屏运营复盘</h3><span class="tagline">多源聚合 → 校区与日期筛选 → 缓存 → 趋势 / 排行 / 实时动态</span></div>
+    <div class="flow-chain">
+      <div class="fnode noimg"><span class="n">DS1</span><b>业务数据聚合</b><p>达人 / 任务 / 社区互动</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">DS2</span><b>校区与日期</b><p>今日 / 近 7 天 / 近 30 天</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">DS3</span><b>缓存与刷新</b><p>60 秒缓存 · 强制刷新</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <a class="fnode enter" href="../admin-data-screen/index.html" target="_blank" rel="noreferrer"><span class="n">DS4 · 设计稿</span><b>1920 数字大屏</b><p>KPI / 趋势 / 排行 / 全屏</p></a>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">49</span><h3>固定活码与扫码落地</h3><span class="tagline">后台配置内容 → 生成固定小程序码 → 下载投放 → 扫码展示最新内容</span></div>
+    <div class="flow-chain">
+      <div class="fnode noimg"><span class="n">LC1</span><b>活码管理</b><p>标题 / 二维码 / 启停</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">LC2</span><b>生成固定小程序码</b><p>getwxacodeunlimit</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">LC3</span><b>预览与下载</b><p>内容调整不换码</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">LC4</span><b>扫码落地页</b><p>读取 scene · 展示最新二维码</p></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">50</span><h3>门店运营与多校管理</h3><span class="tagline">控制台 → 店员与建店 → 校区/门店联动 → 商品监督 → 删除留痕</span></div>
+    <div class="flow-chain">
+      <div class="fnode noimg"><span class="n">SO1</span><b>门店管理控制台</b><p>经营分析 · 待办 · 快捷操作</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SO2</span><b>店员与批量建店</b><p>角色权限 · Excel / CSV</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SO3</span><b>校区联动筛选</b><p>轻量选项 · 共享缓存</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SO4</span><b>商品监督</b><p>学校列 · 批量下架 · 错误明细</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SO5</span><b>商品软删除</b><p>保留订单快照 · 审计</p></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">51</span><h3>平台商品完整编辑与发布校验</h3><span class="tagline">分类 → 图文 → 多 SKU → 购买方式 → 履约 → 版本保存 → 可售校验</span></div>
+    <div class="flow-chain">
+      <a class="fnode enter" href="../platform-product-editor/index.html" target="_blank" rel="noreferrer"><span class="n">PE1 · 交互稿</span><b>完整商品编辑页</b><p>基础 / 分类 / 副标题</p></a>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">PE2</span><b>图集与富文本</b><p>1–9 图 · 排序 · ALT</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">PE3</span><b>多 SKU 与购买方式</b><p>编码 / 规格 / 启停 / 库存只读</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">PE4</span><b>履约与版本保存</b><p>物流 / 限购 · 乐观锁</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode warn"><span class="n">PE5</span><b>上架可售校验</b><p>失败整体回滚 · 不改库存</p></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">52</span><h3>门店配送订单履约</h3><span class="tagline">主订单与配送状态分离 · 订单详情直达配送单 · 人工操作复用云喇叭</span></div>
+    <div class="flow-chain">
+      <div class="fnode noimg"><span class="n">DO1</span><b>门店配送页签</b><p>覆盖未生成配送单订单</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">DO2</span><b>独立配送状态</b><p>接单 / 取货 / 配送中 / 送达</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">DO3</span><b>订单详情</b><p>骑手 · 最近事件 · 异常</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">DO4</span><b>配送管理</b><p>推送 / 催单 / 撤单 / 标记送达</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode warn"><span class="n">DO5</span><b>回调同步</b><p>不覆盖订单完成与结算状态</p></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">53</span><h3>门店营业统计与明细导出</h3><span class="tagline">校区与时间 → 总览 / 趋势 / 排行 → 门店下钻 → 全量 CSV</span></div>
+    <div class="flow-chain">
+      <a class="fnode enter" href="../store-analytics/index.html" target="_blank" rel="noreferrer"><span class="n">SA1 · 交互稿</span><b>营业统计总览</b><p>现金实付 · 退款单列</p></a>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SA2</span><b>校区与时间筛选</b><p>平台可切换 · 代理固定本校</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SA3</span><b>趋势与排行</b><p>营业额 / 订单 · ECharts</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SA4</span><b>门店明细下钻</b><p>排序 / 分页 / 查看订单</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">SA5</span><b>导出全量 CSV</b><p>跟随筛选 · 中文 Excel 兼容</p></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">54</span><h3>本系统订单机器人</h3><span class="tagline">内部系统 → 学校 → 门店范围 → 本系统模板变量 → 支付推送 → 日志审计</span></div>
+    <div class="flow-chain">
+      <div class="fnode noimg"><span class="n">RB1</span><b>选择内部系统</b><p>不填外部数据库</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">RB2</span><b>校区与门店</b><p>限定推送范围</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">RB3</span><b>模板变量</b><p>学校 / 门店 / 买家 / 商品</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">RB4</span><b>支付后推送</b><p>真实订单值 · 幂等</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">RB5</span><b>请求与回调留痕</b><p>群聊 / cmd_id / 错误</p></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-head"><span class="no">55</span><h3>海报可视化编辑与小程序绘制</h3><span class="tagline">模板 → 拖拽元素 → 属性面板 → JSON 双向同步 → 保存 → Canvas</span></div>
+    <div class="flow-chain">
+      <div class="fnode noimg"><span class="n">PV1</span><b>选择海报模板</b><p>背景与画布尺寸</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">PV2</span><b>拖拽画布元素</b><p>Banner / 主体卡 / 二维码</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">PV3</span><b>属性与 JSON</b><p>位置尺寸双向同步</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">PV4</span><b>保存与模型绑定</b><p>兼容存量模板</p></div>
+      <span class="farrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="fnode noimg"><span class="n">PV5</span><b>小程序 Canvas</b><p>330 基准等比绘制 · 待真机验收</p></div>
+    </div>
+  </div>
+
+  <!-- ========== 2026-12-10 功能增量与部署状态 ========== -->
+  <div class="sec-h" id="update-1210"><i></i><h2>近期功能与流程更新（2026-12-10）</h2><span class="sub">对照实际代码与测试记录回写 · 已上线和本地待部署分开标记 · 既有 222 屏设计图数量不变</span></div>
+  <div class="audit">
+    <table style="min-width:1120px">
+      <tr><th>功能</th><th>端</th><th>当前状态</th><th>实现与验收口径</th></tr>
+      <tr><td><b>AI 实验室</b></td><td>后端 + 后台 + 小程序分包</td><td><span class="pill warn">本地待部署</span></td><td>统一承载文案、图片与视频；默认关闭，密钥缺失显式拦截；图片/视频使用独立 ai-lab 队列，结果、失败原因与额度可追踪</td></tr>
+      <tr><td><b>数字大屏</b></td><td>后台</td><td><span class="pill warn">本地待部署</span></td><td>校区与今日/7/30 天筛选、60 秒缓存、手动刷新、趋势/排行/动态与全屏；<a href="../admin-data-screen/index.html" target="_blank" rel="noreferrer" style="color:#08A152;font-weight:700">独立设计稿</a></td></tr>
+      <tr><td><b>固定活码</b></td><td>后台 + 小程序</td><td><span class="pill warn">本地待部署</span></td><td>后台维护标题、二维码、启停、预览与下载；getwxacodeunlimit 固定码，内容更新不换码，扫码落地页读取 scene</td></tr>
+      <tr><td><b>门店控制台 / 经营分析 / 商品软删除</b></td><td>后台 + 店主端</td><td><span class="pill ok">已上线 e85240d1</span></td><td>门店经营待办与数据、店主端管理入口、商品软删除与订单快照保留；对应版本已发布，小程序 1.0.18 已上传</td></tr>
+      <tr><td><b>多校门店管理与批量下架</b></td><td>后台</td><td><span class="pill warn">本地待部署</span></td><td>轻量校区/门店选项、共享缓存与联动筛选；商品监督增加学校列、批量下架、200 条前置限制和失败明细；统一开通校区口径</td></tr>
+      <tr><td><b>海报可视化编辑</b></td><td>后台 + 小程序 Canvas</td><td><span class="pill warn">本地待部署</span></td><td>Banner、主体卡、二维码拖拽，属性面板与 JSON 双向同步；修复路由模型绑定保存 500，浏览器实测通过，真机绘制待验收</td></tr>
+      <tr><td><b>平台商品完整编辑</b></td><td>后台 + 商品服务</td><td><span class="pill warn">本地待部署</span></td><td>基础信息、图集、富文本、多 SKU、购买方式、履约、版本冲突与事务回滚；修复跨校区目录/分类计数不一致，上架商品保存后重新校验可售条件；<a href="../platform-product-editor/index.html" target="_blank" rel="noreferrer" style="color:#08A152;font-weight:700">独立设计稿</a></td></tr>
+      <tr><td><b>门店配送订单</b></td><td>后台订单 + 云喇叭</td><td><span class="pill warn">本地待部署</span></td><td>门店配送页签、稳定计数、独立配送状态、骑手与最近事件；订单详情直达配送单，复用推送/催单/撤单/送达操作，隐藏普通发货，54 项相关测试通过</td></tr>
+      <tr><td><b>门店营业统计与导出</b></td><td>后台</td><td><span class="pill warn">本地待部署</span></td><td>校区与时间筛选、现金实付/退款单列、趋势/排行/待办/门店下钻；明细导出全量 CSV 并跟随筛选，平台管理员可切校区；<a href="../store-analytics/index.html" target="_blank" rel="noreferrer" style="color:#08A152;font-weight:700">独立设计稿</a></td></tr>
+      <tr><td><b>本系统订单机器人</b></td><td>后台 + 订单 + 消息</td><td><span class="pill warn">本地待部署</span></td><td>内部系统按学校和门店限定范围，模板变量使用真实订单数据，支付后幂等推送，请求与回调关联留痕，避免空参数</td></tr>
+      <tr><td><b>后台通用体验与门店建档</b></td><td>后台</td><td><span class="pill warn">本地待部署</span></td><td>列表页内条数选择、用户分页与搜索、店员管理、Excel/CSV 批量建店、带 query 的页面下钻，以及云喇叭回调与原始请求关联</td></tr>
+    </table>
+    <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7"><b style="color:var(--t1)">结论：</b>2026-12-08 之后的近期功能已补入总览，流程总数由 46 更新为 55。状态以代码和已记录验证为依据；“本地待部署”不代表已在线上可见，AI 实验室还需开启模块并配置密钥，海报需补真机验收。既有 222 屏图片设计稿不因此次功能补录而虚增。</p>
+  </div>
+
+  <!-- ========== 2026-12-11 后台列表页直观性统一 ========== -->
+  <div class="sec-h" id="update-1211"><i></i><h2>后台列表页直观性统一（2026-12-11）</h2><span class="sub">对照总览「KPI 统计卡 + 带计数状态页签 + 筛选 + 明细」模式回写 · 本地代码完成待部署 · 既有 222 屏设计图数量不变</span></div>
+  <div class="audit">
+    <table style="min-width:1120px">
+      <tr><th>项</th><th>范围</th><th>当前状态</th><th>实现与验收口径</th></tr>
+      <tr><td><b>列表页头部统一组件</b></td><td>后台</td><td><span class="pill warn">本地待部署</span></td><td>新增 <code>ListPageHeader</code>（PageHead + 统计卡行 + 带计数 Tabs，复用 xq.css 现有样式），作为各列表页头部基准</td></tr>
+      <tr><td><b>内容审核 · 帖子 / 评论</b></td><td>后台</td><td><span class="pill warn">本地待部署</span></td><td>审核状态由下拉升级为带计数页签（全部 / 待审核 / 已发布 / 已驳回 / 已隐藏 / 已删除），统计卡上移头部；纯前端，复用已有审核统计</td></tr>
+      <tr><td><b>用户 / 商品 / 任务 / 售后 / 订单管理</b></td><td>后台 + 后端</td><td><span class="pill warn">本地待部署</span></td><td>补 KPI 与状态页签：用户（总 / 今日新增 / 正常 / 禁用，后端 summary）；商品（总 / 上架 / 下架 / 库存预警，全量加载客户端派生）；任务（总 / 进行中 / 待财务复核 / 待发布版本 + 状态分组页签）；售后（总 / 待处理 / 处理中 / 待处理金额 + 状态页签）；订单管理（总 / 待付款 / 待履约 / 已付与已退金额，后端 summary）</td></tr>
+      <tr><td><b>第二批列表页</b>（课程 / 资料 / 门店订单 / 经销商订单 / CPS 订单）</td><td>后台 + 后端</td><td><span class="pill warn">本地待部署</span></td><td>后端列表接口补 <code>summary</code>（total / tab_counts 及派生指标），与列表共用过滤与校区隔离、仅去 status 维度；前端接带计数状态页签并移除冗余状态下拉；相关 Feature 测试通过（30 passed）</td></tr>
+      <tr><td><b>数据看板 / 数字大屏核对</b></td><td>后台</td><td><span class="pill ok">已对齐</span></td><td>数据看板已含 KPI / 7 日趋势 / 任务转化漏斗 / 类型占比 / 校区 TOP5 / 实时告警且均有空态；数字大屏已含 6 KPI、平台分布环图、分类占比、3 张趋势图、双排行与实时动态、60 秒刷新与全屏。与总览承诺一致，无需补</td></tr>
+    </table>
+    <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7"><b style="color:var(--t1)">结论：</b>线上后台不如总览直观的主因——列表页缺少统一的「KPI + 带计数状态页签」头部——已在本地统一修复，覆盖帖子 / 评论 / 用户 / 商品 / 任务 / 售后 / 订单管理 / 课程 / 资料 / 门店订单 / 经销商订单 / CPS 订单 12 类列表页。前端 typecheck / build / lint 全绿（oxlint 0 error），后端相关 Feature 测试 33 passed。已在本地起前后端（127.0.0.1:5180 → 本地 API）做浏览器抽查：用户、商品、帖子、订单管理、课程、门店订单 6 页 KPI 与计数页签均正常渲染、页签切换过滤生效、无控制台报错；期间修复了用户列表 summary 在 PostgreSQL 下的 GROUP BY 报错。数据看板与数字大屏已对齐总览。上述均为本地代码，未提交未部署，线上需发布后才可见。</p>
+  </div>
+
   <!-- ========== 三方核对 ========== -->
-  <div class="sec-h" id="audit"><i></i><h2>设计 / 小程序 / 后端 三方核对</h2><span class="sub">2026-12-08 更新 · 功能链路核对（在 2026-11-29 基础上增补人才发单、校园拼车、校园圈子、校园校历、骑手认证、云喇叭聚合配送与门店运营增强）</span></div>
+  <div class="sec-h" id="audit"><i></i><h2>设计 / 小程序 / 后端 三方核对</h2><span class="sub">2026-12-11 更新 · 既有 222 屏核对保持不变；近期 AI、门店、商品、配送、统计、运营与达人等级/任务类目增量见上方 2026-12-10 功能审计区</span></div>
 
   <div class="audit">
     <table>
@@ -1130,6 +1301,7 @@ details.fold .audit{margin-left:20px;margin-right:20px}
       <tr><td><b>通用能力页</b> 7 屏（任务发布中心/详情、任务提交、支付结果、订阅消息、换手机号、网页详情）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 均已实现</span></td><td><span class="pill ok">✓ 复用现有接口</span></td><td><span class="pill ok">已闭环</span> 任务发布中心支持编辑/下架/验收；支付与订阅回跳、换绑手机号、内嵌 H5 承载页齐备</td></tr>
       <tr><td><b>帖子付费置顶</b>（社区 → 我的发布 · 每条帖子「置顶」入口）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 套餐选择 + 钱包/微信支付</span></td><td><span class="pill ok">✓ community/posts/{post}/pin · my-pins</span></td><td><span class="pill ok">已闭环</span> 套餐后台可配（默认 1/3/7 天 ¥5/¥12/¥25）；付款后进入人工审核，通过后本校发现流置顶（最多 3 条），到期由 <code>community:expire-promotions</code> 每 5 分钟收口；驳回钱包原路退款、微信支付转人工处理</td></tr>
       <tr><td><b>多校社区广告投放</b>（投放页 / 选择投放学校 / 我的广告投放 + 后台社区推广）</td><td><span class="pill ok">✓ 已出图（2026-12-06）</span></td><td><span class="pill ok">✓ 3 屏已实现</span></td><td><span class="pill ok">✓ ad-campaigns · admin/community/*</span></td><td><span class="pill ok">已闭环</span> 选校支持 public_id / 学校代码，按校天数计价（默认 1/3/5/7 天 ¥80/¥210/¥320/¥420，后台可改）；审核通过按校区排队，投放中在对应校区社区展示 sponsored；驳回退款、未开始可取消</td></tr>
+      <tr><td><b>达人等级机制 × 达人任务类目</b> <code>pages-talent/center</code> 等级 Tab + 任务大厅类目筛选 + 后台 <code>/talent/levels</code>、<code>/talent/task-categories</code></td><td><span class="pill ok">✓ 已出稿（设计稿 talent-level-category，9 屏）</span></td><td><span class="pill ok">✓ 等级卡/规则/流水、大厅筛选、提交页播放/浏览回填、发布类目、后台等级与类目管理</span></td><td><span class="pill ok">✓ talent/levels · talent/task-categories · 审核入账幂等</span></td><td><span class="pill ok">已闭环</span> 成长积分 = 接单次数×30 + 播放量(万)×15 + 浏览量(万)×8，只升不降，每日 00:20 结算校准；审核通过按任务领取维度幂等入账，审核可修正播放/浏览；类目为独立字典，后台可新增/排序/启停，仅达人任务使用</td></tr>
       <tr><td><b>人才发单 · 达人生态</b> <code>pages-talent/*</code> 4 屏 + <code>pages/talent-publisher</code> + 后台 6 页</td><td><span class="pill warn">— 未出稿</span></td><td><span class="pill ok">✓ 入驻申请/进度/达人中心/账号管理</span></td><td><span class="pill ok">✓ Talent + 发布人押金</span></td><td><span class="pill ok">已闭环（设计稿待补）</span> 达人入驻审核、达人专属任务审核、达人库、商务合作、结算入账；<code>module_talent</code> 与 <code>task.publisher_review</code> 门禁，<code>TalentPublisherDepositFlowTest</code> 覆盖押金链路</td></tr>
       <tr><td><b>校园拼车</b> <code>pages/carpool*</code> 3 屏 + 后台 <code>/operations/carpool</code></td><td><span class="pill warn">— 未出稿</span></td><td><span class="pill ok">✓ 列表/发布/详情/报名退出</span></td><td><span class="pill ok">✓ carpool/trips + admin close</span></td><td><span class="pill ok">已闭环</span> 绑定校区后可发布，座位容量、重复报名与取消规则在服务端校验；暂无专项自动化用例</td></tr>
       <tr><td><b>校园圈子</b> <code>pages/circles*</code> 2 屏 + 社区联动 + 后台 2 页</td><td><span class="pill warn">— 未出稿（已有 UI/接口说明）</span></td><td><span class="pill ok">✓ 列表/详情双 Tab/加入/发帖</span></td><td><span class="pill ok">✓ circles + highlight + moderation log</span></td><td><span class="pill ok">已闭环</span> 置顶/精华排序与到期、圈主变更日志、后台圈子管理与待审帖子按圈子识别；<code>CirclePostFlowTest</code>、<code>CirclePostEnhancementTest</code> 覆盖</td></tr>
@@ -1154,6 +1326,9 @@ details.fold .audit{margin-left:20px;margin-right:20px}
       <tr><td><b>门店运营增强</b></td><td><span class="pill na">商家端 + 后台</span></td><td><code>pages-store/{workbench,review-manage,activities,printers,store-decorate,settlements,refunds,product-import,product-batch,yunlaba-authorize}</code></td><td>店长评价回复、门店营销、自助打印与重打、经营看板增强、结算对账、门店订单独立查询、门店主页装修、商品表格导入与批量修改；后台权限细分 <code>store.printer_manage</code></td></tr>
       <tr><td><b>云喇叭聚合配送</b></td><td><span class="pill na">C 端 + 后台</span></td><td><code>/yunlaba/deliveries</code> · <code>docs/product/DELIVERY_CHANNEL_SWITCH_UI_SPEC.md</code></td><td>快递代取与门店配送可分别开关外部配送；推送、回调、催单、撤单、超时对账与店铺授权解除；支付后自动推送</td></tr>
       <tr><td><b>装修模板库</b></td><td><span class="pill na">后台</span></td><td><code>/decoration</code></td><td>新增按学校套用的装修模板库，方案按「学校 → 页面 → 渠道」隔离，未配置学校回落全站装修</td></tr>
+      <tr><td><b>AI 发帖机器人发布日志</b></td><td><span class="pill na">后台</span></td><td><code>PostBotPanel.tsx</code> · <code>GET /admin/robot/post-bots/{bot}/logs</code></td><td>本地实现：调度与手动发布逐次留痕，成功关联帖子 ID、失败记录具体原因；支持状态筛选、分页刷新及代理校区隔离，暂无独立设计稿</td></tr>
+      <tr><td><b>表格导入支持 CSV</b></td><td><span class="pill na">后台 + 商家端</span></td><td><code>XlsxSpreadsheet</code> · <code>/admin/stores/import</code> · <code>/admin/store-products/import</code> · <code>/store-manager/products/import</code></td><td>本地实现：批量建店与商品表格导入在 .xlsx 基础上新增 .csv，兼容 UTF-8 BOM 与 GBK 编码、自动识别逗号/分号/制表符分隔；模板下载支持 Excel 与 CSV 两种格式</td></tr>
+      <tr><td><b>后台常用收藏服务端持久化</b></td><td><span class="pill na">后台</span></td><td><code>admin_page_favorites</code> · <code>/admin/page-favorites</code> · <code>App.tsx</code></td><td>本地实现：常用收藏从纯 localStorage 升级为服务端存储，新增表与增删查接口；前端登录后拉取服务端列表并迁移历史本地收藏，乐观更新 + 失败回滚，离线时 localStorage 兜底，收藏按管理员隔离</td></tr>
     </table>
     <p style="margin:14px 2px 0;font-size:12.5px;color:var(--t2);line-height:1.7">
       <b style="color:var(--t1)">结论：</b>2026-12-08 两个提交（<code>ae332c7</code> 门店运营增强、<code>43028bc</code> 平台 5 模块）均已在代码层闭环。人才/拼车/圈子/校历/骑手认证与门店新增商家页<b>没有独立的 222 屏设计稿</b>，本页以线上实现为视觉基线并在流程中标注为虚线节点；补齐设计稿后可直接沿用同一套对照表回写。
@@ -1413,8 +1588,8 @@ details.fold .audit{margin-left:20px;margin-right:20px}
   <p class="footer">
     校圈 · 校园任务商城 · UI v13 绿色商业风全套设计稿（小程序 + 管理端）<br>
     小程序图 390 × 844（iPhone 14 逻辑分辨率）· 管理端图 1440 × 900 · 唯一设计基准目录：design/在线UI-1<br>
-    统一入口：46 条流程 + 222 屏设计稿 + 既有 222 屏待补 0 屏（C 端 154 屏、后台 68 屏）· 页面源 sub-screens.html（C 端 154 屏）/ admin-screens.html（后台 68 屏）· 地推 20 屏与校区隔离 15 屏已就地并入两端页面稿 · 2026-12-08 新增人才发单、拼车、圈子、校历、骑手认证与门店运营增强（暂无独立设计稿）· 线上版本与待部署提交见「2026-12-08 提交与线上版本」<br>
-    最近复核：2026-12-08 · 线上 <code>release.json</code> = <code>ae332c7</code> · 本地/远端 cnb/main = <code>43028bc</code>（待部署）· 健康检查 ok
+    统一入口：55 条流程 + 222 屏既有设计稿 + 既有 222 屏待补 0 屏（C 端 154 屏、后台 68 屏）· 页面源 sub-screens.html / admin-screens.html · 2026-12-10 新增 AI 实验室、数字大屏、活码、门店运营、商品编辑、配送、营业统计、订单机器人与海报可视化流程 47–55 · 新功能以独立交互稿或线上实现为基线<br>
+    最近复核：2026-12-10 · 门店控制台、经营分析与商品软删除已随 <code>e85240d1</code> 上线 · 其余近期增量部署状态见「2026-12-10 功能增量与部署状态」· 当前线上版本以 <code>release.json</code> 为准
   </p>
 </div>
 

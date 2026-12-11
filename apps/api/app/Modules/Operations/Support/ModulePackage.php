@@ -28,6 +28,7 @@ class ModulePackage
             'description' => '任务大厅、校园社区、每日签到。适合首批学校冷启动。',
             'modules' => [
                 'module_tasks',
+                'module_exam',
                 'module_community',
                 'module_checkin',
             ],
@@ -37,6 +38,7 @@ class ModulePackage
             'description' => '基础版 + 校园闲置、积分商城浏览。交易/发布/钱包等能力暂不开放。',
             'modules' => [
                 'module_tasks',
+                'module_exam',
                 'module_community',
                 'module_checkin',
                 'module_second_hand',
@@ -49,11 +51,13 @@ class ModulePackage
             'modules' => [
                 'module_tasks',
                 'module_task_publish',
+                'module_exam',
                 'module_mall',
                 'module_mall_trade',
                 'module_after_sale',
                 'module_community',
                 'module_community_post',
+                'module_community_ad',
                 'module_wallet',
                 'module_wallet_recharge',
                 'module_withdraw',

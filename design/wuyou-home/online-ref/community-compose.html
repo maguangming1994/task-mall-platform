@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+  .phone{width:390px;height:844px;background:#f5f5f5;overflow:auto}
+  .statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600;color:#000}
+  .nav{height:44px;display:flex;align-items:center;padding:0 16px;background:#fff;border-bottom:1px solid #eee}
+  .nav .back{font-size:22px;color:#333;margin-right:10px}
+  .nav h1{font-size:17px;font-weight:700;color:#333;flex:1}
+  .nav .draft{font-size:12px;color:#22c55e}
+  .card{background:#fff;margin:12px 16px;padding:14px;border-radius:12px}
+  .fh{display:flex;justify-content:space-between;margin-bottom:8px}
+  .fh .l{font-size:13px;font-weight:700;color:#333}
+  .fh .c{font-size:11px;color:#999}
+  input,textarea{width:100%;border:1px solid #eee;border-radius:8px;padding:10px;font-size:13px;font-family:inherit;margin-bottom:8px}
+  textarea{height:80px;resize:none}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .chip{padding:6px 12px;background:#f5f5f5;border-radius:16px;font-size:12px;color:#666}
+  .chip.on{background:#22c55e;color:#fff}
+  .up-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .up-img{aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center;position:relative}
+  .up-img .x{position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#f59e0b;color:#fff;font-size:10px;display:grid;place-items:center}
+  .up-box{aspect-ratio:1;border:1px dashed #ccc;border-radius:8px;display:grid;place-items:center;color:#ccc;font-size:24px}
+  .frow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f5f5f5}
+  .frow:first-child{border-top:0}
+  .frow b{font-size:12px;color:#333}
+  .frow span{font-size:10px;color:#999}
+  .frow .v{margin-left:auto;font-size:12px;color:#22c55e}
+  .submit{margin:16px;width:calc(100% - 32px);height:44px;background:#22c55e;color:#fff;border:none;border-radius:22px;font-size:14px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>📶 4G 🔋</span></div>
+  <div class="nav"><span class="back">‹</span><h1>发布动态</h1><span class="draft">存草稿</span></div>
+  <div class="card">
+    <div class="fh"><span class="l">帖子标题</span><span class="c">12/40</span></div>
+    <input value="周六篮球场 3v3 缺一个队友！" />
+    <div class="fh"><span class="l">内容分类</span></div>
+    <div class="chips"><span class="chip">校园求助</span><span class="chip on">校园活动</span><span class="chip">学习交流</span><span class="chip">失物招领</span></div>
+    <div class="fh"><span class="l">正文内容</span><span class="c">58/500</span></div>
+    <textarea>周六下午 3 点天工校区篮球场，我们组了个 3v3 小比赛，现在缺一个后卫位置，水平不限，想来的同学评论区扣 1～</textarea>
+  </div>
+  <div class="card">
+    <div class="fh"><span class="l">图片</span><span class="c">3/9</span></div>
+    <div class="up-grid">
+      <div class="up-img" style="background-image:url(../../xiaoquan-ui/assets/gen/processed/photo-market.jpg)"><span class="x">×</span></div>
+      <div class="up-img" style="background-image:url(../../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg)"><span class="x">×</span></div>
+      <div class="up-img" style="background-image:url(../../xiaoquan-ui/assets/gen/processed/icon-shop.jpg)"><span class="x">×</span></div>
+      <div class="up-box">+</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="frow"><b>同步到圈子</b><span style="margin-left:8px">选填</span><span class="v">已选 2 ›</span></div>
+    <div class="frow"><b>发布位置</b><span class="v">天工校区 ›</span></div>
+    <div class="frow"><b>可见范围</b><span class="v">所有人 ›</span></div>
+  </div>
+  <button class="submit">发布动态</button>
+</div>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>达人入驻申请 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;padding-bottom:86px;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff}
+  .back .ic{width:15px;height:15px}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .intro{background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:18px;padding:16px;color:#fff;position:relative;overflow:hidden;margin-bottom:11px;box-shadow:0 14px 26px rgba(30,90,255,.24)}
+  .intro::after{content:"";position:absolute;right:-28px;top:-28px;width:100px;height:100px;border-radius:50%;background:rgba(255,216,77,.18)}
+  .intro b{font-size:16px;font-weight:900;display:block;position:relative;z-index:1}
+  .intro p{font-size:10.5px;color:rgba(255,255,255,.85);line-height:1.6;margin-top:6px;font-weight:600;position:relative;z-index:1}
+  .perks{display:flex;gap:8px;margin-top:12px;position:relative;z-index:1}
+  .perks .p{flex:1;background:rgba(255,255,255,.15);border-radius:10px;padding:7px 8px;text-align:center}
+  .perks .p b{font-size:11px}
+  .perks .p span{font-size:8px;color:rgba(255,255,255,.78);display:block;margin-top:1px}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .card-head b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .card-head b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .card-head .add{font-size:9.5px;color:#1E5AFF;font-weight:800}
+
+  .frow{padding:10px 0;border-top:1px solid #F0F5FC}
+  .frow:first-of-type{border-top:0;padding-top:2px}
+  .flabel{font-size:11.5px;font-weight:800;color:#183A6A;display:flex;align-items:center;gap:5px}
+  .flabel .req{color:#F5811F}
+  .flabel .hint{font-size:8.5px;color:#A9BACE;font-weight:600}
+  .input{width:100%;height:42px;margin-top:7px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  textarea.input{min-height:76px;height:auto;padding:11px;line-height:1.6;resize:none}
+  .picker{width:100%;height:42px;margin-top:7px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;display:flex;align-items:center;justify-content:space-between}
+  .picker .ic{width:13px;height:13px;color:#A9BACE}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip2{display:inline-flex;align-items:center;gap:3px;height:29px;padding:0 11px;border-radius:14px;background:#F5F9FF;border:1.5px solid #E8F0FF;font-size:10px;font-weight:700;color:#5D7CA3}
+  .chip2.on{background:#E8F0FF;border-color:#1E5AFF;color:#1E5AFF;font-weight:900}
+  .chip2 .ic{width:10px;height:10px}
+
+  .account{margin-top:10px;padding:11px;background:#F7FAFF;border:1px solid #EAF2FF;border-radius:14px}
+  .account-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+  .account-head b{font-size:10.5px;color:#183A6A;font-weight:900}
+  .account-head .rm{font-size:9px;color:#F04438;font-weight:700}
+  .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+  .mini .flabel{font-size:9.5px}
+  .mini .input{height:36px;font-size:11px;margin-top:5px;padding:0 9px;border-radius:10px}
+
+  .tip{display:flex;gap:8px;background:#FFF8E6;border:1px solid #FFE8A8;border-radius:13px;padding:11px 12px;margin-top:11px}
+  .tip .ic{width:13px;height:13px;color:#F5A700;flex:none;margin-top:1px}
+  .tip p{font-size:9.5px;color:#9A7A1E;line-height:1.6;font-weight:600}
+
+  .submit-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:11px 14px 16px;background:rgba(255,255,255,.97);border-top:1px solid #EAF1FA;box-shadow:0 -10px 24px rgba(20,80,160,.06)}
+  .submit{width:100%;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:13.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px rgba(30,90,255,.32),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><a class="back" href="talent-center.html"><i class="ic" data-icon="chevronLeft"></i></a><h1>达人入驻申请</h1></div>
+    </div>
+
+    <div class="scroll">
+      <div class="intro">
+        <b>成为校圈达人</b>
+        <p>提交达人资料与平台账号，通过审核后即可承接校园内容合作、查看收益结算。</p>
+        <div class="perks">
+          <div class="p"><b>0 元</b><span>入驻费用</span></div>
+          <div class="p"><b>海量</b><span>校园商单</span></div>
+          <div class="p"><b>T+1</b><span>收益结算</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>基础资料</b></div>
+        <div class="frow">
+          <label class="flabel">主营平台 <span class="req">*</span></label>
+          <div class="picker"><span>抖音</span><i class="ic" data-icon="chevronLeft" style="transform:rotate(180deg)"></i></div>
+        </div>
+        <div class="frow">
+          <label class="flabel">达人昵称 <span class="req">*</span> <span class="hint">用于展示</span></label>
+          <input class="input" value="林小满" maxlength="80" />
+        </div>
+        <div class="frow">
+          <label class="flabel">性别</label>
+          <div class="picker"><span>女</span><i class="ic" data-icon="chevronLeft" style="transform:rotate(180deg)"></i></div>
+        </div>
+        <div class="frow">
+          <label class="flabel">达人类型 <span class="req">*</span> <span class="hint">可多选</span></label>
+          <div class="chips">
+            <span class="chip2 on"><i class="ic" data-icon="check"></i>校园生活</span>
+            <span class="chip2 on"><i class="ic" data-icon="check"></i>美食探店</span>
+            <span class="chip2">好物分享</span>
+            <span class="chip2">学习打卡</span>
+            <span class="chip2">穿搭美妆</span>
+            <span class="chip2">数码测评</span>
+          </div>
+        </div>
+        <div class="frow">
+          <label class="flabel">达人微信 <span class="req">*</span> <span class="hint">用于商务联系</span></label>
+          <input class="input" value="linxm_2026" maxlength="64" />
+        </div>
+        <div class="frow">
+          <label class="flabel">手机号 <span class="req">*</span> <span class="hint">11 位手机号</span></label>
+          <input class="input" value="13888888888" maxlength="11" />
+        </div>
+        <div class="frow">
+          <label class="flabel">个人简介 <span class="hint">最多 500 字</span></label>
+          <textarea class="input">江西工程学院大二在读，记录校园生活与食堂探店，每周更新 3 条短视频。</textarea>
+        </div>
+        <div class="frow">
+          <label class="flabel">资质材料 <span class="hint">每行一个链接或说明</span></label>
+          <textarea class="input" placeholder="可选，例如主页截图、获奖证明链接">https://example.com/creator-proof</textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>平台账号</b><span class="add">+ 添加账号</span></div>
+        <div class="account">
+          <div class="account-head"><b>账号 1</b><span class="rm">删除</span></div>
+          <div class="frow">
+            <label class="flabel">平台 <span class="req">*</span></label>
+            <div class="picker"><span>抖音</span><i class="ic" data-icon="chevronLeft" style="transform:rotate(180deg)"></i></div>
+          </div>
+          <div class="frow">
+            <label class="flabel">达人 ID <span class="req">*</span></label>
+            <input class="input" value="dy_linxm" maxlength="100" />
+          </div>
+          <div class="frow">
+            <label class="flabel">账号昵称</label>
+            <input class="input" value="小满的校园日记" maxlength="80" />
+          </div>
+          <div class="frow">
+            <label class="flabel">主页链接</label>
+            <input class="input" value="https://douyin.com/@linxm" maxlength="500" />
+          </div>
+          <div class="row3">
+            <div class="mini"><label class="flabel">粉丝数</label><input class="input" value="52000" /></div>
+            <div class="mini"><label class="flabel">点赞数</label><input class="input" value="321000" /></div>
+            <div class="mini"><label class="flabel">收藏数</label><input class="input" value="8600" /></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tip">
+        <i class="ic" data-icon="shield"></i>
+        <p>提交前需完成实名认证；请确保账号信息真实有效，重复账号或虚假数据将被驳回。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="submit-bar"><div class="submit">提交入驻申请</div></div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

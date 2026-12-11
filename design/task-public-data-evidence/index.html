@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>回任务公开互动数据 · 双来源核验高保真设计稿 v2</title>
+<style>
+:root{
+  --green:#0BBF63;--green-deep:#08A152;--green-grad:linear-gradient(135deg,#12D978,#08A152);
+  --green-soft:#E7F9EF;--orange:#F2620A;--orange-soft:#FFF2E5;--red:#E5484D;--red-soft:#FFF0F0;
+  --blue:#2F6BFF;--blue-soft:#EAF2FF;--bg:#F4F6F4;--card:#fff;--t1:#191B1F;--t2:#767C85;--t3:#AEB3BB;--line:#EDEFEF;
+  --admin:#073F2D;--admin-2:#0A5139;--shadow:0 18px 44px rgba(20,32,25,.12);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
+body{background:#E8ECE9;color:var(--t1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(11,191,99,.25);outline-offset:2px}
+.board-head,.board{max-width:1360px;margin:0 auto;padding-left:30px;padding-right:30px}
+.board-head{padding-top:38px;padding-bottom:4px}
+.kicker{font-size:12px;font-weight:800;letter-spacing:1.6px;color:var(--green-deep)}
+.board-head h1{margin-top:8px;font-size:34px;font-weight:900;letter-spacing:-.8px;line-height:1.25}
+.board-head .sub{margin-top:10px;max-width:960px;font-size:13px;line-height:1.8;color:#5E6A63}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{height:27px;padding:0 11px;border-radius:14px;background:#fff;border:1px solid #DDE3DF;color:#4A5550;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.pill.green{background:var(--green-soft);border-color:transparent;color:var(--green-deep)}
+.pill.warn{background:var(--orange-soft);border-color:transparent;color:#C74E09}
+.principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.principle{background:#fff;border-radius:14px;padding:15px 17px;border:1px solid #E1E7E3}
+.principle b{display:block;font-size:13px}
+.principle span{display:block;margin-top:6px;font-size:11.5px;line-height:1.65;color:#65716A}
+.board{padding-top:24px;padding-bottom:90px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin:6px 0 0}
+.flow-item{position:relative;background:#fff;border:1px solid #E1E7E3;border-radius:15px;padding:15px 16px;min-height:102px}
+.flow-item:not(:last-child)::after{content:"";position:absolute;right:-15px;top:44px;width:8px;height:8px;border-top:2px solid #9AB7A7;border-right:2px solid #9AB7A7;transform:rotate(45deg)}
+.flow-no{font-size:10px;font-weight:900;letter-spacing:1px;color:var(--green-deep)}
+.flow-item b{display:block;margin-top:5px;font-size:14px}
+.flow-item p{margin-top:5px;font-size:11px;line-height:1.55;color:var(--t2)}
+.group{margin-top:44px;scroll-margin-top:20px}
+.group-head{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.group-head .no{height:26px;padding:0 9px;border-radius:8px;background:var(--green);color:#fff;font-size:12px;font-weight:900;display:inline-flex;align-items:center}
+.group-head h2{font-size:21px;font-weight:900;letter-spacing:-.3px}
+.group-head p{font-size:12px;color:#66716B}
+.group-head .sp{flex:1}
+.frames{display:flex;flex-wrap:wrap;gap:30px;align-items:flex-start}
+.frame{width:390px;flex:none}
+.frame-cap{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;padding:0 2px}
+.frame-cap b{font-size:13px}.frame-cap span{font-size:10px;color:#7B8680}
+.phone{position:relative;width:390px;height:844px;background:var(--bg);border:1px solid #DFE5E1;border-radius:32px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.status{height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 23px;font-size:12px;font-weight:800}
+.s-right{display:flex;align-items:center;gap:5px}.signal{display:flex;align-items:flex-end;gap:2px}.signal i{display:block;width:3px;background:#202521;border-radius:2px}.signal i:nth-child(1){height:4px}.signal i:nth-child(2){height:6px}.signal i:nth-child(3){height:8px}.signal i:nth-child(4){height:10px}
+.battery{width:20px;height:10px;border:1.4px solid #202521;border-radius:3px;position:relative}.battery::after{content:"";position:absolute;left:2px;top:1.5px;width:12px;height:5px;border-radius:1px;background:#202521}
+.appbar{height:47px;flex:none;background:#fff;display:flex;align-items:center;justify-content:center;position:relative;border-bottom:1px solid #F4F6F5}
+.appbar b{font-size:15px}.back{position:absolute;left:13px;top:7px;width:32px;height:32px;border:0;background:none;font-size:28px;font-weight:300;color:#202521;line-height:1}
+.mini-capsule{position:absolute;right:12px;top:10px;width:65px;height:27px;border:1px solid #E3E6E4;border-radius:15px;display:flex;align-items:center;justify-content:space-evenly;color:#555;font-size:11px}.mini-capsule i{width:1px;height:15px;background:#E3E6E4}
+.phone-body{flex:1;overflow:auto;scrollbar-width:none;padding:10px 12px 14px}.phone-body::-webkit-scrollbar{display:none}
+.m-card{background:#fff;border-radius:16px;margin-bottom:10px;padding:14px;box-shadow:0 4px 16px rgba(23,26,23,.04)}
+.task-sum{display:flex;gap:11px;align-items:center}.sum-icon{width:44px;height:44px;flex:none;border-radius:14px;background:var(--green-grad);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
+.task-sum h3{font-size:13px;line-height:1.45}.task-sum p{margin-top:4px;font-size:10px;color:var(--t2)}
+.reward{margin-left:auto;color:var(--green-deep);font-size:12px;font-weight:900;white-space:nowrap}
+.m-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}.m-title b{font-size:14px}.m-title span{font-size:10px;color:var(--t2)}
+.m-title b::before{content:"";display:inline-block;width:4px;height:14px;border-radius:2px;background:var(--green);margin-right:7px;vertical-align:-2px}
+.required{color:var(--red)!important}
+.field-label{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:800;margin:12px 0 7px}.field-label:first-child{margin-top:0}.field-label em{font-style:normal;color:var(--red)}
+.link-input{height:42px;border:1px solid #DDE4E0;border-radius:11px;background:#FAFBFA;display:flex;align-items:center;padding:0 11px;gap:8px;font-size:11px;color:#525E57}.link-input .chain{width:23px;height:23px;border-radius:7px;background:var(--green-soft);color:var(--green-deep);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900}.link-input span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.valid-line{display:flex;align-items:center;gap:5px;margin-top:7px;color:var(--green-deep);font-size:10px}.check-dot{width:14px;height:14px;border-radius:50%;background:var(--green);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:900}
+.shot-upload{display:flex;gap:11px}.shot-thumb{width:112px;height:148px;border-radius:11px;overflow:hidden;position:relative;flex:none;border:1px solid #E4E7E5;background:#fff}.shot-thumb .expand{position:absolute;right:5px;bottom:5px;border:0;border-radius:6px;background:rgba(0,0,0,.55);color:#fff;padding:4px 6px;font-size:8px}
+.upload-help{flex:1;min-width:0}.upload-add{height:78px;border:1px dashed #C9D5CE;border-radius:11px;background:#F8FAF8;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--green-deep);font-size:11px;font-weight:800}.upload-add strong{font-size:22px;line-height:1;font-weight:400}.upload-help p{margin-top:9px;font-size:10px;line-height:1.65;color:var(--t2)}
+.recognition{background:#F7FAF8;border:1px solid #E3ECE6;border-radius:12px;padding:10px 11px}.rec-row{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:11px}.rec-row+.rec-row{border-top:1px solid #E7ECE9}.rec-ic{width:23px;height:23px;border-radius:7px;background:#fff;color:var(--green-deep);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900}.rec-row b{font-weight:800}.rec-row .state{margin-left:auto;color:var(--green-deep);font-size:10px;font-weight:800}.rec-row .time{font-size:9px;color:var(--t3)}
+.m-note{margin-top:9px;font-size:10px;line-height:1.6;color:var(--t2)}
+.actionbar{min-height:68px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 13px calc(10px + env(safe-area-inset-bottom))}.deadline{font-size:9px;color:var(--t2);white-space:nowrap}.deadline b{display:block;margin-top:3px;font-size:12px;color:#D9480F}.primary-btn{height:43px;border:0;border-radius:22px;background:var(--green-grad);color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:1;box-shadow:0 6px 14px rgba(11,191,99,.2)}
+.success-hero{text-align:center;padding:24px 14px 20px}.success-mark{width:54px;height:54px;margin:0 auto 11px;border-radius:50%;background:var(--green-grad);color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900}.success-hero h3{font-size:18px}.success-hero p{margin-top:7px;font-size:11px;color:var(--t2);line-height:1.6}
+.source-warning{border:1px solid #F5D9B9;background:#FFF9F1;border-radius:13px;padding:12px;margin-bottom:10px}.source-warning b{display:flex;align-items:center;gap:6px;color:#B75B16;font-size:12px}.warn-mark{width:17px;height:17px;border-radius:50%;background:#F2620A;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px}.source-warning p{margin-top:6px;font-size:10px;line-height:1.65;color:#8C684B}
+.result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.result-item{text-align:center;background:#F7F9F8;border-radius:11px;padding:12px 5px}.result-item b{display:block;font-size:18px;letter-spacing:-.4px}.result-item span{display:block;margin-top:4px;font-size:10px;color:var(--t2)}
+.timeline{padding-left:8px}.tl{position:relative;padding:4px 0 15px 22px;font-size:11px;line-height:1.5}.tl::before{content:"";position:absolute;left:3px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-soft)}.tl:not(:last-child)::after{content:"";position:absolute;left:6px;top:21px;bottom:0;width:1px;background:#DCE6DF}.tl.warn::before{background:var(--orange);box-shadow:0 0 0 3px var(--orange-soft)}.tl b{display:block;font-size:11px}.tl span{display:block;margin-top:3px;font-size:9px;color:var(--t3)}
+.secondary-btn{height:40px;width:100%;border:1px solid #DDE5E0;border-radius:20px;background:#fff;color:var(--green-deep);font-size:12px;font-weight:800}
+.design-note{width:390px;background:#fff;border:1px solid #E1E7E3;border-radius:16px;padding:16px;margin-top:16px}.design-note b{font-size:12px}.design-note p{font-size:11px;line-height:1.75;color:#65716A;margin-top:7px}
+.state-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:10px}.state-table th,.state-table td{text-align:left;padding:9px 7px;border-bottom:1px solid #EFF2F0;line-height:1.45}.state-table th{color:var(--t2);font-weight:700;background:#F8FAF8}.badge{display:inline-flex;align-items:center;height:21px;padding:0 7px;border-radius:6px;background:#F1F3F2;color:#68736C;font-size:9px;font-weight:800;white-space:nowrap}.badge.green{background:var(--green-soft);color:var(--green-deep)}.badge.orange{background:var(--orange-soft);color:#C45613}.badge.red{background:var(--red-soft);color:var(--red)}.badge.blue{background:var(--blue-soft);color:var(--blue)}
+.scenario-bar{display:flex;align-items:center;gap:7px;margin-bottom:12px;flex-wrap:wrap}.scenario-bar span{font-size:11px;color:#66716B;margin-right:3px}.scenario-btn{height:30px;padding:0 12px;border-radius:15px;border:1px solid #D8E0DB;background:#fff;color:#5F6B64;font-size:11px;font-weight:700}.scenario-btn.on{background:#173F30;border-color:#173F30;color:#fff}
+.browser{width:100%;max-width:1240px;background:#F5F7F6;border:1px solid #DCE3DF;border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.browser-top{height:42px;background:#fff;border-bottom:1px solid #E8ECE9;display:flex;align-items:center;padding:0 16px;gap:7px}.browser-dot{width:8px;height:8px;border-radius:50%;background:#D7DEDA}.browser-address{margin-left:10px;height:23px;max-width:360px;flex:1;border-radius:6px;background:#F4F6F5;color:#8A958E;font-size:9px;display:flex;align-items:center;padding:0 10px}
+.admin{height:820px;display:flex;overflow:hidden}.sidebar{width:164px;flex:none;background:var(--admin);color:rgba(255,255,255,.68);display:flex;flex-direction:column}.brand{height:62px;display:flex;align-items:center;gap:9px;padding:0 18px;color:#fff;font-size:14px;font-weight:900;border-bottom:1px solid rgba(255,255,255,.07)}.brand-mark{width:26px;height:26px;border-radius:8px;background:var(--green);display:flex;align-items:center;justify-content:center;font-size:11px}
+.nav-group{padding:14px 10px}.nav-label{padding:8px 10px;font-size:9px;color:rgba(255,255,255,.36)}.nav-item{height:36px;border-radius:8px;display:flex;align-items:center;gap:9px;padding:0 11px;font-size:10px;margin:2px 0}.nav-item i{width:15px;text-align:center;font-style:normal;color:rgba(255,255,255,.42)}.nav-item.on{background:var(--green);color:#fff;font-weight:800}.nav-item.on i{color:#fff}.nav-sub{padding-left:23px;font-size:9px;line-height:32px}.nav-sub.on{color:#fff;font-weight:800}
+.admin-main{flex:1;min-width:0;display:flex;flex-direction:column}.admin-top{height:62px;flex:none;background:#fff;border-bottom:1px solid #E9EDEA;display:flex;align-items:center;padding:0 22px;font-size:10px;color:#87918B}.admin-top .crumb b{color:#37433C}.admin-user{margin-left:auto;display:flex;align-items:center;gap:8px;color:#3F4A44}.admin-avatar{width:27px;height:27px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800}
+.admin-content{flex:1;overflow:auto;padding:20px 22px 26px;scrollbar-width:thin}.detail-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}.detail-head h3{font-size:20px;letter-spacing:-.3px}.detail-head p{font-size:10px;color:var(--t2);margin-top:6px}.head-actions{margin-left:auto;display:flex;gap:8px}.a-btn{height:33px;padding:0 14px;border-radius:7px;border:1px solid #DCE3DF;background:#fff;color:#56625B;font-size:10px;font-weight:800}.a-btn.primary{background:var(--green);border-color:var(--green);color:#fff}.a-btn.danger{color:var(--red)}
+.alert{display:flex;align-items:flex-start;gap:9px;border-radius:9px;padding:11px 13px;margin-bottom:13px;border:1px solid #F2D7B5;background:#FFF9F0;color:#895E35;font-size:10px;line-height:1.55}.alert.ok{background:#F0FAF4;border-color:#CDEADB;color:#357253}.alert.info{background:#F0F5FF;border-color:#D5E1FA;color:#4D6590}.alert .warn-mark{flex:none;width:16px;height:16px;font-size:9px}.alert.ok .warn-mark{background:var(--green)}.alert.info .warn-mark{background:var(--blue)}.alert b{color:#66411E}.alert.ok b{color:#245C40}.alert.info b{color:#344F7B}
+.info-strip{display:grid;grid-template-columns:1.35fr .75fr .65fr .75fr;background:#fff;border:1px solid #E8ECE9;border-radius:10px;margin-bottom:13px;padding:12px 0}.info-cell{padding:0 14px;border-right:1px solid #EDF0EE}.info-cell:last-child{border:0}.info-cell span{display:block;font-size:9px;color:var(--t3)}.info-cell b{display:block;margin-top:5px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail-grid{display:grid;grid-template-columns:292px minmax(0,1fr);gap:13px;align-items:start}.panel{background:#fff;border:1px solid #E8ECE9;border-radius:10px;overflow:hidden}.panel-head{min-height:45px;padding:0 14px;border-bottom:1px solid #EDF0EE;display:flex;align-items:center;justify-content:space-between}.panel-head b{font-size:12px}.panel-head span{font-size:9px;color:var(--t3)}.panel-body{padding:14px}
+.evidence-shot{width:148px;height:200px;margin:0 auto;border:1px solid #E4E7E5;border-radius:9px;overflow:hidden;position:relative}.evidence-shot button{position:absolute;inset:0;border:0;background:transparent;color:transparent}.evidence-meta{text-align:center;margin-top:9px}.evidence-meta b{font-size:10px}.evidence-meta span{display:block;font-size:9px;color:var(--t3);margin-top:4px}.link-box{margin-top:13px;padding:10px;background:#F7F9F8;border-radius:8px}.link-box label{display:block;font-size:9px;color:var(--t3)}.link-box a{display:block;margin-top:5px;font-size:9px;line-height:1.5;color:var(--green-deep);word-break:break-all;text-decoration:none}.evidence-times{margin-top:12px}.evidence-time{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F2F4F3;font-size:9px}.evidence-time:last-child{border:0}.evidence-time span{color:var(--t2)}.evidence-time b{font-weight:600;color:#49554E}
+.compare-table{width:100%;border-collapse:collapse;table-layout:fixed}.compare-table th{background:#F7F9F8;color:#6E7972;font-size:9px;font-weight:700;text-align:right;padding:10px 8px;border-bottom:1px solid #E9EDEA}.compare-table th:first-child,.compare-table td:first-child{text-align:left;width:17%}.compare-table th:nth-child(4),.compare-table td:nth-child(4){width:15%}.compare-table th:last-child,.compare-table td:last-child{text-align:center;width:15%}.compare-table td{padding:14px 8px;border-bottom:1px solid #EEF1EF;text-align:right;font-size:11px;font-variant-numeric:tabular-nums}.compare-table tr:last-child td{border-bottom:0}.compare-table td:first-child{font-weight:800;text-align:left}.compare-table td small{display:block;font-size:8px;color:var(--t3);font-weight:400;margin-top:3px}.compare-table .warn-cell{color:var(--red);font-weight:900;background:#FFFAFA}.compare-table .muted-value{color:#ABB3AE}.diff-percent{font-size:9px;font-weight:500;margin-top:3px}.table-foot{padding:10px 13px;border-top:1px solid #EDF0EE;color:var(--t2);font-size:9px;line-height:1.55;background:#FCFDFC}
+.ocr-raw{margin-top:13px;border-top:1px solid #EDF0EE}.ocr-raw summary{cursor:pointer;padding:12px 14px;font-size:10px;font-weight:800;color:#5A665F}.ocr-raw pre{margin:0 14px 14px;padding:11px;background:#F7F9F8;border-radius:8px;white-space:pre-wrap;font:9px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#647169}
+.review-note{margin-top:13px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}.review-note p{font-size:9px;line-height:1.6;color:var(--t2)}
+.config-wrap{display:grid;grid-template-columns:minmax(0,850px) 300px;gap:20px;align-items:start}.config-card{background:#fff;border:1px solid #DDE4DF;border-radius:16px;box-shadow:var(--shadow);overflow:hidden}.config-head{padding:20px 22px;border-bottom:1px solid #E9EDEA;display:flex;align-items:center}.config-head h3{font-size:17px}.config-head p{margin-top:5px;font-size:10px;color:var(--t2)}.config-body{padding:20px 22px}.config-section-title{font-size:13px;font-weight:900;display:flex;align-items:center;gap:8px}.config-section-title::before{content:"";width:4px;height:14px;background:var(--green);border-radius:2px}.config-desc{margin:7px 0 16px;font-size:10px;color:var(--t2);line-height:1.65}.config-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #EFF2F0}.config-row>div:first-child{flex:1}.config-row b{font-size:11px}.config-row p{font-size:9px;color:var(--t2);margin-top:4px;line-height:1.55}.switch{width:34px;height:20px;border-radius:10px;background:var(--green);position:relative;flex:none}.switch::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;background:#fff;border-radius:50%}.thresholds{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.threshold label{display:block;font-size:10px;font-weight:800;margin-bottom:7px}.number-field{height:40px;border:1px solid #DCE3DF;border-radius:8px;display:flex;align-items:center;padding-right:11px;background:#fff}.number-field input{border:0;min-width:0;flex:1;height:100%;padding:0 11px;color:#27332C;font-size:12px;font-weight:800;background:transparent}.number-field span{font-size:10px;color:var(--t2)}.condition{margin-top:11px;border-radius:8px;background:#F5F8F6;padding:10px 11px;font-size:10px;color:#526159;line-height:1.6}.condition b{color:var(--green-deep)}
+.rule-preview{background:#173F30;color:#fff;border-radius:16px;padding:20px;box-shadow:var(--shadow);position:sticky;top:20px}.rule-preview .kicker{color:#72DEA4;font-size:9px}.rule-preview h3{font-size:17px;margin-top:7px}.rule-preview>p{font-size:10px;line-height:1.7;color:rgba(255,255,255,.62);margin-top:7px}.rule-example{margin-top:17px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:13px}.rule-example b{font-size:11px}.rule-example p{font-size:10px;line-height:1.75;color:rgba(255,255,255,.72);margin-top:6px}.rule-preview ul{list-style:none;margin-top:14px}.rule-preview li{position:relative;padding:7px 0 7px 16px;font-size:10px;line-height:1.55;color:rgba(255,255,255,.75)}.rule-preview li::before{content:"";position:absolute;left:1px;top:13px;width:6px;height:6px;border-radius:50%;background:#61D89A}
+/* 模拟达人上传的公开页面截图，仅用于设计稿 */
+.xhs-shot{height:100%;background:#fff;color:#222;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}.xhs-status{height:15px;display:flex;align-items:center;justify-content:space-between;padding:0 7px;font-size:6px;font-weight:800}.xhs-nav{height:22px;display:flex;align-items:center;padding:0 7px;font-size:8px}.xhs-nav span{margin-left:auto;font-size:6px;color:#777}.xhs-cover{height:62px;margin:0 6px;border-radius:4px;background:linear-gradient(135deg,#D9B896,#6F8D78);position:relative;overflow:hidden}.xhs-cover::before{content:"";position:absolute;width:40px;height:40px;border:7px solid rgba(255,255,255,.7);border-radius:50%;right:12px;top:8px}.xhs-cover::after{content:"漂亮饭已经割不动年轻人了";position:absolute;left:8px;bottom:7px;color:#fff;font-size:7px;font-weight:900;letter-spacing:.5px}.xhs-copy{padding:6px 7px 4px}.xhs-copy b{display:block;font-size:7px;line-height:1.4}.xhs-copy p{font-size:5px;color:#777;margin-top:3px}.xhs-author{display:flex;align-items:center;gap:4px;padding:3px 7px}.xhs-avatar{width:12px;height:12px;border-radius:50%;background:#D7B9A7}.xhs-author span{font-size:5px;color:#666}.xhs-author i{margin-left:auto;font-style:normal;font-size:5px;color:#E5484D;border:1px solid #E5484D;border-radius:5px;padding:1px 4px}.xhs-metrics{margin-top:auto;border-top:1px solid #EEE;padding:5px 5px 7px;display:grid;grid-template-columns:repeat(3,1fr)}.xhs-metric{text-align:center}.xhs-metric b{display:block;font-size:8px}.xhs-metric span{display:block;font-size:5px;color:#888;margin-top:2px}.evidence-shot .xhs-cover{height:88px}.evidence-shot .xhs-status{height:20px;font-size:7px}.evidence-shot .xhs-nav{height:28px;font-size:10px}.evidence-shot .xhs-copy b{font-size:9px}.evidence-shot .xhs-copy p{font-size:7px}.evidence-shot .xhs-author{padding-top:7px}.evidence-shot .xhs-author span,.evidence-shot .xhs-author i{font-size:7px}.evidence-shot .xhs-metric b{font-size:12px}.evidence-shot .xhs-metric span{font-size:7px}.evidence-shot .xhs-metrics{padding:9px 5px}
+.modal{position:fixed;inset:0;z-index:100;background:rgba(8,22,15,.72);display:none;align-items:center;justify-content:center;padding:24px}.modal.open{display:flex}.modal-card{width:min(760px,94vw);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 28px 80px rgba(0,0,0,.3)}.modal-head{display:flex;align-items:center}.modal-head h3{font-size:17px}.modal-close{margin-left:auto;width:32px;height:32px;border:0;border-radius:50%;background:#F1F4F2;color:#4F5B54;font-size:20px}.modal-body{display:grid;grid-template-columns:280px 1fr;gap:22px;margin-top:18px}.modal-shot{height:380px;border:1px solid #E2E7E4;border-radius:12px;overflow:hidden}.modal-shot .xhs-status{height:30px;font-size:11px;padding:0 14px}.modal-shot .xhs-nav{height:40px;font-size:16px;padding:0 14px}.modal-shot .xhs-nav span{font-size:10px}.modal-shot .xhs-cover{height:145px;margin:0 14px}.modal-shot .xhs-copy{padding:12px 14px}.modal-shot .xhs-copy b{font-size:14px}.modal-shot .xhs-copy p{font-size:10px}.modal-shot .xhs-author{padding:8px 14px}.modal-shot .xhs-avatar{width:22px;height:22px}.modal-shot .xhs-author span,.modal-shot .xhs-author i{font-size:10px}.modal-shot .xhs-metrics{padding:15px 10px}.modal-shot .xhs-metric b{font-size:17px}.modal-shot .xhs-metric span{font-size:10px}.original-meta h4{font-size:13px}.original-meta p{font-size:11px;color:var(--t2);line-height:1.75;margin-top:8px}.original-meta dl{margin-top:17px}.original-meta dt{font-size:9px;color:var(--t3);margin-top:12px}.original-meta dd{font-size:11px;margin-top:4px;color:#39463E;word-break:break-all}
+@media(max-width:1100px){.config-wrap{grid-template-columns:1fr}.rule-preview{position:static}.flow{grid-template-columns:repeat(2,1fr)}.flow-item::after{display:none}.admin{height:760px}.sidebar{width:130px}.detail-grid{grid-template-columns:240px minmax(0,1fr)}}
+@media(max-width:760px){.board-head,.board{padding-left:16px;padding-right:16px}.board-head h1{font-size:27px}.principles{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.frames{gap:22px}.frame{width:min(390px,100%)}.phone{width:100%}.design-note{width:100%}.browser{overflow:auto}.admin{width:1080px}.config-wrap{display:block}.rule-preview{margin-top:16px}.modal-body{grid-template-columns:1fr}.modal-shot{width:280px;margin:0 auto}.scenario-bar{position:sticky;top:0;z-index:5;background:#E8ECE9;padding:8px 0}.group-head .sp{display:none}}
+</style>
+</head>
+<body>
+<header class="board-head">
+  <div class="kicker">TASK EVIDENCE / DESIGN V2 · REAL LINK VERIFIED</div>
+  <h1>回任务公开互动数据 · 双来源核验</h1>
+  <p class="sub">依据真实小红书链接实测修订：系统采集点赞、评论、收藏、分享数据，同时对公开截图执行 OCR。后台逐字段对比并按任务阈值预警；浏览量和曝光量明确标记为“公开页面未提供”。完整保留长短链接解析结果、原始凭证与时间线。本稿仅用于确认交互与视觉，不改动现有业务代码。</p>
+  <div class="meta"><span class="pill green">真实链接字段已实测</span><span class="pill">点赞 183 · 评论 82 · 收藏 78 · 分享 70</span><span class="pill">管理后台 1440 px</span><span class="pill warn">阈值按任务配置</span><span class="pill">2026-12-11</span></div>
+  <div class="principles">
+    <div class="principle"><b>逐字段判断数据来源</b><span>点赞、评论、收藏可双来源对比；分享量若未在截图展示，则保留链接单来源，不强行计算差异。</span></div>
+    <div class="principle"><b>预警不替代人工结论</b><span>超过当前任务配置的阈值只提示重点复核，不自动驳回、不自动修改验收数据。</span></div>
+    <div class="principle"><b>证据与时间完整留存</b><span>保留帖子链接、原始截图、OCR 原文、两个来源的数值及各自采集时间。</span></div>
+  </div>
+</header>
+<main class="board">
+  <section class="flow" aria-label="业务流程">
+    <div class="flow-item"><span class="flow-no">01 / SUBMIT</span><b>达人提交材料</b><p>填写公开帖子链接，上传同一公开页面的清晰截图，无需手工填写各项指标。</p></div>
+    <div class="flow-item"><span class="flow-no">02 / RECOGNIZE</span><b>双来源并行识别</b><p>长链提取笔记 ID，短链跟随跳转；采集互动数据，同时 OCR 识别截图实际展示的字段。</p></div>
+    <div class="flow-item"><span class="flow-no">03 / COMPARE</span><b>按任务规则比较</b><p>逐项计算绝对差和相对差异；只有双来源齐全时才生成差异结论。</p></div>
+    <div class="flow-item"><span class="flow-no">04 / REVIEW</span><b>后台核验原始凭证</b><p>审核人员查看对比、预警、原图和时间，结合任务要求作出审核结论。</p></div>
+  </section>
+
+  <section class="group" id="creator">
+    <div class="group-head"><span class="no">01</span><h2>达人端 · 提交与兜底状态</h2><p>不改变现有任务提交结构，仅将手填数据升级为材料自动识别</p></div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-cap"><b>A. 填写帖子链接并上传截图</b><span>正常提交</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><div class="s-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></div></div>
+          <div class="appbar"><button class="back" aria-label="返回">‹</button><b>任务提交</b><div class="mini-capsule"><span>•••</span><i></i><span>◉</span></div></div>
+          <div class="phone-body">
+            <div class="m-card task-sum"><div class="sum-icon">达</div><div><h3>小红书校园好物分享</h3><p>达人专属 · 单次任务</p></div><span class="reward">80 积分</span></div>
+            <div class="m-card">
+              <div class="m-title"><b>作品公开数据凭证</b><span>2 项必填</span></div>
+              <div class="field-label"><em>*</em>帖子链接</div>
+              <div class="link-input"><span class="chain">链</span><span>https://xhslink.com/o/1M9WGXNUkk2</span></div>
+              <div class="valid-line"><span class="check-dot">✓</span>已识别为小红书帖子链接</div>
+              <div class="field-label"><em>*</em>公开页面截图</div>
+              <div class="shot-upload">
+                <div class="shot-thumb">
+                  <div class="xhs-shot"><div class="xhs-status"><span>14:30</span><span>5G ▰</span></div><div class="xhs-nav">‹<span>•••</span></div><div class="xhs-cover"></div><div class="xhs-copy"><b>漂亮饭，已经割不动年轻人了</b><p>#漂亮饭</p></div><div class="xhs-author"><div class="xhs-avatar"></div><span>丸子的碎碎面</span><i>关注</i></div><div class="xhs-metrics"><div class="xhs-metric"><b>183</b><span>点赞</span></div><div class="xhs-metric"><b>78</b><span>收藏</span></div><div class="xhs-metric"><b>82</b><span>评论</span></div></div></div>
+                  <button class="js-open-shot expand">查看</button>
+                </div>
+                <div class="upload-help"><div class="upload-add"><strong>＋</strong>重新上传</div><p>请上传包含公开数据区域的完整截图，确保数字清晰、无裁切、无遮挡。</p></div>
+              </div>
+            </div>
+            <div class="m-card">
+              <div class="m-title"><b>数据识别</b><span class="badge green">自动完成</span></div>
+              <div class="recognition">
+                <div class="rec-row"><span class="rec-ic">链</span><b>公开链接采集</b><span class="time">约几秒</span><span class="state">待开始</span></div>
+                <div class="rec-row"><span class="rec-ic">图</span><b>截图 OCR 识别</b><span class="time">自动执行</span><span class="state">待开始</span></div>
+              </div>
+              <p class="m-note">提交后系统会同时识别两个来源。若链接采集失败，将使用截图识别结果兜底，无需返回手工填写。</p>
+            </div>
+          </div>
+          <div class="actionbar"><div class="deadline">距离提交截止<b>18时26分</b></div><button class="primary-btn">确认并提交审核</button></div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="frame-cap"><b>B. 链接采集失败，OCR 已兜底</b><span>单来源待核验</span></div>
+        <div class="phone">
+          <div class="status"><span>9:41</span><div class="s-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"></span></div></div>
+          <div class="appbar"><button class="back" aria-label="返回">‹</button><b>提交结果</b><div class="mini-capsule"><span>•••</span><i></i><span>◉</span></div></div>
+          <div class="phone-body">
+            <div class="m-card success-hero"><div class="success-mark">✓</div><h3>任务材料已提交</h3><p>原始链接和截图已安全留存<br>平台将在 48 小时内完成审核</p></div>
+            <div class="source-warning"><b><span class="warn-mark">!</span>已使用截图数据兜底</b><p>本次链接公开数据采集失败，但截图 OCR 已识别成功，不影响提交。平台审核时会重点核验原始截图。</p></div>
+            <div class="m-card">
+              <div class="m-title"><b>截图识别结果</b><span class="badge orange">单来源</span></div>
+              <div class="result-grid"><div class="result-item"><b>183</b><span>点赞量</span></div><div class="result-item"><b>82</b><span>评论量</span></div><div class="result-item"><b>78</b><span>收藏量</span></div></div>
+              <p class="m-note">以上为 2026-12-11 14:32:11 的截图识别结果，后续以平台审核结论为准。</p>
+            </div>
+            <div class="m-card">
+              <div class="m-title"><b>处理记录</b><span>自动更新</span></div>
+              <div class="timeline"><div class="tl"><b>任务材料提交成功</b><span>14:31:58 · 链接 1 条、原始截图 1 张</span></div><div class="tl warn"><b>公开链接采集失败</b><span>14:32:08 · 页面访问受限，已转入兜底流程</span></div><div class="tl"><b>截图 OCR 识别完成</b><span>14:32:11 · 成功识别 3 项公开指标</span></div><div class="tl"><b>等待平台审核</b><span>审核人员可查看原始截图与全部识别记录</span></div></div>
+            </div>
+            <button class="secondary-btn">查看任务审核进度</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="design-note">
+        <b>三种识别状态必须明确区分</b>
+        <p>只有“双来源齐全”才计算差异。单来源场景不显示 0 或 100% 差异，避免把“缺失”误判成“数据不一致”。</p>
+        <table class="state-table"><thead><tr><th>场景</th><th>后台结论</th><th>处理方式</th></tr></thead><tbody><tr><td>链接成功 + OCR 成功</td><td><span class="badge green">双来源</span></td><td>逐项对比</td></tr><tr><td>链接失败 + OCR 成功</td><td><span class="badge orange">单来源</span></td><td>OCR 兜底、人工核图</td></tr><tr><td>链接成功 + OCR 失败</td><td><span class="badge orange">单来源</span></td><td>链接数据、人工核图</td></tr><tr><td>两个来源均失败</td><td><span class="badge red">待补材料</span></td><td>人工处理，不填假数据</td></tr></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" id="review">
+    <div class="group-head"><span class="no">02</span><h2>管理后台 · 提交详情与数据对比</h2><p>点击场景可检查正常、预警和兜底三种展示</p></div>
+    <div class="scenario-bar" role="group" aria-label="切换后台展示场景"><span>预览场景</span><button class="scenario-btn on" data-scenario="warning">差异预警</button><button class="scenario-btn" data-scenario="normal">正常采集</button><button class="scenario-btn" data-scenario="fallback">单来源兜底</button></div>
+    <div class="browser">
+      <div class="browser-top"><span class="browser-dot"></span><span class="browser-dot"></span><span class="browser-dot"></span><div class="browser-address">admin.campus.local / tasks / submissions / TS202612110018</div></div>
+      <div class="admin">
+        <aside class="sidebar"><div class="brand"><span class="brand-mark">校</span>校圈 Admin</div><div class="nav-group"><div class="nav-item"><i>▦</i>工作台</div><div class="nav-item"><i>人</i>用户中心</div><div class="nav-item on"><i>任</i>任务中心</div><div class="nav-label">任务中心</div><div class="nav-sub on">任务审核</div><div class="nav-sub">任务管理</div><div class="nav-sub">任务模板</div><div class="nav-item"><i>商</i>商城中心</div><div class="nav-item"><i>单</i>订单与售后</div><div class="nav-item"><i>资</i>资产与财务</div><div class="nav-item"><i>社</i>社区内容</div><div class="nav-item"><i>营</i>运营与消息</div></div></aside>
+        <div class="admin-main">
+          <div class="admin-top"><div class="crumb">首页 / 任务中心 / 任务审核 / <b>提交详情</b></div><div class="admin-user"><span class="admin-avatar">预</span>预览管理员</div></div>
+          <div class="admin-content">
+            <div class="detail-head"><div><h3>任务提交详情</h3><p>提交编号 TS202612110018 · 第 1 次提交 · 待审核</p></div><div class="head-actions"><button class="a-btn danger">驳回补交</button><button class="a-btn primary">提交审核结论</button></div></div>
+            <div class="alert" id="scenario-alert"><span class="warn-mark">!</span><div><b id="alert-title">1 项数据差异超过当前任务阈值</b><br><span id="alert-copy">评论量的两个来源差异为 65.9%，请结合原始截图重点复核；分享量为链接单来源。预警不会自动驳回。</span></div></div>
+            <div class="info-strip"><div class="info-cell"><span>任务</span><b>小红书校园好物分享</b></div><div class="info-cell"><span>达人</span><b>林同学 · Lv.3</b></div><div class="info-cell"><span>提交时间</span><b>2026-12-11 14:31</b></div><div class="info-cell"><span>任务预警规则</span><b>≥20% 且差值 ≥10</b></div></div>
+            <div class="detail-grid">
+              <div class="panel"><div class="panel-head"><b>原始数据凭证</b><span class="badge green">原件已留存</span></div><div class="panel-body">
+                <div class="evidence-shot"><div class="xhs-shot"><div class="xhs-status"><span>14:30</span><span>5G ▰</span></div><div class="xhs-nav">‹<span>•••</span></div><div class="xhs-cover"></div><div class="xhs-copy"><b>漂亮饭，已经割不动年轻人了</b><p>#漂亮饭</p></div><div class="xhs-author"><div class="xhs-avatar"></div><span>丸子的碎碎面</span><i>关注</i></div><div class="xhs-metrics"><div class="xhs-metric"><b>183</b><span>点赞</span></div><div class="xhs-metric"><b>78</b><span>收藏</span></div><div class="xhs-metric"><b>82</b><span>评论</span></div></div></div><button class="js-open-shot" aria-label="查看原始截图">查看原始截图</button></div>
+                <div class="evidence-meta"><b>公开页面原始截图</b><span>点击大图核验 · 1080 × 1440 px</span></div>
+                <div class="link-box"><label>达人提交的原始短链接</label><a href="https://xhslink.com/o/1M9WGXNUkk2" target="_blank" rel="noreferrer">https://xhslink.com/o/1M9WGXNUkk2</a></div>
+                <div class="link-box"><label>规范化采集结果 · 短链已跳转</label><a href="https://www.xiaohongshu.com/explore/6b099b42000000002b037982" target="_blank" rel="noreferrer">xiaohongshu.com/explore/6b099b42000000002b037982</a></div>
+                <div class="evidence-times"><div class="evidence-time"><span>笔记 ID</span><b>6b099b42000000002b037982</b></div><div class="evidence-time"><span>访问参数</span><b>xsec_token / source 已保留</b></div><div class="evidence-time"><span>浏览量 / 曝光量</span><b>公开页面未提供</b></div><div class="evidence-time"><span>原图上传时间</span><b>14:31:56</b></div><div class="evidence-time"><span>链接采集时间</span><b id="auto-time">14:32:08</b></div><div class="evidence-time"><span>OCR 识别时间</span><b>14:32:11</b></div></div>
+              </div></div>
+              <div>
+                <div class="panel"><div class="panel-head"><b>公开数据双来源对比</b><span id="source-badge" class="badge orange">1 项预警 · 1 项单来源</span></div>
+                  <table class="compare-table"><thead><tr><th>指标</th><th>链接自动采集</th><th>截图 OCR</th><th>绝对差 / 相对差异</th><th>系统提示</th></tr></thead><tbody>
+                    <tr data-metric="likes"><td>点赞量</td><td class="auto-value">183</td><td class="ocr-value">183</td><td class="diff-value">0<div class="diff-percent">0%</div></td><td class="status-value"><span class="badge green">一致</span></td></tr>
+                    <tr data-metric="comments"><td>评论量</td><td class="auto-value warn-cell">82<small>链接公开快照</small></td><td class="ocr-value warn-cell">28<small>OCR 疑似误读</small></td><td class="diff-value warn-cell">54<div class="diff-percent">65.9%</div></td><td class="status-value"><span class="badge red">差异预警</span></td></tr>
+                    <tr data-metric="collects"><td>收藏量</td><td class="auto-value">78</td><td class="ocr-value">78</td><td class="diff-value">0<div class="diff-percent">0%</div></td><td class="status-value"><span class="badge green">一致</span></td></tr>
+                    <tr data-metric="shares"><td>分享量</td><td class="auto-value">70</td><td class="ocr-value"><span class="muted-value">—</span><small>截图未展示</small></td><td class="diff-value"><span class="muted-value">—</span><div class="diff-percent">不计算</div></td><td class="status-value"><span class="badge orange">链接单来源</span></td></tr>
+                  </tbody></table>
+                  <div class="table-foot" id="table-foot">相对差异 = 绝对差 ÷ 两个来源中的较大值。当前任务设置为“相对差异 ≥20% 且绝对差 ≥10”时预警；浏览量和曝光量因公开页面未提供而不进入表格。</div>
+                </div>
+                <details class="panel ocr-raw"><summary>查看 OCR 原始识别文本与字段定位</summary><pre>点赞  183   →  like_count = 183
+评论  28    →  comment_count = 28（疑似误读，原图为 82）
+收藏  78    →  collected_count = 78
+分享  未展示 →  share_count = null（不写入 0）
+
+原始截图：file_task_evidence_20261211_0018
+OCR 请求：ocr_20261211_143211_018
+识别时间：2026-12-11 14:32:11</pre></details>
+                <div class="panel review-note"><div class="panel-body"><p><b>审核提示</b><br>请核对原始截图中的数字与 OCR 结果；链接采集值仅作为另一时间点的公开数据快照。存在预警时，应在审核意见中说明核查结果。</p></div><div class="panel-body"><button class="a-btn">填写审核意见</button></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" id="rules">
+    <div class="group-head"><span class="no">03</span><h2>任务配置 · 每个任务独立设置预警阈值</h2><p>配置随任务版本保存，已领取任务沿用原快照</p></div>
+    <div class="config-wrap">
+      <div class="config-card">
+        <div class="config-head"><div><h3>编辑任务 · 公开数据核验</h3><p>小红书校园好物分享 / 任务版本 v3</p></div><span class="pill green" style="margin-left:auto">达人任务</span></div>
+        <div class="config-body">
+          <div class="config-section-title">数据凭证要求</div><p class="config-desc">达人提交链接和公开页面截图后，系统每次都会并行执行链接采集与 OCR，不再要求达人手工填写公开互动数据。</p><div class="condition"><b>小红书公开字段：</b>链接采集点赞、评论、收藏、分享；OCR 只识别截图实际展示的字段。浏览量、曝光量固定显示“公开页面未提供”，不写入 0。</div>
+          <div class="config-row"><div><b>要求提交帖子链接</b><p>支持 xiaohongshu.com 长链与 xhslink.com 短链；短链跟随跳转，原始链接完整留存，采集链接保留 xsec 访问参数</p></div><span class="switch" aria-label="已开启"></span></div>
+          <div class="config-row"><div><b>要求上传公开页面截图</b><p>原图随提交永久关联，用于 OCR 与人工复核</p></div><span class="switch" aria-label="已开启"></span></div>
+          <div class="config-row"><div><b>启用双来源差异预警</b><p>仅在两个来源都取得同一指标时计算差异</p></div><span class="switch" aria-label="已开启"></span></div>
+          <div class="thresholds">
+            <div class="threshold"><label for="rate">相对差异阈值</label><div class="number-field"><input id="rate" type="number" min="0" max="100" value="20"><span>%</span></div></div>
+            <div class="threshold"><label for="absolute">绝对差阈值</label><div class="number-field"><input id="absolute" type="number" min="0" value="10"><span>次</span></div></div>
+          </div>
+          <div class="condition" id="condition-copy">当某项数据同时满足 <b>相对差异 ≥20%</b> 和 <b>绝对差 ≥10</b> 时，显示“差异预警”。</div>
+          <div class="config-row" style="margin-top:12px"><div><b>预警后的系统动作</b><p>首版固定为“仅标记并提醒人工复核”，不会自动驳回或阻断奖励</p></div><span class="badge orange">人工复核</span></div>
+        </div>
+      </div>
+      <aside class="rule-preview"><span class="kicker">RULE PREVIEW</span><h3>当前任务预警规则</h3><p>阈值仅对当前任务版本生效，不影响其他达人任务。</p><div class="rule-example"><b id="rule-title">差异 ≥20%，且差值 ≥10</b><p id="rule-example">示例：82 与 28 的绝对差为 54，相对差异为 65.9%，两个条件均达到，因此显示预警。分享量只有链接数据时不参与比较。</p></div><ul><li>两个数值一致：显示“一致”。</li><li>差异未达到阈值：显示“已对比”，不预警。</li><li>任一来源缺失：显示“单来源待核验”，不计算差异。</li><li>原图、OCR 原文和采集时间始终保留。</li></ul></aside>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="shot-modal" role="dialog" aria-modal="true" aria-labelledby="shot-title">
+  <div class="modal-card"><div class="modal-head"><h3 id="shot-title">原始公开页面截图</h3><button class="modal-close" id="modal-close" aria-label="关闭">×</button></div><div class="modal-body">
+    <div class="modal-shot"><div class="xhs-shot"><div class="xhs-status"><span>14:30</span><span>5G ▰</span></div><div class="xhs-nav">‹<span>•••</span></div><div class="xhs-cover"></div><div class="xhs-copy"><b>漂亮饭，已经割不动年轻人了</b><p>#漂亮饭</p></div><div class="xhs-author"><div class="xhs-avatar"></div><span>丸子的碎碎面</span><i>关注</i></div><div class="xhs-metrics"><div class="xhs-metric"><b>183</b><span>点赞</span></div><div class="xhs-metric"><b>78</b><span>收藏</span></div><div class="xhs-metric"><b>82</b><span>评论</span></div></div></div></div>
+    <div class="original-meta"><h4>原始文件与识别记录</h4><p>预览不对原图进行裁切或数值覆盖，审核人员可对照 OCR 原文逐项检查。</p><dl><dt>原始文件</dt><dd>task_evidence_20261211_0018.jpg</dd><dt>上传时间</dt><dd>2026-12-11 14:31:56</dd><dt>关联帖子</dt><dd>https://xhslink.com/o/1M9WGXNUkk2</dd><dt>OCR 识别时间</dt><dd>2026-12-11 14:32:11</dd><dt>识别字段</dt><dd>点赞量 183 / 评论量 82 / 收藏量 78；分享量未在截图展示</dd><dt>公开页面未提供</dt><dd>浏览量、曝光量（保持为空，不写入 0）</dd></dl></div>
+  </div></div>
+</div>
+<script>
+const scenarios = {
+  warning: {
+    alertClass: '', title: '1 项数据差异超过当前任务阈值', copy: '评论量的两个来源差异为 65.9%，请结合原始截图重点复核；分享量为链接单来源。预警不会自动驳回。',
+    badgeClass: 'badge orange', badgeText: '1 项预警 · 1 项单来源', autoTime: '14:32:08',
+    foot: '相对差异 = 绝对差 ÷ 两个来源中的较大值。当前任务设置为“相对差异 ≥20% 且绝对差 ≥10”时预警；浏览量和曝光量因公开页面未提供而不进入表格。',
+    rows: {
+      likes: ['183','183','0','0%','<span class="badge green">一致</span>',false],
+      comments: ['82<small>链接公开快照</small>','28<small>OCR 疑似误读</small>','54','65.9%','<span class="badge red">差异预警</span>',true],
+      collects: ['78','78','0','0%','<span class="badge green">一致</span>',false],
+      shares: ['70','<span class="muted-value">—</span><small>截图未展示</small>','<span class="muted-value">—</span>','不计算','<span class="badge orange">链接单来源</span>',false]
+    }
+  },
+  normal: {
+    alertClass: 'ok', title: '公开数据采集完成，3 项双来源一致', copy: '点赞、评论、收藏的两个来源一致，未发现差异预警；分享量仅链接提供，保留为链接单来源快照。',
+    badgeClass: 'badge orange', badgeText: '3 项一致 · 1 项单来源', autoTime: '14:32:08',
+    foot: '每个指标独立判断来源状态。双来源一致不替代人工审核；分享量截图未展示，因此不计算差异，也不写入 OCR = 0。',
+    rows: {
+      likes: ['183','183','0','0%','<span class="badge green">一致</span>',false],
+      comments: ['82','82','0','0%','<span class="badge green">一致</span>',false],
+      collects: ['78','78','0','0%','<span class="badge green">一致</span>',false],
+      shares: ['70','<span class="muted-value">—</span><small>截图未展示</small>','<span class="muted-value">—</span>','不计算','<span class="badge orange">链接单来源</span>',false]
+    }
+  },
+  fallback: {
+    alertClass: 'info', title: '链接采集失败，OCR 已兜底 3 项公开指标', copy: '点赞、评论、收藏使用 OCR 单来源数据；分享量两个来源均未取得，显示无数据，不按 0 处理。',
+    badgeClass: 'badge orange', badgeText: '3 项 OCR · 分享无数据', autoTime: '采集失败',
+    foot: '链接失败时不生成链接采集值。单来源不计算差异；两个来源均缺失的分享量显示“无数据”。原始截图与 OCR 原文仍可正常查看。',
+    rows: {
+      likes: ['<span class="muted-value">—</span>','183','<span class="muted-value">—</span>','不计算','<span class="badge orange">OCR 单来源</span>',false],
+      comments: ['<span class="muted-value">—</span>','82','<span class="muted-value">—</span>','不计算','<span class="badge orange">OCR 单来源</span>',false],
+      collects: ['<span class="muted-value">—</span>','78','<span class="muted-value">—</span>','不计算','<span class="badge orange">OCR 单来源</span>',false],
+      shares: ['<span class="muted-value">—</span>','<span class="muted-value">—</span>','<span class="muted-value">—</span>','不计算','<span class="badge">无数据</span>',false]
+    }
+  }
+};
+function setScenario(name) {
+  const data = scenarios[name];
+  document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.toggle('on', btn.dataset.scenario === name));
+  const alert = document.getElementById('scenario-alert');
+  alert.className = 'alert ' + data.alertClass;
+  document.getElementById('alert-title').textContent = data.title;
+  document.getElementById('alert-copy').textContent = data.copy;
+  document.getElementById('source-badge').outerHTML = '<span id="source-badge" class="' + data.badgeClass + '">' + data.badgeText + '</span>';
+  document.getElementById('auto-time').textContent = data.autoTime;
+  document.getElementById('table-foot').textContent = data.foot;
+  Object.entries(data.rows).forEach(([key, values]) => {
+    const row = document.querySelector('[data-metric="' + key + '"]');
+    const [auto, ocr, diff, percent, status, warning] = values;
+    row.querySelector('.auto-value').innerHTML = auto;
+    row.querySelector('.ocr-value').innerHTML = ocr;
+    row.querySelector('.diff-value').innerHTML = diff + '<div class="diff-percent">' + percent + '</div>';
+    row.querySelector('.status-value').innerHTML = status;
+    row.querySelectorAll('td').forEach(td => td.classList.remove('warn-cell'));
+    if (warning) ['.auto-value','.ocr-value','.diff-value'].forEach(selector => row.querySelector(selector).classList.add('warn-cell'));
+  });
+}
+document.querySelectorAll('.scenario-btn').forEach(btn => btn.addEventListener('click', () => setScenario(btn.dataset.scenario)));
+const modal = document.getElementById('shot-modal');
+document.querySelectorAll('.js-open-shot').forEach(btn => btn.addEventListener('click', () => { modal.classList.add('open'); document.getElementById('modal-close').focus(); }));
+function closeModal() { modal.classList.remove('open'); }
+document.getElementById('modal-close').addEventListener('click', closeModal);
+modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') closeModal(); });
+function updateRule() {
+  const rate = document.getElementById('rate').value || '0';
+  const absolute = document.getElementById('absolute').value || '0';
+  document.getElementById('condition-copy').innerHTML = '当某项数据同时满足 <b>相对差异 ≥' + rate + '%</b> 和 <b>绝对差 ≥' + absolute + '</b> 时，显示“差异预警”。';
+  document.getElementById('rule-title').textContent = '差异 ≥' + rate + '%，且差值 ≥' + absolute;
+}
+document.getElementById('rate').addEventListener('input', updateRule);
+document.getElementById('absolute').addEventListener('input', updateRule);
+</script>
+</body>
+</html>

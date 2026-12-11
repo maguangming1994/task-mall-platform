@@ -10,19 +10,21 @@ use PHPUnit\Framework\TestCase;
  */
 class ModuleRegistryTest extends TestCase
 {
-    public function test_registry_contains_exactly_the_33_module_codes(): void
+    public function test_registry_contains_exactly_the_36_module_codes(): void
     {
         $registry = new ModuleRegistry;
 
         $this->assertSame([
             'module_tasks',
             'module_task_publish',
+            'module_exam',
             'module_mall',
             'module_mall_trade',
             'module_after_sale',
             'module_distribution',
             'module_community',
             'module_community_post',
+            'module_community_ad',
             'module_circle',
             'module_wallet',
             'module_wallet_recharge',
@@ -47,10 +49,11 @@ class ModuleRegistryTest extends TestCase
             'module_identity_verification',
             'module_feedback',
             'module_talent',
+            'module_talent_hub',
             'module_ai_lab',
         ], $registry->codes());
 
-        $this->assertCount(33, $registry->all());
+        $this->assertCount(36, $registry->all());
     }
 
     public function test_parent_chain_matches_frontend_registry(): void
@@ -60,12 +63,14 @@ class ModuleRegistryTest extends TestCase
         $expectedParents = [
             'module_tasks' => null,
             'module_task_publish' => 'module_tasks',
+            'module_exam' => 'module_tasks',
             'module_mall' => null,
             'module_mall_trade' => 'module_mall',
             'module_after_sale' => 'module_mall_trade',
             'module_distribution' => 'module_mall_trade',
             'module_community' => null,
             'module_community_post' => 'module_community',
+            'module_community_ad' => 'module_community',
             'module_circle' => null,
             'module_wallet' => null,
             'module_wallet_recharge' => 'module_wallet',
@@ -90,6 +95,7 @@ class ModuleRegistryTest extends TestCase
             'module_identity_verification' => null,
             'module_feedback' => null,
             'module_talent' => null,
+            'module_talent_hub' => 'module_talent',
             'module_ai_lab' => null,
         ];
 

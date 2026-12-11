@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校园门店 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0}
+  .h-store .bg{object-position:50% 30%}
+  .h-store .hd-wrap{padding-bottom:16px}
+
+  .search{display:flex;align-items:center;gap:8px;height:42px;background:#fff;border-radius:21px;padding:0 15px;box-shadow:0 8px 18px rgba(20,80,160,.07);margin-bottom:10px}
+  .search .ic{width:14px;height:14px;color:#8CA3BC}
+  .search input{flex:1;border:0;outline:none;font-size:12.5px;color:#183A6A;font-family:inherit;background:none}
+  .search .go{font-size:10.5px;font-weight:900;color:#1E5AFF;background:#E8F0FF;padding:5px 11px;border-radius:11px}
+
+  .open-banner{display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,#FFF3CF,#FFE087);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 8px 18px rgba(245,167,0,.16)}
+  .ob-ic{width:32px;height:32px;border-radius:11px;background:rgba(255,255,255,.6);display:grid;place-items:center;font-size:13px;font-weight:900;color:#8A5D00;flex:none}
+  .ob-main{flex:1}
+  .ob-main b{font-size:12px;color:#7A5200;font-weight:900;display:block}
+  .ob-main span{font-size:9px;color:#A87800;font-weight:600}
+  .ob-arr{font-size:15px;color:#B8960E;font-weight:900}
+
+  .store{display:flex;gap:11px;background:#fff;border-radius:18px;padding:12px;margin-bottom:9px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .slogo{width:56px;height:56px;border-radius:16px;flex:none;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:900}
+  .smain{flex:1;min-width:0}
+  .srow{display:flex;align-items:center;gap:5px}
+  .sname{font-size:13px;font-weight:900;color:#183A6A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rec{font-size:7.5px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:1.5px 6px;border-radius:5px;flex:none}
+  .open{font-size:8px;font-weight:800;color:#12B76A;background:#E7F9EF;padding:2px 6px;border-radius:6px;margin-left:auto;flex:none}
+  .open.off{color:#9AAEC4;background:#F0F5FC}
+  .smeta{display:flex;gap:8px;margin-top:5px;font-size:9px;color:#8CA3BC;font-weight:600}
+  .smeta b{color:#F5A700;font-weight:900}
+  .snotice{font-size:9.5px;color:#9AAEC4;margin-top:5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stags{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
+  .stags span{font-size:8px;font-weight:700;color:#5D7CA3;background:#F5F9FF;border:1px solid #E8F0FF;padding:2px 7px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-store">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="index.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="校园门店">校园门店</div>
+        <div><span class="hd-ribbon">校内好店 · 到店自提</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="search">
+        <i class="ic" data-icon="search"></i>
+        <input placeholder="搜索校园门店" />
+        <span class="go">搜索</span>
+      </div>
+
+      <a class="open-banner" href="store-apply.html">
+        <span class="ob-ic">店</span>
+        <div class="ob-main"><b>开一家校园门店</b><span>上架商品 · 管理库存 · 查看结算</span></div>
+        <span class="ob-arr">›</span>
+      </a>
+
+      <div class="chip-rail">
+        <span class="chip is-active">推荐门店</span>
+        <span class="chip">综合</span>
+        <span class="chip">销量</span>
+        <span class="chip">评分</span>
+      </div>
+
+      <div class="store">
+        <div class="slogo" style="background:linear-gradient(135deg,#FFB74D,#F5811F)">青</div>
+        <div class="smain">
+          <div class="srow"><span class="sname">青禾文创店</span><span class="rec">推荐</span><span class="open">营业中</span></div>
+          <div class="smeta"><b>4.9</b><span>月售 328</span><span>起送 ¥15</span><span>免配送费</span></div>
+          <div class="snotice">开学季文创周边上新，到店自提立减 3 元</div>
+          <div class="stags"><span>文创</span><span>礼品</span><span>28 件商品</span></div>
+        </div>
+      </div>
+
+      <div class="store">
+        <div class="slogo" style="background:linear-gradient(135deg,#5EE3A0,#12B76A)">茶</div>
+        <div class="smain">
+          <div class="srow"><span class="sname">茶园小站 · 奶茶</span><span class="rec">推荐</span><span class="open">营业中</span></div>
+          <div class="smeta"><b>4.8</b><span>月售 1,286</span><span>起送 ¥10</span><span>配送 ¥1</span></div>
+          <div class="snotice">第二杯半价，宿舍楼下 15 分钟送达</div>
+          <div class="stags"><span>奶茶</span><span>甜品</span><span>36 件商品</span></div>
+        </div>
+      </div>
+
+      <div class="store">
+        <div class="slogo" style="background:linear-gradient(135deg,#6AA7FF,#1E5AFF)">数</div>
+        <div class="smain">
+          <div class="srow"><span class="sname">数码配件铺</span><span class="open">营业中</span></div>
+          <div class="smeta"><b>4.7</b><span>月售 216</span><span>起送 ¥20</span><span>配送 ¥2</span></div>
+          <div class="snotice">数据线、耳机、充电宝，现场可试用</div>
+          <div class="stags"><span>数码</span><span>配件</span><span>42 件商品</span></div>
+        </div>
+      </div>
+
+      <div class="store">
+        <div class="slogo" style="background:linear-gradient(135deg,#FF8FB1,#F5456B)">花</div>
+        <div class="smain">
+          <div class="srow"><span class="sname">一束花艺工作室</span><span class="open">营业中</span></div>
+          <div class="smeta"><b>4.9</b><span>月售 96</span><span>起送 ¥30</span><span>免配送费</span></div>
+          <div class="snotice">生日花束可当日预订，支持手写贺卡</div>
+          <div class="stags"><span>花艺</span><span>礼物</span><span>18 件商品</span></div>
+        </div>
+      </div>
+
+      <div class="store">
+        <div class="slogo" style="background:linear-gradient(135deg,#B0BFD4,#7E93B0)">印</div>
+        <div class="smain">
+          <div class="srow"><span class="sname">打印复印服务社</span><span class="open off">打烊中</span></div>
+          <div class="smeta"><b>4.6</b><span>月售 512</span><span>起送 ¥5</span><span>免配送费</span></div>
+          <div class="snotice">论文打印装订、证件照冲印，次日可取</div>
+          <div class="stags"><span>打印</span><span>服务</span><span>9 件商品</span></div>
+        </div>
+      </div>
+
+      <p style="text-align:center;font-size:10px;color:#9AAEC4;padding:6px 0 10px;font-weight:600">已经到底啦</p>
+    </section>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

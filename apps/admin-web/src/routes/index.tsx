@@ -68,6 +68,8 @@ export interface AdminPageDef {
   element: LazyExoticComponent<ComponentType>
   /** 不在侧边栏展示，但仍参与路由解析（如单店控制台）。 */
   hidden?: boolean
+  /** 页面所需权限；未配置时按导航分组显示。 */
+  permission?: string
 }
 export interface AdminGroupDef {
   key: string
@@ -88,6 +90,7 @@ const TaskPublishApprovalPage = lazyOf(() => import('../features/tasks/TaskPubli
 const TalentPublisherApplicationPage = lazyOf(() => import('../features/tasks/TalentPublisherApplicationPage'), 'TalentPublisherApplicationPage')
 const TaskManagementPage = lazyOf(() => import('../features/tasks/TaskManagementPage'), 'TaskManagementPage')
 const TaskTemplateCenterPage = lazyOf(() => import('../features/tasks/TaskTemplateCenterPage'), 'TaskTemplateCenterPage')
+const ExamManagementPage = lazyOf(() => import('../features/exam/ExamManagementPage'), 'ExamManagementPage')
 const ProductsPage = lazyOf(() => import('../features/products/ProductsPage'), 'ProductsPage')
 const ProductEditorPage = lazyOf(() => import('../features/products/ProductEditorPage'), 'ProductEditorPage')
 const DistributionCommissionsPage = lazyOf(() => import('../features/products/DistributionCommissionsPage'), 'DistributionCommissionsPage')
@@ -130,6 +133,7 @@ const IdentityReviewPage = lazyOf(() => import('../features/identity/IdentityRev
 const PrivacyPage = lazyOf(() => import('../features/privacy/PrivacyPage'), 'PrivacyPage')
 const ReadinessPage = lazyOf(() => import('../features/readiness/ReadinessPage'), 'ReadinessPage')
 const PushTeamsPage = lazyOf(() => import('../features/push/PushTeamsPage'), 'PushTeamsPage')
+const PushAdminsPage = lazyOf(() => import('../features/push/PushAdminsPage'), 'PushAdminsPage')
 const PushMembersPage = lazyOf(() => import('../features/push/PushMembersPage'), 'PushMembersPage')
 const PushRulesPage = lazyOf(() => import('../features/push/PushRulesPage'), 'PushRulesPage')
 const PushTasksPage = lazyOf(() => import('../features/push/PushTasksPage'), 'PushTasksPage')
@@ -140,14 +144,18 @@ const MaterialCategoryPage = lazyOf(() => import('../features/material/MaterialC
 const MaterialRequestPage = lazyOf(() => import('../features/material/MaterialRequestPage'), 'MaterialRequestPage')
 const LiveCodePage = lazyOf(() => import('../features/live-code/LiveCodePage'), 'LiveCodePage')
 const CourseManagementPage = lazyOf(() => import('../features/course/CourseManagementPage'), 'CourseManagementPage')
+const CoursePackagePage = lazyOf(() => import('../features/course/CoursePackagePage'), 'CoursePackagePage')
 const CourseReviewPage = lazyOf(() => import('../features/course/CourseReviewPage'), 'CourseReviewPage')
 const CourseCategoryPage = lazyOf(() => import('../features/course/CourseCategoryPage'), 'CourseCategoryPage')
 const CourseApplicationPage = lazyOf(() => import('../features/course/CourseApplicationPage'), 'CourseApplicationPage')
 const TalentApplicationPage = lazyOf(() => import('../features/talent/TalentApplicationPage'), 'TalentApplicationPage')
 const TalentTaskAuditPage = lazyOf(() => import('../features/talent/TalentTaskAuditPage'), 'TalentTaskAuditPage')
 const TalentLibraryPage = lazyOf(() => import('../features/talent/TalentLibraryPage'), 'TalentLibraryPage')
+const TalentProfileChangePage = lazyOf(() => import('../features/talent/TalentProfileChangePage'), 'TalentProfileChangePage')
 const TalentBusinessPage = lazyOf(() => import('../features/talent/TalentBusinessPage'), 'TalentBusinessPage')
 const TalentSettlementPage = lazyOf(() => import('../features/talent/TalentSettlementPage'), 'TalentSettlementPage')
+const TalentLevelPage = lazyOf(() => import('../features/talent/TalentLevelPage'), 'TalentLevelPage')
+const TalentTaskCategoryPage = lazyOf(() => import('../features/talent/TalentTaskCategoryPage'), 'TalentTaskCategoryPage')
 const PosterTemplatePage = lazyOf(() => import('../features/settings/PosterTemplatePage'), 'PosterTemplatePage')
 const CampusCalendarPage = lazyOf(() => import('../features/calendar/CampusCalendarPage'), 'CampusCalendarPage')
 const CarpoolManagementPage = lazyOf(() => import('../features/carpool/CarpoolManagementPage'), 'CarpoolManagementPage')
@@ -204,6 +212,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/tasks/talent-publishers', title: '达人发布人审核', navCode: 'talent_publisher_applications', description: '审核用户提交的达人任务付费发布人申请。', icon: <IdcardOutlined />, element: TalentPublisherApplicationPage },
     { path: '/tasks/list', title: '任务管理', navCode: 'tasks', description: '查询、下架与维护平台任务。', icon: <UnorderedListOutlined />, element: TaskManagementPage },
     { path: '/tasks/templates', title: '任务模板中心', navCode: 'task_templates', description: '维护可复用的任务发布模板。', icon: <SnippetsOutlined />, element: TaskTemplateCenterPage },
+    { path: '/exam', title: '培训考核', navCode: 'exam', description: '导入试题、组卷并配置任务分类的学习与考试规则。', icon: <ReadOutlined />, element: ExamManagementPage },
   ] },
   { key: 'mall', label: '商城中心', icon: <ShopOutlined />, accent: '#f59e0b', pages: [
     { path: '/mall/products', title: '商品管理', navCode: 'mall', description: '商品上下架、价格与 SKU 维护。', icon: <ShoppingOutlined />, element: ProductsPage },
@@ -243,6 +252,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/material/categories', title: '资料分类', navCode: 'material', description: '维护资料库分类与展示顺序。', icon: <FolderOpenOutlined />, element: MaterialCategoryPage },
     { path: '/material/requests', title: '求资料与举报', navCode: 'material', description: '处理资料求助与违规举报。', icon: <FileSearchOutlined />, element: MaterialRequestPage },
     { path: '/course/list', title: '课程管理', navCode: 'course', description: '查询课程、查看大纲与上下架课程。', icon: <UnorderedListOutlined />, element: CourseManagementPage },
+    { path: '/course/packages', title: '课程包管理', navCode: 'course', description: '组合多门课程打包售卖，配置定价与准入条件。', icon: <AppstoreOutlined />, element: CoursePackagePage },
     { path: '/course/review', title: '课程审核', navCode: 'course', description: '审核导师提交的课程内容与大纲。', icon: <AuditOutlined />, element: CourseReviewPage },
     { path: '/course/categories', title: '课程分类', navCode: 'course', description: '维护课程分类与展示排序。', icon: <FolderOpenOutlined />, element: CourseCategoryPage },
     { path: '/course/applications', title: '认证审核', navCode: 'course', description: '审核导师与班主任认证申请。', icon: <IdcardOutlined />, element: CourseApplicationPage },
@@ -251,6 +261,9 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/talent/applications', title: '达人入驻审核', navCode: 'talent_applications', description: '审核达人入驻申请，查看平台账号与资质材料。', icon: <IdcardOutlined />, element: TalentApplicationPage },
     { path: '/talent/task-audit', title: '达人任务审核', navCode: 'talent_task_audit', description: '独立审核达人专属任务的提交内容，与普通任务审核队列分开。', icon: <AuditOutlined />, element: TalentTaskAuditPage },
     { path: '/talent/library', title: '达人库', navCode: 'talent_library', description: '查询达人资料、平台账号与粉丝数据，管理达人状态。', icon: <TeamOutlined />, element: TalentLibraryPage },
+    { path: '/talent/levels', title: '等级规则', navCode: 'talent_levels', description: '维护达人成长等级门槛、权益与启停状态。', icon: <TrophyOutlined />, element: TalentLevelPage },
+    { path: '/talent/task-categories', title: '任务类目', navCode: 'talent_task_categories', description: '维护达人专属任务类目，供发布方选择与任务大厅筛选。', icon: <TagOutlined />, element: TalentTaskCategoryPage },
+    { path: '/talent/profile-changes', title: '资料变更复核', navCode: 'talent_profile_changes', description: '复核达人昵称、性别、联系方式等关键资料变更，通过后写入主档。', icon: <AuditOutlined />, element: TalentProfileChangePage },
     { path: '/talent/business', title: '商务合作', navCode: 'talent_business', description: '维护达人的商务合作记录、阶段与结算条件。', icon: <FileDoneOutlined />, element: TalentBusinessPage },
     { path: '/talent/settlements', title: '达人结算', navCode: 'talent_settlements', description: '创建结算单、复核并入账到达人钱包。', icon: <AccountBookOutlined />, element: TalentSettlementPage },
   ] },
@@ -266,12 +279,13 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/robot', title: 'XP 机器人', navCode: 'robot', description: '配置机器人转发与校区开放范围。', icon: <RobotOutlined />, element: RobotPage },
   ] },
   { key: 'push', label: '地推运营', icon: <RocketOutlined />, accent: '#ef4444', pages: [
-    { path: '/push/teams', title: '团队管理', navCode: 'push', description: '管理地推团队与负责校区。', icon: <RocketOutlined />, element: PushTeamsPage },
-    { path: '/push/members', title: '成员与等级', navCode: 'push', description: '维护团队成员与等级晋升。', icon: <UsergroupAddOutlined />, element: PushMembersPage },
-    { path: '/push/rules', title: '等级佣金规则', navCode: 'push', description: '配置等级佣金与阶梯奖励。', icon: <PercentageOutlined />, element: PushRulesPage },
-    { path: '/push/tasks', title: '推广任务配置', navCode: 'push', description: '配置推广任务与考核指标。', icon: <NodeIndexOutlined />, element: PushTasksPage },
-    { path: '/push/reviews', title: '申请与交单审核', navCode: 'push', description: '审核入团申请与推广交单。', icon: <FileDoneOutlined />, element: PushReviewsPage },
-    { path: '/push/settlements', title: '结算批次', navCode: 'push', description: '生成与核对佣金结算批次。', icon: <AccountBookOutlined />, element: PushSettlementsPage },
+    { path: '/push/teams', title: '团队管理', navCode: 'push', description: '管理地推团队与负责校区。', icon: <RocketOutlined />, element: PushTeamsPage, permission: 'push.view' },
+    { path: '/push/admins', title: '地推运营账号', navCode: 'push', description: '为权限范围内的学校创建与维护地推运营账号。', icon: <UsergroupAddOutlined />, element: PushAdminsPage, permission: 'push.admin_manage' },
+    { path: '/push/members', title: '成员与等级', navCode: 'push', description: '维护团队成员与等级晋升。', icon: <UsergroupAddOutlined />, element: PushMembersPage, permission: 'push.view' },
+    { path: '/push/rules', title: '等级佣金规则', navCode: 'push', description: '配置等级佣金与阶梯奖励。', icon: <PercentageOutlined />, element: PushRulesPage, permission: 'push.rule_manage' },
+    { path: '/push/tasks', title: '推广任务配置', navCode: 'push', description: '配置推广任务与考核指标。', icon: <NodeIndexOutlined />, element: PushTasksPage, permission: 'push.task_manage' },
+    { path: '/push/reviews', title: '申请与交单审核', navCode: 'push', description: '审核入团申请与推广交单。', icon: <FileDoneOutlined />, element: PushReviewsPage, permission: 'push.view' },
+    { path: '/push/settlements', title: '结算批次', navCode: 'push', description: '生成与核对佣金结算批次。', icon: <AccountBookOutlined />, element: PushSettlementsPage, permission: 'push.settle' },
   ] },
   { key: 'channel', label: '渠道与门店', icon: <ShopOutlined />, accent: '#06b6d4', pages: [
     { path: '/dealer/procurement', title: '经销商进货', navCode: 'dealer_procurement', description: '按省、市、区县经销商折扣向平台采购经销商商品。', icon: <ShoppingCartOutlined />, element: DealerProcurementPage },
@@ -329,10 +343,13 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
 ]
 
-export function visibleGroups(navigation: NavigationItem[]): AdminGroupDef[] {
+export function visibleGroups(navigation: NavigationItem[], permissions: string[] = []): AdminGroupDef[] {
   const codes = new Set(navigation.map((n) => n.code))
   return ADMIN_GROUPS
-    .map((g) => ({ ...g, pages: g.pages.filter((p) => codes.has(p.navCode)) }))
+    .map((g) => ({
+      ...g,
+      pages: g.pages.filter((p) => codes.has(p.navCode) && (!p.permission || permissions.includes(p.permission))),
+    }))
     .filter((g) => g.pages.length > 0)
 }
 

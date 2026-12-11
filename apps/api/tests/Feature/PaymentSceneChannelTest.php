@@ -34,7 +34,7 @@ class PaymentSceneChannelTest extends TestCase
 
         $scenes = $response->json('data.payment_scenes');
         $this->assertSame(
-            ['mall_order', 'second_hand_order', 'express_pickup', 'course_enrollment', 'community_promotion', 'wallet_recharge'],
+            ['mall_order', 'second_hand_order', 'express_pickup', 'course_enrollment', 'course_package', 'community_promotion', 'wallet_recharge'],
             array_keys($scenes),
         );
         $this->assertCount(3, $scenes['mall_order']['channels']);
@@ -53,7 +53,7 @@ class PaymentSceneChannelTest extends TestCase
         $token = $this->adminToken('payment-center-owner');
         $catalog = $this->withToken($token)->getJson('/api/v1/admin/payment-center/scenes')
             ->assertOk()
-            ->assertJsonCount(6, 'data.scenes');
+            ->assertJsonCount(7, 'data.scenes');
         $this->assertArrayHasKey('global_enabled', $catalog->json('data.scenes.0.channels.0'));
 
         $this->withToken($token)->putJson('/api/v1/admin/payment-center/scenes/mall_order', [

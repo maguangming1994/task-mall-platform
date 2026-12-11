@@ -24,10 +24,14 @@ const submitting = ref(false)
 const errorText = ref('')
 
 const enrolled = computed(() => ['active', 'learning', 'completed'].includes(enrollment.value?.status ?? ''))
+const accessBlocked = computed(() => course.value?.access_type === 'permission'
+  && auth.isAuthenticated
+  && !course.value?.access_granted)
 
 function priceText() {
   if (!course.value) return ''
-  if (course.value.sale_type === 'free') return '免费'
+  if (course.value.access_type === 'permission') return '权限准入'
+  if (course.value.access_type === 'free' || course.value.sale_type === 'free') return '免费'
   if (course.value.sale_type === 'points') return `${course.value.points_price} 积分`
   return `¥${(course.value.price_cents / 100).toFixed(2)}`
 }
@@ -36,7 +40,7 @@ async function load() {
   loading.value = true
   errorText.value = ''
   try {
-    const result = await getCourse(courseId.value)
+    const result = await getCourse(courseId.value, auth.accessToken ?? undefined)
     course.value = result.course
     enrollment.value = result.enrollment as CourseEnrollment | null
   } catch (error) {
@@ -105,6 +109,9 @@ async function enroll(method: CoursePaymentMethod) {
 
 async function startEnroll() {
   if (!auth.isAuthenticated) return navigateToLogin(`/pages-course/detail?id=${courseId.value}`)
+  if (accessBlocked.value) {
+    return uni.showToast({ title: course.value?.access_hint || '你暂不满足报名条件', icon: 'none' })
+  }
   if (course.value?.sale_type !== 'cash') return void enroll('wechat')
   const method = await chooseScenePayment('course_enrollment')
   if (!method) return
@@ -148,6 +155,7 @@ onLoad(async (query) => {
           <view class="badges">
             <text class="badge">{{ course.type === 'column' ? '图文专栏' : '录播课' }}</text>
             <text v-if="course.visible_scope === 'all'" class="badge cross">跨校可购</text>
+            <text v-if="course.access_type === 'permission'" class="badge permission">{{ course.access_label }}</text>
           </view>
           <text class="title">{{ course.title }}</text>
           <text v-if="course.subtitle" class="subtitle">{{ course.subtitle }}</text>
@@ -168,6 +176,15 @@ onLoad(async (query) => {
         <rich-text class="rich" :nodes="course.intro" />
       </view>
 
+      <view v-if="course.access_type === 'permission'" class="card access">
+        <text class="sec-title">准入条件</text>
+        <view v-for="label in course.access_rule_labels" :key="label" class="access-rule">
+          <text class="access-dot">•</text>
+          <text class="access-text">{{ label }}</text>
+        </view>
+        <text :class="['access-hint', course.access_granted ? 'ok' : 'warn']">{{ course.access_hint }}</text>
+      </view>
+
       <view class="card">
         <text class="sec-title">课程大纲</text>
         <view v-for="chapter in course.chapters" :key="chapter.id" class="chapter">
@@ -184,11 +201,17 @@ onLoad(async (query) => {
       <view class="bottom-bar">
         <view class="bottom-price">
           <text class="price">{{ priceText() }}</text>
-          <text class="bottom-note">{{ course.sale_type === 'free' ? '报名即可学习' : '报名后解锁全部内容' }}</text>
+          <text class="bottom-note">
+            {{ course.access_type === 'permission'
+              ? (course.access_hint || '权限课程')
+              : (course.sale_type === 'free' ? '报名即可学习' : '报名后解锁全部内容') }}
+          </text>
         </view>
         <view v-if="enrolled" class="btn" @click="goLearn">去学习</view>
         <view v-else-if="enrollment?.status === 'pending_payment'" class="btn" @click="continuePay">继续支付</view>
-        <view v-else class="btn" :class="{ disabled: submitting }" @click="startEnroll">立即报名</view>
+        <view v-else class="btn" :class="{ disabled: submitting || accessBlocked }" @click="startEnroll">
+          {{ accessBlocked ? '暂不可报名' : '立即报名' }}
+        </view>
       </view>
     </template>
   </view>
@@ -203,6 +226,7 @@ onLoad(async (query) => {
 .badges { display: flex; margin-bottom: 10rpx; }
 .badge { padding: 4rpx 14rpx; margin-right: 12rpx; border-radius: 8rpx; background: #F1F4F7; font-size: 20rpx; color: #5B6B80; }
 .badge.cross { background: #E7F9EF; color: var(--green-deep); }
+.badge.permission { background: #FFF3E0; color: #B26A00; }
 .title { display: block; font-size: 38rpx; font-weight: 800; color: var(--ink); }
 .subtitle { display: block; margin-top: 8rpx; font-size: 24rpx; color: var(--muted); }
 .price { font-size: 36rpx; font-weight: 800; color: #F04438; }
@@ -214,6 +238,12 @@ onLoad(async (query) => {
 .tutor-name { display: block; font-size: 30rpx; font-weight: 700; color: var(--ink); }
 .tutor-meta { display: block; margin-top: 6rpx; font-size: 22rpx; color: var(--muted); }
 .sec-title { display: block; font-size: 30rpx; font-weight: 800; color: var(--ink); margin-bottom: 14rpx; }
+.access-rule { display: flex; align-items: center; padding: 6rpx 0; }
+.access-dot { margin-right: 10rpx; color: var(--green-deep); }
+.access-text { font-size: 25rpx; color: #42526A; }
+.access-hint { display: block; margin-top: 12rpx; font-size: 23rpx; }
+.access-hint.ok { color: var(--green-deep); }
+.access-hint.warn { color: #B26A00; }
 .rich { font-size: 26rpx; color: #42526A; line-height: 1.7; }
 .chapter { margin-bottom: 18rpx; }
 .chapter-title { display: block; font-size: 27rpx; font-weight: 700; color: var(--ink); margin-bottom: 8rpx; }

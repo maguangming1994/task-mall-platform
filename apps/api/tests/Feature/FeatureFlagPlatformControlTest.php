@@ -36,6 +36,35 @@ class FeatureFlagPlatformControlTest extends TestCase
         $this->assertTrue($gates->effective('module_tasks', null, 'device-a', 'wechat-mini'));
     }
 
+    public function test_h5_full_open_creates_missing_flags_and_only_enables_h5(): void
+    {
+        FeatureFlag::query()->where('code', 'module_course')->delete();
+        $admin = AdminUser::query()->create([
+            'account' => 'h5-full-open-admin',
+            'display_name' => 'H5 全量管理员',
+            'password' => 'AdminPassword12345!',
+            'last_verified_at' => now(),
+        ]);
+
+        $result = app(ReleaseControlService::class)->openH5ForAll($admin, 'H5 全量开放测试。');
+
+        $this->assertGreaterThanOrEqual(1, $result['created']);
+        $this->assertDatabaseHas('feature_flags', ['code' => 'module_course', 'mode' => 'disabled']);
+        $gates = app(ModuleGateService::class);
+        $this->assertTrue($gates->effective('module_course', null, 'device-full-open', 'h5-browser'));
+        $this->assertFalse($gates->effective('module_course', null, 'device-full-open', 'wechat-mini'));
+
+        // 提现属于合规项，不在批量开放范围内。
+        $withdraw = FeatureFlag::query()->where('code', 'module_withdraw')->firstOrFail();
+        $this->assertSame('inherit', $withdraw->platform_modes['h5'] ?? null);
+
+        $h5Flags = $this->getJson('/api/v1/client-capabilities', [
+            'X-Device-Id' => 'cap-full-open',
+            'X-Client-Platform' => 'h5-browser',
+        ])->assertOk()->json('data.feature_flags');
+        $this->assertTrue($h5Flags['module_course']);
+    }
+
     public function test_campus_disable_still_blocks_h5_even_when_platform_enabled(): void
     {
         $campus = Campus::query()->create(['code' => 'platform-campus-a', 'name' => '按端测试校', 'status' => 'active']);

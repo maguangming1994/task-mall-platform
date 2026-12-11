@@ -22,6 +22,8 @@ export interface TalentApplicationPayload {
   talent_types: string[]
   wechat: string
   phone: string
+  /** 入驻手机号必须通过短信验证码校验 */
+  phone_verification_code: string
   intro?: string
   materials?: string[]
   accounts: TalentAccountPayload[]
@@ -53,13 +55,58 @@ export interface TalentApplication {
   created_at: string | null
   wechat: string | null
   phone: string | null
+  phone_verified?: boolean
+  phone_verified_at?: string | null
   accounts: TalentApplicationAccount[]
 }
 
 export interface TalentMeta {
   platforms: TalentOption[]
   types: TalentOption[]
+  task_categories: TalentTaskCategoryOption[]
+  levels: TalentLevelRule[]
   genders: Array<{ value: string; label: string }>
+}
+
+export interface TalentTaskCategoryOption {
+  code: string
+  name: string
+  color: string | null
+  description: string | null
+}
+
+export interface TalentLevelRule {
+  code: string
+  name: string
+  min_growth_score: number
+  benefits: string[]
+  sort: number
+}
+
+export interface TalentLevelInfo {
+  code: string | null
+  name: string | null
+  score: number
+  progress_percent: number
+  next: { code: string; name: string; min_growth_score: number; remaining: number } | null
+  accepted_task_count: number
+  total_play_count: number
+  total_view_count: number
+  breakdown: { task_score: number; play_score: number; view_score: number }
+  levels: Array<{ code: string; name: string; min_growth_score: number; benefits: string[]; unlocked: boolean; current: boolean }>
+  recent_logs: Array<{
+    id: number
+    score_delta: number
+    accepted_task_delta: number
+    play_count_delta: number
+    view_count_delta: number
+    growth_score_after: number
+    level_code_before: string | null
+    level_code_after: string | null
+    remark: string | null
+    created_at: string | null
+  }>
+  rule: { task_score: number; play_score_per_10k: number; view_score_per_10k: number }
 }
 
 export interface TalentProfileView {
@@ -99,15 +146,39 @@ export interface TalentCooperation {
   settled_amount_cents: number
 }
 
+export interface TalentExclusiveTask {
+  id: string
+  title: string
+  cover_image_url?: string | null
+  rewards: Array<{ type: string; points?: number; balance_amount?: number; quantity?: number }>
+  remaining_reward_slots: number
+  can_claim: boolean
+  claim_unavailable_reason: string | null
+  claim_block_message?: string | null
+}
+
+export interface TalentProfileChangeRequestView {
+  id: string
+  status: 'pending' | 'approved' | 'rejected'
+  changes: Record<string, unknown>
+  review_note: string | null
+  submitted_at: string | null
+}
+
 export interface TalentCenter {
   is_talent: boolean
+  talent_status: 'none' | 'pending' | 'rejected' | 'active' | 'suspended'
+  can_manage: boolean
   profile: TalentProfileView | null
+  level: TalentLevelInfo | null
   application: TalentApplication | null
   cooperations: TalentCooperation[]
   earnings: {
     total_credited_cents: number
     items: Array<{ id: string; settlement_no: string; amount_cents: number; credited_at: string | null }>
   }
+  exclusive_tasks: TalentExclusiveTask[]
+  pending_profile_change: TalentProfileChangeRequestView | null
 }
 
 export interface TalentProfileUpdate {
@@ -147,15 +218,32 @@ export function applyTalent(payload: TalentApplicationPayload, accessToken: stri
   })
 }
 
+/** 发送达人入驻手机验证码（用途 talent_apply）。 */
+export function sendTalentPhoneCode(phone: string) {
+  return apiRequest<null>({
+    path: '/auth/phone/verification-codes',
+    method: 'POST',
+    data: { phone, purpose: 'talent_apply' },
+  })
+}
+
 export function getTalentCenter(accessToken: string) {
   return apiRequest<TalentCenter>({ path: '/me/talent/center', accessToken })
 }
 
 export function updateTalentProfile(payload: TalentProfileUpdate, accessToken: string) {
-  return apiRequest<{ profile: TalentProfileView }>({
+  return apiRequest<{ profile: TalentProfileView; change_request: TalentProfileChangeRequestView | null }>({
     path: '/me/talent/profile',
     method: 'PUT',
     data: { ...payload } as Record<string, unknown>,
+    accessToken,
+  })
+}
+
+export function withdrawTalentApplication(id: string, accessToken: string) {
+  return apiRequest<{ application: TalentApplication }>({
+    path: `/me/talent/applications/${encodeURIComponent(id)}/withdraw`,
+    method: 'POST',
     accessToken,
   })
 }

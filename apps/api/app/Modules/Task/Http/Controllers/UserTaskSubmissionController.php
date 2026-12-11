@@ -26,19 +26,34 @@ class UserTaskSubmissionController extends Controller
         $data = $request->validate([
             'text' => ['sometimes', 'nullable', 'string', 'max:10000'], 'fields' => ['sometimes', 'array'],
             'file_ids' => ['sometimes', 'array', 'max:20'], 'file_ids.*' => ['string', 'size:26'],
+            'play_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000000'],
+            'view_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000000'],
             'content' => ['sometimes', 'array'], 'content.text' => ['sometimes', 'nullable', 'string', 'max:10000'],
-            'content.fields' => ['sometimes', 'array'], 'content.image_file_ids' => ['sometimes', 'array', 'max:9'],
+            'content.fields' => ['sometimes', 'array'],
+            'content.play_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000000'],
+            'content.view_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000000'], 'content.image_file_ids' => ['sometimes', 'array', 'max:9'],
             'content.image_file_ids.*' => ['string', 'size:26'], 'content.video_file_ids' => ['sometimes', 'array', 'max:1'],
             'content.video_file_ids.*' => ['string', 'size:26'], 'content.file_ids' => ['sometimes', 'array', 'max:5'],
             'content.file_ids.*' => ['string', 'size:26'],
+            'public_data' => ['sometimes', 'array'],
+            'public_data.url' => ['sometimes', 'required', 'string', 'url:http,https', 'max:2048'],
+            'public_data.screenshot_file_id' => ['sometimes', 'required', 'string', 'size:26'],
+            'content.public_data' => ['sometimes', 'array'],
+            'content.public_data.url' => ['required', 'string', 'url:http,https', 'max:2048'],
+            'content.public_data.screenshot_file_id' => ['required', 'string', 'size:26'],
         ]);
         $nested = $data['content'] ?? [];
+        $publicData = $nested['public_data'] ?? $data['public_data'] ?? null;
         $fileIds = array_values(array_unique([
             ...($data['file_ids'] ?? []), ...($nested['image_file_ids'] ?? []), ...($nested['video_file_ids'] ?? []), ...($nested['file_ids'] ?? []),
+            ...($publicData['screenshot_file_id'] ?? null ? [$publicData['screenshot_file_id']] : []),
         ]));
         $submission = $submissions->submit(
             $request->user(), $taskClaim,
-            ['text' => $nested['text'] ?? $data['text'] ?? null, 'fields' => $nested['fields'] ?? $data['fields'] ?? []],
+            ['text' => $nested['text'] ?? $data['text'] ?? null, 'fields' => $nested['fields'] ?? $data['fields'] ?? [],
+                'public_data' => $publicData,
+                'play_count' => (int) ($nested['play_count'] ?? $data['play_count'] ?? 0),
+                'view_count' => (int) ($nested['view_count'] ?? $data['view_count'] ?? 0)],
             $fileIds, $this->key($request),
         );
 

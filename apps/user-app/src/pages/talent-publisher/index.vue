@@ -31,7 +31,7 @@
       <view class="card hero-card">
         <view class="hero-head">
           <view>
-            <text class="hero-label">达人任务付费发布</text>
+            <text class="hero-label">达人任务付费发布{{ status.publisher_type_label ? ` · ${status.publisher_type_label}` : '' }}</text>
             <text class="hero-title">{{ status.can_publish_talent_tasks ? '已开通发布权限' : status.application?.status === 'pending' ? '申请审核中' : '尚未开通' }}</text>
           </view>
           <text :class="['hero-badge', status.can_publish_talent_tasks ? 'ok' : 'pending']">{{ status.can_publish_talent_tasks ? '已通过' : status.application?.status === 'pending' ? '审核中' : '未申请' }}</text>
@@ -58,10 +58,29 @@
         <text class="card-title">{{ status.application?.status === 'pending' ? '申请进度' : '申请开通' }}</text>
         <template v-if="status.application?.status === 'pending'">
           <text class="section-copy">申请已提交，请等待平台审核。审核通过后即可发布达人专属任务。</text>
+          <text class="reason-text">入驻主体：{{ status.application.applicant_type_label }}</text>
+          <text v-if="status.application.organization_name" class="reason-text">机构名称：{{ status.application.organization_name }}</text>
           <text class="reason-text">申请理由：{{ status.application.application_reason || '未填写' }}</text>
         </template>
         <template v-else>
           <text v-if="status.application?.status === 'rejected'" class="reject-text">上次申请被驳回：{{ status.application.review_note || '未填写原因' }}</text>
+          <text class="field-label">入驻主体</text>
+          <view class="type-row">
+            <view v-for="item in status.applicant_types" :key="item.value" :class="['type-chip', applicantType === item.value ? 'on' : '']" @click="applicantType = item.value">
+              <text class="type-chip-title">{{ item.label }}</text>
+              <text class="type-chip-desc">{{ item.value === 'mcn' ? '以机构身份投放，可管理多个达人账号' : '以个人身份接单发布，资料按自然人核验' }}</text>
+            </view>
+          </view>
+          <template v-if="applicantType === 'mcn'">
+            <text class="field-label">机构名称</text>
+            <input v-model="organizationName" class="input" maxlength="120" placeholder="与营业执照一致" />
+            <text class="field-label">统一社会信用代码</text>
+            <input v-model="organizationCode" class="input" maxlength="18" placeholder="18 位统一社会信用代码" />
+            <text class="field-label">联系人</text>
+            <input v-model="contactName" class="input" maxlength="60" placeholder="机构对接人姓名" />
+            <text class="field-label">联系电话</text>
+            <input v-model="contactPhone" class="input" maxlength="11" type="number" placeholder="机构对接人手机号" />
+          </template>
           <text class="field-label">申请理由</text>
           <textarea v-model="reason" class="textarea" maxlength="2000" placeholder="说明你的达人任务发布用途、内容方向与预算来源" />
           <button class="primary-button" :loading="submitting" :disabled="submitting" @click="submit">提交申请</button>
@@ -88,7 +107,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { applyTalentPublisher, getTalentPublisherStatus, type TalentPublisherStatus } from '@/api/talentPublisher'
+import { applyTalentPublisher, getTalentPublisherStatus, type TalentPublisherApplicantType, type TalentPublisherStatus } from '@/api/talentPublisher'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { formatDateTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
@@ -101,6 +120,11 @@ const status = ref<TalentPublisherStatus | null>(null)
 const loading = ref(true)
 const submitting = ref(false)
 const reason = ref('')
+const applicantType = ref<TalentPublisherApplicantType>('individual')
+const organizationName = ref('')
+const organizationCode = ref('')
+const contactName = ref('')
+const contactPhone = ref('')
 const error = ref('')
 
 function money(cents: number) {
@@ -128,12 +152,20 @@ async function load() {
 }
 
 async function submit() {
-  if (!reason.value.trim()) {
-    return uni.showToast({ title: '请填写申请理由', icon: 'none' })
+  if (applicantType.value === 'mcn') {
+    if (!organizationName.value.trim()) return uni.showToast({ title: '请填写机构名称', icon: 'none' })
+    if (!/^[0-9A-Za-z]{18}$/.test(organizationCode.value.trim())) return uni.showToast({ title: '请填写 18 位统一社会信用代码', icon: 'none' })
   }
   submitting.value = true
   try {
-    await applyTalentPublisher(auth.accessToken, reason.value.trim())
+    await applyTalentPublisher(auth.accessToken, {
+      applicant_type: applicantType.value,
+      organization_name: applicantType.value === 'mcn' ? organizationName.value.trim() : undefined,
+      organization_code: applicantType.value === 'mcn' ? organizationCode.value.trim().toUpperCase() : undefined,
+      contact_name: contactName.value.trim() || undefined,
+      contact_phone: contactPhone.value.trim() || undefined,
+      reason: reason.value.trim() || undefined,
+    })
     uni.showToast({ title: '申请已提交', icon: 'success' })
     reason.value = ''
     await load()
@@ -190,6 +222,12 @@ onShow(async () => {
 .reason-text { display: block; margin-top: 14rpx; font-size: 24rpx; color: #191b1f; }
 .reject-text { display: block; margin-bottom: 16rpx; padding: 16rpx; border-radius: 14rpx; font-size: 24rpx; color: #b42318; background: #fff1f0; }
 .field-label { display: block; margin: 20rpx 0 10rpx; font-size: 24rpx; font-weight: 700; color: #191b1f; }
+.type-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; }
+.type-chip { padding: 20rpx; border: 2rpx solid #e6e9e7; border-radius: 18rpx; background: #f9fbfa; }
+.type-chip.on { border-color: #08a152; background: #eafaf1; }
+.type-chip-title { display: block; font-size: 26rpx; font-weight: 800; color: #191b1f; }
+.type-chip-desc { display: block; margin-top: 8rpx; font-size: 21rpx; line-height: 1.5; color: #767c85; }
+.input { width: 100%; height: 80rpx; padding: 0 20rpx; box-sizing: border-box; border-radius: 16rpx; font-size: 26rpx; background: #f4f6f4; }
 .textarea { width: 100%; min-height: 180rpx; padding: 20rpx; box-sizing: border-box; border-radius: 16rpx; font-size: 26rpx; background: #f4f6f4; }
 .primary-button { margin-top: 24rpx; height: 84rpx; border: 0; border-radius: 18rpx; font-size: 28rpx; font-weight: 800; color: #fff; background: linear-gradient(135deg, #12d978, #08a152); }
 .primary-button::after { border: 0; }

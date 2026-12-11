@@ -6,9 +6,11 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Services\CourseAuthoringService;
+use App\Modules\Media\Services\MediaStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CourseTutorController extends Controller
 {
@@ -92,6 +94,25 @@ class CourseTutorController extends Controller
         ]);
     }
 
+    public function uploadMedia(Request $request, MediaStorageService $storage): JsonResponse
+    {
+        $this->authoring->assertApprovedTutor($request->user());
+        $request->validate(['file' => ['required', 'file', 'max:102400', 'mimes:jpg,jpeg,png,webp,mp4,mov,webm']]);
+        if ($storage->activeProvider()->provider === 'local') {
+            throw ValidationException::withMessages(['file' => ['课程封面与视频需存放在云存储，请先在后台「存储管理」启用腾讯云 COS 或七牛 Kodo。']]);
+        }
+        $asset = $storage->upload($request->file('file'), $request->user());
+
+        return ApiResponse::success([
+            'id' => $asset->public_id,
+            'url' => $asset->deliveryUrl(),
+            'name' => $asset->original_name,
+            'mime_type' => $asset->mime_type,
+            'size_bytes' => $asset->size_bytes,
+            'provider' => $asset->storage_provider,
+        ], 201);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -101,9 +122,12 @@ class CourseTutorController extends Controller
             'title' => [$creating ? 'required' : 'sometimes', 'string', 'max:120'],
             'subtitle' => ['nullable', 'string', 'max:200'],
             'cover' => ['nullable', 'string', 'max:500'],
-            'intro' => ['nullable', 'string'],
+            'intro' => ['nullable', 'string', 'max:20000'],
             'category_id' => ['nullable', 'string', 'max:40'],
             'type' => ['nullable', Rule::in(['video', 'column'])],
+            'access_type' => ['nullable', Rule::in(['free', 'paid', 'permission'])],
+            'access_rules' => ['nullable', 'array'],
+            'access_rules.*' => ['string', Rule::in(['real_name_verified', 'tutor', 'class_teacher'])],
             'sale_type' => ['nullable', Rule::in(['free', 'points', 'cash'])],
             'price_cents' => ['nullable', 'integer', 'min:0'],
             'original_price_cents' => ['nullable', 'integer', 'min:0'],

@@ -41,6 +41,32 @@ return [
         'timeout_seconds' => (int) env('XP_TIMEOUT_SECONDS', 35),
     ],
 
+    'task_public_data' => [
+        'collector' => [
+            'enabled' => filter_var(env('TASK_PUBLIC_DATA_COLLECTOR_ENABLED', false), FILTER_VALIDATE_BOOL),
+            'timeout_seconds' => (int) env('TASK_PUBLIC_DATA_COLLECTOR_TIMEOUT_SECONDS', 15),
+            'max_redirects' => (int) env('TASK_PUBLIC_DATA_COLLECTOR_MAX_REDIRECTS', 4),
+            'rate_limit_per_minute' => (int) env('TASK_PUBLIC_DATA_COLLECTOR_RATE_LIMIT_PER_MINUTE', 30),
+            'user_rate_limit_per_minute' => (int) env('TASK_PUBLIC_DATA_COLLECTOR_USER_RATE_LIMIT_PER_MINUTE', 3),
+            'circuit_min_attempts' => (int) env('TASK_PUBLIC_DATA_COLLECTOR_CIRCUIT_MIN_ATTEMPTS', 5),
+            'circuit_failure_rate' => (float) env('TASK_PUBLIC_DATA_COLLECTOR_CIRCUIT_FAILURE_RATE', 0.6),
+            'circuit_window_seconds' => (int) env('TASK_PUBLIC_DATA_COLLECTOR_CIRCUIT_WINDOW_SECONDS', 300),
+            'circuit_cooldown_seconds' => (int) env('TASK_PUBLIC_DATA_COLLECTOR_CIRCUIT_COOLDOWN_SECONDS', 300),
+        ],
+        'agent' => [
+            'token' => env('TASK_PUBLIC_DATA_AGENT_TOKEN', ''),
+            'lease_seconds' => (int) env('TASK_PUBLIC_DATA_AGENT_LEASE_SECONDS', 120),
+            'max_attempts' => (int) env('TASK_PUBLIC_DATA_AGENT_MAX_ATTEMPTS', 3),
+        ],
+        'ocr' => [
+            'enabled' => filter_var(env('TASK_PUBLIC_DATA_OCR_ENABLED', false), FILTER_VALIDATE_BOOL),
+            'base_url' => env('TASK_PUBLIC_DATA_OCR_BASE_URL', ''),
+            'api_key' => env('TASK_PUBLIC_DATA_OCR_API_KEY', ''),
+            'model' => env('TASK_PUBLIC_DATA_OCR_MODEL', ''),
+            'timeout_seconds' => (int) env('TASK_PUBLIC_DATA_OCR_TIMEOUT_SECONDS', 45),
+        ],
+    ],
+
     'yunlaba' => [
         'enabled' => filter_var(env('YUNLABA_ENABLED', false), FILTER_VALIDATE_BOOL),
         'express_external_enabled' => filter_var(env('YUNLABA_EXPRESS_EXTERNAL_ENABLED', true), FILTER_VALIDATE_BOOL),

@@ -368,6 +368,9 @@ class WechatPayV3Gateway implements WechatPaymentGateway
         if ($payment->express_pickup_order_id) {
             return '快递代取跑腿费 '.$payment->expressPickupOrder->order_no;
         }
+        if ($payment->course_package_enrollment_id) {
+            return '课程包报名 '.$payment->coursePackageEnrollment->public_id;
+        }
         if ($payment->course_enrollment_id) {
             return '课程报名 '.$payment->courseEnrollment->public_id;
         }

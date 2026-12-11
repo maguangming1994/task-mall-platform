@@ -1760,7 +1760,7 @@ async function loadTasksFor(category: string) {
   if (category in tasksByCategory.value || loadingTasks.has(category)) return
   loadingTasks.add(category)
   try {
-    const result = await listHallTasks({ category: category || undefined })
+    const result = await listHallTasks({ category: category || undefined }, auth.accessToken)
     tasksByCategory.value = { ...tasksByCategory.value, [category]: result.items.slice(0, 10) }
   } catch {
     loadingTasks.delete(category)

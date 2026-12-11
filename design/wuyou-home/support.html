@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>帮助与反馈 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-support .bg{object-position:50% 25%}
+  .h-support .hd-wrap{padding-bottom:14px}
+
+  .search-bar{margin:0 12px 12px}
+  .search-box{height:42px;background:#fff;border-radius:21px;display:flex;align-items:center;padding:0 15px;gap:8px;box-shadow:0 6px 16px rgba(20,80,160,.07)}
+  .search-box input{flex:1;border:0;outline:none;font-size:12.5px;color:#183A6A;font-family:inherit;background:none}
+  .search-box .sic{color:#8CA3BC;font-size:14px}
+
+  .card{background:#fff;border-radius:18px;margin:0 12px 12px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sec-title{font-size:13px;font-weight:900;color:#183A6A;margin-bottom:10px}
+  .qa-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid #F0F5FC;font-size:12px;color:#183A6A;font-weight:700}
+  .qa-row:first-child{border-top:0;padding-top:0}
+  .qa-row .chev{color:#C5DBFF;font-size:15px;font-weight:900}
+
+  .sp-svc{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #F0F5FC}
+  .sp-svc:first-child{border-top:0;padding-top:0}
+  .svc-ic{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#6AA7FF,#1E5AFF);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:900}
+  .svc-tx{flex:1}
+  .svc-b{font-size:12px;color:#183A6A;font-weight:800;display:block}
+  .svc-p{font-size:10px;color:#8CA3BC;margin-top:2px;font-weight:600}
+  .online-tag{font-size:9px;padding:2px 8px;border-radius:7px;background:#E7F9EF;color:#12B76A;font-weight:800}
+
+  .qr-stage{background:#F5F9FF;border-radius:14px;padding:20px;display:flex;flex-direction:column;align-items:center}
+  .qr-frame{width:130px;height:130px;background:#fff;border-radius:12px;padding:8px;display:grid;place-items:center}
+  .qr-img{width:100%;height:100%;background:repeating-conic-gradient(#183A6A 0% 25%,#fff 0% 50%) 50%/12px 12px;border-radius:6px}
+  .scan-tip{font-size:10px;color:#8CA3BC;margin-top:10px;text-align:center;line-height:1.5;font-weight:600}
+  .preview-btn{margin-top:10px;font-size:11px;color:#1E5AFF;font-weight:800}
+
+  .gstep{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+  .gstep:last-child{margin-bottom:0}
+  .gstep b{width:20px;height:20px;border-radius:6px;background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;font-size:11px;display:grid;place-items:center;flex:none;font-weight:900}
+  .gstep span{font-size:11px;color:#3A5A8A;line-height:1.6;font-weight:600}
+
+  .fb-input{width:100%;min-height:80px;border:1.5px solid #E0EAF8;border-radius:12px;padding:11px;font-size:12px;color:#183A6A;background:#F9FBFF;font-family:inherit;resize:none;outline:none;line-height:1.6}
+  .up-grid{display:flex;gap:8px;margin-top:10px}
+  .up-add{width:56px;height:56px;border:1.5px dashed #C5DBFF;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8CA3BC}
+  .up-plus{font-size:18px;font-weight:900}
+  .up-text{font-size:8.5px;margin-top:2px;font-weight:600}
+  .fb-action{margin:12px}
+  .fb-btn{width:100%;height:46px;border-radius:24px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:13.5px;font-weight:900;box-shadow:0 12px 24px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-support">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="帮助反馈">帮助反馈</div>
+        <div><span class="hd-ribbon">常见问题 · 在线客服 · 意见反馈</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="search-bar">
+        <div class="search-box">
+          <span class="sic">⌕</span>
+          <input placeholder="搜索常见问题" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">常见问题</div>
+        <div class="qa-row">如何接单？<span class="chev">›</span></div>
+        <div class="qa-row">积分如何获取？<span class="chev">›</span></div>
+        <div class="qa-row">如何发布闲置？<span class="chev">›</span></div>
+        <div class="qa-row">如何联系卖家？<span class="chev">›</span></div>
+        <div class="qa-row">退款多久到账？<span class="chev">›</span></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">联系客服</div>
+        <div class="sp-svc">
+          <div class="svc-ic">服</div>
+          <div class="svc-tx"><span class="svc-b">在线客服</span><span class="svc-p">工作日 9:00 - 21:00</span></div>
+          <span class="online-tag">在线</span>
+        </div>
+        <div class="sp-svc">
+          <div class="svc-ic">☎</div>
+          <div class="svc-tx"><span class="svc-b">客服电话</span><span class="svc-p">400-820-1024</span></div>
+          <span class="chev">›</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">客服二维码</div>
+        <div class="qr-stage">
+          <div class="qr-frame"><div class="qr-img"></div></div>
+        </div>
+        <div class="scan-tip">长按二维码识别，或使用扫一扫</div>
+        <div class="preview-btn" style="text-align:center">查看二维码大图 ›</div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">扫码说明</div>
+        <div class="gstep"><b>1</b><span>长按二维码，选择识别图中二维码</span></div>
+        <div class="gstep"><b>2</b><span>进入客服小程序后发送你的问题</span></div>
+        <div class="gstep"><b>3</b><span>涉及订单或任务时，请同时提供相关编号</span></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">意见反馈</div>
+        <textarea class="fb-input" placeholder="描述你遇到的问题或建议…">希望增加夜间模式，晚上刷手机太亮了。</textarea>
+        <div class="up-grid">
+          <div class="up-add"><span class="up-plus">＋</span><span class="up-text">添加截图 0/3</span></div>
+        </div>
+      </div>
+
+      <div class="fb-action">
+        <button class="fb-btn">提交反馈</button>
+      </div>
+
+    </section>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

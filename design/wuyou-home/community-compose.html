@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>发布动态 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+  .draft{font-size:11px;color:#fff;background:rgba(255,255,255,.2);padding:6px 14px;border-radius:14px;font-weight:800}
+
+  .scroll{padding:12px;}
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .field-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .field-head .lbl{font-size:12px;font-weight:800;color:#183A6A}
+  .field-head .cnt{font-size:10px;color:#9AAEC4;font-weight:700}
+  .input{width:100%;border:1.5px solid #E0EAF8;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  .input:focus{border-color:#1E5AFF}
+  textarea.input{min-height:90px;line-height:1.6;resize:none}
+  .divider{height:1px;background:#F0F5FC;margin:12px 0}
+
+  .chip-pick{display:flex;gap:8px;flex-wrap:wrap}
+  .chip-sel{height:32px;padding:0 14px;border-radius:16px;border:1.5px solid #E0EAF8;background:#F9FBFF;display:grid;place-items:center;font-size:11.5px;font-weight:800;color:#5D7CA3;cursor:pointer}
+  .chip-sel.on{border-color:#1E5AFF;background:linear-gradient(180deg,#E8F0FF,#DCEBFF);color:#1E5AFF;box-shadow:0 4px 10px rgba(47,107,255,.15)}
+
+  .upload-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+  .up-img{width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;position:relative}
+  .up-img img{width:100%;height:100%;object-fit:cover}
+  .up-img .del{position:absolute;top:-2px;right:-2px;width:18px;height:18px;border-radius:50%;background:#F5811F;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center}
+  .up-box{aspect-ratio:1;border-radius:12px;border:1.5px dashed #C5DBFF;background:#F9FBFF;display:grid;place-items:center;color:#5A9BFF;flex-direction:column}
+  .up-box .plus{font-size:22px;font-weight:900;line-height:1}
+  .up-box small{font-size:9px;color:#9AAEC4;margin-top:3px;font-weight:600}
+  .up-count{font-size:10px;color:#9AAEC4;margin-top:8px;font-weight:600}
+
+  .frow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #F0F5FC}
+  .frow:first-of-type{border-top:0;padding-top:0}
+  .frow-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:900;flex:none}
+  .frow-ic.green{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .frow-ic.blue{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .frow-ic.gold{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B}
+  .frow-main{flex:1}
+  .frow-main b{font-size:12px;font-weight:800;color:#183A6A}
+  .frow-main span{font-size:10px;color:#8CA3BC;font-weight:600}
+  .frow .val{font-size:11px;color:#1E5AFF;font-weight:800}
+
+  .circle-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .c-chip{font-size:10.5px;padding:5px 11px;border-radius:12px;background:#F3F8FF;color:#5D7CA3;font-weight:700;border:1px solid #E0EAF8}
+  .c-chip.on{background:linear-gradient(180deg,#E8F0FF,#DCEBFF);color:#1E5AFF;border-color:#1E5AFF;font-weight:800}
+
+  .submit{width:100%;height:48px;border-radius:24px;border:0;background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;font-size:14px;font-weight:900;margin-top:16px;box-shadow:0 12px 24px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <span class="back">‹</span>
+        <h1>发布动态</h1>
+        <span class="draft">存草稿</span>
+      </div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="card">
+        <div class="field-head"><span class="lbl">帖子标题</span><span class="cnt">12/40</span></div>
+        <input class="input" value="周六篮球场 3v3 缺一个队友！" />
+        <div class="divider"></div>
+        <div class="field-head"><span class="lbl">内容分类</span><span class="cnt">帮助大家快速找到内容</span></div>
+        <div class="chip-pick">
+          <span class="chip-sel">校园求助</span>
+          <span class="chip-sel on">校园活动</span>
+          <span class="chip-sel">学习交流</span>
+          <span class="chip-sel">失物招领</span>
+          <span class="chip-sel">二手闲置</span>
+        </div>
+        <div class="divider"></div>
+        <div class="field-head"><span class="lbl">正文内容</span><span class="cnt">58/500</span></div>
+        <textarea class="input">周六下午 3 点天工校区篮球场，我们组了个 3v3 小比赛，现在缺一个后卫位置，水平不限，想来的同学评论区扣 1～</textarea>
+      </div>
+
+      <div class="card">
+        <div class="field-head"><span class="lbl">图片</span><span class="cnt">3/9</span></div>
+        <div class="upload-grid">
+          <div class="up-img"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="" /><span class="del">×</span></div>
+          <div class="up-img"><img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="" /><span class="del">×</span></div>
+          <div class="up-img"><img src="../xiaoquan-ui/assets/gen/processed/icon-shop.jpg" alt="" /><span class="del">×</span></div>
+          <div class="up-box"><span class="plus">＋</span><small>添加图片</small></div>
+        </div>
+        <div class="up-count">最多 9 张，上传后需通过安全扫描</div>
+      </div>
+
+      <div class="card">
+        <div class="frow">
+          <span class="frow-ic green">圈</span>
+          <div class="frow-main"><b>同步到圈子</b><span>最多选 5 个已加入的圈子，不选则只发校园广场</span></div>
+          <span class="val">选填 ›</span>
+        </div>
+        <div class="circle-chips">
+          <span class="c-chip on">✓ 期末复习互助圈</span>
+          <span class="c-chip on">✓ 篮球约球群</span>
+          <span class="c-chip">编程技术交流</span>
+          <span class="c-chip">干饭人集合</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="frow">
+          <span class="frow-ic gold">📍</span>
+          <div class="frow-main"><b>发布位置</b><span>显示在帖子下方，可关闭</span></div>
+          <span class="val">天工校区 ›</span>
+        </div>
+        <div class="frow">
+          <span class="frow-ic blue">👁</span>
+          <div class="frow-main"><b>可见范围</b><span>所有人可见</span></div>
+          <span class="val">所有人 ›</span>
+        </div>
+      </div>
+
+      <button class="submit">发布动态</button>
+
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+  .phone{width:390px;height:844px;background:#f5f5f5;overflow:hidden;position:relative}
+  .statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600;color:#000}
+  .nav{height:44px;display:flex;align-items:center;padding:0 16px;background:#fff;border-bottom:1px solid #eee}
+  .nav .back{font-size:22px;color:#333;margin-right:10px}
+  .nav .more{margin-left:auto;font-size:18px;color:#666}
+  .card{background:#fff;margin:12px 16px;padding:14px;border-radius:12px}
+  .pub{display:flex;align-items:center;gap:10px}
+  .av{width:40px;height:40px;border-radius:50%;background:#22c55e;color:#fff;display:grid;place-items:center;font-weight:700}
+  .pm b{font-size:13px;color:#333}
+  .pm span{font-size:11px;color:#999}
+  .sh{margin-left:auto;font-size:12px;color:#22c55e;border:1px solid #22c55e;padding:5px 12px;border-radius:14px}
+  .body{margin-top:12px}
+  .tp{font-size:12px;color:#22c55e;font-weight:700}
+  .tl{font-size:16px;font-weight:700;color:#333;margin-top:6px}
+  .ct{font-size:13px;color:#555;line-height:1.7;margin-top:8px}
+  .imgs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:12px}
+  .imgs div{aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center}
+  .metrics{display:flex;gap:18px;margin-top:14px;padding-top:12px;border-top:1px solid #f5f5f5;font-size:12px;color:#999}
+  .sh2{display:flex;justify-content:space-between;margin-bottom:12px}
+  .sh2 .t{font-size:14px;font-weight:700;color:#333}
+  .sh2 .c{font-size:11px;color:#999}
+  .cmt{display:flex;gap:10px;padding:10px 0;border-top:1px solid #f5f5f5}
+  .cmt:first-child{border-top:0}
+  .cav{width:30px;height:30px;border-radius:50%;background:#22c55e;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+  .cm{flex:1}
+  .cm b{font-size:12px;color:#333}
+  .cm .r{font-size:10px;color:#999}
+  .cm p{font-size:12px;color:#555;margin-top:3px}
+  .cf{display:flex;gap:12px;margin-top:5px;font-size:10px;color:#999}
+  .cf .rp{color:#22c55e}
+  .ir{display:flex;gap:8px;margin-top:14px}
+  .ir input{flex:1;height:36px;border:1px solid #eee;border-radius:18px;padding:0 14px;font-size:12px}
+  .ir button{height:36px;padding:0 16px;border-radius:18px;border:none;background:#22c55e;color:#fff;font-size:12px;font-weight:700}
+  .bb{position:absolute;bottom:0;left:0;right:0;height:56px;background:#fff;border-top:1px solid #eee;display:flex;align-items:center;padding:0 16px;gap:10px}
+  .bb input{flex:1;height:38px;border-radius:19px;background:#f5f5f5;border:1px solid #eee;padding:0 14px;font-size:12px}
+  .bb .acts{display:flex;gap:14px}
+  .bb .a{text-align:center;font-size:9px;color:#666}
+  .bb .a .g{font-size:16px;display:block}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>📶 4G 🔋</span></div>
+  <div class="nav"><span class="back">‹</span><span class="more">•••</span></div>
+  <div class="card">
+    <div class="pub"><div class="av">陈</div><div class="pm"><b>陈一一</b><br><span>校园伙伴 · 12分钟前</span></div><span class="sh">分享</span></div>
+    <div class="body">
+      <div class="tp">#校园活动</div>
+      <div class="tl">周六篮球场 3v3 缺一个队友！</div>
+      <div class="ct">周六下午 3 点天工校区篮球场，我们组了个 3v3 小比赛，现在缺一个后卫位置，水平不限，想来的同学评论区扣 1～</div>
+    </div>
+    <div class="imgs">
+      <div style="background-image:url(../../xiaoquan-ui/assets/gen/processed/photo-market.jpg)"></div>
+      <div style="background-image:url(../../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg)"></div>
+      <div style="background-image:url(../../xiaoquan-ui/assets/gen/processed/icon-shop.jpg)"></div>
+    </div>
+    <div class="metrics"><span>♥ 86 赞</span><span>★ 12 收藏</span><span>💬 27 评论</span></div>
+  </div>
+  <div class="card">
+    <div class="sh2"><span class="t">全部评论</span><span class="c">27</span></div>
+    <div class="cmt"><div class="cav">林</div><div class="cm"><b>林同学</b> <span class="r">· 8分钟前</span><p>我来！打后卫刚好，加我微信约时间</p><div class="cf"><span>♥ 5</span><span class="rp">回复</span></div></div></div>
+    <div class="cmt"><div class="cav">赵</div><div class="cm"><b>小赵</b> <span class="r">· 6分钟前</span><p>水平菜可以来吗哈哈，想学习一下</p><div class="cf"><span>♥ 2</span><span class="rp">回复</span></div></div></div>
+    <div class="ir"><input placeholder="说点什么……" /><button>发送</button></div>
+  </div>
+  <div class="bb"><input placeholder="写下你的评论……" /><div class="acts"><div class="a"><span class="g">♥</span>86</div><div class="a"><span class="g">★</span>12</div><div class="a"><span class="g">↗</span>分享</div></div></div>
+</div>
+</body>
+</html>

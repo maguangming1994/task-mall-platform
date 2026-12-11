@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>资料与账号管理 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff}
+  .back .ic{width:15px;height:15px}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .card{background:#fff;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .card-head b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .card-head b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .card-head .add{font-size:9.5px;color:#1E5AFF;font-weight:800}
+
+  .frow{padding:10px 0;border-top:1px solid #F0F5FC}
+  .frow:first-of-type{border-top:0;padding-top:2px}
+  .flabel{font-size:11.5px;font-weight:800;color:#183A6A;display:flex;align-items:center;gap:5px}
+  .flabel .hint{font-size:8.5px;color:#A9BACE;font-weight:600}
+  .input{width:100%;height:42px;margin-top:7px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  textarea.input{min-height:72px;height:auto;padding:11px;line-height:1.6;resize:none}
+  .picker{width:100%;height:42px;margin-top:7px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;display:flex;align-items:center;justify-content:space-between}
+  .picker .ic{width:13px;height:13px;color:#A9BACE}
+  .save{width:100%;height:40px;margin-top:13px;border-radius:20px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 16px rgba(30,90,255,.24)}
+
+  .acc{padding:10px 0;border-top:1px solid #F0F5FC}
+  .acc:first-of-type{border-top:0;padding-top:0}
+  .acc .row{display:flex;align-items:center;gap:6px}
+  .pf{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:10.5px;font-weight:900;flex:none}
+  .acc .nm{font-size:11.5px;font-weight:800;color:#183A6A}
+  .pri{font-size:7.5px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:1.5px 5px;border-radius:5px}
+  .acc .id{margin-left:auto;font-size:8.5px;color:#A9BACE;font-weight:600;font-family:monospace}
+  .acc .meta{font-size:9px;color:#8CA3BC;font-weight:600;margin-top:4px}
+  .acc .num{font-size:9px;color:#5D7CA3;font-weight:700;margin-top:3px}
+  .acc .num b{color:#F5A700;font-weight:900}
+  .acts{display:flex;gap:6px;margin-top:8px}
+  .act{height:26px;padding:0 11px;border-radius:13px;background:#F5F9FF;border:1px solid #E8F0FF;font-size:9px;font-weight:800;color:#5D7CA3;display:flex;align-items:center}
+  .act.blue{background:#E8F0FF;border-color:#C9DCFF;color:#1E5AFF}
+  .act.red{background:#FFF3F2;border-color:#FFD9D6;color:#F04438}
+
+  .editor{margin-top:10px;padding:11px;background:#F7FAFF;border:1px solid #E0ECFF;border-radius:14px}
+  .editor-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+  .editor-head b{font-size:10.5px;color:#183A6A;font-weight:900}
+  .editor-head span{font-size:9px;color:#8CA3BC;font-weight:700}
+  .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+  .mini .flabel{font-size:9.5px}
+  .mini .input{height:36px;font-size:11px;margin-top:5px;padding:0 9px;border-radius:10px}
+  .editor .btns{display:flex;gap:8px;margin-top:12px}
+  .editor .btns .b{flex:1;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900}
+  .editor .btns .b.ghost{background:#fff;border:1.5px solid #E0EAF8;color:#5D7CA3}
+  .editor .btns .b.prim{background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;box-shadow:0 7px 14px rgba(30,90,255,.24)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><a class="back" href="talent-center.html"><i class="ic" data-icon="chevronLeft"></i></a><h1>资料与账号管理</h1></div>
+    </div>
+
+    <div class="scroll">
+      <div class="card">
+        <div class="card-head"><b>基础资料</b></div>
+        <div class="frow">
+          <label class="flabel">达人昵称</label>
+          <input class="input" value="林小满" maxlength="80" />
+        </div>
+        <div class="frow">
+          <label class="flabel">性别</label>
+          <div class="picker"><span>女</span><i class="ic" data-icon="chevronLeft" style="transform:rotate(180deg)"></i></div>
+        </div>
+        <div class="frow">
+          <label class="flabel">达人微信</label>
+          <input class="input" value="linxm_2026" maxlength="64" />
+        </div>
+        <div class="frow">
+          <label class="flabel">手机号</label>
+          <input class="input" value="13888888888" maxlength="11" />
+        </div>
+        <div class="frow">
+          <label class="flabel">个人简介 <span class="hint">最多 500 字</span></label>
+          <textarea class="input">江西工程学院大二在读，记录校园生活与食堂探店，每周更新 3 条短视频。</textarea>
+        </div>
+        <div class="save">保存资料</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><b>平台账号</b><span class="add">+ 添加账号</span></div>
+        <div class="acc">
+          <div class="row"><span class="pf" style="background:linear-gradient(135deg,#2B2B2B,#555)">抖</span><span class="nm">抖音</span><span class="pri">主营</span><span class="id">dy_linxm</span></div>
+          <div class="meta">小满的校园日记</div>
+          <div class="num">粉丝 <b>5.2w</b> · 点赞 32.1w · 收藏 8.6k</div>
+          <div class="acts"><span class="act blue">编辑</span><span class="act red">删除</span></div>
+        </div>
+        <div class="acc">
+          <div class="row"><span class="pf" style="background:linear-gradient(135deg,#FF5C7A,#F0364F)">红</span><span class="nm">小红书</span><span class="id">xhs_linxm</span></div>
+          <div class="meta">小满在江工</div>
+          <div class="num">粉丝 <b>4.6w</b> · 点赞 28.4w · 收藏 12.5k</div>
+          <div class="acts"><span class="act">设为主营</span><span class="act blue">编辑</span><span class="act red">删除</span></div>
+        </div>
+        <div class="acc">
+          <div class="row"><span class="pf" style="background:linear-gradient(135deg,#3AAF6E,#1F9E5C)">视</span><span class="nm">视频号</span><span class="id">sph_linxm</span></div>
+          <div class="meta">小满的日常</div>
+          <div class="num">粉丝 <b>3.0w</b> · 点赞 25.9w · 收藏 6.2k</div>
+          <div class="acts"><span class="act">设为主营</span><span class="act blue">编辑</span><span class="act red">删除</span></div>
+        </div>
+
+        <div class="editor">
+          <div class="editor-head"><b>编辑账号 · 抖音</b><span>正在编辑</span></div>
+          <div class="frow">
+            <label class="flabel">平台</label>
+            <div class="picker"><span>抖音</span><i class="ic" data-icon="chevronLeft" style="transform:rotate(180deg)"></i></div>
+          </div>
+          <div class="frow">
+            <label class="flabel">达人 ID</label>
+            <input class="input" value="dy_linxm" maxlength="100" />
+          </div>
+          <div class="frow">
+            <label class="flabel">账号昵称</label>
+            <input class="input" value="小满的校园日记" maxlength="80" />
+          </div>
+          <div class="frow">
+            <label class="flabel">主页链接</label>
+            <input class="input" value="https://douyin.com/@linxm" maxlength="500" />
+          </div>
+          <div class="row3">
+            <div class="mini"><label class="flabel">粉丝数</label><input class="input" value="52000" /></div>
+            <div class="mini"><label class="flabel">点赞数</label><input class="input" value="321000" /></div>
+            <div class="mini"><label class="flabel">收藏数</label><input class="input" value="8600" /></div>
+          </div>
+          <div class="btns"><span class="b ghost">取消</span><span class="b prim">保存账号</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

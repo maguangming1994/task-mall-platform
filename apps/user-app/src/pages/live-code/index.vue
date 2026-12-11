@@ -1,39 +1,47 @@
 <template>
   <view class="page">
-    <view v-if="loading" class="state">
-      <view class="spinner" aria-hidden="true" />
-      <text class="state-copy">正在加载…</text>
-    </view>
-
-    <view v-else-if="errorMessage" class="state">
-      <text class="state-mark">!</text>
-      <text class="state-title">活码加载失败</text>
-      <text class="state-copy">{{ errorMessage }}</text>
-      <button class="retry" @click="load">重新加载</button>
-    </view>
-
-    <view v-else-if="code" class="content">
-      <view class="hero">
-        <text class="kicker">扫码查看</text>
-        <text class="title">{{ code.title }}</text>
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
+    <template v-else>
+      <view v-if="loading" class="state">
+        <view class="spinner" aria-hidden="true" />
+        <text class="state-copy">正在加载…</text>
       </view>
 
-      <view class="card">
-        <view class="qr-frame" @click="preview">
-          <image class="qr-image" :src="imageUrl" mode="aspectFit" :show-menu-by-longpress="true" />
+      <view v-else-if="errorMessage" class="state">
+        <text class="state-mark">!</text>
+        <text class="state-title">活码加载失败</text>
+        <text class="state-copy">{{ errorMessage }}</text>
+        <button class="retry" @click="load">重新加载</button>
+      </view>
+
+      <view v-else-if="code" class="content">
+        <view class="hero">
+          <text class="kicker">扫码查看</text>
+          <text class="title">{{ code.title }}</text>
         </view>
-        <text class="tip">长按识别二维码，或点击查看大图</text>
-        <button class="preview-button" @click="preview">查看大图</button>
+
+        <view class="card">
+          <view class="qr-frame" @click="preview">
+            <image class="qr-image" :src="imageUrl" mode="aspectFit" :show-menu-by-longpress="true" />
+          </view>
+          <text class="tip">长按识别二维码，或点击查看大图</text>
+          <button class="preview-button" @click="preview">查看大图</button>
+        </view>
       </view>
-    </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import { useModulesStore } from '@/stores/modules'
 import { resolveApiAssetUrl } from '@/api/http'
 import { getLiveCode, type LiveCodeDetail } from '@/api/liveCode'
+
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
 
 const code = ref<LiveCodeDetail | null>(null)
 const loading = ref(true)

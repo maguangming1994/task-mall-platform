@@ -6,15 +6,22 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Talent\Models\TalentTaskCategory;
+use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskReviewReason;
 use App\Modules\Task\Models\TaskRewardDelivery;
 use App\Modules\Task\Models\TaskSubmission;
+use App\Modules\Task\Models\TaskVersion;
 use App\Modules\Task\Services\TaskRewardDeliveryService;
 use App\Modules\Task\Services\TaskSubmissionService;
+use App\Modules\Task\Support\TaskClaimState;
 use App\Modules\Upload\Models\UploadedFile;
 use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminTaskSubmissionController extends Controller
@@ -54,7 +61,7 @@ class AdminTaskSubmissionController extends Controller
     public function index(Request $request, TaskSubmissionService $submissions): JsonResponse
     {
         $data = $request->validate([
-            'status' => ['sometimes', 'in:submitted,reviewing,approved,rejected,withdrawn'],
+            'status' => ['sometimes', 'in:submitted,reviewing,approved,rejected,withdrawn,cancelled'],
             'execution_status' => ['sometimes', 'in:reserved,in_progress,ready_to_submit,under_review,revision_required,under_appeal,completed,abandoned,expired,terminated'],
             'review_status' => ['sometimes', 'in:unassigned,queued,reviewing,needs_revision,approved,rejected,voided'],
             'overdue' => ['sometimes', 'boolean'],
@@ -77,16 +84,93 @@ class AdminTaskSubmissionController extends Controller
         if ($data['talent_only'] ?? false) {
             $query->whereHas('claim', fn ($claim) => $claim->where('task_snapshot->talent_only', true));
         }
-        $items = $query->get()->map(fn (TaskSubmission $submission) => [
-            ...$submissions->present($submission),
-            'user_id' => $submission->claim?->user?->public_id,
-            'task_title' => $submission->claim?->task_snapshot['title'] ?? null,
-            'task_steps' => $submission->claim?->task_snapshot['steps'] ?? [],
-            'talent_only' => (bool) ($submission->claim?->task_snapshot['talent_only'] ?? false),
-            'overdue' => $submission->review_due_at?->isPast() && in_array($submission->status, ['submitted', 'reviewing'], true),
-        ]);
+        $categoryNames = TalentTaskCategory::query()->pluck('name', 'code');
+        $items = $query->get()->map(function (TaskSubmission $submission) use ($submissions, $categoryNames): array {
+            $snapshot = $submission->claim?->task_snapshot ?? [];
+            $categoryCode = $snapshot['talent_category_code'] ?? null;
+
+            return [
+                ...$submissions->present($submission),
+                'user_id' => $submission->claim?->user?->public_id,
+                'task_title' => $snapshot['title'] ?? null,
+                'task_steps' => $snapshot['steps'] ?? [],
+                'talent_only' => (bool) ($snapshot['talent_only'] ?? false),
+                'talent_category_code' => $categoryCode,
+                'talent_category_name' => $categoryCode === null ? null : ($categoryNames[$categoryCode] ?? $categoryCode),
+                'min_level_code' => $snapshot['min_level_code'] ?? null,
+                'overdue' => $submission->review_due_at?->isPast() && in_array($submission->status, ['submitted', 'reviewing'], true),
+            ];
+        });
 
         return ApiResponse::success(['items' => $items, 'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()]]);
+    }
+
+    public function exportOptions(Task $task): JsonResponse
+    {
+        $system = $this->orderSystemFields();
+
+        return ApiResponse::success([
+            'system_fields' => collect($system)->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values()->all(),
+            'submission_fields' => $this->submissionExportFields($task),
+            'default_fields' => array_keys($system),
+            'file_ttl_days' => 7,
+        ]);
+    }
+
+    public function exportOrders(Request $request, Task $task, AuditLogger $audit): StreamedResponse
+    {
+        $data = $request->validate([
+            'fields' => ['sometimes', 'nullable', 'string', 'max:4000'],
+            'file_ttl_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
+        ]);
+        /** @var AdminUser $admin */ $admin = $request->user();
+        $system = $this->orderSystemFields();
+        $labels = $system;
+        foreach ($this->submissionExportFields($task) as $field) {
+            $labels[$field['key']] = $field['label'];
+        }
+        $requested = trim((string) ($data['fields'] ?? ''));
+        $selected = $requested === ''
+            ? array_keys($system)
+            : array_values(array_unique(array_filter(array_map('trim', explode(',', $requested)))));
+        if ($selected === []) {
+            $selected = array_keys($system);
+        }
+        $invalid = array_values(array_diff($selected, array_keys($labels)));
+        if ($invalid !== []) {
+            throw ValidationException::withMessages(['fields' => ['不支持的导出字段：'.implode('、', $invalid)]]);
+        }
+        $fileTtlDays = (int) ($data['file_ttl_days'] ?? 7);
+        $query = TaskClaim::query()
+            ->where('task_id', $task->id)
+            ->whereHas('submissions')
+            ->with(['user', 'latestSubmission.reviewer'])
+            ->orderBy('id');
+        $orderCount = (clone $query)->count();
+        $audit->record($admin, 'task.orders.export', 'task', $task->public_id, null, [
+            'order_count' => $orderCount,
+            'fields' => $selected,
+            'file_ttl_days' => $fileTtlDays,
+        ], '导出任务订单。');
+        $filename = 'task-orders-'.$task->public_id.'-'.now()->format('YmdHis').'.csv';
+        $submissionStatusLabels = ['submitted' => '待审核', 'reviewing' => '审核中', 'approved' => '已通过', 'rejected' => '已驳回', 'withdrawn' => '已撤回', 'cancelled' => '后台取消'];
+        $rewardStatusLabels = ['pending' => '待发放', 'issued' => '已发放', 'delivered' => '已发放', 'failed' => '发放失败', 'cancelled' => '已取消', 'skipped' => '无需发放'];
+
+        return response()->streamDownload(function () use ($query, $task, $selected, $labels, $submissionStatusLabels, $rewardStatusLabels, $fileTtlDays): void {
+            $output = fopen('php://output', 'wb');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, array_map(fn (string $key): string => $labels[$key], $selected));
+            $query->chunk(500, function ($claims) use ($output, $task, $selected, $submissionStatusLabels, $rewardStatusLabels, $fileTtlDays): void {
+                foreach ($claims as $claim) {
+                    $row = [];
+                    foreach ($selected as $key) {
+                        $row[] = $this->safeCsv($this->orderExportValue($key, $claim, $claim->latestSubmission, $task, $submissionStatusLabels, $rewardStatusLabels, $fileTtlDays));
+                    }
+                    fputcsv($output, $row);
+                }
+            });
+            fclose($output);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function review(Request $request, TaskSubmission $taskSubmission, TaskSubmissionService $submissions, AuditLogger $audit): JsonResponse
@@ -96,6 +180,8 @@ class AdminTaskSubmissionController extends Controller
         $data = $request->validate([
             'decision' => ['required', 'in:approve,reject'], 'reason_code' => ['sometimes', 'nullable', 'string', 'max:64', 'in:'.implode(',', $activeReasonCodes)],
             'note' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'play_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000000'],
+            'view_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000000'],
             'step_results' => ['sometimes', 'array', 'max:50'],
             'step_results.*.step_id' => ['required', 'string', 'max:80'],
             'step_results.*.decision' => ['required', 'in:approve,reject'],
@@ -104,7 +190,7 @@ class AdminTaskSubmissionController extends Controller
         ]);
         /** @var AdminUser $admin */ $admin = $request->user();
         $before = $submissions->present($taskSubmission);
-        $reviewed = $submissions->review($admin, $taskSubmission, $data['decision'], $data['reason_code'] ?? null, $data['note'] ?? null, $this->key($request), $data['step_results'] ?? []);
+        $reviewed = $submissions->review($admin, $taskSubmission, $data['decision'], $data['reason_code'] ?? null, $data['note'] ?? null, $this->key($request), $data['step_results'] ?? [], $data['play_count'] ?? null, $data['view_count'] ?? null);
         $after = $submissions->present($reviewed);
         $audit->record($admin, 'task_submission.'.$data['decision'], 'task_submission', $taskSubmission->public_id, $before, $after, $data['note'] ?? null);
 
@@ -174,6 +260,161 @@ class AdminTaskSubmissionController extends Controller
             return ApiResponse::error('FILE_NOT_AVAILABLE', '凭证通过安全扫描后才可预览。', 409);
         }
 
+        return $this->streamFile($file, $disks);
+    }
+
+    public function exportFile(TaskSubmission $taskSubmission, UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
+    {
+        abort_unless(in_array($file->public_id, $taskSubmission->file_public_ids ?? [], true), 404);
+        abort_unless($file->purpose === 'task_submission' && $file->status === 'clean', 404);
+
+        return $this->streamFile($file, $disks);
+    }
+
+    public function retryReward(Request $request, TaskRewardDelivery $taskRewardDelivery, TaskRewardDeliveryService $rewards, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:1', 'max:500']]);
+        /** @var AdminUser $admin */ $admin = $request->user();
+        $before = $taskRewardDelivery->toArray();
+        $retried = $rewards->manualRetry($taskRewardDelivery, $admin, $data['reason'], $this->key($request));
+        $audit->record($admin, 'task_reward.retry', 'task_reward_delivery', $taskRewardDelivery->public_id, $before, $retried->toArray(), $data['reason']);
+
+        return ApiResponse::success(['id' => $retried->public_id, 'status' => $retried->status, 'attempt_count' => $retried->attempt_count], 202);
+    }
+
+    /** @return array<string,string> */
+    private function orderSystemFields(): array
+    {
+        return [
+            'system:order_id' => '订单号',
+            'system:task_id' => '任务ID',
+            'system:task_title' => '任务标题',
+            'system:talent_category' => '达人任务类目',
+            'system:play_count' => '播放量',
+            'system:view_count' => '浏览量',
+            'system:user_id' => '用户ID',
+            'system:user_nickname' => '用户昵称',
+            'system:claimed_at' => '领取时间',
+            'system:deadline_at' => '完成截止时间',
+            'system:execution_status' => '执行状态',
+            'system:review_status' => '审核状态',
+            'system:submission_count' => '提交次数',
+            'system:last_submitted_at' => '最近提交时间',
+            'system:last_submission_status' => '最近提交状态',
+            'system:reviewer' => '审核员',
+            'system:reward_status' => '奖励状态',
+            'system:completed_at' => '完成时间',
+        ];
+    }
+
+    /** @return array<int,array{key:string,label:string,type:string}> */
+    private function submissionExportFields(Task $task): array
+    {
+        $fields = [['key' => 'submission:text', 'label' => '提交说明', 'type' => 'text']];
+        $version = TaskVersion::query()
+            ->where('task_id', $task->id)
+            ->where('version_no', $task->published_version_no ?: $task->current_version_no)
+            ->first();
+        $steps = is_array($version?->content['steps'] ?? null) ? $version->content['steps'] : [];
+        foreach ($steps as $index => $step) {
+            if (! is_array($step)) {
+                continue;
+            }
+            $id = trim((string) ($step['id'] ?? ''));
+            if ($id === '') {
+                continue;
+            }
+            $title = trim((string) ($step['title'] ?? '')) ?: '第 '.($index + 1).' 步';
+            $inputType = (string) ($step['input_type'] ?? 'none');
+            $kind = (string) ($step['kind'] ?? '');
+            if (in_array($inputType, ['text', 'text_image'], true)) {
+                $fields[] = ['key' => 'step:'.$id, 'label' => $title, 'type' => 'text'];
+            }
+            if ($kind === 'verification_image' || in_array($inputType, ['image', 'text_image'], true)) {
+                $fields[] = ['key' => 'step_files:'.$id, 'label' => $title.'（截图/附件）', 'type' => 'file'];
+            }
+        }
+        $fields[] = ['key' => 'submission:files', 'label' => '全部附件', 'type' => 'file'];
+
+        return $fields;
+    }
+
+    /** @param array<string,string> $submissionStatusLabels @param array<string,string> $rewardStatusLabels */
+    private function orderExportValue(string $key, TaskClaim $claim, ?TaskSubmission $submission, Task $task, array $submissionStatusLabels, array $rewardStatusLabels, int $fileTtlDays): string
+    {
+        $snapshot = $claim->task_snapshot ?? [];
+        $content = $submission?->content_snapshot ?? [];
+
+        return match (true) {
+            $key === 'system:order_id' => (string) $claim->public_id,
+            $key === 'system:task_id' => (string) $task->public_id,
+            $key === 'system:task_title' => (string) ($snapshot['title'] ?? ''),
+            $key === 'system:talent_category' => $this->talentCategoryName($snapshot['talent_category_code'] ?? null),
+            $key === 'system:play_count' => (string) (int) ($submission?->play_count ?? 0),
+            $key === 'system:view_count' => (string) (int) ($submission?->view_count ?? 0),
+            $key === 'system:user_id' => (string) ($claim->user?->public_id ?? ''),
+            $key === 'system:user_nickname' => (string) ($claim->user?->nickname ?? ''),
+            $key === 'system:claimed_at' => $claim->created_at?->toDateTimeString() ?? '',
+            $key === 'system:deadline_at' => $claim->completion_deadline_at?->toDateTimeString() ?? '',
+            $key === 'system:execution_status' => TaskClaimState::executionLabel($claim->execution_status),
+            $key === 'system:review_status' => (string) (TaskClaimState::reviewLabel($claim->review_status) ?? ''),
+            $key === 'system:submission_count' => (string) ((int) $claim->submission_count),
+            $key === 'system:last_submitted_at' => $submission?->submitted_at?->toDateTimeString() ?? '',
+            $key === 'system:last_submission_status' => $submissionStatusLabels[$submission?->status] ?? (string) ($submission?->status ?? ''),
+            $key === 'system:reviewer' => (string) ($submission?->reviewer?->display_name ?? ''),
+            $key === 'system:reward_status' => $rewardStatusLabels[$claim->reward_status] ?? (string) ($claim->reward_status ?? ''),
+            $key === 'system:completed_at' => $claim->approved_at?->toDateTimeString() ?? '',
+            $key === 'submission:text' => (string) ($content['text'] ?? ''),
+            $key === 'submission:files' => $this->signedEvidenceUrls($submission, $submission?->file_public_ids ?? [], $fileTtlDays),
+            str_starts_with($key, 'step:') => $this->submissionStepValue($content, substr($key, 5)),
+            str_starts_with($key, 'step_files:') => $this->signedEvidenceUrls($submission, $this->stepFileIds($content, substr($key, 11)), $fileTtlDays),
+            default => '',
+        };
+    }
+
+    /** @param array<string,mixed> $content */
+    private function submissionStepValue(array $content, string $stepId): string
+    {
+        $steps = is_array($content['fields']['steps'] ?? null) ? $content['fields']['steps'] : [];
+        $value = $steps[$stepId] ?? '';
+        if (is_array($value)) {
+            return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
+        }
+
+        return is_bool($value) ? ($value ? '是' : '否') : (string) $value;
+    }
+
+    /** @param array<string,mixed> $content @return array<int,string> */
+    private function stepFileIds(array $content, string $stepId): array
+    {
+        $stepFiles = is_array($content['fields']['step_files'] ?? null) ? $content['fields']['step_files'] : [];
+        $ids = $stepFiles[$stepId] ?? [];
+        if (! is_array($ids)) {
+            return [];
+        }
+
+        return array_values(array_filter($ids, fn ($id): bool => is_string($id) && $id !== ''));
+    }
+
+    /** @param array<int,string> $fileIds */
+    private function signedEvidenceUrls(?TaskSubmission $submission, array $fileIds, int $fileTtlDays): string
+    {
+        if ($submission === null) {
+            return '';
+        }
+        $urls = [];
+        foreach (array_values(array_unique($fileIds)) as $fileId) {
+            $urls[] = URL::temporarySignedRoute('admin.task-submission.evidence', now()->addDays($fileTtlDays), [
+                'taskSubmission' => $submission->public_id,
+                'file' => $fileId,
+            ]);
+        }
+
+        return implode("\n", $urls);
+    }
+
+    private function streamFile(UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
+    {
         return response()->streamDownload(function () use ($file, $disks): void {
             $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
             if (is_resource($stream)) {
@@ -186,15 +427,24 @@ class AdminTaskSubmissionController extends Controller
         ]);
     }
 
-    public function retryReward(Request $request, TaskRewardDelivery $taskRewardDelivery, TaskRewardDeliveryService $rewards, AuditLogger $audit): JsonResponse
-    {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:1', 'max:500']]);
-        /** @var AdminUser $admin */ $admin = $request->user();
-        $before = $taskRewardDelivery->toArray();
-        $retried = $rewards->manualRetry($taskRewardDelivery, $admin, $data['reason'], $this->key($request));
-        $audit->record($admin, 'task_reward.retry', 'task_reward_delivery', $taskRewardDelivery->public_id, $before, $retried->toArray(), $data['reason']);
+    /** @var array<string,string>|null */
+    private ?array $talentCategoryNames = null;
 
-        return ApiResponse::success(['id' => $retried->public_id, 'status' => $retried->status, 'attempt_count' => $retried->attempt_count], 202);
+    private function talentCategoryName(?string $code): string
+    {
+        if ($code === null || $code === '') {
+            return '';
+        }
+        $this->talentCategoryNames ??= TalentTaskCategory::query()->pluck('name', 'code')->all();
+
+        return $this->talentCategoryNames[$code] ?? $code;
+    }
+
+    private function safeCsv(?string $value): string
+    {
+        $value = (string) $value;
+
+        return preg_match('/^[=+\-@]/', $value) ? "'".$value : $value;
     }
 
     private function key(Request $request): string

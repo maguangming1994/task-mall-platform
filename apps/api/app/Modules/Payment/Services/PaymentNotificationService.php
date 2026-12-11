@@ -6,7 +6,9 @@ use App\Models\User;
 use App\Modules\Assets\Services\WalletRechargeService;
 use App\Modules\Community\Services\CommunityPromotionService;
 use App\Modules\Course\Models\CourseEnrollment;
+use App\Modules\Course\Models\CoursePackageEnrollment;
 use App\Modules\Course\Services\CourseEnrollmentService;
+use App\Modules\Course\Services\CoursePackageEnrollmentService;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
@@ -21,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentNotificationService
 {
-    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments, private readonly CommunityPromotionService $promotions, private readonly SaobeiSplitPlanService $splits) {}
+    public function __construct(private readonly WechatPaymentGateway $gateway, private readonly OrderSettlementService $settlement, private readonly OrderPaymentReleaseService $release, private readonly WalletRechargeService $recharges, private readonly SecondHandNotificationService $secondHandNotify, private readonly ExpressPickupOrderService $expressPickup, private readonly CourseEnrollmentService $courseEnrollments, private readonly CoursePackageEnrollmentService $packageEnrollments, private readonly CommunityPromotionService $promotions, private readonly SaobeiSplitPlanService $splits) {}
 
     /** @param array<string,string|null> $headers */
     public function handle(array $headers, string $body): void
@@ -100,6 +102,9 @@ class PaymentNotificationService
                     } elseif ($locked->course_enrollment_id) {
                         $enrollment = CourseEnrollment::query()->lockForUpdate()->findOrFail($locked->course_enrollment_id);
                         $this->courseEnrollments->markPaidInTransaction($enrollment, $locked->channel, (int) $locked->cash_amount);
+                    } elseif ($locked->course_package_enrollment_id) {
+                        $packageEnrollment = CoursePackageEnrollment::query()->lockForUpdate()->findOrFail($locked->course_package_enrollment_id);
+                        $this->packageEnrollments->markPaidInTransaction($packageEnrollment, $locked->channel, (int) $locked->cash_amount);
                     } elseif ($locked->community_post_pin_id) {
                         $this->promotions->markPinPaidInTransaction($locked);
                     } elseif ($locked->community_ad_campaign_id) {
@@ -141,6 +146,8 @@ class PaymentNotificationService
                         // 代取单支付关闭后保持待支付，用户可重新发起支付
                     } elseif ($locked->course_enrollment_id) {
                         // 课程报名支付关闭后保持待支付，用户可重新发起支付
+                    } elseif ($locked->course_package_enrollment_id) {
+                        // 课程包报名支付关闭后保持待支付，用户可重新发起支付
                     } elseif ($locked->community_post_pin_id || $locked->community_ad_campaign_id) {
                         // 社区推广支付关闭后保持待支付，用户在有效期内可重新发起支付
                     } else {

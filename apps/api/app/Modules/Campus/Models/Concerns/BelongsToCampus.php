@@ -20,6 +20,22 @@ trait BelongsToCampus
                 return;
             }
 
+            // 地推运营：区域/学校代理需要一次查看权限范围内的多所学校。
+            $scopeIds = $request->attributes->get('campus_scope_ids');
+            if (is_array($scopeIds)) {
+                if ($scopeIds === []) {
+                    $builder->whereRaw('1 = 0');
+
+                    return;
+                }
+                $builder->whereIn(
+                    $builder->qualifyColumn('campus_id'),
+                    array_map('intval', $scopeIds),
+                );
+
+                return;
+            }
+
             $campusId = $request->attributes->get('campus_database_id');
             if (! is_int($campusId)) {
                 // strict 模式下无校区上下文：fail-close 空集

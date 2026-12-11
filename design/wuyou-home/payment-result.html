@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>支付结果 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-pay .bg{object-position:50% 30%;filter:saturate(1.1)}
+  .h-pay .hd-wrap{padding-bottom:30px}
+  .h-pay .hd-3d{color:#fff}
+
+  .result-hero{
+    position:relative;margin-top:-20px;background:#fff;border-radius:22px;
+    padding:30px 20px 22px;text-align:center;z-index:5;
+    box-shadow:0 18px 36px rgba(20,80,160,.14),0 0 0 1px rgba(47,107,255,.05);
+  }
+  .check-ring{
+    width:68px;height:68px;border-radius:50%;margin:0 auto;
+    background:linear-gradient(180deg,#5EE3A0,#12B76A);
+    display:grid;place-items:center;
+    box-shadow:0 12px 24px rgba(18,183,106,.35),inset 0 2px 0 rgba(255,255,255,.4);
+  }
+  .check-ring svg{width:34px;height:34px;color:#fff;stroke-width:4}
+  .result-hero h2{font-size:21px;font-weight:900;color:#183A6A;margin-top:14px}
+  .result-hero .amt{font-size:30px;font-weight:900;color:#F5811F;margin-top:6px}
+  .result-hero .amt small{font-size:13px;font-weight:700}
+  .result-hero .sub{font-size:10.5px;color:#8CA3BC;margin-top:5px;font-weight:600}
+  .pay-tags{display:flex;justify-content:center;gap:7px;margin-top:12px}
+  .pay-tags span{
+    font-size:9.5px;font-weight:800;color:#1E5AFF;
+    background:#E8F0FF;padding:4px 10px;border-radius:8px;
+  }
+
+  .info-card{
+    background:#fff;border-radius:18px;padding:14px 16px;margin-top:12px;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .kv{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #F0F5FC}
+  .kv:first-child{border-top:0;padding-top:0}
+  .kv .lbl{font-size:11px;color:#8CA3BC;font-weight:700}
+  .kv .val{font-size:11px;color:#183A6A;font-weight:800;font-family:"SF Mono",monospace}
+
+  .actions{display:flex;gap:10px;margin-top:20px}
+  .btn{flex:1;height:44px;border-radius:22px;font-size:13px;font-weight:900;border:0;cursor:pointer}
+  .btn.ghost{background:#fff;color:#1E5AFF;border:1.5px solid #C5DBFF}
+  .btn.primary{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;box-shadow:0 10px 20px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+  .btn.gold{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;box-shadow:0 10px 20px rgba(245,167,0,.3),inset 0 1px 0 rgba(255,255,255,.4)}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-pay">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="orders.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="支付成功">支付成功</div>
+        <div><span class="hd-ribbon">订单已提交，商家备货中</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="result-hero">
+        <div class="check-ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <h2>支付成功</h2>
+        <div class="amt">¥22.80<small>.00</small></div>
+        <div class="sub">校园奶茶铺 · 预计 25 分钟送达</div>
+        <div class="pay-tags">
+          <span>微信支付</span>
+          <span>外卖配送</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="kv"><span class="lbl">订单编号</span><span class="val">XQ20261208091422</span></div>
+        <div class="kv"><span class="lbl">支付时间</span><span class="val">2026-12-08 09:14:32</span></div>
+        <div class="kv"><span class="lbl">配送方式</span><span class="val" style="font-family:inherit">外卖配送</span></div>
+        <div class="kv"><span class="lbl">收货地址</span><span class="val" style="font-family:inherit;max-width:200px;text-align:right">12栋宿舍楼305室</span></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn ghost">继续逛逛</button>
+        <button class="btn primary">查看订单</button>
+      </div>
+      <button class="btn gold" style="width:100%;margin-top:10px">邀请好友得积分</button>
+
+    </section>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

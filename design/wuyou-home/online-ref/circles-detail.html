@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+  .phone{width:390px;height:844px;background:#f5f5f5;overflow:auto}
+  .statusbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600;color:#000}
+  .hero{background:#22c55e;padding:50px 16px 16px;color:#fff}
+  .back{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:18px;margin-bottom:12px}
+  .ht{display:flex;align-items:center;gap:12px}
+  .cov{width:54px;height:54px;border-radius:12px;background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:22px;font-weight:800}
+  .hi b{font-size:17px}
+  .hi .tag{font-size:10px;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:6px;margin-left:6px}
+  .hero p{font-size:11px;opacity:.9;margin-top:8px;line-height:1.5}
+  .hf{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+  .hf span{font-size:11px;opacity:.92}
+  .hf button{height:30px;padding:0 16px;border-radius:15px;border:none;background:#fff;color:#22c55e;font-size:12px;font-weight:700}
+  .hf button.j{background:rgba(255,255,255,.25);color:#fff}
+  .tabs{display:flex;background:#fff;margin:0 16px;border-radius:10px;transform:translateY(-8px)}
+  .tab{flex:1;text-align:center;padding:11px 0;font-size:13px;color:#666;font-weight:600;border-bottom:2px solid transparent}
+  .tab.on{color:#22c55e;border-color:#22c55e}
+  .tab .c{font-size:10px;color:#999}
+  .fa{display:flex;justify-content:space-between;padding:8px 16px;align-items:center}
+  .fa .hint{font-size:11px;color:#999}
+  .fa button{height:32px;padding:0 14px;border-radius:16px;border:none;background:#22c55e;color:#fff;font-size:12px;font-weight:700}
+  .pc{background:#fff;margin:8px 16px;padding:12px;border-radius:12px}
+  .ph{display:flex;gap:9px;align-items:center}
+  .av{width:32px;height:32px;border-radius:50%;background:#22c55e;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+  .pm b{font-size:12px;color:#333}
+  .pm span{font-size:10px;color:#999}
+  .pc .t{font-size:13px;font-weight:700;color:#333;margin-top:8px}
+  .pc .t .tp{color:#22c55e}
+  .pc .c{font-size:11px;color:#666;margin-top:4px;line-height:1.5}
+  .pc .m{display:flex;gap:14px;margin-top:8px;font-size:10px;color:#999}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>📶 4G 🔋</span></div>
+  <div class="hero">
+    <div class="back">‹</div>
+    <div class="ht"><div class="cov">学</div><div class="hi"><b>期末复习互助圈</b><span class="tag">学习</span></div></div>
+    <p>期末冲刺，资料共享，答疑互助。挂科不挂，考神附体！</p>
+    <div class="hf"><span>1,286 位成员 · 342 条动态</span><button class="j">已加入</button></div>
+  </div>
+  <div class="tabs"><div class="tab on">动态 <span class="c">342</span></div><div class="tab">成员 <span class="c">1286</span></div></div>
+  <div class="fa"><span class="hint">加入圈子即可发布动态</span><button>＋ 发布动态</button></div>
+  <div class="pc"><div class="ph"><div class="av">王</div><div class="pm"><b>王学姐</b><br><span>2小时前</span></div></div><div class="t"><span class="tp">#资料分享</span> 高数期末复习思维导图（完整版）</div><div class="c">把这学期高数的重点章节整理了一份思维导图和笔记，涵盖极限、导数、积分三大块……</div><div class="m"><span>♥ 152</span><span>💬 64</span><span>★ 98</span></div></div>
+  <div class="pc"><div class="ph"><div class="av">李</div><div class="pm"><b>李同学</b><br><span>5小时前</span></div></div><div class="t"><span class="tp">#答疑</span> 这道极限题有人会做吗？卡住了</div><div class="c">lim(x→0) (sin3x - 3sinx) / x³，我算出来是 -1/2 但答案是 -3……</div><div class="m"><span>♥ 28</span><span>💬 19</span><span>★ 5</span></div></div>
+  <div class="pc"><div class="ph"><div class="av">张</div><div class="pm"><b>张同学</b><br><span>昨天</span></div></div><div class="t"><span class="tp">#组队</span> 图书馆三楼自习组队，互相监督</div><div class="c">每天 9:00-21:00 图书馆三楼固定位置，一起复习不摸鱼……</div><div class="m"><span>♥ 46</span><span>💬 23</span><span>★ 12</span></div></div>
+</div>
+</body>
+</html>

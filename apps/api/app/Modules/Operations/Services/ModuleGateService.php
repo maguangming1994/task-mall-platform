@@ -190,9 +190,12 @@ class ModuleGateService
         $reviewing = $this->releases->enabled('review_in_progress', $subject, $platform);
         $reviewForcedOff = [
             'module_withdraw',
+            // 余额充值属资金/虚拟支付类，审核期必须关闭（iOS 禁止虚拟支付）。
+            'module_wallet_recharge',
             'module_distribution',
             'module_community',
             'module_community_post',
+            'module_community_ad',
             'module_circle',
             'module_lottery',
             'module_referrals',

@@ -58,6 +58,7 @@ function statusLabel(status: string) {
   if (status === 'approved') return '已通过'
   if (status === 'rejected') return '已驳回'
   if (status === 'withdrawn') return '已撤回'
+  if (status === 'cancelled') return '平台已取消'
   return status
 }
 

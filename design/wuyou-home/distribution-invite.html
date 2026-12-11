@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的邀请码 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .invite-card{background:linear-gradient(160deg,#3A7BFF 0%,#1E5AFF 55%,#0B41D8 100%);border-radius:20px;padding:22px 16px;color:#fff;text-align:center;position:relative;overflow:hidden}
+  .invite-card::before{content:"";position:absolute;left:-40px;bottom:-40px;width:130px;height:130px;border-radius:50%;background:rgba(255,216,77,.16)}
+  .invite-card::after{content:"";position:absolute;right:-30px;top:-30px;width:100px;height:100px;border-radius:50%;background:rgba(255,216,77,.12)}
+  .ik{font-size:10px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.7)}
+  .icode{font-size:40px;font-weight:900;letter-spacing:4px;margin-top:8px;color:#FFD84D;text-shadow:0 2px 8px rgba(255,216,77,.4)}
+  .idesc{font-size:10.5px;color:rgba(255,255,255,.85);margin-top:8px;line-height:1.5;font-weight:600;padding:0 10px}
+  .iactions{display:flex;gap:10px;margin-top:16px}
+  .btn-ghost{flex:1;height:42px;border-radius:22px;border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.1);color:#fff;font-size:12px;font-weight:800}
+  .btn-primary{flex:1;height:42px;border-radius:22px;border:0;background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;font-size:12px;font-weight:900}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .card-title{font-size:13px;font-weight:900;color:#183A6A;margin-bottom:12px}
+  .rule{display:flex;gap:10px;margin-bottom:11px;align-items:flex-start}
+  .rule:last-child{margin-bottom:0}
+  .r-idx{width:20px;height:20px;border-radius:6px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;flex:none}
+  .r-text{font-size:11px;color:#3A5A8A;line-height:1.6;font-weight:600;flex:1}
+
+  .link-item{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid #F0F5FC}
+  .link-item:first-child{border-top:0;padding-top:0}
+  .link-label{font-size:12px;color:#183A6A;font-weight:700}
+  .link-arrow{color:#C5DBFF;font-size:16px;font-weight:900}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><span class="back">‹</span><h1>我的邀请码</h1></div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="invite-card">
+        <div class="ik">MY INVITE CODE</div>
+        <div class="icode">FX8866</div>
+        <div class="idesc">好友申请分销员时填写该邀请码，即可绑定为你的下级。</div>
+        <div class="iactions">
+          <button class="btn-ghost">复制邀请码</button>
+          <button class="btn-primary">分享给好友</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">团队与佣金规则</div>
+        <div class="rule"><span class="r-idx">1</span><span class="r-text">好友通过你的邀请码申请成为分销员，即成为你的直属下级。</span></div>
+        <div class="rule"><span class="r-idx">2</span><span class="r-text">下级分享商品成交后，你可获得二级佣金；最多支持两级上下级关系。</span></div>
+        <div class="rule"><span class="r-idx">3</span><span class="r-text">佣金比例与等级系数相关，等级越高，同等条件下的佣金越高。</span></div>
+      </div>
+
+      <div class="card">
+        <div class="link-item"><span class="link-label">复制邀请申请链接</span><span class="link-arrow">›</span></div>
+        <div class="link-item"><span class="link-label">查看我的团队</span><span class="link-arrow">›</span></div>
+        <div class="link-item"><span class="link-label">生成专属海报</span><span class="link-arrow">›</span></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

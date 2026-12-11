@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字大屏 · 后台设计稿 v1</title>
+<style>
+:root{
+  --bg:#050F0B;--panel:#0A1B14;--panel2:#0C2118;--line:rgba(45,224,138,.18);
+  --green:#2DE08A;--green2:#22C55E;--cyan:#38BDF8;--purple:#A78BFA;--orange:#F59E0B;--pink:#F472B6;
+  --text:#E8F6EE;--muted:#7FA394;--dim:#4E6B5D;
+  --xq-green:#22C55E;--xq-green-deep:#16A34A;--xq-sider:#0A3A29;--xq-bg:#F3F6F4;--xq-text:#1F2937;--xq-muted:#6B7280;--xq-line:#E8ECE9;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased}
+body{background:#DDE4DF;color:#14211A;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button{font-family:inherit;border:0;background:none;cursor:pointer;color:inherit}
+ul{list-style:none}
+.board-head{max-width:2000px;margin:0 auto;padding:38px 34px 8px}
+.board-head .kicker{font-size:12px;font-weight:800;letter-spacing:1.8px;color:#0E9F5B}
+.board-head h1{margin-top:8px;font-size:34px;font-weight:900;letter-spacing:-.8px}
+.board-head .sub{margin-top:10px;max-width:980px;font-size:13px;line-height:1.8;color:#5E6A63}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{height:26px;padding:0 11px;border-radius:13px;background:#fff;border:1px solid #DDE3DF;color:#4A5550;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.pill.green{background:#E7F9EF;border-color:transparent;color:#0E9F5B}
+.pill.dark{background:#0A1B14;border-color:transparent;color:#8CF0B8}
+.principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px;max-width:1300px}
+.principle{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid #DDE5E0}
+.principle b{display:block;font-size:13px}
+.principle span{display:block;margin-top:6px;font-size:11.5px;line-height:1.65;color:#65716A}
+.board{max-width:2000px;margin:0 auto;padding:26px 34px 90px}
+.group{margin-top:44px}
+.group-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.group-head .no{height:26px;padding:0 9px;border-radius:8px;background:#0A3A29;color:#8CF0B8;font-size:12px;font-weight:900;display:inline-flex;align-items:center}
+.group-head h2{font-size:21px;font-weight:900;letter-spacing:-.3px}
+.group-head p{font-size:12px;color:#66716B}
+.frame-cap{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.frame-cap b{font-size:14px}
+.frame-cap span{font-size:11px;color:#7B8680;font-family:Consolas,monospace}
+.notes{background:#fff;border-radius:14px;padding:14px 17px;margin-top:12px;border:1px solid #DFE7E2;font-size:12px;line-height:1.75;color:#4E5B54;max-width:1920px}
+.notes b{color:#14211A}
+.notes li{position:relative;padding-left:12px;margin-top:5px}
+.notes li::before{content:"";position:absolute;left:0;top:7px;width:4px;height:4px;border-radius:50%;background:#22C55E}
+.notes li:first-child{margin-top:0}
+
+/* ================= BIG SCREEN 1920×1080 ================= */
+.big-screen{position:relative;width:1920px;height:1080px;overflow:hidden;color:var(--text);
+  background:radial-gradient(1100px 560px at 16% -12%,rgba(34,197,94,.18),transparent 62%),
+             radial-gradient(900px 520px at 102% 112%,rgba(56,189,248,.13),transparent 62%),var(--bg);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.big-screen::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.026) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.026) 1px,transparent 1px);
+  background-size:64px 64px;mask-image:radial-gradient(ellipse at center,#000 22%,transparent 78%)}
+.big-screen::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(45,224,138,.7),rgba(56,189,248,.45),transparent)}
+.bs-head{position:relative;z-index:3;height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;
+  border-bottom:1px solid rgba(45,224,138,.14);background:linear-gradient(180deg,rgba(8,28,20,.92),rgba(5,15,11,.35))}
+.bs-brand{display:flex;align-items:center;gap:12px}
+.bs-logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2DE08A,#0E9F5B);display:flex;align-items:center;justify-content:center;color:#03130C;font-weight:900;font-size:18px;box-shadow:0 0 26px rgba(45,224,138,.38)}
+.bs-title{font-size:19px;font-weight:900;letter-spacing:.6px}
+.bs-sub{font-size:9.5px;color:var(--muted);letter-spacing:2.6px;font-family:Consolas,monospace;margin-top:2px}
+.bs-center{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+.bs-center h1{font-size:26px;font-weight:900;letter-spacing:7px;color:#F4FFF9;text-shadow:0 0 26px rgba(45,224,138,.35)}
+.bs-center .time{margin-top:5px;font-size:10px;color:var(--muted);letter-spacing:1.2px;font-family:Consolas,monospace}
+.bs-center .time b{color:#8CF0B8;font-weight:700}
+.bs-tools{display:flex;align-items:center;gap:9px}
+.tool{height:34px;padding:0 12px;border-radius:6px;border:1px solid rgba(45,224,138,.2);background:rgba(10,27,20,.72);color:#B7D8C8;font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tool.active{background:rgba(45,224,138,.14);border-color:rgba(45,224,138,.5);color:#8CF0B8}
+.tool svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(45,224,138,.14);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 3px rgba(45,224,138,.12)}50%{opacity:.55;box-shadow:0 0 0 6px rgba(45,224,138,.04)}}
+.bs-body{position:relative;z-index:2;height:996px;padding:18px 30px 20px;display:flex;flex-direction:column;gap:16px}
+.kpi-row{flex:none;height:132px;display:grid;grid-template-columns:repeat(6,1fr);gap:15px}
+.kpi{position:relative;padding:14px 16px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(12,33,24,.96),rgba(7,20,15,.9));overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--accent,#2DE08A),transparent)}
+.kpi::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(45,224,138,.12),transparent 68%)}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);letter-spacing:.4px}
+.kpi-top .ki{width:22px;height:22px;border-radius:6px;background:rgba(45,224,138,.1);display:flex;align-items:center;justify-content:center;color:var(--accent,#2DE08A)}
+.kpi-top svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.kpi-val{margin-top:11px;font-family:"Bahnschrift","DIN Alternate","Arial Narrow",sans-serif;font-size:42px;font-weight:900;line-height:1;letter-spacing:-1px;color:#F4FFF9;font-variant-numeric:tabular-nums}
+.kpi-val small{font-size:16px;font-weight:700;color:var(--muted);margin-left:3px;letter-spacing:0}
+.kpi-foot{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:10.5px;color:var(--dim)}
+.kpi-foot b{color:var(--accent,#2DE08A);font-weight:800}
+.kpi-foot .sep{width:1px;height:9px;background:rgba(255,255,255,.1)}
+.spark{position:absolute;right:10px;bottom:8px;width:92px;height:28px;opacity:.85}
+
+.main-grid{flex:1;min-height:0;display:grid;grid-template-columns:380px 1fr 380px;gap:16px}
+.bs-col{display:flex;flex-direction:column;gap:16px;min-height:0}
+.bs-col.left>.panel:nth-child(1){flex:1.02}
+.bs-col.left>.panel:nth-child(2){flex:1.48}
+.bs-col.center>.panel:nth-child(1){flex:1.12}
+.bs-col.center>.panel:nth-child(2){flex:1.12}
+.bs-col.center>.panel:nth-child(3){flex:.72}
+.bs-col.right>.panel:nth-child(1){flex:1.02}
+.bs-col.right>.panel:nth-child(2){flex:.92}
+.bs-col.right>.panel:nth-child(3){flex:.7}
+.panel{position:relative;border:1px solid var(--line);background:linear-gradient(180deg,rgba(10,27,20,.94),rgba(6,17,12,.9));display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.panel::before,.panel::after{content:"";position:absolute;width:9px;height:9px;border-color:rgba(45,224,138,.72);border-style:solid;pointer-events:none}
+.panel::before{left:-1px;top:-1px;border-width:1px 0 0 1px}
+.panel::after{right:-1px;bottom:-1px;border-width:0 1px 1px 0}
+.panel-head{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid rgba(45,224,138,.1);background:linear-gradient(90deg,rgba(45,224,138,.06),transparent)}
+.panel-head h2{font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;letter-spacing:.3px}
+.panel-head h2::before{content:"";width:3px;height:14px;background:var(--green);box-shadow:0 0 8px rgba(45,224,138,.7)}
+.panel-head .meta{font-size:10px;color:var(--dim);letter-spacing:.5px;font-family:Consolas,monospace}
+.panel-body{flex:1;min-height:0;padding:12px 15px;position:relative;overflow:hidden}
+
+/* donut */
+.donut-wrap{height:100%;display:flex;align-items:center;gap:22px}
+.donut{width:168px;height:168px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 0 42px rgba(45,224,138,.12)}
+.donut::before{content:"";position:absolute;inset:21px;border-radius:50%;background:#081712;border:1px solid rgba(45,224,138,.16)}
+.donut-hole{position:relative;z-index:2;text-align:center}
+.donut-hole b{display:block;font-family:"Bahnschrift","DIN Alternate",sans-serif;font-size:30px;font-weight:900;letter-spacing:-.6px;color:#F4FFF9}
+.donut-hole span{display:block;margin-top:3px;font-size:10px;color:var(--muted);letter-spacing:1px}
+.legend{flex:1;display:flex;flex-direction:column;gap:11px}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+.legend-row i{width:7px;height:7px;border-radius:2px;flex:none}
+.legend-row span{flex:1}
+.legend-row b{color:#D7EDE1;font-weight:800;font-family:"Bahnschrift",sans-serif}
+.legend-row small{display:block;font-size:9px;color:var(--dim);margin-top:1px}
+
+/* category bars */
+.cat-list{display:flex;flex-direction:column;gap:17px;height:100%;padding-top:3px}
+.cat-row .cat-top{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#C6DED2;margin-bottom:6px}
+.cat-row .cat-top b{font-family:"Bahnschrift",sans-serif;color:#F4FFF9}
+.cat-track{height:7px;background:rgba(255,255,255,.055);border-radius:4px;overflow:hidden}
+.cat-track i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--c,#2DE08A),rgba(255,255,255,.18))}
+.cat-total{display:flex;align-items:baseline;gap:8px;margin-bottom:14px}
+.cat-total b{font-family:"Bahnschrift",sans-serif;font-size:26px;font-weight:900;letter-spacing:-.5px}
+.cat-total span{font-size:10px;color:var(--dim)}
+
+/* line chart */
+.chart-box{display:flex;gap:9px;height:calc(100% - 22px)}
+.y-axis{width:34px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-size:10px;color:var(--dim);font-family:Consolas,monospace;padding-bottom:1px}
+.plot{flex:1;position:relative;min-width:0}
+.grid{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between}
+.grid i{height:1px;background:rgba(255,255,255,.05)}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dot{position:absolute;width:6px;height:6px;border-radius:50%;background:#081712;border:2px solid var(--green);transform:translate(-50%,-50%);box-shadow:0 0 8px rgba(45,224,138,.7)}
+.dot.cyan{border-color:var(--cyan);box-shadow:0 0 8px rgba(56,189,248,.6)}
+.x-axis{display:flex;justify-content:space-between;padding-left:43px;font-size:10px;color:var(--dim);font-family:Consolas,monospace;margin-top:5px}
+.chart-legend{display:flex;align-items:center;gap:16px;font-size:10px;color:var(--muted);margin-bottom:7px}
+.chart-legend i{width:14px;height:2px;border-radius:1px;display:inline-block;margin-right:5px;vertical-align:2px}
+
+/* bar chart */
+.bar-chart{display:flex;align-items:flex-end;justify-content:space-between;height:calc(100% - 24px);gap:8px;padding-top:8px}
+.bar-group{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-width:0}
+.bar-group .bv{font-size:9px;color:var(--dim);font-family:Consolas,monospace}
+.bars{display:flex;align-items:flex-end;gap:5px;height:100%;width:100%;justify-content:center}
+.bars i{width:13px;border-radius:2px 2px 0 0;min-height:4px}
+.bars i.b1{background:linear-gradient(180deg,#2DE08A,rgba(45,224,138,.15));box-shadow:0 0 10px rgba(45,224,138,.25)}
+.bars i.b2{background:linear-gradient(180deg,#38BDF8,rgba(56,189,248,.12))}
+.bar-group .bl{font-size:9px;color:var(--dim);font-family:Consolas,monospace;white-space:nowrap}
+
+/* dual chart */
+.dual-chart{position:relative;height:calc(100% - 44px);min-height:0}
+.dual-chart svg{position:absolute;inset:0;width:100%;height:100%}
+.dual-legend{display:flex;gap:16px;font-size:9.5px;color:var(--muted);margin-bottom:6px}
+.dual-legend i{width:14px;height:2px;display:inline-block;margin-right:5px;vertical-align:2px}
+
+/* ranking */
+.rank-list{display:flex;flex-direction:column;gap:12px;height:100%;justify-content:center}
+.rank-row{display:flex;align-items:center;gap:9px;font-size:11.5px}
+.rank-row .rk{width:18px;height:18px;border-radius:4px;background:rgba(45,224,138,.1);color:#8CF0B8;font-family:"Bahnschrift",sans-serif;font-weight:800;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+.rank-row:nth-child(1) .rk{background:linear-gradient(135deg,#2DE08A,#0E9F5B);color:#03130C}
+.rank-row:nth-child(2) .rk{background:rgba(56,189,248,.2);color:#A5E3FF}
+.rank-row:nth-child(3) .rk{background:rgba(245,158,11,.18);color:#FFD08A}
+.rank-row .nm{width:104px;flex:none;color:#D7EDE1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-row .rb{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.05);overflow:hidden}
+.rank-row .rb i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#2DE08A,rgba(45,224,138,.2))}
+.rank-row b{width:54px;text-align:right;font-family:"Bahnschrift",sans-serif;color:#F4FFF9;font-weight:800}
+.rank-row .sub{width:44px;text-align:right;font-size:9px;color:var(--dim)}
+
+/* talent list */
+.talent-list{display:flex;flex-direction:column;gap:10px;height:100%;justify-content:center}
+.talent-row{display:flex;align-items:center;gap:9px;font-size:11.5px}
+.talent-row .av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#2DE08A,#0E9F5B);color:#03130C;font-weight:900;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+.talent-row:nth-child(2) .av{background:linear-gradient(135deg,#38BDF8,#0B6FA4)}
+.talent-row:nth-child(3) .av{background:linear-gradient(135deg,#A78BFA,#5B21B6)}
+.talent-row:nth-child(4) .av{background:linear-gradient(135deg,#F59E0B,#92400E)}
+.talent-row:nth-child(5) .av{background:linear-gradient(135deg,#F472B6,#9D174D)}
+.talent-row .tn{flex:1;min-width:0}
+.talent-row .tn b{display:block;color:#D7EDE1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.talent-row .tn span{display:block;font-size:9px;color:var(--dim);margin-top:2px}
+.talent-row .tf{text-align:right}
+.talent-row .tf b{display:block;font-family:"Bahnschrift",sans-serif;color:#F4FFF9;font-weight:800}
+.talent-row .tf span{display:block;font-size:9px;color:var(--green);margin-top:2px}
+
+/* feed */
+.feed-list{display:flex;flex-direction:column;gap:9px;height:100%;justify-content:center}
+.feed-row{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#C6DED2;white-space:nowrap}
+.feed-row .tm{width:38px;color:var(--dim);font-family:Consolas,monospace;font-size:9.5px;flex:none}
+.feed-row .ft{width:34px;font-size:9px;font-weight:800;flex:none}
+.feed-row .tx{overflow:hidden;text-overflow:ellipsis}
+.feed-row .pulse{width:5px;height:5px;border-radius:50%;flex:none;background:var(--green);box-shadow:0 0 8px rgba(45,224,138,.7)}
+
+/* ================= LIGHT ADMIN ================= */
+.admin-page{width:1440px;height:900px;display:flex;background:var(--xq-bg);color:var(--xq-text);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.a-sider{width:220px;flex:none;background:var(--xq-sider);color:#9FC3B2;display:flex;flex-direction:column;padding-bottom:16px}
+.a-brand{height:60px;display:flex;align-items:center;gap:10px;padding:0 18px;color:#fff;font-size:17px;font-weight:800}
+.a-brand .lg{width:28px;height:28px;border-radius:8px;background:var(--xq-green);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:900;flex:none}
+.a-menu{padding:6px 10px;display:flex;flex-direction:column;gap:3px}
+.a-group{font-size:10px;color:rgba(255,255,255,.34);padding:10px 12px 5px;letter-spacing:1px}
+.a-item{height:36px;border-radius:8px;display:flex;align-items:center;gap:9px;padding:0 12px;font-size:12.5px;color:#9FC3B2}
+.a-item svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.a-item.on{background:#15803D;color:#fff;font-weight:700;box-shadow:0 4px 12px rgba(21,128,61,.25)}
+.a-item .tag{margin-left:auto;font-size:9px;background:rgba(255,255,255,.16);color:#D9F7E7;padding:1px 5px;border-radius:4px}
+.a-foot{margin-top:auto;padding:0 18px;font-size:10px;color:rgba(255,255,255,.32)}
+.a-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.a-top{height:56px;flex:none;background:#fff;border-bottom:1px solid var(--xq-line);display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+.a-crumb{font-size:12px;color:var(--xq-muted)}
+.a-crumb b{color:var(--xq-text)}
+.a-user{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--xq-muted)}
+.a-user .av{width:28px;height:28px;border-radius:50%;background:var(--xq-green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.a-content{flex:1;min-height:0;padding:20px 24px;overflow:hidden;display:flex;flex-direction:column}
+.a-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.a-head h2{font-size:20px;font-weight:900;letter-spacing:-.2px}
+.a-head p{margin-top:5px;font-size:11.5px;color:var(--xq-muted)}
+.a-actions{display:flex;gap:8px}
+.a-btn{height:34px;padding:0 14px;border-radius:7px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #DDE5E0;color:#4B5A52}
+.a-btn.primary{background:var(--xq-green);border-color:var(--xq-green);color:#fff;box-shadow:0 4px 12px rgba(34,197,94,.22)}
+.a-filter{background:#fff;border-radius:12px;padding:13px 16px;display:flex;align-items:center;gap:14px;margin-bottom:14px;border:1px solid #EEF2EF}
+.a-field{display:flex;flex-direction:column;gap:6px}
+.a-field label{font-size:10px;color:var(--xq-muted)}
+.a-select{height:32px;min-width:128px;border-radius:6px;border:1px solid #DDE5E0;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:11.5px;color:#374151;gap:12px}
+.a-select .cv{color:#9AA59E;font-size:9px}
+.a-seg{display:flex;border:1px solid #DDE5E0;border-radius:6px;overflow:hidden}
+.a-seg span{height:32px;padding:0 13px;display:flex;align-items:center;font-size:11.5px;color:#6B7280;border-right:1px solid #EEF2EF}
+.a-seg span:last-child{border-right:0}
+.a-seg span.on{background:#E7F9EF;color:#15803D;font-weight:700}
+.a-grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 340px;gap:14px}
+.a-card{background:#fff;border-radius:12px;border:1px solid #EEF2EF;box-shadow:0 1px 2px rgba(16,24,40,.03);overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.a-card-head{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #F1F4F2}
+.a-card-head b{font-size:13px}
+.a-card-head span{font-size:10.5px;color:var(--xq-muted)}
+.a-preview{position:relative;flex:1;min-height:0;background:#07130D;margin:0;overflow:hidden}
+.a-preview-inner{position:absolute;inset:0;background:radial-gradient(700px 300px at 20% -20%,rgba(34,197,94,.25),transparent 60%),#07130D;padding:18px;display:flex;flex-direction:column}
+.a-mini-head{display:flex;align-items:center;justify-content:space-between;color:#E8F6EE}
+.a-mini-brand{font-size:11px;font-weight:800;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+.a-mini-brand i{width:16px;height:16px;border-radius:4px;background:#2DE08A;display:inline-block}
+.a-mini-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px}
+.a-mini-kpi{border:1px solid rgba(45,224,138,.18);background:rgba(10,27,20,.75);padding:9px;border-radius:4px}
+.a-mini-kpi span{font-size:8px;color:#7FA394;display:block}
+.a-mini-kpi b{display:block;margin-top:5px;font-family:"Bahnschrift",sans-serif;font-size:18px;color:#F4FFF9}
+.a-mini-charts{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-top:8px;flex:1.15;min-height:0}
+.a-mini-chart{border:1px solid rgba(45,224,138,.16);background:rgba(10,27,20,.65);border-radius:4px;position:relative;overflow:hidden;padding:8px}
+.a-mini-chart .ln{position:absolute;left:8px;right:8px;bottom:18px;height:1px;background:rgba(255,255,255,.07)}
+.a-mini-chart svg{position:absolute;left:8px;right:8px;bottom:12px;width:calc(100% - 16px);height:calc(100% - 28px)}
+.a-mini-bottom{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.a-mini-box{position:relative;border:1px solid rgba(45,224,138,.16);background:rgba(10,27,20,.65);border-radius:4px;padding:8px;overflow:hidden}
+.mb-title{display:block;font-size:8px;color:#7FA394;margin-bottom:6px}
+.mb-row{display:flex;align-items:center;gap:5px;font-size:8px;color:#C6DED2;margin-top:5px;white-space:nowrap}
+.mb-row b{margin-left:auto;color:#F4FFF9;font-family:"Bahnschrift",sans-serif;font-weight:800}
+.mb-dot{width:5px;height:5px;border-radius:50%;flex:none}
+.mb-bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.mb-bar i{display:block;height:100%;border-radius:2px;background:#2DE08A}
+.a-preview-mask{position:absolute;inset:0;background:rgba(4,12,8,.28);display:flex;align-items:center;justify-content:center}
+.a-play{height:40px;padding:0 18px;border-radius:7px;background:rgba(45,224,138,.94);color:#03130C;font-size:12px;font-weight:900;display:flex;align-items:center;gap:7px;box-shadow:0 10px 30px rgba(45,224,138,.3)}
+.a-preview-foot{position:absolute;left:16px;right:16px;bottom:12px;display:flex;justify-content:space-between;font-size:9px;color:#7FA394;font-family:Consolas,monospace}
+.a-config{padding:14px 16px;display:flex;flex-direction:column;gap:13px;flex:1;min-height:0}
+.a-config-row{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#374151}
+.a-config-row span small{display:block;font-size:9.5px;color:#9AA59E;margin-top:3px}
+.a-switch{width:34px;height:19px;border-radius:10px;background:var(--xq-green);position:relative;flex:none}
+.a-switch::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;top:2px;right:2px;box-shadow:0 1px 3px rgba(0,0,0,.16)}
+.a-switch.off{background:#DDE5E0}
+.a-switch.off::after{left:2px;right:auto}
+.a-hr{height:1px;background:#F1F4F2}
+.a-modules{display:flex;flex-wrap:wrap;gap:6px}
+.a-mod{height:26px;padding:0 9px;border-radius:13px;background:#F3F6F4;color:#4B5A52;font-size:10px;display:flex;align-items:center;gap:4px;border:1px solid transparent}
+.a-mod.on{background:#E7F9EF;color:#15803D;border-color:#CFF0DD;font-weight:700}
+.a-url{margin-top:12px;background:#fff;border-radius:12px;border:1px solid #EEF2EF;padding:12px 16px;display:flex;align-items:center;gap:10px}
+.a-url b{font-size:11.5px;flex:none}
+.a-url code{flex:1;background:#F6F8F7;border-radius:5px;padding:6px 9px;font-size:10.5px;color:#4B5A52;font-family:Consolas,monospace}
+.a-url .a-btn{height:28px;font-size:10.5px}
+
+/* spec table */
+.table{width:100%;margin-top:14px;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 6px 24px rgba(20,32,25,.06)}
+.table th{background:#F6F8F7;text-align:left;font-size:11px;color:#5B675F;padding:11px 13px;border-bottom:1px solid #E9EEEB}
+.table td{font-size:11.5px;color:#3E4A44;padding:11px 13px;border-bottom:1px solid #F1F4F2;line-height:1.65;vertical-align:top}
+.table tr:last-child td{border-bottom:0}
+.table td b{color:#14211A}
+.table code{background:#F3F6F4;padding:1px 5px;border-radius:4px;font-size:10.5px;font-family:Consolas,monospace}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.rule{background:#fff;border-radius:14px;padding:15px 17px;border:1px solid #E2E8E4}
+.rule b{font-size:12.5px}
+.rule p{margin-top:6px;font-size:11px;line-height:1.7;color:#65716A}
+.decisions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.decision{background:#fff;border-radius:14px;padding:14px 17px;border:1px solid #E2E8E4}
+.decision b{font-size:12.5px}
+.decision span{display:block;margin-top:5px;font-size:11px;line-height:1.65;color:#65716A}
+.foot{padding:44px 0 8px;text-align:center;font-size:10.5px;color:#8A958F}
+@media(max-width:900px){.principles,.cards,.decisions{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="board-head">
+  <div class="kicker">ADMIN · DIGITAL DATA SCREEN V1</div>
+  <h1>数字大屏 · 后台页面设计稿</h1>
+  <p class="sub">面向运营与管理者的实时数据大屏，核心指标覆盖达人数、任务数、任务浏览量、内容点赞数、内容评论数、任务完成数。包含 1920×1080 全屏大屏、后台入口与配置页、指标口径和刷新规则。</p>
+  <div class="meta">
+    <span class="pill dark">1920 × 1080 全屏</span>
+    <span class="pill green">深色数据可视化主题</span>
+    <span class="pill">入口：运营与消息 → 数字大屏</span>
+    <span class="pill">权限：operations.manage / data_board</span>
+    <span class="pill">2026-12-09 · v1</span>
+  </div>
+  <div class="principles">
+    <div class="principle"><b>一屏看清核心盘</b><span>六个核心指标放在首屏，达人数、任务数、浏览量、点赞、评论、完成数不需要滚动。</span></div>
+    <div class="principle"><b>趋势优先于明细</b><span>左中右三栏分别承担结构、趋势和排名/动态，适合会议室投屏和运营值班。</span></div>
+    <div class="principle"><b>入口与配置在后台</b><span>后台页面负责校区/时间筛选、模块开关、刷新频率和全屏进入，大屏本身只读。</span></div>
+  </div>
+</header>
+
+<main class="board">
+  <section class="group">
+    <div class="group-head"><span class="no">01</span><h2>数字大屏主视图</h2><p>1920×1080 · 深色 · 60 秒自动刷新</p></div>
+    <div class="frame-cap"><b>大屏 · 全部校区 · 今日</b><span>1920 × 1080 / DARK</span></div>
+    <div class="big-screen">
+      <div class="bs-head">
+        <div class="bs-brand">
+          <div class="bs-logo">校</div>
+          <div>
+            <div class="bs-title">校园任务商城</div>
+            <div class="bs-sub">CAMPUS TASK MALL · DATA CENTER</div>
+          </div>
+        </div>
+        <div class="bs-center">
+          <h1>运营数据大屏</h1>
+          <div class="time"><span class="live-dot" style="display:inline-block;margin-right:6px;vertical-align:1px"></span>数据更新 <b>2026-12-09 14:32:08</b> · 每 60 秒自动刷新</div>
+        </div>
+        <div class="bs-tools">
+          <div class="tool"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>全部校区</div>
+          <div class="tool active">今日</div>
+          <div class="tool">近 7 天</div>
+          <div class="tool">近 30 天</div>
+          <div class="tool"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></svg>刷新</div>
+          <div class="tool"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/></svg>全屏</div>
+        </div>
+      </div>
+
+      <div class="bs-body">
+        <div class="kpi-row">
+          <div class="kpi" style="--accent:#2DE08A">
+            <div class="kpi-top"><span>达人总数</span><span class="ki"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-4 3.2-6 7-6s6.3 2 7 6"/></svg></span></div>
+            <div class="kpi-val">1,286</div>
+            <div class="kpi-foot"><b>↑ 12.4%</b><span>较昨日</span><i class="sep"></i><span>今日 +18</span></div>
+            <svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none"><path d="M0 24 L16 20 L32 22 L48 14 L64 16 L80 8 L96 6" fill="none" stroke="#2DE08A" stroke-width="1.8"/></svg>
+          </div>
+          <div class="kpi" style="--accent:#38BDF8">
+            <div class="kpi-top"><span>任务总数</span><span class="ki"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg></span></div>
+            <div class="kpi-val">8,642</div>
+            <div class="kpi-foot"><b>↑ 8.2%</b><span>较昨日</span><i class="sep"></i><span>今日 +46</span></div>
+            <svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none"><path d="M0 22 L16 18 L32 20 L48 12 L64 15 L80 7 L96 10" fill="none" stroke="#38BDF8" stroke-width="1.8"/></svg>
+          </div>
+          <div class="kpi" style="--accent:#A78BFA">
+            <div class="kpi-top"><span>任务浏览量</span><span class="ki"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg></span></div>
+            <div class="kpi-val">126,430</div>
+            <div class="kpi-foot"><b>↑ 15.6%</b><span>较昨日</span><i class="sep"></i><span>今日 +8,420</span></div>
+            <svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none"><path d="M0 25 L16 22 L32 23 L48 15 L64 18 L80 9 L96 5" fill="none" stroke="#A78BFA" stroke-width="1.8"/></svg>
+          </div>
+          <div class="kpi" style="--accent:#F59E0B">
+            <div class="kpi-top"><span>内容点赞数</span><span class="ki"><svg viewBox="0 0 24 24"><path d="M7 21H4V10h3M7 10l4-7 1.5 1.2a2 2 0 01.7 2.1L12 10h6.2a2 2 0 011.9 2.5l-2 7A2 2 0 0116.2 21H7z"/></svg></span></div>
+            <div class="kpi-val">58,210</div>
+            <div class="kpi-foot"><b>↑ 9.8%</b><span>较昨日</span><i class="sep"></i><span>今日 +1,240</span></div>
+            <svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none"><path d="M0 23 L16 19 L32 21 L48 13 L64 16 L80 8 L96 11" fill="none" stroke="#F59E0B" stroke-width="1.8"/></svg>
+          </div>
+          <div class="kpi" style="--accent:#F472B6">
+            <div class="kpi-top"><span>内容评论数</span><span class="ki"><svg viewBox="0 0 24 24"><path d="M20 11a7 7 0 01-7 7H6l-2 2v-6a7 7 0 017-9h2a7 7 0 017 6z"/></svg></span></div>
+            <div class="kpi-val">12,860</div>
+            <div class="kpi-foot"><b>↑ 6.3%</b><span>较昨日</span><i class="sep"></i><span>今日 +286</span></div>
+            <svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none"><path d="M0 22 L16 20 L32 18 L48 19 L64 12 L80 14 L96 8" fill="none" stroke="#F472B6" stroke-width="1.8"/></svg>
+          </div>
+          <div class="kpi" style="--accent:#34D399">
+            <div class="kpi-top"><span>任务完成数</span><span class="ki"><svg viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></svg></span></div>
+            <div class="kpi-val">6,482</div>
+            <div class="kpi-foot"><b>↑ 11.2%</b><span>较昨日</span><i class="sep"></i><span>完成率 75.0%</span></div>
+            <svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none"><path d="M0 24 L16 21 L32 19 L48 16 L64 12 L80 9 L96 6" fill="none" stroke="#34D399" stroke-width="1.8"/></svg>
+          </div>
+        </div>
+
+        <div class="main-grid">
+          <div class="bs-col left">
+            <div class="panel">
+              <div class="panel-head"><h2>达人平台分布</h2><span class="meta">ACTIVE · 1,286</span></div>
+              <div class="panel-body">
+                <div class="donut-wrap">
+                  <div class="donut" style="background:conic-gradient(#2DE08A 0 42%,#38BDF8 42% 70%,#A78BFA 70% 84%,#F59E0B 84% 93%,#64748B 93% 100%)">
+                    <div class="donut-hole"><b>1,286</b><span>认证达人</span></div>
+                  </div>
+                  <div class="legend">
+                    <div class="legend-row"><i style="background:#2DE08A"></i><span>小红书</span><b>42%<small>540 人</small></b></div>
+                    <div class="legend-row"><i style="background:#38BDF8"></i><span>抖音</span><b>28%<small>360 人</small></b></div>
+                    <div class="legend-row"><i style="background:#A78BFA"></i><span>视频号</span><b>14%<small>180 人</small></b></div>
+                    <div class="legend-row"><i style="background:#F59E0B"></i><span>B 站</span><b>9%<small>116 人</small></b></div>
+                    <div class="legend-row"><i style="background:#64748B"></i><span>其他</span><b>7%<small>90 人</small></b></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>任务分类占比</h2><span class="meta">8,642 TASKS</span></div>
+              <div class="panel-body">
+                <div class="cat-total"><b>8,642</b><span>全部已发布任务</span></div>
+                <div class="cat-list">
+                  <div class="cat-row"><div class="cat-top"><span>学习资料</span><b>32%</b></div><div class="cat-track"><i style="width:32%;--c:#2DE08A"></i></div></div>
+                  <div class="cat-row"><div class="cat-top"><span>探店体验</span><b>24%</b></div><div class="cat-track"><i style="width:24%;--c:#38BDF8"></i></div></div>
+                  <div class="cat-row"><div class="cat-top"><span>技能服务</span><b>18%</b></div><div class="cat-track"><i style="width:18%;--c:#A78BFA"></i></div></div>
+                  <div class="cat-row"><div class="cat-top"><span>二手闲置</span><b>14%</b></div><div class="cat-track"><i style="width:14%;--c:#F59E0B"></i></div></div>
+                  <div class="cat-row"><div class="cat-top"><span>组队活动</span><b>8%</b></div><div class="cat-track"><i style="width:8%;--c:#F472B6"></i></div></div>
+                  <div class="cat-row"><div class="cat-top"><span>其他</span><b>4%</b></div><div class="cat-track"><i style="width:4%;--c:#64748B"></i></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bs-col center">
+            <div class="panel">
+              <div class="panel-head"><h2>达人增长趋势</h2><span class="meta">近 7 天 · 累计 / 新增</span></div>
+              <div class="panel-body">
+                <div class="chart-legend"><span><i style="background:#2DE08A"></i>累计达人</span><span><i style="background:#38BDF8"></i>新增达人</span></div>
+                <div class="chart-box">
+                  <div class="y-axis"><span>1,200</span><span>900</span><span>600</span><span>300</span><span>0</span></div>
+                  <div class="plot">
+                    <div class="grid"><i></i><i></i><i></i><i></i><i></i></div>
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <defs><linearGradient id="areaGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2DE08A" stop-opacity=".34"/><stop offset="1" stop-color="#2DE08A" stop-opacity="0"/></linearGradient></defs>
+                      <path d="M0 74 L16.6 66 L33.3 69 L50 53 L66.6 58 L83.3 40 L100 31 L100 100 L0 100 Z" fill="url(#areaGreen)"/>
+                      <path d="M0 74 L16.6 66 L33.3 69 L50 53 L66.6 58 L83.3 40 L100 31" fill="none" stroke="#2DE08A" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                      <path d="M0 88 L16.6 84 L33.3 86 L50 78 L66.6 82 L83.3 72 L100 66" fill="none" stroke="#38BDF8" stroke-width="1.6" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+                    </svg>
+                    <i class="dot" style="left:0%;top:74%"></i><i class="dot" style="left:16.6%;top:66%"></i><i class="dot" style="left:33.3%;top:69%"></i><i class="dot" style="left:50%;top:53%"></i><i class="dot" style="left:66.6%;top:58%"></i><i class="dot" style="left:83.3%;top:40%"></i><i class="dot" style="left:100%;top:31%"></i>
+                    <i class="dot cyan" style="left:0%;top:88%"></i><i class="dot cyan" style="left:16.6%;top:84%"></i><i class="dot cyan" style="left:33.3%;top:86%"></i><i class="dot cyan" style="left:50%;top:78%"></i><i class="dot cyan" style="left:66.6%;top:82%"></i><i class="dot cyan" style="left:83.3%;top:72%"></i><i class="dot cyan" style="left:100%;top:66%"></i>
+                  </div>
+                </div>
+                <div class="x-axis"><span>12-03</span><span>12-04</span><span>12-05</span><span>12-06</span><span>12-07</span><span>12-08</span><span>12-09</span></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>任务发布 / 完成趋势</h2><span class="meta">近 7 天 · 每日</span></div>
+              <div class="panel-body">
+                <div class="chart-legend"><span><i style="background:#2DE08A"></i>发布任务</span><span><i style="background:#38BDF8"></i>完成任务</span><span style="margin-left:auto;color:var(--dim)">完成率 75.0%</span></div>
+                <div class="bar-chart">
+                  <div class="bar-group"><span class="bv">86 / 62</span><div class="bars"><i class="b1" style="height:62%"></i><i class="b2" style="height:45%"></i></div><span class="bl">12-03</span></div>
+                  <div class="bar-group"><span class="bv">94 / 70</span><div class="bars"><i class="b1" style="height:68%"></i><i class="b2" style="height:51%"></i></div><span class="bl">12-04</span></div>
+                  <div class="bar-group"><span class="bv">78 / 66</span><div class="bars"><i class="b1" style="height:56%"></i><i class="b2" style="height:48%"></i></div><span class="bl">12-05</span></div>
+                  <div class="bar-group"><span class="bv">108 / 81</span><div class="bars"><i class="b1" style="height:78%"></i><i class="b2" style="height:59%"></i></div><span class="bl">12-06</span></div>
+                  <div class="bar-group"><span class="bv">102 / 84</span><div class="bars"><i class="b1" style="height:74%"></i><i class="b2" style="height:61%"></i></div><span class="bl">12-07</span></div>
+                  <div class="bar-group"><span class="bv">126 / 98</span><div class="bars"><i class="b1" style="height:91%"></i><i class="b2" style="height:72%"></i></div><span class="bl">12-08</span></div>
+                  <div class="bar-group"><span class="bv">46 / 39</span><div class="bars"><i class="b1" style="height:33%"></i><i class="b2" style="height:28%"></i></div><span class="bl">12-09</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>内容互动趋势</h2><span class="meta">近 7 天 · 点赞 / 评论</span></div>
+              <div class="panel-body">
+                <div class="dual-legend"><span><i style="background:#F472B6"></i>点赞</span><span><i style="background:#F59E0B"></i>评论</span></div>
+                <div class="dual-chart">
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <path d="M0 78 L20 64 L40 70 L60 46 L80 54 L100 32" fill="none" stroke="#F472B6" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                    <path d="M0 88 L20 82 L40 76 L60 70 L80 60 L100 52" fill="none" stroke="#F59E0B" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                    <path d="M0 78 L20 64 L40 70 L60 46 L80 54 L100 32 L100 100 L0 100 Z" fill="rgba(244,114,182,.10)"/>
+                  </svg>
+                </div>
+                <div class="x-axis" style="padding-left:0"><span>12-03</span><span>12-04</span><span>12-05</span><span>12-06</span><span>12-07</span><span>12-08</span><span>12-09</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bs-col right">
+            <div class="panel">
+              <div class="panel-head"><h2>校区活跃 TOP5</h2><span class="meta">DAU / 任务</span></div>
+              <div class="panel-body">
+                <div class="rank-list">
+                  <div class="rank-row"><span class="rk">1</span><span class="nm">江西应用科技学院</span><span class="rb"><i style="width:92%"></i></span><b>3,240</b><span class="sub">862</span></div>
+                  <div class="rank-row"><span class="rk">2</span><span class="nm">南昌大学前湖校区</span><span class="rb"><i style="width:80%"></i></span><b>2,860</b><span class="sub">741</span></div>
+                  <div class="rank-row"><span class="rk">3</span><span class="nm">江西师范大学瑶湖</span><span class="rb"><i style="width:68%"></i></span><b>2,410</b><span class="sub">635</span></div>
+                  <div class="rank-row"><span class="rk">4</span><span class="nm">华东交大理工学院</span><span class="rb"><i style="width:54%"></i></span><b>1,920</b><span class="sub">508</span></div>
+                  <div class="rank-row"><span class="rk">5</span><span class="nm">江西财经大学蛟桥</span><span class="rb"><i style="width:41%"></i></span><b>1,460</b><span class="sub">402</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>达人粉丝 TOP5</h2><span class="meta">粉丝 / 平台</span></div>
+              <div class="panel-body">
+                <div class="talent-list">
+                  <div class="talent-row"><span class="av">林</span><div class="tn"><b>林小满</b><span>小红书 · 美妆护肤</span></div><div class="tf"><b>12.8w</b><span>↑ 2.4%</span></div></div>
+                  <div class="talent-row"><span class="av">周</span><div class="tn"><b>周屿</b><span>抖音 · 校园生活</span></div><div class="tf"><b>9.6w</b><span>↑ 1.8%</span></div></div>
+                  <div class="talent-row"><span class="av">许</span><div class="tn"><b>许星野</b><span>视频号 · 探店</span></div><div class="tf"><b>7.2w</b><span>↑ 3.1%</span></div></div>
+                  <div class="talent-row"><span class="av">陈</span><div class="tn"><b>陈一碗</b><span>B 站 · 数码</span></div><div class="tf"><b>5.4w</b><span>↑ 1.2%</span></div></div>
+                  <div class="talent-row"><span class="av">苏</span><div class="tn"><b>苏也</b><span>小红书 · 穿搭</span></div><div class="tf"><b>4.1w</b><span>↑ 0.9%</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>实时动态</h2><span class="meta"><span class="live-dot" style="display:inline-block;margin-right:4px;vertical-align:1px"></span>LIVE</span></div>
+              <div class="panel-body">
+                <div class="feed-list">
+                  <div class="feed-row"><span class="tm">14:31</span><span class="ft" style="color:#2DE08A">入驻</span><span class="pulse"></span><span class="tx">达人「林小满」通过审核</span></div>
+                  <div class="feed-row"><span class="tm">14:28</span><span class="ft" style="color:#38BDF8">任务</span><span class="pulse" style="background:#38BDF8"></span><span class="tx">「校园探店体验官」已上架</span></div>
+                  <div class="feed-row"><span class="tm">14:25</span><span class="ft" style="color:#A78BFA">完成</span><span class="pulse" style="background:#A78BFA"></span><span class="tx">「期末资料整理」+30 积分</span></div>
+                  <div class="feed-row"><span class="tm">14:22</span><span class="ft" style="color:#F472B6">点赞</span><span class="pulse" style="background:#F472B6"></span><span class="tx">《图书馆的秋天》获赞 12</span></div>
+                  <div class="feed-row"><span class="tm">14:19</span><span class="ft" style="color:#F59E0B">评论</span><span class="pulse" style="background:#F59E0B"></span><span class="tx">王同学评论了《新生攻略》</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <b>设计说明</b>
+      <li>顶部只保留“品牌 / 大屏标题 / 更新时间 / 校区 / 时间范围 / 刷新 / 全屏”，投屏时不出现后台侧边栏。</li>
+      <li>六个核心指标覆盖用户要求的达人数、任务数、浏览数、点赞数、评论数，并补充任务完成数，便于判断任务闭环。</li>
+      <li>左栏看结构（平台、分类），中栏看趋势（达人、任务、互动），右栏看排名与实时动态，视线从“总量”自然过渡到“变化”和“异常”。</li>
+      <li>数字使用 Bahnschrift/等宽数字，颜色统一为品牌绿 + 青色辅助，避免大屏常见的高饱和多色杂乱。</li>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><span class="no">02</span><h2>后台入口与配置页</h2><p>1440×900 · 侧边栏入口 · 预览 / 筛选 / 大屏配置</p></div>
+    <div class="frame-cap"><b>后台 · 运营与消息 / 数字大屏</b><span>1440 × 900 / LIGHT</span></div>
+    <div class="admin-page">
+      <aside class="a-sider">
+        <div class="a-brand"><span class="lg">校</span>校圈 Admin</div>
+        <div class="a-menu">
+          <div class="a-group">工作台</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>工作台</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>应用中心</div>
+          <div class="a-group">用户中心</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-4 3.2-6 7-6s6.3 2 7 6"/></svg>用户管理</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg>实名审核</div>
+          <div class="a-group">任务中心</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></svg>任务审核</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 13h7"/></svg>任务管理</div>
+          <div class="a-group">达人合作</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.7l5.4-.8L12 4z"/></svg>达人入驻审核</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c.6-3.6 2.7-5.5 6-5.5S14.4 16.4 15 20"/><path d="M16 5.5a3 3 0 010 5.8M18 14.8c1.8.7 2.9 2.3 3.2 4.6"/></svg>达人库</div>
+          <div class="a-group">运营与消息</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>活动运营</div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>数据看板</div>
+          <div class="a-item on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>数字大屏<span class="tag">NEW</span></div>
+          <div class="a-item"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20h4"/></svg>消息通知</div>
+        </div>
+        <div class="a-foot">校园任务商城 · v2.6</div>
+      </aside>
+
+      <div class="a-main">
+        <div class="a-top">
+          <div class="a-crumb">运营与消息 / <b>数字大屏</b></div>
+          <div class="a-user"><span>运营管理员</span><span class="av">运</span></div>
+        </div>
+        <div class="a-content">
+          <div class="a-head">
+            <div>
+              <h2>数字大屏</h2>
+              <p>面向会议室与运营值班的实时数据视图，默认全部校区、今日口径，每 60 秒刷新。</p>
+            </div>
+            <div class="a-actions"><button class="a-btn">大屏设置</button><button class="a-btn primary">进入全屏</button></div>
+          </div>
+
+          <div class="a-filter">
+            <div class="a-field"><label>校区</label><div class="a-select"><span>全部校区</span><span class="cv">▾</span></div></div>
+            <div class="a-field"><label>时间范围</label><div class="a-seg"><span class="on">今日</span><span>近 7 天</span><span>近 30 天</span></div></div>
+            <div class="a-field"><label>刷新频率</label><div class="a-select"><span>60 秒</span><span class="cv">▾</span></div></div>
+            <div style="flex:1"></div>
+            <div style="text-align:right"><div style="font-size:10px;color:#9AA59E">上次刷新</div><div style="font-size:11px;font-weight:700;color:#374151;margin-top:4px">2026-12-09 14:32:08</div></div>
+          </div>
+
+          <div class="a-grid">
+            <div class="a-card">
+              <div class="a-card-head"><b>大屏预览</b><span>1920×1080 · 深色主题 · 只读</span></div>
+              <div class="a-preview">
+                <div class="a-preview-inner">
+                  <div class="a-mini-head">
+                    <div class="a-mini-brand"><i></i>校园任务商城 · 运营数据大屏</div>
+                    <div style="font-size:8px;color:#7FA394;font-family:Consolas,monospace">2026-12-09 14:32:08</div>
+                  </div>
+                  <div class="a-mini-kpis">
+                    <div class="a-mini-kpi"><span>达人总数</span><b>1,286</b></div>
+                    <div class="a-mini-kpi"><span>任务总数</span><b>8,642</b></div>
+                    <div class="a-mini-kpi"><span>任务浏览</span><b>126,430</b></div>
+                    <div class="a-mini-kpi"><span>内容点赞</span><b>58,210</b></div>
+                    <div class="a-mini-kpi"><span>内容评论</span><b>12,860</b></div>
+                  </div>
+                  <div class="a-mini-charts">
+                    <div class="a-mini-chart">
+                      <span style="font-size:8px;color:#7FA394">达人增长趋势</span>
+                      <div class="ln"></div>
+                      <svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 32 L16 27 L32 29 L48 20 L64 23 L80 13 L100 9 L100 40 L0 40 Z" fill="rgba(45,224,138,.18)"/><path d="M0 32 L16 27 L32 29 L48 20 L64 23 L80 13 L100 9" fill="none" stroke="#2DE08A" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>
+                    </div>
+                    <div class="a-mini-chart">
+                      <span style="font-size:8px;color:#7FA394">任务完成趋势</span>
+                      <div style="position:absolute;left:10px;right:10px;bottom:12px;height:calc(100% - 28px);display:flex;align-items:flex-end;gap:8px">
+                        <i style="flex:1;height:46%;background:linear-gradient(180deg,#2DE08A,rgba(45,224,138,.15));border-radius:2px 2px 0 0"></i>
+                        <i style="flex:1;height:62%;background:linear-gradient(180deg,#2DE08A,rgba(45,224,138,.15));border-radius:2px 2px 0 0"></i>
+                        <i style="flex:1;height:54%;background:linear-gradient(180deg,#2DE08A,rgba(45,224,138,.15));border-radius:2px 2px 0 0"></i>
+                        <i style="flex:1;height:78%;background:linear-gradient(180deg,#2DE08A,rgba(45,224,138,.15));border-radius:2px 2px 0 0"></i>
+                        <i style="flex:1;height:70%;background:linear-gradient(180deg,#2DE08A,rgba(45,224,138,.15));border-radius:2px 2px 0 0"></i>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="a-mini-bottom">
+                    <div class="a-mini-box">
+                      <span class="mb-title">达人平台分布</span>
+                      <div class="mb-row"><i class="mb-dot" style="background:#2DE08A"></i>小红书<b>42%</b></div>
+                      <div class="mb-row"><i class="mb-dot" style="background:#38BDF8"></i>抖音<b>28%</b></div>
+                      <div class="mb-row"><i class="mb-dot" style="background:#A78BFA"></i>视频号<b>14%</b></div>
+                      <div class="mb-row"><i class="mb-dot" style="background:#F59E0B"></i>B 站<b>9%</b></div>
+                    </div>
+                    <div class="a-mini-box">
+                      <span class="mb-title">校区活跃 TOP3</span>
+                      <div class="mb-row"><span style="width:72px;overflow:hidden;text-overflow:ellipsis">应用科技学院</span><span class="mb-bar"><i style="width:92%"></i></span><b>3,240</b></div>
+                      <div class="mb-row"><span style="width:72px;overflow:hidden;text-overflow:ellipsis">南昌大学前湖</span><span class="mb-bar"><i style="width:80%"></i></span><b>2,860</b></div>
+                      <div class="mb-row"><span style="width:72px;overflow:hidden;text-overflow:ellipsis">江西师大瑶湖</span><span class="mb-bar"><i style="width:68%"></i></span><b>2,410</b></div>
+                    </div>
+                    <div class="a-mini-box">
+                      <span class="mb-title">实时动态</span>
+                      <div class="mb-row"><span style="color:#4E6B5D">14:31</span>达人入驻<b style="color:#2DE08A">NEW</b></div>
+                      <div class="mb-row"><span style="color:#4E6B5D">14:28</span>任务上架<b style="color:#38BDF8">+1</b></div>
+                      <div class="mb-row"><span style="color:#4E6B5D">14:25</span>任务完成<b style="color:#A78BFA">+30</b></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="a-preview-mask"><div class="a-play">▶ 进入全屏</div></div>
+                <div class="a-preview-foot"><span>1920×1080 · 深色</span><span>/operations/data-screen</span></div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+              <div class="a-card" style="flex:1">
+                <div class="a-card-head"><b>大屏配置</b><span>运营管理员可改</span></div>
+                <div class="a-config">
+                  <div class="a-config-row"><span>自动刷新<small>关闭后仅手动刷新</small></span><div class="a-switch"></div></div>
+                  <div class="a-config-row"><span>数字滚动动画<small>首次加载与刷新时生效</small></span><div class="a-switch"></div></div>
+                  <div class="a-config-row"><span>实时动态<small>入驻 / 发布 / 完成 / 互动</small></span><div class="a-switch"></div></div>
+                  <div class="a-config-row"><span>达人粉丝榜<small>展示粉丝 TOP5</small></span><div class="a-switch"></div></div>
+                  <div class="a-hr"></div>
+                  <div class="a-config-row" style="align-items:flex-start"><span>展示模块<small>至少保留 4 个核心指标</small></span></div>
+                  <div class="a-modules"><span class="a-mod on">达人</span><span class="a-mod on">任务</span><span class="a-mod on">浏览</span><span class="a-mod on">点赞</span><span class="a-mod on">评论</span><span class="a-mod on">完成</span></div>
+                  <div class="a-hr"></div>
+                  <div class="a-config-row"><span>主题<small>大屏端固定深色</small></span><span style="font-size:10.5px;color:#9AA59E">深色</span></div>
+                  <button class="a-btn primary" style="width:100%;justify-content:center;margin-top:auto">保存配置</button>
+                </div>
+              </div>
+              <div class="a-url" style="margin-top:0">
+                <b>大屏地址</b><code>/operations/data-screen</code><button class="a-btn">复制</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <b>设计说明</b>
+      <li>入口放在「运营与消息」下，与「数据看板」并列；工作台和数据看板顶部都可以增加“进入数字大屏”的快捷按钮。</li>
+      <li>后台页负责筛选、预览、刷新频率、模块开关和全屏进入；大屏本身不出现任何编辑操作，避免投屏误触。</li>
+      <li>“展示模块”允许运营裁剪指标，但至少保留 4 个，保证大屏不会变成空白。</li>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><span class="no">03</span><h2>指标口径与数据来源</h2><p>先统一口径，再做接口与缓存</p></div>
+    <table class="table">
+      <tr><th style="width:150px">指标</th><th>口径</th><th style="width:260px">数据来源</th><th style="width:120px">刷新</th></tr>
+      <tr><td><b>达人总数</b></td><td><code>talent_profiles.status = active</code> 的达人数；不含待审核、已停用。副指标“今日新增”按 <code>approved_at</code> 当日统计。</td><td><code>talent_profiles</code></td><td>60 秒</td></tr>
+      <tr><td><b>任务总数</b></td><td>全部任务数；副指标可拆“已发布 / 进行中 / 已完成”。建议主指标展示全部，hover 显示状态拆分。</td><td><code>tasks</code></td><td>60 秒</td></tr>
+      <tr><td><b>任务浏览量</b></td><td><code>SUM(tasks.view_count)</code>，仅统计已发布任务，避免草稿浏览污染。</td><td><code>tasks.view_count</code></td><td>60 秒</td></tr>
+      <tr><td><b>内容点赞数</b></td><td><code>SUM(community_posts.like_count)</code>；如后续包含活动/资料，再拆分为“内容点赞”和“其他互动”。</td><td><code>community_posts</code></td><td>60 秒</td></tr>
+      <tr><td><b>内容评论数</b></td><td><code>SUM(community_posts.comment_count)</code>；只统计帖子评论，不含回复楼中楼。</td><td><code>community_posts</code></td><td>60 秒</td></tr>
+      <tr><td><b>任务完成数</b></td><td>任务提交审核通过 / 已完成的领取记录数；完成率 = 完成数 ÷ 已领取数。</td><td><code>task_claims</code></td><td>60 秒</td></tr>
+      <tr><td><b>达人平台分布</b></td><td>按 <code>talent_profiles.primary_platform_code</code> 分组，取平台字典名称与占比。</td><td><code>talent_profiles</code> + <code>talent_platforms</code></td><td>60 秒</td></tr>
+      <tr><td><b>任务分类占比</b></td><td>按 <code>tasks.category</code> 分组；分类名称与前台任务大厅共用同一字典。</td><td><code>tasks</code></td><td>60 秒</td></tr>
+      <tr><td><b>校区活跃 TOP5</b></td><td>按校区分组统计 DAU 与任务数，按 DAU 降序取前 5；支持全部校区/单校区筛选。</td><td><code>users</code> / <code>tasks</code> / 活跃日志</td><td>60 秒</td></tr>
+      <tr><td><b>达人粉丝 TOP5</b></td><td>按 <code>follower_count</code> 降序取前 5，展示主营平台与粉丝数。</td><td><code>talent_profiles</code> / <code>talent_accounts</code></td><td>60 秒</td></tr>
+      <tr><td><b>实时动态</b></td><td>最近入驻、任务发布、任务完成、点赞、评论事件，按时间倒序取 5–8 条；只展示脱敏文案。</td><td>多表 UNION / 事件表</td><td>30–60 秒</td></tr>
+    </table>
+    <div class="notes" style="margin-top:12px">
+      <b>口径原则</b>
+      <li>总量类指标（达人总数、任务总数、累计浏览/点赞/评论）不受时间范围影响，但受校区筛选影响。</li>
+      <li>趋势与新增类指标受时间范围影响；切换“今日 / 近 7 天 / 近 30 天”时，总量卡保持累计值，趋势图切换窗口。</li>
+      <li>所有指标按校区权限过滤；无权限校区不计入合计，避免区域运营看到全局数据。</li>
+      <li>浏览、点赞、评论使用计数列而非明细表，避免大屏每 60 秒全表扫描。</li>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><span class="no">04</span><h2>交互、刷新与异常规则</h2><p>投屏场景优先保证稳定和可读</p></div>
+    <div class="cards">
+      <div class="rule"><b>刷新与缓存</b><p>前端 60 秒轮询；服务端聚合结果缓存 60 秒；手动刷新立即拉取。数据超过 3 分钟未更新时，顶部更新时间变黄并提示“数据延迟”。</p></div>
+      <div class="rule"><b>筛选联动</b><p>校区筛选影响全部指标；时间范围只影响趋势和新增。筛选条件写入 URL 参数，会议室可直接收藏某个校区的大屏地址。</p></div>
+      <div class="rule"><b>全屏与退出</b><p>「进入全屏」调用 Fullscreen API，隐藏后台侧边栏和顶部导航；ESC 退出。大屏只读，不出现保存、编辑、审核等操作。</p></div>
+      <div class="rule"><b>数字动画</b><p>首次加载和刷新时数字滚动 600ms；尊重 <code>prefers-reduced-motion</code>，关闭动画时直接展示终值。</p></div>
+      <div class="rule"><b>权限</b><p><code>data_board</code> 可查看；<code>operations.manage</code> 可修改刷新频率与展示模块。无权限时后台隐藏入口，直接访问返回 403。</p></div>
+      <div class="rule"><b>异常与空态</b><p>接口失败保留上一次数据并显示“数据延迟”，不把失败显示成 0；单个模块失败不影响其他模块；无数据时展示空态说明。</p></div>
+      <div class="rule"><b>性能</b><p>聚合查询按分钟缓存，趋势数据按天预聚合；大屏接口只返回聚合结果，不返回明细列表；实时动态单独接口、单独刷新。</p></div>
+      <div class="rule"><b>投屏适配</b><p>以 1920×1080 为基准，按 16:9 等比缩放；宽度低于 1440 时后台只展示预览，不直接进入全屏，避免信息挤压。</p></div>
+      <div class="rule"><b>数据脱敏</b><p>实时动态中的手机号、微信号、订单号全部脱敏；达人榜单只展示公开昵称和公开粉丝数。</p></div>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><span class="no">05</span><h2>需要拍板的产品决策</h2><p>直接影响接口字段和大屏布局</p></div>
+    <div class="decisions">
+      <div class="decision"><b>1. 浏览数口径</b><span>只统计任务浏览，还是把社区、资料、闲置的浏览也算进去？建议主指标用“任务浏览”，其他浏览作为副指标或第二屏。</span></div>
+      <div class="decision"><b>2. 点赞/评论口径</b><span>只统计社区帖子，还是包含评论回复、活动、资料？建议先只统计 <code>community_posts</code>，口径简单、数据稳定。</span></div>
+      <div class="decision"><b>3. 达人数口径</b><span>只算 active，还是包含 suspended/待审核？建议主指标 active，hover 展示“待审核 / 已停用”。</span></div>
+      <div class="decision"><b>4. 任务总数口径</b><span>全部任务，还是只算已发布？建议主指标全部，副指标展示“已发布 / 进行中 / 已完成”。</span></div>
+      <div class="decision"><b>5. 大屏入口</b><span>只在「运营与消息」新增“数字大屏”，还是同时在数据看板、工作台加入口？建议侧边栏 + 数据看板顶部双入口。</span></div>
+      <div class="decision"><b>6. 刷新频率</b><span>30 秒还是 60 秒？建议默认 60 秒，支持手动刷新；实时动态可单独 30 秒。</span></div>
+      <div class="decision"><b>7. 校区/区域维度</b><span>只支持单校区/全部校区，还是增加区域代理商维度？建议先做校区，区域维度放到 v2。</span></div>
+      <div class="decision"><b>8. 是否需要轮播</b><span>大屏是否需要多页轮播（总览 / 达人 / 任务 / 内容）？建议 v1 单页，数据量增大后再做轮播。</span></div>
+    </div>
+    <div class="foot">校园任务商城 · 数字大屏后台设计稿 v1 · 仅设计稿，未改动业务代码</div>
+  </section>
+</main>
+</body>
+</html>

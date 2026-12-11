@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一镜上桌 · 状态全集原型｜商家 AI 菜品视频</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fbf6ec; --paper-2:#f6efe1; --ink:#0b1b2b; --ink-soft:#334155;
+  --muted:#6b7280; --line:rgba(11,27,43,.12); --line-soft:rgba(11,27,43,.07);
+  --blue:#1769ff; --blue-deep:#0b43b6; --violet:#6d5efc;
+  --green:#00a86b; --green-deep:#0a3a29; --yellow:#ffbf1f; --coral:#ff5a5f;
+  --white:#fff; --radius:22px; --shadow:0 24px 60px rgba(11,27,43,.12);
+  --serif:"Noto Serif SC","Songti SC","STSong",serif;
+  --sans:"Noto Sans SC","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);font-family:var(--sans);background:var(--paper);
+  background-image:
+    radial-gradient(circle at 10% 0%,rgba(23,105,255,.10),transparent 32%),
+    radial-gradient(circle at 90% 6%,rgba(255,191,31,.20),transparent 28%),
+    radial-gradient(rgba(11,27,43,.035) 1px,transparent 1px);
+  background-size:auto,auto,22px 22px;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.32;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
+  mix-blend-mode:multiply;
+}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+button{font-family:inherit}
+.wrap{width:min(1240px,calc(100% - 48px));margin:0 auto;position:relative;z-index:1}
+
+/* top bar */
+.topbar{position:sticky;top:0;z-index:50;backdrop-filter:blur(16px);background:rgba(251,246,236,.86);border-bottom:1px solid var(--line)}
+.topbar-inner{width:min(1240px,calc(100% - 48px));margin:0 auto;height:64px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.02em}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;display:grid;place-items:center;font-size:14px;box-shadow:0 6px 16px rgba(23,105,255,.3)}
+.brand small{display:block;font-weight:500;color:var(--muted);font-size:10px;letter-spacing:.14em}
+.nav{display:flex;gap:24px;font-size:13px;color:var(--ink-soft)}
+.nav a{position:relative;padding:6px 0}
+.nav a::after{content:"";position:absolute;left:0;bottom:0;width:0;height:2px;background:var(--blue);transition:.25s}
+.nav a:hover::after{width:100%}
+.top-meta{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.08em}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(0,168,107,.14)}
+
+/* hero */
+.hero{padding:64px 0 52px;position:relative;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:end}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--blue-deep);text-transform:uppercase}
+.kicker::before{content:"";width:34px;height:1px;background:var(--blue-deep)}
+.hero h1{font-family:var(--serif);font-size:clamp(44px,5.4vw,72px);line-height:1.02;margin:18px 0 18px;font-weight:900;letter-spacing:-.04em}
+.hero h1 em{font-style:normal;color:var(--blue);position:relative;display:inline-block}
+.hero h1 em::after{content:"";position:absolute;left:2%;right:0;bottom:5px;height:12px;background:var(--yellow);z-index:-1;transform:rotate(-1.2deg);opacity:.75}
+.hero-lead{max-width:600px;color:var(--ink-soft);font-size:15px;line-height:1.9;margin:0}
+.hero-side{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hero-stat{background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.hero-stat b{font-family:var(--serif);font-size:26px;display:block;letter-spacing:-.03em}
+.hero-stat span{display:block;margin-top:4px;font-size:10px;color:var(--muted);letter-spacing:.04em}
+.hero-stat.warn b{color:var(--coral)}
+.hero-stat.ok b{color:var(--green)}
+
+/* section shell */
+.section{padding:64px 0;position:relative}
+.section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:30px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--muted);display:flex;align-items:center;gap:10px}
+.eyebrow b{color:var(--blue);font-weight:700}
+.eyebrow::after{content:"";width:56px;height:1px;background:var(--line)}
+.section h2{font-family:var(--serif);font-size:clamp(30px,3.6vw,46px);line-height:1.1;margin:12px 0 0;letter-spacing:-.03em;font-weight:900}
+.section-head p{max-width:430px;color:var(--muted);font-size:13px;line-height:1.9;margin:0}
+.divider{height:1px;background:var(--line);margin:0}
+
+/* mobile states */
+.state-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-items:start}
+.mock-col{display:flex;flex-direction:column;gap:11px;min-width:0}
+.mock-cap{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:9.5px;color:var(--muted);letter-spacing:.05em;padding:0 3px;gap:8px}
+.mock-cap b{color:var(--ink);font-size:11px;letter-spacing:.01em}
+.state-note{background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:9.5px;line-height:1.6;color:var(--muted);min-height:48px}
+.state-note b{color:var(--ink-soft)}
+.state-note.amber{border-color:rgba(217,119,6,.28);background:rgba(255,251,235,.85)}
+.state-note.red{border-color:rgba(220,38,38,.22);background:rgba(254,242,242,.85)}
+.state-note.green{border-color:rgba(0,168,107,.24);background:rgba(236,253,245,.85)}
+
+.mini-phone{width:100%;aspect-ratio:390/760;border-radius:34px;background:#0b1b2b;padding:7px;position:relative;box-shadow:0 24px 50px rgba(11,27,43,.2)}
+.mini-phone::after{content:"";position:absolute;top:11px;left:50%;transform:translateX(-50%);width:66px;height:17px;border-radius:10px;background:#0b1b2b;z-index:6}
+.mini-screen{position:relative;width:100%;height:100%;border-radius:28px;overflow:hidden;background:#f5f6f8;display:flex;flex-direction:column}
+.mini-screen .sb{height:30px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 14px 5px;font-size:9px;font-weight:700;color:var(--ink);z-index:3;position:relative}
+.mini-screen .sb.dark{color:#fff}
+.ms-body{flex:1;overflow:hidden;position:relative}
+
+/* entry */
+.entry-hero{background:linear-gradient(150deg,#2f6bff,#6d5efc);color:#fff;padding:14px 14px 18px;border-radius:0 0 20px 20px;position:relative;overflow:hidden}
+.entry-hero::before{content:"";position:absolute;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.09);right:-60px;top:-70px}
+.entry-hero .store{display:flex;justify-content:space-between;align-items:flex-start;position:relative}
+.entry-hero .store b{font-size:15px;display:block;letter-spacing:-.01em}
+.entry-hero .store span{font-size:8px;opacity:.8;display:block;margin-top:2px}
+.entry-hero .badge{font-size:7px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);padding:3px 6px;border-radius:99px}
+.entry-stats{display:flex;gap:16px;margin-top:14px}
+.entry-stats b{display:block;font-size:15px;font-family:var(--serif)}
+.entry-stats span{display:block;font-size:7px;opacity:.75;margin-top:2px}
+.ms-pad{padding:12px}
+.ai-entry{background:linear-gradient(135deg,#0b1b2b,#16365c);border-radius:16px;padding:12px;color:#fff;position:relative;overflow:hidden}
+.ai-entry::after{content:"";position:absolute;right:-30px;top:-30px;width:100px;height:100px;border-radius:50%;background:rgba(255,191,31,.22);filter:blur(2px)}
+.ai-entry .new{font-family:var(--mono);font-size:6.5px;background:var(--yellow);color:var(--ink);padding:3px 5px;border-radius:4px;letter-spacing:.08em}
+.ai-entry h4{font-family:var(--serif);font-size:17px;margin:8px 0 4px;letter-spacing:-.02em;position:relative;z-index:2}
+.ai-entry p{font-size:7.5px;color:rgba(255,255,255,.65);margin:0 0 10px;position:relative;z-index:2}
+.ai-entry .row{display:flex;gap:6px;position:relative;z-index:2}
+.ai-entry .thumb{flex:1;aspect-ratio:9/13;border-radius:7px;overflow:hidden;border:1px solid rgba(255,255,255,.14)}
+.ai-entry .thumb img{width:100%;height:100%;object-fit:cover}
+.ai-entry .quota-line{display:flex;justify-content:space-between;align-items:center;margin-top:9px;position:relative;z-index:2;font-size:7px;color:rgba(255,255,255,.65)}
+.ai-entry .quota-line b{color:var(--yellow);font-family:var(--serif);font-size:10px}
+.ai-entry .cta{display:flex;justify-content:space-between;align-items:center;margin-top:7px;position:relative;z-index:2}
+.ai-entry .cta b{font-size:8.5px;color:var(--yellow)}
+.ai-entry .cta span{font-size:7px;background:#fff;color:var(--ink);padding:4px 8px;border-radius:99px;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.grid2 .g{background:#fff;border-radius:10px;padding:9px 6px;text-align:center}
+.grid2 .g i{display:block;width:20px;height:20px;margin:0 auto 5px;border-radius:6px;background:#eef2ff;color:#2f6bff;font-style:normal;font-size:9px;display:grid;place-items:center;font-weight:800}
+.grid2 .g b{font-size:7.5px;display:block;color:#374151}
+.grid2 .g span{font-size:6px;color:#9ca3af;display:block;margin-top:1px}
+
+/* navbar/form */
+.navbar{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;border-bottom:1px solid #eef0f4;flex:none}
+.navbar .back{width:18px;height:18px;border-radius:50%;border:1px solid #e5e7eb;display:grid;place-items:center;font-size:9px;color:#374151}
+.navbar b{font-size:11px;letter-spacing:-.01em}
+.navbar .step{margin-left:auto;font-family:var(--mono);font-size:6.5px;color:#9ca3af;letter-spacing:.04em}
+.form{padding:10px 12px 12px;overflow:hidden}
+.field-label{font-size:8px;font-weight:700;color:#374151;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
+.field-label span{font-weight:400;color:#9ca3af;font-size:6.5px}
+.product{background:#fff;border-radius:11px;padding:8px;display:flex;gap:8px;align-items:center}
+.product img{width:40px;height:40px;border-radius:8px;object-fit:cover}
+.product b{font-size:9px;display:block}
+.product span{font-size:7px;color:#9ca3af;display:block;margin-top:2px}
+.product .price{margin-left:auto;font-family:var(--serif);font-size:13px;color:#ff5a5f;font-weight:700}
+.refs{display:flex;gap:6px;margin-top:7px}
+.ref{width:38px;height:38px;border-radius:8px;overflow:hidden;position:relative;border:1px solid #e5e7eb}
+.ref img{width:100%;height:100%;object-fit:cover}
+.ref.add{display:grid;place-items:center;background:#fff;border:1px dashed #cbd5e1;color:#94a3b8;font-size:13px}
+.ref em{position:absolute;right:2px;top:2px;font-style:normal;font-size:5px;background:rgba(0,0,0,.55);color:#fff;border-radius:3px;padding:1px 2px}
+.templates{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}
+.tpl{border-radius:9px;overflow:hidden;border:1.5px solid transparent;position:relative}
+.tpl.active{border-color:var(--blue)}
+.tpl img{width:100%;aspect-ratio:1/1.1;object-fit:cover}
+.tpl b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:6.5px;padding:8px 4px 3px;display:block}
+.tpl.active::after{content:"✓";position:absolute;top:4px;right:4px;width:12px;height:12px;border-radius:50%;background:var(--blue);color:#fff;font-size:7px;display:grid;place-items:center}
+.chips{display:flex;gap:5px;margin-top:7px}
+.pill{font-size:6.5px;border:1px solid #e2e8f0;background:#fff;color:#64748b;border-radius:99px;padding:4px 7px}
+.pill.on{background:#eef4ff;border-color:#bfd3ff;color:#2f6bff;font-weight:700}
+.pill.dis{background:#f8fafc;color:#cbd5e1;border-color:#eef2f7}
+.cost{background:#fff8e8;border:1px solid #ffe4a3;border-radius:9px;padding:7px 8px;display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.cost small{font-size:6.5px;color:#9a6b12;display:block}
+.cost b{font-family:var(--serif);font-size:12px;color:#b45309}
+.cost .free{font-size:6px;background:#ffbf1f;color:#0b1b2b;padding:2px 5px;border-radius:99px;font-weight:800}
+.agree{display:flex;gap:5px;align-items:flex-start;margin-top:7px;font-size:6px;color:#9ca3af;line-height:1.5}
+.agree i{width:8px;height:8px;border-radius:2px;background:var(--blue);color:#fff;display:grid;place-items:center;font-style:normal;font-size:5px;flex:none;margin-top:.5px}
+.bottom-cta{margin-top:8px;background:linear-gradient(135deg,#2f6bff,#6d5efc);color:#fff;border-radius:10px;text-align:center;padding:9px;font-size:9px;font-weight:800;box-shadow:0 8px 18px rgba(47,107,255,.3)}
+.bottom-cta.off{background:#e2e8f0;color:#94a3b8;box-shadow:none}
+
+/* generating */
+.gen{background:#0b1b2b;color:#fff;height:100%;padding:12px;position:relative;overflow:hidden}
+.gen::before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:rgba(23,105,255,.3);filter:blur(40px);right:-80px;top:-60px}
+.gen .top{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2}
+.gen .top b{font-size:10px}
+.gen .top span{font-family:var(--mono);font-size:6.5px;color:rgba(255,255,255,.55)}
+.gen-preview{margin-top:12px;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:9/11;border:1px solid rgba(255,255,255,.14)}
+.gen-preview img{width:100%;height:100%;object-fit:cover;opacity:.45;filter:blur(1px) saturate(.8)}
+.gen-preview::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,27,43,.1),rgba(11,27,43,.8))}
+.gen-ring{position:absolute;inset:0;display:grid;place-items:center;z-index:2}
+.ring{width:76px;height:76px;border-radius:50%;background:conic-gradient(var(--yellow) 0 68%,rgba(255,255,255,.16) 68% 100%);display:grid;place-items:center;position:relative}
+.ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#0b1b2b}
+.ring b{position:relative;z-index:2;font-family:var(--serif);font-size:20px}
+.gen-steps{margin-top:10px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:2}
+.gstep{display:flex;align-items:center;gap:7px;font-size:7px;color:rgba(255,255,255,.5)}
+.gstep.done{color:#fff}
+.gstep .tick{width:13px;height:13px;border-radius:50%;border:1px solid rgba(255,255,255,.22);display:grid;place-items:center;font-size:6px;flex:none}
+.gstep.done .tick{background:var(--green);border-color:var(--green)}
+.gstep.active .tick{border-color:var(--yellow);color:var(--yellow)}
+.gen-note{margin-top:10px;font-size:6.5px;color:rgba(255,255,255,.45);line-height:1.6;position:relative;z-index:2}
+.gen-cancel{margin-top:8px;text-align:center;font-size:7px;color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.16);border-radius:99px;padding:6px}
+.gen-reserved{margin-top:7px;display:flex;justify-content:space-between;align-items:center;font-size:6.5px;color:rgba(255,255,255,.55);position:relative;z-index:2}
+.gen-reserved b{color:var(--yellow);font-family:var(--mono);font-size:6.5px}
+
+/* result */
+.result-head{padding:10px 12px 0;background:#f5f6f8}
+.result-title{display:flex;justify-content:space-between;align-items:center}
+.result-title b{font-size:11px}
+.result-title span{font-family:var(--mono);font-size:6px;color:var(--green);background:#e8fbf3;padding:3px 5px;border-radius:99px}
+.result-title span.amber{color:#b45309;background:#fef3c7}
+.result-title span.red{color:#b91c1c;background:#fee2e2}
+.video-box{margin:8px 12px 0;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:9/11;background:#000}
+.video-box img{width:100%;height:100%;object-fit:cover;opacity:.92}
+.video-box::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.6))}
+.video-box .play{position:absolute;inset:0;margin:auto;z-index:2;width:38px;height:38px}
+.video-box .play::before{border-left-width:10px;border-top-width:6px;border-bottom-width:6px}
+.video-box .ai{position:absolute;right:8px;top:8px;z-index:2;font-family:var(--mono);font-size:5.5px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);color:#fff;padding:3px 5px;border-radius:4px}
+.video-box .meta{position:absolute;left:9px;bottom:8px;z-index:2;color:#fff;font-size:6.5px;display:flex;gap:6px;align-items:center}
+.video-box .bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.2);z-index:3}
+.video-box .bar i{display:block;width:18%;height:100%;background:var(--yellow)}
+.result-info{padding:9px 12px 0}
+.result-info b{font-size:10px;display:block}
+.result-info p{margin:3px 0 0;font-size:6.5px;color:#9ca3af;line-height:1.6}
+.actions{display:flex;gap:6px;padding:8px 12px 0}
+.actions .act{flex:1;text-align:center;font-size:7px;padding:7px 0;border-radius:8px;background:#fff;border:1px solid #e5e7eb;color:#374151}
+.actions .act.primary{background:linear-gradient(135deg,#2f6bff,#6d5efc);border:0;color:#fff;font-weight:700;flex:1.5}
+.actions .act.off{background:#f8fafc;color:#cbd5e1;border-color:#eef2f7}
+.result-tip{margin:7px 12px 0;background:#fff;border-radius:8px;padding:6px 8px;font-size:6px;color:#9ca3af;display:flex;justify-content:space-between;align-items:center}
+.result-tip b{color:#16a34a;font-size:6px}
+
+.play{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;margin:18px auto 14px;color:var(--ink);position:relative}
+.play::before{content:"";width:0;height:0;border-left:14px solid var(--ink);border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:4px}
+
+/* review / reject / fail */
+.review-panel{margin:8px 12px 0;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 9px;position:relative;z-index:1}
+.review-panel b{font-size:8px;color:#92400e;display:flex;gap:5px;align-items:center}
+.review-panel b::before{content:"◷";font-size:8px}
+.review-panel p{margin:4px 0 0;font-size:6.5px;color:#a16207;line-height:1.55}
+.review-steps{display:flex;gap:4px;margin-top:7px}
+.review-steps i{flex:1;height:3px;border-radius:99px;background:#fde68a}
+.review-steps i.on{background:#d97706}
+.reject-panel{margin:8px 12px 0;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 9px}
+.reject-panel b{font-size:8px;color:#b91c1c;display:flex;gap:5px;align-items:center}
+.reject-panel b::before{content:"!";width:11px;height:11px;border-radius:50%;background:#ef4444;color:#fff;display:grid;place-items:center;font-size:7px;font-weight:900}
+.reject-panel p{margin:4px 0 0;font-size:6.5px;color:#b91c1c;line-height:1.55}
+.reject-panel ul{margin:5px 0 0;padding-left:11px;font-size:6px;color:#9f1239;line-height:1.6}
+.refund-note{margin:6px 12px 0;display:flex;justify-content:space-between;align-items:center;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:6px 8px;font-size:6px;color:#047857}
+.refund-note b{font-family:var(--mono);font-size:6px}
+.fail-wrap{background:#0b1b2b;color:#fff;height:100%;padding:14px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.fail-wrap::before{content:"";position:absolute;width:200px;height:200px;border-radius:50%;background:rgba(255,90,95,.22);filter:blur(40px);right:-70px;top:-60px}
+.fail-icon{width:44px;height:44px;border-radius:14px;background:rgba(255,90,95,.16);border:1px solid rgba(255,90,95,.35);display:grid;place-items:center;font-size:20px;color:#ff8b8f;position:relative;z-index:2;margin-top:12px}
+.fail-wrap h3{font-family:var(--serif);font-size:19px;margin:14px 0 7px;letter-spacing:-.02em;position:relative;z-index:2}
+.fail-wrap p{margin:0;font-size:8px;color:rgba(255,255,255,.55);line-height:1.7;position:relative;z-index:2}
+.fail-code{margin-top:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:9px;font-family:var(--mono);font-size:6.5px;color:rgba(255,255,255,.55);line-height:1.7;position:relative;z-index:2}
+.fail-code b{color:#fca5a5;font-weight:600}
+.fail-actions{margin-top:auto;display:flex;gap:7px;position:relative;z-index:2;padding-bottom:4px}
+.fail-actions span{flex:1;text-align:center;font-size:8px;padding:9px 0;border-radius:9px;border:1px solid rgba(255,255,255,.16);color:rgba(255,255,255,.8)}
+.fail-actions span.primary{background:linear-gradient(135deg,#2f6bff,#6d5efc);border:0;color:#fff;font-weight:800}
+
+/* quota sheet */
+.sheet-mask{position:absolute;inset:0;background:rgba(6,18,34,.55);backdrop-filter:blur(2px);z-index:8;display:flex;align-items:flex-end}
+.sheet{width:100%;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px 16px}
+.sheet .handle{width:32px;height:3px;border-radius:99px;background:#e5e7eb;margin:0 auto 12px}
+.sheet h4{font-family:var(--serif);font-size:15px;margin:0 0 6px;letter-spacing:-.02em}
+.sheet p{margin:0 0 10px;font-size:7px;color:#9ca3af;line-height:1.6}
+.sheet .quota-box{background:#fff8e8;border:1px solid #ffe4a3;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sheet .quota-box small{font-size:6.5px;color:#9a6b12;display:block}
+.sheet .quota-box b{font-family:var(--serif);font-size:15px;color:#b45309}
+.sheet .opt{display:flex;justify-content:space-between;align-items:center;border:1px solid #eef0f4;border-radius:9px;padding:8px 9px;margin-bottom:6px;font-size:7.5px;color:#374151}
+.sheet .opt b{font-size:7.5px;color:#2f6bff}
+.sheet .opt span{font-size:6px;color:#9ca3af;display:block;margin-top:2px}
+.sheet .sheet-cta{background:linear-gradient(135deg,#2f6bff,#6d5efc);color:#fff;border-radius:10px;text-align:center;padding:9px;font-size:9px;font-weight:800;margin-top:8px}
+.sheet .sheet-cancel{text-align:center;font-size:7px;color:#9ca3af;padding:8px 0 2px}
+
+/* admin */
+.admin-wrap{background:#0b1b2b;border-radius:24px;padding:10px;box-shadow:var(--shadow);position:relative;margin-bottom:22px}
+.browser-bar{height:34px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#16283d;border-radius:14px 14px 0 0}
+.browser-bar i{width:8px;height:8px;border-radius:50%;background:#ff5f57}
+.browser-bar i:nth-child(2){background:#febc2e}
+.browser-bar i:nth-child(3){background:#28c840}
+.browser-bar span{margin-left:12px;font-family:var(--mono);font-size:8px;color:rgba(255,255,255,.4);background:rgba(255,255,255,.06);padding:4px 10px;border-radius:5px;flex:1;text-align:center}
+.admin-app{display:flex;height:560px;background:#f3f6f4;border-radius:0 0 14px 14px;overflow:hidden}
+.admin-side{width:150px;flex:none;background:#0a3a29;color:#9fc3b2;padding:14px 10px;display:flex;flex-direction:column;gap:3px}
+.as-brand{display:flex;align-items:center;gap:6px;color:#fff;font-size:10px;font-weight:800;margin-bottom:14px;padding:0 6px}
+.as-brand i{width:18px;height:18px;border-radius:5px;background:var(--green);display:grid;place-items:center;font-style:normal;font-size:8px}
+.as-item{font-size:7.5px;padding:6px 8px;border-radius:6px;display:flex;align-items:center;gap:6px;color:#9fc3b2}
+.as-item.on{background:#15803d;color:#fff;font-weight:600}
+.as-item.dim{color:rgba(159,195,178,.5)}
+.as-user{margin-top:auto;font-size:6.5px;padding:8px;border-top:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.5)}
+.admin-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.admin-head{height:38px;background:#fff;border-bottom:1px solid #e8ece9;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:7px;color:#6b7280}
+.admin-head b{font-size:8px;color:#1f2937}
+.admin-head .right{display:flex;gap:9px;align-items:center}
+.admin-head .avatar{width:16px;height:16px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:6px;font-weight:700}
+.admin-content{padding:12px 14px;overflow:hidden}
+.admin-title{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px}
+.admin-title h4{font-size:13px;margin:0;color:#1f2937;letter-spacing:-.01em}
+.admin-title p{margin:3px 0 0;font-size:6.5px;color:#6b7280}
+.admin-btn{background:var(--green);color:#fff;font-size:7px;padding:6px 10px;border-radius:5px;font-weight:700}
+.admin-btn.ghost{background:#fff;color:#374151;border:1px solid #e5e7eb}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.kpi{background:#fff;border-radius:7px;padding:9px 10px;border:1px solid #e8ece9}
+.kpi small{font-size:6px;color:#6b7280;display:block}
+.kpi b{font-family:var(--serif);font-size:15px;display:block;margin-top:3px;letter-spacing:-.02em}
+.kpi i{font-style:normal;font-size:5.5px;color:var(--green);margin-left:3px}
+.kpi i.warn{color:#d97706}
+.kpi i.bad{color:#dc2626}
+.filters{display:flex;gap:5px;margin-bottom:8px}
+.filters span{font-size:6px;padding:4px 7px;border-radius:4px;background:#fff;border:1px solid #e8ece9;color:#6b7280}
+.filters span.on{background:#ecfdf5;border-color:#a7f3d0;color:#047857;font-weight:700}
+.table{background:#fff;border-radius:8px;border:1px solid #e8ece9;overflow:hidden}
+.tr{display:grid;grid-template-columns:1.55fr 1.05fr .85fr .7fr .8fr .75fr;gap:6px;align-items:center;padding:7px 9px;border-bottom:1px solid #f0f3f1;font-size:6.2px;color:#374151}
+.tr:last-child{border-bottom:0}
+.tr.head{background:#f9fbfa;color:#6b7280;font-size:5.8px;font-weight:600}
+.tr .prod{display:flex;align-items:center;gap:5px}
+.tr .prod img{width:18px;height:18px;border-radius:4px;object-fit:cover}
+.tr .prod b{font-size:6.2px;display:block;color:#1f2937}
+.tr .prod span{font-size:5.2px;color:#9ca3af;display:block}
+.pill2{font-size:5.5px;padding:2px 5px;border-radius:99px;display:inline-block}
+.pill2.done{background:#ecfdf5;color:#047857}
+.pill2.run{background:#eff6ff;color:#1d4ed8}
+.pill2.wait{background:#fffbeb;color:#b45309}
+.pill2.fail{background:#fef2f2;color:#b91c1c}
+.pill2.rej{background:#fdf2f8;color:#be185d}
+.tr .cost2{font-family:var(--mono);font-size:6px}
+.tr .op{color:var(--green);font-weight:700;font-size:6px}
+
+/* admin detail */
+.detail-layout{display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
+.detail-card{background:#fff;border-radius:8px;border:1px solid #e8ece9;padding:11px 12px}
+.detail-card h5{margin:0 0 8px;font-size:9px;color:#1f2937;display:flex;justify-content:space-between;align-items:center}
+.detail-card h5 span{font-family:var(--mono);font-size:5.8px;color:#9ca3af;font-weight:400}
+.detail-hero{display:flex;gap:8px;align-items:center;margin-bottom:9px}
+.detail-hero img{width:42px;height:52px;border-radius:6px;object-fit:cover}
+.detail-hero b{font-size:9px;display:block}
+.detail-hero span{font-size:6px;color:#9ca3af;display:block;margin-top:2px}
+.detail-hero .badge2{margin-left:auto;font-size:5.8px;background:#fffbeb;color:#b45309;padding:3px 6px;border-radius:99px}
+.timeline{position:relative;padding-left:14px}
+.timeline::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:1px;background:#e5e7eb}
+.tl-item{position:relative;padding:0 0 10px}
+.tl-item:last-child{padding-bottom:0}
+.tl-item::before{content:"";position:absolute;left:-13px;top:2px;width:7px;height:7px;border-radius:50%;background:#d1d5db;border:2px solid #fff;box-shadow:0 0 0 1px #d1d5db}
+.tl-item.on::before{background:var(--green);box-shadow:0 0 0 1px var(--green)}
+.tl-item.fail::before{background:#ef4444;box-shadow:0 0 0 1px #ef4444}
+.tl-item b{font-size:6.8px;color:#1f2937;display:block}
+.tl-item span{font-size:5.6px;color:#9ca3af;display:block;margin-top:2px;font-family:var(--mono)}
+.tl-item p{margin:3px 0 0;font-size:5.8px;color:#6b7280;line-height:1.5}
+.kv{display:flex;justify-content:space-between;font-size:6.3px;color:#6b7280;padding:5px 0;border-bottom:1px solid #f0f3f1}
+.kv:last-child{border-bottom:0}
+.kv b{color:#1f2937;font-family:var(--mono);font-size:6px;font-weight:500;max-width:60%;text-align:right}
+.detail-actions{display:flex;gap:6px;margin-top:9px}
+.detail-actions span{flex:1;text-align:center;font-size:6.5px;padding:6px 0;border-radius:5px;border:1px solid #e5e7eb;color:#374151;background:#fff}
+.detail-actions span.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+.detail-actions span.danger{color:#b91c1c;border-color:#fecaca;background:#fef2f2}
+
+/* admin quota */
+.quota-layout{display:grid;grid-template-columns:1.25fr .75fr;gap:10px}
+.quota-card{background:#fff;border-radius:8px;border:1px solid #e8ece9;padding:11px 12px}
+.quota-card h5{margin:0 0 3px;font-size:9px;color:#1f2937}
+.quota-card p{margin:0 0 9px;font-size:5.8px;color:#9ca3af}
+.bar-row{margin-bottom:8px}
+.bar-row .lab{display:flex;justify-content:space-between;font-size:6px;color:#6b7280;margin-bottom:3px}
+.bar-row .lab b{color:#1f2937;font-family:var(--mono);font-size:5.8px}
+.bar{height:5px;border-radius:99px;background:#eef2f7;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--green)}
+.bar i.amber{background:#f59e0b}
+.bar i.red{background:#ef4444}
+.store-quota{display:grid;grid-template-columns:1.4fr .8fr .8fr .7fr .7fr;gap:6px;align-items:center;font-size:6px;color:#374151;padding:6px 0;border-bottom:1px solid #f0f3f1}
+.store-quota:last-child{border-bottom:0}
+.store-quota.head{font-size:5.6px;color:#9ca3af;font-weight:600}
+.store-quota b{color:#1f2937}
+.store-quota .num{font-family:var(--mono);font-size:5.8px}
+.store-quota .link{color:var(--green);font-weight:700}
+.budget-box{background:#0b1b2b;border-radius:8px;padding:10px;color:#fff;margin-bottom:8px}
+.budget-box small{font-size:5.8px;color:rgba(255,255,255,.5);display:block}
+.budget-box b{font-family:var(--serif);font-size:18px;display:block;margin-top:3px}
+.budget-box .sub{display:flex;justify-content:space-between;font-size:5.8px;color:rgba(255,255,255,.55);margin-top:7px}
+.budget-box .bar{background:rgba(255,255,255,.14);margin-top:5px}
+.budget-box .bar i{background:var(--yellow)}
+.cost-lines .line{display:flex;justify-content:space-between;font-size:6px;color:#6b7280;padding:5px 0;border-bottom:1px solid #f0f3f1}
+.cost-lines .line:last-child{border-bottom:0}
+.cost-lines .line b{color:#1f2937;font-family:var(--mono);font-size:5.8px}
+
+/* state matrix */
+.machine{background:#0b1b2b;border-radius:18px;padding:24px;color:#fff;position:relative;overflow:hidden}
+.machine::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 15% 0%,rgba(23,105,255,.22),transparent 40%)}
+.machine-track{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;position:relative;z-index:2}
+.mnode{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);border-radius:10px;padding:10px 8px;text-align:center;position:relative}
+.mnode b{font-family:var(--mono);font-size:8px;display:block;letter-spacing:.04em}
+.mnode span{display:block;font-size:6.5px;color:rgba(255,255,255,.5);margin-top:4px}
+.mnode.ok{border-color:rgba(0,168,107,.5);background:rgba(0,168,107,.12)}
+.mnode.warn{border-color:rgba(255,191,31,.5);background:rgba(255,191,31,.1)}
+.mnode.bad{border-color:rgba(255,90,95,.5);background:rgba(255,90,95,.1)}
+.mnode:not(:last-child)::after{content:"→";position:absolute;right:-7px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.3);font-size:8px}
+.machine-note{margin-top:14px;font-family:var(--mono);font-size:8px;color:rgba(255,255,255,.4);letter-spacing:.05em;position:relative;z-index:2}
+.matrix{margin-top:16px;background:#fff;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.matrix table{width:100%;border-collapse:collapse;font-size:11px}
+.matrix th{text-align:left;font-size:9px;letter-spacing:.05em;color:var(--muted);font-weight:600;padding:10px 12px;background:rgba(11,27,43,.035);border-bottom:1px solid var(--line)}
+.matrix td{padding:10px 12px;border-bottom:1px solid var(--line-soft);color:var(--ink-soft);vertical-align:top;line-height:1.6}
+.matrix tr:last-child td{border-bottom:0}
+.matrix b{color:var(--ink)}
+.matrix code{font-family:var(--mono);font-size:9px;background:var(--paper-2);border-radius:4px;padding:2px 5px}
+.tag{display:inline-block;font-family:var(--mono);font-size:8px;padding:2px 5px;border-radius:4px}
+.tag.ok{background:#e8fbf3;color:#047857}
+.tag.warn{background:#fffbeb;color:#b45309}
+.tag.bad{background:#fef2f2;color:#b91c1c}
+.tag.info{background:#eef4ff;color:#1d4ed8}
+
+.footer{margin-top:40px;padding:34px 0 56px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;gap:30px}
+.footer h3{font-family:var(--serif);font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.footer p{margin:0;font-size:11px;color:var(--muted);line-height:1.8}
+.footer .meta{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.08em;text-align:right;line-height:1.9}
+
+/* board isolation for screenshots */
+body.board-mode .topbar,
+body.board-mode .hero,
+body.board-mode .footer{display:none}
+body.board-mode section[data-board]{display:none}
+body.board-mode section[data-board].active{display:block;padding-top:24px}
+
+@media (max-width:1100px){
+  .hero-grid{grid-template-columns:1fr;gap:28px}
+  .state-grid{grid-template-columns:repeat(2,1fr)}
+  .hero-side{max-width:420px}
+  .machine-track{grid-template-columns:repeat(3,1fr)}
+  .mnode:not(:last-child)::after{display:none}
+  .detail-layout,.quota-layout{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .wrap,.topbar-inner{width:calc(100% - 28px)}
+  .nav{display:none}
+  .hero{padding:40px 0 36px}
+  .section{padding:46px 0}
+  .section-head{flex-direction:column;align-items:flex-start;gap:12px}
+  .state-grid{grid-template-columns:1fr;max-width:340px;margin:0 auto}
+  .hero-side{grid-template-columns:1fr 1fr}
+  .admin-app{height:520px}
+  .admin-side{width:110px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .tr{grid-template-columns:1.4fr 1fr .8fr .7fr}
+  .tr > :nth-child(5){display:none}
+  .tr > :nth-child(6){display:none}
+  .machine-track{grid-template-columns:1fr 1fr}
+  .footer{flex-direction:column;align-items:flex-start}
+  .footer .meta{text-align:left}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">校</span>
+      <span>校圈增长实验室<small>MERCHANT AI STUDIO</small></span>
+    </div>
+    <nav class="nav">
+      <a href="#states">商家端状态</a>
+      <a href="#admin">平台后台</a>
+      <a href="#machine">状态机</a>
+    </nav>
+    <div class="top-meta"><span class="dot"></span>原型状态全集 · 2026.12</div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="kicker">Prototype / 商家 AI 菜品视频</span>
+        <h1>不止成功页，<br>把<em>异常态</em>也设计完。</h1>
+        <p class="hero-lead">在 4 个主流程页面之外，补齐额度不足、生成失败、审核中、审核驳回与正式片应用。商家任何一步被卡住，都能看到原因、下一步和额度去向。</p>
+      </div>
+      <div class="hero-side">
+        <div class="hero-stat ok"><b>8</b><span>商家端状态页</span></div>
+        <div class="hero-stat"><b>4</b><span>后台页面</span></div>
+        <div class="hero-stat warn"><b>3</b><span>异常兜底场景</span></div>
+        <div class="hero-stat"><b>2 段</b><span>预览 → 正式片</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- MOBILE STATES -->
+  <section class="section" id="states" data-board="states">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><b>01</b> 商家端状态</div>
+          <h2>从入口到应用，<br>每一屏都有出口。</h2>
+        </div>
+        <p>移动端沿用门店工作台的蓝紫渐变与卡片体系。异常态不弹 toast，而是给出可操作的页面与明确的额度处理。</p>
+      </div>
+
+      <div class="state-grid">
+        <!-- 01 entry -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb dark"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="ms-body">
+                <div class="entry-hero">
+                  <div class="store"><div><b>阿香铁板饭</b><span>店长 · 营业中</span></div><span class="badge">平台补贴 50%</span></div>
+                  <div class="entry-stats">
+                    <div><b>¥1,286</b><span>今日营业额</span></div>
+                    <div><b>42</b><span>今日订单</span></div>
+                    <div><b>6</b><span>待处理</span></div>
+                  </div>
+                </div>
+                <div class="ms-pad">
+                  <div class="ai-entry">
+                    <span class="new">NEW · AI</span>
+                    <h4>一镜上桌</h4>
+                    <p>用菜品图，生成一条能挂店的视频</p>
+                    <div class="row">
+                      <div class="thumb"><img src="assets/frame-dish.jpg" alt=""></div>
+                      <div class="thumb"><img src="assets/frame-store.jpg" alt=""></div>
+                      <div class="thumb"><img src="assets/frame-student.jpg" alt=""></div>
+                    </div>
+                    <div class="quota-line"><span>本月剩余额度</span><b>2 条</b></div>
+                    <div class="cta"><b>3 分钟出预览</b><span>去生成 →</span></div>
+                  </div>
+                  <div class="grid2">
+                    <div class="g"><i>单</i><b>商品管理</b><span>12 个在售</span></div>
+                    <div class="g"><i>单</i><b>订单</b><span>6 待处理</span></div>
+                    <div class="g"><i>券</i><b>优惠券</b><span>配置</span></div>
+                    <div class="g"><i>结</i><b>结算</b><span>查看账单</span></div>
+                    <div class="g"><i>设</i><b>店铺设置</b><span>营业时间</span></div>
+                    <div class="g"><i>配</i><b>云喇叭</b><span>配送</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>01 工作台入口</b><span>ENTRY</span></div>
+          <div class="state-note green"><b>有额度：</b>卡片直接显示剩余 2 条，点击进入创建页；已有进行中任务时，入口切换为「继续查看生成」。</div>
+        </div>
+
+        <!-- 02 create -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="navbar"><span class="back">‹</span><b>生成菜品视频</b><span class="step">STEP 1/3</span></div>
+              <div class="ms-body">
+                <div class="form">
+                  <div class="field-label">选择商品 <span>从在售商品带入</span></div>
+                  <div class="product">
+                    <img src="assets/frame-dish.jpg" alt="">
+                    <div><b>铁板鸡腿饭</b><span>月售 326 · 在售</span></div>
+                    <div class="price">¥16</div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">参考素材 <span>已选 3 张 · 最多 5 张</span></div>
+                  <div class="refs">
+                    <div class="ref"><img src="assets/frame-dish.jpg" alt=""><em>主图</em></div>
+                    <div class="ref"><img src="assets/frame-store.jpg" alt=""></div>
+                    <div class="ref"><img src="assets/frame-student.jpg" alt=""></div>
+                    <div class="ref add">+</div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">视频模板</div>
+                  <div class="templates">
+                    <div class="tpl active"><img src="assets/frame-dish.jpg" alt=""><b>刚出锅</b></div>
+                    <div class="tpl"><img src="assets/frame-store.jpg" alt=""><b>今日食堂</b></div>
+                    <div class="tpl"><img src="assets/frame-student.jpg" alt=""><b>限时开饭</b></div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">时长与清晰度</div>
+                  <div class="chips"><span class="pill on">15s 预览</span><span class="pill dis">30s</span><span class="pill dis">45s</span><span class="pill on">480P</span><span class="pill dis">720P</span><span class="pill dis">1080P</span></div>
+                  <div class="cost"><div><small>本次预计消耗 · 1 条额度</small><b>¥4.50</b></div><span class="free">本月 2/2</span></div>
+                  <div class="agree"><i>✓</i><span>我确认拥有所传图片的版权与肖像授权，并知悉成片会带「AI 生成」标识</span></div>
+                  <div class="bottom-cta">开始生成预览</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>02 创建预览</b><span>CREATE</span></div>
+          <div class="state-note"><b>规格锁定：</b>预览只能是 15s / 480P；30s、45s、720P、1080P 置灰，避免商家误选高成本规格。</div>
+        </div>
+
+        <!-- 03 generating -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb dark"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="ms-body">
+                <div class="gen">
+                  <div class="top"><b>正在生成预览</b><span>约 40 秒</span></div>
+                  <div class="gen-preview">
+                    <img src="assets/frame-dish.jpg" alt="">
+                    <div class="gen-ring"><div class="ring"><b>68%</b></div></div>
+                  </div>
+                  <div class="gen-steps">
+                    <div class="gstep done"><span class="tick">✓</span>理解菜品与卖点</div>
+                    <div class="gstep done"><span class="tick">✓</span>生成 3 段镜头</div>
+                    <div class="gstep active"><span class="tick">●</span>合成画面与配音</div>
+                    <div class="gstep"><span class="tick"></span>输出 9:16 预览</div>
+                  </div>
+                  <div class="gen-note">生成期间可以退出，完成后会在工作台提醒你。每条视频最多可重新生成 2 次。</div>
+                  <div class="gen-reserved"><span>已预留额度</span><b>1 条 · 失败自动退回</b></div>
+                  <div class="gen-cancel">取消本次生成</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>03 生成中</b><span>PROGRESS</span></div>
+          <div class="state-note"><b>可退出：</b>任务在队列中继续，工作台入口显示「生成中」；取消按钮只在 provider 未产出前可用。</div>
+        </div>
+
+        <!-- 04 preview success -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="navbar"><span class="back">‹</span><b>预览成片</b><span class="step">STEP 3/3</span></div>
+              <div class="ms-body">
+                <div class="result-head">
+                  <div class="result-title"><b>铁板鸡腿饭 · 刚出锅</b><span>审核通过</span></div>
+                </div>
+                <div class="video-box">
+                  <img src="assets/frame-dish.jpg" alt="">
+                  <span class="ai">AI 生成</span>
+                  <div class="play"></div>
+                  <div class="meta">15s · 9:16 · 480P</div>
+                  <div class="bar"><i></i></div>
+                </div>
+                <div class="result-info">
+                  <b>刚出锅的铁板鸡腿饭</b>
+                  <p>每日现做 · 酱汁浓郁 · 校园食堂</p>
+                </div>
+                <div class="actions">
+                  <span class="act">重新生成</span>
+                  <span class="act">换模板</span>
+                  <span class="act primary">生成正式片</span>
+                </div>
+                <div class="result-tip"><span>预览不能直接挂店，正式片审核通过后可用</span><b>去生成 →</b></div>
+                <div class="result-tip" style="margin-top:4px"><span>正式片 45s · 720P</span><b>¥39 / 1 条额度</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>04 预览成功</b><span>PREVIEW OK</span></div>
+          <div class="state-note green"><b>两段式：</b>预览只用于确认效果，应用按钮不出现；正式片生成后才允许写入商品。</div>
+        </div>
+
+        <!-- 05 reviewing -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="navbar"><span class="back">‹</span><b>成片审核</b><span class="step">AUTO</span></div>
+              <div class="ms-body">
+                <div class="result-head">
+                  <div class="result-title"><b>铁板鸡腿饭 · 正式片</b><span class="amber">审核中</span></div>
+                </div>
+                <div class="video-box">
+                  <img src="assets/frame-store.jpg" alt="">
+                  <span class="ai">AI 生成</span>
+                  <div class="play"></div>
+                  <div class="meta">45s · 9:16 · 1080P</div>
+                  <div class="bar"><i style="width:72%"></i></div>
+                </div>
+                <div class="review-panel">
+                  <b>正在做内容安全与价格一致性检查</b>
+                  <p>预计 1–3 分钟。通过后会通知你，审核期间可以退出。</p>
+                  <div class="review-steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+                </div>
+                <div class="result-tip"><span>已检查：广告法词库、菜名、价格、画面三帧</span><b>95%</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>05 审核中</b><span>REVIEWING</span></div>
+          <div class="state-note amber"><b>不可操作：</b>审核中不提供应用与重生成，避免同一任务产生多份可应用资产。</div>
+        </div>
+
+        <!-- 06 rejected -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="navbar"><span class="back">‹</span><b>成片审核</b><span class="step">REJECTED</span></div>
+              <div class="ms-body">
+                <div class="result-head">
+                  <div class="result-title"><b>铁板鸡腿饭 · 正式片</b><span class="red">未通过</span></div>
+                </div>
+                <div class="video-box" style="aspect-ratio:9/9">
+                  <img src="assets/frame-dish.jpg" alt="">
+                  <span class="ai">AI 生成</span>
+                  <div class="meta">45s · 9:16 · 1080P</div>
+                </div>
+                <div class="reject-panel">
+                  <b>审核未通过</b>
+                  <p>字幕出现绝对化用语，违反广告法。</p>
+                  <ul>
+                    <li>命中词：「最好吃」</li>
+                    <li>建议：改为「现做现卖 · 酱汁浓郁」</li>
+                  </ul>
+                </div>
+                <div class="refund-note"><span>本次未获得可用成片，额度已退回</span><b>+1 条</b></div>
+                <div class="actions">
+                  <span class="act">申请复核</span>
+                  <span class="act">换模板</span>
+                  <span class="act primary">重新生成</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>06 审核驳回</b><span>REJECTED</span></div>
+          <div class="state-note red"><b>可恢复：</b>给出命中词、修改建议、额度已退回；重生成仍受 2 次上限约束。</div>
+        </div>
+
+        <!-- 07 failed -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb dark"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="ms-body">
+                <div class="fail-wrap">
+                  <div class="fail-icon">!</div>
+                  <h3>这次没生成成功</h3>
+                  <p>模型侧响应超时，不是你的素材问题。本次未消耗额度，可以直接重试。</p>
+                  <div class="fail-code">
+                    <b>AI_VIDEO_PROVIDER_TIMEOUT</b><br>
+                    任务：01JTASK8K2M...<br>
+                    已用时：15 分 02 秒<br>
+                    额度：已预留 1 条 → 已退回
+                  </div>
+                  <div class="fail-actions">
+                    <span>返回工作台</span>
+                    <span class="primary">重新生成</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>07 生成失败</b><span>FAILED</span></div>
+          <div class="state-note red"><b>可解释：</b>展示稳定错误码、任务号、耗时与额度去向；重试创建新任务，不覆盖失败记录。</div>
+        </div>
+
+        <!-- 08 quota exhausted -->
+        <div class="mock-col">
+          <div class="mini-phone">
+            <div class="mini-screen">
+              <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+              <div class="navbar"><span class="back">‹</span><b>生成菜品视频</b><span class="step">STEP 1/3</span></div>
+              <div class="ms-body">
+                <div class="form" style="opacity:.5">
+                  <div class="field-label">选择商品 <span>从在售商品带入</span></div>
+                  <div class="product">
+                    <img src="assets/frame-dish.jpg" alt="">
+                    <div><b>铁板鸡腿饭</b><span>月售 326 · 在售</span></div>
+                    <div class="price">¥16</div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">参考素材 <span>已选 3 张</span></div>
+                  <div class="refs">
+                    <div class="ref"><img src="assets/frame-dish.jpg" alt=""></div>
+                    <div class="ref"><img src="assets/frame-store.jpg" alt=""></div>
+                    <div class="ref"><img src="assets/frame-student.jpg" alt=""></div>
+                  </div>
+                  <div class="field-label" style="margin-top:9px">视频模板</div>
+                  <div class="templates">
+                    <div class="tpl active"><img src="assets/frame-dish.jpg" alt=""><b>刚出锅</b></div>
+                    <div class="tpl"><img src="assets/frame-store.jpg" alt=""><b>今日食堂</b></div>
+                    <div class="tpl"><img src="assets/frame-student.jpg" alt=""><b>限时开饭</b></div>
+                  </div>
+                  <div class="bottom-cta off" style="margin-top:10px">本月额度已用完</div>
+                </div>
+                <div class="sheet-mask">
+                  <div class="sheet">
+                    <div class="handle"></div>
+                    <h4>本月额度已用完</h4>
+                    <p>当前账期 2026-12 · 已用 2 条。下月 1 日恢复，也可以联系运营加赠。</p>
+                    <div class="quota-box"><div><small>本月可用</small><b>0 条</b></div><div style="text-align:right"><small>已用 / 总量</small><b>2 / 2</b></div></div>
+                    <div class="opt"><div><b>联系运营加赠</b><span>适合连锁门店与活动期</span></div><span>去联系</span></div>
+                    <div class="opt"><div><b>先看示例成片</b><span>了解模板风格，下月再用</span></div><span>看示例</span></div>
+                    <div class="sheet-cta">我知道了</div>
+                    <div class="sheet-cancel">取消</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-cap"><b>08 额度不足</b><span>NO QUOTA</span></div>
+          <div class="state-note amber"><b>不阻断浏览：</b>底部弹层解释账期与用量，提供加赠入口；创建按钮置灰，不允许先提交后失败。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- ADMIN -->
+  <section class="section" id="admin" data-board="admin">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><b>02</b> 平台后台</div>
+          <h2>任务、时间线、配额，<br>运营能查到底。</h2>
+        </div>
+        <p>后台沿用校圈 Admin 的绿色侧栏。任务详情必须能回答三个问题：卡在哪、花了多少、为什么失败。</p>
+      </div>
+
+      <!-- admin task list -->
+      <div class="admin-wrap">
+        <div class="browser-bar"><i></i><i></i><i></i><span>admin.xiaoxiao.com / ai-video / tasks</span></div>
+        <div class="admin-app">
+          <aside class="admin-side">
+            <div class="as-brand"><i>校</i>校圈 Admin</div>
+            <div class="as-item">总览</div>
+            <div class="as-item on">AI 视频任务</div>
+            <div class="as-item">模板中心</div>
+            <div class="as-item">商家配额</div>
+            <div class="as-item dim">订单管理</div>
+            <div class="as-item dim">门店管理</div>
+            <div class="as-item dim">结算</div>
+            <div class="as-user">超级管理员 · admin@xiaoxiao.com</div>
+          </aside>
+          <div class="admin-main">
+            <div class="admin-head"><span>运营中心 / 内容增长 / <b>AI 视频任务</b></span><div class="right"><span>帮助</span><span>消息</span><span class="avatar">A</span></div></div>
+            <div class="admin-content">
+              <div class="admin-title">
+                <div><h4>AI 菜品视频任务</h4><p>2026-12-10 当日 · 数据每 5 分钟刷新 · 队列 3</p></div>
+                <span class="admin-btn">+ 新建平台任务</span>
+              </div>
+              <div class="kpis">
+                <div class="kpi"><small>今日生成</small><b>128<i>↑18%</i></b></div>
+                <div class="kpi"><small>成功率</small><b>94.6%<i>↑2.1%</i></b></div>
+                <div class="kpi"><small>今日成本</small><b>¥1,842<i class="warn">预算 72%</i></b></div>
+                <div class="kpi"><small>应用率</small><b>61%<i class="bad">待提升</i></b></div>
+              </div>
+              <div class="filters"><span class="on">全部 128</span><span>生成中 6</span><span>待审核 9</span><span>已完成 108</span><span>失败 5</span><span>已驳回 3</span></div>
+              <div class="table">
+                <div class="tr head"><span>商家 / 商品</span><span>模板</span><span>规格</span><span>成本</span><span>状态</span><span>操作</span></div>
+                <div class="tr"><span class="prod"><img src="assets/frame-dish.jpg" alt=""><span><b>阿香铁板饭</b><span>铁板鸡腿饭</span></span></span><span>刚出锅</span><span>15s · 480P</span><span class="cost2">¥4.50</span><span><span class="pill2 done">已完成</span></span><span class="op">查看</span></div>
+                <div class="tr"><span class="prod"><img src="assets/frame-store.jpg" alt=""><span><b>好味砂锅</b><span>砂锅米线</span></span></span><span>今日食堂</span><span>45s · 720P</span><span class="cost2">¥27.00</span><span><span class="pill2 run">生成中</span></span><span class="op">日志</span></div>
+                <div class="tr"><span class="prod"><img src="assets/frame-student.jpg" alt=""><span><b>青春炸鸡</b><span>双人套餐</span></span></span><span>限时开饭</span><span>45s · 1080P</span><span class="cost2">¥54.00</span><span><span class="pill2 wait">待审核</span></span><span class="op">审核</span></div>
+                <div class="tr"><span class="prod"><img src="assets/frame-dish.jpg" alt=""><span><b>一碗香面馆</b><span>红烧牛肉面</span></span></span><span>刚出锅</span><span>15s · 480P</span><span class="cost2">¥4.50</span><span><span class="pill2 fail">失败</span></span><span class="op">重试</span></div>
+                <div class="tr"><span class="prod"><img src="assets/frame-store.jpg" alt=""><span><b>豆花甜品站</b><span>芋圆豆花</span></span></span><span>今日食堂</span><span>45s · 720P</span><span class="cost2">¥27.00</span><span><span class="pill2 rej">已驳回</span></span><span class="op">复核</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- admin task detail -->
+      <div class="admin-wrap">
+        <div class="browser-bar"><i></i><i></i><i></i><span>admin.xiaoxiao.com / ai-video / tasks / 01JTASK8K2M</span></div>
+        <div class="admin-app">
+          <aside class="admin-side">
+            <div class="as-brand"><i>校</i>校圈 Admin</div>
+            <div class="as-item">总览</div>
+            <div class="as-item on">AI 视频任务</div>
+            <div class="as-item">模板中心</div>
+            <div class="as-item">商家配额</div>
+            <div class="as-item dim">订单管理</div>
+            <div class="as-item dim">门店管理</div>
+            <div class="as-item dim">结算</div>
+            <div class="as-user">超级管理员 · admin@xiaoxiao.com</div>
+          </aside>
+          <div class="admin-main">
+            <div class="admin-head"><span>运营中心 / 内容增长 / AI 视频任务 / <b>任务详情</b></span><div class="right"><span>帮助</span><span>消息</span><span class="avatar">A</span></div></div>
+            <div class="admin-content">
+              <div class="admin-title">
+                <div><h4>任务 01JTASK8K2M · 铁板鸡腿饭</h4><p>阿香铁板饭 · 刚出锅 · 15s / 480P · 创建于 10:02:11</p></div>
+                <div style="display:flex;gap:5px"><span class="admin-btn ghost">下载日志</span><span class="admin-btn">重试任务</span></div>
+              </div>
+              <div class="detail-layout">
+                <div class="detail-card">
+                  <h5>任务时间线 <span>EVENTS</span></h5>
+                  <div class="timeline">
+                    <div class="tl-item on"><b>创建任务 · queued</b><span>10:02:11 · merchant</span><p>额度预留 1 条，幂等键 store_12_prd_9f2c_01</p></div>
+                    <div class="tl-item on"><b>提交百炼 · submitting</b><span>10:02:14 · job</span><p>POST video-synthesis，request_id 8f2c…</p></div>
+                    <div class="tl-item on"><b>生成中 · running</b><span>10:02:16 · provider</span><p>task_id 4a91…，进度 68%</p></div>
+                    <div class="tl-item fail"><b>超时失败 · failed</b><span>10:17:13 · system</span><p>15 分钟未到终态，额度已退回，平台成本 ¥4.50</p></div>
+                    <div class="tl-item"><b>等待处理 · -</b><span>—</span><p>可重试；重试不重复扣商家额度</p></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="detail-card" style="margin-bottom:10px">
+                    <h5>任务摘要 <span>SUMMARY</span></h5>
+                    <div class="detail-hero">
+                      <img src="assets/frame-dish.jpg" alt="">
+                      <div><b>铁板鸡腿饭</b><span>阿香铁板饭 · 门店 12</span><span>任务号 01JTASK8K2M</span></div>
+                      <span class="badge2">生成失败</span>
+                    </div>
+                    <div class="kv"><span>provider</span><b>happywan / DashScope</b></div>
+                    <div class="kv"><span>provider task_id</span><b>4a91c2e8-…</b></div>
+                    <div class="kv"><span>预估 / 实际成本</span><b>¥4.50 / ¥4.50</b></div>
+                    <div class="kv"><span>商家额度</span><b>已预留 → 已退回</b></div>
+                    <div class="kv"><span>错误码</span><b style="color:#b91c1c">AI_VIDEO_PROVIDER_TIMEOUT</b></div>
+                    <div class="detail-actions"><span>取消任务</span><span class="danger">强制退款</span><span class="primary">重试生成</span></div>
+                  </div>
+                  <div class="detail-card">
+                    <h5>审核记录 <span>REVIEW</span></h5>
+                    <div class="kv"><span>状态</span><b>未进入审核</b></div>
+                    <div class="kv"><span>风险等级</span><b>—</b></div>
+                    <div class="kv"><span>规则命中</span><b>—</b></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- admin templates -->
+      <div class="admin-wrap">
+        <div class="browser-bar"><i></i><i></i><i></i><span>admin.xiaoxiao.com / ai-video / templates</span></div>
+        <div class="admin-app">
+          <aside class="admin-side">
+            <div class="as-brand"><i>校</i>校圈 Admin</div>
+            <div class="as-item">总览</div>
+            <div class="as-item">AI 视频任务</div>
+            <div class="as-item on">模板中心</div>
+            <div class="as-item">商家配额</div>
+            <div class="as-item dim">订单管理</div>
+            <div class="as-item dim">门店管理</div>
+            <div class="as-item dim">结算</div>
+            <div class="as-user">超级管理员 · admin@xiaoxiao.com</div>
+          </aside>
+          <div class="admin-main">
+            <div class="admin-head"><span>运营中心 / 内容增长 / <b>模板中心</b></span><div class="right"><span>帮助</span><span>消息</span><span class="avatar">A</span></div></div>
+            <div class="admin-content">
+              <div class="admin-title">
+                <div><h4>视频模板与生成策略</h4><p>模板决定镜头语言，商家只选择、不改提示词 · 当前 v3</p></div>
+                <span class="admin-btn">保存配置</span>
+              </div>
+              <div class="tpl-layout" style="display:grid;grid-template-columns:1fr 1.25fr;gap:10px">
+                <div class="detail-card">
+                  <h5>模板库 <span>3 ACTIVE / 1 DRAFT</span></h5>
+                  <div class="tpl-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+                    <div class="tpl-thumb on" style="border-radius:6px;overflow:hidden;position:relative;aspect-ratio:3/4;outline:2px solid var(--green)"><img src="assets/frame-dish.jpg" alt="" style="width:100%;height:100%;object-fit:cover"><b style="position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:5.5px;padding:9px 4px 3px;display:block">刚出锅</b></div>
+                    <div class="tpl-thumb" style="border-radius:6px;overflow:hidden;position:relative;aspect-ratio:3/4"><img src="assets/frame-store.jpg" alt="" style="width:100%;height:100%;object-fit:cover"><b style="position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:5.5px;padding:9px 4px 3px;display:block">今日食堂</b></div>
+                    <div class="tpl-thumb" style="border-radius:6px;overflow:hidden;position:relative;aspect-ratio:3/4"><img src="assets/frame-student.jpg" alt="" style="width:100%;height:100%;object-fit:cover"><b style="position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:5.5px;padding:9px 4px 3px;display:block">限时开饭</b></div>
+                  </div>
+                  <div style="margin-top:6px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:6px 7px;font-size:5.7px;color:#047857;line-height:1.6">当前选中「刚出锅」：适合单品爆款，默认 15 秒、9:16、菜品特写优先。</div>
+                </div>
+                <div class="detail-card">
+                  <h5>刚出锅 · 生成策略 <span>v3 · 只读提示词</span></h5>
+                  <div class="kv"><span>默认时长 / 预览</span><b>15s（固定）</b></div>
+                  <div class="kv"><span>正式片规格</span><b>45s · 720P / 1080P</b></div>
+                  <div class="kv"><span>画面比例 / 声音</span><b>9:16 / 环境音</b></div>
+                  <div class="kv"><span>开放给商家</span><b style="color:#047857">已开启</b></div>
+                  <div class="kv"><span>AI 生成标识</span><b style="color:#047857">常驻水印 · 不可关闭</b></div>
+                  <div class="kv"><span>价格一致性校验</span><b style="color:#047857">已开启</b></div>
+                  <div class="kv"><span>商家每月免费额度</span><b>2 条 / 店</b></div>
+                  <div class="kv"><span>提示词摘要</span><b style="max-width:62%">菜品特写，蒸汽升腾，45° 俯拍，暖色侧光…</b></div>
+                  <div class="detail-actions"><span>查看完整提示词</span><span>复制为新模板</span><span class="primary">保存草稿</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- admin quota -->
+      <div class="admin-wrap">
+        <div class="browser-bar"><i></i><i></i><i></i><span>admin.xiaoxiao.com / ai-video / quotas</span></div>
+        <div class="admin-app">
+          <aside class="admin-side">
+            <div class="as-brand"><i>校</i>校圈 Admin</div>
+            <div class="as-item">总览</div>
+            <div class="as-item">AI 视频任务</div>
+            <div class="as-item">模板中心</div>
+            <div class="as-item on">商家配额</div>
+            <div class="as-item dim">订单管理</div>
+            <div class="as-item dim">门店管理</div>
+            <div class="as-item dim">结算</div>
+            <div class="as-user">超级管理员 · admin@xiaoxiao.com</div>
+          </aside>
+          <div class="admin-main">
+            <div class="admin-head"><span>运营中心 / 内容增长 / <b>商家配额</b></span><div class="right"><span>帮助</span><span>消息</span><span class="avatar">A</span></div></div>
+            <div class="admin-content">
+              <div class="admin-title">
+                <div><h4>商家配额与平台预算</h4><p>2026-12 账期 · 按门店管理额度、加赠与补贴</p></div>
+                <span class="admin-btn">导出明细</span>
+              </div>
+              <div class="quota-layout">
+                <div class="quota-card">
+                  <h5>门店额度</h5>
+                  <p>共 68 家已开通 · 本月已用 214 条</p>
+                  <div class="store-quota head"><span>门店</span><span>已用 / 总量</span><span>进行中</span><span>补贴</span><span>操作</span></div>
+                  <div class="store-quota"><span><b>阿香铁板饭</b><br><span style="font-size:5.4px;color:#9ca3af">12 号店 · 餐饮</span></span><span class="num">2 / 2</span><span class="num">0</span><span class="num">50%</span><span class="link">加赠</span></div>
+                  <div class="store-quota"><span><b>好味砂锅</b><br><span style="font-size:5.4px;color:#9ca3af">18 号店 · 餐饮</span></span><span class="num">1 / 4</span><span class="num">1</span><span class="num">50%</span><span class="link">调整</span></div>
+                  <div class="store-quota"><span><b>青春炸鸡</b><br><span style="font-size:5.4px;color:#9ca3af">21 号店 · 快餐</span></span><span class="num">3 / 3</span><span class="num">0</span><span class="num">30%</span><span class="link">加赠</span></div>
+                  <div class="store-quota"><span><b>一碗香面馆</b><br><span style="font-size:5.4px;color:#9ca3af">27 号店 · 面食</span></span><span class="num">0 / 2</span><span class="num">0</span><span class="num">50%</span><span class="link">调整</span></div>
+                  <div class="store-quota"><span><b>豆花甜品站</b><br><span style="font-size:5.4px;color:#9ca3af">33 号店 · 甜品</span></span><span class="num">1 / 2</span><span class="num">0</span><span class="num">50%</span><span class="link">调整</span></div>
+                </div>
+                <div>
+                  <div class="budget-box">
+                    <small>今日平台预算</small>
+                    <b>¥1,842 <span style="font-size:8px;color:rgba(255,255,255,.4)">/ ¥2,000</span></b>
+                    <div class="sub"><span>已用 92%</span><span>剩余 ¥158</span></div>
+                    <div class="bar"><i style="width:92%"></i></div>
+                  </div>
+                  <div class="quota-card" style="margin-bottom:8px">
+                    <h5>本月成本构成</h5>
+                    <div class="cost-lines">
+                      <div class="line"><span>预览 15s · 480P</span><b>¥4.50 × 118</b></div>
+                      <div class="line"><span>正式片 45s · 720P</span><b>¥27.00 × 36</b></div>
+                      <div class="line"><span>正式片 45s · 1080P</span><b>¥54.00 × 12</b></div>
+                      <div class="line"><span>失败 / 驳回成本</span><b>¥63.00</b></div>
+                      <div class="line"><span>平台补贴</span><b>50%</b></div>
+                    </div>
+                  </div>
+                  <div class="quota-card">
+                    <h5>额度策略</h5>
+                    <div class="kv"><span>新店首条</span><b>免费</b></div>
+                    <div class="kv"><span>默认月度额度</span><b>2 条 / 店</b></div>
+                    <div class="kv"><span>预览超量</span><b>¥6 / 条</b></div>
+                    <div class="kv"><span>720P 正式片</span><b>¥39 / 条</b></div>
+                    <div class="kv"><span>1080P 正式片</span><b>¥79 / 条</b></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- STATE MACHINE -->
+  <section class="section" id="machine" data-board="machine">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><b>03</b> 状态机</div>
+          <h2>状态决定动作，<br>动作决定额度。</h2>
+        </div>
+        <p>前端按钮不由页面自行判断，统一读取任务详情返回的 <code>actions</code>；后端状态机是唯一事实源。</p>
+      </div>
+
+      <div class="machine">
+        <div class="machine-track">
+          <div class="mnode"><b>queued</b><span>排队中</span></div>
+          <div class="mnode"><b>submitting</b><span>提交中</span></div>
+          <div class="mnode"><b>running</b><span>生成中</span></div>
+          <div class="mnode"><b>downloading</b><span>下载校验</span></div>
+          <div class="mnode warn"><b>reviewing</b><span>审核中</span></div>
+          <div class="mnode ok"><b>succeeded</b><span>已完成</span></div>
+          <div class="mnode bad"><b>rejected</b><span>审核驳回</span></div>
+          <div class="mnode bad"><b>failed</b><span>生成失败</span></div>
+          <div class="mnode"><b>canceled</b><span>已取消</span></div>
+        </div>
+        <div class="machine-note">任意非终态可取消；failed / rejected / canceled 均退回额度；succeeded 才消耗额度。</div>
+      </div>
+
+      <div class="matrix">
+        <table>
+          <thead><tr><th>状态</th><th>商家看到</th><th>可执行动作</th><th>额度</th><th>下一步</th></tr></thead>
+          <tbody>
+            <tr><td><code>queued</code></td><td>排队中，预计 1 分钟内开始</td><td>取消</td><td><span class="tag info">预留</span></td><td>队列取出后提交 provider</td></tr>
+            <tr><td><code>running</code></td><td>正在生成画面与配音</td><td>取消</td><td><span class="tag info">预留</span></td><td>轮询 provider，最长 15 分钟</td></tr>
+            <tr><td><code>reviewing</code></td><td>内容审核中，预计 1–3 分钟</td><td>无</td><td><span class="tag info">预留</span></td><td>自动/人工审核</td></tr>
+            <tr><td><code>succeeded</code></td><td>生成成功，可预览</td><td>重生成、出正式片、应用（正式片）</td><td><span class="tag warn">消耗</span></td><td>预览转正式片，或正式片应用商品</td></tr>
+            <tr><td><code>rejected</code></td><td>审核未通过 + 命中原因</td><td>查看原因、申请复核、重生成</td><td><span class="tag ok">退回</span></td><td>修改素材/模板后新建任务</td></tr>
+            <tr><td><code>failed</code></td><td>生成失败 + 稳定错误码</td><td>查看原因、重试</td><td><span class="tag ok">退回</span></td><td>重试创建新任务，保留失败记录</td></tr>
+            <tr><td><code>canceled</code></td><td>已取消，额度已退回</td><td>重新生成</td><td><span class="tag ok">退回</span></td><td>回到创建页</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer wrap">
+  <div>
+    <h3>一镜上桌 · 状态全集</h3>
+    <p>配套技术方案：docs/merchant-ai-video/technical-design.md<br>主流程页面：design/merchant-ai-dish-video/index.html</p>
+  </div>
+  <div class="meta">MERCHANT AI STUDIO · PROTOTYPE V1<br>2026.12 · 内部评审版</div>
+</footer>
+
+<script>
+(function () {
+  var board = new URLSearchParams(location.search).get('board');
+  if (!board) return;
+  document.body.classList.add('board-mode');
+  var sections = document.querySelectorAll('section[data-board]');
+  sections.forEach(function (section) {
+    if (section.getAttribute('data-board') === board) section.classList.add('active');
+  });
+})();
+</script>
+</body>
+</html>

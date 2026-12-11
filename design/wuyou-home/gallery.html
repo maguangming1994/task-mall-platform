@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校圈 · 原型总览</title>
+<style>
+  :root{--blue:#1E5AFF;--gold:#FFD84D;--ink:#173A6B;--muted:#7E93B0;--bg:#0E1B33;--panel:#16243F;--panel2:#1D2F52;--line:rgba(120,160,220,.18)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:#E8F0FF;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1400px;margin:0 auto;padding:36px 24px 60px}
+
+  .hero{position:relative;border-radius:24px;padding:28px 30px;background:linear-gradient(135deg,#1E5AFF,#0B41D8);overflow:hidden;box-shadow:0 24px 50px rgba(11,65,216,.35)}
+  .hero::after{content:"";position:absolute;right:-50px;top:-50px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,216,77,.35),transparent 70%)}
+  .hero h1{position:relative;z-index:2;font-size:30px;font-weight:900;color:#FFD84D;text-shadow:0 3px 0 rgba(0,0,0,.2)}
+  .hero h1 b{color:#fff}
+  .hero p{position:relative;z-index:2;margin-top:8px;font-size:13px;color:rgba(255,255,255,.85);line-height:1.7;max-width:700px}
+  .counts{display:flex;gap:10px;margin-top:18px;position:relative;z-index:2;flex-wrap:wrap}
+  .counts .c{padding:7px 14px;border-radius:11px;background:rgba(255,255,255,.14);font-size:12px;font-weight:800;backdrop-filter:blur(8px)}
+
+  .mod{margin-top:32px}
+  .mod-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .mod-head .bar{width:4px;height:20px;border-radius:3px;background:linear-gradient(180deg,#FFD84D,#F5A700)}
+  .mod-head h2{font-size:18px;font-weight:900;color:#fff}
+  .mod-head .tag{margin-left:6px;font-size:11px;color:#9AAEC4;font-weight:700}
+  .mod-head .desc{margin-left:auto;font-size:11px;color:#7E93B0;font-weight:600;max-width:380px;text-align:right}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center;transition:transform .2s,box-shadow .2s}
+  .card:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(0,0,0,.35)}
+  .frame{width:195px;height:422px;margin:0 auto;border-radius:21px;overflow:hidden;box-shadow:0 14px 28px rgba(0,0,0,.4),0 0 0 1.5px rgba(120,160,220,.22);background:#EAF7FF}
+  .frame iframe{width:390px;height:844px;border:0;display:block;background:#EAF7FF;transform:scale(0.5);transform-origin:top left}
+  .card b{display:block;margin-top:10px;font-size:13px;font-weight:900;color:#E8F0FF}
+  .card .src{font-size:10px;color:#7E93B0;font-weight:600;margin-top:1px}
+  .card .note{font-size:9.5px;color:#9AAEC4;margin-top:5px;line-height:1.5;padding:5px 8px;border-radius:7px;background:var(--panel2)}
+
+  footer{margin-top:44px;text-align:center;color:#5D7CA3;font-size:11px;line-height:1.8}
+  footer b{color:#FFD84D}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>校圈 <b>原型总览</b></h1>
+    <p>基于线上小程序内容结构，以蓝狐校园新风格重做的高保真原型。每个模块独立成组，点击卡片可在对应页面查看完整交互。</p>
+    <div class="counts">
+      <div class="c">主导航 · 7 页</div>
+      <div class="c">订单模块 · 5 页</div>
+      <div class="c">钱包优惠券 · 4 页</div>
+      <div class="c">详情/社交 · 4 页</div>
+      <div class="c">通用 · 2 页</div>
+    </div>
+  </div>
+
+  <!-- 主导航模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>主导航模块</h2>
+      <span class="tag">首页 / 发现 / 校圈墙 / 任务 / 商城 / 消息 / 我的</span>
+      <span class="desc">底部 5 Tab + 首页蓝狐 orb，覆盖核心导航场景</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="index.html"></iframe></div><b>首页</b><div class="src">index.html</div><div class="note">3D 校圈标题 + 蓝狐吉祥物 + 服务宫格 + 校园电商</div></div>
+      <div class="card"><div class="frame"><iframe src="discover.html"></iframe></div><b>发现</b><div class="src">discover.html</div><div class="note">校园地图 + 附近服务 + 热门活动</div></div>
+      <div class="card"><div class="frame"><iframe src="circle.html"></iframe></div><b>校圈墙</b><div class="src">circle.html</div><div class="note">帖子信息流 + 校圈墙横幅 + 发布 FAB</div></div>
+      <div class="card"><div class="frame"><iframe src="tasks.html"></iframe></div><b>任务大厅</b><div class="src">tasks.html</div><div class="note">分类筛选 + 任务卡片 + 接单</div></div>
+      <div class="card"><div class="frame"><iframe src="shop.html"></iframe></div><b>校园商城</b><div class="src">shop.html</div><div class="note">分类 + 秒杀倒计时 + 商品网格</div></div>
+      <div class="card"><div class="frame"><iframe src="message.html"></iframe></div><b>消息</b><div class="src">message.html</div><div class="note">会话列表 + 系统通知 + 未读角标</div></div>
+      <div class="card"><div class="frame"><iframe src="profile.html"></iframe></div><b>我的</b><div class="src">profile.html</div><div class="note">蓝头资料卡 + 统计 + 功能入口</div></div>
+    </div>
+  </div>
+
+  <!-- 订单模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>订单模块</h2>
+      <span class="tag">本次新增</span>
+      <span class="desc">电商交易闭环：下单 → 支付 → 履约 → 售后</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="orders.html"></iframe></div><b>订单列表</b><div class="src">orders.html</div><div class="note">5 状态 Tab + 售后入口 + 订单卡片</div></div>
+      <div class="card"><div class="frame"><iframe src="checkout.html"></iframe></div><b>确认订单</b><div class="src">checkout.html</div><div class="note">地址 + 商品 + 优惠 + 支付方式 + 提交</div></div>
+      <div class="card"><div class="frame"><iframe src="payment-result.html"></iframe></div><b>支付结果</b><div class="src">payment-result.html</div><div class="note">成功态 + 金额 + 订单信息 + 操作</div></div>
+      <div class="card"><div class="frame"><iframe src="order-detail.html"></iframe></div><b>订单详情</b><div class="src">order-detail.html</div><div class="note">状态 + 收货 + 商品 + 配送时间线 + 费用</div></div>
+      <div class="card"><div class="frame"><iframe src="after-sale.html"></iframe></div><b>申请售后</b><div class="src">after-sale.html</div><div class="note">类型 + 原因 + 金额 + 凭证 + 提交</div></div>
+    </div>
+  </div>
+
+  <!-- 钱包优惠券模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>钱包优惠券模块</h2>
+      <span class="tag">本次新增</span>
+      <span class="desc">支付衔接：钱包余额 / 充值 / 优惠券 / 领券中心</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="wallet.html"></iframe></div><b>我的钱包</b><div class="src">wallet.html</div><div class="note">余额+积分+快捷入口+收支明细</div></div>
+      <div class="card"><div class="frame"><iframe src="wallet-recharge.html"></iframe></div><b>余额充值</b><div class="src">wallet-recharge.html</div><div class="note">卡密/线上/线下三方式+金额预设</div></div>
+      <div class="card"><div class="frame"><iframe src="coupons.html"></iframe></div><b>我的优惠券</b><div class="src">coupons.html</div><div class="note">可用/已使用/已过期+券卡片</div></div>
+      <div class="card"><div class="frame"><iframe src="coupon-center.html"></iframe></div><b>领券中心</b><div class="src">coupon-center.html</div><div class="note">福利券+库存进度条+领取</div></div>
+    </div>
+  </div>
+
+  <!-- 达人模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>达人模块</h2>
+      <span class="tag">优先级 4</span>
+      <span class="desc">达人中心 / 入驻申请 / 入驻进度 / 资料账号管理</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="talent-center.html"></iframe></div><b>达人中心</b><div class="src">talent-center.html</div><div class="note">达人资料卡+平台账号+合作动态+收益概览</div></div>
+      <div class="card"><div class="frame"><iframe src="talent-apply.html"></iframe></div><b>达人入驻申请</b><div class="src">talent-apply.html</div><div class="note">基础资料+达人类型+平台账号+提交须知</div></div>
+      <div class="card"><div class="frame"><iframe src="talent-progress.html"></iframe></div><b>入驻进度</b><div class="src">talent-progress.html</div><div class="note">审核流程+申请记录+驳回原因+重新提交</div></div>
+      <div class="card"><div class="frame"><iframe src="talent-accounts.html"></iframe></div><b>资料与账号管理</b><div class="src">talent-accounts.html</div><div class="note">资料表单+账号列表+设为主营+内联编辑</div></div>
+    </div>
+  </div>
+
+  <!-- 钱包资产模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>钱包资产模块</h2>
+      <span class="tag">优先级 3</span>
+      <span class="desc">我的资产 / 提现 / 银行卡 / 添加银行卡</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="assets.html"></iframe></div><b>我的资产</b><div class="src">assets.html</div><div class="note">钱包余额+积分到期计划+积分/收支明细</div></div>
+      <div class="card"><div class="frame"><iframe src="withdraw.html"></iframe></div><b>余额提现</b><div class="src">withdraw.html</div><div class="note">可提余额+提现规则+手续费+到账方式</div></div>
+      <div class="card"><div class="frame"><iframe src="bank-cards.html"></iframe></div><b>银行卡管理</b><div class="src">bank-cards.html</div><div class="note">银行卡卡片+默认/解绑+安全提示</div></div>
+      <div class="card"><div class="frame"><iframe src="bank-card-add.html"></iframe></div><b>添加银行卡</b><div class="src">bank-card-add.html</div><div class="note">持卡人/卡号/开户行/预留手机/验证码</div></div>
+    </div>
+  </div>
+
+  <!-- 门店商家模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>门店商家模块</h2>
+      <span class="tag">优先级 3</span>
+      <span class="desc">门店列表 / 门店主页 / 申请开店 / 工作台 / 门店订单</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="stores.html"></iframe></div><b>校园门店</b><div class="src">stores.html</div><div class="note">搜索+筛选+门店卡+开店入口</div></div>
+      <div class="card"><div class="frame"><iframe src="store-home.html"></iframe></div><b>门店主页</b><div class="src">store-home.html</div><div class="note">店铺信息+公告活动+评价+商品+购物车</div></div>
+      <div class="card"><div class="frame"><iframe src="store-apply.html"></iframe></div><b>申请开店</b><div class="src">store-apply.html</div><div class="note">入驻优势+门店资料表单+审核说明</div></div>
+      <div class="card"><div class="frame"><iframe src="store-workbench.html"></iframe></div><b>门店工作台</b><div class="src">store-workbench.html</div><div class="note">经营数据+结算+入口网格+7日成交+热销</div></div>
+      <div class="card"><div class="frame"><iframe src="store-orders.html"></iframe></div><b>门店订单</b><div class="src">store-orders.html</div><div class="note">状态Tab+订单卡+提货码+核销发货</div></div>
+    </div>
+  </div>
+
+  <!-- 组团活动模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>组团活动模块</h2>
+      <span class="tag">优先级 2</span>
+      <span class="desc">活动列表 / 活动详情 / 发布活动</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="activities.html"></iframe></div><b>校园活动</b><div class="src">activities.html</div><div class="note">发现/我发起/我参与 + 分类 + 活动卡</div></div>
+      <div class="card"><div class="frame"><iframe src="activity-detail.html"></iframe></div><b>活动详情</b><div class="src">activity-detail.html</div><div class="note">Hero+时间地点+参加同学+安全提醒+报名栏</div></div>
+      <div class="card"><div class="frame"><iframe src="activity-compose.html"></iframe></div><b>发布活动</b><div class="src">activity-compose.html</div><div class="note">主题分类+封面+时间地点+人数+详情+规范</div></div>
+    </div>
+  </div>
+
+  <!-- 社交关系模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>社交关系模块</h2>
+      <span class="tag">优先级 2</span>
+      <span class="desc">个人主页 / 关注粉丝 / 收藏足迹</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="user-profile.html"></iframe></div><b>个人主页</b><div class="src">user-profile.html</div><div class="note">校园 Hero+头像环+访客+资料标签+动态网格</div></div>
+      <div class="card"><div class="frame"><iframe src="follows.html"></iframe></div><b>关注与粉丝</b><div class="src">follows.html</div><div class="note">关注/粉丝 Tab + 用户列表 + 关注按钮</div></div>
+      <div class="card"><div class="frame"><iframe src="user-activity.html"></iframe></div><b>收藏与足迹</b><div class="src">user-activity.html</div><div class="note">收藏/足迹 + 商品/闲置/帖子 Tab</div></div>
+    </div>
+  </div>
+
+  <!-- 账号安全模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>账号安全模块</h2>
+      <span class="tag">优先级 2</span>
+      <span class="desc">账号与安全 / 实名认证 / 更换手机号</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="account-security.html"></iframe></div><b>账号与安全</b><div class="src">account-security.html</div><div class="note">资料卡+UID 复制+昵称/手机/实名/隐私</div></div>
+      <div class="card"><div class="frame"><iframe src="identity-verification.html"></iframe></div><b>实名认证</b><div class="src">identity-verification.html</div><div class="note">姓名+身份证+手机验证码+协议+安全提示</div></div>
+      <div class="card"><div class="frame"><iframe src="phone-change.html"></iframe></div><b>更换手机号</b><div class="src">phone-change.html</div><div class="note">原手机验证+新手机验证+确认更换</div></div>
+    </div>
+  </div>
+
+  <!-- 分销中心模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>分销中心模块</h2>
+      <span class="tag">优先级 1</span>
+      <span class="desc">分销中心 / 申请 / 团队 / 等级 / 邀请码</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="distribution.html"></iframe></div><b>分销中心</b><div class="src">distribution.html</div><div class="note">累计净佣金+身份卡+财务说明+佣金明细</div></div>
+      <div class="card"><div class="frame"><iframe src="distribution-apply.html"></iframe></div><b>申请分销员</b><div class="src">distribution-apply.html</div><div class="note">真实姓名+电话+邀请码+申请说明+记录</div></div>
+      <div class="card"><div class="frame"><iframe src="distribution-team.html"></iframe></div><b>我的团队</b><div class="src">distribution-team.html</div><div class="note">团队概览+直属下级列表</div></div>
+      <div class="card"><div class="frame"><iframe src="distribution-level.html"></iframe></div><b>分销等级</b><div class="src">distribution-level.html</div><div class="note">当前等级+升级进度条+等级体系</div></div>
+      <div class="card"><div class="frame"><iframe src="distribution-invite.html"></iframe></div><b>我的邀请码</b><div class="src">distribution-invite.html</div><div class="note">邀请码+佣金规则+分享入口</div></div>
+    </div>
+  </div>
+
+  <!-- 通用页模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>通用页模块</h2>
+      <span class="tag">优先级 1</span>
+      <span class="desc">帮助反馈 / 协议隐私</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="support.html"></iframe></div><b>帮助与反馈</b><div class="src">support.html</div><div class="note">搜索+常见问题+客服二维码+反馈表单</div></div>
+      <div class="card"><div class="frame"><iframe src="legal.html"></iframe></div><b>协议与隐私</b><div class="src">legal.html</div><div class="note">隐私摘要+协议列表+授权管理</div></div>
+    </div>
+  </div>
+
+  <!-- 收货地址模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>收货地址模块</h2>
+      <span class="tag">优先级 0</span>
+      <span class="desc">地址列表 / 编辑地址</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="addresses.html"></iframe></div><b>收货地址</b><div class="src">addresses.html</div><div class="note">地址卡片+默认标签+操作+隐私管理</div></div>
+      <div class="card"><div class="frame"><iframe src="address-edit.html"></iframe></div><b>编辑地址</b><div class="src">address-edit.html</div><div class="note">姓名+电话+地区+详细地址+默认勾选</div></div>
+    </div>
+  </div>
+
+  <!-- 消息中心模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>消息中心模块</h2>
+      <span class="tag">优先级 0</span>
+      <span class="desc">消息中心 / 聊天列表 / 订阅消息</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="notifications.html"></iframe></div><b>消息中心</b><div class="src">notifications.html</div><div class="note">5类消息入口+分类Tab+消息卡+通知偏好</div></div>
+      <div class="card"><div class="frame"><iframe src="chat.html"></iframe></div><b>聊天列表</b><div class="src">chat.html</div><div class="note">会话列表+未读角标+关联商品预览</div></div>
+      <div class="card"><div class="frame"><iframe src="wechat-subscribe.html"></iframe></div><b>订阅消息</b><div class="src">wechat-subscribe.html</div><div class="note">订阅授权状态+补充次数+推送设置+统计</div></div>
+    </div>
+  </div>
+
+  <!-- 社区圈子模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>社区圈子模块</h2>
+      <span class="tag">优先级 0</span>
+      <span class="desc">社区首页 / 发布动态 / 动态详情 / 校园圈子 / 圈子详情</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="community.html"></iframe></div><b>校园圈首页</b><div class="src">community.html</div><div class="note">搜索+关注/发现Tab+分类+帖子卡片+发布FAB</div></div>
+      <div class="card"><div class="frame"><iframe src="community-compose.html"></iframe></div><b>发布动态</b><div class="src">community-compose.html</div><div class="note">标题+分类+正文+图片上传+圈子同步</div></div>
+      <div class="card"><div class="frame"><iframe src="community-detail.html"></iframe></div><b>动态详情</b><div class="src">community-detail.html</div><div class="note">作者+正文+图片+评论列表+底部操作栏</div></div>
+      <div class="card"><div class="frame"><iframe src="circles.html"></iframe></div><b>校园圈子</b><div class="src">circles.html</div><div class="note">搜索+范围切换+圈子卡片+加入按钮</div></div>
+      <div class="card"><div class="frame"><iframe src="circles-detail.html"></iframe></div><b>圈子详情</b><div class="src">circles-detail.html</div><div class="note">分类色hero+动态/成员Tab+帖子流</div></div>
+    </div>
+  </div>
+
+  <!-- 二手闲置模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>二手闲置模块</h2>
+      <span class="tag">本次新增</span>
+      <span class="desc">校内二手交易：市场 / 详情 / 发布 / 购买 / 订单</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="second-hand.html"></iframe></div><b>闲置市场</b><div class="src">second-hand.html</div><div class="note">搜索+分类+排序+安全提示+发布FAB</div></div>
+      <div class="card"><div class="frame"><iframe src="second-hand-detail.html"></iframe></div><b>闲置详情</b><div class="src">second-hand-detail.html</div><div class="note">轮播+价格+成色+卖家+底部操作栏</div></div>
+      <div class="card"><div class="frame"><iframe src="second-hand-publish.html"></iframe></div><b>发布闲置</b><div class="src">second-hand-publish.html</div><div class="note">图片+标题+分类+成色+价格+交易方式</div></div>
+      <div class="card"><div class="frame"><iframe src="second-hand-buy.html"></iframe></div><b>确认购买</b><div class="src">second-hand-buy.html</div><div class="note">商品+面交地点+支付方式+担保提示</div></div>
+      <div class="card"><div class="frame"><iframe src="second-hand-orders.html"></iframe></div><b>我的闲置订单</b><div class="src">second-hand-orders.html</div><div class="note">买到/卖出+状态卡+待付款/待收货/已完成</div></div>
+    </div>
+  </div>
+
+  <!-- 详情与社交模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>详情与社交模块</h2>
+      <span class="tag">任务详情 / 商品详情 / 发布 / 聊天</span>
+      <span class="desc">内容详情页与即时通讯场景</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="task-detail.html"></iframe></div><b>任务详情</b><div class="src">task-detail.html</div><div class="note">取送信息 + 报酬卡 + 发布者 + 接单栏</div></div>
+      <div class="card"><div class="frame"><iframe src="product-detail.html"></iframe></div><b>商品详情</b><div class="src">product-detail.html</div><div class="note">商品图 + 价格 + 规格 + 加购/购买</div></div>
+      <div class="card"><div class="frame"><iframe src="publish.html"></iframe></div><b>发布动态</b><div class="src">publish.html</div><div class="note">动态/任务/闲置切换 + 图文编辑</div></div>
+      <div class="card"><div class="frame"><iframe src="chat.html"></iframe></div><b>聊天详情</b><div class="src">chat.html</div><div class="note">沉浸式气泡 + 图片消息 + 输入栏</div></div>
+    </div>
+  </div>
+
+  <!-- 通用模块 -->
+  <div class="mod">
+    <div class="mod-head">
+      <span class="bar"></span>
+      <h2>通用模块</h2>
+      <span class="tag">登录 / 设置</span>
+      <span class="desc">账号体系与系统设置</span>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="frame"><iframe src="login.html"></iframe></div><b>登录注册</b><div class="src">login.html</div><div class="note">3D 品牌标题 + 手机号 + 三方登录</div></div>
+      <div class="card"><div class="frame"><iframe src="settings.html"></iframe></div><b>个人设置</b><div class="src">settings.html</div><div class="note">资料卡 + 分组设置项 + 开关组件</div></div>
+    </div>
+  </div>
+
+  <footer>
+    校圈校园生活平台 · 原型总览<br />
+    设计系统：蓝狐校园风（#1E5AFF + #FFD84D + 蓝狐吉祥物）<br />
+    共 <b>66</b> 个原型页面 · 持续补充中
+  </footer>
+
+</div>
+</body>
+</html>

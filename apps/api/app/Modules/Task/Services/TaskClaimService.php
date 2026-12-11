@@ -3,6 +3,13 @@
 namespace App\Modules\Task\Services;
 
 use App\Models\User;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Exam\Services\ExamEligibilityService;
+use App\Modules\Operations\Services\ModuleGateService;
+use App\Modules\Talent\Models\TalentLevel;
+use App\Modules\Talent\Models\TalentProfile;
+use App\Modules\Talent\Models\TalentTaskCategory;
+use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskDataItem;
@@ -21,19 +28,112 @@ use Illuminate\Validation\ValidationException;
 
 class TaskClaimService
 {
-    public function __construct(private readonly TaskDataBatchService $dataBatches) {}
+    public function __construct(
+        private readonly TaskDataBatchService $dataBatches,
+        private readonly TaskBlacklistService $blacklists,
+        private readonly ModuleGateService $modules,
+        private readonly ExamEligibilityService $exams,
+        private readonly TaskPublicDataEvidenceService $publicData,
+        private readonly TalentLevelService $talentLevels,
+        private readonly TaskRewardDeliveryService $rewards,
+    ) {}
+
+    /**
+     * 达人身份是否「生效」：以主档状态为准，避免停用后 is_talent 未及时同步导致误判。
+     */
+    public function talentActive(?User $user, ?string $profileStatus = null): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+        $status = $profileStatus ?? TalentProfile::query()->where('user_id', $user->id)->value('status');
+        if ($status === null) {
+            // 历史数据可能只有 users.is_talent 而没有主档，按标记兜底。
+            return (bool) $user->is_talent;
+        }
+
+        return $status === TalentProfile::STATUS_ACTIVE;
+    }
+
+    public function talentSuspended(?User $user, ?string $profileStatus = null): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+        $status = $profileStatus ?? TalentProfile::query()->where('user_id', $user->id)->value('status');
+
+        return $status === TalentProfile::STATUS_SUSPENDED;
+    }
+
+    public function talentModuleEnabled(): bool
+    {
+        return $this->modules->effectiveForRequest(request(), 'module_talent');
+    }
+
+    /** @var array<string,string>|null */
+    private ?array $talentCategoryMap = null;
+
+    /** @var array<string,string>|null */
+    private ?array $talentLevelMap = null;
+
+    private function talentCategoryName(?string $code): ?string
+    {
+        if ($code === null || $code === '') {
+            return null;
+        }
+        $this->talentCategoryMap ??= TalentTaskCategory::query()->pluck('name', 'code')->all();
+
+        return $this->talentCategoryMap[$code] ?? $code;
+    }
+
+    private function talentLevelName(?string $code): ?string
+    {
+        if ($code === null || $code === '') {
+            return null;
+        }
+        $this->talentLevelMap ??= TalentLevel::query()->pluck('name', 'code')->all();
+
+        return $this->talentLevelMap[$code] ?? $code;
+    }
+
+    private function talentProfileStatus(?User $user): ?string
+    {
+        return $user === null ? null : TalentProfile::query()->where('user_id', $user->id)->value('status');
+    }
+
+    /** @var array<int,string|null> */
+    private array $talentLevelCache = [];
+
+    private function talentLevelCode(?User $user): ?string
+    {
+        if ($user === null) {
+            return null;
+        }
+        if (! array_key_exists($user->id, $this->talentLevelCache)) {
+            $this->talentLevelCache[$user->id] = TalentProfile::query()->where('user_id', $user->id)->value('level_code');
+        }
+
+        return $this->talentLevelCache[$user->id];
+    }
 
     /** @return array<int,array<string,mixed>> */
     public function hall(array $filters = [], ?User $user = null): array
     {
-        return Task::query()->where('status', 'published')->latest('published_at')->get()
-            ->map(fn (Task $task) => $this->publicTask($task))
-            ->filter(function (array $task) use ($filters, $user): bool {
+        $tasks = Task::query()->where('status', 'published')->latest('published_at')->get();
+        $profileStatus = $this->talentProfileStatus($user);
+        $moduleEnabled = $this->talentModuleEnabled();
+        $userClaims = $user === null
+            ? collect()
+            : TaskClaim::query()->where('user_id', $user->id)->whereIn('task_id', $tasks->pluck('id'))->get();
+
+        return $tasks
+            ->map(fn (Task $task) => $this->publicTask($task, false, $user, $userClaims, $profileStatus, $moduleEnabled))
+            ->filter(function (array $task) use ($filters, $moduleEnabled, $profileStatus): bool {
                 if ($task['visibility'] !== 'public') {
                     return false;
                 }
-                // 达人专属任务：仅达人身份可见。
-                if (($task['talent_only'] ?? false) && ! $user?->is_talent) {
+                // 达人专属任务：达人模块关闭或达人被停用时完全隐藏；其余人可见但锁定。
+                if (($task['talent_only'] ?? false) && (! $moduleEnabled || $profileStatus === TalentProfile::STATUS_SUSPENDED)) {
                     return false;
                 }
                 if (($filters['category'] ?? null) && $task['category'] !== $filters['category']) {
@@ -44,6 +144,17 @@ class TaskClaimService
                 }
                 if (($filters['task_type'] ?? null) && $task['task_type'] !== $filters['task_type']) {
                     return false;
+                }
+                if (($filters['talent_category'] ?? null) && ($task['talent_category_code'] ?? null) !== $filters['talent_category']) {
+                    return false;
+                }
+                // 等级筛选：只展示在所选等级下可领取的任务（未设置门槛的任务始终可见）。
+                if (! empty($filters['level_code'])) {
+                    $selectedRank = $this->talentLevels->levelRank($filters['level_code']);
+                    $requiredRank = $this->talentLevels->levelRank($task['min_level_code'] ?? null);
+                    if ($selectedRank !== null && $requiredRank !== null && $requiredRank > $selectedRank) {
+                        return false;
+                    }
                 }
                 if (($filters['reward_type'] ?? null) && ! collect($task['rewards'])->contains('type', $filters['reward_type'])) {
                     return false;
@@ -59,15 +170,38 @@ class TaskClaimService
             })->values()->all();
     }
 
-    /** @return array<string,mixed> */
-    public function publicTask(Task $task, bool $recordView = false): array
+    /**
+     * 达人专属任务：供达人中心在 module_tasks 开启时展示，只返回当前达人可参与的专属任务。
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function talentExclusiveTasks(User $user): array
     {
+        if (! $this->talentModuleEnabled() || ! $this->talentActive($user)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $this->hall([], $user),
+            fn (array $task): bool => (bool) ($task['talent_only'] ?? false),
+        ));
+    }
+
+    /** @return array<string,mixed> */
+    public function publicTask(
+        Task $task,
+        bool $recordView = false,
+        ?User $user = null,
+        ?Collection $userClaims = null,
+        ?string $talentProfileStatus = null,
+        ?bool $moduleEnabled = null,
+    ): array {
         if ($task->status !== 'published' || $task->published_version_no === null) {
             throw ValidationException::withMessages(['task' => ['任务当前不可公开访问。']]);
         }
         $version = TaskVersion::query()->where('task_id', $task->id)->where('version_no', $task->published_version_no)->firstOrFail();
         $content = $version->content;
-        $publicContent = Arr::except($content, ['reward_budgets', 'virtual_view_count']);
+        $publicContent = Arr::except($content, ['reward_budgets', 'virtual_view_count', 'publisher_display_name', 'publisher_avatar_url', 'publisher_credit_score']);
         $virtualViewCount = max(0, (int) ($content['virtual_view_count'] ?? 0));
         $viewCount = (int) $task->view_count;
         if ($recordView && ($publicContent['visibility'] ?? null) === 'public') {
@@ -111,19 +245,56 @@ class TaskClaimService
         $userClaimable = $content['participation_mode'] !== 'auto_enroll';
 
         $campusPublisherName = trim((string) ($content['publisher_display_name'] ?? ''));
+        $talentOnly = (bool) ($content['talent_only'] ?? false);
+        $talentActive = $talentOnly ? $this->talentActive($user, $talentProfileStatus) : true;
+        $eligibility = $this->claimEligibility(
+            $task,
+            $content,
+            $cycle,
+            $remaining,
+            $started,
+            $notEnded,
+            $userClaimable,
+            $talentActive,
+            $talentOnly,
+            $user,
+            $userClaims,
+            $talentProfileStatus,
+        );
+
+        // 阶段控制：发布人昵称/头像/认证标识在接单前必须隐藏，用模糊代称展示；素材包隐藏与否由任务主配置。
+        $hasClaimed = $this->hasActiveClaim($task, $user, $userClaims);
+        $materialPackVisible = $hasClaimed || ! (bool) ($content['hide_material_pack_before_claim'] ?? false);
+        if (! $materialPackVisible) {
+            $publicContent = $this->redactMaterialPack($publicContent);
+        }
+        $keyInfoHint = $materialPackVisible ? null : '接单后可查看任务素材包。';
+        $realPublisherName = $campusPublisherName !== '' ? $campusPublisherName : '平台任务运营';
 
         return [
             'id' => $task->public_id, ...$publicContent,
             'talent_only' => (bool) ($content['talent_only'] ?? false),
+            'talent_category_code' => $content['talent_category_code'] ?? null,
+            'talent_category_name' => $this->talentCategoryName($content['talent_category_code'] ?? null),
+            'min_level_code' => $content['min_level_code'] ?? null,
+            'min_level_name' => $this->talentLevelName($content['min_level_code'] ?? null),
+            'viewer_stage' => $hasClaimed ? 'claimed' : ($user === null ? 'guest' : 'unclaimed'),
+            'key_info_visible' => $hasClaimed && $materialPackVisible,
+            'key_info_hint' => $keyInfoHint,
             'publisher' => [
-                'id' => DB::table('admin_users')->where('id', $task->created_by_admin_id)->value('public_id'),
+                // 接单前不下发真实 ID，避免通过公开 ID 反查发布方。
+                'id' => $hasClaimed && $campusPublisherName !== '' ? DB::table('admin_users')->where('id', $task->created_by_admin_id)->value('public_id') : null,
                 'publisher_type' => $campusPublisherName !== '' ? 'campus_user' : 'platform_admin',
-                'display_name' => $campusPublisherName !== '' ? $campusPublisherName : '平台任务运营',
-                'verification_status' => 'verified',
-                'publisher_badge' => $campusPublisherName !== '' ? '校园认证' : '平台发布',
-                'avatar_url' => $content['publisher_avatar_url'] ?? null,
-                'credit_score' => isset($content['publisher_credit_score']) ? (int) $content['publisher_credit_score'] : null,
+                'display_name' => $hasClaimed ? $realPublisherName : $this->publisherAlias($content, $campusPublisherName),
+                'verification_status' => $hasClaimed ? 'verified' : 'hidden',
+                'publisher_badge' => $hasClaimed ? ($campusPublisherName !== '' ? '校园认证' : '平台发布') : null,
+                'avatar_url' => $hasClaimed ? ($content['publisher_avatar_url'] ?? null) : null,
+                'credit_score' => $hasClaimed && isset($content['publisher_credit_score']) ? (int) $content['publisher_credit_score'] : null,
+                // 模糊态：前端据此隐藏认证徽标并展示「接单后可见完整信息」。
+                'masked' => ! $hasClaimed,
             ],
+            'publisher_hidden' => ! $hasClaimed,
+            'material_pack_hidden' => ! $materialPackVisible,
             'status' => $task->status, 'published_at' => $task->published_at?->toIso8601String(), 'historical_claim_count' => TaskClaim::query()->where('task_id', $task->id)->count(),
             'is_platform_wide' => (bool) $task->is_platform_wide,
             'active_reservation_count' => $active, 'successful_reward_count' => $successful, 'remaining_reward_slots' => $remaining,
@@ -139,11 +310,207 @@ class TaskClaimService
                 'progress_target' => max(1, (int) ($content['progress_target'] ?? 1)),
                 'progress_event_type' => $content['progress_event_type'] ?? null,
             ],
-            'eligibility' => ['status' => 'eligible', 'message' => '领取时将重新校验账号、周期、名额和全部奖励预算。'],
-            'can_claim' => $started && $notEnded && $remaining > 0 && $userClaimable,
-            'claim_unavailable_reason' => ! $started ? 'not_started' : (! $notEnded ? 'ended' : ($remaining < 1 ? 'quota_exhausted' : (! $userClaimable ? 'ineligible' : null))),
+            'eligibility' => [
+                'status' => $eligibility['can_claim'] ? 'eligible' : 'ineligible',
+                'message' => $eligibility['message'] ?? '领取时将重新校验账号、周期、名额和全部奖励预算。',
+            ],
+            'can_claim' => $eligibility['can_claim'],
+            'claim_unavailable_reason' => $eligibility['reason'],
+            'claim_block_message' => $eligibility['message'],
+            'training' => $eligibility['training'] ?? null,
+            'requires_talent' => $talentOnly,
+            'talent_module_enabled' => $moduleEnabled ?? $this->talentModuleEnabled(),
             'can_report' => true, 'placements' => [], 'current_published_version' => $version->version_no,
         ];
+    }
+
+    /**
+     * 列表与详情共用的个性化领取资格判定。
+     *
+     * 用户应在看到「我要接单」之前就得到真实结论，因此这里按「时间 → 达人资格 → 账号 →
+     * 手机/学校 → 黑名单 → 本周期已领 → 周期/总名额」的顺序逐项判定，并返回可解释原因。
+     *
+     * @param  array<string,mixed>  $content
+     * @param  array<string,mixed>  $cycle
+     * @return array{can_claim:bool,reason:?string,message:?string}
+     */
+    private function claimEligibility(
+        Task $task,
+        array $content,
+        array $cycle,
+        int $remaining,
+        bool $started,
+        bool $notEnded,
+        bool $userClaimable,
+        bool $talentActive,
+        bool $talentOnly,
+        ?User $user,
+        ?Collection $userClaims,
+        ?string $talentProfileStatus = null,
+    ): array {
+        if (! $started) {
+            return $this->blockClaim('not_started', '领取尚未开始，请留意开放时间。');
+        }
+        if (! $notEnded) {
+            return $this->blockClaim('ended', '领取已结束。');
+        }
+        if ($talentOnly && ! $talentActive) {
+            return $this->blockClaim('talent_required', '该任务为达人专属，完成达人认证后可解锁。');
+        }
+        if (! $userClaimable) {
+            return $this->blockClaim('ineligible', '该任务由系统自动加入，无需手动领取。');
+        }
+        if ($user === null) {
+            return $this->blockClaim('login_required', '登录后可领取任务。');
+        }
+        if ($user->status !== 'active') {
+            return $this->blockClaim('account_disabled', '账号已停用，暂不可领取任务。');
+        }
+        if ($user->phone_verified_at === null) {
+            return $this->blockClaim('phone_unverified', '请先绑定并验证手机号。');
+        }
+        if ($this->blacklists->isBlacklisted($user)) {
+            return $this->blockClaim('blacklisted', '该账号已被限制领取任务，请联系平台管理员。');
+        }
+
+        // 最低参与等级：未设置门槛的任务不受影响；设置后必须同时满足达人身份与等级要求。
+        $minLevelCode = trim((string) ($content['min_level_code'] ?? ''));
+        if ($minLevelCode !== '') {
+            $levelName = $this->talentLevels->levelName($minLevelCode);
+            $levelLabel = rtrim('Lv.'.preg_replace('/^L/i', '', $minLevelCode).' '.($levelName ?? ''));
+            if (! $this->talentActive($user, $talentProfileStatus)) {
+                return $this->blockClaim('level_required', "该任务要求 {$levelLabel} 及以上，完成达人认证并达到等级后可领取。");
+            }
+            if (! $this->talentLevels->levelAtLeast($this->talentLevelCode($user), $minLevelCode)) {
+                return $this->blockClaim('level_required', "当前等级不足，该任务要求 {$levelLabel} 及以上。");
+            }
+        }
+
+        $claims = $this->userTaskClaims($task, $user, $userClaims);
+        $cycleKey = (string) $cycle['key'];
+        if ($claims->contains(fn (TaskClaim $claim): bool => $claim->cycle_key === $cycleKey)) {
+            return $this->blockClaim('already_claimed_cycle', '本周期已领取过该任务，取消后也不能重新领取。');
+        }
+        $cycleLimit = $content['reward_quota_per_cycle'] ?? null;
+        if ($cycleLimit !== null) {
+            $used = $claims
+                ->where('cycle_key', $cycleKey)
+                ->whereIn('slot_status', ['reserved', 'consumed'])
+                ->count();
+            if ($used >= (int) $cycleLimit) {
+                return $this->blockClaim('cycle_quota_exhausted', '本周期奖励名额已满，下个周期再来。');
+            }
+        }
+        if ($remaining < 1) {
+            return $this->blockClaim('quota_exhausted', '任务名额已满。');
+        }
+
+        $training = $this->exams->check($user, (string) ($content['category'] ?? ''), $user->campus_id);
+        if ($training['required'] && ! $training['passed']) {
+            return [
+                'can_claim' => false,
+                'reason' => 'training_required',
+                'message' => $training['message'],
+                'training' => $training,
+            ];
+        }
+
+        return ['can_claim' => true, 'reason' => null, 'message' => null, 'training' => $training];
+    }
+
+    /** @return array{can_claim:bool,reason:string,message:string} */
+    private function blockClaim(string $reason, string $message): array
+    {
+        return ['can_claim' => false, 'reason' => $reason, 'message' => $message];
+    }
+
+    /** @return Collection<int,TaskClaim> */
+    private function userTaskClaims(Task $task, User $user, ?Collection $userClaims): Collection
+    {
+        if ($userClaims !== null) {
+            return $userClaims->where('task_id', $task->id)->values();
+        }
+
+        return TaskClaim::query()->where('task_id', $task->id)->where('user_id', $user->id)->get();
+    }
+
+    /**
+     * 是否存在有效接单记录；已取消/已过期视为未接单。
+     */
+    private function hasActiveClaim(Task $task, ?User $user, ?Collection $userClaims): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        return $this->userTaskClaims($task, $user, $userClaims)
+            ->contains(fn (TaskClaim $claim): bool => ! in_array($claim->status, ['cancelled', 'expired'], true));
+    }
+
+    /**
+     * 未接单时对外展示的发布人模糊代称。
+     *
+     * 任务主可自定义（例如「蜜雪冰城」→「某知名奶茶」）；未设置时按发布来源兜底，
+     * 避免真实品牌名、头像与认证标识在接单前泄露。
+     *
+     * @param  array<string, mixed>  $content
+     */
+    private function publisherAlias(array $content, string $campusPublisherName): string
+    {
+        $alias = trim((string) ($content['publisher_alias'] ?? ''));
+        if ($alias !== '') {
+            return $alias;
+        }
+
+        return $campusPublisherName !== '' ? '某校园任务主' : '某知名品牌方';
+    }
+
+    /**
+     * 移除任务素材包：步骤示例图 / 示例视频 / 外链 / 复制口令，以及附件集合。
+     *
+     * @param  array<string, mixed>  $content
+     * @return array<string, mixed>
+     */
+    private function redactMaterialPack(array $content): array
+    {
+        foreach (['materials', 'material_pack', 'attachments', 'reference_images'] as $key) {
+            if (array_key_exists($key, $content)) {
+                $content[$key] = [];
+            }
+        }
+
+        $steps = $content['steps'] ?? null;
+        if (is_array($steps)) {
+            $content['steps'] = array_map(function ($step) {
+                if (! is_array($step)) {
+                    return $step;
+                }
+                $step['example_image_url'] = null;
+                $step['example_video_url'] = null;
+                $step['link_url'] = null;
+                $step['copy_text'] = null;
+
+                return $step;
+            }, $steps);
+        }
+
+        return $content;
+    }
+
+    /** 供系统自动报名前预判等级门槛，避免不满足条件时抛异常中断外部事件。 */
+    public function levelRequirementMet(User $user, Task $task): bool
+    {
+        if ($task->published_version_no === null) {
+            return false;
+        }
+        $content = TaskVersion::query()
+            ->where('task_id', $task->id)
+            ->where('version_no', $task->published_version_no)
+            ->value('content');
+        $minLevelCode = trim((string) (is_array($content) ? ($content['min_level_code'] ?? '') : ''));
+
+        return $minLevelCode === ''
+            || ($this->talentActive($user) && $this->talentLevels->levelAtLeast($this->talentLevelCode($user), $minLevelCode));
     }
 
     public function claim(User $user, Task $task, string $idempotencyKey, string $source = 'user'): TaskClaim
@@ -162,10 +529,30 @@ class TaskClaimService
             if ($user->status !== 'active' || $user->phone_verified_at === null) {
                 throw ValidationException::withMessages(['user' => ['领取任务前需要启用账号并绑定已验证手机号。']]);
             }
+            if ($source === 'user' && $this->blacklists->isBlacklisted($user)) {
+                throw ValidationException::withMessages(['user' => ['该账号已被限制领取任务，请联系平台管理员。']]);
+            }
             $version = TaskVersion::query()->where('task_id', $lockedTask->id)->where('version_no', $lockedTask->published_version_no)->firstOrFail();
             $content = $version->content;
-            if ((bool) ($content['talent_only'] ?? false) && ! $user->is_talent) {
-                throw ValidationException::withMessages(['task' => ['该任务仅限达人领取。']]);
+            $this->exams->assertQualified($user, (string) ($content['category'] ?? ''), $user->campus_id);
+            if ((bool) ($content['talent_only'] ?? false)) {
+                if (! $this->talentModuleEnabled()) {
+                    throw ValidationException::withMessages(['task' => ['达人模块未开放，暂不可领取达人专属任务。']]);
+                }
+                if (! $this->talentActive($user)) {
+                    throw ValidationException::withMessages(['task' => ['该任务仅限正常状态的达人领取，停用达人无法领取。']]);
+                }
+            }
+            $minLevelCode = trim((string) ($content['min_level_code'] ?? ''));
+            if ($minLevelCode !== '') {
+                if (! $this->talentActive($user)) {
+                    throw ValidationException::withMessages(['task' => ['该任务设置了参与等级，完成达人认证并达到等级后才可领取。']]);
+                }
+                if (! $this->talentLevels->levelAtLeast($this->talentLevelCode($user), $minLevelCode)) {
+                    $levelName = $this->talentLevels->levelName($minLevelCode);
+                    $levelLabel = rtrim('Lv.'.preg_replace('/^L/i', '', $minLevelCode).' '.($levelName ?? ''));
+                    throw ValidationException::withMessages(['task' => ["当前等级不足，该任务要求 {$levelLabel} 及以上。"]]);
+                }
             }
             $mode = $content['participation_mode'];
             if (($source === 'user' && ! in_array($mode, ['claim_and_submit', 'claim_and_auto_verify'], true)) || ($source === 'system' && $mode !== 'auto_enroll')) {
@@ -246,6 +633,109 @@ class TaskClaimService
         });
     }
 
+    public function cancelByAdmin(AdminUser $admin, TaskClaim $claim, string $reason, string $idempotencyKey): TaskClaim
+    {
+        $hash = $this->fingerprint('task-claim-admin-cancel:'.$claim->id.':'.$idempotencyKey);
+        if (DB::table('task_claim_status_changes')->where('idempotency_key_hash', $hash)->exists()) {
+            return $claim->fresh();
+        }
+
+        return DB::transaction(function () use ($admin, $claim, $reason, $hash): TaskClaim {
+            $locked = TaskClaim::query()->lockForUpdate()->findOrFail($claim->id);
+            if (! in_array($locked->status, ['claimed', 'withdrawn', 'submitted', 'reviewing', 'rejected'], true)) {
+                throw ValidationException::withMessages(['claim' => ['当前任务状态不允许后台取消。']]);
+            }
+            $from = $locked->status;
+            // 后台取消后，待审核/审核中的提交立即退出审核队列并失去审核占用。
+            // 提交状态用 cancelled 与用户主动撤回（withdrawn）区分，避免用户端误显示「已撤回」。
+            TaskSubmission::query()
+                ->where('task_claim_id', $locked->id)
+                ->whereIn('status', ['submitted', 'reviewing'])
+                ->update([
+                    'status' => 'cancelled', 'withdrawn_at' => now(),
+                    'reviewer_admin_id' => null, 'review_assigned_at' => null, 'review_lock_expires_at' => null,
+                ]);
+            $this->releaseReservations($locked);
+            $this->dataBatches->releaseForClaim($locked);
+            $locked->update([
+                'status' => 'cancelled', 'execution_status' => TaskClaimState::EXECUTION_TERMINATED,
+                'review_status' => TaskClaimState::REVIEW_VOIDED, 'slot_status' => 'released', 'cancelled_at' => now(),
+            ]);
+            $this->recordChange($locked, $from, 'cancelled', 'admin_cancel', $reason, 'admin', $admin->id, $hash);
+
+            return $locked->fresh('reservations');
+        });
+    }
+
+    /**
+     * 后台关闭任务时，按 existing_claim_policy 结算在途领取记录，避免死单与资金锁死。
+     *
+     * - continue：不处理，已领取用户按原截止时间继续履约（保持现状）。
+     * - terminate_without_compensation：终止在途领取，释放奖励预留与名额，不发奖。
+     * - terminate_with_compensation：终止在途领取并视为通过，发放预留奖励作为补偿。
+     *
+     * @return array<int, int> 受影响的用户 ID（用于通知）
+     */
+    public function settleInFlightForClosedTask(Task $task, AdminUser $admin, string $policy, string $reason, string $idempotencyKey): array
+    {
+        if ($policy === 'continue') {
+            return [];
+        }
+        $compensate = $policy === 'terminate_with_compensation';
+        $affected = [];
+        $compensatedClaimIds = [];
+
+        TaskClaim::query()
+            ->where('task_id', $task->id)
+            ->where('slot_status', '!=', 'released')
+            ->whereNotIn('status', ['approved', 'cancelled', 'expired'])
+            ->orderBy('id')
+            ->get(['id', 'user_id', 'status'])
+            ->each(function (TaskClaim $claim) use ($admin, $reason, $idempotencyKey, $compensate, &$affected, &$compensatedClaimIds): void {
+                DB::transaction(function () use ($claim, $admin, $reason, $idempotencyKey, $compensate, &$affected, &$compensatedClaimIds): void {
+                    $locked = TaskClaim::query()->lockForUpdate()->findOrFail($claim->id);
+                    if ($locked->slot_status === 'released' || in_array($locked->status, ['approved', 'cancelled', 'expired'], true)) {
+                        return;
+                    }
+                    $from = $locked->status;
+                    // 终止时把待审核/审核中的提交立即移出审核队列。
+                    TaskSubmission::query()
+                        ->where('task_claim_id', $locked->id)
+                        ->whereIn('status', ['submitted', 'reviewing'])
+                        ->update([
+                            'status' => 'cancelled', 'withdrawn_at' => now(),
+                            'reviewer_admin_id' => null, 'review_assigned_at' => null, 'review_lock_expires_at' => null,
+                        ]);
+                    if ($compensate) {
+                        $locked->update([
+                            'status' => 'approved', 'execution_status' => TaskClaimState::EXECUTION_COMPLETED,
+                            'review_status' => TaskClaimState::REVIEW_APPROVED, 'slot_status' => 'consumed', 'approved_at' => now(),
+                        ]);
+                        $this->recordChange($locked, $from, 'approved', 'close_compensate', $reason, 'admin', $admin->id, $this->fingerprint('task-close-compensate:'.$locked->id.':'.$idempotencyKey));
+                        $compensatedClaimIds[] = $locked->id;
+                    } else {
+                        $this->releaseReservations($locked);
+                        $this->dataBatches->releaseForClaim($locked);
+                        $locked->update([
+                            'status' => 'cancelled', 'execution_status' => TaskClaimState::EXECUTION_TERMINATED,
+                            'review_status' => TaskClaimState::REVIEW_VOIDED, 'slot_status' => 'released', 'cancelled_at' => now(),
+                        ]);
+                        $this->recordChange($locked, $from, 'cancelled', 'close_terminate', $reason, 'admin', $admin->id, $this->fingerprint('task-close-terminate:'.$locked->id.':'.$idempotencyKey));
+                    }
+                    $affected[] = $locked->user_id;
+                });
+            });
+
+        if ($compensate && $compensatedClaimIds !== []) {
+            // 奖励发放放在事务外，复用失败重试机制；仅对本次补偿的领取记录发奖。
+            TaskClaim::query()->whereIn('id', $compensatedClaimIds)
+                ->orderBy('id')->get()
+                ->each(fn (TaskClaim $claim) => $this->rewards->deliverForClaim($claim));
+        }
+
+        return array_values(array_unique($affected));
+    }
+
     public function expireDue(): int
     {
         $count = 0;
@@ -306,6 +796,7 @@ class TaskClaimService
             'category' => $claim->task_snapshot['category'] ?? 'campaign', 'task_type' => $claim->task_snapshot['task_type'] ?? 'one_time',
             'tags' => $claim->task_snapshot['tags'] ?? [], 'steps' => $claim->task_snapshot['steps'] ?? [], 'rules' => $claim->task_snapshot['rules'] ?? [],
             'attachment_rules' => $claim->task_snapshot['attachment_rules'] ?? [],
+            'public_data_verification' => $claim->task_snapshot['public_data_verification'] ?? ['enabled' => false, 'relative_threshold_percent' => 20, 'absolute_threshold' => 10],
             'enrollment_source' => $claim->enrollment_source, 'cycle_key' => $claim->cycle_key,
             'cycle_starts_at' => $claim->cycle_starts_at?->toIso8601String(),
             'cycle_ends_at' => $claim->cycle_ends_at?->toIso8601String(),
@@ -321,7 +812,7 @@ class TaskClaimService
             'workflow' => $workflow,
             'slot_status' => $claim->slot_status, 'cancel_count' => $claim->cancel_count,
             'submission_count' => $claim->submission_count, 'submission_limit' => $claim->task_snapshot['submission_limit'],
-            'appeal_count' => $claim->appeal_count, 'appeal_limit' => $claim->task_snapshot['appeal_limit'], 'reward_status' => $claim->reward_status,
+            'appeal_count' => $claim->appeal_count, 'appeal_limit' => $claim->task_snapshot['appeal_limit'] ?? 1, 'reward_status' => $claim->reward_status,
             'completion_deadline_at' => $claim->completion_deadline_at?->toIso8601String(),
             'progress_started_at' => $claim->progress_started_at?->toIso8601String(),
             'rewards' => $claim->task_snapshot['rewards'], 'created_at' => $claim->created_at?->toIso8601String(),
@@ -335,6 +826,7 @@ class TaskClaimService
                 'submitted_at' => $latestSubmission->submitted_at?->toIso8601String(), 'review_due_at' => $latestSubmission->review_due_at?->toIso8601String(),
                 'review_started_at' => $latestSubmission->review_started_at?->toIso8601String(),
                 'revision_step_ids' => $latestSubmission->revision_step_ids ?? [],
+                'public_data_verification' => $this->publicData->presentForSubmission($latestSubmission),
             ],
             'last_review' => $latestReview === null ? null : [
                 'decision' => $latestReview->decision, 'reason_code' => $latestReview->reason_code, 'note' => $latestReview->note,

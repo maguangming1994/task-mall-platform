@@ -9,6 +9,8 @@ use App\Modules\Assets\Models\WalletWithdrawal;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Operations\Models\FeatureFlag;
+use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Services\TaskClaimService;
@@ -138,44 +140,220 @@ class TaskHallAndClaimFlowTest extends TestCase
         }
     }
 
-    public function test_talent_only_task_is_hidden_and_unclaimable_for_non_talent(): void
+    public function test_talent_only_visibility_follows_talent_status_and_module(): void
     {
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
         [, $task] = $this->publishedTask(2, 'talent-only-root', 'claim_and_submit', true);
         $nonTalent = $this->eligibleUser();
         $talent = $this->eligibleUser();
         $talent->forceFill(['is_talent' => true])->save();
+        $suspended = $this->eligibleUser();
+        TalentProfile::query()->create([
+            'user_id' => $suspended->id, 'source' => 'application', 'display_name' => '停用达人',
+            'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_SUSPENDED,
+        ]);
 
+        // 游客可见但锁定，并明确提示需要达人认证。
         $this->flushHeaders();
-        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
-        $this->getJson('/api/v1/tasks/'.$task->public_id)->assertNotFound();
+        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.talent_only', true)
+            ->assertJsonPath('data.items.0.can_claim', false)
+            ->assertJsonPath('data.items.0.claim_unavailable_reason', 'talent_required')
+            ->assertJsonPath('data.items.0.requires_talent', true);
+        $this->getJson('/api/v1/tasks/'.$task->public_id)->assertOk()
+            ->assertJsonPath('data.can_claim', false)
+            ->assertJsonPath('data.claim_unavailable_reason', 'talent_required');
 
-        $nonTalentToken = $this->userToken($nonTalent);
-        $this->withToken($nonTalentToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
-
-        $talentToken = $this->userToken($talent);
-        $this->withToken($talentToken)->getJson('/api/v1/tasks')
-            ->assertOk()->assertJsonCount(1, 'data.items')
-            ->assertJsonPath('data.items.0.talent_only', true);
-        $this->withToken($talentToken)->getJson('/api/v1/tasks/'.$task->public_id)->assertOk();
-
+        // 停用达人：达人专属任务完全不展示、详情 404、领取被拒。
+        $suspendedToken = $this->userToken($suspended);
+        $this->withToken($suspendedToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($suspendedToken)->getJson('/api/v1/tasks/'.$task->public_id)->assertNotFound();
         $service = app(TaskClaimService::class);
+        try {
+            $service->claim($suspended->fresh(), $task, 'talent-suspended-claim');
+            $this->fail('Expected suspended talent claim to be rejected.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('task_claims', 0);
+        }
+
+        // 非达人登录：可见但锁定，不能仅看 can_claim 就展示接单按钮。
+        $nonTalentToken = $this->userToken($nonTalent);
+        $this->withToken($nonTalentToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.can_claim', false)
+            ->assertJsonPath('data.items.0.claim_unavailable_reason', 'talent_required');
         try {
             $service->claim($nonTalent, $task, 'talent-only-claim-denied');
             $this->fail('Expected non-talent claim to be rejected.');
         } catch (ValidationException) {
             $this->assertDatabaseCount('task_claims', 0);
         }
+
+        // 正常达人：可见且可领取。
+        $talentToken = $this->userToken($talent);
+        $this->withToken($talentToken)->getJson('/api/v1/tasks')
+            ->assertOk()->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.can_claim', true);
         $claim = $service->claim($talent->fresh(), $task, 'talent-only-claim-allowed');
         $this->assertSame('claimed', $claim->status);
     }
 
+    public function test_task_min_level_blocks_lower_talent_and_supports_hall_level_filter(): void
+    {
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
+        [, $task] = $this->publishedTask(2, 'min-level-root', 'claim_and_submit', true, ['min_level_code' => 'L3']);
+
+        $user = $this->eligibleUser();
+        $user->forceFill(['is_talent' => true])->save();
+        TalentProfile::query()->create([
+            'user_id' => $user->id,
+            'display_name' => '等级测试达人',
+            'primary_platform_code' => 'douyin',
+            'status' => TalentProfile::STATUS_ACTIVE,
+            'level_code' => 'L2',
+            'growth_score' => 500,
+        ]);
+        $token = $this->userToken($user);
+
+        $this->withToken($token)->getJson('/api/v1/tasks')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.min_level_code', 'L3')
+            ->assertJsonPath('data.items.0.can_claim', false)
+            ->assertJsonPath('data.items.0.claim_unavailable_reason', 'level_required');
+
+        // 等级筛选按“该等级可接”计算：Lv.2 看不到 Lv.3 门槛任务，Lv.3 可以看到。
+        $this->withToken($token)->getJson('/api/v1/tasks?level_code=L2')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($token)->getJson('/api/v1/tasks?level_code=L3')->assertOk()->assertJsonCount(1, 'data.items');
+
+        try {
+            app(TaskClaimService::class)->claim($user, $task, 'min-level-claim-l2');
+            $this->fail('Expected Lv.2 talent claim to be rejected.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('task_claims', 0);
+        }
+
+        TalentProfile::query()->where('user_id', $user->id)->update(['level_code' => 'L3', 'growth_score' => 1500]);
+        $claim = app(TaskClaimService::class)->claim($user->fresh(), $task, 'min-level-claim-l3');
+        $this->assertSame('claimed', $claim->status);
+    }
+
+    public function test_talent_only_task_is_hidden_when_talent_module_disabled(): void
+    {
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'disabled', 'rollout_percentage' => 0]);
+        [, $task] = $this->publishedTask(1, 'talent-module-off', 'claim_and_submit', true);
+        $talent = $this->eligibleUser();
+        $talent->forceFill(['is_talent' => true])->save();
+
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($this->userToken($talent))->getJson('/api/v1/tasks/'.$task->public_id)->assertNotFound();
+    }
+
+    public function test_can_claim_reflects_login_account_phone_and_cycle_state(): void
+    {
+        [, $task] = $this->publishedTask(2, 'claim-eligibility-root');
+        $verified = $this->eligibleUser();
+        $phoneMissing = User::factory()->create(['status' => 'active', 'phone_verified_at' => null]);
+        $disabled = User::factory()->create(['status' => 'suspended', 'phone_verified_at' => now()]);
+
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks/'.$task->public_id)->assertOk()
+            ->assertJsonPath('data.claim_unavailable_reason', 'login_required');
+
+        $this->withToken($this->userToken($phoneMissing))->getJson('/api/v1/tasks/'.$task->public_id)
+            ->assertJsonPath('data.claim_unavailable_reason', 'phone_unverified');
+        // 停用账号本身无法通过鉴权，直接经服务判定，确保列表/详情口径仍为 account_disabled。
+        $presented = app(TaskClaimService::class)->publicTask($task->fresh(), false, $disabled);
+        $this->assertSame('account_disabled', $presented['claim_unavailable_reason']);
+        $this->assertFalse($presented['can_claim']);
+
+        $verifiedToken = $this->userToken($verified);
+        $this->withToken($verifiedToken)->getJson('/api/v1/tasks/'.$task->public_id)
+            ->assertJsonPath('data.can_claim', true)
+            ->assertJsonPath('data.claim_unavailable_reason', null);
+
+        app(TaskClaimService::class)->claim($verified, $task, 'eligibility-claim-01');
+        $this->withToken($verifiedToken)->getJson('/api/v1/tasks/'.$task->public_id)
+            ->assertJsonPath('data.can_claim', false)
+            ->assertJsonPath('data.claim_unavailable_reason', 'already_claimed_cycle');
+    }
+
+    public function test_unclaimed_task_detail_hides_publisher_and_material_pack(): void
+    {
+        [, $task] = $this->publishedTask(2, 'stage-control-root', 'claim_and_submit', false, [
+            'publisher_alias' => '某知名奶茶',
+            'hide_material_pack_before_claim' => true,
+            'steps' => [[
+                'id' => 'step-1', 'title' => '按示例拍摄', 'description' => '按示例素材完成拍摄',
+                'input_type' => 'text_image', 'required' => true,
+                'example_image_url' => 'https://example.com/example.jpg',
+                'example_video_url' => 'https://example.com/example.mp4',
+                'link_url' => 'https://example.com/guide',
+                'copy_text' => '暗号-123',
+            ]],
+        ]);
+
+        $user = $this->eligibleUser();
+        $token = $this->userToken($user);
+
+        // 游客与未接单用户都只能看到模糊代称，真实发布人、头像、认证标识不下发。
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks/'.$task->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.viewer_stage', 'guest')
+            ->assertJsonPath('data.publisher.display_name', '某知名奶茶')
+            ->assertJsonPath('data.publisher.masked', true)
+            ->assertJsonPath('data.publisher.avatar_url', null)
+            ->assertJsonPath('data.publisher.publisher_badge', null)
+            ->assertJsonPath('data.publisher.id', null)
+            ->assertJsonPath('data.publisher_hidden', true);
+
+        $this->withToken($token)->getJson('/api/v1/tasks/'.$task->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.viewer_stage', 'unclaimed')
+            ->assertJsonPath('data.publisher.display_name', '某知名奶茶')
+            ->assertJsonPath('data.publisher.masked', true)
+            ->assertJsonPath('data.key_info_visible', false)
+            ->assertJsonPath('data.publisher_hidden', true)
+            ->assertJsonPath('data.material_pack_hidden', true)
+            ->assertJsonPath('data.steps.0.example_image_url', null)
+            ->assertJsonPath('data.steps.0.example_video_url', null)
+            ->assertJsonPath('data.steps.0.link_url', null)
+            ->assertJsonPath('data.steps.0.copy_text', null);
+
+        app(TaskClaimService::class)->claim($user, $task, 'stage-control-claim-01');
+
+        $this->withToken($token)->getJson('/api/v1/tasks/'.$task->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.viewer_stage', 'claimed')
+            ->assertJsonPath('data.key_info_visible', true)
+            ->assertJsonPath('data.publisher_hidden', false)
+            ->assertJsonPath('data.material_pack_hidden', false)
+            ->assertJsonPath('data.publisher.display_name', '平台任务运营')
+            ->assertJsonPath('data.publisher.masked', false)
+            ->assertJsonPath('data.publisher.publisher_badge', '平台发布')
+            ->assertJsonPath('data.steps.0.example_image_url', 'https://example.com/example.jpg')
+            ->assertJsonPath('data.steps.0.link_url', 'https://example.com/guide')
+            ->assertJsonPath('data.steps.0.copy_text', '暗号-123');
+
+        // 未开启素材包隐藏的普通任务：发布人仍模糊展示，但素材包照常展示。
+        [, $openTask] = $this->publishedTask(1, 'stage-control-open');
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks/'.$openTask->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.publisher_hidden', true)
+            ->assertJsonPath('data.material_pack_hidden', false)
+            ->assertJsonPath('data.publisher.display_name', '某知名品牌方')
+            ->assertJsonPath('data.publisher.masked', true);
+    }
+
     /** @return array{string,Task} */
-    private function publishedTask(int $quota, string $account, string $participationMode = 'claim_and_submit', bool $talentOnly = false): array
+    private function publishedTask(int $quota, string $account, string $participationMode = 'claim_and_submit', bool $talentOnly = false, array $extra = []): array
     {
         $token = $this->adminToken($account);
         $points = $this->pool($token, $account.'积分池', 'points', 10000, $account.'-points-pool');
         $wallet = $this->pool($token, $account.'余额池', 'wallet_cash', 100000, $account.'-wallet-pool');
-        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => $account.'-task-create'])->postJson('/api/v1/admin/tasks', $this->task([$points['id'], $wallet['id']], $quota, $participationMode, $talentOnly))->assertCreated();
+        $payload = array_merge($this->task([$points['id'], $wallet['id']], $quota, $participationMode, $talentOnly), $extra);
+        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => $account.'-task-create'])->postJson('/api/v1/admin/tasks', $payload)->assertCreated();
         $this->withToken($token)->withHeaders(['Idempotency-Key' => $account.'-task-publish'])->postJson('/api/v1/admin/tasks/'.$created->json('data.id').'/status', [
             'action' => 'publish', 'reason' => '发布领取专项测试任务。',
         ])->assertOk()->assertJsonPath('data.status', 'published');

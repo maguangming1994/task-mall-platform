@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+.p{width:390px;height:844px;background:#f5f5f5;overflow:hidden}
+.sb{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
+.nav{background:#fff;padding:12px 16px;border-bottom:1px solid #eee;display:flex;align-items:center}
+.nav .b{font-size:20px;color:#333;margin-right:10px}
+.nav h1{font-size:17px;font-weight:700;color:#333;flex:1}
+.card{margin:10px 16px 8px;background:#fff;padding:12px;border-radius:12px}
+.sec{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.sec b{font-size:12px;color:#333}
+.sec span{font-size:9px;color:#22c55e;font-weight:700}
+.f{padding:8px 0;border-top:1px solid #f2f2f2}
+.f:first-of-type{border-top:0}
+.fl{font-size:10.5px;color:#333;font-weight:600}
+.in{width:100%;height:36px;border:1px solid #eee;border-radius:8px;margin-top:5px;padding:0 10px;font-size:11px;color:#333;background:#fafafa;outline:none}
+textarea.in{height:54px;padding:8px 10px;resize:none;line-height:1.5}
+.pick{width:100%;height:36px;border:1px solid #eee;border-radius:8px;margin-top:5px;padding:0 10px;font-size:11px;color:#333;background:#fafafa;display:flex;align-items:center;justify-content:space-between}
+.save{width:100%;height:38px;border-radius:19px;background:#22c55e;color:#fff;font-size:12px;font-weight:700;border:0;margin-top:10px}
+.acc{padding:9px 0;border-top:1px solid #f2f2f2}
+.acc:first-of-type{border-top:0}
+.acc .r{display:flex;align-items:center;gap:6px}
+.pf{font-size:9px;font-weight:700;color:#16a34a;background:#e7f9ef;padding:3px 7px;border-radius:6px}
+.acc .nm{font-size:11px;font-weight:700;color:#333}
+.acc .pri{font-size:7px;background:#fef3c7;color:#b45309;padding:1px 5px;border-radius:4px;font-weight:700}
+.acc .id{margin-left:auto;font-size:8px;color:#bbb;font-family:monospace}
+.acc .mt{font-size:9px;color:#999;margin-top:3px}
+.acc .num{font-size:9px;color:#666;margin-top:2px}
+.acts{display:flex;gap:5px;margin-top:6px}
+.act{font-size:8.5px;padding:3px 9px;border-radius:11px;background:#f5f5f5;color:#666}
+.act.b{background:#e7f9ef;color:#16a34a}
+.act.r{background:#fef2f2;color:#dc2626}
+.editor{margin-top:8px;background:#fafafa;border:1px solid #eee;border-radius:10px;padding:9px}
+.editor .eh{display:flex;justify-content:space-between;align-items:center}
+.editor .eh b{font-size:10px;color:#333}
+.editor .eh span{font-size:8px;color:#999}
+.btns{display:flex;gap:6px;margin-top:8px}
+.btns .b{flex:1;height:32px;line-height:32px;text-align:center;border-radius:16px;font-size:10px;font-weight:700}
+.btns .b.g{background:#fff;border:1px solid #eee;color:#666}
+.btns .b.p{background:#22c55e;color:#fff}
+</style></head>
+<body><div class="p">
+<div class="sb"><span>9:41</span><span>📶4G 🔋</span></div>
+<div class="nav"><span class="b">‹</span><h1>资料与账号管理</h1></div>
+<div class="card"><div class="sec"><b>基础资料</b></div>
+  <div class="f"><label class="fl">达人昵称</label><input class="in" value="林小满" /></div>
+  <div class="f"><label class="fl">性别</label><div class="pick"><span>女</span><span style="color:#bbb">›</span></div></div>
+  <div class="f"><label class="fl">达人微信</label><input class="in" value="linxm_2026" /></div>
+  <div class="f"><label class="fl">手机号</label><input class="in" value="13888888888" /></div>
+  <div class="f"><label class="fl">个人简介</label><textarea class="in">江西工程学院大二在读，记录校园生活与食堂探店。</textarea></div>
+  <button class="save">保存资料</button>
+</div>
+<div class="card"><div class="sec"><b>平台账号</b><span>+ 添加账号</span></div>
+  <div class="acc"><div class="r"><span class="pf">抖音</span><span class="nm">抖音</span><span class="pri">主营</span><span class="id">dy_linxm</span></div><div class="mt">小满的校园日记</div><div class="num">粉丝 5.2w · 点赞 32.1w · 收藏 8.6k</div><div class="acts"><span class="act b">编辑</span><span class="act r">删除</span></div></div>
+  <div class="acc"><div class="r"><span class="pf">小红书</span><span class="nm">小红书</span><span class="id">xhs_linxm</span></div><div class="mt">小满在江工</div><div class="num">粉丝 4.6w · 点赞 28.4w · 收藏 12.5k</div><div class="acts"><span class="act">设为主营</span><span class="act b">编辑</span><span class="act r">删除</span></div></div>
+  <div class="editor">
+    <div class="eh"><b>编辑账号 · 抖音</b><span>正在编辑</span></div>
+    <div class="f"><label class="fl">平台</label><div class="pick"><span>抖音</span><span style="color:#bbb">›</span></div></div>
+    <div class="f"><label class="fl">达人 ID</label><input class="in" value="dy_linxm" /></div>
+    <div class="f"><label class="fl">账号昵称</label><input class="in" value="小满的校园日记" /></div>
+    <div class="btns"><span class="b g">取消</span><span class="b p">保存账号</span></div>
+  </div>
+</div>
+</div></body></html>

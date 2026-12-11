@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>添加银行卡 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;padding-bottom:86px;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .hero{background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:18px;padding:15px;color:#fff;display:flex;gap:11px;position:relative;overflow:hidden;margin-bottom:11px;box-shadow:0 12px 24px rgba(30,90,255,.22)}
+  .hero::after{content:"";position:absolute;right:-24px;top:-26px;width:90px;height:90px;border-radius:50%;background:rgba(255,216,77,.18)}
+  .hic{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:16px;font-weight:900;flex:none}
+  .hm b{font-size:13px;font-weight:900;display:block}
+  .hm p{font-size:9.5px;color:rgba(255,255,255,.82);margin-top:4px;line-height:1.5;font-weight:600}
+
+  .card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .frow{padding:10px 0;border-top:1px solid #F0F5FC}
+  .frow:first-child{border-top:0;padding-top:0}
+  .flabel{font-size:11.5px;font-weight:800;color:#183A6A;display:flex;align-items:center;gap:5px}
+  .flabel .hint{font-size:8.5px;color:#A9BACE;font-weight:600}
+  .input{width:100%;height:42px;margin-top:7px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  .picker{margin-top:7px;height:42px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;background:#F9FBFF;font-size:12.5px;color:#183A6A;font-weight:700}
+  .picker .arr{color:#C5DBFF;font-weight:900}
+  .code-row{display:flex;gap:8px;margin-top:7px}
+  .code-row .input{margin-top:0;flex:1}
+  .code-btn{flex:none;height:42px;padding:0 12px;border-radius:12px;background:#E8F0FF;color:#1E5AFF;font-size:10px;font-weight:900;border:1.5px solid #C5DBFF;display:flex;align-items:center}
+
+  .agree{display:flex;gap:8px;align-items:flex-start;margin:12px 4px 0}
+  .cb{width:17px;height:17px;border-radius:5px;background:#1E5AFF;color:#fff;display:grid;place-items:center;font-size:10px;font-weight:900;flex:none;margin-top:1px}
+  .agree p{font-size:9.5px;color:#8CA3BC;line-height:1.6;font-weight:600}
+  .agree .link{color:#1E5AFF;font-weight:800}
+
+  .submit-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:11px 14px 16px;background:rgba(255,255,255,.97);border-top:1px solid #EAF1FA;box-shadow:0 -10px 24px rgba(20,80,160,.06)}
+  .submit{width:100%;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:13.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px rgba(30,90,255,.32),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><a class="back" href="bank-cards.html">‹</a><h1>添加银行卡</h1></div>
+    </div>
+
+    <div class="scroll">
+      <div class="hero">
+        <div class="hic">卡</div>
+        <div class="hm"><b>绑定本人储蓄卡</b><p>提现资金将转入该卡，请确认卡号与持卡人信息一致</p></div>
+      </div>
+
+      <div class="card">
+        <div class="frow">
+          <label class="flabel">持卡人姓名</label>
+          <input class="input" value="林晓宇" />
+        </div>
+        <div class="frow">
+          <label class="flabel">银行卡号 <span class="hint">仅支持储蓄卡</span></label>
+          <input class="input" value="6214 8300 1234 6688" />
+        </div>
+        <div class="frow">
+          <label class="flabel">开户银行</label>
+          <div class="picker"><span>招商银行</span><span class="arr">›</span></div>
+        </div>
+        <div class="frow">
+          <label class="flabel">银行预留手机号</label>
+          <input class="input" value="13888888888" />
+        </div>
+        <div class="frow">
+          <label class="flabel">短信验证码</label>
+          <div class="code-row"><input class="input" placeholder="请输入 6 位验证码" /><span class="code-btn">获取验证码</span></div>
+        </div>
+      </div>
+
+      <div class="agree">
+        <span class="cb">✓</span>
+        <p>我已阅读并同意<span class="link">《银行卡绑定协议》</span>与<span class="link">《隐私政策》</span>，授权平台核验银行卡实名信息</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="submit-bar"><div class="submit">确认绑定</div></div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+.p{width:390px;height:844px;background:#f5f5f5}
+.sb{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
+.nav{background:#fff;padding:12px 16px;border-bottom:1px solid #eee;display:flex;align-items:center}
+.nav .b{font-size:20px;color:#333;margin-right:10px}
+.nav h1{font-size:17px;font-weight:700;color:#333;flex:1}
+.tc{display:flex;gap:10px;margin:12px 16px}
+.tc input{flex:1;height:42px;border:1px solid #eee;border-radius:10px;padding:0 12px;font-size:13px}
+.card{background:#fff;margin:0 16px 12px;padding:14px;border-radius:12px}
+.fld{margin-bottom:12px}
+.fld:last-child{margin-bottom:0}
+.fld label{font-size:12px;color:#333;display:block;margin-bottom:6px;font-weight:600}
+.fld input,.fld textarea,.fld .pk{width:100%;border:1px solid #eee;border-radius:10px;padding:10px 12px;font-size:13px;font-family:inherit}
+.fld .pk{display:flex;justify-content:space-between;color:#333}
+.fld .pk .a{color:#ccc}
+textarea{height:70px;resize:none}
+.dc{display:flex;align-items:center;gap:8px;margin-top:10px}
+.dc .cb{width:16px;height:16px;border-radius:4px;background:#22c55e;color:#fff;display:grid;place-items:center;font-size:11px}
+.dc span{font-size:12px;color:#333}
+.save{margin:16px;width:calc(100% - 32px);height:44px;background:#22c55e;color:#fff;border:none;border-radius:22px;font-size:14px;font-weight:700}
+</style></head>
+<body><div class="p">
+<div class="sb"><span>9:41</span><span>📶4G 🔋</span></div>
+<div class="nav"><span class="b">‹</span><h1>编辑收货地址</h1></div>
+<div class="tc"><input value="林同学" /><input value="13888888888" /></div>
+<div class="card">
+<div class="fld"><label>所在地区</label><div class="pk">江西省 / 新余市 / 渝水区<span class="a">›</span></div></div>
+<div class="fld"><label>详细地址</label><textarea>江西工程学院仙女湖校区 学生公寓 7 栋 305 室</textarea></div>
+<div class="fld"><label>邮政编码（选填）</label><input value="338000" /></div>
+</div>
+<div class="card"><div class="dc"><span class="cb">✓</span><span>设为默认收货地址</span></div></div>
+<button class="save">保存地址</button>
+</div></body></html>

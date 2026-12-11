@@ -1,8 +1,17 @@
 import { apiRequest } from '@/api/http'
 
+/** 发布达人任务的主体：个人任务主 / MCN 机构，入驻时必须选择。 */
+export type TalentPublisherApplicantType = 'individual' | 'mcn'
+
 export interface TalentPublisherApplicationView {
   id: string
   status: 'pending' | 'approved' | 'rejected'
+  applicant_type: TalentPublisherApplicantType
+  applicant_type_label: string
+  organization_name: string | null
+  organization_code: string | null
+  contact_name: string | null
+  contact_phone: string | null
   application_reason: string | null
   review_note: string | null
   reviewed_by: string | null
@@ -22,6 +31,10 @@ export interface PublisherDepositTransactionView {
 export interface TalentPublisherStatus {
   can_publish_talent_tasks: boolean
   approved_at: string | null
+  publisher_type: TalentPublisherApplicantType | null
+  publisher_type_label: string | null
+  publisher_org_name: string | null
+  applicant_types: Array<{ value: TalentPublisherApplicantType; label: string }>
   application: TalentPublisherApplicationView | null
   deposit_account: {
     fee_cents: number
@@ -35,16 +48,25 @@ export interface TalentPublisherStatus {
   }
 }
 
+export interface TalentPublisherApplyPayload {
+  applicant_type: TalentPublisherApplicantType
+  organization_name?: string
+  organization_code?: string
+  contact_name?: string
+  contact_phone?: string
+  reason?: string
+}
+
 export function getTalentPublisherStatus(token: string) {
   return apiRequest<TalentPublisherStatus>({ path: '/me/talent-publisher', accessToken: token })
 }
 
-export function applyTalentPublisher(token: string, reason: string) {
-  return apiRequest<{ id: string; status: string }>({
+export function applyTalentPublisher(token: string, payload: TalentPublisherApplyPayload) {
+  return apiRequest<{ id: string; status: string; applicant_type: TalentPublisherApplicantType }>({
     path: '/me/talent-publisher/applications',
     method: 'POST',
     accessToken: token,
-    data: { reason },
+    data: { ...payload } as Record<string, unknown>,
     headers: { 'Idempotency-Key': `talent-publisher-apply-${Date.now()}-${Math.random().toString(36).slice(2)}` },
   })
 }

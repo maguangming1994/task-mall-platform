@@ -5,6 +5,7 @@ namespace App\Modules\Task\Services;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Growth\Services\ReferralService;
+use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\TaskAppeal;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskReview;
@@ -20,6 +21,7 @@ class TaskAppealService
         private readonly TaskRewardDeliveryService $rewards,
         private readonly TaskClaimService $claims,
         private readonly ReferralService $referrals,
+        private readonly TalentLevelService $talents,
     ) {}
 
     public function create(User $user, TaskClaim $claim, string $reason, array $fileIds, string $idempotencyKey): TaskAppeal
@@ -98,6 +100,7 @@ class TaskAppealService
         if ($decision === 'approve') {
             $this->rewards->deliverForClaim($claim);
             $this->referrals->recordFirstTask($claim->fresh());
+            $this->talents->creditForClaim($claim->fresh(), TaskSubmission::query()->find($claim->task_submission_id));
         } else {
             $this->claims->releaseAfterFinalRejection($claim, $reason, 'appeal-'.$reviewed->id);
         }

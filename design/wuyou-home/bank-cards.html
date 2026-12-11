@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>银行卡管理 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .bank{border-radius:18px;padding:16px;color:#fff;position:relative;overflow:hidden;box-shadow:0 14px 26px rgba(20,60,140,.22);margin-bottom:11px}
+  .bank.b1{background:linear-gradient(135deg,#3A7BFF,#0B41D8)}
+  .bank.b2{background:linear-gradient(135deg,#12B76A,#08794A)}
+  .bank::after{content:"";position:absolute;right:-34px;top:-34px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12)}
+  .btop{display:flex;align-items:center;gap:9px;position:relative;z-index:1}
+  .blogo{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:11px;font-weight:900}
+  .bname{font-size:13px;font-weight:900}
+  .btype{font-size:8.5px;background:rgba(255,255,255,.2);padding:2px 7px;border-radius:6px;font-weight:700;margin-left:6px}
+  .bdef{margin-left:auto;font-size:8.5px;font-weight:900;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:3px 8px;border-radius:7px}
+  .bnum{font-size:19px;font-weight:900;letter-spacing:2px;margin-top:16px;position:relative;z-index:1}
+  .bfoot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;position:relative;z-index:1}
+  .bholder{font-size:9.5px;color:rgba(255,255,255,.78);font-weight:600}
+  .bops{display:flex;gap:7px}
+  .bops span{font-size:9px;font-weight:800;padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.28)}
+  .bops span.danger{background:rgba(255,120,140,.28);border-color:rgba(255,150,170,.4)}
+
+  .add{display:flex;align-items:center;justify-content:center;gap:6px;height:50px;border-radius:16px;border:1.5px dashed #C5DBFF;background:#fff;color:#1E5AFF;font-size:12.5px;font-weight:900;margin-bottom:11px}
+  .tip{background:#FFF8E6;border:1px solid #FFE8A8;border-radius:13px;padding:11px 12px}
+  .tip b{font-size:10.5px;color:#9A7A1E;display:flex;align-items:center;gap:5px;font-weight:900}
+  .tip p{font-size:9.5px;color:#B8960E;line-height:1.6;margin-top:4px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav"><a class="back" href="withdraw.html">‹</a><h1>银行卡管理</h1></div>
+    </div>
+
+    <div class="scroll">
+      <div class="bank b1">
+        <div class="btop">
+          <span class="blogo">招</span>
+          <span class="bname">招商银行</span><span class="btype">储蓄卡</span>
+          <span class="bdef">默认</span>
+        </div>
+        <div class="bnum">**** **** **** 6688</div>
+        <div class="bfoot">
+          <span class="bholder">持卡人：林晓宇</span>
+          <div class="bops"><span>解绑</span></div>
+        </div>
+      </div>
+
+      <div class="bank b2">
+        <div class="btop">
+          <span class="blogo">工</span>
+          <span class="bname">中国工商银行</span><span class="btype">储蓄卡</span>
+        </div>
+        <div class="bnum">**** **** **** 1234</div>
+        <div class="bfoot">
+          <span class="bholder">持卡人：林晓宇</span>
+          <div class="bops"><span>设为默认</span><span class="danger">解绑</span></div>
+        </div>
+      </div>
+
+      <a class="add" href="bank-card-add.html">＋ 添加银行卡</a>
+
+      <div class="tip">
+        <b><i class="ic" data-icon="shield" style="width:12px;height:12px;color:#F5A700"></i>安全提示</b>
+        <p>仅支持绑定本人名下的储蓄卡；提现到账时间以银行处理为准；请勿向他人透露卡号与验证码。</p>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

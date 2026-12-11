@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>活动详情 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;padding-bottom:92px;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center}
+  .subnav .share-act{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff}
+  .subnav .share-act .ic{width:14px;height:14px}
+
+  .scroll{padding:12px}
+  .hero{position:relative;height:176px;border-radius:18px;overflow:hidden;background:linear-gradient(150deg,#63C8FF,#2F6BFF);display:flex;align-items:center;justify-content:center;color:#fff;font-size:62px;font-weight:900;box-shadow:0 14px 28px rgba(30,90,255,.22)}
+  .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(10,40,90,.55))}
+  .hero .big{position:relative;z-index:1;opacity:.9}
+  .hero-cnt{position:absolute;left:12px;top:12px;z-index:2;font-size:9.5px;font-weight:800;padding:4px 10px;border-radius:10px;background:rgba(0,0,0,.32);color:#fff;backdrop-filter:blur(6px)}
+  .hero-badges{position:absolute;left:12px;bottom:12px;z-index:2;display:flex;gap:6px}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .info-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #F0F5FC}
+  .info-row:first-child{border-top:0;padding-top:0}
+  .info-ic{width:28px;height:28px;border-radius:9px;background:#E8F0FF;color:#1E5AFF;display:grid;place-items:center;flex:none}
+  .info-ic .ic{width:13px;height:13px}
+  .info-label{font-size:11px;color:#8CA3BC;font-weight:700}
+  .info-val{margin-left:auto;font-size:11px;color:#183A6A;font-weight:800;text-align:right}
+  .info-val em{font-style:normal;color:#F5811F}
+
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .sec-title b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .sec-title b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .sec-title span{font-size:9.5px;color:#8CA3BC;font-weight:700}
+
+  .people{display:flex;gap:14px;overflow-x:auto;padding-bottom:2px}
+  .person{flex:none;width:52px;text-align:center}
+  .pav{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:900;margin:0 auto}
+  .person span{display:block;font-size:9.5px;color:#5D7CA3;margin-top:5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .person .role{font-size:8px;color:#F5811F}
+
+  .desc{font-size:11.5px;color:#3A5A8A;line-height:1.75;font-weight:600}
+  .safety{margin-top:11px;padding:11px 12px;border-radius:13px;background:#FFF8E6;border:1px solid #FFE8A8}
+  .safety b{font-size:11px;color:#9A7A1E;display:flex;align-items:center;gap:5px;font-weight:900}
+  .safety p{font-size:10px;color:#B8960E;line-height:1.6;margin-top:4px;font-weight:600}
+
+  .action-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;display:flex;gap:10px;padding:12px 14px 16px;background:rgba(255,255,255,.97);border-top:1px solid #EAF1FA;box-shadow:0 -10px 24px rgba(20,80,160,.06);backdrop-filter:blur(12px)}
+  .ab{height:46px;border-radius:23px;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  .ab-ghost{flex:0 0 34%;background:#fff;border:1.5px solid #C5DBFF;color:#1E5AFF}
+  .ab-main{flex:1;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;box-shadow:0 10px 20px rgba(30,90,255,.32),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <a class="back" href="activities.html">‹</a>
+        <h1>活动详情</h1>
+        <span class="share-act"><i class="ic" data-icon="share"></i></span>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="hero">
+        <span class="big">篮</span>
+        <span class="hero-cnt">已报名 12 人</span>
+        <div class="hero-badges"><span class="tag tag-green">运动</span><span class="tag tag-blue">报名中</span></div>
+      </div>
+
+      <div class="card">
+        <div class="info-row">
+          <span class="info-ic"><i class="ic" data-icon="clock"></i></span>
+          <span class="info-label">活动时间</span>
+          <span class="info-val">11-15 18:30</span>
+        </div>
+        <div class="info-row">
+          <span class="info-ic"><i class="ic" data-icon="pin"></i></span>
+          <span class="info-label">集合地点</span>
+          <span class="info-val">风雨操场 · 3 号场</span>
+        </div>
+        <div class="info-row">
+          <span class="info-ic"><i class="ic" data-icon="user"></i></span>
+          <span class="info-label">报名情况</span>
+          <span class="info-val">12 / 24 人 · 余 <em>12</em> 名额</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>参加的同学</b><span>12 人 · 林同学 发起</span></div>
+        <div class="people">
+          <div class="person"><div class="pav" style="background:linear-gradient(135deg,#6AA7FF,#1E5AFF)">林</div><span>林同学</span><span class="role">发起人</span></div>
+          <div class="person"><div class="pav" style="background:linear-gradient(135deg,#5EE3A0,#12B76A)">陈</div><span>陈一一</span><span class="role">已报名</span></div>
+          <div class="person"><div class="pav" style="background:linear-gradient(135deg,#FFB74D,#F5811F)">王</div><span>王学姐</span><span class="role">已报名</span></div>
+          <div class="person"><div class="pav" style="background:linear-gradient(135deg,#8B7BFF,#5B4BFF)">赵</div><span>小赵</span><span class="role">已报名</span></div>
+          <div class="person"><div class="pav" style="background:linear-gradient(135deg,#FF8FB1,#F5456B)">周</div><span>周周</span><span class="role">已报名</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><b>活动详情</b></div>
+        <p class="desc">三对三半场对抗赛，自行组队或现场随机分队。18:30 签到热身，19:00 正式开始，采用单场 21 分制，胜队晋级下一轮。<br/>请穿运动鞋，现场提供饮用水和基础急救包。</p>
+        <div class="safety">
+          <b><i class="ic" data-icon="warning" style="width:12px;height:12px;color:#F5A700"></i>安全提醒</b>
+          <p>请选择校园公共区域见面；不要提前向陌生人转账；如活动内容与描述不符，请及时退出并举报。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <div class="ab ab-ghost">分享给同学</div>
+    <div class="ab ab-main">立即报名</div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

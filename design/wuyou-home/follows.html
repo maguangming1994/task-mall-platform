@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>关注与粉丝 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .tabs{display:flex;gap:6px;background:#fff;border-radius:14px;padding:4px;margin-bottom:11px;box-shadow:0 8px 18px rgba(20,80,160,.07),0 0 0 1px rgba(47,107,255,.04)}
+  .tab{flex:1;text-align:center;padding:9px 0;font-size:12px;font-weight:800;color:#5D7CA3;border-radius:11px}
+  .tab.on{background:linear-gradient(180deg,#5A9BFF,#1E5AFF);color:#fff;box-shadow:0 6px 14px rgba(30,90,255,.26)}
+  .tab .n{font-size:9px;opacity:.7;margin-left:3px}
+
+  .user-row{display:flex;align-items:center;gap:11px;background:#fff;border-radius:16px;padding:12px;margin-bottom:9px;box-shadow:0 8px 18px rgba(20,80,160,.07),0 0 0 1px rgba(47,107,255,.03)}
+  .av{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:#fff;font-size:15px;font-weight:900;flex:none}
+  .umain{flex:1;min-width:0}
+  .name-line{display:flex;align-items:center;gap:6px}
+  .name{font-size:12.5px;font-weight:900;color:#183A6A}
+  .verified{font-size:7.5px;font-weight:800;color:#173A6B;background:linear-gradient(180deg,#FFE28A,#FFC53D);padding:1.5px 6px;border-radius:6px}
+  .sub{font-size:10px;color:#9AAEC4;margin-top:3px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .fbtn{flex:none;height:29px;padding:0 13px;border-radius:15px;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;box-shadow:0 6px 13px rgba(30,90,255,.26)}
+  .fbtn.followed{background:#F0F5FC;color:#7E93B0;box-shadow:none;border:1px solid #E0EAF8}
+  .list-foot{text-align:center;font-size:10px;color:#9AAEC4;padding:12px 0;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <a class="back" href="user-profile.html">‹</a>
+        <h1>关注与粉丝</h1>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="tabs">
+        <div class="tab on">关注<span class="n">128</span></div>
+        <div class="tab">粉丝<span class="n">356</span></div>
+      </div>
+
+      <div class="user-row">
+        <div class="av" style="background:linear-gradient(135deg,#6AA7FF,#1E5AFF)">陈</div>
+        <div class="umain">
+          <div class="name-line"><span class="name">陈一一</span><span class="verified">已认证</span></div>
+          <span class="sub">计算机学院 · 爱打篮球的学姐</span>
+        </div>
+        <span class="fbtn followed">已关注</span>
+      </div>
+
+      <div class="user-row">
+        <div class="av" style="background:linear-gradient(135deg,#5EE3A0,#12B76A)">王</div>
+        <div class="umain">
+          <div class="name-line"><span class="name">王学姐</span><span class="verified">已认证</span></div>
+          <span class="sub">数学系 · 高数笔记免费分享</span>
+        </div>
+        <span class="fbtn followed">已关注</span>
+      </div>
+
+      <div class="user-row">
+        <div class="av" style="background:linear-gradient(135deg,#FFB74D,#F5811F)">赵</div>
+        <div class="umain">
+          <div class="name-line"><span class="name">小赵</span></div>
+          <span class="sub">爱吃爱玩，周末火锅局永远有位置</span>
+        </div>
+        <span class="fbtn">＋ 关注</span>
+      </div>
+
+      <div class="user-row">
+        <div class="av" style="background:linear-gradient(135deg,#8B7BFF,#5B4BFF)">周</div>
+        <div class="umain">
+          <div class="name-line"><span class="name">周周</span></div>
+          <span class="sub">摄影社 · 记录校园每一个落日</span>
+        </div>
+        <span class="fbtn">＋ 关注</span>
+      </div>
+
+      <div class="user-row">
+        <div class="av" style="background:linear-gradient(135deg,#FF8FB1,#F5456B)">李</div>
+        <div class="umain">
+          <div class="name-line"><span class="name">李同学</span></div>
+          <span class="sub">软件工程 2024 级 · 一起自习吗</span>
+        </div>
+        <span class="fbtn">＋ 关注</span>
+      </div>
+
+      <div class="user-row">
+        <div class="av" style="background:linear-gradient(135deg,#63C8FF,#2F6BFF)">孙</div>
+        <div class="umain">
+          <div class="name-line"><span class="name">孙同学</span><span class="verified">已认证</span></div>
+          <span class="sub">校园骑手 · 顺路帮带快递</span>
+        </div>
+        <span class="fbtn followed">已关注</span>
+      </div>
+
+      <p class="list-foot">上拉加载更多</p>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

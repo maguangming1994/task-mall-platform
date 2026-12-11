@@ -6,6 +6,10 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Assets\Models\CouponTemplate;
+use App\Modules\Operations\Models\FeatureFlag;
+use App\Modules\Talent\Models\TalentLevel;
+use App\Modules\Talent\Models\TalentProfile;
+use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskRewardBudget;
@@ -16,6 +20,7 @@ use App\Modules\Task\Services\TaskVerificationService;
 use App\Modules\Upload\Models\UploadedFile;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
+use Database\Seeders\TalentDictionarySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -98,6 +103,74 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         $this->withToken($token)
             ->get('/api/v1/admin/task-submissions/'.$submission->public_id.'/files/'.$unrelated->public_id)
             ->assertNotFound();
+    }
+
+    public function test_admin_can_export_all_submitted_orders_of_a_task_as_csv(): void
+    {
+        [$token, , $task] = $this->publishedTask('order-export', [['type' => 'points', 'points' => 10]]);
+        $users = User::factory()->count(2)->create(['status' => 'active', 'phone_verified_at' => now()]);
+        foreach ($users as $index => $user) {
+            $claim = app(TaskClaimService::class)->claim($user, $task, 'order-export-claim-'.$index);
+            app(TaskSubmissionService::class)->submit($user, $claim, ['text' => '订单导出提交 '.$index, 'fields' => []], [], 'order-export-submit-'.$index);
+        }
+
+        $response = $this->withToken($token)->get('/api/v1/admin/tasks/'.$task->public_id.'/orders/export');
+
+        $response->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $content = $response->streamedContent();
+        $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", str_replace("\xEF\xBB\xBF", '', trim($content))))));
+        $this->assertCount(3, $rows);
+        $this->assertSame('订单号', $rows[0][0]);
+        $this->assertContains($task->public_id, array_column($rows, 1));
+        // 导出列会随后台可选字段调整，按表头定位「用户昵称」列，避免写死列号。
+        $nicknameColumn = array_search('用户昵称', $rows[0], true);
+        $this->assertNotFalse($nicknameColumn);
+        foreach ($users as $user) {
+            $this->assertContains($user->nickname, array_column($rows, $nicknameColumn));
+        }
+    }
+
+    public function test_order_export_can_select_submitted_fields_and_returns_signed_evidence_urls(): void
+    {
+        Storage::fake('local');
+        $steps = [
+            ['id' => 'xiaohongshu_link', 'kind' => 'form_input', 'title' => '小红书链接', 'description' => '填写小红书笔记链接。', 'input_type' => 'text', 'required' => true],
+            ['id' => 'xiaohongshu_shot', 'kind' => 'verification_image', 'title' => '小红书截图', 'description' => '上传小红书笔记截图。', 'input_type' => 'image', 'required' => true, 'min_files' => 1, 'max_files' => 3],
+        ];
+        [$token, , $task] = $this->publishedTask('custom-order-export', [['type' => 'points', 'points' => 10]], 'claim_and_submit', $steps);
+        $user = $this->eligibleUser();
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'custom-order-export-claim');
+        $file = $this->cleanFile($user, 'custom-order-export-file');
+        Storage::disk('local')->put($file->quarantine_path, 'xiaohongshu-screenshot-bytes');
+        app(TaskSubmissionService::class)->submit($user, $claim, [
+            'text' => '已完成小红书任务',
+            'fields' => [
+                'steps' => ['xiaohongshu_link' => 'https://www.xiaohongshu.com/explore/abc123'],
+                'step_files' => ['xiaohongshu_shot' => [$file->public_id]],
+                'completed_steps' => [],
+            ],
+        ], [$file->public_id], 'custom-order-export-submit');
+
+        $options = $this->withToken($token)->getJson('/api/v1/admin/tasks/'.$task->public_id.'/orders/export-options')->assertOk();
+        $submissionKeys = array_column($options->json('data.submission_fields'), 'key');
+        $this->assertContains('step:xiaohongshu_link', $submissionKeys);
+        $this->assertContains('step_files:xiaohongshu_shot', $submissionKeys);
+
+        $fields = 'system:order_id,step:xiaohongshu_link,step_files:xiaohongshu_shot';
+        $response = $this->withToken($token)->get('/api/v1/admin/tasks/'.$task->public_id.'/orders/export?fields='.urlencode($fields));
+        $response->assertOk();
+        $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", str_replace("\xEF\xBB\xBF", '', trim($response->streamedContent()))))));
+        $this->assertSame(['订单号', '小红书链接', '小红书截图（截图/附件）'], $rows[0]);
+        $this->assertSame($claim->public_id, $rows[1][0]);
+        $this->assertSame('https://www.xiaohongshu.com/explore/abc123', $rows[1][1]);
+        $this->assertMatchesRegularExpression('~https?://\S+~', $rows[1][2]);
+
+        $url = $rows[1][2];
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $query = (string) parse_url($url, PHP_URL_QUERY);
+        $fileResponse = $this->get($path.'?'.$query);
+        $fileResponse->assertOk();
+        $this->assertSame('xiaohongshu-screenshot-bytes', $fileResponse->streamedContent());
     }
 
     public function test_opening_a_submission_starts_review_and_the_reviewing_queue_keeps_it_visible(): void
@@ -349,6 +422,8 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
 
         [, , $normalTask] = $this->publishedTask('talent-audit-normal', [['type' => 'points', 'points' => 10]]);
         [, , $talentTask] = $this->publishedTask('talent-audit-talent', [['type' => 'points', 'points' => 10]], 'claim_and_submit', [], true);
+        // 达人专属任务领取受 module_talent 门禁约束。
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
         $talent = $this->eligibleUser();
         $talent->forceFill(['is_talent' => true])->save();
         $service = app(TaskClaimService::class);
@@ -371,8 +446,170 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             ->assertJsonCount(2, 'data.items');
     }
 
+    public function test_approved_submission_credits_talent_growth_once_and_never_downgrades_level(): void
+    {
+        $this->seed(TalentDictionarySeeder::class);
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
+        [, $admin, $task] = $this->publishedTask('talent-growth-credit', [['type' => 'points', 'points' => 10]], 'claim_and_submit', [], true, 'fun');
+        $user = $this->eligibleUser();
+        $user->forceFill(['is_talent' => true])->save();
+        $profile = TalentProfile::query()->create([
+            'user_id' => $user->id, 'source' => 'application', 'display_name' => '成长测试达人',
+            'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_ACTIVE,
+            'level_code' => 'L2', 'growth_score' => 0,
+        ]);
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'talent-growth-credit-claim');
+        $submission = app(TaskSubmissionService::class)->submit($user, $claim, [
+            'text' => '作品已发布', 'fields' => [], 'play_count' => 62000, 'view_count' => 81000,
+        ], [], 'talent-growth-credit-submit');
+
+        // 审核时可修正播放量：10 万播放计 150 分，8.1 万浏览计 64 分，接单 1 次计 30 分。
+        app(TaskSubmissionService::class)->review($admin, $submission, 'approve', null, '审核通过', 'talent-growth-credit-review', [], 100000, 81000);
+
+        $profile->refresh();
+        $this->assertSame(244, $profile->growth_score);
+        $this->assertSame(1, $profile->accepted_task_count);
+        $this->assertSame(100000, $profile->total_play_count);
+        $this->assertSame(81000, $profile->total_view_count);
+        // 原等级 L2 高于积分对应等级，只升不降。
+        $this->assertSame('L2', $profile->level_code);
+        $this->assertDatabaseCount('talent_growth_logs', 1);
+        $this->assertDatabaseHas('talent_growth_logs', [
+            'talent_profile_id' => $profile->id, 'source_type' => 'task_claim', 'source_id' => $claim->id, 'score_delta' => 244,
+        ]);
+
+        // 重复入账被幂等拦截。
+        app(TalentLevelService::class)->creditForClaim($claim->fresh(), $submission->fresh());
+        $this->assertDatabaseCount('talent_growth_logs', 1);
+
+        // 每日结算按已通过任务校准，结果保持一致。
+        app(TalentLevelService::class)->reconcile($profile);
+        $this->assertSame(244, $profile->fresh()->growth_score);
+        $this->assertSame('L2', $profile->fresh()->level_code);
+    }
+
+    public function test_reconcile_recovers_missed_growth_credit_after_approval(): void
+    {
+        $this->seed(TalentDictionarySeeder::class);
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
+        [, $admin, $task] = $this->publishedTask('talent-growth-reconcile', [['type' => 'points', 'points' => 10]], 'claim_and_submit', [], true, 'fun');
+        $user = $this->eligibleUser();
+        $user->forceFill(['is_talent' => true])->save();
+        $profile = TalentProfile::query()->create([
+            'user_id' => $user->id, 'source' => 'application', 'display_name' => '对账测试达人',
+            'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_ACTIVE,
+            'level_code' => 'L1', 'growth_score' => 0,
+        ]);
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'talent-growth-reconcile-claim');
+        $submission = app(TaskSubmissionService::class)->submit($user, $claim, [
+            'text' => '作品已发布', 'fields' => [], 'play_count' => 10000, 'view_count' => 10000,
+        ], [], 'talent-growth-reconcile-submit');
+        app(TaskSubmissionService::class)->review($admin, $submission, 'approve', null, '审核通过', 'talent-growth-reconcile-review', [], 10000, 10000);
+
+        // 接单 30 + 播放(1 万) 15 + 浏览(1 万) 8 = 53。
+        $profile->refresh();
+        $this->assertSame(53, $profile->growth_score);
+        $this->assertDatabaseCount('talent_growth_logs', 1);
+
+        // 模拟瞬时故障：审核已提交但成长积分入账丢失（日志与累计数据未写入）。
+        DB::table('talent_growth_logs')->where('source_type', 'task_claim')->where('source_id', $claim->id)->delete();
+        $profile->forceFill(['growth_score' => 0, 'accepted_task_count' => 0, 'total_play_count' => 0, 'total_view_count' => 0])->save();
+
+        $credited = app(TalentLevelService::class)->reconcileDue(100);
+        $this->assertSame(1, $credited);
+        $this->assertDatabaseCount('talent_growth_logs', 1);
+        $profile->refresh();
+        $this->assertSame(53, $profile->growth_score);
+        $this->assertSame(1, $profile->accepted_task_count);
+
+        // 再次对账幂等，不重复入账。
+        $this->assertSame(0, app(TalentLevelService::class)->reconcileDue(100));
+        $this->assertDatabaseCount('talent_growth_logs', 1);
+    }
+
+    public function test_talent_categories_are_configurable_and_gate_the_task_hall_filter(): void
+    {
+        $this->seed(TalentDictionarySeeder::class);
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
+        [$token] = $this->admin('talent-category-admin');
+        $this->publishedTask('talent-category-filter', [['type' => 'points', 'points' => 10]], 'claim_and_submit', [], true, 'fun');
+
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks?talent_category=fun')->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.talent_category_code', 'fun')
+            ->assertJsonPath('data.items.0.talent_category_name', '趣味类');
+        $this->getJson('/api/v1/tasks?talent_category=talk')->assertOk()->assertJsonCount(0, 'data.items');
+
+        // 后台可新增类目，并在字典接口即时生效。
+        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'talent-category-create'])
+            ->postJson('/api/v1/admin/talent/task-categories', [
+                'code' => 'vlog', 'name' => 'Vlog 类', 'color' => 'blue', 'description' => '日常 Vlog 记录', 'sort' => 8, 'enabled' => true,
+            ])->assertCreated()->assertJsonPath('data.category.code', 'vlog');
+        $meta = $this->withToken($token)->getJson('/api/v1/admin/talent/meta')->assertOk()->json('data');
+        $this->assertContains('vlog', array_column($meta['task_categories'], 'code'));
+
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'talent-category-disable'])
+            ->putJson('/api/v1/admin/talent/task-categories/'.$created->json('data.category.id'), [
+                'code' => 'vlog', 'name' => 'Vlog 类', 'color' => 'blue', 'description' => '日常 Vlog 记录', 'sort' => 8, 'enabled' => false,
+            ])->assertOk()->assertJsonPath('data.category.enabled', false);
+        $meta = $this->withToken($token)->getJson('/api/v1/admin/talent/meta')->assertOk()->json('data');
+        $this->assertNotContains('vlog', array_column($meta['task_categories'], 'code'));
+
+        // 等级规则接口返回初始化好的五级体系。
+        $this->withToken($token)->getJson('/api/v1/admin/talent/levels')->assertOk()
+            ->assertJsonCount(5, 'data.items')
+            ->assertJsonPath('data.items.0.code', 'L1')
+            ->assertJsonPath('data.items.4.min_growth_score', 5000);
+    }
+
+    public function test_non_talent_submission_ignores_play_and_view_measurements(): void
+    {
+        $this->seed(TalentDictionarySeeder::class);
+        [, $admin, $task] = $this->publishedTask('non-talent-measurements', [['type' => 'points', 'points' => 10]]);
+        $user = $this->eligibleUser();
+        $profile = TalentProfile::query()->create([
+            'user_id' => $user->id, 'source' => 'application', 'display_name' => '普通任务达人',
+            'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_ACTIVE,
+        ]);
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'non-talent-measurements-claim');
+        $submission = app(TaskSubmissionService::class)->submit($user, $claim, [
+            'text' => '普通任务提交', 'fields' => [], 'play_count' => 99999999, 'view_count' => 99999999,
+        ], [], 'non-talent-measurements-submit');
+
+        $this->assertSame(0, (int) $submission->play_count);
+        $this->assertSame(0, (int) $submission->view_count);
+        app(TaskSubmissionService::class)->review($admin, $submission, 'approve', null, '审核通过', 'non-talent-measurements-review', [], 88888888, 88888888);
+
+        $profile->refresh();
+        $this->assertSame(30, $profile->growth_score);
+        $this->assertSame(0, $profile->total_play_count);
+        $this->assertSame(0, $profile->total_view_count);
+    }
+
+    public function test_disabling_a_level_does_not_downgrade_existing_talents(): void
+    {
+        $this->seed(TalentDictionarySeeder::class);
+        $user = $this->eligibleUser();
+        $profile = TalentProfile::query()->create([
+            'user_id' => $user->id, 'source' => 'application', 'display_name' => '停用等级达人',
+            'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_ACTIVE,
+            'level_code' => 'L4', 'growth_score' => 3500,
+        ]);
+        TalentLevel::query()->where('code', 'L4')->update(['enabled' => false]);
+
+        $service = app(TalentLevelService::class);
+        $service->reconcile($profile);
+        $this->assertSame('L4', $profile->fresh()->level_code);
+
+        $presented = $service->presentForProfile($profile->fresh());
+        $this->assertSame('L4', $presented['code']);
+        $this->assertSame('内容达人', $presented['name']);
+        $this->assertContains('L4', array_column($presented['levels'], 'code'));
+    }
+
     /** @return array{string,AdminUser,Task} */
-    private function publishedTask(string $key, array $rewards, string $mode = 'claim_and_submit', array $steps = [], bool $talentOnly = false): array
+    private function publishedTask(string $key, array $rewards, string $mode = 'claim_and_submit', array $steps = [], bool $talentOnly = false, ?string $talentCategory = null): array
     {
         [$token, $admin] = $this->admin($key);
         $poolIds = [];
@@ -381,16 +618,16 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             $poolIds[] = $this->pool($token, $key.'-pool-'.$index, $type, 10000)['id'];
         }
 
-        return [$token, $admin, $this->createAndPublish($token, $key, $rewards, $poolIds, $mode, $steps, $talentOnly)];
+        return [$token, $admin, $this->createAndPublish($token, $key, $rewards, $poolIds, $mode, $steps, $talentOnly, $talentCategory)];
     }
 
-    private function createAndPublish(string $token, string $key, array $rewards, array $poolIds, string $mode, array $steps = [], bool $talentOnly = false): Task
+    private function createAndPublish(string $token, string $key, array $rewards, array $poolIds, string $mode, array $steps = [], bool $talentOnly = false, ?string $talentCategory = null): Task
     {
         $bindings = array_map(fn (string $poolId, int $index): array => ['reward_sequence' => $index + 1, 'budget_pool_id' => $poolId], $poolIds, array_keys($poolIds));
         $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => $key.'-task-create'])->postJson('/api/v1/admin/tasks', [
             'visibility' => 'public', 'category' => 'campaign', 'task_type' => 'one_time', 'participation_mode' => $mode,
             'verification_mode' => $mode === 'claim_and_submit' ? 'manual' : 'automatic', 'title' => '第14批任务-'.$key,
-            'description' => '验证提交、审核、核验和奖励发放闭环。', 'tags' => ['第14批'], 'talent_only' => $talentOnly, 'rewards' => $rewards,
+            'description' => '验证提交、审核、核验和奖励发放闭环。', 'tags' => ['第14批'], 'talent_only' => $talentOnly, 'talent_category_code' => $talentCategory, 'rewards' => $rewards,
             'reward_budgets' => $bindings, 'reward_quota_total' => 5, 'completion_window_hours' => 24, 'submission_limit' => 3,
             'review_deadline_hours' => 48, 'appeal_deadline_days' => 7, 'appeal_limit' => 1,
             'steps' => $steps,

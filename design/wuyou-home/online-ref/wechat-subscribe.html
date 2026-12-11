@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#f5f5f5}
+.p{width:390px;height:844px;background:#f5f5f5}
+.sb{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
+.nav{background:#fff;padding:12px 16px;border-bottom:1px solid #eee;display:flex;align-items:center}
+.nav .b{font-size:20px;color:#333;margin-right:10px}
+.nav h1{font-size:17px;font-weight:700;color:#333;flex:1}
+.tip{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;margin:12px 16px;display:flex;gap:10px}
+.tip .ic{font-size:18px}
+.tip b{font-size:13px;color:#16a34a;display:block}
+.tip p{font-size:11px;color:#16a34a;margin-top:4px;line-height:1.5}
+.cd{background:#fff;margin:0 16px 12px;padding:14px;border-radius:12px}
+.cd h3{font-size:13px;font-weight:700;color:#333;margin-bottom:12px}
+.sr{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid #f5f5f5}
+.sr:first-of-type{border-top:0;padding-top:0}
+.sr .si b{font-size:12px;color:#333}
+.sr .si .st{font-size:9px;padding:2px 7px;border-radius:6px;margin-left:6px;font-weight:700}
+.sr .si .st.ok{background:#f0fdf4;color:#16a34a}
+.sr .si .st.low{background:#fff7ed;color:#f59e0b}
+.sr .si p{font-size:10px;color:#999;margin-top:3px}
+.sr button{font-size:11px;padding:6px 12px;border-radius:14px;border:1px solid #22c55e;background:#fff;color:#22c55e;font-weight:700}
+.sr button.p{background:#22c55e;color:#fff}
+.sw{width:38px;height:22px;border-radius:11px;background:#22c55e;position:relative}
+.sw::after{content:"";position:absolute;top:2px;left:18px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sw.off{background:#ddd}.sw.off::after{left:2px}
+</style></head>
+<body><div class="p">
+<div class="sb"><span>9:41</span><span>📶4G 🔋</span></div>
+<div class="nav"><span class="b">‹</span><h1>订阅消息</h1></div>
+<div class="tip"><span class="ic">🔔</span><div><b>消息订阅说明</b><p>一次授权可接收一次微信通知，次数不足时请及时补充。</p></div></div>
+<div class="cd"><h3>小程序订阅提醒</h3>
+<div class="sr"><div class="si"><b>订单状态提醒</b><span class="st ok">已授权</span><p>下单成功、发货、签收、退款进度</p></div><button>增加次数</button></div>
+<div class="sr"><div class="si"><b>任务进度提醒</b><span class="st low">次数不足</span><p>任务接单、送达、完成状态变更</p></div><button class="p">补充授权</button></div>
+<div class="sr"><div class="si"><b>互动消息提醒</b><span class="st ok">已授权</span><p>评论、点赞、关注、回复通知</p></div><button>增加次数</button></div>
+<div class="sr"><div class="si"><b>活动报名提醒</b><span class="st low">次数不足</span><p>组团活动报名成功、活动开始提醒</p></div><button class="p">补充授权</button></div>
+</div>
+<div class="cd"><h3>推送设置</h3>
+<div class="sr"><div class="si"><b>服务通知</b><p>任务、订单、资产提醒</p></div><span class="sw"></span></div>
+<div class="sr"><div class="si"><b>短信通知</b><p>重要状态及安全验证</p></div><span class="sw"></span></div>
+<div class="sr"><div class="si"><b>营销订阅</b><p>校园活动与优惠推荐</p></div><span class="sw off"></span></div>
+</div>
+</div></body></html>

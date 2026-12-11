@@ -18,6 +18,7 @@ const statusMeta: Record<string, { label: string; tone: PillTone }> = {
   approved: { label: '已通过', tone: 'green' },
   rejected: { label: '已驳回', tone: 'red' },
   withdrawn: { label: '已撤回', tone: 'gray' },
+  cancelled: { label: '后台取消', tone: 'gray' },
 }
 
 const queueStatuses = ['submitted', 'reviewing', 'approved', 'rejected']
@@ -162,8 +163,14 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
                 <UCell name={`用户 ${item.user_id.slice(-4) || '—'}`} sub={`ID:${item.user_id}`} />
               ),
             },
-            { title: '类型', render: () => '—' },
-            { title: '积分', render: () => '—' },
+            { title: '类目', render: (_: unknown, item: ManagedTaskSubmission) => item.talent_category_name || '—' },
+            {
+              title: '播放 / 浏览',
+              width: 130,
+              render: (_: unknown, item: ManagedTaskSubmission) => item.talent_only
+                ? `${(item.play_count ?? 0).toLocaleString()} / ${(item.view_count ?? 0).toLocaleString()}`
+                : '—',
+            },
             {
               title: '状态',
               render: (_: unknown, item: ManagedTaskSubmission) => {

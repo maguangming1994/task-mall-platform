@@ -29,8 +29,12 @@ class CourseEnrollment extends Model
 
     public const SOURCE_CASH = 'cash';
 
+    public const SOURCE_PERMISSION = 'permission';
+
+    public const SOURCE_PACKAGE = 'package';
+
     protected $fillable = [
-        'public_id', 'campus_id', 'course_id', 'user_id', 'source', 'status',
+        'public_id', 'campus_id', 'course_id', 'package_enrollment_id', 'user_id', 'source', 'status',
         'price_cents', 'paid_amount_cents', 'payment_method', 'progress',
         'idempotency_key_hash', 'paid_at', 'started_at', 'completed_at', 'cancelled_at',
     ];
@@ -58,6 +62,11 @@ class CourseEnrollment extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class);
+    }
+
+    public function packageEnrollment(): BelongsTo
+    {
+        return $this->belongsTo(CoursePackageEnrollment::class, 'package_enrollment_id');
     }
 
     public function user(): BelongsTo

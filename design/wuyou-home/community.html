@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>校园圈 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-cm .bg{object-position:50% 35%}
+  .h-cm .hd-wrap{padding-bottom:18px}
+
+  .cm-head-row{display:flex;align-items:center;gap:10px;padding:0 16px;margin-top:8px}
+  .search-box{flex:1;height:36px;background:rgba(255,255,255,.9);border-radius:18px;display:flex;align-items:center;gap:6px;padding:0 12px;box-shadow:0 6px 14px rgba(20,80,160,.12)}
+  .search-box .ic{width:13px;height:13px;color:#7E93B0}
+  .search-box input{flex:1;border:none;outline:none;background:none;font-size:11px;color:#173A6B;font-family:var(--font)}
+  .search-box input::placeholder{color:#A9BACE}
+  .bell{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;color:#fff;position:relative;font-size:14px}
+  .bell .dot{position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:#FF5C7A;border:1.5px solid #1E5AFF}
+
+  .feed-tabs{display:flex;align-items:center;gap:4px;background:#fff;border-radius:14px;padding:5px;margin:10px 12px 0;box-shadow:0 6px 14px rgba(20,80,160,.06)}
+  .feed-tab{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-size:11.5px;font-weight:800;color:#5D7CA3;cursor:pointer}
+  .feed-tab.on{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+
+  .chip-rail{margin:10px 12px 0}
+
+  .tool-scroll{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 0;scrollbar-width:none}
+  .tool-scroll::-webkit-scrollbar{display:none}
+  .tool-chip{flex:none;display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:8px 12px;box-shadow:0 6px 12px rgba(20,80,160,.06)}
+  .tool-chip.guide{background:linear-gradient(135deg,#E8F0FF,#F3F8FF);border:1px solid #DCEBFF}
+  .tool-chip .ci{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:900}
+  .tool-chip .ci.guide{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .tool-chip .ci.hot{background:linear-gradient(180deg,#FF8FA8,#F5456B)}
+  .tool-chip .ci.quick{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B}
+  .tool-chip .cp b{display:block;font-size:11px;font-weight:800;color:#183A6A}
+  .tool-chip .cp span{font-size:9px;color:#8CA3BC;font-weight:600}
+
+  .feed-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+  .feed-hd .t{font-size:14px;font-weight:900;color:#183A6A}
+  .feed-hd .links{font-size:10px;color:#5D7CA3;font-weight:700}
+  .feed-hd .links b{color:#1E5AFF}
+
+  .post-card{background:#fff;border-radius:18px;padding:14px;margin:8px 12px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .post-head{display:flex;align-items:center;gap:10px}
+  .avatar{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(180deg,#BFE0FF,#8FC2FF);display:grid;place-items:center;color:#1E5AFF;font-size:14px;font-weight:900}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .au-info{flex:1}
+  .au-name-row{display:flex;align-items:center;gap:6px}
+  .au-name{font-size:12.5px;font-weight:800;color:#183A6A}
+  .badge{font-size:8.5px;padding:1.5px 6px;border-radius:6px;font-weight:800}
+  .badge.v{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff}
+  .badge.t{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B}
+  .badge.pin{background:linear-gradient(180deg,#FF8FA8,#F5456B);color:#fff}
+  .au-sub{font-size:9.5px;color:#9AAEC4;margin-top:2px;font-weight:600}
+  .follow-btn{font-size:10px;font-weight:800;color:#1E5AFF;background:#E8F0FF;border:1px solid #C5DBFF;border-radius:12px;padding:5px 12px;cursor:pointer}
+  .follow-btn.on{background:#fff;color:#9AAEC4;border-color:#E6EEF9}
+  .post-title{font-size:13.5px;font-weight:800;color:#183A6A;margin-top:10px;line-height:1.4}
+  .post-title .topic{color:#1E5AFF}
+  .post-content{font-size:12px;color:#3A5A8A;line-height:1.65;margin-top:6px;font-weight:600}
+  .post-content.collapsed{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .expand{font-size:11px;color:#1E5AFF;font-weight:800;margin-top:4px;cursor:pointer}
+
+  .img-grid{display:grid;gap:6px;margin-top:10px;border-radius:12px;overflow:hidden}
+  .img-grid.c1{grid-template-columns:1fr}
+  .img-grid.c2{grid-template-columns:1fr 1fr}
+  .img-grid.c3{grid-template-columns:1fr 1fr 1fr}
+  .img-grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+
+  .loc-chip{display:inline-flex;align-items:center;gap:4px;background:#F0F6FF;border-radius:8px;padding:3px 8px;margin-top:8px;font-size:9.5px;color:#5D7CA3;font-weight:700}
+  .loc-chip .ic{width:9px;height:9px}
+
+  .post-meta{display:flex;align-items:center;gap:16px;margin-top:12px;padding-top:10px;border-top:1px solid #F0F5FC}
+  .meta-act{font-size:11px;color:#5D7CA3;font-weight:700;display:flex;align-items:center;gap:3px;cursor:pointer}
+  .meta-act.on.like{color:#F5456B}
+  .meta-act.on.fav{color:#F5A700}
+  .meta-act .ic{width:13px;height:13px}
+  .share{margin-left:auto;color:#1E5AFF}
+
+  .mine-hero{background:linear-gradient(135deg,#6AA7FF,#1E5AFF);border-radius:18px;padding:16px;color:#fff;margin:12px;box-shadow:0 12px 24px rgba(47,107,255,.3)}
+  .mine-hero b{font-size:16px;font-weight:900}
+  .mine-hero p{font-size:11px;opacity:.85;margin-top:4px;font-weight:600}
+  .mine-summary{display:flex;gap:10px;margin:0 12px 12px}
+  .mine-st{flex:1;background:#fff;border-radius:14px;padding:12px;text-align:center;box-shadow:0 6px 12px rgba(20,80,160,.06)}
+  .mine-st b{font-size:20px;font-weight:900;color:#1E5AFF;display:block}
+  .mine-st span{font-size:10px;color:#8CA3BC;font-weight:700}
+  .mine-card{background:#fff;border-radius:16px;padding:13px;margin:0 12px 10px;box-shadow:0 8px 16px rgba(20,80,160,.06)}
+  .mine-card .top{display:flex;justify-content:space-between;align-items:center}
+  .mine-card .top .st{font-size:9.5px;padding:3px 9px;border-radius:8px;font-weight:800}
+  .mine-card .top .st.ok{background:#E6F9F0;color:#12B76A}
+  .mine-card .top .st.pending{background:#FFF1E6;color:#F5811F}
+  .mine-card .top .time{font-size:10px;color:#9AAEC4}
+  .mine-card .mt{font-size:12.5px;font-weight:800;color:#183A6A;margin-top:8px}
+  .mine-card .mc{font-size:11px;color:#5D7CA3;margin-top:4px;line-height:1.5}
+  .mine-card .acts{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+  .mine-card .acts button{font-size:10px;font-weight:800;padding:6px 14px;border-radius:12px;border:1px solid #E0EAF8;background:#fff;color:#5D7CA3}
+  .mine-card .acts button.danger{color:#F5456B;border-color:#FFC5CF}
+
+  .fab{position:absolute;right:16px;bottom:82px;z-index:18;display:flex;align-items:center;gap:5px;height:46px;padding:0 18px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:12px;font-weight:900;box-shadow:0 12px 24px rgba(30,90,255,.36),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-cm">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="index.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="校园圈">校园圈</div>
+        <div><span class="hd-ribbon">发现有趣的同学与校园新鲜事</span></div>
+      </div>
+
+      <div class="cm-head-row">
+        <div class="search-box">
+          <i class="ic" data-icon="search"></i>
+          <input type="text" placeholder="搜索帖子、同学或话题" />
+        </div>
+        <span class="bell">🔔<span class="dot"></span></span>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="feed-tabs">
+        <span class="feed-tab">关注</span>
+        <span class="feed-tab on">发现</span>
+        <span class="feed-tab">附近</span>
+        <span class="feed-tab">精选</span>
+        <span class="feed-tab">我的</span>
+      </div>
+
+      <div class="chip-rail">
+        <span class="chip is-active">全部</span>
+        <span class="chip">校园求助</span>
+        <span class="chip">学习交流</span>
+        <span class="chip">二手闲置</span>
+        <span class="chip">失物招领</span>
+        <span class="chip">校园活动</span>
+      </div>
+
+      <div class="tool-scroll">
+        <div class="tool-chip guide">
+          <span class="ci guide">✓</span>
+          <div class="cp"><b>文明公约</b><span>发布前必读</span></div>
+        </div>
+        <div class="tool-chip">
+          <span class="ci hot">热</span>
+          <div class="cp"><b style="color:#F5456B">期末复习</b></div>
+        </div>
+        <div class="tool-chip">
+          <span class="ci quick">团</span>
+          <div class="cp"><b>组团大厅</b><span>自习·运动·拼车</span></div>
+        </div>
+      </div>
+
+      <div class="feed-hd">
+        <span class="t">校园动态</span>
+        <span class="links">我的发布 · <b>组团大厅 ›</b></span>
+      </div>
+
+      <!-- 帖子 1 -->
+      <div class="post-card">
+        <div class="post-head">
+          <div class="avatar">林</div>
+          <div class="au-info">
+            <div class="au-name-row">
+              <span class="au-name">林同学</span>
+              <span class="badge v">校园认证</span>
+              <span class="badge pin">置顶</span>
+            </div>
+            <div class="au-sub">3 分钟前 · 仙女湖校区</div>
+          </div>
+          <span class="follow-btn">＋ 关注</span>
+        </div>
+        <div class="post-title"><span class="topic">#校园求助</span> 图书馆三楼哪个位置有插座呀？</div>
+        <div class="post-content collapsed">明天要去图书馆自习一整天，笔记本电脑电量撑不住，想问问大家三楼哪个区域插座比较多、人也不会太挤？感谢！</div>
+        <div class="expand">展开全文</div>
+        <div class="loc-chip"><i class="ic" data-icon="pin"></i>仙女湖校区 · 图书馆</div>
+        <div class="post-meta">
+          <span class="meta-act">💬 18</span>
+          <span class="meta-act on like">♥ 42</span>
+          <span class="meta-act">☆ 6</span>
+          <span class="meta-act share">↗ 分享</span>
+        </div>
+      </div>
+
+      <!-- 帖子 2 -->
+      <div class="post-card">
+        <div class="post-head">
+          <div class="avatar">陈</div>
+          <div class="au-info">
+            <div class="au-name-row">
+              <span class="au-name">陈一一</span>
+              <span class="badge t">达人</span>
+            </div>
+            <div class="au-sub">12 分钟前 · 天工校区</div>
+          </div>
+          <span class="follow-btn on">已关注</span>
+        </div>
+        <div class="post-title"><span class="topic">#校园活动</span> 周六篮球场 3v3 缺一个队友！</div>
+        <div class="post-content">周六下午 3 点天工校区篮球场，我们组了个 3v3 小比赛，现在缺一个后卫位置，水平不限，想来的同学评论区扣 1～</div>
+        <div class="img-grid c3">
+          <img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="" />
+          <img src="../xiaoquan-ui/assets/gen/processed/photo-noodle.jpg" alt="" />
+          <img src="../xiaoquan-ui/assets/gen/processed/icon-shop.jpg" alt="" />
+        </div>
+        <div class="post-meta">
+          <span class="meta-act">💬 27</span>
+          <span class="meta-act on like">♥ 86</span>
+          <span class="meta-act on fav">★ 12</span>
+          <span class="meta-act share">↗ 分享</span>
+        </div>
+      </div>
+
+      <!-- 帖子 3 -->
+      <div class="post-card">
+        <div class="post-head">
+          <div class="avatar">王</div>
+          <div class="au-info">
+            <div class="au-name-row">
+              <span class="au-name">王学姐</span>
+              <span class="badge v">校园认证</span>
+            </div>
+            <div class="au-sub">1 小时前 · 仙女湖校区</div>
+          </div>
+          <span class="follow-btn">＋ 关注</span>
+        </div>
+        <div class="post-title"><span class="topic">#学习交流</span> 高数期末复习资料整理（附思维导图）</div>
+        <div class="post-content">把这学期高数的重点章节整理了一份思维导图和笔记，涵盖极限、导数、积分三大块，需要的同学评论区留邮箱我发给你们～</div>
+        <div class="loc-chip"><i class="ic" data-icon="pin"></i>仙女湖校区 · 教学楼</div>
+        <div class="post-meta">
+          <span class="meta-act">💬 64</span>
+          <span class="meta-act on like">♥ 152</span>
+          <span class="meta-act on fav">★ 98</span>
+          <span class="meta-act share">↗ 分享</span>
+        </div>
+      </div>
+
+      <p class="list-end">— 到底啦 · 去校园里逛逛吧 —</p>
+    </section>
+  </div>
+
+  <a class="fab" href="community-compose.html"><span>＋</span>发布</a>
+
+  <nav class="tabbar">
+    <a href="circle.html" class="active"><i class="ic" data-icon="comment"></i><span>圈子</span></a>
+    <a href="discover.html"><i class="ic" data-icon="map"></i><span>发现</span></a>
+    <a class="home-tab" href="index.html"><span class="orb"><img src="../xiaoquan-ui/assets/bluefox-face.jpg" alt="首页" /></span><span>首页</span></a>
+    <a href="message.html"><i class="ic" data-icon="chat"></i><span>消息</span><em class="msg-badge">1</em></a>
+    <a href="profile.html"><i class="ic" data-icon="user"></i><span>我的</span></a>
+  </nav>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

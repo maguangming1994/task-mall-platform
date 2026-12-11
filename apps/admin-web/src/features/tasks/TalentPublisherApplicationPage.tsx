@@ -87,6 +87,24 @@ export function TalentPublisherApplicationPage() {
                 <UCell name={item.user.nickname || '—'} sub={`ID:${item.user.id || '—'}`} />
               ),
             },
+            {
+              title: '入驻主体',
+              render: (_: unknown, item: ManagedTalentPublisherApplication) => (
+                <div>
+                  <div>{item.applicant_type_label || (item.applicant_type === 'mcn' ? 'MCN 机构' : '个人任务主')}</div>
+                  {item.applicant_type === 'mcn' && (
+                    <div style={{ color: '#8a94a6', fontSize: 12 }}>
+                      {item.organization_name || '未填机构名'} · {item.organization_code || '未填信用代码'}
+                    </div>
+                  )}
+                  {(item.contact_name || item.contact_phone) && (
+                    <div style={{ color: '#8a94a6', fontSize: 12 }}>
+                      联系人 {item.contact_name || '—'} · {item.contact_phone || '—'}
+                    </div>
+                  )}
+                </div>
+              ),
+            },
             { title: '申请理由', dataIndex: 'application_reason', render: (value: string | null) => value || '—' },
             {
               title: '状态',

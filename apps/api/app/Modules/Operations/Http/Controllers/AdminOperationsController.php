@@ -77,6 +77,14 @@ class AdminOperationsController extends Controller
         return ApiResponse::success($updated->only(['code', 'name', 'mode', 'rollout_percentage', 'audience', 'platform_modes', 'placeholder_title_reviewing', 'placeholder_desc_reviewing', 'placeholder_title_reviewed', 'placeholder_desc_reviewed', 'version', 'updated_at']));
     }
 
+    public function openH5(Request $request, ReleaseControlService $service): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'min:5', 'max:500']]);
+        /** @var AdminUser $admin */ $admin = $request->user();
+
+        return ApiResponse::success($service->openH5ForAll($admin, $data['reason'] ?? '运营在发布控制台将全部功能在 H5 端开放。'));
+    }
+
     public function transitionRelease(Request $request, DeploymentRelease $release, ReleaseControlService $service): JsonResponse
     {
         $data = $request->validate(['action' => ['required', 'in:canary,complete,rollback'], 'rollout_percentage' => ['nullable', 'integer', 'min:0', 'max:100'], 'reason' => ['required', 'string', 'min:5', 'max:500'], 'evidence_hash' => ['required', 'regex:/^[a-f0-9]{64}$/']]); /** @var AdminUser $admin */

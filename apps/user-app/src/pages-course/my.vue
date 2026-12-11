@@ -66,6 +66,10 @@ function goTutor() {
   uni.navigateTo({ url: '/pages-course/tutor-dashboard' })
 }
 
+function goMyPackages() {
+  uni.navigateTo({ url: '/pages-course/my-packages' })
+}
+
 onLoad(async () => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
@@ -96,6 +100,7 @@ onPullDownRefresh(async () => {
           <view :class="['tab', tab === 'cancelled' ? 'on' : '']" @click="pickTab('cancelled')">已取消</view>
         </view>
         <view class="actions">
+          <view class="action" @click="goMyPackages">我的课程包</view>
           <view v-if="applyEnabled" class="action" @click="goApply">认证申请</view>
           <view v-if="tutorEnabled" class="action" @click="goTutor">导师工作台</view>
         </view>
@@ -113,7 +118,7 @@ onPullDownRefresh(async () => {
             <view v-else class="cover cover-fallback">{{ (item.course?.title ?? '课').slice(0, 1) }}</view>
             <view class="info">
               <text class="title">{{ item.course?.title ?? '课程' }}</text>
-              <text class="meta">{{ item.source === 'cash' ? '付费' : item.source === 'points' ? '积分' : '免费' }} · {{ item.status === 'pending_payment' ? '待支付' : item.status === 'completed' ? '已完成' : item.status === 'cancelled' ? '已取消' : '学习中' }}</text>
+              <text class="meta">{{ item.source === 'package' ? '课程包' : item.source === 'cash' ? '付费' : item.source === 'points' ? '积分' : '免费' }} · {{ item.status === 'pending_payment' ? '待支付' : item.status === 'completed' ? '已完成' : item.status === 'cancelled' ? '已取消' : '学习中' }}</text>
               <view class="progress">
                 <view class="bar"><view class="bar-inner" :style="{ width: `${item.progress}%` }" /></view>
                 <text class="pct">{{ item.progress }}%</text>
@@ -122,7 +127,7 @@ onPullDownRefresh(async () => {
           </view>
           <view class="card-foot">
             <text
-              v-if="['active', 'learning', 'pending_payment'].includes(item.status)"
+              v-if="['active', 'learning', 'pending_payment'].includes(item.status) && item.source !== 'package'"
               class="foot-btn"
               @click="cancel(item)"
             >取消报名</text>

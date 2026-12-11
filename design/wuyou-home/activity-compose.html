@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>发布活动 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;padding-bottom:86px;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center}
+  .subnav .rules{font-size:11px;color:#fff;font-weight:800;background:rgba(255,255,255,.2);padding:6px 11px;border-radius:9px}
+
+  .scroll{padding:12px}
+  .card{background:#fff;border-radius:18px;padding:14px;margin-bottom:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+  .sec-title b{font-size:12.5px;font-weight:900;color:#183A6A;display:flex;align-items:center;gap:6px}
+  .sec-title b::before{content:"";width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#5A9BFF,#1E5AFF)}
+  .sec-title span{font-size:9px;color:#8CA3BC;font-weight:700}
+  .cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cat{text-align:center;padding:9px 0;font-size:11px;font-weight:800;color:#5D7CA3;background:#F5F9FF;border:1.5px solid transparent;border-radius:11px}
+  .cat.on{background:#E8F0FF;border-color:#1E5AFF;color:#1E5AFF;box-shadow:0 5px 12px rgba(30,90,255,.14)}
+
+  .frow{padding:11px 0;border-top:1px solid #F0F5FC}
+  .frow:first-child{border-top:0;padding-top:0}
+  .flabel{font-size:11.5px;font-weight:800;color:#183A6A;display:flex;align-items:center;gap:5px}
+  .flabel .hint{font-size:9px;color:#A9BACE;font-weight:600}
+  .input{width:100%;height:42px;margin-top:8px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  textarea.input{min-height:84px;height:auto;padding:11px;line-height:1.65;resize:none}
+  .picker{margin-top:8px;height:42px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;background:#F9FBFF;font-size:12.5px;color:#183A6A;font-weight:700}
+  .picker .arr{color:#C5DBFF;font-weight:900}
+  .upload{margin-top:8px;width:100%;height:96px;border:1.5px dashed #C5DBFF;border-radius:13px;background:#F9FBFF;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8CA3BC;gap:4px}
+  .upload .ic{width:20px;height:20px}
+  .upload span{font-size:10px;font-weight:700}
+
+  .stepper{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .step-btn{width:34px;height:34px;border-radius:11px;background:#E8F0FF;color:#1E5AFF;display:grid;place-items:center;font-size:16px;font-weight:900}
+  .step-btn.plus{background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff}
+  .step-val{flex:1;text-align:center;font-size:14px;font-weight:900;color:#183A6A}
+
+  .agree{display:flex;gap:8px;align-items:flex-start;padding:2px 4px}
+  .cb{width:17px;height:17px;border-radius:5px;border:2px solid #C5DBFF;display:grid;place-items:center;flex:none;margin-top:1px}
+  .cb.on{background:#1E5AFF;border-color:#1E5AFF;color:#fff;font-size:10px;font-weight:900}
+  .agree p{font-size:9.5px;color:#8CA3BC;line-height:1.6;font-weight:600}
+
+  .submit-bar{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:11px 14px 16px;background:rgba(255,255,255,.97);border-top:1px solid #EAF1FA;box-shadow:0 -10px 24px rgba(20,80,160,.06)}
+  .submit{width:100%;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:13.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px rgba(30,90,255,.32),inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <a class="back" href="activities.html">‹</a>
+        <h1>发布活动</h1>
+        <span class="rules">规则</span>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="card">
+        <div class="sec-title"><b>活动主题</b><span>同学可按主题快速筛选</span></div>
+        <div class="cat-grid">
+          <div class="cat on">自习</div>
+          <div class="cat">电影</div>
+          <div class="cat">聚餐</div>
+          <div class="cat">拼车</div>
+          <div class="cat">拼单</div>
+          <div class="cat">游戏</div>
+          <div class="cat">运动</div>
+          <div class="cat">旅行</div>
+          <div class="cat">其他</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="frow">
+          <label class="flabel">活动名称</label>
+          <input class="input" value="秋季篮球 3V3 挑战赛" />
+        </div>
+        <div class="frow">
+          <label class="flabel">活动封面 <span class="hint">建议 16:9 · 选填 1 张</span></label>
+          <div class="upload"><i class="ic" data-icon="camera"></i><span>上传封面</span></div>
+        </div>
+        <div class="frow">
+          <label class="flabel">活动日期</label>
+          <div class="picker"><span>2026-12-15</span><span class="arr">›</span></div>
+        </div>
+        <div class="frow">
+          <label class="flabel">开始时间</label>
+          <div class="picker"><span>18:30</span><span class="arr">›</span></div>
+        </div>
+        <div class="frow">
+          <label class="flabel">活动地点</label>
+          <input class="input" value="风雨操场 · 3 号场" />
+        </div>
+        <div class="frow">
+          <label class="flabel">人数上限 <span class="hint">2—100 人</span></label>
+          <div class="stepper">
+            <span class="step-btn">−</span>
+            <span class="step-val">24</span>
+            <span class="step-btn plus">＋</span>
+          </div>
+        </div>
+        <div class="frow">
+          <textarea class="input" placeholder="活动详情：流程安排、报名方式、注意事项…">三对三半场对抗赛，18:30 签到热身，19:00 正式开始，单场 21 分制，胜队晋级。</textarea>
+        </div>
+      </div>
+
+      <div class="agree">
+        <span class="cb on">✓</span>
+        <p>我已阅读并同意《校园社区规范》，确认活动信息真实，不发布校外引流、危险活动或违规交易。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="submit-bar">
+    <div class="submit">提交审核</div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

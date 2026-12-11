@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的闲置 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{background:#F3F8FF}
+  .hd{position:relative;height:110px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .hd-title{position:relative;z-index:2;padding:0 16px;margin-top:6px;display:flex;align-items:center;gap:12px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .hd-title h1{font-size:18px;font-weight:900;color:#fff}
+
+  .tabs{display:flex;gap:4px;padding:10px 12px;background:#fff;box-shadow:0 4px 10px rgba(20,80,160,.04)}
+  .tab{flex:1;text-align:center;padding:9px 0;border-radius:12px;font-size:11.5px;font-weight:800;color:#5D7CA3;cursor:pointer}
+  .tab.on{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;box-shadow:0 6px 12px rgba(47,107,255,.28)}
+
+  .scroll{padding:12px;}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .card-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .card-row .no{font-size:10px;color:#9AAEC4;font-weight:700;font-family:"SF Mono",monospace}
+  .st{font-size:9.5px;font-weight:800;padding:3px 9px;border-radius:999px}
+  .st.wait{background:#FFF1E6;color:#F5811F}
+  .st.ship{background:#E8F0FF;color:#1E5AFF}
+  .st.done{background:#E6F9F0;color:#12B76A}
+  .st.cancel{background:#F1F3F6;color:#7E93B0}
+
+  .meta{font-size:10px;color:#9AAEC4;font-weight:600;margin-bottom:8px}
+
+  .item{display:flex;gap:10px;padding:10px 0;border-top:1px dashed #E6EEF9}
+  .item:first-of-type{border-top:0;padding-top:0}
+  .item-thumb{width:52px;height:52px;border-radius:12px;overflow:hidden;flex:none;background:#EAF4FF}
+  .item-thumb img{width:100%;height:100%;object-fit:cover}
+  .item-main{flex:1;min-width:0}
+  .item-main .nm{font-size:12px;font-weight:800;color:#183A6A;line-height:1.3}
+  .item-main .sku{font-size:9.5px;color:#8CA3BC;margin-top:3px;font-weight:600}
+  .item-right{text-align:right;align-self:flex-start}
+  .item-right .price{font-size:12.5px;font-weight:900;color:#F5811F}
+
+  .card-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid #F0F5FC}
+  .card-foot .total{font-size:11px;color:#8CA3BC;font-weight:700}
+  .card-foot .total b{font-size:14px;color:#F5811F;font-weight:900}
+  .acts{display:flex;gap:7px}
+  .btn-mini{height:28px;padding:0 13px;border-radius:14px;font-size:10.5px;font-weight:800;border:0;cursor:pointer}
+  .btn-mini.ghost{background:#F3F8FF;color:#1E5AFF;border:1px solid #C5DBFF}
+  .btn-mini.primary{background:linear-gradient(180deg,#6AA7FF,#2F6BFF);color:#fff;box-shadow:0 5px 10px rgba(47,107,255,.26)}
+  .btn-mini.gold{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;box-shadow:0 5px 10px rgba(245,167,0,.26)}
+  .btn-mini.green{background:linear-gradient(180deg,#5EE3A0,#12B76A);color:#fff;box-shadow:0 5px 10px rgba(18,183,106,.26)}
+
+  .stat-bar{display:flex;gap:8px;margin-top:4px}
+  .stat-item{flex:1;text-align:center;padding:10px;border-radius:12px;background:#fff;box-shadow:0 6px 14px rgba(20,80,160,.06)}
+  .stat-item b{display:block;font-size:18px;font-weight:900;color:#1E5AFF}
+  .stat-item span{font-size:9.5px;color:#8CA3BC;font-weight:700}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="sb-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="fourg">4G</span>
+          <span class="battery"><span>82</span></span>
+        </div>
+      </div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="hd-title">
+        <span class="back">‹</span>
+        <h1>我的闲置订单</h1>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab on">我买到的</div>
+      <div class="tab">我卖出的</div>
+    </div>
+
+    <div class="scroll">
+
+      <div class="stat-bar">
+        <div class="stat-item"><b>3</b><span>待付款</span></div>
+        <div class="stat-item"><b>1</b><span>待收货</span></div>
+        <div class="stat-item"><b>5</b><span>已完成</span></div>
+      </div>
+
+      <!-- 待收货 -->
+      <div class="card">
+        <div class="card-row">
+          <span class="no">XH20261207180311</span>
+          <span class="st ship">待收货</span>
+        </div>
+        <div class="meta">校内面交 · 仙女湖校区</div>
+        <div class="item">
+          <div class="item-thumb"><img src="../xiaoquan-ui/assets/gen/processed/icon-shop.jpg" alt="教材" /></div>
+          <div class="item-main">
+            <div class="nm">高等数学第七版（同济版）</div>
+            <div class="sku">八成新 · 教材教辅</div>
+          </div>
+          <div class="item-right"><div class="price">¥35</div></div>
+        </div>
+        <div class="card-foot">
+          <span class="total">实付 <b>¥35.00</b></span>
+          <div class="acts">
+            <button class="btn-mini ghost">联系卖家</button>
+            <button class="btn-mini green">确认收货</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 待付款 -->
+      <div class="card">
+        <div class="card-row">
+          <span class="no">XH20261208091422</span>
+          <span class="st wait">待付款</span>
+        </div>
+        <div class="meta">邮寄 · 买家付运费</div>
+        <div class="item">
+          <div class="item-thumb"><img src="../xiaoquan-ui/assets/gen/processed/icon-task.jpg" alt="耳机" /></div>
+          <div class="item-main">
+            <div class="nm">蓝牙耳机（白色，续航 24h）</div>
+            <div class="sku">七成新 · 数码电子</div>
+          </div>
+          <div class="item-right"><div class="price">¥89</div></div>
+        </div>
+        <div class="card-foot">
+          <span class="total">实付 <b>¥95.00</b> <small style="color:#9AAEC4;font-weight:600">含运费¥6</small></span>
+          <div class="acts">
+            <button class="btn-mini ghost">取消订单</button>
+            <button class="btn-mini gold">立即支付</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 已完成 -->
+      <div class="card">
+        <div class="card-row">
+          <span class="no">XH20261205143011</span>
+          <span class="st done">已完成</span>
+        </div>
+        <div class="meta">校内面交 · 已评价</div>
+        <div class="item">
+          <div class="item-thumb"><img src="../xiaoquan-ui/assets/gen/processed/photo-market.jpg" alt="台灯" /></div>
+          <div class="item-main">
+            <div class="nm">护眼 LED 台灯（可调光调色）</div>
+            <div class="sku">几乎全新 · 生活用品</div>
+          </div>
+          <div class="item-right"><div class="price">¥48</div></div>
+        </div>
+        <div class="card-foot">
+          <span class="total">实付 <b>¥48.00</b></span>
+          <div class="acts">
+            <button class="btn-mini ghost">申请售后</button>
+            <button class="btn-mini primary">再次购买</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

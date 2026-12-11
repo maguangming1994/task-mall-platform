@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>商品详情 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-shop .bg{object-position:50% 40%}
+  .h-shop .hd-wrap{padding-bottom:26px}
+
+  .product-img{
+    position:relative;height:240px;border-radius:18px;overflow:hidden;margin-bottom:12px;
+    background:#F4F9FF;box-shadow:0 10px 20px rgba(20,80,160,.1);
+  }
+  .product-img img{width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+  .product-img .dots{
+    position:absolute;left:50%;bottom:10px;transform:translateX(-50%);
+    display:flex;gap:5px;
+  }
+  .product-img .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55)}
+  .product-img .dots i.on{width:16px;border-radius:3px;background:#fff}
+  .product-img .badge{
+    position:absolute;left:10px;top:10px;padding:3px 8px;border-radius:8px;
+    background:linear-gradient(180deg,#FF6B6B,#F04438);color:#fff;font-size:9px;font-weight:800;
+    box-shadow:0 4px 8px rgba(240,68,56,.3);
+  }
+
+  .name-row{display:flex;align-items:flex-end;gap:8px}
+  .name-row h1{font-size:19px;font-weight:900;color:#173A6B;line-height:1.2;letter-spacing:.02em}
+  .name-row .tag{margin-left:auto}
+  .sub{font-size:10px;color:#91A6BF;margin-top:4px;font-weight:600;letter-spacing:.02em}
+
+  .price-row{
+    display:flex;align-items:flex-end;gap:10px;margin-top:12px;
+    padding:12px 14px;border-radius:16px;
+    background:linear-gradient(180deg,#FFF8EC 0%,#FFEFD3 100%);
+  }
+  .price-row .now{font-size:28px;font-weight:900;color:#F5811F;line-height:1;font-variant-numeric:tabular-nums}
+  .price-row .now small{font-size:14px;font-weight:800}
+  .price-row .old{font-size:12px;color:#B6A07A;text-decoration:line-through;margin-bottom:3px}
+  .price-row .save{
+    margin-left:auto;padding:3px 9px;border-radius:8px;background:#F5811F;color:#fff;
+    font-size:9px;font-weight:800;letter-spacing:.02em;
+  }
+
+  .spec-row{
+    display:flex;align-items:center;gap:10px;margin-top:12px;padding:11px 14px;border-radius:14px;background:#F4F9FF;
+  }
+  .spec-row .ic{width:14px;height:14px;color:#5A9BFF;flex:none}
+  .spec-row b{font-size:11px;font-weight:800;color:#2B4E7E}
+  .spec-row span{font-size:11px;color:#5D7CA3;margin-left:auto}
+  .spec-row .chev{width:12px;height:12px;color:#91A6BF}
+
+  .rating-box{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;
+  }
+  .rating-box .item{
+    text-align:center;padding:10px 4px;border-radius:14px;background:#fff;
+    box-shadow:0 6px 14px rgba(20,80,160,.06),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .rating-box .item b{display:block;font-size:16px;font-weight:900;color:#1E5AFF;line-height:1.1}
+  .rating-box .item span{font-size:8.5px;color:#91A6BF;margin-top:3px;display:block;font-weight:600}
+
+  .action-bar{
+    position:absolute;left:0;right:0;bottom:0;height:70px;z-index:22;
+    display:flex;align-items:center;gap:10px;padding:0 16px;
+    background:rgba(255,255,255,.97);border-top:1px solid rgba(47,107,255,.08);
+    box-shadow:0 -8px 24px rgba(20,80,160,.06);backdrop-filter:blur(14px);
+  }
+  .action-bar .ico-btn{
+    width:46px;height:46px;border-radius:14px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#5D7CA3;
+  }
+  .action-bar .ico-btn .ic{width:18px;height:18px}
+  .action-bar .ico-btn span{font-size:7px;font-weight:700}
+  .action-bar .cart{flex:1;height:46px;border-radius:23px;background:linear-gradient(180deg,#FFD75E,#F5A700);color:#5B3A00;font-size:13px;font-weight:900;letter-spacing:.06em;box-shadow:0 8px 16px rgba(245,167,0,.28)}
+  .action-bar .buy{flex:1;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#0B41D8);color:#fff;font-size:13px;font-weight:900;letter-spacing:.06em;box-shadow:0 8px 16px rgba(47,107,255,.32)}
+  .page{bottom:70px}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>00:14</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>20</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-shop">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="shop.html"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="scan-btn"><i class="ic" data-icon="share"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="商品详情">商品详情</div>
+        <div><span class="hd-ribbon">校园好物 · 30 分钟达</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="product-img">
+        <img src="../xiaoquan-ui/assets/gen/processed/product-tea.jpg" alt="芋泥啵啵奶茶" />
+        <span class="badge">限时特惠</span>
+        <span class="dots"><i class="on"></i><i></i><i></i></span>
+      </div>
+
+      <div class="name-row">
+        <h1>芋泥啵啵奶茶</h1>
+        <span class="tag tag-orange"><i class="ic" data-icon="fire"></i>热销</span>
+      </div>
+      <p class="sub">中杯 · 少糖 · 去冰 · 精选荔浦芋头</p>
+
+      <div class="price-row">
+        <div class="now"><small>¥</small>16.80</div>
+        <div class="old">¥22.00</div>
+        <span class="save">省 ¥5.2</span>
+      </div>
+
+      <div class="spec-row">
+        <i class="ic" data-icon="filter"></i>
+        <b>规格</b>
+        <span>中杯 / 少糖 / 去冰</span>
+        <i class="ic chev" data-icon="chevron"></i>
+      </div>
+
+      <div class="rating-box">
+        <div class="item"><b>4.9</b><span>商品评分</span></div>
+        <div class="item"><b>2.3k</b><span>月销量</span></div>
+        <div class="item"><b>30分</b><span>平均送达</span></div>
+      </div>
+
+      <div class="section-head">
+        <span class="bar"></span>
+        <h2>商品详情</h2>
+      </div>
+
+      <div class="card" style="padding:12px 14px">
+        <p style="font-size:10.5px;color:#5D7CA3;line-height:1.8">
+          精选广西荔浦芋头，现蒸现捣，搭配 Q 弹黑糖啵啵与香浓奶茶，口感绵密顺滑，甜而不腻。校内奶茶店新鲜制作，下单后 30 分钟内送达宿舍。
+        </p>
+      </div>
+
+      <p class="list-end">— 校园好物，尽在校园电商 —</p>
+    </section>
+  </div>
+
+  <div class="action-bar">
+    <a class="ico-btn" href="message.html"><i class="ic" data-icon="chat"></i><span>客服</span></a>
+    <a class="ico-btn" href="#"><i class="ic" data-icon="cart"></i><span>购物车</span></a>
+    <button class="cart" type="button" data-toast="已加入购物车">加入购物车</button>
+    <button class="buy" type="button" data-toast="正在跳转支付">立即购买</button>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

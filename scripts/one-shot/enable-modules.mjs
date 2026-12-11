@@ -22,9 +22,11 @@ const REASON = '小程序审核通过，恢复审核期间关闭的功能';
 // review_in_progress 是审核总开关，关掉它前端会自动恢复钱包文案 + 提现。
 const TARGETS = [
   { code: 'review_in_progress', mode: 'disabled', rollout_percentage: 0 },
+  { code: 'module_wallet_recharge', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_distribution', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_community', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_community_post', mode: 'enabled', rollout_percentage: 100 },
+  { code: 'module_community_ad', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_circle', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_lottery', mode: 'enabled', rollout_percentage: 100 },
   { code: 'module_referrals', mode: 'enabled', rollout_percentage: 100 },

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>实名认证 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .hero{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#3A7BFF,#0B41D8);border-radius:18px;padding:16px;color:#fff;position:relative;overflow:hidden;box-shadow:0 14px 28px rgba(30,90,255,.24)}
+  .hero::after{content:"";position:absolute;right:-28px;top:-28px;width:100px;height:100px;border-radius:50%;background:rgba(255,216,77,.18)}
+  .hic{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:21px;font-weight:900;flex:none;position:relative;z-index:1}
+  .hmain{position:relative;z-index:1}
+  .hmain b{font-size:14px;font-weight:900;display:block}
+  .hmain p{font-size:10.5px;color:rgba(255,255,255,.85);margin-top:4px;line-height:1.5;font-weight:600}
+
+  .card{background:#fff;border-radius:18px;padding:14px;margin-top:11px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .field{margin-bottom:14px}
+  .field:last-of-type{margin-bottom:0}
+  .fhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+  .flabel{font-size:11.5px;font-weight:800;color:#183A6A}
+  .fhint{font-size:9px;color:#A9BACE;font-weight:600}
+  .input{width:100%;height:42px;border:1.5px solid #E0EAF8;border-radius:12px;padding:0 13px;font-size:12.5px;color:#183A6A;background:#F9FBFF;outline:none;font-family:inherit}
+  .code-row{display:flex;gap:8px}
+  .code-row .input{flex:1}
+  .code-btn{flex:none;height:42px;padding:0 13px;border-radius:12px;background:#E8F0FF;color:#1E5AFF;font-size:10.5px;font-weight:900;border:1.5px solid #C5DBFF;display:flex;align-items:center}
+
+  .agree{display:flex;gap:8px;align-items:flex-start;margin:13px 4px 0}
+  .cb{width:17px;height:17px;border-radius:5px;border:2px solid #C5DBFF;display:grid;place-items:center;flex:none;margin-top:1px}
+  .cb.on{background:#1E5AFF;border-color:#1E5AFF;color:#fff;font-size:10px;font-weight:900}
+  .agree p{font-size:9.5px;color:#8CA3BC;line-height:1.65;font-weight:600}
+  .agree .link{color:#1E5AFF;font-weight:800}
+
+  .submit{width:100%;height:46px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:13.5px;font-weight:900;margin-top:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px rgba(30,90,255,.32),inset 0 1px 0 rgba(255,255,255,.3)}
+  .secure{display:flex;align-items:center;justify-content:center;gap:5px;font-size:9.5px;color:#9AAEC4;margin-top:12px;font-weight:600}
+  .secure .ic{width:11px;height:11px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <a class="back" href="account-security.html">‹</a>
+        <h1>实名认证</h1>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="hero">
+        <div class="hic">证</div>
+        <div class="hmain">
+          <b>实名认证</b>
+          <p>实名后解锁发布与交易，校园商城购物更放心</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <div class="fhead"><span class="flabel">真实姓名</span><span class="fhint">与身份证保持一致</span></div>
+          <input class="input" value="林晓宇" />
+        </div>
+        <div class="field">
+          <div class="fhead"><span class="flabel">身份证号</span><span class="fhint">18 位身份证号码</span></div>
+          <input class="input" value="360502200501011234" />
+        </div>
+        <div class="field">
+          <div class="fhead"><span class="flabel">手机号</span><span class="fhint">默认使用本人绑定手机号</span></div>
+          <div class="code-row">
+            <input class="input" value="13888888888" />
+            <span class="code-btn">获取验证码</span>
+          </div>
+        </div>
+        <div class="field">
+          <div class="fhead"><span class="flabel">验证码</span><span class="fhint">6 位短信验证码</span></div>
+          <input class="input" placeholder="请输入收到的 6 位验证码" />
+        </div>
+      </div>
+
+      <div class="agree">
+        <span class="cb on">✓</span>
+        <p>我已阅读并同意<span class="link">《用户服务协议》</span>、<span class="link">《实名认证服务协议》</span>与<span class="link">《隐私政策》</span>，并授权平台在实名认证所必需的范围内收集、使用本人姓名、身份证号与手机号信息。</p>
+      </div>
+
+      <div class="submit">提交认证</div>
+      <div class="secure"><i class="ic" data-icon="lock"></i>信息经加密传输，平台仅保存脱敏信息与核验结果</div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

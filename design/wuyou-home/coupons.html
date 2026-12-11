@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的优惠券 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-coupons .bg{object-position:50% 36%}
+  .h-coupons .hd-wrap{padding-bottom:24px}
+
+  .cp{
+    display:flex;background:#fff;border-radius:16px;margin-top:11px;overflow:hidden;
+    box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04);
+  }
+  .cp-left{
+    width:96px;flex:none;padding:16px 8px;text-align:center;color:#fff;position:relative;
+  }
+  .cp-left.cash{background:linear-gradient(160deg,#6AA7FF,#2F6BFF)}
+  .cp-left.points{background:linear-gradient(160deg,#FFD75E,#F5A700);color:#173A6B}
+  .cp-left .amount{font-size:24px;font-weight:900;line-height:1}
+  .cp-left .amount small{font-size:11px;font-weight:700}
+  .cp-left .kind{font-size:9.5px;font-weight:800;margin-top:5px;opacity:.9}
+  .cp-sep{width:1px;background:repeating-linear-gradient(180deg,transparent,transparent 5px,#E0EAF8 5px,#E0EAF8 7px)}
+  .cp-mid{flex:1;padding:12px;min-width:0}
+  .cp-name{font-size:12.5px;font-weight:900;color:#183A6A}
+  .cp-desc{font-size:10px;color:#5D7CA3;margin-top:4px;font-weight:600;line-height:1.5}
+  .cp-time{font-size:9px;color:#9AAEC4;margin-top:6px;font-weight:600}
+  .cp-right{width:68px;flex:none;display:flex;align-items:center;justify-content:center;padding-right:8px}
+  .use-btn{
+    height:28px;padding:0 13px;border-radius:14px;border:0;
+    background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;
+    font-size:10.5px;font-weight:900;box-shadow:0 5px 10px rgba(245,167,0,.28);
+  }
+  .stale-text{font-size:10.5px;color:#9AAEC4;font-weight:700}
+
+  .tip{
+    display:flex;gap:8px;align-items:flex-start;background:#FFF8E3;
+    border:1px solid #FFE0A8;border-radius:12px;padding:10px 12px;margin-top:14px;
+  }
+  .tip-ic{
+    width:16px;height:16px;border-radius:50%;background:#F5A700;color:#fff;
+    display:grid;place-items:center;font-size:9.5px;font-weight:900;flex:none;
+  }
+  .tip-copy{font-size:10px;color:#B8780A;line-height:1.6;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-coupons">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="wallet.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="我的优惠券">我的优惠券</div>
+        <div><span class="hd-ribbon">省钱利器 · 下单立减</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="chip-rail">
+        <span class="chip is-active">可用 <span class="n">6</span></span>
+        <span class="chip">已使用</span>
+        <span class="chip">已过期</span>
+        <a class="chip" href="coupon-center.html" style="margin-left:auto">领券中心 ›</a>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left cash"><div class="amount">¥3<small>.00</small></div><div class="kind">现金券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">外卖满减券</div>
+          <div class="cp-desc">满 20 元可用，仅限外卖配送订单</div>
+          <div class="cp-time">有效期至 2026-12-31</div>
+        </div>
+        <div class="cp-right"><button class="use-btn">去使用</button></div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left cash"><div class="amount">¥5<small>.00</small></div><div class="kind">现金券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">商城通用券</div>
+          <div class="cp-desc">满 30 元可用，全品类通用</div>
+          <div class="cp-time">有效期至 2026-12-20</div>
+        </div>
+        <div class="cp-right"><button class="use-btn">去使用</button></div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left points"><div class="amount">50<small>积分</small></div><div class="kind">积分券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">签到积分券</div>
+          <div class="cp-desc">无门槛，下单时抵扣积分</div>
+          <div class="cp-time">有效期至 2026-12-15</div>
+        </div>
+        <div class="cp-right"><button class="use-btn">去使用</button></div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left cash"><div class="amount">¥12<small>.00</small></div><div class="kind">现金券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">奶茶专享券</div>
+          <div class="cp-desc">满 25 元可用，限奶茶品类</div>
+          <div class="cp-time">有效期至 2026-12-25</div>
+        </div>
+        <div class="cp-right"><button class="use-btn">去使用</button></div>
+      </div>
+
+      <div class="cp">
+        <div class="cp-left points"><div class="amount">100<small>积分</small></div><div class="kind">积分券</div></div>
+        <div class="cp-sep"></div>
+        <div class="cp-mid">
+          <div class="cp-name">任务奖励券</div>
+          <div class="cp-desc">完成跑腿任务后自动到账</div>
+          <div class="cp-time">有效期至 2027-01-10</div>
+        </div>
+        <div class="cp-right"><button class="use-btn">去使用</button></div>
+      </div>
+
+      <div class="tip">
+        <span class="tip-ic">!</span>
+        <span class="tip-copy">优惠券在下单时自动匹配最优方案，积分券与现金券不可叠加使用。</span>
+      </div>
+
+    </section>
+  </div>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>收货地址 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .h-addr .bg{object-position:50% 40%}
+  .h-addr .hd-wrap{padding-bottom:18px}
+
+  .addr-card{background:#fff;border-radius:18px;padding:14px;margin:10px 12px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .addr-top{display:flex;align-items:center;gap:10px}
+  .addr-name{font-size:14px;font-weight:900;color:#183A6A}
+  .addr-phone{font-size:12px;color:#5D7CA3;font-weight:700}
+  .def-tag{font-size:9.5px;padding:2px 8px;border-radius:7px;background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;font-weight:800}
+  .addr-detail{font-size:12px;color:#3A5A8A;margin-top:8px;line-height:1.5;font-weight:600}
+  .addr-actions{display:flex;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #F0F5FC}
+  .addr-actions button{font-size:10.5px;font-weight:800;padding:6px 14px;border-radius:12px;border:1px solid #E0EAF8;background:#fff;color:#5D7CA3;cursor:pointer}
+  .addr-actions button.primary{color:#1E5AFF;border-color:#C5DBFF;background:#E8F0FF}
+  .addr-actions button.danger{color:#F5456B;border-color:#FFC5CF}
+
+  .privacy-card{background:#fff;border-radius:18px;margin:12px;padding:14px;box-shadow:0 10px 22px rgba(20,80,160,.08),0 0 0 1px rgba(47,107,255,.04)}
+  .privacy-head{display:flex;justify-content:space-between;margin-bottom:6px}
+  .privacy-head b{font-size:13px;font-weight:800;color:#183A6A}
+  .privacy-head span{font-size:10px;color:#8CA3BC;font-weight:600}
+  .p-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #F0F5FC}
+  .p-row:first-of-type{border-top:0;padding-top:0}
+  .p-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:900;flex:none}
+  .p-ic.blue{background:linear-gradient(180deg,#6AA7FF,#2F6BFF)}
+  .p-ic.green{background:linear-gradient(180deg,#5EE3A0,#12B76A)}
+  .p-ic.gold{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B}
+  .p-main{flex:1}
+  .p-main b{font-size:12px;font-weight:800;color:#183A6A;display:block}
+  .p-main span{font-size:10px;color:#8CA3BC;font-weight:600}
+  .p-row .arr{color:#C5DBFF;font-size:16px;font-weight:900}
+
+  .note{text-align:center;font-size:10px;color:#9AAEC4;padding:10px 20px;line-height:1.5;font-weight:600}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-right">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="fourg">4G</span>
+      <span class="battery"><span>82</span></span>
+    </div>
+  </div>
+  <div class="island"></div>
+
+  <div class="page">
+    <header class="sky-head h-addr">
+      <img class="bg" src="../xiaoquan-ui/assets/gen/processed/bg-campus.jpg" alt="校园" />
+      <span class="bokeh b1"></span>
+      <span class="bokeh b2"></span>
+
+      <div class="brandbar">
+        <a class="back-btn" href="profile.html" aria-label="返回"><i class="ic" data-icon="chevronLeft"></i></a>
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+
+      <div class="hd-wrap">
+        <div class="hd-3d" data-word="收货地址">收货地址</div>
+        <div><span class="hd-ribbon">管理配送地址 · 共 3 个</span></div>
+      </div>
+    </header>
+
+    <section class="sheet">
+
+      <div class="addr-card">
+        <div class="addr-top">
+          <span class="addr-name">林同学</span>
+          <span class="addr-phone">138****8888</span>
+          <span class="def-tag">默认</span>
+        </div>
+        <div class="addr-detail">江西省新余市渝水区 江西工程学院仙女湖校区 学生公寓 7 栋 305 室</div>
+        <div class="addr-actions">
+          <button class="primary">编辑</button>
+          <button>删除</button>
+        </div>
+      </div>
+
+      <div class="addr-card">
+        <div class="addr-top">
+          <span class="addr-name">林同学</span>
+          <span class="addr-phone">138****8888</span>
+        </div>
+        <div class="addr-detail">江西省新余市渝水区 江西工程学院天工校区 教学楼 B 栋 收发室</div>
+        <div class="addr-actions">
+          <button>设为默认</button>
+          <button class="primary">编辑</button>
+          <button>删除</button>
+        </div>
+      </div>
+
+      <div class="addr-card">
+        <div class="addr-top">
+          <span class="addr-name">林同学（家）</span>
+          <span class="addr-phone">138****8888</span>
+        </div>
+        <div class="addr-detail">江西省南昌市东湖区 红谷滩新区 学府大道 88 号 阳光小区 3 栋 502</div>
+        <div class="addr-actions">
+          <button>设为默认</button>
+          <button class="primary">编辑</button>
+          <button>删除</button>
+        </div>
+      </div>
+
+      <div class="privacy-card">
+        <div class="privacy-head"><b>隐私与数据管理</b><span>保护账户信息</span></div>
+        <div class="p-row">
+          <span class="p-ic blue">盾</span>
+          <div class="p-main"><b>数据使用说明</b><span>了解平台如何使用你的个人信息</span></div>
+          <span class="arr">›</span>
+        </div>
+        <div class="p-row">
+          <span class="p-ic green">锁</span>
+          <div class="p-main"><b>隐私权限设置</b><span>管理授权与可见范围</span></div>
+          <span class="arr">›</span>
+        </div>
+        <div class="p-row">
+          <span class="p-ic gold">导</span>
+          <div class="p-main"><b>个人信息导出</b><span>申请导出账户及相关数据</span></div>
+          <span class="arr">›</span>
+        </div>
+      </div>
+
+      <p class="note">地址信息仅用于商城履约，并受隐私政策保护。</p>
+    </section>
+  </div>
+
+  <a class="fab-publish" style="position:absolute;right:16px;bottom:30px;z-index:18;display:flex;align-items:center;gap:5px;height:46px;padding:0 18px;border-radius:23px;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:12px;font-weight:900;box-shadow:0 12px 24px rgba(30,90,255,.36),inset 0 1px 0 rgba(255,255,255,.3)"><span style="font-size:16px;font-weight:900">＋</span>新增地址</a>
+
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

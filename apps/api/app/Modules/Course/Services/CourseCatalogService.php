@@ -2,6 +2,7 @@
 
 namespace App\Modules\Course\Services;
 
+use App\Models\User;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseCategory;
 use App\Modules\Course\Models\CourseEnrollment;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CourseCatalogService
 {
+    public function __construct(private readonly CourseAccessService $access) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -33,6 +36,8 @@ class CourseCatalogService
                 ['value' => Course::SALE_POINTS, 'label' => '积分'],
                 ['value' => Course::SALE_CASH, 'label' => '付费'],
             ],
+            'access_types' => $this->access->typeOptions(),
+            'access_rules' => $this->access->ruleOptions(),
             'cross_campus_enabled' => (bool) config('course.cross_campus_enabled', true),
         ];
     }
@@ -41,7 +46,7 @@ class CourseCatalogService
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function paginate(array $filters, ?int $campusId): array
+    public function paginate(array $filters, ?int $campusId, ?User $viewer = null): array
     {
         $page = (int) ($filters['page'] ?? 1);
         $size = (int) ($filters['page_size'] ?? 20);
@@ -50,6 +55,9 @@ class CourseCatalogService
 
         if (! empty($filters['type'])) {
             $query->where('type', $filters['type']);
+        }
+        if (! empty($filters['access_type'])) {
+            $query->where('access_type', $filters['access_type']);
         }
         if (! empty($filters['sale_type'])) {
             $query->where('sale_type', $filters['sale_type']);
@@ -74,7 +82,7 @@ class CourseCatalogService
         $items = $query->forPage($page, $size)->with(['category', 'tutor'])->get();
 
         return [
-            'items' => $items->map(fn (Course $course) => $this->presentCard($course))->values(),
+            'items' => $items->map(fn (Course $course) => $this->presentCard($course, $viewer))->values(),
             'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total],
         ];
     }
@@ -110,14 +118,15 @@ class CourseCatalogService
                 ->first()
             : null;
 
-        $viewer = $enrollment ?? $pending;
+        $membership = $enrollment ?? $pending;
+        $viewer = $userId === null ? null : User::query()->find($userId);
 
         return [
-            'course' => $this->presentDetail($course, $enrollment),
-            'enrollment' => $viewer === null ? null : [
-                'id' => $viewer->public_id,
-                'status' => $viewer->status,
-                'progress' => $viewer->progress,
+            'course' => $this->presentDetail($course, $enrollment, $viewer),
+            'enrollment' => $membership === null ? null : [
+                'id' => $membership->public_id,
+                'status' => $membership->status,
+                'progress' => $membership->progress,
             ],
         ];
     }
@@ -136,8 +145,10 @@ class CourseCatalogService
     /**
      * @return array<string, mixed>
      */
-    public function presentCard(Course $course): array
+    public function presentCard(Course $course, ?User $viewer = null): array
     {
+        $granted = $this->access->allows($viewer, $course);
+
         return [
             'id' => $course->public_id,
             'title' => $course->title,
@@ -145,6 +156,12 @@ class CourseCatalogService
             'cover' => $course->cover,
             'type' => $course->type,
             'sale_type' => $course->sale_type,
+            'access_type' => $course->access_type,
+            'access_label' => $this->access->typeLabel($course->access_type),
+            'access_rules' => $this->access->normalizeRules($course->access_rules),
+            'access_rule_labels' => $this->access->ruleLabels($course),
+            'access_granted' => $granted,
+            'access_hint' => $this->access->hint($viewer, $course, $granted),
             'price_cents' => $course->price_cents,
             'original_price_cents' => $course->original_price_cents,
             'points_price' => $course->points_price,
@@ -167,11 +184,11 @@ class CourseCatalogService
     /**
      * @return array<string, mixed>
      */
-    public function presentDetail(Course $course, ?CourseEnrollment $enrollment = null): array
+    public function presentDetail(Course $course, ?CourseEnrollment $enrollment = null, ?User $viewer = null): array
     {
         $unlocked = $enrollment !== null;
 
-        return array_merge($this->presentCard($course), [
+        return array_merge($this->presentCard($course, $viewer), [
             'intro' => $course->intro,
             'is_enrolled' => $unlocked,
             'chapters' => $course->chapters->map(fn ($chapter) => [
@@ -201,7 +218,7 @@ class CourseCatalogService
         ]);
     }
 
-    private function visibleQuery(?int $campusId): Builder
+    public function visibleQuery(?int $campusId): Builder
     {
         $query = Course::query()
             ->withoutGlobalScope('campus_context')

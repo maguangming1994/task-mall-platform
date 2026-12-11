@@ -5,21 +5,26 @@ namespace App\Modules\Task\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Assets\Models\WalletWithdrawal;
+use App\Modules\Talent\Services\TalentDictionaryService;
+use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskVersion;
 use App\Modules\Task\Services\TaskClaimService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TaskHallController extends Controller
 {
-    public function index(Request $request, TaskClaimService $claims): JsonResponse
+    public function index(Request $request, TaskClaimService $claims, TalentDictionaryService $dictionary, TalentLevelService $levels): JsonResponse
     {
         $filters = $request->validate([
             'keyword' => ['sometimes', 'string', 'max:100'], 'category' => ['sometimes', 'in:onboarding,daily,community,commerce,research,campaign,errand,study,skill,lost_found,teamup'],
             'participation_mode' => ['sometimes', 'in:claim_and_submit,claim_and_auto_verify,auto_enroll'],
             'reward_type' => ['sometimes', 'in:points,coupon,wallet_balance'], 'task_type' => ['sometimes', 'in:one_time,daily,weekly,monthly,milestone,repeatable'],
+            'talent_category' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->taskCategoryCodes())],
+            'level_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->levelCodes())],
             'sort' => ['sometimes', 'in:default,latest,reward'],
             'claimable_only' => ['sometimes', 'boolean'],
         ]);
@@ -29,6 +34,7 @@ class TaskHallController extends Controller
 
         return ApiResponse::success([
             'items' => $items->all(),
+            'levels' => $levels->levelsPayload(),
             'withdrawal_notices' => $this->withdrawalNotices(),
             'activity_feed' => $this->activityFeed(),
             'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()],
@@ -40,9 +46,14 @@ class TaskHallController extends Controller
         $task = Task::query()->withoutGlobalScope('campus_context')->where('public_id', $task)->firstOrFail();
         abort_if($task->status !== 'published', 404);
 
-        $presented = $claims->publicTask($task, true);
+        $user = $request->user();
+        $presented = $claims->publicTask($task, true, $user);
         abort_if($presented['visibility'] !== 'public', 404);
-        abort_if(($presented['talent_only'] ?? false) && ! $request->user()?->is_talent, 404);
+        if ($presented['talent_only'] ?? false) {
+            // 达人模块未开放，或当前达人已停用：达人专属任务完全不可见。
+            abort_if(! ($presented['talent_module_enabled'] ?? true), 404);
+            abort_if($claims->talentSuspended($user), 404);
+        }
 
         return ApiResponse::success($presented);
     }
@@ -60,10 +71,11 @@ class TaskHallController extends Controller
         $query = TaskClaim::query()->where('user_id', $request->user()->id);
         if ($group !== '') {
             $statuses = match ($group) {
-                'in_progress' => ['claimed', 'withdrawn', 'rejected'],
+                // 分组互斥：终态只归属一个分组，避免同一任务同时出现在「进行中」和「未通过」。
+                'in_progress' => ['claimed', 'withdrawn', 'submitted', 'reviewing', 'appealed', 'appeal_reviewing'],
                 'to_submit' => ['claimed', 'withdrawn'],
                 'reviewing' => ['submitted', 'reviewing', 'appealed', 'appeal_reviewing'],
-                'rejected' => ['rejected', 'appeal_rejected'],
+                'rejected' => ['rejected'],
                 'completed' => ['approved'],
                 'ended' => ['cancelled', 'expired', 'appeal_rejected'],
                 default => [],

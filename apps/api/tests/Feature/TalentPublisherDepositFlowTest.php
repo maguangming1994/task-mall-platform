@@ -46,7 +46,7 @@ class TalentPublisherDepositFlowTest extends TestCase
             ->assertJsonPath('code', 'MODULE_DISABLED')
             ->assertJsonPath('details.module', 'module_talent');
         $this->withToken($userToken)->withHeaders($miniHeaders)
-            ->postJson('/api/v1/me/talent-publisher/applications', ['reason' => '申请发布达人任务。'])
+            ->postJson('/api/v1/me/talent-publisher/applications', ['applicant_type' => 'individual', 'reason' => '申请发布达人任务。'])
             ->assertForbidden()
             ->assertJsonPath('code', 'MODULE_DISABLED')
             ->assertJsonPath('details.module', 'module_talent');
@@ -72,9 +72,10 @@ class TalentPublisherDepositFlowTest extends TestCase
 
         $this->withToken($userToken)
             ->withHeaders(['Idempotency-Key' => 'talent-publisher-apply-0001'])
-            ->postJson('/api/v1/me/talent-publisher/applications', ['reason' => '长期发布达人探店任务。'])
+            ->postJson('/api/v1/me/talent-publisher/applications', ['applicant_type' => 'individual', 'reason' => '长期发布达人探店任务。'])
             ->assertCreated()
-            ->assertJsonPath('data.status', 'pending');
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.applicant_type', 'individual');
 
         $this->withToken($reviewerToken)->getJson('/api/v1/admin/talent-publisher-applications?status=pending')
             ->assertOk()
@@ -87,11 +88,12 @@ class TalentPublisherDepositFlowTest extends TestCase
         $this->withToken($reviewerToken)
             ->postJson('/api/v1/admin/talent-publisher-applications/'.$applicationId.'/review', [
                 'decision' => 'approve', 'note' => '资料与用途核验通过。',
-            ])->assertOk()->assertJsonPath('data.status', 'approved');
+            ])->assertOk()->assertJsonPath('data.status', 'approved')->assertJsonPath('data.applicant_type', 'individual');
 
         $this->withToken($userToken)->getJson('/api/v1/me/talent-publisher')
             ->assertOk()
             ->assertJsonPath('data.can_publish_talent_tasks', true)
+            ->assertJsonPath('data.publisher_type', 'individual')
             ->assertJsonPath('data.application.status', 'approved');
         $this->withToken($userToken)->getJson('/api/v1/me')
             ->assertJsonPath('data.can_publish_talent_tasks', true);
@@ -182,11 +184,50 @@ class TalentPublisherDepositFlowTest extends TestCase
         $this->assertSame(0, TaskPublishCharge::query()->count());
     }
 
+    public function test_closing_a_published_talent_task_refunds_held_deposit(): void
+    {
+        [$user, $userToken] = $this->phoneLogin('13800138204');
+        [$adminToken] = $this->adminLogin('talent-publisher-close-super', 'super_admin');
+        $this->approvePublisher($user, $userToken, $adminToken);
+        app(AssetLedgerService::class)->changeWallet($user->fresh(), 60000, '测试充值', 'talent-publisher-topup-close', null, 'recharge');
+
+        $pool = $this->createPool($adminToken, 'talent-publisher-close-pool');
+        $publisherToken = $this->withToken($userToken)->postJson('/api/v1/me/task-publisher-session')
+            ->assertCreated()->json('data.access_token');
+        $taskId = $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-close-task-01'])
+            ->postJson('/api/v1/task-publisher/tasks', $this->taskPayload($pool['id'], true, 1))
+            ->assertCreated()->json('data.id');
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-close-publish-01'])
+            ->postJson('/api/v1/task-publisher/tasks/'.$taskId.'/status', ['action' => 'publish', 'reason' => '发布达人任务。'])
+            ->assertOk()->assertJsonPath('data.status', 'published');
+
+        $task = Task::query()->where('public_id', $taskId)->firstOrFail();
+        $charge = TaskPublishCharge::query()->where('task_id', $task->id)->firstOrFail();
+        $this->assertSame('held', $charge->status);
+        $this->assertSame(50000, PublisherDepositAccount::query()->where('user_id', $user->id)->value('held_cents'));
+
+        // 后台以「终止不补偿」关闭任务，任务不会再自然走完，发布人保证金必须退还，避免资金锁死。
+        $this->withToken($adminToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-close-action-01'])
+            ->postJson('/api/v1/admin/tasks/'.$task->public_id.'/status', [
+                'action' => 'close',
+                'reason' => '运营关闭，退还保证金。',
+                'existing_claim_policy' => 'terminate_without_compensation',
+            ])->assertOk()->assertJsonPath('data.status', 'closed');
+
+        $this->assertSame('released', $charge->fresh()->status);
+        $this->assertSame(0, PublisherDepositAccount::query()->where('user_id', $user->id)->value('held_cents'));
+        // 60000 - 9900 手续费(不退) - 50000 保证金冻结 + 50000 保证金退还 = 50100。
+        $this->assertSame(50100, $user->fresh()->assetAccount()->firstOrFail()->wallet_available_cents);
+    }
+
     private function approvePublisher(User $user, string $userToken, string $adminToken): void
     {
         $this->withToken($userToken)
             ->withHeaders(['Idempotency-Key' => 'talent-publisher-apply-'.$user->id])
-            ->postJson('/api/v1/me/talent-publisher/applications', ['reason' => '申请发布达人任务。'])
+            ->postJson('/api/v1/me/talent-publisher/applications', ['applicant_type' => 'individual', 'reason' => '申请发布达人任务。'])
             ->assertCreated();
         $applicationId = $this->withToken($adminToken)->getJson('/api/v1/admin/talent-publisher-applications?status=pending')
             ->assertOk()->json('data.items.0.id');

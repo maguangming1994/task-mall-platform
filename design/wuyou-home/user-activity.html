@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>收藏与足迹 · 校圈</title>
+<link rel="stylesheet" href="wuyou.css" />
+<style>
+  .page{bottom:0;background:#F3F8FF}
+  .hd{position:relative;height:104px;background:linear-gradient(160deg,#5A9BFF 0%,#1E5AFF 55%,#0B41D8 100%);overflow:hidden}
+  .hd .brandbar{padding-top:52px}
+  .hd .mini-brand{color:#fff}
+  .hd .scan-btn{background:rgba(255,255,255,.22);color:#fff}
+  .subnav{position:relative;z-index:2;display:flex;align-items:center;padding:0 16px;margin-top:6px;height:38px}
+  .back{width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.2);display:grid;place-items:center;color:#fff;font-size:16px;font-weight:900}
+  .subnav h1{font-size:17px;font-weight:900;color:#fff;flex:1;text-align:center;margin-right:40px}
+
+  .scroll{padding:12px}
+  .modes{display:flex;gap:0;margin-bottom:11px;border-radius:14px;background:#fff;padding:3px;box-shadow:0 8px 18px rgba(20,80,160,.07),0 0 0 1px rgba(47,107,255,.04)}
+  .mode{flex:1;text-align:center;padding:9px 0;font-size:12px;font-weight:900;color:#5D7CA3;border-radius:11px}
+  .mode.on{background:linear-gradient(180deg,#FFD75E,#F5A700);color:#173A6B;box-shadow:0 6px 14px rgba(245,167,0,.24)}
+
+  .chip-rail{margin-bottom:2px}
+  .items{margin-top:9px}
+  .item{display:flex;gap:11px;background:#fff;border-radius:16px;padding:11px;margin-bottom:9px;box-shadow:0 8px 18px rgba(20,80,160,.07),0 0 0 1px rgba(47,107,255,.03)}
+  .cover{width:72px;height:72px;border-radius:13px;flex:none;display:grid;place-items:center;color:#fff;font-size:24px;font-weight:900;position:relative;overflow:hidden}
+  .cover .sold{position:absolute;inset:0;background:rgba(20,30,50,.5);display:grid;place-items:center;font-size:10px;font-weight:900}
+  .imain{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .ititle{font-size:12.5px;font-weight:900;color:#183A6A;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .isub{font-size:9.5px;color:#9AAEC4;margin-top:3px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iprice{font-size:13px;font-weight:900;color:#F5456B;margin-top:5px}
+  .iprice .cur{font-size:9px}
+  .ifoot{display:flex;align-items:center;gap:5px;margin-top:6px}
+  .itime{font-size:9px;color:#A9BACE;font-weight:600;margin-left:auto}
+  .more{width:100%;height:42px;border-radius:21px;background:#fff;border:1.5px solid #C5DBFF;color:#1E5AFF;font-size:11.5px;font-weight:900;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="page">
+    <div class="hd">
+      <div class="statusbar"><span>9:41</span><div class="sb-right"><span class="signal"><i></i><i></i><i></i><i></i></span><span class="fourg">4G</span><span class="battery"><span>82</span></span></div></div>
+      <div class="island"></div>
+      <div class="brandbar">
+        <span class="mini-brand">校圈</span>
+        <span class="location"><i class="ic" data-icon="pin"></i>江西工程学院</span>
+        <span class="scan-btn"><i class="ic" data-icon="scan"></i></span>
+      </div>
+      <div class="subnav">
+        <a class="back" href="profile.html">‹</a>
+        <h1>收藏与足迹</h1>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="modes">
+        <div class="mode on">我的收藏</div>
+        <div class="mode">浏览足迹</div>
+      </div>
+
+      <div class="chip-rail">
+        <span class="chip is-active">商品</span>
+        <span class="chip">闲置</span>
+        <span class="chip">帖子</span>
+      </div>
+
+      <div class="items">
+        <div class="item">
+          <div class="cover" style="background:linear-gradient(150deg,#FFD166,#F5A700)">包</div>
+          <div class="imain">
+            <div class="ititle">校圈限定帆布包 · 校园蓝狐款</div>
+            <div class="isub">大容量 · 通勤上课两用</div>
+            <div class="iprice"><span class="cur">¥</span>25.00</div>
+            <div class="ifoot"><span class="tag tag-blue">商品</span><span class="itime">收藏于 12-06</span></div>
+          </div>
+        </div>
+
+        <div class="item">
+          <div class="cover" style="background:linear-gradient(150deg,#5EE3A0,#12B76A)">茶</div>
+          <div class="imain">
+            <div class="ititle">校园奶茶季卡 · 买一送一</div>
+            <div class="isub">校内 3 家门店通用</div>
+            <div class="iprice"><span class="cur">¥</span>39.90</div>
+            <div class="ifoot"><span class="tag tag-green">商品</span><span class="itime">收藏于 12-04</span></div>
+          </div>
+        </div>
+
+        <div class="item">
+          <div class="cover" style="background:linear-gradient(150deg,#8B7BFF,#5B4BFF)">书</div>
+          <div class="imain">
+            <div class="ititle">高等数学（下）教材 · 九成新</div>
+            <div class="isub">无笔记，仅封面轻微磨损</div>
+            <div class="iprice"><span class="cur">¥</span>18.00</div>
+            <div class="ifoot"><span class="tag tag-purple">闲置</span><span class="itime">收藏于 12-03</span></div>
+          </div>
+        </div>
+
+        <div class="item">
+          <div class="cover" style="background:linear-gradient(150deg,#63C8FF,#2F6BFF)">篮</div>
+          <div class="imain">
+            <div class="ititle">周末篮球局，缺 2 人速来</div>
+            <div class="isub">林同学 · 校园动态</div>
+            <div class="ifoot" style="margin-top:8px"><span class="tag tag-blue">帖子</span><span class="itime">收藏于 12-02</span></div>
+          </div>
+        </div>
+
+        <div class="item">
+          <div class="cover" style="background:linear-gradient(150deg,#FF8FB1,#F5456B)">耳<span class="sold">已售出</span></div>
+          <div class="imain">
+            <div class="ititle">无线蓝牙耳机 · 拆封未用</div>
+            <div class="isub">官方正品，附购买凭证</div>
+            <div class="iprice"><span class="cur">¥</span>129.00</div>
+            <div class="ifoot"><span class="tag tag-red">已售出</span><span class="itime">收藏于 11-28</span></div>
+          </div>
+        </div>
+
+        <button class="more">加载更多</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ui-system/ui.js"></script>
+</body>
+</html>

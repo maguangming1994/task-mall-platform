@@ -5,8 +5,11 @@ namespace App\Modules\Talent\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Talent\Models\TalentAccount;
+use App\Modules\Talent\Models\TalentApplication;
 use App\Modules\Talent\Services\TalentApplicationService;
 use App\Modules\Talent\Services\TalentDictionaryService;
+use App\Modules\Talent\Services\TalentLevelService;
+use App\Modules\Talent\Services\TalentProfileChangeService;
 use App\Modules\Talent\Services\TalentQueryService;
 use App\Modules\Talent\Services\TalentSelfService;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +23,8 @@ class TalentApplicationController extends Controller
         private readonly TalentDictionaryService $dictionary,
         private readonly TalentQueryService $queries,
         private readonly TalentSelfService $self,
+        private readonly TalentProfileChangeService $changes,
+        private readonly TalentLevelService $levels,
     ) {}
 
     public function meta(): JsonResponse
@@ -27,6 +32,8 @@ class TalentApplicationController extends Controller
         return ApiResponse::success([
             'platforms' => $this->dictionary->platforms(),
             'types' => $this->dictionary->types(),
+            'task_categories' => $this->dictionary->taskCategories(),
+            'levels' => $this->levels->levelsPayload(),
             'genders' => [
                 ['value' => 'female', 'label' => '女'],
                 ['value' => 'male', 'label' => '男'],
@@ -56,6 +63,7 @@ class TalentApplicationController extends Controller
             'talent_types.*' => ['string', Rule::in($typeCodes)],
             'wechat' => ['required', 'string', 'min:2', 'max:64'],
             'phone' => ['required', 'regex:/^1[3-9]\d{9}$/'],
+            'phone_verification_code' => ['required', 'string', 'min:4', 'max:10'],
             'intro' => ['nullable', 'string', 'max:500'],
             'materials' => ['nullable', 'array', 'max:10'],
             'materials.*' => ['string', 'max:500'],
@@ -69,6 +77,7 @@ class TalentApplicationController extends Controller
             'accounts.*.collect_count' => ['nullable', 'integer', 'min:0', 'max:99999999999'],
         ], [
             'phone.regex' => '请填写有效的手机号。',
+            'phone_verification_code.required' => '请先获取并填写手机验证码。',
         ]);
 
         $application = $this->applications->apply($request->user(), $data);
@@ -96,10 +105,21 @@ class TalentApplicationController extends Controller
             'phone.regex' => '请填写有效的手机号。',
         ]);
 
-        $profile = $this->self->updateProfile($request->user(), $data);
+        $result = $this->self->updateProfile($request->user(), $data);
 
         return ApiResponse::success([
-            'profile' => $this->queries->presentProfile($profile, true),
+            'profile' => $this->queries->presentProfile($result['profile'], true),
+            // 非空表示关键字段变更已转入平台复核，前端应提示「待复核」而非已生效。
+            'change_request' => $result['change_request'] === null ? null : $this->changes->present($result['change_request']),
+        ]);
+    }
+
+    public function withdraw(Request $request, TalentApplication $application): JsonResponse
+    {
+        $withdrawn = $this->applications->withdraw($request->user(), $application);
+
+        return ApiResponse::success([
+            'application' => $this->applications->present($withdrawn),
         ]);
     }
 
