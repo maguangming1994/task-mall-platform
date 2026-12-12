@@ -489,14 +489,10 @@ class PaymentService
         }
     }
 
-    /** 作废旧支付单：先尝试渠道关单，再本地关闭，保证后续可以重新下单。 */
+    /** 只有渠道确认关单后才能本地关闭；关单异常必须中止调用方事务，禁止换渠道扣款。 */
     private function closeStale(Payment $payment): void
     {
-        try {
-            $this->gateways->for($payment->channel)->close($payment);
-        } catch (Throwable $exception) {
-            report($exception);
-        }
+        $this->gateways->for($payment->channel)->close($payment);
         $payment->update(['status' => 'closed']);
         $this->attempt($payment, 'closed', ['reason' => 'client_payload_expired'], null);
     }

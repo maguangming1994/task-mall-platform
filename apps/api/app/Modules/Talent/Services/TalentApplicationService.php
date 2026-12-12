@@ -19,6 +19,7 @@ class TalentApplicationService
         private readonly TalentDictionaryService $dictionary,
         private readonly TalentNotificationService $notifications,
         private readonly PhoneVerificationService $phones,
+        private readonly TalentLevelService $talentLevels,
     ) {}
 
     /**
@@ -231,6 +232,10 @@ class TalentApplicationService
                 'follower_count' => (int) $accounts->sum('follower_count'),
                 'like_count' => (int) $accounts->sum('like_count'),
                 'collect_count' => (int) $accounts->sum('collect_count'),
+                'growth_score' => 0,
+                // 新入驻达人初始化为当前启用的最低等级，避免 level_code 落库为 NULL
+                // 导致任务大厅 min_level 门槛（levelAtLeast）判定失败。
+                'level_code' => $this->talentLevels->resolveLevelCode(0),
                 'approved_at' => now(),
                 'approved_by_admin_id' => $admin->id,
             ]);

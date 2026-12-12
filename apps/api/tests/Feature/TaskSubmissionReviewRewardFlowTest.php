@@ -203,6 +203,31 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             ->assertJsonCount(1, 'data.items');
     }
 
+    public function test_start_review_response_includes_task_snapshot_steps_for_admin_audit_dialog(): void
+    {
+        // F3 回归：后台审核弹窗在 start-review 后直接执行 target.task_steps.map(...)，
+        // 单条动作响应必须与列表项一致携带 task_steps / task_title，否则前端抛 TypeError。
+        $steps = [
+            ['id' => 'answer', 'kind' => 'form_input', 'title' => '填写订单号', 'input_type' => 'text', 'required' => false],
+            ['id' => 'proof', 'kind' => 'verification_image', 'title' => '上传截图', 'input_type' => 'image', 'required' => false],
+        ];
+        [$token, , $task] = $this->publishedTask('snapshot-context', [['type' => 'points', 'points' => 10]], 'claim_and_submit', $steps);
+        $user = $this->eligibleUser();
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'snapshot-context-claim');
+        $submission = app(TaskSubmissionService::class)->submit($user, $claim, ['text' => '提交审核', 'fields' => []], [], 'snapshot-context-submit');
+
+        $response = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'snapshot-context-start'])
+            ->postJson('/api/v1/admin/task-submissions/'.$submission->public_id.'/start-review')
+            ->assertOk();
+        $data = $response->json('data');
+        $expectedTitle = $claim->fresh()->task_snapshot['title'];
+        $this->assertSame($expectedTitle, $data['task_title'] ?? null);
+        $this->assertSame('answer', $data['task_steps'][0]['id'] ?? null);
+        $this->assertSame('填写订单号', $data['task_steps'][0]['title'] ?? null);
+        $this->assertSame('proof', $data['task_steps'][1]['id'] ?? null);
+        $this->assertFalse($data['talent_only'] ?? true);
+    }
+
     public function test_review_lock_can_be_released_and_transferred_only_by_its_owner(): void
     {
         [$ownerToken, $owner, $task] = $this->publishedTask('review-lock', [['type' => 'points', 'points' => 10]]);

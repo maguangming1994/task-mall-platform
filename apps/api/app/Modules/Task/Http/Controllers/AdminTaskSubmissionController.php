@@ -84,25 +84,39 @@ class AdminTaskSubmissionController extends Controller
         if ($data['talent_only'] ?? false) {
             $query->whereHas('claim', fn ($claim) => $claim->where('task_snapshot->talent_only', true));
         }
-        $categoryNames = TalentTaskCategory::query()->pluck('name', 'code');
-        $items = $query->get()->map(function (TaskSubmission $submission) use ($submissions, $categoryNames): array {
-            $snapshot = $submission->claim?->task_snapshot ?? [];
-            $categoryCode = $snapshot['talent_category_code'] ?? null;
-
-            return [
-                ...$submissions->present($submission),
-                'user_id' => $submission->claim?->user?->public_id,
-                'task_title' => $snapshot['title'] ?? null,
-                'task_steps' => $snapshot['steps'] ?? [],
-                'talent_only' => (bool) ($snapshot['talent_only'] ?? false),
-                'talent_category_code' => $categoryCode,
-                'talent_category_name' => $categoryCode === null ? null : ($categoryNames[$categoryCode] ?? $categoryCode),
-                'min_level_code' => $snapshot['min_level_code'] ?? null,
-                'overdue' => $submission->review_due_at?->isPast() && in_array($submission->status, ['submitted', 'reviewing'], true),
-            ];
-        });
+        $items = $query->get()->map(fn (TaskSubmission $submission): array => $this->presentForAdmin($submission, $submissions));
 
         return ApiResponse::success(['items' => $items, 'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()]]);
+    }
+
+    /**
+     * 后台审核相关接口的统一返回结构：在基础 present 之上补全任务快照上下文，
+     * 确保 start-review / review / release / transfer 等单条响应与列表项字段一致
+     * （前端审核弹窗依赖 task_steps、task_title 等字段，缺失会抛 TypeError）。
+     *
+     * @return array<string, mixed>
+     */
+    private function presentForAdmin(TaskSubmission $submission, TaskSubmissionService $submissions): array
+    {
+        // 单条动作接口（start-review / review / release / transfer）返回的是 fresh() 模型，
+        // 未预加载 claim；这里显式加载以保证 task_snapshot / user_id 等上下文字段可用
+        // （列表接口已在查询时 with(['claim']) 预加载，loadMissing 对其是 no-op）。
+        $submission->loadMissing('claim.user');
+
+        $snapshot = $submission->claim?->task_snapshot ?? [];
+        $categoryCode = $snapshot['talent_category_code'] ?? null;
+
+        return [
+            ...$submissions->present($submission),
+            'user_id' => $submission->claim?->user?->public_id,
+            'task_title' => $snapshot['title'] ?? null,
+            'task_steps' => $snapshot['steps'] ?? [],
+            'talent_only' => (bool) ($snapshot['talent_only'] ?? false),
+            'talent_category_code' => $categoryCode,
+            'talent_category_name' => $categoryCode === null ? null : $this->talentCategoryName($categoryCode),
+            'min_level_code' => $snapshot['min_level_code'] ?? null,
+            'overdue' => $submission->review_due_at?->isPast() && in_array($submission->status, ['submitted', 'reviewing'], true),
+        ];
     }
 
     public function exportOptions(Task $task): JsonResponse
@@ -191,7 +205,7 @@ class AdminTaskSubmissionController extends Controller
         /** @var AdminUser $admin */ $admin = $request->user();
         $before = $submissions->present($taskSubmission);
         $reviewed = $submissions->review($admin, $taskSubmission, $data['decision'], $data['reason_code'] ?? null, $data['note'] ?? null, $this->key($request), $data['step_results'] ?? [], $data['play_count'] ?? null, $data['view_count'] ?? null);
-        $after = $submissions->present($reviewed);
+        $after = $this->presentForAdmin($reviewed, $submissions);
         $audit->record($admin, 'task_submission.'.$data['decision'], 'task_submission', $taskSubmission->public_id, $before, $after, $data['note'] ?? null);
 
         return ApiResponse::success($after);
@@ -202,7 +216,7 @@ class AdminTaskSubmissionController extends Controller
         /** @var AdminUser $admin */ $admin = $request->user();
         $before = $submissions->present($taskSubmission);
         $started = $submissions->startReview($admin, $taskSubmission, $this->key($request));
-        $after = $submissions->present($started);
+        $after = $this->presentForAdmin($started, $submissions);
         $audit->record($admin, 'task_submission.start_review', 'task_submission', $taskSubmission->public_id, $before, $after);
 
         return ApiResponse::success($after);
@@ -214,7 +228,7 @@ class AdminTaskSubmissionController extends Controller
         /** @var AdminUser $admin */ $admin = $request->user();
         $before = $submissions->present($taskSubmission);
         $released = $submissions->releaseReview($admin, $taskSubmission, $data['reason'], $this->key($request));
-        $after = $submissions->present($released);
+        $after = $this->presentForAdmin($released, $submissions);
         $audit->record($admin, 'task_submission.release_review', 'task_submission', $taskSubmission->public_id, $before, $after, $data['reason']);
 
         return ApiResponse::success($after);
@@ -230,7 +244,7 @@ class AdminTaskSubmissionController extends Controller
         $target = AdminUser::query()->where('public_id', $data['target_admin_id'])->firstOrFail();
         $before = $submissions->present($taskSubmission);
         $transferred = $submissions->transferReview($admin, $taskSubmission, $target, $data['reason'], $this->key($request));
-        $after = $submissions->present($transferred);
+        $after = $this->presentForAdmin($transferred, $submissions);
         $audit->record($admin, 'task_submission.transfer_review', 'task_submission', $taskSubmission->public_id, $before, $after, $data['reason']);
 
         return ApiResponse::success($after);

@@ -9,6 +9,7 @@ use App\Modules\Assets\Models\WalletRecharge;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseEnrollment;
+use App\Modules\Course\Services\CourseEnrollmentService;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentNotificationService;
@@ -93,6 +94,27 @@ class PaymentAnomalyRefundTest extends TestCase
         $this->assertSame('wechat', $fresh->payment_method);
         $this->assertSame(1, (int) Course::query()->withoutGlobalScope('campus_context')->whereKey($fresh->course_id)->value('student_count'));
         $this->assertSame('succeeded', $second->fresh()->status);
+    }
+
+    public function test_late_success_for_closed_course_payment_is_refunded_without_duplicate_delivery(): void
+    {
+        $enrollment = $this->enrollment(CourseEnrollment::STATUS_PENDING_PAYMENT);
+        app(CourseEnrollmentService::class)->markPaidInTransaction($enrollment, 'wallet', 9900);
+        $payment = $this->pendingPayment($enrollment);
+        $payment->update(['status' => 'closed', 'closed_at' => now()]);
+
+        // 本地关单不代表渠道未收款：迟到 SUCCESS 必须登记实收并退款，不能重复交付课程。
+        $this->notify($payment, 'notify-anomaly-late-closed-success');
+
+        $refund = Refund::query()->where('payment_id', $payment->id)->firstOrFail();
+        $this->assertSame('late_success_after_close', $refund->reason_code);
+        $this->assertSame(9900, (int) $refund->refund_external_amount);
+        $this->assertSame('succeeded', $payment->fresh()->status);
+        $this->assertNull($payment->fresh()->closed_at);
+        $this->assertSame(CourseEnrollment::STATUS_ACTIVE, $enrollment->fresh()->status);
+        $this->assertSame('wallet', $enrollment->fresh()->payment_method);
+        $this->assertSame(1, (int) Course::query()->withoutGlobalScope('campus_context')->whereKey($enrollment->course_id)->value('student_count'));
+        $this->assertSame('processed', DB::table('payment_notifications')->where('notification_id', 'notify-anomaly-late-closed-success')->value('status'));
     }
 
     public function test_repeated_payment_notification_creates_only_one_refund(): void

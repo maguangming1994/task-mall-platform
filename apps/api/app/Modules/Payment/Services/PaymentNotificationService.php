@@ -93,11 +93,18 @@ class PaymentNotificationService
                     if ($locked->status === 'succeeded') {
                         return;
                     }
-                    if (! in_array($locked->status, ['pending', 'processing'], true)) {
+                    // 非商城订单的本地关单不等于渠道未收款；迟到 SUCCESS 需登记实收并原路退款。
+                    $lateClosedPayment = $locked->status === 'closed' && $locked->order_id === null;
+                    if (! in_array($locked->status, ['pending', 'processing'], true) && ! $lateClosedPayment) {
                         throw ValidationException::withMessages(['payment' => '终态支付单不能重新置为成功。']);
                     }
                     $user = User::query()->findOrFail($locked->user_id);
-                    if ($locked->wallet_recharge_id) {
+                    if ($lateClosedPayment) {
+                        $anomalies[] = [
+                            'reason_code' => 'late_success_after_close',
+                            'reason' => '支付单已关闭，渠道迟到成功款项自动原路退款。',
+                        ];
+                    } elseif ($locked->wallet_recharge_id) {
                         $rechargeStatus = $locked->walletRecharge?->status;
                         // 充值单已由其他支付入账时不能再重复入账，本笔支付必须原路退回。
                         if ($rechargeStatus === 'succeeded') {
@@ -208,7 +215,7 @@ class PaymentNotificationService
                     } else {
                         $paidStoreOrder = $this->settlement->settleExternal($locked->order, $user, $locked->cash_amount);
                     }
-                    $locked->update(['status' => 'succeeded', 'provider_trade_no' => $trade['provider_trade_no'] ?? null, 'succeeded_at' => $trade['success_time'] ?? now()]);
+                    $locked->update(['status' => 'succeeded', 'provider_trade_no' => $trade['provider_trade_no'] ?? null, 'succeeded_at' => $trade['success_time'] ?? now(), 'closed_at' => null]);
                 });
                 $this->splits->onPaymentSucceeded($payment->fresh());
                 if ($payment->course_enrollment_id) {

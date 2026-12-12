@@ -14,6 +14,7 @@ use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Talent\Models\TalentAccount;
 use App\Modules\Talent\Models\TalentProfile;
+use App\Modules\Talent\Services\TalentLevelService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -78,6 +79,13 @@ class TalentApplicationTest extends TestCase
         $this->assertSame(2, $profile->accounts()->count());
         $this->assertSame(2, $profile->types()->count());
         $this->assertSame(1, TalentAccount::query()->where('account_fingerprint', hash('sha256', 'xiaohongshu|xh-001'))->count());
+
+        // F2 回归：审核通过后主档必须初始化有效等级，否则任务大厅 min_level 门槛判定失败。
+        $levels = app(TalentLevelService::class);
+        $this->assertNotNull($profile->level_code);
+        $this->assertSame($levels->resolveLevelCode(0), $profile->level_code);
+        $this->assertSame(0, (int) $profile->growth_score);
+        $this->assertTrue($levels->levelAtLeast($profile->level_code, 'L1'));
 
         $this->assertTrue($user->fresh()->is_talent);
         $this->assertNotNull($user->fresh()->talent_approved_at);

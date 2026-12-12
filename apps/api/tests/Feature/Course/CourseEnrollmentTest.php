@@ -10,7 +10,9 @@ use App\Modules\Auth\Services\AccessTokenService;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseEnrollment;
+use App\Modules\Course\Services\CourseEnrollmentService;
 use App\Modules\Operations\Models\FeatureFlag;
+use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentService;
 use Database\Seeders\DatabaseSeeder;
@@ -133,6 +135,53 @@ class CourseEnrollmentTest extends TestCase
 
         $this->assertSame(CourseEnrollment::STATUS_PENDING_PAYMENT, $enrollment->fresh()->status);
         $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+    }
+
+    public function test_wallet_payment_stops_when_stale_online_payment_cannot_be_closed(): void
+    {
+        [$student] = $this->makeUser('13900000107');
+        $course = $this->course(['sale_type' => Course::SALE_CASH, 'price_cents' => 9900]);
+        app(AssetLedgerService::class)->changeWallet($student, 20000, '关单失败测试充值', 'course-wallet-close-failure-topup');
+
+        $enrollment = CourseEnrollment::query()->create([
+            'campus_id' => $this->campus->id,
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'source' => CourseEnrollment::SOURCE_CASH,
+            'status' => CourseEnrollment::STATUS_PENDING_PAYMENT,
+            'price_cents' => 9900,
+            'idempotency_key_hash' => hash('sha256', 'course-wallet-close-failure-enroll'),
+        ]);
+        $payment = Payment::query()->create([
+            'payment_no' => 'P-COURSE-CLOSE-FAILURE',
+            'course_enrollment_id' => $enrollment->id,
+            'user_id' => $student->id,
+            'channel' => 'wechat',
+            'scene' => 'wechat-mini',
+            'cash_amount' => 9900,
+            'status' => 'processing',
+            'idempotency_key_hash' => hash('sha256', 'course-wallet-close-failure-payment'),
+            'client_payload' => ['kind' => 'mini_program', 'generated_at' => now()->subHours(3)->toIso8601String()],
+            'expires_at' => now()->subHour(),
+        ]);
+        $gateway = \Mockery::mock(WechatPaymentGateway::class);
+        $gateway->shouldReceive('close')->once()->andThrow(new \RuntimeException('ORDERPAID'));
+        $this->app->instance(WechatPaymentGateway::class, $gateway);
+
+        try {
+            app(CourseEnrollmentService::class)->pay($student, $enrollment->fresh(), [
+                'method' => 'wallet',
+                'idempotency_key' => 'course-wallet-close-failure-key',
+            ]);
+            $this->fail('渠道关单失败时不能继续钱包扣款。');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('ORDERPAID', $exception->getMessage());
+        }
+
+        $this->assertSame('processing', $payment->fresh()->status);
+        $this->assertSame(CourseEnrollment::STATUS_PENDING_PAYMENT, $enrollment->fresh()->status);
+        $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+        $this->assertSame(0, (int) $course->fresh()->student_count);
     }
 
     public function test_online_payment_channel_cannot_be_switched_while_in_flight(): void

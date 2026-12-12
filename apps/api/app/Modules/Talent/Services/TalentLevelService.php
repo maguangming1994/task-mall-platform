@@ -80,6 +80,11 @@ class TalentLevelService
             // 配置了无法识别的等级编码时按“不满足”处理，避免脏数据绕过门槛。
             return false;
         }
+        // 主档 level_code 为空（历史数据/未初始化）时，按当前启用的最低等级参与门槛比较，
+        // 与达人中心 presentForProfile 的展示兜底保持一致，避免新入驻达人无法领取最低等级任务。
+        if ($currentCode === null || $currentCode === '') {
+            $currentCode = $this->resolveLevelCode(0);
+        }
         $currentRank = $this->levelRank($currentCode);
 
         return $currentRank !== null && $currentRank >= $requiredRank;
