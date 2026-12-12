@@ -92,7 +92,7 @@ function openEntry(entry: HubEntry) {
     return
   }
   if (entry.target === 'task_hall') {
-    uni.reLaunch({ url: '/pages/tasks/index' })
+    uni.navigateTo({ url: '/pages-talent/tasks' })
     return
   }
   if (entry.target === 'my_tasks') {

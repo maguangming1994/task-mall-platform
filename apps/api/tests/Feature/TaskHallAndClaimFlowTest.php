@@ -195,6 +195,26 @@ class TaskHallAndClaimFlowTest extends TestCase
         $this->assertSame('claimed', $claim->status);
     }
 
+    public function test_talent_scope_hall_returns_only_talent_tasks(): void
+    {
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
+        [, $normalTask] = $this->publishedTask(2, 'scope-normal', 'claim_and_submit', false);
+        [, $talentTask] = $this->publishedTask(2, 'scope-talent', 'claim_and_submit', true);
+
+        // 默认大厅：只返回普通任务，不混入达人专属任务，达人任务类目为空。
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks')->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $normalTask->public_id)
+            ->assertJsonPath('data.task_categories', []);
+
+        // 达人任务大厅：scope=talent 只返回达人专属任务。
+        $this->getJson('/api/v1/tasks?scope=talent')->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $talentTask->public_id)
+            ->assertJsonPath('data.items.0.talent_only', true);
+    }
+
     public function test_task_min_level_blocks_lower_talent(): void
     {
         FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);

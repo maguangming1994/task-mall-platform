@@ -18,9 +18,11 @@ use App\Modules\Task\Services\PublisherDepositService;
 use App\Modules\Task\Services\RewardBudgetService;
 use App\Modules\Task\Services\TaskDefinitionService;
 use App\Modules\Task\Services\TaskPublishingPermissionService;
+use App\Modules\Task\Services\TaskPublishOptionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TaskPublisherTaskController extends Controller
 {
@@ -35,10 +37,20 @@ class TaskPublisherTaskController extends Controller
         return ApiResponse::success($query->orderBy('id')->get()->map(fn (RewardBudgetPool $pool) => $budgets->present($pool)));
     }
 
+    public function options(TaskPublishOptionService $options): JsonResponse
+    {
+        return ApiResponse::success(['scenarios' => $options->scenarios(), 'tags' => $options->tags()]);
+    }
+
     public function index(Request $request, TaskDefinitionService $tasks): JsonResponse
     {
         $publisher = $this->publisher($request);
-        $items = Task::query()->where('created_by_admin_id', $publisher->admin_user_id)->latest('id')->get()->map(fn (Task $task) => $tasks->present($task));
+        $items = Task::query()
+            ->where('created_by_admin_id', $publisher->admin_user_id)
+            ->where('status', '!=', 'archived')
+            ->latest('id')
+            ->get()
+            ->map(fn (Task $task) => $tasks->present($task));
 
         return ApiResponse::success(['items' => $items, 'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()]]);
     }
@@ -50,12 +62,13 @@ class TaskPublisherTaskController extends Controller
         AuditLogger $audit,
         TaskPublishingPermissionService $permissions,
         TalentDictionaryService $dictionary,
+        TaskPublishOptionService $publishOptions,
     ): JsonResponse {
         $publisher = $this->publisher($request);
         if (! $permissions->publisherCanPublish($publisher)) {
             return ApiResponse::error('PUBLISHER_PERMISSION_REVOKED', '发布权限已撤销。', 403);
         }
-        $definition = $this->definition($request, $settings, $dictionary);
+        $definition = $this->definition($request, $settings, $dictionary, $publishOptions);
         $guard = $this->guardTalentPublishing($publisher, (bool) ($definition['talent_only'] ?? false));
         if ($guard !== null) {
             return $guard;
@@ -67,11 +80,18 @@ class TaskPublisherTaskController extends Controller
         return ApiResponse::success($presented, 201);
     }
 
-    public function update(Request $request, Task $task, TaskDefinitionService $tasks, SystemSettingService $settings, AuditLogger $audit, TalentDictionaryService $dictionary): JsonResponse
-    {
+    public function update(
+        Request $request,
+        Task $task,
+        TaskDefinitionService $tasks,
+        SystemSettingService $settings,
+        AuditLogger $audit,
+        TalentDictionaryService $dictionary,
+        TaskPublishOptionService $publishOptions,
+    ): JsonResponse {
         $publisher = $this->own($request, $task);
         $version = $request->validate(['version' => ['required', 'integer', 'min:1']])['version'];
-        $definition = $this->definition($request, $settings, $dictionary);
+        $definition = $this->definition($request, $settings, $dictionary, $publishOptions);
         $guard = $this->guardTalentPublishing($publisher, (bool) ($definition['talent_only'] ?? false));
         if ($guard !== null) {
             return $guard;
@@ -204,10 +224,14 @@ class TaskPublisherTaskController extends Controller
         return $publisher;
     }
 
-    private function definition(Request $request, SystemSettingService $settings, TalentDictionaryService $dictionary): array
-    {
+    private function definition(
+        Request $request,
+        SystemSettingService $settings,
+        TalentDictionaryService $dictionary,
+        TaskPublishOptionService $publishOptions,
+    ): array {
         $data = $request->validate([
-            'business_scenario' => ['sometimes', 'in:platform_task,user_bounty,growth_challenge,referral_milestone'],
+            'business_scenario' => ['sometimes', Rule::in($publishOptions->scenarioCodes())],
             'project_name' => ['sometimes', 'nullable', 'string', 'max:120'],
             'cover_image_url' => ['sometimes', 'nullable', app()->environment('production') ? 'url:https' : 'url:http,https', 'max:2048'],
             'supported_devices' => ['sometimes', 'array', 'min:1', 'max:2'],
@@ -243,9 +267,15 @@ class TaskPublisherTaskController extends Controller
             'min_level_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->levelCodes())],
         ]);
 
+        $businessScenario = $data['business_scenario'] ?? 'user_bounty';
+        $talentOnly = (bool) ($data['talent_only'] ?? false) || $publishOptions->isTalentScenario($businessScenario);
+        if ($talentOnly && blank($data['talent_category_code'] ?? null)) {
+            throw ValidationException::withMessages(['talent_category_code' => ['达人任务必须选择达人任务类目。']]);
+        }
+
         return [
             ...$data,
-            'business_scenario' => $data['business_scenario'] ?? 'user_bounty',
+            'business_scenario' => $businessScenario,
             'project_name' => $data['project_name'] ?? null,
             'cover_image_url' => $data['cover_image_url'] ?? null,
             'supported_devices' => $data['supported_devices'] ?? ['android', 'ios'],
@@ -259,9 +289,9 @@ class TaskPublisherTaskController extends Controller
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
             'steps' => $data['steps'] ?? [],
-            'talent_only' => (bool) ($data['talent_only'] ?? false),
-            'talent_category_code' => ! empty($data['talent_only']) ? ($data['talent_category_code'] ?? null) : null,
-            'min_level_code' => ! empty($data['talent_only']) ? ($data['min_level_code'] ?? null) : null,
+            'talent_only' => $talentOnly,
+            'talent_category_code' => $talentOnly ? ($data['talent_category_code'] ?? null) : null,
+            'min_level_code' => $talentOnly ? ($data['min_level_code'] ?? null) : null,
             'publisher_alias' => filled($data['publisher_alias'] ?? null) ? trim((string) $data['publisher_alias']) : null,
             'hide_material_pack_before_claim' => (bool) ($data['hide_material_pack_before_claim'] ?? false),
         ];

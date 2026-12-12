@@ -34,10 +34,6 @@
       <scroll-view scroll-x class="cats" :show-scrollbar="false">
         <view v-for="item in categories" :key="item.value" :class="['cat-chip', { on: category === item.value }]" @click="category = item.value; loadHall()">{{ item.label }}</view>
       </scroll-view>
-      <scroll-view v-if="levelOptions.length > 1" scroll-x class="cats level-cats" :show-scrollbar="false">
-        <view :class="['cat-chip', 'level-chip', { on: levelCode === '' }]" @click="levelCode = ''; loadHall()">全部等级</view>
-        <view v-for="item in levelOptions" :key="item.code" :class="['cat-chip', 'level-chip', { on: levelCode === item.code }]" @click="levelCode = item.code; loadHall()">{{ item.code.replace('L', 'Lv.') }} 及以下可接</view>
-      </scroll-view>
       <view class="filter-row">
         <view v-for="item in sortOptions.slice(0, 3)" :key="item.value" :class="['sort-item', { on: sortMode === item.value }]" @click="selectSort(item.value)">{{ item.value === 'reward' ? '积分最高' : item.label }}</view>
         <view class="sp" />
@@ -182,8 +178,6 @@ const strictCampus = computed(() => campusProfile.isStrict)
 const auth = useAuthStore()
 const tab = ref<'hall' | 'mine'>('hall')
 const category = ref('')
-const levelCode = ref('')
-const levelOptions = ref<Array<{ code: string; name: string; min_growth_score: number }>>([])
 const myLevel = ref<Pick<TalentLevelInfo, 'code' | 'name'> | null>(null)
 const tasks = ref<HallTask[]>([])
 const withdrawalNotices = ref<WithdrawalNotice[]>([])
@@ -268,9 +262,8 @@ async function loadHall() {
   loading.value = tasks.value.length === 0
   loadError.value = ''
   try {
-    const data = await listHallTasks({ category: category.value || undefined, level_code: levelCode.value || undefined, sort: sortMode.value }, auth.accessToken)
+    const data = await listHallTasks({ category: category.value || undefined, sort: sortMode.value }, auth.accessToken)
     tasks.value = data.items
-    levelOptions.value = data.levels || []
     withdrawalNotices.value = data.withdrawal_notices || []
     activityFeed.value = data.activity_feed || []
   } catch (error) {
@@ -386,9 +379,6 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .cats::-webkit-scrollbar{display:none;width:0;height:0}
 .cat-chip{display:inline-flex;align-items:center;height:60rpx;margin-right:16rpx;padding:0 28rpx;border:1rpx solid var(--line);border-radius:30rpx;background:#fff;color:var(--t2);font-size:24rpx;vertical-align:top}
 .cat-chip.on{border-color:var(--green);background:var(--green);color:#fff;font-weight:600}
-.level-cats{margin-top:12rpx}
-.level-chip{height:52rpx;padding:0 22rpx;font-size:22rpx;background:#F5F7FF;border-color:#E3E8FF;color:#3B5BDB}
-.level-chip.on{background:#3B5BDB;border-color:#3B5BDB;color:#fff}
 .my-level-bar{display:flex;align-items:center;gap:12rpx;margin:16rpx 12rpx 0;padding:18rpx 22rpx;border-radius:18rpx;background:linear-gradient(135deg,#F7F2FF,#FFF);border:1rpx solid #EDE4FF}
 .my-level-badge{padding:4rpx 14rpx;border-radius:10rpx;background:#7E22CE;color:#fff;font-size:22rpx;font-weight:800}
 .my-level-name{font-size:25rpx;font-weight:700;color:#3B1E63}

@@ -115,6 +115,7 @@ class TalentPublisherApplicationService
 
         return [
             'can_publish_talent_tasks' => $user->status === 'active' && $user->can_publish_talent_tasks,
+            'deposit_exempt' => (bool) $user->talent_publish_deposit_exempt,
             'approved_at' => $user->talent_publisher_approved_at?->toIso8601String(),
             'publisher_type' => $user->talent_publisher_type,
             'publisher_type_label' => $user->talent_publisher_type === null
@@ -132,9 +133,12 @@ class TalentPublisherApplicationService
     /** @return array<string, mixed> */
     public function presentApplication(TalentPublisherApplication $application): array
     {
+        $application->loadMissing('user');
+
         return [
             'id' => $application->public_id,
             'status' => $application->status,
+            'deposit_exempt' => (bool) ($application->user?->talent_publish_deposit_exempt ?? false),
             'applicant_type' => $application->applicant_type,
             'applicant_type_label' => self::TYPE_LABELS[$application->applicant_type] ?? $application->applicant_type,
             'organization_name' => $application->organization_name,

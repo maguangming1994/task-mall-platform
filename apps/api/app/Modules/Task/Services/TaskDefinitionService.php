@@ -56,6 +56,24 @@ class TaskDefinitionService
                 'task_id' => $task->id, 'version_no' => 1, 'status' => 'draft', 'change_type' => 'initial',
                 'changed_fields' => array_keys($content), 'content' => $content, 'created_by_admin_id' => $admin->id,
             ]);
+            if ($channel === 'user_frontend') {
+                $draftIds = Task::query()
+                    ->where('created_by_admin_id', $admin->id)
+                    ->where('creation_channel', 'user_frontend')
+                    ->where('status', 'draft')
+                    ->latest('id')
+                    ->get(['id'])
+                    ->slice(2)
+                    ->pluck('id');
+                if ($draftIds->isNotEmpty()) {
+                    Task::query()->whereIn('id', $draftIds)->update([
+                        'status' => 'archived',
+                        'closed_at' => now(),
+                        'lock_version' => DB::raw('lock_version + 1'),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
 
             return $task->fresh();
         });

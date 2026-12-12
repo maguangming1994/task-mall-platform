@@ -1271,6 +1271,13 @@
           "style": {
             "navigationBarTitleText": "达人专区"
           }
+        },
+        {
+          "path": "tasks",
+          "style": {
+            "navigationBarTitleText": "达人任务大厅",
+            "enablePullDownRefresh": true
+          }
         }
       ]
     }

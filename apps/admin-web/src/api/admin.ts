@@ -2876,6 +2876,7 @@ export interface ManagedTalentPublisherApplication {
   contact_phone: string | null
   application_reason: string | null
   review_note: string | null
+  deposit_exempt: boolean
   user: { id: string | null; nickname: string | null }
   reviewed_by: string | null
   reviewed_at: string | null
@@ -2890,6 +2891,12 @@ export async function listTalentPublisherApplications(status = ''): Promise<{ it
 export async function reviewTalentPublisherApplication(id: string, decision: 'approve' | 'reject', note?: string | null): Promise<ManagedTalentPublisherApplication> {
   return request(`/admin/talent-publisher-applications/${id}/review`, {
     method: 'POST', body: JSON.stringify({ decision, note: note ?? null }),
+  })
+}
+
+export async function updateTalentPublisherDepositExemption(id: string, exempt: boolean, reason: string): Promise<ManagedTalentPublisherApplication> {
+  return request(`/admin/talent-publisher-applications/${encodeURIComponent(id)}/deposit-exemption`, {
+    method: 'PUT', body: JSON.stringify({ exempt, reason }),
   })
 }
 

@@ -125,6 +125,8 @@ export interface HallListResponse {
   levels: HallLevelOption[]
   withdrawal_notices: WithdrawalNotice[]
   activity_feed: TaskActivityEvent[]
+  /** 达人任务大厅（scope=talent）返回的达人任务类目 */
+  task_categories?: Array<{ code: string; name: string; color: string | null; description: string | null }>
   pagination: { page: number; page_size: number; total: number }
 }
 export type HallSort = 'default' | 'latest' | 'reward'
@@ -171,13 +173,15 @@ export interface TaskClaim {
   last_review: { decision: string; reason_code: string | null; note: string | null; reviewed_at: string; step_results: TaskStepReviewResult[] } | null
 }
 
-export function listHallTasks(filters: { category?: string; level_code?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort } = {}, accessToken?: string | null) {
+export function listHallTasks(filters: { category?: string; level_code?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort; talent_category?: string; scope?: 'talent' } = {}, accessToken?: string | null) {
   const suffix = buildQueryString({
     category: filters.category,
     level_code: filters.level_code,
     claimable_only: filters.claimable_only ? 1 : undefined,
     keyword: filters.keyword,
     sort: filters.sort && filters.sort !== 'default' ? filters.sort : undefined,
+    talent_category: filters.talent_category,
+    scope: filters.scope,
   })
   return apiRequest<HallListResponse>({ path: `/tasks${suffix ? `?${suffix}` : ''}`, accessToken })
 }

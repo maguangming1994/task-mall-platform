@@ -4,6 +4,7 @@ import {
   ApiError,
   listTalentPublisherApplications,
   reviewTalentPublisherApplication,
+  updateTalentPublisherDepositExemption,
   type ManagedTalentPublisherApplication,
 } from '../../api/admin'
 import { PageHead, Pill, UCell, type PillTone } from '../../components/xq'
@@ -24,6 +25,8 @@ export function TalentPublisherApplicationPage() {
   const [submitting, setSubmitting] = useState(false)
   const [rejectTarget, setRejectTarget] = useState<ManagedTalentPublisherApplication | null>(null)
   const [rejectForm] = Form.useForm<{ note: string }>()
+  const [depositTarget, setDepositTarget] = useState<ManagedTalentPublisherApplication | null>(null)
+  const [depositForm] = Form.useForm<{ reason: string }>()
   const [messageApi, contextHolder] = message.useMessage()
 
   const load = useCallback(async () => {
@@ -50,6 +53,22 @@ export function TalentPublisherApplicationPage() {
     } catch (cause) {
       messageApi.error(cause instanceof ApiError ? cause.message : '审核操作失败。')
       return false
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const saveDepositExemption = async (values: { reason: string }) => {
+    if (!depositTarget) return
+    const exempt = !depositTarget.deposit_exempt
+    setSubmitting(true)
+    try {
+      await updateTalentPublisherDepositExemption(depositTarget.id, exempt, values.reason)
+      messageApi.success(exempt ? '已设为免保证金。' : '已恢复收取保证金。')
+      setDepositTarget(null)
+      await load()
+    } catch (cause) {
+      messageApi.error(cause instanceof ApiError ? cause.message : '保证金设置失败。')
     } finally {
       setSubmitting(false)
     }
@@ -113,11 +132,24 @@ export function TalentPublisherApplicationPage() {
                 return <Pill tone={meta.tone}>{meta.label}</Pill>
               },
             },
+            {
+              title: '保证金',
+              render: (_: unknown, item: ManagedTalentPublisherApplication) => (
+                <Pill tone={item.deposit_exempt ? 'green' : 'gray'}>{item.deposit_exempt ? '免保证金' : '正常收取'}</Pill>
+              ),
+            },
             { title: '提交时间', dataIndex: 'submitted_at', render: (value: string | null) => formatDate(value) },
             { title: '审核意见', dataIndex: 'review_note', render: (value: string | null) => value || '—' },
             {
               title: '操作',
               render: (_: unknown, item: ManagedTalentPublisherApplication) => {
+                if (item.status === 'approved') {
+                  return (
+                    <Button size="small" loading={submitting} onClick={() => { depositForm.resetFields(); setDepositTarget(item) }}>
+                      {item.deposit_exempt ? '恢复收取' : '设为免保证金'}
+                    </Button>
+                  )
+                }
                 if (item.status !== 'pending') return '—'
                 return (
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -160,6 +192,26 @@ export function TalentPublisherApplicationPage() {
         >
           <Form.Item name="note" label="驳回原因" rules={[{ required: true, min: 2, message: '请填写驳回原因' }]}>
             <Input.TextArea rows={3} maxLength={500} placeholder="说明驳回原因，用户会看到该说明" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={depositTarget?.deposit_exempt ? '恢复收取保证金' : '设为免保证金'}
+        open={depositTarget !== null}
+        onCancel={() => setDepositTarget(null)}
+        onOk={() => depositForm.submit()}
+        okText="确认"
+        cancelText="取消"
+        confirmLoading={submitting}
+        destroyOnHidden
+      >
+        <p style={{ color: '#6b7280', fontSize: 13 }}>
+          {depositTarget?.deposit_exempt ? '确认恢复向该发布人正常收取保证金吗？' : '确认将该发布人设为免保证金吗？'}
+        </p>
+        <Form form={depositForm} layout="vertical" onFinish={saveDepositExemption}>
+          <Form.Item name="reason" label="设置原因" rules={[{ required: true, min: 2, message: '请填写设置原因' }]}>
+            <Input.TextArea rows={3} maxLength={500} placeholder="请填写本次保证金设置原因" />
           </Form.Item>
         </Form>
       </Modal>

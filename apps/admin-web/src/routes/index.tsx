@@ -90,6 +90,7 @@ const TaskPublishApprovalPage = lazyOf(() => import('../features/tasks/TaskPubli
 const TalentPublisherApplicationPage = lazyOf(() => import('../features/tasks/TalentPublisherApplicationPage'), 'TalentPublisherApplicationPage')
 const TaskManagementPage = lazyOf(() => import('../features/tasks/TaskManagementPage'), 'TaskManagementPage')
 const TaskTemplateCenterPage = lazyOf(() => import('../features/tasks/TaskTemplateCenterPage'), 'TaskTemplateCenterPage')
+const TaskPublishOptionPage = lazyOf(() => import('../features/tasks/TaskPublishOptionPage'), 'TaskPublishOptionPage')
 const ExamManagementPage = lazyOf(() => import('../features/exam/ExamManagementPage'), 'ExamManagementPage')
 const ProductsPage = lazyOf(() => import('../features/products/ProductsPage'), 'ProductsPage')
 const ProductEditorPage = lazyOf(() => import('../features/products/ProductEditorPage'), 'ProductEditorPage')
@@ -214,6 +215,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/tasks/talent-publishers', title: '达人发布人审核', navCode: 'talent_publisher_applications', description: '审核用户提交的达人任务付费发布人申请。', icon: <IdcardOutlined />, element: TalentPublisherApplicationPage },
     { path: '/tasks/list', title: '任务管理', navCode: 'tasks', description: '查询、下架与维护平台任务。', icon: <UnorderedListOutlined />, element: TaskManagementPage },
     { path: '/tasks/templates', title: '任务模板中心', navCode: 'task_templates', description: '维护可复用的任务发布模板。', icon: <SnippetsOutlined />, element: TaskTemplateCenterPage },
+    { path: '/tasks/publish-options', title: '任务发布配置', navCode: 'task_publish_options', description: '维护任务类型与任务标签，控制小程序发布表单的可选配置。', icon: <SettingOutlined />, element: TaskPublishOptionPage },
     { path: '/exam', title: '培训考核', navCode: 'exam', description: '导入试题、组卷并配置任务分类的学习与考试规则。', icon: <ReadOutlined />, element: ExamManagementPage },
   ] },
   { key: 'mall', label: '商城中心', icon: <ShopOutlined />, accent: '#f59e0b', pages: [

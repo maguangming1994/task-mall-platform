@@ -27,14 +27,19 @@ class TaskHallController extends Controller
             'level_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->levelCodes())],
             'sort' => ['sometimes', 'in:default,latest,reward'],
             'claimable_only' => ['sometimes', 'boolean'],
+            'scope' => ['sometimes', 'in:talent'],
         ]);
-        $items = collect($claims->hall($filters, $request->user()))
+        // 达人任务大厅：scope=talent 时返回达人专属任务，并附达人任务类目供筛选；默认大厅不含达人专属任务。
+        $talentScope = ($filters['scope'] ?? null) === 'talent';
+        $items = collect($claims->hall($filters, $request->user(), $talentScope))
+            ->when($talentScope, fn ($collection) => $collection->filter(fn (array $task) => (bool) ($task['talent_only'] ?? false))->values())
             ->when(($filters['sort'] ?? null) === 'latest', fn ($collection) => $collection->sortByDesc(fn (array $task) => $task['published_at'] ?? null)->values())
             ->when(($filters['sort'] ?? null) === 'reward', fn ($collection) => $collection->sortByDesc(fn (array $task) => (int) collect($task['rewards'] ?? [])->max('points'))->values());
 
         return ApiResponse::success([
             'items' => $items->all(),
             'levels' => $levels->levelsPayload(),
+            'task_categories' => $talentScope ? $dictionary->taskCategories() : [],
             'withdrawal_notices' => $this->withdrawalNotices(),
             'activity_feed' => $this->activityFeed(),
             'pagination' => ['page' => 1, 'page_size' => $items->count(), 'total' => $items->count()],

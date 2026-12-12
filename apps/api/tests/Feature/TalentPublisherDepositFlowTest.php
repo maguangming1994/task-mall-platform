@@ -6,8 +6,11 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Audit\Models\OperationLog;
 use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Task\Models\PublisherDepositAccount;
+use App\Modules\Task\Models\PublisherDepositTransaction;
+use App\Modules\Task\Models\TalentPublisherApplication;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskPublishCharge;
 use App\Modules\Task\Services\TaskClaimService;
@@ -161,6 +164,63 @@ class TalentPublisherDepositFlowTest extends TestCase
             ->assertJsonPath('data.total_released_cents', 50000);
     }
 
+    public function test_deposit_exempt_talent_publisher_is_only_charged_service_fee(): void
+    {
+        [$user, $userToken] = $this->phoneLogin('13800138205');
+        [$adminToken] = $this->adminLogin('talent-publisher-exempt-super', 'super_admin');
+        $this->approvePublisher($user, $userToken, $adminToken);
+        $application = TalentPublisherApplication::query()->where('user_id', $user->id)->firstOrFail();
+        $exemptionPath = '/api/v1/admin/talent-publisher-applications/'.$application->public_id.'/deposit-exemption';
+
+        $this->withToken($adminToken)->putJson($exemptionPath, ['exempt' => true])->assertUnprocessable();
+        $this->withToken($adminToken)->putJson($exemptionPath, [
+            'exempt' => true,
+            'reason' => '平台核验为长期合作达人，免收发布保证金。',
+        ])->assertOk()->assertJsonPath('data.deposit_exempt', true);
+
+        $this->assertTrue($user->fresh()->talent_publish_deposit_exempt);
+        $this->withToken($adminToken)->getJson('/api/v1/admin/talent-publisher-applications')
+            ->assertOk()->assertJsonPath('data.items.0.deposit_exempt', true);
+        $this->withToken($userToken)->getJson('/api/v1/me/talent-publisher')
+            ->assertOk()
+            ->assertJsonPath('data.deposit_exempt', true)
+            ->assertJsonPath('data.application.deposit_exempt', true)
+            ->assertJsonPath('data.deposit_account.deposit_exempt', true)
+            ->assertJsonPath('data.deposit_account.configured_deposit_cents', 50000)
+            ->assertJsonPath('data.deposit_account.deposit_cents', 0);
+        $this->withToken($userToken)->getJson('/api/v1/me')
+            ->assertOk()->assertJsonPath('data.talent_publish_deposit_exempt', true);
+        $audit = OperationLog::query()->where('action', 'talent_publisher_application.deposit_exemption')->firstOrFail();
+        $this->assertSame('平台核验为长期合作达人，免收发布保证金。', $audit->reason);
+
+        app(AssetLedgerService::class)->changeWallet($user->fresh(), 10000, '测试充值', 'talent-publisher-topup-exempt', null, 'recharge');
+        $pool = $this->createPool($adminToken, 'talent-publisher-exempt-pool');
+        $publisherToken = $this->withToken($userToken)->postJson('/api/v1/me/task-publisher-session')
+            ->assertCreated()->json('data.access_token');
+        $taskId = $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-exempt-task-01'])
+            ->postJson('/api/v1/task-publisher/tasks', $this->taskPayload($pool['id'], true, 1))
+            ->assertCreated()->json('data.id');
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-publisher-exempt-publish-01'])
+            ->postJson('/api/v1/task-publisher/tasks/'.$taskId.'/status', ['action' => 'publish', 'reason' => '免保证金发布达人任务。'])
+            ->assertOk()->assertJsonPath('data.status', 'published');
+
+        $task = Task::query()->where('public_id', $taskId)->firstOrFail();
+        $charge = TaskPublishCharge::query()->where('task_id', $task->id)->firstOrFail();
+        $this->assertSame(9900, $charge->fee_cents);
+        $this->assertSame(0, $charge->deposit_cents);
+        $this->assertSame(100, $user->fresh()->assetAccount()->firstOrFail()->wallet_available_cents);
+        $this->assertSame(0, PublisherDepositAccount::query()->where('user_id', $user->id)->value('held_cents'));
+        $this->assertSame(0, PublisherDepositTransaction::query()->where('user_id', $user->id)->count());
+        $this->withToken($publisherToken)->getJson('/api/v1/task-publisher/deposit-account')
+            ->assertOk()
+            ->assertJsonPath('data.deposit_exempt', true)
+            ->assertJsonPath('data.configured_deposit_cents', 50000)
+            ->assertJsonPath('data.deposit_cents', 0)
+            ->assertJsonCount(0, 'data.transactions');
+    }
+
     public function test_publish_fails_without_enough_wallet_balance(): void
     {
         [$user, $userToken] = $this->phoneLogin('13800138203');
@@ -262,6 +322,7 @@ class TalentPublisherDepositFlowTest extends TestCase
             'description' => '达人专属任务发布与保证金流程验证。',
             'tags' => ['达人'],
             'talent_only' => $talentOnly,
+            'talent_category_code' => $talentOnly ? 'fun' : null,
             'rewards' => [['type' => 'points', 'points' => 10]],
             'reward_budgets' => [['reward_sequence' => 1, 'budget_pool_id' => $poolId]],
             'reward_quota_total' => $quota,

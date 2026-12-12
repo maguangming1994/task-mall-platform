@@ -239,6 +239,7 @@ use App\Modules\Task\Http\Controllers\AdminTaskClaimController;
 use App\Modules\Task\Http\Controllers\AdminTaskController;
 use App\Modules\Task\Http\Controllers\AdminTaskDataBatchController;
 use App\Modules\Task\Http\Controllers\AdminTaskPublicDataCollectorController;
+use App\Modules\Task\Http\Controllers\AdminTaskPublishOptionController;
 use App\Modules\Task\Http\Controllers\AdminTaskRiskController;
 use App\Modules\Task\Http\Controllers\AdminTaskSubmissionController;
 use App\Modules\Task\Http\Controllers\AdminTaskTemplateController;
@@ -403,6 +404,7 @@ Route::post('/task-publisher/session', [TaskPublisherAuthController::class, 'sto
 Route::middleware(['auth.publisher', 'module.gate:module_task_publish'])->prefix('task-publisher')->group(function () {
     Route::delete('/session', [TaskPublisherAuthController::class, 'destroy']);
     Route::get('/profile', [TaskPublisherAuthController::class, 'profile']);
+    Route::get('/options', [TaskPublisherTaskController::class, 'options']);
     Route::get('/budget-pools', [TaskPublisherTaskController::class, 'budgets']);
     Route::get('/deposit-account', [TaskPublisherDepositController::class, 'show']);
     Route::post('/media/assets/upload', [TaskPublisherMediaController::class, 'upload'])->middleware('throttle:30,1');
@@ -1723,6 +1725,11 @@ Route::prefix('admin')->group(function () {
         Route::get('/reward-coupon-templates', [AdminRewardBudgetController::class, 'couponTemplates'])->middleware('admin.permission:task.view');
         Route::post('/reward-budget-pools', [AdminRewardBudgetController::class, 'store'])->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
         Route::post('/reward-budget-pools/{budgetPool}/adjustments', [AdminRewardBudgetController::class, 'adjust'])->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
+        Route::get('/task-publish-options', [AdminTaskPublishOptionController::class, 'index'])->middleware('admin.permission:task.view');
+        Route::post('/task-publish-options/scenarios', [AdminTaskPublishOptionController::class, 'storeScenario'])->middleware(['admin.permission:task.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
+        Route::put('/task-publish-options/scenarios/{scenario}', [AdminTaskPublishOptionController::class, 'updateScenario'])->middleware(['admin.permission:task.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
+        Route::post('/task-publish-options/tags', [AdminTaskPublishOptionController::class, 'storeTag'])->middleware(['admin.permission:task.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
+        Route::put('/task-publish-options/tags/{tag}', [AdminTaskPublishOptionController::class, 'updateTag'])->middleware(['admin.permission:task.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
         Route::get('/tasks', [AdminTaskController::class, 'index'])->middleware('admin.permission:task.view');
         Route::get('/task-public-data-collector', [AdminTaskPublicDataCollectorController::class, 'show'])->middleware('admin.permission:task.view');
         Route::put('/task-public-data-collector', [AdminTaskPublicDataCollectorController::class, 'update'])->middleware(['admin.permission:task.manage', 'admin.recent_verification']);
@@ -1752,6 +1759,7 @@ Route::prefix('admin')->group(function () {
         Route::get('/task-submissions', [AdminTaskSubmissionController::class, 'index'])->middleware('admin.permission:task.review');
         Route::get('/talent-publisher-applications', [AdminTalentPublisherApplicationController::class, 'index'])->middleware('admin.permission:task.publisher_review');
         Route::post('/talent-publisher-applications/{application}/review', [AdminTalentPublisherApplicationController::class, 'review'])->middleware(['admin.permission:task.publisher_review', 'throttle:30,1']);
+        Route::put('/talent-publisher-applications/{application}/deposit-exemption', [AdminTalentPublisherApplicationController::class, 'depositExemption'])->middleware(['admin.permission:task.publisher_review', 'admin.recent_verification', 'throttle:30,1']);
         Route::get('/task-review-reasons', [AdminTaskSubmissionController::class, 'reviewReasons'])->middleware('admin.permission:task.review');
         Route::get('/task-reward-deliveries', [AdminTaskSubmissionController::class, 'rewardDeliveries'])->middleware('admin.permission:task.review');
         Route::get('/task-submissions/{taskSubmission}/files/{file}', [AdminTaskSubmissionController::class, 'file'])->middleware('admin.permission:task.review');

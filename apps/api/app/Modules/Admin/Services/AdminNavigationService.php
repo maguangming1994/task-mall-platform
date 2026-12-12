@@ -40,6 +40,7 @@ class AdminNavigationService
             ['code' => 'campus_agent_bindings', 'label' => '校园代理绑定', 'icon' => 'TeamOutlined', 'path' => '/security/campus-agent-bindings', 'permissions' => ['rbac.manage']],
             ['code' => 'privacy', 'label' => '协议与隐私', 'icon' => 'SafetyCertificateOutlined', 'path' => '/privacy', 'permissions' => ['legal.manage', 'privacy.manage']],
             ['code' => 'tasks', 'label' => '任务中心', 'icon' => 'ProfileOutlined', 'path' => '/tasks', 'permissions' => ['task.view', 'task.manage', 'task.review']],
+            ['code' => 'task_publish_options', 'label' => '任务发布配置', 'icon' => 'SettingOutlined', 'path' => '/tasks/publish-options', 'permissions' => ['task.view']],
             ['code' => 'exam', 'label' => '培训考核', 'icon' => 'ReadOutlined', 'path' => '/exam', 'permissions' => ['exam.view', 'exam.question_manage', 'exam.paper_manage', 'exam.requirement_manage', 'exam.attempt_view']],
             ['code' => 'task_templates', 'label' => '任务模板中心', 'icon' => 'ProfileOutlined', 'path' => '/task-templates', 'permissions' => ['task.view', 'task.manage']],
             ['code' => 'task_publish_approvals', 'label' => '任务发布审核', 'icon' => 'AuditOutlined', 'path' => '/tasks/publish-approvals', 'permissions' => ['finance.manage']],

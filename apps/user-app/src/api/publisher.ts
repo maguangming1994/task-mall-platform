@@ -6,6 +6,9 @@ export interface PublisherStep { id: string; title: string; description: string;
 export interface PublisherTaskVersion { version_no: number; status: string; change_type: string; source_version_no?: number | null; changed_fields: string[]; created_at?: string | null; published_at?: string | null }
 export interface PublisherAuditEvent { id: string; action: string; actor?: string | null; reason?: string | null; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null; created_at?: string | null }
 export interface PublisherMediaAsset { id: string; url: string; name: string; mime_type: string; size_bytes: number; provider: string; status: string }
+export interface PublisherScenarioOption { code: string; name: string; description: string | null; talent_only: boolean }
+export interface PublisherTagOption { id: number; name: string }
+export interface PublisherOptions { scenarios: PublisherScenarioOption[]; tags: PublisherTagOption[] }
 export interface PublisherTask {
   id: string
   title: string
@@ -41,6 +44,8 @@ export interface PublisherTask {
   publisher_alias?: string | null
   hide_material_pack_before_claim?: boolean
   talent_only?: boolean
+  talent_category_code?: string | null
+  min_level_code?: string | null
   task_version?: PublisherTaskVersion
   reward_budget_bindings?: Array<{ reward_sequence: number; budget_pool_id: string }>
   publish_approval?: { status: string; triggered_rules?: string[]; review_note?: string | null } | null
@@ -56,6 +61,7 @@ export function createMyPublisherSession(token: string) {
   return apiRequest<PublisherSession>({ path: '/me/task-publisher-session', method: 'POST', accessToken: token, data: {} })
 }
 export function listPublisherPools(token: string, assetType: 'points' | 'wallet_cash' = 'points') { return apiRequest<PublisherPool[]>({ path: `/task-publisher/budget-pools?asset_type=${assetType}`, accessToken: token }) }
+export function getPublisherOptions(token: string) { return apiRequest<PublisherOptions>({ path: '/task-publisher/options', accessToken: token }) }
 export function listPublisherTasks(token: string) { return apiRequest<{ items: PublisherTask[] }>({ path: '/task-publisher/tasks', accessToken: token }) }
 export function getPublisherTask(token: string, taskId: string) { return apiRequest<PublisherTask>({ path: `/task-publisher/tasks/${taskId}`, accessToken: token }) }
 export function createPublisherTask(token: string, input: Record<string, unknown>) {

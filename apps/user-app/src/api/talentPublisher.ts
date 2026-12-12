@@ -14,6 +14,7 @@ export interface TalentPublisherApplicationView {
   contact_phone: string | null
   application_reason: string | null
   review_note: string | null
+  deposit_exempt?: boolean
   reviewed_by: string | null
   reviewed_at: string | null
   submitted_at: string | null
@@ -30,6 +31,7 @@ export interface PublisherDepositTransactionView {
 
 export interface TalentPublisherStatus {
   can_publish_talent_tasks: boolean
+  deposit_exempt?: boolean
   approved_at: string | null
   publisher_type: TalentPublisherApplicantType | null
   publisher_type_label: string | null
@@ -39,6 +41,8 @@ export interface TalentPublisherStatus {
   deposit_account: {
     fee_cents: number
     deposit_cents: number
+    configured_deposit_cents?: number
+    deposit_exempt?: boolean
     wallet_available_cents: number
     held_cents: number
     total_held_cents: number

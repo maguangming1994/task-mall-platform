@@ -62,6 +62,23 @@ class AdminTalentPublisherApplicationController extends Controller
         return ApiResponse::success($after);
     }
 
+    public function depositExemption(Request $request, TalentPublisherApplication $application, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'exempt' => ['required', 'boolean'],
+            'reason' => ['required', 'string', 'min:1', 'max:500'],
+        ]);
+        $application->loadMissing('user');
+        $before = $this->present($application);
+        $application->user->update(['talent_publish_deposit_exempt' => $data['exempt']]);
+        $application->setRelation('user', $application->user->fresh());
+        $after = $this->present($application);
+        /** @var AdminUser $admin */ $admin = $request->user();
+        $audit->record($admin, 'talent_publisher_application.deposit_exemption', 'talent_publisher_application', $application->public_id, $before, $after, $data['reason']);
+
+        return ApiResponse::success($after);
+    }
+
     /** @return array<string, mixed> */
     private function present(TalentPublisherApplication $application): array
     {

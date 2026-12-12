@@ -43,6 +43,8 @@ class PublisherDepositService
     {
         $account = PublisherDepositAccount::query()->firstOrCreate(['user_id' => $user->id]);
         $wallet = $this->assets->account($user);
+        $configuredDeposit = $this->depositCents();
+        $depositExempt = (bool) $user->talent_publish_deposit_exempt;
         $transactions = PublisherDepositTransaction::query()
             ->where('user_id', $user->id)
             ->latest('id')
@@ -59,7 +61,9 @@ class PublisherDepositService
 
         return [
             'fee_cents' => $this->feeCents(),
-            'deposit_cents' => $this->depositCents(),
+            'deposit_exempt' => $depositExempt,
+            'configured_deposit_cents' => $configuredDeposit,
+            'deposit_cents' => $depositExempt ? 0 : $configuredDeposit,
             'wallet_available_cents' => $wallet->wallet_available_cents,
             'held_cents' => $account->held_cents,
             'total_held_cents' => $account->total_held_cents,
@@ -75,16 +79,18 @@ class PublisherDepositService
     public function holdForPublish(User $user, Task $task): TaskPublishCharge
     {
         $fee = $this->feeCents();
-        $deposit = $this->depositCents();
+        $configuredDeposit = $this->depositCents();
 
-        return DB::transaction(function () use ($user, $task, $fee, $deposit): TaskPublishCharge {
+        return DB::transaction(function () use ($user, $task, $fee, $configuredDeposit): TaskPublishCharge {
             $existing = TaskPublishCharge::query()->where('task_id', $task->id)->lockForUpdate()->first();
             if ($existing !== null) {
                 return $existing;
             }
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $deposit = $lockedUser->talent_publish_deposit_exempt ? 0 : $configuredDeposit;
             if ($fee + $deposit > 0 && $this->assets->account($lockedUser)->wallet_available_cents < $fee + $deposit) {
-                throw ValidationException::withMessages(['wallet' => ['钱包可用余额不足以支付达人任务发布服务费与保证金。']]);
+                $message = $deposit > 0 ? '钱包可用余额不足以支付达人任务发布服务费与保证金。' : '钱包可用余额不足以支付达人任务发布服务费。';
+                throw ValidationException::withMessages(['wallet' => [$message]]);
             }
 
             if ($fee > 0) {
@@ -92,27 +98,26 @@ class PublisherDepositService
             }
             if ($deposit > 0) {
                 $this->assets->changeWallet($lockedUser, -$deposit, '达人任务发布保证金', 'talent-publish-deposit:'.$task->public_id, null, 'talent_publish_deposit');
-            }
-
-            $account = PublisherDepositAccount::query()->firstOrCreate(['user_id' => $lockedUser->id]);
-            $account = PublisherDepositAccount::query()->lockForUpdate()->findOrFail($account->id);
-            $heldAfter = $account->held_cents + $deposit;
-            $account->update([
-                'held_cents' => $heldAfter,
-                'total_held_cents' => $account->total_held_cents + $deposit,
-                'version' => $account->version + 1,
-            ]);
-            $transactionHash = $this->fingerprint('publisher-deposit-hold:'.$task->id);
-            if (! PublisherDepositTransaction::query()->where('event_key_hash', $transactionHash)->exists()) {
-                PublisherDepositTransaction::query()->create([
-                    'user_id' => $lockedUser->id,
-                    'task_id' => $task->id,
-                    'transaction_type' => 'hold',
-                    'change_held_cents' => $deposit,
-                    'held_after_cents' => $heldAfter,
-                    'event_key_hash' => $transactionHash,
-                    'reason' => '发布达人任务，冻结保证金。',
+                $account = PublisherDepositAccount::query()->firstOrCreate(['user_id' => $lockedUser->id]);
+                $account = PublisherDepositAccount::query()->lockForUpdate()->findOrFail($account->id);
+                $heldAfter = $account->held_cents + $deposit;
+                $account->update([
+                    'held_cents' => $heldAfter,
+                    'total_held_cents' => $account->total_held_cents + $deposit,
+                    'version' => $account->version + 1,
                 ]);
+                $transactionHash = $this->fingerprint('publisher-deposit-hold:'.$task->id);
+                if (! PublisherDepositTransaction::query()->where('event_key_hash', $transactionHash)->exists()) {
+                    PublisherDepositTransaction::query()->create([
+                        'user_id' => $lockedUser->id,
+                        'task_id' => $task->id,
+                        'transaction_type' => 'hold',
+                        'change_held_cents' => $deposit,
+                        'held_after_cents' => $heldAfter,
+                        'event_key_hash' => $transactionHash,
+                        'reason' => '发布达人任务，冻结保证金。',
+                    ]);
+                }
             }
 
             return TaskPublishCharge::query()->create([

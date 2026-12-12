@@ -193,6 +193,166 @@ class UserTaskPublishingPermissionFlowTest extends TestCase
             ->assertJsonPath('code', 'PUBLISHER_PERMISSION_REVOKED');
     }
 
+    public function test_task_publish_options_can_be_managed_and_only_enabled_items_are_exposed(): void
+    {
+        [$adminToken, $admin] = $this->adminLogin('task-publish-option-admin', 'platform_admin');
+        $publisherToken = $this->postJson('/api/v1/task-publisher/session', [
+            'account' => $admin->account,
+            'password' => 'AdminPassword12345!',
+        ])->assertCreated()->json('data.access_token');
+
+        $adminOptions = $this->withToken($adminToken)->getJson('/api/v1/admin/task-publish-options')
+            ->assertOk()->json('data');
+        $talentScenario = collect($adminOptions['scenarios'])->firstWhere('code', 'talent_task');
+        $this->assertNotNull($talentScenario);
+        $this->assertTrue($talentScenario['talent_only']);
+        $this->assertArrayHasKey('id', $talentScenario);
+        $this->assertArrayHasKey('description', $talentScenario);
+        $this->assertArrayHasKey('sort', $talentScenario);
+        $this->assertArrayHasKey('enabled', $talentScenario);
+        $publisherOptions = $this->withToken($publisherToken)->getJson('/api/v1/task-publisher/options')
+            ->assertOk()->json('data');
+        $this->assertContains('talent_task', array_column($publisherOptions['scenarios'], 'code'));
+        $this->assertContains('校园活动', array_column($publisherOptions['tags'], 'name'));
+
+        $scenarioId = $this->withToken($adminToken)->postJson('/api/v1/admin/task-publish-options/scenarios', [
+            'code' => 'campus_popup',
+            'name' => '校园快闪',
+            'description' => '校园线下快闪活动。',
+            'talent_only' => false,
+            'sort' => 55,
+            'enabled' => true,
+        ])->assertCreated()->assertJsonPath('data.scenario.code', 'campus_popup')->json('data.scenario.id');
+        $tagId = $this->withToken($adminToken)->postJson('/api/v1/admin/task-publish-options/tags', [
+            'name' => '线下打卡',
+            'sort' => 55,
+            'enabled' => true,
+        ])->assertCreated()->assertJsonPath('data.tag.name', '线下打卡')->json('data.tag.id');
+
+        $this->withToken($adminToken)->putJson('/api/v1/admin/task-publish-options/scenarios/'.$scenarioId, [
+            'code' => 'campus_popup_changed',
+            'name' => '校园快闪活动',
+            'description' => '更新后的校园快闪活动。',
+            'talent_only' => false,
+            'sort' => 5,
+            'enabled' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.scenario.code', 'campus_popup')
+            ->assertJsonPath('data.scenario.name', '校园快闪活动')
+            ->assertJsonPath('data.scenario.sort', 5);
+        $this->withToken($adminToken)->putJson('/api/v1/admin/task-publish-options/tags/'.$tagId, [
+            'name' => '校园打卡',
+            'sort' => 5,
+            'enabled' => true,
+        ])->assertOk()->assertJsonPath('data.tag.name', '校园打卡');
+
+        $publisherOptions = $this->withToken($publisherToken)->getJson('/api/v1/task-publisher/options')
+            ->assertOk()->json('data');
+        $this->assertContains('campus_popup', array_column($publisherOptions['scenarios'], 'code'));
+        $this->assertContains('校园打卡', array_column($publisherOptions['tags'], 'name'));
+        $this->assertNotContains('线下打卡', array_column($publisherOptions['tags'], 'name'));
+
+        $this->withToken($adminToken)->putJson('/api/v1/admin/task-publish-options/scenarios/'.$scenarioId, [
+            'code' => 'campus_popup', 'name' => '校园快闪活动', 'talent_only' => false, 'sort' => 5, 'enabled' => false,
+        ])->assertOk()->assertJsonPath('data.scenario.enabled', false);
+        $this->withToken($adminToken)->putJson('/api/v1/admin/task-publish-options/tags/'.$tagId, [
+            'name' => '校园打卡', 'sort' => 5, 'enabled' => false,
+        ])->assertOk()->assertJsonPath('data.tag.enabled', false);
+        $publisherOptions = $this->withToken($publisherToken)->getJson('/api/v1/task-publisher/options')
+            ->assertOk()->json('data');
+        $this->assertNotContains('campus_popup', array_column($publisherOptions['scenarios'], 'code'));
+        $this->assertNotContains('校园打卡', array_column($publisherOptions['tags'], 'name'));
+        $this->assertTrue(OperationLog::query()->where('action', 'task_publish_option.scenario.create')->exists());
+        $this->assertTrue(OperationLog::query()->where('action', 'task_publish_option.tag.update')->exists());
+    }
+
+    public function test_user_frontend_keeps_latest_two_drafts_and_talent_scenario_forces_talent_only(): void
+    {
+        [$adminToken, $admin] = $this->adminLogin('task-draft-retention-admin', 'super_admin');
+        $admin->roles()->attach(Role::query()->where('code', 'platform_admin')->value('id'));
+        $publisherToken = $this->postJson('/api/v1/task-publisher/session', [
+            'account' => $admin->account,
+            'password' => 'AdminPassword12345!',
+        ])->assertCreated()->json('data.access_token');
+        $pool = $this->withToken($adminToken)
+            ->withHeaders(['Idempotency-Key' => 'task-draft-retention-pool-01'])
+            ->postJson('/api/v1/admin/reward-budget-pools', [
+                'name' => '用户端草稿保留测试预算池',
+                'asset_type' => 'points',
+                'total_amount' => 10000,
+                'reason' => '初始化用户端草稿保留测试预算。',
+            ])->assertCreated()->json('data');
+
+        $taskIds = [];
+        foreach ([1, 2, 3] as $sequence) {
+            $payload = $this->taskPayload($pool['id']);
+            if ($sequence === 3) {
+                $payload['business_scenario'] = 'talent_task';
+                $payload['talent_only'] = false;
+                $payload['talent_category_code'] = 'fun';
+            }
+            $response = $this->withToken($publisherToken)
+                ->withHeaders(['Idempotency-Key' => 'task-draft-retention-task-0'.$sequence])
+                ->postJson('/api/v1/task-publisher/tasks', $payload)
+                ->assertCreated();
+            if ($sequence === 3) {
+                $response->assertJsonPath('data.business_scenario', 'talent_task')
+                    ->assertJsonPath('data.talent_only', true);
+            }
+            $taskIds[] = $response->json('data.id');
+        }
+
+        $oldest = Task::query()->where('public_id', $taskIds[0])->firstOrFail();
+        $this->assertSame('archived', $oldest->status);
+        $this->assertNotNull($oldest->closed_at);
+        $this->assertSame(2, $oldest->lock_version);
+        $this->assertSame('draft', Task::query()->where('public_id', $taskIds[1])->value('status'));
+        $this->assertSame('draft', Task::query()->where('public_id', $taskIds[2])->value('status'));
+
+        $items = $this->withToken($publisherToken)->getJson('/api/v1/task-publisher/tasks')
+            ->assertOk()->assertJsonCount(2, 'data.items')->json('data.items');
+        $this->assertSame([$taskIds[2], $taskIds[1]], array_column($items, 'id'));
+        $this->assertNotContains($taskIds[0], array_column($items, 'id'));
+        $this->assertSame('talent_task', $items[0]['business_scenario']);
+        $this->assertTrue($items[0]['talent_only']);
+    }
+
+    public function test_talent_task_requires_talent_category(): void
+    {
+        [$adminToken, $admin] = $this->adminLogin('talent-category-required-admin', 'super_admin');
+        $admin->roles()->attach(Role::query()->where('code', 'platform_admin')->value('id'));
+        $publisherToken = $this->postJson('/api/v1/task-publisher/session', [
+            'account' => $admin->account,
+            'password' => 'AdminPassword12345!',
+        ])->assertCreated()->json('data.access_token');
+        $pool = $this->withToken($adminToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-category-required-pool-01'])
+            ->postJson('/api/v1/admin/reward-budget-pools', [
+                'name' => '达人任务类目必填测试预算池',
+                'asset_type' => 'points',
+                'total_amount' => 10000,
+                'reason' => '初始化达人任务类目必填测试预算。',
+            ])->assertCreated()->json('data');
+
+        $payload = $this->taskPayload($pool['id']);
+        $payload['business_scenario'] = 'talent_task';
+        $payload['talent_category_code'] = null;
+
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-category-required-task-01'])
+            ->postJson('/api/v1/task-publisher/tasks', $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'VALIDATION_FAILED')
+            ->assertJsonPath('details.errors.talent_category_code.0', '达人任务必须选择达人任务类目。');
+
+        $payload['talent_category_code'] = 'fun';
+        $this->withToken($publisherToken)
+            ->withHeaders(['Idempotency-Key' => 'talent-category-required-task-02'])
+            ->postJson('/api/v1/task-publisher/tasks', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.talent_category_code', 'fun');
+    }
+
     public function test_legacy_platform_admin_publisher_login_still_works(): void
     {
         $admin = AdminUser::query()->create([
