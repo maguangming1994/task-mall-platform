@@ -156,6 +156,8 @@ const TalentBusinessPage = lazyOf(() => import('../features/talent/TalentBusines
 const TalentSettlementPage = lazyOf(() => import('../features/talent/TalentSettlementPage'), 'TalentSettlementPage')
 const TalentLevelPage = lazyOf(() => import('../features/talent/TalentLevelPage'), 'TalentLevelPage')
 const TalentTaskCategoryPage = lazyOf(() => import('../features/talent/TalentTaskCategoryPage'), 'TalentTaskCategoryPage')
+const TalentPlatformPage = lazyOf(() => import('../features/talent/TalentPlatformPage'), 'TalentPlatformPage')
+const TalentTypePage = lazyOf(() => import('../features/talent/TalentTypePage'), 'TalentTypePage')
 const PosterTemplatePage = lazyOf(() => import('../features/settings/PosterTemplatePage'), 'PosterTemplatePage')
 const CampusCalendarPage = lazyOf(() => import('../features/calendar/CampusCalendarPage'), 'CampusCalendarPage')
 const CarpoolManagementPage = lazyOf(() => import('../features/carpool/CarpoolManagementPage'), 'CarpoolManagementPage')
@@ -262,6 +264,8 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/talent/task-audit', title: '达人任务审核', navCode: 'talent_task_audit', description: '独立审核达人专属任务的提交内容，与普通任务审核队列分开。', icon: <AuditOutlined />, element: TalentTaskAuditPage },
     { path: '/talent/library', title: '达人库', navCode: 'talent_library', description: '查询达人资料、平台账号与粉丝数据，管理达人状态。', icon: <TeamOutlined />, element: TalentLibraryPage },
     { path: '/talent/levels', title: '等级规则', navCode: 'talent_levels', description: '维护达人成长等级门槛、权益与启停状态。', icon: <TrophyOutlined />, element: TalentLevelPage },
+    { path: '/talent/platforms', title: '平台分类', navCode: 'talent_platforms', description: '维护达人主营平台字典，供入驻申请、账号绑定与达人库筛选使用。', icon: <AppstoreOutlined />, element: TalentPlatformPage },
+    { path: '/talent/types', title: '达人类型', navCode: 'talent_types', description: '维护达人类型字典，供入驻申请必填项、达人库筛选与任务发布使用。', icon: <ProfileOutlined />, element: TalentTypePage },
     { path: '/talent/task-categories', title: '任务类目', navCode: 'talent_task_categories', description: '维护达人专属任务类目，供发布方选择与任务大厅筛选。', icon: <TagOutlined />, element: TalentTaskCategoryPage },
     { path: '/talent/profile-changes', title: '资料变更复核', navCode: 'talent_profile_changes', description: '复核达人昵称、性别、联系方式等关键资料变更，通过后写入主档。', icon: <AuditOutlined />, element: TalentProfileChangePage },
     { path: '/talent/business', title: '商务合作', navCode: 'talent_business', description: '维护达人的商务合作记录、阶段与结算条件。', icon: <FileDoneOutlined />, element: TalentBusinessPage },

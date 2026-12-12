@@ -183,6 +183,38 @@ export function updateTalentLevel(id: number, input: Partial<TalentLevelRow>): P
   return adminRequest(`/admin/talent/levels/${id}`, { method: 'PUT', body: JSON.stringify(input) })
 }
 
+export function listTalentPlatforms(): Promise<{ items: TalentPlatformRow[] }> {
+  return adminRequest('/admin/talent/platforms')
+}
+
+export function createTalentPlatform(input: Partial<TalentPlatformRow>): Promise<{ platform: TalentPlatformRow }> {
+  return adminRequest('/admin/talent/platforms', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function updateTalentPlatform(id: number, input: Partial<TalentPlatformRow>): Promise<{ platform: TalentPlatformRow }> {
+  return adminRequest(`/admin/talent/platforms/${id}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export function sortTalentPlatforms(items: Array<{ id: number; sort: number }>): Promise<{ items: TalentPlatformRow[] }> {
+  return adminRequest('/admin/talent/platforms/sort', { method: 'PUT', body: JSON.stringify({ items }) })
+}
+
+export function listTalentTypes(): Promise<{ items: TalentTypeRow[] }> {
+  return adminRequest('/admin/talent/types')
+}
+
+export function createTalentType(input: Partial<TalentTypeRow>): Promise<{ type: TalentTypeRow }> {
+  return adminRequest('/admin/talent/types', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function updateTalentType(id: number, input: Partial<TalentTypeRow>): Promise<{ type: TalentTypeRow }> {
+  return adminRequest(`/admin/talent/types/${id}`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export function sortTalentTypes(items: Array<{ id: number; sort: number }>): Promise<{ items: TalentTypeRow[] }> {
+  return adminRequest('/admin/talent/types/sort', { method: 'PUT', body: JSON.stringify({ items }) })
+}
+
 export function listTalentTaskCategories(): Promise<{ items: TalentTaskCategoryRow[] }> {
   return adminRequest('/admin/talent/task-categories')
 }
@@ -246,6 +278,22 @@ export interface TalentLevelRow {
   sort: number
   enabled: boolean
   created_at?: string | null
+}
+
+export interface TalentPlatformRow {
+  id: number
+  code: string
+  name: string
+  sort: number
+  enabled: boolean
+}
+
+export interface TalentTypeRow {
+  id: number
+  code: string
+  name: string
+  sort: number
+  enabled: boolean
 }
 
 export interface TalentTaskCategoryRow {

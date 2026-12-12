@@ -15,9 +15,11 @@ use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Talent\Models\TalentApplication;
 use App\Modules\Talent\Models\TalentLevel;
+use App\Modules\Talent\Models\TalentPlatform;
 use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Talent\Models\TalentProfileChangeRequest;
 use App\Modules\Talent\Models\TalentTaskCategory;
+use App\Modules\Talent\Models\TalentType;
 use App\Modules\Talent\Services\TalentApplicationService;
 use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Talent\Services\TalentProfileChangeService;
@@ -311,6 +313,129 @@ class TalentGovernanceHardeningTest extends TestCase
         // 未被写入的全局配置保持原值
         $this->assertSame(5000, (int) $level->fresh()->min_growth_score);
         $this->assertSame(1, $category->fresh()->sort);
+    }
+
+    /**
+     * 平台分类字典：后台可增改排序，停用后即时从达人入驻可选平台中移除。
+     */
+    public function test_platform_dictionary_manage_and_publish_to_talent_meta(): void
+    {
+        [, $token] = $this->loginAdmin('talent-platform-dict-admin');
+
+        $codes = array_column($this->withToken($token)->getJson('/api/v1/admin/talent/platforms')->assertOk()->json('data.items'), 'code');
+        $this->assertContains('xiaohongshu', $codes);
+
+        $created = $this->withToken($token)->postJson('/api/v1/admin/talent/platforms', [
+            'code' => 'tieba', 'name' => '贴吧', 'sort' => 11, 'enabled' => true,
+        ])->assertCreated()->assertJsonPath('data.platform.code', 'tieba');
+        $platformId = $created->json('data.platform.id');
+
+        // 编码被历史申请引用，更新时忽略传入值。
+        $this->withToken($token)->putJson("/api/v1/admin/talent/platforms/{$platformId}", [
+            'code' => 'tieba_new', 'name' => '百度贴吧', 'sort' => 3, 'enabled' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.platform.code', 'tieba')
+            ->assertJsonPath('data.platform.name', '百度贴吧');
+
+        [$user, $userToken] = $this->makeUser('13900007088', true);
+        $userCodes = array_column($this->withToken($userToken)->getJson('/api/v1/me/talent/meta')->assertOk()->json('data.platforms'), 'code');
+        $this->assertContains('tieba', $userCodes);
+
+        // 停用后入驻表单不再可选，重新启用后恢复。
+        $this->withToken($token)->putJson("/api/v1/admin/talent/platforms/{$platformId}", [
+            'code' => 'tieba', 'name' => '百度贴吧', 'sort' => 3, 'enabled' => false,
+        ])->assertOk()->assertJsonPath('data.platform.enabled', false);
+        $this->assertNotContains('tieba', array_column(
+            $this->withToken($userToken)->getJson('/api/v1/me/talent/meta')->assertOk()->json('data.platforms'), 'code'
+        ));
+
+        $this->withToken($token)->putJson('/api/v1/admin/talent/platforms/sort', [
+            'items' => [['id' => $platformId, 'sort' => 1]],
+        ])->assertOk();
+        $this->assertSame(1, (int) TalentPlatform::query()->whereKey($platformId)->value('sort'));
+    }
+
+    /**
+     * 平台字典是全局配置：校区级角色即使持有 talent.manage 也不能改，但可读。
+     */
+    public function test_platform_dictionary_write_requires_platform_admin(): void
+    {
+        $role = $this->campusScopedConfigRole();
+        [, $token] = $this->loginAdmin('talent-platform-campus-admin', $role);
+
+        $this->withToken($token)->getJson('/api/v1/admin/talent/platforms')->assertOk();
+
+        $this->withToken($token)->withHeader('X-Campus-Id', $this->campus->public_id)
+            ->postJson('/api/v1/admin/talent/platforms', ['code' => 'tieba2', 'name' => '贴吧2'])
+            ->assertStatus(403)->assertJsonPath('code', 'PLATFORM_ADMIN_REQUIRED');
+
+        $platform = TalentPlatform::query()->where('code', 'xiaohongshu')->firstOrFail();
+        $this->withToken($token)->withHeader('X-Campus-Id', $this->campus->public_id)
+            ->putJson('/api/v1/admin/talent/platforms/'.$platform->id, ['code' => 'xiaohongshu', 'name' => '小红书改'])
+            ->assertStatus(403)->assertJsonPath('code', 'PLATFORM_ADMIN_REQUIRED');
+
+        $this->assertSame(0, TalentPlatform::query()->where('code', 'tieba2')->count());
+        $this->assertSame('小红书', $platform->fresh()->name);
+    }
+
+    public function test_type_dictionary_manage_and_publish_to_talent_meta(): void
+    {
+        [, $token] = $this->loginAdmin('talent-type-dict-admin');
+
+        $codes = array_column($this->withToken($token)->getJson('/api/v1/admin/talent/types')->assertOk()->json('data.items'), 'code');
+        $this->assertContains('beauty', $codes);
+
+        $created = $this->withToken($token)->postJson('/api/v1/admin/talent/types', [
+            'code' => 'outdoor', 'name' => '户外露营', 'sort' => 22, 'enabled' => true,
+        ])->assertCreated()->assertJsonPath('data.type.code', 'outdoor');
+        $typeId = $created->json('data.type.id');
+
+        // 类型编码已写入历史入驻申请，更新时忽略传入值。
+        $this->withToken($token)->putJson("/api/v1/admin/talent/types/{$typeId}", [
+            'code' => 'outdoor_new', 'name' => '户外运动', 'sort' => 2, 'enabled' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.type.code', 'outdoor')
+            ->assertJsonPath('data.type.name', '户外运动');
+
+        [$user, $userToken] = $this->makeUser('13900007089', true);
+        $userCodes = array_column($this->withToken($userToken)->getJson('/api/v1/me/talent/meta')->assertOk()->json('data.types'), 'code');
+        $this->assertContains('outdoor', $userCodes);
+
+        // 停用后入驻表单不再可选，已入驻历史的类型数据仍保留。
+        $this->withToken($token)->putJson("/api/v1/admin/talent/types/{$typeId}", [
+            'code' => 'outdoor', 'name' => '户外运动', 'sort' => 2, 'enabled' => false,
+        ])->assertOk()->assertJsonPath('data.type.enabled', false);
+        $this->assertNotContains('outdoor', array_column(
+            $this->withToken($userToken)->getJson('/api/v1/me/talent/meta')->assertOk()->json('data.types'), 'code'
+        ));
+
+        $this->withToken($token)->putJson('/api/v1/admin/talent/types/sort', [
+            'items' => [['id' => $typeId, 'sort' => 1]],
+        ])->assertOk();
+        $this->assertSame(1, (int) TalentType::query()->whereKey($typeId)->value('sort'));
+    }
+
+    /**
+     * 类型字典同样是全局配置：校区级角色即使持有 talent.manage 也不能改，但可读。
+     */
+    public function test_type_dictionary_write_requires_platform_admin(): void
+    {
+        $role = $this->campusScopedConfigRole();
+        [, $token] = $this->loginAdmin('talent-type-campus-admin', $role);
+
+        $this->withToken($token)->getJson('/api/v1/admin/talent/types')->assertOk();
+
+        $this->withToken($token)->withHeader('X-Campus-Id', $this->campus->public_id)
+            ->postJson('/api/v1/admin/talent/types', ['code' => 'outdoor2', 'name' => '户外2'])
+            ->assertStatus(403)->assertJsonPath('code', 'PLATFORM_ADMIN_REQUIRED');
+
+        $type = TalentType::query()->where('code', 'beauty')->firstOrFail();
+        $this->withToken($token)->withHeader('X-Campus-Id', $this->campus->public_id)
+            ->putJson('/api/v1/admin/talent/types/'.$type->id, ['code' => 'beauty', 'name' => '美妆改'])
+            ->assertStatus(403)->assertJsonPath('code', 'PLATFORM_ADMIN_REQUIRED');
+
+        $this->assertSame(0, TalentType::query()->where('code', 'outdoor2')->count());
+        $this->assertSame('美妆护肤', $type->fresh()->name);
     }
 
     /**

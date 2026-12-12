@@ -67,6 +67,8 @@ class AdminNavigationService
             ['code' => 'talent_task_audit', 'label' => '达人任务审核', 'icon' => 'AuditOutlined', 'path' => '/talent/task-audit', 'permissions' => ['task.review']],
             ['code' => 'talent_library', 'label' => '达人库', 'icon' => 'TeamOutlined', 'path' => '/talent/library', 'permissions' => ['talent.view']],
             ['code' => 'talent_levels', 'label' => '等级规则', 'icon' => 'TrophyOutlined', 'path' => '/talent/levels', 'permissions' => ['talent.view']],
+            ['code' => 'talent_platforms', 'label' => '平台分类', 'icon' => 'AppstoreOutlined', 'path' => '/talent/platforms', 'permissions' => ['talent.view']],
+            ['code' => 'talent_types', 'label' => '达人类型', 'icon' => 'ProfileOutlined', 'path' => '/talent/types', 'permissions' => ['talent.view']],
             ['code' => 'talent_task_categories', 'label' => '任务类目', 'icon' => 'TagOutlined', 'path' => '/talent/task-categories', 'permissions' => ['talent.view']],
             ['code' => 'talent_business', 'label' => '商务合作', 'icon' => 'FileDoneOutlined', 'path' => '/talent/business', 'permissions' => ['talent.business_manage']],
             ['code' => 'talent_settlements', 'label' => '达人结算', 'icon' => 'AccountBookOutlined', 'path' => '/talent/settlements', 'permissions' => ['talent.settle']],

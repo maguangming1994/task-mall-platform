@@ -42,7 +42,10 @@ function emptyAccount() {
 }
 
 function pickPlatform(target: (item: TalentOption) => void) {
-  if (!meta.value.platforms.length) return
+  if (!meta.value.platforms.length) {
+    uni.showToast({ title: '平台列表加载中，请稍后重试', icon: 'none' })
+    return
+  }
   uni.showActionSheet({
     itemList: meta.value.platforms.map((item) => item.name),
     success: (res) => {
@@ -206,6 +209,7 @@ onLoad(async () => {
         <view class="field column">
           <text class="label">达人类型（可多选）</text>
           <view class="chips">
+            <text v-if="!meta.types.length" class="chips-empty">类型列表加载中，请稍后重试</text>
             <text
               v-for="item in meta.types"
               :key="item.code"
@@ -307,6 +311,7 @@ onLoad(async () => {
 .chips { display: flex; flex-wrap: wrap; margin-top: 12rpx; }
 .chip { margin: 0 12rpx 12rpx 0; padding: 10rpx 20rpx; border-radius: 999rpx; background: #F2F4F7; color: #42526A; font-size: 23rpx; }
 .chip.on { background: #E7F9EF; color: var(--green-deep); font-weight: 700; }
+.chips-empty { font-size: 23rpx; color: var(--muted); }
 .account { margin-top: 20rpx; padding-top: 10rpx; border-top: 1rpx dashed #E6EAF0; }
 .account-head { display: flex; justify-content: space-between; align-items: center; }
 .account-title { font-size: 25rpx; font-weight: 700; color: var(--ink); }

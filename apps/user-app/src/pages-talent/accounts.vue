@@ -70,7 +70,10 @@ const accountForm = reactive({
 const genderLabel = computed(() => meta.value.genders.find((item) => item.value === profileForm.gender)?.label ?? '保密')
 
 function pickPlatform(target: (item: TalentOption) => void) {
-  if (!meta.value.platforms.length) return
+  if (!meta.value.platforms.length) {
+    uni.showToast({ title: '平台列表加载中，请稍后重试', icon: 'none' })
+    return
+  }
   uni.showActionSheet({
     itemList: meta.value.platforms.map((item) => item.name),
     success: (res) => {
