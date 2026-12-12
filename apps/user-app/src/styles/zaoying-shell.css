@@ -1,0 +1,209 @@
+/* AI 实验室 · 造影设计稿视觉壳（C 端创作/作品/我的 共享） */
+/* 全局加载（App.vue <style src>），类名统一 zy- 前缀避免污染全局。 */
+/* 注意：page 背景不在这里写，避免覆盖其它页面的校园底；各页在自己的 <style> 里写 page{}。 */
+
+.zy-root {
+  min-height: 100vh;
+  background: #F5F6F0;
+  box-sizing: border-box;
+  padding-bottom: 140rpx; /* 为自定义底部导航留位 */
+}
+
+.zy-content {
+  padding: 0 32rpx 40rpx;
+}
+
+/* ===== 小程序顶栏 ===== */
+.zy-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #F5F6F0;
+}
+.zy-header__bar {
+  position: relative;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.zy-header__title {
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #20241D;
+}
+.zy-header__wechat-spacer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+.zy-header__capsule {
+  position: absolute;
+  top: 50%;
+  right: 24rpx;
+  transform: translateY(-50%);
+  height: 60rpx;
+  width: 170rpx;
+  border: 1rpx solid #E3E7DA;
+  border-radius: 999rpx;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  color: #20241D;
+}
+.zy-header__capsule-btn {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+}
+.zy-header__capsule-divider {
+  width: 1rpx;
+  height: 32rpx;
+  background: #E3E7DA;
+}
+
+/* ===== 卡片 / 通用 ===== */
+.zy-card {
+  background: #FFFFFF;
+  border: 1rpx solid #E3E7DA;
+  border-radius: 28rpx;
+  padding: 28rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 2rpx 10rpx rgba(32, 36, 29, 0.04);
+}
+.zy-card--soft {
+  background: #EFF8DD;
+  border-color: #DDECC4;
+}
+.zy-section-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #20241D;
+  margin: 8rpx 4rpx 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.zy-section-title__sub {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #8A8F80;
+}
+
+.zy-label {
+  display: block;
+  font-size: 24rpx;
+  color: #6B6F60;
+  margin: 24rpx 0 12rpx;
+}
+.zy-label:first-child { margin-top: 0; }
+.zy-input, .zy-picker {
+  width: 100%;
+  box-sizing: border-box;
+  background: #F5F6F0;
+  border: 1rpx solid #E3E7DA;
+  border-radius: 18rpx;
+  padding: 22rpx 24rpx;
+  font-size: 28rpx;
+  color: #20241D;
+}
+.zy-input:focus {
+  border-color: #B9EF62;
+}
+.zy-tip {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #8A8F80;
+  line-height: 1.6;
+}
+
+/* ===== 按钮 ===== */
+.zy-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  border-radius: 999rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  border: none;
+  line-height: 88rpx;
+}
+.zy-btn::after { border: none; }
+.zy-btn--primary {
+  background: #B9EF62;
+  color: #263314;
+  box-shadow: 0 10rpx 24rpx rgba(185, 239, 98, 0.28);
+}
+.zy-btn--primary[disabled] {
+  background: #E3E7DA;
+  color: #8A8F80;
+  box-shadow: none;
+}
+.zy-btn--ghost {
+  background: #FFFFFF;
+  color: #20241D;
+  border: 1rpx solid #E3E7DA;
+}
+
+/* ===== 自定义底部导航 ===== */
+.zy-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background: #FFFFFF;
+  border-top: 1rpx solid #E3E7DA;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.zy-tabbar__inner {
+  display: flex;
+  height: 110rpx;
+  max-width: 860rpx;
+  margin: 0 auto;
+}
+.zy-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  color: #8A8F80;
+  text-decoration: none;
+}
+.zy-tab--active { color: #6FA51F; }
+.zy-tab__icon {
+  width: 44rpx;
+  height: 44rpx;
+}
+.zy-tab__label {
+  font-size: 22rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ===== 徽标 / 状态 ===== */
+.zy-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+.zy-badge--green { background: #EFF8DD; color: #4E7A14; }
+.zy-badge--gray { background: #EEF0E6; color: #6B6F60; }
+.zy-badge--red { background: #FDECEC; color: #C0392B; }
+.zy-badge--amber { background: #FFF4E0; color: #B45309; }
+
+.zy-row { display: flex; align-items: center; }
+.zy-spacer { flex: 1; }
+.zy-muted { color: #8A8F80; }

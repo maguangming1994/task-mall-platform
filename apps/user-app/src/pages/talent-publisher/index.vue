@@ -8,7 +8,7 @@
     <template v-else>
     <view class="subnav">
       <view class="subnav-back" @click="goBack">‹</view>
-      <text class="subnav-title">达人任务发布人</text>
+      <text class="subnav-title">达人任务发布</text>
       <view class="subnav-right" />
     </view>
 

@@ -281,7 +281,7 @@
     {
       "path": "pages/referrals/index",
       "style": {
-        "navigationBarTitleText": "我的推荐"
+        "navigationBarTitleText": "邀请好友"
       }
     },
     {
@@ -973,6 +973,33 @@
           "path": "replica",
           "style": {
             "navigationBarTitleText": "复刻爆品视频"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages-zaoying",
+      "pages": [
+        {
+          "path": "create",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "AI 实验室"
+          }
+        },
+        {
+          "path": "works",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "我的作品",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "account",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "我的"
           }
         }
       ]

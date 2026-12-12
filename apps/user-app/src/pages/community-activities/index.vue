@@ -8,7 +8,7 @@
     <template v-else>
     <view class="subnav">
       <view class="back" @click="goBack"><text>‹</text></view>
-      <text class="nav-title">校园活动</text>
+      <text class="nav-title">校园组团</text>
       <text v-if="modules.isEnabled('module_community_post')" class="nav-action" @click="createActivity">发布</text>
     </view>
 

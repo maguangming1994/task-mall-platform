@@ -8,7 +8,7 @@
     <template v-else>
     <view class="subnav">
       <button class="nav-back" aria-label="返回" @click="goBack">‹</button>
-      <text class="nav-title">{{ editingId ? '编辑动态' : '发布动态' }}</text>
+      <text class="nav-title">{{ editingId ? '编辑帖子' : '发布帖子' }}</text>
       <button class="nav-draft" :disabled="submitting || uploading" @click="saveDraft">存草稿</button>
     </view>
 

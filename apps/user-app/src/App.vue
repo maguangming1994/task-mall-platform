@@ -312,3 +312,4 @@ uni-toast,
 }
 </style>
 <style src="./styles/campus-flow-v3.css"></style>
+<style src="./styles/zaoying-shell.css"></style>

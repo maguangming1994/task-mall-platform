@@ -123,14 +123,13 @@
       <view class="fn" @click="openAddresses"><view class="fn-ic" style="background:#E7F9EF">📍</view><text class="fn-label">收货地址</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view v-if="modules.isEnabled('module_exam')" class="fn" @click="openExamCenter"><view class="fn-ic" style="background:#EAF2FF">🎓</view><text class="fn-label">培训考核</text><view class="sp" /><text class="fn-note">学习 · 考试 · 接单资格</text><text class="fn-arrow">›</text></view>
       <view v-if="modules.isLaunched('module_lottery')" class="fn" @click="openLottery"><view class="fn-ic" style="background:#FFF2E5">🎡</view><text class="fn-label">幸运大转盘</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isEnabled('module_wallet')" class="fn" @click="openAssets"><view class="fn-ic" style="background:#FFF2E5">🎫</view><text class="fn-label">积分明细</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isLaunched('module_distribution')" class="fn" @click="openDistribution"><view class="fn-ic" style="background:#E7F9EF;color:#08A152;font-weight:800">分</view><text class="fn-label">商品分销</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isEnabled('module_wallet_recharge') && !modules.reviewing" class="fn" @click="openRecharge"><view class="fn-ic" style="background:#FFF6DE">💳</view><text class="fn-label">钱包充值</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view v-if="modules.isEnabled('module_wallet')" class="fn" @click="openAssets"><view class="fn-ic" style="background:#FFF2E5">🎫</view><text class="fn-label">我的资产</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view v-if="modules.isLaunched('module_distribution')" class="fn" @click="openDistribution"><view class="fn-ic" style="background:#E7F9EF;color:#08A152;font-weight:800">分</view><text class="fn-label">分销中心</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view v-if="modules.isEnabled('module_wallet_recharge') && !modules.reviewing" class="fn" @click="openRecharge"><view class="fn-ic" style="background:#FFF6DE">💳</view><text class="fn-label">余额充值</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view v-if="auth.user?.phone_bound" class="fn" @click="openPhoneChange"><view class="fn-ic" style="background:#E7F9EF">📱</view><text class="fn-label">手机号</text><view class="sp" /><text class="fn-note">{{ auth.user?.phone_masked || '已绑定' }}</text><text class="fn-arrow">›</text></view>
       <view v-if="isCampusAgent" class="fn" @click="openCampusAgentBoard"><view class="fn-ic" style="background:#EAF2FF">🏫</view><text class="fn-label">校区代理交流板</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view class="fn" @click="openSupport"><view class="fn-ic" style="background:#EAF2FF">🎧</view><text class="fn-label">客服中心</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isLaunched('module_feedback')" class="fn" @click="openSupport"><view class="fn-ic" style="background:#F1EAFF">💬</view><text class="fn-label">意见反馈</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view class="fn" @click="openPrivacy"><view class="fn-ic" style="background:#EEF1F5">⚙️</view><text class="fn-label">设置</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view class="fn" @click="openSupport"><view class="fn-ic" style="background:#EAF2FF">🎧</view><text class="fn-label">帮助与反馈</text><view class="sp" /><text class="fn-arrow">›</text></view>
+      <view class="fn" @click="openPrivacy"><view class="fn-ic" style="background:#EEF1F5">⚙️</view><text class="fn-label">隐私与账号</text><view class="sp" /><text class="fn-arrow">›</text></view>
       <view class="fn" @click="openAdminWorkbench"><view class="fn-ic" style="background:#E9F7EF">🛡️</view><text class="fn-label">审核工作台</text><view class="sp" /><text v-if="admin.isLoggedIn" class="fn-note">{{ admin.displayName }}</text><text class="fn-arrow">›</text></view>
     </view>
 
@@ -197,12 +196,13 @@ const followerCount = ref(0)
 const aiLabUsed = ref(false)
 const aiLabUsedCount = ref(0)
 function refreshAiLabEntry() {
-  aiLabUsed.value = Boolean(auth.accessToken) && modules.isLaunched('module_ai_lab') && Boolean(uni.getStorageSync('ai_lab_used'))
+  // AI 实验室入口：模块上线即展示（不再要求先使用过），保证新用户可发现；使用次数仍用于副标题。
+  aiLabUsed.value = Boolean(auth.accessToken) && modules.isLaunched('module_ai_lab')
   aiLabUsedCount.value = Number(uni.getStorageSync('ai_lab_used_count') || 0)
 }
 function openAiLab() {
   trackAiLab('entry_click', { entry: 'profile', page: 'account' })
-  uni.navigateTo({ url: '/pages-ai-lab/index?scope=user&source=profile' })
+  uni.navigateTo({ url: '/pages-zaoying/create?scope=user&source=profile' })
 }
 const savingNickname = ref(false)
 const uploading = ref(false)
@@ -254,25 +254,25 @@ const baseServices = [
   { id: 'orders', mark: '单', label: '我的订单', note: '支付与履约', tone: 'orange', action: () => openOrders(), icon: '/static/icons/service-orders.svg' },
   { id: 'stores', mark: '门', label: '校园门店', note: '逛校园实体店', tone: 'blue', action: openStoreMarket, icon: '/static/icons/module-mall.svg' },
   { id: 'my_stores', mark: '店', label: '我的店铺', note: '开店与门店工作台', tone: 'violet', action: openMyStores, icon: '/static/icons/module-mall-trade.svg' },
-  { id: 'second_hand', mark: '闲', label: '校园闲置', note: '买卖二手好物', tone: 'green', action: openSecondHand, icon: '/static/icons/service-tasks.svg' },
-  { id: 'material', mark: '资', label: '资料共享', note: '真题 · 笔记 · 网盘', tone: 'blue', action: openMaterial, icon: '/static/icons/service-tasks.svg' },
-  { id: 'course', mark: '课', label: '我的课程', note: '学习中 · 已完成', tone: 'green', action: openCourse, icon: '/static/icons/service-tasks.svg' },
-  { id: 'talent', mark: '达', label: '达人中心', note: '入驻 · 合作 · 收益', tone: 'violet', action: openTalentCenter, icon: '/static/icons/service-verify.svg' },
-  { id: 'talent_hub', mark: '区', label: '达人专区', note: '全部达人页面入口', tone: 'violet', action: openTalentHub, icon: '/static/icons/service-verify.svg' },
+  { id: 'second_hand', mark: '闲', label: '校园闲置', note: '买卖二手好物', tone: 'green', action: openSecondHand, icon: '/static/icons/service-secondhand.svg' },
+  { id: 'material', mark: '资', label: '资料共享', note: '真题 · 笔记 · 网盘', tone: 'blue', action: openMaterial, icon: '/static/icons/service-material.svg' },
+  { id: 'course', mark: '课', label: '我的课程', note: '学习中 · 已完成', tone: 'green', action: openCourse, icon: '/static/icons/service-course.svg' },
+  { id: 'talent', mark: '达', label: '达人中心', note: '入驻 · 合作 · 收益', tone: 'violet', action: openTalentCenter, icon: '/static/icons/service-talent.svg' },
+  { id: 'talent_hub', mark: '区', label: '达人专区', note: '全部达人页面入口', tone: 'violet', action: openTalentHub, icon: '/static/icons/service-talent.svg' },
   { id: 'second_hand_orders', mark: '订', label: '闲置订单', note: '买卖交易记录', tone: 'orange', action: () => openSecondHandOrders(), icon: '/static/icons/service-orders.svg' },
   { id: 'chat', mark: '聊', label: '消息聊天', note: '与同学沟通', tone: 'blue', action: openChat, icon: '/static/icons/service-messages.svg' },
   { id: 'after_sales', mark: '售', label: '售后服务', note: '退款与换货', tone: 'red', action: openAfterSales, icon: '/static/icons/service-aftersale.svg' },
   { id: 'referrals', mark: '邀', label: '邀请好友', note: '奖励与记录', tone: 'green', action: openReferrals, icon: '/static/icons/service-invite.svg' },
-  { id: 'push_team', mark: '推', label: '地推中心', note: '团队 · 推广位 · 佣金', tone: 'green', action: openPushCenter, icon: '/static/icons/service-tasks.svg' },
+  { id: 'push_team', mark: '推', label: '地推中心', note: '团队 · 推广位 · 佣金', tone: 'green', action: openPushCenter, icon: '/static/icons/service-push.svg' },
   { id: 'check_in', mark: '签', label: '每日签到', note: '连续签到领积分', tone: 'orange', action: openCheckIn, icon: '/static/icons/service-checkin.svg' },
   { id: 'notifications', mark: '信', label: '消息中心', note: '通知与提醒', tone: 'violet', action: openNotifications, icon: '/static/icons/service-messages.svg' },
   { id: 'addresses', mark: '址', label: '收货地址', note: '管理配送信息', tone: 'green', action: openAddresses, icon: '/static/icons/service-address.svg' },
-  { id: 'legal', mark: '约', label: '协议隐私', note: '授权与版本', tone: 'slate', action: openLegal, icon: '/static/icons/service-privacy.svg' },
+  { id: 'legal', mark: '约', label: '协议与隐私', note: '授权与版本', tone: 'slate', action: openLegal, icon: '/static/icons/service-privacy.svg' },
   { id: 'security', mark: '安', label: '账号安全', note: '昵称与 UID', tone: 'blue', action: openAccountSecurity, icon: '/static/icons/service-security.svg' },
   { id: 'identity', mark: '证', label: '实名认证', note: '身份二要素核验', tone: 'green', action: openIdentityVerification, icon: '/static/icons/service-verify.svg' },
-  { id: 'campus_calendar', mark: '历', label: '校园校历', note: '学期 · 假期 · 考试', tone: 'blue', action: openCampusCalendar, icon: '/static/icons/service-tasks.svg' },
-  { id: 'carpool', mark: '车', label: '校园拼车', note: '同路拼车出行', tone: 'blue', action: openCarpool, icon: '/static/icons/service-tasks.svg' },
-  { id: 'circles', mark: '圈', label: '校园圈子', note: '找到同频同学', tone: 'violet', action: openCircles, icon: '/static/icons/service-messages.svg' },
+  { id: 'campus_calendar', mark: '历', label: '校园校历', note: '学期 · 假期 · 考试', tone: 'blue', action: openCampusCalendar, icon: '/static/icons/service-calendar.svg' },
+  { id: 'carpool', mark: '车', label: '校园拼车', note: '同路拼车出行', tone: 'blue', action: openCarpool, icon: '/static/icons/service-carpool.svg' },
+  { id: 'circles', mark: '圈', label: '校园圈子', note: '找到同频同学', tone: 'violet', action: openCircles, icon: '/static/icons/service-circle.svg' },
   { id: 'rider', mark: '骑', label: '骑手认证', note: '认证后接配送单', tone: 'orange', action: openRiderVerification, icon: '/static/icons/service-verify.svg' },
   { id: 'support', mark: '服', label: '联系客服', note: '扫码进入小程序', tone: 'green', action: openSupport, icon: '/static/icons/service-support.svg' },
 ]
@@ -333,7 +333,7 @@ const services = computed(() => [...aiLabService.value, ...baseServices]
       mark: configured?.mark || item.mark,
       icon_url: configured?.icon_url || '',
       iconSrc: configured?.icon_url || icons.resolve(item.icon),
-      displayLabel: icons.label(item.label, item.icon),
+      displayLabel: item.label,
     }
   }))
 // 已在 v13 专属区块（头部、我的任务、我的闲置、我的订单、主功能列表）承载的服务不在“更多服务”中重复出现。
@@ -344,7 +344,7 @@ const orderStatuses = computed(() => [
   { code: 'order-review', mark: '审', label: '待履约', count: orderStats.value.pending_fulfillment, tone: 'orange', action: () => openOrders('reviewing'), icon: '/static/icons/order-review.svg' },
   { code: 'order-completed', mark: '成', label: '已完成', count: orderStats.value.completed, tone: 'green', action: () => openOrders('completed'), icon: '/static/icons/order-completed.svg' },
   { code: 'order-refund', mark: '售', label: '售后退款', count: orderStats.value.refund, tone: 'red', action: openAfterSales, icon: '/static/icons/order-refund.svg' },
-].map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: icons.label(item.label, item.icon) })))
+].map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: item.label })))
 const communityServices = computed(() => [
   { code: 'community-post', mark: '发', label: '发布帖子', note: '分享校园生活', tone: 'green', action: () => openCommunityCompose('experience'), needPost: true, icon: '/static/icons/community-post.svg' },
   { code: 'community-group', mark: '团', label: '校园组团', note: '自习运动拼车', tone: 'orange', action: openActivities, needPost: false, icon: '/static/icons/community-group.svg' },
@@ -354,7 +354,7 @@ const communityServices = computed(() => [
   { code: 'community-qa', mark: '问', label: '互助问答', note: '同学来解答', tone: 'slate', action: () => openCommunity('question'), needPost: false, icon: '/static/icons/community-qa.svg' },
 ]
   .filter((item) => !item.needPost || modules.isEnabled('module_community_post'))
-  .map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: icons.label(item.label, item.icon) })))
+  .map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: item.label })))
 
 onShow(() => {
   initCapsuleInset()

@@ -6,7 +6,7 @@
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
-    <view class="head"><text class="title">消息</text></view>
+    <view class="head"><text class="title">消息聊天</text></view>
 
     <view v-if="loading && !items.length" class="list">
       <view v-for="i in 3" :key="i" class="conv tm-skeleton" style="height: 140rpx;" />
