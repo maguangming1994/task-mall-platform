@@ -467,6 +467,7 @@ Route::middleware(['auth.store', 'store.console.audit'])->prefix('store-manager'
     Route::delete('/printers/{printer}', [StoreManagerPrinterController::class, 'destroy'])->middleware('throttle:30,1');
     Route::post('/printers/{printer}/test', [StoreManagerPrinterController::class, 'test'])->middleware('throttle:10,1');
     Route::get('/print-jobs', [StoreManagerPrinterController::class, 'jobs']);
+    Route::post('/print-jobs/{job}/retry', [StoreManagerPrinterController::class, 'retryJob'])->middleware('throttle:30,1');
     Route::post('/orders/{order}/print', [StoreManagerPrinterController::class, 'printOrder'])->middleware('throttle:30,1');
     Route::get('/activities', [StoreManagerActivityController::class, 'index']);
     Route::post('/activities', [StoreManagerActivityController::class, 'store'])->middleware('throttle:30,1');
@@ -1445,6 +1446,10 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:settings.manage|campus.decoration_manage', 'admin.recent_verification']);
         // 装修中心：小票打印模板（设计、启停、场景绑定与预览）
         Route::get('/decoration/receipt-templates', [AdminReceiptTemplateController::class, 'index'])
+            ->middleware('admin.permission:settings.manage');
+        Route::get('/decoration/receipt-templates/sync-stores', [AdminReceiptTemplateController::class, 'syncStores'])
+            ->middleware('admin.permission:settings.manage');
+        Route::get('/decoration/receipt-templates/sync-dealers', [AdminReceiptTemplateController::class, 'syncDealers'])
             ->middleware('admin.permission:settings.manage');
         Route::post('/decoration/receipt-templates/preview', [AdminReceiptTemplateController::class, 'preview'])
             ->middleware('admin.permission:settings.manage');

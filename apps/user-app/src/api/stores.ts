@@ -590,6 +590,34 @@ export function printManagerOrder(managerToken: string, orderId: string) {
   })
 }
 
+export interface StorePrintJobView {
+  id: string
+  printer: { id: string; name: string } | null
+  order_id: string | null
+  order_no: string | null
+  status: 'pending' | 'printed' | 'failed'
+  attempts: number
+  error_message: string | null
+  content: string
+  printed_at: string | null
+  created_at: string | null
+}
+
+export function listManagerPrintJobs(managerToken: string, params: { status?: string; page?: number; page_size?: number } = {}) {
+  return apiRequest<{ items: StorePrintJobView[]; pagination: Pagination }>({
+    path: `/store-manager/print-jobs?${buildQueryString(params)}`,
+    accessToken: managerToken,
+  })
+}
+
+export function retryManagerPrintJob(managerToken: string, jobId: string) {
+  return apiRequest<StorePrintJobView>({
+    path: `/store-manager/print-jobs/${jobId}/retry`,
+    method: 'POST',
+    accessToken: managerToken,
+  })
+}
+
 export interface StoreActivityPayload {
   [key: string]: unknown
   type: 'full_reduction' | 'new_customer' | 'pickup_discount'

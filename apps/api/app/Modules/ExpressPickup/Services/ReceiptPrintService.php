@@ -136,7 +136,7 @@ class ReceiptPrintService
     {
         $variables = $this->orderVariables($order);
         // 装修中心绑定并启用的快递代取模板优先，未配置时保持一机一模板的旧行为。
-        $compiled = $this->templates->compiledForScene('express_pickup', $variables, (int) $order->campus_id);
+        $compiled = $this->templates->compiledForScene('express_pickup', $variables, (int) $order->campus_id, null, null, $printer->vendor());
         if ($compiled !== null) {
             return $compiled;
         }

@@ -1,5 +1,9 @@
 <template>
   <view class="page">
+    <view class="nav-row" @tap="openJobs">
+      <view><text class="nav-title">打印记录</text><text class="nav-caption">查看自动打印结果，失败可重试</text></view>
+      <text class="nav-arrow">›</text>
+    </view>
     <view class="section">
       <text class="section-title">{{ editingId ? '编辑小票机' : '添加小票机' }}</text>
       <view class="field"><text class="label">名称</text><input v-model="form.name" class="input" maxlength="60" placeholder="如：前台小票机" /></view>
@@ -182,10 +186,16 @@ const remove = async (printer: StorePrinterView) => {
 }
 
 onShow(() => { void load() })
+
+const openJobs = () => uni.navigateTo({ url: '/pages-store/print-jobs' })
 </script>
 
 <style scoped>
 .page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+.nav-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 22rpx 24rpx; margin-bottom: 18rpx; border-radius: 20rpx; background: #fff; }
+.nav-title { display: block; color: #111827; font-size: 27rpx; font-weight: 700; }
+.nav-caption { display: block; margin-top: 6rpx; color: #9ca3af; font-size: 21rpx; }
+.nav-arrow { flex: none; color: #9ca3af; font-size: 32rpx; }
 .section { padding: 24rpx; margin-bottom: 18rpx; border-radius: 20rpx; background: #fff; }
 .section-title { display: block; margin-bottom: 16rpx; color: #111827; font-size: 28rpx; font-weight: 700; }
 .types { display: flex; gap: 12rpx; padding: 12rpx 0; }

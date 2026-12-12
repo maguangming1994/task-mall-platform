@@ -6,6 +6,7 @@ class ReceiptTemplateRenderer
 {
     /**
      * 可插入的小票变量（后台变量面板与渲染共用一份口径）。
+     * 各业务类型另有独立的变量组，见 VARIABLES_BY_SCENE。
      *
      * @var array<string, string>
      */
@@ -107,9 +108,90 @@ class ReceiptTemplateRenderer
         'remark' => '备注',
         'created_at' => '下单时间',
         'paid_at' => '支付时间',
-        'qrcode' => '订单二维码',
+        'distribution_code' => '推广码',
+        'store_qr_link' => '门店链接（二维码）',
+        'product_qr_link' => '商品链接（二维码）',
+        'distribution_qr_link' => '分销邀请链接（二维码）',
         'divider' => '分隔线',
         'blank' => '空行',
+    ];
+
+    /**
+     * 跑腿（快递代取）小票变量面板口径。
+     *
+     * @var array<string, string>
+     */
+    public const EXPRESS_VARIABLES = [
+        'order_no' => '订单号',
+        'pickup_site' => '取件点',
+        'pickup_code' => '取件码',
+        'package_info' => '包裹描述',
+        'package_count' => '包裹件数',
+        'deliver_building' => '送达楼栋',
+        'deliver_address' => '送达地址',
+        'contact_name' => '联系人',
+        'contact_phone' => '联系电话',
+        'reward' => '跑腿费（元）',
+        'delivery_fee' => '配送费（元）',
+        'total' => '合计（元）',
+        'expected_at' => '期望送达时间',
+        'remark' => '备注',
+        'created_at' => '下单时间',
+        'campus_name' => '校区名称',
+        'divider' => '分隔线',
+        'blank' => '空行',
+    ];
+
+    /**
+     * 移动门店（线上商城的线上外卖店、零食店等配送到手的店铺）小票变量面板口径。
+     *
+     * @var array<string, string>
+     */
+    public const MOBILE_STORE_VARIABLES = [
+        'store_name' => '店铺名称',
+        'store_tags' => '店铺品类',
+        'store_phone' => '店铺电话',
+        'store_address' => '店铺地址',
+        'campus_name' => '校区名称',
+        'order_no' => '订单号',
+        'order_type' => '订单类型',
+        'fulfillment_mode' => '履约方式',
+        'pickup_code' => '取货号',
+        'created_at' => '下单时间',
+        'paid_at' => '支付时间',
+        'expected_at' => '预计送达时间',
+        'buyer_name' => '收货人',
+        'buyer_phone' => '收货电话',
+        'delivery_address' => '收货地址',
+        'items_text' => '商品明细',
+        'item_count' => '商品件数',
+        'goods_amount' => '商品金额（元）',
+        'shipping_amount' => '配送费（元）',
+        'package_fee_amount' => '包装费（元）',
+        'packing_fee_amount' => '打包费（元）',
+        'discount_amount' => '优惠金额（元）',
+        'payable_amount' => '实付金额（元）',
+        'paid_amount' => '已付金额（元）',
+        'payment_method' => '支付方式',
+        'remark' => '备注',
+        'distribution_code' => '推广码',
+        'store_qr_link' => '门店链接（二维码）',
+        'product_qr_link' => '商品链接（二维码）',
+        'distribution_qr_link' => '分销邀请链接（二维码）',
+        'divider' => '分隔线',
+        'blank' => '空行',
+    ];
+
+    /** 各打印场景对应的变量面板口径；未单列的场景沿用门店订单变量。 */
+    public const VARIABLES_BY_SCENE = [
+        'express_pickup' => self::EXPRESS_VARIABLES,
+        'mobile_store' => self::MOBILE_STORE_VARIABLES,
+        'store_order' => self::STORE_VARIABLES,
+        'delivery' => self::STORE_VARIABLES,
+        'pickup' => self::STORE_VARIABLES,
+        'dine_in' => self::STORE_VARIABLES,
+        'wechat_reserve' => self::STORE_VARIABLES,
+        'dealer_order' => self::DEALER_VARIABLES,
     ];
 
     /**

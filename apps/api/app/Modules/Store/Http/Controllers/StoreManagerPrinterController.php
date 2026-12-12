@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class StoreManagerPrinterController extends Controller
 {
@@ -147,12 +148,33 @@ class StoreManagerPrinterController extends Controller
         return ApiResponse::success($this->presentJob($job->fresh(['printer', 'order'])), 200, '门店小票已打印。');
     }
 
+    public function retryJob(Request $request, string $job, StoreReceiptPrintService $receipts): JsonResponse
+    {
+        $store = $this->currentStore($request);
+        $model = StorePrinterPrintJob::query()
+            ->withoutGlobalScope('campus_context')
+            ->where('public_id', $job)
+            ->where('store_id', $store->id)
+            ->firstOrFail();
+
+        try {
+            // 失败任务复用原记录重试，已打印成功则复制成新任务重打。
+            $result = $model->status === 'failed' ? $receipts->printJob($model) : $receipts->reprintJob($model);
+        } catch (Throwable $exception) {
+            throw ValidationException::withMessages(['job' => [mb_substr($exception->getMessage(), 0, 200)]]);
+        }
+
+        return ApiResponse::success($this->presentJob($result->fresh(['printer', 'order'])), 200, '小票已重新发送打印。');
+    }
+
     public function jobs(Request $request): JsonResponse
     {
         $store = $this->currentStore($request);
+        $status = (string) $request->query('status', '');
         $paginator = StorePrinterPrintJob::query()
             ->with(['printer', 'order'])
             ->where('store_id', $store->id)
+            ->when(in_array($status, ['pending', 'printed', 'failed'], true), fn ($query) => $query->where('status', $status))
             ->latest('id')
             ->paginate(
                 min(50, max(1, (int) $request->query('page_size', 20))),

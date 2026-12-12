@@ -17,6 +17,7 @@ use App\Modules\Store\Models\StoreReview;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -325,6 +326,66 @@ class StorePickupVerificationTest extends TestCase
         $this->withToken($managerToken)->postJson('/api/v1/store-manager/members', [
             'phone' => '13800138913', 'role' => 'finance',
         ])->assertCreated()->assertJsonPath('data.role_label', '财务');
+    }
+
+    public function test_store_manager_lists_failed_print_jobs_and_retries_them(): void
+    {
+        [, $ownerToken] = $this->loginAndConsent('13800138931');
+        $storeId = $this->withToken($ownerToken)->postJson('/api/v1/me/stores', [
+            'name' => '打印记录测试店', 'contact_phone' => '13800138930', 'address' => '东区打印点 1 号',
+        ])->assertCreated()->json('data.id');
+        [, $adminToken] = $this->admin('super_admin', 'print-job-admin');
+        $this->withToken($adminToken)->postJson("/api/v1/admin/stores/{$storeId}/review", [
+            'action' => 'approve', 'commission_rate_bps' => 800,
+        ])->assertOk();
+        $managerToken = $this->withToken($ownerToken)->postJson("/api/v1/me/stores/{$storeId}/manager-session")
+            ->assertCreated()->json('data.access_token');
+        $printerId = $this->withToken($managerToken)->postJson('/api/v1/store-manager/printers', [
+            'name' => '打印记录小票机', 'vendor' => 'feie', 'sn' => 'FEIE-JOB-0001',
+            'username' => 'print-job-user', 'secret' => 'print-job-ukey', 'is_default' => true,
+        ])->assertCreated()->json('data.id');
+
+        $store = DB::table('stores')->where('public_id', $storeId)->first();
+        $printer = DB::table('store_printers')->where('public_id', $printerId)->first();
+        $jobId = (string) Str::ulid();
+        DB::table('store_printer_print_jobs')->insert([
+            'public_id' => $jobId, 'store_id' => $store->id, 'printer_id' => $printer->id,
+            'campus_id' => $store->campus_id, 'order_id' => null,
+            'business_type' => 'store_order', 'business_id' => (string) Str::ulid(),
+            'source' => 'auto', 'dedupe_key' => null, 'content' => '打印记录测试小票',
+            'status' => 'failed', 'attempts' => 1, 'error_message' => '打印机离线',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // 移动端可查看失败记录与失败原因
+        $this->withToken($managerToken)->getJson('/api/v1/store-manager/print-jobs?status=failed')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $jobId)
+            ->assertJsonPath('data.items.0.status', 'failed')
+            ->assertJsonPath('data.items.0.error_message', '打印机离线');
+
+        // 重试复用原记录，成功后 attempts 递增
+        Http::fake([
+            'https://api.feieyun.cn/Api/Open/' => Http::response(['ret' => 0, 'msg' => 'ok', 'data' => 'ok']),
+        ]);
+        $this->withToken($managerToken)->postJson("/api/v1/store-manager/print-jobs/{$jobId}/retry")
+            ->assertOk()
+            ->assertJsonPath('data.id', $jobId)
+            ->assertJsonPath('data.status', 'printed')
+            ->assertJsonPath('data.attempts', 2);
+
+        // 已打印记录再次操作是重打，生成一条新记录
+        $reprintId = $this->withToken($managerToken)->postJson("/api/v1/store-manager/print-jobs/{$jobId}/retry")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'printed')
+            ->json('data.id');
+        $this->assertNotSame($jobId, $reprintId);
+        $this->assertSame(2, DB::table('store_printer_print_jobs')->where('store_id', $store->id)->count());
+
+        // 其他门店的记录不可操作
+        $this->withToken($managerToken)->postJson('/api/v1/store-manager/print-jobs/01J0000000000000000000000/retry')
+            ->assertNotFound();
     }
 
     private function userRequest(string $token, array $headers = []): static

@@ -101,6 +101,8 @@ class DistributionAttributionService
         $snapshot = [
             'attribution_id' => (int) $attribution->id,
             'l1_user_id' => $sharerId,
+            // 推广码随下单快照固定，供门店小票「分销码」组件直接打印
+            'l1_invite_code' => $sharerDistributor?->invite_code,
             // 保留商品原始比例键，兼容既有快照消费方
             'l1_bps' => (int) $product->distribution_l1_bps,
             'l1_rate_bps' => $this->effectiveBps((int) $product->distribution_l1_bps, $l1CoefficientMilli),

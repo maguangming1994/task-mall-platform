@@ -334,7 +334,7 @@ class SystemSettingValidator
         'text', 'product_header', 'product_item', 'divider', 'blank', 'qr_code', 'distribution_code',
     ];
 
-    private const RECEIPT_PRINT_TYPES = ['express_pickup', 'delivery', 'pickup', 'dine_in', 'wechat_reserve'];
+    private const RECEIPT_PRINT_TYPES = ['express_pickup', 'mobile_store', 'delivery', 'pickup', 'dine_in', 'wechat_reserve', 'store_order', 'dealer_order'];
 
     private const RECEIPT_BINDING_SLOTS = ['receipt', 'split', 'label'];
 
@@ -631,6 +631,8 @@ class SystemSettingValidator
                 'print_type' => $printType,
                 'status' => $status,
                 'blocks' => $normalizedBlocks,
+                'store_ids' => $this->normalizeReceiptIdList($template['store_ids'] ?? null),
+                'dealer_ids' => $this->normalizeReceiptIdList($template['dealer_ids'] ?? null),
                 'created_at' => is_string($template['created_at'] ?? null) ? mb_substr($template['created_at'], 0, 40) : '',
                 'updated_at' => is_string($template['updated_at'] ?? null) ? mb_substr($template['updated_at'], 0, 40) : '',
             ];
@@ -655,6 +657,21 @@ class SystemSettingValidator
         }
 
         return ['schema_version' => $schemaVersion, 'templates' => $normalized, 'bindings' => $normalizedBindings];
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function normalizeReceiptIdList(mixed $ids): array
+    {
+        if (! is_array($ids) || ! array_is_list($ids)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map(fn ($id): int => (int) $id, $ids),
+            fn (int $id): bool => $id > 0,
+        )));
     }
 
     /** @param  array<string, bool>  $seenIds */

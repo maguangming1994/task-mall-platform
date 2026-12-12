@@ -333,6 +333,10 @@ export interface ReceiptTemplate {
   print_type: string
   status: 'enabled' | 'disabled'
   blocks: ReceiptBlock[]
+  store_ids: number[]
+  dealer_ids: number[]
+  store_names: string[]
+  dealer_names: string[]
   created_at: string
   updated_at: string
 }
@@ -344,6 +348,20 @@ export interface ReceiptTemplateInput {
   print_type: string
   status: 'enabled' | 'disabled'
   blocks: ReceiptBlock[]
+  store_ids?: number[]
+  dealer_ids?: number[]
+}
+
+export interface ReceiptVariableGroup {
+  scene: string
+  label: string
+  variables: Array<{ key: string; label: string }>
+}
+
+export interface ReceiptStarterBlock {
+  id: string
+  type: ReceiptBlockType
+  props: ReceiptBlockProps
 }
 
 export interface ReceiptTemplateOverview {
@@ -354,6 +372,8 @@ export interface ReceiptTemplateOverview {
   slots: Array<{ code: 'receipt' | 'split' | 'label'; label: string }>
   block_types: Array<{ code: ReceiptBlockType; label: string }>
   variables: Array<{ key: string; label: string }>
+  variable_groups: ReceiptVariableGroup[]
+  starter_blocks: Record<string, ReceiptStarterBlock[]>
   version: number | null
 }
 
@@ -2256,6 +2276,31 @@ export async function listDecorationCampuses(
 
 export async function getReceiptTemplates(): Promise<ReceiptTemplateOverview> {
   return request('/admin/decoration/receipt-templates')
+}
+
+export interface ReceiptSyncTarget {
+  id: number
+  name: string
+}
+
+export async function listReceiptSyncStores(
+  params: { keyword?: string; limit?: number } = {},
+): Promise<{ items: ReceiptSyncTarget[] }> {
+  const query = new URLSearchParams()
+  if (params.keyword?.trim()) query.set('keyword', params.keyword.trim())
+  if (params.limit) query.set('limit', String(params.limit))
+  const suffix = query.toString()
+  return request(`/admin/decoration/receipt-templates/sync-stores${suffix ? `?${suffix}` : ''}`)
+}
+
+export async function listReceiptSyncDealers(
+  params: { keyword?: string; limit?: number } = {},
+): Promise<{ items: ReceiptSyncTarget[] }> {
+  const query = new URLSearchParams()
+  if (params.keyword?.trim()) query.set('keyword', params.keyword.trim())
+  if (params.limit) query.set('limit', String(params.limit))
+  const suffix = query.toString()
+  return request(`/admin/decoration/receipt-templates/sync-dealers${suffix ? `?${suffix}` : ''}`)
 }
 
 export async function createReceiptTemplate(input: ReceiptTemplateInput): Promise<{ template: ReceiptTemplate; overview: ReceiptTemplateOverview }> {

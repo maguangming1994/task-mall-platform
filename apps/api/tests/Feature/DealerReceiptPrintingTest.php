@@ -12,6 +12,7 @@ use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductCategory;
 use App\Modules\Product\Models\ProductSku;
 use Database\Seeders\RbacSeeder;
+use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -119,6 +120,37 @@ class DealerReceiptPrintingTest extends TestCase
 
         $this->expectException(ValidationException::class);
         app(DealerReceiptPrintService::class)->printOrder($order, 'manual');
+    }
+
+    public function test_dealer_synced_receipt_template_overrides_printer_template(): void
+    {
+        Http::fake([
+            'https://api.feieyun.cn/Api/Open/' => Http::response(['ret' => 0, 'msg' => 'ok', 'data' => 'ok']),
+        ]);
+        $this->seed(SystemSettingDefinitionSeeder::class);
+        $token = $this->login($this->admin('super_admin', 'dealer-template-admin'));
+
+        $this->withToken($token)->postJson('/api/v1/admin/decoration/receipt-templates', [
+            'name' => '代理专属小票',
+            'paper_width' => 58,
+            'print_type' => 'dealer_order',
+            'status' => 'enabled',
+            'dealer_ids' => [$this->dealer->id],
+            'blocks' => [[
+                'id' => 'b1',
+                'type' => 'text',
+                'props' => ['content' => '代理专属内容 ${order_no}', 'align' => 'left', 'font_size' => 0, 'bold' => 0],
+            ]],
+        ])->assertCreated();
+
+        $order = $this->order('paid');
+        $job = app(DealerReceiptPrintService::class)->printOrder($order);
+
+        $this->assertNotNull($job);
+        $this->assertSame('printed', $job->status);
+        $this->assertStringContainsString('代理专属内容', $job->content);
+        $this->assertStringContainsString($order->order_no, $job->content);
+        $this->assertStringNotContainsString('运单号：', $job->content);
     }
 
     private function order(string $status): DealerPurchaseOrder

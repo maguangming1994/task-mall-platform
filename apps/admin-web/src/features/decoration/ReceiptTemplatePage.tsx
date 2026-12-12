@@ -1,5 +1,5 @@
 import { ArrowLeftOutlined, CopyOutlined, DeleteOutlined, DownOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SaveOutlined, UpOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Empty, Input, Popconfirm, Segmented, Select, Space, Switch, Table, Tabs, Tag, Typography, message } from 'antd'
+import { Alert, Button, Card, Empty, Input, Popconfirm, Segmented, Select, Space, Switch, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ApiError,
@@ -8,20 +8,32 @@ import {
   duplicateReceiptTemplate,
   getReceiptTemplates,
   listDecorationCampuses,
+  listReceiptSyncDealers,
+  listReceiptSyncStores,
   saveReceiptTemplateBindings,
   toggleReceiptTemplate,
   updateReceiptTemplate,
   type ReceiptBlock,
   type ReceiptBlockProps,
   type ReceiptBlockType,
+  type ReceiptStarterBlock,
+  type ReceiptSyncTarget,
   type ReceiptTemplate,
   type ReceiptTemplateInput,
   type ReceiptTemplateOverview,
+  type ReceiptVariableGroup,
 } from '../../api/admin'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { useRobotRecentVerification } from '../robot/useRobotRecentVerification'
 
 type BindingSlot = 'receipt' | 'split' | 'label'
+
+function mergeTargets(current: ReceiptSyncTarget[], incoming: ReceiptSyncTarget[]): ReceiptSyncTarget[] {
+  const map = new Map<number, ReceiptSyncTarget>()
+  current.forEach((item) => map.set(item.id, item))
+  incoming.forEach((item) => map.set(item.id, item))
+  return [...map.values()].sort((a, b) => a.id - b.id)
+}
 
 const SAMPLE_VARIABLES: Record<string, string> = {
   order_no: 'EP20260101120000ABCDEF',
@@ -41,11 +53,16 @@ const SAMPLE_VARIABLES: Record<string, string> = {
   product_name: '示例商品',
   quantity: '1',
   amount: '9.90',
-  distribution_code: 'D20260101',
+  distribution_code: 'PROMO2026',
+  store_qr_link: 'https://h5.example.com/#/pages-store/store-home?id=STORE001',
+  product_qr_link: 'https://h5.example.com/#/pages-store/product?id=PROD001',
+  distribution_qr_link: 'https://h5.example.com/#/pages/distribution/apply?code=PROMO2026',
   store_name: '示例门店',
+  store_tags: '零食饮料/宿舍配送',
   store_phone: '13800001234',
   store_address: '示例校区商业街 1 号',
   order_type: '配送到校',
+  fulfillment_mode: '配送到手',
   buyer_name: '张同学',
   buyer_phone: '13800001234',
   delivery_address: '学生公寓 3 号楼 412',
@@ -77,7 +94,7 @@ const SAMPLE_VARIABLES: Record<string, string> = {
 const BLOCK_DEFAULTS: Record<ReceiptBlockType, ReceiptBlockProps> = {
   text: { content: '文本信息', align: 'left', font_size: 0, bold: 0 },
   product_header: { content: '商品名称        数量    金额', align: 'left', font_size: 0, bold: 1 },
-  product_item: { content: '${product_name}  ${quantity}  ${amount}', align: 'left', font_size: 0, bold: 0 },
+  product_item: { content: '${items_text}', align: 'left', font_size: 0, bold: 0 },
   qr_code: { content: '${order_no}', align: 'center', font_size: 0, bold: 0 },
   distribution_code: { content: '推广码：${distribution_code}', align: 'left', font_size: 0, bold: 0 },
   divider: { content: '', align: 'left', font_size: 0, bold: 0 },
@@ -92,7 +109,7 @@ function createBlock(type: ReceiptBlockType, overrides: Partial<ReceiptBlockProp
   }
 }
 
-function starterBlocks(): ReceiptBlock[] {
+function expressStarterBlocks(): ReceiptBlock[] {
   return [
     createBlock('text', { content: '快递代取', align: 'center', font_size: 1, bold: 1 }),
     createBlock('divider'),
@@ -109,7 +126,14 @@ function starterBlocks(): ReceiptBlock[] {
   ]
 }
 
-function newTemplateDraft(printType: string): ReceiptTemplate {
+/** 按打印类型取后端下发的默认排版，缺失时回落到跑腿默认排版。 */
+function blocksForPrintType(printType: string, starters?: Record<string, ReceiptStarterBlock[]>): ReceiptBlock[] {
+  const source = starters?.[printType]
+  if (!source || source.length === 0) return expressStarterBlocks()
+  return source.map((block) => createBlock(block.type, block.props))
+}
+
+function newTemplateDraft(printType: string, blocks: ReceiptBlock[]): ReceiptTemplate {
   return {
     id: `new-${Date.now().toString(36)}`,
     name: '58mm 小票模板',
@@ -118,7 +142,11 @@ function newTemplateDraft(printType: string): ReceiptTemplate {
     paper_width: 58,
     print_type: printType,
     status: 'enabled',
-    blocks: starterBlocks(),
+    blocks,
+    store_ids: [],
+    dealer_ids: [],
+    store_names: [],
+    dealer_names: [],
     created_at: '',
     updated_at: '',
   }
@@ -134,24 +162,33 @@ function alignLine(line: string, align: ReceiptBlockProps['align'], width: numbe
   return line
 }
 
+type PreviewLine = { text: string; fontSize: number; fontWeight: number }
+
 /** 前端实时预览与后端编译器保持同一口径：58mm 32 列、80mm 48 列。 */
-function compilePreview(blocks: ReceiptBlock[], paperWidth: 58 | 80): string {
+function compilePreview(blocks: ReceiptBlock[], paperWidth: 58 | 80): PreviewLine[] {
   const width = paperWidth === 80 ? 48 : 32
-  const lines: string[] = []
+  const lines: PreviewLine[] = []
   blocks.forEach((block) => {
+    // 字号控制放大、加粗控制字体粗细，两者互不影响；预览按同一口径展示。
+    const sizeLevel = Math.min(2, Math.max(0, Number(block.props.font_size) || 0))
+    const boldLevel = Math.min(2, Math.max(0, Number(block.props.bold) || 0))
+    const fontSize = [12, 15, 18][sizeLevel]
+    const fontWeight = boldLevel >= 2 ? 900 : boldLevel === 1 ? 700 : 400
     if (block.type === 'divider') {
-      lines.push('-'.repeat(width))
+      lines.push({ text: '-'.repeat(width), fontSize: 12, fontWeight: 400 })
       return
     }
     if (block.type === 'blank') {
-      lines.push('')
+      lines.push({ text: '', fontSize: 12, fontWeight: 400 })
       return
     }
     const fallback = block.type === 'qr_code' ? '${order_no}' : ''
     const content = substitute(block.props.content.trim() || fallback)
-    content.split(/\r\n|\r|\n/).forEach((line) => lines.push(alignLine(line, block.props.align, width)))
+    content.split(/\r\n|\r|\n/).forEach((line) => {
+      lines.push({ text: alignLine(line, block.props.align, width), fontSize, fontWeight })
+    })
   })
-  return lines.join('\n')
+  return lines
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -244,7 +281,8 @@ export function ReceiptTemplatePage() {
         template={editing}
         blockTypes={overview?.block_types ?? []}
         scenes={overview?.scenes ?? []}
-        variables={overview?.variables ?? []}
+        variableGroups={overview?.variable_groups ?? []}
+        starterBlocks={overview?.starter_blocks ?? {}}
         campuses={campuses}
         onBack={() => { setEditing(null); void load() }}
         onSaved={(savedOverview, savedTemplate) => { setOverview(savedOverview); setBindings(savedOverview.bindings); setEditing(savedTemplate) }}
@@ -265,14 +303,14 @@ export function ReceiptTemplatePage() {
       showIcon
       type="info"
       style={{ marginBottom: 12 }}
-      message="小票模板支持 58mm / 80mm 纸宽与组件化排版。绑定到「快递代取」整单并启用后，会覆盖小票机里自定义的文本模板；未绑定时保持小票机原有打印内容。"
+      message="小票模板支持 58mm / 80mm 纸宽与组件化排版，并按业务类型使用各自的参数：「跑腿（快递代取）」「移动门店（线上外卖/零食配送）」「门店订单（到店自提）」「经销商订单」。模板可按场景绑定，也可同步到指定门店或代理：打印时按「门店指定 > 代理指定 > 场景默认」优先取用；线上商城配送到手的订单优先用移动门店模板，未绑定时回退门店订单模板，仍未命中则使用小票机自带模板。"
     />
     <Card
       bordered={false}
       title={<Space><Typography.Text strong>小票模板</Typography.Text><Tag>{overview?.templates.length ?? 0} 个</Tag></Space>}
       extra={<Space>
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
-        <Button type="primary" icon={<PlusOutlined />} disabled={!overview} onClick={() => setEditing(newTemplateDraft('express_pickup'))}>新增模板</Button>
+        <Button type="primary" icon={<PlusOutlined />} disabled={!overview} onClick={() => setEditing(newTemplateDraft('express_pickup', blocksForPrintType('express_pickup', overview?.starter_blocks)))}>新增模板</Button>
       </Space>}
     >
       <Table
@@ -281,11 +319,30 @@ export function ReceiptTemplatePage() {
         loading={loading}
         dataSource={overview?.templates ?? []}
         pagination={false}
-        scroll={{ x: 980 }}
+        scroll={{ x: 1120 }}
         locale={{ emptyText: <Empty description="还没有小票模板，点击「新增模板」开始装修小票页面" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
         columns={[
           { title: '模板名称', dataIndex: 'name', width: 180 },
           { title: '所属区域', dataIndex: 'campus_name', width: 120 },
+          {
+            title: '同步范围',
+            width: 150,
+            render: (_: unknown, record: ReceiptTemplate) => {
+              const stores = record.store_names ?? []
+              const dealers = record.dealer_names ?? []
+              if (stores.length === 0 && dealers.length === 0) return <Tag>全站默认</Tag>
+              const detail = [
+                ...stores.map((name) => `门店：${name}`),
+                ...dealers.map((name) => `代理：${name}`),
+              ].join('、')
+              return <Tooltip title={detail}>
+                <Space size={4} wrap>
+                  {stores.length > 0 && <Tag color="blue">门店 {stores.length}</Tag>}
+                  {dealers.length > 0 && <Tag color="purple">代理 {dealers.length}</Tag>}
+                </Space>
+              </Tooltip>
+            },
+          },
           { title: '模板类型', dataIndex: 'paper_width', width: 100, render: (value: number) => `${value}mm` },
           { title: '打印类型', dataIndex: 'print_type', width: 110, render: (value: string) => sceneLabel(value) },
           {
@@ -319,7 +376,7 @@ export function ReceiptTemplatePage() {
       extra={<Button type="primary" loading={savingBindings} onClick={() => void saveBindings()} disabled={!overview}>保存绑定</Button>}
     >
       <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
-        为不同订单类型选择整单、分单与标签模板。当前只有「快递代取」已接入真实打印，其余场景会先保存绑定，待对应订单模块接入后生效。
+        为不同订单类型选择整单、分单与标签模板。目前已接入真实打印的场景为「跑腿（快递代取）」「移动门店」「门店订单」「经销商订单」，其余场景会先保存绑定，待对应订单模块接入后生效。
       </Typography.Paragraph>
       <Table
         rowKey="code"
@@ -358,13 +415,14 @@ interface DesignerProps {
   template: ReceiptTemplate
   blockTypes: ReceiptTemplateOverview['block_types']
   scenes: ReceiptTemplateOverview['scenes']
-  variables: ReceiptTemplateOverview['variables']
+  variableGroups: ReceiptVariableGroup[]
+  starterBlocks: Record<string, ReceiptStarterBlock[]>
   campuses: Array<{ id: number; name: string }>
   onBack: () => void
   onSaved: (overview: ReceiptTemplateOverview, template: ReceiptTemplate) => void
 }
 
-function ReceiptTemplateDesigner({ template, blockTypes, scenes, variables, campuses, onBack, onSaved }: DesignerProps) {
+function ReceiptTemplateDesigner({ template, blockTypes, scenes, variableGroups, starterBlocks, campuses, onBack, onSaved }: DesignerProps) {
   const { admin } = useAdminAuth()
   const [messageApi, contextHolder] = message.useMessage()
   const [name, setName] = useState(template.name)
@@ -373,6 +431,18 @@ function ReceiptTemplateDesigner({ template, blockTypes, scenes, variables, camp
   const [status, setStatus] = useState<'enabled' | 'disabled'>(template.status)
   const [campusId, setCampusId] = useState<number | null>(template.campus_id)
   const [blocks, setBlocks] = useState<ReceiptBlock[]>(template.blocks)
+  const [storeIds, setStoreIds] = useState<number[]>(template.store_ids ?? [])
+  const [dealerIds, setDealerIds] = useState<number[]>(template.dealer_ids ?? [])
+  const [storeOptions, setStoreOptions] = useState<ReceiptSyncTarget[]>(() => (template.store_ids ?? []).map((id) => ({
+    id,
+    name: template.store_names?.[template.store_ids.indexOf(id)] ?? `门店 #${id}`,
+  })))
+  const [dealerOptions, setDealerOptions] = useState<ReceiptSyncTarget[]>(() => (template.dealer_ids ?? []).map((id) => ({
+    id,
+    name: template.dealer_names?.[template.dealer_ids.indexOf(id)] ?? `代理 #${id}`,
+  })))
+  const [loadingStores, setLoadingStores] = useState(false)
+  const [loadingDealers, setLoadingDealers] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(template.blocks[0]?.id ?? null)
   const [rightTab, setRightTab] = useState('block')
   const [saving, setSaving] = useState(false)
@@ -382,7 +452,37 @@ function ReceiptTemplateDesigner({ template, blockTypes, scenes, variables, camp
   )
 
   const selected = blocks.find((block) => block.id === selectedId) ?? null
-  const preview = useMemo(() => compilePreview(blocks, paperWidth), [blocks, paperWidth])
+  const previewLines = useMemo(() => compilePreview(blocks, paperWidth), [blocks, paperWidth])
+  // 变量面板跟随打印类型切换：各业务类型只看自己的孩子参数。
+  const [varScene, setVarScene] = useState(template.print_type)
+  useEffect(() => { setVarScene(printType) }, [printType])
+  const activeGroup = variableGroups.find((group) => group.scene === varScene) ?? variableGroups[0] ?? null
+  const activeVariables = activeGroup?.variables ?? []
+
+  const loadStores = useCallback(async (keyword = '') => {
+    setLoadingStores(true)
+    try {
+      const { items } = await listReceiptSyncStores({ keyword, limit: 500 })
+      setStoreOptions((current) => mergeTargets(current, items))
+    } finally {
+      setLoadingStores(false)
+    }
+  }, [])
+
+  const loadDealers = useCallback(async (keyword = '') => {
+    setLoadingDealers(true)
+    try {
+      const { items } = await listReceiptSyncDealers({ keyword, limit: 500 })
+      setDealerOptions((current) => mergeTargets(current, items))
+    } finally {
+      setLoadingDealers(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadStores()
+    void loadDealers()
+  }, [loadStores, loadDealers])
 
   const updateBlock = (id: string, patch: Partial<ReceiptBlockProps>) => {
     setBlocks((current) => current.map((block) => block.id === id ? { ...block, props: { ...block.props, ...patch } } : block))
@@ -443,6 +543,8 @@ function ReceiptTemplateDesigner({ template, blockTypes, scenes, variables, camp
       print_type: printType,
       status,
       blocks,
+      store_ids: storeIds,
+      dealer_ids: dealerIds,
     }
     setSaving(true)
     const isNew = template.id.startsWith('new-')
@@ -527,9 +629,24 @@ function ReceiptTemplateDesigner({ template, blockTypes, scenes, variables, camp
             padding: '16px 14px',
             minHeight: 420,
           }}>
-            <pre style={{ margin: 0, fontFamily: 'Menlo, Consolas, monospace', fontSize: 12, lineHeight: 1.6, whiteSpace: 'pre' }}>
-              {preview || '还没有组件，从左侧组件库添加。'}
-            </pre>
+            {previewLines.length === 0 ? (
+              <Typography.Text type="secondary">还没有组件，从左侧组件库添加。</Typography.Text>
+            ) : (
+              <div style={{ margin: 0, fontFamily: 'Menlo, Consolas, monospace', lineHeight: 1.6, whiteSpace: 'pre' }}>
+                {previewLines.map((line, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      fontSize: line.fontSize,
+                      fontWeight: line.fontWeight,
+                      minHeight: line.fontSize * 1.6,
+                    }}
+                  >
+                    {line.text || ' '}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </Card>
@@ -577,7 +694,7 @@ function ReceiptTemplateDesigner({ template, blockTypes, scenes, variables, camp
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>标题居中加粗，正文左对齐</Typography.Text>
                 </Space>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  打印机仅支持统一的加粗放大层级，字号 1/2 与加粗 1/2 都会输出为加粗放大。
+                  字号控制放大、加粗控制字体粗细；打印时会按小票机厂商自动换成对应指令（飞鹅加粗用 BOLD，商鹏用 B）。
                 </Typography.Text>
               </Space> : <Empty description="在左侧组件顺序中选择一个组件" image={Empty.PRESENTED_IMAGE_SIMPLE} />,
             },
@@ -613,30 +730,101 @@ function ReceiptTemplateDesigner({ template, blockTypes, scenes, variables, camp
                   onChange={setPrintType}
                   style={{ width: '100%' }}
                 />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  跑腿（快递代取）、移动门店（线上外卖/零食配送）、门店订单（到店自提）、经销商订单各自使用独立参数；“可用变量”会随打印类型切换。
+                </Typography.Text>
+                <Popconfirm
+                  title="载入该打印类型的默认排版？"
+                  description="会覆盖当前组件顺序与内容，已配置的同步范围不受影响。"
+                  okText="载入"
+                  cancelText="取消"
+                  onConfirm={() => {
+                    setBlocks(blocksForPrintType(printType, starterBlocks))
+                    setSelectedId(null)
+                    messageApi.success('已载入该打印类型的默认排版。')
+                  }}
+                >
+                  <Button size="small">载入该类型默认排版</Button>
+                </Popconfirm>
                 <Typography.Text type="secondary">模板状态</Typography.Text>
                 <Switch checked={status === 'enabled'} checkedChildren="启用" unCheckedChildren="停用" onChange={(checked) => setStatus(checked ? 'enabled' : 'disabled')} />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   设置所属区域后，只有该校区的小票会使用此模板；全站模板对所有校区生效。
+                </Typography.Text>
+                <div style={{ borderTop: '1px dashed #e5e7eb', margin: '4px 0' }} />
+                <Typography.Text strong>同步设置</Typography.Text>
+                <Typography.Text type="secondary">同步到门店（批量或单选，留空则不指定门店）</Typography.Text>
+                <Space.Compact style={{ width: '100%' }}>
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    showSearch
+                    filterOption={false}
+                    loading={loadingStores}
+                    placeholder="搜索并选择门店"
+                    value={storeIds}
+                    options={storeOptions.map((item) => ({ value: item.id, label: item.name }))}
+                    onChange={(value) => setStoreIds(value as number[])}
+                    onSearch={(keyword) => void loadStores(keyword)}
+                    style={{ flex: 1 }}
+                    maxTagCount="responsive"
+                  />
+                  <Button onClick={() => setStoreIds(storeOptions.map((item) => item.id))}>全选</Button>
+                  <Button onClick={() => setStoreIds([])}>清空</Button>
+                </Space.Compact>
+                <Typography.Text type="secondary">同步到代理（省市区经销商，留空则不指定代理）</Typography.Text>
+                <Space.Compact style={{ width: '100%' }}>
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    showSearch
+                    filterOption={false}
+                    loading={loadingDealers}
+                    placeholder="搜索并选择代理"
+                    value={dealerIds}
+                    options={dealerOptions.map((item) => ({ value: item.id, label: item.name }))}
+                    onChange={(value) => setDealerIds(value as number[])}
+                    onSearch={(keyword) => void loadDealers(keyword)}
+                    style={{ flex: 1 }}
+                    maxTagCount="responsive"
+                  />
+                  <Button onClick={() => setDealerIds(dealerOptions.map((item) => item.id))}>全选</Button>
+                  <Button onClick={() => setDealerIds([])}>清空</Button>
+                </Space.Compact>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  同步后，所选门店/代理打印时将优先使用此模板；未命中的门店/代理继续使用场景默认模板或打印机自带模板。
                 </Typography.Text>
               </Space>,
             },
             {
               key: 'vars',
               label: '可用变量',
-              children: <Space wrap size={6}>
-                {variables.map((variable) => <Tag
-                  key={variable.key}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => {
-                    if (!selected || selected.type === 'divider' || selected.type === 'blank') {
-                      messageApi.warning('请先选择一个文本或二维码组件。')
-                      return
-                    }
-                    updateBlock(selected.id, { content: `${selected.props.content}${variable.key}` })
-                  }}
-                >
-                  {variable.label} <Typography.Text type="secondary" style={{ fontSize: 11 }}>{variable.key}</Typography.Text>
-                </Tag>)}
+              children: <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Select
+                  size="small"
+                  value={activeGroup?.scene}
+                  options={variableGroups.map((group) => ({ value: group.scene, label: group.label }))}
+                  onChange={setVarScene}
+                  style={{ width: '100%' }}
+                />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  当前展示「{activeGroup?.label ?? '跑腿（快递代取）'}」的参数，点击变量可追加到选中组件内容。
+                </Typography.Text>
+                <Space wrap size={6}>
+                  {activeVariables.map((variable) => <Tag
+                    key={variable.key}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => {
+                      if (!selected || selected.type === 'divider' || selected.type === 'blank') {
+                        messageApi.warning('请先选择一个文本或二维码组件。')
+                        return
+                      }
+                      updateBlock(selected.id, { content: `${selected.props.content}${variable.key}` })
+                    }}
+                  >
+                    {variable.label} <Typography.Text type="secondary" style={{ fontSize: 11 }}>{variable.key}</Typography.Text>
+                  </Tag>)}
+                </Space>
               </Space>,
             },
           ]}

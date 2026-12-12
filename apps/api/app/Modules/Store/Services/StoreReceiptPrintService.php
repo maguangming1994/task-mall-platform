@@ -4,6 +4,7 @@ namespace App\Modules\Store\Services;
 
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Distribution\Models\DistributionDistributor;
 use App\Modules\ExpressPickup\Printers\PrinterManager;
 use App\Modules\ExpressPickup\Services\ReceiptTemplateService;
 use App\Modules\ExpressPickup\Support\ReceiptTemplateRenderer;
@@ -12,6 +13,7 @@ use App\Modules\Order\Models\OrderItem;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StorePrinter;
 use App\Modules\Store\Models\StorePrinterPrintJob;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -162,7 +164,7 @@ class StoreReceiptPrintService
         return $this->attempt($job, $printer);
     }
 
-    public function reprintJob(StorePrinterPrintJob $job, AdminUser $actor): StorePrinterPrintJob
+    public function reprintJob(StorePrinterPrintJob $job, ?AdminUser $actor = null): StorePrinterPrintJob
     {
         $printer = $job->printer;
         if ($printer === null || $printer->status !== 'enabled') {
@@ -180,7 +182,7 @@ class StoreReceiptPrintService
             'dedupe_key' => null,
             'content' => $job->content,
             'status' => 'pending',
-            'created_by_admin_id' => $actor->id,
+            'created_by_admin_id' => $actor?->id,
         ]);
 
         return $this->attempt($copy, $printer);
@@ -305,9 +307,15 @@ class StoreReceiptPrintService
     private function renderOrder(StorePrinter $printer, Order $order, int $storeId): string
     {
         $variables = $this->orderVariables($order, $storeId);
-        $compiled = $this->templates->compiledForScene('store_order', $variables, $order->campus_id);
-        if ($compiled !== null) {
-            return $compiled;
+        // 线上商城的配送单属于移动门店业务：优先用「移动门店」模板，未绑定时回退「门店订单」模板。
+        $scenes = $order->store_fulfillment_mode === 'delivery'
+            ? ['mobile_store', 'store_order']
+            : ['store_order'];
+        foreach ($scenes as $scene) {
+            $compiled = $this->templates->compiledForScene($scene, $variables, $order->campus_id, $storeId, null, $printer->vendor());
+            if ($compiled !== null) {
+                return $compiled;
+            }
         }
 
         return $this->renderer->render(
@@ -343,14 +351,19 @@ class StoreReceiptPrintService
             (string) ($address['detail'] ?? ''),
         ])));
         $isPickup = $order->store_fulfillment_mode === 'pickup';
+        $distributionCode = $this->distributionCode($items);
 
         return [
             'order_no' => (string) $order->order_no,
             'store_name' => (string) ($store?->name ?? $items->first()?->store_name ?? '门店'),
+            'store_tags' => implode('/', array_slice(array_map('strval', (array) ($store?->tags ?? [])), 0, 3)),
             'store_phone' => (string) ($store?->contact_phone ?: $store?->service_phone ?: ''),
             'store_address' => (string) ($store?->address ?? ''),
             'campus_name' => (string) ($store?->campus?->name ?? Campus::query()->whereKey($order->campus_id)->value('name') ?? ''),
             'order_type' => $isPickup ? '到店自提' : '配送到校',
+            'fulfillment_mode' => $isPickup ? '到店自提' : '配送到手',
+            'pickup_code' => (string) ($order->pickup_code ?? ''),
+            'expected_at' => ($order->fulfill_by ?? $order->preorder_ready_at)?->format('m-d H:i') ?? '',
             'buyer_name' => (string) ($order->user?->nickname ?? ''),
             'buyer_phone' => (string) ($order->user?->phone ?? ''),
             'delivery_address' => $isPickup ? (string) ($store?->address ?? '') : $addressText,
@@ -367,7 +380,55 @@ class StoreReceiptPrintService
             'remark' => (string) ($order->remark ?? ''),
             'created_at' => $order->created_at?->format('Y-m-d H:i') ?? '',
             'paid_at' => $order->paid_at?->format('Y-m-d H:i') ?? '',
+            'distribution_code' => $distributionCode,
+            // 二维码只印文本，这里给出可扫码的 H5 落地页链接，交给二维码组件编码。
+            'store_qr_link' => $this->h5Link('/pages-store/store-home', ['id' => (string) ($store?->public_id ?? '')]),
+            'product_qr_link' => $this->h5Link('/pages-store/product', ['id' => (string) ($items->first()->product_public_id ?? '')]),
+            'distribution_qr_link' => $this->h5Link('/pages/distribution/apply', ['code' => $distributionCode]),
         ];
+    }
+
+    /**
+     * 拼装用户端 H5 落地页链接（微信内扫码可直接打开对应门店/商品/分销邀请页）。
+     *
+     * @param  array<string, string>  $query
+     */
+    private function h5Link(string $page, array $query): string
+    {
+        if (in_array('', $query, true)) {
+            return '';
+        }
+        $base = rtrim((string) config('app.user_h5_url'), '/');
+        if ($base === '') {
+            $base = rtrim((string) config('app.url'), '/');
+        }
+
+        return $base === '' ? '' : $base.'/#'.$page.'?'.http_build_query($query);
+    }
+
+    /**
+     * 门店订单的推广码：优先取商品分销快照内的邀请码（下单时固化），
+     * 历史订单快照未带邀请码时，按分享人实时补查一次。
+     */
+    private function distributionCode(Collection $items): string
+    {
+        foreach ($items as $item) {
+            $snapshot = is_array($item->distribution_snapshot) ? $item->distribution_snapshot : [];
+            $code = $snapshot['l1_invite_code'] ?? null;
+            if (is_string($code) && $code !== '') {
+                return $code;
+            }
+            $sharerId = (int) ($snapshot['l1_user_id'] ?? 0);
+            if ($sharerId <= 0) {
+                continue;
+            }
+            $inviteCode = DistributionDistributor::query()->where('user_id', $sharerId)->value('invite_code');
+            if (is_string($inviteCode) && $inviteCode !== '') {
+                return $inviteCode;
+            }
+        }
+
+        return '';
     }
 
     /**
@@ -380,10 +441,14 @@ class StoreReceiptPrintService
         return [
             'order_no' => 'ST20260101120000ABCDEF',
             'store_name' => (string) ($store?->name ?? '示例门店'),
+            'store_tags' => '餐饮/快餐',
             'store_phone' => (string) ($store?->contact_phone ?: $store?->service_phone ?: '13800001234'),
             'store_address' => (string) ($store?->address ?? '示例校区商业街 1 号'),
             'campus_name' => (string) ($store?->campus?->name ?? '示例校区'),
             'order_type' => '配送到校',
+            'fulfillment_mode' => '配送到手',
+            'pickup_code' => 'A023',
+            'expected_at' => now()->addMinutes(30)->format('m-d H:i'),
             'buyer_name' => '张同学',
             'buyer_phone' => '13800001234',
             'delivery_address' => '学生公寓 3 号楼 412',
@@ -398,6 +463,10 @@ class StoreReceiptPrintService
             'paid_amount' => '18.90',
             'payment_method' => '微信支付',
             'remark' => '少辣，谢谢',
+            'distribution_code' => 'PROMO2026',
+            'store_qr_link' => 'https://h5.example.com/#/pages-store/store-home?id=STORE001',
+            'product_qr_link' => 'https://h5.example.com/#/pages-store/product?id=PROD001',
+            'distribution_qr_link' => 'https://h5.example.com/#/pages/distribution/apply?code=PROMO2026',
             'created_at' => now()->format('Y-m-d H:i'),
             'paid_at' => now()->format('Y-m-d H:i'),
         ];

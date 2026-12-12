@@ -2,16 +2,27 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Campus\Models\DealerPurchaseOrder;
+use App\Modules\Campus\Services\DealerReceiptPrintService;
+use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
+use App\Modules\ExpressPickup\Services\ReceiptPrintService;
 use App\Modules\ExpressPickup\Services\ReceiptTemplateService;
+use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderItem;
 use App\Modules\Settings\Services\PageDecorationService;
 use App\Modules\Settings\Services\PageSchemeService;
 use App\Modules\Settings\Services\SystemSettingService;
+use App\Modules\Store\Models\Store;
+use App\Modules\Store\Services\StoreReceiptPrintService;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class DecorationSchemeAndReceiptTest extends TestCase
@@ -605,7 +616,7 @@ class DecorationSchemeAndReceiptTest extends TestCase
             'pickup_code' => '8-2-3021',
         ]);
         $this->assertNotNull($compiled);
-        $this->assertStringContainsString('<C><B>快递代取</B></C>', $compiled);
+        $this->assertStringContainsString('<C><B><BOLD>快递代取</BOLD></B></C>', $compiled);
         $this->assertStringContainsString('取件码：8-2-3021', $compiled);
         $this->assertStringContainsString(str_repeat('-', 32), $compiled);
         $this->assertStringContainsString('<C><QR>EP123</QR></C>', $compiled);
@@ -615,7 +626,7 @@ class DecorationSchemeAndReceiptTest extends TestCase
             'paper_width' => 58,
             'blocks' => $this->receiptBlocks(),
         ])->assertOk()->json('data');
-        $this->assertStringContainsString('<C><B>快递代取</B></C>', $preview['content']);
+        $this->assertStringContainsString('<C><B><BOLD>快递代取</BOLD></B></C>', $preview['content']);
         $this->assertStringContainsString('快递代取', $preview['preview']);
         $this->assertStringNotContainsString('<C>', $preview['preview']);
         $this->assertStringContainsString('取件码：8-2-3021', $preview['preview']);
@@ -633,6 +644,298 @@ class DecorationSchemeAndReceiptTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.bindings.express_pickup.receipt', null)
             ->assertJsonCount(0, 'data.templates');
+    }
+
+    public function test_receipt_template_scopes_variables_by_business_type(): void
+    {
+        [, $token] = $this->admin('receipt-scope-owner');
+
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/receipt-templates')
+            ->assertOk()
+            ->json('data');
+
+        $scene = collect($overview['scenes'])->firstWhere('code', 'mobile_store');
+        $this->assertNotNull($scene, '缺少移动门店小票类型。');
+        $this->assertSame('active', $scene['status']);
+
+        $groups = collect($overview['variable_groups'])->keyBy('scene');
+        $keys = fn (string $code): array => array_column($groups[$code]['variables'], 'key');
+        $this->assertContains('${pickup_site}', $keys('express_pickup'));
+        $this->assertNotContains('${pickup_site}', $keys('mobile_store'));
+        $this->assertContains('${store_tags}', $keys('mobile_store'));
+        $this->assertContains('${fulfillment_mode}', $keys('mobile_store'));
+        $this->assertContains('${dealer_name}', $keys('dealer_order'));
+        $this->assertNotContains('${dealer_name}', $keys('mobile_store'));
+
+        $mobileStarter = $overview['starter_blocks']['mobile_store'];
+        $this->assertSame('${store_name}', $mobileStarter[0]['props']['content']);
+        $this->assertSame('移动门店（线上外卖/零食配送）', $scene['label']);
+
+        // 变量面板只列真实打印链路会填充的参数，不能出现永远为空的占位符。
+        $phantom = ['product_name', 'quantity', 'amount'];
+        foreach (['express_pickup', 'mobile_store', 'store_order', 'dealer_order'] as $activeScene) {
+            foreach ($phantom as $key) {
+                $this->assertNotContains('${'.$key.'}', $keys($activeScene), "场景 {$activeScene} 不应出现无法填充的变量 {$key}。");
+            }
+        }
+        // 推广码/门店链接/商品链接/分销邀请链接都由门店订单快照填充，只有门店订单与移动门店场景可展示。
+        foreach (['store_order', 'mobile_store'] as $sceneCode) {
+            foreach (['distribution_code', 'store_qr_link', 'product_qr_link', 'distribution_qr_link'] as $key) {
+                $this->assertContains('${'.$key.'}', $keys($sceneCode), "场景 {$sceneCode} 缺少 {$key}。");
+            }
+        }
+        foreach (['express_pickup', 'dealer_order'] as $sceneCode) {
+            foreach (['distribution_code', 'store_qr_link', 'product_qr_link', 'distribution_qr_link'] as $key) {
+                $this->assertNotContains('${'.$key.'}', $keys($sceneCode), "场景 {$sceneCode} 不应出现 {$key}。");
+            }
+        }
+        // 只有经销商打印服务会填充 ${qrcode}，其余场景不得展示。
+        $this->assertContains('${qrcode}', $keys('dealer_order'));
+        foreach (['express_pickup', 'mobile_store', 'store_order'] as $sceneCode) {
+            $this->assertNotContains('${qrcode}', $keys($sceneCode), "场景 {$sceneCode} 不应出现无法填充的变量 qrcode。");
+        }
+        $this->assertContains('${delivery_fee}', $keys('express_pickup'));
+        $this->assertContains('${total}', $keys('express_pickup'));
+
+        // 移动门店模板可直接创建，预览按移动门店口径取样例参数。
+        $this->withToken($token)->postJson('/api/v1/admin/decoration/receipt-templates', [
+            'name' => '58mm 移动门店小票',
+            'paper_width' => 58,
+            'print_type' => 'mobile_store',
+            'status' => 'enabled',
+            'blocks' => $mobileStarter,
+        ])->assertCreated()->assertJsonPath('data.template.print_type', 'mobile_store');
+
+        $preview = $this->withToken($token)->postJson('/api/v1/admin/decoration/receipt-templates/preview', [
+            'paper_width' => 58,
+            'print_type' => 'mobile_store',
+            'blocks' => [
+                ['id' => 'b1', 'type' => 'text', 'props' => ['content' => '${store_name} ${store_tags}', 'align' => 'left', 'font_size' => 0, 'bold' => 0]],
+                ['id' => 'b2', 'type' => 'text', 'props' => ['content' => '${fulfillment_mode} ${expected_at}', 'align' => 'left', 'font_size' => 0, 'bold' => 0]],
+            ],
+        ])->assertOk()->json('data.preview');
+        $this->assertStringContainsString('示例线上零食店 零食饮料/宿舍配送', $preview);
+        $this->assertStringContainsString('配送到手', $preview);
+    }
+
+    public function test_scene_variable_panels_are_backed_by_real_print_services(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        [, $token] = $this->admin('receipt-producer-owner');
+        $campus = Campus::query()->firstOrFail();
+
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/receipt-templates')
+            ->assertOk()
+            ->json('data');
+        $groups = collect($overview['variable_groups'])->keyBy('scene');
+        $advertised = fn (string $scene): array => array_map(
+            static fn (string $key): string => trim($key, '${}'),
+            array_column($groups[$scene]['variables'], 'key'),
+        );
+        // 编译器统一填充的分隔线与空行，不依赖打印服务。
+        $compilerFilled = ['divider', 'blank'];
+
+        // 跑腿（快递代取）：变量必须能由快递代取打印服务真实填充。
+        $expressOrder = (new ExpressPickupOrder)->forceFill([
+            'order_no' => 'EP20260101120000ABCDEF',
+            'pickup_site' => '菜鸟驿站（东门）',
+            'pickup_code' => '8-2-3021',
+            'package_info' => '纸箱小件',
+            'package_count' => 1,
+            'deliver_building' => '学生公寓 3 号楼',
+            'deliver_address' => '3-412',
+            'contact_name' => '张同学',
+            'contact_phone' => '13800001234',
+            'reward_cents' => 500,
+            'delivery_fee_cents' => 100,
+            'total_cents' => 600,
+            'expected_at' => now()->addHour(),
+            'remark' => '轻拿轻放',
+        ]);
+        $expressVars = $this->producedVariables(ReceiptPrintService::class, 'orderVariables', [$expressOrder]);
+        $this->assertSame([], array_values(array_diff($advertised('express_pickup'), array_keys($expressVars), $compilerFilled)));
+        $this->assertSame('5.00', $expressVars['reward']);
+        $this->assertSame('1.00', $expressVars['delivery_fee']);
+        $this->assertSame('6.00', $expressVars['total']);
+
+        // 门店订单与移动门店共用门店小票打印服务，变量必须全部可真实填充。
+        $store = Store::query()->create([
+            'owner_user_id' => $this->user('13800007766')->id,
+            'campus_id' => $campus->id,
+            'name' => '示例线上零食店',
+            'contact_phone' => '13800001234',
+            'address' => '示例校区商业街 1 号',
+            'status' => Store::STATUS_ACTIVE,
+            'tags' => ['零食饮料', '宿舍配送'],
+        ]);
+        $order = (new Order)->forceFill([
+            'campus_id' => $campus->id,
+            'order_no' => 'ST20260101120000ABCDEF',
+            'store_fulfillment_mode' => 'delivery',
+            'address_snapshot' => ['province' => '广东省', 'city' => '广州市', 'district' => '天河区', 'detail' => '学生公寓 1 号'],
+            'remark' => '放宿舍门口',
+            'pickup_code' => 'A023',
+            'fulfill_by' => now()->addMinutes(30),
+            'items_cash_amount' => 1590,
+            'shipping_amount' => 200,
+            'package_fee_amount' => 100,
+            'packing_fee_amount' => 50,
+            'cash_discount_amount' => 100,
+            'fee_discount_amount' => 0,
+            'payable_cash_amount' => 1890,
+            'paid_wallet_amount' => 1890,
+            'cash_payment_method' => 'wechat',
+        ]);
+        // 商品分销快照里的邀请码就是小票「分销码」组件的真实来源。
+        $order->setRelation('items', collect([
+            (new OrderItem)->forceFill([
+                'store_id' => $store->id,
+                'product_public_id' => 'PROD0001',
+                'product_name' => '示例商品',
+                'quantity' => 1,
+                'unit_cash_amount' => 1590,
+                'paid_cash_amount' => 1590,
+                'distribution_snapshot' => ['l1_user_id' => 0, 'l1_invite_code' => 'PROMO6688'],
+            ]),
+        ]));
+        foreach (['store_order', 'mobile_store'] as $scene) {
+            $storeVars = $this->producedVariables(StoreReceiptPrintService::class, 'orderVariables', [$order, $store->id]);
+            $this->assertSame([], array_values(array_diff($advertised($scene), array_keys($storeVars), $compilerFilled)));
+            $this->assertSame('零食饮料/宿舍配送', $storeVars['store_tags']);
+            $this->assertSame('配送到手', $storeVars['fulfillment_mode']);
+            $this->assertSame('A023', $storeVars['pickup_code']);
+            $this->assertSame('18.90', $storeVars['payable_amount']);
+            $this->assertSame('PROMO6688', $storeVars['distribution_code']);
+            $this->assertStringContainsString('/#/pages-store/store-home?id='.$store->public_id, $storeVars['store_qr_link']);
+            $this->assertStringContainsString('/#/pages-store/product?id=PROD0001', $storeVars['product_qr_link']);
+            $this->assertStringContainsString('/#/pages/distribution/apply?code=PROMO6688', $storeVars['distribution_qr_link']);
+            $this->assertStringContainsString('学生公寓 1 号', $storeVars['delivery_address']);
+        }
+        // 经销商：变量必须能由经销商打印服务真实填充。
+        $dealerOrder = (new DealerPurchaseOrder)->forceFill([
+            'order_no' => 'DP20260101120000ABCDEF',
+            'retail_amount' => 15900,
+            'purchase_amount' => 14310,
+            'remark' => '整箱发货',
+            'payment_reference' => 'BANK202601010001',
+            'carrier_name' => '顺丰速运',
+            'tracking_no' => 'SF1234567890',
+        ]);
+        $dealerVars = $this->producedVariables(DealerReceiptPrintService::class, 'orderVariables', [$dealerOrder]);
+        $this->assertSame([], array_values(array_diff($advertised('dealer_order'), array_keys($dealerVars), $compilerFilled)));
+    }
+
+    /**
+     * 反射调用打印服务内部的变量装配方法，用于校验变量面板与真实打印口径一致。
+     *
+     * @param  class-string  $class
+     * @param  array<int, mixed>  $arguments
+     * @return array<string, string>
+     */
+    private function producedVariables(string $class, string $method, array $arguments): array
+    {
+        return (new \ReflectionMethod($class, $method))->invoke(app($class), ...$arguments);
+    }
+
+    public function test_receipt_template_sync_to_store_and_dealer_resolves_by_priority(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        [, $token] = $this->admin('receipt-sync-owner');
+        $campus = Campus::query()->firstOrFail();
+
+        // 门店与代理（省市区经销商）
+        $owner = $this->user('13800007788');
+        $store = Store::query()->create([
+            'owner_user_id' => $owner->id,
+            'campus_id' => $campus->id,
+            'name' => '同步目标门店',
+            'contact_phone' => '13800007788',
+            'status' => Store::STATUS_ACTIVE,
+        ]);
+        $dealer = AdminUser::query()->create([
+            'account' => 'dealer-sync-target',
+            'display_name' => '同步目标代理',
+            'password' => 'DealerSyncPassword123!',
+        ]);
+        $dealer->roles()->attach(Role::query()->where('code', 'region_agent')->value('id'));
+
+        // 1) 门店定向模板：print_type=store_order，同步到该门店
+        $storeTplId = $this->withToken($token)->postJson('/api/v1/admin/decoration/receipt-templates', [
+            'name' => '门店专属小票',
+            'paper_width' => 58,
+            'print_type' => 'store_order',
+            'status' => 'enabled',
+            'store_ids' => [$store->id],
+            'blocks' => [['id' => 'b1', 'type' => 'text', 'props' => ['content' => '门店专属内容', 'align' => 'left', 'font_size' => 0, 'bold' => 0]]],
+        ])->assertCreated()->json('data.template.id');
+
+        // 2) 代理定向模板：print_type=dealer_order，同步到该代理
+        $dealerTplId = $this->withToken($token)->postJson('/api/v1/admin/decoration/receipt-templates', [
+            'name' => '代理专属小票',
+            'paper_width' => 58,
+            'print_type' => 'dealer_order',
+            'status' => 'enabled',
+            'dealer_ids' => [$dealer->id],
+            'blocks' => [['id' => 'b2', 'type' => 'text', 'props' => ['content' => '代理专属内容', 'align' => 'left', 'font_size' => 0, 'bold' => 0]]],
+        ])->assertCreated()->json('data.template.id');
+
+        // 3) 全站默认模板：作为场景绑定的兜底
+        $defaultTplId = $this->withToken($token)->postJson('/api/v1/admin/decoration/receipt-templates', [
+            'name' => '默认小票',
+            'paper_width' => 58,
+            'print_type' => 'store_order',
+            'status' => 'enabled',
+            'blocks' => [['id' => 'b3', 'type' => 'text', 'props' => ['content' => '默认内容', 'align' => 'left', 'font_size' => 0, 'bold' => 0]]],
+        ])->assertCreated()->json('data.template.id');
+
+        $this->withToken($token)->putJson('/api/v1/admin/decoration/receipt-templates/bindings', [
+            'bindings' => [
+                'store_order' => ['receipt' => $defaultTplId],
+                'dealer_order' => ['receipt' => $defaultTplId],
+            ],
+        ])->assertOk();
+
+        /** @var ReceiptTemplateService $service */
+        $service = app(ReceiptTemplateService::class);
+        $vars = ['order_no' => 'ST123'];
+
+        // 门店命中：使用门店定向模板，而非默认
+        $storeCompiled = $service->compiledForScene('store_order', $vars, $campus->id, $store->id);
+        $this->assertNotNull($storeCompiled);
+        $this->assertStringContainsString('门店专属内容', $storeCompiled);
+        $this->assertStringNotContainsString('默认内容', $storeCompiled);
+
+        // 非目标门店：回落到默认模板
+        $otherCompiled = $service->compiledForScene('store_order', $vars, $campus->id, 999999);
+        $this->assertNotNull($otherCompiled);
+        $this->assertStringContainsString('默认内容', $otherCompiled);
+
+        // 代理命中：使用代理定向模板
+        $dealerCompiled = $service->compiledForScene('dealer_order', $vars, null, null, $dealer->id);
+        $this->assertNotNull($dealerCompiled);
+        $this->assertStringContainsString('代理专属内容', $dealerCompiled);
+
+        // overview 回显同步目标名称
+        $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/receipt-templates')
+            ->assertOk()->json('data.templates');
+        $storeTpl = collect($overview)->firstWhere('id', $storeTplId);
+        $this->assertSame(['同步目标门店'], $storeTpl['store_names']);
+        $dealerTpl = collect($overview)->firstWhere('id', $dealerTplId);
+        $this->assertSame(['同步目标代理'], $dealerTpl['dealer_names']);
+
+        // 同步候选列表可按关键词检索到目标门店与代理
+        $storeTargets = $this->withToken($token)->getJson('/api/v1/admin/decoration/receipt-templates/sync-stores?keyword=同步目标')
+            ->assertOk()->json('data.items');
+        $this->assertSame('同步目标门店', collect($storeTargets)->firstWhere('id', $store->id)['name'] ?? null);
+        $dealerTargets = $this->withToken($token)->getJson('/api/v1/admin/decoration/receipt-templates/sync-dealers?keyword=同步目标')
+            ->assertOk()->json('data.items');
+        $this->assertSame('同步目标代理', collect($dealerTargets)->firstWhere('id', $dealer->id)['name'] ?? null);
+
+        // 停用门店定向模板后，门店回落到默认
+        $this->withToken($token)->postJson("/api/v1/admin/decoration/receipt-templates/{$storeTplId}/toggle")->assertOk();
+        $fallback = $service->compiledForScene('store_order', $vars, $campus->id, $store->id);
+        $this->assertNotNull($fallback);
+        $this->assertStringContainsString('默认内容', $fallback);
     }
 
     public function test_bluefox_campus_template_keeps_hero_assets_and_service_menu(): void
@@ -838,6 +1141,18 @@ class DecorationSchemeAndReceiptTest extends TestCase
             ['id' => 'blk-divider', 'type' => 'divider', 'props' => ['content' => '', 'align' => 'left', 'font_size' => 0, 'bold' => 0]],
             ['id' => 'blk-qr', 'type' => 'qr_code', 'props' => ['content' => '${order_no}', 'align' => 'center', 'font_size' => 0, 'bold' => 0]],
         ];
+    }
+
+    private function user(string $phone): User
+    {
+        return User::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'nickname' => '用户'.$phone,
+            'phone' => $phone,
+            'phone_hash' => hash('sha256', $phone),
+            'phone_verified_at' => now(),
+            'status' => 'active',
+        ]);
     }
 
     /** @return array{AdminUser, string} */

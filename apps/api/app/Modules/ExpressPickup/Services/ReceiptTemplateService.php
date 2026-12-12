@@ -7,6 +7,7 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\ExpressPickup\Support\ReceiptTemplateCompiler;
 use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\SystemSettingService;
+use App\Modules\Store\Models\Store;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -18,19 +19,20 @@ class ReceiptTemplateService
     public const SETTING_KEY = 'decoration.receipt_templates';
 
     public const SCENES = [
-        'express_pickup' => '快递代取',
+        'express_pickup' => '跑腿（快递代取）',
+        'mobile_store' => '移动门店（线上外卖/零食配送）',
         'delivery' => '外卖',
         'pickup' => '自提',
         'dine_in' => '堂食',
         'wechat_reserve' => '微信预定',
-        'store_order' => '门店订单',
+        'store_order' => '门店订单（到店自提）',
         'dealer_order' => '经销商订单',
     ];
 
     public const SLOTS = ['receipt' => '整单', 'split' => '分单', 'label' => '标签'];
 
     /** 目前已接入真实打印的场景，其余场景先保存绑定，待订单模块接入后生效。 */
-    public const ACTIVE_SCENES = ['express_pickup', 'store_order', 'dealer_order'];
+    public const ACTIVE_SCENES = ['express_pickup', 'mobile_store', 'store_order', 'dealer_order'];
 
     public function __construct(
         private readonly SystemSettingService $settings,
@@ -43,12 +45,18 @@ class ReceiptTemplateService
         $resolved = $this->settings->read(self::SETTING_KEY);
         $config = $this->normalize($resolved['value']);
         $campusNames = Campus::query()->whereIn('id', collect($config['templates'])->pluck('campus_id')->filter()->unique()->values())->pluck('name', 'id');
+        $allStoreIds = collect($config['templates'])->pluck('store_ids')->flatten()->filter()->unique()->values()->all();
+        $storeNames = Store::withoutGlobalScope('campus_context')->whereIn('id', $allStoreIds)->pluck('name', 'id');
+        $allDealerIds = collect($config['templates'])->pluck('dealer_ids')->flatten()->filter()->unique()->values()->all();
+        $dealerNames = AdminUser::query()->whereIn('id', $allDealerIds)->pluck('display_name', 'id');
 
         return [
             'schema_version' => $config['schema_version'],
             'templates' => array_map(fn (array $template): array => [
                 ...$template,
                 'campus_name' => $template['campus_id'] === null ? '全站' : (string) ($campusNames[$template['campus_id']] ?? '已删除校区'),
+                'store_names' => collect($template['store_ids'])->map(fn (int $id): string => (string) ($storeNames[$id] ?? '已删除门店'))->values()->all(),
+                'dealer_names' => collect($template['dealer_ids'])->map(fn (int $id): string => (string) ($dealerNames[$id] ?? '已删除代理'))->values()->all(),
             ], $config['templates']),
             'bindings' => $config['bindings'],
             'scenes' => collect(self::SCENES)->map(fn (string $label, string $code): array => [
@@ -68,6 +76,18 @@ class ReceiptTemplateService
                 'key' => '${'.$key.'}',
                 'label' => $label,
             ])->values()->all(),
+            // 按业务类型分组的变量面板：跑腿、移动门店、门店订单、经销商各用各的参数。
+            'variable_groups' => collect(self::SCENES)->map(fn (string $label, string $code): array => [
+                'scene' => $code,
+                'label' => $label,
+                'variables' => collect($this->compiler->variablesForScene($code))
+                    ->map(fn (string $variableLabel, string $key): array => ['key' => '${'.$key.'}', 'label' => $variableLabel])
+                    ->values()->all(),
+            ])->values()->all(),
+            // 各业务类型的默认排版，新建模板或切换打印类型时可直接载入。
+            'starter_blocks' => collect(self::SCENES)
+                ->map(fn (string $label, string $code): array => $this->compiler->starterBlocks($code))
+                ->all(),
             'version' => $resolved['version'],
         ];
     }
@@ -91,6 +111,8 @@ class ReceiptTemplateService
             'print_type' => (string) ($input['print_type'] ?? 'express_pickup'),
             'status' => (string) ($input['status'] ?? 'enabled'),
             'blocks' => $this->normalizeBlocks($input['blocks'] ?? null),
+            'store_ids' => $this->normalizeIdList($input['store_ids'] ?? null),
+            'dealer_ids' => $this->normalizeIdList($input['dealer_ids'] ?? null),
             'created_at' => $index === null
                 ? now()->toIso8601String()
                 : (string) ($config['templates'][$index]['created_at'] ?? now()->toIso8601String()),
@@ -119,6 +141,8 @@ class ReceiptTemplateService
             'id' => 'rcp-'.strtolower((string) Str::ulid()),
             'name' => mb_substr($source['name'].' 副本', 0, 40),
             'status' => 'disabled',
+            'store_ids' => [],
+            'dealer_ids' => [],
             'created_at' => now()->toIso8601String(),
             'updated_at' => now()->toIso8601String(),
         ];
@@ -182,54 +206,128 @@ class ReceiptTemplateService
      * @param  array<int, mixed>  $blocks
      * @return array{content: string, preview: string}
      */
-    public function preview(array $blocks, int $paperWidth, ?string $scene = null): array
+    public function preview(array $blocks, int $paperWidth, ?string $scene = null, ?string $vendor = null): array
     {
         $template = ['paper_width' => $paperWidth, 'blocks' => $blocks];
         $variables = $this->sampleVariables($scene);
 
         return [
-            'content' => $this->compiler->compile($template, $variables),
-            'preview' => $this->compiler->compile($template, $variables, true),
+            'content' => $this->compiler->compile($template, $variables, false, $vendor),
+            'preview' => $this->compiler->compile($template, $variables, true, $vendor),
         ];
     }
 
     /**
-     * 打印时取场景绑定的启用模板；未绑定、已停用或配置缺失时返回 null，调用方回落到小票机自带模板。
+     * 打印时按场景解析启用模板；未命中时返回 null，调用方回落到小票机自带模板。
+     *
+     * 解析优先级：门店指定 > 代理指定 > 场景绑定的默认模板（校区匹配或全站）。
+     * 其中门店/代理指定模板通过 print_type 匹配场景并在 store_ids/dealer_ids 中命中目标；
+     * 默认模板来自 bindings 配置，作为未被定向覆盖时的兜底。
      *
      * @param  array<string, string>  $variables
      */
-    public function compiledForScene(string $scene, array $variables, ?int $campusId = null): ?string
-    {
+    public function compiledForScene(
+        string $scene,
+        array $variables,
+        ?int $campusId = null,
+        ?int $storeId = null,
+        ?int $dealerId = null,
+        ?string $vendor = null,
+    ): ?string {
         try {
             $config = $this->storedConfig();
         } catch (Throwable) {
             return null;
         }
-        $templateId = $config['bindings'][$scene]['receipt'] ?? null;
-        if ($templateId === null) {
-            return null;
-        }
-        $template = $this->find($config, $templateId);
-        if ($template === null || $template['status'] !== 'enabled') {
-            return null;
-        }
-        if ($template['campus_id'] !== null && $campusId !== null && $template['campus_id'] !== $campusId) {
-            return null;
+
+        $enabled = collect($config['templates'])->filter(fn (array $template): bool => $template['status'] === 'enabled');
+
+        // 1. 门店指定：同步到该门店的模板直接生效
+        if ($storeId !== null) {
+            $storeTemplate = $enabled->first(
+                fn (array $template): bool => $template['print_type'] === $scene
+                    && in_array($storeId, $template['store_ids'] ?? [], true),
+            );
+            if ($storeTemplate !== null) {
+                return $this->compiler->compile($storeTemplate, $variables, false, $vendor);
+            }
         }
 
-        return $this->compiler->compile($template, $variables);
+        // 2. 代理指定
+        if ($dealerId !== null) {
+            $dealerTemplate = $enabled->first(
+                fn (array $template): bool => $template['print_type'] === $scene
+                    && in_array($dealerId, $template['dealer_ids'] ?? [], true),
+            );
+            if ($dealerTemplate !== null) {
+                return $this->compiler->compile($dealerTemplate, $variables, false, $vendor);
+            }
+        }
+
+        // 3. 场景绑定的默认模板（校区匹配或全站）
+        $defaultId = $config['bindings'][$scene]['receipt'] ?? null;
+        if ($defaultId !== null) {
+            $default = $enabled->first(fn (array $template): bool => $template['id'] === $defaultId);
+            if ($default !== null && ($default['campus_id'] === null || ($campusId !== null && $default['campus_id'] === $campusId))) {
+                return $this->compiler->compile($default, $variables, false, $vendor);
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string, string> */
     public function sampleVariables(?string $scene = null): array
     {
+        if ($scene === 'mobile_store') {
+            return [
+                'order_no' => 'ST20260101120000ABCDEF',
+                'store_name' => '示例线上零食店',
+                'store_tags' => '零食饮料/宿舍配送',
+                'store_phone' => '13800001234',
+                'store_address' => '示例校区商业街 1 号',
+                'campus_name' => '示例校区',
+                'order_type' => '线上配送',
+                'fulfillment_mode' => '配送到手',
+                'pickup_code' => 'A023',
+                'created_at' => now()->format('Y-m-d H:i'),
+                'paid_at' => now()->format('Y-m-d H:i'),
+                'expected_at' => now()->addMinutes(30)->format('H:i').' 前',
+                'buyer_name' => '张同学',
+                'buyer_phone' => '13800001234',
+                'delivery_address' => '学生公寓 3 号楼 412',
+                'items_text' => "示例商品（大包） x1 ￥9.90\n示例商品（加料） x2 ￥6.00",
+                'item_count' => '3',
+                'goods_amount' => '15.90',
+                'shipping_amount' => '2.00',
+                'package_fee_amount' => '1.00',
+                'packing_fee_amount' => '0.50',
+                'discount_amount' => '1.00',
+                'payable_amount' => '18.90',
+                'paid_amount' => '18.90',
+                'payment_method' => '微信支付',
+                'remark' => '放宿舍门口',
+                'distribution_code' => 'PROMO2026',
+                'store_qr_link' => 'https://h5.example.com/#/pages-store/store-home?id=STORE001',
+                'product_qr_link' => 'https://h5.example.com/#/pages-store/product?id=PROD001',
+                'distribution_qr_link' => 'https://h5.example.com/#/pages/distribution/apply?code=PROMO2026',
+                'qrcode' => 'ST20260101120000ABCDEF',
+                'divider' => '--------------------------------',
+                'blank' => ' ',
+            ];
+        }
+
         if ($scene === 'store_order') {
             return [
                 'order_no' => 'ST20260101120000ABCDEF',
                 'store_name' => '示例门店',
+                'store_tags' => '餐饮/快餐',
                 'store_phone' => '13800001234',
                 'store_address' => '示例校区商业街 1 号',
                 'order_type' => '配送到校',
+                'fulfillment_mode' => '配送到校',
+                'pickup_code' => 'A023',
+                'expected_at' => now()->addMinutes(30)->format('H:i').' 前',
                 'buyer_name' => '张同学',
                 'buyer_phone' => '13800001234',
                 'delivery_address' => '学生公寓 3 号楼 412',
@@ -246,6 +344,10 @@ class ReceiptTemplateService
                 'remark' => '少辣，谢谢',
                 'created_at' => now()->format('Y-m-d H:i'),
                 'paid_at' => now()->format('Y-m-d H:i'),
+                'distribution_code' => 'PROMO2026',
+                'store_qr_link' => 'https://h5.example.com/#/pages-store/store-home?id=STORE001',
+                'product_qr_link' => 'https://h5.example.com/#/pages-store/product?id=PROD001',
+                'distribution_qr_link' => 'https://h5.example.com/#/pages/distribution/apply?code=PROMO2026',
                 'campus_name' => '示例校区',
                 'qrcode' => 'ST20260101120000ABCDEF',
                 'divider' => '--------------------------------',
@@ -313,13 +415,29 @@ class ReceiptTemplateService
         $templates = $value['templates'] ?? null;
         if (is_array($templates) && array_is_list($templates)) {
             $config['templates'] = array_values(array_filter(
-                $templates,
-                fn ($template) => is_array($template)
-                    && ! array_is_list($template)
-                    && is_string($template['id'] ?? null)
-                    && is_string($template['name'] ?? null)
-                    && is_array($template['blocks'] ?? null)
-                    && array_is_list($template['blocks']),
+                array_map(function ($template) {
+                    if (! is_array($template) || array_is_list($template)) {
+                        return null;
+                    }
+                    if (! is_string($template['id'] ?? null) || ! is_string($template['name'] ?? null) || ! is_array($template['blocks'] ?? null) || ! array_is_list($template['blocks'])) {
+                        return null;
+                    }
+
+                    return [
+                        'id' => (string) $template['id'],
+                        'name' => (string) $template['name'],
+                        'campus_id' => ($template['campus_id'] ?? null) === null ? null : (int) $template['campus_id'],
+                        'paper_width' => (int) ($template['paper_width'] ?? 58),
+                        'print_type' => (string) ($template['print_type'] ?? 'express_pickup'),
+                        'status' => (string) ($template['status'] ?? 'enabled'),
+                        'blocks' => $template['blocks'],
+                        'store_ids' => $this->normalizeIdList($template['store_ids'] ?? null),
+                        'dealer_ids' => $this->normalizeIdList($template['dealer_ids'] ?? null),
+                        'created_at' => (string) ($template['created_at'] ?? ''),
+                        'updated_at' => (string) ($template['updated_at'] ?? ''),
+                    ];
+                }, $templates),
+                fn ($template) => $template !== null,
             ));
         }
         $bindings = is_array($value['bindings'] ?? null) && ! array_is_list($value['bindings']) ? $value['bindings'] : [];
@@ -428,6 +546,21 @@ class ReceiptTemplateService
         }
 
         return $normalized;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function normalizeIdList(mixed $ids): array
+    {
+        if (! is_array($ids) || ! array_is_list($ids)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map(fn ($id): int => (int) $id, $ids),
+            fn (int $id): bool => $id > 0,
+        )));
     }
 
     private function notFound(): never

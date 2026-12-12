@@ -264,7 +264,7 @@ class DealerReceiptPrintService
     private function renderOrder(DealerPrinter $printer, DealerPurchaseOrder $order): string
     {
         $variables = $this->orderVariables($order);
-        $compiled = $this->templates->compiledForScene('dealer_order', $variables);
+        $compiled = $this->templates->compiledForScene('dealer_order', $variables, null, null, (int) $order->dealer_admin_user_id, $printer->vendor());
         if ($compiled !== null) {
             return $compiled;
         }

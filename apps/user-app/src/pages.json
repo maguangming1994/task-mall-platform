@@ -1142,6 +1142,13 @@
           }
         },
         {
+          "path": "print-jobs",
+          "style": {
+            "navigationBarTitleText": "打印记录",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
           "path": "store-decorate",
           "style": {
             "navigationBarTitleText": "门店主页装修"

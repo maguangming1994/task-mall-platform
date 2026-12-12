@@ -8,6 +8,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\ExpressPickup\Services\ReceiptTemplateService;
 use App\Modules\ExpressPickup\Support\ReceiptTemplateCompiler;
+use App\Modules\Store\Models\Store;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,47 @@ class AdminReceiptTemplateController extends Controller
     public function index(): JsonResponse
     {
         return ApiResponse::success($this->templates->overview());
+    }
+
+    /** 可选作同步目标的门店列表（支持关键词搜索）。 */
+    public function syncStores(Request $request): JsonResponse
+    {
+        $keyword = trim((string) $request->query('keyword', ''));
+        $limit = (int) $request->query('limit', 100);
+        $limit = max(1, min($limit, 500));
+
+        $stores = Store::withoutGlobalScope('campus_context')
+            ->select('id', 'name')
+            ->when($keyword !== '', fn ($query) => $query->where('name', 'like', '%'.$keyword.'%'))
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (Store $store): array => ['id' => $store->id, 'name' => $store->name])
+            ->values();
+
+        return ApiResponse::success(['items' => $stores]);
+    }
+
+    /** 可选作同步目标的代理（省市区经销商）列表。 */
+    public function syncDealers(Request $request): JsonResponse
+    {
+        $keyword = trim((string) $request->query('keyword', ''));
+        $limit = (int) $request->query('limit', 100);
+        $limit = max(1, min($limit, 500));
+
+        $dealers = AdminUser::query()
+            ->select('admin_users.id', 'admin_users.display_name')
+            ->join('admin_user_role', 'admin_user_role.admin_user_id', '=', 'admin_users.id')
+            ->join('roles', 'roles.id', '=', 'admin_user_role.role_id')
+            ->where('roles.code', 'region_agent')
+            ->when($keyword !== '', fn ($query) => $query->where('admin_users.display_name', 'like', '%'.$keyword.'%'))
+            ->orderBy('admin_users.id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (AdminUser $dealer): array => ['id' => $dealer->id, 'name' => $dealer->display_name])
+            ->values();
+
+        return ApiResponse::success(['items' => $dealers]);
     }
 
     public function store(Request $request, AuditLogger $audit): JsonResponse
@@ -141,6 +183,10 @@ class AdminReceiptTemplateController extends Controller
             'blocks.*.props.align' => ['nullable', Rule::in(['left', 'center', 'right'])],
             'blocks.*.props.font_size' => ['nullable', 'integer', 'between:0,2'],
             'blocks.*.props.bold' => ['nullable', 'integer', 'between:0,2'],
+            'store_ids' => ['nullable', 'array', 'max:500'],
+            'store_ids.*' => ['integer', 'exists:stores,id'],
+            'dealer_ids' => ['nullable', 'array', 'max:500'],
+            'dealer_ids.*' => ['integer', 'exists:admin_users,id'],
         ]);
     }
 }
