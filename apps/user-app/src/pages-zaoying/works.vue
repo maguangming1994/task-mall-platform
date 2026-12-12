@@ -338,3 +338,5 @@ page {
 
 .zy-more { padding: 30rpx 0; text-align: center; font-size: 26rpx; color: #6FA51F; font-weight: 600; }
 </style>
+
+<style src="@/styles/zaoying-shell.css"></style>

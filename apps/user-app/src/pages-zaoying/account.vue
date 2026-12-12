@@ -257,3 +257,5 @@ page {
 .zy-version { text-align: center; font-size: 22rpx; color: #B0B4A3; margin: 30rpx 0 16rpx; }
 .zy-logout { margin: 0 32rpx 24rpx; }
 </style>
+
+<style src="@/styles/zaoying-shell.css"></style>
