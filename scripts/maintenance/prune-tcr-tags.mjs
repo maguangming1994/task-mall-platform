@@ -1,5 +1,10 @@
 // 通过 Docker Registry v2 HTTP API 清理 CCR 个人版旧 tag。
-// 保留清单见同目录 tcr-prune-keep.json；不在清单内的 tag 会被删除（dry-run 时只打印）。
+// 保留来源：
+//   - buildcache 始终保留
+//   - KEEP_CONFIG=true 时读取 tcr-prune-keep.json 的保留清单
+//   - KEEP_TAGS 逗号分隔的额外 tag（如当前生产版本）
+//   - KEEP_COMMITS=N 时保留最近 N 个提交
+// dry-run 时只打印，不删除。
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 
@@ -7,6 +12,11 @@ const registry = process.env.TCR_REGISTRY || 'ccr.ccs.tencentyun.com';
 const username = process.env.TCR_USERNAME;
 const password = process.env.TCR_PASSWORD;
 const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+const useConfig = (process.env.KEEP_CONFIG ?? 'true') !== 'false';
+const extraKeep = (process.env.KEEP_TAGS || '')
+  .split(',')
+  .map((tag) => tag.trim())
+  .filter(Boolean);
 const keepConfig = JSON.parse(
   fs.readFileSync(new URL('./tcr-prune-keep.json', import.meta.url), 'utf8'),
 );
@@ -75,27 +85,38 @@ async function call(repo, path, options = {}) {
 
 async function listTags(repo) {
   const tags = new Set();
+  let path = `/v2/${repo}/tags/list?n=100`;
   let last = '';
-  // CCR 个人版单次 tags/list 最多返回 100 个，必须用 last 翻页；
-  // 不能依赖 Link 头，部分 Registry 不返回或返回绝对地址。
+  // CCR 单次最多返回 100 个；优先跟随 Link 头，Link 缺失时用 last 翻页。
   for (let page = 0; page < 200; page += 1) {
-    const params = new URLSearchParams({ n: '100' });
-    if (last) params.set('last', last);
-    const res = await call(repo, `/v2/${repo}/tags/list?${params.toString()}`);
+    const res = await call(repo, path);
     if (res.status === 404) break;
     if (!res.ok) throw new Error(`列出 tag 失败 ${repo}: HTTP ${res.status}`);
     const data = await res.json();
     const batch = data.tags || [];
     for (const tag of batch) tags.add(tag);
+
+    const link = res.headers.get('link');
+    const next = link && /<([^>]+)>/.exec(link)?.[1];
+    if (next && next !== path) {
+      path = next;
+      continue;
+    }
+
     if (batch.length < 100) break;
-    const next = batch[batch.length - 1];
-    if (next === last) break;
-    last = next;
+    const nextLast = batch[batch.length - 1];
+    if (nextLast === last) break;
+    last = nextLast;
+    path = `/v2/${repo}/tags/list?n=100&last=${encodeURIComponent(last)}`;
   }
+  console.log(`  ${repo}: listed ${tags.size} tags`);
   return [...tags];
 }
 
+const digestCache = new Map();
 async function resolveDigest(repo, tag) {
+  const key = `${repo}:${tag}`;
+  if (digestCache.has(key)) return digestCache.get(key);
   const res = await call(repo, `/v2/${repo}/manifests/${tag}`, {
     method: 'HEAD',
     headers: { Accept: manifestAccept },
@@ -103,12 +124,13 @@ async function resolveDigest(repo, tag) {
   if (!res.ok) throw new Error(`读取 manifest 失败 ${repo}:${tag} -> HTTP ${res.status}`);
   const digest = res.headers.get('docker-content-digest');
   if (!digest) throw new Error(`manifest 响应缺少 digest ${repo}:${tag}`);
+  digestCache.set(key, digest);
   return digest;
 }
 
 async function deleteManifest(repo, digest) {
   const res = await call(repo, `/v2/${repo}/manifests/${digest}`, { method: 'DELETE' });
-  if (res.status === 202) return;
+  if (res.status === 202 || res.status === 204) return;
   const body = await res.text();
   throw new Error(`删除 manifest 失败 ${repo}@${digest}: HTTP ${res.status} ${body.slice(0, 300)}`);
 }
@@ -129,28 +151,53 @@ function recentCommitTags() {
 
 const dynamicKeep = recentCommitTags();
 let failures = 0;
-for (const [repo, keepList] of Object.entries(keepConfig)) {
-  const keep = new Set([...keepList, ...dynamicKeep]);
-  const tags = await listTags(repo);
-  const targets = tags.filter((tag) => !keep.has(tag));
-  console.log(`\n=== ${repo} ===`);
-  console.log(`registry tags=${tags.length}, keep=${keep.size}, delete=${targets.length}`);
-  if (!keep.has('buildcache')) throw new Error(`${repo} 保留清单缺少 buildcache，中止`);
-  if (targets.length === 0) continue;
-  if (dryRun) {
-    console.log(`DRY-RUN，以下 tag 将被删除:\n${targets.join('\n')}`);
-    continue;
-  }
-  for (const tag of targets) {
-    try {
-      const digest = await resolveDigest(repo, tag);
-      await deleteManifest(repo, digest);
-      console.log(`deleted ${repo}:${tag} (${digest})`);
-    } catch (error) {
-      failures += 1;
-      console.error(`FAILED ${repo}:${tag} -> ${error.message}`);
-      if (/HTTP 40[0-9]/.test(error.message)) throw error;
+
+for (const repo of Object.keys(keepConfig)) {
+  const configKeep = useConfig ? keepConfig[repo] || [] : [];
+  for (let pass = 1; pass <= 4; pass += 1) {
+    const keep = new Set(['buildcache', ...configKeep, ...dynamicKeep, ...extraKeep]);
+    const tags = await listTags(repo);
+    const targets = tags.filter((tag) => !keep.has(tag));
+
+    console.log(`\n=== ${repo} pass ${pass} ===`);
+    console.log(`registry tags=${tags.length}, keep=${keep.size}, delete=${targets.length}`);
+    if (targets.length === 0) break;
+
+    if (dryRun) {
+      console.log(`DRY-RUN，以下 tag 将被删除:\n${targets.join('\n')}`);
+      break;
     }
+
+    // 保护保留 tag 指向的 manifest，避免共享 digest 被连带删除。
+    const keepDigests = new Set();
+    for (const tag of keep) {
+      if (!tags.includes(tag)) continue;
+      try {
+        keepDigests.add(await resolveDigest(repo, tag));
+      } catch (error) {
+        console.warn(`保留 tag 读取失败 ${repo}:${tag} -> ${error.message}`);
+      }
+    }
+
+    const deletedDigests = new Set();
+    let deleted = 0;
+    for (const tag of targets) {
+      try {
+        const digest = await resolveDigest(repo, tag);
+        if (keepDigests.has(digest) || deletedDigests.has(digest)) continue;
+        await deleteManifest(repo, digest);
+        deletedDigests.add(digest);
+        deleted += 1;
+        console.log(`deleted ${repo}:${tag} (${digest})`);
+      } catch (error) {
+        if (/HTTP 404/.test(error.message)) continue;
+        failures += 1;
+        console.error(`FAILED ${repo}:${tag} -> ${error.message}`);
+        if (/HTTP 40[13]/.test(error.message)) throw error;
+      }
+    }
+    console.log(`pass ${pass}: deleted ${deleted}`);
+    if (deleted === 0) break;
   }
 }
 

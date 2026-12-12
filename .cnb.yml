@@ -123,7 +123,11 @@ main:
           image: node:20
           script: |
             set -eu
-            DRY_RUN=false KEEP_COMMITS=26 node scripts/maintenance/prune-tcr-tags.mjs
+            DRY_RUN=false \
+            KEEP_CONFIG=false \
+            KEEP_COMMITS=2 \
+            KEEP_TAGS="$(git rev-parse HEAD),d570db058edff12ccc13491a5c820e78f07e0971" \
+            node scripts/maintenance/prune-tcr-tags.mjs
 
         # ── 构建并推送镜像到 TCR：api / web 并行 ──
         - name: images
