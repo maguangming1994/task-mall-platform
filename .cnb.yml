@@ -118,6 +118,13 @@ main:
                   --volume "$PWD/infra/nginx/task-mall.conf:/etc/nginx/conf.d/default.conf:ro" \
                   nginx:1.27-alpine nginx -t
 
+        # ── 清理 TCR 旧 tag，避免个人版仓库 300 tag 上限导致推送失败 ──
+        - name: prune-tcr
+          image: node:20
+          script: |
+            set -eu
+            DRY_RUN=false KEEP_COMMITS=26 node scripts/maintenance/prune-tcr-tags.mjs
+
         # ── 构建并推送镜像到 TCR：api / web 并行 ──
         - name: images
           jobs:

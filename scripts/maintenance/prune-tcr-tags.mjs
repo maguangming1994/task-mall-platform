@@ -1,6 +1,7 @@
 // 通过 Docker Registry v2 HTTP API 清理 CCR 个人版旧 tag。
 // 保留清单见同目录 tcr-prune-keep.json；不在清单内的 tag 会被删除（dry-run 时只打印）。
 import fs from 'node:fs';
+import { execSync } from 'node:child_process';
 
 const registry = process.env.TCR_REGISTRY || 'ccr.ccs.tencentyun.com';
 const username = process.env.TCR_USERNAME;
@@ -65,25 +66,33 @@ async function authHeader(repo) {
 
 async function call(repo, path, options = {}) {
   const authorization = await authHeader(repo);
-  return fetch(`https://${registry}${path}`, {
+  const url = /^https?:\/\//i.test(path) ? path : `https://${registry}${path}`;
+  return fetch(url, {
     ...options,
     headers: { Authorization: authorization, ...(options.headers || {}) },
   });
 }
 
 async function listTags(repo) {
-  const tags = [];
-  let path = `/v2/${repo}/tags/list?n=1000`;
-  while (path) {
-    const res = await call(repo, path);
-    if (res.status === 404) return tags;
+  const tags = new Set();
+  let last = '';
+  // CCR 个人版单次 tags/list 最多返回 100 个，必须用 last 翻页；
+  // 不能依赖 Link 头，部分 Registry 不返回或返回绝对地址。
+  for (let page = 0; page < 200; page += 1) {
+    const params = new URLSearchParams({ n: '100' });
+    if (last) params.set('last', last);
+    const res = await call(repo, `/v2/${repo}/tags/list?${params.toString()}`);
+    if (res.status === 404) break;
     if (!res.ok) throw new Error(`列出 tag 失败 ${repo}: HTTP ${res.status}`);
     const data = await res.json();
-    tags.push(...(data.tags || []));
-    const link = res.headers.get('link');
-    path = link && /<(.*?)>/.test(link) ? RegExp.$1 : null;
+    const batch = data.tags || [];
+    for (const tag of batch) tags.add(tag);
+    if (batch.length < 100) break;
+    const next = batch[batch.length - 1];
+    if (next === last) break;
+    last = next;
   }
-  return tags;
+  return [...tags];
 }
 
 async function resolveDigest(repo, tag) {
@@ -104,9 +113,24 @@ async function deleteManifest(repo, digest) {
   throw new Error(`删除 manifest 失败 ${repo}@${digest}: HTTP ${res.status} ${body.slice(0, 300)}`);
 }
 
+function recentCommitTags() {
+  const count = Number(process.env.KEEP_COMMITS || 0);
+  if (!Number.isInteger(count) || count <= 0) return [];
+  try {
+    return execSync(`git log -${count} --format=%H`, { encoding: 'utf8' })
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch (error) {
+    console.warn(`读取最近提交失败，忽略动态保留: ${error.message}`);
+    return [];
+  }
+}
+
+const dynamicKeep = recentCommitTags();
 let failures = 0;
 for (const [repo, keepList] of Object.entries(keepConfig)) {
-  const keep = new Set(keepList);
+  const keep = new Set([...keepList, ...dynamicKeep]);
   const tags = await listTags(repo);
   const targets = tags.filter((tag) => !keep.has(tag));
   console.log(`\n=== ${repo} ===`);
