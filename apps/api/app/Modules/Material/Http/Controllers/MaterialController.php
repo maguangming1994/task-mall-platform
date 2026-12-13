@@ -4,6 +4,7 @@ namespace App\Modules\Material\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Material\Models\Material;
 use App\Modules\Material\Models\MaterialCategory;
 use App\Modules\Material\Models\MaterialFetch;
@@ -34,7 +35,7 @@ class MaterialController extends Controller
 
         return ApiResponse::success([
             'categories' => $categories,
-            'stats' => ['total' => Material::query()->where('status', 'approved')->count()],
+            'stats' => ['total' => Material::query()->where('status', 'approved')->whereNull('circle_id')->count()],
             'daily_limit' => $this->quota->dailyLimit(),
             'bonus_per_approved' => $this->quota->bonusPerApproved(),
             'quota' => $user ? $this->quota->summary($user) : null,
@@ -53,7 +54,8 @@ class MaterialController extends Controller
         $page = $data['page'] ?? 1;
         $size = $data['page_size'] ?? 20;
 
-        $query = Material::query()->where('status', 'approved');
+        // 平台资料库只展示平台级资料，圈内资料仅在本圈资料页可见。
+        $query = Material::query()->where('status', 'approved')->whereNull('circle_id');
         if (! empty($data['category_id'])) {
             $query->whereHas('category', fn ($q) => $q->where('public_id', $data['category_id']));
         }
@@ -82,6 +84,7 @@ class MaterialController extends Controller
         $user = $request->user();
         $isOwner = $user && $user->id === $material->uploader_user_id;
         abort_unless($isOwner || $material->status === 'approved', 404);
+        $this->assertCircleVisibility($request, $material);
 
         $material->increment('view_count');
         $material->loadMissing(['category', 'uploader']);
@@ -99,6 +102,7 @@ class MaterialController extends Controller
     public function fetch(Request $request, Material $material): JsonResponse
     {
         abort_unless($material->status === 'approved', 404);
+        $this->assertCircleVisibility($request, $material);
         $user = $request->user();
 
         $result = $this->quota->consume($user, $material);
@@ -139,7 +143,7 @@ class MaterialController extends Controller
         }
 
         $user = $request->user();
-        // 圈子壳内投喂：资料归属当前圈子，并作为平台级资料供全体圈成员查看。
+        // 圈子壳内投喂：资料归属当前圈子，仅在本圈资料页可见，不再进入平台资料库。
         $circleId = $request->attributes->get('circle_member', false)
             ? $request->attributes->get('circle_database_id')
             : null;
@@ -181,7 +185,8 @@ class MaterialController extends Controller
             'source' => 'user',
             'status' => 'pending',
         ]);
-        // BelongsToCampus 的 creating 钩子会用请求校区兜底，这里清除以保持圈内资料平台级可见。
+        // BelongsToCampus 的 creating 钩子会用请求校区兜底；圈内资料不写校区，
+        // 以便跨校圈成员都能访问，可见范围由 circle_id 控制。
         if ($circleId !== null && $material->campus_id !== null) {
             $material->forceFill(['campus_id' => null])->saveQuietly();
         }
@@ -251,6 +256,8 @@ class MaterialController extends Controller
     /** 侵权举报 */
     public function report(Request $request, Material $material): JsonResponse
     {
+        $this->assertCircleVisibility($request, $material);
+
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:120'],
             'detail' => ['nullable', 'string', 'max:500'],
@@ -269,6 +276,29 @@ class MaterialController extends Controller
         );
 
         return ApiResponse::success(['message' => '举报已提交，我们会尽快核实处理。']);
+    }
+
+    /** 圈内资料仅投稿人与本圈活跃成员可见；平台级资料不受限制。 */
+    private function assertCircleVisibility(Request $request, Material $material): void
+    {
+        if ($material->circle_id === null) {
+            return;
+        }
+
+        $user = $request->user();
+        if ($user === null) {
+            abort(404);
+        }
+        if ($user->id === $material->uploader_user_id) {
+            return;
+        }
+
+        $isMember = CircleMember::query()
+            ->where('circle_id', $material->circle_id)
+            ->where('user_id', $user->id)
+            ->where('status', CircleMember::STATUS_ACTIVE)
+            ->exists();
+        abort_unless($isMember, 404);
     }
 
     /**

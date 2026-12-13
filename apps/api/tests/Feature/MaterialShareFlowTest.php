@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Circle\Models\Circle;
+use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Material\Models\Material;
 use App\Modules\Material\Models\MaterialReport;
 use App\Modules\Notification\Models\Notification;
@@ -382,6 +384,96 @@ class MaterialShareFlowTest extends TestCase
             'decision' => 'upheld',
         ])->assertOk()->assertJsonPath('data.idempotent', true);
         $this->assertSame($before, Notification::query()->count());
+    }
+
+    public function test_circle_material_is_only_visible_inside_its_circle(): void
+    {
+        [$uploader, $uploaderToken] = $this->loginAndConsent('13800007001');
+        [$member, $memberToken] = $this->loginAndConsent('13800007002');
+        [$outsider, $outsiderToken] = $this->loginAndConsent('13800007003');
+
+        $circle = Circle::query()->create([
+            'campus_id' => null,
+            'access_mode' => Circle::ACCESS_CODE,
+            'join_code' => 'MATERIAL2026',
+            'name' => '资料可见性测试圈',
+            'description' => '圈内资料仅本圈可见',
+            'category' => 'study',
+            'is_published' => true,
+        ]);
+        foreach ([$uploader, $member] as $circleUser) {
+            CircleMember::query()->create([
+                'circle_id' => $circle->id,
+                'user_id' => $circleUser->id,
+                'role' => CircleMember::ROLE_MEMBER,
+                'joined_via' => CircleMember::JOINED_VIA_CODE,
+                'status' => CircleMember::STATUS_ACTIVE,
+                'joined_at' => now(),
+            ]);
+        }
+
+        $create = fn (array $overrides) => Material::query()->create(array_merge([
+            'uploader_user_id' => $uploader->id,
+            'uploader_name' => $uploader->nickname,
+            'netdisk_type' => 'baidu',
+            'share_text' => '资料分享文案',
+            'file_type' => 'pdf',
+            'source' => 'user',
+            'status' => 'approved',
+        ], $overrides));
+
+        $circleMaterial = $create([
+            'campus_id' => null,
+            'circle_id' => $circle->id,
+            'title' => '圈内考研英语资料',
+            'share_url' => 'https://pan.baidu.com/s/1CircleOnlyMaterial',
+            'extract_code' => 'cc01',
+        ]);
+        $platformMaterial = $create([
+            'campus_id' => $outsider->campus_id,
+            'circle_id' => null,
+            'title' => '平台公开资料',
+            'share_url' => 'https://pan.baidu.com/s/1PlatformOnlyMaterial',
+            'extract_code' => 'pp01',
+        ]);
+
+        // 平台资料库与统计只包含平台级资料，圈内资料不再进入
+        unset($this->defaultHeaders['Authorization']);
+        $this->getJson('/api/v1/materials')->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.id', $platformMaterial->public_id);
+        $this->getJson('/api/v1/materials/meta')->assertOk()
+            ->assertJsonPath('data.stats.total', 1);
+
+        // 非成员与未登录用户：详情、获取、举报均不可见
+        $this->withToken($outsiderToken)->getJson('/api/v1/materials/'.$circleMaterial->public_id)->assertNotFound();
+        $this->withToken($outsiderToken)->postJson('/api/v1/materials/'.$circleMaterial->public_id.'/fetch')->assertNotFound();
+        $this->withToken($outsiderToken)->postJson('/api/v1/materials/'.$circleMaterial->public_id.'/reports', ['reason' => '内容侵权'])->assertNotFound();
+        unset($this->defaultHeaders['Authorization']);
+        $this->getJson('/api/v1/materials/'.$circleMaterial->public_id)->assertNotFound();
+
+        // 本圈成员可查看详情、获取网盘地址并举报
+        $this->withToken($memberToken)->getJson('/api/v1/materials/'.$circleMaterial->public_id)->assertOk()
+            ->assertJsonPath('data.id', $circleMaterial->public_id)
+            ->assertJsonPath('data.title', '圈内考研英语资料');
+        $this->withToken($memberToken)->postJson('/api/v1/materials/'.$circleMaterial->public_id.'/fetch')->assertOk()
+            ->assertJsonPath('data.share_url', 'https://pan.baidu.com/s/1CircleOnlyMaterial')
+            ->assertJsonPath('data.extract_code', 'cc01');
+        $this->withToken($memberToken)->postJson('/api/v1/materials/'.$circleMaterial->public_id.'/reports', ['reason' => '疑似失效'])
+            ->assertOk();
+
+        // 投稿人（本圈成员）在“我的投喂”中仍可看到自己的圈内资料
+        $this->withToken($uploaderToken)->getJson('/api/v1/my-materials')->assertOk()
+            ->assertJsonPath('data.pagination.total', 2);
+
+        // 圈内资料页：本圈成员可见圈内资料与平台资料，非成员不可进入
+        $this->withToken($memberToken)->getJson('/api/v1/circles/'.$circle->public_id.'/materials')->assertOk()
+            ->assertJsonPath('data.pagination.total', 2)
+            ->assertJsonPath('data.items.0.id', $circleMaterial->public_id)
+            ->assertJsonPath('data.items.0.is_circle_material', true);
+        $this->withToken($outsiderToken)->getJson('/api/v1/circles/'.$circle->public_id.'/materials')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'CIRCLE_MEMBERSHIP_REQUIRED');
     }
 
     private function loginAndConsent(string $phone): array
