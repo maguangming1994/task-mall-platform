@@ -8,20 +8,24 @@ interface Props {
   onAdd: (type: string) => void
   /** 通知画布当前正在从组件库拖拽的组件类型，用于显示插入位置。 */
   onDragTypeChange: (type: string | null) => void
+  /** 限定可用组件；为空表示不限制（平台页面装修）。 */
+  allowedTypes?: string[]
 }
 
-export function ComponentLibraryPanel({ onAdd, onDragTypeChange }: Props) {
+export function ComponentLibraryPanel({ onAdd, onDragTypeChange, allowedTypes }: Props) {
   const [keyword, setKeyword] = useState('')
   const [hovered, setHovered] = useState<string | null>(null)
 
   const groups = useMemo(() => {
     const text = keyword.trim()
+    const allowed = allowedTypes && allowedTypes.length ? new Set(allowedTypes) : null
     return DECORATION_GROUPS.map((group) => ({
       ...group,
       items: DECORATION_SECTION_DEFS.filter((definition) => definition.group === group.key
+        && (!allowed || allowed.has(definition.type))
         && (text === '' || `${definition.label}${definition.description}`.includes(text))),
     })).filter((group) => group.items.length > 0)
-  }, [keyword])
+  }, [keyword, allowedTypes])
 
   return <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
     <div style={{ padding: '12px 12px 8px', borderBottom: '1px solid #EEF1F6' }}>

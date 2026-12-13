@@ -1,5 +1,5 @@
 <template>
-  <view class="page" :style="topSafeAreaStyle">
+  <view class="page task-theme" :style="topSafeAreaStyle">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_tasks" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 32rpx; margin: 24rpx;" />
@@ -341,33 +341,33 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 
 <style scoped>
 .page{
-  --green:#0BBF63;
-  --green-deep:#08A152;
-  --green-grad:linear-gradient(135deg,#12D978,#08A152);
-  --green-soft:#E7F9EF;
+  --green:var(--tm-theme-brand);
+  --green-deep:var(--tm-theme-brand-deep);
+  --green-grad:linear-gradient(135deg,var(--tm-pine-500),var(--tm-pine-800));
+  --green-soft:var(--tm-theme-brand-soft);
   --orange-soft:#FFF2E5;
-  --orange-deep:#F2620A;
-  --price:#FF3B30;
-  --t1:#191B1F;
-  --t2:#767C85;
-  --t3:#AEB3BB;
-  --line:#EDEFEF;
+  --orange-deep:var(--tm-reward-600);
+  --price:var(--tm-theme-coral);
+  --t1:var(--tm-theme-ink);
+  --t2:var(--tm-theme-ink-2);
+  --t3:var(--tm-theme-ink-3);
+  --line:var(--tm-theme-line);
   min-height:100vh;
   box-sizing:border-box;
-  background:#F4F6F4;
+  background:var(--tm-theme-canvas);
   padding:var(--tm-custom-header-top,calc(env(safe-area-inset-top) + 8px)) 24rpx calc(124rpx + env(safe-area-inset-bottom));
 }
 /* ============ 页头 ============ */
 .page-head{display:flex;align-items:center;justify-content:space-between;padding:8rpx 8rpx 0}
 .page-head-title{color:var(--t1);font-size:40rpx;font-weight:800;line-height:1.25}
 .page-head-actions{display:flex;align-items:center;gap:12rpx}
-.exam-entry{padding:10rpx 20rpx;border-radius:999rpx;background:#E7F9EF;color:#08A152;font-size:23rpx;font-weight:800}
+.exam-entry{padding:10rpx 20rpx;border-radius:999rpx;background:var(--green-soft);color:var(--green-deep);font-size:23rpx;font-weight:800}
 .bell{position:relative;display:flex;align-items:center;justify-content:center;width:68rpx;height:68rpx;flex:none;border:1rpx solid var(--line);border-radius:50%;background:#fff}
 .bell-icon{width:36rpx;height:36rpx}
 .bell-dot{position:absolute;top:13rpx;right:15rpx;width:14rpx;height:14rpx;border:3rpx solid #fff;border-radius:50%;background:var(--price)}
-.seg{display:flex;gap:8rpx;margin-top:20rpx;padding:6rpx;border-radius:24rpx;background:#EAEDEA}
+.seg{display:flex;gap:8rpx;margin-top:20rpx;padding:6rpx;border-radius:24rpx;background:var(--tm-theme-soft)}
 .seg-item{display:flex;flex:1;align-items:center;justify-content:center;height:64rpx;border-radius:18rpx;color:var(--t2);font-size:26rpx;font-weight:600}
-.seg-item.on{background:#fff;box-shadow:0 4rpx 12rpx rgba(23,26,23,.06);color:var(--green-deep);font-weight:700}
+.seg-item.on{background:#fff;box-shadow:0 4rpx 12rpx rgba(23,72,48,.06);color:var(--green-deep);font-weight:700}
 /* ============ 搜索 ============ */
 .search-full{display:flex;align-items:center;gap:12rpx;height:72rpx;margin-top:20rpx;padding:0 28rpx;border:1rpx solid var(--line);border-radius:36rpx;background:#fff}
 .search-icon{width:30rpx;height:30rpx;flex:none}
@@ -398,11 +398,11 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .notice-line text:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .notice-user,.notice-amount{font-weight:700}
 /* ============ 任务横卡 ============ */
-.tcard{display:flex;gap:22rpx;align-items:center;margin-top:20rpx;padding:24rpx;box-sizing:border-box;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
-.tcard-img{width:184rpx;height:184rpx;flex:none;border-radius:20rpx;background:#F2F4F3}
-.tcard-fallback{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:32rpx;font-weight:700}
+.tcard{display:flex;gap:22rpx;align-items:center;margin-top:20rpx;padding:24rpx;box-sizing:border-box;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,72,48,.03),0 12rpx 40rpx rgba(23,72,48,.05)}
+.tcard-img{width:184rpx;height:184rpx;flex:none;border-radius:20rpx;background:var(--tm-theme-soft)}
+.tcard-fallback{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--tm-pine-500),var(--tm-pine-800));color:#fff;font-size:32rpx;font-weight:700}
 .fb-onboarding{background:linear-gradient(135deg,#4C8DFF,#2F6BDE)}
-.fb-daily{background:linear-gradient(135deg,#12D978,#08A152)}
+.fb-daily{background:linear-gradient(135deg,var(--tm-pine-500),var(--tm-pine-800))}
 .fb-community{background:linear-gradient(135deg,#9B7BFF,#6D4BD8)}
 .fb-commerce{background:linear-gradient(135deg,#FF9A3D,#F2620A)}
 .fb-research{background:linear-gradient(135deg,#33C6DD,#1493AD)}
@@ -410,7 +410,7 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .t-main{min-width:0;flex:1}
 .t-title{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--t1);font-size:28rpx;font-weight:600;line-height:1.4}
 .t-tags{display:flex;flex-wrap:wrap;gap:8rpx;margin:12rpx 0}
-.tag{display:inline-flex;align-items:center;height:36rpx;padding:0 12rpx;border-radius:10rpx;background:#F2F4F3;color:var(--t2);font-size:20rpx;font-weight:500}
+.tag{display:inline-flex;align-items:center;height:36rpx;padding:0 12rpx;border-radius:10rpx;background:var(--tm-theme-soft);color:var(--t2);font-size:20rpx;font-weight:500}
 .tag-red{background:#FFEEEA;color:var(--price)}
 .tag-orange{background:var(--orange-soft);color:var(--orange-deep)}
 .tag-green{background:var(--green-soft);color:var(--green-deep)}
@@ -420,8 +420,8 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .tag-pink{background:#FFEDF4;color:#E03E7C}
 .tag-platform{background:linear-gradient(135deg,#4C8DFF,#2F6BDE);color:#fff}
 .tag-campus{background:var(--green-soft);color:var(--green-deep)}
-.strict-note{display:block;margin-top:16rpx;padding:10rpx 22rpx;border-radius:999rpx;background:#F1F5F1;color:#5C7264;font-size:22rpx;line-height:1.5}
-.fb-errand{background:linear-gradient(135deg,#2FD088,#0E9D62)}
+.strict-note{display:block;margin-top:16rpx;padding:10rpx 22rpx;border-radius:999rpx;background:var(--tm-theme-soft);color:var(--t2);font-size:22rpx;line-height:1.5}
+.fb-errand{background:linear-gradient(135deg,var(--tm-pine-500),var(--tm-pine-800))}
 .fb-study{background:linear-gradient(135deg,#5FA0FF,#2F6BDE)}
 .fb-skill{background:linear-gradient(135deg,#A78BFA,#7C4DFF)}
 .fb-lost_found{background:linear-gradient(135deg,#FF8FB6,#E03E7C)}
@@ -435,10 +435,10 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .t-pts{color:var(--green-deep);font-size:38rpx;font-weight:800;line-height:1}
 .t-pts.plain{font-size:24rpx;line-height:1.2}
 .t-pts-sub{margin-left:2rpx;color:var(--green);font-size:20rpx;font-weight:500}
-.btn-go{display:flex;align-items:center;justify-content:center;height:60rpx;padding:0 32rpx;flex:none;border-radius:30rpx;background:var(--green-grad);box-shadow:0 8rpx 20rpx rgba(11,191,99,.28);color:#fff;font-size:24rpx;font-weight:600}
+.btn-go{display:flex;align-items:center;justify-content:center;height:60rpx;padding:0 32rpx;flex:none;border-radius:30rpx;background:var(--green-grad);box-shadow:0 8rpx 20rpx rgba(11,122,77,.24);color:#fff;font-size:24rpx;font-weight:600}
 .btn-go.disabled{background:#DFE3E0;box-shadow:none;color:#fff}
 /* ============ 状态卡（错误 / 空态） ============ */
-.state-card{display:flex;align-items:center;gap:20rpx;margin-top:20rpx;padding:28rpx;box-sizing:border-box;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
+.state-card{display:flex;align-items:center;gap:20rpx;margin-top:20rpx;padding:28rpx;box-sizing:border-box;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,72,48,.03),0 12rpx 40rpx rgba(23,72,48,.05)}
 .state-error-icon{display:flex;align-items:center;justify-content:center;width:56rpx;height:56rpx;flex:none;border-radius:50%;background:#FFEEEA;color:#D92D20;font-size:26rpx;font-weight:900}
 .state-error-body{min-width:0;flex:1}
 .state-error-title{display:block;color:#9B2C25;font-size:26rpx;font-weight:700}
@@ -449,7 +449,7 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .task-empty-mark{display:flex;align-items:center;justify-content:center;width:96rpx;height:96rpx;border-radius:28rpx;background:var(--green-soft);color:var(--green-deep);font-size:36rpx}
 .task-empty-title{margin-top:24rpx;color:var(--t1);font-size:30rpx;font-weight:700}
 .task-empty-copy{margin-top:12rpx;color:var(--t2);font-size:24rpx;line-height:1.55}
-.task-empty-action{display:flex;align-items:center;justify-content:center;width:auto;min-width:220rpx;height:64rpx;margin:32rpx 0 0;padding:0 40rpx;border-radius:32rpx;background:var(--green-grad);box-shadow:0 8rpx 20rpx rgba(11,191,99,.28);color:#fff;font-size:26rpx;font-weight:600;line-height:64rpx}
+.task-empty-action{display:flex;align-items:center;justify-content:center;width:auto;min-width:220rpx;height:64rpx;margin:32rpx 0 0;padding:0 40rpx;border-radius:32rpx;background:var(--green-grad);box-shadow:0 8rpx 20rpx rgba(11,122,77,.24);color:#fff;font-size:26rpx;font-weight:600;line-height:64rpx}
 .task-empty-action::after{border:0}
 /* ============ 骨架屏 ============ */
 .skeleton-tcard{align-items:flex-start}
@@ -460,20 +460,20 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .skeleton-line.w50{width:50%}
 .skeleton-line.w65{width:65%}
 /* ============ 筛选弹层 ============ */
-.filter-mask{position:fixed;z-index:100;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(23,26,23,.4)}
+.filter-mask{position:fixed;z-index:100;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(23,72,48,.4)}
 .filter-sheet{width:100%;padding:32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));box-sizing:border-box;border-radius:40rpx 40rpx 0 0;background:#fff}
 .filter-sheet-head{display:flex;align-items:center;justify-content:space-between}
 .filter-sheet-title{color:var(--t1);font-size:32rpx;font-weight:800}
 .filter-sheet-close{padding:0 12rpx;color:var(--t3);font-size:44rpx;line-height:1}
 .filter-options{display:grid;gap:16rpx;margin-top:28rpx}
-.filter-option{display:flex;align-items:center;justify-content:space-between;padding:26rpx 28rpx;border:1rpx solid var(--line);border-radius:24rpx;background:#FAFBFA;color:var(--t2);font-size:26rpx}
+.filter-option{display:flex;align-items:center;justify-content:space-between;padding:26rpx 28rpx;border:1rpx solid var(--line);border-radius:24rpx;background:var(--tm-theme-soft);color:var(--t2);font-size:26rpx}
 .filter-option.active{border-color:var(--green);background:var(--green-soft);color:var(--green-deep);font-weight:700}
 /* ============ 我的任务 ============ */
 .mine-cats{margin-top:24rpx}
 .mine-review-notice{display:flex;align-items:center;gap:12rpx;margin-top:20rpx;padding:18rpx 24rpx;border-radius:18rpx;background:var(--green-soft);color:var(--green-deep);font-size:24rpx;line-height:1.45}
 .mine-review-dot{color:var(--green);font-size:20rpx}
-.mine-card{display:flex;gap:22rpx;margin-top:20rpx;padding:24rpx;box-sizing:border-box;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
-.mine-task-icon{display:flex;align-items:center;justify-content:center;width:96rpx;height:96rpx;flex:none;border-radius:24rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:32rpx;font-weight:800}
+.mine-card{display:flex;gap:22rpx;margin-top:20rpx;padding:24rpx;box-sizing:border-box;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,72,48,.03),0 12rpx 40rpx rgba(23,72,48,.05)}
+.mine-task-icon{display:flex;align-items:center;justify-content:center;width:96rpx;height:96rpx;flex:none;border-radius:24rpx;background:linear-gradient(135deg,var(--tm-pine-500),var(--tm-pine-800));color:#fff;font-size:32rpx;font-weight:800}
 .mine-card-main{min-width:0;flex:1}
 .mine-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16rpx}
 .mine-title{min-width:0;overflow:hidden;color:var(--t1);font-size:28rpx;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
@@ -482,7 +482,7 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .status-pill{margin-left:auto;padding:8rpx 14rpx;border-radius:10rpx;background:var(--green-soft);color:var(--green-deep);font-size:22rpx;font-weight:600}
 .status-rejected,.status-appeal_rejected{background:#FFEEEA;color:#D92D20}
 .status-approved{background:var(--green-soft);color:var(--green-deep)}
-.status-cancelled,.status-expired{background:#F2F4F3;color:var(--t3)}
+.status-cancelled,.status-expired{background:var(--tm-theme-soft);color:var(--t3)}
 .review-status-pill{padding:8rpx 14rpx;border-radius:10rpx;background:var(--orange-soft);color:var(--orange-deep);font-size:22rpx;font-weight:600}
 .claimed-time{display:block;margin-top:16rpx;color:var(--t3);font-size:22rpx}
 .reject-note{display:-webkit-box;margin-top:12rpx;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#D92D20;font-size:24rpx;line-height:1.5}
@@ -490,12 +490,12 @@ function deadlineText(item: TaskClaim) { if (['approved', 'cancelled', 'appeal_r
 .deadline-countdown{color:#F04438;font-size:22rpx;font-weight:700}
 .deadline-countdown.urgent{animation:pulse 1s infinite}
 .submission-count{color:var(--t3);font-size:22rpx}
-.mine-progress-track{height:10rpx;margin-top:12rpx;overflow:hidden;border-radius:999rpx;background:#EFF1EF}
-.mine-progress-track view{height:100%;border-radius:999rpx;background:linear-gradient(90deg,#12D978,#08A152)}
+.mine-progress-track{height:10rpx;margin-top:12rpx;overflow:hidden;border-radius:999rpx;background:var(--tm-theme-line)}
+.mine-progress-track view{height:100%;border-radius:999rpx;background:linear-gradient(90deg,var(--tm-pine-500),var(--tm-pine-800))}
 .mine-actions{display:flex;justify-content:flex-end;gap:16rpx;margin-top:20rpx}
 .outline-action{height:60rpx;margin:0;padding:0 28rpx;border:1rpx solid var(--green);border-radius:30rpx;background:#fff;color:var(--green-deep);font-size:24rpx;font-weight:600;line-height:58rpx}
 .outline-action::after{border:0}
-.outline-action.muted{border-color:#D9DDD9;color:var(--t2)}
+.outline-action.muted{border-color:var(--tm-theme-line);color:var(--t2)}
 @keyframes pulse{50%{opacity:.55}}
 @media screen and (min-width:768px){.page{width:750rpx;margin:0 auto}}
 </style>

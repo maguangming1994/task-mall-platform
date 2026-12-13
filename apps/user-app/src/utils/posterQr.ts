@@ -26,9 +26,10 @@ export function prefetchPosterQr(
   id: string | undefined,
   fallbackLink: string,
   shareToken = '',
+  accessToken?: string | null,
 ): void {
   if (!type || !id) return
-  void requestPosterQr(type, id, fallbackLink, shareToken, OPEN_WAIT_MS)
+  void requestPosterQr(type, id, fallbackLink, shareToken, OPEN_WAIT_MS, accessToken)
 }
 
 /**
@@ -42,10 +43,11 @@ export async function loadPosterQr(
   id: string | undefined,
   fallbackLink: string,
   shareToken = '',
+  accessToken?: string | null,
 ): Promise<PosterQr> {
   if (!type || !id) return { link: fallbackLink }
 
-  return requestPosterQr(type, id, fallbackLink, shareToken, OPEN_WAIT_MS)
+  return requestPosterQr(type, id, fallbackLink, shareToken, OPEN_WAIT_MS, accessToken)
 }
 
 async function requestPosterQr(
@@ -54,6 +56,7 @@ async function requestPosterQr(
   fallbackLink: string,
   shareToken: string,
   waitMs: number,
+  accessToken?: string | null,
 ): Promise<PosterQr> {
   const cacheKey = `${type}:${id}:${shareToken}`
   const cached = cache.get(cacheKey)
@@ -61,7 +64,7 @@ async function requestPosterQr(
 
   let task = pending.get(cacheKey)
   if (!task) {
-    task = resolvePosterQr(type, id, fallbackLink, shareToken)
+    task = resolvePosterQr(type, id, fallbackLink, shareToken, accessToken)
       .then((value) => {
         // 只缓存真正拿到的小程序码，H5 兜底不缓存，下次仍优先尝试小程序码。
         if (value.imagePath) cache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, value })
@@ -80,9 +83,10 @@ async function resolvePosterQr(
   id: string,
   fallbackLink: string,
   shareToken: string,
+  accessToken?: string | null,
 ): Promise<PosterQr> {
   try {
-    const response = await withTimeout(getShareQrCode(type, id, shareToken), API_TIMEOUT_MS)
+    const response = await withTimeout(getShareQrCode(type, id, shareToken, accessToken), API_TIMEOUT_MS)
     if (response.mode === 'mini') {
       const source = miniCodeSource(response.image_base64, response.image_url)
       const imagePath = await withTimeout(toTempPath(resolveApiAssetUrl(source)), IMAGE_TIMEOUT_MS)

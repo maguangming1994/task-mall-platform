@@ -6,6 +6,8 @@ use App\Common\Support\RichTextSanitizer;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Assets\Models\CouponTemplate;
+use App\Modules\Circle\Models\Circle;
+use App\Modules\Circle\Services\CircleNotificationService;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Task\Models\RewardBudgetPool;
@@ -30,6 +32,7 @@ class TaskDefinitionService
         private readonly PublisherDepositService $deposits,
         private readonly NotificationBusinessEventService $events,
         private readonly TaskClaimService $claims,
+        private readonly CircleNotificationService $circleNotifications,
     ) {}
 
     public function create(AdminUser $admin, array $content, string $idempotencyKey, string $channel = 'admin_web'): Task
@@ -50,6 +53,7 @@ class TaskDefinitionService
                 'created_by_admin_id' => $admin->id,
                 'creation_channel' => $channel,
                 'idempotency_key_hash' => $hash,
+                'circle_id' => $this->resolveCircleId($content),
                 'is_platform_wide' => (bool) ($content['is_platform_wide'] ?? false),
             ]);
             TaskVersion::query()->create([
@@ -112,6 +116,7 @@ class TaskDefinitionService
             $attributes = [
                 'current_version_no' => $versionNo,
                 'lock_version' => $locked->lock_version + 1,
+                'circle_id' => $this->resolveCircleId($content, $locked->circle_id),
                 'is_platform_wide' => (bool) ($content['is_platform_wide'] ?? $locked->is_platform_wide),
             ];
             if (! $keepLiveStatus) {
@@ -142,6 +147,7 @@ class TaskDefinitionService
                 'current_version_no' => $newVersion,
                 'status' => 'draft',
                 'lock_version' => $locked->lock_version + 1,
+                'circle_id' => $this->resolveCircleId($source->content, $locked->circle_id),
                 'is_platform_wide' => (bool) ($source->content['is_platform_wide'] ?? $locked->is_platform_wide),
             ]);
 
@@ -156,7 +162,7 @@ class TaskDefinitionService
             return $task->fresh();
         }
 
-        return DB::transaction(function () use ($admin, $task, $reason, $idempotencyKey, $key): Task {
+        $published = DB::transaction(function () use ($admin, $task, $reason, $idempotencyKey, $key): Task {
             $lockedTask = Task::query()->lockForUpdate()->findOrFail($task->id);
             if (! in_array($lockedTask->status, ['draft', 'pending_approval'], true) || $lockedTask->published_version_no !== null) {
                 throw ValidationException::withMessages(['status' => ['当前批次仅允许任务首次发布；后续版本切换将在变更审批批次开放。']]);
@@ -247,12 +253,16 @@ class TaskDefinitionService
                 'status' => $status, 'published_version_no' => $version->version_no,
                 'scheduled_at' => $status === 'scheduled' ? $startsAt : null, 'published_at' => $status === 'published' ? now() : null,
                 'lock_version' => $lockedTask->lock_version + 1,
+                'circle_id' => $this->resolveCircleId($content, $lockedTask->circle_id),
                 'is_platform_wide' => (bool) ($content['is_platform_wide'] ?? $lockedTask->is_platform_wide),
             ]);
             $this->recordStatusChange($lockedTask, $admin, $from, $status, 'publish', $reason, $key);
 
             return $lockedTask->fresh();
         });
+        $this->notifyCircleOnPublish($published);
+
+        return $published;
     }
 
     public function reviewPublishApproval(AdminUser $reviewer, Task $task, string $decision, string $note, string $idempotencyKey): Task
@@ -358,8 +368,35 @@ class TaskDefinitionService
 
     public function activateScheduled(): int
     {
-        return Task::query()->where('status', 'scheduled')->where('scheduled_at', '<=', now())
+        $circleTasks = Task::query()
+            ->where('status', 'scheduled')
+            ->where('scheduled_at', '<=', now())
+            ->whereNotNull('circle_id')
+            ->get();
+        $updated = Task::query()->where('status', 'scheduled')->where('scheduled_at', '<=', now())
             ->update(['status' => 'published', 'published_at' => now(), 'updated_at' => now()]);
+        // 定时任务到点上线后同样要通知所在圈子，否则圈成员只能自己刷新才能发现。
+        foreach ($circleTasks as $task) {
+            $fresh = Task::query()->find($task->id);
+            if ($fresh !== null) {
+                $this->notifyCircleOnPublish($fresh);
+            }
+        }
+
+        return $updated;
+    }
+
+    /** 任务发布后向所属圈子成员扇出「新任务」通知；普通校区任务不处理。 */
+    private function notifyCircleOnPublish(Task $task): void
+    {
+        if ($task->status !== 'published' || $task->circle_id === null) {
+            return;
+        }
+        $circle = Circle::query()->find($task->circle_id);
+        if ($circle === null) {
+            return;
+        }
+        $this->circleNotifications->taskPublished($circle, $task->public_id, (string) $task->title);
     }
 
     /** 仍处在「已领取但未结束」状态的用户，任务暂停/关闭时需要通知到他们。 */
@@ -429,6 +466,12 @@ class TaskDefinitionService
             'description_text' => $version->content['description_text'] ?? $this->richText->toPlainText((string) ($version->content['description'] ?? '')),
             'description_format' => $version->content['description_format'] ?? 'rich_text_html',
             'description_schema_version' => $version->content['description_schema_version'] ?? 1,
+            // 圈子归属以任务表为准，避免历史版本快照缺少 circle_id 时后台展示为空。
+            'circle_id' => $task->circle?->public_id,
+            'circle' => $task->circle === null ? null : [
+                'id' => $task->circle->public_id,
+                'name' => $task->circle->name,
+            ],
             'creation_channel' => $task->creation_channel,
             'is_platform_wide' => (bool) $task->is_platform_wide,
             'source_task_template' => $task->source_task_template_id === null ? null : [
@@ -713,5 +756,22 @@ class TaskDefinitionService
     private function fingerprint(string $value): string
     {
         return hash_hmac('sha256', $value, hash('sha256', (string) config('admin_auth.hash_secret')));
+    }
+
+    /**
+     * 内容里保存的是圈子 public_id；写入任务表时还原为内部主键。
+     * 历史版本快照可能没有 circle_id 字段，此时保留任务当前归属。
+     */
+    private function resolveCircleId(array $content, ?int $fallback = null): ?int
+    {
+        if (! array_key_exists('circle_id', $content)) {
+            return $fallback;
+        }
+        $publicId = $content['circle_id'];
+        if ($publicId === null || $publicId === '') {
+            return null;
+        }
+
+        return Circle::query()->where('public_id', $publicId)->value('id');
     }
 }

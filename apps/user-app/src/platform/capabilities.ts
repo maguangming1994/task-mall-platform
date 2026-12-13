@@ -60,6 +60,18 @@ export interface ModulePlaceholderCopy {
 
 export interface ClientCapabilities {
   version: number
+  /** 入口通道：campus=校区版；circle=口令圈子壳 */
+  entry_channel?: 'campus' | 'circle'
+  /** 当前圈子上下文（仅圈子通道且为活跃成员时有值） */
+  circle?: {
+    id: string
+    name: string
+    access_mode: 'campus' | 'code'
+    is_member: boolean
+    my_role: 'owner' | 'admin' | 'member' | null
+  } | null
+  /** 圈子通道可用模块白名单（交易类模块不在此列） */
+  circle_allowed_modules?: string[]
   platform: ClientPlatform
   /** 本次判定所属校区 public_id（无 X-Campus-Id 时为 null） */
   campus_id?: string | null

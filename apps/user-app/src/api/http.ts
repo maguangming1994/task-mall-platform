@@ -62,6 +62,20 @@ export function resolveApiAssetUrl(value?: string | null) {
 
 const deviceStorageKey = 'task_mall_device_id'
 const campusStorageKey = 'task_mall_selected_campus'
+// 圈子壳上下文（与 stores/circle 的 ACTIVE_CIRCLE_STORAGE_KEY 保持一致）
+const activeCircleStorageKey = 'task_mall_active_circle'
+
+function activeCircleHeader(): Record<string, string> {
+  try {
+    const stored = uni.getStorageSync(activeCircleStorageKey)
+    if (stored && typeof stored === 'object' && typeof (stored as { id?: unknown }).id === 'string' && (stored as { id: string }).id) {
+      return { 'X-Circle-Id': (stored as { id: string }).id, 'X-Entry-Channel': 'circle' }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {}
+}
 
 function getDeviceId() {
   const stored = uni.getStorageSync(deviceStorageKey)
@@ -94,6 +108,7 @@ export function apiRequest<T>(options: ApiRequestOptions): Promise<T> {
         'X-Client-Platform': clientPlatform,
         'X-Device-Id': getDeviceId(),
         ...(uni.getStorageSync(campusStorageKey)?.id ? { 'X-Campus-Id': uni.getStorageSync(campusStorageKey).id } : {}),
+        ...activeCircleHeader(),
         ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
         ...options.headers,
       },

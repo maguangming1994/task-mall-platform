@@ -65,6 +65,7 @@ import {
 } from '../../api/admin'
 import { StatCard } from '../../components/xq'
 import type { ListTab } from '../../components/ListPageHeader'
+import { listCircles, type CircleRow } from '../../api/campusServices'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { MediaGalleryInput, type GalleryImageValue } from '../../components/MediaGalleryInput'
@@ -73,7 +74,7 @@ import { TaskDataBatchPanel } from './TaskDataBatchPanel'
 import { businessLabel, riskLevelLabels, taskRiskSourceLabels } from '../../constants/businessLabels'
 
 interface PoolForm { name: string; asset_type: 'points' | 'wallet_cash' | 'coupon'; coupon_template_id?: string; total_amount: number; reason: string; password: string; mfa_code?: string }
-interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; public_data_verification_enabled?: boolean; public_data_relative_threshold?: number; public_data_absolute_threshold?: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; is_platform_wide: boolean; talent_only?: boolean; talent_category_code?: string | null; min_level_code?: string | null; publisher_alias?: string; hide_material_pack_before_claim?: boolean }
+interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; public_data_verification_enabled?: boolean; public_data_relative_threshold?: number; public_data_absolute_threshold?: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; circle_id?: string | null; is_platform_wide: boolean; talent_only?: boolean; talent_category_code?: string | null; min_level_code?: string | null; publisher_alias?: string; hide_material_pack_before_claim?: boolean }
 interface ApprovalForm { note: string; password: string; mfa_code?: string }
 interface SubmissionReviewForm { note: string; play_count?: number; view_count?: number; step_results?: Record<string, { decision: 'approve' | 'reject'; reason_code?: string; note?: string }> }
 interface ReviewTransferForm { target_admin_id: string; reason: string }
@@ -297,6 +298,7 @@ export function TaskManagementPage() {
   const [qualificationOptions, setQualificationOptions] = useState<TaskCategoryQualificationOptions>({ courses: [], papers: [] })
   const [talentCategories, setTalentCategories] = useState<Array<{ code: string; name: string }>>([])
   const [talentLevels, setTalentLevels] = useState<Array<{ code: string; name: string }>>([])
+  const [circles, setCircles] = useState<CircleRow[]>([])
   const [qualificationTarget, setQualificationTarget] = useState<TaskCategoryQualificationItem | null>(null)
   const [removeQualificationTarget, setRemoveQualificationTarget] = useState<TaskCategoryQualificationItem | null>(null)
   const blacklistSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -405,6 +407,10 @@ export function TaskManagementPage() {
       })
       .catch(() => { setTalentCategories([]); setTalentLevels([]) })
   }, [])
+  useEffect(() => {
+    if (!canManage) return
+    void listCircles().then(({ items }) => setCircles(items)).catch(() => setCircles([]))
+  }, [canManage])
 
   const openCreateTask = () => {
     if (!canManage) {
@@ -433,6 +439,7 @@ export function TaskManagementPage() {
       title: task.title,
       description: task.description,
       category: task.category,
+      circle_id: task.circle_id ?? undefined,
       is_platform_wide: task.is_platform_wide,
       talent_only: task.talent_only ?? false,
       talent_category_code: task.talent_category_code ?? undefined,
@@ -547,6 +554,7 @@ export function TaskManagementPage() {
         tags: [...new Set((values.tags ?? []).map((tag) => tag.trim()).filter(Boolean))], rewards,
         reward_budgets: rewardBudgets, reward_quota_total: values.quota, reward_quota_per_cycle: values.task_type === 'one_time' ? null : values.quota,
         virtual_view_count: values.virtual_view_count, is_platform_wide: values.is_platform_wide, talent_only: Boolean(values.talent_only),
+        circle_id: values.circle_id || null,
         public_data_verification: {
           enabled: Boolean(values.public_data_verification_enabled),
           relative_threshold_percent: values.public_data_relative_threshold ?? 20,
@@ -889,7 +897,7 @@ export function TaskManagementPage() {
       <Table rowKey="id" loading={loading} dataSource={filteredTasks} pagination={false} columns={[
         { title: '任务', dataIndex: 'title', render: (value: string, item: ManagedTask) => <Space direction="vertical" size={0}><strong>{value}</strong><Typography.Text type="secondary">v{item.task_version.version_no} · {businessLabel(taskVersionChangeTypeLabels, item.task_version.change_type)}</Typography.Text></Space> },
         { title: '分类', dataIndex: 'category', render: (value: string) => taskCategoryLabels[value] ?? value }, { title: '奖励次数', dataIndex: 'reward_quota_total' },
-        { title: '状态', dataIndex: 'status', render: (value: string, item: ManagedTask) => { const meta = taskStatusMeta[value] ?? { label: '未识别状态', color: 'default' }; return <Space direction="vertical" size={0}><Space size={4}><Tag color={meta.color}>{meta.label}</Tag>{item.is_platform_wide && <Tag color="blue">平台投放</Tag>}{item.has_unpublished_changes && <Tag color="gold">待发布版本</Tag>}</Space>{item.publish_approval && <Typography.Text type="secondary">财务复核：{businessLabel(approvalStatusLabels, item.publish_approval.status)}</Typography.Text>}</Space> } },
+        { title: '状态', dataIndex: 'status', render: (value: string, item: ManagedTask) => { const meta = taskStatusMeta[value] ?? { label: '未识别状态', color: 'default' }; return <Space direction="vertical" size={0}><Space size={4}><Tag color={meta.color}>{meta.label}</Tag>{item.is_platform_wide && <Tag color="blue">平台投放</Tag>}{item.circle && <Tag color="purple">圈子 · {item.circle.name}</Tag>}{item.has_unpublished_changes && <Tag color="gold">待发布版本</Tag>}</Space>{item.publish_approval && <Typography.Text type="secondary">财务复核：{businessLabel(approvalStatusLabels, item.publish_approval.status)}</Typography.Text>}</Space> } },
         { title: '操作', render: (_: unknown, item: ManagedTask) => <Space wrap>
           {canManage && <Button icon={<EditOutlined />} disabled={!['draft', 'pending_approval', 'published', 'scheduled', 'paused'].includes(item.status)} onClick={() => openEditTask(item)}>编辑新版本</Button>}
           <Button icon={<HistoryOutlined />} onClick={() => void openVersions(item)}>版本记录</Button>
@@ -997,6 +1005,9 @@ export function TaskManagementPage() {
         <Space align="start" wrap style={{ width: '100%' }}><Form.Item name="project_name" label="项目名称"><Input style={{ width: 250 }} maxLength={120} placeholder="用于后台归类，可选" /></Form.Item><Form.Item name="title" label="任务标题" rules={[{ required: true }]}><Input style={{ width: 420 }} maxLength={160} /></Form.Item><Form.Item name="category" label="任务分类" rules={[{ required: true }]}><Select style={{ width: 180 }} options={taskCategoryOptions} /></Form.Item></Space>
         <Form.Item name="is_platform_wide" label="投放范围" extra={canPlatformWide ? '平台投放任务将在所有学校（含严格隔离校区）的任务大厅展示。' : '当前账号无平台投放权限，仅可创建校本任务。'}>
           <Radio.Group disabled={!canPlatformWide} options={[{ label: '校本任务', value: false }, { label: '平台投放（全校可见）', value: true }]} />
+        </Form.Item>
+        <Form.Item name="circle_id" label="归属圈子（选填）" extra="选择后任务只在对应圈子的任务列表内展示，不进入学校任务大厅；圈子任务与校区归属相互独立。">
+          <Select allowClear showSearch optionFilterProp="label" style={{ width: 320 }} placeholder="不绑定圈子（普通任务）" options={circles.map((circle) => ({ value: circle.id, label: `${circle.name}${circle.access_mode === 'code' ? '（口令圈）' : ''}` }))} />
         </Form.Item>
         <Form.Item name="talent_only" label="达人专属" extra="开启后仅拥有达人身份的用户可在任务大厅看到并领取该任务。">
           <Radio.Group options={[{ label: '所有人可参与', value: false }, { label: '仅达人可参与', value: true }]} />

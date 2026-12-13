@@ -17,12 +17,14 @@ use App\Modules\Auth\Http\Middleware\AuthenticateOptionalAccessToken;
 use App\Modules\Campus\Http\Middleware\EnforceAdminCampusScope;
 use App\Modules\Campus\Http\Middleware\RequireBoundCampus;
 use App\Modules\Campus\Http\Middleware\ResolveCampusScope;
+use App\Modules\Circle\Http\Middleware\ResolveCircleContext;
 use App\Modules\Legal\Http\Middleware\RequireLegalConsent;
 use App\Modules\Operations\Http\Middleware\AssignModuleGateScope;
 use App\Modules\Operations\Http\Middleware\RequireModuleEnabled;
 use App\Modules\Privacy\Exceptions\PrivacyException;
 use App\Modules\Refund\Exceptions\RefundException;
 use App\Modules\Settings\Exceptions\SettingException;
+use App\Modules\ShortDrama\Exceptions\ShortDramaException;
 use App\Modules\Store\Http\Middleware\AuditStoreConsoleAction;
 use App\Modules\Store\Http\Middleware\AuthenticateStoreManager;
 use App\Modules\Task\Http\Middleware\AuthenticateTaskPublisher;
@@ -73,10 +75,18 @@ return Application::configure(basePath: dirname(__DIR__))
             'store.console.audit' => AuditStoreConsoleAction::class,
             'module.gate' => RequireModuleEnabled::class,
             'campus.bound' => RequireBoundCampus::class,
+            'circle.context' => ResolveCircleContext::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (AiLabException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return ApiResponse::error($exception->errorCode, $exception->getMessage(), $exception->status, $exception->details);
+        });
+        $exceptions->render(function (ShortDramaException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;
             }

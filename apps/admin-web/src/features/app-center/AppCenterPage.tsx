@@ -1,8 +1,34 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Empty, Input } from 'antd'
-import { ArrowRightOutlined, SearchOutlined } from '@ant-design/icons'
+import { ArrowRightOutlined, SearchOutlined, StarFilled, StarOutlined } from '@ant-design/icons'
+import { pinyin } from 'pinyin-pro'
 import { useAdminAuth } from '../auth/AdminAuthContext'
-import { navigate, visibleGroups } from '../../routes'
+import { useFavorites } from '../favorites/FavoritesContext'
+import { navigate, preloadPage, visibleGroups } from '../../routes'
+
+/** 单个字段的检索索引：原文、全拼、拼音首字母 */
+interface SearchEntry {
+  plain: string
+  full: string
+  initials: string
+}
+
+function toSearchEntry(text: string): SearchEntry {
+  return {
+    plain: text.toLowerCase(),
+    full: pinyin(text, { toneType: 'none', separator: '' }).toLowerCase(),
+    initials: pinyin(text, { pattern: 'first', toneType: 'none', type: 'array' }).join('').toLowerCase(),
+  }
+}
+
+/**
+ * 匹配规则：中文按包含匹配；全拼与首字母只按前缀匹配。
+ * 避免「用户中心」这类分组名的首字母 yhzx 被 zx 命中，造成无关结果。
+ */
+function matchesQuery(entries: SearchEntry[], query: string) {
+  return entries.some((entry) =>
+    entry.plain.includes(query) || entry.full.startsWith(query) || entry.initials.startsWith(query))
+}
 
 function GroupBadge({ accent, icon }: { accent: string; icon: ReactNode }) {
   return (
@@ -14,28 +40,37 @@ function GroupBadge({ accent, icon }: { accent: string; icon: ReactNode }) {
 
 export function AppCenterPage() {
   const { navigation } = useAdminAuth()
+  const favorites = useFavorites()
   const [keyword, setKeyword] = useState('')
 
   const groups = useMemo(
     () => visibleGroups(navigation)
-      .map((group) => ({ ...group, pages: group.pages.filter((page) => page.path !== '/apps') }))
+      .map((group) => ({ ...group, pages: group.pages.filter((page) => page.path !== '/apps' && page.path !== '/favorites') }))
       .filter((group) => group.pages.length > 0),
     [navigation],
   )
 
   const query = keyword.trim().toLowerCase()
+  const indexed = useMemo(
+    () => groups.map((group) => ({
+      group,
+      pages: group.pages.map((page) => ({
+        page,
+        entries: [page.title, page.description, group.label].map(toSearchEntry),
+      })),
+    })),
+    [groups],
+  )
   const filtered = useMemo(
-    () => groups
-      .map((group) => ({
+    () => indexed
+      .map(({ group, pages }) => ({
         ...group,
         pages: query === ''
-          ? group.pages
-          : group.pages.filter((page) =>
-            [page.title, page.description, group.label]
-              .some((text) => text.toLowerCase().includes(query))),
+          ? pages.map((item) => item.page)
+          : pages.filter((item) => matchesQuery(item.entries, query)).map((item) => item.page),
       }))
       .filter((group) => group.pages.length > 0),
-    [groups, query],
+    [indexed, query],
   )
 
   const total = groups.reduce((sum, group) => sum + group.pages.length, 0)
@@ -59,8 +94,8 @@ export function AppCenterPage() {
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           prefix={<SearchOutlined />}
-          placeholder="搜索模块或功能入口"
-          aria-label="搜索模块或功能入口"
+          placeholder="搜索模块或功能入口（支持拼音首字母）"
+          aria-label="搜索模块或功能入口，支持中文、全拼与拼音首字母"
         />
       </div>
 
@@ -83,26 +118,44 @@ export function AppCenterPage() {
             <i className="rule" />
           </div>
           <div className="xq-apps-grid">
-            {group.pages.map((page) => (
-              <button
-                type="button"
-                className="xq-apps-card"
-                key={page.path}
-                onClick={() => navigate(page.path)}
-              >
-                <span
-                  className="xq-apps-icon"
-                  style={{ color: group.accent, background: `${group.accent}14` }}
-                >
-                  {page.icon}
-                </span>
-                <span className="xq-apps-body">
-                  <b>{page.title}</b>
-                  <p>{page.description}</p>
-                </span>
-                <ArrowRightOutlined className="xq-apps-arrow" />
-              </button>
-            ))}
+            {group.pages.map((page) => {
+              const favorited = favorites?.favoritePaths.includes(page.path) ?? false
+              return (
+                <div className="xq-apps-card-wrap" key={page.path}>
+                  <button
+                    type="button"
+                    className="xq-apps-card"
+                    onMouseEnter={() => preloadPage(page.path)}
+                    onFocus={() => preloadPage(page.path)}
+                    onClick={() => navigate(page.path)}
+                  >
+                    <span
+                      className="xq-apps-icon"
+                      style={{ color: group.accent, background: `${group.accent}14` }}
+                    >
+                      {page.icon}
+                    </span>
+                    <span className="xq-apps-body">
+                      <b>{page.title}</b>
+                      <p>{page.description}</p>
+                    </span>
+                    <ArrowRightOutlined className="xq-apps-arrow" />
+                  </button>
+                  {favorites ? (
+                    <button
+                      type="button"
+                      className={favorited ? 'xq-apps-fav is-active' : 'xq-apps-fav'}
+                      aria-label={favorited ? `取消收藏${page.title}` : `收藏${page.title}`}
+                      title={favorited ? '取消收藏' : '收藏'}
+                      disabled={favorites.favoriteSyncing}
+                      onClick={() => favorites.toggleFavorite(page.path, page.title)}
+                    >
+                      {favorited ? <StarFilled /> : <StarOutlined />}
+                    </button>
+                  ) : null}
+                </div>
+              )
+            })}
           </div>
         </section>
       ))}

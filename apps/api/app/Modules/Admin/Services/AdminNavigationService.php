@@ -94,6 +94,7 @@ class AdminNavigationService
             ['code' => 'ai_lab_quotas', 'label' => 'AI 额度与成本', 'icon' => 'WalletOutlined', 'path' => '/ai-lab/quotas', 'permissions' => ['ai_lab.quota_manage']],
             ['code' => 'ai_lab_credits', 'label' => 'AI 创作点', 'icon' => 'WalletOutlined', 'path' => '/ai-lab/credits', 'permissions' => ['ai_lab.credit_view']],
             ['code' => 'ai_lab_reviews', 'label' => 'AI 内容审核', 'icon' => 'AuditOutlined', 'path' => '/ai-lab/reviews', 'permissions' => ['ai_lab.review']],
+            ['code' => 'short_drama', 'label' => '短剧工场', 'icon' => 'VideoCameraOutlined', 'path' => '/short-drama', 'permissions' => ['short_drama.view']],
             ['code' => 'poster_templates', 'label' => '海报模板', 'icon' => 'PictureOutlined', 'path' => '/config/poster-templates', 'permissions' => ['settings.manage', 'poster.manage']],
             ['code' => 'settings', 'label' => '配置中心', 'icon' => 'SettingOutlined', 'path' => '/settings', 'permissions' => ['settings.manage']],
             ['code' => 'readiness', 'label' => '上线准备', 'icon' => 'SafetyCertificateOutlined', 'path' => '/readiness', 'permissions' => ['settings.manage']],

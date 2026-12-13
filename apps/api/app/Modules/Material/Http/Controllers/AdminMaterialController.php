@@ -5,6 +5,8 @@ namespace App\Modules\Material\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Circle\Models\Circle;
+use App\Modules\Circle\Services\CircleNotificationService;
 use App\Modules\Material\Models\Material;
 use App\Modules\Material\Models\MaterialCategory;
 use App\Modules\Material\Models\MaterialReport;
@@ -26,6 +28,7 @@ class AdminMaterialController extends Controller
         private readonly MaterialQuotaService $quota,
         private readonly NetdiskShareParser $parser,
         private readonly NotificationService $notifications,
+        private readonly CircleNotificationService $circleNotifications,
     ) {}
 
     // ---------- 分类管理 ----------
@@ -355,6 +358,18 @@ class AdminMaterialController extends Controller
         });
 
         $reviewed->loadMissing(['category', 'uploader']);
+        // 圈内资料审核通过后扇出通知：让本圈成员知道有新资料可看。
+        if ($data['decision'] === 'approve' && $reviewed->circle_id !== null) {
+            $circle = Circle::query()->find($reviewed->circle_id);
+            if ($circle !== null) {
+                $this->circleNotifications->materialPublished(
+                    $circle,
+                    (int) ($reviewed->uploader_user_id ?? 0),
+                    $reviewed->public_id,
+                    (string) $reviewed->title,
+                );
+            }
+        }
 
         return ApiResponse::success(['material' => $this->presentForAdmin($reviewed)]);
     }

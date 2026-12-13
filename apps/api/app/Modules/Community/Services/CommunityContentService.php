@@ -420,6 +420,12 @@ class CommunityContentService
             ? CommunityComment::query()->find($comment->parent_comment_id)
             : null;
         $data = ['post_id' => $post->public_id, 'comment_id' => $comment->public_id];
+        // 圈子动态带上圈子上下文，评论/回复通知才能归入对应圈子的“圈子消息”聚合。
+        $circle = $post->circles()->first();
+        if ($circle !== null) {
+            $data['circle_id'] = $circle->public_id;
+            $data['circle_name'] = $circle->name;
+        }
         $variables = $this->commentNotificationVariables($comment, $post, $actor, $reviewApproved ? '审核通过' : '已发布');
 
         // 自动发布时提醒评论者本人；人工审核通过走 comment_review_approved 单独提醒，避免重复站内信。

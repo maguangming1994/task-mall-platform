@@ -262,4 +262,14 @@ return [
         'retention_days' => (int) env('AI_LAB_RETENTION_DAYS', 30),
     ],
 
+    'short_drama' => [
+        'queue' => env('SHORT_DRAMA_QUEUE', 'ai-lab'),
+        'source_disk' => env('SHORT_DRAMA_SOURCE_DISK', 'local'),
+        'poll_interval_seconds' => (int) env('SHORT_DRAMA_POLL_INTERVAL_SECONDS', 5),
+        'poll_timeout_seconds' => (int) env(
+            'SHORT_DRAMA_POLL_TIMEOUT_SECONDS',
+            env('AI_LAB_VIDEO_POLL_TIMEOUT_SECONDS', 900),
+        ),
+    ],
+
 ];

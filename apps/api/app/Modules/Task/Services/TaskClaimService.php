@@ -126,7 +126,8 @@ class TaskClaimService
     /** @return array<int,array<string,mixed>> */
     public function hall(array $filters = [], ?User $user = null, bool $includeTalentOnly = false): array
     {
-        $tasks = Task::query()->where('status', 'published')->latest('published_at')->get();
+        // 圈内任务只在圈子壳展示，不进入学校任务大厅。
+        $tasks = Task::query()->where('status', 'published')->whereNull('circle_id')->latest('published_at')->get();
         $profileStatus = $this->talentProfileStatus($user);
         $moduleEnabled = $this->talentModuleEnabled();
         $userClaims = $user === null

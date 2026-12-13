@@ -12,25 +12,29 @@ use App\Modules\Notification\Services\NotificationSceneConfigService;
 use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Notification\Services\WechatSubscriptionGrantService;
 use App\Modules\Operations\Services\ReleaseControlService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class NotificationController extends Controller
 {
-    private const CATEGORIES = ['task', 'asset', 'order', 'after_sale', 'community', 'system', 'second_hand', 'material'];
+    private const CATEGORIES = ['task', 'asset', 'order', 'after_sale', 'community', 'system', 'second_hand', 'material', 'circle'];
+
+    /** 圈子动态的评论/回复复用社区场景，查询圈子分类时一并纳入。 */
+    private const CIRCLE_COMMUNITY_SCENES = ['community_post_commented', 'community_comment_replied'];
 
     public function __construct(private readonly ReleaseControlService $releases) {}
 
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'page_size' => ['nullable', 'integer', 'min:1', 'max:100'], 'category' => ['nullable', 'in:task,asset,order,after_sale,community,system,second_hand,material'], 'unread_only' => ['nullable', 'boolean']]);
+        $data = $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'page_size' => ['nullable', 'integer', 'min:1', 'max:100'], 'category' => ['nullable', 'in:task,asset,order,after_sale,community,system,second_hand,material,circle'], 'unread_only' => ['nullable', 'boolean']]);
         $page = (int) ($data['page'] ?? 1);
         $size = (int) ($data['page_size'] ?? 20);
         $userId = $request->user()->id;
         $query = Notification::query()->where('user_id', $userId)->latest('created_at')->latest('id');
         if (! empty($data['category'])) {
-            $query->where('category', $data['category']);
+            $this->applyCategory($query, $data['category']);
         }
         if (! empty($data['unread_only'])) {
             $query->whereNull('read_at');
@@ -44,6 +48,11 @@ class NotificationController extends Controller
                 $categoryUnreadCounts[(string) $category] = (int) $count;
             }
         }
+        // 圈子动态的评论/回复归入圈子分类未读数，保证与圈子消息入口一致。
+        $categoryUnreadCounts['circle'] += (clone $unreadQuery)
+            ->whereIn('scene_code', self::CIRCLE_COMMUNITY_SCENES)
+            ->whereNotNull('data->circle_id')
+            ->count();
 
         return ApiResponse::success([
             'items' => $query->forPage($page, $size)->get()->map(fn (Notification $notification) => $this->data($notification)),
@@ -63,15 +72,32 @@ class NotificationController extends Controller
 
     public function readAll(Request $request): JsonResponse
     {
-        $data = $request->validate(['category' => ['nullable', 'in:task,asset,order,after_sale,community,system,second_hand,material']]);
+        $data = $request->validate(['category' => ['nullable', 'in:task,asset,order,after_sale,community,system,second_hand,material,circle']]);
         $query = Notification::query()->where('user_id', $request->user()->id)->whereNull('read_at');
         if (! empty($data['category'])) {
-            $query->where('category', $data['category']);
+            $this->applyCategory($query, $data['category']);
         }
         $updated = $query->update(['read_at' => now()]);
         $unreadTotal = Notification::query()->where('user_id', $request->user()->id)->whereNull('read_at')->count();
 
         return ApiResponse::success(['updated_count' => $updated, 'unread_total' => $unreadTotal]);
+    }
+
+    /**
+     * 圈子分类要同时命中圈子专属场景与“带圈子上下文的社区评论/回复”。
+     */
+    private function applyCategory(Builder $query, string $category): void
+    {
+        if ($category !== 'circle') {
+            $query->where('category', $category);
+
+            return;
+        }
+        $query->where(fn ($inner) => $inner
+            ->where('category', 'circle')
+            ->orWhere(fn ($community) => $community
+                ->whereIn('scene_code', self::CIRCLE_COMMUNITY_SCENES)
+                ->whereNotNull('data->circle_id')));
     }
 
     public function preference(Request $request, NotificationService $service): JsonResponse

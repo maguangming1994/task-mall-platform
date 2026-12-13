@@ -20,6 +20,15 @@ class AdminCircleModerationLogController extends Controller
         'pin_order' => '调整置顶排序',
         'owner_assigned' => '设置圈主',
         'owner_removed' => '取消圈主',
+        'owner_transferred' => '转让圈主',
+        'announcement_updated' => '更新公告',
+        'announcement_reminded' => '提醒未读成员',
+        'settings_updated' => '更新圈子设置',
+        'member_role_updated' => '调整成员角色',
+        'member_removed' => '移出成员',
+        'member_removed_batch' => '批量移出成员',
+        'member_muted' => '禁言成员',
+        'member_unmuted' => '解除禁言',
     ];
 
     public function index(Request $request): JsonResponse

@@ -531,6 +531,8 @@ export interface ManagedTask {
   rules: string[]
   status: string
   version: number
+  circle_id?: string | null
+  circle?: { id: string; name: string } | null
   is_platform_wide: boolean
   talent_only?: boolean
   talent_category_code?: string | null

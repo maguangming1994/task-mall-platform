@@ -35,7 +35,7 @@ export function normalizeInternalReturnUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const candidate = decodeCandidate(value.trim())
   if (!candidate || candidate.length > MAX_RETURN_URL_LENGTH || candidate.includes('\\') || candidate.includes('\u0000') || candidate.includes('\n') || candidate.includes('\r') || candidate.includes('#')) return null
-  const prefixes = ['/pages/', '/pages-store/', '/pages-ai-lab/']
+  const prefixes = ['/pages/', '/pages-store/', '/pages-ai-lab/', '/pages-circle/']
   if (!prefixes.some(prefix => candidate.startsWith(prefix)) || candidate.startsWith('//')) return null
 
   const path = candidate.split('?')[0]

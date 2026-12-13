@@ -26,12 +26,14 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         return $headers;
     }
 
-    public function test_payload_is_version_7_with_36_modules_and_experimental_flags(): void
+    public function test_payload_is_version_8_with_36_modules_and_experimental_flags(): void
     {
         $response = $this->getJson('/api/v1/client-capabilities', $this->baseHeaders('cap-device-1'));
 
         $response->assertOk()
-            ->assertJsonPath('data.version', 7)
+            ->assertJsonPath('data.version', 8)
+            ->assertJsonPath('data.entry_channel', 'campus')
+            ->assertJsonPath('data.circle', null)
             ->assertJsonPath('data.campus_id', null)
             ->assertJsonPath('data.campus_required', false)
             ->assertJsonPath('data.campus_profile', null);

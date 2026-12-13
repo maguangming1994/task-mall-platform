@@ -20,6 +20,8 @@ interface Props {
   headerLeft?: ReactNode
   coverHint?: string
   backgroundHint?: string
+  /** 圈子装修等场景可限定组件范围。 */
+  allowedTypes?: string[]
 }
 
 export function DecorationWorkbench({
@@ -34,6 +36,7 @@ export function DecorationWorkbench({
   headerLeft,
   coverHint,
   backgroundHint,
+  allowedTypes,
 }: Props) {
   const [draggingType, setDraggingType] = useState<string | null>(null)
   const [rightTab, setRightTab] = useState('page')
@@ -61,7 +64,7 @@ export function DecorationWorkbench({
     overflowY: 'hidden',
   }}>
     <aside style={{ borderRight: '1px solid #EEF1F6', minHeight: 0 }}>
-      <ComponentLibraryPanel onAdd={add} onDragTypeChange={setDraggingType} />
+      <ComponentLibraryPanel onAdd={add} onDragTypeChange={setDraggingType} allowedTypes={allowedTypes} />
     </aside>
 
     <main style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#F3F5F9' }}>

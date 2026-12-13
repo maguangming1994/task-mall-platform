@@ -54,8 +54,31 @@ function handleCampusRequired(code?: string) {
   showCampusRequiredModal(code)
 }
 
+/** 分享链接 / 二维码携带的圈子口令：?circle_code=xxx */
+function launchedCircleCode(): string {
+  try {
+    const options = uni.getLaunchOptionsSync?.() as { query?: Record<string, unknown> } | undefined
+    const fromQuery = options?.query?.circle_code
+    if (typeof fromQuery === 'string' && fromQuery.trim()) return fromQuery.trim()
+  } catch {
+    // 部分运行时无法同步读取启动参数，回退到 H5 地址解析
+  }
+  // #ifdef H5
+  const match = window.location.hash.match(/[?&]circle_code=([^&]+)/)
+  if (match) return decodeURIComponent(match[1])
+  // #endif
+  return ''
+}
+
 onLaunch(() => {
   console.info("Task Mall launched");
+  // 口令入圈：不进入选校流程，直接落到圈子壳入口页
+  const circleCode = launchedCircleCode()
+  if (circleCode) {
+    setTimeout(() => {
+      void uni.reLaunch({ url: `/pages-circle/join/index?code=${encodeURIComponent(circleCode)}` })
+    }, 0)
+  }
   const auth = useAuthStore()
   if (!auth.accessToken && clientPlatform === 'h5-wechat') {
     if (capturePendingH5Code()) {
@@ -98,6 +121,22 @@ page {
   --tm-growth-700: #0f8a61;
   --tm-growth-600: #12a66a;
   --tm-growth-100: #e4f8ef;
+  /* 青柠色阶：绿色主题模块（圈子等）复用的基础色 */
+  --tm-pine-900: #12251b;
+  --tm-pine-800: #0b7a4d;
+  --tm-pine-700: #4e6357;
+  --tm-pine-600: #12a66a;
+  --tm-pine-500: #4fca8f;
+  --tm-pine-400: #8ca095;
+  --tm-pine-200: #c3d2c9;
+  --tm-pine-100: #e4f8ef;
+  --tm-pine-50: #f4f8f2;
+  --tm-pine-line: #e7eee8;
+  --tm-pine-soft: #f6faf5;
+  --tm-announce-700: #9a6a0e;
+  --tm-announce-600: #f2b233;
+  --tm-announce-50: #fff8df;
+  --tm-coral-600: #f26b4e;
   --tm-campus-yellow: #ffdb4d;
   --tm-campus-yellow-soft: #fff5bf;
   --tm-campus-lime: #76c968;
@@ -139,6 +178,21 @@ page {
   --tm-z-float: 980;
   --tm-z-overlay: 1200;
   --tm-bottom-clearance: 0rpx;
+  /* 主题语义层：页面只消费 --tm-theme-*，模块用 .xxx-theme 覆盖 */
+  --tm-theme-brand: var(--tm-brand-600);
+  --tm-theme-brand-deep: var(--tm-brand-700);
+  --tm-theme-brand-soft: var(--tm-brand-100);
+  --tm-theme-canvas: var(--tm-canvas);
+  --tm-theme-surface: var(--tm-surface);
+  --tm-theme-ink: var(--tm-ink-900);
+  --tm-theme-ink-2: var(--tm-ink-700);
+  --tm-theme-ink-3: var(--tm-ink-500);
+  --tm-theme-line: var(--tm-line);
+  --tm-theme-soft: var(--tm-surface-soft);
+  --tm-theme-accent: var(--tm-campus-yellow);
+  --tm-theme-coral: var(--tm-campus-coral);
+  --tm-theme-shadow: var(--tm-shadow-sm);
+  --tm-theme-radius: var(--tm-radius-lg);
   background:
     radial-gradient(circle at 12% 5%, rgba(255, 219, 77, .20) 0 88rpx, transparent 90rpx),
     radial-gradient(circle at 92% 18%, rgba(25, 198, 209, .10) 0 120rpx, transparent 122rpx),
@@ -156,6 +210,42 @@ button {
 
 button::after {
   border: 0;
+}
+
+/* 圈子主题：把全局语义 token 指向青柠色阶，页面无需再声明局部颜色 */
+.circle-theme {
+  --tm-theme-brand: var(--tm-pine-600);
+  --tm-theme-brand-deep: var(--tm-pine-800);
+  --tm-theme-brand-soft: var(--tm-pine-100);
+  --tm-theme-canvas: var(--tm-pine-50);
+  --tm-theme-surface: var(--tm-surface);
+  --tm-theme-ink: var(--tm-pine-900);
+  --tm-theme-ink-2: var(--tm-pine-700);
+  --tm-theme-ink-3: var(--tm-pine-400);
+  --tm-theme-line: var(--tm-pine-line);
+  --tm-theme-soft: var(--tm-pine-soft);
+  --tm-theme-accent: var(--tm-announce-600);
+  --tm-theme-coral: var(--tm-coral-600);
+  --tm-theme-shadow: 0 10rpx 26rpx rgba(23, 72, 48, .06);
+  background: var(--tm-theme-canvas);
+}
+
+/* 任务主题：与圈子共用青柠绿基础色阶，奖励色单独保留暖橙 */
+.task-theme {
+  --tm-theme-brand: var(--tm-pine-600);
+  --tm-theme-brand-deep: var(--tm-pine-800);
+  --tm-theme-brand-soft: var(--tm-pine-100);
+  --tm-theme-canvas: var(--tm-pine-50);
+  --tm-theme-surface: var(--tm-surface);
+  --tm-theme-ink: var(--tm-pine-900);
+  --tm-theme-ink-2: var(--tm-pine-700);
+  --tm-theme-ink-3: var(--tm-pine-400);
+  --tm-theme-line: var(--tm-pine-line);
+  --tm-theme-soft: var(--tm-pine-soft);
+  --tm-theme-accent: var(--tm-campus-lime);
+  --tm-theme-coral: var(--tm-coral-600);
+  --tm-theme-shadow: 0 10rpx 26rpx rgba(23, 72, 48, .06);
+  background: var(--tm-theme-canvas);
 }
 
 button,

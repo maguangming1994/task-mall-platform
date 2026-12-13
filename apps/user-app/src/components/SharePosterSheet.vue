@@ -37,6 +37,7 @@ import qrcode from 'qrcode-generator'
 import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
 import { getCachedPosterTemplate, getPosterBackground, prefetchPosterTemplate, type PosterTemplate } from '@/api/poster'
 import type { ShareQrTargetType } from '@/api/share'
+import { useAuthStore } from '@/stores/auth'
 import { loadPosterQr, prefetchPosterQr, type PosterQr } from '@/utils/posterQr'
 import { applyPosterVars, buildPosterVars } from '@/utils/posterVars'
 
@@ -91,6 +92,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{ (e: 'close'): void }>()
+const auth = useAuthStore()
 
 // 小程序里 SharePosterSheet 是自定义组件，canvas 在组件作用域内；
 // uni.createCanvasContext / canvasToTempFilePath 必须传组件实例才能定位到组件内的 canvas。
@@ -133,7 +135,7 @@ watch(
   () => {
     if (props.visible) return
     if (props.qrTargetType && props.qrTargetId) {
-      prefetchPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken)
+      prefetchPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken, auth.accessToken)
     }
     if (props.templateCode) prefetchPosterTemplate(props.templateCode, props.campusId)
   },
@@ -173,7 +175,7 @@ async function preparePoster() {
   fitCanvas()
 
   await nextTick()
-  const qrPromise = loadPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken)
+  const qrPromise = loadPosterQr(props.qrTargetType, props.qrTargetId, shareLink.value, props.shareToken, auth.accessToken)
   const templatePromise = props.templateCode ? loadTemplate(props.templateCode) : Promise.resolve(null)
   const [nextTemplate, nextQr] = await Promise.all([templatePromise, qrPromise])
   if (token !== prepareToken || !props.visible) return

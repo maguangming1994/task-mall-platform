@@ -11,6 +11,7 @@ use App\Modules\Auth\Models\UserIdentity;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Circle\Models\CircleMember;
+use App\Modules\Circle\Services\CircleNotificationService;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostFavorite;
 use App\Modules\Community\Models\CommunityPostPin;
@@ -46,6 +47,7 @@ class CommunityPostController extends Controller
     public function __construct(
         private readonly ModuleGateService $modules,
         private readonly CommunityPromotionService $promotions,
+        private readonly CircleNotificationService $circleNotifications,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -303,13 +305,16 @@ class CommunityPostController extends Controller
 
         $circles = $this->resolveInputCircles($request, $data);
         foreach ($circles as $circle) {
-            $isMember = CircleMember::query()
+            $member = CircleMember::query()
                 ->where('circle_id', $circle->id)
                 ->where('user_id', $request->user()->id)
                 ->where('status', CircleMember::STATUS_ACTIVE)
-                ->exists();
-            if (! $isMember) {
+                ->first();
+            if ($member === null) {
                 return ApiResponse::error('CIRCLE_MEMBERSHIP_REQUIRED', '请先加入所有目标圈子后再发布动态。', 403);
+            }
+            if ($muted = $member->mutePayload()) {
+                return ApiResponse::error('CIRCLE_MUTED', '你已被圈管理员禁言，'.$member->muted_until?->format('Y-m-d H:i').' 后可再次发言。', 403, $muted);
             }
         }
         $circleIds = array_map(fn (Circle $circle) => $circle->id, $circles);
@@ -320,7 +325,10 @@ class CommunityPostController extends Controller
             unset($data['circle_ids'], $data['circle_id']);
         }
 
-        return ApiResponse::success($this->data($service->createPost($request->user(), $data, $this->key($request)), true, true), 201);
+        $post = $service->createPost($request->user(), $data, $this->key($request));
+        $this->notifyCirclesOnPublish($post);
+
+        return ApiResponse::success($this->data($post, true, true), 201);
     }
 
     public function update(Request $request, CommunityPost $post, CommunityContentService $service, CommunityShareableProductService $shareable): JsonResponse
@@ -611,6 +619,8 @@ class CommunityPostController extends Controller
             $after,
             trim((string) ($data['admin_note'] ?? '')) ?: '后台运营代发帖子。',
         );
+        // 代发帖子直接公开发布，同步扇出到目标圈成员。
+        $this->notifyCirclesOnPublish($post);
 
         return ApiResponse::success($after, 201);
     }
@@ -647,6 +657,8 @@ class CommunityPostController extends Controller
             return ['success' => false, 'code' => 'REVIEW_STATE_CONFLICT', 'message' => '帖子已隐藏或删除，不能审核发布。', 'status' => 409];
         }
 
+        // 仅首次发布扇出圈内通知；已上线帖子的编辑审核不再重复打扰成员。
+        $firstPublish = $post->published_version_no === null;
         $before = $this->data($post, true, revealAnonymousAuthor: true);
         try {
             $reviewed = $service->reviewPost($admin, $post, $data);
@@ -654,6 +666,9 @@ class CommunityPostController extends Controller
             return ['success' => false, 'code' => 'REVIEW_STATE_CONFLICT', 'message' => (string) collect($exception->errors())->flatten()->first(), 'status' => 409];
         } catch (ModelNotFoundException) {
             return ['success' => false, 'code' => 'REVIEW_ALREADY_FINISHED', 'message' => '该帖子当前版本已经完成审核，不能重复操作。', 'status' => 409];
+        }
+        if ($data['decision'] === 'approve' && $firstPublish) {
+            $this->notifyCirclesOnPublish($reviewed);
         }
         $after = $this->data($reviewed, true, revealAnonymousAuthor: true);
         $audit->record(
@@ -667,6 +682,30 @@ class CommunityPostController extends Controller
         );
 
         return ['success' => true, 'item' => $after];
+    }
+
+    /**
+     * 圈内动态发布后扇出站内通知：发给本圈活跃成员，作者本人不重复接收。
+     */
+    private function notifyCirclesOnPublish(CommunityPost $post): void
+    {
+        if ($post->status !== 'published') {
+            return;
+        }
+        $circles = $post->circles()->get();
+        if ($circles->isEmpty() && $post->circle_id !== null) {
+            $circle = Circle::query()->find($post->circle_id);
+            if ($circle !== null) {
+                $circles = collect([$circle]);
+            }
+        }
+        if ($circles->isEmpty()) {
+            return;
+        }
+        $authorName = (string) (User::query()->whereKey($post->user_id)->value('nickname') ?? '');
+        foreach ($circles as $circle) {
+            $this->circleNotifications->postPublished($circle, $post->user_id, $authorName, $post->public_id, $post->title);
+        }
     }
 
     private function applyAdminStatus($query, string $status): void
@@ -777,7 +816,8 @@ class CommunityPostController extends Controller
         if ($circle === null || (! $includeUnpublished && ! $circle->is_published)) {
             abort(404);
         }
-        if ($enforceCampus && $circle->campus_id !== null) {
+        // 口令圈不按校区限制发帖与浏览
+        if ($enforceCampus && $circle->campus_id !== null && ! $circle->isCodeEntry()) {
             $campusId = $request->attributes->get('campus_database_id');
             if ($circle->campus_id !== $campusId) {
                 abort(404);

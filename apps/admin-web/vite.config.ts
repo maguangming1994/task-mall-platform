@@ -6,20 +6,16 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
   plugins: [react()],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          const path = id.replaceAll('\\', '/')
-          if (path.includes('node_modules/@ant-design/icons')) return 'vendor-icons'
-          const antdComponent = path.match(/node_modules\/antd\/es\/([^/]+)/)?.[1]
-          if (antdComponent) return `antd-${antdComponent}`
-          const rcComponent = path.match(/node_modules\/@rc-component\/([^/]+)/)?.[1]
-          if (rcComponent) return `rc-${rcComponent}`
-          const legacyRc = path.match(/node_modules\/(rc-[^/]+)/)?.[1]
-          if (legacyRc) return legacyRc
-          if (path.includes('node_modules/@ant-design')) return 'vendor-ant-core'
-          if (path.includes('node_modules/react') || path.includes('node_modules/scheduler')) return 'vendor-react'
-          return undefined
+        advancedChunks: {
+          // 图标单独成块：antd 组件内部也引用图标，若按组件手工分块，
+          // 首屏用到的图标会被并入 table/upload/date-picker 等重组件块，
+          // 导致这些组件在首屏就被整块加载。
+          groups: [
+            { name: 'vendor-icons', test: /node_modules[\\/]@ant-design[\\/]icons[\\/]/, priority: 200 },
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 190 },
+          ],
         },
       },
     },

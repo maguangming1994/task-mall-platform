@@ -192,7 +192,7 @@ class CirclePostFlowTest extends TestCase
         $this->withToken($memberToken)
             ->putJson("/api/v1/circles/{$circle->public_id}/posts/{$oldest->public_id}/highlight", ['pinned' => true])
             ->assertForbidden()
-            ->assertJsonPath('code', 'CIRCLE_OWNER_ONLY');
+            ->assertJsonPath('code', 'CIRCLE_MANAGER_ONLY');
 
         $this->withToken($ownerToken)
             ->putJson("/api/v1/circles/{$circle->public_id}/posts/{$oldest->public_id}/highlight", ['pinned' => true])
@@ -225,6 +225,85 @@ class CirclePostFlowTest extends TestCase
         $owners = collect($members)->where('role', 'owner');
         $this->assertCount(1, $owners);
         $this->assertSame($member->public_id, $owners->first()['user_id']);
+    }
+
+    public function test_circle_members_can_like_and_unlike_posts_inside_circle_shell(): void
+    {
+        $campus = $this->seedCampus();
+        [$ownerToken, $owner] = $this->phoneLoginWithCommunityConsent('13800139206');
+        [$memberToken, $member] = $this->phoneLoginWithCommunityConsent('13800139207');
+        [$outsiderToken] = $this->phoneLoginWithCommunityConsent('13800139208');
+        $circle = Circle::query()->create([
+            'campus_id' => $campus->id,
+            'name' => '摄影打卡圈',
+            'category' => 'life',
+            'is_published' => true,
+        ]);
+        $this->withToken($ownerToken)->postJson("/api/v1/circles/{$circle->public_id}/join")->assertOk();
+        $this->withToken($memberToken)->postJson("/api/v1/circles/{$circle->public_id}/join")->assertOk();
+
+        $service = app(CommunityContentService::class);
+        $reviewer = AdminUser::query()->create(['account' => 'circle-like-reviewer', 'display_name' => '圈子审核员', 'password' => 'AdminPassword12345!']);
+        $post = $service->createPost($owner, [
+            'title' => '今日校园光影',
+            'content' => '分享一张今天在操场拍到的夕阳照片，欢迎圈内同学交流。',
+            'category_code' => 'showcase',
+            'circle_id' => $circle->id,
+        ], 'circle-like-post');
+        $service->reviewPost($reviewer, $post, ['decision' => 'approve', 'note' => '圈子动态审核通过。']);
+
+        $this->withToken($memberToken)->postJson("/api/v1/circles/{$circle->public_id}/posts/{$post->public_id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.like_count', 1)
+            ->assertJsonPath('data.liked_by_me', true);
+        // 重复点赞保持幂等
+        $this->withToken($memberToken)->postJson("/api/v1/circles/{$circle->public_id}/posts/{$post->public_id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.like_count', 1);
+
+        $this->withToken($memberToken)->getJson("/api/v1/circles/{$circle->public_id}/posts")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.liked_by_me', true)
+            ->assertJsonPath('data.items.0.like_count', 1);
+
+        $this->withToken($memberToken)->deleteJson("/api/v1/circles/{$circle->public_id}/posts/{$post->public_id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.like_count', 0)
+            ->assertJsonPath('data.liked_by_me', false);
+
+        // 非圈成员不能点赞
+        $this->withToken($outsiderToken)->postJson("/api/v1/circles/{$circle->public_id}/posts/{$post->public_id}/like")
+            ->assertForbidden()
+            ->assertJsonPath('code', 'CIRCLE_MEMBERSHIP_REQUIRED');
+
+        // 圈内评论闭环：成员可直接评论并读取评论列表
+        $comment = $this->withToken($memberToken)
+            ->withHeaders(['Idempotency-Key' => 'circle-comment-'.$post->public_id])
+            ->postJson("/api/v1/circles/{$circle->public_id}/posts/{$post->public_id}/comments", [
+                'content' => '这张照片的光影很好看，学习了。',
+            ])->assertCreated();
+        $commentStatus = $comment->json('data.status');
+        $this->withToken($memberToken)->getJson("/api/v1/circles/{$circle->public_id}/posts/{$post->public_id}/comments")
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', $commentStatus === 'published' ? 1 : 0);
+        $this->withToken($outsiderToken)->postJson("/api/v1/circles/{$circle->public_id}/posts/{$post->public_id}/comments", [
+            'content' => '非圈成员尝试评论。',
+        ])->assertForbidden()->assertJsonPath('code', 'CIRCLE_MEMBERSHIP_REQUIRED');
+
+        // 我的审核中动态可在圈内看到状态
+        $pending = $service->createPost($member, [
+            'title' => '待审核的圈内动态',
+            'content' => '这是一段等待审核的圈内动态正文，用于验证作者能看到审核状态。',
+            'category_code' => 'experience',
+            'circle_id' => $circle->id,
+        ], 'circle-my-pending');
+        $this->withToken($memberToken)->getJson("/api/v1/circles/{$circle->public_id}/my-posts")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $pending->public_id)
+            ->assertJsonPath('data.items.0.status', 'pending_review');
+        $this->withToken($ownerToken)->getJson("/api/v1/circles/{$circle->public_id}/my-posts")
+            ->assertOk()
+            ->assertJsonPath('data.count', 0);
     }
 
     private function seedCampus(): Campus

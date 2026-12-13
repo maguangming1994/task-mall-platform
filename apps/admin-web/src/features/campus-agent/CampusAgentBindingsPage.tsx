@@ -19,7 +19,7 @@ import {
   Typography,
   message,
 } from 'antd'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   listCampusAgentOptions,
@@ -48,7 +48,7 @@ function BindingsPanel() {
   const [agentOptions, setAgentOptions] = useState<CampusAgentOption[]>([])
   const [form] = Form.useForm()
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       const res = await listCampusAgentBindings(page, pageSize)
@@ -59,7 +59,7 @@ function BindingsPanel() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, pageSize])
 
   async function loadAgents() {
     try {
@@ -70,7 +70,7 @@ function BindingsPanel() {
     }
   }
 
-  useEffect(() => { load() }, [page, pageSize])
+  useEffect(() => { void load() }, [load])
   useEffect(() => { if (modalOpen) loadAgents() }, [modalOpen])
 
   async function handleSubmit() {
@@ -191,7 +191,7 @@ function PostsPanel() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       const res = await listCampusAgentPosts(page, pageSize)
@@ -202,9 +202,9 @@ function PostsPanel() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [page, pageSize])
 
-  useEffect(() => { load() }, [page, pageSize])
+  useEffect(() => { void load() }, [load])
 
   async function handleToggle(record: CampusAgentPostItem) {
     try {

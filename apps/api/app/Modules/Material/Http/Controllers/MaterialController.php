@@ -139,6 +139,11 @@ class MaterialController extends Controller
         }
 
         $user = $request->user();
+        // 圈子壳内投喂：资料归属当前圈子，并作为平台级资料供全体圈成员查看。
+        $circleId = $request->attributes->get('circle_member', false)
+            ? $request->attributes->get('circle_database_id')
+            : null;
+        $circleId = is_int($circleId) ? $circleId : null;
 
         // 同一用户重复投喂同一网盘链接会重复获得审核奖励，这里直接拦截；
         // 被驳回后允许重新提交，故只对审核中/已通过的去重。
@@ -161,7 +166,8 @@ class MaterialController extends Controller
         }
 
         $material = Material::query()->create([
-            'campus_id' => $user->campus_id,
+            'campus_id' => $circleId !== null ? null : $user->campus_id,
+            'circle_id' => $circleId,
             'category_id' => $categoryId,
             'uploader_user_id' => $user->id,
             'uploader_name' => $user->nickname,
@@ -175,6 +181,10 @@ class MaterialController extends Controller
             'source' => 'user',
             'status' => 'pending',
         ]);
+        // BelongsToCampus 的 creating 钩子会用请求校区兜底，这里清除以保持圈内资料平台级可见。
+        if ($circleId !== null && $material->campus_id !== null) {
+            $material->forceFill(['campus_id' => null])->saveQuietly();
+        }
         $material->loadMissing('category');
 
         return ApiResponse::success([

@@ -47,11 +47,13 @@ import {
   ShoppingCartOutlined,
   ShoppingOutlined,
   SnippetsOutlined,
+  StarOutlined,
   TagOutlined,
   TeamOutlined,
   TrophyOutlined,
   UnorderedListOutlined,
   UsergroupAddOutlined,
+  VideoCameraOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
 import { lazy, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
@@ -80,10 +82,28 @@ export interface AdminGroupDef {
   pages: AdminPageDef[]
 }
 
-const lazyOf = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(() => loader().then((m) => ({ default: m[name] })))
+const loaders = new WeakMap<object, () => Promise<unknown>>()
+
+const lazyOf = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) => {
+  const component = lazy(() => loader().then((m) => ({ default: m[name] })))
+  loaders.set(component as unknown as object, loader)
+  return component
+}
+
+/** 悬停预加载：提前拉取页面代码块，减少首次点击的等待 */
+export function preloadPage(path: string) {
+  const clean = path.split('?')[0]
+  for (const group of ADMIN_GROUPS) {
+    const page = group.pages.find((item) => item.path === clean)
+    if (!page) continue
+    const loader = loaders.get(page.element as unknown as object)
+    if (loader) void loader().catch(() => undefined)
+    return
+  }
+}
 
 const AppCenterPage = lazyOf(() => import('../features/app-center/AppCenterPage'), 'AppCenterPage')
+const FavoritesPage = lazyOf(() => import('../features/favorites/FavoritesPage'), 'FavoritesPage')
 const DashboardPage = lazyOf(() => import('../features/dashboard/DashboardPage'), 'DashboardPage')
 const TaskAuditPage = lazyOf(() => import('../features/tasks/TaskAuditPage'), 'TaskAuditPage')
 const TaskPublishApprovalPage = lazyOf(() => import('../features/tasks/TaskPublishApprovalPage'), 'TaskPublishApprovalPage')
@@ -196,6 +216,10 @@ const AiLabTemplatesPage = lazyOf(() => import('../features/ai-lab/AiLabPages'),
 const AiLabQuotasPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabQuotasPage')
 const AiLabReviewsPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabReviewsPage')
 const AiLabCreditsPage = lazyOf(() => import('../features/ai-lab/AiLabPages'), 'AiLabCreditsPage')
+const ShortDramaPage = lazyOf(() => import('../features/short-drama/ShortDramaPage'), 'ShortDramaPage')
+const ReviewCenterPage = lazyOf(() => import('../features/review-center/ReviewCenterPage'), 'ReviewCenterPage')
+const DistributionCenterPage = lazyOf(() => import('../features/distribution/DistributionCenterPage'), 'DistributionCenterPage')
+const CpsCenterPage = lazyOf(() => import('../features/cps/CpsCenterPage'), 'CpsCenterPage')
 
 export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'manager', label: '店长工作台', icon: <ShopOutlined />, accent: '#22c55e', pages: [
@@ -204,12 +228,14 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'workbench', label: '工作台', icon: <DashboardOutlined />, accent: '#22c55e', pages: [
     { path: '/workbench', title: '工作台', navCode: 'workbench', description: '按权限汇总审核待办，并展示运营关键指标。', icon: <DashboardOutlined />, element: DashboardPage },
     { path: '/apps', title: '应用中心', navCode: 'workbench', description: '全部模块与功能入口的集中导航。', icon: <AppstoreOutlined />, element: AppCenterPage },
+    { path: '/favorites', title: '我的收藏', navCode: 'workbench', description: '集中查看已收藏的功能页，一键打开或取消收藏。', icon: <StarOutlined />, element: FavoritesPage, hidden: true },
   ] },
   { key: 'users', label: '用户中心', icon: <TeamOutlined />, accent: '#3b82f6', pages: [
     { path: '/users', title: '用户管理', navCode: 'users', description: '查询用户资料、校区归属与账号状态。', icon: <TeamOutlined />, element: UsersPage },
     { path: '/users/identity-review', title: '实名审核', navCode: 'identity_review', description: '审核学生实名认证材料。', icon: <IdcardOutlined />, element: IdentityReviewPage },
   ] },
   { key: 'tasks', label: '任务中心', icon: <ProfileOutlined />, accent: '#16a34a', pages: [
+    { path: '/reviews', title: '审核中心', navCode: 'workbench', description: '聚合任务、内容、认证、达人等全部审核队列，一页处理。', icon: <AuditOutlined />, element: ReviewCenterPage },
     { path: '/tasks/audit', title: '任务审核', navCode: 'tasks', description: '审核新发布任务的合规性与内容。', icon: <AuditOutlined />, element: TaskAuditPage },
     { path: '/tasks/publish-approvals', title: '任务发布审核', navCode: 'task_publish_approvals', description: '财务复核高风险任务发布申请，批准后方可发布。', icon: <AuditOutlined />, element: TaskPublishApprovalPage },
     { path: '/tasks/talent-publishers', title: '达人发布人审核', navCode: 'talent_publisher_applications', description: '审核用户提交的达人任务付费发布人申请。', icon: <IdcardOutlined />, element: TalentPublisherApplicationPage },
@@ -220,6 +246,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   ] },
   { key: 'mall', label: '商城中心', icon: <ShopOutlined />, accent: '#f59e0b', pages: [
     { path: '/mall/products', title: '商品管理', navCode: 'mall', description: '商品上下架、价格与 SKU 维护。', icon: <ShoppingOutlined />, element: ProductsPage },
+    { path: '/distribution-center', title: '分销管理', navCode: 'distribution', description: '佣金明细、申请审核、分销员、级别与设置统一入口。', icon: <PercentageOutlined />, element: DistributionCenterPage },
     { path: '/mall/products/editor', title: '商品资料编辑', navCode: 'mall', description: '维护平台商品资料、图文详情、SKU 价格与履约规则。', icon: <ShoppingOutlined />, element: ProductEditorPage, hidden: true },
     { path: '/mall/distribution', title: '商品分销', navCode: 'distribution', description: '查询二级佣金、钱包入账与退款冲回明细。', icon: <PercentageOutlined />, element: DistributionCommissionsPage },
     { path: '/mall/distribution/applications', title: '分销申请审核', navCode: 'distribution_applications', description: '审核用户的分销员申请并绑定上级。', icon: <IdcardOutlined />, element: DistributionApplicationsPage },
@@ -311,6 +338,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/yunlaba/deliveries', title: '云喇叭配送', navCode: 'yunlaba', description: '查询店铺授权映射、配送单与推送回调记录。', icon: <CarOutlined />, element: YunlabaDeliveryPage },
   ] },
   { key: 'cps', label: 'CPS/代购', icon: <ApiOutlined />, accent: '#0ea5e9', pages: [
+    { path: '/cps/center', title: 'CPS 工作台', navCode: 'cps', description: '概览、配置、推广位、订单、结算、代购与回调日志统一入口。', icon: <ApiOutlined />, element: CpsCenterPage },
     { path: '/cps', title: '运营概览', navCode: 'cps', description: 'CPS 推广与代购的核心指标、功能规划与接入状态。', icon: <ApiOutlined />, element: CpsOverviewPage },
     { path: '/cps/settings', title: '对接配置', navCode: 'cps_settings', description: '配置云瞻 app_key、签名密钥、推广位与回调地址。', icon: <SettingOutlined />, element: CpsSettingsPage },
     { path: '/cps/promotions', title: '推广位与业务', navCode: 'cps_promotions', description: '维护 CPS 推广位，查看可接入的业务平台列表。', icon: <LinkOutlined />, element: CpsPromotionsPage },
@@ -323,6 +351,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/campus-decoration', title: '本校装修', navCode: 'campus_decoration', description: '装修本校首页、社区、商城与个人中心页面。', icon: <BgColorsOutlined />, element: CampusDecorationPage },
   ] },
   { key: 'ai-lab', label: 'AI 实验室', icon: <ExperimentOutlined />, accent: '#7c3aed', pages: [
+    { path: '/short-drama', title: '短剧工场', navCode: 'short_drama', permission: 'short_drama.view', description: '从故事到分镜、视频、审核与成片交付，统一管理租户、额度、模型供应商和生成任务。', icon: <VideoCameraOutlined />, element: ShortDramaPage },
     { path: '/ai-lab/tasks', title: 'AI 生成任务', navCode: 'ai_lab_tasks', description: '查看文案、图片、视频生成任务、上游状态、成本与失败原因，支持重试与取消。', icon: <ExperimentOutlined />, element: AiLabTasksPage },
     { path: '/ai-lab/templates', title: '模板与提示词', navCode: 'ai_lab_templates', description: '维护各能力的提示词模板、变量、尺寸与状态，保存即递增版本。', icon: <SnippetsOutlined />, element: AiLabTemplatesPage },
     { path: '/ai-lab/quotas', title: '额度与成本', navCode: 'ai_lab_quotas', description: '按用户/门店调整月度额度与加赠，查看今日、本月成本与流水。', icon: <WalletOutlined />, element: AiLabQuotasPage },
@@ -348,6 +377,44 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/security/logs', title: '操作日志', navCode: 'security', description: '查询后台敏感操作的审计记录。', icon: <AuditOutlined />, element: AuditLogsPage },
   ] },
 ]
+
+export interface SidebarSectionDef {
+  key: string
+  label: string
+  icon: ReactNode
+  accent: string
+  /** 常驻侧栏的页面路径；未列出的页面仍可通过应用中心与收藏进入 */
+  paths: string[]
+}
+
+/** 侧栏精简后的 8 个业务域（店长工作台单独一段，仅店长可见） */
+export const SIDEBAR_SECTIONS: SidebarSectionDef[] = [
+  { key: 'overview', label: '概览', icon: <DashboardOutlined />, accent: '#22c55e', paths: ['/workbench', '/apps', '/reviews'] },
+  { key: 'trade', label: '交易', icon: <ShoppingCartOutlined />, accent: '#6366f1', paths: ['/orders', '/after-sales', '/support/tickets'] },
+  { key: 'content', label: '内容与审核', icon: <AuditOutlined />, accent: '#16a34a', paths: ['/tasks/list', '/tasks/templates', '/community', '/course/list', '/short-drama'] },
+  { key: 'goods', label: '商品与营销', icon: <ShoppingOutlined />, accent: '#f59e0b', paths: ['/mall/products', '/mall/categories', '/mall/coupons', '/mall/inventory', '/distribution-center', '/cps/center', '/operations/campaigns'] },
+  { key: 'talent', label: '达人', icon: <UsergroupAddOutlined />, accent: '#a855f7', paths: ['/talent/library', '/talent/levels', '/talent/business', '/talent/settlements'] },
+  { key: 'channel', label: '渠道与门店', icon: <ShopOutlined />, accent: '#06b6d4', paths: ['/stores', '/stores/analytics', '/chain-brands', '/express-pickup', '/push/teams'] },
+  { key: 'finance', label: '财务', icon: <WalletOutlined />, accent: '#14b8a6', paths: ['/finance/withdrawals', '/finance/saobei-splits', '/cps/settlements', '/push/settlements'] },
+  { key: 'system', label: '系统', icon: <SettingOutlined />, accent: '#64748b', paths: ['/config', '/config/payment', '/decoration', '/security/roles', '/security/logs', '/robot'] },
+  { key: 'manager', label: '店长工作台', icon: <ShopOutlined />, accent: '#22c55e', paths: ['/manager'] },
+]
+
+/** 把可见页面按精简后的业务域重新编排，供左侧导航使用 */
+export function sidebarGroups(groups: AdminGroupDef[]): AdminGroupDef[] {
+  const byPath = new Map(groups.flatMap((group) => group.pages.map((page) => [page.path, page] as const)))
+  return SIDEBAR_SECTIONS
+    .map((section) => ({
+      key: section.key,
+      label: section.label,
+      icon: section.icon,
+      accent: section.accent,
+      pages: section.paths
+        .map((path) => byPath.get(path))
+        .filter((page): page is AdminPageDef => Boolean(page)),
+    }))
+    .filter((group) => group.pages.length > 0)
+}
 
 export function visibleGroups(navigation: NavigationItem[], permissions: string[] = []): AdminGroupDef[] {
   const codes = new Set(navigation.map((n) => n.code))

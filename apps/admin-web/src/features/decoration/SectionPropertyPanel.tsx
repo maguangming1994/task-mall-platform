@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { DecorationSection, DecorationStyle } from '../../api/admin'
 import { MediaGalleryInput } from '../../components/MediaGalleryInput'
 import { RichTextEditor } from '../../components/RichTextEditor'
-import { LinkPickerModal, describeDecorationLink, type DecorationLinkFields } from './LinkPickerModal'
+import { describeDecorationLink, type DecorationLinkFields } from './linkFields'
+import { LinkPickerModal } from './LinkPickerModal'
 import { COMMUNITY_ACTIVITY_CATEGORIES, createDecorationStyle, sectionTypeLabel } from './sectionRegistry'
 
 interface Props {
@@ -1078,7 +1079,7 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
               <ImageField label="头像" value={text('avatar_url')} onChange={(value) => update('avatar_url', value)} />
               <TextField label="昵称" value={text('name')} maxLength={20} onChange={(value) => update('name', value)} />
               <TextField label="完成量与经验" value={text('meta_text')} maxLength={40} placeholder="如 已完成 86 单 · 2 年经验" onChange={(value) => update('meta_text', value)} />
-              <TextField label="信用标签（用 / 分隔）" value={badges} maxLength={60} placeholder="实名 / 官方认证 / 好评 98%" onChange={(value) => update('badges', value.split(/[\/,，]/).map((entry) => entry.trim()).filter(Boolean))} />
+              <TextField label="信用标签（用 / 分隔）" value={badges} maxLength={60} placeholder="实名 / 官方认证 / 好评 98%" onChange={(value) => update('badges', value.split(/[/,，]/).map((entry) => entry.trim()).filter(Boolean))} />
               <TextField label="起步价文案" value={text('price_text')} maxLength={12} placeholder="如 ¥15 起" onChange={(value) => update('price_text', value)} />
               {itemLink('items', item, index, 'tasks')}
             </Card>
@@ -1120,11 +1121,11 @@ export function SectionPropertyPanel({ section, onChange }: Props) {
       <TextField label="二级筛选（用 / 分隔）" value={stringProp('secondary_text', '最新 / 当日热榜 / 求助 / 吐槽')} maxLength={80} onChange={(value) => setProp('secondary_text', value)} />
       <div style={{ marginBottom: 12 }}>
         <FieldLabel>高亮的一级频道</FieldLabel>
-        <Select style={{ width: '100%' }} value={numberProp('primary_active', 0)} options={stringProp('primary_text', '圈子动态 / 二手集市 / 组局 / 评分').split(/[\/,，、]/).map((entry) => entry.trim()).filter(Boolean).map((label, index) => ({ value: index, label }))} onChange={(value) => setProp('primary_active', value)} />
+        <Select style={{ width: '100%' }} value={numberProp('primary_active', 0)} options={stringProp('primary_text', '圈子动态 / 二手集市 / 组局 / 评分').split(/[/,，、]/).map((entry) => entry.trim()).filter(Boolean).map((label, index) => ({ value: index, label }))} onChange={(value) => setProp('primary_active', value)} />
       </div>
       <div style={{ marginBottom: 12 }}>
         <FieldLabel>高亮的二级筛选</FieldLabel>
-        <Select style={{ width: '100%' }} value={numberProp('secondary_active', 0)} options={stringProp('secondary_text', '最新 / 当日热榜 / 求助 / 吐槽').split(/[\/,，、]/).map((entry) => entry.trim()).filter(Boolean).map((label, index) => ({ value: index, label }))} onChange={(value) => setProp('secondary_active', value)} />
+        <Select style={{ width: '100%' }} value={numberProp('secondary_active', 0)} options={stringProp('secondary_text', '最新 / 当日热榜 / 求助 / 吐槽').split(/[/,，、]/).map((entry) => entry.trim()).filter(Boolean).map((label, index) => ({ value: index, label }))} onChange={(value) => setProp('secondary_active', value)} />
       </div>
       {sectionLink('community')}
     </>}

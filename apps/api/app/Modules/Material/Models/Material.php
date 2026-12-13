@@ -5,6 +5,7 @@ namespace App\Modules\Material\Models;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Campus\Models\Concerns\BelongsToCampus;
+use App\Modules\Circle\Models\Circle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,7 +23,7 @@ class Material extends Model
     ];
 
     protected $fillable = [
-        'public_id', 'campus_id', 'category_id', 'uploader_user_id', 'uploader_name',
+        'public_id', 'campus_id', 'circle_id', 'category_id', 'uploader_user_id', 'uploader_name',
         'title', 'description', 'netdisk_type', 'share_url', 'extract_code', 'share_text',
         'file_type', 'source', 'status', 'reject_reason', 'reviewed_by', 'reviewed_at',
         'bonus_granted_at', 'view_count', 'fetch_count',
@@ -66,6 +67,12 @@ class Material extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(MaterialCategory::class, 'category_id');
+    }
+
+    /** 圈内资料：非空表示只投放到对应圈子的资料区。 */
+    public function circle(): BelongsTo
+    {
+        return $this->belongsTo(Circle::class, 'circle_id');
     }
 
     public function uploader(): BelongsTo

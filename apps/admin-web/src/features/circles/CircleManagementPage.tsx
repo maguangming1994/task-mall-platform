@@ -1,30 +1,54 @@
-import { DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons'
-import { Button, Card, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Switch, Table, Tag, Typography, message } from 'antd'
+import { BellOutlined, DashboardOutlined, DeleteOutlined, EditOutlined, FileTextOutlined, LayoutOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons'
+import { Button, Card, Col, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { listCommunityPosts, listDecorationCampuses, type ManagedCommunityPost } from '../../api/admin'
 import {
   createCircle,
   deleteCircle,
+  getCircleWorkbench,
   highlightCirclePost,
+  listCircleAnnouncementReads,
   listCircleMembers,
   listCircles,
+  removeCircleMember,
+  muteCircleMemberAsAdmin,
+  remindCircleAnnouncement,
   updateCircle,
   updateCircleMemberRole,
+  type CircleAnnouncementReadsResult,
   type CircleInput,
+  type CircleMemberRole,
   type CircleMemberRow,
+  type CircleMemberStats,
   type CircleRow,
+  type CircleWorkbenchResult,
 } from '../../api/campusServices'
+import { CircleDecorationDrawer } from './CircleDecorationDrawer'
 
 interface CampusOption { id: number; name: string }
 
 interface FormValues {
   campus_id?: number | null
+  access_mode: 'campus' | 'code'
+  join_code?: string
+  code_expires_at?: string
+  code_max_uses?: number | null
   name: string
   description?: string
+  announcement?: string
   cover_url?: string
   category: string
   is_published: boolean
   sort_order?: number
+}
+
+interface MemberFilters {
+  keyword?: string
+  role?: CircleMemberRole
+  status?: 'active' | 'quit'
+  joined_via?: 'browse' | 'code' | 'invite'
+  muted?: '0' | '1'
+  sort?: 'role' | 'joined_desc' | 'joined_asc' | 'active_desc'
 }
 
 const categoryOptions = [
@@ -55,6 +79,34 @@ function validityLabel(value?: string | null) {
   return value ? value.slice(0, 16).replace('T', ' ') : '长期'
 }
 
+function roleLabel(role: CircleMemberRole) {
+  if (role === 'owner') return '已设为圈主。'
+  if (role === 'admin') return '已设为圈管理员。'
+  return '已设为普通成员。'
+}
+
+function roleTag(role: CircleMemberRole) {
+  if (role === 'owner') return <Tag color="gold">圈主</Tag>
+  if (role === 'admin') return <Tag color="blue">管理员</Tag>
+  return <Tag>成员</Tag>
+}
+
+function sourceLabel(value?: string | null) {
+  if (value === 'code') return '口令'
+  if (value === 'invite') return '邀请'
+  return '浏览'
+}
+
+/** 成员发言状态：禁言中展示到期时间，到期自动恢复 */
+function muteTag(row: CircleMemberRow) {
+  if (!row.muted_until) return <Tag>正常</Tag>
+  return (
+    <Tooltip title={row.mute_reason ? `禁言原因：${row.mute_reason}` : '圈主或管理员禁言中，到期自动解除'}>
+      <Tag color="volcano">禁言至 {validityLabel(row.muted_until)}</Tag>
+    </Tooltip>
+  )
+}
+
 export function CircleManagementPage() {
   const [items, setItems] = useState<CircleRow[]>([])
   const [campuses, setCampuses] = useState<CampusOption[]>([])
@@ -69,11 +121,32 @@ export function CircleManagementPage() {
   const [membersLoading, setMembersLoading] = useState(false)
   const [membersTitle, setMembersTitle] = useState('')
   const [membersCircleId, setMembersCircleId] = useState('')
+  const [memberFilters, setMemberFilters] = useState<MemberFilters>({})
+  const [memberDraft, setMemberDraft] = useState<MemberFilters>({})
+  const [memberPage, setMemberPage] = useState(1)
+  const [memberPageSize] = useState(20)
+  const [memberTotal, setMemberTotal] = useState(0)
+  const [memberStats, setMemberStats] = useState<CircleMemberStats | null>(null)
+  const [memberRefreshKey, setMemberRefreshKey] = useState(0)
+  const [muteTarget, setMuteTarget] = useState<CircleMemberRow | null>(null)
+  const [announcementCircle, setAnnouncementCircle] = useState<CircleRow | null>(null)
+  const [announcementReads, setAnnouncementReads] = useState<CircleAnnouncementReadsResult | null>(null)
+  const [announcementLoading, setAnnouncementLoading] = useState(false)
+  const [announcementPage, setAnnouncementPage] = useState(1)
+  const [reminding, setReminding] = useState(false)
+  const [muteHours, setMuteHours] = useState(24)
+  const [muteReason, setMuteReason] = useState('')
+  const [muting, setMuting] = useState(false)
   const [postsOpen, setPostsOpen] = useState(false)
   const [posts, setPosts] = useState<ManagedCommunityPost[]>([])
   const [postsLoading, setPostsLoading] = useState(false)
   const [postsTitle, setPostsTitle] = useState('')
   const [postsCircleId, setPostsCircleId] = useState('')
+  const [workbenchOpen, setWorkbenchOpen] = useState(false)
+  const [workbench, setWorkbench] = useState<CircleWorkbenchResult | null>(null)
+  const [workbenchLoading, setWorkbenchLoading] = useState(false)
+  const [decorOpen, setDecorOpen] = useState(false)
+  const [decorCircle, setDecorCircle] = useState<CircleRow | null>(null)
   const [form] = Form.useForm<FormValues>()
   const [messageApi, contextHolder] = message.useMessage()
 
@@ -94,9 +167,65 @@ export function CircleManagementPage() {
     void listDecorationCampuses({ limit: 200 }).then((result) => setCampuses(result.items)).catch(() => setCampuses([]))
   }, [])
 
+  // 后台用户列表：筛选、排序、分页统一走服务端，避免大圈子一次性拉全量
+  useEffect(() => {
+    if (!membersOpen || !membersCircleId) return
+    let cancelled = false
+    setMembersLoading(true)
+    void listCircleMembers(membersCircleId, {
+      ...memberFilters,
+      page: memberPage,
+      page_size: memberPageSize,
+    }).then((result) => {
+      if (cancelled) return
+      setMembers(result.items)
+      setMemberTotal(result.pagination.total)
+      setMemberStats(result.stats)
+    }).catch((error) => {
+      if (!cancelled) messageApi.error(error instanceof Error ? error.message : '成员加载失败。')
+    }).finally(() => {
+      if (!cancelled) setMembersLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [membersOpen, membersCircleId, memberFilters, memberPage, memberPageSize, memberRefreshKey, messageApi])
+
+  // 公告未读明细：打开弹层后按页拉取未读成员
+  useEffect(() => {
+    if (!announcementCircle) return
+    let cancelled = false
+    setAnnouncementLoading(true)
+    void listCircleAnnouncementReads(announcementCircle.id, { page: announcementPage, page_size: 10 })
+      .then((result) => { if (!cancelled) setAnnouncementReads(result) })
+      .catch((error) => { if (!cancelled) messageApi.error(error instanceof Error ? error.message : '公告未读明细加载失败。') })
+      .finally(() => { if (!cancelled) setAnnouncementLoading(false) })
+    return () => { cancelled = true }
+  }, [announcementCircle, announcementPage, messageApi])
+
+  const openAnnouncementReads = (row: CircleRow) => {
+    setAnnouncementCircle(row)
+    setAnnouncementReads(null)
+    setAnnouncementPage(1)
+  }
+
+  const remindUnread = async () => {
+    if (!announcementCircle) return
+    setReminding(true)
+    try {
+      const result = await remindCircleAnnouncement(announcementCircle.id)
+      messageApi.success(result.notified_count > 0 ? `已提醒 ${result.notified_count} 位未读成员` : '没有需要提醒的未读成员')
+      const refreshed = await listCircleAnnouncementReads(announcementCircle.id, { page: 1, page_size: 10 })
+      setAnnouncementPage(1)
+      setAnnouncementReads(refreshed)
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '提醒失败。')
+    } finally {
+      setReminding(false)
+    }
+  }
+
   const openCreate = () => {
     setEditing(null)
-    form.setFieldsValue({ campus_id: null, name: '', description: '', cover_url: '', category: 'general', is_published: true, sort_order: 0 })
+    form.setFieldsValue({ campus_id: null, access_mode: 'campus', join_code: '', code_expires_at: '', code_max_uses: null, name: '', description: '', announcement: '', cover_url: '', category: 'general', is_published: true, sort_order: 0 })
     setModalOpen(true)
   }
 
@@ -104,8 +233,13 @@ export function CircleManagementPage() {
     setEditing(row)
     form.setFieldsValue({
       campus_id: row.campus_id,
+      access_mode: row.access_mode ?? 'campus',
+      join_code: row.join_code ?? '',
+      code_expires_at: row.code_expires_at ?? '',
+      code_max_uses: row.code_max_uses ?? null,
       name: row.name,
       description: row.description ?? '',
+      announcement: row.announcement ?? '',
       cover_url: row.cover_url ?? '',
       category: row.category,
       is_published: row.is_published,
@@ -119,7 +253,12 @@ export function CircleManagementPage() {
     const payload: CircleInput = {
       ...values,
       campus_id: values.campus_id ?? null,
+      access_mode: values.access_mode ?? 'campus',
+      join_code: values.join_code?.trim() ? values.join_code.trim().toUpperCase() : null,
+      code_expires_at: values.code_expires_at?.trim() ? values.code_expires_at.trim() : null,
+      code_max_uses: values.code_max_uses ?? null,
       description: values.description?.trim() ? values.description.trim() : null,
+      announcement: values.announcement?.trim() ? values.announcement.trim() : null,
       cover_url: values.cover_url?.trim() ? values.cover_url.trim() : null,
     }
     setSaving(true)
@@ -150,19 +289,15 @@ export function CircleManagementPage() {
     }
   }
 
-  const openMembers = async (row: CircleRow) => {
-    setMembersTitle(`${row.name} · 成员`)
+  const openMembers = (row: CircleRow) => {
+    setMembersTitle(`${row.name} · 用户列表`)
     setMembersCircleId(row.id)
+    setMemberFilters({})
+    setMemberDraft({})
+    setMemberPage(1)
+    setMemberTotal(0)
+    setMemberStats(null)
     setMembersOpen(true)
-    setMembersLoading(true)
-    try {
-      const result = await listCircleMembers(row.id)
-      setMembers(result.items)
-    } catch (error) {
-      messageApi.error(error instanceof Error ? error.message : '成员加载失败。')
-    } finally {
-      setMembersLoading(false)
-    }
   }
 
   const openPosts = async (row: CircleRow) => {
@@ -180,18 +315,96 @@ export function CircleManagementPage() {
     }
   }
 
-  const changeMemberRole = async (row: CircleMemberRow, role: 'owner' | 'member') => {
+  const openWorkbench = async (row: CircleRow) => {
+    setWorkbenchOpen(true)
+    setWorkbenchLoading(true)
+    try {
+      setWorkbench(await getCircleWorkbench(row.id))
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '圈子工作台加载失败。')
+      setWorkbenchOpen(false)
+    } finally {
+      setWorkbenchLoading(false)
+    }
+  }
+
+  const changeMemberRole = async (row: CircleMemberRow, role: CircleMemberRole) => {
     if (!membersCircleId || !row.user_id) return
     setMembersLoading(true)
     try {
       await updateCircleMemberRole(membersCircleId, row.user_id, role)
-      const result = await listCircleMembers(membersCircleId)
-      setMembers(result.items)
-      messageApi.success(role === 'owner' ? '已设为圈主。' : '已取消圈主。')
+      messageApi.success(roleLabel(role))
+      setMemberRefreshKey((key) => key + 1)
     } catch (error) {
       messageApi.error(error instanceof Error ? error.message : '角色更新失败。')
     } finally {
       setMembersLoading(false)
+    }
+  }
+
+  const kickMember = async (row: CircleMemberRow) => {
+    if (!membersCircleId || !row.user_id) return
+    setMembersLoading(true)
+    try {
+      await removeCircleMember(membersCircleId, row.user_id)
+      messageApi.success('已移出圈子。')
+      setMemberRefreshKey((key) => key + 1)
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '移出失败。')
+    } finally {
+      setMembersLoading(false)
+    }
+  }
+
+  const openMute = (row: CircleMemberRow) => {
+    setMuteTarget(row)
+    setMuteHours(24)
+    setMuteReason('')
+  }
+
+  const submitMute = async () => {
+    if (!membersCircleId || !muteTarget?.user_id) return
+    setMuting(true)
+    try {
+      await muteCircleMemberAsAdmin(membersCircleId, muteTarget.user_id, {
+        hours: muteHours,
+        reason: muteReason.trim() || null,
+      })
+      messageApi.success('已禁言该成员。')
+      setMuteTarget(null)
+      setMemberRefreshKey((key) => key + 1)
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '禁言失败。')
+    } finally {
+      setMuting(false)
+    }
+  }
+
+  const unmuteMember = async (row: CircleMemberRow) => {
+    if (!membersCircleId || !row.user_id) return
+    setMembersLoading(true)
+    try {
+      await muteCircleMemberAsAdmin(membersCircleId, row.user_id, { unmute: true })
+      messageApi.success('已解除禁言。')
+      setMemberRefreshKey((key) => key + 1)
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '解除禁言失败。')
+    } finally {
+      setMembersLoading(false)
+    }
+  }
+
+  const changeWorkbenchRole = async (row: CircleMemberRow, role: CircleMemberRole) => {
+    if (!workbench || !row.user_id) return
+    setWorkbenchLoading(true)
+    try {
+      await updateCircleMemberRole(workbench.circle.id, row.user_id, role)
+      setWorkbench(await getCircleWorkbench(workbench.circle.id))
+      messageApi.success(roleLabel(role))
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '角色更新失败。')
+    } finally {
+      setWorkbenchLoading(false)
     }
   }
 
@@ -273,8 +486,22 @@ export function CircleManagementPage() {
               render: (value?: number) => `${value ?? 0} 条`,
             },
             {
-              title: '校区', dataIndex: 'campus_id', width: 160,
-              render: (value: number | null) => (value === null ? '全校通用' : campuses.find((campus) => campus.id === value)?.name ?? `#${value}`),
+              title: '校区', dataIndex: 'campus_id', width: 150,
+              render: (value: number | null, row) => (row.access_mode === 'code' ? '口令圈（不限校区）' : (value === null ? '全校通用' : campuses.find((campus) => campus.id === value)?.name ?? `#${value}`)),
+            },
+            {
+              title: '入圈口令', width: 180,
+              render: (_: unknown, row) => (
+                row.join_code ? (
+                  <Space direction="vertical" size={0}>
+                    <Typography.Text code>{row.join_code}</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {row.code_usable ? `可用 · 已用 ${row.code_used_count}${row.code_max_uses ? `/${row.code_max_uses}` : ''}` : '已失效'}
+                      {row.code_expires_at ? ` · ${validityLabel(row.code_expires_at)}` : ''}
+                    </Typography.Text>
+                  </Space>
+                ) : <Typography.Text type="secondary">未开启</Typography.Text>
+              ),
             },
             {
               title: '状态', dataIndex: 'is_published', width: 100,
@@ -282,10 +509,13 @@ export function CircleManagementPage() {
             },
             { title: '排序', dataIndex: 'sort_order', width: 80 },
             {
-              title: '操作', width: 310, fixed: 'right',
+              title: '操作', width: 500, fixed: 'right',
               render: (_: unknown, row) => (
                 <Space>
+                  <Button size="small" icon={<DashboardOutlined />} onClick={() => void openWorkbench(row)}>工作台</Button>
                   <Button size="small" icon={<TeamOutlined />} onClick={() => void openMembers(row)}>成员</Button>
+                  <Button size="small" icon={<BellOutlined />} disabled={!row.announcement} onClick={() => openAnnouncementReads(row)}>公告</Button>
+                  <Button size="small" icon={<LayoutOutlined />} onClick={() => { setDecorCircle(row); setDecorOpen(true) }}>装修</Button>
                   <Button size="small" icon={<FileTextOutlined />} onClick={() => void openPosts(row)}>动态</Button>
                   <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>编辑</Button>
                   <Popconfirm title="删除后圈子与成员关系将一并清除，确认删除？" onConfirm={() => void remove(row)}>
@@ -314,6 +544,34 @@ export function CircleManagementPage() {
           <Form.Item name="description" label="简介">
             <Input.TextArea rows={3} maxLength={1000} placeholder="介绍圈子主题与加入须知" />
           </Form.Item>
+          <Form.Item name="announcement" label="圈公告" tooltip="展示在圈子首页顶部，留空则不显示">
+            <Input.TextArea rows={2} maxLength={500} showCount placeholder="例如：本周六晚 8 点线上自习室，口令不变" />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={8}>
+              <Form.Item name="access_mode" label="准入方式" tooltip="口令圈不按校区限制，凭口令入圈">
+                <Select
+                  options={[
+                    { value: 'campus', label: '按校区展示' },
+                    { value: 'code', label: '口令入圈' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="join_code" label="入圈口令" tooltip="一圈一口令，全局唯一；口令圈必填">
+                <Input maxLength={32} placeholder="例如 XIAOYUAN2026" />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="code_max_uses" label="口令使用上限" tooltip="留空表示不限次数">
+                <InputNumber min={1} max={1000000} style={{ width: '100%' }} placeholder="不限" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="code_expires_at" label="口令有效期至" tooltip="留空表示长期有效，格式 2026-12-31 23:59:59">
+            <Input placeholder="2026-12-31 23:59:59" />
+          </Form.Item>
           <Row gutter={12}>
             <Col span={10}>
               <Form.Item name="campus_id" label="所属校区">
@@ -340,35 +598,242 @@ export function CircleManagementPage() {
         </Form>
       </Modal>
 
-      <Modal open={membersOpen} title={membersTitle} footer={null} onCancel={() => setMembersOpen(false)} width={640}>
-        <Table
-          rowKey={(row) => `${row.user_id}-${row.joined_at}`}
-          loading={membersLoading}
-          dataSource={members}
-          pagination={{ pageSize: 10, showSizeChanger: false }}
-          columns={[
-            { title: '成员', dataIndex: 'nickname', render: (value: string | null) => value || '同学' },
-            {
-              title: '角色', dataIndex: 'role', width: 110,
-              render: (value: string) => <Tag color={value === 'owner' ? 'gold' : 'default'}>{value === 'owner' ? '圈主' : '成员'}</Tag>,
-            },
-            {
-              title: '状态', dataIndex: 'status', width: 100,
-              render: (value: string) => (value === 'active' ? '在圈' : '已退出'),
-            },
-            { title: '加入时间', dataIndex: 'joined_at', width: 170 },
-            {
-              title: '操作', width: 120,
-              render: (_: unknown, row: CircleMemberRow) => (
-                row.status === 'active' && row.user_id ? (
-                  <Button size="small" onClick={() => void changeMemberRole(row, row.role === 'owner' ? 'member' : 'owner')}>
-                    {row.role === 'owner' ? '取消圈主' : '设为圈主'}
-                  </Button>
-                ) : '—'
-              ),
-            },
-          ]}
-        />
+      <Drawer open={membersOpen} title={membersTitle} width={900} onClose={() => setMembersOpen(false)}>
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          {memberStats && (
+            <Space wrap size={[8, 8]}>
+              <Tag color="green">在圈 {memberStats.active}</Tag>
+              <Tag>已退出 {memberStats.quit}</Tag>
+              <Tag color="gold">圈主 {memberStats.owners}</Tag>
+              <Tag color="blue">管理员 {memberStats.admins}</Tag>
+              <Tag>普通成员 {memberStats.members}</Tag>
+              <Tag color="purple">口令入圈 {memberStats.via_code}</Tag>
+              <Tag>浏览加入 {memberStats.via_browse}</Tag>
+              {typeof memberStats.muted === 'number' && memberStats.muted > 0 && (
+                <Tag color="volcano">禁言中 {memberStats.muted}</Tag>
+              )}
+            </Space>
+          )}
+
+          <Space wrap>
+            <Input
+              allowClear
+              placeholder="搜索昵称"
+              style={{ width: 180 }}
+              value={memberDraft.keyword}
+              onChange={(event) => setMemberDraft({ ...memberDraft, keyword: event.target.value })}
+              onPressEnter={() => { setMemberPage(1); setMemberFilters({ ...memberDraft }) }}
+            />
+            <Select
+              allowClear
+              placeholder="角色"
+              style={{ width: 110 }}
+              value={memberDraft.role}
+              onChange={(value?: CircleMemberRole) => setMemberDraft({ ...memberDraft, role: value })}
+              options={[
+                { value: 'owner', label: '圈主' },
+                { value: 'admin', label: '管理员' },
+                { value: 'member', label: '成员' },
+              ]}
+            />
+            <Select
+              allowClear
+              placeholder="状态"
+              style={{ width: 110 }}
+              value={memberDraft.status}
+              onChange={(value?: 'active' | 'quit') => setMemberDraft({ ...memberDraft, status: value })}
+              options={[
+                { value: 'active', label: '在圈' },
+                { value: 'quit', label: '已退出' },
+              ]}
+            />
+            <Select
+              allowClear
+              placeholder="来源"
+              style={{ width: 110 }}
+              value={memberDraft.joined_via}
+              onChange={(value?: 'browse' | 'code' | 'invite') => setMemberDraft({ ...memberDraft, joined_via: value })}
+              options={[
+                { value: 'code', label: '口令入圈' },
+                { value: 'browse', label: '浏览加入' },
+                { value: 'invite', label: '后台邀请' },
+              ]}
+            />
+            <Select
+              allowClear
+              placeholder="发言状态"
+              style={{ width: 120 }}
+              value={memberDraft.muted}
+              onChange={(value?: '0' | '1') => setMemberDraft({ ...memberDraft, muted: value })}
+              options={[
+                { value: '1', label: '禁言中' },
+                { value: '0', label: '未禁言' },
+              ]}
+            />
+            <Select
+              style={{ width: 130 }}
+              value={memberDraft.sort ?? 'role'}
+              onChange={(value: MemberFilters['sort']) => setMemberDraft({ ...memberDraft, sort: value })}
+              options={[
+                { value: 'role', label: '按角色' },
+                { value: 'active_desc', label: '最近活跃' },
+                { value: 'joined_desc', label: '最新加入' },
+                { value: 'joined_asc', label: '最早加入' },
+              ]}
+            />
+            <Button type="primary" onClick={() => { setMemberPage(1); setMemberFilters({ ...memberDraft }) }}>查询</Button>
+            <Button onClick={() => { setMemberDraft({}); setMemberFilters({}); setMemberPage(1) }}>重置</Button>
+          </Space>
+
+          <Table
+            rowKey={(row) => row.user_id ?? `${row.nickname}-${row.joined_at}`}
+            loading={membersLoading}
+            dataSource={members}
+            scroll={{ x: 1120 }}
+            pagination={{
+              current: memberPage,
+              pageSize: memberPageSize,
+              total: memberTotal,
+              showSizeChanger: false,
+              onChange: (page) => setMemberPage(page),
+            }}
+            columns={[
+              { title: '成员', dataIndex: 'nickname', render: (value: string | null) => value || '同学' },
+              { title: '角色', dataIndex: 'role', width: 100, render: (value: CircleMemberRole) => roleTag(value) },
+              { title: '来源', dataIndex: 'joined_via', width: 90, render: (value?: string) => sourceLabel(value) },
+              {
+                title: '状态', dataIndex: 'status', width: 90,
+                render: (value: string) => <Tag color={value === 'active' ? 'green' : 'default'}>{value === 'active' ? '在圈' : '已退出'}</Tag>,
+              },
+              { title: '发言', dataIndex: 'muted_until', width: 150, render: (_: unknown, row: CircleMemberRow) => muteTag(row) },
+              { title: '加入时间', dataIndex: 'joined_at', width: 150, render: (value?: string | null) => value || '—' },
+              { title: '最近活跃', dataIndex: 'last_active_at', width: 150, render: (value?: string | null) => value || '—' },
+              {
+                title: '操作', width: 300,
+                render: (_: unknown, row: CircleMemberRow) => (
+                  row.status === 'active' && row.user_id ? (
+                    <Space>
+                      <Select
+                        size="small"
+                        style={{ width: 110 }}
+                        value={row.role}
+                        onChange={(role: CircleMemberRole) => void changeMemberRole(row, role)}
+                        options={[
+                          { value: 'owner', label: '圈主' },
+                          { value: 'admin', label: '管理员' },
+                          { value: 'member', label: '成员' },
+                        ]}
+                      />
+                      {row.role !== 'owner' && (
+                        row.muted_until ? (
+                          <Popconfirm title="解除后该成员可立即发言，确认解禁？" onConfirm={() => void unmuteMember(row)}>
+                            <Button size="small">解禁</Button>
+                          </Popconfirm>
+                        ) : (
+                          <Button size="small" onClick={() => openMute(row)}>禁言</Button>
+                        )
+                      )}
+                      {row.role !== 'owner' && (
+                        <Popconfirm title="移出后该用户需重新入圈，确认移出？" onConfirm={() => void kickMember(row)}>
+                          <Button size="small" danger>移出</Button>
+                        </Popconfirm>
+                      )}
+                    </Space>
+                  ) : '—'
+                ),
+              },
+            ]}
+          />
+        </Space>
+      </Drawer>
+
+      <Modal
+        open={Boolean(announcementCircle)}
+        title={`${announcementCircle?.name ?? ''} · 公告未读明细`}
+        footer={null}
+        width={760}
+        onCancel={() => setAnnouncementCircle(null)}
+        destroyOnClose
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }} ellipsis={{ rows: 3 }}>
+            {announcementReads?.announcement || '当前圈子暂无公告'}
+          </Typography.Paragraph>
+          <Space wrap>
+            <Tag color="blue">在圈成员 {announcementReads?.total ?? 0}</Tag>
+            <Tag color="green">已读 {announcementReads?.read_count ?? 0}</Tag>
+            <Tag color={(announcementReads?.unread_count ?? 0) > 0 ? 'red' : 'default'}>未读 {announcementReads?.unread_count ?? 0}</Tag>
+            <Button
+              size="small"
+              type="primary"
+              icon={<BellOutlined />}
+              loading={reminding}
+              disabled={!announcementReads?.unread_count}
+              onClick={() => void remindUnread()}
+            >
+              一键提醒未读成员
+            </Button>
+          </Space>
+          <Table
+            rowKey={(row) => row.user_id ?? row.nickname}
+            size="small"
+            loading={announcementLoading}
+            dataSource={announcementReads?.items ?? []}
+            pagination={{
+              current: announcementPage,
+              pageSize: 10,
+              total: announcementReads?.pagination.total ?? 0,
+              showSizeChanger: false,
+              onChange: (page) => setAnnouncementPage(page),
+            }}
+            locale={{ emptyText: announcementReads?.has_announcement ? '所有成员都已读完公告' : '当前圈子暂无公告' }}
+            columns={[
+              { title: '成员', dataIndex: 'nickname', render: (value: string) => value || '同学' },
+              { title: '用户 ID', dataIndex: 'user_id', width: 190, render: (value: string | null) => value ?? '—' },
+              {
+                title: '最近活跃', dataIndex: 'last_active_at', width: 160,
+                render: (value: string | null) => (value ? value.slice(0, 16).replace('T', ' ') : '—'),
+              },
+            ]}
+          />
+        </Space>
+      </Modal>
+
+      <Modal
+        open={Boolean(muteTarget)}
+        title={`禁言 ${muteTarget?.nickname || '成员'}`}
+        okText="确认禁言"
+        cancelText="取消"
+        confirmLoading={muting}
+        onOk={() => void submitMute()}
+        onCancel={() => setMuteTarget(null)}
+        destroyOnClose
+      >
+        <Space direction="vertical" size={14} style={{ width: '100%' }}>
+          <div>
+            <Typography.Text>禁言时长</Typography.Text>
+            <Select
+              style={{ width: '100%', marginTop: 6 }}
+              value={muteHours}
+              onChange={(value: number) => setMuteHours(value)}
+              options={[
+                { value: 24, label: '1 天' },
+                { value: 168, label: '7 天' },
+                { value: 720, label: '30 天' },
+              ]}
+            />
+          </div>
+          <div>
+            <Typography.Text>禁言原因（圈主台与审计记录可见）</Typography.Text>
+            <Input
+              style={{ marginTop: 6 }}
+              value={muteReason}
+              maxLength={120}
+              placeholder="如：刷屏、广告、违规内容"
+              onChange={(event) => setMuteReason(event.target.value)}
+            />
+          </div>
+        </Space>
       </Modal>
 
       <Modal open={postsOpen} title={postsTitle} footer={null} onCancel={() => setPostsOpen(false)} width={860}>
@@ -438,6 +903,72 @@ export function CircleManagementPage() {
           ]}
         />
       </Modal>
+
+      <Modal
+        open={workbenchOpen}
+        title={workbench ? `${workbench.circle.name} · 圈子工作台` : '圈子工作台'}
+        footer={null}
+        onCancel={() => setWorkbenchOpen(false)}
+        width={860}
+        loading={workbenchLoading && !workbench}
+      >
+        {workbench && (
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <Row gutter={12}>
+              <Col span={6}><Statistic title="在圈成员" value={workbench.stats.active_members} /></Col>
+              <Col span={6}><Statistic title="近 7 天新增" value={workbench.stats.new_members_7d} /></Col>
+              <Col span={6}><Statistic title="口令入圈" value={workbench.stats.code_entry_members} /></Col>
+              <Col span={6}><Statistic title="圈内任务" value={workbench.stats.task_count} /></Col>
+            </Row>
+            <Descriptions size="small" column={2} bordered>
+              <Descriptions.Item label="准入方式">{workbench.circle.access_mode === 'code' ? '口令入圈' : '按校区展示'}</Descriptions.Item>
+              <Descriptions.Item label="入圈口令">{workbench.circle.join_code || '未设置'}</Descriptions.Item>
+              <Descriptions.Item label="口令有效期">{workbench.circle.code_expires_at ? validityLabel(workbench.circle.code_expires_at) : '长期'}</Descriptions.Item>
+              <Descriptions.Item label="已用 / 上限">
+                {workbench.circle.code_used_count}{workbench.circle.code_max_uses ? ` / ${workbench.circle.code_max_uses}` : ' / 不限'}
+              </Descriptions.Item>
+              <Descriptions.Item label="圈内动态">{workbench.stats.post_count} 条</Descriptions.Item>
+              <Descriptions.Item label="已退出成员">{workbench.stats.quit_members} 人</Descriptions.Item>
+            </Descriptions>
+            <Button onClick={() => { setWorkbenchOpen(false); openMembers(workbench.circle) }}>打开用户列表</Button>
+            <Table
+              rowKey={(row) => `${row.user_id}-${row.joined_at}`}
+              size="small"
+              loading={workbenchLoading}
+              dataSource={workbench.members}
+              pagination={{ pageSize: 10, showSizeChanger: false }}
+              columns={[
+                { title: '成员', dataIndex: 'nickname', render: (value: string | null) => value || '同学' },
+                { title: '角色', dataIndex: 'role', width: 110, render: (value: CircleMemberRole) => roleTag(value) },
+                { title: '来源', dataIndex: 'joined_via', width: 80, render: (value?: string) => sourceLabel(value) },
+                { title: '发言', dataIndex: 'muted_until', width: 150, render: (_: unknown, row: CircleMemberRow) => muteTag(row) },
+                { title: '加入时间', dataIndex: 'joined_at', width: 160 },
+                { title: '最近活跃', dataIndex: 'last_active_at', width: 160, render: (value?: string | null) => value || '—' },
+                {
+                  title: '调整角色', width: 150,
+                  render: (_: unknown, row: CircleMemberRow) => (
+                    row.status === 'active' && row.user_id ? (
+                      <Select
+                        size="small"
+                        style={{ width: 120 }}
+                        value={row.role}
+                        onChange={(role: CircleMemberRole) => void changeWorkbenchRole(row, role)}
+                        options={[
+                          { value: 'owner', label: '圈主' },
+                          { value: 'admin', label: '管理员' },
+                          { value: 'member', label: '成员' },
+                        ]}
+                      />
+                    ) : '—'
+                  ),
+                },
+              ]}
+            />
+          </Space>
+        )}
+      </Modal>
+
+      <CircleDecorationDrawer open={decorOpen} circle={decorCircle} onClose={() => setDecorOpen(false)} />
     </Card>
   )
 }

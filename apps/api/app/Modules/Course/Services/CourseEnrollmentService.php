@@ -27,11 +27,17 @@ class CourseEnrollmentService
      */
     public function enroll(User $user, Course $course, string $idempotencyKey, array $options = []): array
     {
-        if ($user->campus_id === null) {
+        $circleEntry = (bool) ($options['circle_entry'] ?? false);
+        if ($user->campus_id === null && ! $circleEntry) {
             throw ValidationException::withMessages(['campus' => ['请先绑定学校后再报名课程。']]);
         }
 
-        $course = $this->catalog->visibleCourse($course->public_id, (int) $user->campus_id);
+        // 口令圈白名单：未绑校用户按圈子所属校区（可为空）匹配可见课程，
+        // 已绑校用户仍按本人校区，避免绕过校区隔离。
+        $campusId = $user->campus_id !== null
+            ? (int) $user->campus_id
+            : ($circleEntry ? ($options['circle_campus_id'] ?? null) : null);
+        $course = $this->catalog->visibleCourse($course->public_id, $campusId);
 
         if (! $this->access->allows($user, $course)) {
             throw ValidationException::withMessages(['course' => [$this->access->hint($user, $course)]]);
@@ -68,11 +74,11 @@ class CourseEnrollmentService
         }
 
         $enrollment = $course->access_type === Course::ACCESS_PERMISSION
-            ? $this->createPermission($user, $course, $hash)
+            ? $this->createPermission($user, $course, $hash, $campusId)
             : match ($course->sale_type) {
-                Course::SALE_FREE => $this->createFree($user, $course, $hash),
-                Course::SALE_POINTS => $this->createPoints($user, $course, $hash),
-                Course::SALE_CASH => $this->createCash($user, $course, $hash),
+                Course::SALE_FREE => $this->createFree($user, $course, $hash, $campusId),
+                Course::SALE_POINTS => $this->createPoints($user, $course, $hash, $campusId),
+                Course::SALE_CASH => $this->createCash($user, $course, $hash, $campusId),
                 default => throw ValidationException::withMessages(['course' => ['课程售卖方式无效。']]),
             };
 
@@ -216,11 +222,11 @@ class CourseEnrollmentService
         ];
     }
 
-    private function createFree(User $user, Course $course, string $hash): CourseEnrollment
+    private function createFree(User $user, Course $course, string $hash, ?int $campusId): CourseEnrollment
     {
-        return DB::transaction(function () use ($user, $course, $hash): CourseEnrollment {
+        return DB::transaction(function () use ($user, $course, $hash, $campusId): CourseEnrollment {
             $enrollment = CourseEnrollment::query()->create([
-                'campus_id' => (int) $user->campus_id,
+                'campus_id' => $campusId,
                 'course_id' => $course->id,
                 'user_id' => $user->id,
                 'source' => CourseEnrollment::SOURCE_FREE,
@@ -237,11 +243,11 @@ class CourseEnrollmentService
         });
     }
 
-    private function createPermission(User $user, Course $course, string $hash): CourseEnrollment
+    private function createPermission(User $user, Course $course, string $hash, ?int $campusId): CourseEnrollment
     {
-        return DB::transaction(function () use ($user, $course, $hash): CourseEnrollment {
+        return DB::transaction(function () use ($user, $course, $hash, $campusId): CourseEnrollment {
             $enrollment = CourseEnrollment::query()->create([
-                'campus_id' => (int) $user->campus_id,
+                'campus_id' => $campusId,
                 'course_id' => $course->id,
                 'user_id' => $user->id,
                 'source' => CourseEnrollment::SOURCE_PERMISSION,
@@ -258,13 +264,13 @@ class CourseEnrollmentService
         });
     }
 
-    private function createPoints(User $user, Course $course, string $hash): CourseEnrollment
+    private function createPoints(User $user, Course $course, string $hash, ?int $campusId): CourseEnrollment
     {
         if ((int) $course->points_price <= 0) {
             throw ValidationException::withMessages(['course' => ['该课程积分价格未配置。']]);
         }
 
-        return DB::transaction(function () use ($user, $course, $hash): CourseEnrollment {
+        return DB::transaction(function () use ($user, $course, $hash, $campusId): CourseEnrollment {
             $this->ledger->debitPoints(
                 $user,
                 (int) $course->points_price,
@@ -275,7 +281,7 @@ class CourseEnrollmentService
             );
 
             $enrollment = CourseEnrollment::query()->create([
-                'campus_id' => (int) $user->campus_id,
+                'campus_id' => $campusId,
                 'course_id' => $course->id,
                 'user_id' => $user->id,
                 'source' => CourseEnrollment::SOURCE_POINTS,
@@ -292,14 +298,14 @@ class CourseEnrollmentService
         });
     }
 
-    private function createCash(User $user, Course $course, string $hash): CourseEnrollment
+    private function createCash(User $user, Course $course, string $hash, ?int $campusId): CourseEnrollment
     {
         if ((int) $course->price_cents <= 0) {
             throw ValidationException::withMessages(['course' => ['该课程现金价格未配置。']]);
         }
 
         return CourseEnrollment::query()->create([
-            'campus_id' => (int) $user->campus_id,
+            'campus_id' => $campusId,
             'course_id' => $course->id,
             'user_id' => $user->id,
             'source' => CourseEnrollment::SOURCE_CASH,

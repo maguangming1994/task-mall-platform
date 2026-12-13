@@ -1300,6 +1300,7 @@ import { listProductCategories, listProducts, type MallProduct, type ProductCate
 import { listSpecialProducts, listStores, type StoreSpecialProduct, type StoreSummary } from '@/api/stores'
 import { communityAttachmentUrl, followCommunityUser, getCurrentCommunityTopic, joinCommunityActivity, leaveCommunityActivity, likeCommunityPost, listCommunityActivities, listCommunityActivityCategories, listCommunityPosts, unfollowCommunityUser, unlikeCommunityPost, type CommunityActivity, type CommunityActivityCategory, type CommunityCategory, type CommunityPost, type CommunityTopic } from '@/api/community'
 import { listCommunityProviders, type CommunityProvider } from '@/api/express-pickup'
+import { listCirclePosts, listCircleTasks, type CirclePostItem } from '@/api/circles'
 import { listHallTasks, type HallTask } from '@/api/tasks'
 import { claimCoupon, listCouponCenter, getPointAccount, type CouponCenterItem } from '@/api/assets'
 import { getDailyCheckIn, submitDailyCheckIn } from '@/api/growth'
@@ -1309,14 +1310,18 @@ import { listNotifications, type AppNotification } from '@/api/notifications'
 import { loadHomeContent, type HomeCarouselItem } from '@/api/home'
 import type { DecorationPageConfig, DecorationSection } from '@/api/decoration'
 import { useAuthStore } from '@/stores/auth'
+import { useCircleStore } from '@/stores/circle'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { openDecorationPublishPage } from '@/utils/decorationLink'
 import { isDecorationSectionVisible } from '@/utils/decorationVisibility'
 
-const props = defineProps<{ page: DecorationPageConfig }>()
+const props = defineProps<{ page: DecorationPageConfig; linkOverrides?: Record<string, string>; context?: 'campus' | 'circle' }>()
 const emit = defineEmits<{ (event: 'navigate', link: string): void; (event: 'search'): void }>()
 
 const auth = useAuthStore()
+const circleStore = useCircleStore()
+// 圈子壳里的装修页面：动态/任务组件自动读取当前圈子数据，避免串到校区内容
+const isCircleContext = computed(() => props.context === 'circle')
 const pointAccount = ref<{ available_points: number; points_earned_today: number } | null>(null)
 const checkedInToday = ref(false)
 const signing = ref(false)
@@ -1568,6 +1573,13 @@ async function loadCurrentTopic() {
 async function loadHotPosts() {
   if (hotPosts.value.length) return
   try {
+    if (isCircleContext.value) {
+      const circle = circleStore.circle
+      hotPosts.value = circle
+        ? (await listCirclePosts(circle.id, { page_size: 10 }, auth.accessToken || null)).items.map(toDecorationPost)
+        : []
+      return
+    }
     const result = await listCommunityPosts(1, 10)
     hotPosts.value = result.items
   } catch {
@@ -1750,6 +1762,16 @@ async function loadPostsFor(category: string) {
   if (category in postsByCategory.value || loadingPosts.has(category)) return
   loadingPosts.add(category)
   try {
+    if (isCircleContext.value) {
+      const circle = circleStore.circle
+      if (!circle) {
+        postsByCategory.value = { ...postsByCategory.value, [category]: [] }
+        return
+      }
+      const result = await listCirclePosts(circle.id, { page_size: 20 }, auth.accessToken || null)
+      postsByCategory.value = { ...postsByCategory.value, [category]: result.items.map(toDecorationPost) }
+      return
+    }
     const result = await listCommunityPosts(1, 20, (category || undefined) as CommunityCategory['code'] | undefined)
     postsByCategory.value = { ...postsByCategory.value, [category]: result.items }
   } catch {
@@ -1760,11 +1782,50 @@ async function loadTasksFor(category: string) {
   if (category in tasksByCategory.value || loadingTasks.has(category)) return
   loadingTasks.add(category)
   try {
+    if (isCircleContext.value) {
+      const circle = circleStore.circle
+      if (!circle) {
+        tasksByCategory.value = { ...tasksByCategory.value, [category]: [] }
+        return
+      }
+      const result = await listCircleTasks(circle.id, { page_size: 20 }, auth.accessToken || null)
+      const items = result.items as unknown as HallTask[]
+      // 圈子任务接口按圈子聚合，分类筛选在前端完成，保持装修组件配置语义一致
+      const filtered = category ? items.filter((task) => String((task as unknown as Record<string, unknown>).category || '') === category) : items
+      tasksByCategory.value = { ...tasksByCategory.value, [category]: filtered.slice(0, 10) }
+      return
+    }
     const result = await listHallTasks({ category: category || undefined }, auth.accessToken)
     tasksByCategory.value = { ...tasksByCategory.value, [category]: result.items.slice(0, 10) }
   } catch {
     loadingTasks.delete(category)
   }
+}
+
+/** 圈内动态接口字段较少，这里补齐装修组件需要的展示字段 */
+function toDecorationPost(post: CirclePostItem): CommunityPost {
+  return {
+    id: post.id,
+    title: post.title,
+    content: post.content,
+    author: {
+      id: post.author.id,
+      nickname: post.author.nickname,
+      avatar_url: null,
+      campus_name: null,
+      verified: false,
+      is_followed: false,
+      is_self: false,
+    },
+    category_label: post.is_featured ? '精华' : '',
+    like_count: post.like_count,
+    comment_count: post.comment_count,
+    liked_by_me: post.liked_by_me === true,
+    attachments: [],
+    published_at: post.published_at,
+    created_at: post.published_at ?? '',
+    pin: post.is_pinned ? { id: post.id, status: 'active', starts_at: null, ends_at: null } : null,
+  } as unknown as CommunityPost
 }
 
 const campusStores = ref<StoreSummary[]>([])
@@ -2200,6 +2261,16 @@ function productCover(product: MallProduct): string {
 function navigate(link: string, source: Record<string, unknown> = {}) {
   if (!link || link === 'none') return
   if (openDecorationPublishPage(link)) return
+  // 圈子 DIY 页面：把通用跳转映射到圈子壳一级页，避免跳出圈子上下文
+  const override = props.linkOverrides?.[link]
+  if (override) {
+    if (override.startsWith('/pages-circle/')) {
+      uni.reLaunch({ url: override })
+    } else {
+      uni.navigateTo({ url: override, fail: () => uni.showToast({ title: '页面打开失败', icon: 'none' }) })
+    }
+    return
+  }
   if (link === 'custom_page') {
     const schemeId = stringValue(source.link_scheme_id)
     const pagePath = stringValue(source.link_path) || (schemeId ? `pages/decoration/index?id=${schemeId}` : '')

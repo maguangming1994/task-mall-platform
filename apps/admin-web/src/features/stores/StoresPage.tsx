@@ -291,7 +291,7 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     })
   }, [editTarget, settingsForm])
 
-  const loadCampusOptions = async () => {
+  const loadCampusOptions = useCallback(async () => {
     if (!isPlatformAdmin) return
     setCampusOptionsLoading(true)
     try {
@@ -302,11 +302,11 @@ function StoresTab({ messageApi, canReview, canManage, isPlatformAdmin }: { mess
     } finally {
       setCampusOptionsLoading(false)
     }
-  }
+  }, [isPlatformAdmin, messageApi])
 
   useEffect(() => {
     if (isPlatformAdmin) void loadCampusOptions()
-  }, [isPlatformAdmin])
+  }, [isPlatformAdmin, loadCampusOptions])
 
   const openDetail = async (record: AdminStore) => {
     setDetailOpen(true)

@@ -104,7 +104,7 @@ export function BottomNavPage() {
       }
       const versionsRes = await listSettingVersions(SETTING_KEY)
       setVersions(versionsRes.items)
-    } catch (e) {
+    } catch {
       message.error('加载底部导航配置失败')
     } finally {
       setLoading(false)

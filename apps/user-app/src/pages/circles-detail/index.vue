@@ -1,5 +1,5 @@
-<template>
-  <view class="page">
+﻿<template>
+  <view class="page circle-theme">
     <view v-if="loading" class="state-card">正在加载圈子…</view>
     <view v-else-if="error" class="state-card">
       <text class="state-title">圈子加载失败</text>
@@ -9,6 +9,7 @@
 
     <template v-else-if="circle">
       <view class="hero" :class="`tone-${circle.category || 'general'}`">
+        <view class="hero-deco" />
         <view class="hero-top">
           <text class="hero-name">{{ circle.name }}</text>
           <text class="category-tag">{{ categoryLabel(circle.category) }}</text>
@@ -35,7 +36,10 @@
 
       <view v-if="activeTab === 'posts'" class="feed">
         <view class="feed-action">
-          <button v-if="canPost" class="compose-btn" @click="openCompose">＋ 发布动态</button>
+          <view v-if="canPost" class="compose-btn" @click="openCompose">
+            <CircleIcon class="compose-icon" name="plus-white" />
+            <text>发布动态</text>
+          </view>
           <text v-else class="join-hint" @click="toggleJoin">加入圈子后即可发布动态</text>
         </view>
 
@@ -76,8 +80,14 @@
               />
             </view>
             <view class="post-meta">
-              <text>♡ {{ post.like_count || 0 }}</text>
-              <text>💬 {{ post.comment_count || 0 }}</text>
+              <view class="meta-item">
+                <CircleIcon class="meta-icon" name="heart-coral" />
+                <text>{{ post.like_count || 0 }}</text>
+              </view>
+              <view class="meta-item">
+                <CircleIcon class="meta-icon" name="comment-muted" />
+                <text>{{ post.comment_count || 0 }}</text>
+              </view>
               <text v-if="post.is_pinned" class="pin-expiry">{{ pinExpiryLabel(post) }}</text>
               <text v-else-if="post.is_featured && post.circle_featured_until" class="pin-expiry">精华至 {{ formatDate(post.circle_featured_until) }}</text>
               <text v-if="isOwner" class="post-manage" @click.stop="managePost(post)">管理</text>
@@ -98,7 +108,7 @@
           <view v-for="member in members" :key="member.user_id || member.nickname" class="member">
             <view class="avatar">{{ member.nickname.slice(0, 1) }}</view>
             <text class="member-name">{{ member.nickname }}</text>
-            <text v-if="member.role === 'owner'" class="owner-tag">圈主</text>
+            <text v-if="member.role === 'owner' || member.role === 'admin'" class="owner-tag" :class="member.role">{{ member.role === 'owner' ? '圈主' : '管理员' }}</text>
           </view>
         </view>
         <text v-else class="empty-text">还没有成员，快来成为第一个加入的人</text>
@@ -116,11 +126,12 @@ import { communityAttachmentUrl, listCircleCommunityPosts, type CommunityAttachm
 import { formatDate, formatRelativeTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
+import CircleIcon from '@/components/circle/CircleIcon.vue'
 
 const auth = useAuthStore()
 const id = ref('')
 const circle = ref<Circle | null>(null)
-const members = ref<Array<{ user_id: string | null; nickname: string; role: 'owner' | 'member' }>>([])
+const members = ref<Array<{ user_id: string | null; nickname: string; role: 'owner' | 'admin' | 'member' }>>([])
 const loading = ref(true)
 const error = ref('')
 const page = ref(1)
@@ -383,67 +394,75 @@ function categoryLabel(value: string) {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f6f9f9; padding: 24rpx 28rpx 60rpx; box-sizing: border-box; }
-.hero { border-radius: 28rpx; padding: 32rpx; color: #fff; display: flex; flex-direction: column; gap: 14rpx; box-shadow: 0 18rpx 40rpx rgba(15, 23, 42, 0.18); }
-.tone-general { background: linear-gradient(135deg, #7c3aed, #a78bfa); }
-.tone-study { background: linear-gradient(135deg, #1d4ed8, #38bdf8); }
-.tone-sports { background: linear-gradient(135deg, #0f766e, #34d399); }
-.tone-music { background: linear-gradient(135deg, #db2777, #f472b6); }
-.tone-tech { background: linear-gradient(135deg, #0f172a, #475569); }
-.tone-life { background: linear-gradient(135deg, #ea580c, #fbbf24); }
-.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.hero-name { font-size: 36rpx; font-weight: 700; }
-.category-tag { font-size: 22rpx; background: rgba(255, 255, 255, 0.22); border-radius: 999rpx; padding: 4rpx 16rpx; }
-.hero-desc { font-size: 25rpx; opacity: 0.9; line-height: 1.6; }
-.hero-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4rpx; }
-.member-count { font-size: 25rpx; opacity: 0.9; }
-.join-btn { background: #fff; color: #7c3aed; font-size: 26rpx; padding: 12rpx 36rpx; border-radius: 999rpx; font-weight: 600; }
-.join-btn.joined { background: rgba(255, 255, 255, 0.22); color: #fff; }
-.tabs { display: flex; gap: 12rpx; margin-top: 22rpx; background: #fff; border-radius: 999rpx; padding: 8rpx; box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.05); }
-.tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8rpx; padding: 16rpx 0; border-radius: 999rpx; font-size: 27rpx; color: #64748b; }
-.tab.active { background: #f3e8ff; color: #7c3aed; font-weight: 600; }
-.tab-count { font-size: 22rpx; opacity: 0.8; }
-.feed { margin-top: 20rpx; display: flex; flex-direction: column; gap: 18rpx; }
+.page { min-height: 100vh; padding: 24rpx 28rpx 60rpx; box-sizing: border-box; }
+.hero { position: relative; overflow: hidden; padding: 30rpx; border-radius: 34rpx; color: #fff; box-shadow: 0 20rpx 44rpx rgba(11, 122, 77, .18); }
+.hero-deco { position: absolute; right: -56rpx; top: -64rpx; width: 188rpx; height: 188rpx; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+.tone-general { background: linear-gradient(135deg, #0b7a4d, #12a66a 62%, #4fca8f); }
+.tone-study { background: linear-gradient(135deg, #0e8a99, #1aaabd 62%, #5fd0dc); }
+.tone-sports { background: linear-gradient(135deg, #0b7a4d, #76c968 70%); }
+.tone-music { background: linear-gradient(135deg, #c98a10, #f2b233 70%); }
+.tone-tech { background: linear-gradient(135deg, #4c2f9e, #6a49bc 68%); }
+.tone-life { background: linear-gradient(135deg, #d9482b, #f26b4e 70%); }
+.hero-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.hero-name { min-width: 0; overflow: hidden; font-size: 36rpx; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.category-tag { flex: none; height: 36rpx; padding: 0 14rpx; border-radius: 999rpx; background: rgba(255, 255, 255, .22); font-size: 18rpx; line-height: 36rpx; }
+.hero-desc { position: relative; z-index: 1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; margin-top: 12rpx; color: rgba(255, 255, 255, .88); font-size: 22rpx; line-height: 1.6; }
+.hero-foot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; }
+.member-count { color: rgba(255, 255, 255, .86); font-size: 20rpx; }
+.join-btn { height: 60rpx; padding: 0 30rpx; border-radius: 999rpx; background: #fff; color: var(--tm-theme-brand-deep); font-size: 22rpx; font-weight: 700; line-height: 60rpx; }
+.join-btn.joined { background: rgba(255, 255, 255, .22); color: #fff; }
+
+.tabs { display: flex; gap: 10rpx; margin-top: 18rpx; padding: 8rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 999rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
+.tab { display: flex; flex: 1; height: 64rpx; align-items: center; justify-content: center; gap: 8rpx; border-radius: 999rpx; color: var(--tm-theme-ink-3); font-size: 23rpx; }
+.tab.active { background: var(--tm-theme-brand-soft); color: var(--tm-theme-brand-deep); font-weight: 700; }
+.tab-count { font-size: 18rpx; opacity: .8; }
+
+.feed { display: flex; margin-top: 18rpx; flex-direction: column; gap: 16rpx; }
 .feed-action { display: flex; justify-content: flex-end; }
-.compose-btn { margin: 0; background: linear-gradient(135deg, #7c3aed, #a78bfa); color: #fff; font-size: 26rpx; border-radius: 999rpx; padding: 0 34rpx; height: 68rpx; line-height: 68rpx; }
-.join-hint { font-size: 25rpx; color: #7c3aed; padding: 12rpx 0; }
-.post-list { display: flex; flex-direction: column; gap: 18rpx; }
-.post-card { background: #fff; border-radius: 24rpx; padding: 26rpx; display: flex; flex-direction: column; gap: 14rpx; box-shadow: 0 10rpx 30rpx rgba(15, 23, 42, 0.05); }
-.post-head { display: flex; align-items: center; gap: 16rpx; }
-.post-avatar { width: 64rpx; height: 64rpx; border-radius: 50%; background: #f3e8ff; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 26rpx; font-weight: 600; overflow: hidden; }
+.compose-btn { display: inline-flex; height: 68rpx; padding: 0 28rpx; align-items: center; gap: 6rpx; border-radius: 999rpx; background: linear-gradient(135deg, #12a66a, #0b7a4d); color: #fff; font-size: 22rpx; font-weight: 700; box-shadow: 0 12rpx 26rpx rgba(11, 122, 77, .24); }
+.compose-icon { width: 24rpx; height: 24rpx; }
+.join-hint { color: var(--tm-theme-brand); font-size: 22rpx; }
+
+.post-list { display: flex; flex-direction: column; gap: 16rpx; }
+.post-card { display: flex; padding: 24rpx; flex-direction: column; gap: 12rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 30rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
+.post-head { display: flex; align-items: center; gap: 14rpx; }
+.post-avatar { display: flex; width: 60rpx; height: 60rpx; align-items: center; justify-content: center; flex: none; overflow: hidden; border-radius: 50%; background: #eaf7f0; color: #0b7a4d; font-size: 24rpx; font-weight: 700; }
 .post-avatar image { width: 100%; height: 100%; }
 .post-author { display: flex; flex-direction: column; gap: 4rpx; }
 .post-author-row { display: flex; align-items: center; gap: 8rpx; }
-.post-author-name { font-size: 27rpx; font-weight: 600; color: #0f172a; }
-.verified-badge { font-size: 20rpx; color: #1d4ed8; background: #dbeafe; border-radius: 999rpx; padding: 2rpx 10rpx; }
-.post-time { font-size: 22rpx; color: #94a3b8; }
-.post-title { font-size: 30rpx; font-weight: 600; color: #0f172a; line-height: 1.5; }
-.post-topic { color: #7c3aed; font-weight: 500; }
-.post-badge { font-size: 20rpx; border-radius: 6rpx; padding: 2rpx 10rpx; margin-right: 8rpx; font-weight: 600; }
-.post-badge.pin { color: #dc2626; background: #fee2e2; }
-.post-badge.feature { color: #b45309; background: #fef3c7; }
-.post-manage { margin-left: auto; color: #7c3aed; font-weight: 500; }
-.post-content { font-size: 26rpx; color: #475569; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.post-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10rpx; }
-.post-images image { width: 100%; height: 190rpx; border-radius: 14rpx; background: #f1f5f9; }
-.post-meta { display: flex; gap: 28rpx; font-size: 23rpx; color: #94a3b8; }
-.pin-expiry { color: #dc2626; }
-.empty-card { background: #fff; border-radius: 24rpx; padding: 60rpx 30rpx; display: flex; flex-direction: column; align-items: center; gap: 12rpx; box-shadow: 0 10rpx 30rpx rgba(15, 23, 42, 0.05); }
-.empty-title { font-size: 29rpx; font-weight: 600; color: #0f172a; }
-.card { background: #fff; border-radius: 24rpx; padding: 28rpx; margin-top: 22rpx; display: flex; flex-direction: column; gap: 18rpx; box-shadow: 0 10rpx 30rpx rgba(15, 23, 42, 0.05); }
+.post-author-name { color: var(--tm-theme-ink); font-size: 23rpx; font-weight: 700; }
+.verified-badge { height: 28rpx; padding: 0 10rpx; border-radius: 999rpx; background: var(--tm-theme-brand-soft); color: var(--tm-theme-brand-deep); font-size: 16rpx; line-height: 28rpx; }
+.post-time { color: var(--tm-theme-ink-3); font-size: 18rpx; }
+.post-title { color: var(--tm-theme-ink); font-size: 27rpx; font-weight: 700; line-height: 1.5; }
+.post-topic { color: var(--tm-theme-brand); font-weight: 600; }
+.post-badge { height: 28rpx; padding: 0 10rpx; margin-right: 8rpx; border-radius: 8rpx; font-size: 16rpx; font-weight: 700; line-height: 28rpx; }
+.post-badge.pin { background: #fff0df; color: #b76a12; }
+.post-badge.feature { background: #e4f8ef; color: #0b7a4d; }
+.post-manage { margin-left: auto; color: var(--tm-theme-brand); font-weight: 600; }
+.post-content { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--tm-theme-ink-2); font-size: 22rpx; line-height: 1.7; }
+.post-images { display: flex; gap: 10rpx; }
+.post-images image { width: 0; height: 186rpx; flex: 1; border-radius: 18rpx; background: var(--tm-theme-soft); }
+.post-meta { display: flex; align-items: center; gap: 24rpx; color: var(--tm-theme-ink-3); font-size: 19rpx; }
+.meta-item { display: inline-flex; align-items: center; gap: 5rpx; }
+.meta-icon { width: 24rpx; height: 24rpx; }
+.pin-expiry { color: #b76a12; }
+.empty-card { display: flex; padding: 60rpx 30rpx; align-items: center; flex-direction: column; gap: 12rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 30rpx; background: #fff; }
+.empty-title { color: var(--tm-theme-ink); font-size: 27rpx; font-weight: 700; }
+.empty-text { color: var(--tm-theme-ink-3); font-size: 21rpx; }
+.card { display: flex; margin-top: 18rpx; padding: 24rpx; flex-direction: column; gap: 18rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 30rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
 .card-head { display: flex; align-items: center; justify-content: space-between; }
-.section-title { font-size: 29rpx; font-weight: 600; color: #0f172a; }
-.member-total { font-size: 23rpx; color: #94a3b8; }
+.section-title { color: var(--tm-theme-ink); font-size: 26rpx; font-weight: 800; }
+.member-total { color: var(--tm-theme-ink-3); font-size: 19rpx; }
 .member-list { display: flex; flex-direction: column; gap: 16rpx; }
 .member { display: flex; align-items: center; gap: 16rpx; }
-.avatar { width: 60rpx; height: 60rpx; border-radius: 50%; background: #f3e8ff; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 26rpx; font-weight: 600; }
-.member-name { font-size: 27rpx; color: #0f172a; flex: 1; }
-.owner-tag { font-size: 22rpx; color: #b45309; background: #fef3c7; border-radius: 999rpx; padding: 4rpx 14rpx; }
-.empty-text { font-size: 25rpx; color: #94a3b8; }
-.more-btn { text-align: center; font-size: 25rpx; color: #7c3aed; padding: 16rpx 0 4rpx; }
-.state-card { margin-top: 120rpx; background: #fff; border-radius: 24rpx; padding: 60rpx 30rpx; display: flex; flex-direction: column; align-items: center; gap: 16rpx; color: #64748b; }
+.avatar { display: flex; width: 58rpx; height: 58rpx; align-items: center; justify-content: center; border-radius: 50%; background: #eaf7f0; color: #0b7a4d; font-size: 23rpx; font-weight: 700; }
+.member-name { flex: 1; color: var(--tm-theme-ink); font-size: 23rpx; }
+.owner-tag { height: 32rpx; padding: 0 12rpx; border-radius: 999rpx; background: #fff1de; color: #a86912; font-size: 17rpx; line-height: 32rpx; }
+.owner-tag.admin { background: var(--tm-theme-brand-soft); color: var(--tm-theme-brand-deep); }
+.more-btn { padding: 10rpx 0 2rpx; color: var(--tm-theme-brand); font-size: 21rpx; text-align: center; }
+.state-card { display: flex; margin-top: 100rpx; padding: 60rpx 30rpx; align-items: center; flex-direction: column; gap: 16rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 30rpx; background: #fff; color: var(--tm-theme-ink-3); }
 .state-card.small { margin-top: 0; padding: 40rpx 30rpx; }
-.state-title { font-size: 30rpx; font-weight: 600; color: #0f172a; }
-.state-copy { font-size: 25rpx; color: #94a3b8; text-align: center; }
-.state-btn { margin-top: 10rpx; background: #7c3aed; color: #fff; border-radius: 999rpx; font-size: 26rpx; padding: 0 40rpx; height: 72rpx; line-height: 72rpx; }
+.state-title { color: var(--tm-theme-ink); font-size: 27rpx; font-weight: 700; }
+.state-copy { color: var(--tm-theme-ink-3); font-size: 21rpx; text-align: center; }
+.state-btn { margin-top: 10rpx; height: 68rpx; padding: 0 36rpx; border-radius: 999rpx; background: var(--tm-theme-brand); color: #fff; font-size: 22rpx; line-height: 68rpx; }
 </style>

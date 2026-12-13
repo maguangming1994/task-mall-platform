@@ -31,11 +31,16 @@ class CoursePackageEnrollmentService
      */
     public function enroll(User $user, CoursePackage $package, string $idempotencyKey, array $options = []): array
     {
-        if ($user->campus_id === null) {
+        $circleEntry = (bool) ($options['circle_entry'] ?? false);
+        if ($user->campus_id === null && ! $circleEntry) {
             throw ValidationException::withMessages(['campus' => ['请先绑定学校后再报名课程包。']]);
         }
 
-        $package = $this->catalog->visiblePackage($package->public_id, (int) $user->campus_id);
+        // 口令圈白名单：未绑校用户按圈子所属校区（可为空）匹配可见课程包
+        $campusId = $user->campus_id !== null
+            ? (int) $user->campus_id
+            : ($circleEntry ? ($options['circle_campus_id'] ?? null) : null);
+        $package = $this->catalog->visiblePackage($package->public_id, $campusId);
 
         if (! $this->access->allowsAccess($user, $package->access_type, $package->access_rules)) {
             throw ValidationException::withMessages([
@@ -71,11 +76,11 @@ class CoursePackageEnrollmentService
 
         try {
             $enrollment = $package->access_type === CoursePackage::ACCESS_PERMISSION
-                ? $this->createActive($user, $package, $hash, CoursePackageEnrollment::SOURCE_PERMISSION, 'permission')
+                ? $this->createActive($user, $package, $hash, CoursePackageEnrollment::SOURCE_PERMISSION, 'permission', $campusId)
                 : match ($package->sale_type) {
-                    CoursePackage::SALE_FREE => $this->createActive($user, $package, $hash, CoursePackageEnrollment::SOURCE_FREE, 'free'),
-                    CoursePackage::SALE_POINTS => $this->createPoints($user, $package, $hash),
-                    CoursePackage::SALE_CASH => $this->createCash($user, $package, $hash),
+                    CoursePackage::SALE_FREE => $this->createActive($user, $package, $hash, CoursePackageEnrollment::SOURCE_FREE, 'free', $campusId),
+                    CoursePackage::SALE_POINTS => $this->createPoints($user, $package, $hash, $campusId),
+                    CoursePackage::SALE_CASH => $this->createCash($user, $package, $hash, $campusId),
                     default => throw ValidationException::withMessages(['package' => ['课程包售卖方式无效。']]),
                 };
         } catch (QueryException $exception) {
@@ -140,7 +145,12 @@ class CoursePackageEnrollmentService
                 ->whereKey($package->id)
                 ->increment('student_count');
 
-            $this->unlockCourses(User::query()->findOrFail($locked->user_id), $package, $locked);
+            $this->unlockCourses(
+                User::query()->findOrFail($locked->user_id),
+                $package,
+                $locked,
+                $locked->campus_id !== null ? (int) $locked->campus_id : null,
+            );
 
             return $locked->fresh();
         });
@@ -324,7 +334,7 @@ class CoursePackageEnrollmentService
     /**
      * 包报名成功即解锁包内全部已发布课程，写入 source=package 的单课报名。
      */
-    private function unlockCourses(User $user, CoursePackage $package, CoursePackageEnrollment $enrollment): void
+    private function unlockCourses(User $user, CoursePackage $package, CoursePackageEnrollment $enrollment, ?int $campusId): void
     {
         $courses = $package->courses()->withoutGlobalScope('campus_context')->where('status', Course::STATUS_PUBLISHED)->get();
 
@@ -343,7 +353,7 @@ class CoursePackageEnrollmentService
             }
 
             CourseEnrollment::query()->create([
-                'campus_id' => (int) $user->campus_id,
+                'campus_id' => $campusId,
                 'course_id' => $course->id,
                 'package_enrollment_id' => $enrollment->id,
                 'user_id' => $user->id,
@@ -360,11 +370,11 @@ class CoursePackageEnrollmentService
         }
     }
 
-    private function createActive(User $user, CoursePackage $package, string $hash, string $source, string $paymentMethod): CoursePackageEnrollment
+    private function createActive(User $user, CoursePackage $package, string $hash, string $source, string $paymentMethod, ?int $campusId): CoursePackageEnrollment
     {
-        return DB::transaction(function () use ($user, $package, $hash, $source, $paymentMethod): CoursePackageEnrollment {
+        return DB::transaction(function () use ($user, $package, $hash, $source, $paymentMethod, $campusId): CoursePackageEnrollment {
             $enrollment = CoursePackageEnrollment::query()->create([
-                'campus_id' => (int) $user->campus_id,
+                'campus_id' => $campusId,
                 'package_id' => $package->id,
                 'user_id' => $user->id,
                 'source' => $source,
@@ -376,19 +386,19 @@ class CoursePackageEnrollmentService
                 'idempotency_key_hash' => $hash,
             ]);
             CoursePackage::query()->withoutGlobalScope('campus_context')->whereKey($package->id)->increment('student_count');
-            $this->unlockCourses($user, $package, $enrollment);
+            $this->unlockCourses($user, $package, $enrollment, $campusId);
 
             return $enrollment;
         });
     }
 
-    private function createPoints(User $user, CoursePackage $package, string $hash): CoursePackageEnrollment
+    private function createPoints(User $user, CoursePackage $package, string $hash, ?int $campusId): CoursePackageEnrollment
     {
         if ((int) $package->points_price <= 0) {
             throw ValidationException::withMessages(['package' => ['该课程包积分价格未配置。']]);
         }
 
-        return DB::transaction(function () use ($user, $package, $hash): CoursePackageEnrollment {
+        return DB::transaction(function () use ($user, $package, $hash, $campusId): CoursePackageEnrollment {
             $this->ledger->debitPoints(
                 $user,
                 (int) $package->points_price,
@@ -398,18 +408,18 @@ class CoursePackageEnrollmentService
                 'course',
             );
 
-            return $this->createActive($user, $package, $hash, CoursePackageEnrollment::SOURCE_POINTS, 'points');
+            return $this->createActive($user, $package, $hash, CoursePackageEnrollment::SOURCE_POINTS, 'points', $campusId);
         });
     }
 
-    private function createCash(User $user, CoursePackage $package, string $hash): CoursePackageEnrollment
+    private function createCash(User $user, CoursePackage $package, string $hash, ?int $campusId): CoursePackageEnrollment
     {
         if ((int) $package->price_cents <= 0) {
             throw ValidationException::withMessages(['package' => ['该课程包现金价格未配置。']]);
         }
 
         return CoursePackageEnrollment::query()->create([
-            'campus_id' => (int) $user->campus_id,
+            'campus_id' => $campusId,
             'package_id' => $package->id,
             'user_id' => $user->id,
             'source' => CoursePackageEnrollment::SOURCE_CASH,

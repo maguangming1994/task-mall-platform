@@ -331,7 +331,7 @@ export default function PosterCanvasPreview({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-    } catch (e) {
+    } catch {
       // 跨域图片可能 taint canvas；此时导出会抛 SecurityError
       setErr('导出失败：背景图跨域导致 canvas 被污染，无法导出。');
     }

@@ -2,12 +2,16 @@
 
 namespace App\Modules\Circle\Services;
 
+use App\Models\User;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Community\Models\CommunityPost;
 
 class CirclePostHighlightService
 {
-    public function __construct(private readonly CircleModerationLogger $logger) {}
+    public function __construct(
+        private readonly CircleModerationLogger $logger,
+        private readonly CircleNotificationService $notifications,
+    ) {}
 
     /**
      * @param  array{pinned?: bool, featured?: bool, pinned_days?: int|null, featured_days?: int|null, pin_order?: int|null}  $data
@@ -100,9 +104,41 @@ class CirclePostHighlightService
                     'after' => $after,
                 ]);
             }
+
+            // 仅圈主/管理员操作时通知作者；系统自动置顶不打扰，作者自己操作也不通知
+            if (in_array($actorType, ['user', 'admin'], true) && $post->user_id !== null && $post->user_id !== $actorId) {
+                $author = User::query()->find($post->user_id);
+                if ($author !== null) {
+                    $this->notifyHighlight($circle, $post, $author, $before, $after);
+                }
+            }
         }
 
         return $post;
+    }
+
+    /**
+     * 只在置顶/精华状态真正发生切换时通知，重复设置或延长有效期不重复打扰。
+     *
+     * @param  array<string,mixed>  $before
+     * @param  array<string,mixed>  $after
+     */
+    private function notifyHighlight(Circle $circle, CommunityPost $post, User $author, array $before, array $after): void
+    {
+        $title = (string) $post->title;
+        $publicId = $post->public_id;
+        // 用微秒级时间戳区分「取消后再次置顶/加精」这类真实状态切换，避免同一秒被去重
+        $stamp = now()->format('YmdHisu');
+        if (! $before['pinned'] && $after['pinned']) {
+            $this->notifications->postHighlightChanged($circle, $author, 'circle_post_pinned', $publicId, $title, 'circle-pin:'.$circle->public_id.':'.$publicId.':'.$stamp);
+        } elseif ($before['pinned'] && ! $after['pinned']) {
+            $this->notifications->postHighlightChanged($circle, $author, 'circle_post_unpinned', $publicId, $title, 'circle-unpin:'.$circle->public_id.':'.$publicId.':'.$stamp);
+        }
+        if (! $before['featured'] && $after['featured']) {
+            $this->notifications->postHighlightChanged($circle, $author, 'circle_post_featured', $publicId, $title, 'circle-feature:'.$circle->public_id.':'.$publicId.':'.$stamp);
+        } elseif ($before['featured'] && ! $after['featured']) {
+            $this->notifications->postHighlightChanged($circle, $author, 'circle_post_unfeatured', $publicId, $title, 'circle-unfeature:'.$circle->public_id.':'.$publicId.':'.$stamp);
+        }
     }
 
     /**

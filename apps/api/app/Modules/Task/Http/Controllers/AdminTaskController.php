@@ -167,6 +167,8 @@ class AdminTaskController extends Controller
             'claim_starts_at' => ['required', 'date'], 'claim_ends_at' => ['required', 'date'],
             'submit_ends_at' => ['required', 'date'], 'rules' => ['sometimes', 'array'],
             'data_batch_id' => ['sometimes', 'nullable', 'string', 'size:26'],
+            // 圈内任务：绑定后只在对应圈子的任务列表中展示，留空为普通任务。
+            'circle_id' => ['sometimes', 'nullable', 'string', 'size:26', Rule::exists('circles', 'public_id')],
             // 平台投放任务：strict 隔离校区也可跨校展示，仅超级管理员可设置。
             'is_platform_wide' => ['sometimes', 'boolean'],
             // 达人专属任务：仅拥有达人身份的用户可见、可领取。
@@ -201,6 +203,7 @@ class AdminTaskController extends Controller
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
             'steps' => $data['steps'] ?? [],
+            'circle_id' => filled($data['circle_id'] ?? null) ? $data['circle_id'] : null,
             'is_platform_wide' => (bool) ($data['is_platform_wide'] ?? false),
             'talent_only' => (bool) ($data['talent_only'] ?? false),
             'talent_category_code' => ! empty($data['talent_only']) ? ($data['talent_category_code'] ?? null) : null,

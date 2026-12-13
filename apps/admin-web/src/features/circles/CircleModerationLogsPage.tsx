@@ -15,6 +15,15 @@ const actionOptions = [
   { value: 'pin_order', label: '调整置顶排序' },
   { value: 'owner_assigned', label: '设置圈主' },
   { value: 'owner_removed', label: '取消圈主' },
+  { value: 'owner_transferred', label: '转让圈主' },
+  { value: 'announcement_updated', label: '更新公告' },
+  { value: 'announcement_reminded', label: '提醒未读成员' },
+  { value: 'settings_updated', label: '更新圈子设置' },
+  { value: 'member_role_updated', label: '调整成员角色' },
+  { value: 'member_removed', label: '移出成员' },
+  { value: 'member_removed_batch', label: '批量移出成员' },
+  { value: 'member_muted', label: '禁言成员' },
+  { value: 'member_unmuted', label: '解除禁言' },
 ]
 
 const actorOptions = [
@@ -24,18 +33,28 @@ const actorOptions = [
 ]
 
 const actorLabel: Record<string, string> = { user: '圈主', admin: '管理员', system: '系统' }
+const roleLabel: Record<string, string> = { owner: '圈主', admin: '管理员', member: '普通成员' }
 
 function formatTime(value: string | null) {
   return value ? value.replace('T', ' ').slice(0, 19) : '—'
 }
 
-/** 把 metadata 的前后快照压缩成一行可读描述。 */
+/** 把 metadata 的前后快照或治理字段压缩成一行可读描述。 */
 function describe(log: CircleModerationLogRow) {
   const before = log.metadata?.before as Record<string, unknown> | undefined
   const after = log.metadata?.after as Record<string, unknown> | undefined
   if (!before || !after) {
-    const target = log.metadata?.target_user_id as string | undefined
-    return target ? `目标用户：${target}` : '—'
+    const meta = log.metadata ?? {}
+    const parts: string[] = []
+    if (meta.target_user_id) parts.push(`目标用户：${String(meta.target_user_id)}`)
+    if (Array.isArray(meta.target_user_ids)) parts.push(`目标用户：${meta.target_user_ids.length} 人`)
+    if (meta.muted_until) parts.push(`禁言至 ${String(meta.muted_until).slice(0, 16)}`)
+    if (meta.reason) parts.push(`原因：${String(meta.reason)}`)
+    if (typeof meta.notified_count === 'number') parts.push(`已提醒 ${meta.notified_count} 人`)
+    if (typeof meta.removed_count === 'number') parts.push(`移出 ${meta.removed_count} 人`)
+    if (meta.role) parts.push(`角色：${roleLabel[String(meta.role)] ?? String(meta.role)}`)
+    if (Array.isArray(meta.fields)) parts.push(`变更字段：${meta.fields.join('、')}`)
+    return parts.length ? parts.join('；') : '—'
   }
   const parts: string[] = []
   if (before.pinned !== after.pinned) parts.push(`置顶：${before.pinned ? '是' : '否'} → ${after.pinned ? '是' : '否'}`)
@@ -86,7 +105,7 @@ export function CircleModerationLogsPage() {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Space wrap>
           <Typography.Title level={4} style={{ margin: 0 }}>圈子操作日志</Typography.Title>
-          <Typography.Text type="secondary">记录圈主与管理员对圈子动态的置顶、精华、排序及圈主变更操作。</Typography.Text>
+          <Typography.Text type="secondary">记录圈主与管理员对圈子动态的置顶、精华、排序，以及公告、成员治理与圈主变更操作。</Typography.Text>
         </Space>
         <Space wrap>
           <Select
@@ -138,7 +157,7 @@ export function CircleModerationLogsPage() {
               title: '帖子', width: 280,
               render: (_: unknown, row: CircleModerationLogRow) => (
                 <Space direction="vertical" size={0}>
-                  <Typography.Text>{row.post_title || '（圈主变更）'}</Typography.Text>
+                  <Typography.Text>{row.post_title || '（圈子操作）'}</Typography.Text>
                   {row.post_id && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{row.post_id}</Typography.Text>}
                 </Space>
               ),

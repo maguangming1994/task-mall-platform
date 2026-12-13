@@ -218,6 +218,7 @@ const categories: Array<{ value: CategoryFilter; label: string }> = [
   { value: 'after_sale', label: '售后' },
   { value: 'asset', label: '资产' },
   { value: 'community', label: '社区' },
+  { value: 'circle', label: '圈子' },
   { value: 'material', label: '资料' },
   { value: 'system', label: '系统' },
 ]
@@ -645,8 +646,8 @@ async function persistPreference(rollback: () => void) {
 }
 
 function unreadFor(category: CategoryFilter) { return category ? Number(categoryUnreadCounts.value[category] || 0) : unreadTotal.value }
-function categoryText(value: string) { return ({ task: '任务', asset: '资产', order: '订单', after_sale: '售后', community: '社区', material: '资料', system: '系统' } as Record<string, string>)[value] || '系统' }
-function categoryMark(value: string) { return ({ task: '任', asset: '资', order: '单', after_sale: '售', community: '聊', material: '料', system: '系' } as Record<string, string>)[value] || '信' }
+function categoryText(value: string) { return ({ task: '任务', asset: '资产', order: '订单', after_sale: '售后', community: '社区', circle: '圈子', material: '资料', system: '系统' } as Record<string, string>)[value] || '系统' }
+function categoryMark(value: string) { return ({ task: '任', asset: '资', order: '单', after_sale: '售', community: '聊', circle: '圈', material: '料', system: '系' } as Record<string, string>)[value] || '信' }
 function uniqueNotifications(values: AppNotification[]) { return Array.from(new Map(values.map((item) => [item.id, item])).values()) }
 
 function communitySceneGroup(sceneCode: string): Exclude<CommunityFilter, 'all'> {
@@ -657,6 +658,11 @@ function communitySceneGroup(sceneCode: string): Exclude<CommunityFilter, 'all'>
 
 function notificationTarget(item: AppNotification): string {
   const data = item.data || {}
+  // 圈子公告：已入圈成员从通知直接切回对应圈子
+  if (item.scene_code === 'circle_announcement_updated') {
+    const circleId = firstString(data, ['circle_id'])
+    return circleId ? `/pages-circle/join/index?circle=${encodeURIComponent(circleId)}` : '/pages-circle/join/index'
+  }
   if (item.category === 'task') {
     const claimId = firstString(data, ['task_claim_id', 'claim_id'])
     if (claimId) return `/pages/task-claim/index?id=${encodeURIComponent(claimId)}`
@@ -673,6 +679,22 @@ function notificationTarget(item: AppNotification): string {
     return refundId ? `/pages/after-sale-detail/index?id=${encodeURIComponent(refundId)}` : '/pages/after-sales/index'
   }
   if (item.category === 'asset') return '/pages/assets/index'
+  if (item.category === 'circle') {
+    const circleId = firstString(data, ['circle_id'])
+    // 治理结果与公告类通知：回到对应圈子的入口页
+    if ([
+      'circle_announcement_updated', 'circle_announcement_reminded',
+      'circle_member_muted', 'circle_member_unmuted', 'circle_member_role_changed', 'circle_member_removed',
+    ].includes(item.scene_code)) {
+      return circleId ? `/pages-circle/join/index?circle=${encodeURIComponent(circleId)}` : '/pages-circle/join/index'
+    }
+    const circlePostId = firstString(data, ['post_id', 'post_public_id'])
+    if (circlePostId) return `/pages/community-detail/index?id=${encodeURIComponent(circlePostId)}`
+    const circleTaskId = firstString(data, ['task_id', 'task_public_id'])
+    if (circleTaskId) return `/pages/task-detail/index?id=${encodeURIComponent(circleTaskId)}`
+    if (item.scene_code.startsWith('circle_material')) return '/pages-circle/materials/index'
+    return circleId ? `/pages-circle/join/index?circle=${encodeURIComponent(circleId)}` : ''
+  }
   if (item.category === 'community') {
     if (['post_review_pending', 'post_review_rejected', 'post_hidden', 'post_deleted', 'post_appeal_submitted', 'post_appeal_rejected'].includes(item.scene_code)) {
       return '/pages/community/index?view=mine'

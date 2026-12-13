@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Empty, Skeleton } from 'antd'
+import { Button, Empty, Skeleton } from 'antd'
 import {
   getOperationsAnalytics,
   getOperationsDashboard,
@@ -108,7 +108,12 @@ export function DashboardPage() {
           </div>
 
           <div className="xq-card">
-            <p className="xq-card-title">待办队列</p>
+            <p className="xq-card-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>待办队列</span>
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/reviews')}>
+                进入审核中心
+              </Button>
+            </p>
             <div className="xq-todo">
               {queues.map((queue) => {
                 const value = summary?.[queue.key] ?? 0

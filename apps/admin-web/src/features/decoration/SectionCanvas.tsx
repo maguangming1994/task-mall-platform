@@ -11,7 +11,8 @@ import { Button, Popconfirm, Switch, Tooltip, Typography } from 'antd'
 import { useRef, useState } from 'react'
 import type { DragEvent, ReactNode } from 'react'
 import type { DecorationSection } from '../../api/admin'
-import { SectionPreview, sectionOuterStyle } from './DecorationPreview'
+import { SectionPreview } from './DecorationPreview'
+import { sectionOuterStyle } from './sectionStyle'
 import { createDecorationSection, sectionTypeLabel } from './sectionRegistry'
 
 interface Props {

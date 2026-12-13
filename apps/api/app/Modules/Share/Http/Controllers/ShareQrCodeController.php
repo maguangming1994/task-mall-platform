@@ -4,6 +4,9 @@ namespace App\Modules\Share\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Modules\Circle\Models\Circle;
+use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\ShortLink;
 use App\Modules\Material\Models\Material;
@@ -21,10 +24,11 @@ use Symfony\Component\HttpFoundation\Response;
  * 分享二维码：海报二维码优先返回微信小程序码，小程序未上线时回退 H5 链接。
  *
  * 公开接口：分享落地页可能未登录，因此不要求登录态；target 使用 public_id，避免暴露自增 ID。
+ * 例外：圈子口令分享仅圈主/管理员可用（需登录态），避免公开接口泄露入圈口令。
  */
 class ShareQrCodeController extends Controller
 {
-    private const TARGETS = ['community_post', 'task', 'product', 'store', 'store_product', 'material', 'second_hand', 'referral'];
+    private const TARGETS = ['community_post', 'task', 'product', 'store', 'store_product', 'material', 'second_hand', 'referral', 'circle'];
 
     public function __construct(private readonly MiniProgramCodeService $codes) {}
 
@@ -34,7 +38,7 @@ class ShareQrCodeController extends Controller
     public function show(Request $request): JsonResponse
     {
         $data = $this->validated($request);
-        $target = $this->resolve($data['type'], $data['id'], $data['share_token']);
+        $target = $this->resolve($data['type'], $data['id'], $data['share_token'], $request->user());
         if ($target === null) {
             return ApiResponse::error('SHARE_TARGET_NOT_FOUND', '分享内容不存在或已下架。', 404);
         }
@@ -65,7 +69,8 @@ class ShareQrCodeController extends Controller
     public function image(Request $request): Response
     {
         $data = $this->validated($request);
-        $target = $this->resolve($data['type'], $data['id'], $data['share_token']);
+        // 圈子口令属于圈主权限，二维码图片接口不带登录态，直接拒绝由前端回退 H5 链接二维码。
+        $target = $this->resolve($data['type'], $data['id'], $data['share_token'], null);
         $png = $target === null ? null : $this->codes->png($target['path']);
         if ($png === null) {
             abort(404, '小程序码暂不可用');
@@ -96,7 +101,7 @@ class ShareQrCodeController extends Controller
     }
 
     /** @return array{path:string,h5:string}|null */
-    private function resolve(string $type, string $id, ?string $shareToken = null): ?array
+    private function resolve(string $type, string $id, ?string $shareToken = null, ?User $user = null): ?array
     {
         if ($id === '') {
             return null;
@@ -127,6 +132,7 @@ class ShareQrCodeController extends Controller
             'referral' => preg_match('/^[A-Za-z0-9]{4,32}$/', $id) === 1
                 ? $this->referral($id, $h5Base)
                 : null,
+            'circle' => $this->circle($id, $h5Base, $user),
             default => null,
         };
     }
@@ -158,6 +164,38 @@ class ShareQrCodeController extends Controller
             'path' => $page.'?'.$queryString,
             'h5' => $h5Base.'/#'.$page.'?'.$queryString,
         ];
+    }
+
+    /**
+     * 圈子口令分享：仅圈主与管理员可生成，避免公开接口泄露入圈口令。
+     *
+     * @return array{path:string,h5:string}|null
+     */
+    private function circle(string $publicId, string $h5Base, ?User $user): ?array
+    {
+        if ($user === null) {
+            return null;
+        }
+        $circle = Circle::query()
+            ->where('public_id', $publicId)
+            ->where('is_published', true)
+            ->first();
+        if ($circle === null || ! $circle->isCodeUsable()) {
+            return null;
+        }
+        $isManager = CircleMember::query()
+            ->where('circle_id', $circle->id)
+            ->where('user_id', $user->id)
+            ->where('status', CircleMember::STATUS_ACTIVE)
+            ->whereIn('role', [CircleMember::ROLE_OWNER, CircleMember::ROLE_ADMIN])
+            ->exists();
+        if (! $isManager) {
+            return null;
+        }
+
+        $path = '/pages-circle/join/index?code='.rawurlencode(strtoupper((string) $circle->join_code));
+
+        return ['path' => $path, 'h5' => $h5Base.'/#'.$path];
     }
 
     /** @return array{path:string,h5:string} */

@@ -140,7 +140,7 @@ export async function chooseAndUploadTaskImage(token: string): Promise<string> {
   return ticket.file_id
 }
 
-export type PrivateImagePurpose = 'task_submission' | 'task_report' | 'refund_evidence' | 'return_shipping' | 'community' | 'campus_agent_post' | 'second_hand' | 'offline_recharge' | 'rider_application'
+export type PrivateImagePurpose = 'task_submission' | 'task_report' | 'refund_evidence' | 'return_shipping' | 'community' | 'campus_agent_post' | 'second_hand' | 'offline_recharge' | 'rider_application' | 'circle_cover'
 
 export async function chooseAndUploadPrivateImage(token: string, purpose: PrivateImagePurpose): Promise<{ fileId: string; previewUrl: string }> {
   const selected = await chooseImage()

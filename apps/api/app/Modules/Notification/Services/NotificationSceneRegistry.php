@@ -60,6 +60,25 @@ class NotificationSceneRegistry
             'post_restored' => $this->scene('community', '申诉通过', '帖子已恢复', '“{{post_title}}”的申诉已通过，内容已经恢复。', ['in_app', 'wechat_mini'], 70, true),
             'post_appeal_rejected' => $this->scene('community', '申诉未通过', '帖子申诉未通过', '“{{post_title}}”的申诉未通过：{{review_note}}', ['in_app', 'wechat_mini'], 80, true, 'pages/community/index?view=mine'),
 
+            // 圈子公告：仅站内信，避免圈主频繁发布消耗成员的一次性微信订阅授权。
+            'circle_announcement_updated' => $this->scene('circle', '圈子公告', '圈子公告已更新', '「{{circle_name}}」发布了新公告：{{announcement}}', ['in_app'], 10, false, 'pages-circle/home/index'),
+            'circle_announcement_reminded' => $this->scene('circle', '公告提醒', '圈子公告待查看', '「{{circle_name}}」提醒你查看最新公告：{{announcement}}', ['in_app'], 12, false, 'pages-circle/announcements/index'),
+            // 圈内内容发布：扇出给本圈其他活跃成员，让圈子消息入口真正有内容。
+            'circle_post_published' => $this->scene('circle', '圈内新动态', '圈子有新动态', '「{{circle_name}}」有新动态：{{author_name}} 发布了“{{post_title}}”', ['in_app'], 20, false, 'pages/community-detail/index?id={{post_id}}'),
+            // 评论与回复通知复用社区场景（community_post_commented / community_comment_replied），避免同一条评论发两份通知。
+            'circle_task_published' => $this->scene('circle', '圈内新任务', '圈子有新任务', '「{{circle_name}}」发布了新任务“{{task_title}}”，快去看看吧。', ['in_app'], 30, false, 'pages/task-detail/index?id={{task_id}}'),
+            'circle_material_published' => $this->scene('circle', '圈内新资料', '圈子有新资料', '「{{circle_name}}」新增资料《{{material_title}}》，欢迎查看。', ['in_app'], 40, false, 'pages-circle/materials/index'),
+            // 成员治理结果：只通知被操作的成员本人。
+            'circle_member_muted' => $this->scene('circle', '成员禁言', '你已被禁言', '你在「{{circle_name}}」被禁言至 {{muted_until}}{{reason}}', ['in_app'], 50, true, 'pages-circle/join/index?circle={{circle_id}}'),
+            'circle_member_unmuted' => $this->scene('circle', '解除禁言', '禁言已解除', '你在「{{circle_name}}」的禁言已解除，可以正常发帖与评论了。', ['in_app'], 55, true, 'pages-circle/join/index?circle={{circle_id}}'),
+            'circle_member_role_changed' => $this->scene('circle', '身份变更', '圈子身份已变更', '你在「{{circle_name}}」的身份已调整为：{{role_name}}。', ['in_app'], 60, false, 'pages-circle/join/index?circle={{circle_id}}'),
+            'circle_member_removed' => $this->scene('circle', '移出圈子', '你已被移出圈子', '你已被移出「{{circle_name}}」，如有疑问请联系圈主。', ['in_app'], 70, true, 'pages-circle/join/index?circle={{circle_id}}'),
+            // 动态被置顶 / 加精：只通知动态作者本人。
+            'circle_post_pinned' => $this->scene('circle', '动态置顶', '你的动态被设为置顶', '你的动态“{{post_title}}”被「{{circle_name}}」设为置顶。', ['in_app'], 80, false, 'pages/community-detail/index?id={{post_id}}'),
+            'circle_post_unpinned' => $this->scene('circle', '取消置顶', '你的动态已取消置顶', '你的动态“{{post_title}}”在「{{circle_name}}」的置顶已取消。', ['in_app'], 82, false, 'pages/community-detail/index?id={{post_id}}'),
+            'circle_post_featured' => $this->scene('circle', '动态加精', '你的动态被设为精华', '你的动态“{{post_title}}”被「{{circle_name}}」设为精华。', ['in_app'], 84, false, 'pages/community-detail/index?id={{post_id}}'),
+            'circle_post_unfeatured' => $this->scene('circle', '取消精华', '你的动态已取消精华', '你的动态“{{post_title}}”在「{{circle_name}}」的精华已取消。', ['in_app'], 86, false, 'pages/community-detail/index?id={{post_id}}'),
+
             'second_hand_item_approved' => $this->scene('second_hand', '审核通过', '闲置商品审核通过', '你发布的“{{item_title}}”已通过审核，公开展示中。', ['in_app'], 10),
             'second_hand_item_rejected' => $this->scene('second_hand', '审核未通过', '闲置商品审核未通过', '你发布的“{{item_title}}”未通过审核：{{review_note}}', ['in_app'], 20, false, 'pages/second-hand/my-items'),
             'second_hand_order_created' => $this->scene('second_hand', '有人下单', '闲置订单已创建', '你的“{{item_title}}”被下单了，等待买家支付。', ['in_app'], 30),
@@ -116,12 +135,13 @@ class NotificationSceneRegistry
             'second_hand' => ['item_title', 'item_id', 'order_id', 'amount', 'score', 'review_note', 'occurred_at'],
             'material' => ['material_title', 'material_id', 'report_id', 'review_note', 'occurred_at'],
             'talent' => ['application_id', 'settlement_id', 'amount', 'review_note', 'status_text', 'level_name', 'level_code', 'profile_id', 'occurred_at'],
+            'circle' => ['circle_name', 'announcement', 'circle_id', 'post_title', 'post_id', 'author_name', 'task_title', 'task_id', 'material_title', 'material_id', 'occurred_at', 'muted_until', 'reason', 'role_name'],
             default => ['post_title', 'status_text', 'post_id', 'review_note', 'comment_author', 'comment_excerpt', 'occurred_at'],
         };
 
         return [
             'domain' => $domain,
-            'domain_name' => ['task' => '任务进度', 'exam' => '培训考核', 'order' => '订单状态', 'community' => '社区互动', 'second_hand' => '闲置交易', 'material' => '资料共享', 'talent' => '达人合作'][$domain],
+            'domain_name' => ['task' => '任务进度', 'exam' => '培训考核', 'order' => '订单状态', 'community' => '社区互动', 'second_hand' => '闲置交易', 'material' => '资料共享', 'talent' => '达人合作', 'circle' => '圈子通知'][$domain],
             'name' => $name,
             // 培训考核与任务门槛同属任务场景，统一归到任务消息分类，避免新增无法筛选的消息分类。
             'category' => match ($domain) {
@@ -139,6 +159,7 @@ class NotificationSceneRegistry
                 'exam' => 'pages-exam/index?requirement={{requirement_id}}',
                 'order' => 'pages/order-detail/index?id={{order_id}}',
                 'second_hand' => 'pages/second-hand/order-detail?id={{order_id}}',
+                'circle' => 'pages-circle/home/index',
                 default => 'pages/community-detail/index?id={{post_id}}',
             },
             'subscription_context' => $domain,

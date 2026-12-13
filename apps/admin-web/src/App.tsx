@@ -31,14 +31,15 @@ import {
   Tooltip,
   message,
 } from 'antd'
-import zhCN from 'antd/locale/zh_CN'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import type { MenuProps } from 'antd'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
 import { ApiError, changeAdminPassword, createAdminPageFavorite, deleteAdminPageFavorite, getAdminCampusScope, getRememberedAdminAccount, listAdminPageFavorites, setAdminCampusScope, type AdminMfaChallenge } from './api/admin'
 import { useAdminAuth } from './features/auth/AdminAuthContext'
 import { AdminAuthProvider } from './features/auth/AdminAuthProvider'
 import { rememberBrowserPassword } from './features/auth/browserPassword'
-import { TutorApp } from './features/tutor/TutorApp'
-import { findRoute, navigate, useHashPath, visibleGroups, type AdminPageDef } from './routes'
+import { FavoritesContext } from './features/favorites/FavoritesContext'
+import { findRoute, navigate, preloadPage, SIDEBAR_SECTIONS, sidebarGroups, useHashPath, visibleGroups, type AdminPageDef } from './routes'
+import antdZhCN from './locale/antdZhCN'
 import './App.css'
 import './styles/xq.css'
 
@@ -249,6 +250,60 @@ function favoriteFailText(error: unknown): string {
   }
 }
 
+/** 导师工作台按需加载：避免把建课编辑器的组件与样式带进后台首屏 */
+const TutorApp = lazy(() => import('./features/tutor/TutorApp').then((module) => ({ default: module.TutorApp })))
+
+/** 标签页保活上限：只保留最近打开的 5 个页面，更早的回收内存，返回时重新加载 */
+const MAX_ALIVE_PANES = 5
+
+/** 顶部标签数量上限：超出时自动关闭最早打开的非当前标签 */
+const MAX_OPEN_TABS = 8
+
+/** 标签页内容单独 memo：切换路由时只渲染当前页，避免已打开的历史页重复渲染 */
+const PagePane = memo(function PagePane({ Component, hidden }: { Component: ComponentType; hidden: boolean }) {
+  return (
+    <div className="xq-page-pane" style={{ display: hidden ? 'none' : undefined }}>
+      <Suspense fallback={<Skeleton active paragraph={{ rows: 6 }} />}>
+        <Component />
+      </Suspense>
+    </div>
+  )
+})
+
+/** 侧栏菜单独立成组件：展开/收起只重渲染菜单本身，不再带动整页与所有标签页渲染 */
+const SidebarMenu = memo(function SidebarMenu({
+  items,
+  selectedKey,
+  collapsed,
+  activeGroupKey,
+  onSelect,
+}: {
+  items: MenuProps['items']
+  selectedKey?: string
+  collapsed: boolean
+  activeGroupKey?: string
+  onSelect: (key: string) => void
+}) {
+  const [openKeys, setOpenKeys] = useState<string[]>(() => (activeGroupKey ? [activeGroupKey] : []))
+
+  useEffect(() => {
+    if (activeGroupKey) setOpenKeys([activeGroupKey])
+  }, [activeGroupKey])
+
+  return (
+    <Menu
+      theme="dark"
+      mode="inline"
+      inlineCollapsed={collapsed}
+      selectedKeys={selectedKey ? [selectedKey] : []}
+      openKeys={collapsed ? undefined : openKeys}
+      onOpenChange={(keys) => setOpenKeys(keys as string[])}
+      items={items}
+      onClick={({ key }) => onSelect(String(key))}
+    />
+  )
+})
+
 function AdminShell() {
   const { admin, navigation, logout } = useAdminAuth()
   const path = useHashPath()
@@ -259,7 +314,6 @@ function AdminShell() {
       return false
     }
   })
-  const [openKeys, setOpenKeys] = useState<string[]>([])
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [passwordSubmitting, setPasswordSubmitting] = useState(false)
   const [campusScope, setCampusScopeState] = useState<string | null>(() => getAdminCampusScope())
@@ -283,7 +337,10 @@ function AdminShell() {
     const initial = routePagePath ?? '/workbench'
     const allowed = new Set(groups.flatMap((group) => group.pages.map((page) => page.path)))
     const stored = readStoredPaths(tabsKey).filter((item) => allowed.has(item))
-    return stored.includes(initial) ? stored : [...stored, initial]
+    const merged = stored.includes(initial) ? stored : [...stored, initial]
+    if (merged.length <= MAX_OPEN_TABS) return merged
+    const others = merged.filter((item) => item !== initial)
+    return [...others.slice(-(MAX_OPEN_TABS - 1)), initial]
   })
   const [mountedPaths, setMountedPaths] = useState<string[]>(() => [routePagePath ?? '/workbench'])
   const isFavorite = Boolean(routePagePath && favoritePaths.includes(routePagePath))
@@ -295,15 +352,29 @@ function AdminShell() {
     [favoritePaths, groups],
   )
 
-  useEffect(() => {
-    if (route) setOpenKeys(['favorites', route.group.key])
-  }, [route?.group.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const activeGroupKey = useMemo(() => {
+    if (!route) return undefined
+    const section = SIDEBAR_SECTIONS.find((item) => item.paths.includes(route.page.path))
+    return section?.key ?? route.group.key
+  }, [route?.page.path]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!routePagePath) return
-    setOpenPaths((prev) => prev.includes(routePagePath) ? prev : [...prev, routePagePath])
-    setMountedPaths((prev) => prev.includes(routePagePath) ? prev : [...prev, routePagePath])
-  }, [routePagePath])
+    if (!openPaths.includes(routePagePath)) {
+      const next = [...openPaths, routePagePath]
+      const overflow = next.length - MAX_OPEN_TABS
+      // 超出上限时关闭最早打开的非当前标签
+      const dropped = overflow > 0 ? next.slice(0, overflow) : []
+      setOpenPaths(dropped.length ? next.filter((item) => !dropped.includes(item)) : next)
+      if (dropped.length) setMountedPaths((prev) => prev.filter((item) => !dropped.includes(item)))
+    }
+    setMountedPaths((prev) => {
+      if (prev[prev.length - 1] === routePagePath && prev.length <= MAX_ALIVE_PANES) return prev
+      const next = prev.filter((item) => item !== routePagePath)
+      next.push(routePagePath)
+      return next.slice(-MAX_ALIVE_PANES)
+    })
+  }, [routePagePath]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     try {
@@ -422,29 +493,30 @@ function AdminShell() {
     }
   }
 
-  const goTo = (key: string) => {
+  const goTo = useCallback((key: string) => {
     navigate(key)
     if (isMobile) setMobileNavOpen(false)
-  }
+  }, [isMobile])
 
-  const toggleFavorite = () => {
-    if (!routePagePath || favoriteSyncing) return
+  const toggleFavoritePath = useCallback((targetPath: string, title?: string | null) => {
+    if (favoriteSyncing) return
+    const favorited = favoritePaths.includes(targetPath)
     const previousPaths = favoritePaths
-    const nextPaths = isFavorite
-      ? favoritePaths.filter((item) => item !== routePagePath)
-      : [...favoritePaths, routePagePath]
+    const nextPaths = favorited
+      ? favoritePaths.filter((item) => item !== targetPath)
+      : [...favoritePaths, targetPath]
 
     // 乐观更新本地状态与 localStorage，保证离线/弱网下也有即时反馈。
     setFavoritePaths(nextPaths)
     setFavoriteSyncing(true)
 
-    const request = isFavorite
-      ? deleteAdminPageFavorite(routePagePath)
-      : createAdminPageFavorite({ page_path: routePagePath, page_title: route?.page.title ?? null })
+    const request = favorited
+      ? deleteAdminPageFavorite(targetPath)
+      : createAdminPageFavorite({ page_path: targetPath, page_title: title ?? findRoute(targetPath, groups)?.page.title ?? null })
 
     request
       .then(() => {
-        messageApi.success(isFavorite ? '已取消收藏' : '已收藏，可在左侧「常用收藏」快速打开')
+        messageApi.success(favorited ? '已取消收藏' : '已收藏，可在左侧「我的收藏」查看')
       })
       .catch((error) => {
         // 服务端失败则回滚本地状态，并提示可定位的具体原因。
@@ -452,7 +524,17 @@ function AdminShell() {
         messageApi.error(favoriteFailText(error))
       })
       .finally(() => setFavoriteSyncing(false))
+  }, [favoritePaths, favoriteSyncing, groups, messageApi])
+
+  const toggleFavorite = () => {
+    if (routePagePath) toggleFavoritePath(routePagePath, route?.page.title)
   }
+
+  const favoritesValue = useMemo(() => ({
+    favoritePaths,
+    favoriteSyncing,
+    toggleFavorite: toggleFavoritePath,
+  }), [favoritePaths, favoriteSyncing, toggleFavoritePath])
 
   const closeTab = (target: string) => {
     const index = openPaths.indexOf(target)
@@ -463,25 +545,40 @@ function AdminShell() {
     if (routePagePath === target) navigate(next[Math.min(index, next.length - 1)] ?? '/workbench')
   }
 
-  const favoriteMenu = {
-    key: 'favorites',
-    icon: <StarOutlined />,
-    label: '常用收藏',
-    children: favoritePages.length
-      ? favoritePages.map((page) => ({ key: `fav:${page.path}`, icon: page.icon, label: page.title }))
-      : [{ key: 'fav-empty', label: <span className="xq-fav-empty">暂无收藏，点击页面右上角星标添加</span>, disabled: true }],
-  }
+  const menuItems = useMemo<MenuProps['items']>(() => {
+    const renderPageLabel = (page: AdminPageDef) => {
+      const favorited = favoritePaths.includes(page.path)
+      return (
+        <span className="xq-menu-label" onMouseEnter={() => preloadPage(page.path)}>
+          <span className="xq-menu-title">{page.title}</span>
+          <button
+            type="button"
+            className={favorited ? 'xq-menu-fav is-active' : 'xq-menu-fav'}
+            aria-label={favorited ? `取消收藏${page.title}` : `收藏${page.title}`}
+            title={favorited ? '取消收藏' : '收藏'}
+            disabled={favoriteSyncing}
+            onClick={(event) => {
+              event.stopPropagation()
+              toggleFavoritePath(page.path, page.title)
+            }}
+          >
+            {favorited ? <StarFilled /> : <StarOutlined />}
+          </button>
+        </span>
+      )
+    }
 
-  const menuGroups = groups
-    .map((group) => ({ ...group, pages: group.pages.filter((page) => !page.hidden) }))
-    .filter((group) => group.pages.length > 0)
-
-  const menuItems = [
-    favoriteMenu,
-    ...menuGroups.map((g) => g.pages.length === 1
-      ? { key: g.pages[0].path, icon: g.icon, label: g.label }
-      : { key: g.key, icon: g.icon, label: g.label, children: g.pages.map((p) => ({ key: p.path, label: p.title })) }),
-  ]
+    return [
+      {
+        key: '/favorites',
+        icon: <StarOutlined />,
+        label: favoritePages.length ? `我的收藏 · ${favoritePages.length}` : '我的收藏',
+      },
+      ...sidebarGroups(groups).map((group) => group.pages.length === 1
+        ? { key: group.pages[0].path, icon: group.icon, label: renderPageLabel(group.pages[0]) }
+        : { key: group.key, icon: group.icon, label: group.label, children: group.pages.map((page) => ({ key: page.path, label: renderPageLabel(page) })) }),
+    ]
+  }, [groups, favoritePaths, favoriteSyncing, favoritePages, toggleFavoritePath])
 
   const toggleCollapsed = () => {
     setCollapsed((value) => {
@@ -495,23 +592,6 @@ function AdminShell() {
     })
   }
 
-  const renderMenu = (inDrawer = false) => (
-    <Menu
-      theme="dark"
-      mode="inline"
-      inlineCollapsed={inDrawer ? false : collapsed}
-      selectedKeys={route ? [route.page.path] : []}
-      openKeys={inDrawer ? openKeys : (collapsed ? undefined : openKeys)}
-      onOpenChange={(keys) => setOpenKeys(keys as string[])}
-      items={menuItems}
-      onClick={({ key }) => {
-        const target = String(key)
-        if (target === 'fav-empty') return
-        goTo(target.startsWith('fav:') ? target.slice(4) : target)
-      }}
-    />
-  )
-
   return (
     <Layout className="xq-layout">
       {contextHolder}
@@ -520,7 +600,13 @@ function AdminShell() {
           <div className="xq-sider-brand" title={collapsed ? '校圈 Admin' : undefined}>
             <span className="logo">校</span>{!collapsed && <span>校圈 Admin</span>}
           </div>
-          {renderMenu(false)}
+          <SidebarMenu
+            items={menuItems}
+            selectedKey={route?.page.path}
+            collapsed={collapsed}
+            activeGroupKey={activeGroupKey}
+            onSelect={goTo}
+          />
           <div className="xq-sider-foot">
             {collapsed
               ? `v${releaseVersion ? releaseVersion.slice(0, 7) : '版本未知'}`
@@ -537,7 +623,13 @@ function AdminShell() {
         className="xq-mobile-drawer"
       >
         <div className="xq-sider-brand"><span className="logo">校</span><span>校圈 Admin</span></div>
-        {renderMenu(true)}
+        <SidebarMenu
+          items={menuItems}
+          selectedKey={route?.page.path}
+          collapsed={false}
+          activeGroupKey={activeGroupKey}
+          onSelect={goTo}
+        />
         <div className="xq-mobile-drawer-footer">
           <div className="xq-mobile-drawer-user">
             <Avatar size={32}>{admin?.display_name.slice(0, 1)}</Avatar>
@@ -582,7 +674,9 @@ function AdminShell() {
                 disabled={!routePagePath}
                 icon={isFavorite ? <StarFilled /> : <StarOutlined />}
                 onClick={toggleFavorite}
-              />
+              >
+                <span className="xq-fav-label">{isFavorite ? '已收藏' : '收藏'}</span>
+              </Button>
             </Tooltip>
           </div>
           <div className="xq-header-right">
@@ -635,6 +729,7 @@ function AdminShell() {
                     aria-selected={active}
                     className="xq-tab-label"
                     title={`${info.group.label} / ${info.page.title}`}
+                    onMouseEnter={() => preloadPage(item)}
                     onClick={() => goTo(item)}
                   >
                     {info.page.title}
@@ -655,24 +750,21 @@ function AdminShell() {
           </div>
         )}
         <Layout.Content className="xq-content">
-          {panePaths.map((item) => {
-            const info = findRoute(item, groups)
-            const mounted = mountedPaths.includes(item) || item === routePagePath
-            if (!info || !mounted) return null
-            const PageComponent = info.page.element
-            return (
-              <div
-                key={`${item}:${campusScope ?? 'global'}`}
-                className="xq-page-pane"
-                style={{ display: item === routePagePath ? undefined : 'none' }}
-              >
-                <Suspense fallback={<Skeleton active paragraph={{ rows: 6 }} />}>
-                  <PageComponent />
-                </Suspense>
-              </div>
-            )
-          })}
-          {!route && <Result status="404" title="页面不存在或未授权" />}
+          <FavoritesContext.Provider value={favoritesValue}>
+            {panePaths.map((item) => {
+              const info = findRoute(item, groups)
+              const mounted = mountedPaths.includes(item) || item === routePagePath
+              if (!info || !mounted) return null
+              return (
+                <PagePane
+                  key={`${item}:${campusScope ?? 'global'}`}
+                  Component={info.page.element}
+                  hidden={item !== routePagePath}
+                />
+              )
+            })}
+            {!route && <Result status="404" title="页面不存在或未授权" />}
+          </FavoritesContext.Provider>
         </Layout.Content>
       </Layout>
       <Modal
@@ -708,7 +800,13 @@ function AdminShell() {
 function AppContent() {
   const path = useHashPath()
   const { admin, loading } = useAdminAuth()
-  if (path === '/tutor' || path.startsWith('/tutor/')) return <TutorApp />
+  if (path === '/tutor' || path.startsWith('/tutor/')) {
+    return (
+      <Suspense fallback={<div style={{ padding: 48 }}><Skeleton active paragraph={{ rows: 6 }} /></div>}>
+        <TutorApp />
+      </Suspense>
+    )
+  }
   if (loading) return <div className="app-loading"><Skeleton active paragraph={{ rows: 4 }} /></div>
   if (admin?.must_change_password) return <ForcePasswordChangePage />
   return admin ? <AdminShell /> : <LoginPage />
@@ -716,7 +814,7 @@ function AppContent() {
 
 function App() {
   return (
-    <ConfigProvider locale={zhCN} pagination={{ showSizeChanger: true, totalBoundaryShowSizeChanger: 0 }} theme={{ token: { colorPrimary: '#22c55e', colorInfo: '#22c55e', colorSuccess: '#16a34a', colorWarning: '#d97706', colorError: '#dc2626', colorText: '#1f2937', colorTextSecondary: '#6b7280', colorBgLayout: '#f3f6f4', colorBgContainer: '#ffffff', colorBorder: '#d8ded9', colorBorderSecondary: '#eef1ef', borderRadius: 8, borderRadiusLG: 12, controlHeight: 36, fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif' }, components: { Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#15803d', darkItemSelectedColor: '#ffffff', darkItemHoverBg: '#10492f', darkItemColor: '#9fc3b2' }, Table: { headerBg: 'transparent', headerColor: '#6b7280' } } }}>
+    <ConfigProvider locale={antdZhCN} pagination={{ showSizeChanger: true, totalBoundaryShowSizeChanger: 0 }} theme={{ token: { colorPrimary: '#22c55e', colorInfo: '#22c55e', colorSuccess: '#16a34a', colorWarning: '#d97706', colorError: '#dc2626', colorText: '#1f2937', colorTextSecondary: '#6b7280', colorBgLayout: '#f3f6f4', colorBgContainer: '#ffffff', colorBorder: '#d8ded9', colorBorderSecondary: '#eef1ef', borderRadius: 8, borderRadiusLG: 12, controlHeight: 36, fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif' }, components: { Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#15803d', darkItemSelectedColor: '#ffffff', darkItemHoverBg: '#10492f', darkItemColor: '#9fc3b2' }, Table: { headerBg: 'transparent', headerColor: '#6b7280' } } }}>
       <AdminAuthProvider><AppContent /></AdminAuthProvider>
     </ConfigProvider>
   )

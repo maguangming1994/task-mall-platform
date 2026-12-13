@@ -56,7 +56,7 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
     if (status && item.status !== status) return false
     if (keyword && !item.task_title?.toLowerCase().includes(keyword.toLowerCase())) return false
     return true
-  }), [items, status, taskType, keyword])
+  }), [items, status, keyword])
 
   const pendingItems = useMemo(
     () => filtered.filter((item) => item.status === 'submitted' || item.status === 'reviewing'),

@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Community\Models\CommunityComment;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Services\CommunityContentService;
@@ -30,11 +31,27 @@ class CommunityCommentController extends Controller
 
     public function store(Request $request, CommunityPost $post, CommunityContentService $service): JsonResponse
     {
+        // 圈内被禁言的成员同样不能通过社区详情页评论圈内动态。
+        $circleIds = $post->circles()->pluck('circles.id');
+        if ($circleIds->isNotEmpty()) {
+            $muted = CircleMember::query()
+                ->whereIn('circle_id', $circleIds->all())
+                ->where('user_id', $request->user()->id)
+                ->where('status', CircleMember::STATUS_ACTIVE)
+                ->where('muted_until', '>', now())
+                ->orderBy('muted_until')
+                ->first();
+            if ($muted !== null) {
+                return ApiResponse::error('CIRCLE_MUTED', '你已被圈管理员禁言，'.$muted->muted_until?->format('Y-m-d H:i').' 后可再次发言。', 403, (array) $muted->mutePayload());
+            }
+        }
         $data = $request->validate(['content' => ['required', 'string', 'max:2000'], 'parent_comment_id' => ['nullable', 'string', 'size:26']]);
         $key = (string) $request->header('Idempotency-Key');
         abort_unless(strlen($key) >= 12, 422);
 
-        return ApiResponse::success($this->data($service->createComment($request->user(), $post, $data, $key, $this->modules->effectiveForRequest($request, 'module_follow'))), 201);
+        $comment = $service->createComment($request->user(), $post, $data, $key, $this->modules->effectiveForRequest($request, 'module_follow'));
+
+        return ApiResponse::success($this->data($comment), 201);
     }
 
     public function destroy(Request $request, CommunityComment $comment, CommunityContentService $service): JsonResponse

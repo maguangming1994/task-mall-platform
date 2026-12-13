@@ -1163,6 +1163,71 @@
       ]
     },
     {
+      "root": "pages-circle",
+      "pages": [
+        {
+          "path": "join/index",
+          "style": {
+            "navigationBarTitleText": "口令入圈"
+          }
+        },
+        {
+          "path": "home/index",
+          "style": {
+            "navigationBarTitleText": "圈子首页"
+          }
+        },
+        {
+          "path": "posts/index",
+          "style": {
+            "navigationBarTitleText": "圈内动态"
+          }
+        },
+        {
+          "path": "tasks/index",
+          "style": {
+            "navigationBarTitleText": "圈内任务"
+          }
+        },
+        {
+          "path": "courses/index",
+          "style": {
+            "navigationBarTitleText": "圈内课程"
+          }
+        },
+        {
+          "path": "materials/index",
+          "style": {
+            "navigationBarTitleText": "圈内资料"
+          }
+        },
+        {
+          "path": "mine/index",
+          "style": {
+            "navigationBarTitleText": "我的圈子"
+          }
+        },
+        {
+          "path": "settings/index",
+          "style": {
+            "navigationBarTitleText": "圈子设置"
+          }
+        },
+        {
+          "path": "announcements/index",
+          "style": {
+            "navigationBarTitleText": "圈公告"
+          }
+        },
+        {
+          "path": "members/index",
+          "style": {
+            "navigationBarTitleText": "圈成员"
+          }
+        }
+      ]
+    },
+    {
       "root": "pages-course",
       "pages": [
         {

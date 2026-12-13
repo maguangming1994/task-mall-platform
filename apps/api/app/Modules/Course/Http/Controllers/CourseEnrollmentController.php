@@ -4,6 +4,7 @@ namespace App\Modules\Course\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Circle\Support\CircleRequestContext;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseEnrollment;
 use App\Modules\Course\Services\CourseEnrollmentService;
@@ -31,6 +32,7 @@ class CourseEnrollmentController extends Controller
             'method' => $data['method'] ?? null,
             'scene' => $data['scene'] ?? 'wechat-mini',
             'idempotency_key' => $this->idempotencyKey($request),
+            ...CircleRequestContext::enrollmentOptions($request),
         ]);
 
         return ApiResponse::success($result, 201);

@@ -6,6 +6,8 @@ use App\Common\Support\ApiResponse;
 use App\Modules\Auth\Services\WechatIdentityProvider;
 use App\Modules\Auth\Services\WechatProviderSettingsService;
 use App\Modules\Campus\Models\CampusMembershipChange;
+use App\Modules\Circle\Models\Circle;
+use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Notification\Services\NotificationSceneConfigService;
 use App\Modules\Operations\Services\ModuleGateService;
 use App\Modules\Operations\Services\ReleaseControlService;
@@ -21,6 +23,22 @@ class ClientCapabilitiesController extends Controller
      * 非模块的实验性开关：仍走全局灰度，不受校区覆盖影响。
      */
     private const EXPERIMENTAL_FLAG_CODES = ['checkout_v2', 'community_video', 'external_notifications'];
+
+    /**
+     * 圈子通道可用模块：口令入圈用户不绑校，仅保留圈内与学习成长类模块。
+     * 交易类（商城/跑腿/拼车等）仍需绑定校区，不在白名单内。
+     */
+    private const CIRCLE_ALLOWED_MODULE_CODES = [
+        'module_circle',
+        'module_tasks',
+        'module_course',
+        'module_exam',
+        'module_material',
+        'module_material_post',
+        'module_talent',
+        'module_referrals',
+        'module_ai_lab',
+    ];
 
     public function show(
         Request $request,
@@ -115,8 +133,40 @@ class ClientCapabilitiesController extends Controller
             ];
         }
 
+        // 圈子壳入口：请求头 X-Circle-Id 表示当前处于圈子上下文，
+        // 只有真实活跃成员才把入口通道切换为 circle，避免仅带 header 绕过绑校。
+        $entryChannel = 'campus';
+        $circlePayload = null;
+        $circlePublicId = trim((string) $request->header('X-Circle-Id', ''));
+        if ($circlePublicId !== '' && $user !== null) {
+            $activeCircle = Circle::query()
+                ->where('public_id', $circlePublicId)
+                ->where('is_published', true)
+                ->first();
+            if ($activeCircle !== null) {
+                $activeMember = CircleMember::query()
+                    ->where('circle_id', $activeCircle->id)
+                    ->where('user_id', $user->id)
+                    ->where('status', CircleMember::STATUS_ACTIVE)
+                    ->first();
+                if ($activeMember !== null) {
+                    $entryChannel = 'circle';
+                }
+                $circlePayload = [
+                    'id' => $activeCircle->public_id,
+                    'name' => $activeCircle->name,
+                    'access_mode' => $activeCircle->access_mode,
+                    'is_member' => $activeMember !== null,
+                    'my_role' => $activeMember?->role,
+                ];
+            }
+        }
+
         return ApiResponse::success([
-            'version' => 7,
+            'version' => 8,
+            'entry_channel' => $entryChannel,
+            'circle' => $circlePayload,
+            'circle_allowed_modules' => self::CIRCLE_ALLOWED_MODULE_CODES,
             // 本次模块判定实际使用的校区（public_id；登录用户以账号校区为准），无校区上下文时为 null
             'campus_id' => $gates->campusPublicIdFromRequest($request),
             'campus_required' => $campusRequired,

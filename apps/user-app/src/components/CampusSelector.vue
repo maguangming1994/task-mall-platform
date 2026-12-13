@@ -130,6 +130,11 @@
             </view>
           </view>
         </scroll-view>
+
+        <!-- 隐藏入口：有口令的用户不选校，直接进圈子 -->
+        <view class="campus-code-entry" @click="openCodeEntry">
+          <text>有圈子口令？口令入圈 ›</text>
+        </view>
       </view>
     </view>
   </view>
@@ -301,6 +306,12 @@ function closeSelector() {
   // #ifndef H5
   uni.offKeyboardHeightChange(onKeyboardChange)
   // #endif
+}
+
+/** 口令入圈属于隐藏通道：不选校、不绑代理，直接进入圈子壳 */
+function openCodeEntry() {
+  closeSelector()
+  uni.navigateTo({ url: '/pages-circle/join/index' })
 }
 
 function focusSearch() {
@@ -587,4 +598,5 @@ function locationText(item: Campus) {
 .campus-province-bar{margin-top:14rpx;white-space:nowrap}.campus-province-track{display:inline-flex;gap:10rpx;padding:2rpx 0 8rpx}.campus-province-chip{display:inline-flex;align-items:center;height:48rpx;padding:0 20rpx;box-sizing:border-box;border:1rpx solid #d9e4ec;border-radius:999rpx;background:#fff;color:#5f6e80;font-size:21rpx;font-weight:600}.campus-province-chip.active{border-color:var(--tm-growth-600);background:#effbf5;color:var(--tm-growth-700);font-weight:800}
 .campus-list{flex:1;min-height:0;height:0;margin-top:15rpx;overflow:hidden}.campus-list :deep(.uni-scroll-view){overscroll-behavior:contain}.campus-option{display:flex;min-height:92rpx;align-items:center;gap:16rpx;margin-top:11rpx;padding:14rpx 18rpx;border:1rpx solid #e1e8ee;border-radius:20rpx;background:#fff}.campus-option.active{border-color:#6bc7a2;background:#effbf5}.campus-option.pending{opacity:.58;pointer-events:none}.campus-option.locked{opacity:.78}.campus-option-mark{width:54rpx;height:54rpx;border-radius:14rpx;font-size:13px}.campus-option-copy{min-width:0;flex:1}.campus-option-copy text{display:block}.campus-option-copy>text:first-child{font-size:15px;font-weight:850}.campus-option-copy .campus-option-location{overflow:hidden;margin-top:5rpx;color:var(--tm-ink-500);font-size:12px;font-weight:400;text-overflow:ellipsis;white-space:nowrap}.campus-distance{flex:none;color:var(--tm-growth-700);font-size:12px}.campus-check{display:flex;width:38rpx;height:38rpx;align-items:center;justify-content:center;flex:none;border-radius:50%;background:var(--tm-growth-600);color:#fff;font-size:13px;font-weight:900}.campus-state{display:flex;min-height:280rpx;align-items:center;justify-content:center;flex-direction:column;padding:58rpx 20rpx;color:var(--tm-ink-500);text-align:center}.campus-state-title{color:var(--tm-ink-800);font-size:15px;font-weight:850}.campus-state-detail{max-width:560rpx;margin-top:12rpx;color:var(--tm-ink-500);font-size:12px;line-height:1.55}.campus-state-error .campus-state-title{color:#bd3b3b}.campus-state-action{height:62rpx;margin:24rpx 0 0;padding:0 28rpx;border-radius:18rpx;background:var(--tm-growth-600);color:#fff;font-size:13px;font-weight:850;line-height:62rpx}.campus-state-action::after{border:0}
 @media screen and (max-width:360px){.campus-access-bar{gap:7px}.campus-trigger{padding:0 9px}.campus-search-trigger{padding:0 10px}}
+.campus-code-entry{margin-top:12rpx;padding:14rpx 0 4rpx;text-align:center}.campus-code-entry text{color:#7c8b9c;font-size:12px;font-weight:500;letter-spacing:.02em}
 </style>

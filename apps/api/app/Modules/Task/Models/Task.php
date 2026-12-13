@@ -3,8 +3,10 @@
 namespace App\Modules\Task\Models;
 
 use App\Modules\Campus\Models\Concerns\BelongsToCampus;
+use App\Modules\Circle\Models\Circle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -12,7 +14,7 @@ class Task extends Model
 {
     use BelongsToCampus;
 
-    protected $fillable = ['public_id', 'campus_id', 'is_platform_wide', 'created_by_admin_id', 'creation_channel', 'source_task_template_id', 'source_task_template_version_no', 'status', 'current_version_no', 'published_version_no', 'lock_version', 'view_count', 'idempotency_key_hash', 'scheduled_at', 'published_at', 'closed_at'];
+    protected $fillable = ['public_id', 'campus_id', 'circle_id', 'is_platform_wide', 'created_by_admin_id', 'creation_channel', 'source_task_template_id', 'source_task_template_version_no', 'status', 'current_version_no', 'published_version_no', 'lock_version', 'view_count', 'idempotency_key_hash', 'scheduled_at', 'published_at', 'closed_at'];
 
     protected $hidden = ['idempotency_key_hash'];
 
@@ -49,6 +51,12 @@ class Task extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(TaskVersion::class);
+    }
+
+    /** 任务挂圈：非空表示只在对应圈子内展示 */
+    public function circle(): BelongsTo
+    {
+        return $this->belongsTo(Circle::class, 'circle_id');
     }
 
     public function rewardBudgets(): HasMany

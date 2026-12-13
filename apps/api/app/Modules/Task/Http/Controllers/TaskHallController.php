@@ -4,7 +4,9 @@ namespace App\Modules\Task\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Assets\Models\WalletWithdrawal;
+use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Talent\Services\TalentDictionaryService;
 use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\Task;
@@ -50,6 +52,10 @@ class TaskHallController extends Controller
     {
         $task = Task::query()->withoutGlobalScope('campus_context')->where('public_id', $task)->firstOrFail();
         abort_if($task->status !== 'published', 404);
+        // 圈内任务不进入学校任务大厅，仅当前圈子成员可通过圈子壳打开详情。
+        if ($task->circle_id !== null) {
+            $this->assertCircleTaskVisible($request, $task);
+        }
 
         $user = $request->user();
         $presented = $claims->publicTask($task, true, $user);
@@ -63,11 +69,34 @@ class TaskHallController extends Controller
         return ApiResponse::success($presented);
     }
 
-    public function claim(Request $request, Task $task, TaskClaimService $claims): JsonResponse
+    public function claim(Request $request, string $task, TaskClaimService $claims): JsonResponse
     {
-        $claim = $claims->claim($request->user(), $task, $this->key($request));
+        // 手动解析任务：圈内任务不受校区可见范围限制，普通任务仍按校区口径校验。
+        $model = Task::query()->withoutGlobalScope('campus_context')->where('public_id', $task)->first();
+        abort_if($model === null, 404);
+        if ($model->circle_id !== null) {
+            $this->assertCircleTaskVisible($request, $model);
+        } else {
+            abort_unless(Task::query()->whereKey($model->id)->exists(), 404);
+        }
+        $claim = $claims->claim($request->user(), $model, $this->key($request));
 
         return ApiResponse::success($claims->presentClaim($claim), 201);
+    }
+
+    /**
+     * 圈内任务只对当前圈子成员可见：必须携带匹配的 X-Circle-Id 且为本圈活跃成员。
+     */
+    private function assertCircleTaskVisible(Request $request, Task $task): void
+    {
+        $user = $request->user();
+        $circleId = $request->attributes->get('circle_database_id');
+        abort_if(! $user instanceof User || ! is_int($circleId) || $circleId !== (int) $task->circle_id, 404);
+        abort_unless(CircleMember::query()
+            ->where('circle_id', $task->circle_id)
+            ->where('user_id', $user->id)
+            ->where('status', CircleMember::STATUS_ACTIVE)
+            ->exists(), 404);
     }
 
     public function myClaims(Request $request, TaskClaimService $claims): JsonResponse
