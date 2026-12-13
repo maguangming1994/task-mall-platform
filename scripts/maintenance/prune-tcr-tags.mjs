@@ -109,7 +109,7 @@ async function listTags(repo) {
     last = nextLast;
     path = `/v2/${repo}/tags/list?n=100&last=${encodeURIComponent(last)}`;
   }
-  console.log(`  ${repo}: listed ${tags.size} tags`);
+  console.log(`  ${repo}: listed ${tags.size} tags: ${[...tags].join(', ')}`);
   return [...tags];
 }
 
