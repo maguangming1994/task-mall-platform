@@ -268,6 +268,16 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', [HealthController::class, 'live'])->name('api.health');
 Route::get('/health/live', [HealthController::class, 'live'])->name('api.health.live');
 Route::get('/health/ready', [HealthController::class, 'ready'])->name('api.health.ready');
+
+Route::get('/system/version', function () {
+    $release = (string) config('app.release_version', 'unknown');
+
+    return response()->json([
+        'release' => $release,
+        'short' => $release === 'unknown' ? 'unknown' : substr($release, 0, 7),
+        'environment' => app()->environment(),
+    ]);
+})->name('api.system.version');
 Route::get('/internal/metrics', [MonitoringController::class, 'metrics'])->middleware('throttle:60,1');
 // 本地公开数据采集 Agent：主动领取任务并回传结果，不经过用户登录态。
 Route::prefix('public-data-agent')->middleware('throttle:120,1')->group(function () {

@@ -145,6 +145,7 @@
 
     <button class="logout" @click="logout">退出当前账号</button>
     </template>
+    <text class="app-version">版本 {{ versionLabel }}</text>
     <AppTabBar current-target="account" variant="flat" />
   </view>
 </template>
@@ -161,6 +162,7 @@ import { getCommunitySocialStats } from '@/api/community'
 import { listCampusAgentPosts } from '@/api/campusAgent'
 import { ApiError } from '@/api/http'
 import { loadAppearanceContent, type AccountAppearance } from '@/api/appearance'
+import { getSystemVersion } from '@/api/system'
 import { resolveApiAssetUrl } from '@/api/http'
 import { chooseAndUploadAvatar, uploadAvatarFromPath } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
@@ -175,6 +177,8 @@ declare const wx: { canIUse(schema: string): boolean }
 
 const auth = useAuthStore()
 const admin = useAdminStore()
+const releaseShort = ref('')
+const versionLabel = computed(() => releaseShort.value ? `v${releaseShort.value}` : '版本未知')
 const modules = useModulesStore()
 const followEnabled = computed(() => modules.isLaunched('module_follow'))
 const icons = useIconConfigStore()
@@ -356,9 +360,19 @@ const communityServices = computed(() => [
   .filter((item) => !item.needPost || modules.isEnabled('module_community_post'))
   .map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: item.label })))
 
+async function loadSystemVersion() {
+  try {
+    const version = await getSystemVersion()
+    releaseShort.value = version.short || ''
+  } catch {
+    releaseShort.value = ''
+  }
+}
+
 onShow(() => {
   initCapsuleInset()
   refreshAiLabEntry()
+  void loadSystemVersion()
   void modules.ensureReady().then(() => {
     refreshAiLabEntry()
     if (aiLabUsed.value) trackAiLab('entry_exposure', { entry: 'profile', page: 'account' })
@@ -714,6 +728,7 @@ async function logout() {
 .tone-slate{background:#EEF1F5;color:#64748B}
 .logout{height:88rpx;margin:24rpx 24rpx 0;border-radius:24rpx;background:#fff;color:#D14343;font-size:28rpx;line-height:88rpx}
 .logout::after{border:0}
+.app-version{display:block;padding:20rpx 0 8rpx;color:#AEB3BB;font-size:22rpx;text-align:center}
 .state-page{padding:calc(var(--status-bar-height) + 20rpx) 24rpx 0}
 .state-card{display:flex;align-items:center;flex-direction:column;padding:120rpx 48rpx;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05);text-align:center}
 .state-mark{display:flex;align-items:center;justify-content:center;width:104rpx;height:104rpx;border-radius:32rpx;background:var(--green);color:#fff;font-size:40rpx;font-weight:800}

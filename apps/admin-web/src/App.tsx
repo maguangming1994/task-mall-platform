@@ -267,6 +267,7 @@ function AdminShell() {
   const [messageApi, contextHolder] = message.useMessage()
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.matchMedia('(max-width: 768px)').matches : false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [releaseVersion, setReleaseVersion] = useState('')
 
   const groups = useMemo(() => visibleGroups(navigation, admin?.permissions ?? []), [navigation, admin])
   const routePath = path.split('?')[0]
@@ -383,6 +384,21 @@ function AdminShell() {
     setCampusScopeState(next)
     setAdminCampusScope(next)
   }, [admin, usesCampusScope])
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/v1/system/version')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (active && data && typeof data.release === 'string') {
+          setReleaseVersion(data.release)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const signOut = async () => {
     try {
@@ -505,7 +521,11 @@ function AdminShell() {
             <span className="logo">校</span>{!collapsed && <span>校圈 Admin</span>}
           </div>
           {renderMenu(false)}
-          <div className="xq-sider-foot">{collapsed ? 'v3.2.0' : '校圈 v3.2.0 · build 20261004'}</div>
+          <div className="xq-sider-foot">
+            {collapsed
+              ? `v${releaseVersion ? releaseVersion.slice(0, 7) : '版本未知'}`
+              : `校圈 Admin · v${releaseVersion ? releaseVersion.slice(0, 7) : '版本未知'}`}
+          </div>
         </Layout.Sider>
       )}
       <Drawer

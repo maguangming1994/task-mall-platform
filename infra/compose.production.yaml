@@ -5,6 +5,8 @@ x-api: &api
   # Image pulls and revision checks are performed before Compose starts services.
   pull_policy: never
   env_file: ${PRODUCTION_ENV_FILE:-.env.production}
+  environment:
+    RELEASE_VERSION: ${RELEASE_VERSION:-unknown}
   restart: unless-stopped
   depends_on:
     postgres:
