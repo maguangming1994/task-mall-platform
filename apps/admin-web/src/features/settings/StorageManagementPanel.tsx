@@ -19,6 +19,7 @@ import {
 
 interface ProviderForm {
   enabled: boolean; endpoint?: string; region?: string; bucket?: string; private_bucket?: string; public_base_url?: string;
+  require_private_bucket?: boolean;
   access_key?: string; secret_key?: string; current_password: string; mfa_code?: string; test_after_save: boolean
 }
 interface MigrationForm { delete_source: boolean; current_password: string; mfa_code?: string }
@@ -71,6 +72,7 @@ export function StorageManagementPanel() {
     providerForm.setFieldsValue({
       enabled: provider.enabled, endpoint: provider.endpoint ?? undefined, region: provider.region ?? undefined,
       bucket: provider.bucket ?? undefined, private_bucket: provider.private_bucket ?? undefined, public_base_url: provider.public_base_url ?? undefined,
+      require_private_bucket: provider.require_private_bucket ?? false,
       access_key: '', secret_key: '', current_password: '', mfa_code: '', test_after_save: provider.provider !== 'local',
     })
   }
@@ -83,6 +85,7 @@ export function StorageManagementPanel() {
       await configureMediaStorageProvider(editing.provider, {
         enabled: values.enabled, endpoint: values.endpoint || null, region: values.region || null,
         bucket: values.bucket || null, private_bucket: values.private_bucket || null, public_base_url: values.public_base_url || null,
+        require_private_bucket: Boolean(values.require_private_bucket),
         access_key: values.access_key || null, secret_key: values.secret_key || null,
       })
       if (values.test_after_save && values.enabled) await testMediaStorageProvider(editing.provider)
@@ -99,7 +102,7 @@ export function StorageManagementPanel() {
     title: `切换到${provider.display_name}？`,
     content: provider.provider === 'local'
       ? '公共素材将切回服务器本地；受控私有上传继续遵循服务器 UPLOAD_DISK 配置，已有文件不受影响。'
-      : '系统会再次测试公共素材桶和私有上传桶。切换后新素材与新受控上传写入该存储，已有文件仍保留在原存储。',
+      : '系统会再次测试公共素材与私有上传（单桶或独立私有桶）。切换后新素材与新受控上传写入该存储，已有文件仍保留在原存储。',
     okText: '测试并切换', cancelText: '取消',
     onOk: async () => {
       try {
@@ -232,7 +235,22 @@ export function StorageManagementPanel() {
           <Form.Item name="endpoint" label="S3 兼容端点" rules={[{ required: true }, { type: 'url' }]}><Input placeholder={editing.provider === 'tencent_cos' ? 'https://cos.ap-guangzhou.myqcloud.com' : 'https://s3.cn-south-1.qiniucs.com'} /></Form.Item>
           <Form.Item name="region" label="区域 Region" rules={[{ required: true }]}><Input placeholder={editing.provider === 'tencent_cos' ? 'ap-guangzhou' : 'cn-south-1'} /></Form.Item>
           <Form.Item name="bucket" label="存储桶 / 空间名称" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="private_bucket" label="私有上传存储桶 / 空间名称" extra="必须与公共素材桶不同，并设置为私有读写；用于头像、帖子附件、任务及售后凭证。" dependencies={['bucket']} rules={[{ required: true }, ({ getFieldValue }) => ({ validator: async (_, value) => { if (value && value === getFieldValue('bucket')) throw new Error('私有上传桶不能与公共素材桶相同') } })]}><Input /></Form.Item>
+          <Form.Item name="require_private_bucket" label="强制独立私有桶（双桶模式）" valuePropName="checked" extra="默认关闭：前期量小可只配置一个桶，私有桶留空即与公共素材同桶，私有对象仍不可匿名访问；业务上量后开启，必须配置独立的私有上传桶。"><Switch checkedChildren="双桶" unCheckedChildren="单桶" /></Form.Item>
+          <Form.Item noStyle shouldUpdate={(prev, current) => prev.require_private_bucket !== current.require_private_bucket}>
+            {({ getFieldValue }) => {
+              const strict = Boolean(getFieldValue('require_private_bucket'))
+              return <Form.Item
+                name="private_bucket"
+                label="私有上传存储桶 / 空间名称"
+                extra={strict ? '必须与公共素材桶不同，并设置为私有读写；用于头像、帖子附件、任务及售后凭证。' : '选填。留空表示与公共素材共用同一个桶（单桶模式），私有对象仍不可匿名访问。'}
+                dependencies={['bucket']}
+                rules={[
+                  { required: strict, message: '双桶模式下必须填写独立的私有上传桶' },
+                  () => ({ validator: async (_, value) => { if (strict && value && value === getFieldValue('bucket')) throw new Error('私有上传桶不能与公共素材桶相同') } }),
+                ]}
+              ><Input placeholder={strict ? '' : '留空则与公共素材桶相同'} /></Form.Item>
+            }}
+          </Form.Item>
           <Form.Item name="public_base_url" label="公开访问域名或 CDN 域名" rules={[{ required: true }, { type: 'url' }]}><Input placeholder="https://img.example.com" /></Form.Item>
           <Form.Item name="access_key" label={`访问密钥${editing.access_key_configured ? `（已配置：${editing.access_key_masked}）` : ''}`} rules={[{ required: !editing.access_key_configured }]}><Input autoComplete="off" placeholder={editing.access_key_configured ? '留空表示不修改' : '请输入 AccessKey'} /></Form.Item>
           <Form.Item name="secret_key" label={`密钥 Secret${editing.secret_key_configured ? '（已配置）' : ''}`} rules={[{ required: !editing.secret_key_configured }]}><Input.Password autoComplete="new-password" placeholder={editing.secret_key_configured ? '留空表示不修改' : '请输入 SecretKey'} /></Form.Item>

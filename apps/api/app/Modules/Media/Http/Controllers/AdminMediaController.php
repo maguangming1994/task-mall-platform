@@ -27,6 +27,7 @@ class AdminMediaController extends Controller
             'region' => ['nullable', 'string', 'max:80'],
             'bucket' => ['nullable', 'string', 'max:120'],
             'private_bucket' => ['nullable', 'string', 'max:120'],
+            'require_private_bucket' => ['sometimes', 'boolean'],
             'public_base_url' => ['nullable', app()->environment('production') ? 'url:https' : 'url:http,https', 'max:500'],
             'access_key' => ['nullable', 'string', 'max:500'],
             'secret_key' => ['nullable', 'string', 'max:1000'],

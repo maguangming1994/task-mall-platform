@@ -157,14 +157,20 @@ class ControlledUploadDiskResolver
     /** @return array<string,mixed> */
     private function cloudConfiguration(MediaStorageProvider $provider): array
     {
-        foreach (['endpoint', 'region', 'private_bucket', 'access_key', 'secret_key'] as $required) {
+        foreach (['endpoint', 'region', 'access_key', 'secret_key'] as $required) {
             if (blank($provider->{$required})) {
                 throw new UploadException('UPLOAD_STORAGE_UNAVAILABLE', '当前启用的云存储配置不完整。', 503);
             }
         }
 
-        if ($provider->private_bucket === $provider->bucket) {
-            throw new UploadException('UPLOAD_STORAGE_UNAVAILABLE', '受控私有上传不能与公共素材共用存储桶。', 503);
+        // 单桶模式：私有桶留空即与公共素材同桶，对象 ACL 仍为私有，匿名不可读。
+        $privateBucket = $provider->private_bucket ?: $provider->bucket;
+        if (blank($privateBucket)) {
+            throw new UploadException('UPLOAD_STORAGE_UNAVAILABLE', '当前启用的云存储配置不完整。', 503);
+        }
+        // 强制双桶：必须是独立私有桶，否则私有文件会落在公共素材桶里。
+        if ($provider->require_private_bucket && $privateBucket === $provider->bucket) {
+            throw new UploadException('UPLOAD_STORAGE_UNAVAILABLE', '受控私有上传要求使用独立的私有存储桶。', 503);
         }
 
         if (strtolower((string) parse_url((string) $provider->endpoint, PHP_URL_SCHEME)) !== 'https') {
@@ -176,7 +182,7 @@ class ControlledUploadDiskResolver
             'key' => $provider->access_key,
             'secret' => $provider->secret_key,
             'region' => $provider->region,
-            'bucket' => $provider->private_bucket,
+            'bucket' => $privateBucket,
             'endpoint' => $provider->endpoint,
             'use_path_style_endpoint' => false,
             'throw' => true,

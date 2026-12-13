@@ -369,15 +369,17 @@ class MediaStorageService
             }
         }
 
-        return $this->cloudDisk($provider, (string) $provider->bucket);
+        return $this->cloudDisk($provider, (string) $provider->bucket, 'public');
     }
 
-    private function cloudDisk(MediaStorageProvider $provider, string $bucket): FilesystemAdapter
+    private function cloudDisk(MediaStorageProvider $provider, string $bucket, ?string $visibility = null): FilesystemAdapter
     {
         return Storage::build([
             'driver' => 's3', 'key' => $provider->access_key, 'secret' => $provider->secret_key,
             'region' => $provider->region, 'bucket' => $bucket, 'endpoint' => $provider->endpoint,
             'url' => rtrim($provider->public_base_url, '/'), 'use_path_style_endpoint' => false,
+            // 公共素材桶需要匿名可读；私有桶不传 visibility，保持对象私有。
+            ...($visibility ? ['visibility' => $visibility] : []),
             'throw' => true,
         ]);
     }
@@ -487,12 +489,19 @@ class MediaStorageService
         return app(ControlledUploadDiskResolver::class)->publicUrlForDisk($diskName, $path);
     }
 
+    /** 私有对象实际使用的桶：单桶模式下回落到公共素材桶，对象 ACL 仍为私有。 */
+    public function privateBucketName(MediaStorageProvider $provider): string
+    {
+        return (string) ($provider->private_bucket ?: $provider->bucket);
+    }
+
     /** @return array<string,mixed> */
     private function presentProvider(MediaStorageProvider $provider): array
     {
         return [
             'provider' => $provider->provider, 'display_name' => $provider->display_name, 'enabled' => $provider->enabled, 'active' => $provider->active,
-            'endpoint' => $provider->endpoint, 'region' => $provider->region, 'bucket' => $provider->bucket, 'private_bucket' => $provider->private_bucket, 'public_base_url' => $provider->public_base_url,
+            'endpoint' => $provider->endpoint, 'region' => $provider->region, 'bucket' => $provider->bucket, 'private_bucket' => $provider->private_bucket,
+            'require_private_bucket' => (bool) $provider->require_private_bucket, 'public_base_url' => $provider->public_base_url,
             'access_key_configured' => filled($provider->access_key), 'access_key_masked' => $this->mask($provider->access_key), 'secret_key_configured' => filled($provider->secret_key),
             'last_tested_at' => $provider->last_tested_at?->toIso8601String(), 'last_test_status' => $provider->last_test_status, 'last_test_message' => $provider->last_test_message,
         ];
@@ -565,10 +574,11 @@ class MediaStorageService
         }
 
         $privatePath = 'quarantine/health-check/'.Str::uuid().'.txt';
-        $privateDisk = $this->cloudDisk($provider, (string) $provider->private_bucket);
+        $privateBucket = $this->privateBucketName($provider);
+        $privateDisk = $this->cloudDisk($provider, $privateBucket);
         try {
             $this->writeAndVerify($privateDisk, $privatePath, $marker, ['ContentType' => 'text/plain', 'visibility' => 'private'], '私有文件桶');
-            $response = Http::connectTimeout(5)->timeout(15)->get($this->unsignedCloudUrl($provider, (string) $provider->private_bucket, $privatePath));
+            $response = Http::connectTimeout(5)->timeout(15)->get($this->unsignedCloudUrl($provider, $privateBucket, $privatePath));
             if ($response->successful()) {
                 throw new RuntimeException('私有文件桶允许匿名读取，请先收紧存储桶策略。');
             }
@@ -576,7 +586,9 @@ class MediaStorageService
             $privateDisk->delete($privatePath);
         }
 
-        return '公共素材可匿名读取，私有文件不可匿名读取，两个桶的写入、读取和删除均正常。';
+        return $privateBucket === (string) $provider->bucket
+            ? '单桶模式：公共素材可匿名读取，私有对象不可匿名读取，写入、读取和删除均正常。'
+            : '公共素材可匿名读取，私有文件不可匿名读取，两个桶的写入、读取和删除均正常。';
     }
 
     /** @param array<string,mixed> $options */
@@ -751,13 +763,23 @@ class MediaStorageService
             return $data;
         }
 
+        $requirePrivateBucket = array_key_exists('require_private_bucket', $data)
+            ? (bool) $data['require_private_bucket']
+            : (bool) $provider->require_private_bucket;
+        // 默认允许单桶：私有桶留空时回落公共素材桶；开启强制双桶后 private_bucket 才必填。
+        $requiredFields = ['endpoint', 'region', 'bucket'];
+        if ($requirePrivateBucket) {
+            $requiredFields[] = 'private_bucket';
+        }
+        $requiredFields = [...$requiredFields, 'public_base_url', 'access_key', 'secret_key'];
         $effective = [];
-        foreach (['endpoint', 'region', 'bucket', 'private_bucket', 'public_base_url', 'access_key', 'secret_key'] as $field) {
+        foreach ($requiredFields as $field) {
             $effective[$field] = array_key_exists($field, $data) ? $data[$field] : $provider->{$field};
             if (blank($effective[$field])) {
                 throw ValidationException::withMessages([$field => '启用 '.$provider->display_name.' 前必须填写 '.$field.'。']);
             }
         }
+        $effective['private_bucket'] = array_key_exists('private_bucket', $data) ? $data['private_bucket'] : $provider->private_bucket;
         foreach (['endpoint', 'public_base_url'] as $field) {
             $parts = parse_url((string) $effective[$field]);
             if (strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || blank($parts['host'] ?? null) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
@@ -774,10 +796,10 @@ class MediaStorageService
         if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9.-]{0,118}[A-Za-z0-9]$/', (string) $effective['bucket'])) {
             throw ValidationException::withMessages(['bucket' => '存储桶或空间名称格式不正确。']);
         }
-        if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9.-]{0,118}[A-Za-z0-9]$/', (string) $effective['private_bucket'])) {
+        if (filled($effective['private_bucket']) && ! preg_match('/^[A-Za-z0-9][A-Za-z0-9.-]{0,118}[A-Za-z0-9]$/', (string) $effective['private_bucket'])) {
             throw ValidationException::withMessages(['private_bucket' => '私有存储桶或空间名称格式不正确。']);
         }
-        if ($effective['bucket'] === $effective['private_bucket']) {
+        if ($requirePrivateBucket && $effective['bucket'] === $effective['private_bucket']) {
             throw ValidationException::withMessages(['private_bucket' => '私有文件与公共素材必须使用不同的存储桶或空间。']);
         }
 

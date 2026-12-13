@@ -152,23 +152,33 @@ class ControlledUploadFlowTest extends TestCase
         $this->assertSame('qiniu_kodo', UploadedFile::query()->firstOrFail()->disk);
     }
 
-    public function test_active_cloud_storage_without_a_private_bucket_fails_closed(): void
+    public function test_active_cloud_storage_without_a_private_bucket_falls_back_to_the_public_bucket(): void
     {
         $this->activateQiniu(null);
 
         $token = $this->phoneLogin('13800138029');
+        $ticket = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'qiniu-single-bucket-ticket'])->postJson('/api/v1/files/upload-tickets', [
+            'filename' => 'payment-proof.png', 'content_type' => 'image/png', 'size' => 68, 'purpose' => 'offline_recharge',
+        ])->assertCreated();
+
+        $file = UploadedFile::query()->firstOrFail();
+        $this->assertSame('qiniu_kodo', $file->disk);
+        // 单桶模式下私有对象仍走受控下载，不会暴露到公共素材域名
+        $this->assertStringNotContainsString('public-images.example.test', $ticket->json('data.upload_url'));
+    }
+
+    public function test_require_private_bucket_fails_closed_when_private_bucket_missing_or_shared(): void
+    {
+        $token = $this->phoneLogin('13800138030');
+
+        // 强制双桶但私有桶留空：拒绝
+        $this->activateQiniu(null, true);
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'qiniu-missing-private-bucket'])->postJson('/api/v1/files/upload-tickets', [
             'filename' => 'payment-proof.png', 'content_type' => 'image/png', 'size' => 68, 'purpose' => 'offline_recharge',
         ])->assertStatus(503)->assertJsonPath('code', 'UPLOAD_STORAGE_UNAVAILABLE');
 
-        $this->assertDatabaseCount('uploaded_files', 0);
-    }
-
-    public function test_active_cloud_storage_cannot_reuse_the_public_media_bucket(): void
-    {
-        $this->activateQiniu('task-mall-public-test');
-
-        $token = $this->phoneLogin('13800138030');
+        // 强制双桶但私有桶与公共素材桶相同：同样拒绝
+        $this->activateQiniu('task-mall-public-test', true);
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'qiniu-shared-public-bucket'])->postJson('/api/v1/files/upload-tickets', [
             'filename' => 'payment-proof.png', 'content_type' => 'image/png', 'size' => 68, 'purpose' => 'offline_recharge',
         ])->assertStatus(503)->assertJsonPath('code', 'UPLOAD_STORAGE_UNAVAILABLE');
@@ -223,7 +233,7 @@ class ControlledUploadFlowTest extends TestCase
             ->assertOk()->json('data.access_token');
     }
 
-    private function activateQiniu(?string $privateBucket = 'task-mall-private-test'): void
+    private function activateQiniu(?string $privateBucket = 'task-mall-private-test', bool $requirePrivateBucket = false): void
     {
         MediaStorageProvider::query()->where('active', true)->update(['active' => false]);
         MediaStorageProvider::query()->where('provider', 'qiniu_kodo')->firstOrFail()->update([
@@ -233,6 +243,7 @@ class ControlledUploadFlowTest extends TestCase
             'region' => 'cn-south-1',
             'bucket' => 'task-mall-public-test',
             'private_bucket' => $privateBucket,
+            'require_private_bucket' => $requirePrivateBucket,
             'public_base_url' => 'https://public-images.example.test',
             'access_key' => 'QINIU_TEST_ACCESS_KEY',
             'secret_key' => 'QINIU_TEST_SECRET_KEY',

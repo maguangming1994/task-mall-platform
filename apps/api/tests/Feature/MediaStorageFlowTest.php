@@ -157,6 +157,7 @@ class MediaStorageFlowTest extends TestCase
 
         $this->withToken($token)->putJson('/api/v1/admin/media/storage/providers/qiniu_kodo', [
             'enabled' => true,
+            'require_private_bucket' => true,
             'endpoint' => 'https://s3.cn-south-1.qiniucs.com',
             'region' => 'cn-south-1',
             'bucket' => 'task-mall-images',
@@ -180,6 +181,7 @@ class MediaStorageFlowTest extends TestCase
 
         $this->withToken($token)->putJson('/api/v1/admin/media/storage/providers/qiniu_kodo', [
             'enabled' => true,
+            'require_private_bucket' => true,
             'endpoint' => 'https://s3.cn-south-1.qiniucs.com',
             'region' => 'cn-south-1',
             'bucket' => 'task-mall-images',
@@ -190,6 +192,36 @@ class MediaStorageFlowTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonPath('code', 'VALIDATION_FAILED')
             ->assertJsonPath('details.errors.private_bucket.0', '私有文件与公共素材必须使用不同的存储桶或空间。');
+    }
+
+    public function test_single_bucket_mode_is_allowed_by_default_and_private_uploads_fall_back_to_public_bucket(): void
+    {
+        $token = $this->adminToken('media-single-bucket');
+        $response = $this->withToken($token)->putJson('/api/v1/admin/media/storage/providers/tencent_cos', [
+            'enabled' => true,
+            'endpoint' => 'https://cos.ap-guangzhou.myqcloud.com',
+            'region' => 'ap-guangzhou',
+            'bucket' => 'task-mall-1250000000',
+            'public_base_url' => 'https://task-mall-1250000000.cos.ap-guangzhou.myqcloud.com',
+            'access_key' => 'AKID_EXAMPLE_SECRET_VALUE',
+            'secret_key' => 'TENCENT_SECRET_EXAMPLE_VALUE',
+        ])->assertOk();
+
+        $provider = collect($response->json('data'))->firstWhere('provider', 'tencent_cos');
+        $this->assertNull($provider['private_bucket']);
+        $this->assertFalse($provider['require_private_bucket']);
+
+        $stored = MediaStorageProvider::query()->where('provider', 'tencent_cos')->firstOrFail();
+        $this->assertSame('task-mall-1250000000', app(MediaStorageService::class)->privateBucketName($stored));
+        // 单桶模式下受控私有上传仍能构造存储盘，对象 ACL 保持私有。
+        $this->assertInstanceOf(FilesystemAdapter::class, app(ControlledUploadDiskResolver::class)->disk('tencent_cos'));
+
+        // 同一存储开启强制双桶后，缺少独立私有桶即不可启用。
+        $this->withToken($token)->putJson('/api/v1/admin/media/storage/providers/tencent_cos', [
+            'enabled' => true,
+            'require_private_bucket' => true,
+        ])->assertUnprocessable()
+            ->assertJsonPath('details.errors.private_bucket.0', '启用 腾讯云 COS 前必须填写 private_bucket。');
     }
 
     public function test_active_cloud_credentials_are_preflighted_before_the_original_configuration_is_replaced(): void
