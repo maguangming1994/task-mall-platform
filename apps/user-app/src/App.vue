@@ -152,26 +152,26 @@ page {
   --tm-ink-900: #10213a;
   --tm-ink-700: #42526a;
   --tm-ink-500: #748099;
-  --tm-line: #e2e9f0;
+  --tm-line: #ede6d6;
   --tm-surface: #ffffff;
-  --tm-surface-soft: #f8fafc;
-  --tm-canvas: #f6f9fc;
+  --tm-surface-soft: #fbf8f1;
+  --tm-canvas: #faf7ef;
   --tm-success: #15966a;
   --tm-warning: #b77b12;
   --tm-danger: #d14343;
   --tm-info: #2475ca;
-  --tm-radius-sm: 12rpx;
-  --tm-radius-md: 18rpx;
-  --tm-radius-lg: 28rpx;
-  --tm-shadow-sm: 0 8rpx 22rpx rgba(31, 56, 92, .06);
-  --tm-shadow-card: 0 14rpx 38rpx rgba(31, 56, 92, .08);
-  --tm-shadow-float: 0 24rpx 64rpx rgba(31, 56, 92, .14);
+  --tm-radius-sm: 16rpx;
+  --tm-radius-md: 24rpx;
+  --tm-radius-lg: 36rpx;
+  --tm-shadow-sm: 0 8rpx 22rpx rgba(120, 90, 30, .06);
+  --tm-shadow-card: 0 14rpx 38rpx rgba(120, 90, 30, .08);
+  --tm-shadow-float: 0 24rpx 64rpx rgba(120, 90, 30, .14);
   --tm-motion-fast: 160ms;
   --tm-motion-base: 260ms;
   --tm-ease: cubic-bezier(.2, .75, .25, 1);
   --tm-space-page: 28rpx;
-  --tm-border-strong: 1rpx solid rgba(7, 26, 51, .11);
-  --tm-shadow-pop: 0 16rpx 42rpx rgba(7, 26, 51, .10);
+  --tm-border-strong: 1rpx solid rgba(80, 60, 20, .12);
+  --tm-shadow-pop: 0 16rpx 42rpx rgba(120, 90, 30, .10);
   --tm-z-sticky: 20;
   --tm-z-bottom-action: 900;
   --tm-z-bottom-nav: 950;
@@ -195,8 +195,8 @@ page {
   --tm-theme-radius: var(--tm-radius-lg);
   background:
     radial-gradient(circle at 12% 5%, rgba(255, 219, 77, .20) 0 88rpx, transparent 90rpx),
-    radial-gradient(circle at 92% 18%, rgba(25, 198, 209, .10) 0 120rpx, transparent 122rpx),
-    linear-gradient(180deg, #fffef9 0%, var(--tm-canvas) 48%, #f3f7ff 100%);
+    radial-gradient(circle at 92% 18%, rgba(166, 216, 92, .10) 0 120rpx, transparent 122rpx),
+    linear-gradient(180deg, #fffef9 0%, var(--tm-canvas) 48%, #f7f2e6 100%);
   color: var(--tm-ink-900);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   /* Typography uses physical CSS pixels so phone width changes do not resize text. */

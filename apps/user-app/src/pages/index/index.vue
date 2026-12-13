@@ -1061,7 +1061,7 @@ function kingIconStyle(tone: string) {
 </script>
 
 <style scoped>
-.home-v13{min-height:100vh;background:#F4F6F4;color:#191B1F;padding-bottom:106rpx}
+.home-v13{min-height:100vh;background:var(--tm-canvas);color:#191B1F;padding-bottom:106rpx}
 .home-v13-safe{height:var(--tm-custom-header-top,calc(env(safe-area-inset-top) + 8px))}
 
 /* ============ 顶部 ============ */
