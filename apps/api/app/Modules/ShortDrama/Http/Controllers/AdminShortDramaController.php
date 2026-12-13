@@ -227,9 +227,23 @@ class AdminShortDramaController extends Controller
         if ($request->filled('type')) {
             $query->where('type', (string) $request->query('type'));
         }
+        if ($request->filled('status')) {
+            $query->where('status', (string) $request->query('status'));
+        }
+        $summaryQuery = clone $query;
+        $summary = [
+            'total_income_credits' => 0,
+            'total_consumed_credits' => (int) (clone $summaryQuery)->where('type', 'settle')->sum('credits'),
+            'total_refunded_credits' => (int) (clone $summaryQuery)->where('type', 'refund')->sum('credits'),
+            'pending_credits' => (int) (clone $summaryQuery)->where('type', 'hold')->where('status', 'held')->sum('credits'),
+        ];
         $paginator = $query->orderByDesc('id')->paginate($this->pageSize($request));
 
-        return $this->paginated($paginator, fn (ShortDramaLedger $ledger) => $this->presenter->ledger($ledger));
+        return $this->paginated(
+            $paginator,
+            fn (ShortDramaLedger $ledger) => $this->presenter->ledger($ledger),
+            ['summary' => $summary],
+        );
     }
 
     public function providers(Request $request): JsonResponse
@@ -332,9 +346,9 @@ class AdminShortDramaController extends Controller
     }
 
     /** @param callable(mixed): array<string, mixed> $presenter */
-    private function paginated(LengthAwarePaginator $paginator, callable $presenter): JsonResponse
+    private function paginated(LengthAwarePaginator $paginator, callable $presenter, array $extra = []): JsonResponse
     {
-        return ApiResponse::success([
+        return ApiResponse::success(array_merge([
             'items' => collect($paginator->items())->map($presenter)->values()->all(),
             'pagination' => [
                 'page' => $paginator->currentPage(),
@@ -342,7 +356,7 @@ class AdminShortDramaController extends Controller
                 'total' => $paginator->total(),
                 'last_page' => $paginator->lastPage(),
             ],
-        ]);
+        ], $extra));
     }
 
     private function filterByTenant($query, Request $request): void

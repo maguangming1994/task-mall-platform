@@ -95,7 +95,7 @@ const statusLabels: Record<string, string> = {
   finalizing: '合成中', reviewing: '审核中', pending_review: '待审核', completed: '已完成',
   succeeded: '已成功', failed: '失败', canceled: '已取消', cancelled: '已取消', approved: '已通过',
   rejected: '已驳回', active: '启用', disabled: '停用', inactive: '停用', suspended: '已暂停',
-  settled: '已结算', refunded: '已退款',
+  settled: '已结算', refunded: '已退款', held: '预扣中',
 }
 
 const typeLabels: Record<string, string> = {
@@ -808,7 +808,10 @@ function BillingPanel({ active }: { active: boolean }) {
           columns={[
             { title: '租户 / 项目', width: 230, render: (_, row) => <><div className="sd-primary-cell">{row.tenant_name}</div><small>{row.project_title || '非项目流水'}</small></> },
             { title: '类型', dataIndex: 'type', width: 120, render: labelOf },
-            { title: '额度', dataIndex: 'credits', width: 130, render: (value: number) => <span className={value >= 0 ? 'sd-credit-in' : 'sd-credit-out'}>{value > 0 ? '+' : ''}{numberText(value)}</span> },
+            { title: '额度', dataIndex: 'credits', width: 130, render: (value: number, row) => {
+              const outgoing = row.type === 'hold' || row.type === 'settle'
+              return <span className={outgoing ? 'sd-credit-out' : 'sd-credit-in'}>{outgoing ? '-' : '+'}{numberText(Math.abs(value))}</span>
+            } },
             { title: '状态', dataIndex: 'status', width: 100, render: (value) => <StatusTag value={value} /> },
             { title: '备注', dataIndex: 'note', ellipsis: true, render: (value) => value || '—' },
             { title: '时间', dataIndex: 'created_at', width: 170, render: dateTime },

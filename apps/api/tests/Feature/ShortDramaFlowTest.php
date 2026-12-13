@@ -86,6 +86,41 @@ class ShortDramaFlowTest extends TestCase
             ->assertJsonPath('data.credits.held', 480);
     }
 
+    public function test_admin_console_payload_contains_display_names_stats_and_billing_summary(): void
+    {
+        $token = $this->adminToken('operations_admin');
+        $tenant = $this->tenant(1000, 2000);
+        $project = $this->createProject($token, $tenant);
+
+        $this->withToken($token)->getJson('/api/v1/admin/short-drama/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.project_count', 1)
+            ->assertJsonPath('data.processing_project_count', 1)
+            ->assertJsonPath('data.tenant_count', 1)
+            ->assertJsonPath('data.recent_projects.0.tenant_name', '测试短剧租户')
+            ->assertJsonCount(1, 'data.recent_projects');
+
+        $this->withToken($token)->getJson('/api/v1/admin/short-drama/tenants')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.project_count', 1);
+        $this->withToken($token)->getJson('/api/v1/admin/short-drama/projects')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.tenant_name', '测试短剧租户');
+        $this->withToken($token)->getJson('/api/v1/admin/short-drama/jobs')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.project_title', '真实生成测试')
+            ->assertJsonPath('data.items.0.tenant_name', '测试短剧租户');
+        $this->withToken($token)->getJson('/api/v1/admin/short-drama/ledger')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.project_title', '真实生成测试')
+            ->assertJsonPath('data.items.0.tenant_name', '测试短剧租户')
+            ->assertJsonPath('data.summary.pending_credits', 280)
+            ->assertJsonPath('data.summary.total_consumed_credits', 0);
+
+        $this->assertSame(720, $tenant->fresh()->credit_balance);
+        $this->assertNotNull($project->fresh());
+    }
+
     public function test_insufficient_balance_creates_no_project_or_hold(): void
     {
         $token = $this->adminToken('operations_admin');
@@ -159,6 +194,11 @@ class ShortDramaFlowTest extends TestCase
                 && str_contains($request['input']['prompt'], '"episodes":1')
                 && $request['parameters']['duration'] === 60;
         });
+
+        $this->withToken($token)->getJson('/api/v1/admin/short-drama/reviews')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.project_title', '真实生成测试')
+            ->assertJsonPath('data.items.0.tenant_name', '测试短剧租户');
 
         $this->withToken($token)->postJson('/api/v1/admin/short-drama/projects/'.$project->public_id.'/review', [
             'decision' => 'approved',
@@ -272,6 +312,18 @@ class ShortDramaFlowTest extends TestCase
             'episodes' => 1,
         ])->assertStatus(422)->assertJsonPath('code', 'VALIDATION_FAILED');
         $this->assertDatabaseCount('short_drama_projects', 0);
+
+        $this->withToken($token)->postJson('/api/v1/admin/short-drama/projects', [
+            'tenant_id' => $tenant->public_id,
+            'title' => '带补充材料项目',
+            'story' => '完整故事正文，补充材料仅用于制作参考。',
+            'source_path' => $response->json('data.source_path'),
+            'source_name' => $response->json('data.source_name'),
+            'episodes' => 1,
+        ])->assertCreated()
+            ->assertJsonPath('data.source_name', 'supplement.txt')
+            ->assertJsonPath('data.source_path', $response->json('data.source_path'));
+        $this->assertDatabaseCount('short_drama_projects', 1);
     }
 
     private function tenant(int $balance, int $quota): ShortDramaTenant
