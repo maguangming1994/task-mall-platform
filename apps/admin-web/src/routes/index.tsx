@@ -396,7 +396,7 @@ export const SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { key: 'talent', label: '达人', icon: <UsergroupAddOutlined />, accent: '#a855f7', paths: ['/talent/library', '/talent/levels', '/talent/business', '/talent/settlements'] },
   { key: 'channel', label: '渠道与门店', icon: <ShopOutlined />, accent: '#06b6d4', paths: ['/stores', '/stores/analytics', '/chain-brands', '/express-pickup', '/push/teams'] },
   { key: 'finance', label: '财务', icon: <WalletOutlined />, accent: '#14b8a6', paths: ['/finance/withdrawals', '/finance/saobei-splits', '/cps/settlements', '/push/settlements'] },
-  { key: 'system', label: '系统', icon: <SettingOutlined />, accent: '#64748b', paths: ['/config', '/config/payment', '/decoration', '/security/roles', '/security/logs', '/robot'] },
+  { key: 'system', label: '系统', icon: <SettingOutlined />, accent: '#64748b', paths: ['/config', '/config/payment', '/operations/release-control', '/decoration', '/security/roles', '/security/logs', '/robot'] },
   { key: 'manager', label: '店长工作台', icon: <ShopOutlined />, accent: '#22c55e', paths: ['/manager'] },
 ]
 
