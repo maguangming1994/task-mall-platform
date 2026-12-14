@@ -1,6 +1,7 @@
 <template>
   <view class="page">
-    <view v-if="loading" class="empty">加载中…</view>
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store" />
+    <view v-else-if="loading" class="empty">加载中…</view>
     <view v-else-if="!product" class="empty">商品已下架或门店暂停营业。</view>
     <template v-else>
       <swiper v-if="images.length > 0" class="gallery" indicator-dots circular>
@@ -117,6 +118,7 @@ import { computed, ref } from 'vue'
 import { addCartItem } from '@/api/cart'
 import { claimPendingDistributionShare, createDistributionShareToken, distributionSharePath, rememberDistributionShare } from '@/api/distribution'
 import { getStoreProduct, type StoreProductDetail, type StoreProductOptionGroup, type StoreSku } from '@/api/stores'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import StoreOptionSheet from '@/components/StoreOptionSheet.vue'
 import {
@@ -133,6 +135,7 @@ import { navigateToLogin } from '@/utils/authRedirect'
 
 const auth = useAuthStore()
 const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_store'))
 const product = ref<StoreProductDetail | null>(null)
 const productId = ref('')
 const loading = ref(true)

@@ -80,6 +80,8 @@ class ModuleRouteGateTest extends TestCase
             '任务大厅列表' => ['GET', '/tasks'],
             '商品列表' => ['GET', '/products'],
             '商品分类' => ['GET', '/product-categories'],
+            '门店列表' => ['GET', '/stores'],
+            '门店特价' => ['GET', '/store-specials'],
             '闲置列表' => ['GET', '/second-hand/items'],
             '闲置分类' => ['GET', '/second-hand/categories'],
             '社区首页' => ['GET', '/community/home'],
@@ -134,6 +136,7 @@ class ModuleRouteGateTest extends TestCase
             '闲置订单' => ['GET', '/second-hand/orders'],
             '我的闲置' => ['GET', '/second-hand/my-items'],
             'IM 会话列表' => ['GET', '/chat/conversations'],
+            '我的门店' => ['GET', '/me/stores'],
         ];
     }
 

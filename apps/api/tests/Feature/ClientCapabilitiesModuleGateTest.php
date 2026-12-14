@@ -148,6 +148,11 @@ class ClientCapabilitiesModuleGateTest extends TestCase
             'module_course_tutor',
             'module_membership',
             'module_talent',
+            // 积分商城与校园门店涉及电商/餐饮点餐平台类目，审核期一并强制关闭。
+            'module_mall',
+            'module_mall_trade',
+            'module_store',
+            'module_store_apply',
         ];
         FeatureFlag::query()->whereIn('code', $forcedOff)->update([
             'mode' => 'enabled',
@@ -166,7 +171,7 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         foreach ($forcedOff as $code) {
             $this->assertFalse($flags[$code], "{$code} 在审核期未被强制关闭");
         }
-        foreach (['module_tasks', 'module_task_publish', 'module_mall', 'module_checkin', 'module_campus_calendar'] as $code) {
+        foreach (['module_tasks', 'module_task_publish', 'module_checkin', 'module_campus_calendar'] as $code) {
             $this->assertTrue($flags[$code], "{$code} 不应被审核模式误关");
         }
         $response->assertJsonPath('data.module_placeholders.module_talent.title', '开发中')

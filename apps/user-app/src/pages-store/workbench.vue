@@ -1,6 +1,7 @@
 <template>
   <view class="page">
-    <view v-if="!session" class="empty">请先从「我的店铺」进入门店。</view>
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store_apply" />
+    <view v-else-if="!session" class="empty">请先从「我的店铺」进入门店。</view>
     <template v-else>
       <view class="hero">
         <view class="hero-top">
@@ -91,6 +92,7 @@ import {
   type StoreOverview,
 } from '@/api/stores'
 import { listManagerYunlabaDeliveries } from '@/api/yunlaba'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
 import {
@@ -103,6 +105,7 @@ import {
 
 const auth = useAuthStore()
 const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_store_apply'))
 const session = ref(getStoreSession())
 const overview = ref<StoreOverview | null>(null)
 const profile = ref<StoreManagerProfile | null>(null)

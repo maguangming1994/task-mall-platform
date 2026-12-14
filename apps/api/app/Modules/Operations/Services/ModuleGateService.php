@@ -209,6 +209,12 @@ class ModuleGateService
             'module_course_tutor',
             'module_membership',
             'module_talent',
+            // 校园门店涉及餐饮点餐平台类目，审核期强制下线，避免重新露出入驻与点餐入口。
+            'module_store',
+            'module_store_apply',
+            // 积分商城涉及电商平台类目，审核期随一键审核模式一并下线。
+            'module_mall',
+            'module_mall_trade',
         ];
         if ($reviewing && in_array($code, $reviewForcedOff, true)) {
             return false;

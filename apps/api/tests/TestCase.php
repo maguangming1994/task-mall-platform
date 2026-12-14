@@ -4,6 +4,7 @@ namespace Tests;
 
 use App\Models\User;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Operations\Models\FeatureFlag;
 use Database\Seeders\ReleaseControlSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +20,38 @@ abstract class TestCase extends BaseTestCase
         // 不使用数据库的单元测试（无 feature_flags 表）自动跳过。
         if (Schema::hasTable('feature_flags')) {
             $this->seed(ReleaseControlSeeder::class);
+            // 校园门店（门店入驻/线上点餐）审核期默认关闭；业务测试默认开启，
+            // 门禁用例可在用例内显式关闭后验证 403 与入口隐藏。
+            $this->enableModules('module_store', 'module_store_apply');
         }
+    }
+
+    /**
+     * 测试内开启指定模块开关（等价于后台把全局开关改为 enabled/100%）。
+     */
+    protected function enableModules(string ...$codes): void
+    {
+        if ($codes === [] || ! Schema::hasTable('feature_flags')) {
+            return;
+        }
+        FeatureFlag::query()->whereIn('code', $codes)->update([
+            'mode' => 'enabled',
+            'rollout_percentage' => 100,
+        ]);
+    }
+
+    /**
+     * 测试内关闭指定模块开关（等价于审核期在后台关闭模块）。
+     */
+    protected function disableModules(string ...$codes): void
+    {
+        if ($codes === [] || ! Schema::hasTable('feature_flags')) {
+            return;
+        }
+        FeatureFlag::query()->whereIn('code', $codes)->update([
+            'mode' => 'disabled',
+            'rollout_percentage' => 0,
+        ]);
     }
 
     /**

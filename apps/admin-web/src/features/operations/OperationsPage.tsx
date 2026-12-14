@@ -55,6 +55,9 @@ const deliveryStatusNames: Record<string, string> = { retrying: '等待重试', 
 // 审核模式一键切换清单：与 scripts/one-shot/{enable,disable}-modules.mjs 保持一致。
 // module_withdraw 不在清单里，它由后端 ModuleGateService 在 review_in_progress=enabled 时动态关闭。
 const REVIEW_MODULES = [
+  // 积分商城：涉及电商平台类目，审核期一并关闭（商城交易关闭后售后自动级联关闭）。
+  'module_mall',
+  'module_mall_trade',
   'module_wallet_recharge',
   'module_distribution',
   'module_community',
@@ -77,6 +80,9 @@ const REVIEW_MODULES = [
   'module_follow',
   'module_identity_verification',
   'module_talent',
+  // 校园门店：门店入驻与线上点餐，涉餐饮点餐平台类目，审核期必须一并关闭。
+  'module_store',
+  'module_store_apply',
   'external_notifications',
 ]
 interface ReviewTarget { code: string; enabled: boolean }

@@ -1,5 +1,7 @@
 <template>
   <view class="page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store_apply" />
+    <template v-else>
     <view class="intro">
       <text class="intro-title">开一家校园门店</text>
       <text class="intro-copy">提交门店资料后由平台审核，通过后可在手机端上架商品、管理库存与查看结算。</text>
@@ -30,16 +32,21 @@
 
     <text class="tip">审核通过后可在「门店设置」中上传门店 Logo；平台统一收款，按结算周期打款。</text>
     <button class="submit" :loading="submitting" :disabled="submitting" @tap="submit">{{ editingStoreId ? '保存并重新提交审核' : '提交开店申请' }}</button>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onLoad } from '@dcloudio/uni-app'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { applyStore, listMyStores, resubmitStore, updateMyStore } from '@/api/stores'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_store_apply'))
 const submitting = ref(false)
 const editingStoreId = ref('')
 const form = reactive({ name: '', contact_phone: '', description: '', address: '', business_hours: '' })

@@ -1,6 +1,7 @@
 <template>
   <view class="page">
-    <view v-if="loading" class="empty">加载中…</view>
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store_apply" />
+    <view v-else-if="loading" class="empty">加载中…</view>
     <template v-else>
       <view v-if="stores.length === 0" class="empty-card">
         <text class="empty-title">还没有属于你的门店</text>
@@ -36,12 +37,16 @@
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { listMyStores, openStoreManagerSession, storeStatusLabel, type MyStore } from '@/api/stores'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 import { saveStoreSession } from '@/utils/storeSession'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_store_apply'))
 const stores = ref<MyStore[]>([])
 const ownerStoreLimit = ref(50)
 const loading = ref(false)

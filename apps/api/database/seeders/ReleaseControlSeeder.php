@@ -66,6 +66,28 @@ class ReleaseControlSeeder extends Seeder
             );
         }
 
+        // 校园门店：门店入驻与线上点餐属平台型餐饮服务，未取得对应类目/资质前默认关闭，
+        // 避免小程序审核因类目不符被驳回；资质补齐后由管理员在后台「功能开关」开启。
+        foreach ([
+            ['code' => 'module_store', 'name' => '校园门店', 'desc' => '校园门店正在维护升级，敬请期待。'],
+            ['code' => 'module_store_apply', 'name' => '门店入驻', 'desc' => '门店入驻正在维护升级，敬请期待。'],
+        ] as $flag) {
+            FeatureFlag::query()->firstOrCreate(
+                ['code' => $flag['code']],
+                [
+                    'name' => $flag['name'],
+                    'mode' => 'disabled',
+                    'rollout_percentage' => 0,
+                    'platform_modes' => ['h5' => 'inherit'],
+                    'version' => 1,
+                    'placeholder_title_reviewing' => '功能升级中',
+                    'placeholder_desc_reviewing' => $flag['desc'],
+                    'placeholder_title_reviewed' => '功能维护中',
+                    'placeholder_desc_reviewed' => $flag['desc'],
+                ],
+            );
+        }
+
         // 暂未上线能力：默认全局关闭，小程序端不出现任何入口；
         // 审核上线后由管理员在后台「功能开关」把 mode 改为 enabled 即可热生效（60 秒缓存）。
         foreach ([

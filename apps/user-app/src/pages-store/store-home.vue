@@ -1,6 +1,7 @@
 <template>
   <view class="page">
-    <view v-if="loading" class="empty">加载中…</view>
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store" />
+    <view v-else-if="loading" class="empty">加载中…</view>
     <template v-else-if="store">
       <view class="hero">
         <view class="hero-top">
@@ -186,10 +187,12 @@ import { onLoad } from '@dcloudio/uni-app'
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref } from 'vue'
 import { addCartItem, deleteCartItem, getCart, updateCartItem, type Cart } from '@/api/cart'
 import { getStore, type StoreActivity, type StoreCredentialDocument, type StoreCredentials, type StoreProductCard, type StoreReview, type StoreSummary } from '@/api/stores'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { toWechatShareLink } from '@/platform/wechatJssdk'
 import { formatDateTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
 
 interface StoreHome extends StoreSummary {
   categories: Array<{ id: string; name: string }>
@@ -202,6 +205,8 @@ interface StoreHome extends StoreSummary {
 interface CartLine { id: string; skuId: string; productId: string; name: string; price: number; quantity: number }
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_store'))
 const storeId = ref('')
 const store = ref<StoreHome | null>(null)
 const loading = ref(true)

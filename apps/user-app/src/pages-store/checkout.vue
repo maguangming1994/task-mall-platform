@@ -1,6 +1,7 @@
 <template>
   <view class="page">
-    <view v-if="loading" class="empty">加载中…</view>
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store" />
+    <view v-else-if="loading" class="empty">加载中…</view>
     <template v-else-if="store">
       <view v-if="deliveryMode === 'delivery'" class="card address" @tap="addressPicker = true">
         <template v-if="selectedAddress">
@@ -113,11 +114,13 @@ import { getStore, type StoreSummary } from '@/api/stores'
 import { paymentErrorMessage, startOrderPayment } from '@/utils/orderPayment'
 import { formatDateTime } from '@/utils/dateTime'
 import { defaultSceneMethod, sceneCashierCopy, scenePaymentOptions } from '@/platform/scenePayment'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
 const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_store'))
 const storeId = ref('')
 const store = ref<StoreSummary | null>(null)
 const storeItems = ref<CartItem[]>([])

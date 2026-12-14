@@ -23,6 +23,10 @@ class ModuleRegistry
         'module_mall_trade' => ['name' => '商城交易', 'parent' => 'module_mall', 'group' => 'mall'],
         'module_after_sale' => ['name' => '售后服务', 'parent' => 'module_mall_trade', 'group' => 'mall'],
         'module_distribution' => ['name' => '商品分销', 'parent' => 'module_mall_trade', 'group' => 'mall'],
+        // 校园门店：门店浏览与线上点餐，涉及餐饮点餐平台类目，独立开关便于审核期整体下线。
+        'module_store' => ['name' => '校园门店', 'parent' => null, 'group' => 'store'],
+        // 门店入驻：商家申请开店与门店工作台，属平台入驻渠道，与门店浏览分开管控。
+        'module_store_apply' => ['name' => '门店入驻', 'parent' => 'module_store', 'group' => 'store'],
         'module_community' => ['name' => '校园社区', 'parent' => null, 'group' => 'community'],
         'module_community_post' => ['name' => '社区发帖', 'parent' => 'module_community', 'group' => 'community'],
         // 社区广告投放：付费推广/置顶，涉广告类目，独立开关便于审核期单独下线。
@@ -74,6 +78,7 @@ class ModuleRegistry
     private const GROUPS = [
         'task' => '任务协作',
         'mall' => '积分商城',
+        'store' => '校园门店',
         'community' => '校园社区',
         'wallet' => '资产钱包',
         'growth' => '增长工具',

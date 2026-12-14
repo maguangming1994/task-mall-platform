@@ -8,6 +8,8 @@ export type ModuleCode =
   | 'module_mall_trade'
   | 'module_distribution'
   | 'module_after_sale'
+  | 'module_store'
+  | 'module_store_apply'
   | 'module_community'
   | 'module_community_post'
   | 'module_community_ad'
@@ -56,6 +58,8 @@ export const MODULE_REGISTRY: Record<ModuleCode, ModuleDefinition> = {
   module_mall_trade: { code: 'module_mall_trade', name: '商城交易', parent: 'module_mall', icon: '/static/icons/module-mall-trade.svg' },
   module_distribution: { code: 'module_distribution', name: '商品分销', parent: 'module_mall_trade', icon: '/static/icons/module-mall-trade.svg' },
   module_after_sale: { code: 'module_after_sale', name: '售后服务', parent: 'module_mall_trade', icon: '/static/icons/module-after-sale.svg' },
+  module_store: { code: 'module_store', name: '校园门店', parent: null, icon: '/static/icons/module-mall.svg' },
+  module_store_apply: { code: 'module_store_apply', name: '门店入驻', parent: 'module_store', icon: '/static/icons/module-mall-trade.svg' },
   module_community: { code: 'module_community', name: '校园社区', parent: null, icon: '/static/icons/module-community.svg' },
   module_community_post: { code: 'module_community_post', name: '社区发帖', parent: 'module_community', icon: '/static/icons/module-community-post.svg' },
   module_community_ad: { code: 'module_community_ad', name: '社区广告投放', parent: 'module_community', icon: '/static/icons/publish/ad.svg' },

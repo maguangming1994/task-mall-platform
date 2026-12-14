@@ -1,5 +1,7 @@
 <template>
   <view class="page">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store" />
+    <template v-else>
     <view class="toolbar">
       <input v-model="keyword" class="search" placeholder="搜索校园门店" confirm-type="search" @confirm="reload" />
       <text class="search-btn" @tap="reload">搜索</text>
@@ -74,14 +76,19 @@
       </view>
     </view>
     <view v-if="hasMore" class="more" @tap="loadMore">加载更多</view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { listSpecialProducts, listStores, type StoreSpecialProduct, type StoreSummary } from '@/api/stores'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import { useModulesStore } from '@/stores/modules'
 
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_store'))
 const stores = ref<StoreSummary[]>([])
 const specials = ref<StoreSpecialProduct[]>([])
 const loading = ref(false)

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Cart\Models\CartItem;
 use App\Modules\Cart\Services\CartService;
+use App\Modules\Operations\Services\ModuleGateService;
 use App\Modules\Product\Models\ProductSku;
 use App\Modules\Store\Models\StoreProductSku;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +23,7 @@ class CartController extends Controller
         return ApiResponse::success($service->present($user));
     }
 
-    public function store(Request $request, CartService $service): JsonResponse
+    public function store(Request $request, CartService $service, ModuleGateService $gates): JsonResponse
     {
         $data = $request->validate([
             'sku_id' => ['required', 'string', 'size:26'],
@@ -43,6 +44,10 @@ class CartController extends Controller
             $service->add($user, $sku, $data['purchase_mode'], $data['quantity']);
         } else {
             $storeSku = StoreProductSku::query()->where('public_id', $data['sku_id'])->firstOrFail();
+            // 门店模块关闭时禁止新增门店商品，避免绕过前端直接下单点餐。
+            if (! $gates->effectiveForRequest($request, 'module_store')) {
+                return ApiResponse::error('MODULE_DISABLED', '校园门店当前未开放，敬请期待。', 403, ['module' => 'module_store']);
+            }
             if ($data['purchase_mode'] !== 'cash') {
                 throw ValidationException::withMessages(['purchase_mode' => '门店商品仅支持现金购买。']);
             }

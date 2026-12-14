@@ -326,7 +326,9 @@ Route::middleware(['auth.optional', 'module.gate:module_mall'])->group(function 
     Route::get('/products', [ProductController::class, 'index']);
     Route::get('/product-categories', [ProductController::class, 'categories']);
     Route::get('/products/{product}', [ProductController::class, 'show']);
-    // 多门店：门店列表、门店详情与门店商品
+});
+// 多门店：门店列表、门店详情与门店商品（独立模块，便于审核期单独下线）
+Route::middleware(['auth.optional', 'module.gate:module_store'])->group(function () {
     Route::get('/stores', [StoreBrowseController::class, 'index']);
     // 本校特价商品（装修组件与商家页共用）
     Route::get('/store-specials', [StoreBrowseController::class, 'specials']);
@@ -459,7 +461,7 @@ Route::middleware(['auth.publisher', 'module.gate:module_task_publish'])->prefix
 Route::get('/yunlaba/deliveries/by-order', [BuyerYunlabaDeliveryController::class, 'show'])
     ->middleware(['auth.access', 'throttle:30,1']);
 
-Route::middleware(['auth.store', 'store.console.audit'])->prefix('store-manager')->group(function () {
+Route::middleware(['auth.store', 'store.console.audit', 'module.gate:module_store_apply'])->prefix('store-manager')->group(function () {
     Route::delete('/session', [StoreManagerSessionController::class, 'destroy']);
     Route::get('/profile', [StoreManagerSessionController::class, 'profile']);
     Route::post('/media/assets/upload', [StoreManagerMediaController::class, 'upload'])->middleware('throttle:30,1');
@@ -568,17 +570,17 @@ Route::middleware('auth.access')->group(function () {
             Route::get('/ledger', [AiLabUserCreditController::class, 'ledger']);
         });
     });
-    // 多门店：用户开店申请与门店工作台令牌
-    Route::get('/me/stores', [StoreApplicationController::class, 'index']);
-    Route::post('/me/stores', [StoreApplicationController::class, 'store'])->middleware('throttle:5,60');
-    Route::put('/me/stores/{store}', [StoreApplicationController::class, 'update']);
-    Route::post('/me/stores/{store}/resubmit', [StoreApplicationController::class, 'resubmit'])->middleware('throttle:5,60');
-    Route::post('/me/stores/{store}/manager-session', [StoreManagerSessionController::class, 'store'])->middleware('throttle:store-manager-session');
-    Route::get('/yunlaba/authorize/context', [YunlabaAuthorizeController::class, 'context'])->middleware('throttle:30,1');
-    Route::post('/yunlaba/authorize', [YunlabaAuthorizeController::class, 'store'])->middleware('throttle:20,1');
+    // 多门店：用户开店申请与门店工作台令牌（门店入驻模块，审核期可单独下线）
+    Route::get('/me/stores', [StoreApplicationController::class, 'index'])->middleware('module.gate:module_store_apply');
+    Route::post('/me/stores', [StoreApplicationController::class, 'store'])->middleware(['module.gate:module_store_apply', 'throttle:5,60']);
+    Route::put('/me/stores/{store}', [StoreApplicationController::class, 'update'])->middleware('module.gate:module_store_apply');
+    Route::post('/me/stores/{store}/resubmit', [StoreApplicationController::class, 'resubmit'])->middleware(['module.gate:module_store_apply', 'throttle:5,60']);
+    Route::post('/me/stores/{store}/manager-session', [StoreManagerSessionController::class, 'store'])->middleware(['module.gate:module_store_apply', 'throttle:store-manager-session']);
+    Route::get('/yunlaba/authorize/context', [YunlabaAuthorizeController::class, 'context'])->middleware(['module.gate:module_store_apply', 'throttle:30,1']);
+    Route::post('/yunlaba/authorize', [YunlabaAuthorizeController::class, 'store'])->middleware(['module.gate:module_store_apply', 'throttle:20,1']);
     // 多门店：门店评价（订单完成后）
-    Route::post('/store-reviews', [StoreReviewController::class, 'store'])->middleware('throttle:20,1');
-    Route::post('/store-reviews/images', [StoreReviewController::class, 'upload'])->middleware('throttle:30,1');
+    Route::post('/store-reviews', [StoreReviewController::class, 'store'])->middleware(['module.gate:module_store', 'throttle:20,1']);
+    Route::post('/store-reviews/images', [StoreReviewController::class, 'upload'])->middleware(['module.gate:module_store', 'throttle:30,1']);
     Route::post('/me/task-publisher-session', [TaskPublisherAuthController::class, 'storeForUser'])->middleware(['module.gate:module_task_publish', 'throttle:10,1']);
     Route::get('/me/talent-publisher', [UserTalentPublisherController::class, 'show'])->middleware(['legal.consent:account', 'module.gate:module_talent']);
     Route::post('/me/talent-publisher/applications', [UserTalentPublisherController::class, 'store'])->middleware(['legal.consent:account', 'module.gate:module_talent', 'throttle:5,60']);
