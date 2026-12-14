@@ -24,6 +24,7 @@ import { computed, onMounted, ref } from 'vue'
 import { navigationRoutes, type BottomNavigationItem, type NavigationTarget } from '@/api/navigation'
 import { useNavigationStore } from '@/stores/navigation'
 import { useModulesStore } from '@/stores/modules'
+import type { ModuleCode } from '@/platform/modules'
 import { useIconConfigStore } from '@/stores/icons'
 
 const props = defineProps<{ currentTarget: NavigationTarget; variant?: 'floating' | 'flat' }>()
@@ -33,11 +34,16 @@ const modules = useModulesStore()
 const icons = useIconConfigStore()
 const failedIcons = ref(new Set<string>())
 
-/** 模块关闭的 tab 不得展示（如审核期下线社区）；未解析时 fail-open，能力返回后立即隐藏 */
+/** 模块关闭的 tab 不得展示（如审核期下线社区、商城积分）；未解析时 fail-open，能力返回后立即隐藏 */
+const tabModules: Partial<Record<NavigationTarget, ModuleCode>> = {
+  products: 'module_mall',
+  community: 'module_community',
+}
 const visibleItems = computed(() =>
-  navigation.visibleItems.filter((item) =>
-    item.target === 'community' ? modules.isEnabled('module_community') : true,
-  ),
+  navigation.visibleItems.filter((item) => {
+    const code = tabModules[item.target]
+    return code ? modules.isEnabled(code) : true
+  }),
 )
 const fallbackIcons: Record<NavigationTarget, { normal: string; active: string }> = {
   home: { normal: '/static/icons/tabbar-home.svg', active: '/static/icons/tabbar-home-active.svg' },

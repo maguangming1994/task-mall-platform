@@ -153,6 +153,10 @@ class ClientCapabilitiesModuleGateTest extends TestCase
             'module_mall_trade',
             'module_store',
             'module_store_apply',
+            // 资料共享属用户间资源交换，审核期一并强制关闭。
+            'module_material',
+            'module_material_post',
+            'module_material_request',
         ];
         FeatureFlag::query()->whereIn('code', $forcedOff)->update([
             'mode' => 'enabled',

@@ -201,6 +201,10 @@ class ModuleGateService
             'module_referrals',
             'module_second_hand',
             'module_chat',
+            // 资料共享属用户间资源交换（UGC 分享），审核期一并强制下线。
+            'module_material',
+            'module_material_post',
+            'module_material_request',
             'module_express_pickup',
             'module_rider',
             'module_carpool',
