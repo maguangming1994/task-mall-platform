@@ -181,36 +181,6 @@
       }
     },
     {
-      "path": "pages/distribution/index",
-      "style": {
-        "navigationBarTitleText": "分销中心"
-      }
-    },
-    {
-      "path": "pages/distribution/apply",
-      "style": {
-        "navigationBarTitleText": "申请分销员"
-      }
-    },
-    {
-      "path": "pages/distribution/team",
-      "style": {
-        "navigationBarTitleText": "我的团队"
-      }
-    },
-    {
-      "path": "pages/distribution/level",
-      "style": {
-        "navigationBarTitleText": "分销等级"
-      }
-    },
-    {
-      "path": "pages/distribution/invite",
-      "style": {
-        "navigationBarTitleText": "我的邀请码"
-      }
-    },
-    {
       "path": "pages/assets/index",
       "style": {
         "navigationBarTitleText": "我的资产"
@@ -276,12 +246,6 @@
       "style": {
         "navigationBarTitleText": "任务详情",
         "navigationStyle": "custom"
-      }
-    },
-    {
-      "path": "pages/referrals/index",
-      "style": {
-        "navigationBarTitleText": "邀请好友"
       }
     },
     {
@@ -368,13 +332,6 @@
       "path": "pages/follows/index",
       "style": {
         "navigationBarTitleText": "关注与粉丝",
-        "navigationStyle": "custom"
-      }
-    },
-    {
-      "path": "pages/notifications/index",
-      "style": {
-        "navigationBarTitleText": "消息中心",
         "navigationStyle": "custom"
       }
     },
@@ -1349,6 +1306,64 @@
           "style": {
             "navigationBarTitleText": "达人任务大厅",
             "enablePullDownRefresh": true
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/distribution",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "分销中心"
+          }
+        },
+        {
+          "path": "apply",
+          "style": {
+            "navigationBarTitleText": "申请分销员"
+          }
+        },
+        {
+          "path": "team",
+          "style": {
+            "navigationBarTitleText": "我的团队"
+          }
+        },
+        {
+          "path": "level",
+          "style": {
+            "navigationBarTitleText": "分销等级"
+          }
+        },
+        {
+          "path": "invite",
+          "style": {
+            "navigationBarTitleText": "我的邀请码"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/notifications",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "消息中心",
+            "navigationStyle": "custom"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/referrals",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "邀请好友"
           }
         }
       ]
