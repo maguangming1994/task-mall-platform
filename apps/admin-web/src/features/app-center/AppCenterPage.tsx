@@ -22,12 +22,12 @@ function toSearchEntry(text: string): SearchEntry {
 }
 
 /**
- * 匹配规则：中文按包含匹配；全拼与首字母只按前缀匹配。
- * 避免「用户中心」这类分组名的首字母 yhzx 被 zx 命中，造成无关结果。
+ * 匹配规则：中文、全拼按包含匹配；拼音首字母按有序包含匹配。
+ * 既支持从首字开始（hd → 活动运营），也支持命中中间的连续片段（hd → 功能灰度发布）。
  */
 function matchesQuery(entries: SearchEntry[], query: string) {
   return entries.some((entry) =>
-    entry.plain.includes(query) || entry.full.startsWith(query) || entry.initials.startsWith(query))
+    entry.plain.includes(query) || entry.full.includes(query) || entry.initials.includes(query))
 }
 
 function GroupBadge({ accent, icon }: { accent: string; icon: ReactNode }) {
