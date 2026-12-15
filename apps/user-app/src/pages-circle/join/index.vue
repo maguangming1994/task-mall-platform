@@ -1,12 +1,9 @@
 ﻿<template>
-  <view class="join-page circle-theme">
-    <view class="join-hero">
-      <view class="hero-ring" />
-      <view class="hero-dot" />
-      <text class="join-kicker">CIRCLE · 口令入圈</text>
-      <text class="join-title">不绑学校，也能进圈子</text>
-      <text class="join-sub">输入圈主分享的口令即可进入圈子，圈内课程、考试与任务独立于校区展示。</text>
-    </view>
+  <view class="join-page circle-theme pilot">
+    <image class="pilot-sky" src="../static/pilot/sky.jpg" mode="scaleToFill" />
+    <view class="pilot-nav"><view class="pilot-pill" @click="backToCampus">‹　校园版</view></view>
+    <text class="pilot-title">探索圈子</text>
+    <text class="join-sub">不绑学校，也能用口令加入圈子</text>
 
     <view v-if="circleStore.circle" class="card current">
       <text class="card-label">你已在圈内</text>
@@ -19,7 +16,7 @@
 
     <view class="card">
       <view class="card-title-row">
-        <text class="card-label strong">圈子口令</text>
+        <text class="card-label strong">口令入圈</text>
         <text class="card-note">6 - 32 位字母或数字</text>
       </view>
       <view class="code-row">
@@ -354,6 +351,10 @@ function clearActiveCircle() {
   code.value = ''
 }
 
+function openMessages() {
+  uni.navigateTo({ url: '/pages/notifications/index?category=circle' })
+}
+
 function backToCampus() {
   circleStore.clear()
   uni.reLaunch({ url: '/pages/index/index' })
@@ -361,14 +362,8 @@ function backToCampus() {
 </script>
 
 <style scoped>
-.join-page { min-height: 100vh; padding: 28rpx 28rpx 60rpx; box-sizing: border-box; }
-.join-hero { position: relative; overflow: hidden; padding: 32rpx 30rpx 34rpx; border-radius: 38rpx; background: linear-gradient(135deg, #0b7a4d, #12a66a 58%, #4fca8f); color: #fff; box-shadow: 0 24rpx 48rpx rgba(11, 122, 77, .22); }
-.hero-ring { position: absolute; top: -80rpx; right: -60rpx; width: 220rpx; height: 220rpx; border: 40rpx solid rgba(255, 255, 255, .10); border-radius: 50%; }
-.hero-dot { position: absolute; right: 84rpx; bottom: -92rpx; width: 184rpx; height: 184rpx; border-radius: 50%; background: rgba(255, 219, 77, .18); }
-.join-kicker { position: relative; z-index: 1; display: inline-flex; height: 36rpx; padding: 0 16rpx; align-items: center; border-radius: 999rpx; background: rgba(255, 255, 255, .18); font-size: 17rpx; font-weight: 700; letter-spacing: .1em; }
-.join-title { position: relative; z-index: 1; display: block; margin-top: 16rpx; font-size: 38rpx; font-weight: 800; line-height: 1.3; }
-.join-sub { position: relative; z-index: 1; display: block; margin-top: 10rpx; color: rgba(255, 255, 255, .82); font-size: 21rpx; line-height: 1.6; }
-
+@import "../pilot.css";
+.join-sub { display:block; font-size:23rpx; margin-bottom:74rpx; }
 .card { margin-top: 18rpx; padding: 24rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 30rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
 .card-title-row { display: flex; align-items: center; justify-content: space-between; }
 .card-label { display: block; color: var(--tm-theme-ink-3); font-size: 20rpx; font-weight: 600; }
@@ -380,12 +375,12 @@ function backToCampus() {
 .code-row { display: flex; gap: 14rpx; margin-top: 14rpx; }
 .code-field { display: flex; flex: 1; height: 84rpx; padding: 0 22rpx; align-items: center; border: 1rpx solid var(--tm-theme-line); border-radius: 20rpx; background: var(--tm-theme-soft); }
 .code-input { flex: 1; min-width: 0; height: 100%; color: var(--tm-theme-ink); font-size: 28rpx; letter-spacing: .12em; }
-.query-btn { flex: none; height: 84rpx; margin: 0; padding: 0 32rpx; border-radius: 20rpx; background: linear-gradient(135deg, #12a66a, #0b7a4d); color: #fff; font-size: 25rpx; font-weight: 700; line-height: 84rpx; }
+.query-btn { flex: none; height: 84rpx; margin: 0; padding: 0 32rpx; border-radius: 20rpx; background: linear-gradient(155deg,#287bff,#1252e9); color: #fff; font-size: 25rpx; font-weight: 700; line-height: 84rpx; }
 .query-btn[disabled] { opacity: .5; }
 .code-hint { display: block; margin-top: 14rpx; color: var(--tm-theme-ink-3); font-size: 19rpx; line-height: 1.5; }
 
 .preview-head { display: flex; align-items: center; gap: 18rpx; }
-.preview-cover { display: flex; width: 88rpx; height: 88rpx; align-items: center; justify-content: center; flex: none; overflow: hidden; border-radius: 26rpx; background: linear-gradient(135deg, #12a66a, #0b7a4d); }
+.preview-cover { display: flex; width: 88rpx; height: 88rpx; align-items: center; justify-content: center; flex: none; overflow: hidden; border-radius: 26rpx; background: linear-gradient(155deg,#287bff,#1252e9); }
 .preview-cover-img { width: 100%; height: 100%; }
 .preview-cover-text { color: #fff; font-size: 36rpx; font-weight: 800; }
 .preview-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 6rpx; }
@@ -410,7 +405,7 @@ function backToCampus() {
 .discover-empty { padding: 40rpx 0; color: var(--tm-theme-ink-3); font-size: 21rpx; text-align: center; }
 .discover-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 16rpx; }
 .discover-item { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 18rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 26rpx; background: #fff; }
-.discover-cover { display: flex; width: 72rpx; height: 72rpx; align-items: center; justify-content: center; flex: none; overflow: hidden; border-radius: 22rpx; background: linear-gradient(135deg, #12a66a, #0b7a4d); }
+.discover-cover { display: flex; width: 72rpx; height: 72rpx; align-items: center; justify-content: center; flex: none; overflow: hidden; border-radius: 22rpx; background: linear-gradient(155deg,#287bff,#1252e9); }
 .discover-cover-img { width: 100%; height: 100%; }
 .discover-cover-text { color: #fff; font-size: 28rpx; font-weight: 800; }
 .discover-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4rpx; }
@@ -422,7 +417,7 @@ function backToCampus() {
 .load-more-btn { height: 72rpx; margin-top: 18rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 20rpx; background: #fff; color: var(--tm-theme-ink-3); font-size: 22rpx; line-height: 70rpx; }
 
 .btn { height: 80rpx; border-radius: 20rpx; font-size: 25rpx; font-weight: 700; line-height: 80rpx; }
-.btn.primary { background: linear-gradient(135deg, #12a66a, #0b7a4d); color: #fff; }
+.btn.primary { background: linear-gradient(155deg,#287bff,#1252e9); color: #fff; }
 .btn.ghost { background: #fff; color: var(--tm-theme-ink-2); border: 1rpx solid var(--tm-theme-line); }
 .btn[disabled] { opacity: .6; }
 .preview .btn { margin-top: 2rpx; }
@@ -431,4 +426,16 @@ function backToCampus() {
 .join-foot { display: flex; flex-direction: column; align-items: center; gap: 10rpx; margin-top: 36rpx; }
 .foot-link { color: var(--tm-theme-brand); font-size: 23rpx; font-weight: 600; }
 .foot-note { color: var(--tm-theme-ink-3); font-size: 18rpx; text-align: center; }
+
+.card-label.strong,.discover-title { font-size:30rpx }
+.query-btn,.discover-btn,.search-box,.code-field { border-radius:50rpx }
+.code-field { min-width:0 }
+.code-input { letter-spacing:0 }
+.card-note,.discover-sub,.discover-meta,.code-hint { font-size:21rpx }
+.discover { margin-top:38rpx }
+.discover-item { padding:24rpx; box-shadow:var(--tm-theme-shadow) }
+.discover-name { font-size:27rpx }
+.category-chip { font-size:23rpx; height:56rpx; line-height:54rpx }
+.discover-empty { padding:100rpx 0; font-size:25rpx }
+.query-btn[disabled] { background:#dbe7ff; color:#3c5998; opacity:1 }
 </style>

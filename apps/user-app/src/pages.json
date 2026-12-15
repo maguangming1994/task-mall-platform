@@ -1125,12 +1125,14 @@
         {
           "path": "join/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "口令入圈"
           }
         },
         {
           "path": "home/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "圈子首页"
           }
         },

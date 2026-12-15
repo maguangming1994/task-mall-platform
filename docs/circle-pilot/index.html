@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圈子试点 · 首轮验收</title>
+<style>
+body{margin:auto;padding:4vw;max-width:1150px;font:15px/1.7 system-ui;color:#10234b;background:#eef4ff}
+small,a{color:#1855bd}h1{margin:6px 0}nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+button,select{font:inherit;padding:7px 16px;background:white;border:0;border-radius:24px;color:#24406f;cursor:pointer}
+button[aria-pressed=true]{background:#165cf5;color:white}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+article{background:white;border-radius:18px;padding:14px;box-shadow:0 8px 22px #2946880a}
+img{width:100%;display:block;margin-top:12px;border-radius:10px}
+.ref{aspect-ratio:478/1024;background-size:auto 100%;margin-top:12px;border-radius:10px}
+@media(max-width:680px){main{grid-template-columns:1fr}}
+</style>
+<small>校园圈子　 /　第一阶段　 /　等待视觉验收</small>
+<h1>三个样板页对照</h1>
+两页已换肤 · 一页为开发预览　|　H5 模拟数据 · 小程序已编译，待真机验证
+<nav><button>探索圈子</button><button>圈子首页</button><button>学习打卡</button>
+<select aria-label="截图宽度"><option value="after">390 px</option><option value="small">320 px</option><option value="large">430 px</option></select></nav>
+<p id="note"></p><main></main>
+<p>点击图片查看原图。改造前截图固定为 390 px。所选宽度仅影响新界面截图。</p>
+<script>
+let idx=0
+const buttons=[...document.querySelectorAll('button')], select=document.querySelector('select')
+function panel(title,path,ref=false){
+return '<article><b>'+title+'</b><a href="'+path+'">'+(ref?'<div class="ref" style="background-image:url('+path+');background-position:'+[99.5,2.2,49.6][idx]+'% center"></div>':'<img alt="'+title+'" src="'+path+'">')+'</a></article>'
+}
+function draw(){
+const key=['join','home','checkin'][idx],w=select.value+'-'
+buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===idx))
+document.querySelector('#note').innerHTML=['保留口令与发现列表，查询结果通过本地模拟接口验证。','成员接口只提供昵称，以首字代替头像。任务仍进入原任务流程，保留统计与成员信息。','原系统没有对应的独立打卡页。这里只演示输入、选图和反馈，不上传或发放积分。 <a href="'+w+'success.png">查看成功状态</a>'][idx]
+document.querySelector('main').innerHTML=panel('设计稿',key+'-reference.png',true)+panel(idx===2?'表单预览':'改造后',w+key+'.png')+(idx===2?panel('填写及选图',w+'filled.png'):panel('改造前','before-'+key+'.png'))
+}
+buttons.forEach((b,i)=>b.onclick=()=>{idx=i;draw()})
+select.onchange=draw
+draw()
+</script></html>

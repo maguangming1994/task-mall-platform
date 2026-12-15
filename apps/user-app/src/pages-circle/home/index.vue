@@ -1,5 +1,18 @@
 ﻿<template>
-  <CirclePageShell current="home">
+  <CheckinPreview v-if="showPreview" />
+  <view v-else class="circle-theme pilot">
+    <image class="pilot-sky" src="../static/pilot/sky.jpg" mode="scaleToFill" />
+    <view class="pilot-nav">
+      <view class="pilot-pill" @click="backToCampus">‹　校园版</view>
+      <view class="bell" @click="openMessages"><CircleIcon class="bell-img" name="bell-ink" /></view>
+      <view v-if="home?.can_manage" class="pilot-pill" @click="go('/pages-circle/mine/index')">圈子管理</view>
+    </view>
+    <text class="pilot-title">{{ circleStore.circle?.name }}</text>
+    <text class="role">{{ circleStore.roleLabel }}</text>
+    <view class="people" @click="openMembers">
+      <text v-for="m in home?.member_preview?.slice(0,6)" :key="m.user_id || m.nickname" class="face">{{ m.nickname.slice(0,1) }}</text>
+      <text>　{{ circleStore.circle?.member_count || 0 }} 位成员 ›</text>
+    </view>
     <view v-if="loading" class="skeleton">
       <view class="tm-skeleton skel-block" />
       <view class="tm-skeleton skel-block tall" />
@@ -23,9 +36,77 @@
           <CircleIcon class="announce-icon" name="megaphone-amber" />
           <text class="announce-label">圈公告</text>
           <text v-if="home.announcement_unread" class="announce-new">新</text>
-          <text class="announce-more">全部 ›</text>
         </view>
         <text class="announce-text">{{ home.circle.announcement }}</text>
+      </view>
+
+      <view class="quick">
+        <view class="quick-item" @click="go('/pages-circle/posts/index')">
+          <image class="art" src="../static/pilot/icon0.png" />
+          <text class="quick-name">动态</text>
+        </view>
+        <view class="quick-item" @click="go('/pages-circle/tasks/index')">
+          <image class="art" src="../static/pilot/icon1.png" />
+          <text class="quick-name">任务</text>
+        </view>
+        <view class="quick-item" @click="go('/pages-circle/courses/index')">
+          <image class="art" src="../static/pilot/icon2.png" />
+          <text class="quick-name">课程</text>
+        </view>
+        <view class="quick-item" @click="go('/pages-circle/materials/index')">
+          <image class="art" src="../static/pilot/icon3.png" />
+          <text class="quick-name">资料</text>
+        </view>
+        <view class="quick-item" @click="go('/pages-exam/index')">
+          <image class="art" src="../static/pilot/icon4.png" />
+          <text class="quick-name">考试</text>
+        </view>
+      </view>
+      <view class="section">
+        <view class="section-head">
+          <text class="section-title">圈内任务</text>
+          <text class="section-more" @click="go('/pages-circle/tasks/index')">全部 ›</text>
+        </view>
+        <view v-if="home.recent_tasks?.length" class="task-list">
+          <view v-for="task in home.recent_tasks" :key="task.id" class="task-item" @click="openTask(task.id)">
+            <view class="task-icon">
+              <image class="art" src="../static/pilot/icon5.png" />
+            </view>
+            <text class="task-title">{{ task.title || '圈子任务' }}</text>
+            <text class="task-reward">{{ rewardText(task) }}</text>
+            <text class="task-chev">去查看</text>
+          </view>
+        </view>
+        <view v-else class="empty">暂时没有圈内任务。</view>
+      </view>
+      <view class="section">
+        <view class="section-head">
+          <text class="section-title">最新动态</text>
+          <text class="section-more" @click="go('/pages-circle/posts/index')">全部 ›</text>
+        </view>
+        <view v-if="home.recent_posts?.length" class="post-list">
+          <view v-for="post in home.recent_posts" :key="post.id" class="post-item" @click="openPost(post.id)">
+            <view class="author"><text class="face">{{ post.author.nickname.slice(0,1) }}</text>{{ post.author.nickname }}</view>
+            <view class="post-title-row">
+              <text class="post-title">{{ post.title }}</text>
+              <text v-if="post.is_pinned" class="badge pin">置顶</text>
+              <text v-else-if="post.is_featured" class="badge feature">精华</text>
+            </view>
+            <text class="post-content">{{ post.content }}</text>
+            <view class="post-meta-row">
+
+              <view class="post-meta act" :class="{ liked: post.liked_by_me }" @click.stop="togglePostLike(post)">
+                <CircleIcon class="meta-icon" name="heart-coral" />
+                <text>{{ post.liked_by_me ? '已赞' : '赞' }} {{ post.like_count }}</text>
+              </view>
+              <view class="post-meta act" @click.stop="openPost(post.id)">
+                <CircleIcon class="meta-icon" name="comment-muted" />
+                <text>评论 {{ post.comment_count }}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view v-else class="empty">圈内还没有动态，稍后再来看看。</view>
       </view>
 
       <view class="stats">
@@ -47,118 +128,17 @@
         </view>
       </view>
 
-      <view class="quick">
-        <view class="quick-item" @click="go('/pages-circle/posts/index')">
-          <view class="quick-icon tint-green">
-            <CircleIcon class="quick-img" name="chat-brand-deep" />
-          </view>
-          <text class="quick-name">圈动态</text>
-          <text class="quick-note">同学在聊什么</text>
-        </view>
-        <view class="quick-item" @click="go('/pages-circle/tasks/index')">
-          <view class="quick-icon tint-amber">
-            <CircleIcon class="quick-img" name="task-amber" />
-          </view>
-          <text class="quick-name">圈任务</text>
-          <text class="quick-note">做任务赚积分</text>
-        </view>
-        <view class="quick-item" @click="go('/pages-circle/courses/index')">
-          <view class="quick-icon tint-cyan">
-            <CircleIcon class="quick-img" name="book-cyan" />
-          </view>
-          <text class="quick-name">圈课程</text>
-          <text class="quick-note">一起学习成长</text>
-        </view>
-        <view class="quick-item" @click="go('/pages-circle/materials/index')">
-          <view class="quick-icon tint-purple">
-            <CircleIcon class="quick-img" name="file-purple" />
-          </view>
-          <text class="quick-name">圈资料</text>
-          <text class="quick-note">网盘互助共享</text>
-        </view>
-      </view>
-
-      <view class="exam-entry" @click="go('/pages-exam/index')">
-        <view class="exam-icon">
-          <CircleIcon class="exam-img" name="check-brand" />
-        </view>
-        <view class="exam-copy">
-          <text class="exam-name">圈考试</text>
-          <text class="exam-note">学习与资格考核</text>
-        </view>
-        <text class="row-more">进入 ›</text>
-      </view>
-
-      <view v-if="home.can_manage" class="manage-entry" @click="go('/pages-circle/mine/index')">
-        <view class="manage-icon">
-          <CircleIcon class="manage-img" name="shield-brand" />
-        </view>
-        <view class="manage-copy">
-          <text class="manage-title">圈子管理</text>
-          <text class="manage-note">口令、成员与最近活跃</text>
-        </view>
-        <text class="row-more">进入 ›</text>
-      </view>
-
-      <view v-if="home.member_preview?.length" class="section">
+      <view v-if="home.member_preview?.length" class="section" @click="openMembers">
         <view class="section-head">
-          <text class="section-title">圈成员 <text class="section-count">{{ home.stats?.member_count ?? home.member_preview.length }}</text></text>
-          <text class="section-more" @click="openMembers">详情 ›</text>
+          <text class="section-title">圈成员</text>
+          <text class="section-more">详情 ›</text>
         </view>
         <view class="member-preview">
-          <view v-for="member in home.member_preview" :key="member.user_id ?? member.nickname" class="member-chip">
-            <view class="member-avatar">{{ member.nickname.slice(0, 1) }}</view>
+          <view v-for="member in home.member_preview" :key="member.user_id || member.nickname" class="member-chip">
             <text class="member-name">{{ member.nickname }}</text>
             <text v-if="member.role !== 'member'" class="member-role">{{ member.role === 'owner' ? '圈主' : '管理' }}</text>
           </view>
         </view>
-      </view>
-
-      <view class="section">
-        <view class="section-head">
-          <text class="section-title">最新动态</text>
-          <text class="section-more" @click="go('/pages-circle/posts/index')">全部 ›</text>
-        </view>
-        <view v-if="home.recent_posts?.length" class="post-list">
-          <view v-for="post in home.recent_posts" :key="post.id" class="post-item" @click="openPost(post.id)">
-            <view class="post-title-row">
-              <text class="post-title">{{ post.title }}</text>
-              <text v-if="post.is_pinned" class="badge pin">置顶</text>
-              <text v-else-if="post.is_featured" class="badge feature">精华</text>
-            </view>
-            <text class="post-content">{{ post.content }}</text>
-            <view class="post-meta-row">
-              <text class="post-author">{{ post.author.nickname }}</text>
-              <view class="post-meta act" :class="{ liked: post.liked_by_me }" @click.stop="togglePostLike(post)">
-                <CircleIcon class="meta-icon" name="heart-coral" />
-                <text>{{ post.liked_by_me ? '已赞' : '赞' }} {{ post.like_count }}</text>
-              </view>
-              <view class="post-meta act" @click.stop="openPost(post.id)">
-                <CircleIcon class="meta-icon" name="comment-muted" />
-                <text>评论 {{ post.comment_count }}</text>
-              </view>
-            </view>
-          </view>
-        </view>
-        <view v-else class="empty">圈内还没有动态，稍后再来看看。</view>
-      </view>
-
-      <view class="section">
-        <view class="section-head">
-          <text class="section-title">圈内任务</text>
-          <text class="section-more" @click="go('/pages-circle/tasks/index')">全部 ›</text>
-        </view>
-        <view v-if="home.recent_tasks?.length" class="task-list">
-          <view v-for="task in home.recent_tasks" :key="task.id" class="task-item" @click="openTask(task.id)">
-            <view class="task-icon">
-              <CircleIcon class="task-img" name="task-amber" />
-            </view>
-            <text class="task-title">{{ task.title || '圈子任务' }}</text>
-            <text class="task-reward">{{ rewardText(task) }}</text>
-            <text class="task-chev">›</text>
-          </view>
-        </view>
-        <view v-else class="empty">暂时没有圈内任务。</view>
       </view>
       </template>
     </template>
@@ -168,13 +148,15 @@
       <text class="empty-note">{{ error || '请检查网络后重试。' }}</text>
       <button class="retry" @click="load">重新加载</button>
     </view>
-  </CirclePageShell>
+    <CircleTabBar current="home" />
+  </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
-import CirclePageShell from '@/components/circle/CirclePageShell.vue'
+import CheckinPreview from "./CheckinPreview.vue"
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import CircleTabBar from '@/components/circle/CircleTabBar.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import { getCircleHome, likeCirclePost, type CircleHomeResult, type CirclePostItem, type CircleTaskItem } from '@/api/circles'
 import { useAuthStore } from '@/stores/auth'
@@ -207,7 +189,13 @@ const circleLinkOverrides: Record<string, string> = {
   material: '/pages-circle/materials/index',
 }
 
+// The design includes a standalone check-in flow not served by the task API.
+const showPreview = ref(false)
+onLoad(query => {
+  showPreview.value = import.meta.env.DEV && query?.preview === 'checkin'
+})
 onShow(() => {
+  if (showPreview.value) return
   if (!ensureCircleEntry()) return
   void load()
 })
@@ -288,9 +276,27 @@ function openMembers() {
 function openTask(id: string) {
   uni.navigateTo({ url: `/pages/task-detail/index?id=${encodeURIComponent(id)}` })
 }
+function openMessages() {
+  uni.navigateTo({ url: '/pages/notifications/index?category=circle' })
+}
+
+function backToCampus() {
+  uni.showModal({
+    title: '返回校园版',
+    content: '返回后将离开当前圈子入口，可随时凭口令再次进入。',
+    confirmText: '返回',
+    cancelText: '留在圈子',
+    success(result) {
+      if (!result.confirm) return
+      circleStore.clear()
+      uni.reLaunch({ url: '/pages/index/index' })
+    },
+  })
+}
 </script>
 
 <style scoped>
+@import "../pilot.css";
 .skeleton { display: flex; flex-direction: column; gap: 20rpx; }
 .custom-deco { padding-bottom: 8rpx; }
 .skel-block { height: 150rpx; border-radius: 24rpx; }
@@ -318,26 +324,7 @@ function openTask(id: string) {
 .stat-value.em { color: var(--tm-theme-brand); }
 .stat-label { color: var(--tm-theme-ink-3); font-size: 18rpx; }
 
-.quick { display: flex; gap: 14rpx; }
-.quick-item { flex: 1; min-width: 0; padding: 20rpx 10rpx 18rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 30rpx; background: #fff; box-shadow: var(--tm-theme-shadow); text-align: center; }
-.quick-icon { display: flex; width: 58rpx; height: 58rpx; margin: 0 auto; align-items: center; justify-content: center; border-radius: 20rpx; }
-.quick-img { width: 30rpx; height: 30rpx; }
-.tint-green { background: #e4f8ef; }
-.tint-amber { background: #fff6ce; }
-.tint-cyan { background: #dcf7fa; }
-.tint-purple { background: #f0eaff; }
-.quick-name { display: block; margin-top: 10rpx; color: var(--tm-theme-ink); font-size: 20rpx; font-weight: 700; }
-.quick-note { display: block; margin-top: 2rpx; color: var(--tm-theme-ink-3); font-size: 16rpx; }
-
-.exam-entry, .manage-entry { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; padding: 20rpx 24rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 30rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
-.manage-entry { border-color: #d5efdf; background: linear-gradient(135deg, #eaf8f0, #f8fdf9); }
-.exam-icon, .manage-icon { display: flex; width: 52rpx; height: 52rpx; align-items: center; justify-content: center; flex: none; border-radius: 18rpx; background: #e4f8ef; }
-.exam-img, .manage-img { width: 30rpx; height: 30rpx; }
-.exam-copy, .manage-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4rpx; }
-.exam-name, .manage-title { color: var(--tm-theme-ink); font-size: 24rpx; font-weight: 700; }
-.exam-note, .manage-note { color: var(--tm-theme-ink-3); font-size: 18rpx; }
-.row-more { flex: none; color: var(--tm-theme-brand); font-size: 20rpx; font-weight: 700; }
-
+.quick-name { display:block; font-weight:700 }
 .section { margin-top: 20rpx; padding: 24rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 34rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
 .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
 .section-title { color: var(--tm-theme-ink); font-size: 27rpx; font-weight: 800; letter-spacing: -.01em; }
@@ -376,4 +363,36 @@ function openTask(id: string) {
 .empty-title { display: block; color: var(--tm-theme-ink); font-size: 28rpx; font-weight: 700; }
 .empty-note { display: block; margin-top: 10rpx; }
 .retry { height: 84rpx; margin-top: 24rpx; border-radius: 20rpx; background: linear-gradient(135deg, #12a66a, #0b7a4d); color: #fff; font-size: 26rpx; font-weight: 700; line-height: 84rpx; }
+
+.bell { width:46rpx; height:46rpx; margin-left:auto }
+.role { background:#397aff; color:white; padding:4rpx 15rpx; font-size:20rpx; border-radius:12rpx }
+.people { display:flex; align-items:center; height:92rpx; font-size:23rpx; margin:0 0 10rpx 8rpx }
+.face { width:46rpx; line-height:46rpx; text-align:center; background:#ffe3c9; margin-left:-8rpx; border:3rpx solid white; border-radius:50%; color:#713817 }
+.face:nth-child(even) { background:#dce8ff; color:#2756af }
+.announce { display:flex; align-items:center; background:white; border-radius:28rpx 28rpx 0 0; padding:23rpx; margin:0; gap:18rpx }
+.announce-head { flex:none }
+.announce { border:0 }
+.announce::before { display:none }
+.bell-img { width:100%; height:100% }
+.stats { margin-top:24rpx }
+.quick-item { text-align:center }
+.task-title { min-width:0 }
+.task-chev { flex:none }
+.announce-label { color:#ed720e; font-size:25rpx }
+.announce-text { margin:0; color:#162440; font-size:24rpx }
+.quick { display:grid; grid-template-columns:repeat(5,1fr); gap:0; margin:0; padding:20rpx 4rpx; background:white; border-radius:24rpx; box-shadow:var(--tm-theme-shadow) }
+.announce + .quick { border-radius:0 0 24rpx 24rpx; border-top:1rpx solid #e8ecf6 }
+.quick-item { min-width:0; padding:0; border:0; box-shadow:none; background:transparent }
+.art { width:100rpx; height:100rpx; border-radius:25rpx; flex:none }
+.quick-name { font-size:24rpx; margin:0 }
+.section { margin-top:26rpx; padding:20rpx; border-radius:26rpx; box-shadow:var(--tm-theme-shadow) }
+.section-title { font-size:31rpx }
+.task-item { background:#dfeaff; border-radius:22rpx; padding:16rpx; margin-top:12rpx }
+.task-icon { background:transparent; width:100rpx; height:100rpx }
+.task-chev { color:white; border-radius:44rpx; background:#1764ff; padding:13rpx 22rpx; font-size:22rpx }
+.post-title { font-size:28rpx }
+.post-content { font-size:25rpx }
+.author { display:flex; align-items:center; gap:12rpx; margin:0 0 15rpx 8rpx; font-size:24rpx; font-weight:700 }
+.post-meta-row { justify-content:flex-end }
+.post-item { padding:22rpx }
 </style>
