@@ -16,6 +16,7 @@ import {
   type MediaStorageMigrationLog,
   type MediaStorageProvider,
 } from '../../api/admin'
+import { SecretRevealButton } from './SecretRevealButton'
 
 interface ProviderForm {
   enabled: boolean; endpoint?: string; region?: string; bucket?: string; private_bucket?: string; public_base_url?: string;
@@ -202,6 +203,20 @@ export function StorageManagementPanel() {
       { title: '最近测试', render: (_: unknown, item: MediaStorageProvider) => item.last_test_status ? <Tag color={item.last_test_status === 'success' ? 'success' : 'error'}>{item.last_test_status === 'success' ? '测试通过' : '测试失败'}</Tag> : '尚未测试' },
       { title: '操作', render: (_: unknown, item: MediaStorageProvider) => <Space wrap>
         <Button icon={<SettingOutlined />} onClick={() => openProvider(item)}>配置</Button>
+        {item.provider !== 'local' && <SecretRevealButton
+          provider="media_cos"
+          storageProvider={item.provider}
+          label="查看密钥"
+          fields={[
+            { key: 'access_key', label: 'AccessKey ID' },
+            { key: 'secret_key', label: 'SecretKey' },
+            { key: 'endpoint', label: 'Endpoint' },
+            { key: 'region', label: 'Region' },
+            { key: 'bucket', label: '公共存储桶' },
+            { key: 'private_bucket', label: '私有存储桶' },
+            { key: 'public_base_url', label: '公开访问域名' },
+          ]}
+        />}
         {!item.active && item.enabled && <Button onClick={() => activate(item)}>切换使用</Button>}
         {!item.active && item.enabled && <Button icon={<SwapOutlined />} onClick={() => openMigration(item)}>迁移并切换</Button>}
       </Space> },

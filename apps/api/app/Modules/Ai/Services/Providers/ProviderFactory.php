@@ -2,12 +2,16 @@
 
 namespace App\Modules\Ai\Services\Providers;
 
+use App\Modules\Ai\Services\AiVisionSettingsService;
+
 /**
  * 按配置构造 provider 链：primary → fallback。
  * primary 未配置 api_key 时回退读取旧的 services.robot_ai，保证既有部署平滑迁移。
  */
 class ProviderFactory
 {
+    public function __construct(private readonly AiVisionSettingsService $visionSettings) {}
+
     /** @return list<ProviderContract> */
     public function chain(): array
     {
@@ -24,6 +28,24 @@ class ProviderFactory
         }
 
         return $providers;
+    }
+
+    /**
+     * 视觉（多模态）provider 链。
+     *
+     * 优先使用后台「AI 视觉模型」热更新配置（加密存库、保存即生效）；
+     * 后台未配置时由 AiVisionSettingsService 回退到环境变量。
+     *
+     * @return list<ProviderContract>
+     */
+    public function visionChain(): array
+    {
+        $settings = $this->visionSettings->effective();
+        if (! $settings['enabled'] || $settings['base_url'] === '' || $settings['api_key'] === '' || $settings['model'] === '') {
+            return [];
+        }
+
+        return [new OpenAiCompatibleProvider('vision', $settings['base_url'], $settings['api_key'], $settings['model'])];
     }
 
     /**

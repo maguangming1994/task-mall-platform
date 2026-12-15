@@ -37,6 +37,7 @@ class TaskClaimService
 
     public function __construct(
         private readonly TaskDataBatchService $dataBatches,
+        private readonly TaskMaterialBatchService $materialBatches,
         private readonly TaskBlacklistService $blacklists,
         private readonly ModuleGateService $modules,
         private readonly ExamEligibilityService $exams,
@@ -225,6 +226,10 @@ class TaskClaimService
         $batchRemaining = $this->dataBatches->availableCount($version);
         if ($batchRemaining !== null) {
             $remaining = min($remaining, $batchRemaining);
+        }
+        $materialRemaining = $this->materialBatches->availableCount($version);
+        if ($materialRemaining !== null) {
+            $remaining = min($remaining, $materialRemaining);
         }
         $active = TaskClaim::query()->where('task_id', $task->id)->where('slot_status', 'reserved')->count();
         $successful = TaskClaim::query()->where('task_id', $task->id)->where('slot_status', 'consumed')->count();
@@ -606,6 +611,7 @@ class TaskClaimService
                 'completion_deadline_at' => $deadline, 'claim_idempotency_key_hash' => $hash,
             ]);
             $this->dataBatches->allocateForClaim($claim, $version);
+            $this->materialBatches->allocateForClaim($claim, $version);
             foreach ($budgets as $budget) {
                 $available = $budget->locked_amount - $budget->reserved_amount - $budget->issued_amount - $budget->released_amount;
                 if ($available < $budget->unit_amount) {
@@ -638,6 +644,7 @@ class TaskClaimService
             }
             $this->releaseReservations($locked);
             $this->dataBatches->releaseForClaim($locked);
+            $this->materialBatches->releaseForClaim($locked, 'user_cancel');
             $locked->update(['status' => 'cancelled', 'execution_status' => TaskClaimState::EXECUTION_ABANDONED, 'review_status' => TaskClaimState::REVIEW_VOIDED, 'slot_status' => 'released', 'cancel_count' => $locked->cancel_count + 1, 'cancelled_at' => now()]);
             $this->recordChange($locked, 'claimed', 'cancelled', 'cancel', $reason, 'user', $user->id, $hash);
 
@@ -669,6 +676,7 @@ class TaskClaimService
                 ]);
             $this->releaseReservations($locked);
             $this->dataBatches->releaseForClaim($locked);
+            $this->materialBatches->releaseForClaim($locked, 'admin_cancel');
             $locked->update([
                 'status' => 'cancelled', 'execution_status' => TaskClaimState::EXECUTION_TERMINATED,
                 'review_status' => TaskClaimState::REVIEW_VOIDED, 'slot_status' => 'released', 'cancelled_at' => now(),
@@ -734,10 +742,12 @@ class TaskClaimService
                             'review_status' => TaskClaimState::REVIEW_APPROVED, 'slot_status' => 'consumed', 'approved_at' => now(),
                         ]);
                         $this->recordChange($locked, $from, 'approved', 'close_compensate', $reason, 'admin', $admin->id, $this->fingerprint('task-close-compensate:'.$locked->id.':'.$idempotencyKey));
+                        $this->materialBatches->consumeForClaim($locked);
                         $compensatedClaimIds[] = $locked->id;
                     } else {
                         $this->releaseReservations($locked);
                         $this->dataBatches->releaseForClaim($locked);
+                        $this->materialBatches->releaseForClaim($locked, 'task_closed');
                         $locked->update([
                             'status' => 'cancelled', 'execution_status' => TaskClaimState::EXECUTION_TERMINATED,
                             'review_status' => TaskClaimState::REVIEW_VOIDED, 'slot_status' => 'released', 'cancelled_at' => now(),
@@ -770,6 +780,7 @@ class TaskClaimService
                 $hash = $this->fingerprint('task-claim-expire:'.$locked->id);
                 $this->releaseReservations($locked);
                 $this->dataBatches->releaseForClaim($locked);
+                $this->materialBatches->releaseForClaim($locked, 'claim_expired');
                 $locked->update(['status' => 'expired', 'execution_status' => TaskClaimState::EXECUTION_EXPIRED, 'review_status' => TaskClaimState::REVIEW_VOIDED, 'slot_status' => 'released']);
                 $this->recordChange($locked, 'claimed', 'expired', 'expire', '超过实际完成期限，系统释放名额和奖励预留。', 'system', null, $hash);
                 $count++;
@@ -791,12 +802,20 @@ class TaskClaimService
             }
             $this->releaseReservations($locked);
             $this->dataBatches->releaseForClaim($locked);
+            $this->materialBatches->releaseForClaim($locked, 'final_rejection');
             $from = $locked->status;
             $locked->update(['status' => 'appeal_rejected', 'execution_status' => TaskClaimState::EXECUTION_TERMINATED, 'review_status' => TaskClaimState::REVIEW_REJECTED, 'slot_status' => 'released']);
             $this->recordChange($locked, $from, 'appeal_rejected', 'final_rejection', $reason, 'system', null, $this->fingerprint('final-reject:'.$locked->id.':'.$eventKey));
 
             return $locked->fresh('reservations');
         });
+    }
+
+    /** 用户查看素材打点：只有真正看过素材才会影响 usage_based 的回收判断。 */
+    public function markMaterialViewed(User $user, TaskClaim $claim): void
+    {
+        $locked = TaskClaim::query()->where('user_id', $user->id)->findOrFail($claim->id);
+        $this->materialBatches->markViewed($locked);
     }
 
     /** @return array<string,mixed> */
@@ -843,6 +862,8 @@ class TaskClaimService
                 'row_no' => $dataItem->row_no,
                 'payload' => $dataItem->mapped_payload,
             ],
+            // 任务素材组：本次领取专属的一组图片，不同人不同组，发布方改素材也不影响已领取快照。
+            'material_set' => $this->materialBatches->presentClaimSet($claim),
             'current_submission' => $latestSubmission === null ? null : [
                 'id' => $latestSubmission->public_id, 'submission_no' => $latestSubmission->submission_no, 'status' => $latestSubmission->status,
                 'submitted_at' => $latestSubmission->submitted_at?->toIso8601String(), 'review_due_at' => $latestSubmission->review_due_at?->toIso8601String(),

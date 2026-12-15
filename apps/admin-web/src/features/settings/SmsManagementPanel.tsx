@@ -13,6 +13,7 @@ import {
   type SmsServiceSettings,
   type SmsServiceSettingsInput,
 } from '../../api/admin'
+import { SecretRevealButton } from './SecretRevealButton'
 
 interface SmsFormValues {
   driver: SmsServiceDriver
@@ -26,6 +27,7 @@ interface SmsFormValues {
   endpoint: string
   sign_name: string
   template_code: string
+  purpose_templates: Record<string, string>
   verification_variables: string
   timeout_seconds: number
   ttl_seconds: number
@@ -56,6 +58,7 @@ const defaultValues: SmsFormValues = {
   endpoint: '',
   sign_name: '',
   template_code: '',
+  purpose_templates: {},
   verification_variables: 'code, minutes',
   timeout_seconds: 5,
   ttl_seconds: 300,
@@ -76,6 +79,7 @@ function toFormValues(value: SmsServiceSettings): SmsFormValues {
     endpoint: value.endpoint ?? '',
     sign_name: value.sign_name ?? '',
     template_code: value.template_code ?? '',
+    purpose_templates: value.purpose_templates ?? {},
     verification_variables: (value.verification_variables ?? []).join(', '),
     timeout_seconds: value.timeout_seconds,
     ttl_seconds: value.ttl_seconds,
@@ -145,6 +149,11 @@ export function SmsManagementPanel() {
       endpoint: nullable(values.endpoint),
       sign_name: nullable(values.sign_name),
       template_code: nullable(values.template_code),
+      purpose_templates: Object.entries(values.purpose_templates ?? {}).reduce<Record<string, string>>((result, [purpose, template]) => {
+        const trimmed = String(template ?? '').trim()
+        if (trimmed !== '') result[purpose] = trimmed
+        return result
+      }, {}),
       verification_variables: parseVariables(values.verification_variables),
       timeout_seconds: Number(values.timeout_seconds),
       ttl_seconds: Number(values.ttl_seconds),
@@ -260,6 +269,19 @@ export function SmsManagementPanel() {
                 {state.configured && <Form.Item name={`clear_${key}`} valuePropName="checked" className="sms-clear-item"><Checkbox>清除已保存值</Checkbox></Form.Item>}
               </div>
             })}
+            <SecretRevealButton
+              provider="sms_aliyun"
+              label="查看已保存的完整短信参数"
+              fields={[
+                { key: 'access_key_id', label: 'AccessKey ID', env: 'ALIBABA_CLOUD_ACCESS_KEY_ID' },
+                { key: 'access_key_secret', label: 'AccessKey Secret', env: 'ALIBABA_CLOUD_ACCESS_KEY_SECRET' },
+                { key: 'security_token', label: 'SecurityToken', env: 'ALIBABA_CLOUD_SECURITY_TOKEN' },
+                { key: 'region', label: 'Region', env: 'ALIYUN_SMS_REGION_ID' },
+                { key: 'endpoint', label: 'Endpoint', env: 'ALIYUN_SMS_ENDPOINT' },
+                { key: 'sign_name', label: '短信签名', env: 'ALIYUN_SMS_SIGN_NAME' },
+                { key: 'template_code', label: '模板代码', env: 'ALIYUN_SMS_TEMPLATE_CODE' },
+              ]}
+            />
           </Card>
           <Card size="small" title="阿里云短信参数">
             <div className="sms-two-column">
@@ -272,6 +294,18 @@ export function SmsManagementPanel() {
             </div>
             <Form.Item name="verification_variables" label="验证码变量" extra="按逗号分隔，例如 code, minutes；只保存变量名，不保存验证码值。" rules={[{ required: true, message: '至少填写一个验证码变量。' }]}>
               <Input placeholder="code, minutes" />
+            </Form.Item>
+            <Form.Item label="分场景模板 Code（可选）" extra="可为登录/实名/换绑等场景单独指定模板，留空则使用上方默认验证码模板。">
+              <div className="sms-two-column">
+                <Form.Item name={['purpose_templates', 'login']} noStyle><Input placeholder="登录 SMS_..." /></Form.Item>
+                <Form.Item name={['purpose_templates', 'bind_phone']} noStyle><Input placeholder="绑定手机 SMS_..." /></Form.Item>
+                <Form.Item name={['purpose_templates', 'change_phone_old']} noStyle><Input placeholder="换绑原号 SMS_..." /></Form.Item>
+                <Form.Item name={['purpose_templates', 'change_phone_new']} noStyle><Input placeholder="换绑新号 SMS_..." /></Form.Item>
+                <Form.Item name={['purpose_templates', 'bind_bank_card']} noStyle><Input placeholder="绑定银行卡 SMS_..." /></Form.Item>
+                <Form.Item name={['purpose_templates', 'talent_apply']} noStyle><Input placeholder="达人入驻 SMS_..." /></Form.Item>
+                <Form.Item name={['purpose_templates', 'talent_profile_change']} noStyle><Input placeholder="达人资料变更 SMS_..." /></Form.Item>
+                <Form.Item name={['purpose_templates', 'identity_verification']} noStyle><Input placeholder="实名认证 SMS_..." /></Form.Item>
+              </div>
             </Form.Item>
           </Card>
           <Card size="small" title="验证码策略">

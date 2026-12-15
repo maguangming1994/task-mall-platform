@@ -32,7 +32,7 @@
       <view class="frow">
         <text class="flabel">验证码</text>
         <input v-model="smsCode" class="finput" type="number" placeholder="6 位验证码" maxlength="6">
-        <text class="code-btn" :class="{ disabled: codeCountdown > 0 }" @click="sendCode">{{ codeCountdown > 0 ? `${codeCountdown}s 后重发` : '获取验证码' }}</text>
+        <text class="code-btn" :class="{ disabled: codeCountdown > 0 || codeSending }" @click="sendCode">{{ codeCountdown > 0 ? `${codeCountdown}s 后重发` : codeSending ? '发送中' : '获取验证码' }}</text>
       </view>
     </view>
 
@@ -60,7 +60,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onUnmounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { createBankCard } from '@/api/bank-cards'
 
@@ -71,6 +71,8 @@ const agreed = ref(false)
 const submitting = ref(false)
 const bankPickerVisible = ref(false)
 const codeCountdown = ref(0)
+const codeSending = ref(false)
+let codeTimer: ReturnType<typeof setInterval> | null = null
 
 const banks = [
   '中国银行', '工商银行', '农业银行', '建设银行', '交通银行',
@@ -83,7 +85,7 @@ const canSubmit = computed(() =>
   && form.cardholder_name.trim().length > 0
   && /^\d{12,19}$/.test(form.card_number)
   && form.bank_name.length > 0
-  && /^1\d{10}$/.test(form.phone)
+  && /^1[3-9]\d{9}$/.test(form.phone)
   && /^\d{6}$/.test(smsCode.value),
 )
 
@@ -93,21 +95,28 @@ function pickBank(b: string) {
 }
 
 async function sendCode() {
-  if (codeCountdown.value > 0) return
-  if (!/^1\d{10}$/.test(form.phone)) {
-    uni.showToast({ title: '请先填写手机号', icon: 'none' })
+  if (codeCountdown.value > 0 || codeSending.value) return
+  if (!/^1[3-9]\d{9}$/.test(form.phone)) {
+    uni.showToast({ title: '请填写正确的手机号', icon: 'none' })
     return
   }
+  codeSending.value = true
   try {
     await auth.requestPhoneCode(form.phone, 'bind_bank_card')
     uni.showToast({ title: '验证码已发送', icon: 'none' })
     codeCountdown.value = 60
-    const timer = setInterval(() => {
+    if (codeTimer) clearInterval(codeTimer)
+    codeTimer = setInterval(() => {
       codeCountdown.value -= 1
-      if (codeCountdown.value <= 0) clearInterval(timer)
+      if (codeCountdown.value <= 0 && codeTimer) {
+        clearInterval(codeTimer)
+        codeTimer = null
+      }
     }, 1000)
   } catch (e: any) {
     uni.showToast({ title: e?.message || '验证码发送失败', icon: 'none' })
+  } finally {
+    codeSending.value = false
   }
 }
 
@@ -133,6 +142,10 @@ async function submit() {
 }
 
 function goBack() { uni.navigateBack({ delta: 1 }) }
+
+onUnmounted(() => {
+  if (codeTimer) clearInterval(codeTimer)
+})
 </script>
 
 <style scoped>

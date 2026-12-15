@@ -517,6 +517,7 @@ export interface ManagedTask {
   progress_target?: number
   progress_event_type?: string | null
   data_batch?: { id: string; name: string; snapshot_hash: string; field_mapping: Record<string, string>; item_count: number } | null
+  material_batch?: { id: string; name: string; snapshot_hash: string; slot_definitions: TaskMaterialSlot[]; set_count: number; release_policy: string } | null
   virtual_view_count?: number
   public_data_verification?: { enabled: boolean; relative_threshold_percent: number; absolute_threshold: number }
   completion_window_hours: number
@@ -624,6 +625,31 @@ export interface TaskDataBatch {
   snapshot_hash: string
   locked_at: string | null
   preview?: Array<{ row_no: number; mapped_payload: Record<string, string>; validation_errors: string[]; status: string }> | null
+}
+
+export interface TaskMaterialSlot { key: string; label: string }
+export interface TaskMaterialSetRow {
+  id: string
+  set_no: number
+  status: 'available' | 'allocated' | 'used' | 'void' | 'invalid'
+  dispatch_rank: number | null
+  slots: Array<{ slot_key: string; slot_label: string; file_id: string | null; url: string | null; sha256: string }>
+}
+export interface TaskMaterialBatch {
+  id: string
+  name: string
+  slot_definitions: TaskMaterialSlot[]
+  set_count: number
+  valid_set_count: number
+  available_count: number
+  allocated_count: number
+  used_count: number
+  void_count: number
+  status: 'ready' | 'locked'
+  release_policy: 'usage_based' | 'always_release' | 'always_void'
+  snapshot_hash: string
+  locked_at: string | null
+  sets?: TaskMaterialSetRow[] | null
 }
 
 export interface ManagedTaskRewardDelivery {
@@ -866,6 +892,7 @@ export interface SmsServiceSettings {
   endpoint: string | null
   sign_name: string | null
   template_code: string | null
+  purpose_templates: Record<string, string>
   verification_variables: string[]
   timeout_seconds: number
   ttl_seconds: number
@@ -885,6 +912,7 @@ export interface SmsServiceSettingsInput {
   endpoint: string | null
   sign_name: string | null
   template_code: string | null
+  purpose_templates?: Record<string, string>
   verification_variables: string[]
   timeout_seconds: number
   ttl_seconds: number
@@ -2383,6 +2411,96 @@ export function saveYunlabaSettings(input: Record<string, unknown>): Promise<Yun
   return request('/admin/yunlaba/settings', { method: 'PUT', body: JSON.stringify(input) })
 }
 
+/** AI 视觉模型（素材包图片自动分类）后台热更新配置；密钥只回显掩码。 */
+export interface AiVisionSettings {
+  enabled: boolean
+  base_url: string
+  model: string
+  timeout_seconds: number
+  api_key: { configured: boolean; masked: string | null; source: 'backend' | 'env' | 'none' }
+  ready: boolean
+  last_test_status: string | null
+  last_test_message: string | null
+  last_tested_at: string | null
+}
+
+export function getAiVisionSettings(): Promise<AiVisionSettings> {
+  return request('/admin/ai/vision/settings')
+}
+
+export function saveAiVisionSettings(input: Record<string, unknown>): Promise<AiVisionSettings> {
+  return request('/admin/ai/vision/settings', { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export function testAiVisionSettings(): Promise<{ ok: boolean; message: string; tested_at: string }> {
+  return request('/admin/ai/vision/settings/test', { method: 'POST', body: JSON.stringify({}) })
+}
+
+/** 阿里云盘个人账号授权（非官方接口的中转下载方案），token 加密存储、只回显掩码。 */
+export interface MaterialAiUsageItem {
+  job_id: string
+  job_name: string
+  job_status: string | null
+  image_count: number | null
+  calls: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  cost_yuan: number
+  avg_latency_ms: number
+  last_at: string | null
+}
+
+export interface MaterialAiUsage {
+  totals: { calls: number; prompt_tokens: number; completion_tokens: number; total_tokens: number; cost_yuan: number }
+  items: MaterialAiUsageItem[]
+}
+
+/** AI 视觉 token 用量，按素材分析任务聚合。 */
+export function getMaterialAiUsage(): Promise<MaterialAiUsage> {
+  return request('/admin/task-material-analysis/usage')
+}
+
+export interface NetdiskAccount {
+  connected: boolean
+  nickname: string | null
+  user_id: string | null
+  drive_id: string | null
+  access_token_preview: string | null
+  expires_at: string | null
+  expired: boolean
+  seconds_remaining: number
+  needs_reauth: boolean
+  can_refresh: boolean
+}
+
+export function getNetdiskAccount(): Promise<NetdiskAccount> {
+  return request('/admin/netdisk/alipan')
+}
+
+export function connectNetdiskAccount(input: Record<string, unknown>): Promise<NetdiskAccount> {
+  return request('/admin/netdisk/alipan/connect', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function disconnectNetdiskAccount(reason: string): Promise<NetdiskAccount> {
+  return request('/admin/netdisk/alipan/disconnect', { method: 'POST', body: JSON.stringify({ reason }) })
+}
+
+export interface NetdiskAuthorizeLink {
+  authorize_url: string
+  state: string
+  redirect_uri: string
+  expires_in: number
+}
+
+export function getNetdiskAuthorizeUrl(): Promise<NetdiskAuthorizeLink> {
+  return request('/admin/netdisk/alipan/authorize-url')
+}
+
+export function exchangeNetdiskCode(input: { state: string; code: string; reason: string }): Promise<NetdiskAccount> {
+  return request('/admin/netdisk/alipan/exchange', { method: 'POST', body: JSON.stringify(input) })
+}
+
 export interface YunlabaDeliveryChannels {
   yunlaba_enabled: boolean
   express_external_enabled: boolean
@@ -2706,6 +2824,44 @@ export function saveIdentityVerificationSettings(input: Record<string, unknown>)
   return request('/admin/identity-verification/settings', { method: 'PUT', body: JSON.stringify(input) })
 }
 
+export type RevealableSecretProvider =
+  | 'wechat_pay'
+  | 'wechat_mini'
+  | 'wechat_official_account'
+  | 'sms_aliyun'
+  | 'identity_aliyun'
+  | 'media_cos'
+  | 'agent_cos'
+  | 'content_security_aliyun'
+  | 'yunlaba'
+  | 'xp_robot'
+  | 'ai_vision'
+
+export interface RevealedSecretField {
+  value: string | null
+  source: 'backend' | 'env' | 'configuration' | 'none'
+}
+
+export interface RevealedSecrets {
+  provider: RevealableSecretProvider
+  fields: Record<string, RevealedSecretField>
+}
+
+/**
+ * 读取已保存的密钥明文，仅超级管理员可用，每次调用都会写入审计日志。
+ * 用于把线上参数复制到本地 .env 测试，普通设置接口仍只返回掩码。
+ */
+export function revealSettingsSecrets(input: {
+  provider: RevealableSecretProvider
+  storage_provider?: string
+  agent?: string
+}): Promise<RevealedSecrets> {
+  return request('/admin/settings/secrets/reveal', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
 export async function listManagedAdmins(): Promise<{ items: ManagedAdmin[] }> {
   return request('/admin/admin-users')
 }
@@ -3025,6 +3181,86 @@ export async function importTaskDataBatch(input: { name: string; file: File; fie
   return request('/admin/task-data-batches', { method: 'POST', body })
 }
 export async function downloadTaskDataBatch(id: string): Promise<Blob> { return requestBlob(`/admin/task-data-batches/${encodeURIComponent(id)}/export`) }
+
+export async function listTaskMaterialBatches(): Promise<{ items: TaskMaterialBatch[] }> { return request('/admin/task-material-batches') }
+export async function getTaskMaterialBatch(id: string): Promise<TaskMaterialBatch> { return request(`/admin/task-material-batches/${encodeURIComponent(id)}`) }
+export async function createTaskMaterialBatch(input: { name: string; slot_definitions: TaskMaterialSlot[]; release_policy?: string }): Promise<TaskMaterialBatch> {
+  return request('/admin/task-material-batches', { method: 'POST', body: JSON.stringify(input) })
+}
+export async function uploadTaskMaterialSets(id: string, files: Record<string, File[]>): Promise<TaskMaterialBatch> {
+  const body = new FormData()
+  Object.entries(files).forEach(([slotKey, list]) => { list.forEach((file) => body.append(`files[${slotKey}][]`, file)) })
+  return request(`/admin/task-material-batches/${encodeURIComponent(id)}/sets`, { method: 'POST', body })
+}
+export async function replaceTaskMaterialAsset(id: string, setId: string, slotKey: string, file: File): Promise<TaskMaterialBatch> {
+  const body = new FormData()
+  body.append('file', file)
+  return request(`/admin/task-material-batches/${encodeURIComponent(id)}/sets/${encodeURIComponent(setId)}/slots/${encodeURIComponent(slotKey)}`, { method: 'POST', body })
+}
+export async function deleteTaskMaterialSet(id: string, setId: string): Promise<TaskMaterialBatch> {
+  return request(`/admin/task-material-batches/${encodeURIComponent(id)}/sets/${encodeURIComponent(setId)}`, { method: 'DELETE' })
+}
+export async function downloadTaskMaterialBatch(id: string): Promise<Blob> { return requestBlob(`/admin/task-material-batches/${encodeURIComponent(id)}/export`) }
+
+export interface TaskMaterialAnalysisImage {
+  id: string
+  name: string
+  url: string | null
+  label: string | null
+  confidence: number | null
+  reason: string | null
+  status: 'pending' | 'classified' | 'ignored' | 'duplicate'
+}
+export interface TaskMaterialAnalysisSlot {
+  key: string
+  label: string
+  count: number
+  average_confidence: number | null
+  surplus: number
+  image_ids: string[]
+}
+export interface TaskMaterialAnalysisJob {
+  id: string
+  name: string
+  source_type: 'upload' | 'zip' | 'netdisk'
+  source_url: string | null
+  status: 'ready' | 'analyzed' | 'applied' | 'failed'
+  total_images: number
+  analyzed_images: number
+  progress_percent: number
+  error_message: string | null
+  release_policy: string
+  batch_id: string | null
+  batch_name: string | null
+  created_at: string | null
+  suggested_slots: TaskMaterialAnalysisSlot[]
+  required_sets: number
+  unclassified_count: number
+  ignored_count: number
+  images?: TaskMaterialAnalysisImage[] | null
+}
+
+export async function listTaskMaterialAnalysisJobs(): Promise<{ items: TaskMaterialAnalysisJob[] }> { return request('/admin/task-material-analysis') }
+export async function getTaskMaterialAnalysisJob(id: string): Promise<TaskMaterialAnalysisJob> { return request(`/admin/task-material-analysis/${encodeURIComponent(id)}`) }
+export async function createTaskMaterialAnalysis(input: { mode: 'upload' | 'zip' | 'netdisk'; name: string; files?: File[]; file?: File; source_url?: string; extract_code?: string }): Promise<{ job: TaskMaterialAnalysisJob; duplicates: number; skipped: number }> {
+  const body = new FormData()
+  body.append('mode', input.mode)
+  body.append('name', input.name)
+  if (input.mode === 'upload') (input.files ?? []).forEach((file) => body.append('files[]', file))
+  if (input.mode === 'zip' && input.file) body.append('file', input.file)
+  if (input.mode === 'netdisk') {
+    body.append('source_url', input.source_url ?? '')
+    if (input.extract_code) body.append('extract_code', input.extract_code)
+  }
+  return request('/admin/task-material-analysis', { method: 'POST', body })
+}
+export async function classifyTaskMaterialAnalysis(id: string): Promise<TaskMaterialAnalysisJob> { return request(`/admin/task-material-analysis/${encodeURIComponent(id)}/classify`, { method: 'POST', body: JSON.stringify({}) }) }
+export async function updateTaskMaterialAnalysisImage(jobId: string, imageId: string, label: string | null): Promise<TaskMaterialAnalysisJob> {
+  return request(`/admin/task-material-analysis/${encodeURIComponent(jobId)}/images/${encodeURIComponent(imageId)}`, { method: 'PATCH', body: JSON.stringify({ label }) })
+}
+export async function applyTaskMaterialAnalysis(id: string, input: { name: string; release_policy: string; slots: Array<{ label: string; source_label: string }> }): Promise<{ job: TaskMaterialAnalysisJob; batch: TaskMaterialBatch }> {
+  return request(`/admin/task-material-analysis/${encodeURIComponent(id)}/apply`, { method: 'POST', body: JSON.stringify(input) })
+}
 
 export async function listTaskAppeals(): Promise<{ items: ManagedTaskAppeal[] }> { return request('/admin/task-appeals?status=submitted') }
 export async function reviewTaskAppeal(id: string, decision: 'approve' | 'reject', reason: string): Promise<ManagedTaskAppeal> {
@@ -5455,6 +5691,9 @@ export function payExpressPickupSettlement(id: string): Promise<ExpressPickupSet
 export function listCampusPrinters(campusId?: number | null): Promise<CampusPrinterList> {
   return adminRequest(`/admin/express-pickup/printers${expressQuery({ campus_id: campusId ?? '' })}`)
 }
+export function revealAdminCampusPrinterSecret(id: string): Promise<RevealedSecrets> {
+  return adminRequest(`/admin/express-pickup/printers/${encodeURIComponent(id)}/reveal`, { method: 'POST', body: JSON.stringify({}) })
+}
 export function createCampusPrinter(input: CampusPrinterInput): Promise<CampusPrinter> {
   return adminRequest('/admin/express-pickup/printers', { method: 'POST', body: JSON.stringify(input) })
 }
@@ -6101,6 +6340,9 @@ export function deleteAdminStorePrinter(id: string): Promise<{ id: string }> {
 }
 export function testAdminStorePrinter(id: string): Promise<{ ok: boolean; message: string; printer: AdminStorePrinter }> {
   return adminRequest(`/admin/store-printers/${encodeURIComponent(id)}/test`, { method: 'POST', body: JSON.stringify({}) })
+}
+export function revealAdminStorePrinterSecret(id: string): Promise<RevealedSecrets> {
+  return adminRequest(`/admin/store-printers/${encodeURIComponent(id)}/reveal`, { method: 'POST', body: JSON.stringify({}) })
 }
 export function previewAdminStorePrinter(input: { template?: string | null; paper_width?: number; store_id?: string }): Promise<{ content: string }> {
   return adminRequest('/admin/store-printers/preview', { method: 'POST', body: JSON.stringify(input) })

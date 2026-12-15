@@ -12,5 +12,32 @@
 | 单人开发范围失控 | 高 | 高 | MVP v1.0 已冻结，新增需求必须提交变更申请 | 监控中 |
 | 环境或版本不一致 | 中 | 中 | 锁定版本、Docker 化和一键启动说明 | 待实现 |
 | 数据丢失或迁移失败 | 低 | 高 | 自动备份、恢复演练、迁移回滚和灰度发布 | 待实现 |
+| 任务发布主可领取自己发布的任务（领取侧无「发布者≠领取者」校验） | 中 | 高 | 当前由平台审核员人工审核把关，发布主默认无审核权，「自发→自领→自审→套现」路径被审核环节阻断；审核权与发布权不得授予同一主体。代码缺口已记录：`TaskClaimService::claim` 仅校验账号状态/手机号/黑名单/达人身份与等级/名额预算，不校验 `can_publish_tasks`/`can_publish_talent_tasks`，也无发布者与领取者同一性判断（对比代取 `ExpressPickupOrderService`、二手 `SecondHandOrderController`、分销 `self_purchase` 均明确禁止自买自接）。本次决策：保持现状不改代码，仅登记留痕；后续如需加固，在 claim 内经 `task_publishers.linked_user_id` 映射回 users 维度补自领限制 | 已确认·监控中（2026-12-15 登记） |
 
 每周复查概率、影响、负责人和缓解动作。新增高风险项必须进入项目看板。
+
+## 风险详情附录
+
+### 任务发布主与接任务达人身份关系及自领缺口（2026-12-15）
+
+**结论：两种身份不矛盾，可共存于同一用户。** 发布权限与接任务达人身份是相互独立的字段，领取任务的校验不看用户是否有发布权限。
+
+身份字段（`users` 表）：
+
+| 身份 | 字段 | 含义 |
+|---|---|---|
+| 普通任务发布权限 | `can_publish_tasks` | 用户端任务发布中心 |
+| 达人任务发布主 | `can_publish_talent_tasks` | 发布达人专属任务（收服务费 + 保证金） |
+| 接任务达人 | `is_talent` + `TalentProfile`（等级/状态） | 在任务大厅领取任务 |
+
+领取侧校验（`TaskClaimService::claim`，约 L533-620）：账号 `active` + 已验证手机号、非黑名单、`talent_only` 任务需达人模块开启且达人主档状态正常、设 `min_level_code` 时需达人身份且等级达标、参与方式/领取时间/周期重复/名额/预算。全程不检查发布权限，也无「发布者 ≠ 领取者」判断。
+
+发布侧唯一限制（`TaskPublisherTaskController::guardTalentPublishing`，L201-206）：发达人专属任务需 `can_publish_talent_tasks`；纯达人发布主（`can_publish_talent_tasks=true` 且 `can_publish_tasks=false`）只能发达人任务（否则 `TALENT_PUBLISHER_TALENT_ONLY`）。该限制只约束「能发哪类任务」，不影响「能否接任务」。
+
+**已知缺口：** 任务归属记在 `tasks.created_by_admin_id`（admin 维度），经 `task_publishers.linked_user_id` 关联到 users；领取人是 users 维度。当前 claim 未做跨维度同一性校验，故发布主可领取自己发布的任务。
+
+**当前可控原因：** 提交审核由平台审核员执行（`TaskSubmissionService::review` 需 admin），发布主默认无审核权，无法自行通过审核套现；达人任务奖励全部发放后保证金自动退回（`PublisherDepositService::releaseIfRewardsCompleted`）。
+
+**残余风险：** 若同一主体（或关联小号）同时具备发布权与审核权，存在「自发→自领→自审→套取任务奖励且保证金自动退回」的套利路径。
+
+**后续加固方向（本次不实施）：** 在 `TaskClaimService::claim` 增加「不能领取自己发布的任务」校验，经 `task_publishers.linked_user_id` 映射回 users 维度判断，与代取/二手/分销模块对齐。

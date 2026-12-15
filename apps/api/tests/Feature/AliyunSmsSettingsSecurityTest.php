@@ -132,12 +132,22 @@ class AliyunSmsSettingsSecurityTest extends TestCase
         $this->assertSame($initial['access_key_secret'], $preserved->access_key_secret);
         $this->assertSame($initial['security_token'], $preserved->security_token);
 
+        // 阿里云仍启用时不允许清空凭据，否则运行时才会失败；必须先切回本地驱动。
         $this->withToken($token)->putJson(self::SETTINGS_ENDPOINT, [
             ...$this->settingsPayload(),
             'clear_access_key_id' => true,
             'clear_access_key_secret' => true,
             'clear_security_token' => true,
-            'reason' => '清除已撤销的阿里云短信凭据。',
+            'reason' => '阿里云启用中清除凭据应被拦截。',
+        ])->assertUnprocessable();
+
+        $this->withToken($token)->putJson(self::SETTINGS_ENDPOINT, [
+            ...$this->settingsPayload(),
+            'driver' => 'log',
+            'clear_access_key_id' => true,
+            'clear_access_key_secret' => true,
+            'clear_security_token' => true,
+            'reason' => '切换回日志驱动后清除已撤销的阿里云短信凭据。',
         ])->assertOk();
 
         $cleared = SmsProviderCredential::query()->where('provider', 'aliyun')->firstOrFail();

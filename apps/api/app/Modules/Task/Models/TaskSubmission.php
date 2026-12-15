@@ -14,7 +14,7 @@ class TaskSubmission extends Model
 {
     use ScopesAdminCampusThroughRelation;
 
-    protected $fillable = ['public_id', 'task_claim_id', 'user_id', 'submission_no', 'status', 'reviewer_admin_id', 'review_assigned_at', 'review_lock_expires_at', 'content_snapshot', 'file_public_ids', 'play_count', 'view_count', 'revision_step_ids', 'supersedes_submission_id', 'idempotency_key_hash', 'submitted_at', 'review_started_at', 'review_due_at', 'review_reminded_at', 'withdrawn_at'];
+    protected $fillable = ['public_id', 'task_claim_id', 'user_id', 'submission_no', 'status', 'reviewer_admin_id', 'review_assigned_at', 'review_lock_expires_at', 'content_snapshot', 'file_public_ids', 'play_count', 'view_count', 'material_match', 'revision_step_ids', 'supersedes_submission_id', 'idempotency_key_hash', 'submitted_at', 'review_started_at', 'review_due_at', 'review_reminded_at', 'withdrawn_at'];
 
     protected $hidden = ['idempotency_key_hash'];
 
@@ -25,7 +25,7 @@ class TaskSubmission extends Model
 
     protected function casts(): array
     {
-        return ['submission_no' => 'integer', 'play_count' => 'integer', 'view_count' => 'integer', 'content_snapshot' => 'array', 'file_public_ids' => 'array', 'revision_step_ids' => 'array', 'submitted_at' => 'datetime', 'review_assigned_at' => 'datetime', 'review_lock_expires_at' => 'datetime', 'review_started_at' => 'datetime', 'review_due_at' => 'datetime', 'review_reminded_at' => 'datetime', 'withdrawn_at' => 'datetime'];
+        return ['submission_no' => 'integer', 'play_count' => 'integer', 'view_count' => 'integer', 'content_snapshot' => 'array', 'file_public_ids' => 'array', 'material_match' => 'array', 'revision_step_ids' => 'array', 'submitted_at' => 'datetime', 'review_assigned_at' => 'datetime', 'review_lock_expires_at' => 'datetime', 'review_started_at' => 'datetime', 'review_due_at' => 'datetime', 'review_reminded_at' => 'datetime', 'withdrawn_at' => 'datetime'];
     }
 
     public function getRouteKeyName(): string

@@ -26,6 +26,10 @@ class RobotPostBotTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // 本组用例统一走 legacy robot_ai 配置：本机 .env 若配了真实 AI 凭据，
+        // primary provider 会优先生效并绕过 Http::fake，导致误发真实请求。
+        config()->set('services.ai.providers.primary', []);
+        config()->set('services.ai.providers.fallback', []);
         $this->seed(DatabaseSeeder::class);
         $this->adminUser = AdminUser::query()->create([
             'account' => 'post-bot-owner', 'display_name' => '发帖运营', 'password' => 'AdminPassword12345!', 'status' => 'active',

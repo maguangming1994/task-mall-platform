@@ -7,6 +7,7 @@ import {
   verifyAdminRecent,
   type YunlabaSettings,
 } from '../../api/admin'
+import { SecretRevealButton } from './SecretRevealButton'
 
 type FormValues = {
   enabled: boolean
@@ -111,8 +112,18 @@ export function YunlabaSettingsPanel() {
         <Form.Item name="source" label="开发者账号（source）" rules={[{ required: true, message: '请输入开发者账号。' }]}><Input maxLength={80} /></Form.Item>
         <Form.Item name="app_id" label="AppId" rules={[{ required: true, message: '请输入 AppId。' }]}><Input maxLength={128} /></Form.Item>
       </div>
-      <Form.Item name="app_secret" label="AppSecret" extra="密钥不会回显，留空表示保留当前值。"><Input.Password autoComplete="new-password" maxLength={500} /></Form.Item>
+      <Form.Item name="app_secret" label="AppSecret" extra="密钥默认脱敏，留空表示保留当前值；超级管理员可点下方按钮核对明文。"><Input.Password autoComplete="new-password" maxLength={500} /></Form.Item>
       {settings?.app_secret.configured && <Form.Item name="clear_secret" valuePropName="checked"><Checkbox>清除已保存的 AppSecret</Checkbox></Form.Item>}
+      <SecretRevealButton
+        provider="yunlaba"
+        label="查看完整云喇叭参数"
+        fields={[
+          { key: 'source', label: '开发者账号（source）' },
+          { key: 'app_id', label: 'AppId' },
+          { key: 'app_secret', label: 'AppSecret' },
+          { key: 'base_url', label: '服务地址' },
+        ]}
+      />
       <Form.Item name="base_url" label="服务地址" rules={[{ required: true, type: 'url', message: '请输入完整服务地址。' }]}><Input maxLength={255} /></Form.Item>
       <div className="third-party-two-column">
         <Form.Item name="timeout_seconds" label="请求超时" rules={[{ required: true }]}><InputNumber min={1} max={120} addonAfter="秒" style={{ width: '100%' }} /></Form.Item>

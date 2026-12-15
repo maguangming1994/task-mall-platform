@@ -17,6 +17,7 @@ use App\Modules\Admin\Http\Controllers\AdminUserManagementController;
 use App\Modules\Admin\Http\Controllers\AdminWechatAuthController;
 use App\Modules\Admin\Http\Controllers\IdentityConflictController;
 use App\Modules\Admin\Http\Controllers\ReviewWorkbenchController;
+use App\Modules\Ai\Http\Controllers\AdminAiVisionSettingsController;
 use App\Modules\AiLab\Http\Controllers\AdminAiLabController;
 use App\Modules\AiLab\Http\Controllers\AdminAiLabCreditController;
 use App\Modules\AiLab\Http\Controllers\AiLabAssetController;
@@ -187,6 +188,7 @@ use App\Modules\SecondHand\Http\Controllers\SecondHandRatingController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandRefundController;
 use App\Modules\Settings\Http\Controllers\AdminPageDecorationController;
 use App\Modules\Settings\Http\Controllers\AdminPageSchemeController;
+use App\Modules\Settings\Http\Controllers\AdminSecretRevealController;
 use App\Modules\Settings\Http\Controllers\AdminSystemSettingController;
 use App\Modules\Settings\Http\Controllers\AppearanceContentController;
 use App\Modules\Settings\Http\Controllers\AppNavigationController;
@@ -235,6 +237,7 @@ use App\Modules\Talent\Http\Controllers\AdminTalentSettlementController;
 use App\Modules\Talent\Http\Controllers\AdminTalentTaskCategoryController;
 use App\Modules\Talent\Http\Controllers\AdminTalentTypeController;
 use App\Modules\Talent\Http\Controllers\TalentApplicationController;
+use App\Modules\Task\Http\Controllers\AdminNetdiskAccountController;
 use App\Modules\Task\Http\Controllers\AdminRewardBudgetController;
 use App\Modules\Task\Http\Controllers\AdminTalentPublisherApplicationController;
 use App\Modules\Task\Http\Controllers\AdminTaskAppealController;
@@ -243,6 +246,8 @@ use App\Modules\Task\Http\Controllers\AdminTaskCategoryQualificationController;
 use App\Modules\Task\Http\Controllers\AdminTaskClaimController;
 use App\Modules\Task\Http\Controllers\AdminTaskController;
 use App\Modules\Task\Http\Controllers\AdminTaskDataBatchController;
+use App\Modules\Task\Http\Controllers\AdminTaskMaterialAnalysisController;
+use App\Modules\Task\Http\Controllers\AdminTaskMaterialBatchController;
 use App\Modules\Task\Http\Controllers\AdminTaskPublicDataCollectorController;
 use App\Modules\Task\Http\Controllers\AdminTaskPublishOptionController;
 use App\Modules\Task\Http\Controllers\AdminTaskRiskController;
@@ -746,6 +751,7 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/task-submissions/{taskSubmission}/withdraw', [UserTaskSubmissionController::class, 'withdraw'])->middleware('legal.consent:task');
         Route::get('/task-claims/{taskClaim}/rewards', [UserTaskSubmissionController::class, 'rewards'])->middleware('legal.consent:task');
         Route::post('/task-claims/{taskClaim}/appeals', [TaskAppealController::class, 'store'])->middleware(['legal.consent:task', 'throttle:10,1']);
+        Route::post('/task-claims/{taskClaim}/material-viewed', [TaskHallController::class, 'markMaterialViewed'])->middleware(['legal.consent:task', 'throttle:60,1']);
     });
     // 培训考核：学习进度、考试与接单资格
     Route::middleware(['module.gate:module_exam', 'legal.consent:task'])->prefix('exam')->group(function () {
@@ -1053,6 +1059,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/dealer-printers/{dealerPrinter}', [AdminDealerPrinterController::class, 'update'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:30,1']);
         Route::delete('/dealer-printers/{dealerPrinter}', [AdminDealerPrinterController::class, 'destroy'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:30,1']);
         Route::post('/dealer-printers/{dealerPrinter}/test', [AdminDealerPrinterController::class, 'test'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:10,1']);
+        Route::post('/dealer-printers/{dealerPrinter}/reveal', [AdminDealerPrinterController::class, 'reveal'])->middleware(['admin.permission:dealer.printer_manage', 'throttle:20,1']);
         Route::get('/dealer-print-jobs', [AdminDealerPrinterController::class, 'jobs'])->middleware('admin.permission:dealer.printer_manage|dealer.ship_manage');
         Route::post('/dealer-printer-jobs/{job}/reprint', [AdminDealerPrinterController::class, 'reprint'])->middleware(['admin.permission:dealer.printer_manage|dealer.ship_manage', 'throttle:30,1']);
         Route::post('/dealer-orders/{order}/print', [AdminDealerPrinterController::class, 'printOrder'])->middleware(['admin.permission:dealer.printer_manage|dealer.ship_manage', 'throttle:30,1']);
@@ -1196,6 +1203,7 @@ Route::prefix('admin')->group(function () {
             Route::put('/printers/{printer}', [AdminCampusPrinterController::class, 'update'])->middleware(['admin.permission:express_pickup.printer_manage', 'throttle:30,1']);
             Route::delete('/printers/{printer}', [AdminCampusPrinterController::class, 'destroy'])->middleware(['admin.permission:express_pickup.printer_manage', 'throttle:30,1']);
             Route::post('/printers/{printer}/test', [AdminCampusPrinterController::class, 'test'])->middleware(['admin.permission:express_pickup.printer_manage', 'throttle:10,1']);
+            Route::post('/printers/{printer}/reveal', [AdminCampusPrinterController::class, 'reveal'])->middleware(['admin.permission:express_pickup.printer_manage', 'throttle:20,1']);
         });
         // 地推运营：团队/成员/等级规则/推广任务/申请与交单/结算批次
         Route::prefix('push')->group(function () {
@@ -1597,6 +1605,8 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::post('/sms/settings/test', [AdminSmsProviderController::class, 'test'])
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::post('/settings/secrets/reveal', AdminSecretRevealController::class)
+            ->middleware(['admin.permission:settings.manage', 'throttle:20,1']);
         Route::get('/wechat/settings', [AdminWechatProviderController::class, 'show'])
             ->middleware('admin.permission:settings.manage');
         Route::put('/wechat/settings/{provider}', [AdminWechatProviderController::class, 'update'])
@@ -1638,6 +1648,22 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
         Route::get('/yunlaba/settings', [AdminYunlabaSettingsController::class, 'show'])
             ->middleware('admin.permission:settings.manage');
+        Route::get('/ai/vision/settings', [AdminAiVisionSettingsController::class, 'show'])
+            ->middleware('admin.permission:settings.manage');
+        Route::get('/netdisk/alipan', [AdminNetdiskAccountController::class, 'show'])
+            ->middleware('admin.permission:settings.manage');
+        Route::get('/netdisk/alipan/authorize-url', [AdminNetdiskAccountController::class, 'authorizeUrl'])
+            ->middleware(['admin.permission:settings.manage', 'throttle:20,1']);
+        Route::post('/netdisk/alipan/exchange', [AdminNetdiskAccountController::class, 'exchange'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
+        Route::post('/netdisk/alipan/connect', [AdminNetdiskAccountController::class, 'connect'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
+        Route::post('/netdisk/alipan/disconnect', [AdminNetdiskAccountController::class, 'disconnect'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::put('/ai/vision/settings', [AdminAiVisionSettingsController::class, 'update'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
+        Route::post('/ai/vision/settings/test', [AdminAiVisionSettingsController::class, 'test'])
+            ->middleware(['admin.permission:settings.manage', 'admin.recent_verification', 'throttle:10,1']);
         Route::put('/yunlaba/settings', [AdminYunlabaSettingsController::class, 'update'])
             ->middleware(['admin.permission:settings.manage', 'admin.recent_verification']);
         Route::get('/yunlaba/delivery-channels', [AdminYunlabaSettingsController::class, 'channels'])
@@ -1823,6 +1849,21 @@ Route::prefix('admin')->group(function () {
         Route::post('/task-data-batches', [AdminTaskDataBatchController::class, 'store'])->middleware('admin.permission:task.manage');
         Route::get('/task-data-batches/{taskDataBatch}', [AdminTaskDataBatchController::class, 'show'])->middleware('admin.permission:task.view');
         Route::get('/task-data-batches/{taskDataBatch}/export', [AdminTaskDataBatchController::class, 'export'])->middleware('admin.permission:task.view');
+        Route::get('/task-material-batches', [AdminTaskMaterialBatchController::class, 'index'])->middleware('admin.permission:task.view');
+        Route::post('/task-material-batches', [AdminTaskMaterialBatchController::class, 'store'])->middleware('admin.permission:task.manage');
+        Route::get('/task-material-batches/{taskMaterialBatch}', [AdminTaskMaterialBatchController::class, 'show'])->middleware('admin.permission:task.view');
+        Route::post('/task-material-batches/{taskMaterialBatch}/sets', [AdminTaskMaterialBatchController::class, 'appendSets'])->middleware(['admin.permission:task.manage', 'throttle:30,1']);
+        Route::post('/task-material-batches/{taskMaterialBatch}/sets/{materialSet}/slots/{slotKey}', [AdminTaskMaterialBatchController::class, 'replaceAsset'])->middleware('admin.permission:task.manage');
+        Route::put('/task-material-batches/{taskMaterialBatch}/sets/{materialSet}/order', [AdminTaskMaterialBatchController::class, 'reorderSet'])->middleware('admin.permission:task.manage');
+        Route::delete('/task-material-batches/{taskMaterialBatch}/sets/{materialSet}', [AdminTaskMaterialBatchController::class, 'deleteSet'])->middleware('admin.permission:task.manage');
+        Route::get('/task-material-batches/{taskMaterialBatch}/export', [AdminTaskMaterialBatchController::class, 'export'])->middleware('admin.permission:task.view');
+        Route::get('/task-material-analysis', [AdminTaskMaterialAnalysisController::class, 'index'])->middleware('admin.permission:task.view');
+        Route::post('/task-material-analysis', [AdminTaskMaterialAnalysisController::class, 'store'])->middleware(['admin.permission:task.manage', 'throttle:20,1']);
+        Route::get('/task-material-analysis/usage', [AdminTaskMaterialAnalysisController::class, 'usage'])->middleware('admin.permission:task.view');
+        Route::get('/task-material-analysis/{materialAnalysisJob}', [AdminTaskMaterialAnalysisController::class, 'show'])->middleware('admin.permission:task.view');
+        Route::post('/task-material-analysis/{materialAnalysisJob}/classify', [AdminTaskMaterialAnalysisController::class, 'classify'])->middleware(['admin.permission:task.manage', 'throttle:120,1']);
+        Route::patch('/task-material-analysis/{materialAnalysisJob}/images/{materialAnalysisImage}', [AdminTaskMaterialAnalysisController::class, 'updateImage'])->middleware('admin.permission:task.manage');
+        Route::post('/task-material-analysis/{materialAnalysisJob}/apply', [AdminTaskMaterialAnalysisController::class, 'apply'])->middleware('admin.permission:task.manage');
         Route::get('/task-templates', [AdminTaskTemplateController::class, 'index'])->middleware('admin.permission:task.view');
         Route::post('/task-templates', [AdminTaskTemplateController::class, 'store'])->middleware('admin.permission:task.manage');
         Route::get('/task-templates/{taskTemplate}', [AdminTaskTemplateController::class, 'show'])->middleware('admin.permission:task.view');
@@ -1896,6 +1937,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/store-printers/{storePrinter}', [AdminStorePrinterController::class, 'update'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
         Route::delete('/store-printers/{storePrinter}', [AdminStorePrinterController::class, 'destroy'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
         Route::post('/store-printers/{storePrinter}/test', [AdminStorePrinterController::class, 'test'])->middleware(['admin.permission:store.printer_manage', 'throttle:10,1']);
+        Route::post('/store-printers/{storePrinter}/reveal', [AdminStorePrinterController::class, 'reveal'])->middleware(['admin.permission:store.printer_manage', 'throttle:20,1']);
         Route::get('/store-print-jobs', [AdminStorePrinterController::class, 'jobs'])->middleware('admin.permission:store.view|store.manage|store.printer_manage');
         Route::post('/store-printer-jobs/{job}/reprint', [AdminStorePrinterController::class, 'reprint'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);
         Route::post('/store-orders/{order}/print', [AdminStorePrinterController::class, 'printOrder'])->middleware(['admin.permission:store.printer_manage', 'throttle:30,1']);

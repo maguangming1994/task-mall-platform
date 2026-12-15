@@ -26,7 +26,11 @@ use Throwable;
 
 class MediaStorageService
 {
-    private const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+    /** 与素材分析/网盘抓取的单图上限对齐：手机原图常见 10~12MB，10MB 会把它们挡在媒体库外。 */
+    private const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
+    /** 远程 URL 抓取保持 10MB 上限，避免被外部地址拖垮带宽与内存。 */
+    private const MAX_REMOTE_IMAGE_BYTES = 10 * 1024 * 1024;
 
     private const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
@@ -199,7 +203,7 @@ class MediaStorageService
             throw ValidationException::withMessages(['url' => "图片下载失败（HTTP {$response->status()}），请使用可直接访问的图片地址。"]);
         }
         $contentLength = trim((string) $response->header('Content-Length'));
-        if ($contentLength !== '' && ctype_digit($contentLength) && (int) $contentLength > self::MAX_IMAGE_BYTES) {
+        if ($contentLength !== '' && ctype_digit($contentLength) && (int) $contentLength > self::MAX_REMOTE_IMAGE_BYTES) {
             throw ValidationException::withMessages(['url' => '远程图片不能超过 10MB。']);
         }
         $name = basename((string) parse_url($url, PHP_URL_PATH)) ?: 'remote-image';
@@ -495,6 +499,29 @@ class MediaStorageService
         return (string) ($provider->private_bucket ?: $provider->bucket);
     }
 
+    /**
+     * 返回明文对象存储凭据供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealProviderSecrets(MediaStorageProvider $provider): array
+    {
+        $fields = [];
+        foreach (['access_key', 'secret_key'] as $field) {
+            $value = $provider->{$field};
+            $fields[$field] = [
+                'value' => filled($value) ? (string) $value : null,
+                'source' => filled($value) ? 'backend' : 'none',
+            ];
+        }
+        foreach (['endpoint', 'region', 'bucket', 'private_bucket', 'public_base_url'] as $field) {
+            $fields[$field] = ['value' => $provider->{$field}, 'source' => 'configuration'];
+        }
+
+        return $fields;
+    }
+
     /** @return array<string,mixed> */
     private function presentProvider(MediaStorageProvider $provider): array
     {
@@ -511,7 +538,7 @@ class MediaStorageService
     private function storeBytes(string $bytes, string $originalName, string $sourceType, AdminUser|User $actor, ?string $declaredMime, array $metadata = []): MediaAsset
     {
         if ($bytes === '' || strlen($bytes) > self::MAX_IMAGE_BYTES) {
-            throw ValidationException::withMessages(['file' => '图片不能为空且不能超过 10MB。']);
+            throw ValidationException::withMessages(['file' => '图片不能为空且不能超过 20MB。']);
         }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         $imageInfo = getimagesizefromstring($bytes);
@@ -716,12 +743,12 @@ class MediaStorageService
         $size = 0;
         try {
             while (! $remote->eof()) {
-                $chunk = $remote->read(min(64 * 1024, self::MAX_IMAGE_BYTES - $size + 1));
+                $chunk = $remote->read(min(64 * 1024, self::MAX_REMOTE_IMAGE_BYTES - $size + 1));
                 if ($chunk === '' && ! $remote->eof()) {
                     throw new RuntimeException('远程图片读取中断。');
                 }
                 $size += strlen($chunk);
-                if ($size > self::MAX_IMAGE_BYTES) {
+                if ($size > self::MAX_REMOTE_IMAGE_BYTES) {
                     throw ValidationException::withMessages(['url' => '远程图片不能超过 10MB。']);
                 }
                 if ($chunk !== '' && fwrite($buffer, $chunk) !== strlen($chunk)) {

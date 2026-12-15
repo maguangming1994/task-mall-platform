@@ -171,6 +171,16 @@ export interface TaskClaim {
   created_at: string
   current_submission: { id: string; submission_no: number; status: string; submitted_at: string; review_due_at: string; review_started_at: string | null; revision_step_ids: string[]; public_data_verification: PublicDataVerification | null } | null
   last_review: { decision: string; reason_code: string | null; note: string | null; reviewed_at: string; step_results: TaskStepReviewResult[] } | null
+  /** 本次领取专属的素材组：一人一组，组内每个槽位一张图。 */
+  material_set?: TaskMaterialSet | null
+}
+
+export interface TaskMaterialSet {
+  id: string
+  set_no: number
+  batch_name: string | null
+  viewed_at: string | null
+  slots: Array<{ slot_key: string; slot_label: string; file_id: string | null; url: string | null }>
 }
 
 export function listHallTasks(filters: { category?: string; level_code?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort; talent_category?: string; scope?: 'talent' } = {}, accessToken?: string | null) {
@@ -193,6 +203,9 @@ export function listMyTaskClaims(token: string, group = '') {
   return apiRequest<{ items: TaskClaim[] }>({ path: `/task-claims${group ? `?group=${group}` : ''}`, accessToken: token })
 }
 export function getTaskClaim(token: string, claimId: string) { return apiRequest<TaskClaim>({ path: `/task-claims/${claimId}`, accessToken: token }) }
+export function markTaskMaterialViewed(token: string, claimId: string) {
+  return apiRequest<{ viewed_at: string }>({ path: `/task-claims/${claimId}/material-viewed`, method: 'POST', accessToken: token, data: {} })
+}
 export function cancelTaskClaim(token: string, claimId: string) {
   return apiRequest<TaskClaim>({ path: `/task-claims/${claimId}/cancel`, method: 'POST', accessToken: token, data: { reason: '用户在未开始任务前主动取消。' }, headers: { 'Idempotency-Key': `task-cancel-${Date.now()}-${Math.random().toString(36).slice(2)}` } })
 }

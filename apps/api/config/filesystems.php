@@ -59,6 +59,13 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            // 公网上传偶发抖动（同一张 12MB 曾出现 4s~58s），交给 SDK 自动重试。
+            'retries' => (int) env('AWS_S3_RETRIES', 3),
+            // 单次请求超时上限，避免个别慢连接把整批入库拖住。
+            'http' => [
+                'connect_timeout' => (int) env('AWS_S3_CONNECT_TIMEOUT', 10),
+                'timeout' => (int) env('AWS_S3_TIMEOUT', 120),
+            ],
             'throw' => false,
             'report' => false,
         ],

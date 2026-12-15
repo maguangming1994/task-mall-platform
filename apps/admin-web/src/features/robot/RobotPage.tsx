@@ -28,6 +28,7 @@ import {
   type XpRobotSettings,
 } from '../../api/admin'
 import { PageHead, Pill } from '../../components/xq'
+import { SecretRevealButton } from '../settings/SecretRevealButton'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { AssistantPanel } from './AssistantPanel'
 import { ForwardConfigPanel } from './ForwardConfigPanel'
@@ -668,10 +669,21 @@ export function RobotPage() {
             {settings?.last_test_status ? <Tag color={settings.last_test_status === 'success' ? 'success' : 'error'}>{settings.last_test_status === 'success' ? '最近测试通过' : '最近测试失败'}</Tag> : <Tag>尚未测试</Tag>}
           </Space>
         </div>
-        <Button icon={<ReloadOutlined />} loading={settingsLoading} onClick={() => void loadSettings()}>刷新配置</Button>
+        <Space>
+          <SecretRevealButton
+            provider="xp_robot"
+            label="查看完整 XP 参数"
+            fields={[
+              { key: 'api_key', label: 'XP API Key', env: 'XP_API_KEY' },
+              { key: 'base_url', label: '服务地址', env: 'XP_BASE_URL' },
+              { key: 'inbound_token', label: '入站 Webhook 令牌' },
+            ]}
+          />
+          <Button icon={<ReloadOutlined />} loading={settingsLoading} onClick={() => void loadSettings()}>刷新配置</Button>
+        </Space>
       </div>
       <Typography.Paragraph type="secondary" style={{ margin: '12px 0 0' }}>
-        API Key 仅由 Laravel 后端持有并加密存储，页面只显示脱敏标识。服务地址：{settings?.base_url ?? '加载中'}；最近测试：{fmtTime(settings?.last_tested_at ?? null)}。
+        API Key 仅由 Laravel 后端持有并加密存储，页面只显示脱敏标识；超级管理员可点「查看完整 XP 参数」核对明文。服务地址：{settings?.base_url ?? '加载中'}；最近测试：{fmtTime(settings?.last_tested_at ?? null)}。
       </Typography.Paragraph>
       {settings?.last_test_message ? <Typography.Text type={settings.last_test_status === 'failed' ? 'danger' : 'secondary'}>{settings.last_test_message}</Typography.Text> : null}
       {settings && !settings.configured ? <Alert showIcon type="warning" message="请先配置 XP API Key，再查询设备和发送消息。" style={{ marginTop: 14 }} /> : null}

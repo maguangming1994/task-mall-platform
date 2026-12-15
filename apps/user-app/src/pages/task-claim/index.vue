@@ -103,6 +103,22 @@
         <view v-else-if="currentPublicData.source_state === 'pending'" class="public-pending-note">正在采集链接并识别截图，页面会自动刷新结果。</view>
       </view>
 
+      <view v-if="materialSet" class="card material-set-card">
+        <view class="section-head"><text class="card-title">我的专属素材</text><text class="section-note">第 {{ materialSet.set_no }} 组</text></view>
+        <text class="submission-hint">这组素材由平台分配给你，其他人拿到的图片与你不重复。请按任务要求使用，不要转给他人；查看后若取消任务，平台不会再把这组图发给别人。</text>
+        <view v-if="!materialRevealed" class="material-reveal" @click="revealMaterial">
+          <text class="material-reveal-title">查看我的素材</text>
+          <text class="material-reveal-note">共 {{ materialSet.slots.length }} 张：{{ materialSet.slots.map((slot) => slot.slot_label).join(' + ') }}</text>
+        </view>
+        <view v-else class="material-set-grid">
+          <view v-for="slot in materialSet.slots" :key="slot.slot_key" class="material-set-item" @click="previewMaterial(slot.url)">
+            <image v-if="slot.url" :src="slot.url" mode="aspectFill" />
+            <view v-else class="material-set-missing">加载失败</view>
+            <text class="material-set-label">{{ slot.slot_label }}</text>
+          </view>
+        </view>
+      </view>
+
       <view v-if="editable && claim.talent_only" class="card">
         <text class="card-title">作品数据回填</text>
         <text class="submission-hint">填写作品发布后的播放量与浏览量，审核通过后按每 1 万播放 / 浏览累计成长积分；平台审核时可修正。</text>
@@ -215,7 +231,7 @@
 import { formatDate, formatDateTime as formatTime } from '@/utils/dateTime'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { appealTaskClaim, cancelTaskClaim, getTaskClaim, getTaskClaimRewards, listTaskSubmissions, submitTaskClaim, withdrawTaskSubmission, type PublicDataVerification, type TaskClaim, type TaskClaimRewardSummary, type TaskReward, type TaskStep, type TaskSubmission } from '@/api/tasks'
+import { appealTaskClaim, cancelTaskClaim, getTaskClaim, getTaskClaimRewards, listTaskSubmissions, markTaskMaterialViewed, submitTaskClaim, withdrawTaskSubmission, type PublicDataVerification, type TaskClaim, type TaskClaimRewardSummary, type TaskReward, type TaskStep, type TaskSubmission } from '@/api/tasks'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -252,6 +268,9 @@ const publicScreenshotFileId = ref('')
 const publicScreenshotPreview = ref('')
 const uploadingPublicShot = ref(false)
 const nowEpoch = ref(Date.now())
+// 素材默认收起：真正点开后才上报「已查看」，平台据此判断取消任务时能否回收这组图。
+const materialRevealed = ref(false)
+const materialSet = computed(() => claim.value?.material_set ?? null)
 let claimId = ''
 let clock: ReturnType<typeof setInterval> | undefined
 let evidencePollTimer: ReturnType<typeof setTimeout> | undefined
@@ -318,6 +337,7 @@ async function load(silent = false) {
       getTaskClaimRewards(auth.accessToken, claimId),
     ])
     claim.value = claimResult
+    materialRevealed.value = Boolean(claimResult.material_set?.viewed_at)
     submissions.value = submissionResult.items
     claimRewards.value = rewardResult
     scheduleEvidencePoll()
@@ -330,8 +350,23 @@ function goLogin() {
   navigateToLogin()
 }
 
-async function uploadStepImage(step: TaskStep) {
-  const stepId = step.id
+async function revealMaterial() {
+  if (!claim.value) return
+  materialRevealed.value = true
+  if (!auth.accessToken || claim.value.material_set?.viewed_at) return
+  try {
+    await markTaskMaterialViewed(auth.accessToken, claim.value.id)
+    if (claim.value.material_set) claim.value.material_set.viewed_at = new Date().toISOString()
+  } catch {
+    uni.showToast({ title: '素材状态同步失败，请稍后重试', icon: 'none' })
+  }
+}
+
+function previewMaterial(url?: string | null) {
+  if (url) uni.previewImage({ urls: [url], current: url })
+}
+
+async function uploadStepImage(step: TaskStep) {  const stepId = step.id
   if (!auth.accessToken || uploadingStep.value) return
   if ((stepFiles.value[stepId] || []).length >= (step.max_files || 3)) return uni.showToast({ title: `最多上传 ${step.max_files || 3} 张`, icon: 'none' })
   uploadingStep.value = stepId
@@ -557,6 +592,14 @@ function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' &
 .material-guide-copy{margin-top:4rpx;color:#767C85;font-size:11px;line-height:1.35}
 .material-tip{display:flex;gap:10rpx;margin-top:16rpx;padding:16rpx 18rpx;border-radius:16rpx;background:#E7F9EF;color:#08A152;font-size:12px;line-height:1.45}
 .material-tip-icon{font-size:14px;font-weight:900}
+.material-reveal{display:flex;flex-direction:column;gap:6rpx;margin-top:16rpx;padding:22rpx;border-radius:18rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff}
+.material-reveal-title{font-size:14px;font-weight:900}
+.material-reveal-note{font-size:11px;opacity:.9}
+.material-set-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12rpx;margin-top:16rpx}
+.material-set-item{overflow:hidden;border-radius:14rpx;background:#F7F9F8}
+.material-set-item image{width:100%;height:180rpx;display:block}
+.material-set-missing{display:flex;height:180rpx;align-items:center;justify-content:center;color:#B4271F;font-size:12px}
+.material-set-label{display:block;padding:8rpx 10rpx;color:#191B1F;font-size:11px;font-weight:700;text-align:center}
 
 /* 步骤 */
 .submission-hint{display:block;margin:10rpx 0 4rpx;padding:16rpx 18rpx;border-radius:16rpx;background:#F7F9F8;color:#767C85;font-size:13px;line-height:1.55}

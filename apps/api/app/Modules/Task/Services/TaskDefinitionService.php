@@ -29,6 +29,7 @@ class TaskDefinitionService
         private readonly SystemSettingService $settings,
         private readonly RichTextSanitizer $richText,
         private readonly TaskDataBatchService $dataBatches,
+        private readonly TaskMaterialBatchService $materialBatches,
         private readonly PublisherDepositService $deposits,
         private readonly NotificationBusinessEventService $events,
         private readonly TaskClaimService $claims,
@@ -200,6 +201,7 @@ class TaskDefinitionService
             }
 
             $this->dataBatches->lockForPublish($lockedTask, $version);
+            $this->materialBatches->lockForPublish($lockedTask, $version);
             $budgetBindings = collect($content['reward_budgets'])->keyBy('reward_sequence');
             $poolIds = $budgetBindings->pluck('budget_pool_id')->unique()->values();
             $pools = RewardBudgetPool::query()->whereIn('public_id', $poolIds)->orderBy('id')->lockForUpdate()->get()->keyBy('public_id');

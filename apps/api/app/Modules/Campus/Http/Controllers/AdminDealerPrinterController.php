@@ -185,6 +185,38 @@ class AdminDealerPrinterController extends Controller
     }
 
     /**
+     * 返回小票机明文凭据供超级管理员核对并复制到本地环境。
+     * 普通列表仍只返回 secret_configured，本接口每次调用写审计日志。
+     */
+    public function reveal(Request $request, DealerPrinter $dealerPrinter, AuditLogger $audit): JsonResponse
+    {
+        /** @var AdminUser $admin */
+        $admin = $request->user();
+        if (! $this->isSuperAdmin($admin)) {
+            return ApiResponse::error('ADMIN_PERMISSION_DENIED', '仅超级管理员可查看完整密钥。', 403);
+        }
+
+        $secret = $dealerPrinter->secret();
+        $fields = [
+            'vendor' => ['value' => $dealerPrinter->vendor, 'source' => 'configuration'],
+            'sn' => ['value' => $dealerPrinter->sn, 'source' => 'configuration'],
+            'username' => ['value' => $dealerPrinter->username, 'source' => 'configuration'],
+            'paper_width' => ['value' => (string) $dealerPrinter->paper_width, 'source' => 'configuration'],
+            'secret' => ['value' => $secret, 'source' => filled($secret) ? 'backend' : 'none'],
+        ];
+        $audit->record($admin, 'dealer.printer.reveal', 'dealer_printer', $dealerPrinter->public_id, null, [
+            'fields' => array_keys(array_filter($fields, static fn (array $field): bool => filled($field['value']))),
+        ], '超级管理员查看经销商小票机完整密钥。');
+
+        return ApiResponse::success(['provider' => 'dealer_printer', 'fields' => $fields]);
+    }
+
+    private function isSuperAdmin(mixed $admin): bool
+    {
+        return $admin instanceof AdminUser && $admin->roles()->where('code', 'super_admin')->exists();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validatePrinter(Request $request, bool $partial = false): array

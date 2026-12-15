@@ -41,18 +41,16 @@ function emptyAccount() {
   return { platform: null as TalentOption | null, accountId: '', accountNickname: '', homepageUrl: '', follower: '', like: '', collect: '' }
 }
 
-function pickPlatform(target: (item: TalentOption) => void) {
-  if (!meta.value.platforms.length) {
-    uni.showToast({ title: '平台列表加载中，请稍后重试', icon: 'none' })
-    return
-  }
-  uni.showActionSheet({
-    itemList: meta.value.platforms.map((item) => item.name),
-    success: (res) => {
-      const picked = meta.value.platforms[res.tapIndex]
-      if (picked) target(picked)
-    },
-  })
+const platformNames = computed(() => meta.value.platforms.map((item) => item.name))
+
+function onPickPrimaryPlatform(event: { detail: { value: string | number } }) {
+  const picked = meta.value.platforms[Number(event.detail.value)]
+  if (picked) primaryPlatform.value = picked
+}
+
+function onPickAccountPlatform(index: number, event: { detail: { value: string | number } }) {
+  const picked = meta.value.platforms[Number(event.detail.value)]
+  if (picked) accounts.value[index].platform = picked
 }
 
 function pickGender() {
@@ -99,6 +97,7 @@ function startCountdown() {
 }
 
 async function sendCode() {
+  if (sendingCode.value || countdown.value > 0) return
   if (!/^1[3-9]\d{9}$/.test(phone.value.trim())) {
     return uni.showToast({ title: '请先填写有效手机号', icon: 'none' })
   }
@@ -194,9 +193,11 @@ onLoad(async () => {
     <template v-else>
       <view class="card">
         <text class="sec-title">基础资料</text>
-        <view class="field" @click="pickPlatform((item) => (primaryPlatform = item))">
+        <view class="field">
           <text class="label">主营平台</text>
-          <text class="picker">{{ primaryPlatform?.name || '请选择' }}</text>
+          <picker class="picker-wrap" mode="selector" :range="platformNames" :disabled="!platformNames.length" @change="onPickPrimaryPlatform">
+            <view :class="['picker', primaryPlatform ? '' : 'placeholder']">{{ primaryPlatform?.name || (platformNames.length ? '请选择' : '平台列表加载中') }}</view>
+          </picker>
         </view>
         <view class="field">
           <text class="label">达人昵称</text>
@@ -254,9 +255,11 @@ onLoad(async () => {
             <text class="account-title">账号 {{ index + 1 }}</text>
             <text v-if="accounts.length > 1" class="remove" @click="removeAccount(index)">删除</text>
           </view>
-          <view class="field" @click="pickPlatform((item) => (account.platform = item))">
+          <view class="field">
             <text class="label">平台</text>
-            <text class="picker">{{ account.platform?.name || '请选择' }}</text>
+            <picker class="picker-wrap" mode="selector" :range="platformNames" :disabled="!platformNames.length" @change="onPickAccountPlatform(index, $event)">
+              <view :class="['picker', account.platform ? '' : 'placeholder']">{{ account.platform?.name || (platformNames.length ? '请选择' : '平台列表加载中') }}</view>
+            </picker>
           </view>
           <view class="field">
             <text class="label">达人 ID</text>
@@ -307,6 +310,8 @@ onLoad(async () => {
 .code-btn[disabled] { opacity: .55; }
 .hint { display: block; margin-top: 10rpx; font-size: 21rpx; color: #8A94A6; }
 .picker { flex: 1; font-size: 26rpx; color: #42526A; }
+.picker-wrap { flex: 1; }
+.picker.placeholder { color: #8A94A6; }
 .textarea { width: 100%; height: 140rpx; margin-top: 12rpx; font-size: 25rpx; color: #42526A; }
 .chips { display: flex; flex-wrap: wrap; margin-top: 12rpx; }
 .chip { margin: 0 12rpx 12rpx 0; padding: 10rpx 20rpx; border-radius: 999rpx; background: #F2F4F7; color: #42526A; font-size: 23rpx; }

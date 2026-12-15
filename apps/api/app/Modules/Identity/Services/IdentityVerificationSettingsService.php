@@ -75,6 +75,31 @@ class IdentityVerificationSettingsService
         ];
     }
 
+    /**
+     * 返回明文凭据供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealSecrets(): array
+    {
+        $credentials = $this->aliyunCredentials();
+        $configuration = $this->effective();
+        $fields = [];
+        foreach (self::CREDENTIAL_FIELDS as $field) {
+            $fields[$field] = [
+                'value' => $credentials[$field],
+                'source' => filled($credentials[$field]) ? 'backend' : 'none',
+            ];
+        }
+        $aliyun = (array) ($configuration['aliyun'] ?? []);
+        foreach (['region', 'endpoint'] as $field) {
+            $fields[$field] = ['value' => (string) ($aliyun[$field] ?? ''), 'source' => 'configuration'];
+        }
+
+        return $fields;
+    }
+
     /** @param array<string,mixed> $input
      * @param  array<string,mixed>  $credentials
      * @return array<string,mixed>
@@ -82,6 +107,7 @@ class IdentityVerificationSettingsService
     public function update(array $input, array $credentials, string $reason, AdminUser $actor): array
     {
         $value = $this->validate($input);
+        $this->assertAliyunCredentialsReady($value, $credentials);
         DB::transaction(function () use ($value, $credentials, $reason, $actor): void {
             $this->systemSettings->saveDraft(self::SETTING_KEY, $value, $reason, $actor);
             $this->systemSettings->publish(self::SETTING_KEY, $actor);
@@ -89,6 +115,40 @@ class IdentityVerificationSettingsService
         });
 
         return $this->snapshot();
+    }
+
+    /**
+     * 启用阿里云核验时必须保证凭据完整，清除凭据与启用阿里云不能同时发生。
+     *
+     * @param  array<string,mixed>  $value
+     * @param  array<string,mixed>  $credentials
+     */
+    private function assertAliyunCredentialsReady(array $value, array $credentials): void
+    {
+        if (($value['driver'] ?? '') !== 'aliyun') {
+            return;
+        }
+        $current = $this->aliyunCredentials();
+        $accessKeyId = $this->resolveCredential($credentials, 'access_key_id', $current['access_key_id']);
+        $accessKeySecret = $this->resolveCredential($credentials, 'access_key_secret', $current['access_key_secret']);
+        if (blank($accessKeyId) || blank($accessKeySecret)) {
+            throw ValidationException::withMessages(['access_key_id' => '启用阿里云实名认证时必须配置 AccessKey ID 和 AccessKey Secret。']);
+        }
+    }
+
+    /** @param array<string,mixed> $credentials */
+    private function resolveCredential(array $credentials, string $field, ?string $current): ?string
+    {
+        if (($credentials['clear_'.$field] ?? false) === true) {
+            return null;
+        }
+        if (array_key_exists($field, $credentials)) {
+            $value = $credentials[$field];
+
+            return blank($value) ? null : trim((string) $value);
+        }
+
+        return $current;
     }
 
     /** @param array<string,mixed> $value

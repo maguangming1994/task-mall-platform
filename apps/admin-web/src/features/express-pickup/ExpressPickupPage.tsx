@@ -38,6 +38,7 @@ import {
   EXPRESS_PICKUP_STATUS_OPTIONS,
   getExpressPickupOrder,
   listCampusPrinters,
+  revealAdminCampusPrinterSecret,
   listExpressPickupOrders,
   listExpressPickupRunners,
   listExpressPickupSettlements,
@@ -56,6 +57,7 @@ import {
 } from '../../api/admin'
 import { PageHead, Pill } from '../../components/xq'
 import { printerVendorFields } from '../../constants/printerVendors'
+import { PRINTER_SECRET_FIELDS, SecretRevealButton } from '../settings/SecretRevealButton'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 
 const money = (cents: number) => `¥${(cents / 100).toFixed(2)}`
@@ -637,8 +639,9 @@ function PrintersTab({ messageApi, canPrinter }: { messageApi: MessageInstance; 
     { title: '状态', width: 90, render: (_, record) => record.status === 'enabled' ? <Tag color="success">启用</Tag> : <Tag>停用</Tag> },
     { title: '最近测试', width: 220, render: (_, record) => record.last_test_at ? `${timeText(record.last_test_at)} · ${record.last_test_message ?? ''}` : '—' },
     {
-      title: '操作', width: 230, fixed: 'right',
+      title: '操作', width: 320, fixed: 'right',
       render: (_, record) => <Space size={0} wrap>
+        <SecretRevealButton loader={() => revealAdminCampusPrinterSecret(record.id)} fields={PRINTER_SECRET_FIELDS} label="查看密钥" />
         <Button type="link" size="small" icon={<PrinterOutlined />} disabled={!canPrinter || busyId === record.id} loading={busyId === record.id} onClick={() => void test(record)}>测试</Button>
         <Button type="link" size="small" icon={<EditOutlined />} disabled={!canPrinter} onClick={() => openEdit(record)}>编辑</Button>
         <Popconfirm title="删除后该校区将无法自动打印小票，确认删除？" onConfirm={() => void remove(record)} disabled={!canPrinter}>

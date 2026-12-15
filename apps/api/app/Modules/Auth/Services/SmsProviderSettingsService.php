@@ -17,6 +17,18 @@ class SmsProviderSettingsService
 {
     public const SETTING_KEY = 'auth.phone_verification';
 
+    /** 允许单独配置短信模板的验证码场景。 */
+    public const PURPOSES = [
+        'login',
+        'bind_phone',
+        'change_phone_old',
+        'change_phone_new',
+        'bind_bank_card',
+        'talent_apply',
+        'talent_profile_change',
+        'identity_verification',
+    ];
+
     private const CREDENTIAL_FIELDS = ['access_key_id', 'access_key_secret', 'security_token'];
 
     private const SETTING_FIELDS = [
@@ -34,6 +46,7 @@ class SmsProviderSettingsService
         'endpoint',
         'sign_name',
         'template_code',
+        'purpose_templates',
         'verification_variables',
         'timeout_seconds',
     ];
@@ -133,6 +146,7 @@ class SmsProviderSettingsService
             'endpoint' => $this->nullableResponseString($aliyun['endpoint'] ?? null),
             'sign_name' => $this->nullableResponseString($aliyun['sign_name'] ?? null),
             'template_code' => $this->nullableResponseString($aliyun['template_code'] ?? null),
+            'purpose_templates' => $this->purposeTemplates($aliyun),
             'verification_variables' => $this->verificationVariables($aliyun),
             'timeout_seconds' => (int) ($aliyun['timeout_seconds'] ?? 5),
             'ttl_seconds' => (int) ($configuration['ttl_seconds'] ?? 300),
@@ -192,6 +206,7 @@ class SmsProviderSettingsService
             'endpoint' => 'endpoint',
             'sign_name' => 'sign_name',
             'template_code' => 'template_code',
+            'purpose_templates' => 'purpose_templates',
             'verification_variables' => 'verification_variables',
             'timeout_seconds' => 'timeout_seconds',
         ];
@@ -231,6 +246,7 @@ class SmsProviderSettingsService
     {
         $settings = $this->validateSettings($settings);
         $credentials = Arr::only($credentials, self::CREDENTIAL_FIELDS);
+        $this->assertAliyunConfigurationReady($settings, $credentials);
 
         DB::transaction(function () use ($settings, $credentials, $reason, $actor): void {
             $this->systemSettings->saveDraft(self::SETTING_KEY, $settings, $reason, $actor);
@@ -322,6 +338,7 @@ class SmsProviderSettingsService
                 'endpoint' => (string) ($rawAliyun['endpoint'] ?? 'dysmsapi.aliyuncs.com'),
                 'sign_name' => (string) ($rawAliyun['sign_name'] ?? ''),
                 'template_code' => (string) ($rawAliyun['template_code'] ?? ''),
+                'purpose_templates' => [],
                 'verification_variables' => array_values(array_filter(
                     array_map(static fn (mixed $item): string => trim((string) $item), $variables),
                     static fn (string $item): bool => $item !== '',
@@ -329,6 +346,28 @@ class SmsProviderSettingsService
                 'timeout_seconds' => max(1, min(30, (int) ceil($timeoutMilliseconds / 1000))),
             ],
         ];
+    }
+
+    /**
+     * 阿里云驱动必须同时具备签名、模板和可用凭据，避免保存成功但运行时才失败。
+     *
+     * @param  array<string,mixed>  $settings
+     * @param  array<string,mixed>  $credentials
+     */
+    private function assertAliyunConfigurationReady(array $settings, array $credentials): void
+    {
+        if (($settings['driver'] ?? '') !== 'aliyun') {
+            return;
+        }
+        if (blank($settings['aliyun']['sign_name'] ?? null) || blank($settings['aliyun']['template_code'] ?? null)) {
+            throw ValidationException::withMessages(['aliyun' => '启用阿里云短信时必须填写已审核通过的短信签名和模板 Code。']);
+        }
+        $current = $this->aliyunCredentials();
+        $accessKeyId = array_key_exists('access_key_id', $credentials) ? $credentials['access_key_id'] : $current['access_key_id'];
+        $accessKeySecret = array_key_exists('access_key_secret', $credentials) ? $credentials['access_key_secret'] : $current['access_key_secret'];
+        if (blank($accessKeyId) || blank($accessKeySecret)) {
+            throw ValidationException::withMessages(['access_key_id' => '启用阿里云短信时必须配置 AccessKey ID 和 AccessKey Secret。']);
+        }
     }
 
     /** @param array<string,mixed> $value */
@@ -376,6 +415,18 @@ class SmsProviderSettingsService
                 throw ValidationException::withMessages(['aliyun.verification_variables' => '短信模板变量只能包含字母、数字和下划线。']);
             }
         }
+        $purposeTemplates = $aliyun['purpose_templates'] ?? [];
+        if (! is_array($purposeTemplates) || ($purposeTemplates !== [] && array_is_list($purposeTemplates))) {
+            throw ValidationException::withMessages(['aliyun.purpose_templates' => '分场景模板必须为场景到模板 Code 的对象。']);
+        }
+        if (array_diff(array_keys($purposeTemplates), self::PURPOSES) !== []) {
+            throw ValidationException::withMessages(['aliyun.purpose_templates' => '分场景模板包含不支持的验证码场景。']);
+        }
+        foreach ($purposeTemplates as $purpose => $template) {
+            if (! is_string($template) || trim($template) === '' || mb_strlen($template) > 128) {
+                throw ValidationException::withMessages(["aliyun.purpose_templates.{$purpose}" => '模板 Code 必须为不超过 128 个字符的文字。']);
+            }
+        }
         if (! is_int($aliyun['timeout_seconds'] ?? null) || $aliyun['timeout_seconds'] < 1 || $aliyun['timeout_seconds'] > 30) {
             throw ValidationException::withMessages(['aliyun.timeout_seconds' => '超时时间必须为 1 至 30 秒。']);
         }
@@ -387,8 +438,48 @@ class SmsProviderSettingsService
             'resend_interval_seconds' => $value['resend_interval_seconds'],
             'hourly_limit' => $value['hourly_limit'],
             'daily_limit' => $value['daily_limit'],
-            'aliyun' => Arr::only($aliyun, self::ALIYUN_FIELDS),
+            'aliyun' => [
+                ...Arr::only($aliyun, self::ALIYUN_FIELDS),
+                'purpose_templates' => array_map(
+                    static fn (mixed $template): string => trim((string) $template),
+                    $purposeTemplates,
+                ),
+            ],
         ];
+    }
+
+    /**
+     * 返回明文凭据供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealSecrets(): array
+    {
+        $record = SmsProviderCredential::query()->where('provider', 'aliyun')->first();
+        $environment = (array) config('auth_tokens.phone_verification.aliyun', []);
+        $fields = [];
+        foreach (self::CREDENTIAL_FIELDS as $field) {
+            $stored = null;
+            if ($record !== null) {
+                try {
+                    $stored = $record->{$field};
+                } catch (Throwable $exception) {
+                    throw new RuntimeException('The stored Aliyun SMS credentials are unavailable.', 0, $exception);
+                }
+            }
+            $fallback = $this->nullableString($environment[$field] ?? null);
+            $fields[$field] = [
+                'value' => filled($stored) ? (string) $stored : $fallback,
+                'source' => filled($stored) ? 'backend' : (filled($fallback) ? 'env' : 'none'),
+            ];
+        }
+        $aliyun = (array) ($this->effective()['aliyun'] ?? []);
+        foreach (['region', 'endpoint', 'sign_name', 'template_code'] as $field) {
+            $fields[$field] = ['value' => $this->nullableString($aliyun[$field] ?? null), 'source' => 'configuration'];
+        }
+
+        return $fields;
     }
 
     /** @param array<string,mixed> $credentials */
@@ -426,6 +517,26 @@ class SmsProviderSettingsService
         $normalized = trim((string) $value);
 
         return $normalized === '' ? null : $normalized;
+    }
+
+    /** @param array<string,mixed> $aliyun
+     * @return array<string,string>
+     */
+    private function purposeTemplates(array $aliyun): array
+    {
+        $raw = $aliyun['purpose_templates'] ?? [];
+        if (! is_array($raw)) {
+            return [];
+        }
+        $result = [];
+        foreach (self::PURPOSES as $purpose) {
+            $template = trim((string) ($raw[$purpose] ?? ''));
+            if ($template !== '') {
+                $result[$purpose] = $template;
+            }
+        }
+
+        return $result;
     }
 
     /** @param array<string,mixed> $aliyun */

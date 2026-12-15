@@ -6,8 +6,11 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Auth\Exceptions\PhoneVerificationRateLimitedException;
 use App\Modules\Auth\Services\PhoneVerificationService;
+use App\Modules\Auth\Services\SmsProviderSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class PhoneVerificationController extends Controller
@@ -19,14 +22,19 @@ class PhoneVerificationController extends Controller
             'client_platform' => $request->header('X-Client-Platform'),
             'device_id' => $request->header('X-Device-Id'),
         ], [
-            'phone' => ['required', 'string', 'regex:/^\+?[0-9]{6,20}$/'],
-            'purpose' => ['required', 'in:login,bind_phone,change_phone_old,change_phone_new,bind_bank_card,talent_apply,talent_profile_change'],
+            'phone' => ['required', 'string', 'max:32'],
+            'purpose' => ['required', Rule::in(SmsProviderSettingsService::PURPOSES)],
             'client_platform' => ['required', 'in:wechat-mini,h5-wechat,h5-browser'],
             'device_id' => ['required', 'string', 'max:100'],
         ])->validate();
 
+        $phone = $this->normalizePhone($data['phone']);
+        if ($phone === null) {
+            throw ValidationException::withMessages(['phone' => '仅支持中国大陆手机号。']);
+        }
+
         try {
-            $verification->issue($this->normalizePhone($data['phone']), $data['purpose']);
+            $verification->issue($phone, $data['purpose'], $data['device_id']);
         } catch (PhoneVerificationRateLimitedException $exception) {
             return ApiResponse::error(
                 'PHONE_VERIFICATION_RATE_LIMITED',
@@ -45,10 +53,17 @@ class PhoneVerificationController extends Controller
         return ApiResponse::success(null, 202, '验证码已发送，请注意查收。');
     }
 
-    private function normalizePhone(string $phone): string
+    private function normalizePhone(string $phone): ?string
     {
-        $normalized = preg_replace('/[^0-9+]/', '', $phone) ?? $phone;
+        $normalized = preg_replace('/[^0-9+]/', '', $phone) ?? '';
+        if (str_starts_with($normalized, '+86')) {
+            $normalized = substr($normalized, 3);
+        } elseif (str_starts_with($normalized, '0086')) {
+            $normalized = substr($normalized, 4);
+        } elseif (str_starts_with($normalized, '86') && strlen($normalized) === 13) {
+            $normalized = substr($normalized, 2);
+        }
 
-        return str_starts_with($normalized, '+86') ? substr($normalized, 3) : $normalized;
+        return preg_match('/^1[3-9][0-9]{9}$/', $normalized) === 1 ? $normalized : null;
     }
 }

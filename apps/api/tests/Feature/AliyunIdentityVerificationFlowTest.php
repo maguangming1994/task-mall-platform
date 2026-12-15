@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Identity\Models\IdentityProviderCredential;
+use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Identity\Services\AliyunIdentityVerifier;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\TestCase;
@@ -65,6 +68,7 @@ class AliyunIdentityVerificationFlowTest extends TestCase
         [$user, $token] = $this->loginUser('13800138101');
         $identityNumber = '11010519491231002X';
         $realName = '测试用户';
+        $this->issueIdentityCode('13800138101');
         $this->mock(AliyunIdentityVerifier::class)
             ->shouldReceive('verify')
             ->once()
@@ -74,6 +78,8 @@ class AliyunIdentityVerificationFlowTest extends TestCase
         $response = $this->withToken($token)->postJson('/api/v1/me/identity-verification', [
             'real_name' => $realName,
             'identity_number' => $identityNumber,
+            'phone' => '13800138101',
+            'phone_verification_code' => '246810',
             'personal_information_consent' => true,
         ])->assertOk()
             ->assertJsonPath('data.status', 'verified')
@@ -95,22 +101,154 @@ class AliyunIdentityVerificationFlowTest extends TestCase
     {
         $this->enableAliyun();
         [, $token] = $this->loginUser('13800138102');
+        $this->issueIdentityCode('13800138102');
         $mock = $this->mock(AliyunIdentityVerifier::class);
         $mock->shouldReceive('verify')->once()->andThrow(new RuntimeException('secret upstream detail'));
 
         $this->withToken($token)->postJson('/api/v1/me/identity-verification', [
             'real_name' => '测试用户',
             'identity_number' => '110105194912310021',
+            'phone' => '13800138102',
+            'phone_verification_code' => '246810',
             'personal_information_consent' => true,
         ])->assertUnprocessable();
 
+        $this->issueIdentityCode('13800138102');
         $response = $this->withToken($token)->postJson('/api/v1/me/identity-verification', [
             'real_name' => '测试用户',
             'identity_number' => '11010519491231002X',
+            'phone' => '13800138102',
+            'phone_verification_code' => '246810',
             'personal_information_consent' => true,
         ])->assertStatus(503)->assertJsonPath('code', 'IDENTITY_PROVIDER_UNAVAILABLE');
         $this->assertStringNotContainsString('secret upstream detail', $response->getContent());
         $this->assertDatabaseHas('user_identity_verifications', ['status' => 'provider_error', 'failure_code' => 'provider_unavailable']);
+    }
+
+    public function test_same_identity_number_cannot_verify_two_accounts(): void
+    {
+        // 同一测试进程内多次登录会占用接口频控额度，这里只验证实名查重逻辑。
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->enableAliyun();
+        [, $firstToken] = $this->loginUser('13800138103');
+        $identityNumber = '11010519491231002X';
+        $this->issueIdentityCode('13800138103');
+        $this->mock(AliyunIdentityVerifier::class)
+            ->shouldReceive('verify')
+            ->once()
+            ->andReturn(['matched' => true, 'request_id' => 'aliyun-request-first', 'provider_code' => '1']);
+
+        $this->withToken($firstToken)->postJson('/api/v1/me/identity-verification', [
+            'real_name' => '测试用户',
+            'identity_number' => $identityNumber,
+            'phone' => '13800138103',
+            'phone_verification_code' => '246810',
+            'personal_information_consent' => true,
+        ])->assertOk()->assertJsonPath('data.status', 'verified');
+
+        [$second, $secondToken] = $this->loginUser('13800138104');
+        $this->issueIdentityCode('13800138104');
+        $secondResponse = $this->withToken($secondToken)->postJson('/api/v1/me/identity-verification', [
+            'real_name' => '测试用户',
+            'identity_number' => $identityNumber,
+            'phone' => '13800138104',
+            'phone_verification_code' => '246810',
+            'personal_information_consent' => true,
+        ]);
+        $secondResponse->assertUnprocessable()
+            ->assertJsonPath('details.errors.identity_number.0', '该身份证已绑定其他账号，不能重复认证。');
+
+        $this->assertSame(1, DB::table('user_identity_verifications')->where('status', 'verified')->count());
+        $this->assertDatabaseMissing('user_identity_verifications', ['user_id' => $second->id, 'status' => 'verified']);
+    }
+
+    public function test_provider_failure_keeps_phone_code_usable_for_retry(): void
+    {
+        $this->enableAliyun();
+        [, $token] = $this->loginUser('13800138105');
+        $this->issueIdentityCode('13800138105');
+        $calls = 0;
+        $this->mock(AliyunIdentityVerifier::class)
+            ->shouldReceive('verify')
+            ->twice()
+            ->andReturnUsing(function () use (&$calls) {
+                $calls++;
+                if ($calls === 1) {
+                    throw new RuntimeException('upstream unavailable');
+                }
+
+                return ['matched' => true, 'request_id' => 'retry-request', 'provider_code' => '1'];
+            });
+        $payload = [
+            'real_name' => '测试用户',
+            'identity_number' => '11010519491231002X',
+            'phone' => '13800138105',
+            'phone_verification_code' => '246810',
+            'personal_information_consent' => true,
+        ];
+
+        $this->withToken($token)->postJson('/api/v1/me/identity-verification', $payload)
+            ->assertStatus(503)->assertJsonPath('code', 'IDENTITY_PROVIDER_UNAVAILABLE');
+        $this->withToken($token)->postJson('/api/v1/me/identity-verification', $payload)
+            ->assertOk()->assertJsonPath('data.status', 'verified');
+    }
+
+    public function test_aliyun_identity_settings_require_credentials(): void
+    {
+        $token = $this->adminToken('identity-settings-missing-credentials');
+
+        $this->withToken($token)->putJson('/api/v1/admin/identity-verification/settings', [
+            'driver' => 'aliyun',
+            'collection_enabled' => true,
+            'manual_review_enabled' => false,
+            'aliyun' => ['region' => 'cn-hangzhou', 'endpoint' => 'cloudauth.aliyuncs.com', 'timeout_seconds' => 8],
+            'reason' => '启用阿里云实名认证但缺少凭据。',
+        ])->assertUnprocessable()
+            ->assertJsonPath('details.errors.access_key_id.0', '启用阿里云实名认证时必须配置 AccessKey ID 和 AccessKey Secret。');
+    }
+
+    public function test_admin_identity_list_defaults_to_all_statuses(): void
+    {
+        $token = $this->adminToken('identity-list-all-statuses');
+        $pendingUser = User::query()->create(['nickname' => '待审用户', 'status' => 'active']);
+        $verifiedUser = User::query()->create(['nickname' => '已认证用户', 'status' => 'active']);
+        UserIdentityVerification::query()->create([
+            'user_id' => $pendingUser->id, 'provider' => 'manual', 'status' => 'pending',
+            'real_name_masked' => '张*', 'identity_number_masked' => '110***********002X',
+            'identity_number_hash' => str_repeat('a', 64),
+        ]);
+        UserIdentityVerification::query()->create([
+            'user_id' => $verifiedUser->id, 'provider' => 'aliyun', 'status' => 'verified',
+            'real_name_masked' => '李*', 'identity_number_masked' => '110***********003X',
+            'identity_number_hash' => str_repeat('b', 64), 'verified_at' => now(),
+        ]);
+
+        $this->withToken($token)->getJson('/api/v1/admin/identity-verifications')
+            ->assertOk()->assertJsonPath('data.pagination.total', 2);
+    }
+
+    public function test_admin_cannot_approve_duplicate_identity_for_another_account(): void
+    {
+        $token = $this->adminToken('identity-review-duplicate');
+        $first = User::query()->create(['nickname' => '已有认证用户', 'status' => 'active']);
+        $second = User::query()->create(['nickname' => '待审重复用户', 'status' => 'active']);
+        $hash = str_repeat('c', 64);
+        UserIdentityVerification::query()->create([
+            'user_id' => $first->id, 'provider' => 'aliyun', 'status' => 'verified',
+            'real_name_masked' => '王*', 'identity_number_masked' => '110***********004X',
+            'identity_number_hash' => $hash, 'verified_at' => now(),
+        ]);
+        $pending = UserIdentityVerification::query()->create([
+            'user_id' => $second->id, 'provider' => 'manual', 'status' => 'pending',
+            'real_name_masked' => '王*', 'identity_number_masked' => '110***********004X',
+            'identity_number_hash' => $hash,
+        ]);
+
+        $this->withToken($token)->postJson("/api/v1/admin/identity-verifications/{$pending->public_id}/review", [
+            'decision' => 'approve',
+        ])->assertUnprocessable();
+
+        $this->assertSame('pending', $pending->fresh()->status);
     }
 
     private function enableAliyun(): void
@@ -135,6 +273,12 @@ class AliyunIdentityVerificationFlowTest extends TestCase
         return $this->postJson('/api/v1/admin/auth/login', [
             'account' => $account, 'password' => 'AdminPassword12345!',
         ])->assertOk()->json('data.access_token');
+    }
+
+    private function issueIdentityCode(string $phone): void
+    {
+        // 直接调用服务发码，避免测试进程内多次 HTTP 发码触发全局限流。
+        app(PhoneVerificationService::class)->issue($phone, 'identity_verification');
     }
 
     /** @return array{User,string} */

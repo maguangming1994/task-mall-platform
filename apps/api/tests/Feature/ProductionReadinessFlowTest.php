@@ -8,6 +8,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Auth\Services\PhoneVerificationService;
 use App\Modules\Auth\Services\SmsProviderSettingsService;
 use App\Modules\Auth\Services\WechatProviderSettingsService;
+use App\Modules\Identity\Services\IdentityVerificationSettingsService;
 use App\Modules\Media\Models\MediaStorageProvider;
 use App\Modules\Operations\Services\ProductionReadinessService;
 use App\Modules\Payment\Services\WechatPaymentSettingsService;
@@ -85,6 +86,14 @@ class ProductionReadinessFlowTest extends TestCase
                     'template_id' => 'template-1', 'sign_name' => 'Task Mall',
                 ],
             ]);
+        $identitySettings = $this->mock(IdentityVerificationSettingsService::class);
+        $identitySettings->shouldReceive('effective')->once()->andReturn([
+            'driver' => 'aliyun', 'collection_enabled' => true, 'manual_review_enabled' => false,
+            'aliyun' => ['region' => 'cn-hangzhou', 'endpoint' => 'cloudauth.aliyuncs.com', 'timeout_seconds' => 8],
+        ]);
+        $identitySettings->shouldReceive('aliyunCredentials')->once()->andReturn([
+            'access_key_id' => 'identity-access-key', 'access_key_secret' => 'identity-access-secret', 'security_token' => null,
+        ]);
         try {
             $result = app(ProductionReadinessService::class)->evaluate();
             $this->assertTrue($result['ready']);

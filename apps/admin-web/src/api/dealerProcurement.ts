@@ -1,4 +1,4 @@
-import { adminRequest } from './admin'
+import { adminRequest, type RevealedSecrets } from './admin'
 import type { RegionLevel } from './regionAgent'
 
 export type DealerOrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'cancelled'
@@ -218,6 +218,12 @@ export interface DealerPrintJobList {
 
 export function listDealerPrinters() {
   return adminRequest<DealerPrinterList>('/admin/dealer-printers')
+}
+
+export function revealDealerPrinterSecret(id: string): Promise<RevealedSecrets> {
+  return adminRequest<RevealedSecrets>(`/admin/dealer-printers/${encodeURIComponent(id)}/reveal`, {
+    method: 'POST', body: JSON.stringify({}),
+  })
 }
 
 export function createDealerPrinter(input: DealerPrinterInput) {

@@ -49,6 +49,15 @@ import navTasks from '../../../../user-app/src/static/tabbar/tasks.png'
 const groupNames: Record<string, string> = {
   accounts: '账号', after_sales: '售后', community: '社区', coupons: '优惠券', notifications: '通知', orders: '订单',
   payment: '支付', points: '积分', risk: '风控', tasks: '任务', wallet: '钱包', mall: '商城装修', homepage: '首页装修', navigation: '导航装修', ai: 'AI 能力',
+  distribution: '分销', finance: '财务', store: '门店', decoration: '装修', qcreation: 'AI 创作',
+}
+
+/** 分组代码只用于筛选，界面展示统一转中文，避免出现 QCreation、distribution 这类英文。 */
+function groupLabel(code: string): string {
+  const normalized = code.trim().toLowerCase()
+  if (groupNames[normalized]) return groupNames[normalized]
+  const trimmed = code.trim()
+  return /[\u4e00-\u9fa5]/.test(trimmed) ? trimmed : '其他分类'
 }
 
 function displayValue(setting: SystemSetting, value: SettingValue) {
@@ -563,7 +572,7 @@ export function SettingsPage() {
 
   const columns = [
     { title: '配置项', dataIndex: 'name', key: 'name', render: (_: string, record: SystemSetting) => <><strong>{record.name}</strong><Typography.Text type="secondary" className="setting-key">{record.key}</Typography.Text></> },
-    { title: '分类', dataIndex: 'group', width: 100, render: (value: string) => groupNames[value] ?? value },
+    { title: '分类', dataIndex: 'group', width: 100, render: (value: string) => groupLabel(value) },
     { title: '线上值', key: 'current', render: (_: unknown, record: SystemSetting) => <Space direction="vertical" size={2}><span>{displayValue(record, record.current_value)}</span><Typography.Text type="secondary">{record.current_version ? `v${record.current_version}` : '系统默认值'}</Typography.Text></Space> },
     { title: '风险', dataIndex: 'risk_level', width: 100, render: (value: string) => value === 'high' ? <Tag color="red">高风险</Tag> : <Tag>普通</Tag> },
     { title: '草稿', key: 'draft', width: 130, render: (_: unknown, record: SystemSetting) => record.draft ? <Tag color={record.draft.review_status === 'approved' ? 'green' : record.draft.review_status === 'pending' ? 'orange' : 'blue'}>{record.draft.review_status === 'not_required' ? '待发布' : record.draft.review_status === 'pending' ? '待审核' : record.draft.review_status === 'approved' ? '已审核' : '已驳回'}</Tag> : '—' },
@@ -583,7 +592,7 @@ export function SettingsPage() {
       {contextHolder}
       <div className="page-heading">
         <div><Typography.Text className="eyebrow">平台配置治理</Typography.Text><Typography.Title level={2}>配置中心</Typography.Title><Typography.Paragraph type="secondary">草稿与线上版本隔离；高风险配置必须由另一位管理员复核。</Typography.Paragraph></div>
-        <Select allowClear placeholder="全部分类" value={group} onChange={setGroup} style={{ width: 180 }} options={groups.map((value) => ({ value, label: groupNames[value] ?? value }))} />
+        <Select allowClear placeholder="全部分类" value={group} onChange={setGroup} style={{ width: 180 }} options={groups.map((value) => ({ value, label: groupLabel(value) }))} />
       </div>
       <Alert showIcon type="info" message="金额编辑时使用元，服务端和数据库统一保存为分；发布只影响后续新业务，历史订单与资产事实不重算。" />
       <IconConfigPanel />

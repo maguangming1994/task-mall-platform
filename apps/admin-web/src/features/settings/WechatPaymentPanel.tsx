@@ -11,6 +11,7 @@ import {
   type SecureValueState,
   type WechatPaymentSettings,
 } from '../../api/admin'
+import { SecretRevealButton } from './SecretRevealButton'
 
 type RecentValues = { reason: string; current_password: string; mfa_code?: string }
 type PaymentFormValues = RecentValues & {
@@ -167,6 +168,22 @@ export function WechatPaymentPanel() {
         </section>
         <section className="third-party-section">
           <Typography.Title level={5}>密钥与证书</Typography.Title>
+          <SecretRevealButton
+            provider="wechat_pay"
+            label="查看已保存的完整支付参数"
+            fields={[
+              { key: 'merchant_id', label: '商户号', env: 'WECHAT_PAYMENT_MERCHANT_ID' },
+              { key: 'merchant_certificate_serial', label: '商户证书序列号', env: 'WECHAT_PAYMENT_CERT_SERIAL' },
+              { key: 'api_key', label: 'APIKEY（V2）', env: 'WECHAT_PAYMENT_API_KEY' },
+              { key: 'api_v3_key', label: 'APIv3 密钥', env: 'WECHAT_PAYMENT_API_V3_KEY' },
+              { key: 'notify_url', label: '支付回调地址', env: 'WECHAT_PAYMENT_NOTIFY_URL' },
+              { key: 'refund_notify_url', label: '退款回调地址', env: 'WECHAT_PAYMENT_REFUND_NOTIFY_URL' },
+              { key: 'merchant_certificate', label: '商户证书 PEM' },
+              { key: 'merchant_private_key', label: '商户私钥 PEM' },
+              { key: 'platform_certificate', label: '平台证书 PEM' },
+            ]}
+          />
+          <div style={{ height: 12 }} />
           {payment && <>
             {apiVersion === 'v2' ? <>
               <Form.Item name="api_key" label={<Space>APIKEY（32 位）{secretTag(payment.api_key)}</Space>}><Input.Password maxLength={32} autoComplete="new-password" /></Form.Item>

@@ -364,7 +364,7 @@ export function IconConfigPanel() {
                     <Switch size="small" checked={item.is_active} checkedChildren="启" unCheckedChildren="停" onChange={(checked) => void handleToggleActive(item, checked)} />
                   </div>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
-                    <code>{item.code}</code>
+                    {categoryLabel[item.category]}
                   </Typography.Text>
                 </div>
               </div>

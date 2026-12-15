@@ -377,6 +377,29 @@ class WechatProviderSettingsService
         }
     }
 
+    /**
+     * 返回明文凭据供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealSecrets(string $provider): array
+    {
+        $this->assertProvider($provider);
+        $record = WechatProviderCredential::query()->where('provider', $provider)->first();
+        $environment = $this->environmentCredentials($provider);
+        $fields = ['app_id' => ['value' => $this->effective($provider)['app_id'], 'source' => 'configuration']];
+        foreach (self::SECRET_FIELDS as $field) {
+            $stored = $this->storedCredential($record, $field);
+            $fields[$field] = [
+                'value' => filled($stored) ? $stored : $environment[$field],
+                'source' => filled($stored) ? 'backend' : (filled($environment[$field]) ? 'env' : 'none'),
+            ];
+        }
+
+        return $fields;
+    }
+
     /** @return array<string, mixed> */
     private function presentVerificationFile(WechatVerificationFile $file): array
     {

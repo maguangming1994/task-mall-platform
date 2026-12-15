@@ -5,6 +5,7 @@ namespace App\Modules\Identity\Services;
 use App\Models\User;
 use App\Modules\Auth\Services\IdentityHasher;
 use App\Modules\Identity\Models\UserIdentityVerification;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -59,6 +60,10 @@ class UserIdentityVerificationService
             throw ValidationException::withMessages(['identity_number' => '当前账号已经完成实名认证，不能直接更换实名身份。']);
         }
 
+        if ($this->identityBelongsToAnotherUser($hash, $user)) {
+            throw ValidationException::withMessages(['identity_number' => '该身份证已绑定其他账号，不能重复认证。']);
+        }
+
         $provider = (string) $configuration['driver'];
         $result = ['matched' => false, 'request_id' => null, 'provider_code' => 'manual'];
         if ($provider === 'aliyun') {
@@ -73,16 +78,24 @@ class UserIdentityVerificationService
         }
 
         $status = $provider === 'manual' ? 'pending' : ($result['matched'] ? 'verified' : 'failed');
-        UserIdentityVerification::query()->create($this->recordData(
-            $user,
-            $realName,
-            $identityNumber,
-            $hash,
-            $provider,
-            $status,
-            $result['request_id'],
-            $status === 'failed' ? 'identity_mismatch' : null,
-        ));
+        try {
+            UserIdentityVerification::query()->create($this->recordData(
+                $user,
+                $realName,
+                $identityNumber,
+                $hash,
+                $provider,
+                $status,
+                $result['request_id'],
+                $status === 'failed' ? 'identity_mismatch' : null,
+            ));
+        } catch (QueryException $exception) {
+            // 并发提交时由数据库唯一索引兜底，避免同一身份证落到多个账号。
+            if ($this->isUniqueViolation($exception)) {
+                throw ValidationException::withMessages(['identity_number' => '该身份证已绑定其他账号，不能重复认证。']);
+            }
+            throw $exception;
+        }
 
         return $this->status($user);
     }
@@ -111,6 +124,23 @@ class UserIdentityVerificationService
         }
 
         return mb_substr($name, 0, 1).str_repeat('*', min(6, $length - 1));
+    }
+
+    private function identityBelongsToAnotherUser(string $hash, User $user): bool
+    {
+        return UserIdentityVerification::query()
+            ->where('identity_number_hash', $hash)
+            ->where('status', 'verified')
+            ->where('user_id', '!=', $user->id)
+            ->exists();
+    }
+
+    private function isUniqueViolation(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+
+        return in_array($sqlState, ['23505', '23000'], true)
+            || str_contains(mb_strtolower($exception->getMessage()), 'unique constraint');
     }
 
     private function validChineseIdentityNumber(string $number): bool

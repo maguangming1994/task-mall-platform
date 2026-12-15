@@ -25,6 +25,7 @@ class TaskSubmissionService
         private readonly ReferralService $referrals,
         private readonly TalentLevelService $talentLevels,
         private readonly TaskPublicDataEvidenceService $publicData,
+        private readonly TaskMaterialBatchService $materials,
     ) {}
 
     public function submit(User $user, TaskClaim $claim, array $content, array $fileIds, string $idempotencyKey): TaskSubmission
@@ -70,11 +71,14 @@ class TaskSubmissionService
             $reviewHours = (int) ($locked->task_snapshot['review_deadline_hours'] ?? 48);
             // 播放/浏览量只对达人任务生效，避免普通任务被注入虚假成长数据。
             $talentTask = (bool) ($locked->task_snapshot['talent_only'] ?? false);
+            // 素材感知哈希预检：只给审核员提示，不参与通过或驳回判定。
+            $materialMatch = $this->materials->precheckSubmission($locked, array_values($fileIds));
             $submission = TaskSubmission::query()->create([
                 'task_claim_id' => $locked->id, 'user_id' => $user->id, 'submission_no' => $number,
                 'content_snapshot' => $content, 'file_public_ids' => array_values($fileIds),
                 'play_count' => $talentTask ? max(0, (int) ($content['play_count'] ?? 0)) : 0,
                 'view_count' => $talentTask ? max(0, (int) ($content['view_count'] ?? 0)) : 0,
+                'material_match' => $materialMatch,
                 'revision_step_ids' => $revisionStepIds === [] ? null : $revisionStepIds,
                 'supersedes_submission_id' => $superseded?->id,
                 'idempotency_key_hash' => $hash, 'submitted_at' => now(), 'review_due_at' => now()->addHours($reviewHours),
@@ -175,6 +179,7 @@ class TaskSubmissionService
                 }
                 $locked->update(['status' => 'approved', 'revision_step_ids' => null, 'review_lock_expires_at' => null, ...$measurements]);
                 $claim->update(['status' => 'approved', 'execution_status' => TaskClaimState::EXECUTION_COMPLETED, 'review_status' => TaskClaimState::REVIEW_APPROVED, 'slot_status' => 'consumed', 'approved_at' => now()]);
+                $this->materials->consumeForClaim($claim);
                 $this->recordChange($claim, 'reviewing', 'approved', 'approve_submission', $note ?: '任务材料审核通过。', 'admin', $admin->id, $hash);
             } else {
                 $locked->update(['status' => 'rejected', 'revision_step_ids' => $failedStepIds, 'review_lock_expires_at' => null]);
@@ -286,6 +291,8 @@ class TaskSubmissionService
             'review_status_label' => $submission->claim === null ? null : TaskClaimState::reviewLabel($submission->claim->review_status),
             'content' => $submission->content_snapshot, 'file_ids' => $submission->file_public_ids ?? [],
             'public_data_verification' => $this->publicData->presentForSubmission($submission),
+            // 素材一致性预检结果：pass/suspect/mismatch/unavailable，仅供人工审核参考。
+            'material_match' => $submission->material_match,
             'play_count' => (int) $submission->play_count, 'view_count' => (int) $submission->view_count,
             'reviewer' => $submission->reviewer === null ? null : ['id' => $submission->reviewer->public_id, 'display_name' => $submission->reviewer->display_name],
             'review_assigned_at' => $submission->review_assigned_at?->toIso8601String(),

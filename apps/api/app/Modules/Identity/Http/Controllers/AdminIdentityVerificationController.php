@@ -10,9 +10,11 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Notification\Services\NotificationService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * 管理员人工实名认证审核（后台与移动工作台共用）。
@@ -41,7 +43,8 @@ class AdminIdentityVerificationController extends Controller
             // 校园代理处于严格校园上下文时，User 全局作用域会自动限定本校，
             // whereHas 保证列表只出现本校学生的实名记录，避免跨校 PII 泄露。
             ->whereHas('user')
-            ->when($data['status'] ?? 'pending', fn ($q, $status) => $q->where('status', $status))
+            // 默认展示全部状态，避免阿里云自动核验后后台默认只看到空的待审核列表。
+            ->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->latest('id');
         $total = $query->count();
         $items = $query->forPage($page, $size)->get();
@@ -75,33 +78,49 @@ class AdminIdentityVerificationController extends Controller
         $before = $this->present($verification);
 
         // 事务内行锁 + 终态判定，避免并发重复审核（TOCTOU）导致双写/双通知
-        $updated = DB::transaction(function () use ($verification, $data, $admin): ?UserIdentityVerification {
-            $locked = UserIdentityVerification::query()->lockForUpdate()->find($verification->id);
-            if ($locked->status !== 'pending') {
-                return null;
-            }
+        try {
+            $updated = DB::transaction(function () use ($verification, $data, $admin): ?UserIdentityVerification {
+                $locked = UserIdentityVerification::query()->lockForUpdate()->find($verification->id);
+                if ($locked->status !== 'pending') {
+                    return null;
+                }
 
-            if ($data['decision'] === 'approve') {
-                $locked->update([
-                    'status' => 'verified',
-                    'failure_code' => null,
-                    'verified_at' => now(),
-                    'reviewed_by_admin_id' => $admin->id,
-                    'reviewed_at' => now(),
-                    'review_note' => $data['note'] ?? null,
-                ]);
-            } else {
-                $locked->update([
-                    'status' => 'failed',
-                    'failure_code' => 'manual_rejected',
-                    'reviewed_by_admin_id' => $admin->id,
-                    'reviewed_at' => now(),
-                    'review_note' => $data['note'] ?? null,
-                ]);
-            }
+                if ($data['decision'] === 'approve'
+                    && UserIdentityVerification::query()
+                        ->where('identity_number_hash', $locked->identity_number_hash)
+                        ->where('status', 'verified')
+                        ->where('id', '!=', $locked->id)
+                        ->exists()) {
+                    throw ValidationException::withMessages(['decision' => '该身份证已绑定其他账号，无法通过审核。']);
+                }
 
-            return $locked->refresh();
-        });
+                if ($data['decision'] === 'approve') {
+                    $locked->update([
+                        'status' => 'verified',
+                        'failure_code' => null,
+                        'verified_at' => now(),
+                        'reviewed_by_admin_id' => $admin->id,
+                        'reviewed_at' => now(),
+                        'review_note' => $data['note'] ?? null,
+                    ]);
+                } else {
+                    $locked->update([
+                        'status' => 'failed',
+                        'failure_code' => 'manual_rejected',
+                        'reviewed_by_admin_id' => $admin->id,
+                        'reviewed_at' => now(),
+                        'review_note' => $data['note'] ?? null,
+                    ]);
+                }
+
+                return $locked->refresh();
+            });
+        } catch (QueryException $exception) {
+            if ($this->isUniqueViolation($exception)) {
+                return ApiResponse::error('IDENTITY_ALREADY_VERIFIED', '该身份证已绑定其他账号，无法通过审核。', 422);
+            }
+            throw $exception;
+        }
 
         if ($updated === null) {
             return ApiResponse::error(
@@ -127,6 +146,14 @@ class AdminIdentityVerificationController extends Controller
         $this->notifyUser($verification, $data['decision'] === 'approve', $data['note'] ?? null);
 
         return ApiResponse::success($after);
+    }
+
+    private function isUniqueViolation(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+
+        return in_array($sqlState, ['23505', '23000'], true)
+            || str_contains(mb_strtolower($exception->getMessage()), 'unique constraint');
     }
 
     /** 严格校园上下文中的校园 ID；超管/平台管理员返回 null（不限校） */

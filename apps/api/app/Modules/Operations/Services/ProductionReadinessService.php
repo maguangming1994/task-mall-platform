@@ -4,6 +4,7 @@ namespace App\Modules\Operations\Services;
 
 use App\Modules\Auth\Services\SmsProviderSettingsService;
 use App\Modules\Auth\Services\WechatProviderSettingsService;
+use App\Modules\Identity\Services\IdentityVerificationSettingsService;
 use App\Modules\Media\Models\MediaStorageProvider;
 use App\Modules\Payment\Services\WechatPaymentSettingsService;
 
@@ -19,6 +20,7 @@ class ProductionReadinessService
         private readonly SmsProviderSettingsService $smsSettings,
         private readonly WechatProviderSettingsService $wechatSettings,
         private readonly WechatPaymentSettingsService $wechatPaymentSettings,
+        private readonly IdentityVerificationSettingsService $identitySettings,
     ) {}
 
     /** @return array{ready:bool,checked_at:string,checks:array<int,array<string,mixed>>,summary:array<string,int>} */
@@ -44,6 +46,7 @@ class ProductionReadinessService
             $this->check('payment.callback', '微信支付 APIv3 密钥、平台证书与 HTTPS 回调已配置', $this->wechatPaymentCallbackReady(), '在后台配置 APIv3 密钥、平台证书和正式 HTTPS 回调地址。'),
             $this->check('sms.provider', '短信网关已配置', $this->smsProviderReady(), '推荐配置 PHONE_VERIFICATION_DRIVER=aliyun，并通过服务器环境变量提供阿里云访问凭据。'),
             $this->check('sms.template', '短信签名和模板已配置', $this->smsTemplateReady(), '提供阿里云已审核通过的 ALIYUN_SMS_SIGN_NAME 与 ALIYUN_SMS_TEMPLATE_CODE。'),
+            $this->check('identity.provider', '实名认证使用真实服务商并已配置凭据', $this->identityProviderReady(), '在后台第三方服务中启用阿里云实名认证（身份二要素核验）并配置 AccessKey。'),
             $this->check('notification.provider', '外部消息投递网关已配置', config('notifications.driver') === 'webhook' && $this->filled('notifications.webhook.endpoint') && $this->secretReady(config('notifications.webhook.token')), '配置 NOTIFICATION_EXTERNAL_DRIVER=webhook、消息端点和至少 32 位独立令牌。'),
             $this->check('upload.storage', '受控上传使用云端私有桶预签名', $this->privateUploadStorageReady(), '在后台启用 COS 或七牛云的独立私有桶，并配置 UPLOAD_MODE=s3_presigned。'),
             $this->check('upload.scanner', '外部文件扫描器已配置', config('uploads.scanner') === 'webhook' && $this->filled('uploads.scanner_webhook.endpoint') && $this->filled('uploads.scanner_webhook.token'), '配置 UPLOAD_SCANNER=webhook、扫描端点与令牌。'),
@@ -150,6 +153,22 @@ class ProductionReadinessService
                     && $this->filledValue($configuration['webhook']['sign_name'] ?? null),
                 default => false,
             };
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function identityProviderReady(): bool
+    {
+        try {
+            $configuration = $this->identitySettings->effective();
+            if ((string) ($configuration['driver'] ?? '') !== 'aliyun'
+                || ! (bool) ($configuration['collection_enabled'] ?? false)) {
+                return false;
+            }
+            $credentials = $this->identitySettings->aliyunCredentials();
+
+            return filled($credentials['access_key_id']) && filled($credentials['access_key_secret']);
         } catch (\Throwable) {
             return false;
         }

@@ -24,6 +24,7 @@ import {
   listTaskCategoryQualifications,
   listTaskRiskCases,
   listTaskDataBatches,
+  listTaskMaterialBatches,
   listTaskReviewReasons,
   publishManagedTask,
   removeTaskCategoryQualification,
@@ -59,6 +60,7 @@ import {
   type TaskCategoryQualificationItem,
   type TaskCategoryQualificationOptions,
   type TaskDataBatch,
+  type TaskMaterialBatch,
   type TaskOrderExportOptions,
   type TaskPublicDataCollectorState,
   type TaskReviewReason,
@@ -71,10 +73,11 @@ import { RichTextEditor } from '../../components/RichTextEditor'
 import { MediaGalleryInput, type GalleryImageValue } from '../../components/MediaGalleryInput'
 import { TaskStepBuilder } from './TaskStepBuilder'
 import { TaskDataBatchPanel } from './TaskDataBatchPanel'
+import { TaskMaterialBatchPanel } from './TaskMaterialBatchPanel'
 import { businessLabel, riskLevelLabels, taskRiskSourceLabels } from '../../constants/businessLabels'
 
 interface PoolForm { name: string; asset_type: 'points' | 'wallet_cash' | 'coupon'; coupon_template_id?: string; total_amount: number; reason: string; password: string; mfa_code?: string }
-interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; public_data_verification_enabled?: boolean; public_data_relative_threshold?: number; public_data_absolute_threshold?: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; circle_id?: string | null; is_platform_wide: boolean; talent_only?: boolean; talent_category_code?: string | null; min_level_code?: string | null; publisher_alias?: string; hide_material_pack_before_claim?: boolean }
+interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; public_data_verification_enabled?: boolean; public_data_relative_threshold?: number; public_data_absolute_threshold?: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; material_batch_id?: string; material_release_policy?: 'usage_based' | 'always_release' | 'always_void'; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; circle_id?: string | null; is_platform_wide: boolean; talent_only?: boolean; talent_category_code?: string | null; min_level_code?: string | null; publisher_alias?: string; hide_material_pack_before_claim?: boolean }
 interface ApprovalForm { note: string; password: string; mfa_code?: string }
 interface SubmissionReviewForm { note: string; play_count?: number; view_count?: number; step_results?: Record<string, { decision: 'approve' | 'reject'; reason_code?: string; note?: string }> }
 interface ReviewTransferForm { target_admin_id: string; reason: string }
@@ -268,6 +271,7 @@ export function TaskManagementPage() {
   const [appeals, setAppeals] = useState<ManagedTaskAppeal[]>([])
   const [riskCases, setRiskCases] = useState<ManagedTaskRiskCase[]>([])
   const [dataBatches, setDataBatches] = useState<TaskDataBatch[]>([])
+  const [materialBatches, setMaterialBatches] = useState<TaskMaterialBatch[]>([])
   const [reviewReasons, setReviewReasons] = useState<TaskReviewReason[]>([])
   const [reviewAdmins, setReviewAdmins] = useState<Array<{ id: string; account: string; display_name: string }>>([])
   const [loading, setLoading] = useState(false)
@@ -355,7 +359,7 @@ export function TaskManagementPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [taskResult, poolResult, couponTemplateResult, submittedResult, reviewingResult, rewardFailureResult, appealResult, riskResult, batchResult, reasonResult, blacklistResult, qualificationResult] = await Promise.all([listManagedTasks(), listRewardBudgetPools(), listRewardCouponTemplates(), canReview ? listTaskSubmissions('submitted') : Promise.resolve({ items: [] }), canReview ? listTaskSubmissions('reviewing') : Promise.resolve({ items: [] }), canReview ? listTaskRewardDeliveries('failed') : Promise.resolve({ items: [] }), canReview ? listTaskAppeals() : Promise.resolve({ items: [] }), canReview ? listTaskRiskCases() : Promise.resolve({ items: [] }), canManage ? listTaskDataBatches() : Promise.resolve({ items: [] }), canReview ? listTaskReviewReasons() : Promise.resolve({ items: [], reviewers: [] }), canView ? listTaskBlacklist(blacklistStatus) : Promise.resolve({ items: [] }), canView ? listTaskCategoryQualifications() : Promise.resolve({ module_enabled: true, items: [] })])
+      const [taskResult, poolResult, couponTemplateResult, submittedResult, reviewingResult, rewardFailureResult, appealResult, riskResult, batchResult, reasonResult, blacklistResult, qualificationResult, materialBatchResult] = await Promise.all([listManagedTasks(), listRewardBudgetPools(), listRewardCouponTemplates(), canReview ? listTaskSubmissions('submitted') : Promise.resolve({ items: [] }), canReview ? listTaskSubmissions('reviewing') : Promise.resolve({ items: [] }), canReview ? listTaskRewardDeliveries('failed') : Promise.resolve({ items: [] }), canReview ? listTaskAppeals() : Promise.resolve({ items: [] }), canReview ? listTaskRiskCases() : Promise.resolve({ items: [] }), canManage ? listTaskDataBatches() : Promise.resolve({ items: [] }), canReview ? listTaskReviewReasons() : Promise.resolve({ items: [], reviewers: [] }), canView ? listTaskBlacklist(blacklistStatus) : Promise.resolve({ items: [] }), canView ? listTaskCategoryQualifications() : Promise.resolve({ module_enabled: true, items: [] }), canManage ? listTaskMaterialBatches() : Promise.resolve({ items: [] })])
       setTasks(taskResult.items)
       setPools(poolResult.items)
       setCouponTemplates(couponTemplateResult.items)
@@ -364,6 +368,7 @@ export function TaskManagementPage() {
       setAppeals(appealResult.items)
       setRiskCases(riskResult.items)
       setDataBatches(batchResult.items)
+      setMaterialBatches(materialBatchResult.items)
       setReviewReasons(reasonResult.items)
       setReviewAdmins(reasonResult.reviewers)
       setBlacklist(blacklistResult.items)
@@ -464,6 +469,8 @@ export function TaskManagementPage() {
       progress_target: task.progress_target ?? 1,
       progress_event_type: task.progress_event_type ?? undefined,
       data_batch_id: task.data_batch?.id,
+      material_batch_id: task.material_batch?.id,
+      material_release_policy: (task.material_batch?.release_policy as 'usage_based' | 'always_release' | 'always_void' | undefined) ?? 'usage_based',
       completion_window_hours: task.completion_window_hours,
       submission_limit: task.submission_limit,
       review_deadline_hours: task.review_deadline_hours,
@@ -566,6 +573,8 @@ export function TaskManagementPage() {
         hide_material_pack_before_claim: Boolean(values.hide_material_pack_before_claim),
         progress_target: values.progress_target || 1, progress_event_type: values.progress_event_type?.trim() || null,
         data_batch_id: values.data_batch_id || null,
+        material_batch_id: values.material_batch_id || null,
+        material_release_policy: values.material_batch_id ? (values.material_release_policy ?? 'usage_based') : null,
         review_deadline_hours: values.review_deadline_hours, appeal_deadline_days: 7, appeal_limit: 1,
         completion_window_hours: values.completion_window_hours, submission_limit: values.submission_limit,
         attachment_rules: { max_count: 20, max_images: 20, max_image_bytes: 10485760 }, steps: values.steps,
@@ -874,6 +883,7 @@ export function TaskManagementPage() {
       </Space>
     </Card>}
     <TaskDataBatchPanel canManage={canManage} onChanged={load} />
+    <TaskMaterialBatchPanel canManage={canManage} onChanged={load} />
     <Card bordered={false} style={{ marginTop: 16 }} title="平台预算池">
       <Table rowKey="id" loading={loading} dataSource={pools} pagination={false} columns={[
         { title: '名称', dataIndex: 'name' }, { title: '类型', dataIndex: 'asset_type', render: (value: string) => ({ points: '积分', wallet_cash: '余额', coupon: '优惠券' } as Record<string, string>)[value] ?? value },
@@ -1046,6 +1056,20 @@ export function TaskManagementPage() {
         <Card size="small" title="优惠券奖励（选填）" style={{ marginBottom: 16 }}><Alert showIcon type="info" message="优惠券按每次完成数量 × 奖励总名额锁定预算；模板与预算池必须一致，任一预算不足都会阻止整项任务发布。" style={{ marginBottom: 12 }} /><Space align="start" wrap><Form.Item name="coupon_template_id" label="优惠券模板"><Select allowClear placeholder="不发优惠券请留空" style={{ width: 260 }} onChange={() => taskForm.setFieldValue('coupon_pool_id', undefined)} options={couponTemplates.filter((item) => item.status === 'active' && item.remaining_quantity > 0).map((item) => ({ value: item.id, label: `${item.name}（剩 ${item.remaining_quantity} 张）` }))} /></Form.Item><Form.Item name="coupon_quantity" label="每次发放数量" dependencies={['coupon_template_id']} rules={[({ getFieldValue }) => ({ validator: async (_, value) => { if (getFieldValue('coupon_template_id') && !value) throw new Error('请填写每次优惠券数量') } })]}><InputNumber min={1} max={100} placeholder="默认 1 张" /></Form.Item><Form.Item noStyle shouldUpdate>{({ getFieldValue }) => { const templateId = getFieldValue('coupon_template_id'); const options = pools.filter((pool) => pool.asset_type === 'coupon' && pool.coupon_template_id === templateId); return <Form.Item name="coupon_pool_id" label="优惠券预算池" dependencies={['coupon_template_id']} rules={[({ getFieldValue: read }) => ({ validator: async (_, value) => { if (read('coupon_template_id') && !value) throw new Error('请选择同模板优惠券预算池') } })]}><Select allowClear disabled={!templateId} placeholder={templateId ? (options.length ? '选择同模板预算池' : '暂无同模板预算池，请先新建') : '请先选择模板'} style={{ width: 280 }} options={options.map((pool) => ({ value: pool.id, label: `${pool.name}（可用 ${pool.available_amount} 张）` }))} /></Form.Item> }}</Form.Item></Space></Card>
         <Space wrap align="start"><Form.Item name="completion_window_hours" label="领取后完成时限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item><Form.Item name="submission_limit" label="最多提交次数" rules={[{ required: true }]}><InputNumber min={1} max={20} /></Form.Item><Form.Item name="review_deadline_hours" label="审核期限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item></Space>
         <Form.Item name="data_batch_id" label="绑定批量数据（选填）" extra="仅能选择预检通过且未被锁定的批次；发布时批次有效行数必须不少于奖励总名额。"><Select allowClear showSearch optionFilterProp="label" placeholder="普通任务无需选择" options={dataBatches.filter((item) => item.status === 'ready' && item.invalid_count === 0).map((item) => ({ value: item.id, label: `${item.name}（${item.available_count} 条可用）` }))} /></Form.Item>
+        <Space align="start" wrap>
+          <Form.Item name="material_batch_id" label="绑定任务素材组（选填）" extra="按槽位配对的唯一图片组：第 1 人拿第 1 组，第 2 人拿第 2 组，全批次不重复。发布时素材组数必须不少于奖励总名额。">
+            <Select allowClear showSearch optionFilterProp="label" style={{ width: 320 }} placeholder="普通任务无需选择" options={materialBatches.filter((item) => item.status === 'ready').map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）` }))} />
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(prev, next) => prev.material_batch_id !== next.material_batch_id}>
+            {({ getFieldValue }) => getFieldValue('material_batch_id') ? <Form.Item name="material_release_policy" label="领取未完成时素材处理" extra="默认按是否查看/提交判断；发布后可在这里覆盖。">
+              <Select style={{ width: 260 }} options={[
+                { value: 'usage_based', label: '按使用情况（未看未提交则回收）' },
+                { value: 'always_release', label: '一律回收再发' },
+                { value: 'always_void', label: '一律作废' },
+              ]} />
+            </Form.Item> : null}
+          </Form.Item>
+        </Space>
         <Space wrap><Form.Item name="starts_at" label="领取开始" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item><Form.Item name="claim_ends_at" label="领取截止" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item><Form.Item name="submit_ends_at" label="全局最晚提交" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item></Space>
         <Divider titlePlacement="start">三、自定义任务步骤</Divider>
         <Form.Item name="steps"><TaskStepBuilder /></Form.Item>

@@ -22,7 +22,9 @@ class AliyunSmsSender
         $accessKeyId = trim((string) ($credentials['access_key_id'] ?? ''));
         $accessKeySecret = trim((string) ($credentials['access_key_secret'] ?? ''));
         $signName = trim((string) ($configuration['sign_name'] ?? ''));
-        $templateCode = trim((string) ($configuration['template_code'] ?? ''));
+        $purposeTemplates = $configuration['purpose_templates'] ?? [];
+        $purposeTemplates = is_array($purposeTemplates) ? $purposeTemplates : [];
+        $templateCode = trim((string) ($purposeTemplates[$purpose] ?? $configuration['template_code'] ?? ''));
 
         if ($accessKeyId === '' || $accessKeySecret === '' || $signName === '' || $templateCode === '') {
             throw new RuntimeException('The Aliyun SMS provider is incomplete.');

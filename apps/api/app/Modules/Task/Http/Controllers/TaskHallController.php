@@ -137,6 +137,15 @@ class TaskHallController extends Controller
         return ApiResponse::success($claims->presentClaim($claim));
     }
 
+    /** 用户查看任务素材时打点，用于按使用情况决定素材是否可回收。 */
+    public function markMaterialViewed(Request $request, TaskClaim $taskClaim, TaskClaimService $claims): JsonResponse
+    {
+        abort_unless($taskClaim->user_id === $request->user()->id, 404);
+        $claims->markMaterialViewed($request->user(), $taskClaim);
+
+        return ApiResponse::success(['viewed_at' => now()->toIso8601String()]);
+    }
+
     private function key(Request $request): string
     {
         $key = (string) $request->header('Idempotency-Key');

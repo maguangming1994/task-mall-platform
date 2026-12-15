@@ -32,6 +32,27 @@ class CommunityContentSecuritySettingsService
         ];
     }
 
+    /**
+     * 返回明文凭据供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealSecrets(): array
+    {
+        $configuration = $this->configuration();
+        $source = (string) $configuration['source'];
+
+        return [
+            'access_key_id' => ['value' => $configuration['access_key_id'], 'source' => $source],
+            'access_key_secret' => ['value' => $configuration['access_key_secret'], 'source' => $source],
+            'provider' => ['value' => (string) $configuration['provider'], 'source' => 'configuration'],
+            'region' => ['value' => (string) $configuration['region'], 'source' => 'configuration'],
+            'endpoint' => ['value' => (string) $configuration['endpoint'], 'source' => 'configuration'],
+            'service' => ['value' => (string) $configuration['service'], 'source' => 'configuration'],
+        ];
+    }
+
     /** @return array{enabled:bool,provider:string,region:string,endpoint:string,service:string,access_key_id:?string,access_key_secret:?string,configured:bool,source:string} */
     public function configuration(): array
     {

@@ -49,7 +49,12 @@ class OpenAiCompatibleProvider implements ProviderContract
         }
 
         if (! $response->successful()) {
-            throw new AiCallFailedException('AI 返回异常：HTTP '.$response->status(), 'http_'.$response->status());
+            // 带上厂商返回的错误摘要（如 model_not_found / 图片格式不支持），否则线上只能看到 HTTP 状态码。
+            $detail = (string) ($response->json('error.message') ?? '');
+            throw new AiCallFailedException(
+                'AI 返回异常：HTTP '.$response->status().($detail !== '' ? '，'.mb_substr($detail, 0, 200) : ''),
+                'http_'.$response->status()
+            );
         }
 
         $payload = $response->json();

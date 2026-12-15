@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onUnmounted, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
@@ -42,6 +42,8 @@ const profileForm = reactive({
 const originalPhone = ref('')
 const phoneCode = ref('')
 const codeSending = ref(false)
+const codeCountdown = ref(0)
+let codeTimer: ReturnType<typeof setInterval> | null = null
 // 后端要求变更手机号时提供验证码，前端据此决定是否展示验证码输入。
 const phoneChanged = computed(() => profileForm.phone.trim() !== originalPhone.value)
 
@@ -69,18 +71,11 @@ const accountForm = reactive({
 
 const genderLabel = computed(() => meta.value.genders.find((item) => item.value === profileForm.gender)?.label ?? '保密')
 
-function pickPlatform(target: (item: TalentOption) => void) {
-  if (!meta.value.platforms.length) {
-    uni.showToast({ title: '平台列表加载中，请稍后重试', icon: 'none' })
-    return
-  }
-  uni.showActionSheet({
-    itemList: meta.value.platforms.map((item) => item.name),
-    success: (res) => {
-      const picked = meta.value.platforms[res.tapIndex]
-      if (picked) target(picked)
-    },
-  })
+const platformNames = computed(() => meta.value.platforms.map((item) => item.name))
+
+function onPickAccountPlatform(event: { detail: { value: string | number } }) {
+  const picked = meta.value.platforms[Number(event.detail.value)]
+  if (picked) accountForm.platform = picked
 }
 
 function pickGender() {
@@ -125,14 +120,27 @@ function toCount(value: string): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 
+function startCodeCountdown() {
+  codeCountdown.value = 60
+  if (codeTimer) clearInterval(codeTimer)
+  codeTimer = setInterval(() => {
+    codeCountdown.value -= 1
+    if (codeCountdown.value <= 0 && codeTimer) {
+      clearInterval(codeTimer)
+      codeTimer = null
+    }
+  }, 1000)
+}
+
 async function sendPhoneCode() {
-  if (codeSending.value) return
+  if (codeSending.value || codeCountdown.value > 0) return
   const phone = profileForm.phone.trim()
   if (!/^1[3-9]\d{9}$/.test(phone)) return uni.showToast({ title: '请填写有效手机号', icon: 'none' })
   codeSending.value = true
   try {
     await sendTalentProfileChangePhoneCode(phone)
     uni.showToast({ title: '验证码已发送', icon: 'success' })
+    startCodeCountdown()
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '验证码发送失败', icon: 'none' })
   } finally {
@@ -268,6 +276,10 @@ onLoad(async () => {
   }
   await load()
 })
+
+onUnmounted(() => {
+  if (codeTimer) clearInterval(codeTimer)
+})
 </script>
 
 <template>
@@ -304,8 +316,8 @@ onLoad(async () => {
           <text class="label">验证码</text>
           <view class="code-row">
             <input v-model="phoneCode" class="input" type="number" maxlength="6" placeholder="变更手机号需短信验证" />
-            <text class="code-send" :class="{ disabled: codeSending }" @click="sendPhoneCode">
-              {{ codeSending ? '发送中…' : '获取验证码' }}
+            <text class="code-send" :class="{ disabled: codeSending || codeCountdown > 0 }" @click="sendPhoneCode">
+              {{ codeCountdown > 0 ? `${codeCountdown}s 后重发` : codeSending ? '发送中…' : '获取验证码' }}
             </text>
           </view>
         </view>
@@ -323,9 +335,11 @@ onLoad(async () => {
         </view>
 
         <view v-if="editorOpen" class="editor">
-          <view class="field" @click="pickPlatform((item) => (accountForm.platform = item))">
+          <view class="field">
             <text class="label">平台</text>
-            <text class="picker">{{ accountForm.platform?.name || '请选择' }}</text>
+            <picker class="picker-wrap" mode="selector" :range="platformNames" :disabled="!platformNames.length" @change="onPickAccountPlatform">
+              <view :class="['picker', accountForm.platform ? '' : 'placeholder']">{{ accountForm.platform?.name || (platformNames.length ? '请选择' : '平台列表加载中') }}</view>
+            </picker>
           </view>
           <view class="field">
             <text class="label">达人 ID</text>
@@ -395,6 +409,8 @@ onLoad(async () => {
 .change-text { display: block; font-size: 24rpx; color: var(--ink); }
 .change-note { display: block; margin-top: 6rpx; font-size: 22rpx; color: #D4380D; }
 .picker { flex: 1; font-size: 26rpx; color: #42526A; }
+.picker-wrap { flex: 1; }
+.picker.placeholder { color: #8A94A6; }
 .textarea { width: 100%; height: 140rpx; margin-top: 12rpx; font-size: 25rpx; color: #42526A; }
 .btn { margin-top: 24rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 27rpx; font-weight: 800; }
 .btn.disabled, .save.disabled { opacity: .6; }

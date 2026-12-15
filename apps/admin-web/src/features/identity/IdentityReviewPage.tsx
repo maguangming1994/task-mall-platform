@@ -34,6 +34,7 @@ const failureLabels: Record<string, string> = {
   name_mismatch: '姓名不一致',
   id_number_invalid: '证件号无效',
   provider_error: '服务商核验异常',
+  duplicate_identity: '身份证已绑定其他账号',
 }
 
 function formatDate(value?: string | null) {
@@ -47,7 +48,7 @@ function compactError(error: unknown, fallback: string) {
 export function IdentityReviewPage() {
   const [records, setRecords] = useState<IdentityVerificationRecord[]>([])
   const [pagination, setPagination] = useState({ page: 1, page_size: 20, total: 0 })
-  const [status, setStatus] = useState('pending')
+  const [status, setStatus] = useState('all')
   const [loading, setLoading] = useState(false)
   const [reviewing, setReviewing] = useState<IdentityVerificationRecord | null>(null)
   const [busy, setBusy] = useState(false)
@@ -58,7 +59,7 @@ export function IdentityReviewPage() {
   const load = useCallback(async (page: number, nextStatus: string) => {
     setLoading(true)
     try {
-      const result = await listIdentityVerifications({ status: nextStatus, page, page_size: 20 })
+      const result = await listIdentityVerifications({ status: nextStatus === 'all' ? undefined : nextStatus, page, page_size: 20 })
       setRecords(result.items)
       setPagination({ page: result.pagination.page, page_size: result.pagination.page_size, total: result.pagination.total })
     } catch (error) {
@@ -110,6 +111,11 @@ export function IdentityReviewPage() {
 
     <Card variant="borderless">
       <Tabs items={[
+        {
+          key: 'all',
+          label: '全部',
+          children: null,
+        },
         {
           key: 'pending',
           label: '待审核',

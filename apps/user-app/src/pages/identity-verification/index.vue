@@ -62,7 +62,7 @@
         </view>
         <view class="code-row">
           <input v-model="form.phone" class="input input-flex" type="number" maxlength="11" :placeholder="auth.user?.phone_masked ? `本人手机号 ${auth.user.phone_masked}` : '请输入本人实名手机号'" />
-          <button class="code-btn" :disabled="countdown > 0" @click="sendCode">{{ countdown > 0 ? `${countdown}s 后重发` : '获取验证码' }}</button>
+          <button class="code-btn" :disabled="countdown > 0 || sendingCode" @click="sendCode">{{ countdown > 0 ? `${countdown}s 后重发` : sendingCode ? '发送中' : '获取验证码' }}</button>
         </view>
       </view>
 
@@ -93,8 +93,8 @@
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
-import { computed, reactive, ref } from 'vue'
-import { loadIdentityVerification, submitIdentityVerification, type IdentityVerificationStatus } from '@/api/identity'
+import { computed, onUnmounted, reactive, ref } from 'vue'
+import { loadIdentityVerification, sendIdentityPhoneCode, submitIdentityVerification, type IdentityVerificationStatus } from '@/api/identity'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { formatDateTime } from '@/utils/dateTime'
@@ -103,6 +103,7 @@ const auth = useAuthStore()
 const state = ref<IdentityVerificationStatus | null>(null)
 const loading = ref(true)
 const submitting = ref(false)
+const sendingCode = ref(false)
 const countdown = ref(0)
 let timer: ReturnType<typeof setInterval> | null = null
 
@@ -110,18 +111,21 @@ const form = reactive({ realName: '', identityNumber: '', phone: '', code: '' })
 const consented = ref(false)
 
 const idPattern = /^[0-9]{17}[0-9Xx]$/
-const phonePattern = /^1\d{10}$/
+const phonePattern = /^1[3-9]\d{9}$/
 
 const canSubmit = computed(() => {
   const nameOk = form.realName.trim().length >= 2
   const idOk = idPattern.test(form.identityNumber.trim())
-  // 手机号留空视为使用账号绑定手机号；填写时必须为 11 位有效号码
-  const phoneOk = form.phone.trim() === '' || phonePattern.test(form.phone.trim())
-  const codeOk = /^\d{6}$/.test(form.code.trim())
+  const phoneOk = phonePattern.test(form.phone.trim())
+  const codeOk = /^\d{4,6}$/.test(form.code.trim())
   return nameOk && idOk && phoneOk && codeOk && consented.value && !submitting.value
 })
 
 onShow(load)
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
 
 function formatDate(value?: string | null) {
   return value ? formatDateTime(value) : '—'
@@ -140,23 +144,31 @@ async function load() {
   }
 }
 
-/* 验证码为前端演示流程：倒计时 + 本地校验，不额外请求后端 */
-function sendCode() {
-  if (countdown.value > 0) return
-  if (form.phone.trim() && !phonePattern.test(form.phone.trim())) {
+/* 实名认证需先完成手机短信验证码校验 */
+async function sendCode() {
+  if (countdown.value > 0 || sendingCode.value) return
+  if (!phonePattern.test(form.phone.trim())) {
     uni.showToast({ title: '请填写正确的手机号', icon: 'none' })
     return
   }
-  uni.showToast({ title: '验证码已发送，请注意查收', icon: 'none' })
-  countdown.value = 60
-  if (timer) clearInterval(timer)
-  timer = setInterval(() => {
-    countdown.value -= 1
-    if (countdown.value <= 0 && timer) {
-      clearInterval(timer)
-      timer = null
-    }
-  }, 1000)
+  sendingCode.value = true
+  try {
+    await sendIdentityPhoneCode(form.phone.trim())
+    uni.showToast({ title: '验证码已发送，请注意查收', icon: 'none' })
+    countdown.value = 60
+    if (timer) clearInterval(timer)
+    timer = setInterval(() => {
+      countdown.value -= 1
+      if (countdown.value <= 0 && timer) {
+        clearInterval(timer)
+        timer = null
+      }
+    }, 1000)
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '验证码发送失败', icon: 'none' })
+  } finally {
+    sendingCode.value = false
+  }
 }
 
 function openLegal(key: string) {
@@ -167,7 +179,13 @@ async function submit() {
   if (!canSubmit.value || !auth.accessToken) return
   submitting.value = true
   try {
-    state.value = await submitIdentityVerification(auth.accessToken, form.realName.trim(), form.identityNumber.trim().toUpperCase())
+    state.value = await submitIdentityVerification(
+      auth.accessToken,
+      form.realName.trim(),
+      form.identityNumber.trim().toUpperCase(),
+      form.phone.trim(),
+      form.code.trim(),
+    )
     form.realName = ''; form.identityNumber = ''; form.phone = ''; form.code = ''
     consented.value = false
     const manual = state.value.driver === 'manual'

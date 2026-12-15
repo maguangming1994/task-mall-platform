@@ -9,6 +9,7 @@ import {
   type AgentStorageInput,
   type AgentStorageScope,
 } from '../../api/agentStorage'
+import { SecretRevealButton } from '../settings/SecretRevealButton'
 
 export interface AgentStorageTarget {
   id: string
@@ -173,6 +174,20 @@ export function AgentStorageModal({ scope, agent, requiresMfa, onClose }: {
             <Form.Item name="current_password" label="当前管理员密码" rules={[{ required: true }]}><Input.Password autoComplete="current-password" /></Form.Item>
             {requiresMfa && <Form.Item name="mfa_code" label="动态验证码或恢复码" rules={[{ required: true }]}><Input autoComplete="one-time-code" /></Form.Item>}
           </div>
+          {agent && <SecretRevealButton
+            provider="agent_cos"
+            agent={agent.id}
+            label="查看已保存的完整 COS 参数"
+            fields={[
+              { key: 'access_key', label: 'SecretId' },
+              { key: 'secret_key', label: 'SecretKey' },
+              { key: 'endpoint', label: 'Endpoint' },
+              { key: 'region', label: 'Region' },
+              { key: 'bucket', label: '公共素材桶' },
+              { key: 'private_bucket', label: '私有文件桶' },
+              { key: 'public_base_url', label: '公共访问域名' },
+            ]}
+          />}
         </Form>
       </Spin>
     </Modal>

@@ -12,6 +12,29 @@ class XpRobotSettingsService
 {
     private const PROVIDER = 'xp';
 
+    /**
+     * 返回明文凭据供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealSecrets(): array
+    {
+        $record = $this->record();
+        $stored = $this->storedApiKey($record);
+        $environment = $this->nullableString(config('services.xp.api_key'));
+        $inboundToken = $this->nullableString($record?->inbound_token);
+
+        return [
+            'api_key' => [
+                'value' => filled($stored) ? $stored : $environment,
+                'source' => filled($stored) ? 'backend' : (filled($environment) ? 'env' : 'none'),
+            ],
+            'base_url' => ['value' => rtrim((string) config('services.xp.base_url'), '/'), 'source' => 'configuration'],
+            'inbound_token' => ['value' => $inboundToken, 'source' => filled($inboundToken) ? 'backend' : 'none'],
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function snapshot(): array
     {

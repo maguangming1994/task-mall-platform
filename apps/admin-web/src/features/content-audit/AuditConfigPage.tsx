@@ -11,6 +11,7 @@ import {
 } from '../../api/admin'
 import { PageHead, Pill } from '../../components/xq'
 import { errorText, formatTime, securityProviderLabels } from './shared'
+import { SecretRevealButton } from '../settings/SecretRevealButton'
 
 interface AuditConfigValues {
   enabled: boolean
@@ -211,6 +212,18 @@ export function AuditConfigPage() {
                   <Tag>{sourceLabels[settings.aliyun.source]}</Tag>
                   <Typography.Text type="secondary">AccessKey ID：{settings.aliyun.access_key_id_masked || '—'}</Typography.Text>
                   <Typography.Text type="secondary">AccessKey Secret：{settings.aliyun.access_key_secret_masked || '—'}</Typography.Text>
+                  <SecretRevealButton
+                    provider="content_security_aliyun"
+                    label="查看完整密钥"
+                    fields={[
+                      { key: 'access_key_id', label: 'AccessKey ID', env: 'GREEN_ACCESS_KEY_ID' },
+                      { key: 'access_key_secret', label: 'AccessKey Secret', env: 'GREEN_ACCESS_KEY_SECRET' },
+                      { key: 'provider', label: '审核厂商' },
+                      { key: 'region', label: 'Region' },
+                      { key: 'endpoint', label: 'Endpoint' },
+                      { key: 'service', label: 'Service' },
+                    ]}
+                  />
                 </Space>
               </div>}
               <Row gutter={[24, 0]}>

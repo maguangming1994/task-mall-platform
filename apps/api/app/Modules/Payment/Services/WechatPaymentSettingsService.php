@@ -408,6 +408,33 @@ class WechatPaymentSettingsService
         return $data;
     }
 
+    /**
+     * 返回明文密钥供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealSecrets(): array
+    {
+        $record = WechatPaymentCredential::query()->where('provider', 'wechat_pay_v3')->first();
+        $environment = $this->environmentCredentials();
+        $configuration = $this->effective();
+        $fields = [];
+        foreach (self::SECRET_FIELDS as $field) {
+            $stored = $this->storedValue($record, $field);
+            $fallback = $environment[$field] ?? null;
+            $fields[$field] = [
+                'value' => filled($stored) ? $stored : $fallback,
+                'source' => filled($stored) ? 'backend' : (filled($fallback) ? 'env' : 'none'),
+            ];
+        }
+        foreach (['merchant_id', 'merchant_certificate_serial', 'notify_url', 'refund_notify_url'] as $field) {
+            $fields[$field] = ['value' => (string) ($configuration[$field] ?? ''), 'source' => 'configuration'];
+        }
+
+        return $fields;
+    }
+
     private function storedValue(?WechatPaymentCredential $record, string $field): ?string
     {
         if ($record === null) {

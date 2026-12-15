@@ -13,6 +13,7 @@ use App\Modules\Talent\Services\TalentDictionaryService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Services\TaskDataBatchService;
 use App\Modules\Task\Services\TaskDefinitionService;
+use App\Modules\Task\Services\TaskMaterialBatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -54,9 +55,9 @@ class AdminTaskController extends Controller
         return ApiResponse::success($result, 200, '任务转发已提交，请根据消息状态确认最终投递结果。');
     }
 
-    public function store(Request $request, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary): JsonResponse
+    public function store(Request $request, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary, TaskMaterialBatchService $materials): JsonResponse
     {
-        $content = $this->definition($request, $settings, $batches, $dictionary);
+        $content = $this->definition($request, $settings, $batches, $dictionary, $materials);
         $this->ensurePlatformWideAllowed($request, $content);
         /** @var AdminUser $admin */ $admin = $request->user();
         $task = $tasks->create($admin, $content, $this->key($request));
@@ -66,9 +67,9 @@ class AdminTaskController extends Controller
         return ApiResponse::success($presented, 201);
     }
 
-    public function update(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary): JsonResponse
+    public function update(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary, TaskMaterialBatchService $materials): JsonResponse
     {
-        $content = $this->definition($request, $settings, $batches, $dictionary);
+        $content = $this->definition($request, $settings, $batches, $dictionary, $materials);
         $this->ensurePlatformWideAllowed($request, $content, $task);
         $version = $request->validate(['version' => ['required', 'integer', 'min:1']])['version'];
         /** @var AdminUser $admin */ $admin = $request->user();
@@ -127,7 +128,7 @@ class AdminTaskController extends Controller
     }
 
     /** @return array<string,mixed> */
-    private function definition(Request $request, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary): array
+    private function definition(Request $request, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary, TaskMaterialBatchService $materials): array
     {
         $data = $request->validate([
             'business_scenario' => ['sometimes', 'in:platform_task,user_bounty,growth_challenge,referral_milestone'],
@@ -167,6 +168,9 @@ class AdminTaskController extends Controller
             'claim_starts_at' => ['required', 'date'], 'claim_ends_at' => ['required', 'date'],
             'submit_ends_at' => ['required', 'date'], 'rules' => ['sometimes', 'array'],
             'data_batch_id' => ['sometimes', 'nullable', 'string', 'size:26'],
+            // 任务素材组：按槽位配对的图片组，领取时一人一组且互不重复。
+            'material_batch_id' => ['sometimes', 'nullable', 'string', 'size:26'],
+            'material_release_policy' => ['sometimes', 'nullable', 'in:usage_based,always_release,always_void'],
             // 圈内任务：绑定后只在对应圈子的任务列表中展示，留空为普通任务。
             'circle_id' => ['sometimes', 'nullable', 'string', 'size:26', Rule::exists('circles', 'public_id')],
             // 平台投放任务：strict 隔离校区也可跨校展示，仅超级管理员可设置。
@@ -211,9 +215,15 @@ class AdminTaskController extends Controller
             'publisher_alias' => filled($data['publisher_alias'] ?? null) ? trim((string) $data['publisher_alias']) : null,
             'hide_material_pack_before_claim' => (bool) ($data['hide_material_pack_before_claim'] ?? false),
         ];
-        unset($content['data_batch_id']);
+        unset($content['data_batch_id'], $content['material_batch_id'], $content['material_release_policy']);
         if (! empty($data['data_batch_id'])) {
             $content['data_batch'] = $batches->reference($data['data_batch_id']);
+        }
+        if (! empty($data['material_batch_id'])) {
+            $content['material_batch'] = $materials->reference($data['material_batch_id']);
+            if (! empty($data['material_release_policy'])) {
+                $content['material_batch']['release_policy'] = $data['material_release_policy'];
+            }
         }
 
         return $content;

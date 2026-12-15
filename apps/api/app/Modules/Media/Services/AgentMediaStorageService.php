@@ -98,6 +98,30 @@ class AgentMediaStorageService
         }
     }
 
+    /**
+     * 返回代理 COS 明文凭据供超级管理员核对并复制到本地环境。
+     * 仅供 AdminSecretRevealController 调用，禁止进入普通快照与审计载荷。
+     *
+     * @return array<string, array{value: ?string, source: string}>
+     */
+    public function revealSecrets(AdminUser $agent): array
+    {
+        $storage = AgentMediaStorage::query()->where('admin_user_id', $agent->id)->first();
+        $fields = [];
+        foreach (['access_key', 'secret_key'] as $field) {
+            $value = $storage?->{$field};
+            $fields[$field] = [
+                'value' => filled($value) ? (string) $value : null,
+                'source' => filled($value) ? 'backend' : 'none',
+            ];
+        }
+        foreach (['endpoint', 'region', 'bucket', 'private_bucket', 'public_base_url'] as $field) {
+            $fields[$field] = ['value' => $storage?->{$field}, 'source' => 'configuration'];
+        }
+
+        return $fields;
+    }
+
     /** @param array<string,mixed> $data
      * @return array<string,mixed>
      */

@@ -27,6 +27,7 @@ import {
   previewAdminStorePrinter,
   reprintAdminStorePrintJob,
   testAdminStorePrinter,
+  revealAdminStorePrinterSecret,
   updateAdminStorePrinter,
   type AdminStore,
   type AdminStorePrintJob,
@@ -34,6 +35,7 @@ import {
   type AdminStorePrinterList,
 } from '../../api/admin'
 import { printerVendorFields } from '../../constants/printerVendors'
+import { PRINTER_SECRET_FIELDS, SecretRevealButton } from '../settings/SecretRevealButton'
 
 const timeText = (value?: string | null) =>
   value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
@@ -249,9 +251,10 @@ export function StorePrintersTab({ messageApi, canManage }: { messageApi: Messag
     { title: '最近测试', width: 170, render: (_, printer) => printer.last_test_at ? <span title={printer.last_test_message ?? ''}>{timeText(printer.last_test_at)}</span> : '—' },
     {
       title: '操作',
-      width: 210,
+      width: 300,
       render: (_, printer) => (
         <Space size={6}>
+          <SecretRevealButton loader={() => revealAdminStorePrinterSecret(printer.id)} fields={PRINTER_SECRET_FIELDS} label="查看密钥" />
           <Button size="small" loading={testingId === printer.id} onClick={() => void test(printer)} disabled={!canManage}>测试</Button>
           <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(printer)} disabled={!canManage}>编辑</Button>
           <Popconfirm title="删除这台小票机？" onConfirm={() => void remove(printer)} disabled={!canManage}>

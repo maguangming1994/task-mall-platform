@@ -87,8 +87,28 @@ class SmsProviderSettingsFlowTest extends TestCase
         $this->assertTrue(SmsProviderCredential::query()->where('provider', 'aliyun')->firstOrFail()->access_key_id === 'AKID_BACKEND_VALUE');
 
         $this->withToken($token)->putJson('/api/v1/admin/sms/settings', [
-            'reason' => '清除短信服务凭据',
+            'reason' => '阿里云模式下不允许清除凭据',
             'driver' => 'aliyun',
+            'region' => 'cn-hangzhou',
+            'endpoint' => 'dysmsapi.aliyuncs.com',
+            'sign_name' => 'Task Mall',
+            'template_code' => 'SMS_123456',
+            'verification_variables' => ['code'],
+            'timeout_seconds' => 5,
+            'ttl_seconds' => 300,
+            'resend_interval_seconds' => 60,
+            'hourly_limit' => 5,
+            'daily_limit' => 50,
+            'max_attempts' => 5,
+            'clear_access_key_id' => true,
+            'clear_access_key_secret' => true,
+            'clear_security_token' => true,
+        ])->assertUnprocessable()
+            ->assertJsonPath('details.errors.access_key_id.0', '启用阿里云短信时必须配置 AccessKey ID 和 AccessKey Secret。');
+
+        $this->withToken($token)->putJson('/api/v1/admin/sms/settings', [
+            'reason' => '切换回本地驱动后清除短信服务凭据',
+            'driver' => 'log',
             'region' => 'cn-hangzhou',
             'endpoint' => 'dysmsapi.aliyuncs.com',
             'sign_name' => 'Task Mall',
@@ -105,6 +125,74 @@ class SmsProviderSettingsFlowTest extends TestCase
             'clear_security_token' => true,
         ])->assertOk();
         $this->assertNull(SmsProviderCredential::query()->where('provider', 'aliyun')->firstOrFail()->access_key_id);
+    }
+
+    public function test_purpose_templates_round_trip_and_reject_unknown_scenes(): void
+    {
+        $token = $this->adminToken();
+        $this->verifyRecent($token);
+        $payload = [
+            'reason' => '配置分场景短信模板',
+            'driver' => 'aliyun',
+            'region' => 'cn-hangzhou',
+            'endpoint' => 'dysmsapi.aliyuncs.com',
+            'sign_name' => 'Task Mall',
+            'template_code' => 'SMS_DEFAULT',
+            'verification_variables' => ['code'],
+            'timeout_seconds' => 5,
+            'ttl_seconds' => 300,
+            'resend_interval_seconds' => 60,
+            'hourly_limit' => 5,
+            'daily_limit' => 50,
+            'max_attempts' => 5,
+            'access_key_id' => 'AKID_PURPOSE_TEMPLATE',
+            'access_key_secret' => 'SECRET_PURPOSE_TEMPLATE',
+            'purpose_templates' => ['login' => 'SMS_LOGIN', 'identity_verification' => 'SMS_IDENTITY'],
+        ];
+
+        $this->withToken($token)->putJson('/api/v1/admin/sms/settings', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.purpose_templates.login', 'SMS_LOGIN')
+            ->assertJsonPath('data.purpose_templates.identity_verification', 'SMS_IDENTITY');
+
+        $payload['reason'] = '校验非法场景';
+        $payload['purpose_templates'] = ['unknown_scene' => 'SMS_UNKNOWN'];
+        $this->withToken($token)->putJson('/api/v1/admin/sms/settings', $payload)
+            ->assertUnprocessable()
+            ->assertJsonFragment(['aliyun.purpose_templates' => ['分场景模板包含不支持的验证码场景。']]);
+    }
+
+    public function test_aliyun_driver_requires_signature_template_and_credentials(): void
+    {
+        $token = $this->adminToken();
+        $this->verifyRecent($token);
+        $payload = [
+            'reason' => '启用阿里云短信但配置不完整',
+            'driver' => 'aliyun',
+            'region' => 'cn-hangzhou',
+            'endpoint' => 'dysmsapi.aliyuncs.com',
+            'sign_name' => '',
+            'template_code' => 'SMS_123456',
+            'verification_variables' => ['code'],
+            'timeout_seconds' => 5,
+            'ttl_seconds' => 300,
+            'resend_interval_seconds' => 60,
+            'hourly_limit' => 5,
+            'daily_limit' => 50,
+            'max_attempts' => 5,
+            'access_key_id' => 'AKID_FOR_VALIDATION',
+            'access_key_secret' => 'SECRET_FOR_VALIDATION',
+        ];
+
+        $this->withToken($token)->putJson('/api/v1/admin/sms/settings', $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath('details.errors.aliyun.0', '启用阿里云短信时必须填写已审核通过的短信签名和模板 Code。');
+
+        unset($payload['access_key_id'], $payload['access_key_secret']);
+        $payload['sign_name'] = 'Task Mall';
+        $this->withToken($token)->putJson('/api/v1/admin/sms/settings', $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath('details.errors.access_key_id.0', '启用阿里云短信时必须配置 AccessKey ID 和 AccessKey Secret。');
     }
 
     public function test_sms_test_returns_accepted_and_is_rate_limited(): void

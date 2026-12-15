@@ -17,7 +17,7 @@ class PhoneVerificationService
         private readonly ReleaseControlService $releases,
     ) {}
 
-    public function issue(string $phone, string $purpose): void
+    public function issue(string $phone, string $purpose, ?string $deviceId = null): void
     {
         $lock = Cache::lock($this->issueLockKey($phone, $purpose), 10);
         if (! $lock->get()) {
@@ -53,6 +53,7 @@ class PhoneVerificationService
                 'code_hash' => hash_hmac('sha256', $code, $this->secret()),
                 'attempts_remaining' => max(1, (int) ($configuration['max_attempts'] ?? 5)),
                 'expires_at' => now()->addSeconds($ttl)->timestamp,
+                'device_hash' => $this->deviceHash($deviceId ?? $this->requestDeviceId()),
             ], $ttl);
             $this->recordIssue($phone, $purpose, $configuration);
         } finally {
@@ -60,7 +61,21 @@ class PhoneVerificationService
         }
     }
 
-    public function verify(string $phone, string $purpose, string $code): bool
+    public function verify(string $phone, string $purpose, string $code, ?string $deviceId = null): bool
+    {
+        if (! $this->check($phone, $purpose, $code, $deviceId)) {
+            return false;
+        }
+
+        $this->consume($phone, $purpose);
+
+        return true;
+    }
+
+    /**
+     * 校验验证码但不销毁，供外部服务成功后才需要消费验证码的场景使用。
+     */
+    public function check(string $phone, string $purpose, string $code, ?string $deviceId = null): bool
     {
         if ($purpose === 'login' && $this->matchesReviewDemoCredential($phone, $code)) {
             return true;
@@ -77,14 +92,19 @@ class PhoneVerificationService
             return false;
         }
 
+        // 验证码绑定首次发送时的设备；跨设备使用直接拒绝。
+        $deviceHash = $this->deviceHash($deviceId ?? $this->requestDeviceId());
+        if (filled($record['device_hash'] ?? null) && $deviceHash !== null
+            && ! hash_equals((string) $record['device_hash'], $deviceHash)) {
+            return false;
+        }
+
         $valid = hash_equals(
             (string) $record['code_hash'],
             hash_hmac('sha256', $code, $this->secret()),
         );
 
         if ($valid) {
-            Cache::forget($key);
-
             return true;
         }
 
@@ -96,6 +116,11 @@ class PhoneVerificationService
         }
 
         return false;
+    }
+
+    public function consume(string $phone, string $purpose): void
+    {
+        Cache::forget($this->cacheKey($phone, $purpose));
     }
 
     public function phoneHash(string $phone): string
@@ -116,6 +141,26 @@ class PhoneVerificationService
         }
 
         return $this->releases->enabled('review_in_progress', 'review-demo', 'wechat-mini');
+    }
+
+    private function deviceHash(?string $deviceId): ?string
+    {
+        $deviceId = trim((string) $deviceId);
+
+        return $deviceId === '' ? null : hash_hmac('sha256', $deviceId, $this->secret());
+    }
+
+    private function requestDeviceId(): ?string
+    {
+        if (app()->runningInConsole()) {
+            return null;
+        }
+
+        try {
+            return request()->header('X-Device-Id');
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function cacheKey(string $phone, string $purpose): string

@@ -101,6 +101,8 @@ return [
         'enabled' => in_array(env('AI_ENABLED'), [null, ''], true)
             ? null
             : filter_var(env('AI_ENABLED'), FILTER_VALIDATE_BOOL),
+        // 素材图兜底解码用的 ImageMagick 可执行文件；留空则按 magick / convert 自动探测。
+        'image_convert_bin' => env('AI_IMAGE_CONVERT_BIN', ''),
         'providers' => [
             'primary' => [
                 'base_url' => env('AI_BASE_URL') ?: env('ROBOT_AI_BASE_URL', ''),
@@ -166,6 +168,21 @@ return [
                 'daily_calls' => (int) env('AI_SCENE_AI_LAB_COPY_DAILY_CALLS', 5000),
                 'fail_mode' => 'open',
             ],
+            'material_classify' => [
+                // 素材包图片分类：需要多模态模型，未配置 AI_VISION_MODEL 时沿用文本模型。
+                'enabled' => filter_var(env('AI_MATERIAL_CLASSIFY_ENABLED', (string) env('AI_API_KEY', '') !== ''), FILTER_VALIDATE_BOOL),
+                'temperature' => 0,
+                'max_tokens' => 300,
+                'timeout' => (int) env('AI_MATERIAL_CLASSIFY_TIMEOUT_SECONDS', 45),
+                'daily_calls' => (int) env('AI_SCENE_MATERIAL_CLASSIFY_DAILY_CALLS', 20000),
+                'fail_mode' => 'open',
+            ],
+        ],
+        // 多模态（视觉）模型：独立配置 base_url/api_key/model，未配置时沿用上面的文本 provider。
+        'vision' => [
+            'base_url' => env('AI_VISION_BASE_URL', ''),
+            'api_key' => env('AI_VISION_API_KEY', ''),
+            'model' => env('AI_VISION_MODEL', ''),
         ],
         // 阿里云内容安全判定 review 后，是否允许 AI 复核直接放行（默认只加严、不自动放行）
         'content_moderation' => [
@@ -270,6 +287,17 @@ return [
             'SHORT_DRAMA_POLL_TIMEOUT_SECONDS',
             env('AI_LAB_VIDEO_POLL_TIMEOUT_SECONDS', 900),
         ),
+    ],
+
+    /*
+    | 阿里云盘 OAuth：临时 Client ID 来自网页版前端抓包。
+    | 未来阿里云盘轮换 Client ID 或暂停个人开发者申请时，
+    | 改这里就行，不用动代码里的硬编码常量。
+    */
+    'aliyun_drive' => [
+        'client_id' => env('ALIYUN_DRIVE_CLIENT_ID', '25dzX3vbYqktVxyX'),
+        'client_secret' => env('ALIYUN_DRIVE_CLIENT_SECRET', ''),
+        'redirect_uri' => env('ALIYUN_DRIVE_REDIRECT_URI', 'https://www.alipan.com/sign/callback'),
     ],
 
 ];

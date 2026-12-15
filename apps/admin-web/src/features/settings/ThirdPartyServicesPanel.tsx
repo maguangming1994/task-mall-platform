@@ -22,6 +22,9 @@ import {
 import { SmsManagementPanel } from './SmsManagementPanel'
 import { WechatPaymentPanel } from './WechatPaymentPanel'
 import { YunlabaSettingsPanel } from './YunlabaSettingsPanel'
+import { AiVisionSettingsPanel } from './AiVisionSettingsPanel'
+import { NetdiskAccountPanel } from './NetdiskAccountPanel'
+import { SecretRevealButton } from './SecretRevealButton'
 
 type RecentValues = { reason: string; current_password: string; mfa_code?: string }
 type WechatFormValues = RecentValues & {
@@ -227,7 +230,21 @@ export function ThirdPartyServicesPanel() {
     const isOa = provider === 'official_account'
     return <section className="third-party-section">
       <div className="third-party-section-heading"><div><Typography.Title level={5}>{title}</Typography.Title>{statusTags(state.ready, state.last_test_status)}</div>
-        <Button icon={<ApiOutlined />} loading={busy === `test-${provider}`} onClick={() => void testWechat(provider)}>测试连接</Button></div>
+        <Space>
+          <SecretRevealButton
+            provider={provider === 'mini' ? 'wechat_mini' : 'wechat_official_account'}
+            label="查看完整密钥"
+            fields={[
+              { key: 'app_id', label: 'AppID', env: isOa ? 'WECHAT_OA_APP_ID' : 'WECHAT_MINI_APP_ID' },
+              { key: 'app_secret', label: 'AppSecret', env: isOa ? 'WECHAT_OA_APP_SECRET' : 'WECHAT_MINI_APP_SECRET' },
+              ...(isOa ? [
+                { key: 'token', label: '消息 Token', env: 'WECHAT_OA_TOKEN' },
+                { key: 'encoding_aes_key', label: 'EncodingAESKey', env: 'WECHAT_OA_ENCODING_AES_KEY' },
+              ] : []),
+            ]}
+          />
+          <Button icon={<ApiOutlined />} loading={busy === `test-${provider}`} onClick={() => void testWechat(provider)}>测试连接</Button>
+        </Space></div>
       <div className="third-party-two-column">
         <Form.Item name={[provider, 'driver']} label="运行模式"><Select options={[{ value: 'wechat', label: '真实微信' }, { value: 'local', label: '本地模拟（仅开发）' }]} /></Form.Item>
         <Form.Item name={[provider, 'timeout_seconds']} label="请求超时"><InputNumber min={1} max={30} addonAfter="秒" style={{ width: '100%' }} /></Form.Item>
@@ -253,7 +270,7 @@ export function ThirdPartyServicesPanel() {
   }
 
   const wechatTab = <Form form={wechatForm} layout="vertical" initialValues={{ mini: appDefaults, official_account: appDefaults }}>
-    <Alert showIcon type="warning" message="密钥不会回显；后台配置优先，未配置字段才回退服务器环境变量。" />
+    <Alert showIcon type="warning" message="密钥默认脱敏；超级管理员可点「查看完整密钥」核对明文并复制 .env 片段到本地测试。" />
     <div className="third-party-grid">{appSection('mini', '微信小程序')}{appSection('official_account', '微信公众号')}</div>
     <section className="third-party-section">
       <Typography.Title level={5}>公众号验证文件</Typography.Title>
@@ -302,6 +319,17 @@ export function ThirdPartyServicesPanel() {
         {identity.access_key_secret.configured && <Form.Item name="clear_access_key_secret" valuePropName="checked"><Checkbox>清除 AccessKey Secret</Checkbox></Form.Item>}
         <Form.Item name="security_token" label={<Space>SecurityToken（可选） {secretTag(identity.security_token)}</Space>}><Input.Password autoComplete="new-password" placeholder="仅使用临时 STS 凭证时填写" /></Form.Item>
         {identity.security_token.configured && <Form.Item name="clear_security_token" valuePropName="checked"><Checkbox>清除 SecurityToken</Checkbox></Form.Item>}
+        <SecretRevealButton
+          provider="identity_aliyun"
+          label="查看完整实名认证密钥"
+          fields={[
+            { key: 'access_key_id', label: 'AccessKey ID' },
+            { key: 'access_key_secret', label: 'AccessKey Secret' },
+            { key: 'security_token', label: 'SecurityToken' },
+            { key: 'region', label: 'Region' },
+            { key: 'endpoint', label: 'Endpoint' },
+          ]}
+        />
       </>}
     </section>
     <RecentFields />
@@ -318,6 +346,8 @@ export function ThirdPartyServicesPanel() {
       { key: 'wechat', label: '微信应用', children: wechatTab },
       { key: 'payment', label: '微信支付', children: <WechatPaymentPanel /> },
       { key: 'yunlaba', label: '云喇叭', children: <YunlabaSettingsPanel /> },
+      { key: 'ai_vision', label: 'AI 视觉模型', children: <AiVisionSettingsPanel /> },
+      { key: 'netdisk', label: '网盘账号', children: <NetdiskAccountPanel /> },
       { key: 'sms', label: '短信服务', children: <SmsManagementPanel /> },
       { key: 'identity', label: '实名认证', children: identityTab },
     ]} />
