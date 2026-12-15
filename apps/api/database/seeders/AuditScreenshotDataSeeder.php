@@ -33,22 +33,35 @@ use RuntimeException;
 
 class AuditScreenshotDataSeeder extends Seeder
 {
+    /** 默认账号：UI 截图审计专用 */
+    public const DEFAULT_PHONE = '13911112222';
+
     private User $user;
 
     private int $campusId;
 
-    public function run(): void
+    private string $phone = self::DEFAULT_PHONE;
+
+    private string $nickname = '麻广明';
+
+    /**
+     * @param  string  $phone  目标演示账号手机号（本地体验账号也可复用同一套演示数据）
+     */
+    public function run(string $phone = self::DEFAULT_PHONE, string $nickname = '麻广明'): void
     {
         if (! app()->environment(['local', 'testing'])) {
             throw new RuntimeException('Audit screenshot data can only be seeded in local or testing environments.');
         }
+
+        $this->phone = $phone;
+        $this->nickname = $nickname;
 
         $this->campusId = (int) (Campus::query()->where('name', '南昌大学')->value('id')
             ?? Campus::query()->where('name', 'like', '%南昌大学%')->value('id'));
 
         $this->user = $this->user();
         $address = $this->address();
-        $sellerA = User::query()->whereKey(1)->first() ?? User::query()->orderBy('id')->firstOrFail();
+        $sellerA = User::query()->whereKeyNot($this->user->id)->orderBy('id')->firstOrFail();
         $buyerB = User::query()->where('nickname', '林小满')->first() ?? User::query()->whereKeyNot($this->user->id)->orderByDesc('id')->firstOrFail();
         $chatB = User::query()->where('nickname', '阿澈')->first() ?? User::query()->whereKeyNot([$this->user->id, $buyerB->id])->orderBy('id')->firstOrFail();
 
@@ -80,10 +93,10 @@ class AuditScreenshotDataSeeder extends Seeder
     {
         $phones = app(PhoneVerificationService::class);
         $user = User::query()->firstOrCreate(
-            ['phone_hash' => $phones->phoneHash('13911112222')],
+            ['phone_hash' => $phones->phoneHash($this->phone)],
             [
-                'nickname' => '麻广明',
-                'phone' => '13911112222',
+                'nickname' => $this->nickname,
+                'phone' => $this->phone,
                 'phone_verified_at' => now(),
                 'profile_completed_at' => now(),
                 'status' => 'active',
@@ -91,7 +104,6 @@ class AuditScreenshotDataSeeder extends Seeder
             ],
         );
         DB::table('users')->where('id', $user->id)->update([
-            'nickname' => '麻广明',
             'campus_id' => $this->campusId,
             'can_publish_tasks' => true,
             'task_publish_permission_granted_at' => now(),
@@ -102,20 +114,28 @@ class AuditScreenshotDataSeeder extends Seeder
 
         $assets = app(AssetLedgerService::class);
         $admin = AdminUser::query()->first();
-        $assets->grantPoints($user, 8000, 'manual', 'audit-screenshot', 'UI 截图审计初始积分', 'audit-screenshot-points-v1', $admin);
-        $assets->changeWallet($user, 50000, 'UI 截图审计初始余额', 'audit-screenshot-wallet-v1', $admin, 'adjust');
+        $assets->grantPoints($user, 8000, 'manual', 'audit-screenshot', 'UI 截图审计初始积分', $this->key('audit-screenshot-points-v1'), $admin);
+        $assets->changeWallet($user, 50000, 'UI 截图审计初始余额', $this->key('audit-screenshot-wallet-v1'), $admin, 'adjust');
 
         return $user->fresh();
+    }
+
+    /** 用户级幂等键：默认账号沿用历史键，其它演示账号各自隔离一份 */
+    private function key(string $suffix): string
+    {
+        return $this->phone === self::DEFAULT_PHONE
+            ? hash('sha256', $suffix)
+            : hash('sha256', $suffix.'@'.$this->phone);
     }
 
     private function address(): UserAddress
     {
         return UserAddress::query()->firstOrCreate(
-            ['idempotency_key_hash' => hash('sha256', 'audit-screenshot-address-v1')],
+            ['idempotency_key_hash' => $this->key('audit-screenshot-address-v1')],
             [
                 'user_id' => $this->user->id,
-                'recipient_name' => '麻广明',
-                'phone' => '13911112222',
+                'recipient_name' => $this->nickname,
+                'phone' => $this->phone,
                 'province' => '江西省',
                 'city' => '南昌市',
                 'district' => '红谷滩区',
@@ -223,8 +243,9 @@ class AuditScreenshotDataSeeder extends Seeder
         ];
         $make = function (string $key, SecondHandItem $item, User $buyer, User $seller, string $status, array $times) use ($snapshot): SecondHandOrder {
             $order = SecondHandOrder::query()->firstOrCreate(
-                ['idempotency_key_hash' => hash('sha256', "audit-sh-order-v1-{$key}")],
+                ['idempotency_key_hash' => $this->key("audit-sh-order-v1-{$key}")],
                 [
+                    'order_no' => 'SH'.strtoupper(substr(hash('sha256', "audit-sh-order-v1-{$key}@{$this->phone}"), 0, 14)),
                     'buyer_user_id' => $buyer->id,
                     'seller_user_id' => $seller->id,
                     'item_id' => $item->id,
@@ -291,10 +312,10 @@ class AuditScreenshotDataSeeder extends Seeder
         ];
 
         $preview = CheckoutPreview::query()->firstOrCreate(
-            ['token_hash' => hash('sha256', 'audit-mall-preview-v1')],
+            ['token_hash' => $this->key('audit-mall-preview-v1')],
             [
                 'user_id' => $this->user->id,
-                'request_hash' => hash('sha256', 'audit-mall-preview-request-v1'),
+                'request_hash' => $this->key('audit-mall-preview-request-v1'),
                 'request_snapshot' => ['source' => 'audit-screenshot-seeder'],
                 'pricing_snapshot' => ['items_points' => 3400, 'payable_points' => 3400],
                 'expires_at' => now()->addHour(),
@@ -303,7 +324,7 @@ class AuditScreenshotDataSeeder extends Seeder
         );
 
         $batch = OrderBatch::query()->firstOrCreate(
-            ['idempotency_key_hash' => hash('sha256', 'audit-mall-batch-v1')],
+            ['idempotency_key_hash' => $this->key('audit-mall-batch-v1')],
             [
                 'batch_no' => 'B'.now()->format('YmdHis').strtoupper(Str::random(10)),
                 'checkout_preview_id' => $preview->id,
@@ -340,7 +361,7 @@ class AuditScreenshotDataSeeder extends Seeder
                 'carrier_code' => 'ZTO',
                 'carrier_name' => '中通快递',
                 'tracking_no' => 'ZT'.now()->format('Ymd').'668801',
-                'idempotency_key_hash' => hash('sha256', 'audit-mall-fulfillment-v1-shipping'),
+                'idempotency_key_hash' => $this->key('audit-mall-fulfillment-v1-shipping'),
                 'created_by_admin_id' => $admin->id,
                 'fulfilled_at' => now()->subDays(2),
             ]);
@@ -360,7 +381,7 @@ class AuditScreenshotDataSeeder extends Seeder
                 'status' => 'delivered',
                 'no_logistics_reason' => '电子兑换券即时到账',
                 'virtual_delivery_snapshot' => ['voucher_no' => 'LMTEA-2026-1001', 'note' => '凭兑换码到店核销'],
-                'idempotency_key_hash' => hash('sha256', 'audit-mall-fulfillment-v1-completed'),
+                'idempotency_key_hash' => $this->key('audit-mall-fulfillment-v1-completed'),
                 'created_by_admin_id' => $admin->id,
                 'fulfilled_at' => now()->subDays(4),
             ]);
@@ -384,8 +405,10 @@ class AuditScreenshotDataSeeder extends Seeder
         $unitPoints = (int) ($option?->points ?? 1000);
         $quantity = 1;
 
+        $orderNo = 'OAUDIT'.str_pad((string) (crc32($key) % 100000000000), 12, '0', STR_PAD_LEFT)
+            .($this->phone === self::DEFAULT_PHONE ? '' : strtoupper(substr(hash('sha256', $this->phone), 0, 4)));
         $order = Order::query()->firstOrCreate(
-            ['order_no' => 'OAUDIT'.str_pad((string) (crc32($key) % 100000000000), 12, '0', STR_PAD_LEFT)],
+            ['order_no' => $orderNo],
             [
                 'order_batch_id' => $batch->id,
                 'user_id' => $this->user->id,
@@ -455,7 +478,7 @@ class AuditScreenshotDataSeeder extends Seeder
         $item = $order->items->firstOrFail();
 
         $refund = Refund::query()->firstOrCreate(
-            ['idempotency_key_hash' => hash('sha256', 'audit-mall-refund-v1')],
+            ['idempotency_key_hash' => $this->key('audit-mall-refund-v1')],
             [
                 'refund_no' => 'R'.now()->format('YmdHis').strtoupper(Str::random(8)),
                 'order_id' => $order->id,
@@ -482,7 +505,7 @@ class AuditScreenshotDataSeeder extends Seeder
                 ],
                 'evidence_file_ids' => [],
                 'original_shipping_refunded' => false,
-                'request_fingerprint_hash' => hash('sha256', 'audit-mall-refund-fingerprint-v1'),
+                'request_fingerprint_hash' => $this->key('audit-mall-refund-fingerprint-v1'),
             ],
         );
         if ($refund->wasRecentlyCreated) {
@@ -531,7 +554,7 @@ class AuditScreenshotDataSeeder extends Seeder
                 ],
             );
             if ($definition['issue']) {
-                $assets->issueCoupons($this->user, $template, 1, 'UI 截图审计发放优惠券', "audit-coupon-issue-v1-{$key}", $admin);
+                $assets->issueCoupons($this->user, $template, 1, 'UI 截图审计发放优惠券', $this->key("audit-coupon-issue-v1-{$key}"), $admin);
             }
         }
     }

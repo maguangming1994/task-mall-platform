@@ -115,7 +115,9 @@ class TaskMaterialAnalysisService
         if ($entries === []) {
             $job->update(['status' => TaskMaterialAnalysisJob::STATUS_FAILED, 'error_message' => '压缩包里没有找到图片。']);
             // 兜底：清理落盘的临时文件（正常路径由 importAll 的 finally 删）
-            foreach ($entries as $e) { @unlink($e['path'] ?? ''); }
+            foreach ($entries as $e) {
+                @unlink($e['path'] ?? '');
+            }
 
             throw ValidationException::withMessages(['file' => ['压缩包里没有找到 JPG / PNG / WebP 图片。']]);
         }
