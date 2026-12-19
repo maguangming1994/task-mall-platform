@@ -38,7 +38,10 @@ class CardKeyCipher
         return hash('sha256', json_encode($normalized, JSON_UNESCAPED_UNICODE));
     }
 
-    /** 后台与列表默认脱敏展示：保留首尾字符，中间以 * 代替。 */
+    /**
+     * 后台与列表默认脱敏展示：只保留少量首尾字符，中间以 * 代替。
+     * 短内容（少于 12 位）仅保留首字符，避免 4~5 位的短卡密被还原出大半。
+     */
     public function mask(string $value): string
     {
         $value = trim($value);
@@ -49,8 +52,8 @@ class CardKeyCipher
         if ($length <= 2) {
             return str_repeat('*', $length);
         }
-        if ($length <= 4) {
-            return mb_substr($value, 0, 1).str_repeat('*', $length - 2).mb_substr($value, -1);
+        if ($length < 12) {
+            return mb_substr($value, 0, 1).str_repeat('*', $length - 1);
         }
 
         return mb_substr($value, 0, 2).'****'.mb_substr($value, -2);

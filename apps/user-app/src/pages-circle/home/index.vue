@@ -93,6 +93,7 @@
               <text class="cu-checkin-title">{{ checkinStatus?.today_checked ? '今日已打卡' : '今日学习打卡' }}</text>
               <text class="cu-checkin-note">
                 <template v-if="checkinStatus?.today_checked">已连续打卡 {{ checkinStatus.streak_days }} 天，继续保持！</template>
+                <template v-else-if="checkinStatus?.daily_reward_claimed">今日打卡积分已在其他圈子领取，本圈打卡不再加积分</template>
                 <template v-else>分享学习进度，赚 <text class="hi">{{ checkinStatus?.reward_points ?? 15 }}</text> 积分</template>
               </text>
             </view>

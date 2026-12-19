@@ -295,6 +295,39 @@ class CardKeyDeliveryFlowTest extends TestCase
         $this->assertDatabaseCount('refunds', 0);
     }
 
+    public function test_card_key_import_deduplicates_and_limits_field_size(): void
+    {
+        $admin = $this->adminToken('card-key-import-admin');
+        $product = $this->cardKeyProduct($admin, 'CARD-KEY-012');
+
+        // 同一份文件内重复的卡密按重复计数，不再报错；短卡密在列表预览里只保留首字符。
+        $this->withToken($admin)
+            ->postJson('/api/v1/admin/card-keys/'.$product['sku_id'].'/import-text', [
+                'text' => "卡号\n12345\n12345",
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.imported', 1)
+            ->assertJsonPath('data.duplicates', 1);
+        $this->assertDatabaseHas('card_key_items', ['masked_preview' => '1****']);
+
+        // 单字段超过 500 字符直接拒绝，避免异常文件写入超长内容。
+        $this->withToken($admin)
+            ->postJson('/api/v1/admin/card-keys/'.$product['sku_id'].'/import-text', [
+                'text' => "账号\n".str_repeat('a', 501),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('details.errors.file.0', '第 2 行「账号」超过 500 个字符，请缩短后重试。');
+
+        // 字段数量超过 20 个同样拒绝。
+        $headers = implode("\t", array_map(static fn (int $i): string => '字段'.$i, range(1, 21)));
+        $this->withToken($admin)
+            ->postJson('/api/v1/admin/card-keys/'.$product['sku_id'].'/import-text', [
+                'text' => $headers."\n".implode("\t", array_fill(0, 21, '值')),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('details.errors.file.0', '单条卡密最多 20 个字段，请精简表头后重试。');
+    }
+
     public function test_order_list_hides_card_key_plaintext_while_detail_returns_it(): void
     {
         $admin = $this->adminToken('card-key-list-admin');

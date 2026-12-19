@@ -53,7 +53,8 @@ const campaignStatusNames: Record<string, string> = {
 }
 const deliveryStatusNames: Record<string, string> = { retrying: '等待重试', failed: '发送失败' }
 
-// 审核模式一键切换清单：与 scripts/one-shot/{enable,disable}-modules.mjs 保持一致。
+// 审核模式一键切换清单：以 apps/api/app/Modules/Operations/Services/ModuleGateService.php
+// 的 reviewForcedOff 为唯一事实源，两侧必须同步新增/删除模块。
 // module_withdraw 不在清单里，它由后端 ModuleGateService 在 review_in_progress=enabled 时动态关闭。
 const REVIEW_MODULES = [
   // 积分商城：涉及电商平台类目，审核期一并关闭（商城交易关闭后售后自动级联关闭）。
@@ -78,8 +79,8 @@ const REVIEW_MODULES = [
   'module_course',
   'module_course_apply',
   'module_course_tutor',
-  'module_follow',
-  'module_identity_verification',
+  // 校园 PLUS 会员与后端 ModuleGateService 的审核期强制下线清单保持一致；退出审核时不误开其它默认关闭模块。
+  'module_membership',
   'module_talent',
   // 校园门店：门店入驻与线上点餐，涉餐饮点餐平台类目，审核期必须一并关闭。
   'module_store',

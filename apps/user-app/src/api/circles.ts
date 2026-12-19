@@ -639,6 +639,7 @@ export interface CircleCheckinStatus {
   streak_days: number
   total_days: number
   reward_points: number
+  daily_reward_claimed: boolean
   content_min_length: number
   content_max_length: number
   max_images: number

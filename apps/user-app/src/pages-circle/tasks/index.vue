@@ -1,5 +1,5 @@
 ﻿<template>
-  <view :style="circleSafeArea" class="cu">
+  <view :style="circleSafeArea" class="cu cu-wide">
     <image class="cu-hero cu-hero-02" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
     <view class="cu-hero-fade" style="top: 300rpx" />
     <view class="cu-body cu-with-tabbar">
@@ -53,7 +53,7 @@
             <view class="task-item-main">
               <view class="task-item-title-row">
                 <text class="task-item-title">学习打卡分享</text>
-                <text class="task-item-reward">+{{ checkinStatus?.reward_points ?? 15 }} 积分</text>
+                <text class="task-item-reward">{{ checkinStatus?.daily_reward_claimed && !checkinStatus?.today_checked ? '今日积分已领' : `+${checkinStatus?.reward_points ?? 15} 积分` }}</text>
               </view>
               <text class="task-item-note">分享今日学习内容和学习照片，记录备考进度</text>
             </view>
@@ -64,7 +64,7 @@
             >{{ checkinStatus?.today_checked ? '已打卡' : '去完成' }}</view>
           </view>
           <text class="task-item-foot">
-            {{ checkinStatus?.today_checked ? `今日已打卡，已连续 ${checkinStatus.streak_days} 天` : `完成后可获得 ${checkinStatus?.reward_points ?? 15} 积分` }}
+            {{ checkinStatus?.today_checked ? `今日已打卡，已连续 ${checkinStatus.streak_days} 天` : checkinStatus?.daily_reward_claimed ? '今日打卡积分已在其他圈子领取，本圈打卡不再加积分' : `完成后可获得 ${checkinStatus?.reward_points ?? 15} 积分` }}
           </text>
 
           <view v-if="loading" class="task-skeleton">

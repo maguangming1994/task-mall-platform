@@ -17,6 +17,9 @@ class XlsxSpreadsheet
 
     private const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
+    /** 单个 XML 部件的解压体积上限，避免压缩炸弹把内存打满。 */
+    private const MAX_ENTRY_BYTES = 10 * 1024 * 1024;
+
     /**
      * 读取表格，首行作为表头；按扩展名自动区分 XLSX 与 CSV。
      *
@@ -37,13 +40,13 @@ class XlsxSpreadsheet
         }
 
         try {
-            $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $sheet = self::entry($zip, 'xl/worksheets/sheet1.xml');
             if (! is_string($sheet)) {
                 throw ValidationException::withMessages(['file' => ['XLSX 缺少第一个工作表，请重新下载模板填写。']]);
             }
 
             $shared = [];
-            $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
+            $sharedXml = self::entry($zip, 'xl/sharedStrings.xml');
             if (is_string($sharedXml)) {
                 $document = self::xml($sharedXml);
                 foreach ($document->getElementsByTagNameNS('*', 'si') as $item) {
@@ -96,6 +99,21 @@ class XlsxSpreadsheet
         } finally {
             $zip->close();
         }
+    }
+
+    /** 读取压缩包内单个部件：先按解压体积上限校验，超限直接拒绝。 */
+    private static function entry(ZipArchive $zip, string $name): ?string
+    {
+        $stat = $zip->statName($name);
+        if ($stat === false) {
+            return null;
+        }
+        if ((int) ($stat['size'] ?? 0) > self::MAX_ENTRY_BYTES) {
+            throw ValidationException::withMessages(['file' => ['XLSX 内容过大，请拆分后分批导入。']]);
+        }
+        $content = $zip->getFromName($name);
+
+        return is_string($content) ? $content : null;
     }
 
     /** 是否为 CSV 文件；优先看扩展名，缺失时按 MIME 判断。 */

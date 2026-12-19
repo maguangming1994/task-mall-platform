@@ -7,6 +7,7 @@ use App\Modules\CardKey\Models\CardKeyBatch;
 use App\Modules\CardKey\Models\CardKeyItem;
 use App\Modules\CardKey\Models\CardKeyStock;
 use App\Modules\CardKey\Support\CardKeyScope;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +18,12 @@ use Illuminate\Validation\ValidationException;
 class CardKeyImportService
 {
     public const MAX_ROWS = 2000;
+
+    /** 单条卡密的字段数量上限，避免异常文件写入超宽字段结构。 */
+    public const MAX_FIELDS = 20;
+
+    /** 单个字段值的长度上限（字符）。 */
+    public const MAX_VALUE_LENGTH = 500;
 
     public function __construct(
         private readonly CardKeyCipher $cipher,
@@ -51,6 +58,11 @@ class CardKeyImportService
         if ($headers === []) {
             throw ValidationException::withMessages(['file' => '缺少表头，请使用「账号 / 密码」等字段名作为首行。']);
         }
+        if (count($headers) > self::MAX_FIELDS) {
+            throw ValidationException::withMessages(['file' => '单条卡密最多 '.self::MAX_FIELDS.' 个字段，请精简表头后重试。']);
+        }
+        // 表头与字段模板同口径归一化（去换行/花括号、截断 40 字），否则超长表头会与字段配置对不上。
+        [$headers, $rows] = $this->normalizeHeaders($headers, $rows);
         $fieldDefinitions = $this->fields->syncFromHeaders($scope, $headers);
 
         $prepared = $this->prepareRows($headers, $rows);
@@ -83,15 +95,25 @@ class CardKeyImportService
                 if (isset($existing[$item['fingerprint']])) {
                     continue;
                 }
+                try {
+                    CardKeyItem::query()->create([
+                        'card_key_stock_id' => $stock->id,
+                        'card_key_batch_id' => $batch->id,
+                        'fingerprint_hash' => $item['fingerprint'],
+                        'payload' => $this->cipher->encrypt($item['fields']),
+                        'masked_preview' => $this->cipher->preview($item['fields']),
+                        'status' => CardKeyItem::STATUS_AVAILABLE,
+                    ]);
+                } catch (QueryException $exception) {
+                    // 并发导入可能同时通过存在性预检，唯一约束兜底：冲突行按重复跳过而不是 500。
+                    if ($this->isUniqueViolation($exception)) {
+                        $existing[$item['fingerprint']] = true;
+
+                        continue;
+                    }
+                    throw $exception;
+                }
                 $existing[$item['fingerprint']] = true;
-                CardKeyItem::query()->create([
-                    'card_key_stock_id' => $stock->id,
-                    'card_key_batch_id' => $batch->id,
-                    'fingerprint_hash' => $item['fingerprint'],
-                    'payload' => $this->cipher->encrypt($item['fields']),
-                    'masked_preview' => $this->cipher->preview($item['fields']),
-                    'status' => CardKeyItem::STATUS_AVAILABLE,
-                ]);
                 $inserted++;
             }
             if ($inserted === 0) {
@@ -290,6 +312,39 @@ class CardKeyImportService
     }
 
     /**
+     * 把原始表头归一化为字段 key，并把行数据重映射到归一化后的键。
+     *
+     * @param  array<int,string>  $headers
+     * @param  array<int,array<string,string>>  $rows
+     * @return array{0:array<int,string>,1:array<int,array<string,string>>}
+     */
+    private function normalizeHeaders(array $headers, array $rows): array
+    {
+        $keyMap = [];
+        foreach ($headers as $header) {
+            $key = $this->fields->normalizeKey($header);
+            if ($key === '' || array_key_exists($key, $keyMap)) {
+                continue;
+            }
+            $keyMap[$key] = $header;
+        }
+        if ($keyMap === []) {
+            throw ValidationException::withMessages(['file' => '缺少表头，请使用「账号 / 密码」等字段名作为首行。']);
+        }
+
+        $normalizedRows = [];
+        foreach ($rows as $row) {
+            $mapped = ['_row' => (string) ($row['_row'] ?? '')];
+            foreach ($keyMap as $key => $raw) {
+                $mapped[$key] = (string) ($row[$raw] ?? '');
+            }
+            $normalizedRows[] = $mapped;
+        }
+
+        return [array_keys($keyMap), $normalizedRows];
+    }
+
+    /**
      * @param  array<int,string>  $headers
      * @param  array<int,array<string,string>>  $rows
      * @return array{items:array<int,array{fingerprint:string,fields:array<string,string>}>,duplicates:int,invalid:int}
@@ -306,6 +361,11 @@ class CardKeyImportService
             $empty = true;
             foreach ($headers as $header) {
                 $value = trim((string) ($row[$header] ?? ''));
+                if (mb_strlen($value) > self::MAX_VALUE_LENGTH) {
+                    throw ValidationException::withMessages([
+                        'file' => '第 '.($row['_row'] ?? '?').' 行「'.$header.'」超过 '.self::MAX_VALUE_LENGTH.' 个字符，请缩短后重试。',
+                    ]);
+                }
                 $values[$header] = $value;
                 if ($value !== '') {
                     $empty = false;
@@ -330,6 +390,15 @@ class CardKeyImportService
         }
 
         return ['items' => $items, 'duplicates' => $duplicates, 'invalid' => $invalid];
+    }
+
+    /** 唯一约束冲突（PostgreSQL 23505 / MySQL 23000），用于把并发导入的重复行降级为跳过。 */
+    private function isUniqueViolation(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+
+        return in_array($sqlState, ['23505', '23000'], true)
+            || str_contains(strtolower($exception->getMessage()), 'unique');
     }
 
     /**

@@ -76,6 +76,50 @@ class CircleCheckinFlowTest extends TestCase
             ->assertJsonPath('data.pagination.total', 1);
     }
 
+    public function test_check_in_reward_is_granted_only_once_per_day_across_circles(): void
+    {
+        $campus = $this->seedCampus();
+        [$token, $user] = $this->phoneLoginWithCommunityConsent('13800139304');
+        $first = $this->makeCircle($campus);
+        $second = Circle::query()->create([
+            'campus_id' => $campus->id,
+            'name' => '英语角晨读',
+            'description' => '每天背单词、练听力',
+            'category' => 'study',
+            'is_published' => true,
+        ]);
+        foreach ([$first, $second] as $circle) {
+            $this->withToken($token)->postJson("/api/v1/circles/{$circle->public_id}/join")->assertOk();
+        }
+
+        $this->withToken($token)
+            ->postJson("/api/v1/circles/{$first->public_id}/checkin", [
+                'content' => '今天完成了高数第七章的复习，整理了错题并做了巩固练习。',
+                'sync_to_circle' => false,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.reward_points', 15);
+
+        // 同一天在另一个圈子仍可打卡，但不再重复发放积分，并明确回显今日已领过奖励。
+        $this->withToken($token)->getJson("/api/v1/circles/{$second->public_id}/checkin")
+            ->assertOk()
+            ->assertJsonPath('data.today_checked', false)
+            ->assertJsonPath('data.daily_reward_claimed', true)
+            ->assertJsonPath('data.reward_points', 0);
+
+        $this->withToken($token)
+            ->postJson("/api/v1/circles/{$second->public_id}/checkin", [
+                'content' => '英语角打卡：背了五十个考研核心词汇，并完成两篇阅读精读。',
+                'sync_to_circle' => false,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.reward_points', 0);
+
+        $this->assertSame(2, CircleCheckin::query()->where('user_id', $user->id)->count());
+        $this->assertSame(1, CircleCheckin::query()->where('user_id', $user->id)->where('reward_points', '>', 0)->count());
+        $this->assertSame(15, (int) UserAssetAccount::query()->where('user_id', $user->id)->value('points_available'));
+    }
+
     public function test_check_in_without_sync_does_not_publish_circle_post(): void
     {
         $campus = $this->seedCampus();

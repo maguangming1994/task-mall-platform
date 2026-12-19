@@ -59,6 +59,8 @@ class CircleCheckinService
             ->limit(60)
             ->get();
         $todayRecord = $records->first(fn (CircleCheckin $item) => $item->checkin_date->isSameDay($today));
+        // 打卡奖励每天只发一次：已在本圈或其它圈领过，本圈今天再打卡不再加积分。
+        $rewardClaimed = $this->rewardedToday($user, $today);
 
         return [
             'today_checked' => $todayRecord !== null,
@@ -67,7 +69,8 @@ class CircleCheckinService
                 ->where('circle_id', $circle->id)
                 ->where('user_id', $user->id)
                 ->count(),
-            'reward_points' => $todayRecord?->reward_points ?? $this->rewardPoints(),
+            'reward_points' => $todayRecord?->reward_points ?? ($rewardClaimed ? 0 : $this->rewardPoints()),
+            'daily_reward_claimed' => $rewardClaimed,
             'content_min_length' => self::CONTENT_MIN,
             'content_max_length' => self::CONTENT_MAX,
             'max_images' => self::MAX_IMAGES,
@@ -104,6 +107,9 @@ class CircleCheckinService
         $syncToCircle = (bool) ($data['sync_to_circle'] ?? true);
 
         $record = DB::transaction(function () use ($user, $circle, $today, $content, $imageIds, $reward, $syncToCircle): CircleCheckin {
+            // 奖励每天只发一次：先锁用户行，避免同时在多个圈子提交时各领一份积分。
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+            $reward = $this->rewardedToday($user, $today) ? 0 : $reward;
             $record = CircleCheckin::query()->create([
                 'circle_id' => $circle->id,
                 'user_id' => $user->id,
@@ -159,6 +165,16 @@ class CircleCheckinService
             'post_id' => $post?->public_id,
             'post_status' => $post?->status,
         ];
+    }
+
+    /** 今天是否已经领过打卡奖励（跨圈子共享，按用户维度计一次）。 */
+    private function rewardedToday(User $user, CarbonImmutable $today): bool
+    {
+        return CircleCheckin::query()
+            ->where('user_id', $user->id)
+            ->whereDate('checkin_date', $today)
+            ->where('reward_points', '>', 0)
+            ->exists();
     }
 
     /** @return array<string, mixed> */

@@ -90,7 +90,8 @@
         <image class="success-art" src="/static/circle-ui/04/success.png" mode="aspectFit" />
         <text class="success-title">打卡成功！</text>
         <text class="success-note">
-          恭喜你完成学习打卡，获得 <text class="hi">{{ success?.reward_points ?? 0 }}</text> 积分！
+          <template v-if="success?.reward_points">恭喜你完成学习打卡，获得 <text class="hi">{{ success.reward_points }}</text> 积分！</template>
+          <template v-else>打卡成功！今日打卡积分已在其他圈子领取，本次不再重复加分。</template>
         </text>
         <view class="cu-btn success-action" @click="openSyncedPost">查看动态</view>
         <view class="cu-btn-ghost success-back" @click="backHome">返回首页</view>
