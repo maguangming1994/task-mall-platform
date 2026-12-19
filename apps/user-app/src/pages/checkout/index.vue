@@ -1,16 +1,12 @@
 <template>
-  <view class="page">
+  <view class="page trade checkout">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_mall_trade" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
-    <view class="subnav">
-      <button class="nav-back" aria-label="返回" @click="goBack">‹</button>
-      <text class="nav-title">确认订单</text>
-    </view>
-
+    <TradeHeader title="确认订单" />
     <view v-if="loading && !selectedItems.length" class="state-card"><view class="state-spinner" /><text class="state-title">正在准备结算</text><text class="state-copy">正在校验商品、库存和运费，请稍候。</text></view>
     <view v-else-if="loadError" class="state-card"><text class="state-title">结算信息加载失败</text><text class="state-copy">{{ loadError }}</text><button class="btn-main" @click="load">重新加载</button></view>
     <view v-else-if="!cart.items.length || !selectedItems.length" class="state-card">
@@ -31,17 +27,20 @@
       </view>
     </view>
     <text v-if="hasSelectedStoreItem && !pickupAvailable" class="store-mode-tip">所选商品含非门店商品或门店暂不支持自提</text>
-    <picker v-if="!isPickup" :range="addressLabels" @change="selectAddress">
+    <view v-if="needsAddress && !addresses.length" class="addr-card" @click="addAddress">
+      <view class="addr-ic pin" /><text class="addr-main">添加收货地址</text><text class="addr-arrow">›</text>
+    </view>
+    <picker v-else-if="needsAddress" :range="addressLabels" @change="selectAddress">
       <view class="addr-card">
-        <view class="addr-ic">址</view>
+        <view class="addr-ic pin" />
         <view class="addr-main">
-          <text class="addr-name">{{ selectedAddress ? `${selectedAddress.recipient_name} · ${selectedAddress.phone}` : (needsAddress ? '请选择收货地址' : '无需收货地址') }}</text>
+          <text class="addr-name">{{ selectedAddress ? `${selectedAddress.recipient_name} · ${selectedAddress.phone.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2')}` : (needsAddress ? '请选择收货地址' : '无需收货地址') }}</text>
           <text class="addr-sub">{{ selectedAddress ? addressLine(selectedAddress) : (needsAddress ? '点击选择地址' : '该订单无需物流配送') }}</text>
         </view>
         <text class="addr-arrow">›</text>
       </view>
     </picker>
-    <view v-else class="addr-card pickup-card">
+    <view v-else-if="isPickup" class="addr-card pickup-card">
       <view class="addr-ic">提</view>
       <view class="addr-main">
         <text class="addr-name">到店自提</text>
@@ -50,26 +49,23 @@
     </view>
 
     <view class="card goods-card">
+      <view class="trade-title">商品信息</view>
       <view v-for="item in selectedItems" :key="item.id" class="goods-row">
-        <view class="goods-mark">{{ item.product_name.slice(0, 1) }}</view>
+        <TradeThumb :item="item" :catalog="catalog" />
         <view class="goods-main">
           <text class="goods-name">{{ item.product_name }}</text>
           <text class="goods-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           <view class="goods-foot"><text class="goods-price">{{ priceText(item) }}</text><text class="goods-qty">×{{ item.quantity }}</text></view>
         </view>
       </view>
-    </view>
-
-    <view class="form-card">
-      <view class="frow"><text class="f-label">配送方式</text><text class="spacer" /><text class="f-val">{{ isPickup ? '到店自提 · 免配送费' : (hasLogistics ? '物流配送' : '无需物流') }}{{ !isPickup && hasLogistics && !quoteError ? ` · 运费 ¥${money(preview?.shipping_amount || quote?.shipping_cash_amount || 0)}` : '' }}</text></view>
-      <view v-if="quoteError && !isPickup" class="frow"><text class="f-label">运费试算</text><text class="spacer" /><text class="f-val error" @click="loadQuote">试算失败，点击重试</text></view>
-      <view class="frow"><text class="f-label">优惠说明</text><text class="f-val dim">每张券只能用于一个交付拆单，运费不参与抵扣</text></view>
+      <view class="trade-summary"><text>商品合计</text><text>{{ amountText(itemsCashAmount,itemsPoints) }}</text></view>
+      <view class="trade-summary"><text>{{ isPickup ? '到店自提' : '运费' }}</text><text v-if="quoteError" @click="loadQuote">试算失败，点击重试</text><text v-else>{{ needsAddress && !quote ? '待选择地址' : '¥' + money(preview?.shipping_amount ?? quote?.shipping_cash_amount ?? 0) }}</text></view>
     </view>
 
     <view v-if="paymentLabels.length" class="form-card">
-      <view class="frow head-row"><text class="f-label">{{ cashierCopy.brand_name }}</text><text class="spacer" /><text class="f-val dim">{{ cashierCopy.payment_description }}</text></view>
+      <view class="frow head-row"><text class="f-label">支付方式</text><text class="spacer" /><text class="f-val dim">{{ cashierCopy.payment_description }}</text></view>
       <view v-for="(option, index) in paymentOptions" :key="option.code" class="pay-choice" :class="{ selected: paymentIndex === index, insufficient: option.code === 'wallet' && walletInsufficient }" @click="choosePayment(index)">
-        <view class="pay-mark">{{ option.code === 'wallet' ? '余' : option.code === 'saobei' ? '呗' : '微' }}</view>
+        <view class="pay-mark" :class="option.code">{{ option.code === 'wallet' ? '余' : option.code === 'saobei' ? '呗' : '微' }}</view>
         <view class="pay-copy">
           <text class="pay-name">{{ option.label }}</text>
           <text v-if="option.code === 'wallet'" class="pay-sub">可用 ¥{{ wallet ? money(wallet.available_amount) : '—' }}{{ walletInsufficient ? ' · 余额不足' : '' }}</text>
@@ -84,7 +80,7 @@
 
     <view v-if="preview" class="coupon-section">
       <view class="coupon-heading">
-        <view><text class="coupon-title">优惠券</text><text class="coupon-tip">按拆单选择优惠券</text></view>
+        <view><text class="coupon-title">优惠券</text><text class="coupon-tip">按拆单选择优惠券，运费不参与抵扣</text></view>
         <text v-if="couponSelectionDirty" class="dirty-tag">待重新预览</text>
       </view>
       <view v-for="group in preview.groups" :key="group.group_key" class="coupon-group">
@@ -106,7 +102,7 @@
       </view>
     </view>
 
-    <view class="card amount-card">
+    <view v-if="preview" class="card amount-card">
       <view class="amount-row"><text>商品现金</text><text>¥{{ money(itemsCashAmount) }}</text></view>
       <view class="amount-row"><text>商品积分</text><text>{{ itemsPoints.toLocaleString() }} 积分</text></view>
       <view v-if="preview?.packing_fee_amount" class="amount-row"><text>打包费</text><text>¥{{ money(preview.packing_fee_amount) }}</text></view>
@@ -114,14 +110,14 @@
       <view v-if="preview?.cash_discount_amount" class="amount-row discount"><text>优惠券抵扣现金</text><text>-¥{{ money(preview.cash_discount_amount) }}</text></view>
       <view v-if="preview?.fee_discount_amount" class="amount-row discount"><text>优惠券抵扣费用</text><text>-¥{{ money(preview.fee_discount_amount) }}</text></view>
       <view v-if="preview?.points_discount" class="amount-row discount"><text>优惠券抵扣积分</text><text>-{{ preview.points_discount.toLocaleString() }} 积分</text></view>
-      <view class="amount-row"><text>现金运费</text><text>{{ quoteError ? '试算失败' : `¥${money(preview?.shipping_amount || quote?.shipping_cash_amount || 0)}` }}</text></view>
+      <view class="amount-row"><text>现金运费</text><text>{{ quoteError ? '试算失败' : needsAddress && !quote ? '待选择地址' : `¥${money(preview?.shipping_amount || quote?.shipping_cash_amount || 0)}` }}</text></view>
       <view class="amount-row total"><text>应付合计</text><text class="total-val">{{ preview ? amountText(preview.payable_cash_amount, preview.payable_points) : amountText(itemsCashAmount + (quote?.shipping_cash_amount || 0), itemsPoints) }}</text></view>
     </view>
 
-    <view class="rule-note" v-if="!reviewing">本单现金部分仅可选择在线支付或余额全额支付，两者不可组合；运费始终使用现金。</view>
+    <view class="rule-note" v-if="!reviewing && requiresCashPayment">本单现金部分仅可选择在线支付或余额全额支付，两者不可组合；运费始终使用现金。</view>
 
     <view class="action-bar">
-      <view class="total-box">
+      <view v-if="preview" class="total-box">
         <text class="total-label">合计</text>
         <text class="total-amount">{{ preview ? amountText(preview.payable_cash_amount, preview.payable_points) : amountText(itemsCashAmount + (quote?.shipping_cash_amount || 0), itemsPoints) }}</text>
       </view>
@@ -134,6 +130,9 @@
 </template>
 
 <script setup lang="ts">
+import TradeThumb from '@/components/TradeThumb.vue'
+import { listProducts, type MallProduct } from '@/api/products'
+import TradeHeader from '@/components/TradeHeader.vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { getCart, optionSelections, quoteShipping, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
@@ -145,7 +144,8 @@ import { loadClientCapabilities, type ClientCapabilities } from '@/platform/capa
 import { defaultSceneMethod, sceneCashierCopy, scenePaymentOptions } from '@/platform/scenePayment'
 import { getWalletAccount, type WalletAccount } from '@/api/assets'
 import { useAuthStore } from '@/stores/auth'
-import { navigateToLogin } from '@/utils/authRedirect'
+import { ApiError } from '@/api/http'
+import { navigateToLogin, redirectToLogin } from '@/utils/authRedirect'
 import { clearCheckoutDraft, readCheckoutDraft, saveCheckoutDraft, type CheckoutDraft, type CheckoutDraftSource } from '@/utils/checkoutDraft'
 import { paymentErrorMessage, startOrderPayment } from '@/utils/orderPayment'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -154,6 +154,10 @@ import { useModulesStore } from '@/stores/modules'
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_mall_trade'))
 
+const catalog = ref<MallProduct[]>([])
+function loadArt() {
+  if (!catalog.value.length) void listProducts().then(data => { catalog.value = data.items }).catch(() => undefined)
+}
 const auth = useAuthStore()
 const cart = ref<Cart>({ items: [], summary: { item_count: 0, selected_quantity: 0, all_valid: true } })
 const addresses = ref<UserAddress[]>([])
@@ -170,7 +174,7 @@ const loading = ref(false)
 const loadError = ref('')
 const quoteError = ref('')
 const createOrderKey = ref('')
-const directBuy = ref<{ productId: string; skuId: string; purchaseMode: 'cash' | 'points' | 'cash_points' } | null>(null)
+const directBuy = ref<{ quantity: number; productId: string; skuId: string; purchaseMode: 'cash' | 'points' | 'cash_points' } | null>(null)
 const wallet = ref<WalletAccount | null>(null)
 const initialized = ref(false)
 const refreshAfterRecharge = ref(false)
@@ -210,20 +214,26 @@ const paymentUnavailableText = computed(() => reviewing.value
   : (capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。'))
 const canCheckout = computed(() => selectedItems.value.length > 0 && !crossStoreSelected.value && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) && !walletSelectionBlocked.value)
 const couponSelectionDirty = computed(() => !!preview.value?.groups.some((group) => (selectedCoupons.value[group.fulfillment_type] || null) !== group.selected_coupon_id))
-const submitText = computed(() => walletSelectionBlocked.value ? '余额不足，请先充值' : couponSelectionDirty.value ? '重新预览优惠与应付金额' : '提交订单并支付')
+const submitText = computed(() => needsAddress.value && !selectedAddress.value ? '请先选择收货地址' : walletSelectionBlocked.value ? '余额不足，请先充值' : couponSelectionDirty.value ? '重新预览优惠与应付金额' : '提交订单并支付')
 
 onLoad((query) => {
   const productId = typeof query?.productId === 'string' ? query.productId : ''
   const skuId = typeof query?.skuId === 'string' ? query.skuId : ''
   const purchaseMode = query?.purchaseMode
-  if (query?.directBuy === '1' && productId && skuId && (purchaseMode === 'cash' || purchaseMode === 'points' || purchaseMode === 'cash_points')) directBuy.value = { productId, skuId, purchaseMode }
+  if (query?.directBuy === '1' && productId && skuId && (purchaseMode === 'cash' || purchaseMode === 'points' || purchaseMode === 'cash_points')) directBuy.value = { productId, skuId, purchaseMode, quantity: Math.min(999, Math.max(1, Math.floor(Number(query.quantity) || 1))) }
 })
+let returningFromAddress = false
+function addAddress() {
+  returningFromAddress = true
+  uni.navigateTo({url:'/pages/addresses/index'})
+}
 onShow(async () => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
-  if (!auth.isAuthenticated) return navigateToLogin()
+  if (!auth.isAuthenticated) { navigateToLogin(); return }
   // 小程序端预取订单状态订阅模板，提交订单时直接把授权面板拉在点击回调里。
   if (auth.accessToken) void primeSubscription(auth.accessToken, 'order')
+  if (returningFromAddress) { returningFromAddress = false; invalidate(); return load() }
   if (!initialized.value) return load()
   if (refreshAfterRecharge.value) await refreshCheckoutAfterRecharge()
 })
@@ -231,7 +241,7 @@ function checkoutSource(): CheckoutDraftSource { return directBuy.value ? 'direc
 function isCurrentDirectBuyDraft(draft: CheckoutDraft | null) {
   if (!draft || !directBuy.value) return draft
   const saved = draft.directBuy
-  return saved && saved.productId === directBuy.value.productId && saved.skuId === directBuy.value.skuId && saved.purchaseMode === directBuy.value.purchaseMode ? draft : null
+  return saved && saved.productId === directBuy.value.productId && saved.skuId === directBuy.value.skuId && saved.purchaseMode === directBuy.value.purchaseMode && draft.selectedItems[0]?.quantity === directBuy.value.quantity ? draft : null
 }
 function restoreCartSelection(draft: CheckoutDraft | null, nextCart: Cart) {
   if (!draft) return
@@ -274,8 +284,8 @@ async function refreshCheckoutAfterRecharge() {
     toast(error, '余额刷新失败，请重试')
   } finally { loading.value = false }
 }
-async function load() {
-  if (!auth.isAuthenticated) return navigateToLogin()
+async function load(): Promise<void> {
+  if (!auth.isAuthenticated) { navigateToLogin(); return }
   loading.value = true
   loadError.value = ''
   try {
@@ -287,18 +297,27 @@ async function load() {
       listAddresses(auth.accessToken),
       loadClientCapabilities(),
       getWalletAccount(auth.accessToken).catch(() => null),
-      directBuy.value ? getProduct(directBuy.value.productId) : Promise.resolve(null),
+      directBuy.value ? getProduct(directBuy.value.productId).catch((error) => {
+        if (error instanceof ApiError && error.statusCode === 404) {
+          throw new Error('商品已下架或不存在，请返回商城重新选择。')
+        }
+        throw error
+      }) : Promise.resolve(null),
     ])
     if (directBuy.value && directProduct) {
       const sku = directProduct.skus.find((item) => item.id === directBuy.value?.skuId)
       const option = sku?.purchase_options.find((item) => item.purchase_mode === directBuy.value?.purchaseMode && item.enabled)
       if (!sku || !option || sku.stock < 1) throw new Error('商品规格已售罄或购买方式已关闭，请返回商品详情重试。')
-      const directItem: CartItem = { id: `direct-${sku.id}`, product_id: directProduct.id, product_name: directProduct.name, sku_id: sku.id, sku_name: sku.name, specs: sku.specs, fulfillment_type: sku.fulfillment_type, purchase_mode: option.purchase_mode, quantity: 1, selected: true, unit_cash_amount: option.cash_amount, unit_points: option.points, available_quantity: sku.stock, valid: true, invalid_reason: null }
-      cart.value = { items: [directItem], summary: { item_count: 1, selected_quantity: 1, all_valid: true } }
+      const quantity = directBuy.value.quantity
+      if (quantity > sku.stock) throw new Error('购买数量超过库存，请返回商品详情调整。')
+      const directItem: CartItem = { id: `direct-${sku.id}`, product_id: directProduct.id, product_name: directProduct.name, sku_id: sku.id, sku_name: sku.name, specs: sku.specs, fulfillment_type: sku.fulfillment_type, purchase_mode: option.purchase_mode, quantity, selected: true, unit_cash_amount: option.cash_amount, unit_points: option.points, available_quantity: sku.stock, valid: true, invalid_reason: null }
+      cart.value = { items: [directItem], summary: { item_count: 1, selected_quantity: quantity, all_valid: true } }
     } else if (cartResult) {
       cart.value = cartResult
       if (firstLoad) restoreCartSelection(draft, cart.value)
     }
+    if (directProduct) catalog.value = [directProduct]
+    else loadArt()
     addresses.value = nextAddresses
     capabilities.value = nextCapabilities
     wallet.value = nextWallet
@@ -314,7 +333,14 @@ async function load() {
     await loadQuote()
     initialized.value = true
     persistDraft()
-  } catch (error) { quote.value = null; loadError.value = error instanceof Error ? error.message : '请稍后重试。'; toast(error, '结算信息加载失败') }
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 401) {
+      if (auth.accessToken) return
+      redirectToLogin()
+      return
+    }
+    quote.value = null
+    loadError.value = error instanceof Error ? error.message : '请稍后重试。'; toast(error, '结算信息加载失败') }
   finally { loading.value = false }
 }
 function addressLine(item: UserAddress) { return item.campus_address_path ? `${item.campus_address_path} ${item.detail || ''}` : `${item.province}${item.city}${item.district}${item.detail}` }
@@ -331,7 +357,7 @@ function selectPayment(event: { detail: { value: number } }) { paymentIndex.valu
 function choosePayment(index: number) { paymentIndex.value = index; invalidate(); persistDraft() }
 function openRecharge() { persistDraft(); refreshAfterRecharge.value = true; uni.navigateTo({ url: '/pages/wallet-recharge/index?returnTo=checkout' }) }
 function openCart() { clearCheckoutDraft(auth.user?.id, checkoutSource()); uni.redirectTo({ url: '/pages/cart/index' }) }
-function goBack() { uni.navigateBack({ fail: () => openCart() }) }
+
 async function loadQuote() {
   quote.value = null
   quoteError.value = ''
@@ -418,7 +444,7 @@ function couponThresholdText(coupon: CheckoutCouponOption) { const parts = [coup
 function toast(error: unknown, fallback: string) { uni.showToast({ title: error instanceof Error ? error.message : fallback, icon: 'none' }) }
 function money(cents: number) { return (cents / 100).toFixed(2) }
 function modeText(mode: string) { return ({ cash: '现金购买', points: '积分兑换', cash_points: '现金 + 积分' } as Record<string, string>)[mode] || mode }
-function priceText(item: CartItem) { return amountText((item.unit_cash_amount || 0) * item.quantity, (item.unit_points || 0) * item.quantity) }
+function priceText(item: CartItem) { return amountText(item.unit_cash_amount || 0, item.unit_points || 0) }
 function amountText(cash: number, points: number) { return [cash ? `¥${money(cash)}` : '', points ? `${points.toLocaleString()} 积分` : ''].filter(Boolean).join(' + ') || '无需支付' }
 </script>
 
@@ -523,4 +549,8 @@ function amountText(cash: number, points: number) { return [cash ? `¥${money(ca
 .store-mode-chip.disabled{opacity:.4}
 .store-mode-tip{display:block;margin-bottom:12rpx;font-size:22rpx;color:var(--tm-ink-500)}
 .pickup-card .addr-ic{background:var(--tm-brand-100);color:var(--tm-brand-700)}
+</style>
+
+<style scoped>
+@import "../../styles/trade-v2.css";
 </style>

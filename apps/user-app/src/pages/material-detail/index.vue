@@ -1,83 +1,144 @@
 <template>
-  <view class="page">
-    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_material" />
-    <view v-else-if="!modules.resolved" class="loading-wrap">
-      <view class="tm-skeleton skel-card" />
+  <view v-if="modules.resolved && !moduleEnabled" class="st" :style="studySafeArea">
+    <ModulePlaceholder code="module_material" />
+  </view>
+  <view v-else-if="!modules.resolved" class="st" :style="studySafeArea">
+    <view class="st-top st-top--material" />
+    <view class="st-sheet st-sheet--material st-sheet--white">
+      <view class="md-skel st-skel" />
     </view>
-    <template v-else>
-      <view class="head">
-        <view class="head-back" @click="goBack">‹</view>
-        <text class="head-title">资料详情</text>
-        <view class="head-share" @click="posterVisible = true">分享</view>
-      </view>
+  </view>
+  <view v-else class="st" :style="studySafeArea">
+    <image class="st-hero st-hero--material" src="/static/study-ui/hero-material.png" mode="scaleToFill" />
 
-      <view v-if="material" class="content">
-        <view class="info-card">
-          <view class="info-top">
-            <view :class="['file-badge', `f-${material.file_type}`]">{{ fileBadge(material.file_type) }}</view>
-            <view class="info-main">
-              <text class="info-title">{{ material.title }}</text>
-              <view class="info-tags">
-                <text class="tag">{{ material.netdisk_label }}</text>
-                <text v-if="material.category" class="tag">{{ material.category.name }}</text>
-                <text class="tag muted">{{ material.uploader_name }}</text>
+    <view class="st-top st-top--material">
+      <view class="st-nav">
+        <view class="st-back" @click="goBack">
+          <image class="st-back-icon" src="/static/study-ui/icons/back-ink.png" mode="aspectFit" />
+        </view>
+        <text class="st-nav-title">资料详情</text>
+        <view class="st-nav-right">
+          <view class="md-share" @click="posterVisible = true">
+            <image class="md-share-ic" src="/static/study-ui/icons/share-ink.png" mode="aspectFit" />
+            <text>分享</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="st-sheet st-sheet--material st-sheet--white">
+      <view v-if="material" class="md-content">
+        <view class="md-info">
+          <view class="md-info-top">
+            <image v-if="material.file_type === 'pdf'" class="md-art" src="/static/study-ui/file-pdf.png" mode="aspectFit" />
+            <image v-else-if="material.file_type === 'word' || material.file_type === 'doc'" class="md-art" src="/static/study-ui/dict-book.png" mode="aspectFit" />
+            <view v-else :class="['md-badge', `f-${material.file_type}`]">{{ fileBadge(material.file_type) }}</view>
+            <view class="md-info-main">
+              <text class="md-title">{{ material.title }}</text>
+              <view class="md-meta">
+                <image v-if="material.netdisk_type === 'baidu'" class="md-meta-ic" src="/static/study-ui/netdisk-baidu.png" mode="aspectFit" />
+                <view v-else class="md-net-fallback">{{ material.netdisk_label.slice(0, 1) }}</view>
+                <text class="md-meta-text">{{ material.netdisk_label }}</text>
+              </view>
+              <view class="md-meta">
+                <image class="md-meta-ic" src="/static/study-ui/user-gray.png" mode="aspectFit" />
+                <text class="md-meta-text">{{ material.uploader_name }}</text>
               </view>
             </view>
           </view>
-          <text v-if="material.description" class="info-desc">{{ material.description }}</text>
+          <view v-if="material.description" class="md-desc">
+            <image class="md-desc-ic" src="/static/study-ui/icons/doc-gray.png" mode="aspectFit" />
+            <text class="md-desc-text">{{ material.description }}</text>
+          </view>
         </view>
 
         <!-- 已获取 -->
-        <view v-if="link" class="link-card">
-          <view class="link-head">
-            <view class="link-ok"><text>✓</text></view>
-            <text class="link-title">已获取网盘地址</text>
-            <text class="link-copy-all" @click="copyAll">复制全部</text>
+        <view v-if="link" class="md-link-card">
+          <view class="md-link-head">
+            <view class="md-ok">
+              <image class="md-ok-ic" src="/static/study-ui/icons/check-white.png" mode="aspectFit" />
+            </view>
+            <text class="md-link-title">已获取网盘地址</text>
+            <view class="md-copy-all" @click="copyAll">
+              <image class="md-copy-ic" src="/static/study-ui/icons/copy-green.png" mode="aspectFit" />
+              <text>复制全部</text>
+            </view>
           </view>
-          <view class="link-row">
-            <text class="link-label">网盘链接</text>
-            <text class="link-value">{{ link }}</text>
-            <text class="copy-btn" @click="copyLink">复制链接</text>
+
+          <view class="md-label">
+            <image class="md-label-ic" src="/static/study-ui/icons/link-ink.png" mode="aspectFit" />
+            <text>网盘链接</text>
           </view>
-          <view v-if="extractCode" class="link-row">
-            <text class="link-label">提取码</text>
-            <text class="link-code">{{ extractCode }}</text>
-            <text class="copy-btn" @click="copyCode">复制</text>
+          <view class="md-value-row">
+            <view class="md-value-box">
+              <text class="md-value-text">{{ link }}</text>
+            </view>
+            <view class="md-copy-btn" @click="copyLink">
+              <image class="md-copy-white" src="/static/study-ui/icons/copy-white.png" mode="aspectFit" />
+              <text>复制链接</text>
+            </view>
           </view>
-          <view class="quota-note">今日剩余获取次数：{{ quotaText }}</view>
+
+          <view v-if="extractCode" class="md-label">
+            <image class="md-label-ic" src="/static/study-ui/icons/lock-ink.png" mode="aspectFit" />
+            <text>提取码</text>
+          </view>
+          <view v-if="extractCode" class="md-value-row">
+            <view class="md-value-box">
+              <text class="md-code-text">{{ extractCode }}</text>
+            </view>
+            <view class="md-copy-btn" @click="copyCode">
+              <image class="md-copy-white" src="/static/study-ui/icons/copy-white.png" mode="aspectFit" />
+              <text>复制</text>
+            </view>
+          </view>
+
+          <view class="md-quota">
+            <image class="md-quota-ic" src="/static/study-ui/icons/ticket-green.png" mode="aspectFit" />
+            <text class="md-quota-label">今日剩余获取次数</text>
+            <text class="md-quota-num">{{ quotaText }}</text>
+          </view>
         </view>
 
         <!-- 未获取：额度可用 -->
-        <view v-else-if="canFetch" class="action-card">
-          <view class="action-head">
-            <text class="action-title">获取资料</text>
-            <text class="action-quota">剩余 {{ remaining }} 次</text>
+        <view v-else-if="canFetch" class="md-action-card">
+          <view class="md-action-head">
+            <text class="md-action-title">获取资料</text>
+            <text class="md-action-quota">{{ !auth.isAuthenticated ? '登录后查看额度' : remaining == null ? '额度暂不可用' : '剩余 ' + remaining + ' 次' }}</text>
           </view>
-          <text class="action-note">获取后展示网盘链接与提取码，同一资料重复获取不再消耗次数。</text>
-          <button class="action-btn" :disabled="fetching" @click="doFetch()">{{ fetching ? '获取中…' : '获取网盘地址' }}</button>
+          <text class="md-action-note">获取后展示网盘链接与提取码，同一资料重复获取不再消耗次数。</text>
+          <view class="md-action-btn" :class="{ 'is-disabled': fetching }" @click="doFetch()">
+            {{ fetching ? '获取中…' : '获取网盘地址' }}
+          </view>
         </view>
 
         <!-- 未获取：额度已用完 -->
-        <view v-else class="action-card exhausted">
-          <view class="exhausted-btn">今日额度已用完</view>
-          <view class="reward-card">
-            <text class="reward-title">✦ 分享投喂资料，审核通过立赠 {{ bonus }} 次长期额度</text>
-            <view v-if="postEnabled || requestEnabled" class="reward-actions">
-              <text v-if="postEnabled" class="reward-chip" @click="openPost">去投喂资料</text>
-              <text v-if="requestEnabled" class="reward-chip" @click="openRequest">提交求资料需求</text>
+        <view v-else class="md-action-card md-exhausted">
+          <view class="md-action-btn is-disabled">今日额度已用完</view>
+          <view class="md-reward-card">
+            <text class="md-reward-title">投稿资料，审核通过立赠 {{ bonus }} 次长期额度</text>
+            <view v-if="postEnabled || requestEnabled" class="md-reward-actions">
+              <text v-if="postEnabled" class="md-reward-chip" @click="openPost">去投稿资料</text>
+              <text v-if="requestEnabled" class="md-reward-chip" @click="openRequest">提交需求</text>
             </view>
           </view>
         </view>
 
-        <view class="foot-links">
-          <text class="foot-link" @click="openReport">侵权举报</text>
-          <text class="foot-dot">·</text>
-          <text class="foot-link" @click="openLegal">用户协议</text>
+        <view class="md-foot">
+          <view class="md-foot-item" @click="openReport">
+            <image class="md-foot-ic" src="/static/study-ui/icons/info-muted.png" mode="aspectFit" />
+            <text>侵权举报</text>
+          </view>
+          <view class="md-foot-sep" />
+          <view class="md-foot-item" @click="openLegal">
+            <image class="md-foot-ic" src="/static/study-ui/icons/doc-muted.png" mode="aspectFit" />
+            <text>用户协议</text>
+          </view>
         </view>
       </view>
 
-      <view v-else class="empty">
-        <text class="empty-title">资料不存在或已下架</text>
+      <view v-else class="md-empty">
+        <text class="md-empty-title">资料不存在或已下架</text>
       </view>
 
       <!-- 分享朋友圈：生成带二维码的海报后保存转发 -->
@@ -94,11 +155,13 @@
         :qr-target-id="material?.id || materialId"
         @close="posterVisible = false"
       />
-    </template>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { createTopSafeAreaStyle } from '@/utils/safeArea'
+const studySafeArea = createTopSafeAreaStyle()
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import {
@@ -133,10 +196,10 @@ const posterVisible = ref(false)
 // 海报二维码使用绝对地址，微信内扫码可直接打开资料详情
 const posterLink = computed(() => toWechatShareLink(`/pages/material-detail/index?id=${encodeURIComponent(material.value?.id || materialId.value)}`))
 
-const remaining = computed(() => meta.value?.quota?.total_remaining ?? 0)
+const remaining = computed(() => meta.value?.quota?.total_remaining)
 const canFetch = computed(() => {
   if (!auth.isAuthenticated) return true
-  return remaining.value > 0 || Boolean(material.value?.already_fetched)
+  return remaining.value == null || remaining.value > 0 || Boolean(material.value?.already_fetched)
 })
 const quotaText = computed(() => {
   if (!auth.isAuthenticated) return '登录后查看'
@@ -146,14 +209,14 @@ const quotaText = computed(() => {
 const bonus = computed(() => meta.value?.bonus_per_approved ?? 10)
 
 function fileBadge(type: string) {
-  const map: Record<string, string> = { pdf: 'PDF', word: 'W', excel: 'X', ppt: 'P', video: '▶', archive: 'Z' }
+  const map: Record<string, string> = { pdf: 'PDF', word: 'W', doc: 'W', excel: 'X', ppt: 'P', video: '▶', archive: 'Z' }
   return map[type] ?? '文'
 }
 
 async function load() {
   try {
     material.value = await getMaterial(auth.accessToken || undefined, materialId.value)
-    meta.value = await getMaterialMeta(auth.accessToken || undefined)
+    await loadMeta()
     void enableWechatShare({
       title: material.value.title || '校园资料共享',
       desc: material.value.description || '校园资料互助，学习资料免费获取。',
@@ -173,6 +236,7 @@ async function load() {
 }
 
 async function doFetch(silent = false) {
+  if (fetching.value) return
   if (!auth.isAuthenticated) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
@@ -268,60 +332,256 @@ onLoad(async (query) => {
 })
 </script>
 
-<style lang="scss" scoped>
-.page { min-height: 100vh; background: #F4F6F4; padding-bottom: 60rpx; }
-.head { display: flex; align-items: center; gap: 16rpx; padding: calc(var(--status-bar-height) + 16rpx) 24rpx 12rpx; }
-.head-back { width: 60rpx; height: 60rpx; border-radius: 30rpx; background: #fff; font-size: 40rpx; line-height: 54rpx; text-align: center; }
-.head-title { font-size: 34rpx; font-weight: 800; color: #191B1F; }
-.head-share { margin-left: auto; height: 56rpx; padding: 0 26rpx; border-radius: 28rpx; background: #fff; color: #08A152; font-size: 24rpx; font-weight: 700; line-height: 56rpx; }
-.content { padding: 8rpx 24rpx; }
+<style scoped>
+@import "../../styles/study-ui.css";
 
-.info-card { background: #fff; border-radius: 28rpx; padding: 26rpx; }
-.info-top { display: flex; gap: 18rpx; }
-.file-badge { flex: none; width: 92rpx; height: 92rpx; border-radius: 20rpx; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 28rpx; font-weight: 800; background: #4F7DF3; }
-.file-badge.f-pdf { background: #F04438; }
-.file-badge.f-word { background: #2B6CE6; }
-.file-badge.f-excel { background: #1E9E5A; }
-.file-badge.f-ppt { background: #E06A1B; }
-.file-badge.f-video { background: #7A5AF8; }
-.file-badge.f-archive { background: #6B7280; }
-.info-main { flex: 1; min-width: 0; }
-.info-title { font-size: 32rpx; font-weight: 800; color: #191B1F; line-height: 1.4; }
-.info-tags { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 14rpx; }
-.tag { padding: 6rpx 14rpx; border-radius: 10rpx; background: #E7F9EF; color: #08A152; font-size: 20rpx; }
-.tag.muted { background: #F2F4F3; color: #6B7280; }
-.info-desc { display: block; margin-top: 20rpx; font-size: 24rpx; color: #6B7280; line-height: 1.65; }
+.md-share {
+  display: flex;
+  height: 54rpx;
+  padding: 0 22rpx;
+  align-items: center;
+  gap: 8rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 4rpx 14rpx rgba(20, 60, 30, .12);
+  color: var(--st-ink);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+.md-share-ic { width: 28rpx; height: 28rpx; }
 
-.link-card { margin-top: 20rpx; padding: 24rpx; border-radius: 28rpx; background: #F0FBF5; border: 1rpx solid #CBEFD9; }
-.link-head { display: flex; align-items: center; gap: 12rpx; }
-.link-ok { width: 40rpx; height: 40rpx; border-radius: 20rpx; background: #0BBF63; color: #fff; font-size: 22rpx; display: flex; align-items: center; justify-content: center; }
-.link-title { font-size: 27rpx; font-weight: 700; color: #0A6B42; }
-.link-copy-all { margin-left: auto; font-size: 22rpx; color: #6B7280; }
-.link-row { margin-top: 16rpx; padding: 14rpx 16rpx; border-radius: 16rpx; background: #fff; display: flex; align-items: center; gap: 12rpx; }
-.link-label { font-size: 20rpx; color: #AEB3BB; flex: none; }
-.link-value { flex: 1; min-width: 0; font-size: 22rpx; color: #191B1F; word-break: break-all; }
-.link-code { flex: 1; font-size: 28rpx; font-weight: 800; color: #0A6B42; letter-spacing: 2rpx; }
-.copy-btn { flex: none; padding: 8rpx 18rpx; border-radius: 12rpx; background: #E7F9EF; color: #08A152; font-size: 21rpx; font-weight: 700; }
-.quota-note { margin-top: 14rpx; font-size: 20rpx; color: #6B7280; }
+.md-content { padding: 8rpx 24rpx 0; }
 
-.action-card { margin-top: 20rpx; padding: 26rpx; border-radius: 28rpx; background: #fff; }
-.action-head { display: flex; align-items: baseline; }
-.action-title { font-size: 28rpx; font-weight: 800; color: #191B1F; }
-.action-quota { margin-left: auto; font-size: 22rpx; color: #08A152; }
-.action-note { display: block; margin-top: 12rpx; font-size: 22rpx; color: #AEB3BB; line-height: 1.6; }
-.action-btn { margin-top: 22rpx; height: 88rpx; line-height: 88rpx; border-radius: 44rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 28rpx; font-weight: 700; }
-.action-btn::after { border: 0; }
-.action-btn[disabled] { opacity: .6; }
-.exhausted-btn { height: 88rpx; line-height: 88rpx; border-radius: 44rpx; background: #BFE9D2; color: #fff; text-align: center; font-size: 28rpx; font-weight: 700; }
-.reward-card { margin-top: 20rpx; padding: 22rpx; border-radius: 20rpx; background: #FFF9E8; }
-.reward-title { font-size: 23rpx; color: #B7791F; line-height: 1.6; }
-.reward-actions { display: flex; gap: 16rpx; margin-top: 16rpx; }
-.reward-chip { padding: 10rpx 22rpx; border-radius: 999rpx; background: #fff; border: 1rpx solid #F3D9A4; color: #B7791F; font-size: 22rpx; }
+.md-info {
+  padding: 20rpx 6rpx 0;
+}
+.md-info-top {
+  display: flex;
+  gap: 12rpx;
+  padding-bottom: 20rpx;
+}
+.md-art { width: 276rpx; height: 292rpx; flex: none; margin-top: -10rpx; }
+.md-badge {
+  display: flex;
+  width: 190rpx;
+  height: 220rpx;
+  margin: 10rpx 24rpx 0 16rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 30rpx;
+  background: linear-gradient(160deg, #6fb6ff 0%, #3d86e0 100%);
+  color: #fff;
+  font-size: 56rpx;
+  font-weight: 800;
+}
+.md-badge.f-pdf { background: linear-gradient(160deg, #ff8a7a 0%, #ee4d3d 100%); }
+.md-info-main { flex: 1; min-width: 0; padding-top: 10rpx; }
+.md-title {
+  display: block;
+  color: var(--st-ink);
+  font-size: 39rpx;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.md-meta {
+  display: flex;
+  margin-top: 16rpx;
+  align-items: center;
+  gap: 10rpx;
+}
+.md-meta-ic { width: 30rpx; height: 30rpx; flex: none; }
+.md-net-fallback {
+  display: flex;
+  width: 30rpx;
+  height: 30rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8rpx;
+  background: #e7f7e9;
+  color: #2fae54;
+  font-size: 19rpx;
+  font-weight: 800;
+}
+.md-meta-text { color: var(--st-ink-2); font-size: 26rpx; }
 
-.foot-links { margin-top: 40rpx; display: flex; align-items: center; justify-content: center; gap: 16rpx; }
-.foot-link { font-size: 22rpx; color: #AEB3BB; }
-.foot-dot { font-size: 20rpx; color: #D1D5DB; }
-.skel-card { height: 360rpx; border-radius: 28rpx; margin: 24rpx; }
-.empty { padding: 160rpx 0; text-align: center; }
-.empty-title { font-size: 26rpx; color: #AEB3BB; }
+.md-desc {
+  display: flex;
+  padding: 22rpx 4rpx;
+  align-items: flex-start;
+  gap: 14rpx;
+  border-top: 1rpx solid var(--st-line);
+  border-bottom: 1rpx solid var(--st-line);
+}
+.md-desc-ic { width: 40rpx; height: 40rpx; flex: none; margin-top: 2rpx; }
+.md-desc-text { flex: 1; color: var(--st-ink-2); font-size: 26rpx; line-height: 1.5; }
+
+.md-link-card {
+  margin-top: 30rpx;
+  padding: 24rpx 22rpx 26rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, #dbf6e0 0%, #e9faec 100%);
+}
+.md-link-head {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.md-ok {
+  display: flex;
+  width: 56rpx;
+  height: 56rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3ab95c 0%, #22a048 100%);
+  box-shadow: 0 6rpx 12rpx rgba(47, 174, 84, .25);
+  flex: none;
+}
+.md-ok-ic { width: 32rpx; height: 32rpx; }
+.md-link-title { flex: 1; color: #1f8f44; font-size: 32rpx; font-weight: 800; }
+.md-copy-all {
+  display: flex;
+  height: 56rpx;
+  padding: 0 20rpx;
+  align-items: center;
+  gap: 8rpx;
+  border-radius: 999rpx;
+  background: #fff;
+  box-shadow: 0 4rpx 12rpx rgba(30, 90, 50, .10);
+  color: #2fae54;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+.md-copy-ic { width: 28rpx; height: 28rpx; }
+
+.md-label {
+  display: flex;
+  margin-top: 24rpx;
+  align-items: center;
+  gap: 8rpx;
+  color: var(--st-ink);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.md-label-ic { width: 30rpx; height: 30rpx; }
+.md-value-row {
+  display: flex;
+  margin-top: 12rpx;
+  align-items: center;
+  gap: 12rpx;
+}
+.md-value-box {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 66rpx;
+  padding: 0 18rpx;
+  align-items: center;
+  border: 1rpx solid #e3e7e3;
+  border-radius: 14rpx;
+  background: #f5f7f5;
+  box-sizing: border-box;
+}
+.md-value-text {
+  overflow: hidden;
+  color: var(--st-ink);
+  font-size: 23rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-code-text { color: var(--st-ink); font-size: 28rpx; font-weight: 700; letter-spacing: 1rpx; }
+.md-copy-btn {
+  display: flex;
+  height: 66rpx;
+  padding: 0 18rpx;
+  align-items: center;
+  gap: 8rpx;
+  border-radius: 14rpx;
+  background: linear-gradient(135deg, #35b85a 0%, #22a048 100%);
+  box-shadow: 0 4rpx 10rpx rgba(47, 174, 84, .22);
+  color: #fff;
+  font-size: 23rpx;
+  font-weight: 700;
+  flex: none;
+}
+.md-copy-white { width: 26rpx; height: 26rpx; }
+
+.md-quota {
+  display: flex;
+  height: 74rpx;
+  margin-top: 24rpx;
+  padding: 0 22rpx;
+  align-items: center;
+  gap: 14rpx;
+  border-radius: 22rpx;
+  background: #eaf9ec;
+}
+.md-quota-ic { width: 40rpx; height: 40rpx; flex: none; }
+.md-quota-label { color: var(--st-ink); font-size: 27rpx; font-weight: 700; }
+.md-quota-num { color: var(--st-green); font-size: 38rpx; font-weight: 800; }
+
+.md-action-card {
+  margin-top: 30rpx;
+  padding: 26rpx 24rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, #dbf6e0 0%, #e9faec 100%);
+}
+.md-action-head { display: flex; align-items: baseline; }
+.md-action-title { color: var(--st-ink); font-size: 30rpx; font-weight: 800; }
+.md-action-quota { margin-left: auto; color: #1f8f44; font-size: 24rpx; font-weight: 700; }
+.md-action-note { display: block; margin-top: 10rpx; color: var(--st-ink-3); font-size: 23rpx; line-height: 1.6; }
+.md-action-btn {
+  display: flex;
+  height: 84rpx;
+  margin-top: 22rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 42rpx;
+  background: linear-gradient(135deg, #35b85a 0%, #22a048 100%);
+  box-shadow: 0 8rpx 18rpx rgba(47, 174, 84, .25);
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 800;
+}
+.md-action-btn.is-disabled { background: #e8eae8; box-shadow: none; color: #a9afb5; }
+.md-exhausted { background: #fff; border: 1rpx solid var(--st-line); }
+.md-reward-card {
+  margin-top: 20rpx;
+  padding: 22rpx;
+  border-radius: 20rpx;
+  background: #fff8e8;
+}
+.md-reward-title { color: #b7791f; font-size: 23rpx; line-height: 1.6; }
+.md-reward-actions { display: flex; margin-top: 16rpx; gap: 16rpx; }
+.md-reward-chip {
+  padding: 10rpx 22rpx;
+  border: 1rpx solid #f3d9a4;
+  border-radius: 999rpx;
+  background: #fff;
+  color: #b7791f;
+  font-size: 22rpx;
+}
+
+.md-foot {
+  display: flex;
+  margin-top: 56rpx;
+  padding-bottom: 10rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 30rpx;
+}
+.md-foot-item {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  color: var(--st-ink-2);
+  font-size: 24rpx;
+}
+.md-foot-ic { width: 30rpx; height: 30rpx; }
+.md-foot-sep { width: 2rpx; height: 26rpx; background: #d8ddd8; }
+
+.md-skel { height: 420rpx; margin: 26rpx 24rpx 0; border-radius: 28rpx; }
+.md-empty { padding: 160rpx 0; text-align: center; }
+.md-empty-title { color: var(--st-muted); font-size: 26rpx; }
 </style>

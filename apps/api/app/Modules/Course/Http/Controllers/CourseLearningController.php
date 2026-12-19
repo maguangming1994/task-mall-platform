@@ -34,6 +34,25 @@ class CourseLearningController extends Controller
         ));
     }
 
+    public function notes(Request $request, CourseEnrollment $enrollment, int $lesson): JsonResponse
+    {
+        return ApiResponse::success($this->learning->notes($request->user(), $enrollment, $lesson));
+    }
+
+    public function saveNote(Request $request, CourseEnrollment $enrollment, int $lesson): JsonResponse
+    {
+        $data = $request->validate([
+            'content' => ['required', 'string', 'max:500'],
+        ]);
+
+        return ApiResponse::success($this->learning->addNote(
+            $request->user(),
+            $enrollment,
+            $lesson,
+            trim($data['content']),
+        ));
+    }
+
     public function quiz(Request $request, CourseEnrollment $enrollment, int $quiz): JsonResponse
     {
         $data = $request->validate([

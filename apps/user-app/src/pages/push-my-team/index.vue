@@ -1,11 +1,12 @@
 <template>
-  <view class="push-page">
+  <view class="push-page promo">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
     </view>
     <template v-else>
+    <CampusArt name="promoSky" class="promo-sky" />
     <view v-if="loading" class="tip">加载中…</view>
     <view v-else-if="!data?.membership" class="empty">
       <text class="empty-title">你还没有加入地推团队</text>
@@ -15,8 +16,10 @@
 
     <view v-else class="wrap">
       <view class="hero">
+        <CampusArt class="team-art" name="runningTeam" />
         <view class="hero-main">
           <text class="team-name">{{ data.team?.name }}</text>
+          <text v-if="data.team?.slogan" class="team-slogan">{{ data.team.slogan }}</text>
           <text class="muted">{{ data.is_leader ? '我是团长' : '团队成员' }} · {{ data.membership.level_code }} · 本月 {{ data.membership.month_orders }} 单</text>
         </view>
         <text class="tag">{{ data.team?.member_count }} 人</text>
@@ -28,9 +31,9 @@
       </view>
 
       <view class="quick-grid">
-        <view class="quick" @tap="go('/pages/push-tasks/index')"><text class="q-ic">推</text><text>推广任务</text></view>
-        <view class="quick" @tap="go('/pages/push-positions/index')"><text class="q-ic">位</text><text>我的推广位</text></view>
-        <view class="quick" @tap="go('/pages/push-earnings/index')"><text class="q-ic">收</text><text>收益明细</text></view>
+        <view class="quick" @tap="go('/pages/push-tasks/index')"><CampusArt class="promo-badge" name="checklist" /><text>推广任务</text></view>
+        <view class="quick" @tap="go('/pages/push-positions/index')"><CampusArt class="promo-badge" name="location" /><text>我的推广位</text></view>
+        <view class="quick" @tap="go('/pages/push-earnings/index')"><CampusArt class="promo-badge" name="income" /><text>收益明细</text></view>
       </view>
 
       <view v-if="data.is_leader && teamOperational" class="card">
@@ -38,7 +41,7 @@
           <text class="card-title">待审入团申请</text>
           <text class="count">{{ data.applications.length }} 条</text>
         </view>
-        <view v-if="!data.applications.length" class="muted pad">暂无待审申请</view>
+        <view v-if="!data.applications.length" class="muted pad"><CampusArt name="envelope" class="applications-art" />暂无待审申请</view>
         <view v-for="application in data.applications" :key="application.id" class="application">
           <view class="app-main">
             <text class="app-name">{{ application.user?.nickname || '用户' }}</text>
@@ -73,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import CampusArt from '@/components/CampusArt.vue'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { getPushMyTeam, leavePushTeam, reviewPushApplication, type PushMyTeam } from '@/api/push'
@@ -153,6 +157,7 @@ onShow(async () => {
 </script>
 
 <style scoped>
+@import '../push-center/promotion.css';
 .push-page { min-height: 100vh; background: #f4f6f4; padding: 12px 12px 32px; box-sizing: border-box; }
 .wrap { display: flex; flex-direction: column; gap: 12px; }
 .tip { text-align: center; color: #aeb3bb; font-size: 12px; padding: 40px 0; }
@@ -193,4 +198,23 @@ onShow(async () => {
 .leader-tag { font-size: 9px; color: #f2620a; background: #fff2e5; border-radius: 4px; padding: 1px 4px; margin-left: 5px; }
 .money { font-size: 12px; font-weight: 700; color: #08a152; }
 .leave-btn { height: 40px; line-height: 40px; border-radius: 20px; background: #fff; color: #b91c1c; font-size: 13px; border: 1px solid #ffd7d2; }
+
+.promo .hero { padding:56rpx 230rpx 54rpx 32rpx; background:linear-gradient(125deg,#e0fbe8,#c4f4d2); display:block; }
+.team-art { position:absolute; right:0; bottom:0; width:260rpx; height:256rpx; mask-image:linear-gradient(90deg,transparent,#000 28%); }
+.promo .hero .team-name { font-size:39rpx; color:#101b15; }
+.promo .hero .muted { color:#28563c; display:block; margin:14rpx 0; }
+.applications-art { width:300rpx; height:184rpx; margin:auto; }
+.promo .card .pad { text-align:center; }
+.promo .member .money { color:#108139; }
+.promo .wrap { gap:16rpx; }
+
+
+.team-slogan { display:block; margin-top:12rpx; color:#235635; line-height:1.5; font-size:25rpx; overflow-wrap:anywhere; }
+.promo .hero { padding:38rpx 258rpx 34rpx 30rpx; }
+.promo .hero .tag { display:inline-block; }
+.promo .quick-grid { gap:0; }
+.promo .count { font-weight:700; color:#11833a; }
+.promo .member .money { font-size:34rpx; }
+.applications-art { margin:12rpx auto 16rpx; }
+
 </style>

@@ -10,6 +10,7 @@ import {
   listCoursePackageEnrollments,
   listManagedCoursePackages,
   listManagedCourses,
+  refundCoursePackageEnrollment,
   updateManagedCoursePackage,
   type CourseAccessType,
   type CourseCategoryRow,
@@ -21,6 +22,8 @@ import {
 import { ListPageHeader } from '../../components/ListPageHeader'
 import type { ListTab } from '../../components/ListPageHeader'
 import { Links, Pill, type PillTone } from '../../components/xq'
+import { useAdminAuth } from '../auth/AdminAuthContext'
+import { useRobotRecentVerification } from '../robot/useRobotRecentVerification'
 
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—')
 const priceText = (item: ManagedCoursePackage) => {
@@ -97,6 +100,13 @@ const emptyForm: PackageFormState = {
 
 export function CoursePackagePage() {
   const [messageApi, contextHolder] = message.useMessage()
+  const { admin } = useAdminAuth()
+  // 退款涉及资金，仅售后审核或财务权限可操作。
+  const canRefund = (admin?.permissions?.includes('after_sale.review') || admin?.permissions?.includes('finance.manage')) ?? false
+  const { ensureVerified, verificationContext } = useRobotRecentVerification(
+    admin?.requires_mfa ?? false,
+    '课程包退款会原路退回资金，请输入当前管理员密码完成二次验证。',
+  )
   const [status, setStatus] = useState('')
   const [accessFilter, setAccessFilter] = useState('')
   const [keyword, setKeyword] = useState('')
@@ -121,6 +131,9 @@ export function CoursePackagePage() {
   const [studentsPage, setStudentsPage] = useState(1)
   const [studentsTotal, setStudentsTotal] = useState(0)
   const [studentsLoading, setStudentsLoading] = useState(false)
+  const [refundTarget, setRefundTarget] = useState<CoursePackageEnrollmentRow | null>(null)
+  const [refundReason, setRefundReason] = useState('')
+  const [refundSaving, setRefundSaving] = useState(false)
   const courseSearchTimer = useRef<number | undefined>(undefined)
 
   const load = useCallback(async () => {
@@ -190,6 +203,38 @@ export function CoursePackagePage() {
     setStudentsStatus('')
     setStudentsKeyword('')
     setStudentsPage(1)
+  }
+
+  const openRefund = async (row: CoursePackageEnrollmentRow) => {
+    // 点击退款前先完成真实的近期验证，未通过则不进入退款表单。
+    const verified = await ensureVerified()
+    if (!verified) {
+      messageApi.warning('未完成身份核验，已取消退款操作。')
+      return
+    }
+    setRefundTarget(row)
+    setRefundReason('')
+  }
+
+  const submitRefund = async () => {
+    if (!refundTarget) return
+    const reason = refundReason.trim()
+    if (reason.length < 2) {
+      messageApi.warning('请填写退款原因（至少 2 个字）。')
+      return
+    }
+    setRefundSaving(true)
+    try {
+      await refundCoursePackageEnrollment(refundTarget.id, { reason })
+      messageApi.success('已退款并取消该报名。')
+      setRefundTarget(null)
+      await load()
+      await loadStudents()
+    } catch (error) {
+      messageApi.error(error instanceof Error ? error.message : '退款失败，请稍后重试。')
+    } finally {
+      setRefundSaving(false)
+    }
   }
 
   useEffect(() => {
@@ -381,11 +426,21 @@ export function CoursePackagePage() {
       },
     },
     { title: '报名时间', width: 170, render: (_, row) => fmtTime(row.created_at) },
+    {
+      title: '操作',
+      width: 100,
+      render: (_, row) => (
+        canRefund && row.status === 'active' && row.source === 'cash'
+          ? <Links items={[{ label: '退款', danger: true, onClick: () => void openRefund(row) }]} />
+          : <span style={{ color: '#bfbfbf' }}>—</span>
+      ),
+    },
   ]
 
   return (
     <div className="xq-page">
       {contextHolder}
+      {verificationContext}
       <ListPageHeader
         title="课程包管理"
         extra={<>
@@ -522,6 +577,49 @@ export function CoursePackagePage() {
             showTotal: (t) => `共 ${t} 条`,
           }}
         />
+      </Modal>
+
+      <Modal
+        title="课程包报名退款"
+        open={!!refundTarget}
+        okText="确认退款"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        confirmLoading={refundSaving}
+        onCancel={() => { if (!refundSaving) setRefundTarget(null) }}
+        onOk={() => void submitRefund()}
+        width={520}
+      >
+        {refundTarget && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Descriptions
+              column={1}
+              size="small"
+              bordered
+              items={[
+                { key: 'user', label: '学员', children: `${refundTarget.user?.nickname ?? '—'}（${refundTarget.user?.phone ?? '—'}）` },
+                {
+                  key: 'amount',
+                  label: '实付金额',
+                  children: refundTarget.paid_amount_cents > 0 ? `¥${(refundTarget.paid_amount_cents / 100).toFixed(2)}` : '—',
+                },
+                { key: 'method', label: '支付方式', children: refundTarget.payment_method ?? '—' },
+              ]}
+            />
+            <Input.TextArea
+              rows={3}
+              maxLength={200}
+              showCount
+              placeholder="请填写退款原因（至少 2 个字，会记入审计日志）"
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+            />
+            <div style={{ color: '#fa8c16', fontSize: 13 }}>
+              退款成功后该报名立即取消并关闭包内全部课程；钱包支付原路退回余额，微信/扫呗支付提交渠道原路退款。
+              渠道退款失败时系统会保留退款单并自动重试。
+            </div>
+          </div>
+        )}
       </Modal>
 
       <Modal

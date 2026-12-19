@@ -145,6 +145,27 @@ class LotteryFlowTest extends TestCase
         $this->assertDatabaseHas('user_coupons', ['user_id' => $user->id, 'coupon_template_id' => $template->id]);
     }
 
+    public function test_exhausted_coupon_records_failed_award_and_charges_only_one_spin(): void
+    {
+        $this->enableLottery();
+        [$user, $token] = $this->loginAndConsent();
+        $this->setLotteryConfig(dailyFree: 0, costPerSpin: 20);
+        $this->grantPoints($user, 100, 'coupon-exhausted');
+        $template = $this->createCouponTemplate();
+        $this->createPrize(LotteryPrize::TYPE_COUPON, ['coupon_template_id' => $template->id]);
+        $template->update(['issued_quantity' => $template->total_quantity]);
+
+        $this->withToken($token)->postJson('/api/v1/growth/lottery/spin')
+            ->assertCreated()
+            ->assertJsonPath('data.record.status', LotteryRecord::STATUS_FAILED)
+            ->assertJsonPath('data.record.cost_points', 20);
+
+        $this->assertSame(80, $this->ledger()->account($user)->points_available);
+        $this->assertDatabaseCount('lottery_records', 1);
+        $this->assertDatabaseHas('lottery_records', ['user_id' => $user->id, 'status' => LotteryRecord::STATUS_FAILED]);
+        $this->assertDatabaseMissing('user_coupons', ['user_id' => $user->id, 'coupon_template_id' => $template->id]);
+    }
+
     public function test_physical_prize_address_and_confirm_state_machine(): void
     {
         $this->enableLottery();

@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <TaskHeader :title="automatic ? '任务进度' : pendingReview ? '提交成功' : filling && editable ? '提交材料' : '任务提交'" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_tasks" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -11,15 +12,13 @@
     <view v-else-if="!auth.accessToken" class="state-error login-required"><text class="state-error-icon">登</text><text class="state-error-title">登录后查看任务</text><text class="state-error-copy">登录后才能查看执行进度、提交材料和审核结果。</text><button class="state-error-action" @click="goLogin">去登录</button></view>
     <view v-else-if="!claim" class="state-text">任务记录不存在</view>
     <template v-else>
-      <view class="subnav">
-        <view class="subnav-back" @click="goBack">‹</view>
-        <text class="subnav-title">任务提交</text>
-        <view class="subnav-right" />
+      <view v-if="pendingReview" class="success-panel">
+        <image src="/static/task-v2/success.jpg" mode="aspectFill" />
+        <view class="success-title"><text class="success-check">✓</text>提交成功</view>
+        <text>{{ claim.review_status_label || '待审核' }}</text>
       </view>
-
-      <!-- 任务摘要（task-confirm task-sum 风格） -->
-      <view class="card task-sum">
-        <view class="sum-icon">{{ categoryMark(claim.category) }}</view>
+      <view v-if="!pendingReview" class="card task-sum">
+        <image class="sum-icon" :src="taskArtwork(claim.category, claim.title)" mode="aspectFill" />
         <view class="sum-main">
           <text class="sum-title">{{ claim.title }}</text>
           <view class="sum-tags">
@@ -29,25 +28,27 @@
             <text v-if="claim.review_status_label" class="tag tag-review">{{ claim.review_status_label }}</text>
           </view>
         </view>
-        <text class="sum-pts">{{ rewardText(claim.rewards[0]) }}</text>
+        <text class="sum-pts">{{ taskRewardSummary(claim.rewards) }}</text>
       </view>
 
-      <view class="card metric-strip">
-        <view><text class="metric-value">{{ completionHours }}</text><text class="metric-label">小时内完成</text></view>
-        <view><text class="metric-value">{{ reviewHours }}</text><text class="metric-label">小时内审核</text></view>
+      <view v-if="automatic" class="card"><text class="card-title">{{ claim.participation_mode === 'auto_enroll' || claim.enrollment_source === 'system' ? '系统加入' : '自动核验' }}</text><text class="section-copy">完成截止 {{ formatTime(claim.completion_deadline_at) }}</text><view v-for="step in claim.steps" :key="step.id" class="section-copy">{{ step.title }} {{ step.description }}</view></view>
+      <view v-else-if="!filling || !editable" class="card metric-strip" :class="{reviewing:pendingReview}">
+        <view v-if="!pendingReview"><text class="metric-value">{{ formatTime(claim.completion_deadline_at).slice(11) }}</text><text class="metric-label">{{ formatTime(claim.completion_deadline_at).slice(0, 10) }} 截止</text></view>
+        <view v-if="reviewHours"><text class="metric-value">{{ reviewHours }}</text><text class="metric-label">小时内审核</text></view>
+        <view v-else><text class="metric-value">{{ claim.submission_limit }}</text><text class="metric-label">最多提交次数</text></view>
         <view><text class="metric-value">{{ claim.submission_count }}/{{ claim.submission_limit }}</text><text class="metric-label">已用提交次数</text></view>
       </view>
 
-      <view class="card dual-state-card"><view><text>执行状态</text><strong>{{ claimStatusLabel(claim) }}</strong></view><view><text>审核状态</text><strong>{{ claim.review_status_label || '尚未提交审核' }}</strong></view></view>
+      <view v-if="!automatic && !editable && !pendingReview" class="card dual-state-card"><view><text>执行状态</text><strong>{{ claimStatusLabel(claim) }}</strong></view><view><text>审核状态</text><strong>{{ claim.review_status_label || '尚未提交审核' }}</strong></view></view>
 
-      <view class="workflow-guide">
+      <view v-if="!editable && !pendingReview && (!automatic || claim.workflow)" class="workflow-guide">
         <view><text class="workflow-eyebrow">下一步</text><text class="workflow-title">{{ primaryActionLabel }}</text></view>
         <text class="workflow-copy">{{ claim.workflow?.message || fallbackWorkflowMessage }}</text>
       </view>
 
-      <view v-if="claim.progress && claim.progress.target > 1" class="card cycle-progress-card"><view class="reward-section-head"><view><text class="card-title">本周期成长进度</text><text class="reward-overview">{{ cycleWindowText }}</text></view><text class="progress-percent">{{ claim.progress.percent }}%</text></view><view class="cycle-progress-track"><view :style="{ width: `${claim.progress.percent}%` }" /></view><view class="row"><text>当前 {{ claim.progress.current }} / {{ claim.progress.target }}</text><text>{{ claim.progress.percent >= 100 ? '目标已达成，等待结算' : `还差 ${Math.max(0, claim.progress.target - claim.progress.current)}` }}</text></view></view>
+      <view v-if="claim.progress && (automatic || claim.progress.target > 1)" class="card cycle-progress-card"><view class="reward-section-head"><view><text class="card-title">本周期成长进度</text><text class="reward-overview">{{ cycleWindowText }}</text></view><text class="progress-percent">{{ claim.progress.percent }}%</text></view><view class="cycle-progress-track"><view :style="{ width: `${claim.progress.percent}%` }" /></view><view class="row"><text>当前 {{ claim.progress.current }} / {{ claim.progress.target }}</text><text>{{ claim.progress.percent >= 100 ? '目标已达成，等待结算' : `还差 ${Math.max(0, claim.progress.target - claim.progress.current)}` }}</text></view></view>
 
-      <view :class="['countdown-card', { urgent: remainingMs > 0 && remainingMs < 3600000 }]">
+      <view v-if="!pendingReview && (!filling || !editable)" :class="['countdown-card', { urgent: remainingMs > 0 && remainingMs < 3600000 }]">
         <text class="countdown-label">{{ editable ? '距离提交截止' : '当前任务状态' }}</text><text class="countdown-value">{{ editable ? countdownText : claimStatusLabel(claim) }}</text>
       </view>
 
@@ -56,11 +57,19 @@
         <view v-if="failedStepReviews.length" class="failed-step-list"><view v-for="result in failedStepReviews" :key="result.step_id"><strong>{{ result.step_title }}</strong><text>{{ result.note || reviewReasonLabel(result.reason_code) }}</text></view></view>
       </view>
 
-      <view class="card">
+      <view v-if="!pendingReview && (!filling || !editable)" class="card">
         <text class="card-title">任务说明</text><rich-text class="section-copy rich-content" :nodes="richTextContent(claim.description)" />
       </view>
 
-      <view v-if="editable && claim.public_data_verification?.enabled" class="card public-data-card">
+      <view v-if="editable && !filling" class="card checklist">
+        <text class="card-title">任务材料指引</text>
+        <view v-for="(step, index) in normalizedSteps" :key="step.id" class="guide-row" @click="startFilling">
+          <text class="guide-number">{{ index + 1 }}</text>
+          <view class="guide-body"><text>{{ step.title }}</text><text v-if="step.required" class="required-badge">必填</text><text class="hint">{{ step.description || (step.required ? '必填' : '选填') }}</text></view>
+          <image :src="['image','text_image'].includes(step.input_type) ? '/static/task-v2/proof.jpg' : '/static/task-v2/note.jpg'" mode="aspectFit" />
+        </view>
+      </view>
+      <view v-if="editable && filling && claim.public_data_verification?.enabled" class="card public-data-card">
         <view class="section-head"><text class="card-title">公开数据核验</text><text class="section-note">链接 + 公开截图</text></view>
         <text class="submission-hint">请提交小红书笔记链接和公开页面截图。系统会分别采集链接数据、识别截图数据，仅用于审核比对，不会因差异自动驳回。</text>
         <view class="public-field">
@@ -132,20 +141,12 @@
         </view>
       </view>
 
-      <view v-if="editable" class="card">
-        <view class="section-head"><text class="card-title">任务材料指引</text><text class="section-note">按顺序完成</text></view>
-        <view class="material-guide-grid">
-          <view class="material-guide-item"><text class="material-guide-number">1</text><text class="material-guide-title">上传现场照片</text><text class="material-guide-copy">清晰、真实、能核验</text></view>
-          <view class="material-guide-item"><text class="material-guide-number">2</text><text class="material-guide-title">填写地点与建议</text><text class="material-guide-copy">补充现场文字结果</text></view>
-          <view class="material-guide-item"><text class="material-guide-number">3</text><text class="material-guide-title">核对并提交</text><text class="material-guide-copy">确认材料完整后提交</text></view>
-          <view class="material-guide-item"><text class="material-guide-number">4</text><text class="material-guide-title">审核与发放</text><text class="material-guide-copy">通过后奖励自动到账</text></view>
+      <view v-if="editable && filling" class="card steps-card">
+        <view class="section-head">
+          <text class="card-title">提交材料</text>
+          <text class="guide-link" role="button" @click="filling = false">查看任务说明 ›</text>
         </view>
-        <view class="material-tip"><text class="material-tip-icon">ⓘ</text><text>请按任务步骤逐项提交材料；图片需完整可读，文字结果需与实际完成情况一致。</text></view>
-      </view>
-
-      <view v-if="editable" class="card steps-card">
-        <text class="card-title">任务步骤 / 提交材料</text>
-        <text class="submission-hint">按步骤提交截图、文字结果或完成确认；已通过步骤会自动沿用，提交次数用尽前请确认凭证完整。</text>
+        <text v-if="claim.submission_count" class="submission-hint">已用 {{ claim.submission_count }}/{{ claim.submission_limit }} 次提交，已通过的步骤会自动沿用。</text>
         <view v-for="(step, index) in normalizedSteps" :key="step.id" :class="['submit-step', { 'step-locked': !isStepEditable(step.id) }]">
           <view class="step-rail"><text>{{ index + 1 }}</text><view v-if="index < normalizedSteps.length - 1" /></view>
           <view class="step-content">
@@ -169,17 +170,18 @@
         </view>
       </view>
 
-      <view v-else class="card">
+      <view v-else-if="!automatic && !editable && (!pendingReview || submissions.length > 1)" class="card">
         <text class="card-title">提交与审核进度</text>
         <view v-for="submission in submissions" :key="submission.id" class="submission-row"><view><text class="submission-title">第 {{ submission.submission_no }} 次提交</text><text class="submission-time">{{ formatTime(submission.submitted_at) }}</text></view><text class="submission-status">{{ statusText(submission.status) }}</text></view>
-        <text v-if="submissions.length === 0" class="section-copy">尚未提交任务材料。</text>
+        <text v-if="submissions.length === 0" class="section-copy">{{ pendingReview ? '已提交，等待审核结果' : '暂无提交记录' }}</text>
       </view>
 
       <view class="card reward-delivery-card">
         <view class="reward-section-head"><view><text class="card-title">奖励到账进度</text><text class="reward-overview">{{ rewardOverviewText }}</text></view><text :class="['reward-overall-status', `reward-overall-${claimRewards?.reward_status || claim.reward_status}`]">{{ rewardOverallStatusText(claimRewards?.reward_status || claim.reward_status) }}</text></view>
         <view class="reward-component-grid">
           <view v-for="component in displayedRewardComponents" :key="component.key" :class="['reward-component', `reward-component-${component.status}`]">
-            <view class="reward-component-icon">{{ rewardAssetIcon(component.assetType) }}</view>
+            <view v-if="component.assetType !== 'points'" class="reward-component-icon">{{ rewardAssetIcon(component.assetType) }}</view>
+            <image v-else class="reward-coins" src="/static/task-v2/stack.jpg" mode="aspectFit" />
             <view class="reward-component-main"><text class="reward-component-name">{{ rewardAssetName(component.assetType) }}</text><text class="reward-component-amount">{{ rewardAmountText(component.assetType, component.amount) }}</text><text class="reward-component-copy">{{ rewardDeliveryStatusText(component.status) }}</text></view>
             <view :class="['reward-status-mark', `reward-status-${component.status}`]">{{ rewardStatusMark(component.status) }}</view>
           </view>
@@ -188,8 +190,13 @@
         <view v-if="rewardHasFailed" class="reward-notice failed"><text>部分奖励暂未到账</text><text>系统已进入自动重试队列，任务完成状态不会撤销；多次失败后将由平台人工处理。</text></view>
       </view>
 
+      <view v-if="pendingReview" class="pending-actions">
+        <text v-if="canWithdraw">审核开始前可撤回，不退回提交次数。</text>
+        <button v-if="canWithdraw" class="alt" @click="withdrawCurrent">撤回提交</button>
+        <button class="main-btn" @click="openMine">查看我的任务</button>
+      </view>
       <!-- 审核须知（task-confirm notice-list 风格） -->
-      <view class="card">
+      <view v-if="!automatic && !pendingReview" class="card">
         <view class="section-head"><text class="card-title">审核规则</text><text class="section-note">提交前必读</text></view>
         <view class="notice-list">
           <view class="notice-li"><text class="notice-check">✓</text><text>提交后进入审核队列，平台按步骤逐项核验</text></view>
@@ -198,7 +205,7 @@
         </view>
       </view>
 
-      <view class="action-links"><text v-if="canCancel" @click="cancelCurrent">放弃任务</text><text v-if="canWithdraw" @click="withdrawCurrent">撤回本次提交</text><text v-if="canAppeal" @click="appealCurrent">对审核结果申诉</text></view>
+      <view v-if="!pendingReview" class="action-links"><text v-if="canCancel && filling" @click="cancelCurrent">放弃任务</text><text v-if="canWithdraw" @click="withdrawCurrent">撤回本次提交</text><text v-if="canAppeal" @click="appealCurrent">对审核结果申诉</text></view>
       <view class="bottom-space" />
 
       <!-- 申诉弹层（task-confirm sheet 风格） -->
@@ -221,17 +228,29 @@
       </view>
 
       <!-- 底部固定提交栏 -->
-      <view v-if="editable" class="action-bar"><view class="ab-count"><text class="submit-caption">剩余时间</text><text class="submit-countdown">{{ countdownText }}</text></view><button class="ab-main" :loading="submitting" @click="submitCurrent">{{ primaryActionLabel }}</button></view>
+      <view v-if="automatic && claim.status === 'claimed'" class="action-bar">
+        <button v-if="canCancel" class="alt" @click="cancelCurrent">放弃任务</button>
+        <button class="ab-main" @click="load()">刷新进度</button>
+      </view>
+      <view v-else-if="editable && !filling" class="action-bar">
+        <button v-if="canCancel" class="alt" @click="cancelCurrent">放弃任务</button>
+        <button class="ab-main" @click="startFilling">去填写</button>
+      </view>
+      <view v-else-if="editable" class="action-bar"><view class="ab-count"><text class="submit-caption">剩余时间</text><text class="submit-countdown">{{ countdownText }}</text></view><button class="ab-main" :loading="submitting" @click="submitCurrent">{{ primaryActionLabel }}</button></view>
     </template>
     </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { formatDate, formatDateTime as formatTime } from '@/utils/dateTime'
+import { nextTick } from 'vue'
+import TaskHeader from '@/components/TaskHeader.vue'
+import { taskArtwork } from '@/utils/taskArtwork'
+import { timestampMs, formatDate, formatDateTime as formatTime } from '@/utils/dateTime'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { appealTaskClaim, cancelTaskClaim, getTaskClaim, getTaskClaimRewards, listTaskSubmissions, markTaskMaterialViewed, submitTaskClaim, withdrawTaskSubmission, type PublicDataVerification, type TaskClaim, type TaskClaimRewardSummary, type TaskReward, type TaskStep, type TaskSubmission } from '@/api/tasks'
+import { taskRewardSummary } from '@/utils/taskReward'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -290,18 +309,29 @@ const publicMetricRows = computed(() => {
 })
 
 const normalizedSteps = computed<TaskStep[]>(() => claim.value?.steps.length ? claim.value.steps : [{ id: 'result', title: '提交任务结果', description: '按照任务说明填写完成情况，并上传必要截图。', input_type: 'text_image', required: true }])
-const editable = computed(() => Boolean(claim.value?.workflow?.allowed_actions.some(action => ['submit', 'resubmit_failed_steps'].includes(action)) ?? (claim.value && ['claimed', 'withdrawn', 'rejected'].includes(claim.value.status) && claim.value.submission_count < claim.value.submission_limit && remainingMs.value > 0)))
+const filling = ref(false)
+const pendingReview = computed(() => ['submitted', 'reviewing'].includes(claim.value?.status || ''))
+function startFilling() {
+  filling.value = true
+  nextTick(() => uni.pageScrollTo({ scrollTop: 0, duration: 0 }))
+}
+function openMine() {
+  uni.setStorageSync('task_mall_open_my_tasks', true)
+  uni.reLaunch({ url: '/pages/tasks/index' })
+}
+const automatic = computed(() => claim.value?.participation_mode === 'claim_and_auto_verify'
+  || claim.value?.participation_mode === 'auto_enroll' || claim.value?.enrollment_source === 'system')
+const editable = computed(() => !automatic.value && Boolean(claim.value?.workflow?.allowed_actions.some(action => ['submit', 'resubmit_failed_steps'].includes(action)) ?? (claim.value && ['claimed', 'withdrawn', 'rejected'].includes(claim.value.status) && claim.value.submission_count < claim.value.submission_limit && remainingMs.value > 0)))
 const editableStepIds = computed(() => claim.value?.workflow?.editable_step_ids?.length ? claim.value.workflow.editable_step_ids : normalizedSteps.value.map(step => step.id))
 const failedStepReviews = computed(() => claim.value?.last_review?.step_results?.filter(result => result.decision === 'reject') ?? [])
 const primaryActionLabel = computed(() => claim.value?.workflow?.primary_action.label || (claim.value?.status === 'rejected' ? '重新提交审核' : '提交审核'))
 const fallbackWorkflowMessage = computed(() => claim.value?.status === 'rejected' ? '请按照驳回原因修改材料后重新提交。' : '请按步骤完成材料并在截止前提交审核。')
-const remainingMs = computed(() => claim.value ? new Date(claim.value.completion_deadline_at).getTime() - nowEpoch.value : 0)
+const remainingMs = computed(() => claim.value ? timestampMs(claim.value.completion_deadline_at) - nowEpoch.value : 0)
 const countdownText = computed(() => { const left = Math.max(0, remainingMs.value); const hours = Math.floor(left / 3600000); const minutes = Math.floor((left % 3600000) / 60000); const seconds = Math.floor((left % 60000) / 1000); return `${hours}时${minutes}分${seconds}秒` })
 const canCancel = computed(() => Boolean(claim.value?.workflow?.allowed_actions.includes('cancel') ?? (claim.value?.status === 'claimed' && claim.value.cancel_count === 0 && claim.value.submission_count === 0)))
 const canWithdraw = computed(() => Boolean(claim.value?.workflow?.allowed_actions.includes('withdraw') ?? (claim.value?.status === 'submitted' && claim.value.current_submission && !claim.value.current_submission.review_started_at)))
 const canAppeal = computed(() => Boolean(claim.value?.workflow?.allowed_actions.includes('appeal') ?? (claim.value?.status === 'rejected' && claim.value.submission_count >= claim.value.submission_limit && claim.value.appeal_count < claim.value.appeal_limit)))
-const completionHours = computed(() => claim.value ? Math.max(1, Math.ceil((new Date(claim.value.completion_deadline_at).getTime() - new Date(claim.value.created_at).getTime()) / 3600000)) : 0)
-const reviewHours = computed(() => claim.value?.current_submission?.review_due_at && claim.value.current_submission.submitted_at ? Math.max(1, Math.ceil((new Date(claim.value.current_submission.review_due_at).getTime() - new Date(claim.value.current_submission.submitted_at).getTime()) / 3600000)) : 48)
+const reviewHours = computed(() => claim.value?.current_submission?.review_due_at && claim.value.current_submission.submitted_at ? Math.max(1, Math.ceil((new Date(claim.value.current_submission.review_due_at).getTime() - new Date(claim.value.current_submission.submitted_at).getTime()) / 3600000)) : null)
 const cycleWindowText = computed(() => {
   if (!claim.value?.cycle_starts_at || !claim.value?.cycle_ends_at) return claim.value?.cycle_key === 'milestone' ? '长期里程碑，不自动重置' : '当前周期'
   return `${formatDate(claim.value.cycle_starts_at)} 至 ${formatDate(claim.value.cycle_ends_at)}`
@@ -397,7 +427,7 @@ function previewPublicScreenshot() {
 }
 
 async function submitCurrent() {
-  if (!claim.value || !auth.accessToken) return
+  if (!claim.value || !auth.accessToken || submitting.value) return
   const stepsToSubmit = normalizedSteps.value.filter(step => isStepEditable(step.id))
   for (const step of stepsToSubmit) {
     if (!step.required) continue
@@ -425,7 +455,7 @@ async function submitCurrent() {
     const text = stepsToSubmit.map((step) => submittedFields[step.id] ? `${step.title}：${submittedFields[step.id]}` : '').filter(Boolean).join('\n')
     const publicData = needsPublicData ? { url: publicDataUrl.value.trim(), screenshot_file_id: publicScreenshotFileId.value } : null
     await submitTaskClaim(auth.accessToken, claim.value.id, text, files, { steps: submittedFields, completed_steps: submittedChecks, step_files: submittedFiles }, claim.value.talent_only ? { play_count: Math.floor(play), view_count: Math.floor(view) } : {}, publicData)
-    clearDraft(); uni.showToast({ title: '已提交审核', icon: 'success' }); await load()
+    clearDraft(); filling.value = false; await load(); uni.pageScrollTo({ scrollTop: 0, duration: 0 })
   } catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '提交失败', icon: 'none' }) }
   finally { submitting.value = false }
 }
@@ -473,20 +503,22 @@ function draftKey() { return `task_claim_draft_${claimId}` }
 function persistDraft() { if (!claimId) return; uni.setStorageSync(draftKey(), { stepFields: stepFields.value, stepFiles: stepFiles.value, stepChecks: stepChecks.value, publicDataUrl: publicDataUrl.value, publicScreenshotFileId: publicScreenshotFileId.value, publicScreenshotPreview: publicScreenshotPreview.value, savedAt: Date.now() }) }
 function restoreDraft() { if (!claimId) return; const draft = uni.getStorageSync(draftKey()); if (!draft || typeof draft !== 'object') return; stepFields.value = draft.stepFields || {}; stepFiles.value = draft.stepFiles || {}; stepChecks.value = draft.stepChecks || {}; publicDataUrl.value = draft.publicDataUrl || ''; publicScreenshotFileId.value = draft.publicScreenshotFileId || ''; publicScreenshotPreview.value = draft.publicScreenshotPreview || '' }
 function clearDraft() { if (claimId) uni.removeStorageSync(draftKey()) }
-function rewardText(reward?: { type: string; points?: number; balance_amount?: number }) { if (!reward) return '任务奖励'; if (reward.type === 'points') return `+${reward.points} 积分`; if (reward.type === 'wallet_balance') return `+¥${((reward.balance_amount || 0) / 100).toFixed(2)}`; return '优惠券奖励' }
+
 function rewardAmount(reward: TaskReward) { if (reward.type === 'points') return reward.points || 0; if (reward.type === 'wallet_balance') return reward.balance_amount || 0; return reward.quantity || 1 }
 function rewardAssetName(value: string) { return ({ points: '积分', wallet_cash: '账户余额', coupon: '优惠券' } as Record<string, string>)[value] || '任务奖励' }
 function rewardAssetIcon(value: string) { return ({ points: '积', wallet_cash: '¥', coupon: '券' } as Record<string, string>)[value] || '奖' }
 function rewardAmountText(type: string, amount: number) { if (type === 'wallet_cash') return `¥${(amount / 100).toFixed(2)}`; if (type === 'coupon') return `${amount} 张`; return `${amount} 积分` }
 function rewardDeliveryStatusText(value: string) { return ({ locked: '审核通过后发放', pending: '发放处理中', delivered: '已到账', failed: '发放失败，系统重试中' } as Record<string, string>)[value] || '奖励状态待同步' }
 function rewardStatusMark(value: string) { return ({ locked: '待', pending: '…', delivered: '✓', failed: '!' } as Record<string, string>)[value] || '·' }
-function rewardOverallStatusText(value: string) { return ({ reserved: '待完成', not_started: '待完成', pending: '发放中', delivering: '发放中', partially_delivered: '部分到账', delivered: '全部到账', delivery_failed: '待重试' } as Record<string, string>)[value] || (claim.value?.status === 'approved' ? '发放中' : '待完成') }
-function categoryLabel(value: string) { return ({ onboarding: '新手', daily: '日常', community: '社区', commerce: '商城', research: '调研', campaign: '活动' } as Record<string, string>)[value] || '其他' }
+function rewardOverallStatusText(value: string) {
+  if (pendingReview.value && ['reserved','locked','not_started'].includes(value)) return '待审核'
+  return ({ reserved: '待完成', not_started: '待完成', pending: '发放中', delivering: '发放中', partially_delivered: '部分到账', delivered: '全部到账', delivery_failed: '待重试' } as Record<string, string>)[value] || (claim.value?.status === 'approved' ? '发放中' : '待完成') }
+function categoryLabel(value: string) { return ({ onboarding: '新手', daily: '日常', community: '社区', commerce: '商城', research: '调研', campaign: '活动', errand: '跑腿', study: '学习', skill: '技能', lost_found: '失物招领', teamup: '组队' } as Record<string, string>)[value] || '其他' }
 function categoryMark(value: string) { return ({ onboarding: '新', daily: '学', community: '享', commerce: '购', research: '研', campaign: '活' } as Record<string, string>)[value] || '任' }
 function taskTypeLabel(value: string) { return ({ one_time: '单次任务', daily: '每日任务', weekly: '每周任务', repeatable: '可重复任务' } as Record<string, string>)[value] || '常规任务' }
 function statusText(value: string) { return ({ claimed: '待提交', withdrawn: '待重新提交', submitted: '已提交', reviewing: '审核中', rejected: '未通过', approved: '已完成', cancelled: '已放弃', expired: '已过期', appealed: '申诉中', appeal_reviewing: '申诉审核中', appeal_rejected: '申诉未通过' } as Record<string, string>)[value] || '状态待同步' }
 // 后台取消与用户主动撤回共用 cancelled 状态，按执行状态区分，避免显示成「已放弃」。
-function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' && claim.execution_status === 'terminated') return '平台已取消'; return claim.execution_status_label || statusText(claim.status) }
+function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' && claim.execution_status === 'terminated') return '平台已取消'; return claim.execution_status_label || (automatic.value && claim.status === 'claimed' ? '进行中' : statusText(claim.status)) }
 </script>
 
 <style scoped>
@@ -744,4 +776,38 @@ function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' &
   .action-bar{left:50%;width:750rpx;box-sizing:border-box;transform:translateX(-50%)}
   .sheet{width:750rpx;margin:0 auto}
 }
+.page{background:linear-gradient(#d5f5ec,#eff9f2 500rpx,#f6fbf5);padding-inline:24rpx}
+.task-header{margin:0 -24rpx -16rpx}
+.page .card{position:relative;background:linear-gradient(120deg,#fff,#fffdf9);border-radius:32rpx;box-shadow:0 10rpx 28rpx #2756380c}
+.task-sum{align-items:center;flex-wrap:wrap}
+.task-sum .sum-icon{height:144rpx;width:144rpx;border-radius:22rpx;flex:none}
+.task-sum .sum-title{font-size:32rpx;font-weight:800}
+.task-sum .sum-pts{color:#fe5629;max-width:210rpx;font-size:31rpx;overflow-wrap:anywhere}
+.page .card-title{border-left:8rpx solid #00c762;padding-left:14rpx;font-size:31rpx;font-weight:800}
+.guide-row{display:flex;align-items:center;gap:18rpx;padding:18rpx;margin-top:18rpx;border-radius:20rpx;background:linear-gradient(110deg,#eff9f3,#f7f8f6)}
+.guide-number{color:white;background:#00b355;border-radius:15rpx;width:50rpx;line-height:48rpx;text-align:center;font-weight:800}
+.guide-body{flex:1;font-size:28rpx;font-weight:750}
+.guide-body .hint{display:block;font-size:24rpx;color:#687978;margin-top:6rpx;font-weight:400}
+.guide-row image{height:84rpx;width:96rpx;mix-blend-mode:multiply}
+.success-panel{text-align:center;background:white;border-radius:32rpx;padding-bottom:26rpx;overflow:hidden;color:#ef7000;font-size:28rpx}
+.success-panel image{width:100%;height:235rpx}
+.success-title{font-size:45rpx;color:#009d48;font-weight:850;margin:20rpx 0 12rpx}
+.pending-actions{display:grid;gap:22rpx;margin-top:26rpx;color:#097946;font-size:26rpx;text-align:center}
+.pending-actions button,.action-bar .alt,.page .action-bar .ab-main{margin:0;border-radius:70rpx;line-height:86rpx;height:86rpx;font-size:32rpx;font-weight:750;color:white;background:linear-gradient(110deg,#00d875,#00a84c)}
+.pending-actions .alt,.action-bar .alt{flex:1;color:#00964d;border:2rpx solid #00c366;background:white}
+.pending-actions button::after,.action-bar button::after{border:0}
+.page .upload-box{background:#effbf5;border:2rpx dashed #00bd68}
+.metric-strip.reviewing{grid-template-columns:repeat(2,1fr)}
+.reward-coins{width:85rpx;height:68rpx;mix-blend-mode:multiply}
+.pending-actions{padding-bottom:10rpx}
+.pending-actions button{width:100%}
+
+.guide-link { color:#008448; font-size:25rpx; padding:10rpx 0 10rpx 20rpx; }
+.guide-body .required-badge { margin-left:12rpx; vertical-align:middle; }
+.steps-card .step-textarea { min-height:164rpx; font-size:28rpx; line-height:1.65; padding:20rpx; background:#f5f7f5; border:2rpx solid #edf2ee; }
+.steps-card .step-textarea:focus-within { border-color:#08be66; }
+.success-check { display:inline-block; width:56rpx; line-height:56rpx; border-radius:50%; margin-right:16rpx; color:white; background:#0bc261; }
+.success-panel .success-title { color:#0d2316; }
+.success-panel > text { background:#fff2df; color:#c15d0c; padding:6rpx 20rpx; border-radius:24rpx; font-size:24rpx; }
+
 </style>

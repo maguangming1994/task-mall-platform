@@ -33,10 +33,7 @@ class ExpressPickupRunnerController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $runner = ExpressPickupRunner::query()
-            ->where('campus_id', (int) $user->campus_id)
-            ->where('user_id', $user->id)
-            ->first();
+        $runner = $service->current($user);
 
         return ApiResponse::success(['runner' => $runner === null ? null : $service->present($runner)]);
     }
@@ -98,17 +95,26 @@ class ExpressPickupRunnerController extends Controller
         /** @var User $user */
         $user = $request->user();
         $this->assertRunner($user, $runners);
-        $items = ExpressPickupOrder::query()
+        $params = $request->validate([
+            'sort' => ['sometimes', 'in:all,time,fee'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $sort = $params['sort'] ?? 'all';
+        $query = ExpressPickupOrder::query()
             ->where('campus_id', (int) $user->campus_id)
             ->where('status', ExpressPickupOrder::STATUS_PENDING_ACCEPT)
             ->whereDoesntHave('yunlabaDelivery')
-            ->where('user_id', '!=', $user->id)
-            ->latest('id')
-            ->limit(50)
-            ->get();
+            ->where('user_id', '!=', $user->id);
+        if ($sort === 'fee') {
+            $query->orderByDesc('reward_cents');
+        } elseif ($sort === 'time') {
+            $query->orderByRaw('CASE WHEN expected_at IS NULL THEN 1 ELSE 0 END')->orderBy('expected_at');
+        }
+        $page = $query->latest('id')->simplePaginate(50);
 
         return ApiResponse::success([
-            'items' => $items->map(fn (ExpressPickupOrder $order): array => $orders->present($order, true))->all(),
+            'has_more' => $page->hasMorePages(),
+            'items' => $page->getCollection()->map(fn (ExpressPickupOrder $order): array => $orders->presentHallItem($order))->all(),
         ]);
     }
 

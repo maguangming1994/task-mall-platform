@@ -42,6 +42,11 @@ class SecondHandItem extends Model
         return 'public_id';
     }
 
+    public function displayCover(): ?string
+    {
+        return $this->cover_file_public_id ?: ($this->images[0] ?? null);
+    }
+
     public function seller(): BelongsTo
     {
         return $this->belongsTo(User::class, 'seller_user_id');

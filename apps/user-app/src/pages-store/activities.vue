@@ -135,7 +135,8 @@ onShow(() => { void load() })
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .section { padding: 24rpx; margin-bottom: 18rpx; border-radius: 20rpx; background: #fff; }
 .section-title { display: block; margin-bottom: 16rpx; color: #111827; font-size: 28rpx; font-weight: 700; }
 .types { display: flex; gap: 12rpx; margin-bottom: 8rpx; }

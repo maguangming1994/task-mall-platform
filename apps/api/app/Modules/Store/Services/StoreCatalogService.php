@@ -3,6 +3,8 @@
 namespace App\Modules\Store\Services;
 
 use App\Models\User;
+use App\Modules\CardKey\Services\CardKeyStockService;
+use App\Modules\CardKey\Support\CardKeyScope;
 use App\Modules\Store\Models\Store;
 use App\Modules\Store\Models\StoreCategory;
 use App\Modules\Store\Models\StoreInventory;
@@ -15,7 +17,10 @@ use Illuminate\Validation\ValidationException;
 
 class StoreCatalogService
 {
-    public function __construct(private readonly StoreCampusService $campuses) {}
+    public function __construct(
+        private readonly StoreCampusService $campuses,
+        private readonly CardKeyStockService $cardKeys,
+    ) {}
 
     /** @return array<string, mixed> */
     public function presentProduct(StoreProduct $product, bool $detail = true, ?int $campusId = null): array
@@ -76,7 +81,10 @@ class StoreCatalogService
     public function presentSku(StoreProductSku $sku, ?int $campusId = null): array
     {
         $inventory = $sku->inventoryForCampus($campusId);
-        $available = $inventory === null ? 0 : max(0, (int) $inventory->on_hand_quantity - (int) $inventory->reserved_quantity);
+        // 卡密类门店 SKU 的可售数量取自卡密池，而不是门店库存。
+        $available = $sku->card_key_enabled
+            ? $this->cardKeys->availableCount(CardKeyScope::store((int) ($sku->product?->store_id ?? 0), (int) $sku->id))
+            : ($inventory === null ? 0 : max(0, (int) $inventory->on_hand_quantity - (int) $inventory->reserved_quantity));
         $saleCashAmount = $sku->product === null
             ? (int) $sku->cash_amount
             : $sku->product->salePriceAmount((int) $sku->cash_amount);
@@ -87,6 +95,9 @@ class StoreCatalogService
             'specs' => $sku->specs ?? [],
             'image_url' => $sku->image_url,
             'fulfillment_type' => $sku->fulfillment_type,
+            'card_key_enabled' => (bool) $sku->card_key_enabled,
+            'card_key_copy_template' => $sku->card_key_copy_template,
+            'card_key_delivery_note' => $sku->card_key_delivery_note,
             'weight_grams' => $sku->weight_grams,
             'cash_amount' => (int) $sku->cash_amount,
             'sale_cash_amount' => $saleCashAmount,
@@ -259,6 +270,9 @@ class StoreCatalogService
                 'specs' => (array) ($input['specs'] ?? []),
                 'image_url' => $input['image_url'] ?? null,
                 'fulfillment_type' => (string) ($input['fulfillment_type'] ?? 'logistics'),
+                'card_key_enabled' => (bool) ($input['card_key_enabled'] ?? false),
+                'card_key_copy_template' => $input['card_key_copy_template'] ?? null,
+                'card_key_delivery_note' => $input['card_key_delivery_note'] ?? null,
                 'weight_grams' => isset($input['weight_grams']) ? (int) $input['weight_grams'] : null,
                 'cash_amount' => (int) $input['cash_amount'],
                 'limit_per_order' => isset($input['limit_per_order']) ? (int) $input['limit_per_order'] : null,
@@ -347,7 +361,7 @@ class StoreCatalogService
             if ($amount < 1 || $amount > 10000000) {
                 throw ValidationException::withMessages(['skus' => ["第 {$position} 个规格价格需在 0.01 至 100000 元之间。"]]);
             }
-            if (! in_array((string) ($sku['fulfillment_type'] ?? 'logistics'), ['logistics', 'no_logistics'], true)) {
+            if (! in_array((string) ($sku['fulfillment_type'] ?? 'logistics'), ['logistics', 'no_logistics', 'virtual_delivery'], true)) {
                 throw ValidationException::withMessages(['skus' => ["第 {$position} 个规格的交付方式无效。"]]);
             }
             if (isset($sku['stock_quantity']) && ((int) $sku['stock_quantity'] < 0 || (int) $sku['stock_quantity'] > 1000000)) {

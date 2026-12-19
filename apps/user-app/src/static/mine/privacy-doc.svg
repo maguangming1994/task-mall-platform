@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pdSheet" x1="18" y1="8" x2="46" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6EDE8"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="58" rx="18" ry="3.6" fill="#EDF1EE"/>
+  <rect x="15" y="7" width="34" height="49" rx="8" fill="#D7DEDA"/>
+  <rect x="15" y="5" width="34" height="49" rx="8" fill="url(#pdSheet)"/>
+  <g fill="#CBD4CF">
+    <rect x="22" y="17" width="20" height="4" rx="2"/>
+    <rect x="22" y="26" width="14" height="4" rx="2"/>
+    <rect x="22" y="35" width="20" height="4" rx="2"/>
+  </g>
+</svg>

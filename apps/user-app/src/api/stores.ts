@@ -156,7 +156,10 @@ export interface StoreSku {
   name: string
   specs: Record<string, string>
   image_url: string | null
-  fulfillment_type: 'logistics' | 'no_logistics'
+  fulfillment_type: 'logistics' | 'no_logistics' | 'virtual_delivery'
+  card_key_enabled?: boolean
+  card_key_copy_template?: string | null
+  card_key_delivery_note?: string | null
   weight_grams: number | null
   cash_amount: number
   sale_cash_amount: number
@@ -467,7 +470,10 @@ export interface StoreProductInput {
     name: string
     specs?: Record<string, string>
     image_url?: string | null
-    fulfillment_type: 'logistics' | 'no_logistics'
+    fulfillment_type: 'logistics' | 'no_logistics' | 'virtual_delivery'
+    card_key_enabled?: boolean
+    card_key_copy_template?: string | null
+    card_key_delivery_note?: string | null
     weight_grams?: number | null
     cash_amount: number
     limit_per_order?: number | null
@@ -1046,6 +1052,7 @@ export const storeOrderStatusLabel = (status: string) => {
     case 'pending_fulfillment': return '待发货/待履约'
     case 'fulfilled': return '已交付'
     case 'partially_refunded': return '部分退款'
+    case 'refund_processing': return '退款处理中'
     case 'completed': return '已完成'
     case 'cancelled': return '已取消'
     case 'refunded': return '已退款'

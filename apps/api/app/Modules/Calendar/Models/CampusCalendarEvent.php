@@ -4,6 +4,7 @@ namespace App\Modules\Calendar\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class CampusCalendarEvent extends Model
 {
@@ -30,6 +31,7 @@ class CampusCalendarEvent extends Model
         'title',
         'type',
         'start_date',
+        'start_time',
         'end_date',
         'semester',
         'week_no',
@@ -52,6 +54,11 @@ class CampusCalendarEvent extends Model
         return $query->where('is_published', true);
     }
 
+    public function startsAt(): ?Carbon
+    {
+        return $this->start_time ? $this->start_date->copy()->setTimeFromTimeString($this->start_time) : null;
+    }
+
     public function toPublicArray(): array
     {
         return [
@@ -60,6 +67,7 @@ class CampusCalendarEvent extends Model
             'title' => $this->title,
             'type' => $this->type,
             'start_date' => $this->start_date?->toDateString(),
+            'start_time' => $this->start_time ? substr($this->start_time, 0, 5) : null,
             'end_date' => $this->end_date?->toDateString(),
             'semester' => $this->semester,
             'week_no' => $this->week_no,

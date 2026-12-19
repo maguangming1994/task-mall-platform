@@ -5,15 +5,17 @@ namespace App\Modules\Community\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Account\Services\UserAvatarService;
 use App\Modules\Community\Models\UserBlock;
 use App\Modules\Community\Models\UserFollow;
 use App\Modules\Identity\Models\UserIdentityVerification;
-use App\Modules\Upload\Models\UploadedFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CommunitySocialController extends Controller
 {
+    public function __construct(private readonly UserAvatarService $avatars) {}
+
     public function follow(Request $request, string $userId): JsonResponse
     {
         $target = $this->resolveUser($userId);
@@ -135,12 +137,8 @@ class CommunitySocialController extends Controller
 
     private function avatarUrl(User $user): ?string
     {
-        if ($user->avatar_file_id === null) {
-            return null;
-        }
-        $avatar = UploadedFile::query()->find($user->avatar_file_id);
-
-        return $avatar === null ? null : rtrim((string) config('app.url'), '/').route('user-avatars.show', ['file' => $avatar], false);
+        // 与社区动态一致：本人上传头像优先，未上传时回退微信授权头像。
+        return $this->avatars->urlFor($user);
     }
 
     private function userState(User $viewer, User $target): array

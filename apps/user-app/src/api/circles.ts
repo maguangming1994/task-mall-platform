@@ -99,6 +99,7 @@ export interface CircleShellInfo {
 }
 
 export interface CircleMemberBrief {
+  avatar_url?: string | null
   user_id: string | null
   nickname: string
   role: CircleRole
@@ -116,6 +117,7 @@ export interface CirclePostItem {
   title: string
   content: string
   author: { id: string | null; nickname: string }
+  category_code?: string | null
   like_count: number
   liked_by_me: boolean
   comment_count: number
@@ -124,8 +126,13 @@ export interface CirclePostItem {
   published_at: string | null
 }
 
+/** 圈内动态筛选：全部 / 精华 / 问答 / 经验 / 资料 */
+export type CirclePostFilter = 'all' | 'featured' | 'question' | 'experience' | 'guide'
+
 /** 任务大厅的任务结构由后台任务内容动态决定，这里只约束通用字段 */
 export interface CircleTaskItem {
+  my_claim_id?: string | null
+  can_claim?: boolean
   id: string
   title?: string
   category?: string
@@ -139,6 +146,7 @@ export interface CircleCourseItem {
   id: string
   title: string
   subtitle: string | null
+  summary: string | null
   cover: string | null
   type: string
   sale_type: string
@@ -147,9 +155,37 @@ export interface CircleCourseItem {
   student_count: number
   lesson_count: number
   rating: number
+  tutor: { id: string | null; name: string | null } | null
+  enrollment: CircleCourseEnrollment | null
+}
+
+export interface CircleCourseEnrollment {
+  id: string
+  status: string
+  progress: number
+}
+
+export interface CircleCourseLesson {
+  id: number
+  type: string
+  title: string
+  duration_seconds: number
+  is_trial: boolean
+}
+
+export interface CircleCourseChapter {
+  id: number
+  title: string
+  lessons: CircleCourseLesson[]
+}
+
+export interface CircleCourseDetail extends CircleCourseItem {
+  intro: string | null
+  chapters: CircleCourseChapter[]
 }
 
 export interface CircleHomeResult {
+  learning_stats?: { checkin_days: number; study_seconds: number; completion_rate: number | null } | null
   circle: CircleShellInfo
   is_member: boolean
   locked: boolean
@@ -182,6 +218,7 @@ export interface CircleManageMember {
 }
 
 export interface CircleManageResult {
+  overview?: { recent_count: number; recent: Array<{ user_id: string | null; nickname: string }>; announcement_count: number; latest: string | null } | null
   circle: CircleShellInfo
   my_role: CircleRole
   stats: {
@@ -203,13 +240,13 @@ export interface CircleManageResult {
   member_pagination: { page: number; page_size: number; total: number; has_more: boolean }
 }
 
-export function getCircleHome(id: string, accessToken?: string | null) {
-  return apiRequest<CircleHomeResult>({ path: `/circles/${encodeURIComponent(id)}/home`, accessToken })
+export function getCircleHome(id: string, accessToken?: string | null, learningStats = false) {
+  return apiRequest<CircleHomeResult>({ path: `/circles/${encodeURIComponent(id)}/home${learningStats ? '?learning_stats=1' : ''}`, accessToken })
 }
 
 export function listCirclePosts(
   id: string,
-  params: { keyword?: string; page?: number; page_size?: number } = {},
+  params: { keyword?: string; filter?: CirclePostFilter; page?: number; page_size?: number } = {},
   accessToken?: string | null,
 ) {
   const query = buildQueryString(params)
@@ -233,7 +270,7 @@ export function listCircleTasks(
 
 export function listCircleCourses(
   id: string,
-  params: { page?: number; page_size?: number } = {},
+  params: { status?: 'all' | 'learning' | 'completed'; page?: number; page_size?: number } = {},
   accessToken?: string | null,
 ) {
   const query = buildQueryString(params)
@@ -243,11 +280,20 @@ export function listCircleCourses(
   })
 }
 
+export function getCircleCourse(id: string, courseId: string, accessToken?: string | null) {
+  return apiRequest<{ course: CircleCourseDetail; enrollment: CircleCourseEnrollment | null }>({
+    path: `/circles/${encodeURIComponent(id)}/courses/${encodeURIComponent(courseId)}`,
+    accessToken,
+  })
+}
+
 export interface CircleMaterialItem {
   id: string
   title: string
   description: string | null
+  category: { id: string; name: string } | null
   netdisk_type: string
+  netdisk_label: string
   file_type: string | null
   uploader_name: string
   view_count: number
@@ -256,14 +302,36 @@ export interface CircleMaterialItem {
   created_at: string | null
 }
 
+export interface CircleMaterialDetail {
+  id: string
+  title: string
+  description: string | null
+  category: { id: string; name: string } | null
+  netdisk_type: string
+  netdisk_label: string
+  file_type: string | null
+  uploader: { id: string | null; name: string }
+  view_count: number
+  fetch_count: number
+  created_at: string | null
+  is_circle_material: boolean
+}
+
 export function listCircleMaterials(
   id: string,
-  params: { keyword?: string; page?: number; page_size?: number } = {},
+  params: { keyword?: string; category_id?: string; page?: number; page_size?: number } = {},
   accessToken?: string | null,
 ) {
   const query = buildQueryString(params)
   return apiRequest<{ items: CircleMaterialItem[]; pagination: { page: number; page_size: number; total: number; has_more: boolean } }>({
     path: `/circles/${encodeURIComponent(id)}/materials${query ? `?${query}` : ''}`,
+    accessToken,
+  })
+}
+
+export function getCircleMaterial(id: string, materialId: string, accessToken?: string | null) {
+  return apiRequest<{ material: CircleMaterialDetail; already_fetched: boolean }>({
+    path: `/circles/${encodeURIComponent(id)}/materials/${encodeURIComponent(materialId)}`,
     accessToken,
   })
 }
@@ -336,12 +404,12 @@ export function markCircleAnnouncementsRead(token: string, id: string) {
   })
 }
 
-export function updateCircleAnnouncement(token: string, circleId: string, announcement: string | null) {
+export function updateCircleAnnouncement(token: string, circleId: string, announcement: string | null, notify = true) {
   return apiRequest<{ announcement: string | null }>({
     path: `/circles/${encodeURIComponent(circleId)}/announcement`,
     method: 'PUT',
     accessToken: token,
-    data: { announcement },
+    data: { announcement, notify },
   })
 }
 
@@ -398,7 +466,7 @@ export interface CircleAnnouncementReadResult {
 export function getCircleAnnouncementReads(
   token: string,
   circleId: string,
-  params: { page?: number; page_size?: number } = {},
+  params: { status?: 'read' | 'unread'; page?: number; page_size?: number } = {},
 ) {
   const query = buildQueryString(params)
   return apiRequest<CircleAnnouncementReadResult>({
@@ -418,7 +486,7 @@ export function remindCircleAnnouncement(token: string, circleId: string) {
 
 export function getCircleManage(
   id: string,
-  params: { member_keyword?: string; member_role?: CircleRole; member_muted?: '0' | '1'; member_page?: number; member_page_size?: number } = {},
+  params: { recent_only?: '1'; overview?: '1'; member_keyword?: string; member_role?: CircleRole; member_muted?: '0' | '1'; member_page?: number; member_page_size?: number } = {},
   accessToken?: string | null,
 ) {
   const query = buildQueryString(params)
@@ -443,8 +511,7 @@ export function getCircleDecoration(id: string, accessToken?: string | null) {
   })
 }
 
-/** 圈内点赞/取消点赞，liked 传入当前状态，取反调用 */
-export function likeCirclePost(token: string, circleId: string, postId: string, liked: boolean) {
+/** 圈内点赞/取消点赞，liked 传入当前状态，取反调用 */export function likeCirclePost(token: string, circleId: string, postId: string, liked: boolean) {
   return apiRequest<{ post_id: string; like_count: number; liked_by_me: boolean }>({
     path: `/circles/${encodeURIComponent(circleId)}/posts/${encodeURIComponent(postId)}/like`,
     method: liked ? 'DELETE' : 'POST',
@@ -554,5 +621,72 @@ export function highlightCirclePost(
     method: 'PUT',
     accessToken: token,
     data: { ...payload },
+  })
+}
+
+export interface CircleCheckinRecord {
+  id: string
+  checkin_date: string
+  content: string
+  reward_points: number
+  synced_post_id: string | null
+  synced_post_status?: string | null
+  created_at: string | null
+}
+
+export interface CircleCheckinStatus {
+  today_checked: boolean
+  streak_days: number
+  total_days: number
+  reward_points: number
+  content_min_length: number
+  content_max_length: number
+  max_images: number
+  recent: CircleCheckinRecord[]
+}
+
+export interface CircleCheckinResult {
+  id: string
+  checkin_date: string
+  content: string
+  reward_points: number
+  streak_days: number
+  post_id: string | null
+  post_status: string | null
+}
+
+/** 圈内打卡状态：今日是否已打、连续与累计天数、最近记录 */
+export function getCircleCheckinStatus(id: string, accessToken?: string | null) {
+  return apiRequest<CircleCheckinStatus>({
+    path: `/circles/${encodeURIComponent(id)}/checkin`,
+    accessToken,
+  })
+}
+
+export function submitCircleCheckin(
+  token: string,
+  id: string,
+  payload: { content: string; image_file_ids?: string[]; sync_to_circle?: boolean },
+) {
+  return apiRequest<CircleCheckinResult>({
+    path: `/circles/${encodeURIComponent(id)}/checkin`,
+    method: 'POST',
+    accessToken: token,
+    data: { ...payload },
+  })
+}
+
+export function listCircleCheckins(
+  id: string,
+  params: { page?: number; page_size?: number } = {},
+  accessToken?: string | null,
+) {
+  const query = buildQueryString(params)
+  return apiRequest<{
+    items: CircleCheckinRecord[]
+    pagination: { page: number; page_size: number; total: number; has_more: boolean }
+  }>({
+    path: `/circles/${encodeURIComponent(id)}/checkins${query ? `?${query}` : ''}`,
+    accessToken,
   })
 }

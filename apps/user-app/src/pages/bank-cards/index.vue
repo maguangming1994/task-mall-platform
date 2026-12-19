@@ -1,72 +1,77 @@
 <template>
-  <view class="page">
-    <view class="head">
-      <view class="back" @click="goBack"><text class="back-ic">‹</text></view>
-      <text class="head-title">银行卡管理</text>
-      <view class="back" />
-    </view>
+  <view class="mine-page bc-page">
+    <MineSkyHeader title="银行卡管理" compact />
+    <view class="mine-body">
+      <view v-if="loading" class="skel-wrap">
+        <view class="skel-card tm-skeleton" />
+        <view class="skel-card tm-skeleton" />
+      </view>
 
-    <view v-if="loading" class="card">
-      <view class="skel-card tm-skeleton" />
-      <view class="skel-card tm-skeleton" />
-    </view>
-
-    <template v-else>
-      <view v-if="cards.length" class="card">
-        <view v-for="c in cards" :key="c.id" class="bank-card" :class="{ default: c.is_default }">
-          <view class="bank-card-bg" />
-          <view class="bank-row">
-            <view class="bank-logo"><text>{{ c.bank_name.slice(0, 1) }}</text></view>
-            <view class="bank-main">
-              <text class="bank-name">{{ c.bank_name }}</text>
-              <text class="bank-type">储蓄卡</text>
+      <RequestFeedback v-else-if="!auth.accessToken" message="登录后查看银行卡" action="去登录" @retry="openLogin" />
+      <RequestFeedback v-else-if="failed" message="银行卡列表加载失败" @retry="load" />
+      <template v-else>
+        <view v-if="cards.length" class="bc-list">
+          <view v-for="c in cards" :key="c.id" class="bc-card">
+            <view class="bc-top">
+              <view class="bc-logo"><image src="/static/mine/pay-bank.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
+              <view class="bc-main">
+                <text class="bc-name">{{ c.bank_name }}</text>
+                <text class="bc-type">储蓄卡</text>
+              </view>
+              <text v-if="c.is_default" class="mine-pill">默认</text>
             </view>
-            <text v-if="c.is_default" class="bank-default">默认</text>
-          </view>
-          <text class="bank-num">{{ c.card_masked }}</text>
-          <view class="bank-foot">
-            <text class="bank-holder">{{ c.cardholder_name }}</text>
-            <view class="bank-ops">
-              <text v-if="!c.is_default" class="bank-op" @click="setDefault(c.id)">设为默认</text>
-              <text class="bank-op danger" @click="removeCard(c.id)">解绑</text>
+            <text class="bc-num">{{ c.card_masked }}</text>
+            <view class="bc-foot">
+              <text class="bc-holder">{{ c.cardholder_name }}</text>
+              <view class="bc-ops">
+                <text v-if="!c.is_default" class="bc-op" @click="setDefault(c.id)">设为默认</text>
+                <text class="bc-op danger" @click="removeCard(c.id)">解绑</text>
+              </view>
             </view>
           </view>
+          <button class="mine-btn-primary bc-add" @click="goAdd">+ 添加银行卡</button>
         </view>
-      </view>
 
-      <view v-else class="empty">
-        <view class="empty-ic">💳</view>
-        <text class="empty-title">暂无绑定银行卡</text>
-        <text class="empty-copy">绑定银行卡用于后续资金服务</text>
-      </view>
-
-      <view class="add-btn-wrap">
-        <button class="add-btn" @click="goAdd">+ 添加银行卡</button>
-      </view>
-    </template>
+        <view v-else class="bc-empty">
+          <image class="bc-empty-art" src="/static/mine/account/bank.jpg" mode="aspectFit" />
+          <text class="bc-empty-title">暂无绑定银行卡</text>
+          <text class="bc-empty-copy">绑定银行卡用于后续资金服务（如提现、交易结算等）</text>
+          <button class="mine-btn-primary bc-empty-btn" @click="goAdd">+ 添加银行卡</button>
+        </view>
+      </template>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import RequestFeedback from '@/components/RequestFeedback.vue'
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import MineSkyHeader from '@/components/MineSkyHeader.vue'
 import { useAuthStore } from '@/stores/auth'
 import { listBankCards, setDefaultBankCard, deleteBankCard, type BankCard } from '@/api/bank-cards'
 
 const auth = useAuthStore()
 const cards = ref<BankCard[]>([])
+const failed = ref(false)
 const loading = ref(false)
 
 onShow(() => { load() })
 
+function openLogin() {
+  uni.navigateTo({ url: '/pages/login/index' })
+}
+
 async function load() {
-  if (!auth.accessToken) { uni.navigateTo({ url: '/pages/login/index' }); return }
-  loading.value = cards.value.length === 0
+  if (!auth.accessToken) { cards.value = []; return }
+  if (loading.value) return
+  failed.value = false
+  loading.value = true
   try {
     const res = await listBankCards(auth.accessToken)
     cards.value = res.items
   } catch {
-    uni.showToast({ title: '加载失败', icon: 'none' })
+    failed.value = true
   } finally {
     loading.value = false
   }
@@ -100,39 +105,169 @@ function removeCard(id: string) {
 }
 
 function goAdd() { uni.navigateTo({ url: '/pages/bank-card-add/index' }) }
-function goBack() { uni.navigateBack({ delta: 1 }) }
 </script>
 
 <style scoped>
-.page{min-height:100vh;background:#F4F6F4;padding-bottom:40rpx}
-.head{display:flex;align-items:center;justify-content:space-between;padding:20rpx 24rpx;background:#fff}
-.back{width:56rpx;height:56rpx;display:flex;align-items:center;justify-content:center}
-.back-ic{font-size:48rpx;color:#191B1F;line-height:1}
-.head-title{font-size:32rpx;font-weight:700;color:#191B1F}
-.card{margin:20rpx 24rpx 0}
-.bank-card{position:relative;border-radius:24rpx;padding:32rpx;color:#fff;margin-bottom:24rpx;overflow:hidden;background:linear-gradient(135deg,#12D978,#08A152)}
-.bank-card.default{background:linear-gradient(135deg,#12D978,#08A152)}
-.bank-card:not(.default){background:linear-gradient(135deg,#FF9A3D,#F2620A)}
-.bank-card-bg{position:absolute;width:280rpx;height:280rpx;border-radius:50%;background:rgba(255,255,255,.08);top:-120rpx;right:-60rpx}
-.bank-row{display:flex;align-items:center;gap:16rpx;position:relative}
-.bank-logo{width:64rpx;height:64rpx;border-radius:16rpx;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:28rpx;font-weight:800}
-.bank-main{flex:1}
-.bank-name{font-size:28rpx;font-weight:700;display:block}
-.bank-type{font-size:20rpx;opacity:.8;margin-top:4rpx;display:block}
-.bank-default{font-size:20rpx;background:rgba(255,255,255,.25);border-radius:8rpx;padding:4rpx 12rpx}
-.bank-num{font-size:36rpx;font-weight:700;letter-spacing:4rpx;margin-top:32rpx;display:block;position:relative}
-.bank-foot{display:flex;justify-content:space-between;align-items:center;margin-top:24rpx;position:relative}
-.bank-holder{font-size:22rpx;opacity:.85}
-.bank-ops{display:flex;gap:20rpx}
-.bank-op{font-size:22rpx;opacity:.9}
-.bank-op.danger{opacity:.75}
-.empty{display:flex;flex-direction:column;align-items:center;padding:120rpx 48rpx;gap:16rpx}
-.empty-ic{font-size:80rpx}
-.empty-title{font-size:30rpx;font-weight:700;color:#191B1F}
-.empty-copy{font-size:24rpx;color:#AEB3BB}
-.add-btn-wrap{padding:40rpx 24rpx}
-.add-btn{width:100%;height:88rpx;line-height:88rpx;border-radius:44rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:30rpx;font-weight:700;border:0}
-.skel-card{height:220rpx;border-radius:24rpx;margin-bottom:24rpx}
-.tm-skeleton{background:linear-gradient(90deg,#F0F2F0 25%,#E8EBE8 50%,#F0F2F0 75%);background-size:400% 100%;animation:sk 1.2s ease infinite}
-@keyframes sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+/* 银行卡管理：蓝天头图 + 白卡卡面列表 / 3D 空状态插画，390 设计稿数值 ×2 = rpx。 */
+.bc-page {
+  padding-bottom: 60rpx;
+}
+
+/* 加载骨架 */
+.skel-wrap {
+  padding-top: 20rpx;
+}
+
+.skel-card {
+  height: 240rpx;
+  margin-bottom: 20rpx;
+  border-radius: 28rpx;
+}
+
+/* 卡列表 */
+.bc-list {
+  padding-top: 20rpx;
+}
+
+.bc-card {
+  padding: 28rpx;
+  border: 1rpx solid #eef2ef;
+  border-radius: 28rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 4rpx rgba(20, 30, 24, .03), 0 14rpx 36rpx rgba(20, 30, 24, .05);
+}
+
+.bc-card + .bc-card {
+  margin-top: 20rpx;
+}
+
+.bc-top {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.bc-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  flex: none;
+  border-radius: 20rpx;
+  background: linear-gradient(135deg, #19cf78, #0aa957);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 800;
+}
+
+.bc-logo-txt {
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 800;
+}
+
+.bc-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.bc-name {
+  display: block;
+  color: #161d18;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.bc-type {
+  display: block;
+  margin-top: 4rpx;
+  color: #9aa3a0;
+  font-size: 20rpx;
+}
+
+.bc-num {
+  display: block;
+  margin-top: 24rpx;
+  color: #161d18;
+  font-size: 40rpx;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 3rpx;
+}
+
+.bc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid #f1f4f2;
+}
+
+.bc-holder {
+  color: #7c8580;
+  font-size: 22rpx;
+}
+
+.bc-ops {
+  display: flex;
+  align-items: center;
+  gap: 26rpx;
+}
+
+.bc-op {
+  color: #0aa957;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+.bc-op.danger {
+  color: #9aa3a0;
+  font-weight: 400;
+}
+
+.bc-add {
+  margin-top: 32rpx;
+}
+
+/* 空状态 */
+.bc-empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  margin-top: 20rpx;
+  padding: 30rpx 40rpx 64rpx;
+  border-radius: 28rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 4rpx rgba(20, 30, 24, .03), 0 14rpx 36rpx rgba(20, 30, 24, .05);
+}
+
+.bc-empty-art {
+  width: 100%;
+  max-width: 570rpx;
+  height: 420rpx;
+}
+
+.bc-empty-title {
+  margin-top: 20rpx;
+  color: #161d18;
+  font-size: 36rpx;
+  font-weight: 800;
+}
+
+.bc-empty-copy {
+  max-width: 520rpx;
+  margin-top: 16rpx;
+  color: #7c8580;
+  font-size: 24rpx;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.bc-empty-btn {
+  width: 470rpx;
+  margin-top: 44rpx;
+}
 </style>

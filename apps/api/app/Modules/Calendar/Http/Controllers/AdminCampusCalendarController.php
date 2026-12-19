@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Calendar\Models\CampusCalendarEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class AdminCampusCalendarController extends Controller
@@ -43,7 +44,20 @@ class AdminCampusCalendarController extends Controller
 
     public function update(Request $request, CampusCalendarEvent $event): JsonResponse
     {
-        $event->update($request->validate($this->rules(true)));
+        $data = $request->validate($this->rules(true));
+        DB::transaction(function () use ($event, $data) {
+            $locked = CampusCalendarEvent::query()->lockForUpdate()->findOrFail($event->id);
+            $locked->update($data);
+            $reminders = DB::table('campus_calendar_reminders')->where('event_id', $locked->id);
+            if (! $locked->is_published || $locked->wasChanged('campus_id') || ! $locked->startsAt()) {
+                $reminders->delete();
+            } elseif ($locked->wasChanged(['start_date', 'start_time'])) {
+                foreach ([15, 30, 60] as $minutes) {
+                    (clone $reminders)->where('minutes', $minutes)
+                        ->update(['remind_at' => $locked->startsAt()->subMinutes($minutes)]);
+                }
+            }
+        });
 
         return ApiResponse::success(['event' => $event->fresh()->toPublicArray()]);
     }
@@ -67,6 +81,7 @@ class AdminCampusCalendarController extends Controller
             'title' => [$required, 'string', 'max:120'],
             'type' => [$required, Rule::in(CampusCalendarEvent::TYPES)],
             'start_date' => [$required, 'date'],
+            'start_time' => ['nullable', 'date_format:H:i'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'semester' => ['nullable', 'string', 'max:32'],
             'week_no' => ['nullable', 'integer', 'min:1', 'max:60'],

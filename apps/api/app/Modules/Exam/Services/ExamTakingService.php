@@ -19,11 +19,25 @@ use Illuminate\Validation\ValidationException;
 class ExamTakingService
 {
     /** @return array<int, array<string, mixed>> */
-    public function requirements(User $user): array
+    public function requirements(User $user, bool $withHistory = false): array
     {
         $requirements = $this->applicableRequirements($user);
 
-        return $requirements->map(fn (ExamRequirement $requirement): array => $this->presentRequirementCard($user, $requirement))->values()->all();
+        $history = $withHistory ? ExamAttempt::query()->where('user_id', $user->id)
+            ->whereIn('requirement_id', $requirements->pluck('id'))->whereNotNull('submitted_at')
+            ->latest('submitted_at')->limit(30)->get()->groupBy('requirement_id') : collect();
+
+        return $requirements->map(function (ExamRequirement $requirement) use ($user, $history, $withHistory): array {
+            $card = $this->presentRequirementCard($user, $requirement);
+            if ($withHistory) {
+                $card['history'] = $history->get($requirement->id, collect())->map(fn ($attempt) => [
+                    'id' => $attempt->public_id, 'score' => $attempt->score,
+                    'submitted_at' => $attempt->submitted_at->toIso8601String(),
+                ])->values();
+            }
+
+            return $card;
+        })->values()->all();
     }
 
     /** @return array<string, mixed> */
@@ -674,6 +688,7 @@ class ExamTakingService
 
         return [
             'attempt_id' => $attempt->public_id,
+            'requirement_id' => $attempt->requirement?->public_id,
             'paper' => [
                 'title' => $paper->title,
                 'pass_score' => (int) ($attempt->pass_score ?? $paper->pass_score),
@@ -749,6 +764,7 @@ class ExamTakingService
 
         return [
             'attempt_id' => $attempt->public_id,
+            'requirement_id' => $attempt->requirement?->public_id,
             'status' => $attempt->status,
             'score' => $attempt->score,
             'passed' => $attempt->status === ExamAttempt::STATUS_PASSED,

@@ -12,22 +12,27 @@
       <view class="hero-col"><text class="hero-num">{{ dashboard ? dashboard.summary.reward_points_total : 0 }}</text><text class="hero-label">获得积分</text></view>
     </view>
 
-    <view class="invite-panel"><view class="invite-code"><text class="code-label">我的邀请码</text><view class="code-line"><text class="code">{{ displayReferralCode }}</text><button class="copy-icon" :disabled="!referralCode" aria-label="复制邀请码" @click="copyCode">复制</button></view></view><view class="reward-badge"><text>{{ rewardPoints }}</text><small>积分 / 人</small></view><view class="invite-actions"><button class="poster-button" :disabled="!referralCode" @click="openPoster">生成邀请海报</button><button class="link-button" :disabled="!referralCode" @click="copyLink">复制链接</button></view></view>
+    <view class="invite-panel"><view class="invite-code"><text class="code-label">我的邀请码</text><view class="code-line"><text class="code">{{ displayReferralCode }}</text><button class="copy-icon" :disabled="!referralCode" aria-label="复制邀请码" @click="copyCode">复制</button></view></view><view class="reward-badge"><text>{{ rewardPoints }}</text><small>积分 / 人</small></view><view class="invite-actions"><button class="poster-button" :disabled="!referralCode" @click="openPoster">邀请海报</button>
+<!-- #ifdef MP-WEIXIN -->
+<button class="link-button" :disabled="!referralCode" open-type="share">邀请微信好友</button>
+<!-- #endif -->
+<!-- #ifndef MP-WEIXIN -->
+<button class="link-button" :disabled="!referralCode" @click="copyLink">复制链接</button>
+<!-- #endif -->
+</view></view>
 
     <view v-if="loading && !dashboard" class="state-card" role="status" aria-live="polite"><view class="spinner" /><text>正在同步邀请规则与好友进度…</text></view>
     <view v-else-if="loadError && !dashboard" class="state-card error-state" role="alert"><text class="state-icon">!</text><text>邀请数据暂时不可用</text><small>{{ loadError }}</small><button @click="load">重试</button></view>
 
-    <view v-if="dashboard" class="section-card rules-card"><view class="section-head"><view class="section-heading"><text class="section-icon">♔</text><view><text class="section-title">如何获得奖励</text><text class="section-subtitle">好友完成全部条件后，你将获得对应奖励</text></view></view></view><view class="rule-flow"><view class="rule-step"><view class="rule-icon invite">♙+</view><text>好友通过你的<br />邀请加入</text></view><text class="flow-arrow">→</text><view class="rule-step"><view class="rule-icon done">✓</view><text>好友完成<br />全部条件</text></view><text class="flow-arrow">→</text><view class="rule-step"><view class="rule-icon reward">＋</view><text>你获得<br />奖励积分</text></view></view><view class="rule-note">ⓘ　仅在好友全部条件完成后，奖励才会发放。</view></view>
+    <view v-if="dashboard" class="section-card rules-card"><view class="section-head"><view class="section-heading"><text class="section-icon">♔</text><view><text class="section-title">如何获得奖励</text><text class="section-subtitle">好友完成全部条件后，你将获得对应奖励</text></view></view></view><view class="rule-flow"><view class="rule-step"><view class="rule-icon invite">♙+</view><text>好友通过你的<br />邀请加入</text></view><text class="flow-arrow">→</text><view class="rule-step"><view class="rule-icon done">✓</view><text>好友完成<br />全部条件</text></view><text class="flow-arrow">→</text><view class="rule-step"><view class="rule-icon reward">＋</view><text>你获得<br />奖励积分</text></view></view><view class="rule-note"><view v-for="step in dashboard.rules.milestones" :key="step.code">{{ step.label }} · {{ step.description }}</view><view>本月还可获得 {{ dashboard.summary.remaining_rewards_this_month }} 次邀请奖励</view></view></view>
 
     <view class="section-card bind-card"><view class="section-heading"><text class="section-icon bind-icon">♙+</text><view><text class="section-kicker">绑定邀请</text><text class="section-title">我收到了好友邀请</text></view><button class="where-button" @click="showInviteHelp">邀请码在哪里？</button></view><text v-if="pendingCode" class="pending-tip">已从邀请链接识别邀请码 {{ pendingCode }}，确认无误后绑定。</text><view class="bind-row"><input v-model.trim="bindCode" class="bind-input" maxlength="32" placeholder="输入好友邀请码" /><button class="bind-button" :loading="binding" :disabled="binding" @click="bind">确认绑定</button></view><text class="bind-help">推荐关系仅可绑定一次，请核对邀请人后再提交。</text></view>
 
-    <view v-if="dashboard" class="section-card progress-card"><view class="section-head"><view class="section-heading"><text class="section-icon progress-icon">▥</text><view><text class="section-kicker">邀请进度</text><text class="section-title">我的好友</text></view></view><button class="history-button" @click="showInviteHistory">邀请记录　›</button></view><view class="progress-summary"><view><text class="progress-icon-large">♙♙</text><strong>{{ dashboard.summary.invited_count }}</strong><small>已邀请（人）</small><em>通过你的邀请链接<br />或邀请码加入</em></view><view><text class="progress-icon-large done-color">✓</text><strong>{{ dashboard.summary.rewarded_count }}</strong><small>完成条件（人）</small><em>好友完成全部条件，<br />奖励将自动到账</em></view><view><text class="progress-icon-large reward-color">★</text><strong>{{ dashboard.summary.reward_points_total }}</strong><small>获得积分（分）</small><em>每成功邀请 1 人，<br />获得对应奖励</em></view></view><view v-if="items.length" class="friends-list"><view v-for="item in items" :key="item.id" class="friend-row"><view class="friend-avatar">{{ item.referred_user.nickname.slice(0, 1) }}</view><view class="friend-main"><text>{{ item.referred_user.nickname }}</text><small>绑定于 {{ formatDate(item.bound_at) }}</small></view><text class="status-pill">{{ statusText(item.status) }}</text></view></view></view>
+    <view v-if="dashboard" class="section-card progress-card"><view class="section-head"><view class="section-heading"><text class="section-icon progress-icon">▥</text><view><text class="section-kicker">邀请进度</text><text class="section-title">我的好友</text></view></view><button class="history-button" @click="showInviteHistory">{{ expanded ? '收起记录' : '邀请记录' }}</button></view><view class="progress-summary"><view><text class="progress-icon-large">♙♙</text><strong>{{ dashboard.summary.invited_count }}</strong><small>已邀请（人）</small><em>通过你的邀请链接<br />或邀请码加入</em></view><view><text class="progress-icon-large done-color">✓</text><strong>{{ dashboard.summary.rewarded_count }}</strong><small>完成条件（人）</small><em>好友完成全部条件，<br />奖励将自动到账</em></view><view><text class="progress-icon-large reward-color">★</text><strong>{{ dashboard.summary.reward_points_total }}</strong><small>获得积分（分）</small><em>每成功邀请 1 人，<br />获得对应奖励</em></view></view><view v-if="expanded && !items.length" class="rule-note">暂无邀请记录，先分享给好友吧。</view><view v-if="expanded && items.length" class="friends-list"><view v-for="item in items" :key="item.id" class="friend-row"><view class="friend-avatar">{{ item.referred_user.nickname.slice(0, 1) }}</view><view class="friend-main"><text>{{ item.referred_user.nickname }}</text><small>绑定于 {{ formatDate(item.bound_at) }}</small><small v-for="step in item.milestones" :key="step.code">{{ step.label }} · {{ step.completed ? "已完成" : "待完成" }}</small></view><text class="status-pill">{{ statusText(item.status) }}</text></view></view></view>
 
     <view class="compliance-card"><text class="compliance-icon">♢</text><view><text class="compliance-title">合规邀请 · 安心分享</text><text class="compliance-copy">禁止使用不正当手段（如刷单、批量注册、虚假信息等）获取奖励。平台将对违规行为进行处理，必要时追究法律责任。详情见 <text class="link">《用户协议》</text> 和 <text class="link">《隐私政策》</text>。</text></view></view>
 
-    <!-- #ifdef MP-WEIXIN -->
-    <button class="wechat-share" :disabled="!referralCode" open-type="share">分享</button>
-    <!-- #endif -->
+
     </template>
     <AppTabBar current-target="account" />
   </view>
@@ -59,7 +64,7 @@ const binding = ref(false)
 const referralCode = computed(() => dashboard.value?.referral_code || '')
 const rewardPoints = computed(() => dashboard.value?.rules.reward.points ?? 0)
 const items = computed(() => dashboard.value?.items || [])
-const displayReferralCode = computed(() => referralCode.value ? `******${referralCode.value.slice(-2)}` : '加载中')
+const displayReferralCode = computed(() => referralCode.value || (loading.value ? '加载中' : '暂无邀请码'))
 const sharePath = computed(() => dashboard.value?.share.path || '/pages/referrals/index')
 
 onLoad((options) => {
@@ -94,6 +99,7 @@ async function load() {
 async function bind() {
   const code = bindCode.value.trim().toUpperCase()
   if (!auth.accessToken || !code) return uni.showToast({ title: '请输入好友邀请码', icon: 'none' })
+  if (code === referralCode.value.toUpperCase()) return uni.showToast({ title: '不能绑定自己的邀请码', icon: 'none' })
   binding.value = true
   try { await bindReferral(auth.accessToken, code); bindCode.value = ''; pendingCode.value = ''; uni.removeStorageSync(pendingStorageKey); uni.showToast({ title: '邀请关系绑定成功', icon: 'success' }); await load() }
   catch (error) { uni.showToast({ title: errorMessage(error, '绑定失败，请稍后重试'), icon: 'none', duration: 3000 }) }
@@ -105,8 +111,9 @@ function copyLink() { if (referralCode.value) uni.setClipboardData({ data: invit
 function inviteLink() { let link = sharePath.value; const publicBase = String(import.meta.env.VITE_H5_PUBLIC_URL || '').trim().replace(/\/$/, ''); if (publicBase) link = `${publicBase}/#${sharePath.value}`; /* #ifdef H5 */ if (!publicBase) link = `${window.location.origin}/#${sharePath.value}`; /* #endif */ return link }
 function openPoster() { if (!referralCode.value) return uni.showToast({ title: '邀请码加载完成后再生成海报', icon: 'none' }); uni.navigateTo({ url: '/pages/referral-poster/index' }) }
 function showInviteHelp() { uni.showModal({ title: '邀请码在哪里？', content: '请向邀请你的好友索取邀请码，确认无误后再绑定。', showCancel: false }) }
-function showInviteHistory() { if (!items.value.length) uni.showToast({ title: '暂时还没有邀请记录', icon: 'none' }); else uni.showToast({ title: `共 ${items.value.length} 条邀请记录`, icon: 'none' }) }
-function shareTitle() { return `邀请你加入任务商城，完成条件可得 ${rewardPoints.value} 积分奖励` }
+const expanded = ref(false)
+function showInviteHistory() { expanded.value = !expanded.value }
+function shareTitle() { return `邀请你加入校园任务商城，和我一起做任务` }
 function statusText(value: string) { return ({ tracking: '进行中', rewarded: '奖励已到账', qualified_cap_reached: '已达标·本月名额已满', revoked: '已失效' } as Record<string, string>)[value] || '进度跟踪中' }
 function errorMessage(error: unknown, fallback: string) { return error instanceof Error ? error.message : fallback }
 </script>

@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page" :style="safeArea">
     <view class="subnav">
       <view class="back" @click="goBack"><text>‹</text></view>
       <text class="nav-title">TA 的闲置</text>
@@ -44,7 +44,7 @@
       <view v-else-if="items.length" class="card">
         <view v-for="item in items" :key="item.id" class="sh-item" @click="openDetail(item.id)">
           <image v-if="item.cover" class="cover" :src="resolveCover(item.cover)" mode="aspectFill" />
-          <view v-else class="cover placeholder"><text>{{ item.title.slice(0, 1) }}</text></view>
+          <view v-else class="cover placeholder"><image src="/static/icons/cat-secondhand.svg" mode="aspectFit" style="width:52rpx;height:52rpx;vertical-align:middle;flex:none" /></view>
           <view class="main">
             <text class="title">{{ item.title }}</text>
             <view class="tags">
@@ -94,6 +94,8 @@
 </template>
 
 <script setup lang="ts">
+import { createTopSafeAreaStyle } from '@/utils/safeArea'
+const safeArea = createTopSafeAreaStyle()
 import { onLoad } from '@dcloudio/uni-app'
 import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -239,4 +241,7 @@ function previewRatingImages(images: string[], idx: number) {
 .empty { display:flex; flex-direction:column; align-items:center; padding:120rpx 48rpx; }
 .empty-title { font-size:28rpx; font-weight:700; color:var(--t1); }
 .empty-sub { font-size:23rpx; color:var(--t3); margin-top:12rpx; text-align:center; line-height:1.6; }
+/* #ifdef MP-WEIXIN */
+.page { padding-top: var(--tm-custom-header-top); }
+/* #endif */
 </style>

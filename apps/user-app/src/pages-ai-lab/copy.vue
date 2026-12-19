@@ -1,43 +1,61 @@
 <template>
-  <view class="page">
-    <view class="card">
-      <text class="label">模板</text>
-      <picker :range="templateNames" :value="templateIndex" @change="onTemplateChange">
-        <view class="picker">{{ templateNames[templateIndex] || '默认模板' }}</view>
-      </picker>
-
-      <text class="label">主题</text>
-      <input v-model="form.topic" class="input" maxlength="100" placeholder="例如：招牌鸡腿煎蛋饭" />
-
-      <text class="label">补充信息</text>
-      <textarea v-model="form.keywords" class="textarea" maxlength="300" placeholder="卖点、场景、目标人群（选填）" />
-
-      <text class="label">语气</text>
-      <picker :range="toneOptions" :value="toneIndex" @change="onToneChange">
-        <view class="picker">{{ toneOptions[toneIndex] || '默认' }}</view>
-      </picker>
-
-      <view v-if="capability && capability.status !== 'ready'" class="notice">
-        {{ capability.reason || '该能力尚未配置，暂不可生成。' }}
+  <AiLabPageShell title="AI 文案">
+    <view class="ai-page copy-page">
+      <view class="ai-quota-banner">
+        <image class="ai-quota-art" src="/static/ai-lab/quill.jpg" mode="aspectFill" />
+        <view class="ai-quota-copy">本月剩余 <text class="ai-quota-number">{{ capability?.quota.available ?? 0 }}</text> 次</view>
+        <view class="ai-quota-sparkle" />
       </view>
 
-      <button class="submit" :disabled="submitting || !canSubmit" @tap="submit">
-        {{ submitting ? '生成中…' : '生成文案' }}
-      </button>
-    </view>
+      <view class="ai-soft-card ai-form-card">
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/layers.svg" /><text>模板</text></view>
+          <picker :range="templateNames" :value="templateIndex" @change="onTemplateChange">
+            <view class="ai-picker">{{ templateNames[templateIndex] || '默认模板' }}</view>
+          </picker>
+        </view>
 
-    <view v-if="result" class="card result">
-      <text class="result-title">生成结果</text>
-      <text class="result-content">{{ result }}</text>
-      <text class="disclosure">内容由 AI 生成，请核对后使用。</text>
-      <button class="copy" @tap="copyResult">复制文案</button>
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/edit.svg" /><text>主题</text></view>
+          <input v-model="form.topic" class="ai-input" maxlength="100" placeholder="例如：招牌鸡腿煎蛋饭" />
+        </view>
+
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/note.svg" /><text>补充信息</text></view>
+          <textarea v-model="form.keywords" class="ai-textarea" maxlength="300" placeholder="卖点、场景、目标人群（选填）" />
+        </view>
+
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/audio.svg" /><text>语气</text></view>
+          <picker :range="toneOptions" :value="toneIndex" @change="onToneChange">
+            <view class="ai-picker">{{ toneOptions[toneIndex] || '默认' }}</view>
+          </picker>
+        </view>
+
+        <view v-if="capability && capability.status !== 'ready'" class="ai-notice">
+          <text class="ai-info-icon">i</text>
+          <text>{{ capability.reason || '该能力尚未配置，暂不可生成。' }}</text>
+        </view>
+
+        <button class="ai-submit" :disabled="submitting || !canSubmit" @tap="submit">
+          {{ submitting ? '生成中…' : '生成文案' }}
+        </button>
+      </view>
+
+      <view v-if="result" class="ai-soft-card ai-result-card">
+        <text class="ai-result-title">生成结果</text>
+        <text class="ai-result-content">{{ result }}</text>
+        <text class="ai-disclosure">内容由 AI 生成，请核对后使用。</text>
+        <button class="ai-copy-btn" @tap="copyResult">复制文案</button>
+      </view>
     </view>
-  </view>
+  </AiLabPageShell>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import AiLabPageShell from '@/components/AiLabPageShell.vue'
 import {
   createAiLabCopy,
   getAiLabCatalog,
@@ -126,17 +144,5 @@ onLoad((options) => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
-.card { background: #fff; border-radius: 20rpx; padding: 28rpx; margin-bottom: 20rpx; }
-.label { display: block; margin: 22rpx 0 10rpx; font-size: 24rpx; color: #6b7280; }
-.label:first-child { margin-top: 0; }
-.input, .picker, .textarea { background: #f5f6f8; border-radius: 14rpx; padding: 20rpx; font-size: 26rpx; color: #111827; }
-.textarea { width: 100%; height: 150rpx; box-sizing: border-box; }
-.notice { margin-top: 20rpx; padding: 18rpx; border-radius: 12rpx; background: #fff7ed; color: #b45309; font-size: 22rpx; line-height: 1.6; }
-.submit { margin-top: 28rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; line-height: 84rpx; }
-.submit[disabled] { background: #e5e7eb; color: #9ca3af; }
-.result-title { font-size: 28rpx; font-weight: 700; color: #111827; }
-.result-content { display: block; margin-top: 16rpx; font-size: 26rpx; line-height: 1.8; color: #374151; white-space: pre-wrap; }
-.disclosure { display: block; margin-top: 16rpx; font-size: 20rpx; color: #9ca3af; }
-.copy { margin-top: 20rpx; background: #eef2ff; color: #2f6bff; border-radius: 999rpx; font-size: 26rpx; line-height: 76rpx; }
+.copy-page .ai-textarea{height:184rpx}.copy-page .ai-submit{margin-top:84rpx}
 </style>

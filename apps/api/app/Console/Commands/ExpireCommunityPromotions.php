@@ -15,8 +15,10 @@ class ExpireCommunityPromotions extends Command
     {
         $result = $promotions->expireDue();
         $this->info(sprintf(
-            '置顶到期 %d 条，广告位开始 %d 条，广告位结束 %d 条。',
+            '置顶到期 %d 条，超时未支付置顶 %d 条，超时未支付广告 %d 条，广告位开始 %d 条，广告位结束 %d 条。',
             $result['pins_expired'],
+            $result['pins_cancelled'],
+            $result['campaigns_cancelled'],
             $result['schools_started'],
             $result['schools_finished'],
         ));

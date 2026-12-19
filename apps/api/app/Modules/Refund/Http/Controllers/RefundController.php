@@ -11,6 +11,7 @@ use App\Modules\Refund\Models\ReturnShippingCompensation;
 use App\Modules\Refund\Services\RefundService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RefundController extends Controller
 {
@@ -38,7 +39,15 @@ class RefundController extends Controller
 
     public function index(Request $q): JsonResponse
     {
-        return ApiResponse::success(['items' => Refund::query()->where('user_id', $q->user()->id)->latest()->get()->map(fn ($r) => $this->data($r))]);
+        $refunds = Refund::query()->where('user_id', $q->user()->id)
+            ->addSelect(['external_status' => DB::table('refund_components')
+                ->select('status')->whereColumn('refund_id', 'refunds.id')->where('component_type', 'external')])
+            ->latest()->get();
+
+        return ApiResponse::success(['items' => $refunds->map(fn (Refund $r) => [
+            ...$this->data($r),
+            'external_refund_failed' => $r->status === 'processing' && $r->external_status === 'failed',
+        ])]);
     }
 
     public function adminIndex(Request $request): JsonResponse

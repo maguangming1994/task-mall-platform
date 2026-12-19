@@ -5,9 +5,11 @@ namespace App\Modules\Support\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Support\Models\SupportTicket;
+use App\Modules\Upload\Models\UploadedFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SupportTicketController extends Controller
 {
@@ -31,11 +33,19 @@ class SupportTicketController extends Controller
             'category' => ['required', 'in:task,order,after_sale,assets,account,community,other'],
             'subject' => ['required', 'string', 'max:160'],
             'content' => ['required', 'string', 'min:5', 'max:5000'],
-            'related_type' => ['nullable', 'in:task,order,after_sale,asset,community'],
+            'related_type' => ['nullable', 'in:task,order,after_sale,asset,community,feedback'],
             'related_public_id' => ['nullable', 'string', 'size:26'],
-            'attachment_file_ids' => ['nullable', 'array', 'max:6'],
-            'attachment_file_ids.*' => ['string', 'size:26'],
+            'attachment_file_ids' => ['nullable', 'array', $request->input('related_type') === 'feedback' ? 'max:3' : 'max:6'],
+            'attachment_file_ids.*' => ['string', 'size:26', 'distinct'],
         ]);
+        if (($data['related_type'] ?? null) === 'feedback') {
+            $ids = $data['attachment_file_ids'] ?? [];
+            if ($ids && UploadedFile::query()->whereIn('public_id', $ids)
+                ->where('owner_user_id', $request->user()->id)->where('purpose', 'support_feedback')
+                ->where('status', 'clean')->count() !== count($ids)) {
+                throw ValidationException::withMessages(['attachment_file_ids' => '截图不可用，请重新上传。']);
+            }
+        }
         $ticket = DB::transaction(function () use ($request, $data): SupportTicket {
             $ticket = SupportTicket::query()->create([
                 'user_id' => $request->user()->id, 'category' => $data['category'], 'subject' => $data['subject'],

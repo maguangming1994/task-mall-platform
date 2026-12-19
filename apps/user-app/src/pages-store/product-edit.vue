@@ -49,6 +49,14 @@
             <view class="picker">{{ fulfillmentNames[sku.fulfillmentIndex] }}</view>
           </picker>
         </view>
+        <template v-if="sku.fulfillmentIndex === 2">
+          <view class="field"><text class="label">卡密自动发货</text><switch :checked="sku.cardKeyEnabled" color="#08A152" @change="onCardKeyChange(sku, $event)" /></view>
+          <template v-if="sku.cardKeyEnabled">
+            <view class="field"><text class="label">整条复制模板</text><input v-model="sku.cardKeyTemplate" class="input" maxlength="500" placeholder="例如：账号：{账号} 密码：{密码}" /></view>
+            <view class="field"><text class="label">交付说明</text><input v-model="sku.cardKeyNote" class="input" maxlength="500" placeholder="例如：付款后自动发放，不支持自助售后" /></view>
+            <text class="hint">开启后请联系平台运营在后台为该规格导入卡密池，付款成功后系统自动发放。</text>
+          </template>
+        </template>
         <view class="field"><text class="label">单笔限购</text><input v-model="sku.limit" class="input" type="number" placeholder="不限制可留空" /></view>
       </view>
     </view>
@@ -114,6 +122,9 @@ interface SkuForm {
   stock: string
   limit: string
   fulfillmentIndex: number
+  cardKeyEnabled: boolean
+  cardKeyTemplate: string
+  cardKeyNote: string
 }
 
 const session = requireStoreSession()
@@ -135,7 +146,7 @@ const form = reactive({
   distributionL2Percent: '0',
   skus: [] as SkuForm[],
 })
-const fulfillmentNames = ['快递配送', '到店自提/无需物流']
+const fulfillmentNames = ['快递配送', '到店自提/无需物流', '虚拟交付（卡密自动发货）']
 const categoryModal = ref(false)
 const categoryName = ref('')
 const creatingCategory = ref(false)
@@ -148,7 +159,7 @@ const categoryIndex = computed(() => {
 
 const toast = (title: string) => uni.showToast({ title, icon: 'none' })
 
-const emptySku = (): SkuForm => ({ name: '默认规格', specText: '', priceYuan: '', stock: '0', limit: '', fulfillmentIndex: 0 })
+const emptySku = (): SkuForm => ({ name: '默认规格', specText: '', priceYuan: '', stock: '0', limit: '', fulfillmentIndex: 0, cardKeyEnabled: false, cardKeyTemplate: '', cardKeyNote: '' })
 const addSku = () => form.skus.push(emptySku())
 const removeSku = (index: number) => form.skus.splice(index, 1)
 
@@ -180,6 +191,9 @@ const createCategory = async () => {
   }
 }
 
+const onCardKeyChange = (sku: SkuForm, event: Event) => {
+  sku.cardKeyEnabled = (event as CustomEvent<{ value: boolean }>).detail.value
+}
 const onFulfillmentChange = (sku: SkuForm, event: any) => {
   sku.fulfillmentIndex = Number(event.detail.value)
 }
@@ -243,7 +257,10 @@ const fill = (product: StoreProductDetail) => {
     priceYuan: (sku.cash_amount / 100).toFixed(2),
     stock: String(sku.on_hand_quantity),
     limit: sku.limit_per_order ? String(sku.limit_per_order) : '',
-    fulfillmentIndex: sku.fulfillment_type === 'no_logistics' ? 1 : 0,
+    fulfillmentIndex: sku.fulfillment_type === 'virtual_delivery' ? 2 : sku.fulfillment_type === 'no_logistics' ? 1 : 0,
+    cardKeyEnabled: Boolean(sku.card_key_enabled),
+    cardKeyTemplate: sku.card_key_copy_template || '',
+    cardKeyNote: sku.card_key_delivery_note || '',
   }))
   if (form.skus.length === 0) form.skus.push(emptySku())
 }
@@ -266,7 +283,10 @@ const save = async (status: 'draft' | 'on_sale') => {
       id: sku.id,
       name: sku.name.trim(),
       specs: textToSpecs(sku.specText),
-      fulfillment_type: sku.fulfillmentIndex === 1 ? 'no_logistics' : 'logistics',
+      fulfillment_type: sku.fulfillmentIndex === 2 ? 'virtual_delivery' : sku.fulfillmentIndex === 1 ? 'no_logistics' : 'logistics',
+      card_key_enabled: sku.fulfillmentIndex === 2 && sku.cardKeyEnabled,
+      card_key_copy_template: sku.fulfillmentIndex === 2 ? (sku.cardKeyTemplate.trim() || null) : null,
+      card_key_delivery_note: sku.fulfillmentIndex === 2 ? (sku.cardKeyNote.trim() || null) : null,
       cash_amount: price,
       stock_quantity: stock,
       limit_per_order: sku.limit ? Number(sku.limit) : null,
@@ -318,13 +338,14 @@ onShow(() => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 160rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 160rpx; box-sizing: border-box; }
 .campus-bar { display: flex; gap: 12rpx; margin-bottom: 16rpx; padding: 0 4rpx; font-size: 22rpx; color: #6b7280; }
-.campus-name { color: #2f6bff; font-weight: 600; }
+.campus-name { color: #078653; font-weight: 600; }
 .section { background: #fff; border-radius: 20rpx; padding: 8rpx 24rpx 24rpx; margin-bottom: 20rpx; }
 .section-title { display: block; font-size: 28rpx; font-weight: 700; color: #111827; padding: 22rpx 0 8rpx; }
 .section-head { display: flex; justify-content: space-between; align-items: center; }
-.add-sku { font-size: 24rpx; color: #2f6bff; }
+.add-sku { font-size: 24rpx; color: #078653; }
 .field { display: flex; align-items: center; padding: 20rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .field.column { display: block; }
 .field:last-child { border-bottom: none; }
@@ -337,7 +358,7 @@ onShow(() => {
 .remove { position: absolute; top: -10rpx; right: -10rpx; width: 40rpx; height: 40rpx; border-radius: 50%; background: rgba(17, 24, 39, 0.7); color: #fff; font-size: 28rpx; text-align: center; line-height: 40rpx; }
 .image-add { width: 150rpx; height: 150rpx; border-radius: 16rpx; background: #f3f4f6; color: #9ca3af; font-size: 44rpx; display: flex; align-items: center; justify-content: center; }
 .hint { display: block; font-size: 20rpx; color: #9ca3af; padding: 12rpx 0; }
-.mini { margin: 8rpx 0 0; font-size: 22rpx; background: #eef2ff; color: #2f6bff; border-radius: 999rpx; }
+.mini { margin: 8rpx 0 0; font-size: 22rpx; background: #e5f8ec; color: #078653; border-radius: 999rpx; }
 .sku { border-top: 1rpx dashed #e5e7eb; margin-top: 16rpx; padding-top: 8rpx; }
 .sku-head { display: flex; justify-content: space-between; padding: 16rpx 0 4rpx; }
 .sku-index { font-size: 24rpx; color: #374151; font-weight: 600; }
@@ -350,10 +371,10 @@ onShow(() => {
 .tag { font-size: 22rpx; color: #4b5563; background: #f3f4f6; border-radius: 999rpx; padding: 8rpx 18rpx; }
 .actions { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 16rpx; padding: 20rpx 24rpx 40rpx; background: #fff; box-shadow: 0 -4rpx 20rpx rgba(17, 24, 39, 0.06); }
 .btn { flex: 1; margin: 0; border-radius: 999rpx; font-size: 28rpx; background: #f3f4f6; color: #374151; }
-.btn.primary { background: #2f6bff; color: #fff; }
+.btn.primary { background: #078653; color: #fff; }
 .mask { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); display: flex; align-items: flex-end; z-index: 20; }
 .sheet { width: 100%; background: #fff; border-radius: 28rpx 28rpx 0 0; padding: 32rpx 32rpx 56rpx; box-sizing: border-box; }
 .sheet-title { display: block; font-size: 28rpx; font-weight: 700; color: #111827; }
 .sheet-input { margin-top: 20rpx; background: #f3f4f6; border-radius: 16rpx; padding: 20rpx 24rpx; font-size: 26rpx; }
-.sheet-submit { margin-top: 28rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; }
+.sheet-submit { margin-top: 28rpx; background: #078653; color: #fff; border-radius: 999rpx; font-size: 28rpx; }
 </style>

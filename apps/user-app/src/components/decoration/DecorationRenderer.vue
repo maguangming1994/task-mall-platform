@@ -1,5 +1,6 @@
 <template>
   <view v-if="visibleSections.length" class="deco" :style="pageStyle">
+    <CampusReward :status="rewardStatus" @close="rewardStatus = null" />
     <view v-if="page.title" class="deco-page-title">{{ page.title }}</view>
     <view v-for="section in visibleSections" :key="section.id" :style="sectionStyle(section)">
       <view
@@ -76,7 +77,8 @@
                 mode="aspectFill"
                 class="deco-hero-svc-img"
               />
-              <text v-else class="deco-hero-svc-mark">{{ stringValue(item.mark) || stringValue(item.label).slice(0, 1) }}</text>
+              <text v-else-if="stringValue(item.mark)" class="deco-hero-svc-mark">{{ stringValue(item.mark) }}</text>
+              <image v-else src="/static/icons/cat-all.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" />
             </view>
             <text class="deco-hero-svc-label">{{ stringValue(item.label) }}</text>
             <text class="deco-hero-svc-sub">{{ stringValue(item.subtitle) }}</text>
@@ -113,11 +115,11 @@
         <view v-if="section.props.show_search !== false" class="deco-phero-search" @click="emit('search')">
           <text class="deco-phero-search-ic">⌕</text>
           <text class="deco-phero-search-ph">{{ stringValue(section.props.search_placeholder) || '搜索帖子、同学或话题' }}</text>
-          <text
+          <view
             v-if="section.props.show_bell !== false"
             class="deco-phero-bell"
             @click.stop="navigate('notifications', section.props)"
-          >🔔</text>
+          ><image src="/static/mine/bell.svg" mode="aspectFit" style="width:30rpx;height:30rpx;vertical-align:middle;flex:none" /></view>
         </view>
       </view>
 
@@ -224,7 +226,7 @@
               v-else
               class="deco-grid-icon deco-grid-mark"
               :style="gridMarkStyle(item)"
-            >{{ stringValue(item.mark) || stringValue(item.label).slice(0, 1) }}</view>
+            ><text v-if="stringValue(item.mark)">{{ stringValue(item.mark) }}</text><image v-else src="/static/icons/cat-all.svg" mode="aspectFit" style="width:36rpx;height:36rpx;vertical-align:middle;flex:none" /></view>
             <view v-if="stringValue(item.badge_type) === 'dot'" class="deco-grid-badge-dot" />
             <text v-else-if="stringValue(item.badge_type) === 'text'" class="deco-grid-badge-text">{{ stringValue(item.badge_text) || '新' }}</text>
             <image
@@ -323,7 +325,7 @@
         <view class="deco-products" :style="{ gridTemplateColumns: `repeat(${numberValue(section.props.columns, 2)}, minmax(0,1fr))` }">
           <view v-for="product in productsFor(section).slice(0, numberValue(section.props.limit, 6))" :key="product.id" class="deco-product" @click="openProduct(product.id)">
             <image v-if="productCover(product)" :src="productCover(product)" mode="aspectFill" class="deco-product-img" />
-            <view v-else class="deco-product-img deco-placeholder">{{ product.name.slice(0, 1) }}</view>
+            <view v-else class="deco-product-img deco-placeholder"><image src="/static/community-ui/bag.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
             <text class="deco-product-name">{{ product.name }}</text>
             <text v-if="section.props.show_subtitle !== false && product.subtitle" class="deco-product-sub">{{ product.subtitle }}</text>
             <view class="deco-product-meta">
@@ -353,7 +355,7 @@
             @click="openStore(store.id)"
           >
             <image v-if="store.logo_url" :src="assetUrl(store.logo_url)" mode="aspectFill" class="deco-store-logo" />
-            <view v-else class="deco-store-logo deco-placeholder">{{ store.name.slice(0, 1) }}</view>
+            <view v-else class="deco-store-logo deco-placeholder"><image src="/static/icons/module-mall.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
             <view class="deco-store-main">
               <view class="deco-store-row">
                 <text class="deco-store-name">{{ store.name }}</text>
@@ -464,7 +466,7 @@
           <view v-if="section.props.show_stats !== false" class="deco-post-stats">
             <text v-if="section.props.show_like_button !== false" class="deco-post-stat" :class="{ 'is-liked': post.liked_by_me === true, 'is-busy': likingPostId === post.id }" @click.stop="togglePostLike(post)">{{ post.liked_by_me ? '♥' : '♡' }} {{ post.like_count || 0 }}</text>
             <text v-else class="deco-post-stat">♡ {{ post.like_count || 0 }}</text>
-            <text class="deco-post-stat">💬 {{ post.comment_count || 0 }}</text>
+            <view class="deco-post-stat"><image src="/static/mine/chat.svg" mode="aspectFit" style="width:24rpx;height:24rpx;vertical-align:middle;flex:none" /> {{ post.comment_count || 0 }}</view>
             <text v-if="section.props.show_comment_button === true" class="deco-post-cta" @click.stop="openPost(post.id)">写评论</text>
             <text v-else class="deco-post-stat deco-post-stat-share">↗</text>
           </view>
@@ -525,7 +527,7 @@
       <view v-else-if="section.type === 'list_nav'" class="deco-listnav">
         <view v-for="(item, index) in listValue(section.props.items)" :key="index" class="deco-listnav-item" :class="{ 'is-first': index === 0 }" @click="navigate(stringValue(item.link_type), item)">
           <image v-if="stringValue(item.icon_url)" :src="assetUrl(stringValue(item.icon_url))" mode="aspectFill" class="deco-listnav-icon" />
-          <view v-else class="deco-listnav-icon deco-listnav-mark">{{ stringValue(item.title).slice(0, 1) || '入' }}</view>
+          <view v-else class="deco-listnav-icon deco-listnav-mark"><image src="/static/icons/cat-all.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
           <view class="deco-listnav-main">
             <text class="deco-listnav-title">{{ stringValue(item.title) || '入口' }}</text>
             <text v-if="stringValue(item.subtitle)" class="deco-listnav-sub">{{ stringValue(item.subtitle) }}</text>
@@ -800,7 +802,8 @@
             }"
           >
             <image v-if="stringValue(item.icon_url)" :src="assetUrl(stringValue(item.icon_url))" mode="aspectFit" class="deco-catgrid-img" />
-            <text v-else class="deco-catgrid-mark">{{ stringValue(item.mark) || stringValue(item.label).slice(0, 1) }}</text>
+            <text v-else-if="stringValue(item.mark)" class="deco-catgrid-mark">{{ stringValue(item.mark) }}</text>
+              <image v-else src="/static/icons/cat-all.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" />
             <text v-if="stringValue(item.count_text)" class="deco-catgrid-count">{{ stringValue(item.count_text) }}</text>
           </view>
           <text class="deco-catgrid-label" :style="{ color: stringValue(section.props.label_color) || '#3C4961' }">{{ stringValue(item.label) }}</text>
@@ -810,7 +813,7 @@
       <view v-else-if="section.type === 'hot_list'" class="deco-hotlist">
         <view class="deco-hotlist-head" @click="navigate(stringValue(section.props.link_type), section.props)">
           <view class="deco-hotlist-title-wrap">
-            <text class="deco-hotlist-fire">🔥</text>
+            <image src="/static/mine/megaphone.svg" mode="aspectFit" style="width:32rpx;height:32rpx;vertical-align:middle;flex:none" />
             <text class="deco-hotlist-title">{{ stringValue(section.props.title) || '校园热榜' }}</text>
           </view>
           <text v-if="stringValue(section.props.more_text)" class="deco-hotlist-more">{{ stringValue(section.props.more_text) }} ›</text>
@@ -854,6 +857,12 @@
           <text class="deco-point-btn" :class="{ signed: checkedInToday }" @click.stop="handleCheckIn">
             {{ signing ? '签到中…' : (checkedInToday ? '今日已签' : (stringValue(section.props.sign_button_text) || '每日签到')) }}
           </text>
+        </view>
+        <view v-if="!isCircleContext && auth.isAuthenticated && checkWeek?.week.length" class="campus-week">
+          <view v-for="day in checkWeek.week" :key="day.date">
+            <text :class="{today:day.is_today,done:day.checked_in}">{{ day.checked_in ? '✓' : day.date < checkWeek.today ? '–' : checkWeek.rules.daily_reward_points }}</text>
+            {{ day.is_today ? '今天' : day.weekday }}
+          </view>
         </view>
       </view>
 
@@ -953,7 +962,7 @@
               @click="navigate(stringValue(item.link_type), item)"
             >
               <image v-if="stringValue(item.cover_url)" :src="assetUrl(stringValue(item.cover_url))" mode="aspectFill" class="deco-circle-cover" />
-              <view v-else class="deco-circle-cover deco-circle-fallback">{{ stringValue(item.name).slice(0, 1) || '圈' }}</view>
+              <view v-else class="deco-circle-cover deco-circle-fallback"><image src="/static/icons/service-circle.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
               <view class="deco-circle-body">
                 <text class="deco-circle-name">{{ stringValue(item.name) || '圈子' }}</text>
                 <text v-if="section.props.show_members !== false && stringValue(item.members_text)" class="deco-circle-members">{{ stringValue(item.members_text) }}</text>
@@ -978,7 +987,7 @@
             @click="navigate(stringValue(item.link_type), item)"
           >
             <image v-if="stringValue(item.cover_url)" :src="assetUrl(stringValue(item.cover_url))" mode="aspectFill" class="deco-circle-cover" />
-            <view v-else class="deco-circle-cover deco-circle-fallback">{{ stringValue(item.name).slice(0, 1) || '圈' }}</view>
+            <view v-else class="deco-circle-cover deco-circle-fallback"><image src="/static/icons/service-circle.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
             <view class="deco-circle-body">
               <text class="deco-circle-name">{{ stringValue(item.name) || '圈子' }}</text>
               <text v-if="section.props.show_members !== false && stringValue(item.members_text)" class="deco-circle-members">{{ stringValue(item.members_text) }}</text>
@@ -1070,7 +1079,8 @@
               :style="{ width: `${numberValue(section.props.icon_size_rpx, 84)}rpx`, height: `${numberValue(section.props.icon_size_rpx, 84)}rpx` }"
             >
               <image v-if="stringValue(item.icon_url)" :src="assetUrl(stringValue(item.icon_url))" mode="aspectFit" class="deco-service-icon-img" />
-              <text v-else class="deco-service-mark">{{ stringValue(item.mark) || stringValue(item.label).slice(0, 1) || '服' }}</text>
+              <text v-else-if="stringValue(item.mark)" class="deco-service-mark">{{ stringValue(item.mark) }}</text>
+              <image v-else src="/static/icons/cat-all.svg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" />
             </view>
             <text class="deco-service-label">{{ stringValue(item.label) || '服务' }}</text>
             <text v-if="stringValue(item.note)" class="deco-service-note">{{ stringValue(item.note) }}</text>
@@ -1141,7 +1151,7 @@
           @click="navigate(stringValue(item.link_type), item)"
         >
           <view class="deco-cert-icon" :class="'tone-' + (stringValue(item.tone) || 'blue')">
-            {{ stringValue(item.icon_text) || stringValue(item.label).slice(0, 1) }}
+            <text v-if="stringValue(item.icon_text)">{{ stringValue(item.icon_text) }}</text><image v-else src="/static/icons/service-verify.svg" mode="aspectFit" style="width:36rpx;height:36rpx;vertical-align:middle;flex:none" />
           </view>
           <view class="deco-cert-main">
             <text class="deco-cert-label">{{ stringValue(item.label) }}</text>
@@ -1165,7 +1175,7 @@
             :class="'tone-' + (stringValue(item.tone) || 'blue')"
             @click="navigate(stringValue(item.link_type), item)"
           >
-            <view class="deco-publish-icon">{{ stringValue(item.icon_text) || stringValue(item.label).slice(0, 1) }}</view>
+            <view class="deco-publish-icon"><text v-if="stringValue(item.icon_text)">{{ stringValue(item.icon_text) }}</text><image v-else src="/static/icons/module-task-publish.svg" mode="aspectFit" style="width:36rpx;height:36rpx;vertical-align:middle;flex:none" /></view>
             <view class="deco-publish-main">
               <text class="deco-publish-label">{{ stringValue(item.label) }}</text>
               <text v-if="stringValue(item.desc)" class="deco-publish-desc">{{ stringValue(item.desc) }}</text>
@@ -1303,7 +1313,8 @@ import { listCommunityProviders, type CommunityProvider } from '@/api/express-pi
 import { listCirclePosts, listCircleTasks, type CirclePostItem } from '@/api/circles'
 import { listHallTasks, type HallTask } from '@/api/tasks'
 import { claimCoupon, listCouponCenter, getPointAccount, type CouponCenterItem } from '@/api/assets'
-import { getDailyCheckIn, submitDailyCheckIn } from '@/api/growth'
+import CampusReward from '@/components/CampusReward.vue'
+import { getDailyCheckIn, submitDailyCheckIn, type DailyCheckInStatus } from '@/api/growth'
 import { getDistributionProfile, getDistributionTeam } from '@/api/distribution'
 import { loadIdentityVerification } from '@/api/identity'
 import { listNotifications, type AppNotification } from '@/api/notifications'
@@ -1324,6 +1335,8 @@ const circleStore = useCircleStore()
 const isCircleContext = computed(() => props.context === 'circle')
 const pointAccount = ref<{ available_points: number; points_earned_today: number } | null>(null)
 const checkedInToday = ref(false)
+const rewardStatus = ref<DailyCheckInStatus | null>(null)
+const checkWeek = ref<DailyCheckInStatus | null>(null)
 const signing = ref(false)
 const followingUserId = ref('')
 const followOverrides = ref<Record<string, boolean>>({})
@@ -1339,7 +1352,10 @@ async function loadPointAccount() {
         points_earned_today: account.value.points_earned_today ?? 0,
       }
     }
-    if (checkIn.status === 'fulfilled') checkedInToday.value = checkIn.value.checked_in_today ?? false
+    if (checkIn.status === 'fulfilled') {
+      checkWeek.value = checkIn.value
+      checkedInToday.value = checkIn.value.checked_in_today ?? false
+    }
   } catch { /* 未登录或接口异常时保持 0 */ }
 }
 const productsByCategory = ref<Record<string, MallProduct[]>>({})
@@ -1487,7 +1503,7 @@ function gridEntries(section: DecorationSection): Record<string, unknown>[] {
     const limit = numberValue(section.props.limit, 8)
     return productCategoriesList.value.slice(0, limit).map((category) => ({
       label: category.name,
-      mark: category.name.slice(0, 1),
+      mark: '',
       icon_url: '',
       enabled: true,
       category_id: category.id,
@@ -2413,7 +2429,8 @@ async function handleCheckIn() {
     const status = await submitDailyCheckIn(auth.accessToken)
     checkedInToday.value = status.checked_in_today
     await loadPointAccount()
-    uni.showToast({
+    if (!isCircleContext.value && status.checked_in_today) rewardStatus.value = status
+    else uni.showToast({
       title: status.today_reward_points > 0 ? `签到成功 +${status.today_reward_points} 积分` : '签到成功',
       icon: 'none',
     })
@@ -3187,4 +3204,11 @@ function inviteRewardText(section: DecorationSection): string {
 .deco-deal-stock { display: block; margin-top: 6rpx; font-size: 18rpx; color: #F5456B; }
 .deco-deal-btn { display: block; margin-top: 10rpx; height: 52rpx; line-height: 52rpx; text-align: center; font-size: 22rpx; font-weight: 700; color: #fff; border-radius: 999rpx; background: linear-gradient(135deg,#FF8A5C,#FF3D6E); }
 .deco-empty { display: block; text-align: center; font-size: 22rpx; color: #9AA6BC; padding: 28rpx 0; }
+
+.campus-week{display:flex;margin-top:22rpx;padding:14rpx 0;background:#ffffff21;border-radius:24rpx}
+.campus-week view{flex:1;text-align:center;font-size:20rpx}
+.campus-week text{display:block;margin:0 auto 8rpx;width:44rpx;line-height:44rpx;background:#fff3;border-radius:50%;font-weight:700}
+.campus-week .today{background:#ffa008;box-shadow:0 0 0 3rpx white}
+.campus-week .done{background:white;color:#00ae56}
+
 </style>

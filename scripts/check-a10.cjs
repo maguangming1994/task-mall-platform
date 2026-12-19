@@ -1,0 +1,37 @@
+﻿const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+;(async () => {
+ const browser = await chromium.launch()
+ try {
+ const page = await browser.newPage({viewport:{width:390,height:844}})
+ page.setDefaultTimeout(6000)
+ await page.addInitScript(()=>location.protocol==='http:'&&localStorage.setItem('task_mall_auth',JSON.stringify({type:'object',data:{accessToken:'mock',refreshToken:'mock',expiresAt:Date.now()+3600000,user:{id:'1',phone_bound:true}}})))
+ page.on('pageerror',e=>console.error(e.message))
+
+ await page.route('**/*',route=>{
+   const url=new URL(route.request().url())
+   if(url.origin==='http://127.0.0.1:5173'&&!url.pathname.startsWith('/api/'))return route.continue()
+   const date=s=>s===null?null:new Date(Date.now()+s*1000).toISOString()
+   const items=[[60,-2],[-2,60],[null,-2],[-2,null],[null,null],[2,60],[60,2]].map(([a,b],i)=>({
+     id:String(i),task:{title:'推广位 '+i,status:'published',ends_at:date(b)},status:'active',expires_at:date(a)
+   }))
+   return route.fulfill({json:{code:0,message:'ok',data:{items}}})
+ })
+ await page.goto('http://127.0.0.1:5173/#/pages/push-positions/index')
+ const cards=page.locator('.claimed-slot')
+ await cards.nth(6).waitFor()
+ for(let i=0;i<7;i++) assert.equal(await cards.nth(i).locator('.primary-mini').count(),i<4?0:1)
+ assert.match(await cards.nth(4).innerText(),/不限/)
+ await cards.nth(5).getByText('已到期').waitFor()
+ await cards.nth(6).getByText('已到期').waitFor()
+ assert.equal(await page.locator('.primary-mini').count(),1)
+ await page.screenshot({path:'reports/a10/list.png',fullPage:true})
+ await page.goto('about:blank')
+ await page.goto('http://127.0.0.1:5173/#/pages/push-submit/index?id=6')
+ await page.getByText('提交审核',{exact:true}).waitFor()
+ await page.getByText('已到期').waitFor()
+ assert.equal(await page.getByText('提交审核',{exact:true}).count(),0)
+ await page.screenshot({path:'reports/a10/expired.png',fullPage:true})
+ console.log('PASS 7 deadline cases, list and submission timers')
+ } finally {await browser.close()}
+})()

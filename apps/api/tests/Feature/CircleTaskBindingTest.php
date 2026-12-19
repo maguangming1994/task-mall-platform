@@ -84,10 +84,27 @@ class CircleTaskBindingTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', $taskId);
 
-        $this->withToken($memberToken)
-            ->withHeaders(['X-Circle-Id' => $circle->public_id, 'Idempotency-Key' => 'circle-task-member-claim'])
+        $claimId = $this->withToken($memberToken)
+            ->withHeaders(['X-Circle-Id' => $circle->public_id, 'X-Entry-Channel' => 'circle', 'Idempotency-Key' => 'circle-task-member-claim'])
             ->postJson("/api/v1/tasks/{$taskId}/claims")
-            ->assertCreated();
+            ->assertCreated()->json('data.id');
+
+        $this->withToken($memberToken)->getJson("/api/v1/circles/{$circle->public_id}/tasks")
+            ->assertOk()->assertJsonPath('data.items.0.my_claim_id', $claimId);
+
+        $this->withToken($memberToken)
+            ->withHeaders(['Idempotency-Key' => 'circle-task-incomplete-evidence'])
+            ->postJson("/api/v1/task-claims/{$claimId}/submissions", [
+                'content' => ['public_data' => ['url' => 'https://example.org/study']],
+            ])->assertUnprocessable()->assertJsonStructure(['details' => ['errors' => ['content.public_data.screenshot_file_id']]]);
+
+        $this->withToken($memberToken)
+            ->withHeaders(['Idempotency-Key' => 'circle-task-member-submit'])
+            ->postJson("/api/v1/task-claims/{$claimId}/submissions", [
+                'text' => '已完成英语阅读并整理三道错题。', 'fields' => [], 'file_ids' => [],
+            ])->assertCreated();
+        $this->withToken($memberToken)->getJson("/api/v1/task-claims/{$claimId}/submissions")
+            ->assertOk()->assertJsonCount(1, 'data.items');
     }
 
     private function createCodeCircle(string $code): Circle

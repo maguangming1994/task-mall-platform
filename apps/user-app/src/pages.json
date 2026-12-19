@@ -33,19 +33,36 @@
     {
       "path": "pages/legal-consent/index",
       "style": {
-        "navigationBarTitleText": "协议确认"
+        "navigationBarTitleText": "协议确认",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/privacy/index",
       "style": {
-        "navigationBarTitleText": "隐私与账号"
+        "navigationBarTitleText": "隐私与账号",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/data-export/index",
+      "style": {
+        "navigationBarTitleText": "个人数据副本",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/account-cancel/index",
+      "style": {
+        "navigationBarTitleText": "注销账号",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/account-security/index",
       "style": {
-        "navigationBarTitleText": "账号与安全"
+        "navigationBarTitleText": "账号与安全",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -109,15 +126,23 @@
       }
     },
     {
+      "path": "pages/services/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/user-activity/index",
       "style": {
-        "navigationBarTitleText": "收藏与足迹"
+        "navigationBarTitleText": "收藏与足迹",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/identity-verification/index",
       "style": {
-        "navigationBarTitleText": "实名认证"
+        "navigationBarTitleText": "实名认证",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -183,12 +208,21 @@
     {
       "path": "pages/assets/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "我的资产"
+      }
+    },
+    {
+      "path": "pages/assets-detail/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "资产明细"
       }
     },
     {
       "path": "pages/wallet-recharge/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "余额充值"
       }
     },
@@ -251,13 +285,15 @@
     {
       "path": "pages/check-in/index",
       "style": {
-        "navigationBarTitleText": "每日签到"
+        "navigationBarTitleText": "每日签到",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/lottery/index",
       "style": {
-        "navigationBarTitleText": "幸运大转盘"
+        "navigationBarTitleText": "幸运大转盘",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -268,57 +304,73 @@
       }
     },
     {
+      "path": "pages/card-key-zone/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "卡密专区"
+      }
+    },
+    {
       "path": "pages/product-detail/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "商品详情"
       }
     },
     {
       "path": "pages/cart/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "购物车"
       }
     },
     {
       "path": "pages/checkout/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "确认订单"
       }
     },
     {
       "path": "pages/orders/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "我的订单"
       }
     },
     {
       "path": "pages/order-detail/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "订单详情"
       }
     },
     {
       "path": "pages/payment-result/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "支付结果"
       }
     },
     {
       "path": "pages/after-sales/index",
       "style": {
-        "navigationBarTitleText": "售后服务"
+        "navigationBarTitleText": "售后服务",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/after-sale-apply/index",
       "style": {
-        "navigationBarTitleText": "申请售后"
+        "navigationBarTitleText": "申请售后",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/after-sale-detail/index",
       "style": {
-        "navigationBarTitleText": "售后进度"
+        "navigationBarTitleText": "售后进度",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -344,13 +396,15 @@
     {
       "path": "pages/addresses/index",
       "style": {
-        "navigationBarTitleText": "收货地址"
+        "navigationBarTitleText": "收货地址",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/legal/index",
       "style": {
-        "navigationBarTitleText": "协议与隐私"
+        "navigationBarTitleText": "协议与隐私",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -363,24 +417,28 @@
     {
       "path": "pages/second-hand-detail/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "闲置详情"
       }
     },
     {
       "path": "pages/second-hand-publish/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "发布闲置"
       }
     },
     {
       "path": "pages/second-hand-orders/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "闲置订单"
       }
     },
     {
       "path": "pages/second-hand-order-detail/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "订单详情"
       }
     },
@@ -448,6 +506,7 @@
     {
       "path": "pages/circles/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "校园圈子"
       }
     },
@@ -473,6 +532,18 @@
     "backgroundTextStyle": "dark"
   },
   "subPackages": [
+    {
+      "root": "pages-calendar",
+      "pages": [
+        {
+          "path": "detail",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "活动详情"
+          }
+        }
+      ]
+    },
     {
       "root": "pages/referral-poster",
       "pages": [
@@ -696,6 +767,7 @@
         {
           "path": "index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "发布帖子"
           }
         }
@@ -718,6 +790,7 @@
         {
           "path": "index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "校园动态"
           }
         }
@@ -729,6 +802,7 @@
         {
           "path": "index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "社区广告投放"
           }
         }
@@ -808,24 +882,28 @@
         {
           "path": "index",
           "style": {
+            "navigationBarBackgroundColor": "#c3ebff",
             "navigationBarTitleText": "快递代取"
           }
         },
         {
           "path": "create",
           "style": {
+            "navigationBarBackgroundColor": "#c3ebff",
             "navigationBarTitleText": "发布代取"
           }
         },
         {
           "path": "detail",
           "style": {
+            "navigationBarBackgroundColor": "#c3ebff",
             "navigationBarTitleText": "代取详情"
           }
         },
         {
           "path": "runner-hall",
           "style": {
+            "navigationBarBackgroundColor": "#c3ebff",
             "navigationBarTitleText": "跑腿大厅",
             "enablePullDownRefresh": true
           }
@@ -833,12 +911,14 @@
         {
           "path": "runner-apply",
           "style": {
+            "navigationBarBackgroundColor": "#c3ebff",
             "navigationBarTitleText": "申请跑腿"
           }
         },
         {
           "path": "runner-center",
           "style": {
+            "navigationBarBackgroundColor": "#c3ebff",
             "navigationBarTitleText": "我的跑腿",
             "enablePullDownRefresh": true
           }
@@ -886,31 +966,36 @@
         {
           "path": "index",
           "style": {
-            "navigationBarTitleText": "AI 实验室"
+            "navigationBarTitleText": "AI 实验室",
+            "navigationStyle": "custom"
           }
         },
         {
           "path": "copy",
           "style": {
-            "navigationBarTitleText": "AI 文案"
+            "navigationBarTitleText": "AI 文案",
+            "navigationStyle": "custom"
           }
         },
         {
           "path": "image",
           "style": {
-            "navigationBarTitleText": "AI 图片"
+            "navigationBarTitleText": "AI 图片",
+            "navigationStyle": "custom"
           }
         },
         {
           "path": "video",
           "style": {
-            "navigationBarTitleText": "AI 视频"
+            "navigationBarTitleText": "AI 视频",
+            "navigationStyle": "custom"
           }
         },
         {
           "path": "tasks",
           "style": {
             "navigationBarTitleText": "生成记录",
+            "navigationStyle": "custom",
             "enablePullDownRefresh": true
           }
         },
@@ -923,7 +1008,8 @@
         {
           "path": "credits",
           "style": {
-            "navigationBarTitleText": "购买创作点"
+            "navigationBarTitleText": "购买创作点",
+            "navigationStyle": "custom"
           }
         },
         {
@@ -1139,36 +1225,98 @@
         {
           "path": "posts/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "圈内动态"
+          }
+        },
+        {
+          "path": "compose/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "发动态"
+          }
+        },
+        {
+          "path": "post-detail/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "动态详情"
+          }
+        },
+        {
+          "path": "checkin/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "学习打卡"
           }
         },
         {
           "path": "tasks/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "圈内任务"
           }
         },
         {
           "path": "courses/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "圈内课程"
+          }
+        },
+        {
+          "path": "course-detail/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "课程详情"
+          }
+        },
+        {
+          "path": "course-learn/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "课程学习"
           }
         },
         {
           "path": "materials/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "圈内资料"
+          }
+        },
+        {
+          "path": "material-detail/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "资料详情"
+          }
+        },
+        {
+          "path": "material-post/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "投喂资料"
+          }
+        },
+        {
+          "path": "invite/index",
+          "style": {
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "邀请入圈"
           }
         },
         {
           "path": "mine/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "我的圈子"
           }
         },
         {
           "path": "settings/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "圈子设置"
           }
         },
@@ -1181,6 +1329,7 @@
         {
           "path": "members/index",
           "style": {
+            "navigationStyle": "custom",
             "navigationBarTitleText": "圈成员"
           }
         }
@@ -1193,19 +1342,22 @@
           "path": "index",
           "style": {
             "navigationBarTitleText": "在线课程",
+            "navigationStyle": "custom",
             "enablePullDownRefresh": true
           }
         },
         {
           "path": "detail",
           "style": {
-            "navigationBarTitleText": "课程详情"
+            "navigationBarTitleText": "课程详情",
+            "navigationStyle": "custom"
           }
         },
         {
           "path": "packages",
           "style": {
             "navigationBarTitleText": "课程包",
+            "navigationStyle": "custom",
             "enablePullDownRefresh": true
           }
         },
@@ -1219,6 +1371,7 @@
           "path": "catalog",
           "style": {
             "navigationBarTitleText": "课程目录",
+            "navigationStyle": "custom",
             "enablePullDownRefresh": true
           }
         },
@@ -1239,6 +1392,7 @@
           "path": "my",
           "style": {
             "navigationBarTitleText": "我的课程",
+            "navigationStyle": "custom",
             "enablePullDownRefresh": true
           }
         },

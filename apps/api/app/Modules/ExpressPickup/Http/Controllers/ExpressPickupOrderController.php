@@ -17,7 +17,9 @@ class ExpressPickupOrderController extends Controller
         /** @var User $user */
         $user = $request->user();
         $query = ExpressPickupOrder::query()->where('user_id', $user->id)->latest('id');
-        if ($request->filled('status')) {
+        if ($request->query('status') === 'in_progress') {
+            $query->whereIn('status', ['accepted', 'picked_up']);
+        } elseif ($request->filled('status')) {
             $query->where('status', (string) $request->query('status'));
         }
         $items = $query->limit(50)->get();

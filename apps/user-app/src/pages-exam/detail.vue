@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CircleContextHeader from '@/components/circle/CircleContextHeader.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -39,7 +40,7 @@ async function load() {
 }
 
 function openMaterial(materialId: string) {
-  uni.navigateTo({ url: `/pages-exam/material?id=${materialId}` })
+  uni.navigateTo({ url: `/pages-exam/material?id=${materialId}${fromCircle.value ? '&from=circle' : ''}` })
 }
 
 function openFirstMaterial() {
@@ -52,7 +53,7 @@ async function startExam() {
   if (!detail.value || starting.value) return
   starting.value = true
   try {
-    uni.navigateTo({ url: `/pages-exam/exam?requirement=${detail.value.id}` })
+    uni.navigateTo({ url: `/pages-exam/exam?requirement=${detail.value.id}${fromCircle.value ? '&from=circle' : ''}` })
   } finally {
     starting.value = false
   }
@@ -64,17 +65,19 @@ function attemptStatusText(value: string) {
 
 function openAttempt(attempt: { id: string; status: string }) {
   if (attempt.status === 'in_progress') {
-    uni.navigateTo({ url: `/pages-exam/exam?attempt=${attempt.id}` })
+    uni.navigateTo({ url: `/pages-exam/exam?attempt=${attempt.id}${fromCircle.value ? '&from=circle' : ''}` })
     return
   }
-  uni.navigateTo({ url: `/pages-exam/result?attempt=${attempt.id}&requirement=${requirementId.value}` })
+  uni.navigateTo({ url: `/pages-exam/result?attempt=${attempt.id}&requirement=${requirementId.value}${fromCircle.value ? '&from=circle' : ''}` })
 }
 
 function goBack() {
   uni.navigateBack()
 }
 
+const fromCircle = ref(false)
 onLoad(async (query) => {
+  fromCircle.value = query?.from === 'circle'
   requirementId.value = typeof query?.id === 'string' ? query.id : ''
   await modules.ensureReady()
   if (!moduleEnabled.value) {
@@ -83,7 +86,7 @@ onLoad(async (query) => {
   }
   if (!auth.isAuthenticated) {
     loading.value = false
-    navigateToLogin(`/pages-exam/detail?id=${requirementId.value}`)
+    navigateToLogin(`/pages-exam/detail?id=${requirementId.value}${fromCircle.value ? '&from=circle' : ''}`)
     return
   }
   await load()
@@ -95,7 +98,9 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="page">
+  <view class="page" :class="{ 'circle-exam': fromCircle }">
+    <image v-if="fromCircle" class="exam-sky" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
+    <CircleContextHeader v-if="fromCircle" label="我的圈子" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_exam" />
     <view v-else-if="loading" class="hint">加载中…</view>
     <view v-else-if="errorText" class="empty">
@@ -172,6 +177,7 @@ onShow(() => {
 </template>
 
 <style scoped>
+@import "./circle-exam.css";
 .page { --green: #0BBF63; --green-deep: #08A152; --green-soft: #E7F9EF; --ink: #10213A; --muted: #748099; --line: #E7EAEE; min-height: 100vh; background: #F4F6F8; padding: 24rpx 24rpx 180rpx; box-sizing: border-box; }
 .hint { padding: 90rpx 0; text-align: center; color: var(--muted); font-size: 26rpx; }
 .empty { margin-top: 24rpx; padding: 90rpx 40rpx; border-radius: 24rpx; background: #fff; text-align: center; }

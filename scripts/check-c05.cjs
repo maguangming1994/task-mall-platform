@@ -1,0 +1,71 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('fs')
+async function main(){
+ const browser=await chromium.launch()
+ try{
+ const page=await browser.newPage({viewport:{width:390,height:844}})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.setDefaultTimeout(3500)
+ const dir='reports/c05/'
+ fs.mkdirSync(dir,{recursive:true})
+ await page.addInitScript(()=>{
+ const save=(key,data)=>localStorage.setItem('task_mall_'+key,JSON.stringify({type:'object',data}))
+ save('auth',{accessToken:'mock',refreshToken:'mock',expiresAt:Date.now()+3600000,user:{id:'1',nickname:'小陈',phone_bound:true}})
+ })
+ await page.route('**/api/v1/**',route=>route.fulfill({json:{code:0,data:{feature_flags:{},items:[]}}}))
+ const shot=async n=>{
+ await page.waitForTimeout(350)
+ const t=await page.locator('body').innerText()
+ console.log(n,t.replaceAll('\n',' ').slice(0,65),errors)
+ await page.screenshot({path:dir+n+'.png'})
+ assert.ok(t.trim(),String(n))
+ assert.doesNotMatch(t,/undefined|NaN|暂未取得|加载失败/)
+ return t
+ }
+ const go=async (n,r)=>{
+
+ await page.goto('http://127.0.0.1:5173/?t='+n+'#/'+r)
+ await page.waitForTimeout(900)
+ return shot(n)
+ }
+ await page.setViewportSize({width:320,height:600})
+ await go('bind','pages/bank-card-add/index')
+ const field=p=>page.locator('input[placeholder="'+p+'"]')
+ const inputs=page.locator('.frow input')
+ await inputs.nth(0).fill('模拟用户')
+ const card=inputs.nth(1)
+ await card.fill('123')
+ await card.blur()
+ await page.locator('.field-error').waitFor()
+ await card.fill('1234567890123456')
+ await card.blur()
+ await page.locator('.card-mask').waitFor()
+ const phone=inputs.nth(1)
+ await phone.fill('13800000000')
+ await phone.blur()
+ await page.locator('.phone-mask').waitFor()
+ const code=inputs.last()
+ await code.fill('123456')
+ assert.equal(await code.getAttribute('type'),'password')
+ await code.blur()
+ await page.setViewportSize({width:320,height:380})
+ await code.scrollIntoViewIfNeeded()
+ await shot('masked')
+ const box=await code.boundingBox()
+ const footer=await page.locator('.action-bar').boundingBox()
+ assert.ok(box.y+box.height<footer.y)
+ await page.locator('.phone-mask').click()
+ await inputs.nth(1).fill('13900000000')
+ await page.waitForFunction(()=>[...document.querySelectorAll('.frow input')].at(-1).value==='')
+ await go('login','pages/login/index')
+ const auth=page.locator('.input-shell input')
+ await auth.first().fill('13800000000')
+ await auth.last().fill('123456')
+ await auth.first().fill('13900000000')
+ await page.waitForFunction(()=>[...document.querySelectorAll('.input-shell input')].at(-1).value==='')
+ assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

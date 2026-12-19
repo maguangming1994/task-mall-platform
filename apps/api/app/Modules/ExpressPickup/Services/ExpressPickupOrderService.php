@@ -399,6 +399,17 @@ class ExpressPickupOrderService
     /**
      * @return array<string, mixed>
      */
+    public function presentHallItem(ExpressPickupOrder $order): array
+    {
+        // Pickup and destination fields are free text and may include private details.
+        return [
+            'id' => $order->public_id,
+            'package_count' => $order->package_count,
+            'reward_cents' => $order->reward_cents,
+            'expected_at' => $order->expected_at?->toIso8601String(),
+        ];
+    }
+
     public function present(ExpressPickupOrder $order, bool $maskSensitive = true): array
     {
         return [

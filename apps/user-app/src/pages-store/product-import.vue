@@ -27,7 +27,7 @@
           <text class="publish-title">导入后立即上架</text>
           <text class="hint">关闭时商品保存为草稿，可在商品管理中继续完善。</text>
         </view>
-        <switch :checked="publish" color="#2f6bff" @change="onPublishChange" />
+        <switch :checked="publish" color="#078653" @change="onPublishChange" />
       </view>
       <button class="btn primary" :loading="importing" :disabled="importing || !filePath" @tap="submit">开始导入</button>
     </view>
@@ -155,22 +155,23 @@ const submit = async () => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 60rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 60rpx; box-sizing: border-box; }
 .campus-bar { display: flex; gap: 12rpx; margin-bottom: 16rpx; padding: 0 4rpx; font-size: 22rpx; color: #6b7280; }
-.campus-name { color: #2f6bff; font-weight: 600; }
+.campus-name { color: #078653; font-weight: 600; }
 .section { background: #fff; border-radius: 20rpx; padding: 8rpx 24rpx 24rpx; margin-bottom: 20rpx; }
 .section-title { display: block; font-size: 28rpx; font-weight: 700; color: #111827; padding: 22rpx 0 8rpx; }
 .hint { display: block; font-size: 22rpx; line-height: 1.6; color: #9ca3af; padding: 6rpx 0; }
 .steps { margin: 8rpx 0 16rpx; }
 .step { display: flex; align-items: flex-start; gap: 16rpx; padding: 8rpx 0; }
-.step-index { width: 36rpx; height: 36rpx; border-radius: 50%; background: #eef2ff; color: #2f6bff; font-size: 22rpx; text-align: center; line-height: 36rpx; flex-shrink: 0; }
+.step-index { width: 36rpx; height: 36rpx; border-radius: 50%; background: #e5f8ec; color: #078653; font-size: 22rpx; text-align: center; line-height: 36rpx; flex-shrink: 0; }
 .step-text { flex: 1; font-size: 23rpx; line-height: 1.6; color: #4b5563; }
 .btn { margin-top: 20rpx; border-radius: 999rpx; font-size: 28rpx; }
-.btn.ghost { background: #eef2ff; color: #2f6bff; }
-.btn.primary { background: #2f6bff; color: #fff; }
+.btn.ghost { background: #e5f8ec; color: #078653; }
+.btn.primary { background: #078653; color: #fff; }
 .file-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 24rpx; margin-top: 12rpx; background: #f8fafc; border: 1rpx dashed #cbd5e1; border-radius: 16rpx; }
 .file-name { flex: 1; font-size: 24rpx; color: #374151; word-break: break-all; }
-.file-action { font-size: 24rpx; color: #2f6bff; flex-shrink: 0; }
+.file-action { font-size: 24rpx; color: #078653; flex-shrink: 0; }
 .publish-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 20rpx 0; }
 .publish-title { display: block; font-size: 26rpx; color: #111827; font-weight: 600; }
 .result-tags { display: flex; gap: 16rpx; padding: 8rpx 0; }

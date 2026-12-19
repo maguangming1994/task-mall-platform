@@ -12,6 +12,7 @@ use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Order\Http\Controllers\AdminOrderController;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
+use App\Modules\Payment\Models\Payment;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductSku;
 use App\Modules\Yunlaba\Models\YunlabaDelivery;
@@ -203,6 +204,18 @@ class AdminOrderManagementFlowTest extends TestCase
         [, $platformToken] = $this->admin('platform-cancel-unpaid', 'platform_admin');
         $user = $this->customer('13800139011');
         [$order] = $this->order($warehouse, $user, 'ADMIN-CANCEL-UNPAID', 'pending_payment');
+        // 取消前存在在途支付单时，取消后必须一并关闭，避免旧调起参数继续付款。
+        $payment = Payment::query()->create([
+            'payment_no' => 'P-CANCEL-UNPAID',
+            'order_id' => $order->id,
+            'user_id' => $user->id,
+            'channel' => 'wechat',
+            'scene' => 'wechat-mini',
+            'cash_amount' => (int) $order->payable_cash_amount,
+            'status' => 'pending',
+            'idempotency_key_hash' => hash('sha256', 'admin-cancel-unpaid-payment'),
+            'expires_at' => now()->addMinutes(15),
+        ]);
 
         $this->withToken($platformToken)
             ->postJson('/api/v1/test-admin/orders/'.$order->public_id.'/cancel', ['reason' => '无权限取消'])
@@ -215,6 +228,7 @@ class AdminOrderManagementFlowTest extends TestCase
             ->assertJsonPath('data.status', 'cancelled');
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'cancelled']);
+        $this->assertDatabaseHas('payments', ['id' => $payment->id, 'status' => 'closed']);
         $this->assertDatabaseHas('order_status_changes', [
             'order_id' => $order->id,
             'to_status' => 'cancelled',

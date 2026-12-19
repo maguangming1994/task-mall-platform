@@ -9,12 +9,14 @@ use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskMaterialAsset;
 use App\Modules\Task\Models\TaskMaterialBatch;
 use App\Modules\Task\Models\TaskMaterialSet;
+use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Services\PerceptualHashService;
 use App\Modules\Task\Services\TaskClaimService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class TaskMaterialBatchFlowTest extends TestCase
@@ -119,6 +121,18 @@ class TaskMaterialBatchFlowTest extends TestCase
         $voidUser = $this->eligibleUser();
         $voidClaim = $service->claim($voidUser, $voidTask, 'material-void-claim');
         $service->cancel($voidUser, $voidClaim, '默认即作废。', 'material-void-cancel');
+        // 取消释放了名额，但唯一的素材已作废。下一次领取必须整体回滚。
+        $nextUser = $this->eligibleUser();
+        $allocationCount = TaskMaterialSet::query()->whereNotNull('allocated_task_claim_id')->count();
+        try {
+            $service->claim($nextUser, $voidTask, 'material-exhausted-claim');
+            $this->fail('素材耗尽时仍然领取成功');
+        } catch (ValidationException $error) {
+            $this->assertSame(['该任务的可分配素材组已用完。'], $error->errors()['task']);
+        }
+        $this->assertDatabaseMissing('task_claims', ['task_id' => $voidTask->id, 'user_id' => $nextUser->id]);
+        $this->assertSame([0], TaskRewardBudget::query()->where('task_id', $voidTask->id)->pluck('reserved_amount')->all());
+        $this->assertSame($allocationCount, TaskMaterialSet::query()->whereNotNull('allocated_task_claim_id')->count());
         $this->assertSame(TaskMaterialSet::STATUS_VOID, TaskMaterialSet::query()->where('task_material_batch_id', TaskMaterialBatch::query()->where('public_id', $voidBatch)->value('id'))->value('status'));
     }
 

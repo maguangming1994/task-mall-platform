@@ -1,12 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Input, Select, message } from 'antd'
+import { Button, Image, Input, Select, message } from 'antd'
 import {
+  adminRequestBlob,
   listManagedSupportTickets,
   replyManagedSupportTicket,
   updateManagedSupportTicket,
   type ManagedSupportTicket,
 } from '../../api/admin'
 import { PageHead, Pill, type PillTone } from '../../components/xq'
+
+function FeedbackImage({ ticket, file }: { ticket: string; file: string }) {
+  const [url, setUrl] = useState('')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let disposed = false
+    let src = ''
+    adminRequestBlob(`/admin/support-tickets/${ticket}/screenshots/${file}`).then(blob => {
+      if (disposed) return
+      src = URL.createObjectURL(blob)
+      setUrl(src)
+    }).catch(() => { if (!disposed) setFailed(true) })
+    return () => {
+      disposed = true
+      if (src) URL.revokeObjectURL(src)
+    }
+  }, [ticket, file])
+  if (failed) return <span>截图加载失败</span>
+  return url ? <Image src={url} alt="反馈截图" width={88} height={88} style={{ objectFit: 'cover', borderRadius: 10 }} /> : <span>加载截图…</span>
+}
 
 const statusLabels: Record<string, string> = {
   open: '待回复',
@@ -175,6 +196,11 @@ export function SupportPage() {
                         }}
                         >
                           {m.content}
+                          {active.related_type === 'feedback' && !!m.attachment_file_ids?.length && (
+                            <span style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                              {m.attachment_file_ids.map(file => <FeedbackImage key={file} ticket={active.id} file={file} />)}
+                            </span>
+                          )}
                         </span>
                       </span>
                       {!isUser && <Avatar text="客" color={{ bg: '#fdf0d5', fg: '#b45309' }} />}

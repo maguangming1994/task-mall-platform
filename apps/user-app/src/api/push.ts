@@ -47,6 +47,7 @@ export interface PushTask {
 }
 
 export interface PushPosition {
+  close_reason?: 'released' | 'expired' | 'task_closed' | 'team_closed' | 'membership_ended' | null
   id: string
   keyword: string | null
   status: string
@@ -90,6 +91,7 @@ export interface PushMembership {
 }
 
 export interface PushWalletSummary {
+  total_commission: string
   available_amount: string
   pending_amount: string
   settled_amount: string
@@ -143,7 +145,7 @@ export interface PushMyTeam {
 }
 
 export interface PushEarnings {
-  wallet: { available_amount: string; pending_amount: string; settled_amount: string }
+  wallet: PushWalletSummary
   level: PushLevel
   items: Array<{ id: string; task_title: string | null; status: string; commission: string; settled: boolean; created_at: string | null }>
 }

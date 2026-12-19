@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="pcHandle" x1="24" y1="4" x2="34" y2="26" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8FE9B8"/>
+      <stop offset="1" stop-color="#1BB367"/>
+    </linearGradient>
+    <linearGradient id="pcHead" x1="12" y1="24" x2="38" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4ED394"/>
+      <stop offset="1" stop-color="#0A9550"/>
+    </linearGradient>
+  </defs>
+  <rect x="27.6" y="4" width="6.4" height="23" rx="3.2" fill="url(#pcHandle)" transform="rotate(20 30.8 15.5)"/>
+  <path d="M10 25.6h28l-3.4 13.6A5.4 5.4 0 0 1 29.4 43h-10.8a5.4 5.4 0 0 1-5.2-3.8L10 25.6Z" fill="url(#pcHead)"/>
+  <g stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".55">
+    <path d="M18.6 29.6l-1 9"/>
+    <path d="M24 29.6v9"/>
+    <path d="M29.4 29.6l1 9"/>
+  </g>
+</svg>

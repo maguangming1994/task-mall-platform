@@ -12,6 +12,7 @@ use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class FulfillmentService
 {
@@ -87,9 +88,9 @@ class FulfillmentService
      * 配送已送达时由系统自动完成订单（云喇叭回调或后台标记送达）。
      * 与用户手动确认完成保持一致的结算口径，仅在订单已全部履约时生效。
      */
-    public function completeByDelivery(Order $order, string $reason): ?Order
+    public function completeByDelivery(Order $order, string $reason, string $event = 'delivery_delivered'): ?Order
     {
-        $completed = DB::transaction(function () use ($order, $reason): ?Order {
+        $completed = DB::transaction(function () use ($order, $reason, $event): ?Order {
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($locked->status === 'completed') {
                 return null;
@@ -99,7 +100,7 @@ class FulfillmentService
                 return null;
             }
             $locked->update(['status' => 'completed', 'completed_at' => $locked->completed_at ?? now()]);
-            DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => $fromStatus, 'to_status' => 'completed', 'event' => 'delivery_delivered', 'reason' => $reason, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => $fromStatus, 'to_status' => 'completed', 'event' => $event, 'reason' => $reason, 'created_at' => now(), 'updated_at' => now()]);
             $user = User::query()->find($locked->user_id);
             if ($user !== null) {
                 $this->referrals->recordFirstCashOrder($user, $locked->public_id, $locked->paid_wallet_amount + $locked->paid_external_amount, 'completed');
@@ -111,6 +112,33 @@ class FulfillmentService
         if ($completed !== null) {
             DB::afterCommit(fn () => $this->saobeiSplits->settleForBusiness('order', $completed->id));
         }
+
+        return $completed;
+    }
+
+    /**
+     * 发货/交付后超过自动确认期限的订单由调度自动完成，
+     * 完成口径与用户确认一致（首单奖励、分销佣金、扫呗分账）。
+     */
+    public function completeDueAuto(int $limit = 100): int
+    {
+        $completed = 0;
+        Order::query()
+            ->where('status', 'fulfilled')
+            ->whereNotNull('auto_complete_at')
+            ->where('auto_complete_at', '<=', now())
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->each(function (Order $order) use (&$completed): void {
+                try {
+                    if ($this->completeByDelivery($order, '订单发货后超过自动确认期限，系统自动完成。', 'auto_completed') !== null) {
+                        $completed++;
+                    }
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
+            });
 
         return $completed;
     }

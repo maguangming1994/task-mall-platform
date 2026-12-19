@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseEnrollment;
 use App\Modules\Course\Models\CourseLesson;
+use App\Modules\Course\Models\CourseLessonNote;
 use App\Modules\Course\Models\CourseLessonProgress;
 use App\Modules\Course\Models\CourseQuiz;
 use App\Modules\Course\Models\CourseQuizAttempt;
@@ -29,6 +30,7 @@ class CourseLearningService
 
         $progress = CourseLessonProgress::query()
             ->where('enrollment_id', $enrollment->id)
+            ->orderByDesc('updated_at')->orderByDesc('id')
             ->get()
             ->keyBy('lesson_id');
         $passedQuizIds = CourseQuizAttempt::query()
@@ -42,6 +44,7 @@ class CourseLearningService
                 'id' => $enrollment->public_id,
                 'status' => $enrollment->status,
                 'progress' => $enrollment->progress,
+                'resume_lesson_id' => $progress->firstWhere('completed_at', null)?->lesson_id,
             ],
             'course' => [
                 'id' => $course->public_id,
@@ -112,11 +115,62 @@ class CourseLearningService
 
             return [
                 'lesson_id' => $lesson->id,
-                'completed' => $completed,
+                'completed' => $progress->completed_at !== null,
                 'progress' => $enrollment->progress,
                 'status' => $enrollment->status,
             ];
         });
+    }
+
+    /**
+     * 课时随堂笔记列表。
+     *
+     * @return array<string, mixed>
+     */
+    public function notes(User $user, CourseEnrollment $enrollment, int $lessonId): array
+    {
+        $this->assertOwner($user, $enrollment);
+        $lesson = $this->lessonOfEnrollment($enrollment, $lessonId);
+
+        $notes = CourseLessonNote::query()
+            ->where('enrollment_id', $enrollment->id)
+            ->where('lesson_id', $lesson->id)
+            ->orderByDesc('id')
+            ->get();
+
+        return [
+            'items' => $notes->map(fn (CourseLessonNote $note) => [
+                'id' => $note->id,
+                'content' => $note->content,
+                'created_at' => $note->created_at?->toDateTimeString(),
+            ])->values(),
+        ];
+    }
+
+    /**
+     * 追加一条随堂笔记。
+     *
+     * @return array<string, mixed>
+     */
+    public function addNote(User $user, CourseEnrollment $enrollment, int $lessonId, string $content): array
+    {
+        $this->assertOwner($user, $enrollment);
+        $lesson = $this->lessonOfEnrollment($enrollment, $lessonId);
+
+        $note = CourseLessonNote::query()->create([
+            'enrollment_id' => $enrollment->id,
+            'lesson_id' => $lesson->id,
+            'user_id' => $user->id,
+            'content' => $content,
+        ]);
+
+        return [
+            'note' => [
+                'id' => $note->id,
+                'content' => $note->content,
+                'created_at' => $note->created_at?->toDateTimeString(),
+            ],
+        ];
     }
 
     /**

@@ -101,11 +101,12 @@ class LotteryService
             $account = UserAssetAccount::query()->firstOrCreate(['user_id' => $user->id]);
             $account = UserAssetAccount::query()->where('user_id', $user->id)->lockForUpdate()->firstOrFail();
 
+            // 同一用户的并发抽奖已由上面的账户行锁串行化；
+            // PostgreSQL 不允许 FOR UPDATE 与聚合函数同用，这里只做普通计数。
             $usedFree = LotteryRecord::query()
                 ->where('user_id', $user->id)
                 ->where('cost_type', LotteryRecord::COST_FREE)
                 ->whereDate('created_at', today())
-                ->lockForUpdate()
                 ->count();
 
             $costType = LotteryRecord::COST_FREE;
@@ -119,11 +120,10 @@ class LotteryService
                 $costPoints = $config->point_cost_per_spin;
             }
 
-            // 今日记录序号（加锁计数），构造唯一幂等键
+            // 今日记录序号，构造唯一幂等键（计数不加 FOR UPDATE，理由同上）
             $seq = LotteryRecord::query()
                 ->where('user_id', $user->id)
                 ->whereDate('created_at', today())
-                ->lockForUpdate()
                 ->count() + 1;
             $eventKey = sprintf('lottery:%d:%s:%d', $user->id, today()->format('Ymd'), $seq);
 

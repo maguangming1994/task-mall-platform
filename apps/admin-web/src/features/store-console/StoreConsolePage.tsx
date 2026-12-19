@@ -50,6 +50,7 @@ import {
   SettlementsTab,
   SettingsTab,
 } from '../manager/StoreManagerWorkspace'
+import { StoreCardKeysTab } from '../card-keys/StoreCardKeysTab'
 import { navigate } from '../../routes'
 
 const fail = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback)
@@ -77,6 +78,7 @@ const MODULES = [
   { key: 'overview', label: '概览', icon: <DashboardOutlined /> },
   { key: 'products', label: '商品管理', icon: <ShoppingOutlined /> },
   { key: 'inventory', label: '库存', icon: <DatabaseOutlined /> },
+  { key: 'card-keys', label: '卡密管理', icon: <SafetyCertificateOutlined /> },
   { key: 'orders', label: '订单', icon: <FileTextOutlined /> },
   { key: 'reviews', label: '评价', icon: <CommentOutlined /> },
   { key: 'activities', label: '营销活动', icon: <GiftOutlined /> },
@@ -157,6 +159,7 @@ export function StoreConsolePage() {
           {active === 'overview' && <OverviewPanel storeId={store.id} />}
           {active === 'products' && <ProductsTab storeId={store.id} />}
           {active === 'inventory' && <InventoryTab storeId={store.id} />}
+          {active === 'card-keys' && <StoreCardKeysTab storeId={store.id} readOnly={!store.is_active} />}
           {active === 'orders' && <OrdersTab storeId={store.id} />}
           {active === 'reviews' && <ReviewsTab storeId={store.id} />}
           {active === 'activities' && <ActivitiesTab storeId={store.id} />}

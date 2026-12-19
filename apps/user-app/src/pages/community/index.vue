@@ -1,18 +1,20 @@
 <template>
-  <view class="page" :class="{ 'style-v2': isStyleV2 }" :style="topSafeAreaStyle">
+  <view class="page community-green wall-green" :class="{ 'style-v2': isStyleV2 }" :style="topSafeAreaStyle">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
-    <view v-if="!hasPageHero" class="wall-head">
-      <text class="wall-title">{{ isStyleV2 ? '校园圈' : '校园墙' }}</text>
+    <view :class="{ 'wall-dock': !hasPageHero }">
+    <view v-if="!hasPageHero" class="green-top wall-head">
+      <text class="green-heading">校园墙</text>
       <view class="wall-actions">
+        <view class="wall-search" aria-label="搜索帖子" @click="openSearch"><image src="/static/icons/icon-search.svg" mode="aspectFit" /></view>
         <button class="icon-action has-dot" aria-label="社区消息" @click="openTarget('messages')">
-          <text class="bell-glyph">🔔</text>
+          <image class="wall-bell" src="/static/icons/circle/bell-ink.png" mode="aspectFit"/>
         </button>
-        <button v-if="modules.isEnabled('module_community_post')" class="publish-btn" @click="showPublishSheet = true">＋ 发布</button>
+
       </view>
     </view>
 
@@ -25,7 +27,7 @@
     <!-- #endif -->
 
     <view v-if="searching" class="search-panel" @click="focusSearch">
-      <input v-model="keyword" confirm-type="search" :focus="searchFocused" placeholder="搜索帖子标题、内容或同学" @blur="searchFocused = false" @confirm="searching = false" />
+      <input v-model="keyword" confirm-type="search" :focus="searchFocused" placeholder="搜索当前列表的标题、正文或同学" @blur="searchFocused = false" @confirm="searching = false" />
       <text @click="clearSearch">{{ keyword ? '清空' : '取消' }}</text>
     </view>
 
@@ -40,8 +42,9 @@
       <view :class="['feed-tab', 'mine-tab', { active: activeView === 'mine' }]" @click="switchView('mine')">我的</view>
     </view>
 
+    </view>
     <scroll-view v-if="activeView === 'square'" class="sticky-bar" scroll-x :show-scrollbar="false" enhanced :bounces="false">
-      <view class="category-row">
+      <view class="category-row"><text v-if="activeFeed === 'discover'" class="category-caption">分类</text>
         <template v-if="activeFeed === 'discover'">
           <view :class="['category-tab', { active: !activeCategory }]" @click="selectCategory('')">全部</view>
           <view v-for="category in categories" :key="category.code" :class="['category-tab', { active: activeCategory === category.code }]" @click="selectCategory(category.code)">{{ category.label }}</view>
@@ -53,12 +56,12 @@
     <scroll-view v-if="activeView === 'square' && activeFeed === 'discover'" class="tool-scroll" scroll-x :show-scrollbar="false" enhanced :bounces="false">
       <view class="tool-row">
         <view class="tool-chip guide-chip" @click="openTarget('legal')">
-          <text class="chip-icon guide-check">✓</text>
+          <image class="guide-art" :src="mineArtwork.push_team" mode="aspectFit" />
           <view class="chip-copy"><text class="chip-title">文明公约</text><text class="chip-sub">发布前必读</text></view>
         </view>
         <view v-for="topic in hotTopics" :key="topic.id" class="tool-chip hot-chip" @click="openTarget(topic.target)">
-          <text class="chip-icon hot-icon">热</text>
-          <view class="chip-copy"><text class="chip-title hot-title">{{ topic.label }}</text></view>
+          <text class="chip-icon hot-icon">#</text>
+          <view class="chip-copy"><text class="chip-title hot-title">{{ topic.label.replace(/^#/, '') }}</text></view>
         </view>
         <view v-for="(entry, index) in quickEntries" :key="entry.id || index" class="tool-chip" @click="openTarget(entry.target)">
           <view class="chip-icon quick-icon" :style="quickStyle(entry, index)"><image v-if="entry.icon_url" :src="communityHomeAssetUrl(entry.icon_url)" mode="aspectFit" /><text v-else>{{ fallbackQuickIcon(index) }}</text></view>
@@ -75,7 +78,16 @@
     />
 
     <template v-if="activeView === 'square'">
-      <view class="feed-heading">
+      <view v-if="!keyword && activeFeed === 'discover'" class="wall-shortcuts">
+        <view @click="openTarget('/pages/circles/index?from=community')"><image class="shortcut-icon" :src="mineArtwork['circles']" mode="aspectFit" />校园圈子</view>
+        <view @click="switchView('mine')"><image class="shortcut-icon" :src="mineArtwork['community-post']" mode="aspectFit" />我的发布</view>
+        <view @click="openTarget('activities')"><image class="shortcut-icon" :src="mineArtwork['community-group']" mode="aspectFit" />组团大厅</view>
+      </view>
+      <view v-else-if="keyword.trim()" class="search-summary">
+        <view @click="openSearch"><text>“{{ keyword.trim() }}”</text> · 已找到 {{ feedPosts.length }} 条</view>
+        <text @click="resetSearch">清除搜索</text>
+      </view>
+      <view v-else class="feed-heading">
         <view class="feed-heading-left">
           <text class="search-glyph" @click="openSearch">⌕</text>
           <view><text class="feed-title">{{ keyword ? '搜索结果' : feedHeadingTitle }}</text><text class="feed-copy">{{ feedHeadingCopy }}</text></view>
@@ -123,7 +135,7 @@
                   <text v-if="isPinnedPost(post.id)" class="pin-flag">置顶</text>
                   <text v-if="post.product?.id" class="goods-flag">好物</text>
                 </view>
-                <text class="post-time">{{ formatRelativeTime(post.published_at || post.created_at) }}<text v-if="post.location_name || post.author.campus_name"> · {{ post.location_name || post.author.campus_name }}</text></text>
+                <text v-if="!post.product?.id" class="topic-prefix">#{{ post.category_label }}</text><text v-if="post.location_name || post.author.campus_name" class="post-time">{{ formatRelativeTime(post.published_at || post.created_at) }}<text v-if="post.location_name || post.author.campus_name"> · {{ post.location_name || post.author.campus_name }}</text></text>
               </view>
             </view>
             <view class="head-right">
@@ -133,36 +145,38 @@
                 :disabled="followLoadingId === post.id"
                 @click="toggleFollow(post)"
               >{{ post.author.is_followed ? '已关注' : '＋ 关注' }}</button>
-              <text class="more" @click="report('post', post.id)">•••</text>
+              <text v-if="post.product?.id || postVideoUrl(post)" class="more" @click="report('post', post.id)">•••</text>
             </view>
           </view>
-          <text class="post-title" @click="openPost(post.id)"><text class="topic-prefix">#{{ post.category_label }}</text> {{ post.title }}</text>
+          <text class="post-title" @click="openPost(post.id)">{{ post.title }}</text>
           <view :class="['post-content', { collapsed: !isExpanded(post.id) }]" @click="openPost(post.id)"><template v-for="(segment, index) in splitContentByUrl(post.content)" :key="`${segment.type}-${index}`"><text v-if="segment.type === 'url'" class="content-link" @click.stop="openExternalLink(segment.value)">{{ segment.value }}</text><text v-else>{{ segment.value }}</text></template></view>
           <text v-if="unicodeLength(post.content) > 92" class="expand-link" @click="toggleExpanded(post.id)">{{ isExpanded(post.id) ? '收起' : '展开全文' }}</text>
           <view v-if="postImages(post).length" :class="['media-grid', `count-${Math.min(postImages(post).length, 3)}`]">
             <image v-for="(attachment, imageIndex) in postImages(post).slice(0, 6)" :key="attachment.file_id" class="post-image" :src="communityAttachmentUrl(attachment)" mode="aspectFill" @click="previewPostImages(post, imageIndex)" />
           </view>
-          <video v-if="postVideoUrl(post)" class="post-video" :src="postVideoUrl(post)" controls @click.stop />
+          <CommunityPostVideo v-if="postVideoUrl(post)" class="post-video" :src="postVideoUrl(post)" />
           <view v-if="post.product?.id" :class="['goods-chip', { disabled: !post.product.available }]" @click.stop="openProductFromList(post.product)">
             <image v-if="post.product.cover_url" class="goods-chip-cover" :src="goodsCoverUrl(post.product.cover_url)" mode="aspectFill" />
-            <text v-else class="goods-chip-placeholder">🛍</text>
+            <view v-else class="goods-chip-placeholder"><text class="ci ci-bag" /></view>
             <text class="goods-chip-name">{{ post.product.name }}</text>
             <text class="goods-chip-price">¥{{ formatYuan(post.product.price_amount) }}</text>
             <text v-if="post.product.available" class="goods-chip-buy">购买</text>
             <text v-else class="goods-chip-buy goods-chip-buy-disabled">下架</text>
           </view>
           <view v-if="post.location_name" class="loc-chip"><text class="loc-pin">⌖</text><text>{{ post.location_name }}</text></view>
-          <view class="post-meta">
+          <view class="post-meta" :class="{ 'standard-meta': !post.product?.id && !postVideoUrl(post) }">
             <view class="meta-left">
-              <text @click="toggleComments(post)">💬 {{ post.comment_count }}</text>
-              <text :class="{ liked: post.liked_by_me }" @click="toggleLike(post)">{{ post.liked_by_me ? '♥' : '♡' }} {{ post.like_count || 0 }}</text>
-              <text :class="{ favored: post.favorited_by_me }" @click="toggleFavorite(post)">{{ post.favorited_by_me ? '★' : '☆' }} {{ post.favorite_count || 0 }}</text>
+              <text @click="toggleComments(post)"><text class="ci ci-chat" />评论 {{ post.comment_count }}</text>
+              <text :class="{ liked: post.liked_by_me }" @click="toggleLike(post)"><text class="ci ci-like" /> {{ post.like_count || 0 }}</text>
+              <text :class="{ favored: post.favorited_by_me }" @click="toggleFavorite(post)"><text class="ci ci-star" />收藏 {{ post.favorite_count || 0 }}</text>
             </view>
             <!-- #ifdef MP-WEIXIN -->
-            <button class="share-btn" open-type="share" aria-label="分享">↗</button>
+            <button class="share-btn" open-type="share" :data-post-id="post.id" aria-label="分享"><text class="ci ci-share" /></button>
+            <text v-if="!post.product?.id && !postVideoUrl(post)" class="more" @click="report('post', post.id)">•••</text>
             <!-- #endif -->
             <!-- #ifndef MP-WEIXIN -->
-            <text class="share-glyph" @click="sharePost(post)">↗</text>
+            <text v-if="!post.product?.id && !postVideoUrl(post)" class="more" aria-label="更多操作" @click="postOptions(post)">•••</text>
+            <text v-else class="share-glyph" aria-label="分享" @click="sharePost(post)"><text class="ci ci-share" />分享</text>
             <!-- #endif -->
           </view>
           <view v-if="openedPostId === post.id" class="comments-panel">
@@ -178,7 +192,11 @@
         </view>
 
         <view v-if="!feedPosts.length" class="state-card">
-          <template v-if="activeFeed === 'following'">
+          <template v-if="keyword.trim()">
+            <text class="state-title">{{ hasMore ? '已加载的动态中暂无匹配' : '当前列表中没有匹配的动态' }}</text>
+            <text class="state-copy">换个关键词，或清除搜索查看全部动态。</text>
+          </template>
+          <template v-else-if="activeFeed === 'following'">
             <view class="state-illustration">＋</view>
             <text class="state-title">关注后，TA 的新动态会出现在这里</text>
             <text class="state-copy">去发现页关注有趣的同学，第一时间收到校园新鲜事。</text>
@@ -192,15 +210,15 @@
             <button v-if="modules.isEnabled('module_community_post')" @click="openCompose(activeCategory || undefined)">发布附近第一条</button>
           </template>
           <template v-else>
-            <view class="state-illustration">✦</view>
-            <text class="state-title">{{ strictCampus ? '本校暂无动态' : '还没有同学发过这类内容' }}</text>
-            <text class="state-copy">{{ strictCampus ? '发布第一条动态，让本校同学看见你。' : '分享校园新鲜事、学习经验或互助问题，成为第一个发帖的人。' }}</text>
+            <image class="wall-letter" src="/static/community-ui/wall-letter.svg" mode="aspectFit" />
+            <text class="state-title">{{ strictCampus ? '本校暂无动态' : '这里还没有动态' }}</text>
+            <text class="state-copy">{{ strictCampus ? '发布第一条动态，让本校同学看见你。' : '晒晒校园新鲜事，或向同学们提个问题。' }}</text>
             <text v-if="strictCampus" class="strict-note">严格校区模式：仅展示本校同学的内容</text>
             <button v-if="modules.isEnabled('module_community_post')" @click="openCompose(activeCategory || undefined)">发布第一条动态</button>
           </template>
         </view>
-        <button v-else-if="hasMore && !keyword" class="load-more" :loading="loadingMore" @click="loadMore">{{ loadingMore ? '加载中…' : '加载更多校园动态' }}</button>
-        <text v-else-if="feedPosts.length" class="list-end">到底啦 · 先去校园里逛逛吧</text>
+        <button v-if="hasMore" class="load-more" :loading="loadingMore" :disabled="loadingMore" @click="loadMore(false)">{{ loadingMore ? '加载中…' : keyword.trim() ? '加载下一页并继续查找' : manualHistory ? '查看更早的动态' : '加载更多校园动态' }}</button>
+        <text v-else-if="feedPosts.length && !keyword.trim()" class="list-end">到底啦 · 先去校园里逛逛吧</text>
       </template>
     </template>
 
@@ -227,17 +245,16 @@
       <view v-if="!loadingMine && !myPosts.length" class="state-card"><view class="state-illustration">写</view><text class="state-title">还没有发布记录</text><text class="state-copy">你发布的帖子会在这里显示审核状态。</text><button v-if="modules.isEnabled('module_community_post')" @click="showPublishSheet = true">开始发布</button></view>
     </template>
 
-    <view v-if="showPublishSheet" class="sheet-mask" @click="showPublishSheet = false">
-      <view class="publish-sheet" @click.stop>
-        <view class="sheet-handle" />
-        <view class="sheet-head"><view><text>在校园里发布</text><text>选择最符合内容的入口</text></view><text class="sheet-close" @click="showPublishSheet = false">×</text></view>
-        <view v-if="modules.isEnabled('module_community_post')" class="publish-primary" @click="openCompose()"><view><text>发布校园动态</text><text>分享见闻、求助、经验和作品</text></view><text class="reward-chip">首发可获积分</text></view>
-        <view class="publish-grid">
-          <view v-if="modules.isEnabled('module_community_post')" class="publish-option help" @click="openCompose('question')"><image class="option-icon" src="/static/icons/publish/help.svg" mode="aspectFit" /><text>校园求助</text><small>找同学帮忙</small></view>
-          <view v-if="modules.isEnabled('module_community_post')" class="publish-option group" @click="openTarget('activity-compose')"><image class="option-icon" src="/static/icons/publish/group.svg" mode="aspectFit" /><text>发起组团</text><small>自习·运动·拼车</small></view>
-          <view v-if="modules.isEnabled('module_community_post')" class="publish-option mall" @click="openGoodsCompose()"><image class="option-icon" src="/static/icons/publish/goods.svg" mode="aspectFit" /><text>好物分享</text><small>选商品发帖</small></view>
-          <view class="publish-option task" @click="openTarget('publisher')"><image class="option-icon" src="/static/icons/publish/task.svg" mode="aspectFit" /><text>发布任务</text><small>平台发布入口</small></view>
-          <view v-if="modules.isEnabled('module_community_ad')" class="publish-option ad" @click="openTarget('community-ad')"><image class="option-icon" src="/static/icons/publish/ad.svg" mode="aspectFit" /><text>社区广告投放</text><small>多校推广·按天投放</small></view>
+    <view v-if="showPublishSheet && canOpenPublishSheet" class="sheet-mask" @click="showPublishSheet = false">
+      <view class="publish-sheet" role="dialog" aria-label="在校园发布" @click.stop>
+        <view class="publish-title">在校园发布</view>
+        <view class="publish-grid" :class="{ paired: publishOptions.length === 4 }">
+          <button v-for="option in publishOptions" :key="option.code"
+            :class="['publish-option', option.code]" hover-class="option-pressed" @click="option.open()">
+            <image class="option-icon" :src="option.icon" mode="aspectFit" />
+            <text class="option-title">{{ option.title }}</text>
+            <text class="option-note">{{ option.note }}</text>
+          </button>
         </view>
         <button class="sheet-cancel" @click="showPublishSheet = false">取消</button>
       </view>
@@ -298,18 +315,20 @@
       @submit="submitComment"
     />
 
-    <button v-if="modules.isEnabled('module_community_post') && activeView === 'square'" class="publish-fab" aria-label="发布动态" @click="showPublishSheet = true">＋</button>
     </template>
 
-    <view v-if="hasPageHero && modules.isEnabled('module_community_post')" class="publish-fab" @click="showPublishSheet = true">＋ 发布</view>
-    <AppTabBar current-target="community" @compose="showPublishSheet = true" />
+    <view v-if="canOpenPublishSheet && !showPublishSheet && !pinSheetVisible" class="publish-fab" role="button" aria-label="发布" @click="showPublishSheet = true">＋ 发布</view>
+    <AppTabBar variant="flat" current-target="community" @compose="showPublishSheet = canOpenPublishSheet" />
   </view>
 </template>
 
 <script setup lang="ts">
+import { mineArtwork } from '@/constants/mineArtwork'
+import { communityPostPath, communityShareLink } from '@/utils/communityShare'
+import CommunityPostVideo from '@/components/CommunityPostVideo.vue'
 import { formatRelativeTime } from '@/utils/dateTime'
 import { computed, nextTick, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onShareAppMessage, onShow } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onReachBottom, onShareAppMessage, onShow } from '@dcloudio/uni-app'
 import AppTabBar from '@/components/AppTabBar.vue'
 import CommunityCommentComposer from '@/components/CommunityCommentComposer.vue'
 import {
@@ -350,6 +369,18 @@ import { primeCommunitySubscription, requestCommunitySubscriptionAndWait } from 
 const topSafeAreaStyle = createTopSafeAreaStyle()
 
 const modules = useModulesStore()
+const publishOptions = computed(() => {
+  const post = modules.isEnabled('module_community_post')
+  return [
+    { code: 'publish-primary', visible: post, icon: mineArtwork['community-post'], title: '发布动态', note: '分享校园日常', open: () => openCompose() },
+    { code: 'help', visible: post, icon: mineArtwork['community-qa'], title: '校园求助', note: '问问同学', open: () => openCompose('question') },
+    { code: 'group', visible: post, icon: mineArtwork['community-group'], title: '发起组团', note: '约自习、运动', open: () => openTarget('activity-compose') },
+    { code: 'mall', visible: post && modules.isEnabled('module_mall'), icon: mineArtwork.parcel, title: '分享好物', note: '选商品写推荐', open: () => openGoodsCompose() },
+    { code: 'task', visible: modules.isEnabled('module_task_publish'), icon: mineArtwork.talent_publisher, title: '发布任务', note: '找同学接单', open: () => openTarget('publisher') },
+    { code: 'ad', visible: modules.isEnabled('module_community_ad'), icon: mineArtwork.push_team, title: '投放广告', note: '选学校和天数', open: () => openTarget('community-ad') },
+  ].filter(option => option.visible)
+})
+const canOpenPublishSheet = computed(() => publishOptions.value.length > 0)
 const moduleEnabled = computed(() => modules.isEnabled('module_community'))
 const followEnabled = computed(() => modules.isLaunched('module_follow'))
 const campusProfile = useCampusProfileStore()
@@ -438,7 +469,13 @@ async function enableReminder() {
   } finally { reminderOpening.value = false }
 }
 
+function resetSearch() {
+  keyword.value = ''
+  searching.value = false
+  searchFocused.value = false
+}
 function openSearch() {
+  if (activeView.value === 'mine') activeView.value = 'square'
   searching.value = true
   nextTick(() => { searchFocused.value = true })
 }
@@ -470,7 +507,25 @@ const pinLoading = ref(false)
 const pinSubmitting = ref(false)
 const pinError = ref('')
 
-const hasMore = computed(() => posts.value.length < total.value)
+// 服务端按页返回。遇到时间分界时保留同页的剩余记录，避免手动继续时跳页。
+const pendingHistory = ref<CommunityPost[]>([])
+const manualHistory = ref(false)
+const hasMore = computed(() => pendingHistory.value.length > 0 || posts.value.length < total.value)
+function recentPost(post: CommunityPost, now: number) {
+  const time = Date.parse(post.published_at || post.created_at)
+  return time <= now && now - time <= 24 * 60 * 60 * 1000
+}
+
+onReachBottom(() => {
+  if (activeView.value !== 'square' || showPublishSheet.value || pinSheetVisible.value || searching.value) return
+  if (manualHistory.value || !hasMore.value || loadingPublic.value || loadingMore.value) return
+  const last = posts.value[posts.value.length - 1]
+  if (!last || !recentPost(last, Date.now())) {
+    manualHistory.value = true
+    return
+  }
+  void loadMore(true)
+})
 const quickEntries = computed(() => home.value.quick_entries.filter(item => item.enabled).sort((left, right) => (left.sort_order || 0) - (right.sort_order || 0)))
 const hotTopics = computed(() => home.value.hot_topics.filter(item => item.enabled))
 const feedHint = computed(() => {
@@ -493,15 +548,11 @@ const feedHeadingCopy = computed(() => {
 })
 const pendingCount = computed(() => myPosts.value.filter(post => post.latest_version?.review_status === 'pending').length)
 const publishedCount = computed(() => myPosts.value.filter(post => post.status === 'published').length)
-const visiblePosts = computed(() => {
-  const query = keyword.value.trim().toLowerCase()
-  if (!query) return posts.value
-  return posts.value.filter(post => `${post.title} ${post.content} ${post.author.nickname}`.toLowerCase().includes(query))
-})
 const feedPosts = computed(() => {
-  if (keyword.value.trim()) return visiblePosts.value
   const pinnedIds = new Set(pinnedPosts.value.map(post => post.id))
-  return [...pinnedPosts.value, ...posts.value.filter(post => !pinnedIds.has(post.id))]
+  const all = [...pinnedPosts.value, ...posts.value.filter(post => !pinnedIds.has(post.id))]
+  const query = keyword.value.trim().toLowerCase()
+  return query ? all.filter(post => `${post.title} ${post.content} ${post.author.nickname}`.toLowerCase().includes(query)) : all
 })
 const pinSelectedPrice = computed(() => pinPackages.value.find(item => item.id === pinPackageId.value)?.price_cents || 0)
 const pinPaymentOptions = computed(() => scenePaymentOptions('community_promotion'))
@@ -531,16 +582,17 @@ onShow(async () => {
 })
 onPullDownRefresh(async () => { try { await modules.ensureReady(); if (!moduleEnabled.value) return; await Promise.all([activeView.value === 'mine' ? loadMine() : refreshSquare(), loadHomeConfig(), loadCategories(), loadDecoration()]) } finally { uni.stopPullDownRefresh() } })
 
-onShareAppMessage(() => {
-  const post = posts.value.find(item => item.id === openedPostId.value)
+onShareAppMessage((event) => {
+  const id = event.from === 'button' ? event.target?.dataset?.postId : undefined
+  const post = id ? feedPosts.value.find(item => item.id === id) : undefined
   return {
     title: post ? `${post.author.nickname}：${post.title}` : '校园墙 · 同学都在这里',
-    path: '/pages/community/index',
+    path: post ? communityPostPath(post.id) : '/pages/community/index',
   }
 })
 
 async function loadHomeConfig() { try { const value = await loadCommunityHome(); home.value = { ...fallbackHome, ...value, brand: { ...fallbackHome.brand, ...(value.brand || {}) }, banner: value.banner?.title ? value.banner : fallbackHome.banner, quick_entries: value.quick_entries?.length ? value.quick_entries : fallbackHome.quick_entries, hot_topics: value.hot_topics?.length ? value.hot_topics : fallbackHome.hot_topics } } catch { home.value = fallbackHome } }
-async function loadDecoration() { decoration.value = (await loadPageDecoration()).pages.community }
+async function loadDecoration() { const config = await loadPageDecoration(); if (config?.pages?.community) decoration.value = config.pages.community }
 function handleDecorationLink(link: string) {
   if (link.startsWith('tasks:')) {
     const categoryValue = link.slice('tasks:'.length)
@@ -578,15 +630,74 @@ async function loadCategories() {
     publishingRules.value = DEFAULT_COMMUNITY_PUBLISHING_RULES
   }
 }
-async function refreshSquare() { loadingPublic.value = true; publicError.value = ''; page.value = 1; try { const result = await listCommunityPosts(1, 10, activeFeed.value === 'discover' ? activeCategory.value || undefined : undefined, auth.accessToken || undefined, activeFeed.value); posts.value = result.items; pinnedPosts.value = result.pinned || []; sponsoredAd.value = result.sponsored || null; total.value = result.pagination.total } catch (error) { publicError.value = errorMessage(error) } finally { loadingPublic.value = false } }
-async function loadMore() { if (loadingMore.value || !hasMore.value) return; loadingMore.value = true; try { const next = page.value + 1; const result = await listCommunityPosts(next, 10, activeFeed.value === 'discover' ? activeCategory.value || undefined : undefined, auth.accessToken || undefined, activeFeed.value); posts.value.push(...result.items); page.value = next; total.value = result.pagination.total } catch (error) { toast(error) } finally { loadingMore.value = false } }
+let feedRevision = 0
+function requestFeed(number: number) {
+  const category = activeFeed.value === 'discover' ? activeCategory.value || undefined : undefined
+  return listCommunityPosts(number, 10, category, auth.accessToken || undefined, activeFeed.value)
+}
+async function refreshSquare() {
+  const revision = ++feedRevision
+  manualHistory.value = false
+  pendingHistory.value = []
+  loadingPublic.value = true
+  loadingMore.value = false
+  publicError.value = ''
+  try {
+    const result = await requestFeed(1)
+    if (revision !== feedRevision) return
+    page.value = 1
+    posts.value = result.items
+    const now = Date.now()
+    manualHistory.value = result.items.some(post => !recentPost(post, now))
+    pinnedPosts.value = result.pinned || []
+    sponsoredAd.value = result.sponsored || null
+    total.value = result.pagination.total
+  } catch (error) {
+    if (revision !== feedRevision) return
+    publicError.value = errorMessage(error)
+    posts.value = []
+    pinnedPosts.value = []
+    total.value = 0
+  } finally {
+    if (revision === feedRevision) loadingPublic.value = false
+  }
+}
+async function loadMore(automatic: boolean) {
+  if (loadingPublic.value || loadingMore.value || !hasMore.value) return
+  if (pendingHistory.value.length) {
+    if (!automatic) posts.value.push(...pendingHistory.value.splice(0))
+    return
+  }
+  const revision = feedRevision
+  const next = page.value + 1
+  loadingMore.value = true
+  try {
+    const result = await requestFeed(next)
+    if (revision !== feedRevision) return
+    const now = Date.now()
+    const boundary = result.items.findIndex(post => !recentPost(post, now))
+    if (boundary >= 0) manualHistory.value = true
+    if (automatic && boundary >= 0) {
+      posts.value.push(...result.items.slice(0, boundary))
+      pendingHistory.value = result.items.slice(boundary)
+    } else {
+      posts.value.push(...result.items)
+    }
+    page.value = next
+    total.value = result.items.length ? result.pagination.total : posts.value.length
+  } catch (error) {
+    if (revision === feedRevision) toast(error)
+  } finally {
+    if (revision === feedRevision) loadingMore.value = false
+  }
+}
 async function loadMine() { if (!auth.accessToken) return; loadingMine.value = true; mineError.value = ''; try { myPosts.value = (await listMyCommunityPosts(auth.accessToken)).items } catch (error) { mineError.value = errorMessage(error) } finally { loadingMine.value = false } }
-async function switchView(view: 'square' | 'mine') { if (view === 'mine' && !ensureAuth()) return; activeView.value = view; if (view === 'mine') await loadMine(); else await refreshSquare() }
+async function switchView(view: 'square' | 'mine') { if (view === 'mine' && !ensureAuth()) return; resetSearch(); activeView.value = view; if (view === 'mine') await loadMine(); else await refreshSquare() }
 async function switchFeed(feed: CommunityFeed) {
   if (feed === 'following' && !followEnabled.value) feed = 'discover'
   if ((feed === 'following' || feed === 'nearby') && !ensureAuth()) return
   activeView.value = 'square'
-  keyword.value = ''
+  resetSearch()
   if (activeFeed.value === feed) return
   activeFeed.value = feed
   openedPostId.value = ''
@@ -600,15 +711,18 @@ function fallbackQuickSubtitle(index: number) { return ['同学互助','一起�
 function clearSearch() { if (keyword.value) keyword.value = ''; else searching.value = false }
 function openTarget(target: string) {
   if (!target) return
+  if (/^\/pages\/(circles|community-activities)\/index(\?|$)/.test(target) && !/[?&]from=/.test(target)) {
+    target += (target.includes('?') ? '&' : '?') + 'from=community'
+  }
   if (target.startsWith('/pages/')) return uni.navigateTo({ url: target })
   if (target.startsWith('search:')) { keyword.value = target.slice(7); searching.value = false; return }
   if (target.startsWith('compose:')) return openCompose(target.slice(8) as CommunityCategory['code'])
-  const routes: Record<string, string> = { activities: '/pages/community-activities/index', 'activity-compose': '/pages/community-activity-compose/index', messages: '/pages/notifications/index?category=community', products: '/pages/products/index', tasks: '/pages/tasks/index', publisher: '/pages/publisher/index', legal: '/pages/legal/index?key=community_guidelines', 'community-ad': '/pages/community-ad/index' }
+  const routes: Record<string, string> = { activities: '/pages/community-activities/index?from=community', 'activity-compose': '/pages/community-activity-compose/index', messages: '/pages/notifications/index?category=community', products: '/pages/products/index', tasks: '/pages/tasks/index', publisher: '/pages/publisher/index', legal: '/pages/legal/index?key=community_guidelines', 'community-ad': '/pages/community-ad/index' }
   if (target === 'compose' || target === 'publish_post') return openCompose()
   if (target === 'posts') { void selectCategory(''); return }
   if (target === 'notifications') return uni.navigateTo({ url: '/pages/notifications/index?category=community' })
   if (['experience','guide','question','showcase'].includes(target)) { activeFeed.value = 'discover'; void selectCategory(target as CommunityCategory['code']); return }
-  if (['study','movie','dining','carpool','group_buy','gaming','sports','travel','other'].includes(target)) return uni.navigateTo({ url: `/pages/community-activities/index?category=${target}` })
+  if (['study','movie','dining','carpool','group_buy','gaming','sports','travel','other'].includes(target)) return uni.navigateTo({ url: `/pages/community-activities/index?from=community&category=${target}` })
   if (target === 'publish') { showPublishSheet.value = true; return }
   if (target === 'mine') { void switchView('mine'); return }
   const url = routes[target]
@@ -616,7 +730,7 @@ function openTarget(target: string) {
 }
 function openCompose(category?: CommunityCategory['code'], postId?: string) { if (!ensureAuth()) return; showPublishSheet.value = false; const suffix = buildQueryString({ category, postId }); uni.navigateTo({ url: `/pages/community-compose/index${suffix ? `?${suffix}` : ''}` }) }
 function openGoodsCompose() { if (!ensureAuth()) return; showPublishSheet.value = false; uni.navigateTo({ url: '/pages/community-compose/index?attach=product' }) }
-function openPost(id: string) { uni.navigateTo({ url: `/pages/community-detail/index?id=${encodeURIComponent(id)}` }) }
+function openPost(id: string) { uni.navigateTo({ url: communityPostPath(id) }) }
 function openUserProfile(id: string | null) { if (id) uni.navigateTo({ url: `/pages/user-profile/index?id=${encodeURIComponent(id)}` }) }
 function ensureAuth() { if (auth.isAuthenticated) return true; uni.showModal({ title: '登录后参与校园社区', content: '登录后可以发帖、点赞、关注、收藏和参加组团。', confirmText: '去登录', success: result => { if (result.confirm) navigateToLogin() } }); return false }
 function avatarText(name: string) { return (name || '同').trim().slice(0, 1) }
@@ -661,7 +775,7 @@ async function loadPinPackages() {
   pinLoading.value = true
   pinError.value = ''
   try {
-    const result = await listCommunityAdPackages('post_pin')
+    const result = await listCommunityAdPackages(auth.accessToken, 'post_pin')
     pinPackages.value = result.items
     pinPayment.value = result.payment
     if (!pinPackageId.value && result.items.length) pinPackageId.value = result.items[0].id
@@ -704,14 +818,40 @@ async function submitPin() {
     pinSubmitting.value = false
   }
 }
+function postOptions(post: CommunityPost) {
+  uni.showActionSheet({
+    itemList: ['分享', '举报'],
+    success: ({ tapIndex }) => tapIndex === 0 ? sharePost(post) : report('post', post.id),
+  })
+}
 function sharePost(post: CommunityPost) {
   // #ifndef MP-WEIXIN
-  uni.setClipboardData({ data: `【${post.title}】来校园墙看看同学们的新鲜事` })
+  uni.setClipboardData({ data: communityShareLink(communityPostPath(post.id)) })
   // #endif
 }
-async function toggleLike(post: CommunityPost) { if (!ensureAuth() || !auth.accessToken) return; const previous = { liked: post.liked_by_me, count: post.like_count || 0 }; post.liked_by_me = !previous.liked; post.like_count = Math.max(0, previous.count + (post.liked_by_me ? 1 : -1)); try { const result = post.liked_by_me ? await likeCommunityPost(auth.accessToken, post.id) : await unlikeCommunityPost(auth.accessToken, post.id); post.liked_by_me = result.liked_by_me; post.like_count = result.like_count } catch (error) { post.liked_by_me = previous.liked; post.like_count = previous.count; toast(error) } }
+const pendingLikes = new Set<string>()
+const pendingFavorites = new Set<string>()
+async function toggleLike(post: CommunityPost) {
+  if (pendingLikes.has(post.id) || !ensureAuth() || !auth.accessToken) return
+  pendingLikes.add(post.id)
+  const previous = { liked: post.liked_by_me, count: post.like_count || 0 }
+  post.liked_by_me = !previous.liked
+  post.like_count = Math.max(0, previous.count + (post.liked_by_me ? 1 : -1))
+  try {
+    const result = post.liked_by_me ? await likeCommunityPost(auth.accessToken, post.id) : await unlikeCommunityPost(auth.accessToken, post.id)
+    post.liked_by_me = result.liked_by_me
+    post.like_count = result.like_count
+  } catch (error) {
+    post.liked_by_me = previous.liked
+    post.like_count = previous.count
+    toast(error)
+  } finally {
+    pendingLikes.delete(post.id)
+  }
+}
 async function toggleFavorite(post: CommunityPost) {
-  if (!ensureAuth() || !auth.accessToken) return
+  if (pendingFavorites.has(post.id) || !ensureAuth() || !auth.accessToken) return
+  pendingFavorites.add(post.id)
   const previous = { favored: post.favorited_by_me, count: post.favorite_count || 0 }
   post.favorited_by_me = !previous.favored
   post.favorite_count = Math.max(0, previous.count + (post.favorited_by_me ? 1 : -1))
@@ -723,6 +863,8 @@ async function toggleFavorite(post: CommunityPost) {
     post.favorited_by_me = previous.favored
     post.favorite_count = previous.count
     toast(error)
+  } finally {
+    pendingFavorites.delete(post.id)
   }
 }
 async function toggleFollow(post: CommunityPost) {
@@ -737,7 +879,9 @@ async function toggleFollow(post: CommunityPost) {
   post.author.is_followed = !previous
   try {
     const state = post.author.is_followed ? await followCommunityUser(auth.accessToken, userId) : await unfollowCommunityUser(auth.accessToken, userId)
-    post.author.is_followed = state.is_followed
+    for (const item of [...posts.value, ...pinnedPosts.value, ...myPosts.value]) {
+      if (item.author.id === userId) item.author.is_followed = state.is_followed
+    }
   } catch (error) {
     post.author.is_followed = previous
     toast(error)
@@ -746,7 +890,22 @@ async function toggleFollow(post: CommunityPost) {
   }
 }
 async function toggleComments(post: CommunityPost) { if (openedPostId.value === post.id) { openedPostId.value = ''; comments.value = []; return } openedPostId.value = post.id; await loadComments(post.id) }
-async function loadComments(postId: string) { commentsLoading.value = true; commentsError.value = ''; try { comments.value = (await listCommunityComments(postId, auth.accessToken || undefined)).items } catch (error) { commentsError.value = errorMessage(error) } finally { commentsLoading.value = false } }
+let commentRevision = 0
+async function loadComments(postId: string) {
+  if (openedPostId.value !== postId) return
+  const revision = ++commentRevision
+  const isCurrent = () => revision === commentRevision && openedPostId.value === postId
+  commentsLoading.value = true
+  commentsError.value = ''
+  try {
+    const result = await listCommunityComments(postId, auth.accessToken || undefined)
+    if (isCurrent()) comments.value = result.items
+  } catch (error) {
+    if (isCurrent()) commentsError.value = errorMessage(error)
+  } finally {
+    if (isCurrent()) commentsLoading.value = false
+  }
+}
 function parentCommentAuthor(comment: CommunityComment) { return comments.value.find(item => item.id === comment.parent_comment_id)?.author.nickname || '原评论' }
 function openCommentComposer(post: CommunityPost, parent?: CommunityComment) {
   if (!ensureAuth() || !auth.accessToken) return
@@ -793,6 +952,8 @@ function toast(error: unknown) { uni.showToast({ title: errorMessage(error), ico
 </script>
 
 <style scoped>
+@import "../community/community.css";
+
 .page{--c-green:#0BBF63;--c-deep:#08A152;--c-soft:#E7F9EF;--c-softer:#F0FBF5;--c-line:#EDEFEF;--c-canvas:#F4F6F4;--t1:#191B1F;--t2:#767C85;--t3:#AEB3BB;--c-red:#FF3B30;--c-orange:#F2620A;min-height:100vh;padding:var(--tm-custom-header-top,calc(env(safe-area-inset-top) + 8px)) 22rpx 260rpx;box-sizing:border-box;background:radial-gradient(circle at 92% 2%,rgba(11,191,99,.1),transparent 300rpx),linear-gradient(180deg,#F2FAF5 0,#F4F6F4 420rpx);color:var(--t1)}
 text{box-sizing:border-box}
 
@@ -976,34 +1137,27 @@ text{box-sizing:border-box}
 
 /* 发布 Sheet */
 .sheet-mask{position:fixed;z-index:1200;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(15,20,16,.45);backdrop-filter:blur(4px)}
-.publish-sheet{width:100%;max-width:750rpx;padding:16rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));border-radius:32rpx 32rpx 0 0;background:#fff;box-sizing:border-box;box-shadow:0 -16rpx 48rpx rgba(15,20,16,.14)}
+.publish-sheet{max-height:90vh;overflow-y:auto;width:100%;max-width:750rpx;padding:16rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));border-radius:32rpx 32rpx 0 0;background:#fff;box-sizing:border-box;box-shadow:0 -16rpx 48rpx rgba(15,20,16,.14)}
 .sheet-handle{width:72rpx;height:8rpx;margin:0 auto 20rpx;border-radius:999rpx;background:#E3E7E3}
 .sheet-head{display:flex;align-items:center;justify-content:space-between}
 .sheet-head>view text{display:block}
 .sheet-head>view text:first-child{color:var(--t1);font-size:18px;font-weight:900}
 .sheet-head>view text:last-child{margin-top:4rpx;color:var(--t3);font-size:12px}
 .sheet-close{display:flex;align-items:center;justify-content:center;width:56rpx;height:56rpx;border-radius:50%;background:#F2F4F3;color:var(--t2);font-size:18px}
-.publish-primary{display:flex;align-items:center;justify-content:space-between;margin-top:22rpx;padding:26rpx;border-radius:22rpx;background:linear-gradient(135deg,#E7F9EF,#F0FBF5)}
-.publish-primary view text{display:block}
-.publish-primary view text:first-child{color:var(--t1);font-size:16px;font-weight:900}
-.publish-primary view text:last-child{margin-top:5rpx;color:var(--t2);font-size:12px}
-.reward-chip{padding:8rpx 14rpx;flex:none;border-radius:999rpx;background:#FFF2E5;color:var(--c-orange);font-size:10px;font-weight:800}
-
 /* 微信提醒授权引导 */
 .reminder-banner{display:flex;align-items:center;gap:16rpx;margin:20rpx 28rpx 0;padding:20rpx 24rpx;border:1rpx solid #CBE8FF;border-radius:20rpx;background:#EAF7FF}
 .reminder-text{flex:1;color:#1B5E8A;font-size:12px;line-height:1.5}
 .reminder-action{flex:none;padding:10rpx 24rpx;border-radius:999rpx;background:#2B8DE0;color:#fff;font-size:12px;font-weight:700}
-.publish-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14rpx;margin-top:18rpx}
-.publish-option{position:relative;padding:22rpx 20rpx;border-radius:20rpx;background:#F7F9F7}
-.publish-option.help{background:#FFF8E3}
-.publish-option.group{background:#FFF0F3}
-.publish-option.mall{background:#E7F9EF}
-.publish-option.task{background:#F1EDFF}
-.publish-option.ad{background:#EAF2FF}
-.option-icon{position:absolute;right:14rpx;top:14rpx;width:48rpx;height:48rpx}
-.publish-option>text:nth-child(2){display:block;color:var(--t1);font-size:14px;font-weight:850}
-.publish-option small{display:block;margin-top:5rpx;color:var(--t2);font-size:11px}
-.sheet-cancel{height:72rpx;margin-top:20rpx;border:1rpx solid var(--c-line);border-radius:999rpx;background:#fff;color:var(--t2);font-size:13px;font-weight:700;line-height:70rpx}
+.publish-title{text-align:center;color:var(--t1);font-size:34rpx;font-weight:750;line-height:52rpx;margin:20rpx 0 24rpx}
+.publish-grid{display:flex;flex-wrap:wrap;justify-content:center;row-gap:12rpx}
+.publish-option{box-shadow:none;display:flex;flex-direction:column;align-items:center;width:33.333%;margin:0;padding:16rpx 0 20rpx;background:#fff;line-height:1.45;border-radius:24rpx}
+.publish-grid.paired .publish-option{width:50%}
+.publish-option::after{border:none}
+.publish-option.option-pressed{background:#eff9f3}
+.option-icon{display:block;width:92rpx;height:76rpx;margin-bottom:12rpx}
+.option-title{color:var(--t1);font-size:28rpx;font-weight:700}
+.option-note{margin-top:4rpx;color:#69766f;font-size:22rpx;font-weight:400}
+.sheet-cancel{margin-top:24rpx;border-radius:24rpx;background:#f3f6f4;color:var(--t2);font-size:28rpx;font-weight:600;line-height:88rpx}
 
 /* 置顶套餐 Sheet */
 .pin-sheet{width:100%;max-width:750rpx;max-height:82vh;overflow-y:auto;padding:16rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));border-radius:32rpx 32rpx 0 0;background:#fff;box-sizing:border-box;box-shadow:0 -16rpx 48rpx rgba(15,20,16,.14)}
@@ -1037,7 +1191,7 @@ text{box-sizing:border-box}
 .pin-submit[disabled]{opacity:.45;box-shadow:none}
 
 /* 悬浮发布按钮 */
-.publish-fab{position:fixed;z-index:80;right:30rpx;bottom:calc(190rpx + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;width:104rpx;height:104rpx;margin:0;padding:0 0 6rpx;border:0;border-radius:50%;background:linear-gradient(135deg,#12D978,#08A152);box-shadow:0 14rpx 32rpx rgba(11,191,99,.35);color:#fff;font-size:44rpx;font-weight:400;line-height:1}
+
 
 /* ============================================================
    风格二 · 社区新版（由后台装修方案 style_version = v2 开启）
@@ -1098,10 +1252,122 @@ text{box-sizing:border-box}
 .style-v2 .state-card button,.style-v2 .load-more{background:linear-gradient(145deg,#19C078,#08713F);box-shadow:0 12rpx 24rpx -14rpx rgba(8,113,63,.6)}
 .style-v2 .publish-fab{border-radius:34rpx;background:linear-gradient(145deg,#19C078,#08713F);box-shadow:0 18rpx 34rpx -16rpx rgba(8,113,63,.6)}
 .style-v2 .publish-sheet,.style-v2 .pin-sheet{border-radius:40rpx 40rpx 0 0}
-.style-v2 .publish-primary{border-radius:24rpx;background:linear-gradient(135deg,#F1FAF4,#fff);border:1rpx solid #DDF4E7}
 .style-v2 .pin-package.on{border-color:#16B364;background:#F1FAF4}
 .style-v2 .pin-submit{background:linear-gradient(145deg,#19C078,#08713F);border-radius:24rpx}
 
 @media screen and (min-width:768px){.page{width:750rpx;margin:0 auto}}
-.publish-fab{position:fixed;right:30rpx;bottom:150rpx;z-index:30;display:flex;align-items:center;gap:6rpx;height:84rpx;padding:0 34rpx;border-radius:42rpx;background:linear-gradient(180deg,#6AA7FF,#1E5AFF);color:#fff;font-size:26rpx;font-weight:800;box-shadow:0 20rpx 40rpx rgba(30,90,255,.36),inset 0 2rpx 0 rgba(255,255,255,.3)}
+
+
+.page.community-green.wall-green {
+  --brand:#3864d9;--soft:#eef3ff;--ink:#182947;--t1:#182947;--t2:#586a85;--t3:#75839c;
+  --c-green:#416ee5;--c-deep:#315bc9;--c-soft:#eaf1ff;--c-softer:#f5f8ff;--c-canvas:#f4f6fc;--c-line:#e7ebf5;
+  padding:0 0 160rpx;background:#f4f6fc!important
+}
+.wall-green .wall-head.green-top {
+  padding-right:20rpx;
+  padding-top:max(calc(90rpx + env(safe-area-inset-top)), var(--tm-custom-header-top, 0px));
+  padding-bottom:50rpx;
+  min-height:calc(196rpx + env(safe-area-inset-top));
+}
+.wall-green .wall-actions {display:flex;align-items:center;gap:12rpx;margin-left:auto}
+.wall-green .wall-search {font-size:38rpx;font-weight:700}
+.wall-green .wall-actions .icon-action {width:52rpx;height:52rpx;display:flex;align-items:center;justify-content:center;padding:0;background:#ffffffab;border-radius:50%;margin:0}
+.wall-bell {width:44rpx;height:44rpx}
+.wall-green .wall-actions .publish-btn {box-shadow:0 5rpx 14rpx #00734430;background:linear-gradient(130deg,#32bc77,#008348);border-radius:36rpx;color:white;font-size:25rpx;padding:0 15rpx;line-height:56rpx;height:56rpx}
+.wall-green .feed-tabs {position:relative;margin:-20rpx 0 0;background:white;border-radius:40rpx 40rpx 0 0;justify-content:space-around;padding:10rpx 16rpx;gap:0;border-bottom:1rpx solid #e6eee9}
+.wall-green .feed-tabs .feed-tab {font-size:30rpx;color:#475773;padding:15rpx 0;background:none}
+.wall-green .feed-tabs .active {color:#2957cb;font-weight:800;border-bottom:6rpx solid #3867df}
+.wall-green .sticky-bar {background:white;position:relative;top:auto}
+.wall-green .category-row {display:flex;align-items:center;gap:9rpx;padding:18rpx 18rpx 10rpx}
+.category-caption {font-size:25rpx;font-weight:700}
+.wall-green .category-row .category-tab {border-radius:32rpx;background:#f2f5fa;color:#4a5b75;font-size:22rpx;line-height:48rpx;padding:0 15rpx}
+.wall-green .category-row .category-tab.active {color:white;background:linear-gradient(135deg,#588bff,#3b63de)}
+.wall-green .tool-row {padding:10rpx 18rpx;gap:14rpx}
+.wall-green .tool-row .hot-icon{width:auto;height:auto;font-size:30rpx}
+.guide-art{width:42rpx;height:36rpx}
+.wall-green .tool-row .tool-chip {gap:8rpx;background:#f3f5ff;color:#535a8d;border:0;box-shadow:none;min-height:60rpx;padding:8rpx 20rpx;border-radius:20rpx}
+.wall-green .tool-row .chip-sub {display:none}
+.wall-green .tool-row .chip-title,.wall-green .tool-row .chip-icon {color:inherit;background:none}
+.wall-green .tool-row .guide-chip{background:#fff2e4;color:#a54c1a}
+.wall-green .tool-row .hot-chip:nth-child(3n){background:#fceef4;color:#a0446b}
+.wall-green .tool-row .hot-chip:nth-child(3n+1){background:#e9f6ff;color:#236799}
+.wall-green .tool-row .hot-chip:nth-child(3n+2){background:#f0eeff;color:#6250b2}
+.wall-shortcuts{display:flex;gap:14rpx;padding:18rpx 20rpx}
+.wall-shortcuts > view{display:flex;align-items:center;justify-content:center;flex:1;gap:8rpx;min-height:96rpx;border-radius:24rpx;background:white;font-size:24rpx;font-weight:650;white-space:nowrap;color:#263756;box-shadow:0 5rpx 18rpx #344f8b0c}
+.wall-shortcuts .shortcut-icon{width:68rpx;height:58rpx;flex:none}
+.wall-green .post-card {margin:0 20rpx 18rpx;padding:26rpx 22rpx 22rpx;background:white;border:1rpx solid #e9edf6;border-radius:26rpx;box-shadow:0 5rpx 18rpx #25417b0b}
+.wall-green .post-card .post-head{align-items:center}
+.wall-green .author-name-row{flex-wrap:wrap;row-gap:5rpx}
+.wall-green .author-name,.wall-green .post-time{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wall-green .post-card .post-title{margin-top:12rpx;overflow-wrap:anywhere}
+.wall-green .post-card .goods-chip-placeholder{display:flex;align-items:center;justify-content:center;background:#f4fffa;border-radius:14rpx}
+.wall-green .goods-chip-placeholder .ci{margin:0;width:46rpx;height:46rpx}
+.wall-green .post-card .goods-chip-buy:not(.goods-chip-buy-disabled){background:linear-gradient(120deg,#26b86a,#008349)}
+.wall-green .post-card .post-meta .ci{width:34rpx;height:34rpx;margin-right:8rpx}
+.wall-green .post-card .post-title {font-size:31rpx;line-height:1.45;font-weight:800}
+.wall-green .post-card .topic-prefix,.wall-green .post-card .follow-btn {background:#def7eb;color:#007542;border-radius:24rpx;padding:5rpx 14rpx;font-size:23rpx}
+.wall-green .post-card .post-content{font-size:27rpx;line-height:1.55;margin-top:6rpx;overflow-wrap:anywhere}
+.wall-green .media-grid.count-1 .post-image {height:364rpx;border-radius:19rpx}
+.wall-green .publish-fab {
+  position:fixed;right:26rpx;bottom:calc(148rpx + env(safe-area-inset-bottom));z-index:86;
+  display:flex;align-items:center;justify-content:center;white-space:nowrap;height:82rpx;padding:0 32rpx;
+  color:white;font-size:29rpx;font-weight:750;border-radius:44rpx;background:linear-gradient(120deg,#ff805a,#ec4766);
+  box-shadow:0 12rpx 28rpx rgba(222,69,94,.26);
+}
+.wall-green .search-panel {position:relative;margin:12rpx 24rpx 36rpx}
+
+
+.wall-green .sticky-bar,.wall-green .tool-scroll {margin:0;padding:0;box-sizing:border-box;width:100%}
+.wall-green .feed-tabs .feed-tab.mine-tab {margin:0;border:0}
+.wall-green .feed-tabs .feed-tab.active::after {display:none}
+.wall-green .feed-tabs .feed-tab {flex:1;text-align:center}
+.wall-green .feed-tabs {padding:10rpx 18rpx 0}
+.wall-green .wall-search {position:absolute;left:28rpx;align-self:center}
+
+
+.wall-green .wall-search {display:flex;align-items:center;justify-content:center;width:60rpx;height:60rpx;border-radius:50%;background:#ffffffa8}
+.wall-green .wall-search image {width:38rpx;height:38rpx}
+.wall-green .feed-tabs .feed-tab.active::after {content:'';display:block;position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:68rpx;height:6rpx;border-radius:10rpx;background:#3867df}
+
+
+.wall-dock{position:sticky;top:0;z-index:65;background:white}
+/* Keep the curved tab edge below the title even when the WeChat capsule pushes it down. */
+.wall-green .wall-dock .feed-tabs {margin-top:0}
+.wall-green .wall-dock .wall-head + .feed-tabs {margin-top:-20rpx}
+.wall-green .post-card .head-right .follow-btn{min-width:134rpx;height:50rpx;line-height:50rpx;padding:0 18rpx;color:#285bd5;border:0;background:#edf3ff;font-size:25rpx;font-weight:650}
+.wall-green .post-card .head-right .follow-btn::after{border:0}
+.wall-green .post-card .head-right .follow-btn.followed{background:#f0f3f1;color:#607669}
+.wall-green .post-card .topic-prefix,.wall-green .post-card .goods-flag{color:#5554b6;background:#f1efff;border-radius:14rpx;padding:3rpx 14rpx;font-size:23rpx;font-weight:600}
+.wall-green .post-card .author-avatar{height:80rpx;width:80rpx}
+.wall-green .post-card .author-name{font-size:29rpx}
+.wall-green .post-card .post-head{margin-bottom:10rpx}
+.wall-green .post-card .post-meta{padding:18rpx 0 0}
+.wall-green .post-card .post-meta .more{color:#27372e;padding:0 12rpx;font-size:27rpx}
+.wall-green .standard-meta .meta-left>text:first-child{order:3}
+.wall-green .post-meta .share-glyph{width:auto;white-space:nowrap}
+.wall-green .post-video{width:100%;height:312rpx;border-radius:18rpx;overflow:hidden}
+
+
+.search-summary{display:flex;align-items:center;justify-content:space-between;gap:16rpx;padding:24rpx 28rpx;font-size:26rpx;color:#314b3d}
+.search-summary>view{min-width:0;overflow-wrap:anywhere}
+.search-summary>text{flex:none;color:#345ec8;font-weight:650}
+.page.wall-green .load-more{display:block;width:360rpx;margin:24rpx auto 40rpx;padding:0;text-align:center;background:#e9efff;color:#345ec8;box-shadow:none;border-radius:44rpx;font-size:27rpx}
+
+.wall-green .tool-scroll{background:white;padding-bottom:10rpx}
+.wall-green .wall-head .green-heading{color:#162a50}
+.wall-green .category-row .category-tab.active{box-shadow:none}
+.wall-green .post-card .post-meta{color:#66768e;border-color:#edf0f6}
+.wall-green .post-card .author-avatar{background:#eaf1ff;color:#345bc7}
+.wall-green .post-card .post-time{color:#728099}
+.wall-green .post-card .post-meta .meta-left>text,.wall-green .post-card .post-meta .share-glyph{color:#596985}
+.wall-green .post-card .post-meta .meta-left .liked{color:#e7516a}
+.wall-green .post-card .post-meta .meta-left .favored{color:#b66c0c}
+.wall-green .post-card .goods-chip{background:#fff5ea}
+.wall-green .post-card .goods-chip-placeholder{color:#ce6829}
+.wall-green .mine-hero{background:linear-gradient(120deg,#e4eeff,#f3edff);box-shadow:none}
+.wall-green .state-card{margin:0 20rpx 24rpx;padding:58rpx 24rpx;border:0;border-radius:30rpx;box-shadow:0 8rpx 22rpx #334d8809}
+.wall-letter{display:block;width:208rpx;height:144rpx;margin:0 auto 20rpx}
+.wall-green .state-card button{width:fit-content;max-width:100%;background:#edf3ff;color:#2856be;box-shadow:none}
+.wall-green .state-title{color:#1e3050}
+.wall-green .state-copy{color:#6a7891}
 </style>

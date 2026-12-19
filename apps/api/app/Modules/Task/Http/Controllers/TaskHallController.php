@@ -171,14 +171,23 @@ class TaskHallController extends Controller
             ->get()
             ->each(function (TaskClaim $claim) use (&$events): void {
                 $snapshot = is_array($claim->task_snapshot) ? $claim->task_snapshot : [];
-                $points = (int) collect($snapshot['rewards'] ?? [])->where('type', 'points')->sum('points');
+                $rewards = collect($snapshot['rewards'] ?? []);
+                $parts = $rewards->map(function (array $reward): ?string {
+                    return match ($reward['type'] ?? '') {
+                        'points' => (int) ($reward['points'] ?? 0).' 积分',
+                        'wallet_balance' => '¥'.number_format(((int) ($reward['balance_amount'] ?? 0)) / 100, 2).' 余额',
+                        'coupon' => ($reward['quantity'] ?? 1) > 1 ? '优惠券 ×'.(int) $reward['quantity'] : '优惠券',
+                        default => null,
+                    };
+                })->filter()->values();
+                $rewardText = $parts->isEmpty() ? '任务已完成' : '赚到 '.$parts->take(2)->implode(' + ').($parts->count() > 2 ? ' 等'.$parts->count().'项' : '');
                 $events[] = [
                     'id' => 'claim-'.$claim->public_id,
                     'type' => 'completed',
                     'actor_masked' => $this->maskActor($claim->user?->nickname, $claim->user?->phone),
                     'action_text' => '完成',
                     'task_title' => (string) ($snapshot['title'] ?? '校园任务'),
-                    'reward_text' => $points > 0 ? "赚到 {$points} 积分" : '任务已完成',
+                    'reward_text' => $rewardText,
                     'occurred_at' => $claim->approved_at?->toIso8601String(),
                 ];
             });

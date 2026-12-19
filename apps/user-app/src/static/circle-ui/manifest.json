@@ -1,0 +1,238 @@
+{
+  "hero01": {
+    "file": "01/hero.png",
+    "css": [
+      390,
+      220.9
+    ]
+  },
+  "hero02": {
+    "file": "02/hero.png",
+    "css": [
+      390,
+      210.2
+    ]
+  },
+  "01/key": {
+    "file": "01/key.png",
+    "crop": [
+      39,
+      301,
+      79,
+      341
+    ],
+    "css": [
+      30.5,
+      30.5
+    ]
+  },
+  "01/cat_study": {
+    "file": "01/cat_study.png",
+    "crop": [
+      43,
+      524,
+      107,
+      571
+    ],
+    "css": [
+      48.8,
+      35.8
+    ]
+  },
+  "01/cat_sport": {
+    "file": "01/cat_sport.png",
+    "crop": [
+      131,
+      527,
+      198,
+      571
+    ],
+    "css": [
+      51.0,
+      33.5
+    ]
+  },
+  "01/cat_music": {
+    "file": "01/cat_music.png",
+    "crop": [
+      234,
+      526,
+      282,
+      571
+    ],
+    "css": [
+      36.6,
+      34.3
+    ]
+  },
+  "01/cat_tech": {
+    "file": "01/cat_tech.png",
+    "crop": [
+      316,
+      527,
+      380,
+      571
+    ],
+    "css": [
+      48.8,
+      33.5
+    ]
+  },
+  "01/cat_life": {
+    "file": "01/cat_life.png",
+    "crop": [
+      412,
+      525,
+      462,
+      571
+    ],
+    "css": [
+      38.1,
+      35.0
+    ]
+  },
+  "01/empty_box": {
+    "file": "01/empty_box.png",
+    "css": [
+      135.6,
+      97.5
+    ]
+  },
+  "01/cover_campus": {
+    "file": "01/cover_campus.png",
+    "crop": [
+      34,
+      526,
+      134,
+      626
+    ],
+    "css": [
+      76.2,
+      76.2
+    ]
+  },
+  "01/cover_study": {
+    "file": "01/cover_study.png",
+    "crop": [
+      32,
+      448,
+      133,
+      549
+    ],
+    "css": [
+      76.9,
+      76.9
+    ]
+  },
+  "01/cover_sport": {
+    "file": "01/cover_sport.png",
+    "crop": [
+      30,
+      587,
+      133,
+      689
+    ],
+    "css": [
+      78.5,
+      77.7
+    ]
+  },
+  "01/cover_music": {
+    "file": "01/cover_music.png",
+    "crop": [
+      31,
+      743,
+      133,
+      845
+    ],
+    "css": [
+      77.7,
+      77.7
+    ]
+  },
+  "02/q_chat": {
+    "file": "02/q_chat.png",
+    "crop": [
+      53,
+      351,
+      126,
+      417
+    ],
+    "css": [
+      55.6,
+      50.3
+    ]
+  },
+  "02/q_task": {
+    "file": "02/q_task.png",
+    "crop": [
+      142,
+      351,
+      209,
+      417
+    ],
+    "css": [
+      51.0,
+      50.3
+    ]
+  },
+  "02/q_book": {
+    "file": "02/q_book.png",
+    "crop": [
+      225,
+      351,
+      301,
+      417
+    ],
+    "css": [
+      57.9,
+      50.3
+    ]
+  },
+  "02/q_folder": {
+    "file": "02/q_folder.png",
+    "crop": [
+      315,
+      351,
+      384,
+      417
+    ],
+    "css": [
+      52.6,
+      50.3
+    ]
+  },
+  "02/q_note": {
+    "file": "02/q_note.png",
+    "crop": [
+      402,
+      351,
+      471,
+      417
+    ],
+    "css": [
+      52.6,
+      50.3
+    ]
+  },
+  "02/megaphone": {
+    "file": "02/megaphone.png",
+    "crop": [
+      51,
+      286,
+      125,
+      325
+    ],
+    "css": [
+      56.4,
+      29.7
+    ]
+  },
+  "02/cal_checkin": {
+    "file": "02/cal_checkin.png",
+    "css": [
+      76.2,
+      57.1
+    ]
+  }
+}

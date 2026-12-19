@@ -1,5 +1,9 @@
 ﻿<template>
-  <view class="page circle-theme">
+  <view class="page circle-theme" :class="communityMode ? 'community-green campus-circle' : 'pilot'">
+    <!-- #ifdef H5 -->
+    <view v-if="communityMode" class="green-top"><view class="green-back" @click="returnDirectory">‹</view><text class="green-heading">圈子详情</text></view>
+    <!-- #endif -->
+    <image v-if="!communityMode" class="pilot-sky" src="/static/circle-pilot/sky.jpg" mode="scaleToFill" />
     <view v-if="loading" class="state-card">正在加载圈子…</view>
     <view v-else-if="error" class="state-card">
       <text class="state-title">圈子加载失败</text>
@@ -8,21 +12,26 @@
     </view>
 
     <template v-else-if="circle">
-      <view class="hero" :class="`tone-${circle.category || 'general'}`">
-        <view class="hero-deco" />
+      <image v-if="communityMode && circle.cover_url" class="market-cover" :src="circle.cover_url" mode="aspectFill" />
+      <view v-else-if="communityMode" class="market-cover" :class="{ study: circle.category === 'study' }" />
+      <view class="hero">
+
         <view class="hero-top">
           <text class="hero-name">{{ circle.name }}</text>
           <text class="category-tag">{{ categoryLabel(circle.category) }}</text>
         </view>
         <text class="hero-desc">{{ circle.description || '暂无简介' }}</text>
         <view class="hero-foot">
-          <text class="member-count">{{ circle.member_count }} 位成员 · {{ circle.post_count ?? postsTotal }} 条动态</text>
+          <text class="member-count"><text v-if="communityMode" class="ci ci-users" />{{ circle.member_count }} 位成员 · {{ circle.post_count ?? postsTotal }} 条动态</text>
           <view :class="['join-btn', circle.joined_by_me ? 'joined' : '']" @click="toggleJoin">
-            {{ circle.joined_by_me ? (circle.my_role === 'owner' ? '圈主' : '已加入') : '加入圈子' }}
+            {{ circle.joined_by_me ? (circle.my_role === 'owner' ? '圈主' : '已加入') : communityMode && circle.access_mode === 'code' ? '口令入圈' : '加入圈子' }}
           </view>
         </view>
       </view>
 
+      <view v-if="circle.joined_by_me" class="enter-home" @click="enterHome">
+        <text>进入圈首页</text><text>任务 · 课程 · 资料　›</text>
+      </view>
       <view class="tabs">
         <view :class="['tab', { active: activeTab === 'posts' }]" @click="activeTab = 'posts'">
           <text class="tab-label">动态</text>
@@ -40,7 +49,7 @@
             <CircleIcon class="compose-icon" name="plus-white" />
             <text>发布动态</text>
           </view>
-          <text v-else class="join-hint" @click="toggleJoin">加入圈子后即可发布动态</text>
+          <text v-else class="join-hint" @click="toggleJoin"><text v-if="communityMode" class="ci ci-edit" />加入圈子后即可发布动态</text>
         </view>
 
         <view v-if="postsLoading" class="state-card small">正在加载动态…</view>
@@ -50,7 +59,7 @@
           <button class="state-btn" @click="loadPosts(true)">重新加载</button>
         </view>
         <view v-else-if="!posts.length" class="empty-card">
-          <text class="empty-title">还没有动态</text>
+          <view v-if="communityMode" class="mail-art" /><text class="empty-title">还没有动态</text>
           <text class="empty-text">成为第一个在圈子里分享的同学</text>
         </view>
         <view v-else class="post-list">
@@ -120,7 +129,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onShow, onReady } from '@dcloudio/uni-app'
 import { getCircle, highlightCirclePost, joinCircle, leaveCircle, listCircleMembers, type Circle } from '@/api/circles'
 import { communityAttachmentUrl, listCircleCommunityPosts, type CommunityAttachment, type CommunityPost } from '@/api/community'
 import { formatDate, formatRelativeTime } from '@/utils/dateTime'
@@ -129,6 +138,7 @@ import { navigateToLogin } from '@/utils/authRedirect'
 import CircleIcon from '@/components/circle/CircleIcon.vue'
 
 const auth = useAuthStore()
+const communityMode = ref(false)
 const id = ref('')
 const circle = ref<Circle | null>(null)
 const members = ref<Array<{ user_id: string | null; nickname: string; role: 'owner' | 'admin' | 'member' }>>([])
@@ -161,9 +171,20 @@ const categories: Record<string, string> = {
 }
 
 onLoad((options?: Record<string, string | undefined>) => {
+  communityMode.value = options?.from === 'community'
   id.value = options?.id ?? ''
   void load()
 })
+
+// #ifdef H5
+onReady(() => {
+  if (!communityMode.value) return
+  // Only this H5 page instance uses the illustrated header.
+  const page = document.querySelector('.campus-circle')?.closest('uni-page')
+  const header = page?.querySelector<HTMLElement>('uni-page-head')
+  if (header) header.style.setProperty('display', 'none', 'important')
+})
+// #endif
 
 let firstShow = true
 onShow(() => {
@@ -279,7 +300,11 @@ async function reloadMembers() {
 
 async function toggleJoin() {
   if (!circle.value || acting.value) return
-  if (!auth.isAuthenticated) return navigateToLogin(`/pages/circles-detail/index?id=${id.value}`)
+  if (communityMode.value && !circle.value.joined_by_me && circle.value.access_mode === 'code') {
+    uni.navigateTo({ url: '/pages/circles/index' })
+    return
+  }
+  if (!auth.isAuthenticated) return navigateToLogin(`/pages/circles-detail/index?id=${encodeURIComponent(id.value)}${communityMode.value ? "&from=community" : ""}`)
   if (circle.value.joined_by_me) {
     if (circle.value.my_role === 'owner') {
       uni.showToast({ title: '圈主不能退出圈子', icon: 'none' })
@@ -309,6 +334,11 @@ function openCompose() {
   if (!circle.value) return
   const name = encodeURIComponent(circle.value.name)
   uni.navigateTo({ url: `/pages/community-compose/index?circle_id=${encodeURIComponent(circle.value.id)}&circle_name=${name}` })
+}
+
+function enterHome() {
+  if (!circle.value?.joined_by_me) return
+  uni.navigateTo({ url: '/pages-circle/join/index?circle=' + encodeURIComponent(circle.value.id) })
 }
 
 function openPost(postId: string) {
@@ -388,21 +418,21 @@ function avatarText(name: string) {
   return (name || '同').trim().slice(0, 1)
 }
 
+function returnDirectory() {
+  if (getCurrentPages().length > 1) uni.navigateBack()
+  else uni.redirectTo({ url: '/pages/circles/index?from=community' })
+}
 function categoryLabel(value: string) {
-  return categories[value] ?? value
+  return communityMode.value && value === 'market' ? '二手交易' : categories[value] ?? value
 }
 </script>
 
 <style scoped>
+@import "../community/community.css";
+
+@import "../../pages-circle/pilot.css";
 .page { min-height: 100vh; padding: 24rpx 28rpx 60rpx; box-sizing: border-box; }
-.hero { position: relative; overflow: hidden; padding: 30rpx; border-radius: 34rpx; color: #fff; box-shadow: 0 20rpx 44rpx rgba(11, 122, 77, .18); }
-.hero-deco { position: absolute; right: -56rpx; top: -64rpx; width: 188rpx; height: 188rpx; border-radius: 50%; background: rgba(255, 255, 255, .14); }
-.tone-general { background: linear-gradient(135deg, #0b7a4d, #12a66a 62%, #4fca8f); }
-.tone-study { background: linear-gradient(135deg, #0e8a99, #1aaabd 62%, #5fd0dc); }
-.tone-sports { background: linear-gradient(135deg, #0b7a4d, #76c968 70%); }
-.tone-music { background: linear-gradient(135deg, #c98a10, #f2b233 70%); }
-.tone-tech { background: linear-gradient(135deg, #4c2f9e, #6a49bc 68%); }
-.tone-life { background: linear-gradient(135deg, #d9482b, #f26b4e 70%); }
+.hero { padding:44rpx 8rpx 20rpx; color:var(--tm-theme-ink) }
 .hero-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
 .hero-name { min-width: 0; overflow: hidden; font-size: 36rpx; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .category-tag { flex: none; height: 36rpx; padding: 0 14rpx; border-radius: 999rpx; background: rgba(255, 255, 255, .22); font-size: 18rpx; line-height: 36rpx; }
@@ -419,7 +449,7 @@ function categoryLabel(value: string) {
 
 .feed { display: flex; margin-top: 18rpx; flex-direction: column; gap: 16rpx; }
 .feed-action { display: flex; justify-content: flex-end; }
-.compose-btn { display: inline-flex; height: 68rpx; padding: 0 28rpx; align-items: center; gap: 6rpx; border-radius: 999rpx; background: linear-gradient(135deg, #12a66a, #0b7a4d); color: #fff; font-size: 22rpx; font-weight: 700; box-shadow: 0 12rpx 26rpx rgba(11, 122, 77, .24); }
+.compose-btn { display: inline-flex; height: 68rpx; padding: 0 28rpx; align-items: center; gap: 6rpx; border-radius: 999rpx; background: linear-gradient(135deg,#3281ff,#1252e9); color: #fff; font-size: 22rpx; font-weight: 700; box-shadow: 0 12rpx 26rpx rgba(11, 122, 77, .24); }
 .compose-icon { width: 24rpx; height: 24rpx; }
 .join-hint { color: var(--tm-theme-brand); font-size: 22rpx; }
 
@@ -465,4 +495,41 @@ function categoryLabel(value: string) {
 .state-title { color: var(--tm-theme-ink); font-size: 27rpx; font-weight: 700; }
 .state-copy { color: var(--tm-theme-ink-3); font-size: 21rpx; text-align: center; }
 .state-btn { margin-top: 10rpx; height: 68rpx; padding: 0 36rpx; border-radius: 999rpx; background: var(--tm-theme-brand); color: #fff; font-size: 22rpx; line-height: 68rpx; }
+.hero-top { max-width:78%; flex-wrap:wrap }
+.hero-name { font-size:46rpx }
+.hero-desc { color:#263f64; max-width:64% }
+.category-tag,.member-count,.join-btn.joined { background:#ffffffed; color:#224d98; border-radius:32rpx }
+.member-count { padding:10rpx 16rpx }
+.enter-home { display:flex; align-items:center; justify-content:space-between; padding:26rpx 30rpx; background:linear-gradient(120deg,#287aff,#124eed); font-size:28rpx; font-weight:700; color:white; border-radius:25rpx; margin:16rpx 0 22rpx }
+.enter-home text:last-child { font-size:22rpx; font-weight:400 }
+
+.page.campus-circle {padding:0 0 110rpx;background:white!important;--tm-theme-brand:#008946;--tm-theme-brand-soft:#e7faef;--tm-theme-brand-deep:#006536}
+.market-cover {display:block;width:100%;height:330rpx;background:url('/static/community-ui/04.png') 100% 14.1% / 300% 445% no-repeat}
+.market-cover.study {background-position:49% 84%;background-size:335% 795%;height:225rpx}
+.campus-circle .hero {position:relative;margin:-46rpx 0 0;padding:32rpx 36rpx 60rpx;border-radius:42rpx 42rpx 0 0;background:linear-gradient(120deg,#047243,#065032);color:white}
+.campus-circle .member-count {background:transparent;padding:0}
+.campus-circle .category-tag {color:#065032;background:#ddfae6}
+.campus-circle .hero-name {font-size:44rpx;font-weight:850;color:white}
+.campus-circle .hero-desc,.campus-circle .member-count {font-size:26rpx;color:white}
+.campus-circle .join-btn {background:white;color:#057639;border-radius:40rpx;font-weight:750}
+.campus-circle .tabs {position:relative;margin:-26rpx 0 0;border-radius:36rpx 36rpx 0 0;background:white;padding:20rpx 0;border-bottom:1rpx solid #e6eee9}
+.campus-circle .enter-home {position:relative;margin:-30rpx 0 32rpx;background:#e4f9ed;color:#076237}
+.campus-circle .tab.active {color:#00753a;border-bottom:6rpx solid #008844}
+.campus-circle .feed {padding:0 24rpx}
+.campus-circle .join-hint {width:100%;text-align:center;background:#e4f8ed;border-radius:26rpx;padding:24rpx;color:#125937}
+.campus-circle .empty-card {border:0;background:white;padding:34rpx 0}
+.mail-art {width:456rpx;height:326rpx;background:url('/static/community-ui/04.png') 92.2% 81% / 495% 462% no-repeat}
+.campus-circle .empty-title {font-size:38rpx;color:#101914}
+.campus-circle .empty-text {font-size:27rpx;color:#4d5d54}
+
+
+.campus-circle .green-top{min-height:calc(166rpx + env(safe-area-inset-top))}
+.campus-circle .tabs .tab{background:none;border:0;box-shadow:none;font-size:32rpx;color:#48564e;position:relative}
+.campus-circle .tabs .tab.active{color:#00773c;font-weight:800}
+.campus-circle .tabs .tab.active::after{content:'';position:absolute;bottom:-20rpx;width:130rpx;height:8rpx;background:#008544;border-radius:8rpx}
+.campus-circle .tab .tab-count{font-size:31rpx;opacity:1}
+.campus-circle .feed .join-hint{width:90%;margin:16rpx auto;font-size:26rpx;box-sizing:border-box}
+.campus-circle .feed .empty-card{box-shadow:none;padding-top:8rpx}
+.campus-circle .hero .join-btn{font-size:29rpx;padding:12rpx 30rpx}
+
 </style>

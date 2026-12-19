@@ -11,8 +11,11 @@ use App\Modules\Assets\Models\UserCoupon;
 use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Growth\Models\Referral;
 use App\Modules\Growth\Services\ReferralService;
+use App\Modules\Media\Models\MediaAsset;
 use App\Modules\Order\Models\Order;
+use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductCategory;
+use App\Modules\Product\Models\ProductSku;
 use App\Modules\Refund\Models\Refund;
 use App\Modules\Refund\Services\RefundService;
 use App\Modules\Settings\Models\SystemSettingDefinition;
@@ -107,6 +110,58 @@ class CheckoutOrderCreationFlowTest extends TestCase
         $this->assertNotSame($firstPage->json('data.items.0.id'), $secondPage->json('data.items.0.id'));
         $this->userRequest($token)->getJson('/api/v1/orders?page_size=101')->assertStatus(422);
         $this->userRequest($token)->getJson('/api/v1/orders?page=0')->assertStatus(422);
+    }
+
+    public function test_gallery_url_without_asset_is_frozen_on_order(): void
+    {
+        $product = $this->product($this->adminToken('gallery-admin'), 'GALLERY', 'no_logistics', 5);
+        [$user, $token] = $this->loginAndConsent('13800138240');
+        $url = 'https://cdn.example.test/first.png';
+        $model = Product::where('public_id', $product['product_id'])->firstOrFail();
+        $model->update(['gallery_images' => [
+            ['url' => 'https://cdn.example.test/last.png', 'sort_order' => 1],
+            ['url' => $url, 'sort_order' => 0],
+        ]]);
+        UserAssetAccount::query()->firstOrCreate(['user_id' => $user->id])->update(['wallet_available_cents' => 5000]);
+        $this->userRequest($token)->postJson('/api/v1/cart/items', [
+            'sku_id' => $product['sku_id'], 'purchase_mode' => 'cash', 'quantity' => 1,
+        ])->assertCreated()->assertJsonPath('data.items.0.image_url', $url);
+        $order = $this->payableOrder($token, $product['sku_id'], 'cash', 'wallet', 'gallery-order');
+        $this->userRequest($token)->getJson('/api/v1/products')->assertOk()
+            ->assertJsonFragment(['url' => $url]);
+        $model->update(['gallery_images' => [], 'status' => 'off_shelf']);
+        $this->userRequest($token)->getJson('/api/v1/orders/'.$order['id'])->assertOk()
+            ->assertJsonPath('data.items.0.image_url', $url);
+    }
+
+    public function test_cart_and_order_keep_cover_snapshot_after_product_off_shelf(): void
+    {
+        $admin = $this->adminToken('checkout-cover-admin');
+        $product = $this->product($admin, 'COVER-N', 'no_logistics', 5);
+        [$user, $token] = $this->loginAndConsent('13800138240');
+        $asset = MediaAsset::query()->create([
+            'source_type' => 'admin_upload', 'original_name' => 'cover.png', 'mime_type' => 'image/png',
+            'size_bytes' => 128, 'sha256' => hash('sha256', 'checkout-cover-asset'), 'storage_provider' => 'local',
+            'object_path' => 'media/checkout-cover.png', 'public_url' => 'https://cdn.example.test/media/checkout-cover.png',
+            'status' => 'active', 'metadata' => ['width' => 1, 'height' => 1],
+        ]);
+        Product::query()->where('public_id', $product['product_id'])->update(['cover_file_public_id' => $asset->public_id]);
+        ProductSku::query()->where('public_id', $product['sku_id'])->update(['image_file_public_id' => $asset->public_id]);
+        UserAssetAccount::query()->firstOrCreate(['user_id' => $user->id])->update(['wallet_available_cents' => 5000]);
+
+        $this->userRequest($token)->postJson('/api/v1/cart/items', [
+            'sku_id' => $product['sku_id'], 'purchase_mode' => 'cash', 'quantity' => 1,
+        ])->assertCreated()->assertJsonPath('data.items.0.image_url', $asset->public_url);
+
+        $order = $this->payableOrder($token, $product['sku_id'], 'cash', 'wallet', 'checkout-cover-order');
+        $this->assertSame($asset->public_url, $order['items'][0]['image_url']);
+
+        // 商品下架后订单仍展示下单时冻结的封面与名称，不依赖实时商品目录。
+        Product::query()->where('public_id', $product['product_id'])->update(['status' => 'off_shelf']);
+
+        $this->userRequest($token)->getJson('/api/v1/orders/'.$order['id'])->assertOk()
+            ->assertJsonPath('data.items.0.image_url', $asset->public_url)
+            ->assertJsonPath('data.items.0.product_name', '结算商品 COVER-N');
     }
 
     public function test_create_rejects_a_different_normalized_payload_for_the_same_idempotency_key(): void
@@ -536,6 +591,33 @@ class CheckoutOrderCreationFlowTest extends TestCase
         $this->assertDatabaseHas('user_asset_accounts', ['user_id' => $user->id, 'wallet_available_cents' => 3000, 'points_available' => 3000]);
         $this->assertDatabaseHas('point_batches', ['user_id' => $user->id, 'source_code' => 'order_refund', 'issued_points' => 1200]);
         $this->assertDatabaseHas('orders', ['public_id' => $order['id'], 'status' => 'refunded', 'refunded_wallet_amount' => 990, 'refunded_points' => 1200]);
+        // 退款完成后库存必须回补并留下退款入库流水。
+        $this->assertDatabaseHas('inventories', ['on_hand_quantity' => 2, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_transactions', ['transaction_type' => 'refund_return', 'on_hand_change' => 1]);
+    }
+
+    public function test_auto_complete_command_completes_delivered_orders_after_deadline(): void
+    {
+        $admin = $this->adminToken('auto-complete-admin');
+        $product = $this->product($admin, 'AUTO-COMPLETE', 'no_logistics', 2);
+        [$user, $token] = $this->loginAndConsent('13800138240');
+        UserAssetAccount::query()->firstOrCreate(['user_id' => $user->id])->update(['wallet_available_cents' => 3000]);
+        $order = $this->payableOrder($token, $product['sku_id'], 'cash', 'wallet', 'auto-complete-order');
+        $this->userRequest($token, ['Idempotency-Key' => 'auto-complete-payment'])->postJson('/api/v1/orders/'.$order['id'].'/payments')->assertCreated();
+        $this->withToken($admin)->withHeaders(['Idempotency-Key' => 'auto-complete-fulfillment'])->postJson('/api/v1/admin/orders/'.$order['id'].'/fulfillments', ['method' => 'no_logistics', 'no_logistics_reason' => '数字权益已交付。', 'items' => [['order_item_id' => $order['items'][0]['id'], 'quantity' => 1]]])->assertCreated();
+
+        // 未到自动确认期限时命令不得提前完成订单。
+        $this->artisan('orders:auto-complete')->assertExitCode(0);
+        $this->assertDatabaseHas('orders', ['public_id' => $order['id'], 'status' => 'fulfilled']);
+
+        Order::query()->where('public_id', $order['id'])->update(['auto_complete_at' => now()->subMinute()]);
+        $this->artisan('orders:auto-complete')->assertExitCode(0);
+        $this->assertDatabaseHas('orders', ['public_id' => $order['id'], 'status' => 'completed']);
+        $this->assertDatabaseHas('order_status_changes', [
+            'order_id' => Order::query()->where('public_id', $order['id'])->value('id'),
+            'event' => 'auto_completed',
+            'to_status' => 'completed',
+        ]);
     }
 
     public function test_refund_idempotency_key_rejects_a_different_normalized_payload(): void

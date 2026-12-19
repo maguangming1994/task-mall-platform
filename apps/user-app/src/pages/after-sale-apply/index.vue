@@ -1,29 +1,24 @@
 <template>
-  <view class="page tm-page-shell">
+  <view class="page sale">
+    <TradeHeader :centered="!loadError" title="申请售后" :subtitle="loadError ? '售后问题快速处理，省心无忧' : ''" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_after_sale" />
-    <view v-else-if="!modules.resolved" class="mp-skeleton">
-      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
-      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
-    </view>
+    <AfterSaleLoading v-else-if="!modules.resolved || loading" />
     <template v-else>
-    <view v-if="loading" class="state-card">
-      <view class="state-spinner tm-skeleton" />
-      <text class="state-title">正在准备售后申请</text>
-      <text class="state-copy">正在校验订单项、可申请数量和售后规则。</text>
-    </view>
-    <view v-else-if="loadError" class="state-card error-card">
+    <view v-if="loadError" class="unavailable" role="alert">
+      <image src="/static/mall-v2/unavailable.jpg" mode="aspectFit" />
       <text class="state-title">售后申请暂不可用</text>
       <text class="state-copy">{{ loadError }}</text>
-      <button class="retry-main" :loading="loading" :disabled="loading" @click="load">重新加载</button>
+      <button class="retry-main" @click="load">重新加载</button>
+      <button class="retry-main return" @click="returnToOrder">返回订单</button>
     </view>
 
     <template v-if="!loading && !loadError && item">
       <!-- 商品摘要 -->
       <view class="card item-card">
-        <view class="item-mark"><text>{{ item.product_name.slice(0, 1) }}</text></view>
+        <TradeThumb class="sale-img" :item="item" :catalog="catalog" area="orders" />
         <view class="item-main">
           <text class="item-name">{{ item.product_name }}</text>
-          <text class="item-meta">{{ item.sku_name }}<text v-if="item.options_text"> · {{ item.options_text }}</text> · 订单 {{ order?.order_no || '—' }}</text>
+          <text class="item-meta">{{ item.sku_name }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           <text class="item-money">{{ refundPreview }}</text>
         </view>
       </view>
@@ -31,7 +26,7 @@
       <!-- 申请表单 -->
       <view class="card form-card">
         <view class="field">
-          <text class="label">售后类型</text>
+
           <view class="type-tabs">
             <view
               v-for="option in availableTypes"
@@ -39,11 +34,11 @@
               class="type-tab"
               :class="{ active: serviceType === option.value }"
               @click="changeType(option.value)"
-            >{{ option.label }}</view>
+            ><text class="radio" />{{ option.label }}</view>
           </view>
         </view>
 
-        <view class="field">
+        <view v-if="maxQuantity !== 1" class="field">
           <text class="label">申请数量</text>
           <view class="quantity-row">
             <view class="quantity">
@@ -56,10 +51,10 @@
         </view>
 
         <view class="field reason-field">
-          <text class="label">申请原因</text>
+          <text class="label">{{ serviceType === 'exchange' ? '换货' : '退款' }}原因 <text style="color:#e43b27">*</text></text>
           <picker v-if="!reasonError" :range="reasonLabels" :disabled="reasonsLoading || !reasons.length" @change="selectReason">
             <view class="picker-value" :class="{ placeholder: !selectedReason }">
-              <text>{{ reasonsLoading ? '原因加载中…' : selectedReason?.name || (reasons.length ? '请选择申请原因 ›' : '暂无可用原因') }}</text>
+              <text>{{ reasonsLoading ? '原因加载中…' : selectedReason?.name || (reasons.length ? '请选择申请原因' : '暂无可用原因') }}</text>
             </view>
           </picker>
           <view v-else class="reason-error">
@@ -82,7 +77,7 @@
         </view>
 
         <view class="field">
-          <text class="label">上传凭证<text class="label-sub">（最多 6 张）</text></text>
+          <text class="label">上传凭证<text class="label-sub">（{{ selectedReason ? (selectedReason.evidence_required ? '必填' : '选填') : '按原因要求' }}，最多 6 张）</text></text>
           <view class="evidence-list">
             <view v-for="(evidence, index) in evidenceFiles" :key="evidence.fileId" class="evidence">
               <image :src="evidence.previewUrl" mode="aspectFill" />
@@ -90,7 +85,7 @@
             </view>
             <view v-if="evidenceFiles.length < 6" class="evidence add" @click="uploadEvidence">
               <text class="add-plus">＋</text>
-              <small>添加照片 {{ evidenceFiles.length }}/6</small>
+              <small>{{ uploading ? '上传中…' : '上传照片' }}</small>
             </view>
           </view>
         </view>
@@ -102,7 +97,8 @@
       </view>
 
       <view class="action-bar">
-        <button class="submit-btn" :loading="submitting" :disabled="submitting || !canSubmit" @click="submit">提交申请</button>
+        <text class="sale-price">{{ refundPreview }}</text>
+        <button class="submit-btn" :loading="submitting" :disabled="submitting || uploading || !canSubmit" @click="submit">提交申请</button>
       </view>
     </template>
     </template>
@@ -110,6 +106,11 @@
 </template>
 
 <script setup lang="ts">
+import AfterSaleLoading from '@/components/AfterSaleLoading.vue'
+import TradeHeader from '@/components/TradeHeader.vue'
+import TradeThumb from '@/components/TradeThumb.vue'
+import { listProducts, type MallProduct } from '@/api/products'
+
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { createAfterSaleIdempotencyKey, createExchange, createRefund, listAfterSaleReasons, type AfterSaleReason } from '@/api/after-sales'
@@ -125,6 +126,7 @@ type ServiceType = 'refund_only' | 'return_and_refund' | 'exchange'
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_after_sale'))
 const auth = useAuthStore()
+const catalog = ref<MallProduct[]>([])
 const order = ref<Order | null>(null)
 const item = ref<OrderItem | null>(null)
 const serviceType = ref<ServiceType>('refund_only')
@@ -164,11 +166,22 @@ onLoad(async (query) => {
   if (!auth.isAuthenticated) return navigateToLogin()
   await modules.ensureReady()
   if (!moduleEnabled.value) return
+  if (!catalog.value.length) void listProducts().then(data => { catalog.value = data.items }).catch(() => undefined)
   requestOrderId.value = typeof query?.orderId === 'string' ? query.orderId : ''
   requestItemId.value = typeof query?.itemId === 'string' ? query.itemId : ''
   requestType.value = typeof query?.type === 'string' && ['refund_only', 'return_and_refund', 'exchange'].includes(query.type) ? query.type as ServiceType : 'refund_only'
   await load()
 })
+
+function returnToOrder() {
+  const pages = getCurrentPages()
+  const previous = pages[pages.length - 2]
+  if (previous?.route === 'pages/orders/index' || previous?.route === 'pages/order-detail/index') {
+    uni.navigateBack()
+    return
+  }
+  uni.redirectTo({ url: order.value ? '/pages/order-detail/index?id=' + encodeURIComponent(order.value.id) : '/pages/orders/index' })
+}
 
 async function load() {
   if (!auth.accessToken) return
@@ -185,7 +198,7 @@ async function load() {
     }
     quantity.value = 1
     await loadReasons()
-  } catch (error) { loadError.value = error instanceof Error ? error.message : '售后信息加载失败，请稍后重试'; toast(error, '售后信息加载失败') }
+  } catch (error) { loadError.value = error instanceof Error ? error.message : '售后信息加载失败，请稍后重试' }
   finally { loading.value = false }
 }
 
@@ -321,11 +334,26 @@ function isTerminalFailure(error: unknown) { return error instanceof ApiError &&
 .submit-btn::after { border: 0; }
 .submit-btn[disabled] { opacity: 0.55; box-shadow: none; }
 
-.state-card { margin: 24rpx; padding: 70rpx 40rpx; text-align: center; background: #fff; border-radius: 24rpx; }
-.state-spinner { width: 80rpx; height: 80rpx; margin: 0 auto; border-radius: 24rpx; }
-.state-title { display: block; margin-top: 22rpx; font-size: 30rpx; font-weight: 800; color: #191B1F; }
-.state-copy { display: block; margin-top: 12rpx; font-size: 24rpx; color: #767C85; line-height: 1.6; }
-.error-card { background: #FFF4F2; }
-.retry-main { margin-top: 32rpx; width: 320rpx; height: 80rpx; line-height: 80rpx; border-radius: 40rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 27rpx; font-weight: 700; }
-.retry-main::after { border: 0; }
+.sale .form-card{padding:4rpx 30rpx 36rpx}
+.sale .type-tab{display:flex;align-items:center;justify-content:center;gap:10rpx;font-size:28rpx;color:#172025;background:white;border:2rpx solid #edf0ef;line-height:48rpx}
+.sale .type-tab.active{background:#dcfbe7;color:#009e46;box-shadow:none;border-color:transparent}
+.radio{height:30rpx;width:30rpx;border:3rpx solid #bdc5cc;border-radius:50%;box-sizing:border-box}
+.active .radio{border:11rpx solid #00c667}
+.sale .label{font-size:30rpx;margin-bottom:12rpx}
+.sale .label-sub,.sale .counter{color:#71818f;font-size:25rpx}
+.sale .picker-value,.sale .desc-input{background:#fff;border:2rpx solid #dfe5e8;border-radius:22rpx;font-size:28rpx}
+.picker-value::after{content:'⌄';float:right}
+.sale .evidence-list{grid-template-columns:repeat(3,1fr);gap:20rpx}
+.sale .evidence{height:168rpx;width:100%;box-sizing:border-box}
+.sale .evidence.add small{font-size:25rpx;color:#009e46}
+.sale .evidence.add{background:#f5fbf4;border:2rpx dashed #cfe7d7}
+.unavailable{position:relative;text-align:center;background:radial-gradient(ellipse,#fffcfa,#fff0ea);border-radius:44rpx;padding:68rpx 44rpx;margin:72rpx 12rpx 0;box-shadow:0 12rpx 30rpx #53361710;border:3rpx solid white}
+.unavailable image{width:410rpx;max-width:100%;height:300rpx;mask-image:radial-gradient(ellipse 52% 52%,black 78%,transparent 100%)}
+.state-title,.state-copy{display:block}
+.state-title{font-size:49rpx;font-weight:850;margin:30rpx 0 14rpx}
+.state-copy{color:#63686f;font-size:32rpx;line-height:1.55;margin-bottom:64rpx}
+.retry-main{line-height:96rpx;border-radius:90rpx;background:linear-gradient(125deg,#00d674,#00a547);font-size:38rpx;font-weight:800;color:white}
+.retry-main::after{border:0}
+.retry-main.return{margin-top:30rpx;border:2rpx solid #00c560;background:white;color:#00a248}
 </style>
+<style scoped src="@/styles/after-sale.css"></style>

@@ -1,164 +1,184 @@
 ﻿<template>
-  <CheckinPreview v-if="showPreview" />
-  <view v-else class="circle-theme pilot">
-    <image class="pilot-sky" src="../static/pilot/sky.jpg" mode="scaleToFill" />
-    <view class="pilot-nav">
-      <view class="pilot-pill" @click="backToCampus">‹　校园版</view>
-      <view class="bell" @click="openMessages"><CircleIcon class="bell-img" name="bell-ink" /></view>
-      <view v-if="home?.can_manage" class="pilot-pill" @click="go('/pages-circle/mine/index')">圈子管理</view>
-    </view>
-    <text class="pilot-title">{{ circleStore.circle?.name }}</text>
-    <text class="role">{{ circleStore.roleLabel }}</text>
-    <view class="people" @click="openMembers">
-      <text v-for="m in home?.member_preview?.slice(0,6)" :key="m.user_id || m.nickname" class="face">{{ m.nickname.slice(0,1) }}</text>
-      <text>　{{ circleStore.circle?.member_count || 0 }} 位成员 ›</text>
-    </view>
-    <view v-if="loading" class="skeleton">
-      <view class="tm-skeleton skel-block" />
-      <view class="tm-skeleton skel-block tall" />
-    </view>
-
-    <template v-else-if="home">
-      <view v-if="customActive && customPage" class="custom-deco">
-        <DecorationRenderer :page="customPage" :link-overrides="circleLinkOverrides" context="circle" />
-      </view>
-      <template v-else>
-      <view v-if="home.my_membership?.muted_until" class="muted">
-        <view class="muted-head">
-          <text class="muted-label">你已被圈管理员禁言</text>
-          <text class="muted-until">{{ home.my_membership.muted_until.slice(0, 16) }} 后恢复</text>
+  <view :style="circleSafeArea" class="cu cu-wide">
+    <image class="cu-hero cu-hero-02" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
+    <view class="cu-hero-fade" style="top: 300rpx" />
+    <view class="cu-body cu-with-tabbar">
+      <view class="cu-nav">
+        <view class="cu-pill" @click="backToCampus">
+          <text>‹</text>
+          <text>校园版</text>
+          <text>›</text>
         </view>
-        <text class="muted-note">禁言期间无法发布动态与评论{{ home.my_membership.mute_reason ? ` · 原因：${home.my_membership.mute_reason}` : '' }}</text>
-      </view>
-
-      <view v-if="home.circle.announcement" class="announce" @click="openAnnouncements">
-        <view class="announce-head">
-          <CircleIcon class="announce-icon" name="megaphone-amber" />
-          <text class="announce-label">圈公告</text>
-          <text v-if="home.announcement_unread" class="announce-new">新</text>
-        </view>
-        <text class="announce-text">{{ home.circle.announcement }}</text>
-      </view>
-
-      <view class="quick">
-        <view class="quick-item" @click="go('/pages-circle/posts/index')">
-          <image class="art" src="../static/pilot/icon0.png" />
-          <text class="quick-name">动态</text>
-        </view>
-        <view class="quick-item" @click="go('/pages-circle/tasks/index')">
-          <image class="art" src="../static/pilot/icon1.png" />
-          <text class="quick-name">任务</text>
-        </view>
-        <view class="quick-item" @click="go('/pages-circle/courses/index')">
-          <image class="art" src="../static/pilot/icon2.png" />
-          <text class="quick-name">课程</text>
-        </view>
-        <view class="quick-item" @click="go('/pages-circle/materials/index')">
-          <image class="art" src="../static/pilot/icon3.png" />
-          <text class="quick-name">资料</text>
-        </view>
-        <view class="quick-item" @click="go('/pages-exam/index')">
-          <image class="art" src="../static/pilot/icon4.png" />
-          <text class="quick-name">考试</text>
-        </view>
-      </view>
-      <view class="section">
-        <view class="section-head">
-          <text class="section-title">圈内任务</text>
-          <text class="section-more" @click="go('/pages-circle/tasks/index')">全部 ›</text>
-        </view>
-        <view v-if="home.recent_tasks?.length" class="task-list">
-          <view v-for="task in home.recent_tasks" :key="task.id" class="task-item" @click="openTask(task.id)">
-            <view class="task-icon">
-              <image class="art" src="../static/pilot/icon5.png" />
-            </view>
-            <text class="task-title">{{ task.title || '圈子任务' }}</text>
-            <text class="task-reward">{{ rewardText(task) }}</text>
-            <text class="task-chev">去查看</text>
+        <view class="cu-nav-spacer" />
+        <view class="cu-nav-actions">
+          <view class="cu-bell" @click="openMessages">
+            <CircleIcon class="cu-bell-img" name="bell-ink" />
+            <view v-if="home?.announcement_unread" class="cu-bell-dot" />
+          </view>
+          <view v-if="home?.can_manage" class="cu-pill" @click="go('/pages-circle/mine/index')">
+            <CircleIcon class="cu-pill-icon" name="settings-ink" />
+            <text>圈子管理</text>
           </view>
         </view>
-        <view v-else class="empty">暂时没有圈内任务。</view>
       </view>
-      <view class="section">
-        <view class="section-head">
-          <text class="section-title">最新动态</text>
-          <text class="section-more" @click="go('/pages-circle/posts/index')">全部 ›</text>
-        </view>
-        <view v-if="home.recent_posts?.length" class="post-list">
-          <view v-for="post in home.recent_posts" :key="post.id" class="post-item" @click="openPost(post.id)">
-            <view class="author"><text class="face">{{ post.author.nickname.slice(0,1) }}</text>{{ post.author.nickname }}</view>
-            <view class="post-title-row">
-              <text class="post-title">{{ post.title }}</text>
-              <text v-if="post.is_pinned" class="badge pin">置顶</text>
-              <text v-else-if="post.is_featured" class="badge feature">精华</text>
-            </view>
-            <text class="post-content">{{ post.content }}</text>
-            <view class="post-meta-row">
 
-              <view class="post-meta act" :class="{ liked: post.liked_by_me }" @click.stop="togglePostLike(post)">
-                <CircleIcon class="meta-icon" name="heart-coral" />
-                <text>{{ post.liked_by_me ? '已赞' : '赞' }} {{ post.like_count }}</text>
+      <view class="cu-head">
+        <text class="cu-title">{{ circleStore.circle?.name || '圈子' }}</text>
+        <text class="cu-role">{{ circleStore.roleLabel || '圈成员' }}</text>
+        <view class="cu-members" @click="openMembers">
+          <view class="cu-faces">
+            <view v-for="(m, faceIndex) in (home?.member_preview || []).slice(0, 6)" :key="m.user_id || m.nickname" class="cu-face">
+              <CircleFace :src="m.avatar_url" :index="faceIndex" />
+            </view>
+          </view>
+          <text class="cu-members-text">{{ circleStore.circle?.member_count || 0 }} 位成员</text>
+          <text class="cu-members-chev">›</text>
+        </view>
+      </view>
+
+      <view v-if="loading" class="cu-card loading-card">
+        <view class="tm-skeleton skel-row" />
+        <view class="tm-skeleton skel-row" />
+        <view class="tm-skeleton skel-row tall" />
+      </view>
+
+      <template v-else-if="home">
+        <view v-if="customActive && customPage" class="custom-deco">
+          <DecorationRenderer :page="customPage" :link-overrides="circleLinkOverrides" context="circle" />
+        </view>
+        <template v-else>
+          <view v-if="home.my_membership?.muted_until" class="muted">
+            <text class="muted-label">你已被圈管理员禁言</text>
+            <text class="muted-note">{{ home.my_membership.muted_until.slice(0, 16) }} 后恢复{{ home.my_membership.mute_reason ? ` · ${home.my_membership.mute_reason}` : '' }}</text>
+          </view>
+
+          <!-- 公告 + 快捷入口 -->
+          <view class="cu-card top-card">
+            <view v-if="home.circle.announcement" class="announce" @click="openAnnouncements">
+              <image class="announce-art" src="/static/circle-ui/02/megaphone.png" mode="aspectFit" />
+              <text class="announce-label">公告</text>
+              <view class="announce-divider" />
+              <text class="announce-text">{{ home.circle.announcement }}</text>
+              <text class="announce-chev">›</text>
+            </view>
+            <view v-if="home.circle.announcement" class="card-divider" />
+            <view class="cu-quick">
+              <view class="cu-quick-item" @click="go('/pages-circle/posts/index')">
+                <image class="cu-quick-art" src="/static/circle-ui/02/q_chat.png" mode="aspectFit" />
+                <text class="cu-quick-name">动态</text>
               </view>
-              <view class="post-meta act" @click.stop="openPost(post.id)">
-                <CircleIcon class="meta-icon" name="comment-muted" />
-                <text>评论 {{ post.comment_count }}</text>
+              <view class="cu-quick-item" @click="go('/pages-circle/tasks/index')">
+                <image class="cu-quick-art" src="/static/circle-ui/02/q_task.png" mode="aspectFit" />
+                <text class="cu-quick-name">任务</text>
+              </view>
+              <view class="cu-quick-item" @click="go('/pages-circle/courses/index')">
+                <image class="cu-quick-art" src="/static/circle-ui/02/q_book.png" mode="aspectFit" />
+                <text class="cu-quick-name">课程</text>
+              </view>
+              <view class="cu-quick-item" @click="go('/pages-circle/materials/index')">
+                <image class="cu-quick-art" src="/static/circle-ui/02/q_folder.png" mode="aspectFit" />
+                <text class="cu-quick-name">资料</text>
+              </view>
+              <view class="cu-quick-item" @click="go('/pages-exam/index?from=circle')">
+                <image class="cu-quick-art" src="/static/circle-ui/02/q_note.png" mode="aspectFit" />
+                <text class="cu-quick-name">考试</text>
               </view>
             </view>
           </view>
-        </view>
-        <view v-else class="empty">圈内还没有动态，稍后再来看看。</view>
-      </view>
 
-      <view class="stats">
-        <view class="stat-cell">
-          <text class="stat-value em">{{ home.stats?.member_count ?? 0 }}</text>
-          <text class="stat-label">圈成员</text>
-        </view>
-        <view class="stat-cell">
-          <text class="stat-value">{{ home.stats?.post_count ?? 0 }}</text>
-          <text class="stat-label">圈动态</text>
-        </view>
-        <view class="stat-cell">
-          <text class="stat-value">{{ home.stats?.task_count ?? 0 }}</text>
-          <text class="stat-label">圈任务</text>
-        </view>
-        <view class="stat-cell">
-          <text class="stat-value">{{ home.stats?.course_count ?? 0 }}</text>
-          <text class="stat-label">圈课程</text>
-        </view>
-      </view>
-
-      <view v-if="home.member_preview?.length" class="section" @click="openMembers">
-        <view class="section-head">
-          <text class="section-title">圈成员</text>
-          <text class="section-more">详情 ›</text>
-        </view>
-        <view class="member-preview">
-          <view v-for="member in home.member_preview" :key="member.user_id || member.nickname" class="member-chip">
-            <text class="member-name">{{ member.nickname }}</text>
-            <text v-if="member.role !== 'member'" class="member-role">{{ member.role === 'owner' ? '圈主' : '管理' }}</text>
+          <!-- 今日打卡 -->
+          <view class="cu-checkin" @click="openCheckin">
+            <image class="cu-checkin-art" src="/static/circle-ui/02/cal_checkin.png" mode="aspectFit" />
+            <view class="cu-checkin-copy">
+              <text class="cu-checkin-title">{{ checkinStatus?.today_checked ? '今日已打卡' : '今日学习打卡' }}</text>
+              <text class="cu-checkin-note">
+                <template v-if="checkinStatus?.today_checked">已连续打卡 {{ checkinStatus.streak_days }} 天，继续保持！</template>
+                <template v-else>分享学习进度，赚 <text class="hi">{{ checkinStatus?.reward_points ?? 15 }}</text> 积分</template>
+              </text>
+            </view>
+            <view class="cu-checkin-btn" :class="{ done: checkinStatus?.today_checked }">
+              {{ checkinStatus?.today_checked ? '已打卡' : '去打卡' }}
+            </view>
           </view>
-        </view>
-      </view>
+
+          <!-- 最新动态 -->
+          <view class="feed-head">
+            <text class="cu-h2">最新动态</text>
+            <view class="feed-compose" @click="openCompose">
+              <CircleIcon class="feed-compose-icon" name="pen-brand" />
+              <text>发动态</text>
+            </view>
+          </view>
+
+          <view v-if="home.recent_posts?.length" class="cu-posts">
+            <view v-for="post in home.recent_posts" :key="post.id" class="cu-post" @click="openPost(post.id)">
+              <view class="cu-post-head">
+                <view class="cu-post-avatar"><CircleFace :seed="post.author.nickname" /></view>
+                <view class="cu-post-copy">
+                  <text class="cu-post-name">{{ post.author.nickname }}</text>
+                  <text class="cu-post-time">{{ relativeTime(post.published_at) }}</text>
+                </view>
+                <view class="post-action-trigger" role="button" aria-label="动态操作" @click.stop="actionSheet?.open(post.id)">
+                  <CircleIcon class="cu-post-more" name="more-muted" />
+                </view>
+              </view>
+              <view class="cu-post-title-row">
+                <text v-if="post.is_pinned" class="cu-tag pin">置顶</text>
+                <text v-else-if="post.is_featured" class="cu-tag feature">精华</text>
+                <text class="cu-post-title">{{ post.title }}</text>
+              </view>
+              <text class="cu-post-text">{{ post.content }}</text>
+              <view class="cu-post-foot">
+                <view class="cu-post-act">
+                  <CircleIcon class="cu-post-act-icon" name="share-ink" />
+                  <text>分享</text>
+                </view>
+                <view class="cu-post-divider" />
+                <view class="cu-post-act" @click.stop="openComments(post)">
+                  <CircleIcon class="cu-post-act-icon" name="comment-muted" />
+                  <text>{{ post.comment_count }}</text>
+                </view>
+                <view class="cu-post-divider" />
+                <view class="cu-post-act" :class="{ liked: post.liked_by_me }" @click.stop="togglePostLike(post)">
+                  <CircleIcon class="cu-post-act-icon" name="heart-coral" />
+                  <text>{{ post.like_count }}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view v-else class="cu-card feed-empty">圈内还没有动态，点「发动态」发布第一条吧。</view>
+        </template>
       </template>
-    </template>
 
-    <view v-else class="empty big">
-      <text class="empty-title">圈子加载失败</text>
-      <text class="empty-note">{{ error || '请检查网络后重试。' }}</text>
-      <button class="retry" @click="load">重新加载</button>
+      <view v-else class="cu-card feed-empty">
+        <text class="empty-title">圈子加载失败</text>
+        <text class="empty-note">{{ error || '请检查网络后重试。' }}</text>
+        <view class="cu-btn retry" @click="load">重新加载</view>
+      </view>
     </view>
+    <CircleCommentSheet
+      :visible="commentSheetVisible"
+      :post-id="activeCommentPost?.id || ''"
+      :comment-count="activeCommentPost?.comment_count || 0"
+      @close="closeComments"
+      @change="onCommentCountChange"
+    />
+    <CirclePostActions ref="actionSheet" @changed="load" @removed="load" />
     <CircleTabBar current="home" />
   </view>
 </template>
 
 <script setup lang="ts">
+import { createTopSafeAreaStyle } from '@/utils/safeArea'
+const circleSafeArea = createTopSafeAreaStyle()
+import CircleFace from '@/components/circle/CircleFace.vue'
 import { computed, ref } from 'vue'
-import CheckinPreview from "./CheckinPreview.vue"
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onShow } from '@dcloudio/uni-app'
+import CirclePostActions from '@/components/circle/CirclePostActions.vue'
 import CircleTabBar from '@/components/circle/CircleTabBar.vue'
+import CircleCommentSheet from '@/components/circle/CircleCommentSheet.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
-import { getCircleHome, likeCirclePost, type CircleHomeResult, type CirclePostItem, type CircleTaskItem } from '@/api/circles'
+import { getCircleCheckinStatus, getCircleHome, likeCirclePost, type CircleCheckinStatus, type CircleHomeResult, type CirclePostItem } from '@/api/circles'
 import { useAuthStore } from '@/stores/auth'
 import { useCircleStore } from '@/stores/circle'
 import { useCircleDecorationStore } from '@/stores/circleDecoration'
@@ -166,6 +186,7 @@ import { ensureCircleEntry } from '@/utils/circleGuard'
 import { isDecorationSectionVisible } from '@/utils/decorationVisibility'
 import CircleIcon from '@/components/circle/CircleIcon.vue'
 
+const actionSheet = ref<InstanceType<typeof CirclePostActions> | null>(null)
 const auth = useAuthStore()
 const circleStore = useCircleStore()
 const decorationStore = useCircleDecorationStore()
@@ -173,6 +194,9 @@ const loading = ref(true)
 const home = ref<CircleHomeResult | null>(null)
 const error = ref('')
 const likingPostId = ref('')
+const checkinStatus = ref<CircleCheckinStatus | null>(null)
+const commentSheetVisible = ref(false)
+const activeCommentPost = ref<CirclePostItem | null>(null)
 
 /** 圈子 DIY：后台启用圈首页装修后整页替换默认布局 */
 const customPage = computed(() => {
@@ -189,13 +213,8 @@ const circleLinkOverrides: Record<string, string> = {
   material: '/pages-circle/materials/index',
 }
 
-// The design includes a standalone check-in flow not served by the task API.
-const showPreview = ref(false)
-onLoad(query => {
-  showPreview.value = import.meta.env.DEV && query?.preview === 'checkin'
-})
+// 打卡状态：用于横幅展示今日是否已打卡与连续天数
 onShow(() => {
-  if (showPreview.value) return
   if (!ensureCircleEntry()) return
   void load()
 })
@@ -203,18 +222,18 @@ onShow(() => {
 async function load() {
   const circle = circleStore.circle
   if (!circle) {
-    uni.reLaunch({ url: '/pages-circle/join/index' })
+    uni.reLaunch({ url: '/pages/circles/index' })
     return
   }
   loading.value = true
   error.value = ''
   void decorationStore.ensure(circle.id, auth.accessToken || null)
+  void loadCheckinStatus(circle.id)
   try {
     const result = await getCircleHome(circle.id, auth.accessToken || null)
     if (result.locked) {
-      // 已不在圈内（被移出或退出）：回到口令页重新入圈
       circleStore.clear()
-      uni.reLaunch({ url: '/pages-circle/join/index' })
+      uni.reLaunch({ url: '/pages/circles/index' })
       return
     }
     circleStore.updateRole(result.my_role ?? circle.role)
@@ -231,12 +250,27 @@ async function load() {
   }
 }
 
-function rewardText(task: CircleTaskItem) {
-  const reward = (task.rewards ?? [])[0] as { type?: string; points?: number; balance_amount?: number } | undefined
-  if (!reward) return '任务奖励'
-  if (reward.type === 'points') return `+${reward.points ?? 0} 积分`
-  if (reward.type === 'wallet_balance') return `+¥${(((reward.balance_amount ?? 0) / 100)).toFixed(2)}`
-  return '优惠券奖励'
+async function loadCheckinStatus(circleId: string) {
+  try {
+    checkinStatus.value = await getCircleCheckinStatus(circleId, auth.accessToken || null)
+  } catch {
+    checkinStatus.value = null
+  }
+}
+
+function relativeTime(value: string | null) {
+  if (!value) return ''
+  const time = new Date(value.replace(' ', 'T')).getTime()
+  if (Number.isNaN(time)) return value.slice(5, 16)
+  const diff = Math.max(0, Date.now() - time)
+  const minute = Math.floor(diff / 60000)
+  if (minute < 1) return '刚刚'
+  if (minute < 60) return `${minute}分钟前`
+  const hour = Math.floor(minute / 60)
+  if (hour < 24) return `${hour}小时前`
+  const day = Math.floor(hour / 24)
+  if (day < 7) return `${day}天前`
+  return value.slice(5, 10)
 }
 
 function go(url: string) {
@@ -244,7 +278,29 @@ function go(url: string) {
 }
 
 function openPost(id: string) {
-  uni.navigateTo({ url: `/pages/community-detail/index?id=${encodeURIComponent(id)}` })
+  uni.navigateTo({ url: `/pages-circle/post-detail/index?id=${encodeURIComponent(id)}` })
+}
+
+function openComments(post: CirclePostItem) {
+  activeCommentPost.value = post
+  commentSheetVisible.value = true
+}
+
+function closeComments() {
+  commentSheetVisible.value = false
+  activeCommentPost.value = null
+}
+
+function onCommentCountChange(total: number) {
+  const target = home.value?.recent_posts?.find((item) => item.id === activeCommentPost.value?.id)
+  if (target) target.comment_count = total
+  if (activeCommentPost.value) activeCommentPost.value.comment_count = total
+}
+
+function openCompose() {
+  const circle = circleStore.circle
+  if (!circle) return
+  uni.navigateTo({ url: `/pages-circle/compose/index?circle_name=${encodeURIComponent(circle.name)}` })
 }
 
 async function togglePostLike(post: CirclePostItem) {
@@ -265,6 +321,10 @@ async function togglePostLike(post: CirclePostItem) {
   }
 }
 
+function openCheckin() {
+  uni.navigateTo({ url: '/pages-circle/checkin/index' })
+}
+
 function openAnnouncements() {
   uni.navigateTo({ url: '/pages-circle/announcements/index' })
 }
@@ -273,9 +333,6 @@ function openMembers() {
   uni.navigateTo({ url: '/pages-circle/members/index' })
 }
 
-function openTask(id: string) {
-  uni.navigateTo({ url: `/pages/task-detail/index?id=${encodeURIComponent(id)}` })
-}
 function openMessages() {
   uni.navigateTo({ url: '/pages/notifications/index?category=circle' })
 }
@@ -296,103 +353,39 @@ function backToCampus() {
 </script>
 
 <style scoped>
-@import "../pilot.css";
-.skeleton { display: flex; flex-direction: column; gap: 20rpx; }
-.custom-deco { padding-bottom: 8rpx; }
-.skel-block { height: 150rpx; border-radius: 24rpx; }
-.skel-block.tall { height: 360rpx; }
+@import "../circle-ui.css";
 
-.muted { display: flex; flex-direction: column; gap: 8rpx; margin-bottom: 16rpx; padding: 22rpx 24rpx; border: 1rpx solid #f2c9c9; border-radius: 28rpx; background: #fdeeee; }
-.muted-head { display: flex; align-items: center; justify-content: space-between; gap: 10rpx; }
-.muted-label { color: #b33131; font-size: 24rpx; font-weight: 700; }
-.muted-until { flex: none; color: #b33131; font-size: 20rpx; }
-.muted-note { color: #8d4a4a; font-size: 20rpx; line-height: 1.5; }
+.loading-card { margin-top: 96rpx; }
+.skel-row { height: 140rpx; border-radius: 24rpx; }
+.skel-row + .skel-row { margin-top: 18rpx; }
+.skel-row.tall { height: 320rpx; }
+.custom-deco { margin-top: 30rpx; padding-bottom: 8rpx; }
 
-.announce { position: relative; overflow: hidden; margin-bottom: 16rpx; padding: 22rpx 24rpx 22rpx 28rpx; border: 1rpx solid #f4e5ae; border-radius: 30rpx; background: #fff8df; }
-.announce::before { content: ''; position: absolute; top: 22rpx; bottom: 22rpx; left: 0; width: 6rpx; border-radius: 0 6rpx 6rpx 0; background: #f2b233; }
-.announce-head { display: flex; align-items: center; gap: 10rpx; }
-.announce-icon { width: 26rpx; height: 26rpx; }
-.announce-label { color: #9a6a0e; font-size: 20rpx; font-weight: 800; letter-spacing: .04em; }
-.announce-new { display: inline-flex; height: 28rpx; padding: 0 10rpx; align-items: center; border-radius: 999rpx; background: #f26b4e; color: #fff; font-size: 16rpx; font-weight: 700; }
-.announce-more { margin-left: auto; color: #b08423; font-size: 20rpx; }
-.announce-text { display: block; margin-top: 8rpx; color: #7a5a1a; font-size: 22rpx; line-height: 1.55; }
+.muted { display: flex; margin-top: 30rpx; padding: 22rpx 26rpx; flex-direction: column; gap: 6rpx; border-radius: 28rpx; background: #fdeeee; }
+.muted-label { color: #b33131; font-size: 26rpx; font-weight: 700; }
+.muted-note { color: #8d4a4a; font-size: 22rpx; line-height: 1.5; }
 
-.stats { display: flex; margin-bottom: 16rpx; padding: 22rpx 8rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 34rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
-.stat-cell { position: relative; display: flex; flex: 1; align-items: center; flex-direction: column; gap: 2rpx; }
-.stat-cell + .stat-cell::before { content: ''; position: absolute; top: 8rpx; bottom: 8rpx; left: 0; width: 1rpx; background: #edf2ed; }
-.stat-value { color: var(--tm-theme-ink); font-size: 36rpx; font-weight: 800; letter-spacing: -.02em; }
-.stat-value.em { color: var(--tm-theme-brand); }
-.stat-label { color: var(--tm-theme-ink-3); font-size: 18rpx; }
+.top-card { margin-top: 32rpx; padding: 0 26rpx; overflow: hidden; }
+.announce { display: flex; height: 96rpx; align-items: center; gap: 14rpx; }
+.announce-art { width: 60rpx; height: 60rpx; flex: none; }
+.announce-label { flex: none; color: #f0862c; font-size: 32rpx; font-weight: 800; }
+.announce-divider { width: 2rpx; height: 34rpx; margin: 0 8rpx; background: #e6ecf8; }
+.announce-text {
+  min-width: 0; flex: 1; overflow: hidden; color: #16233b; font-size: 28rpx;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.announce-chev { flex: none; color: #9aa9c0; font-size: 32rpx; }
+.card-divider { height: 2rpx; background: #eff3fb; }
+.cu-quick { margin-top: 0; padding: 20rpx 0 16rpx; box-shadow: none; background: transparent; }
 
-.quick-name { display:block; font-weight:700 }
-.section { margin-top: 20rpx; padding: 24rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 34rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
-.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
-.section-title { color: var(--tm-theme-ink); font-size: 27rpx; font-weight: 800; letter-spacing: -.01em; }
-.section-count { margin-left: 6rpx; color: var(--tm-theme-ink-3); font-size: 20rpx; font-weight: 600; }
-.section-more { color: var(--tm-theme-ink-3); font-size: 20rpx; }
+.feed-head { display: flex; margin-top: 34rpx; align-items: center; justify-content: space-between; }
+.feed-compose { display: flex; align-items: center; gap: 8rpx; color: #0b5bff; font-size: 27rpx; font-weight: 700; }
+.feed-compose-icon { width: 32rpx; height: 32rpx; }
+.feed-empty { margin-top: 18rpx; color: #7a89a3; font-size: 25rpx; text-align: center; }
+.empty-title { display: block; color: #0d1b3e; font-size: 30rpx; font-weight: 700; }
+.empty-note { display: block; margin-top: 8rpx; }
+.retry { margin-top: 24rpx; }
 
-.member-preview { display: flex; flex-wrap: wrap; gap: 10rpx; }
-.member-chip { display: flex; align-items: center; gap: 8rpx; padding: 6rpx 16rpx 6rpx 6rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 999rpx; background: #fff; }
-.member-avatar { display: flex; width: 38rpx; height: 38rpx; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: #eaf7f0; color: #0b7a4d; font-size: 18rpx; font-weight: 700; }
-.member-name { color: var(--tm-theme-ink-2); font-size: 20rpx; }
-.member-role { display: inline-flex; height: 28rpx; padding: 0 10rpx; align-items: center; border-radius: 999rpx; background: #fff1de; color: #a86912; font-size: 16rpx; font-weight: 700; }
-
-.post-list, .task-list { display: flex; flex-direction: column; gap: 14rpx; }
-.post-item { padding: 20rpx 22rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 26rpx; background: #fff; }
-.post-title-row { display: flex; align-items: center; gap: 10rpx; }
-.post-title { min-width: 0; flex: 1; overflow: hidden; color: var(--tm-theme-ink); font-size: 25rpx; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.badge { flex: none; height: 32rpx; padding: 0 12rpx; border-radius: 999rpx; font-size: 17rpx; font-weight: 700; line-height: 32rpx; }
-.badge.pin { background: #fff0df; color: #b76a12; }
-.badge.feature { background: #e4f8ef; color: #0b7a4d; }
-.post-content { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 8rpx; color: var(--tm-theme-ink-2); font-size: 21rpx; line-height: 1.55; }
-.post-meta-row { display: flex; align-items: center; gap: 22rpx; margin-top: 12rpx; }
-.post-author { color: var(--tm-theme-ink-3); font-size: 19rpx; }
-.post-meta { display: inline-flex; align-items: center; gap: 4rpx; color: var(--tm-theme-ink-3); font-size: 19rpx; }
-.meta-icon { width: 22rpx; height: 22rpx; }
-.post-meta.act.liked { color: #e25b4a; font-weight: 600; }
-
-.task-item { display: flex; align-items: center; gap: 12rpx; padding: 16rpx 20rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 24rpx; background: #fff; }
-.task-icon { display: flex; width: 44rpx; height: 44rpx; align-items: center; justify-content: center; flex: none; border-radius: 14rpx; background: #fff6ce; }
-.task-img { width: 26rpx; height: 26rpx; }
-.task-title { min-width: 0; flex: 1; overflow: hidden; color: var(--tm-theme-ink); font-size: 23rpx; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.task-reward { flex: none; color: #e56a16; font-size: 22rpx; font-weight: 700; }
-.task-chev { flex: none; color: #b9c6bd; font-size: 24rpx; }
-
-.empty { padding: 30rpx 0; color: var(--tm-theme-ink-3); font-size: 21rpx; text-align: center; }
-.empty.big { margin-top: 40rpx; padding: 60rpx 30rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 34rpx; background: #fff; }
-.empty-title { display: block; color: var(--tm-theme-ink); font-size: 28rpx; font-weight: 700; }
-.empty-note { display: block; margin-top: 10rpx; }
-.retry { height: 84rpx; margin-top: 24rpx; border-radius: 20rpx; background: linear-gradient(135deg, #12a66a, #0b7a4d); color: #fff; font-size: 26rpx; font-weight: 700; line-height: 84rpx; }
-
-.bell { width:46rpx; height:46rpx; margin-left:auto }
-.role { background:#397aff; color:white; padding:4rpx 15rpx; font-size:20rpx; border-radius:12rpx }
-.people { display:flex; align-items:center; height:92rpx; font-size:23rpx; margin:0 0 10rpx 8rpx }
-.face { width:46rpx; line-height:46rpx; text-align:center; background:#ffe3c9; margin-left:-8rpx; border:3rpx solid white; border-radius:50%; color:#713817 }
-.face:nth-child(even) { background:#dce8ff; color:#2756af }
-.announce { display:flex; align-items:center; background:white; border-radius:28rpx 28rpx 0 0; padding:23rpx; margin:0; gap:18rpx }
-.announce-head { flex:none }
-.announce { border:0 }
-.announce::before { display:none }
-.bell-img { width:100%; height:100% }
-.stats { margin-top:24rpx }
-.quick-item { text-align:center }
-.task-title { min-width:0 }
-.task-chev { flex:none }
-.announce-label { color:#ed720e; font-size:25rpx }
-.announce-text { margin:0; color:#162440; font-size:24rpx }
-.quick { display:grid; grid-template-columns:repeat(5,1fr); gap:0; margin:0; padding:20rpx 4rpx; background:white; border-radius:24rpx; box-shadow:var(--tm-theme-shadow) }
-.announce + .quick { border-radius:0 0 24rpx 24rpx; border-top:1rpx solid #e8ecf6 }
-.quick-item { min-width:0; padding:0; border:0; box-shadow:none; background:transparent }
-.art { width:100rpx; height:100rpx; border-radius:25rpx; flex:none }
-.quick-name { font-size:24rpx; margin:0 }
-.section { margin-top:26rpx; padding:20rpx; border-radius:26rpx; box-shadow:var(--tm-theme-shadow) }
-.section-title { font-size:31rpx }
-.task-item { background:#dfeaff; border-radius:22rpx; padding:16rpx; margin-top:12rpx }
-.task-icon { background:transparent; width:100rpx; height:100rpx }
-.task-chev { color:white; border-radius:44rpx; background:#1764ff; padding:13rpx 22rpx; font-size:22rpx }
-.post-title { font-size:28rpx }
-.post-content { font-size:25rpx }
-.author { display:flex; align-items:center; gap:12rpx; margin:0 0 15rpx 8rpx; font-size:24rpx; font-weight:700 }
-.post-meta-row { justify-content:flex-end }
-.post-item { padding:22rpx }
+.cu-post-act-icon { width: 30rpx; height: 30rpx; }
+.post-action-trigger {padding:16rpx;margin:-16rpx;display:flex;align-items:center}
 </style>

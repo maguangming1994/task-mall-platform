@@ -34,7 +34,7 @@
 
       <view v-if="product.store" class="store" @tap="openStore">
         <image v-if="product.store.logo_url" class="store-logo" :src="product.store.logo_url" mode="aspectFill" />
-        <view v-else class="store-logo placeholder">{{ product.store.name.slice(0, 1) }}</view>
+        <view v-else class="store-logo placeholder"><image src="/static/mall-v2/house.jpg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
         <view class="store-main">
           <text class="store-name">{{ product.store.name }}</text>
           <text class="store-meta">{{ product.store.business_hours || '营业时间未设置' }}<text v-if="product.store.address"> · {{ product.store.address }}</text></text>
@@ -328,9 +328,10 @@ onShow(() => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding-bottom: 160rpx; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding-bottom: 160rpx; }
 .empty { padding: 200rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
-.gallery { width: 100%; height: 640rpx; background: #eef2ff; }
+.gallery { width: 100%; height: 640rpx; background: #e5f8ec; }
 .gallery-image { width: 100%; height: 640rpx; }
 .gallery.placeholder { display: flex; align-items: center; justify-content: center; color: #9ca3af; font-size: 26rpx; }
 .info, .store, .section { background: #fff; margin-top: 16rpx; padding: 24rpx; }
@@ -349,8 +350,8 @@ onShow(() => {
 .sold { font-size: 22rpx; color: #9ca3af; }
 .store-rating { font-size: 22rpx; color: #f2620a; }
 .store { display: flex; align-items: center; gap: 16rpx; }
-.store-logo { width: 88rpx; height: 88rpx; border-radius: 16rpx; background: #eef2ff; flex-shrink: 0; }
-.store-logo.placeholder { display: flex; align-items: center; justify-content: center; color: #2f6bff; font-weight: 700; font-size: 32rpx; }
+.store-logo { width: 88rpx; height: 88rpx; border-radius: 16rpx; background: #e5f8ec; flex-shrink: 0; }
+.store-logo.placeholder { display: flex; align-items: center; justify-content: center; color: #078653; font-weight: 700; font-size: 32rpx; }
 .store-main { flex: 1; min-width: 0; }
 .store-name { display: block; font-size: 27rpx; font-weight: 600; color: #111827; }
 .store-meta { display: block; margin-top: 4rpx; font-size: 20rpx; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -359,7 +360,7 @@ onShow(() => {
 .section-title { display: block; font-size: 27rpx; font-weight: 700; color: #111827; margin-bottom: 18rpx; }
 .skus { display: flex; flex-wrap: wrap; gap: 16rpx; }
 .sku { border: 2rpx solid #e5e7eb; border-radius: 16rpx; padding: 16rpx 20rpx; min-width: 200rpx; }
-.sku.active { border-color: #2f6bff; background: #eef2ff; }
+.sku.active { border-color: #078653; background: #e5f8ec; }
 .sku.disabled { opacity: 0.45; }
 .sku-name { display: block; font-size: 25rpx; color: #111827; font-weight: 600; }
 .sku-spec { display: block; margin-top: 4rpx; font-size: 19rpx; color: #9ca3af; }
@@ -376,8 +377,8 @@ onShow(() => {
 .step-value { min-width: 48rpx; text-align: center; font-size: 27rpx; }
 .description { font-size: 25rpx; color: #4b5563; line-height: 1.8; white-space: pre-wrap; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 16rpx; padding: 20rpx 24rpx 40rpx; background: #fff; box-shadow: 0 -4rpx 20rpx rgba(17, 24, 39, 0.06); }
-.bar-btn { flex: 1; margin: 0; padding: 0 12rpx; border-radius: 999rpx; font-size: 28rpx; background: #eef2ff; color: #2f6bff; }
+.bar-btn { flex: 1; margin: 0; padding: 0 12rpx; border-radius: 999rpx; font-size: 28rpx; background: #e5f8ec; color: #078653; }
 .bar-btn.share { flex: 0 0 132rpx; background: #fff2e5; color: #f2620a; }
-.bar-btn.primary { background: #2f6bff; color: #fff; }
+.bar-btn.primary { background: #078653; color: #fff; }
 .bar-btn[disabled] { opacity: 0.5; }
 </style>

@@ -1,7 +1,7 @@
 import { apiRequest, toQueryString } from '@/api/http'
 
 export type MaterialNetdiskType = 'baidu' | 'quark' | 'aliyun' | 'other'
-export type MaterialFileType = 'pdf' | 'word' | 'excel' | 'ppt' | 'video' | 'archive' | 'other'
+export type MaterialFileType = 'pdf' | 'word' | 'doc' | 'excel' | 'ppt' | 'video' | 'archive' | 'other'
 export type MaterialStatus = 'pending' | 'approved' | 'rejected' | 'offline'
 
 export interface MaterialCategory {

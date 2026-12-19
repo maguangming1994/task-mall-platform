@@ -18,10 +18,10 @@
       <text class="list-hint">可多选，选中后可设置每所学校的投放天数</text>
     </view>
 
-    <view v-if="loading" class="state-card">学校加载中…</view>
+    <view v-if="loading || loadingPackages" class="state-card">学校加载中…</view>
     <view v-else-if="error" class="state-card error-card">
       <text>{{ error }}</text>
-      <text class="retry" @click="loadCampuses">重新加载</text>
+      <text class="retry" @click="retryFailed">重新加载</text>
     </view>
     <view v-else-if="!campuses.length" class="state-card">没有找到匹配的学校，换个关键词试试。</view>
     <view v-else class="school-list">
@@ -58,6 +58,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { onLoad } from '@dcloudio/uni-app'
 import { listCampuses, type Campus } from '@/api/campuses'
 import { listCommunityAdPackages, type CommunityAdPackageItem } from '@/api/community-promotion'
@@ -71,13 +72,17 @@ import {
 } from '@/utils/communityPromotion'
 import { PROVINCE_OPTIONS, shortProvinceName } from '@/utils/regions'
 
+const auth = useAuthStore()
 const keyword = ref('')
 const province = ref('')
 const campuses = ref<Campus[]>([])
 const packages = ref<CommunityAdPackageItem[]>([])
 const selectedMap = ref<Record<string, SelectedAdSchool>>({})
 const loading = ref(false)
-const error = ref('')
+const campusError = ref('')
+const packageError = ref('')
+const loadingPackages = ref(false)
+const error = computed(() => packageError.value || campusError.value)
 
 const selectedSchools = computed(() => Object.values(selectedMap.value))
 const totalAmount = computed(() => selectedSchools.value.reduce((sum, school) => sum + priceOfDays(school.days), 0))
@@ -95,23 +100,32 @@ function restoreSelection() {
   selectedMap.value = map
 }
 
+function retryFailed() {
+  if (packageError.value) void loadPackages()
+  if (campusError.value) void loadCampuses()
+}
+
 async function loadPackages() {
+  loadingPackages.value = true
+  packageError.value = ''
   try {
-    const result = await listCommunityAdPackages('community_ad')
+    const result = await listCommunityAdPackages(auth.accessToken, 'community_ad')
     packages.value = result.items
   } catch (err) {
-    error.value = errorMessage(err)
+    packageError.value = errorMessage(err)
+  } finally {
+    loadingPackages.value = false
   }
 }
 
 async function loadCampuses() {
   loading.value = true
-  error.value = ''
+  campusError.value = ''
   try {
     const result = await listCampuses({ keyword: keyword.value.trim() || undefined, province: province.value || undefined, limit: 50 })
     campuses.value = result.items
   } catch (err) {
-    error.value = errorMessage(err)
+    campusError.value = errorMessage(err)
   } finally {
     loading.value = false
   }

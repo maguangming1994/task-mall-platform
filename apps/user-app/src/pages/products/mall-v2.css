@@ -1,0 +1,96 @@
+.page {background:linear-gradient(#d9f9ec,#f3fbf6 850rpx);color:#101820}
+.page .hero-banner {padding:0 28rpx 10rpx;background:transparent}
+.hero-banner .hero-bg {height:260rpx;background:url('/static/mall-v2/01.png') 0 0/301.2% 578% no-repeat;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 43%,46% 43%,46% 88%,7% 88%,7% 43%,0 43%,0 0,10% 0,10% 20%,19% 20%,19% 0,78% 0,78% 20%,97% 20%,97% 0)}
+.hero-banner .hero-mask {height:260rpx;background:radial-gradient(ellipse 25% 14% at 87% 13%,#b7ebff 32%,transparent 55%),radial-gradient(ellipse 9% 17% at 14% 13%,#e5fbeb 52%,transparent 80%),radial-gradient(ellipse 35% 38% at 26% 68%,#e5faff 53%,transparent 80%);pointer-events:none}
+.page .hero-banner {background:linear-gradient(#96e7ff,#e6fcff 37%,transparent 70%);padding-bottom:0}
+.hero-banner .hero-head {padding:114rpx 0 8rpx 28rpx}
+.hero-banner .hero-title {font-size:52rpx;color:#07121c}
+.hero-banner .hero-sub {font-size:27rpx;color:#183443}
+.hero-banner .search-full {height:70rpx;margin-top:20rpx}
+.hero-banner .search-btn,.page .g-cart,.page .r-cart {background:linear-gradient(#13dc71,#00a84f)}
+.hero-banner .king {gap:14rpx}
+.king .king-cell {position:relative;background:#fff;border-radius:26rpx;box-shadow:0 8rpx 24rpx #17644312;padding:14rpx 0 20rpx;gap:2rpx}
+.king .king-icon {background-image:url('/static/mall-v2/01.png');background-size:1920% 1280%;background-position-y:26.5%;width:112rpx;height:112rpx;box-shadow:none}
+.king .king-green {background-position-x:2.5%}
+.king .king-orange {background-position-x:10.7%}
+.king .king-red {background-position-x:18.7%}
+.king .king-purple {background-position-x:26.8%}
+.king .king-label {font-weight:750;color:#0f151a}
+.king-cell .cart-badge {top:6rpx;right:8rpx}
+.page .campus-pick {padding:0;aspect-ratio:4.78;background:url('/static/mall-v2/01.png') 1.61% 41.99% / 321.34% 1024% no-repeat;box-shadow:none}
+.page .flash {padding:0 16rpx 22rpx}
+.flash .sec-title {padding:22rpx 4rpx}
+.flash .flash-scroll {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12rpx;padding:0;width:100%}
+.flash .f-item {display:block;width:100%;margin:0;min-width:0}
+.flash .f-img {width:100%;height:207rpx}
+.flash .f-name,.goods .g-name {display:block;font-size:26rpx;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flash .f-price,.goods .g-foot {display:flex;align-items:center;justify-content:space-between;gap:4rpx;flex-wrap:wrap}
+.flash .now,.goods .g-price,.rank-list .r-pts {color:#ff5a09;font-size:30rpx;font-weight:800;white-space:normal;overflow-wrap:anywhere}
+.page .g-cart,.page .r-cart {width:62rpx;height:44rpx;border-radius:24rpx;flex:none;margin:0;padding:0;display:flex;align-items:center;justify-content:center}
+.page .g-cart::before,.page .r-cart::before {content:'';width:32rpx;height:32rpx;background:url('/static/icons/cart.svg') center/contain no-repeat;filter:brightness(0) invert(1)}
+.page .rank-entry {background:linear-gradient(100deg,#fff,#fff8ef);padding:20rpx 26rpx;min-height:44rpx}
+.rank-entry .rank-text {display:flex;flex-direction:row;align-items:center;gap:18rpx}
+.rank-entry .rank-title {font-size:30rpx;color:#101820;font-weight:800}
+.rank-entry .rank-sub {font-size:22rpx;color:#637083}
+.page .goods {grid-template-columns:repeat(2,minmax(0,1fr))}
+.goods .g-cover {width:100%;height:226rpx;aspect-ratio:auto}
+.goods .g-card {min-width:0;border-radius:24rpx}
+.goods .g-body {padding:12rpx 18rpx}
+.goods .g-sub {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page .sec-h2 {font-size:34rpx;font-weight:850;color:#11191e}
+.page .more {font-size:25rpx;color:#009d4f}
+.sky,.rank-nav {background:linear-gradient(#bdefff,#e4fff6);isolation:isolate}
+.sky {position:fixed;top:0;left:0;right:0;height:84rpx;z-index:6;pointer-events:none;mask-image:linear-gradient(black 76%,transparent)}
+.sky::before,.rank-nav::before {content:'';position:absolute;inset:0 0 auto;height:85rpx;background:url('/static/mall-v2/01.png') 50% 0/303% 1766%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,9% 0,9% 62%,19% 62%,19% 0,78% 0,78% 64%,97% 64%,97% 0);z-index:-1;mask-image:linear-gradient(black 60%,transparent)}
+.rank-nav {position:relative;text-align:center;padding:65rpx 0 14rpx;font-weight:800;font-size:35rpx}
+.rank-nav text {position:absolute;left:20rpx;bottom:0;font-size:58rpx;padding:0 20rpx}
+.podium {position:relative;text-align:center;isolation:isolate;background:radial-gradient(ellipse at 50% 70%,#fffee3,#6bddbc 47%,#00ad80 80%);height:490rpx;color:white;font-size:23rpx;overflow:hidden}
+.podium::before {content:'';position:absolute;inset:0;z-index:-1;background:url('/static/mall-v2/01.png') 100% 13.47% /302% 307% no-repeat;mask-image:radial-gradient(ellipse 29% 17% at 50% 10%,transparent 79%,black 100%),radial-gradient(ellipse 14% 24% at 50% 44%,transparent 77%,black 100%),radial-gradient(ellipse 15% 21% at 21% 54%,transparent 79%,black 100%),radial-gradient(ellipse 16% 20% at 80% 61%,transparent 82%,black 100%),linear-gradient(black 50%,transparent 61%);mask-composite:intersect}
+.board-title {font-weight:900;font-size:49rpx;padding-top:6rpx}
+.winners {position:absolute;inset:0 40rpx 26rpx;display:flex;align-items:flex-end;justify-content:center}
+.winner {width:31%;min-width:0;position:relative;background:linear-gradient(90deg,#b17b29,#fff3b1 16%,#ffda69 50%,#ffefac 80%,#bd7926);border-radius:50% 50% 14% 14% / 12% 12% 7% 7%;box-shadow:0 14rpx 24rpx #80611b33;padding:25rpx 0 9rpx}
+.winner image,.winner .podium-art {width:141rpx;height:141rpx;line-height:141rpx;background-color:#ebfff4;color:#00865a;border-radius:50%;box-shadow:0 10rpx 14rpx #19332444;display:block;position:absolute;bottom:calc(100% - 17rpx);left:50%;transform:translateX(-50%)}
+.winner text {display:block;background:#fffffff0;color:#13242a;margin:8rpx 14rpx 0;padding:6rpx;border-radius:40rpx;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.place-0 {order:2;width:36%;padding-top:44rpx;z-index:1}
+.place-0::before {content:'';position:absolute;width:80rpx;height:49rpx;background:url('/static/mall-v2/01.png') 84.8% 17.2% /2743% 3103%;left:50%;transform:translateX(-50%);bottom:calc(100% + 119rpx);z-index:2;clip-path:polygon(0 15%,26% 39%,50% 0,71% 40%,100% 15%,85% 100%,15% 100%)}
+.place-1 {order:1;background:linear-gradient(90deg,#7896aa,#f5feff 20%,#c1d4e2 55%,#eefaff 81%,#7293a3)}
+.place-2 {order:3;background:linear-gradient(90deg,#c96529,#ffe0ba 19%,#ffad63 60%,#ffd3a5 81%,#cc6924)}
+.medal,.rank-list .r-no {margin:auto;position:relative;width:52rpx;height:52rpx;line-height:52rpx;font-size:29rpx;font-weight:850;text-align:center;border-radius:50%}
+.medal,.rank-list .r-no-1 {background:radial-gradient(#fff6a9,#ffb000);color:#974600}
+.place-1 .medal {background:#e2f1fa;color:#446586}
+.place-2 .medal {background:#ffddae;color:#b64e13}
+.medal {box-shadow:0 0 0 4rpx #fff9,0 5rpx 12rpx #36270555;margin-bottom:14rpx}
+.page .rank-list {margin:0 16rpx;position:relative;padding:8rpx 20rpx}
+.rank-list .r-row {gap:20rpx;padding:13rpx 0;border-bottom:1rpx solid #f5f6f5}
+.rank-list .r-img {width:90rpx;height:78rpx;border-radius:15rpx;flex:none}
+.rank-list .r-pts {max-width:175rpx;font-size:32rpx}
+.rank-list .r-meta,.goods .g-sub {color:#566075}
+.page .campus-pick {margin-top:36rpx}
+.page .flash {margin:24rpx 19rpx 0;padding:0 18rpx 20rpx;background:linear-gradient(#fff9f2,white 37%)}
+.flash .sec-title {padding:22rpx 4rpx 26rpx}
+.flash-label::before,.rank-entry .rank-trophy {display:inline-block;content:'';width:40rpx;height:46rpx;vertical-align:middle;margin-right:12rpx;background:url('/static/mall-v2/01.png') 1.74% 52.63% /5486% 3200%}
+.rank-entry .rank-trophy {width:58rpx;margin:0;background-position:2.57% 82.6%;background-size:3840% 3200%}
+.page .rank-entry {margin:20rpx 24rpx 0;border:none;padding:0 32rpx;box-shadow:0 8rpx 26rpx #314f3612}
+.page .goods {gap:18rpx 14rpx;padding:0 29rpx}
+.page .sec-title-goods {padding:27rpx 38rpx 16rpx}
+.goods .g-body {padding:10rpx 16rpx 15rpx}
+.goods .g-foot {margin-top:4rpx}
+.goods .g-sub {margin-top:4rpx;font-size:22rpx}
+.goods .g-price,.flash .f-price .now {font-size:33rpx}
+.page :deep(.tabbar-item.featured .tabbar-icon) {filter:brightness(0) invert(1)}
+
+.podium::after {content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 25% 18% at 50% 11%,#009967 83%,transparent 100%),linear-gradient(transparent 44%,#5dcda900 45%,#60ceab 73%,#ddf7e9 100%)}
+.podium .board-title {line-height:1.32}
+.podium.vacant {height:180rpx}
+.podium.vacant::before {display:none}
+.page .rank-entry {position:relative;min-height:82rpx}
+.page .hero-banner .hero-mask {background:radial-gradient(ellipse 18% 13% at 87% 13%,#b6ecff 54%,transparent 90%),radial-gradient(ellipse 9% 17% at 14% 13%,#e5fbeb 52%,transparent 80%),radial-gradient(ellipse 35% 38% at 26% 68%,#e5faff 53%,transparent 80%)}
+.sky::after,.rank-nav::after {content:'';position:absolute;top:0;left:0;right:0;height:70rpx;pointer-events:none;background:radial-gradient(ellipse 20% 80% at 87% 40%,#c8f3ff 42%,transparent 80%),radial-gradient(ellipse 10% 80% at 14% 40%,#d6f9ed 47%,transparent 82%)}
+.rank-nav text {z-index:1}
+
+#hot-entry {position:absolute;top:-90rpx;left:0;width:1px;height:1px;pointer-events:none}
+.sky::before,.rank-nav::before {clip-path:none;mask-image:linear-gradient(black 54%,transparent),radial-gradient(ellipse 8% 64% at 14% 42%,transparent 62%,black),radial-gradient(ellipse 17% 63% at 86% 42%,transparent 63%,black);mask-composite:intersect}
+
+.goods .g-card:nth-child(n+5) .g-cover {height:185rpx}
+.goods .g-body {padding:9rpx 16rpx 12rpx}
+.goods .g-sub {margin-top:2rpx}

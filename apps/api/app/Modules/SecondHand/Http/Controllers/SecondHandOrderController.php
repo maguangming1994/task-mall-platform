@@ -7,11 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Account\Models\UserAddress;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Payment\Services\PaymentService;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use App\Modules\SecondHand\Services\SecondHandNotificationService;
+use App\Modules\Upload\Models\UploadedFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,14 @@ use Illuminate\Validation\Rule;
 
 class SecondHandOrderController extends Controller
 {
+    private const CONDITIONS = [
+        'new' => '全新',
+        'like_new' => '几乎全新',
+        'very_good' => '轻微使用',
+        'good' => '正常使用',
+        'fair' => '明显使用',
+    ];
+
     public function __construct(
         private readonly AssetLedgerService $ledger,
         private readonly SecondHandNotificationService $notify,
@@ -31,17 +41,22 @@ class SecondHandOrderController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
             'role' => ['required', Rule::in(['buyer', 'seller'])],
+            'counterparty_id' => ['nullable', 'string', 'max:64'],
             'status' => ['nullable', 'string'],
         ]);
         $page = $data['page'] ?? 1;
         $size = $data['page_size'] ?? 20;
         $user = $request->user();
 
-        $query = SecondHandOrder::query()->with('item');
+        $query = SecondHandOrder::query()->with(['item', 'buyer', 'seller']);
         if ($data['role'] === 'buyer') {
             $query->where('buyer_user_id', $user->id);
         } else {
             $query->where('seller_user_id', $user->id);
+        }
+        if (isset($data['counterparty_id'])) {
+            $peer = $data['role'] === 'buyer' ? 'seller' : 'buyer';
+            $query->whereHas($peer, fn ($q) => $q->where('public_id', $data['counterparty_id']));
         }
         if (! empty($data['status'])) {
             $query->where('status', $data['status']);
@@ -103,7 +118,7 @@ class SecondHandOrderController extends Controller
                 'seller_user_id' => $item->seller_user_id,
                 'item_id' => $item->id,
                 'title_snapshot' => $item->title,
-                'cover_snapshot' => $item->cover_file_public_id,
+                'cover_snapshot' => $item->displayCover(),
                 'price' => $item->price,
                 'shipping_fee' => $shippingFee,
                 'trade_type' => $tradeType,
@@ -288,6 +303,7 @@ class SecondHandOrderController extends Controller
             'status' => $order->status,
             'title' => $order->title_snapshot,
             'cover' => $order->cover_snapshot,
+            'cover_url' => SecondHandPhotoController::url($order, $order->cover_snapshot),
             'price' => round($order->price / 100, 2),
             'shipping_fee' => round($order->shipping_fee / 100, 2),
             'total_amount' => round(($order->price + $order->shipping_fee) / 100, 2),
@@ -308,6 +324,12 @@ class SecondHandOrderController extends Controller
             $base['seller'] = $this->presentUser($order->seller);
             $base['has_refund'] = $order->refund()->where('status', '!=', 'cancelled')->exists();
             $base['has_rated'] = $order->ratings()->where('rater_user_id', $viewerId)->exists();
+            // 订单详情展示商品成色与交易地点（快照仅含标题/封面/价格，需回读商品）
+            $item = $order->item;
+            $base['item_condition'] = $item?->condition;
+            $base['item_condition_label'] = $item ? (self::CONDITIONS[$item->condition] ?? $item->condition) : null;
+            $base['location'] = $item?->location;
+            $base['campus_name'] = $item?->campus_id ? Campus::query()->whereKey($item->campus_id)->value('name') : null;
         }
 
         return $base;
@@ -319,6 +341,18 @@ class SecondHandOrderController extends Controller
             return null;
         }
 
-        return ['id' => $user->public_id, 'nickname' => $user->nickname, 'avatar' => $user->avatar_file_id];
+        $avatar = $user->avatar_file_id && $user->status === 'active'
+            ? UploadedFile::query()
+                ->where('owner_user_id', $user->id)
+                ->where('purpose', 'avatar')
+                ->where('status', 'clean')
+                ->find($user->avatar_file_id)
+            : null;
+
+        return [
+            'id' => $user->public_id,
+            'nickname' => $user->nickname ?: '校园用户',
+            'avatar' => $avatar ? route('user-avatars.show', ['file' => $avatar], false) : null,
+        ];
     }
 }

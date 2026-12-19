@@ -1,39 +1,41 @@
 <template>
-  <view class="page">
+  <view class="page trade cart">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_mall_trade" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
+    <TradeHeader title="购物车" :subtitle="loading ? '' : '共 ' + cart.items.reduce((n,i) => n+i.quantity,0) + ' 件商品'" />
     <view v-if="loading && !cart.items.length" class="state-card"><text class="state-title">正在加载购物车</text><text class="state-copy">正在同步商品、地址和支付能力…</text></view>
     <view v-else-if="loadError" class="state-card error-state"><text class="state-title">购物车暂时无法加载</text><text class="state-copy">{{ loadError }}</text><button class="state-action" @click="load">重新加载</button></view>
     <view v-for="item in cart.items" :key="item.id" class="card cart-card" :class="{ invalid: !item.valid }">
       <view class="cart-row">
         <view class="cart-ck" :class="{ on: item.selected }" @click="toggle(item, !item.selected)"><text v-if="item.selected">✓</text></view>
-        <view class="cart-thumb">{{ item.product_name.slice(0, 1) }}</view>
+        <TradeThumb class="cart-picture" :item="item" :catalog="catalog" />
         <view class="tx">
           <text v-if="item.source === 'store' && item.store?.name" class="cart-store">{{ item.store.name }}</text>
           <text class="cart-name">{{ item.product_name }}</text>
           <text class="spec">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           <view class="btm">
-            <text class="cart-price">{{ priceText(item) }}</text>
+            <text class="cart-price">{{ priceText(item).replace(/\.00(?= |$)/g, '') }}</text>
             <view class="stepper">
               <button class="step-btn" @click="changeQuantity(item, -1)">−</button>
               <text class="qnum">{{ item.quantity }}</text>
               <button class="step-btn plus" @click="changeQuantity(item, 1)">+</button>
             </view>
+            <button class="trash" aria-label="删除商品" @click="remove(item)" />
           </view>
         </view>
       </view>
-      <view class="cart-extra">
+      <view v-if="!item.valid || item.source === 'store'" class="cart-extra">
         <text v-if="!item.valid" class="warning">当前不可结算：{{ reasonText(item.invalid_reason) }}</text>
         <text v-if="item.source === 'store' && (item.packing_fee_amount || 0) > 0" class="packing-fee">打包费 ¥{{ ((item.packing_fee_amount || 0) / 100).toFixed(2) }}</text>
         <text v-if="item.source === 'store' && item.has_options" class="option-link" @click="openOptionEditor(item)">修改选项</text>
-        <text class="delete-link" @click="remove(item)">删除</text>
+
       </view>
     </view>
-    <view v-if="cart.items.length" class="quote-card">
+    <view v-if="cart.items.length && (showSettings || hasSelectedStoreItem || crossStoreSelected || quoteError)" class="quote-card">
       <view v-if="crossStoreSelected" class="cross-store-tip">
         <text class="cross-store-title">已选中多个门店的商品</text>
         <text class="cross-store-copy">不同门店需分开结算；平台商品可和任一门店一起结算。</text>
@@ -49,7 +51,7 @@
         </view>
       </view>
       <text v-if="hasSelectedStoreItem && !pickupAvailable" class="store-mode-tip">所选商品含非门店商品或门店暂不支持自提</text>
-      <picker v-if="!isPickup && addresses.length" :range="addressLabels" @change="selectAddress"><view class="address">{{ selectedAddress ? `配送到：${selectedAddress.province}${selectedAddress.city}${selectedAddress.district}` : '选择收货地址试算运费' }}</view></picker>
+      <picker v-if="!isPickup && addresses.length" :range="addressLabels" @change="selectAddress"><view class="address">{{ selectedAddress ? `配送到：${addressRegion(selectedAddress)}` : '选择收货地址试算运费' }}</view></picker>
       <view v-else-if="!isPickup" class="address address-empty-link" @click="goAddresses">＋ 添加收货地址</view>
       <view v-else class="address">到店自提：{{ [...new Set(selectedItems.map((item) => item.store?.name).filter(Boolean))].join('、') }}</view>
       <text v-if="isPickup" class="shipping">到店自提 · 免配送费</text>
@@ -74,8 +76,8 @@
         <view class="cart-ck" :class="{ on: allSelectableSelected }"><text v-if="allSelectableSelected">✓</text></view>
         <text>全选</text>
       </view>
-      <view class="sum">合计<text class="sum-val">{{ amountText(selectedItems.reduce((s, i) => s + (i.unit_cash_amount || 0) * i.quantity, 0), selectedItems.reduce((s, i) => s + (i.unit_points || 0) * i.quantity, 0)) }}</text></view>
-      <button class="ab-main" :disabled="!canCheckout" @click="openCheckout">结算({{ cart.summary.selected_quantity }})</button>
+      <view class="sum" role="button" @click="showSettings = !showSettings">合计<text class="sum-val">{{ amountText(selectedItems.reduce((s, i) => s + (i.unit_cash_amount || 0) * i.quantity, 0), selectedItems.reduce((s, i) => s + (i.unit_points || 0) * i.quantity, 0)) }}</text><text class="freight-link">{{ needsAddress ? (quote ? '运费 ¥' + (quote.shipping_cash_amount/100).toFixed(2) : '选择地址试算运费') : '配送与支付' }} {{ showSettings ? '⌃' : '›' }}</text></view>
+      <button class="ab-main" :disabled="!canOpenCheckout" @click="openCheckout">结算({{ cart.summary.selected_quantity }})</button>
     </view>
     <view v-if="!loading && !loadError && !cart.items.length" class="empty-card"><view class="empty-icon">袋</view><text class="empty-title">购物车还是空的</text><text class="empty-copy">去商城看看支持现金、积分和组合购买的精选商品</text><button class="empty-action" @click="openProducts">去逛商城</button></view>
     <view v-if="!loading && !loadError && !cart.items.length" class="empty-rules" aria-label="空购物车结算规则">
@@ -91,6 +93,7 @@
     </view>
     <StoreOptionSheet
       :visible="optionSheetVisible"
+      :submitting="savingOptions"
       :attributes="optionGroups.attributes"
       :toppings="optionGroups.toppings"
       :initial="optionInitial"
@@ -104,6 +107,9 @@
 </template>
 
 <script setup lang="ts">
+import TradeThumb from '@/components/TradeThumb.vue'
+import { listProducts, type MallProduct } from '@/api/products'
+import TradeHeader from '@/components/TradeHeader.vue'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { deleteCartItem, getCart, optionSelections, quoteShipping, updateCartItem, type Cart, type CartItem, type ShippingQuote } from '@/api/cart'
@@ -122,13 +128,19 @@ import { useModulesStore } from '@/stores/modules'
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_mall_trade'))
 
+const showSettings = ref(false)
+const catalog = ref<MallProduct[]>([])
+function loadArt() {
+  if (!catalog.value.length) void listProducts().then(data => { catalog.value = data.items }).catch(() => undefined)
+}
 const auth = useAuthStore(); const cart = ref<Cart>({ items: [], summary: { item_count: 0, selected_quantity: 0, all_valid: true } }); const addresses = ref<UserAddress[]>([]); const selectedAddress = ref<UserAddress | null>(null); const quote = ref<ShippingQuote | null>(null)
 const preview = ref<CheckoutPreview | null>(null); const previewInput = ref<CheckoutInput | null>(null); const submitting = ref(false); const paymentIndex = ref(0); const loading = ref(false); const loadError = ref(''); const quoteError = ref(''); const createOrderKey = ref('')
 const optionSheetVisible = ref(false); const optionEditing = ref<CartItem | null>(null); const optionLoading = ref(false)
 const optionGroups = ref<{ attributes: StoreProductOptionGroup[]; toppings: StoreProductOptionGroup[] }>({ attributes: [], toppings: [] })
 const optionInitial = ref<StoreOptionPayload>({ attributes: [], toppings: [] })
 const capabilities = ref<ClientCapabilities | null>(null)
-const addressLabels = computed(() => addresses.value.map((item) => `${item.recipient_name} · ${item.province}${item.city}${item.district}`))
+function addressRegion(item: UserAddress) { return item.campus_address_path || [item.province,item.city,item.district,item.detail].filter(Boolean).join('') }
+const addressLabels = computed(() => addresses.value.map((item) => `${item.recipient_name} · ${addressRegion(item)}`))
 const paymentOptions = computed(() => (capabilities.value?.payment_methods || []).filter((item) => item.enabled))
 const paymentLabels = computed(() => paymentOptions.value.map((item) => item.label))
 const selectedPaymentMethod = computed<CashPaymentMethod>(() => paymentOptions.value[paymentIndex.value]?.code || 'wechat')
@@ -137,22 +149,30 @@ const storeMode = ref<'delivery' | 'pickup'>('delivery')
 const hasSelectedStoreItem = computed(() => cart.value.items.some((item) => item.selected && item.source === 'store'))
 const selectedStoreIds = computed(() => {
   const ids = cart.value.items
-    .filter((item) => item.selected && item.source === 'store')
+    .filter((item) => item.selected && item.valid && item.source === 'store')
     .map((item) => item.store?.id)
     .filter((id): id is string => !!id)
   return [...new Set(ids)]
 })
 const selectedStoreId = computed(() => selectedStoreIds.value[0] || '')
 const crossStoreSelected = computed(() => selectedStoreIds.value.length > 1)
-const storeAnchorId = computed(() => selectedStoreId.value || cart.value.items.find((item) => item.source === 'store' && item.store?.id)?.store?.id || '')
-const allSelectableSelected = computed(() => cart.value.items.length > 0 && cart.value.items.every((item) => item.selected === (item.source === 'store' && storeAnchorId.value ? item.store?.id === storeAnchorId.value : true)))
+const storeAnchorId = computed(() => selectedStoreId.value || cart.value.items.find((item) => item.valid && item.source === 'store' && item.store?.id)?.store?.id || '')
+function selectable(item: CartItem, storeId: string) {
+  return item.valid && (item.source !== 'store' || !storeId || item.store?.id === storeId)
+}
+const allSelectableSelected = computed(() => selectedItems.value.length > 0 &&
+  cart.value.items.every(item => item.selected === selectable(item, storeAnchorId.value)))
 const storeOnly = computed(() => selectedItems.value.length > 0 && selectedItems.value.every((item) => item.source === 'store'))
 const pickupAvailable = computed(() => !crossStoreSelected.value && storeOnly.value && selectedItems.value.every((item) => item.store?.support_pickup === true))
 const isPickup = computed(() => storeMode.value === 'pickup' && pickupAvailable.value)
 const needsAddress = computed(() => !isPickup.value && selectedItems.value.some((item) => item.fulfillment_type === 'logistics'))
 const requiresCashPayment = computed(() => selectedItems.value.some((item) => (item.unit_cash_amount || 0) > 0 || item.fulfillment_type === 'logistics'))
 const paymentUnavailableText = computed(() => capabilities.value?.payment_unavailable_message || '支付能力正在加载，请稍后重试。')
-const canCheckout = computed(() => { const selected = cart.value.items.filter((item) => item.selected); return selected.length > 0 && !crossStoreSelected.value && selected.every((item) => item.valid) && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) })
+const canOpenCheckout = computed(() => {
+  const selected = cart.value.items.filter(item => item.selected)
+  return selected.length > 0 && !crossStoreSelected.value && selected.every(item => item.valid)
+})
+const canCheckout = computed(() => { return canOpenCheckout.value && (!needsAddress.value || !!selectedAddress.value) && (!needsAddress.value || !!quote.value) && !quoteError.value && (!requiresCashPayment.value || paymentOptions.value.length > 0) })
 onShow(async () => { await modules.ensureReady(); if (!moduleEnabled.value) return; if (!auth.isAuthenticated) return navigateToLogin(); await load() })
 function goAddresses() { uni.navigateTo({ url: '/pages/addresses/index' }) }
 async function load() {
@@ -162,6 +182,7 @@ async function load() {
   try {
     const [nextCart, nextAddresses, nextCapabilities] = await Promise.all([getCart(auth.accessToken), listAddresses(auth.accessToken), loadClientCapabilities()])
     cart.value = nextCart
+    if (nextCart.items.length) loadArt()
     addresses.value = nextAddresses
     capabilities.value = nextCapabilities
     paymentIndex.value = 0
@@ -174,6 +195,10 @@ async function load() {
 }
 async function toggle(item: CartItem, selected: boolean) {
   if (!auth.accessToken || loading.value) return
+  if (selected && !item.valid) {
+    uni.showToast({ title: reasonText(item.invalid_reason), icon: 'none' })
+    return
+  }
   if (selected && item.source === 'store' && item.store?.id) {
     const otherStoreItem = cart.value.items.find((row) => row.selected && row.id !== item.id && row.source === 'store' && row.store?.id && row.store.id !== item.store?.id)
     if (otherStoreItem) {
@@ -191,7 +216,7 @@ async function toggleAll() {
   const targetOn = !allSelectableSelected.value
   const anchorStoreId = storeAnchorId.value
   for (const i of cart.value.items) {
-    const shouldSelect = targetOn && (i.source === 'store' && anchorStoreId ? i.store?.id === anchorStoreId : true)
+    const shouldSelect = targetOn && selectable(i, anchorStoreId)
     if (i.selected !== shouldSelect) await toggle(i, shouldSelect)
   }
 }
@@ -234,9 +259,12 @@ function closeOptionEditor() {
   optionSheetVisible.value = false
   optionEditing.value = null
 }
+const savingOptions = ref(false)
 async function saveOptions(payload: StoreOptionPayload) {
+  if (savingOptions.value) return
   const item = optionEditing.value
   if (!auth.accessToken || !item) return
+  savingOptions.value = true
   invalidatePreview()
   try {
     cart.value = await updateCartItem(auth.accessToken, item.id, { attributes: payload.attributes, toppings: payload.toppings })
@@ -245,6 +273,8 @@ async function saveOptions(payload: StoreOptionPayload) {
     uni.showToast({ title: '选项已更新', icon: 'success' })
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '更新选项失败', icon: 'none' })
+  } finally {
+    savingOptions.value = false
   }
 }
 async function selectAddress(event: { detail: { value: number } }) { invalidatePreview(); selectedAddress.value = addresses.value[Number(event.detail.value)] || null; await loadQuote() }
@@ -301,7 +331,7 @@ function amountText(cash: number, points: number) { return [cash ? `¥${(cash / 
 function openProducts() { uni.reLaunch({ url: '/pages/products/index' }) }
 function openCheckout() {
   if (crossStoreSelected.value) { uni.showToast({ title: '不同门店的商品不能同时结算，请分开下单', icon: 'none' }); return }
-  if (!canCheckout.value) return
+  if (!canOpenCheckout.value) return
   saveCheckoutDraft(auth.user?.id, {
     source: 'cart',
     addressId: selectedAddress.value?.id,
@@ -414,4 +444,8 @@ function openCheckout() {
 .cross-store-copy{display:block;margin-top:6rpx;color:#A46A1A;font-size:22rpx;line-height:1.5}
 .store-mode-chip.disabled{opacity:.4}
 .store-mode-tip{display:block;margin-bottom:12rpx;font-size:22rpx;color:var(--tm-ink-500)}
+</style>
+
+<style scoped>
+@import "../../styles/trade-v2.css";
 </style>

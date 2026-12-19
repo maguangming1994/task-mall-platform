@@ -1,17 +1,16 @@
 <template>
-  <view class="page">
+  <view :style="navAreaStyle" class="page community-green green-form post-form">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community_post" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
-    <view class="subnav">
-      <button class="nav-back" aria-label="返回" @click="goBack">‹</button>
-      <text class="nav-title">{{ editingId ? '编辑帖子' : '发布帖子' }}</text>
-      <button class="nav-draft" :disabled="submitting || uploading" @click="saveDraft">存草稿</button>
+    <view class="green-top">
+      <button class="green-back" aria-label="返回" @click="goBack">‹</button>
+      <text class="green-heading">{{ editingId ? '编辑帖子' : '发布帖子' }}</text>
     </view>
-
+    <view class="green-sheet green-tabs"><text class="selected">帖子内容</text><button :disabled="submitting || uploading" @click="saveDraft">存草稿</button></view>
     <view v-if="loading" class="state-card"><view class="state-spinner" /><text class="state-copy">正在读取帖子内容…</text></view>
     <view v-else-if="loadError" class="state-card error-card">
       <text class="state-title">帖子读取失败</text>
@@ -22,15 +21,15 @@
       <view v-if="reviewNote" class="review-alert"><text>上次审核未通过</text><text>{{ reviewNote }}</text></view>
 
       <view class="card editor-card">
-        <view class="field-head"><text>帖子标题</text><text class="field-count">{{ unicodeLength(title) }}/{{ publishingRules.post.title.max_length }}</text></view>
+        <view class="field-head"><text class="ci ci-edit" /><text>帖子标题</text><text class="field-count">{{ unicodeLength(title) }}/{{ publishingRules.post.title.max_length }}</text></view>
         <input v-model="title" class="title-input" :maxlength="publishingRules.post.title.max_length" placeholder="用一句话说明你想分享的内容" />
         <view class="divider" />
-        <view class="field-head"><text>内容分类</text><text class="field-count">帮助大家快速找到内容</text></view>
-        <view class="chip-pick">
+        <view class="field-head"><text class="ci ci-layers" /><text>内容分类</text><text class="field-count"></text></view>
+        <view id="post-categories" class="chip-pick">
           <text v-for="item in categories" :key="item.code" :class="{ on: categoryCode === item.code }" @click="categoryCode = item.code">{{ item.label }}</text>
         </view>
         <view class="divider" />
-        <view class="field-head"><text>正文内容</text><text class="field-count">{{ unicodeLength(content) }}/{{ publishingRules.post.content.max_length }}</text></view>
+        <view class="field-head"><text class="ci ci-doc" /><text>正文内容</text><text class="field-count">{{ unicodeLength(content) }}/{{ publishingRules.post.content.max_length }}</text></view>
         <textarea
           v-model="content"
           class="content-input"
@@ -41,27 +40,27 @@
           @blur="trackContentCursor"
         />
         <view class="editor-tools">
-          <button :class="['emoji-toggle', { active: emojiVisible }]" aria-label="选择表情" @click="toggleEmojiPicker">☺</button>
-          <text>在正文中加入表情，让表达更自然</text>
+          <button :class="['emoji-toggle', { active: emojiVisible }]" aria-label="选择表情" @click="toggleEmojiPicker"><text class="ci ci-smile" />表情</button>
+
         </view>
         <EmojiPicker v-if="emojiVisible" @select="insertContentEmoji" />
       </view>
 
       <view class="card media-card">
-        <view class="media-head"><view><text class="media-title">图片</text><text class="media-sub">最多 9 张，上传后需通过安全扫描</text></view><text class="field-count">{{ images.length }}/9</text></view>
+        <view class="media-head"><view><text class="media-title"><text class="ci ci-image" />图片</text><text class="media-sub">最多 9 张，上传后需通过安全扫描</text></view><text class="field-count">{{ images.length }}/9</text></view>
         <view class="upload-grid">
           <view v-for="image in images" :key="image.fileId" class="upload-item">
             <image v-if="image.previewUrl" :src="image.previewUrl" mode="aspectFill" />
             <view v-else class="upload-placeholder"><text>已保存</text><small>发布后可预览</small></view>
             <text class="upload-remove" @click="removeImage(image.fileId)">×</text>
           </view>
-          <view v-if="images.length < 9" :class="['upload-add', { disabled: uploading }]" @click="addImage"><text class="upload-plus">＋</text><small>{{ uploading ? '上传中…' : '添加图片' }}</small></view>
+          <view v-if="images.length < 9" :class="['upload-add', { disabled: uploading }]" @click="addImage"><text class="ci ci-camera" /><small>{{ uploading ? '上传中…' : '添加图片' }}</small></view>
         </view>
         <view v-if="uploadError" class="inline-error"><text>{{ uploadError }}</text><text @click="addImage">重试上传</text></view>
       </view>
 
       <view class="card media-card">
-        <view class="media-head"><view><text class="media-title">视频（选填）</text><text class="media-sub">上传视频或视频直链二选一，MP4/MOV/WebM 不超过 100MB</text></view></view>
+        <view class="media-head"><view><text class="media-title"><text class="ci ci-video" />视频（选填）</text><text class="media-sub">上传视频或视频直链二选一，MP4/MOV/WebM 不超过 100MB</text></view></view>
         <view v-if="video || externalVideoUrl || videoLinkEditing" class="video-editor">
           <video v-if="videoPreviewUrl" class="editor-video" :src="videoPreviewUrl" controls />
           <view v-else-if="video" class="video-saved"><text>视频已保存</text><small>发布后可预览</small></view>
@@ -73,15 +72,15 @@
           </view>
         </view>
         <view v-else class="video-source-grid">
-          <view :class="['video-source', { disabled: uploading }]" @click="addVideo"><text class="upload-plus">＋</text><small>{{ uploading ? '上传中…' : '上传视频' }}</small></view>
-          <view :class="['video-source', { disabled: uploading }]" @click="showVideoLinkInput"><text class="upload-plus">链</text><small>填写视频直链</small></view>
+          <view :class="['video-source', { disabled: uploading }]" @click="addVideo"><text class="ci ci-upload" /><small>{{ uploading ? '上传中…' : '上传视频' }}</small></view>
+          <view :class="['video-source', { disabled: uploading }]" @click="showVideoLinkInput"><text class="ci ci-link" /><small>填写视频直链</small></view>
         </view>
         <view v-if="videoUploadError" class="inline-error"><text>{{ videoUploadError }}</text><text @click="addVideo">重试上传</text></view>
       </view>
 
       <view class="product-card" @click="!selectedProduct && openProductPicker()">
         <view class="product-card-head">
-          <text class="product-card-title">分享好物</text>
+          <text class="product-card-title"><text class="ci ci-bag" />分享好物</text>
           <text class="product-card-sub">选择商品，同学看到帖子可直接购买</text>
         </view>
         <view v-if="!selectedProduct" class="product-card-add" @click.stop="openProductPicker()">
@@ -90,7 +89,7 @@
         </view>
         <view v-else class="product-card-picked" @click.stop="openProductPicker()">
           <image v-if="selectedProduct.cover_url" class="picked-cover" :src="productCoverUrl(selectedProduct.cover_url)" mode="aspectFill" />
-          <view v-else class="picked-cover picked-cover-placeholder"><text>🛍</text></view>
+          <view v-else class="picked-cover picked-cover-placeholder"><image src="/static/community-ui/bag.svg" mode="aspectFit" style="width:48rpx;height:48rpx;vertical-align:middle;flex:none" /></view>
           <view class="picked-info">
             <text class="picked-name">{{ selectedProduct.name }}</text>
             <text class="picked-store">{{ selectedProduct.store_name || '门店商品' }}</text>
@@ -103,7 +102,7 @@
 
       <view class="form-card">
         <view v-if="circleId" class="frow">
-          <view class="frow-ic green">圈</view>
+          <view class="ci ci-users" />
           <view class="frow-main">
             <text class="frow-val">发布到圈子 · {{ circleName }}</text>
             <text class="frow-sub">仅圈子成员可发布，发布后同步展示在校园广场</text>
@@ -111,7 +110,7 @@
           <text class="spacer" />
         </view>
         <view v-else-if="!editingId" class="frow">
-          <view class="frow-ic green">圈</view>
+          <view class="ci ci-users" />
           <view class="frow-main">
             <text class="frow-val">同步到圈子{{ selectedCircleIds.length ? ` · 已选 ${selectedCircleIds.length}` : '（选填）' }}</text>
             <text class="frow-sub">最多选择 5 个已加入的圈子，不选则只发布到校园广场</text>
@@ -127,11 +126,11 @@
               :key="item.id"
               :class="['circle-chip', { on: selectedCircleIds.includes(item.id) }]"
               @click="toggleCircle(item.id)"
-            >{{ selectedCircleIds.includes(item.id) ? '✓ ' : '' }}{{ item.name }}</text>
+            ><text class="pick-box">{{ selectedCircleIds.includes(item.id) ? '✓' : '' }}</text>{{ item.name }}</text>
           </view>
         </view>
         <view v-if="currentTopic && !editingId" class="frow" @click="joinTopic = !joinTopic">
-          <view class="frow-ic green">题</view>
+          <view class="ci ci-flag" />
           <view class="frow-main">
             <text class="frow-val topic">参与今日话题 · {{ currentTopic.title }}</text>
             <text class="frow-sub">发布后将关联到当前话题，可不参与</text>
@@ -139,13 +138,8 @@
           <text class="spacer" />
           <view :class="['topic-check', { on: joinTopic }]"><text v-if="joinTopic">✓</text></view>
         </view>
-        <view class="frow">
-          <view class="frow-ic green">#</view>
-          <text class="frow-val topic">#{{ selectedCategoryLabel }}</text>
-          <text class="spacer" />
-        </view>
         <view class="frow" @click="openLocationPicker">
-          <view class="frow-ic orange">位</view>
+          <view class="ci ci-pin" />
           <text :class="['frow-val', { dim: !locationName }]">{{ locationName || '添加位置（选填）' }}</text>
           <text class="spacer" />
           <text v-if="locationName" class="frow-clear" @click.stop="clearLocation">×</text>
@@ -155,7 +149,7 @@
           <input v-model="locationName" focus :maxlength="80" placeholder="如：图书馆三楼 / 8 号宿舍楼" @input="clearLocationCoordinates" @blur="locationEditing = false" @confirm="locationEditing = false" />
         </view>
         <view class="frow" @click="selectVisibility">
-          <view class="frow-ic blue">见</view>
+          <view class="ci ci-lock" />
           <view class="frow-main">
             <text class="frow-val">{{ currentVisibility.label }}</text>
             <text class="frow-sub">{{ currentVisibility.hint }}</text>
@@ -166,19 +160,20 @@
       </view>
 
       <view v-if="postRewardPoints > 0" class="reward-card">
-        <view class="reward-ic">奖</view>
-        <text class="reward-copy">帖子通过审核后，可获得 <text class="reward-strong">+{{ postRewardPoints }} 积分</text> 创作奖励，每篇仅限一次</text>
+        <view class="reward-ic">★</view>
+        <view class="reward-copy">审核通过后奖励 <text class="reward-strong">+{{ postRewardPoints }}积分</text><text class="once">每篇仅限一次。</text></view>
       </view>
 
       <view class="guidance">
-        <text class="guidance-title">发布前检查</text>
+        <text class="guidance-title"><text class="ci ci-shield" />发布前检查</text>
         <view><text class="check">✓</text><text>不公开手机号、地址、证件和订单隐私</text></view>
         <view><text class="check">✓</text><text>不发布广告、刷量或无法验证的收益承诺</text></view>
         <view><text class="check">✓</text><text>保持真实、友善，并尊重他人版权</text></view>
       </view>
 
+      <view class="category-summary" @click="goToCategories"><text class="ci ci-tag" />#{{ selectedCategoryLabel }}<text class="spacer" />›</view>
       <view v-if="previewing" class="card preview-card">
-        <view class="preview-head"><text>发布预览</text><text class="preview-edit" @click="previewing = false">继续编辑</text></view>
+        <view class="preview-head"><text>发布预览</text><text class="preview-edit" @click="resumeEditing">继续编辑</text></view>
         <text class="preview-category"># {{ selectedCategoryLabel }}</text>
         <text class="preview-title">{{ title || '未填写标题' }}</text>
         <view class="preview-content"><template v-for="(segment, index) in splitContentByUrl(content || '未填写正文')" :key="`${segment.type}-${index}`"><text v-if="segment.type === 'url'" class="content-link" @click="openExternalLink(segment.value)">{{ segment.value }}</text><text v-else>{{ segment.value }}</text></template></view>
@@ -201,7 +196,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
+import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import EmojiPicker from '@/components/EmojiPicker.vue'
 import {
@@ -288,6 +285,13 @@ const title = ref('')
 const content = ref('')
 const contentCursor = ref(0)
 const emojiVisible = ref(false)
+function resumeEditing() {
+  previewing.value = false
+  uni.pageScrollTo({ scrollTop: 0, duration: 220 })
+}
+function goToCategories() {
+  uni.pageScrollTo({ selector: '#post-categories', offsetTop: -140, duration: 220 })
+}
 const categoryCode = ref<CommunityCategory['code']>('experience')
 const locationName = ref('')
 const locationLatitude = ref<number | null>(null)
@@ -488,7 +492,13 @@ function persistDraft() {
   })
 }
 function saveDraft() { persistDraft(); uni.showToast({ title: '草稿已保存在本机', icon: 'success' }) }
-function preview() { const message = validate(); if (message) return uni.showToast({ title: message, icon: 'none' }); previewing.value = true }
+async function preview() {
+  const message = validate()
+  if (message) return uni.showToast({ title: message, icon: 'none' })
+  previewing.value = true
+  await nextTick()
+  uni.pageScrollTo({ selector: '.preview-card', offsetTop: -130, duration: 220 })
+}
 async function openLocationPicker() {
   const itemList = ['地图定位选择', '手动填写位置']
   if (locationName.value || locationLatitude.value !== null || locationLongitude.value !== null) itemList.push('清除位置')
@@ -621,7 +631,7 @@ async function submit() {
     const post = editingId.value ? await updateCommunityPost(auth.accessToken, editingId.value, payload) : await createCommunityPost(auth.accessToken, payload, submitRequestKey.value)
     uni.removeStorageSync(draftKey())
     uni.showToast({ title: post.status === 'published' ? '发布成功' : '内容已提交审核', icon: 'success' })
-    setTimeout(() => uni.navigateBack(), 600)
+    setTimeout(goBack, 600)
   } catch (error) {
     const reason = errorMessage(error)
     submitError.value = reason
@@ -629,9 +639,13 @@ async function submit() {
     // 内容安全拦截等业务错误会带较长中文原因，用 modal 完整展示（toast 长文案会被截断）。
     uni.showModal({ title: '发布未成功', content: reason, showCancel: false, confirmText: '我知道了' })
     persistDraft()
-  } finally { submitting.value = false }
+    submitting.value = false
+  }
 }
-function goBack() { uni.navigateBack() }
+function goBack() {
+  if (getCurrentPages().length > 1) uni.navigateBack()
+  else uni.reLaunch({ url: '/pages/community/index' })
+}
 function categoryTip(code: CommunityCategory['code']) { return ({ experience: '经历与复盘', guide: '方法与步骤', question: '问题与求助', showcase: '作品与成果' } as Record<CommunityCategory['code'], string>)[code] }
 function productCoverUrl(url: string | null | undefined) {
   if (!url) return ''
@@ -662,6 +676,8 @@ function errorMessage(error: unknown) { return error instanceof Error ? error.me
 </script>
 
 <style scoped>
+@import "../community/community.css";
+
 .page{min-height:100vh;padding-bottom:180rpx;background:#F4F6F4;color:#191B1F}
 .subnav{display:flex;align-items:center;height:88rpx;padding:0 16rpx;background:#fff}
 .nav-back{display:flex;align-items:center;justify-content:center;width:68rpx;height:68rpx;margin:0;padding:0;color:#191B1F;font-size:40rpx;line-height:60rpx}
@@ -794,4 +810,36 @@ function errorMessage(error: unknown) { return error instanceof Error ? error.me
 .ab-ghost{flex:.7;border:1rpx solid #EDEFEF;background:#F2F4F3;color:#767C85}
 .ab-main{flex:1.4;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;box-shadow:0 12rpx 28rpx rgba(11,191,99,.3)}
 @keyframes cc-spin{to{transform:rotate(360deg)}}
+
+
+.post-form .green-top{position:sticky;top:0;z-index:6;min-height:calc(210rpx + env(safe-area-inset-top));padding-top:max(env(safe-area-inset-top), var(--tm-custom-header-top, 0px))}
+.post-form .green-tabs{z-index:7}
+.post-form .editor-tools .emoji-toggle{display:flex;align-items:center;font-size:26rpx;gap:12rpx}
+.post-form .emoji-toggle .ci,.post-form .video-source+.video-source .ci{color:#606969}
+.post-form .media-card .upload-add small,.post-form .media-card .video-source small{font-size:25rpx;margin-top:0}
+.post-form .media-card .upload-add{height:140rpx;gap:8rpx}
+.post-form .media-card .video-source:first-child small{color:#007331;font-weight:650}
+.post-form .media-card .video-source+.video-source{border:1rpx solid #dce3e1;background:#f7f8fa}
+.post-form .form-card .circle-chips{display:grid;grid-template-columns:1fr;gap:10rpx}
+.post-form .circle-chips .circle-chip{display:flex;align-items:center;gap:16rpx;border-radius:16rpx;padding:15rpx 20rpx;color:#18291f;background:#f7f8f9;border:1rpx solid #e1e5e3;font-size:26rpx}
+.pick-box{vertical-align:middle;margin-right:12rpx;display:inline-flex;width:28rpx;height:28rpx;align-items:center;justify-content:center;border:2rpx solid #839089;border-radius:7rpx}
+.on .pick-box{color:white;background:#009847;border-color:#009847}
+.post-form .form-card .frow-val,.category-summary{font-size:28rpx;font-weight:700;color:#121c17}
+.post-form .form-card .frow-sub{color:#48554e;font-size:23rpx}
+.post-form .reward-card{margin:0 32rpx 20rpx;padding:17rpx 24rpx;gap:22rpx}
+.post-form .reward-card .reward-ic{color:white;background:linear-gradient(#ffca17,#f68a02);border:7rpx solid #ffe48b;border-radius:50%;font-size:40rpx;width:60rpx;height:60rpx}
+.post-form .reward-card .reward-copy{font-size:27rpx;font-weight:700;color:#231d12}
+.post-form .reward-copy .reward-strong{font-size:34rpx;color:#fc7100}
+.once{display:block;font-size:23rpx;font-weight:400}
+.post-form .guidance{background:white;margin:0 32rpx;padding:0}
+.post-form .guidance>view{background:#e6f9ed;padding:7rpx 22rpx;margin:0;font-size:25rpx}
+.post-form .guidance>view:first-of-type{border-radius:20rpx 20rpx 0 0;padding-top:18rpx}
+.post-form .guidance>view:last-child{border-radius:0 0 20rpx 20rpx;padding-bottom:18rpx}
+.post-form .guidance .check,.post-form .guidance-title .ci{color:#00943d}
+.post-form .guidance .guidance-title{font-size:29rpx}
+.category-summary{display:flex;align-items:center;gap:14rpx;margin:22rpx 32rpx;border-block:1rpx solid #e7eeea;padding:21rpx 0}
+.post-form .action-bar{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:14rpx}
+.post-form .action-bar button{width:100%;padding:0;font-size:30rpx;box-shadow:none}
+.post-form .action-bar .ab-ghost{border-radius:32rpx}
+
 </style>

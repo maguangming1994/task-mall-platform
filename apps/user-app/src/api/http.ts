@@ -53,6 +53,8 @@ export function resolveApiAssetUrl(value?: string | null) {
   const url = String(value ?? '').trim()
   // /static/ 是应用内置静态资源（H5 站点根目录 / 小程序安装包内），不能被拼成 API 域名。
   if (!url || url.startsWith('/static/') || /^(?:https?:|data:|blob:|wxfile:)/i.test(url) || !url.startsWith('/')) {
+    // 二手闲置、聊天商品卡等接口返回媒体资源 public_id，需要换成可访问的媒体地址。
+    if (/^[0-9A-HJKMNP-TV-Z]{26}$/.test(url)) return `${apiBaseUrl}/media/assets/${url}`
     return url
   }
 
@@ -96,7 +98,70 @@ interface ApiRequestOptions {
   headers?: Record<string, string>
 }
 
+interface UserSession {
+  accessToken: string
+  refreshToken: string
+  expiresAt: number
+  user: { id: string } | null
+  refreshSession(): Promise<void>
+  clear(): void
+}
+
+let session: UserSession | undefined
+export function registerUserSession(store: UserSession) {
+  session = store
+}
+
+// 只为当前用户的 GET 续期，商家、运营和匿名请求独立处理。写入操作不自动重放。
 export function apiRequest<T>(options: ApiRequestOptions): Promise<T> {
+  if (session && options.accessToken && options.accessToken === session.accessToken
+      && (!options.method || options.method === 'GET') && !options.headers?.Authorization) {
+    return readWithSession<T>(options, session)
+  }
+  return sendRequest<T>(options)
+}
+
+async function readWithSession<T>(options: ApiRequestOptions, auth: UserSession): Promise<T> {
+  const owner = auth.user?.id
+  const sameUser = () => !!auth.accessToken && owner === auth.user?.id
+  const changed = () => new ApiError('ACCOUNT_CHANGED', '登录账号已切换，请重新加载。', 0)
+  async function renew() {
+    const original = auth.refreshToken
+    try {
+      await auth.refreshSession()
+    } catch (error) {
+      if (!sameUser() || auth.refreshToken !== original) throw changed()
+      if (error instanceof ApiError && error.statusCode === 401) {
+        auth.clear()
+        throw error
+      }
+      throw new ApiError('REFRESH_UNAVAILABLE', '暂时无法更新登录状态，请重试', 0)
+    }
+    if (!sameUser()) throw changed()
+  }
+
+  const expired = auth.expiresAt > 0 && auth.expiresAt <= Date.now() && !!auth.refreshToken
+  if (expired) await renew()
+  for (let attempt = 0; ; attempt++) {
+    const sent = auth.accessToken
+    try {
+      const result = await sendRequest<T>({ ...options, accessToken: sent })
+      if (!sameUser()) throw changed()
+      return result
+    } catch (error) {
+      if (!(error instanceof ApiError && error.statusCode === 401)) throw error
+      if (!sameUser()) throw changed()
+      if (attempt || expired || !auth.refreshToken) {
+        if (auth.accessToken === sent) auth.clear()
+        throw error
+      }
+      // 另一请求可能已在当前请求返回前完成续期。
+      if (sent === auth.accessToken) await renew()
+    }
+  }
+}
+
+function sendRequest<T>(options: ApiRequestOptions): Promise<T> {
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${apiBaseUrl}${options.path}`,

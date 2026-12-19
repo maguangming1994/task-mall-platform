@@ -1,0 +1,105 @@
+.page.order-view{position:relative;isolation:isolate;box-sizing:border-box;min-height:100vh;background:linear-gradient(#c8f5ff,#f4fcf6 340rpx);padding:0 22rpx calc(190rpx + env(safe-area-inset-bottom));color:#0c1923}
+.order-view::after{content:'';position:fixed;inset:auto 0 0;height:185rpx;background:url('/static/mall-v2/04.png') 0 100% /301% 813% no-repeat;z-index:-1;pointer-events:none;mask-image:linear-gradient(transparent,black)}
+.campus-head{position:relative;height:316rpx;margin:0 -22rpx;box-sizing:border-box;padding:calc(144rpx + var(--status-bar-height,0px)) 60rpx 0;font-size:56rpx;line-height:1.3;font-weight:850}
+.campus-head::before{content:'';position:absolute;inset:0;height:316rpx;background:url('/static/mall-v2/04.png') 0 0 /301% 475% no-repeat;z-index:-1;mask-image:linear-gradient(black 84%,transparent),radial-gradient(ellipse 36% 31% at 25% 67%,transparent 80%,black),radial-gradient(ellipse 19% 18% at 86% 13%,transparent 56%,black),radial-gradient(ellipse 11% 26% at 11% 24%,transparent 78%,black);mask-composite:intersect}
+.campus-head button{position:absolute;left:36rpx;top:max(calc(70rpx + var(--status-bar-height,0px)), var(--tm-custom-header-top, 0px));width:70rpx;height:70rpx;padding:0;line-height:64rpx;background:transparent;font-size:62rpx;color:#101c24}
+.campus-head button::after,.overview .tab::after,.overview .after-sale::after{display:none}
+.campus-head text{display:block;font-size:28rpx;color:#596771;font-weight:450;margin-top:6rpx}
+.overview .tabs{position:relative;top:0;white-space:nowrap;width:100%;background:#fff;border-radius:42rpx;padding:17rpx 0;margin:0;border:none;box-shadow:none}
+.overview .tab{display:inline-flex;justify-content:center;width:20%;box-sizing:border-box;background:#f8f9f7;border-radius:50rpx;padding:17rpx 0;font-size:27rpx;color:#424b56}
+.overview .tab.active,.order-view .primary,.order-view .pay{background:linear-gradient(145deg,#0ad774,#00a44c);color:white;border:0;box-shadow:none}
+.overview .card,.overview .after-sale,.detail .tm-panel{background:linear-gradient(115deg,white,#fffdfb);border:0;border-radius:34rpx;margin:20rpx 0 0;padding:30rpx 20rpx;box-shadow:0 10rpx 34rpx #5365440e}
+.order-line,.order-top,.order-cost{display:flex;align-items:center;gap:18rpx}
+.order-view .order-image{width:200rpx;height:204rpx;flex:none;border-radius:24rpx}
+.order-main{flex:1;min-width:0}
+.order-top,.order-cost{justify-content:space-between;font-size:31rpx;font-weight:800;gap:6rpx}
+.order-top>text:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.badge,.method-label{display:inline-block;flex:none;font-size:24rpx;padding:8rpx 16rpx;border-radius:28rpx;background:#e0faea;color:#009953;font-weight:650}
+.badge.fulfilled,.badge.pending_payment,.badge.pending_fulfillment{background:#fff4da;color:#ee7100}
+.badge.closed,.badge.cancelled,.badge.refunded{background:#eee;color:#666}
+.order-cost,.detail .product-price,.detail .kv.total>text:last-child{margin:15rpx 0;color:#ff7100;font-size:37rpx;font-weight:800}
+.order-cost text{color:#99a3ac;font-weight:400;font-size:42rpx}
+.order-time{font-size:23rpx;color:#69737c}
+.overview .after-sale{width:100%;display:flex;align-items:center;gap:24rpx;margin-top:32rpx;padding:20rpx 32rpx;line-height:1.45}
+.overview .as-ic{width:136rpx;height:120rpx;background:url('/static/mall-v2/04.png') 2.47% 77% /1649% 1249% no-repeat}
+.overview .as-title{font-size:34rpx;color:#101824}
+.overview .as-sub{font-size:26rpx;color:#69737c}
+.order-view .pay{padding:0 28rpx;margin:16rpx 0 0 auto;width:fit-content;font-size:26rpx;line-height:60rpx;border-radius:34rpx}
+.detail .campus-head{height:177rpx;font-size:38rpx;padding:86rpx 0 0;text-align:center}
+.detail .campus-head::before{background-position:50% 0;mask-image:linear-gradient(black 40%,transparent 56%),radial-gradient(ellipse 19% 18% at 86% 13%,transparent 60%,black),radial-gradient(ellipse 10% 16% at 13% 13%,transparent 70%,black),radial-gradient(ellipse 22% 16% at 50% 36%,transparent 72%,black),radial-gradient(ellipse 9% 16% at 10% 36%,transparent 65%,black);mask-composite:intersect}
+.detail .status-hero{margin:0;background:linear-gradient(105deg,white,#e2ffed);padding:28rpx 35rpx 48rpx;gap:22rpx}
+.detail .status-hero.fulfilled,.detail .status-hero.pending_payment{background:linear-gradient(110deg,#fff,#fff0d0)}
+.detail .status-hero.fulfilled::after{content:'';width:142rpx;height:112rpx;background:url('/static/mall-v2/04.png') 97% 15%/1506% 1330%;mix-blend-mode:multiply;flex:none}
+.detail .status-icon{width:92rpx;height:94rpx;flex:none;background:#e0f4eb;color:#087344}
+.detail .status-icon.completed,.detail .status-icon.fulfilled{background:url('/static/mall-v2/04.png') 38.2% 14.96%/2327% 1552% no-repeat;color:transparent;border-radius:50%}
+.detail .status-icon.fulfilled{background-position-x:73%}
+.detail .status-copy>text:first-child{color:#14212a;font-size:40rpx;font-weight:850}
+.detail .status-copy>text:last-child{color:#57636a;font-size:25rpx}
+.detail .order-products{position:relative;margin-top:-22rpx;padding:20rpx}
+.detail .product-row{padding:0;display:flex;align-items:center;gap:22rpx;flex-wrap:wrap}
+.detail .product-main{flex:1;min-width:244rpx}
+.detail .order-image{width:260rpx;height:211rpx}
+.detail .product-name{font-size:33rpx;color:#0c1822;font-weight:800}
+.detail .product-price{display:block;margin:6rpx 0;font-size:35rpx}
+.detail .product-meta,.detail .after-sale-note{font-size:22rpx;color:#69737c}
+.detail .section{padding:22rpx 30rpx}
+.detail .section-head>text:first-child{font-size:31rpx;color:#0f1e27;font-weight:800}
+.detail .fulfillment-row{padding:18rpx 12rpx;display:flex;gap:20rpx}
+.detail .fulfillment-row>view:last-child{min-width:0;flex:1}
+.detail .timeline-dot,.detail .tl-row.done .tl-dot{background:#00c968;border:3rpx solid white;box-shadow:0 0 0 2rpx #00bc60}
+.voucher-line{color:#456455;font-size:25rpx;margin:15rpx 0}
+.voucher-line view{display:flex;justify-content:space-between;align-items:center;background:#e6faf0;padding:16rpx 22rpx;border-radius:20rpx;margin-top:10rpx;color:#101e29;font-size:34rpx;font-weight:800;overflow-wrap:anywhere;gap:12rpx}
+.voucher-line view text{font-size:23rpx;color:#00a553;flex:none}
+.detail .kv{padding:7rpx 0;font-size:27rpx}
+.detail .kv.total>text:last-child{margin:0;font-size:33rpx}
+.detail .bottom-actions{display:flex;gap:16rpx;background:#f4fcf6f5;padding:22rpx 44rpx calc(40rpx + env(safe-area-inset-bottom));border:none;box-shadow:none}
+.detail .bottom-actions button{flex:1;border-radius:52rpx;height:94rpx;line-height:92rpx;font-size:33rpx;margin:0}
+.detail .bottom-actions .secondary{border:2rpx solid #00a650;background:white;color:#00a650}
+
+.detail .bottom-actions .secondary:only-child{background:linear-gradient(125deg,#00ce74,#00a94e);color:white;border:none}
+.detail .section-head{margin-bottom:8rpx;padding-bottom:4rpx}
+.detail .fulfillment-row{padding:9rpx 12rpx}
+.detail .section{margin-top:16rpx;padding:18rpx 27rpx}
+.detail .order-products{margin-top:-22rpx}
+.detail .status-hero.fulfilled::after{background-position:97.55% 15.28%}
+.detail .status-icon.completed{background-position-x:38.3%}
+
+.overview .card{padding:33rpx 20rpx}
+.overview .order-line{gap:24rpx}
+.overview .order-top{font-size:31rpx}
+.overview .order-cost{font-size:39rpx;line-height:1.36;margin:16rpx 0 18rpx}
+.overview .order-time{font-size:24rpx}
+.overview .after-sale{margin-top:36rpx}
+.overview .tab{font-size:28rpx;line-height:40rpx}
+.overview .campus-head{padding-top:150rpx}
+.detail .status-hero{padding:32rpx 48rpx 58rpx;gap:26rpx}
+.detail .status-hero.completed{background:radial-gradient(ellipse 15rpx 6rpx at 84% 24%,#c2ee82,transparent),linear-gradient(110deg,#fff,#e2ffec)}
+.detail .order-products{padding:24rpx 20rpx;margin-top:-25rpx}
+.detail .order-products .product-row{gap:26rpx}
+.detail .order-products .product-price{font-size:39rpx;margin:10rpx 0 16rpx}
+.detail .method-label{padding:8rpx 19rpx;border-radius:20rpx;font-size:25rpx}
+.method-label::before{content:'◆';margin-right:8rpx;font-size:21rpx}
+.ticket-wrap{padding:5rpx 21rpx;background:white;margin:16rpx 0;border-radius:32rpx;box-shadow:0 8rpx 25rpx #59623109}
+.ticket{position:relative;padding:21rpx 32rpx 23rpx;border:2rpx solid #a8ecc5;border-radius:30rpx;background:linear-gradient(115deg,#f6fffa,#fff 55%,#f1fff7)}
+.ticket::before,.ticket::after{content:'';position:absolute;top:48%;height:30rpx;width:15rpx;border:2rpx solid #a8ecc5;background:white}
+.ticket::before{left:-2rpx;border-left:0;border-radius:0 30rpx 30rpx 0}
+.ticket::after{right:-2rpx;border-right:0;border-radius:30rpx 0 0 30rpx}
+.ticket-top,.ticket-state,.redeem{display:flex;align-items:center}
+.ticket-top{justify-content:space-between;gap:12rpx}
+.ticket-state{font-weight:800;font-size:32rpx;gap:10rpx}
+.tick{width:38rpx;line-height:38rpx;text-align:center;color:white;font-size:25rpx;border-radius:50%;background:linear-gradient(#05d97b,#00af53)}
+.ticket .redeem{height:54rpx;line-height:50rpx;gap:10rpx;padding:0 18rpx;border:2rpx solid #00bf60;border-radius:30rpx;background:white;color:#00ae53;font-size:24rpx;font-weight:700;margin:0}
+.redeem::after{border:0}
+.scan-icon{width:29rpx;height:29rpx;border:3rpx solid currentColor;border-radius:6rpx;box-sizing:border-box;mask-image:linear-gradient(transparent 42%,black 42% 55%,transparent 55%),linear-gradient(90deg,black 30%,transparent 30% 70%,black 70%);position:relative}
+.scan-icon::before{content:'';position:absolute;inset:45% 0 auto;height:3rpx;background:currentColor}
+.ticket .voucher-line{margin:10rpx 0 0;color:#354139;font-size:26rpx}
+.ticket .voucher-line view{margin-top:6rpx;padding:12rpx 30rpx;font-size:36rpx;line-height:1.35;background:#e8faf0}
+.copy-icon{display:inline-block;position:relative;width:21rpx;height:24rpx;border:3rpx solid currentColor;border-radius:4rpx;margin:6rpx 8rpx 0 5rpx;vertical-align:middle}
+.copy-icon::after{content:'';position:absolute;top:-10rpx;right:-10rpx;width:17rpx;height:20rpx;border-top:3rpx solid currentColor;border-right:3rpx solid currentColor;border-radius:0 5rpx 0 0}
+.detail .section:not(.order-products){padding:16rpx 36rpx}
+.detail .section .section-head{border:0;padding:0;margin:0 0 5rpx}
+.detail .section .kv{border:0;padding:5rpx 0;line-height:1.45}
+.detail .section .kv.total{border-top:1rpx solid #efefef;margin-top:10rpx;padding-top:10rpx}
+.detail .section:not(.order-info) .kv>text:last-child{color:#ff6b00;font-weight:700}
+.detail .order-info .kv{font-size:26rpx}
+.detail .bottom-actions{padding:21rpx 44rpx calc(66rpx + env(safe-area-inset-bottom))}

@@ -78,3 +78,23 @@ design/references/huaban-community-ui/
 
 # AI 工具本地工作目录（记忆/运行状态，不纳入版本控制）
 .workbuddy/
+
+# AI 工具本地配置与本地 agent 缓存
+.claude/
+.agents/
+/agent/
+.mcp.json
+
+# 本地包缓存与产物
+.pnpm-store/
+/reports/
+/Tencent/
+/-quality
+
+# 本地测试截图、录屏与临时预览图
+/圈子功能测试截图/
+/圈子功能测试录屏/
+/圈子后台管理截图/
+/圈子后台管理录屏/
+/design-comparison/
+preview-*.jpg

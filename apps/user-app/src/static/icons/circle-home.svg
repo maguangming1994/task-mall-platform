@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <defs>
+    <linearGradient id="wall" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#e3f4ff"/><stop offset="1" stop-color="#8ebeff"/></linearGradient>
+    <linearGradient id="roof" x2=".3" y2="1"><stop stop-color="#9ce7ff"/><stop offset=".55" stop-color="#499eff"/><stop offset="1" stop-color="#2152e7"/></linearGradient>
+    <linearGradient id="door" x2="0" y2="1"><stop stop-color="#ffdf80"/><stop offset="1" stop-color="#ff9031"/></linearGradient>
+  </defs>
+  <ellipse cx="36" cy="64" rx="26" ry="4" fill="#d9e9ff"/>
+  <path d="M11 32 36 12l25 20v22q0 9-9 9H20q-9 0-9-9z" fill="url(#wall)" stroke="#6ba4f9" stroke-width="2"/>
+  <path d="M9 33 32 12q4-4 8 0l23 21" fill="none" stroke="#2159dc" stroke-width="11" stroke-linecap="round"/>
+  <path d="M9 31 32 10q4-4 8 0l23 21" fill="none" stroke="url(#roof)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M27 63V48a9 9 0 0 1 18 0v15z" fill="url(#door)" stroke="#ed9127" stroke-width="1.5"/>
+  <circle cx="36" cy="29" r="5" fill="#53aaff" stroke="#fff" stroke-width="2"/>
+  <circle cx="40" cy="53" r="2" fill="#fff"/>
+</svg>

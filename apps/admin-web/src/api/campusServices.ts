@@ -9,6 +9,7 @@ export interface CampusCalendarEventRow {
   title: string
   type: CalendarEventType
   start_date: string
+  start_time: string | null
   end_date: string | null
   semester: string | null
   week_no: number | null
@@ -23,6 +24,7 @@ export interface CampusCalendarEventInput {
   title: string
   type: CalendarEventType
   start_date: string
+  start_time?: string | null
   end_date?: string | null
   semester?: string | null
   week_no?: number | null

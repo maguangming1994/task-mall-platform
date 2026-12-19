@@ -1,46 +1,56 @@
 <template>
-  <view class="page">
-    <view class="profile-card">
-      <view class="avatar-wrap">
-        <image v-if="auth.user?.avatar_url" class="avatar" :src="auth.user.avatar_url" mode="aspectFill" />
-        <view v-else class="avatar avatar-fallback">{{ avatarText }}</view>
-      </view>
-      <text class="nickname">{{ auth.user?.nickname || '未设置昵称' }}</text>
-      <view class="uid" @click="copyUid">
-        <text class="uid-label">UID</text>
-        <text class="uid-value">{{ uid || '加载中…' }}</text>
-        <text v-if="uid" class="uid-copy">复制</text>
-      </view>
-      <text class="uid-hint">UID 与后台「用户管理」中的用户ID一致，可复制后提供给客服定位账号</text>
-    </view>
+  <view class="mine-page">
+    <MineSkyHeader title="账号与安全" />
 
-    <view class="card">
-      <view class="row" @click="editNickname">
-        <text class="row-label">昵称</text>
-        <view class="row-extra">
-          <text class="row-value">{{ auth.user?.nickname || '未设置' }}</text>
-          <text class="chevron">›</text>
+    <view class="mine-body">
+      <view class="mine-card sec-profile">
+        <image v-if="auth.user?.avatar_url && !avatarFailed" @error="avatarFailed = true" class="sec-avatar" :src="resolveApiAssetUrl(auth.user.avatar_url)" mode="aspectFill" />
+        <view v-else class="sec-avatar sec-avatar-fallback">{{ avatarText }}</view>
+        <view class="sec-info">
+          <text class="sec-nickname">{{ auth.user?.nickname || '未设置昵称' }}</text>
+          <view class="sec-uid-line">
+            <text class="sec-uid">UID {{ shortUid || '加载中…' }}</text>
+            <view v-if="uid" class="mine-pill-outline sec-copy" role="button" aria-label="复制 UID" @click="copyUid">复制</view>
+          </view>
+          <text class="sec-hint">联系客服时可提供UID定位账号。</text>
         </view>
       </view>
-      <view class="row" @click="openPhone">
-        <text class="row-label">手机号</text>
-        <view class="row-extra">
-          <text class="row-value">{{ auth.user?.phone_masked || '未绑定' }}</text>
-          <text class="chevron">›</text>
+
+      <view class="mine-card sec-list">
+        <view class="sec-row" hover-class="sec-row-hover" :hover-stay-time="80" @click="editNickname">
+          <view class="mine-icon-chip">
+            <image class="sec-row-ic" src="/static/mine/svc/service-verify.svg" mode="aspectFit" />
+          </view>
+          <text class="sec-row-label">昵称</text>
+          <text class="sec-row-value">{{ auth.user?.nickname || '未设置' }}</text>
+          <text class="sec-chevron">›</text>
         </view>
-      </view>
-      <view class="row" @click="openIdentity">
-        <text class="row-label">实名认证</text>
-        <view class="row-extra">
-          <text class="row-value">{{ realNameText }}</text>
-          <text class="chevron">›</text>
+
+        <view class="sec-row" hover-class="sec-row-hover" :hover-stay-time="80" @click="openPhone">
+          <view class="mine-icon-chip">
+            <image class="sec-row-ic" src="/static/mine/phone.svg" mode="aspectFit" />
+          </view>
+          <text class="sec-row-label">手机号</text>
+          <text class="sec-row-value">{{ auth.user?.phone_masked || '未绑定' }}</text>
+          <text class="sec-chevron">›</text>
         </view>
-      </view>
-      <view class="row row-last" @click="openPrivacy">
-        <text class="row-label">隐私与注销</text>
-        <view class="row-extra">
-          <text class="row-value">数据副本 · 注销账号</text>
-          <text class="chevron">›</text>
+
+        <view class="sec-row" hover-class="sec-row-hover" :hover-stay-time="80" @click="openIdentity">
+          <view class="mine-icon-chip">
+            <image class="sec-row-ic" src="/static/mine/shield-check.svg" mode="aspectFit" />
+          </view>
+          <text class="sec-row-label">实名认证</text>
+          <text class="mine-pill sec-status">{{ realNameText }}</text>
+          <text class="sec-chevron">›</text>
+        </view>
+
+        <view class="sec-row" hover-class="sec-row-hover" :hover-stay-time="80" @click="openPrivacy">
+          <view class="mine-icon-chip">
+            <image class="sec-row-ic" src="/static/mine/svc/service-security.svg" mode="aspectFit" />
+          </view>
+          <text class="sec-row-label">隐私与注销</text>
+          <text class="sec-row-value">数据副本·注销账号</text>
+          <text class="sec-chevron">›</text>
         </view>
       </view>
     </view>
@@ -48,13 +58,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { resolveApiAssetUrl } from '@/api/http'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import MineSkyHeader from '@/components/MineSkyHeader.vue'
 import { useAuthStore } from '@/stores/auth'
 import { redirectToLogin } from '@/utils/authRedirect'
 
 const auth = useAuthStore()
 const uid = computed(() => auth.user?.id || '')
+const avatarFailed = ref(false)
+const shortUid = computed(() => uid.value.length > 12 ? uid.value.slice(0, 5) + '…' + uid.value.slice(-4) : uid.value)
 const avatarText = computed(() => (auth.user?.nickname || '我').slice(0, 1))
 const realNameText = computed(() => ({
   not_submitted: '未认证',
@@ -70,6 +84,7 @@ onShow(async () => {
     return
   }
   // 每次进入都同步一次资料，保证昵称、UID、实名状态及时更新
+  avatarFailed.value = false
   await auth.fetchCurrentUser()
   if (!auth.accessToken) redirectToLogin()
 })
@@ -100,22 +115,136 @@ function openPrivacy() {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; padding: 24rpx; box-sizing: border-box; background: #F4F6F4; }
-.profile-card { padding: 44rpx 28rpx 36rpx; border-radius: 28rpx; background: #fff; text-align: center; box-shadow: 0 12rpx 40rpx rgba(23, 26, 23, .05); }
-.avatar-wrap { display: flex; justify-content: center; }
-.avatar { width: 132rpx; height: 132rpx; border-radius: 50%; background: #EEF1F5; }
-.avatar-fallback { display: flex; align-items: center; justify-content: center; color: #08A152; font-size: 52rpx; font-weight: 800; }
-.nickname { display: block; margin-top: 20rpx; color: #191B1F; font-size: 36rpx; font-weight: 800; }
-.uid { display: inline-flex; align-items: center; gap: 10rpx; margin-top: 16rpx; padding: 10rpx 22rpx; border-radius: 999rpx; background: #F2F4F3; }
-.uid-label { color: #767C85; font-size: 22rpx; font-weight: 700; letter-spacing: 1rpx; }
-.uid-value { color: #191B1F; font-size: 26rpx; font-weight: 700; word-break: break-all; }
-.uid-copy { color: #08A152; font-size: 22rpx; font-weight: 700; }
-.uid-hint { display: block; margin-top: 14rpx; color: #AEB3BB; font-size: 22rpx; line-height: 1.6; }
-.card { margin-top: 20rpx; border-radius: 24rpx; background: #fff; box-shadow: 0 12rpx 40rpx rgba(23, 26, 23, .05); overflow: hidden; }
-.row { display: flex; align-items: center; justify-content: space-between; padding: 32rpx 28rpx; border-bottom: 1rpx solid #F2F4F3; }
-.row-last { border-bottom: 0; }
-.row-label { color: #191B1F; font-size: 28rpx; font-weight: 600; }
-.row-extra { display: flex; align-items: center; gap: 8rpx; max-width: 65%; }
-.row-value { color: #AEB3BB; font-size: 24rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chevron { color: #C6CBC6; font-size: 36rpx; font-weight: 300; line-height: 1; }
+/* 账号与安全：蓝天头图 + 身份白卡 + 绿色图标行列表，390 设计稿数值 ×2 = rpx。 */
+.sec-profile {
+  background: linear-gradient(110deg,#f9fffb,#e9f9f1);
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 28rpx;
+}
+
+.sec-avatar {
+  width: 158rpx;
+  height: 158rpx;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e7f9ef;
+}
+
+.sec-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #08a152;
+  font-size: 52rpx;
+  font-weight: 800;
+}
+
+.sec-info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.sec-nickname {
+  overflow: hidden;
+  max-width: 100%;
+  color: #161d18;
+  font-size: 34rpx;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sec-uid-line {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 12rpx;
+}
+
+.sec-uid {
+  overflow: hidden;
+  color: #7c8580;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+  font-size: 23rpx;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .5rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sec-copy {
+  height: 44rpx;
+  flex: none;
+  padding: 0 20rpx;
+  font-size: 21rpx;
+  line-height: 42rpx;
+}
+
+.sec-hint {
+  margin-top: 10rpx;
+  color: #9aa3a0;
+  font-size: 21rpx;
+  line-height: 1.5;
+}
+
+.sec-list {
+  padding: 6rpx 0;
+}
+
+.sec-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx 28rpx;
+}
+
+.sec-row + .sec-row {
+  border-top: 1rpx solid #f1f4f2;
+}
+
+.sec-row-hover {
+  background: #f7faf8;
+}
+
+.sec-row-ic {
+  display: block;
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.sec-row-label {
+  flex: 1;
+  min-width: 0;
+  color: #161d18;
+  font-size: 28rpx;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sec-row-value {
+  overflow: hidden;
+  max-width: 46%;
+  color: #7c8580;
+  font-size: 24rpx;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sec-status {
+  flex: none;
+}
+
+.sec-chevron {
+  flex: none;
+  color: #c6ccc9;
+  font-size: 34rpx;
+  font-weight: 300;
+  line-height: 1;
+}
 </style>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none">
+  <defs>
+    <linearGradient id="hisFoot" x1="70" y1="80" x2="120" y2="160" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A8F1CB"/><stop offset="1" stop-color="#0EAC60"/>
+    </linearGradient>
+    <linearGradient id="hisFootSoft" x1="70" y1="80" x2="120" y2="160" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D8F6E4"/><stop offset="1" stop-color="#8FDCAE"/>
+    </linearGradient>
+    <linearGradient id="hisLeaf" x1="36" y1="112" x2="72" y2="152" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C8F0D8"/><stop offset="1" stop-color="#6FCE97"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="120" cy="176" rx="74" ry="11" fill="#E4F3E9"/>
+  <g fill="url(#hisFootSoft)" transform="translate(46 26) rotate(14 96 122)">
+    <ellipse cx="96" cy="122" rx="24" ry="31" transform="rotate(-10 96 122)"/>
+    <ellipse cx="73" cy="82" rx="7" ry="8.5" transform="rotate(-26 73 82)"/>
+    <ellipse cx="86" cy="74" rx="7.4" ry="9" transform="rotate(-8 86 74)"/>
+    <ellipse cx="100" cy="73" rx="6.8" ry="8.6" transform="rotate(6 100 73)"/>
+    <ellipse cx="113" cy="78" rx="6" ry="7.6" transform="rotate(18 113 78)"/>
+    <ellipse cx="123" cy="87" rx="5" ry="6.4" transform="rotate(30 123 87)"/>
+  </g>
+  <g fill="url(#hisFoot)">
+    <ellipse cx="96" cy="122" rx="24" ry="31" transform="rotate(-10 96 122)"/>
+    <ellipse cx="73" cy="82" rx="7" ry="8.5" transform="rotate(-26 73 82)"/>
+    <ellipse cx="86" cy="74" rx="7.4" ry="9" transform="rotate(-8 86 74)"/>
+    <ellipse cx="100" cy="73" rx="6.8" ry="8.6" transform="rotate(6 100 73)"/>
+    <ellipse cx="113" cy="78" rx="6" ry="7.6" transform="rotate(18 113 78)"/>
+    <ellipse cx="123" cy="87" rx="5" ry="6.4" transform="rotate(30 123 87)"/>
+  </g>
+  <path d="M42 148c-15-5-24-17-25-34 16 1 28 13 31 28 1 3-3 7-6 6Z" fill="url(#hisLeaf)"/>
+  <path d="M198 148c15-5 24-17 25-34-16 1-28 13-31 28-1 3 3 7 6 6Z" fill="url(#hisLeaf)"/>
+  <g stroke="#0EAC60" stroke-width="5" stroke-linecap="round">
+    <path d="M176 58 186 46"/>
+    <path d="M190 70 200 62"/>
+  </g>
+</svg>

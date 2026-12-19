@@ -1,0 +1,13 @@
+.page.sale{min-height:100vh;box-sizing:border-box;padding:0 24rpx calc(200rpx + env(safe-area-inset-bottom));background:linear-gradient(#dcf8e9,#f2fcf4 90%);color:#101920;overflow-wrap:anywhere}
+.sale .trade-head{margin:0 -24rpx}
+.sale .card,.sale .tm-panel,.sale .entry-card,.sale .service-product,.sale .stats{position:relative;border:0;border-radius:40rpx;background:linear-gradient(115deg,#fff,#fffcf6);box-shadow:0 10rpx 32rpx #305e4210;margin:0 0 18rpx}
+.sale .service-product,.sale .item-card{display:flex;align-items:center;gap:26rpx;padding:28rpx 30rpx}
+.sale .sale-img{width:192rpx;height:192rpx;flex:none;border-radius:24rpx}
+.sale .sale-name,.sale .item-name{display:block;font-size:34rpx;font-weight:800}
+.sale .sale-meta,.sale .item-meta{display:block;font-size:27rpx;color:#71818f;margin-top:8rpx}
+.sale .sale-price,.sale .item-money,.sale .record-money{display:block;margin-top:10rpx;color:#fb7900;font-size:38rpx;font-weight:850;line-height:1.3}
+.sale .action-bar,.sale .detail-action-bar{display:flex;align-items:center;gap:24rpx;z-index:20;padding:26rpx 38rpx calc(26rpx + env(safe-area-inset-bottom));border:0;border-radius:38rpx 38rpx 0 0;background:#fffffffa;box-shadow:0 -10rpx 40rpx #31592d09}
+.sale .action-bar button,.sale .detail-action-bar button{flex:1;margin:0;padding:0;height:86rpx;line-height:84rpx;font-size:32rpx;font-weight:750;background:linear-gradient(120deg,#00d57c,#00a740);color:white;box-shadow:none}
+.sale .detail-action-bar .ab-secondary{background:#fff;color:#009e46;border:2rpx solid #00bf65}
+.sale .action-bar .sale-price{flex:1;font-size:32rpx;margin:0}
+.sale .parcel{width:94rpx;height:82rpx;flex:none;background:url('/static/mall-v2/05.png') -450rpx -290rpx /2250rpx 1500rpx no-repeat;border-radius:18rpx}

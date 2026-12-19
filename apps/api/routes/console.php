@@ -1,11 +1,14 @@
 <?php
 
 use App\Modules\Assets\Services\WalletWithdrawalService;
+use App\Modules\Calendar\Services\CalendarReminderService;
+use App\Modules\CardKey\Console\ExpireStockoutCardKeyOrders;
 use App\Modules\Circle\Services\CircleAutoPinService;
 use App\Modules\Course\Services\CoursePackageEnrollmentService;
 use App\Modules\Cps\Services\CpsService;
 use App\Modules\Cps\Services\CpsSettingsService;
 use App\Modules\Exam\Services\ExamTakingService;
+use App\Modules\Fulfillment\Services\FulfillmentService;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Operations\Models\DeploymentRelease;
@@ -36,6 +39,11 @@ use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('calendar:send-reminders', function (CalendarReminderService $service) {
+    $service->dispatchDue();
+});
+Schedule::command('calendar:send-reminders')->everyMinute()->withoutOverlapping(5);
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -111,6 +119,10 @@ Artisan::command('after-sales:close-expired {--limit=100}', function (RefundServ
     $this->info('Closed expired exchanges: '.$exchanges->closeExpired($limit));
 })->purpose('Close return and exchange requests whose user logistics deadline expired');
 
+Artisan::command('orders:auto-complete {--limit=100}', function (FulfillmentService $service) {
+    $this->info('Auto completed orders: '.$service->completeDueAuto((int) $this->option('limit')));
+})->purpose('Complete delivered orders whose auto confirmation deadline has passed');
+
 Artisan::command('refunds:sync-provider {--limit=100}', function (RefundService $service) {
     $this->info('Synced provider refunds: '.$service->syncPendingProviderRefunds((int) $this->option('limit')));
 })->purpose('Query processing WeChat refunds and apply authoritative provider states');
@@ -126,6 +138,10 @@ Artisan::command('second-hand:auto-approve-refunds {--limit=100}', function (Sec
 Artisan::command('withdrawals:sync-payouts {--limit=100}', function (WalletWithdrawalService $service) {
     $this->info('Synced wallet payouts: '.$service->syncPending((int) $this->option('limit')));
 })->purpose('Query processing wallet payouts and apply authoritative provider states');
+
+Artisan::command('card-key:expire-stockout-orders {--limit=50} {--hours=2}', function (ExpireStockoutCardKeyOrders $stockout) {
+    $this->info('Refunded stockout card key orders: '.$stockout->handle((int) $this->option('limit'), (int) $this->option('hours')));
+})->purpose('Refund pending card key orders that stayed out of stock beyond the deadline');
 
 Artisan::command('notifications:deliver {--limit=100}', function (NotificationService $service) {
     $this->info('Delivered notifications: '.$service->deliverPending((int) $this->option('limit')));
@@ -256,6 +272,7 @@ Schedule::command('payments:sync-pending --limit=100')->everyFiveMinutes()->with
 Schedule::command('payments:saobei-split-retry --limit=50')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('payments:saobei-split-scan --limit=50')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('orders:close-expired-payments --limit=100')->everyMinute()->withoutOverlapping();
+Schedule::command('orders:auto-complete --limit=100')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('express-pickup:expire-orders --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('express-pickup:retry-prints --limit=50')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('store:retry-prints --limit=50')->everyTenMinutes()->withoutOverlapping();
@@ -269,6 +286,7 @@ Schedule::command('community:expire-promotions')->everyFiveMinutes()->withoutOve
 Schedule::command('withdrawals:sync-payouts --limit=100')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('notifications:dispatch-business-events --limit=500')->everyMinute()->withoutOverlapping();
 Schedule::command('notifications:deliver --limit=500')->everyMinute()->withoutOverlapping();
+Schedule::command('card-key:expire-stockout-orders --limit=50')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('notifications:run-campaigns --limit=20')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:dispatch-scheduled --limit=50')->everyMinute()->withoutOverlapping();
 Schedule::command('robot:forward-posts --limit=20')->everyMinute()->withoutOverlapping();

@@ -17,7 +17,7 @@ class ExamController extends Controller
 
     public function requirements(Request $request): JsonResponse
     {
-        return ApiResponse::success(['items' => $this->service->requirements($request->user())]);
+        return ApiResponse::success(['items' => $this->service->requirements($request->user(), $request->boolean('history'))]);
     }
 
     public function requirement(Request $request, ExamRequirement $requirement): JsonResponse

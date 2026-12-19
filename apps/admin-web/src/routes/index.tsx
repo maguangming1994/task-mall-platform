@@ -121,6 +121,7 @@ const DistributionLevelsPage = lazyOf(() => import('../features/products/Distrib
 const DistributionSettingsPage = lazyOf(() => import('../features/products/DistributionSettingsPage'), 'DistributionSettingsPage')
 const CategoriesPage = lazyOf(() => import('../features/products/CategoriesPage'), 'CategoriesPage')
 const InventoryPage = lazyOf(() => import('../features/products/InventoryPage'), 'InventoryPage')
+const CardKeysPage = lazyOf(() => import('../features/card-keys/CardKeysPage'), 'CardKeysPage')
 const CouponsPage = lazyOf(() => import('../features/products/CouponsPage'), 'CouponsPage')
 const DealerProcurementPage = lazyOf(() => import('../features/dealers/DealerProcurementPage'), 'DealerProcurementPage')
 const DealerOrdersPage = lazyOf(() => import('../features/dealers/DealerOrdersPage'), 'DealerOrdersPage')
@@ -256,6 +257,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
     { path: '/mall/second-hand', title: '闲置审核', navCode: 'second_hand', description: '审核校园闲置物品发布内容。', icon: <TagOutlined />, element: SecondHandAuditPage },
     { path: '/mall/categories', title: '商品分类', navCode: 'mall', description: '维护商城分类层级与排序。', icon: <AppstoreOutlined />, element: CategoriesPage },
     { path: '/mall/inventory', title: '库存管理', navCode: 'mall', description: '查看库存数量与变动记录。', icon: <DatabaseOutlined />, element: InventoryPage },
+    { path: '/mall/card-keys', title: '卡密池管理', navCode: 'mall', permission: 'card_key.view', description: '管理卡密库存、批量导入、批次撤回与解密审计。', icon: <SafetyCertificateOutlined />, element: CardKeysPage },
     { path: '/mall/coupons', title: '优惠券', navCode: 'mall', description: '创建与发放商城优惠券。', icon: <GiftOutlined />, element: CouponsPage },
   ] },
   { key: 'orders', label: '订单与售后', icon: <ShoppingCartOutlined />, accent: '#6366f1', pages: [
@@ -392,7 +394,7 @@ export const SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { key: 'overview', label: '概览', icon: <DashboardOutlined />, accent: '#22c55e', paths: ['/workbench', '/apps', '/reviews'] },
   { key: 'trade', label: '交易', icon: <ShoppingCartOutlined />, accent: '#6366f1', paths: ['/orders', '/after-sales', '/support/tickets'] },
   { key: 'content', label: '内容与审核', icon: <AuditOutlined />, accent: '#16a34a', paths: ['/tasks/list', '/tasks/templates', '/community', '/course/list', '/short-drama'] },
-  { key: 'goods', label: '商品与营销', icon: <ShoppingOutlined />, accent: '#f59e0b', paths: ['/mall/products', '/mall/categories', '/mall/coupons', '/mall/inventory', '/distribution-center', '/cps/center', '/operations/campaigns'] },
+  { key: 'goods', label: '商品与营销', icon: <ShoppingOutlined />, accent: '#f59e0b', paths: ['/mall/products', '/mall/categories', '/mall/coupons', '/mall/inventory', '/mall/card-keys', '/distribution-center', '/cps/center', '/operations/campaigns'] },
   { key: 'talent', label: '达人', icon: <UsergroupAddOutlined />, accent: '#a855f7', paths: ['/talent/library', '/talent/levels', '/talent/business', '/talent/settlements'] },
   { key: 'channel', label: '渠道与门店', icon: <ShopOutlined />, accent: '#06b6d4', paths: ['/stores', '/stores/analytics', '/chain-brands', '/express-pickup', '/push/teams'] },
   { key: 'finance', label: '财务', icon: <WalletOutlined />, accent: '#14b8a6', paths: ['/finance/withdrawals', '/finance/saobei-splits', '/cps/settlements', '/push/settlements'] },

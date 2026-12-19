@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
@@ -117,6 +118,10 @@ class PushTeamFlowTest extends TestCase
         $this->assertSame('approved', $reviewed['status']);
         $this->assertSame('8.00', $reviewed['commission']);
 
+        $this->withToken($memberToken)->getJson('/api/v1/push/earnings')->assertOk()
+            ->assertJsonPath('data.wallet.pending_amount', '8.00')
+            ->assertJsonPath('data.wallet.settled_amount', '0.00');
+
         $settlement = $this->withToken($adminToken)->withHeaders($headers)->postJson('/api/v1/admin/push/settlements', [
             'period_start' => now()->startOfMonth()->toDateString(),
             'period_end' => now()->endOfMonth()->toDateString(),
@@ -133,8 +138,19 @@ class PushTeamFlowTest extends TestCase
         $this->assertDatabaseHas('user_asset_accounts', ['user_id' => $member->id, 'wallet_available_cents' => 800]);
         $this->assertDatabaseHas('wallet_transactions', ['user_id' => $member->id, 'business_type' => 'push_commission', 'change_available_cents' => 800]);
 
-        $earnings = $this->withToken($memberToken)->getJson('/api/v1/push/earnings')->assertOk();
-        $this->assertSame('8.00', $earnings->json('data.wallet.settled_amount'));
+        $ledger = app(AssetLedgerService::class);
+        $ledger->changeWallet($member, 123, '普通任务', 'test-task', null, 'task_reward');
+        $ledger->changeWallet($member, 456, '跑腿收入', 'test-pickup', null, 'express_pickup_order');
+        foreach (['center', 'earnings'] as $page) {
+            $this->withToken($memberToken)->getJson('/api/v1/push/'.$page)->assertOk()
+                ->assertJsonPath('data.wallet.total_commission', '8.00')
+                ->assertJsonPath('data.wallet.month_commission', '8.00')
+                ->assertJsonPath('data.wallet.pending_amount', '0.00')
+                ->assertJsonPath('data.wallet.settled_amount', '8.00')
+                ->assertJsonPath('data.wallet.available_amount', '13.79');
+        }
+        $this->withToken($memberToken)->getJson('/api/v1/wallet/account')->assertOk()
+            ->assertJsonPath('data.withdrawable_amount', 1379);
     }
 
     public function test_push_data_is_isolated_by_campus(): void
@@ -274,8 +290,20 @@ class PushTeamFlowTest extends TestCase
 
         $position->refresh();
         $this->assertSame('closed', $position->status);
+        $this->assertSame('expired', $position->fresh()->close_reason);
         $this->assertNotNull($position->closed_at);
         $this->assertSame(0, (int) $task->fresh()->claimed_count);
+
+        // Exact equality and an earlier task deadline must both block submission.
+        $this->freezeSecond();
+        foreach ([[null, now()], [now(), null], [now()->addHour(), now()->subMinute()]] as [$slotEnd, $taskEnd]) {
+            $task->forceFill(['ends_at' => $taskEnd, 'claimed_count' => 1])->save();
+            $position->forceFill(['status' => 'active', 'closed_at' => null, 'close_reason' => null, 'expires_at' => $slotEnd])->save();
+            $this->withToken($token)
+                ->postJson('/api/v1/push/positions/'.$position->public_id.'/submissions', ['images' => ['/proof.jpg']])
+                ->assertStatus(422);
+            $this->assertSame('expired', $position->fresh()->close_reason);
+        }
 
         $otherTask = $this->task($campus);
         $otherTask->forceFill(['claimed_count' => 2])->save();
@@ -481,6 +509,7 @@ class PushTeamFlowTest extends TestCase
 
         $position->refresh();
         $this->assertSame('closed', $position->status);
+        $this->assertSame('membership_ended', $position->fresh()->close_reason);
         $this->assertNotNull($position->closed_at);
         $this->assertSame(0, (int) $task->fresh()->claimed_count);
         $this->assertSame(1, (int) $team->fresh()->member_count);
@@ -659,6 +688,7 @@ class PushTeamFlowTest extends TestCase
             ->assertOk();
 
         $this->assertSame('closed', $position->fresh()->status);
+        $this->assertSame('team_closed', $position->fresh()->close_reason);
         $this->assertSame(0, (int) $task->fresh()->claimed_count);
         $this->assertSame(1, (int) $team->fresh()->member_count);
         $this->assertDatabaseHas('push_team_members', ['team_id' => $team->id, 'user_id' => $leader->id, 'status' => 'active']);
@@ -833,7 +863,8 @@ class PushTeamFlowTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/push/positions/'.$position['id'].'/release')
             ->assertOk()
-            ->assertJsonPath('data.status', 'closed');
+            ->assertJsonPath('data.status', 'closed')
+            ->assertJsonPath('data.close_reason', 'released');
 
         $this->assertSame(0, (int) $task->fresh()->claimed_count);
         $this->assertSame('closed', (string) PushPosition::query()->where('public_id', $position['id'])->value('status'));
@@ -889,6 +920,7 @@ class PushTeamFlowTest extends TestCase
 
         $this->assertSame(0, (int) $task->fresh()->claimed_count);
         $this->assertSame('closed', (string) PushPosition::query()->where('public_id', $position['id'])->value('status'));
+        $this->assertSame('task_closed', PushPosition::query()->where('public_id', $position['id'])->value('close_reason'));
     }
 
     public function test_draft_settlement_cannot_be_paid(): void

@@ -41,7 +41,7 @@
 
       <view class="grid">
         <view v-for="item in entries" :key="item.label" class="entry" @tap="item.action">
-          <text class="entry-mark">{{ item.mark }}</text>
+          <image v-if="entryArt[item.mark]" class="work-icon" :src="entryArt[item.mark]" mode="aspectFit" /><text v-else class="entry-mark">{{ item.mark }}</text>
           <text class="entry-label">{{ item.label }}</text>
           <text class="entry-note">{{ item.note }}</text>
         </view>
@@ -134,6 +134,7 @@ const loadDeliveryCount = async () => {
   }
 }
 
+const entryArt: Record<string,string> = {'配': '/static/mall-v2/pin.jpg', '品': '/static/mall-v2/box.jpg', '导': '/static/mall-v2/document.jpg', '批': '/static/mall-v2/books.jpg', '云': '/static/mall-v2/folder.jpg', '库': '/static/mall-v2/building.jpg', '单': '/static/mall-v2/book.jpg', '账': '/static/mall-v2/coin.jpg', '退': '/static/mall-v2/shield.jpg', '评': '/static/mall-v2/support.jpg', '营': '/static/mall-v2/gift.jpg', '印': '/static/mall-v2/mobile.jpg', '饰': '/static/mall-v2/house.jpg', '店': '/static/mall-v2/safe.jpg'}
 const entries = computed(() => [
   ...(modules.isLaunched('module_ai_lab')
     ? [{ mark: 'AI', label: 'AI 实验室', note: '文案·图片·视频', action: () => uni.navigateTo({ url: '/pages-ai-lab/index?scope=store' }) }]
@@ -216,9 +217,10 @@ onPullDownRefresh(() => { void load() })
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .empty { padding: 160rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
-.hero { background: linear-gradient(135deg, #2f6bff, #6d5efc); border-radius: 24rpx; padding: 28rpx; color: #fff; }
+.hero { background: linear-gradient(135deg, #078653, #0c624f); border-radius: 24rpx; padding: 28rpx; color: #fff; }
 .hero-top { display: flex; justify-content: space-between; align-items: flex-start; }
 .hero-name { font-size: 34rpx; font-weight: 700; display: block; }
 .hero-role { font-size: 22rpx; opacity: 0.8; margin-top: 6rpx; display: block; }
@@ -236,13 +238,13 @@ onPullDownRefresh(() => { void load() })
 .panel { background: #fff; border-radius: 20rpx; padding: 24rpx; margin-top: 20rpx; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; }
 .panel-title { font-size: 26rpx; color: #374151; font-weight: 600; }
-.panel-link { font-size: 22rpx; color: #2f6bff; }
+.panel-link { font-size: 22rpx; color: #078653; }
 .panel-row { margin-top: 16rpx; display: flex; align-items: baseline; gap: 16rpx; }
 .amount { font-size: 40rpx; font-weight: 700; color: #111827; }
 .panel-sub { font-size: 22rpx; color: #9ca3af; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16rpx; margin-top: 20rpx; }
 .entry { background: #fff; border-radius: 20rpx; padding: 24rpx 16rpx; text-align: center; }
-.entry-mark { display: inline-flex; width: 64rpx; height: 64rpx; border-radius: 18rpx; background: #eef2ff; color: #2f6bff; font-size: 28rpx; align-items: center; justify-content: center; font-weight: 700; }
+.entry-mark { display: inline-flex; width: 64rpx; height: 64rpx; border-radius: 18rpx; background: #e5f8ec; color: #078653; font-size: 28rpx; align-items: center; justify-content: center; font-weight: 700; }
 .entry-label { display: block; margin-top: 12rpx; font-size: 24rpx; color: #111827; font-weight: 600; }
 .entry-note { display: block; margin-top: 4rpx; font-size: 20rpx; color: #9ca3af; }
 .mini-row { display: flex; gap: 16rpx; margin-top: 20rpx; }
@@ -261,4 +263,8 @@ onPullDownRefresh(() => { void load() })
 .rank-name { color: #374151; font-size: 24rpx; }
 .rank-meta { color: #9ca3af; font-size: 21rpx; }
 .leave { margin-top: 32rpx; background: #fff; color: #6b7280; border-radius: 999rpx; font-size: 26rpx; }
+.page .hero{border-radius:34rpx;background:linear-gradient(128deg,#093d35,#08875d);padding:32rpx}
+.page .hero-stats{border-top:1rpx solid rgba(255,255,255,.24);padding-top:24rpx}.page .grid{gap:14rpx}
+.page .entry{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24rpx 8rpx}
+.work-icon{height:76rpx;width:76rpx;border-radius:18rpx}.page .entry-note{font-size:20rpx;color:#637970}
 </style>

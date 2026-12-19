@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none">
+  <defs>
+    <linearGradient id="suShield" x1="80" y1="34" x2="164" y2="152" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A6F0C6"/><stop offset=".55" stop-color="#3FC983"/><stop offset="1" stop-color="#0E9C58"/>
+    </linearGradient>
+    <linearGradient id="suLeaf" x1="48" y1="118" x2="78" y2="162" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C8F0D8"/><stop offset="1" stop-color="#6FCE97"/>
+    </linearGradient>
+    <linearGradient id="suCheck" x1="142" y1="120" x2="178" y2="158" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4BDD8F"/><stop offset="1" stop-color="#0B9E58"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="120" cy="182" rx="70" ry="10" fill="#E4F3E9"/>
+  <path d="M120 26l48 17v46c0 36-48 57-48 57s-48-21-48-57V43l48-17Z" fill="#fff"/>
+  <path d="M120 33l42 15v43c0 31-42 50-42 50s-42-19-42-50V48l42-15Z" fill="url(#suShield)"/>
+  <circle cx="120" cy="84" r="18" fill="#fff" opacity=".94"/>
+  <path d="M89 131c0-17 14-29 31-29s31 12 31 29c-9.6 6.2-20 9.2-31 9.2s-21.4-3-31-9.2Z" fill="#fff" opacity=".94"/>
+  <circle cx="159" cy="138" r="21" fill="#fff"/>
+  <circle cx="159" cy="138" r="16.6" fill="url(#suCheck)"/>
+  <path d="M151 138l5.8 6 10.6-11.4" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M58 152c-15-8-22-22-21-39 16 3 27 18 28 34 0 3-4 6-7 5Z" fill="url(#suLeaf)"/>
+  <path d="M184 152c15-8 22-22 21-39-16 3-27 18-28 34 0 3 4 6 7 5Z" fill="url(#suLeaf)"/>
+  <g stroke="#0EAC60" stroke-width="5" stroke-linecap="round" opacity=".7">
+    <path d="M76 44 68 33"/>
+    <path d="M94 33 92 20"/>
+  </g>
+</svg>

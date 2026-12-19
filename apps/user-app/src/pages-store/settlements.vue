@@ -145,35 +145,36 @@ onShow(() => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .campus-bar { display: flex; gap: 12rpx; margin-bottom: 16rpx; padding: 0 4rpx; font-size: 22rpx; color: #6b7280; }
-.campus-name { color: #2f6bff; font-weight: 600; }
+.campus-name { color: #078653; font-weight: 600; }
 .summary { background: linear-gradient(135deg, #111827, #374151); border-radius: 24rpx; padding: 32rpx; color: #fff; }
 .summary-label { font-size: 22rpx; opacity: 0.7; }
 .summary-value { display: block; margin-top: 8rpx; font-size: 52rpx; font-weight: 700; }
 .summary-sub { display: block; margin-top: 8rpx; font-size: 20rpx; opacity: 0.65; }
 .chips { white-space: nowrap; margin-top: 20rpx; }
 .chip { display: inline-block; padding: 10rpx 26rpx; border-radius: 999rpx; background: #fff; color: #6b7280; font-size: 24rpx; margin-right: 12rpx; }
-.chip.active { background: #2f6bff; color: #fff; }
+.chip.active { background: #078653; color: #fff; }
 .empty { padding: 140rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .list { margin-top: 16rpx; }
 .card { background: #fff; border-radius: 20rpx; padding: 22rpx; margin-bottom: 16rpx; }
 .card-top { display: flex; justify-content: space-between; align-items: center; }
 .batch { font-size: 24rpx; font-weight: 600; color: #111827; }
 .status { font-size: 20rpx; padding: 4rpx 12rpx; border-radius: 999rpx; background: #fff7ed; color: #d97706; }
-.status.confirmed { background: #eef2ff; color: #2f6bff; }
+.status.confirmed { background: #e5f8ec; color: #078653; }
 .status.paid { background: #ecfdf5; color: #059669; }
 .period { display: block; margin-top: 8rpx; font-size: 21rpx; color: #9ca3af; }
 .fee-line { display: block; margin-top: 6rpx; font-size: 20rpx; color: #6b7280; }
 .numbers { display: flex; margin-top: 20rpx; }
 .number { flex: 1; }
 .number .value { display: block; font-size: 24rpx; font-weight: 600; color: #374151; }
-.number .value.highlight { color: #2f6bff; font-size: 28rpx; }
+.number .value.highlight { color: #078653; font-size: 28rpx; }
 .number .label { display: block; margin-top: 4rpx; font-size: 18rpx; color: #9ca3af; }
 .foot { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #f3f4f6; }
 .foot-text { font-size: 20rpx; color: #9ca3af; }
 .actions { display: flex; gap: 24rpx; margin-top: 12rpx; }
-.action { color: #2f6bff; font-size: 22rpx; }
+.action { color: #078653; font-size: 22rpx; }
 .detail { margin-top: 14rpx; padding: 14rpx; border-radius: 14rpx; background: #f8fafc; }
 .detail-row { display: flex; justify-content: space-between; gap: 16rpx; padding: 10rpx 0; border-bottom: 1rpx solid #eef2f7; }
 .detail-row:last-child { border-bottom: 0; }
@@ -182,5 +183,5 @@ onShow(() => {
 .detail-amount { color: #111827; font-size: 24rpx; font-weight: 600; }
 .detail-empty { display: block; padding: 12rpx 0; color: #9ca3af; font-size: 22rpx; text-align: center; }
 .remark { display: block; margin-top: 8rpx; font-size: 20rpx; color: #6b7280; }
-.more { text-align: center; color: #2f6bff; font-size: 24rpx; padding: 20rpx; }
+.more { text-align: center; color: #078653; font-size: 24rpx; padding: 20rpx; }
 </style>

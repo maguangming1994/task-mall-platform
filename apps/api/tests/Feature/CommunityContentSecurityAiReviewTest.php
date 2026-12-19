@@ -88,7 +88,7 @@ class CommunityContentSecurityAiReviewTest extends TestCase
     /** @return array<string,mixed> */
     private function scan(string $riskLevel = 'medium'): array
     {
-        $client = $this->createMock(AliyunContentSecurityClient::class);
+        $client = $this->createStub(AliyunContentSecurityClient::class);
         $client->method('scan')->willReturn([
             'verdict' => CommunityContentSecurityService::REVIEW,
             'risk_level' => $riskLevel,

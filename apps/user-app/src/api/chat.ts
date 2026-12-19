@@ -1,6 +1,11 @@
-import { apiRequest, toQueryString } from '@/api/http'
+import { apiRequest, resolveApiAssetUrl, toQueryString } from '@/api/http'
 
-export interface ChatUser { id: string; nickname: string; avatar: string | null }
+export interface ChatUser { is_online?: boolean; id: string; nickname: string; avatar: string | null; avatar_url?: string | null }
+
+export function chatAvatar(user?: ChatUser | null) {
+  const value = user?.avatar_url || user?.avatar
+  return typeof value === 'string' && !/^\d+$/.test(value) ? resolveApiAssetUrl(value) : ''
+}
 
 export interface ChatConversation {
   id: string
@@ -9,7 +14,7 @@ export interface ChatConversation {
   last_message_type: string
   last_message_at: string | null
   unread: number
-  item: { id: string; title: string; cover: string | null; price: number } | null
+  item: { id: string; title: string; cover: string | null; cover_url?: string | null; price: number } | null
 }
 
 export interface ChatMessage {
@@ -34,7 +39,7 @@ export function ensureChatConversation(token: string, data: { user_id: string; i
 // 消息列表
 export function listChatMessages(token: string, conversationId: string, params: { page?: number; page_size?: number }) {
   const qs = toQueryString(params)
-  return apiRequest<{ items: ChatMessage[]; pagination: { page: number; page_size: number; total: number }; conversation: { id: string; other_user: ChatUser | null; item: { id: string; title: string; cover: string | null; price: number } | null } }>({ path: `/chat/conversations/${conversationId}/messages${qs ? `?${qs}` : ''}`, accessToken: token })
+  return apiRequest<{ items: ChatMessage[]; pagination: { page: number; page_size: number; total: number }; conversation: { id: string; other_user: ChatUser | null; item: { id: string; title: string; cover: string | null; cover_url?: string | null; price: number } | null } }>({ path: `/chat/conversations/${conversationId}/messages${qs ? `?${qs}` : ''}`, accessToken: token })
 }
 
 // 发消息

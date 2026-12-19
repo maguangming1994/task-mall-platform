@@ -2,7 +2,7 @@
   <view class="page">
     <view class="search-bar">
       <view class="search-input-wrap">
-        <text class="search-ic">🔍</text>
+        <image src="/static/icons/market/search.png" mode="aspectFit" style="width:30rpx;height:30rpx;vertical-align:middle;flex:none" />
         <input
           v-model="keywordInput"
           class="search-input"
@@ -18,7 +18,7 @@
     <view v-if="loading && items.length === 0" class="state"><text class="state-text">加载中…</text></view>
 
     <view v-else-if="items.length === 0" class="picker-empty">
-      <view class="ic">📦</view>
+      <view class="ic"><image src="/static/community-ui/bag.svg" mode="aspectFit" style="width:88rpx;height:88rpx;vertical-align:middle;flex:none" /></view>
       <text>{{ keyword ? '没有找到相关商品' : '暂无在售商品' }}</text>
     </view>
 
@@ -30,7 +30,7 @@
         @click="toggleSelect(item)"
       >
         <image v-if="item.cover_url" class="picker-cover" :src="coverUrl(item.cover_url)" mode="aspectFill" />
-        <view v-else class="picker-cover picker-cover-placeholder"><text>🛍</text></view>
+        <view v-else class="picker-cover picker-cover-placeholder"><image src="/static/community-ui/bag.svg" mode="aspectFit" style="width:48rpx;height:48rpx;vertical-align:middle;flex:none" /></view>
         <view class="picker-info">
           <text class="picker-name">{{ item.name }}</text>
           <text class="picker-store">{{ item.store_name || '门店商品' }}</text>

@@ -1,11 +1,12 @@
 <template>
-  <view class="push-page">
+  <view class="push-page promo">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
     </view>
     <template v-else>
+    <CampusArt name="promoSky" class="promo-sky" />
     <view class="search-row" @click="focusSearch">
       <input v-model="keyword" class="search-input" placeholder="搜索团队名称或标语" confirm-type="search" :focus="searchFocused" @blur="searchFocused = false" @confirm="reload" />
       <button class="search-btn" @tap.stop="reload">搜索</button>
@@ -23,20 +24,19 @@
 
     <view v-for="team in teams" :key="team.id" class="team-card" @tap="openTeam(team.id)">
       <view class="team-head">
-        <view class="avatar">{{ team.name.slice(0, 1) }}</view>
+        <CampusArt :name="/跑|运动|体育/.test(team.name) ? 'athletes' : 'school'" class="crest" />
         <view class="team-main">
           <view class="name-row">
             <text class="team-name">{{ team.name }}</text>
             <text class="tag">{{ team.level_code }}</text>
           </view>
           <text class="muted">{{ team.slogan || '校园地推团队' }}</text>
+          <view class="meta">
+            <text>团长　{{ team.leader?.nickname || '—' }}</text>
+            <text>{{ team.member_count }}/{{ team.member_limit }} 人　 本月 {{ team.month_orders }} 单</text>
+          </view>
         </view>
         <text class="arrow">›</text>
-      </view>
-      <view class="meta">
-        <text>团长 {{ team.leader?.nickname || '—' }}</text>
-        <text>{{ team.member_count }}/{{ team.member_limit }} 人</text>
-        <text>本月 {{ team.month_orders }} 单</text>
       </view>
       <view class="footer">
         <text class="bonus">团队加成 {{ (team.team_bonus_rate * 100).toFixed(1) }}%</text>
@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import CampusArt from '@/components/CampusArt.vue'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { applyPushLeader, listPushTeams, type PushTeamSummary } from '@/api/push'
@@ -114,6 +115,7 @@ onShow(async () => {
 </script>
 
 <style scoped>
+@import '../push-center/promotion.css';
 .push-page { min-height: 100vh; background: #f4f6f4; padding: 12px 12px 32px; box-sizing: border-box; }
 .search-row { display: flex; gap: 8px; }
 .search-input { flex: 1; height: 38px; background: #fff; border-radius: 19px; padding: 0 14px; font-size: 13px; }
@@ -139,4 +141,21 @@ onShow(async () => {
 .footer { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid #f2f4f3; font-size: 11px; }
 .bonus { color: #f2620a; }
 .cycle { color: #aeb3bb; }
+
+.crest { width:183rpx; height:192rpx; }
+.promo .team-head { gap:24rpx; }
+.promo .team-name { font-size:34rpx; }
+.promo .meta { display:flex; justify-content:space-between; flex-wrap:wrap; margin:18rpx 0; }
+.promo .footer { background:#e8f9e8; border-radius:16rpx; padding:18rpx; color:#126731; font-size:24rpx; gap:8rpx; }
+.promo .search-row { padding:9rpx; border-radius:52rpx; background:white; }
+.promo .search-input { border:0; background:transparent; }
+
+
+.promo .crest { width:216rpx; height:222rpx; }
+.promo .team-head { align-items:center; }
+.promo .meta { flex-direction:column; gap:8rpx; margin:14rpx 0 0; }
+.promo .footer { align-items:center; flex-wrap:wrap; }
+.promo .footer .bonus { color:#09632e; font-weight:750; }
+.promo .footer .cycle { color:#385743; }
+
 </style>

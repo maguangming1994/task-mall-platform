@@ -1,28 +1,52 @@
 ﻿<template>
-  <CirclePageShell current="mine" compact>
+  <view :style="navAreaStyle" class="circle-theme circle-admin mine-page" :class="{ managing: !!targetSection }">
+    <CircleSky />
+    <view v-if="ownerView" class="owner-head">
+      <view>{{ circleStore.circle?.name }}</view>
+      <text>{{ manage?.circle.description || '圈主工作台' }}</text>
+    </view>
+    <CirclePeopleHeader v-else-if="!targetSection" :preview="memberPreview" title="我的圈子" :unread="!!circleUnread" @messages="openCircleMessages" />
+    <view v-if="targetSection" class="mine-nav">
+      <view class="nav-pill" @click="backToMine">‹　{{ targetSection === 'members' ? '成员管理' : '圈公告' }}</view>
+      <view class="nav-pill" @click="openCircleMessages">消息中心 ›</view>
+    </view>
+    <view v-if="targetSection" class="hero">
+      <text class="hero-title">{{ circleStore.circle?.name || '我的圈子' }}</text>
+      <text class="hero-kicker">{{ circleStore.roleLabel }}</text>
+      <view class="admin-roster" @click="openDirectory"><view v-for="(person,i) in memberPreview" :key="person.user_id || i" class="mini-face"><CircleFace :src="person.avatar_url" :index="i" /></view>
+        <text>{{ circleStore.circle?.member_count ?? memberPreview.length }} 位成员 ›</text>
+      </view>
+    </view>
     <view v-if="loading" class="skeleton">
       <view class="tm-skeleton skel-block" />
     </view>
 
     <template v-else>
-      <view v-if="customActive && customPage" class="custom-deco">
+      <view v-if="!targetSection && customActive && customPage" class="custom-deco">
         <DecorationRenderer :page="customPage" :link-overrides="circleLinkOverrides" context="circle" />
       </view>
-      <template v-if="!customActive">
+      <template v-if="!customActive || targetSection">
+      <template v-if="!targetSection && !manage">
       <view class="profile">
         <view class="profile-deco" />
         <view class="profile-row">
-          <view class="profile-avatar">{{ nickname.slice(0, 1) }}</view>
+          <view class="profile-avatar">
+            <image v-if="auth.user?.avatar_url && !avatarFailed" :src="auth.user.avatar_url" mode="aspectFill" @error="avatarFailed = true" />
+          </view>
           <view class="profile-copy">
-            <text class="profile-name">{{ nickname }}</text>
-            <text class="profile-meta">{{ circleStore.roleLabel }} · {{ circleStore.circle?.name || '我的圈子' }}</text>
+            <view class="identity"><text class="profile-name">{{ nickname }}</text><text class="profile-badge">{{ circleStore.isManager ? circleStore.roleLabel : '普通成员' }}</text></view>
+            <text class="profile-meta">{{ joinedLabel || circleStore.circle?.name }}</text>
           </view>
-          <view class="profile-badge">
-            <CircleIcon class="profile-badge-icon" name="crown-cream" />
-            <text>{{ circleStore.roleLabel }}</text>
-          </view>
+          <view class="switch-entry" @click="switchCircle">切换 ›</view>
         </view>
-        <view class="profile-stats">
+        <view v-if="learning && !manage" class="study-row" @click="explainLearning">
+          <view class="record-title"><view class="bars"><view /><view /><view /></view>学习记录</view>
+          <view>{{ learning.checkin_days }}<text class="unit">天</text><text>打卡天数</text></view>
+          <view>{{ +(learning.study_seconds / 3600).toFixed(1) }}<text class="unit">小时</text><text>累计学习</text></view>
+          <view>{{ learning.completion_rate == null ? '—' : learning.completion_rate + '%' }}<text>任务完成率</text></view>
+          <text class="study-arrow">›</text>
+        </view>
+        <view v-if="circleStore.isManager || !learning" class="profile-stats">
           <view class="profile-stat">
             <text class="profile-stat-value">{{ stats?.member_count ?? 0 }}</text>
             <text class="profile-stat-label">圈成员</text>
@@ -42,48 +66,71 @@
         </view>
       </view>
 
-      <view class="hint-card">
-        <text class="hint-text">当前为圈子入口，课程、考试、资料与圈内任务可直接使用；商城、跑腿等校区交易需回到校园版并绑定学校。</text>
-      </view>
-
-      <view v-if="manage" class="workbench">
-        <view class="workbench-head">
-          <text class="workbench-title">圈主工作台</text>
-          <text class="workbench-note">近 7 天新增 {{ manage.stats.new_members_7d }} 人</text>
+      </template>
+      <view v-if="targetSection && !manage" class="hint-card">暂无管理权限或管理数据加载失败</view>
+      <view v-if="manage && !targetSection" class="owner-stack">
+        <view class="owner-card owner-circle" @click="circleStore.isOwner ? openSettings() : switchCircle()">
+          <image :src="manage.circle.cover_url || '/static/circle-ui/01/cover_campus.png'" mode="aspectFill" />
+          <view>我的圈子<text>{{ manage.circle.name }}</text></view><text class="chev">›</text>
         </view>
-
-        <view class="code-card">
-          <view class="code-copy">
-            <text class="code-label">入圈口令 · {{ manage.code.expires_at ? `${manage.code.expires_at.slice(5, 10)} 到期` : '长期有效' }}</text>
-            <text class="code-value">{{ manage.code.join_code || '未设置' }}</text>
-            <text class="code-meta">
-              {{ manage.code.remaining_uses === null ? '不限次数' : `剩余 ${manage.code.remaining_uses} 次` }} · 已用 {{ manage.code.used_count }} 次
-            </text>
+        <view class="owner-card owner-info">
+          <view class="owner-avatar"><image v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" mode="aspectFill" /></view>
+          <view class="owner-data">
+            <view class="owner-name">{{ nickname }} <text>{{ circleStore.roleLabel }}</text></view>
+            <view class="owner-stats">
+              <view @click="openDirectory">{{ manage.stats.member_count }}<text>成员</text></view>
+              <view @click="openPersonalLink('posts')">{{ manage.stats.post_count }}<text>动态</text></view>
+              <view @click="openPersonalLink('tasks')">{{ manage.stats.task_count }}<text>任务</text></view>
+              <view @click="openPersonalLink('courses')">{{ manage.stats.course_count }}<text>课程</text></view>
+            </view>
           </view>
-          <button class="code-btn" :disabled="!manage.code.join_code" @click="copyCode">
-            <CircleIcon class="code-btn-icon" name="copy-white" />
-            <text>复制</text>
-          </button>
         </view>
-
-        <view v-if="circleStore.isManager" class="announce-card">
+        <view class="owner-card owner-tools">
+          <view class="owner-title"><view class="crown-art" />{{ circleStore.isOwner ? '圈主工作台' : '管理员工作台' }}<text class="owner-more" @click="showOwnerMenu">更多 ⋯</text></view>
+          <view class="owner-grid">
+            <view @click="jumpTo('publish')"><CircleIcon class="tool-art" name="pen-brand" />发布公告</view>
+            <view @click="jumpTo('members')"><CircleIcon class="tool-art" name="users-mist" />成员管理</view>
+            <view @click="openPersonalLink('tasks')"><CircleIcon class="tool-art" name="task-active" />任务管理</view>
+            <view @click="openPersonalLink('courses')"><CircleIcon class="tool-art" name="book-active" />课程管理</view>
+          </view>
+        </view>
+        <view class="owner-card owner-pass"><CircleCodeBar :code="manage.code.join_code" :editable="circleStore.isOwner" @copy="copyCode" @edit="openSettings" /></view>
+        <view class="poster-strip" @click="openPoster">
+          <view>生成分享海报<text>一键生成精美邀请海报，邀请同学加入圈子。</text></view>
+          <image :src="manage.circle.cover_url || '/static/circle-ui/01/cover_campus.png'" mode="aspectFill" />
+          <text class="plane">➤</text><text class="poster-go">生成海报 ›</text>
+        </view>
+        <view class="owner-card owner-actions">
+          <view @click="openAnnouncements"><CircleIcon class="line-icon" name="megaphone-amber" />公告管理<text class="chev">›</text></view>
+          <view @click="jumpTo('members')"><CircleIcon class="line-icon" name="users-mist" />成员管理<text class="chev">›</text></view>
+        </view>
+      </view>
+      <view v-if="manage && targetSection" class="workbench">
+        <view v-if="targetSection === 'publish' && circleStore.isManager" id="publish" class="announce-card">
           <view class="announce-head">
-            <text class="announce-title">圈公告</text>
+            <text class="announce-title">发布公告</text>
             <text class="announce-history" @click="openAnnouncements">历史公告 ›</text>
           </view>
-          <textarea v-model="announcementDraft" class="announce-input" maxlength="500" placeholder="发布公告，圈成员进入圈子即可看到" />
+          <text class="field-title">公告标题</text>
+          <input v-model="announcementTitle" class="notice-title" maxlength="30" placeholder="选填，最多 30 字" />
+          <text class="field-title">公告内容 · {{ announcementDraft.length }}/{{ bodyLimit }}</text>
+          <textarea v-model="announcementDraft" class="announce-input" :maxlength="bodyLimit" placeholder="发布公告，圈成员进入圈子即可看到" />
+          <view class="notify-row"><text>发布时提醒成员</text><switch color="#095aff" :checked="notifyMembers" @change="onNotifyChange" /></view>
           <view class="announce-actions">
-            <button class="btn-solid" :loading="savingAnnouncement" @click="saveAnnouncement">保存公告</button>
-            <button class="btn-ghost" :disabled="!manage.code.join_code" @click="openPoster">生成分享海报</button>
+            <button class="btn-solid" :disabled="announcementDraft.length > bodyLimit || !!(announcementTitle.trim() && !announcementDraft.trim())" :loading="savingAnnouncement" @click="saveAnnouncement">保存公告</button>
+
           </view>
         </view>
 
-        <view class="members-head">
-          <text class="members-title">成员管理 <text class="members-count">{{ manage.stats.member_count }}</text></text>
-          <text class="batch-toggle" @click="toggleBatchMode">{{ batchMode ? '退出批量' : '批量管理 ›' }}</text>
+        <template v-if="targetSection === 'members'">
+        <view id="members" class="members-head">
+          <text class="members-title">{{ recentOnly ? '近 7 天活跃成员' : '成员管理' }} <text class="members-count">{{ recentOnly ? manage.member_pagination.total : manage.stats.member_count }}</text></text>
+          <view class="manage-art" />
         </view>
+        <view class="manage-subtitle">管理圈子成员，维护良好学习环境</view>
         <view class="member-filter-row">
-          <text class="filter-chip" :class="{ active: !memberMutedOnly }" @click="setMutedFilter(false)">全部成员</text>
+          <text class="batch-toggle" @click="toggleBatchMode">{{ batchMode ? '退出批量' : '批量管理 ›' }}</text>
+          <text class="filter-chip" :class="{ active: !memberMutedOnly }" @click="setMutedFilter(false)">{{ recentOnly ? '活跃成员' : '全部成员' }}</text>
           <text class="filter-chip" :class="{ active: memberMutedOnly }" @click="setMutedFilter(true)">禁言中</text>
         </view>
         <view class="member-toolbar">
@@ -106,20 +153,20 @@
             @click="batchMode ? toggleSelected(member) : undefined"
           >
             <view v-if="batchMode" class="member-check" :class="{ checked: isSelected(member) }">{{ isSelected(member) ? '✓' : '' }}</view>
-            <view class="member-avatar">{{ member.nickname.slice(0, 1) }}</view>
+            <view class="member-avatar"><CircleFace :seed="member.nickname" /></view>
             <view class="member-copy">
               <view class="member-name-row">
                 <text class="member-name">{{ member.nickname }}</text>
                 <text v-if="member.muted_until" class="muted-tag">禁言至 {{ member.muted_until.slice(5, 16) }}</text>
               </view>
-              <text class="member-meta">{{ sourceLabel(member.joined_via) }} · {{ member.last_active_at ? `最近活跃 ${member.last_active_at.slice(5, 16)}` : '暂无活跃记录' }}</text>
+              <text class="member-meta">{{ member.joined_at ? '加入于 ' + member.joined_at.slice(0, 10) : sourceLabel(member.joined_via) }}</text>
             </view>
             <text class="member-role" :class="member.role">{{ roleLabel(member.role) }}</text>
             <button
               v-if="!batchMode && canManageMember(member)"
               class="member-action"
               @click.stop="openMemberActions(member)"
-            >管理</button>
+            >管理 ⌄</button>
           </view>
         </view>
         <view v-if="batchMode" class="batch-bar">
@@ -133,61 +180,62 @@
         <button v-if="manage.member_pagination.has_more" class="load-more-btn" :loading="loadingMembers" @click="loadMoreMembers">
           加载更多成员
         </button>
+        </template>
       </view>
       </template>
 
-      <SharePosterSheet
-        :visible="posterVisible"
-        kicker="CIRCLE INVITE"
-        heading="圈子邀请海报"
-        label="圈子邀请"
-        :title="circleStore.circle?.name || '加入我的圈子'"
-        :content="`入圈口令：${manage?.code.join_code || ''}，扫码或输入口令即可加入。`"
-        :link="circleInviteLink"
-        qr-target-type="circle"
-        :qr-target-id="circleStore.circle?.id || ''"
-        canvas-id="circlePosterCanvas"
-        @close="posterVisible = false"
-      />
 
-      <view class="links">
+
+      <view v-if="!targetSection && !customActive && !manage" class="personal-links">
+        <view v-for="entry in personalLinks" :key="entry.path" @click="openPersonalLink(entry.path)">
+          <image class="shortcut-art" :src="entry.icon" mode="aspectFit" />
+          <text>{{ entry.name }}</text>
+          <text class="shortcut-sub">{{ entry.hint }}</text>
+        </view>
+      </view>
+      <view v-if="!targetSection && (!manage || customActive)" class="links">
+        <view v-if="manage" class="link-row" @click="openCircleMessages">圈子消息</view>
+        <view v-if="manage" class="link-row" @click="switchCircle">切换圈子</view>
         <view v-if="circleStore.isOwner" class="link-row" @click="openSettings">
           <CircleIcon class="link-icon" name="settings-ink" />
           <text class="link-label">圈子设置</text>
           <text class="link-chev">›</text>
         </view>
-        <view class="link-row" @click="openCircleMessages">
-          <CircleIcon class="link-icon" name="bell-ink" />
-          <text class="link-label">圈子消息</text>
-          <text v-if="circleUnread" class="link-badge">{{ circleUnread }}</text>
-          <text v-else class="link-chev">›</text>
-        </view>
-        <view class="link-row" @click="switchCircle">
-          <CircleIcon class="link-icon" name="code-ink" />
-          <text class="link-label">切换圈子</text>
-          <text class="link-chev">›</text>
-        </view>
         <view class="link-row" @click="backToCampus">
-          <CircleIcon class="link-icon" name="home-ink" />
-          <text class="link-label">返回校园版</text>
+          <CircleIcon class="link-art" name="home-ink" />
+          <text class="link-label">切换校园版</text>
           <text class="link-chev">›</text>
         </view>
         <view v-if="!circleStore.isOwner" class="link-row danger" @click="leaveCircle">
-          <CircleIcon class="link-icon" name="back-ink" />
+          <view class="link-art leave-art" />
           <text class="link-label">退出圈子</text>
           <text class="link-chev">›</text>
         </view>
       </view>
     </template>
-  </CirclePageShell>
+    <CircleTabBar :current="targetSection ? undefined : 'mine'" />
+    <view v-if="memberMenu" class="member-mask" @click.self="memberMenu = null">
+      <view class="member-sheet">
+        <view class="sheet-avatar"><CircleFace :seed="memberMenu.nickname" /></view>
+        <view class="sheet-name">{{ memberMenu.nickname }}</view>
+        <button v-for="(action,i) in memberMenu.actions" :key="action.label" :class="{ destructive: action.label === '移出圈子' || action.label === '转让圈主' }" @click="runMemberAction(i)">{{ action.label }}</button>
+        <button class="cancel-action" @click="memberMenu = null">取消</button>
+      </view>
+    </view>
+  </view>
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
+import CircleCodeBar from '@/components/circle/CircleCodeBar.vue'
+import CircleSky from '@/components/circle/CircleSky.vue'
+import CircleFace from '@/components/circle/CircleFace.vue'
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
-import CirclePageShell from '@/components/circle/CirclePageShell.vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import CirclePeopleHeader from '@/components/circle/CirclePeopleHeader.vue'
+import CircleTabBar from '@/components/circle/CircleTabBar.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
-import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import {
   batchRemoveCircleMembers,
   getCircleHome,
@@ -216,12 +264,21 @@ const auth = useAuthStore()
 const circleStore = useCircleStore()
 const decorationStore = useCircleDecorationStore()
 const loading = ref(true)
+const memberPreview = ref<import('@/api/circles').CircleMemberBrief[]>([])
+const avatarFailed = ref(false)
+const joinedLabel = ref('')
+const learning = ref<import('@/api/circles').CircleHomeResult['learning_stats']>(null)
 const stats = ref<CircleShellStats | null>(null)
 const manage = ref<CircleManageResult | null>(null)
+const announcementTitle = ref('')
+const notifyMembers = ref(true)
+function onNotifyChange(event: Event | { detail: { value: boolean } }) {
+  if ('detail' in event) notifyMembers.value = event.detail.value
+}
+const bodyLimit = computed(() => 500 - (announcementTitle.value.trim() ? announcementTitle.value.trim().length + 1 : 0))
 const announcementDraft = ref('')
 const savingAnnouncement = ref(false)
 const memberWorking = ref(false)
-const posterVisible = ref(false)
 const memberKeyword = ref('')
 const loadingMembers = ref(false)
 const circleUnread = ref(0)
@@ -245,12 +302,27 @@ const circleLinkOverrides: Record<string, string> = {
 
 const nickname = computed(() => auth.user?.nickname || auth.user?.phone_masked || '圈成员')
 
-// 海报二维码指向口令入圈页，扫码后直接带入口令预览
-const circleInviteLink = computed(() => {
-  const code = manage.value?.code.join_code
-  return code ? `/pages-circle/join/index?code=${encodeURIComponent(code)}` : ''
-})
+const targetSection = ref('')
+const ownerView = computed(() => !!manage.value && !targetSection.value && !customActive.value)
+function showOwnerMenu() {
+  const items = [
+    { label: '圈子消息', open: openCircleMessages },
+    { label: '切换圈子', open: switchCircle },
+    { label: '切换校园版', open: backToCampus },
+    circleStore.isOwner ? { label: '圈子设置', open: openSettings } : { label: '退出圈子', open: leaveCircle },
+  ]
+  uni.showActionSheet({
+    itemList: items.map(item => item.label),
+    success: ({ tapIndex }) => items[tapIndex]?.open(),
+  })
+}
 
+const recentOnly = ref(false)
+onLoad(query => {
+  recentOnly.value = query?.recent === '1'
+  if (query?.section === 'publish' || query?.section === 'members') targetSection.value = query.section
+  if (targetSection.value) uni.setNavigationBarTitle({ title: targetSection.value === 'members' ? '成员管理' : '发布公告' })
+})
 onShow(() => {
   if (!ensureCircleEntry()) return
   void load()
@@ -263,12 +335,19 @@ async function load() {
   void decorationStore.ensure(circle.id, auth.accessToken || null)
   void loadCircleUnread(circle.id)
   try {
-    const home = await getCircleHome(circle.id, auth.accessToken || null)
+    const home = await getCircleHome(circle.id, auth.accessToken || null, !targetSection.value)
+    learning.value = home.learning_stats
+    memberPreview.value = home.member_preview ?? []
+    const joined = Date.parse((home.my_membership?.joined_at ?? '').replace(' ', 'T'))
+    joinedLabel.value = Number.isFinite(joined) ? '加入圈子 ' + Math.max(0, Math.floor((Date.now() - joined) / 86400000)) + ' 天' : ''
     circleStore.updateRole(home.my_role ?? circle.role)
     stats.value = home.stats ?? null
-    announcementDraft.value = home.circle.announcement ?? ''
+    const saved = home.circle.announcement ?? ''
+    const split = saved.indexOf('\n')
+    announcementTitle.value = split > 0 && split <= 30 ? saved.slice(0, split) : ''
+    announcementDraft.value = announcementTitle.value ? saved.slice(split + 1) : saved
     if (circleStore.isManager) {
-      manage.value = await getCircleManage(circle.id, { member_page: 1 }, auth.accessToken || null)
+      manage.value = await getCircleManage(circle.id, { member_page: 1, recent_only: recentOnly.value ? '1' : undefined }, auth.accessToken || null)
     }
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '圈子信息加载失败', icon: 'none' })
@@ -298,12 +377,31 @@ function copyCode() {
   })
 }
 
+const personalLinks = [
+  { path: 'posts', icon: '/static/circle-ui/02/q_chat.png', name: '我的动态', hint: '发布 · 评论 · 点赞' },
+  { path: 'tasks', icon: '/static/circle-ui/02/q_task.png', name: '我的任务', hint: '待办 · 进行中 · 已完成' },
+  { path: 'courses', icon: '/static/circle-ui/02/q_book.png', name: '我的课程', hint: '已学 · 收藏 · 进度' },
+]
+function openPersonalLink(path: string) {
+  uni.navigateTo({ url: '/pages-circle/' + path + '/index' })
+}
+function explainLearning() {
+  uni.showModal({ title: '学习记录', content: '打卡按本圈日期去重。时长按本圈可见课程的课时播放位置合计，包含其他入口的学习进度。完成率为本圈已审核通过的任务占未取消领取记录的比例。', showCancel: false })
+}
+function openDirectory() { uni.navigateTo({ url: '/pages-circle/members/index' }) }
+function backToMine() {
+  if (getCurrentPages().length > 1) uni.navigateBack()
+  else uni.reLaunch({ url: '/pages-circle/mine/index' })
+}
+function jumpTo(section: string) {
+  uni.navigateTo({ url: '/pages-circle/mine/index?section=' + section })
+}
 function openPoster() {
   if (!manage.value?.code.join_code) {
     uni.showToast({ title: '请先配置入圈口令', icon: 'none' })
     return
   }
-  posterVisible.value = true
+  uni.navigateTo({ url: '/pages-circle/invite/index' })
 }
 
 function openSettings() {
@@ -333,8 +431,8 @@ async function saveAnnouncement() {
   if (!circle || !auth.accessToken || savingAnnouncement.value) return
   savingAnnouncement.value = true
   try {
-    const result = await updateCircleAnnouncement(auth.accessToken, circle.id, announcementDraft.value.trim() || null)
-    announcementDraft.value = result.announcement ?? ''
+    await updateCircleAnnouncement(auth.accessToken, circle.id, [announcementTitle.value.trim(), announcementDraft.value.trim()].filter(Boolean).join('\n') || null, notifyMembers.value)
+    backToMine()
     uni.showToast({ title: '公告已保存', icon: 'success' })
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '公告保存失败', icon: 'none' })
@@ -349,6 +447,12 @@ function canManageMember(member: CircleManageMember) {
   return circleStore.isOwner || member.role === 'member'
 }
 
+const memberMenu = ref<{ nickname: string; actions: Array<{ label: string; run: () => void }> } | null>(null)
+function runMemberAction(index: number) {
+  const action = memberMenu.value?.actions[index]
+  memberMenu.value = null
+  action?.run()
+}
 function openMemberActions(member: CircleManageMember) {
   const circle = circleStore.circle
   if (!circle || !member.user_id || !auth.accessToken || memberWorking.value) return
@@ -359,20 +463,21 @@ function openMemberActions(member: CircleManageMember) {
   }
   // 禁言仅对本圈发言生效，到期自动恢复，也可随时手动解除
   if (member.muted_until) {
-    actions.push({ label: '解除禁言', run: () => void muteMember(member, { unmute: true }) })
+    actions.unshift({ label: '解除禁言', run: () => void muteMember(member, { unmute: true }) })
   } else {
-    actions.push({ label: '禁言 1 天', run: () => void muteMember(member, { hours: 24 }) })
-    actions.push({ label: '禁言 7 天', run: () => void muteMember(member, { hours: 168 }) })
-    actions.push({ label: '禁言 30 天', run: () => void muteMember(member, { hours: 720 }) })
+    actions.unshift({ label: '设置禁言时长', run: () => {
+      memberMenu.value = {
+        nickname: member.nickname,
+        actions: [1, 7, 30].map(days => ({
+          label: '禁言 ' + days + ' 天',
+          run: () => void muteMember(member, { hours: days * 24 }),
+        })),
+      }
+    } })
   }
   if (circleStore.isOwner) actions.push({ label: '转让圈主', run: () => confirmTransferOwner(member) })
   actions.push({ label: '移出圈子', run: () => confirmRemoveMember(member) })
-  uni.showActionSheet({
-    itemList: actions.map((item) => item.label),
-    success(result) {
-      actions[result.tapIndex]?.run()
-    },
-  })
+  memberMenu.value = { nickname: member.nickname, actions }
 }
 
 async function muteMember(member: CircleManageMember, payload: { hours?: number; unmute?: boolean }) {
@@ -523,7 +628,7 @@ async function refreshMembers() {
   const result = await getCircleManage(
     circle.id,
     {
-      member_keyword: memberKeyword.value.trim() || undefined,
+      recent_only: recentOnly.value ? '1' : undefined, member_keyword: memberKeyword.value.trim() || undefined,
       member_muted: memberMutedOnly.value ? '1' : undefined,
       member_page: 1,
     },
@@ -567,7 +672,7 @@ async function loadMoreMembers() {
     const nextPage = current.member_pagination.page + 1
     const result = await getCircleManage(
       circle.id,
-      { member_keyword: memberKeyword.value.trim() || undefined, member_muted: memberMutedOnly.value ? '1' : undefined, member_page: nextPage },
+      { recent_only: recentOnly.value ? '1' : undefined, member_keyword: memberKeyword.value.trim() || undefined, member_muted: memberMutedOnly.value ? '1' : undefined, member_page: nextPage },
       auth.accessToken || null,
     )
     manage.value = { ...result, members: [...current.members, ...result.members] }
@@ -652,6 +757,8 @@ function leaveCircle() {
 </script>
 
 <style scoped>
+@import "./owner.css";
+@import "../management.css";
 .skeleton { padding: 4rpx; }
 .skel-block { height: 240rpx; border-radius: 32rpx; }
 .custom-deco { padding-bottom: 8rpx; }
@@ -738,4 +845,140 @@ function leaveCircle() {
 .link-chev { color: #b9c6bd; font-size: 26rpx; }
 .link-badge { display: inline-flex; min-width: 30rpx; height: 30rpx; padding: 0 8rpx; align-items: center; justify-content: center; border-radius: 999rpx; background: #f26b4e; color: #fff; font-size: 16rpx; font-weight: 700; }
 .link-row.danger .link-label { color: #c23b3b; }
+.mine-nav,.tools { display:flex; align-items:center; justify-content:space-between }
+.nav-pill { background:#ffffffea; color:#17366b; font-size:23rpx; font-weight:700; border-radius:42rpx; padding:10rpx 22rpx }
+.tools { margin:24rpx 0; gap:8rpx }
+.tools view { flex:1; font-size:22rpx; text-align:center; font-weight:600 }
+.tools image { display:block; width:78rpx; height:72rpx; margin:0 auto 10rpx }
+.circle-admin .profile { background:#fff; box-shadow:var(--tm-theme-shadow); color:#0d1b3e; border-radius:28rpx }
+.profile .profile-meta,.profile .profile-stat-label { color:#627492; font-size:22rpx }
+.profile .profile-stats { border-color:#e4ebfb }
+.profile .profile-avatar,.profile .profile-badge { color:#145eff; background:#e7efff }
+.profile .profile-stat-value { color:#0d1b3e }
+.workbench .code-card,.workbench .announce-card { background:#f3f7ff; border-color:#dfebff }
+.workbench .btn-solid,.workbench .code-btn { background:#145eff; color:#fff; border-radius:36rpx }
+.workbench .member-avatar { background:#e7efff; color:#1859d8 }
+.member-mask { position:fixed; inset:0; z-index:1200; display:flex; align-items:flex-end; background:rgba(7,18,45,.52) }
+.member-sheet { background:white; border-radius:40rpx 40rpx 0 0; width:100%; padding:36rpx 30rpx calc(20rpx + env(safe-area-inset-bottom)); max-height:85vh; overflow:auto; box-sizing:border-box; text-align:center }
+.sheet-avatar { width:88rpx; line-height:88rpx; border-radius:50%; margin:auto; background:#dae8ff; color:#145eff; font-size:35rpx }
+.sheet-name { margin:14rpx 0 22rpx; font-size:30rpx; font-weight:700 }
+.member-sheet button { margin-top:12rpx; background:#f1f6ff; color:#155aec; border-radius:42rpx; font-size:26rpx; line-height:78rpx }
+.member-sheet .destructive { background:#fff1ef; color:#cc3939 }
+.member-sheet .cancel-action { background:#f3f4f8; color:#3d4a64 }
+.field-title {display:block;font-size:26rpx;font-weight:700;margin:22rpx 0 12rpx}
+.notice-title,.notify-row {padding:18rpx 20rpx;border-radius:18rpx;background:#f5f8ff;font-size:26rpx;border:1rpx solid #dbe6fa}
+.notify-row {display:flex;align-items:center;justify-content:space-between;margin:20rpx 0}
+.circle-admin .profile {background:white;color:#102044;border-radius:30rpx;box-shadow:0 10rpx 30rpx #16418b0d}
+.circle-admin .profile-name,.circle-admin .profile-stat-value {color:#102044}
+.circle-admin .profile-meta,.circle-admin .profile-stat-label {color:#53678a}
+.circle-admin .profile-badge,.circle-admin .profile-avatar {color:#1059ed;background:#e6efff}
+.personal-links {display:flex;margin:20rpx 0;padding:26rpx 0;border-radius:26rpx;background:white}
+.personal-links view {flex:1;text-align:center;font-size:27rpx;font-weight:700;color:#102044}
+
+.invite-banner { display:flex;gap:14rpx;align-items:center;padding:18rpx;margin-top:16rpx;background:linear-gradient(110deg,#f4f8ff,#deebff);border-radius:24rpx;font-size:27rpx;font-weight:750 }
+.invite-banner image { width:90rpx;height:90rpx }
+.invite-banner view { flex:1 }
+.invite-banner view text { display:block;color:#617293;font-size:21rpx;margin-top:6rpx;font-weight:400 }
+.invite-banner > text { color:white;background:#095aff;border-radius:32rpx;padding:12rpx 20rpx;font-size:23rpx }
+.workbench #publish { background:white;border:0;margin:0;padding:0 }
+#publish .announce-input { min-height:340rpx;background:#f8faff;border:1rpx solid #dbe6fa }
+#publish .btn-solid { width:100%;flex:1;font-size:28rpx;height:78rpx;line-height:78rpx }
+.workbench #members { margin-top:0 }
+.workbench .member-action { color:#095aff;border:1rpx solid #82adff;background:white;border-radius:36rpx }
+.member-mask .member-sheet button:not(.cancel-action) { background:white;border:2rpx solid currentColor;line-height:66rpx }
+.member-mask .member-sheet .destructive {color:#df3346}
+.member-mask .member-sheet {max-height:85vh;overflow:auto}
+.study-row {display:flex;align-items:center;padding:24rpx 0 8rpx;margin-top:20rpx;border-top:1rpx solid #e6edfa;text-align:center;font-size:26rpx;font-weight:750}
+.study-row view {flex:1}
+.study-row text {display:block;color:#586984;font-size:20rpx;font-weight:450;margin-top:8rpx}
+.circle-admin .profile-deco {display:none}
+.workbench .member-item {gap:12rpx;padding:18rpx 0}
+.workbench .member-avatar {width:70rpx;height:70rpx;line-height:70rpx;border-radius:50%;flex:none}
+.workbench .member-name {font-size:26rpx;font-weight:750}
+.workbench .member-meta {font-size:20rpx;line-height:1.45;white-space:normal}
+.workbench .member-action {font-size:21rpx;min-width:110rpx;padding:0 10rpx;flex:none}
+.workbench .member-toolbar {background:#f4f7ff;border-radius:40rpx}
+.member-mask .sheet-avatar {border-radius:50%;width:106rpx;height:106rpx;line-height:106rpx;font-size:44rpx}
+.member-mask .member-sheet {border-radius:42rpx 42rpx 0 0;padding:40rpx 52rpx calc(34rpx + env(safe-area-inset-bottom))}
+
+.circle-admin .profile .profile-badge {font-weight:700}
+.workbench .member-copy {min-width:0}
+.workbench .member-name-row {flex-wrap:wrap}
+.workbench .member-item .member-role.member {display:none}
+.workbench .member-name,.workbench .member-meta {overflow-wrap:anywhere}
+.workbench .member-action {min-width:104rpx;line-height:50rpx;height:52rpx}
+.workbench .code-value {overflow-wrap:anywhere;white-space:normal}
+.member-mask .member-sheet {box-sizing:border-box}
+.circle-admin .study-row view {min-width:0;overflow-wrap:anywhere}
+.circle-admin .profile {padding:20rpx 26rpx 24rpx}
+.profile-row .profile-avatar {width:124rpx;height:124rpx;overflow:hidden;background:url('/static/circle-ui/11/art-3.png') 8.68% 38.43% / 588.51% 1177.01% no-repeat}
+.profile-avatar image {width:100%;height:100%}
+.identity {display:flex;align-items:center;gap:14rpx}
+.identity .profile-name {font-size:36rpx}
+.identity .profile-badge {font-size:21rpx;height:36rpx;padding:0 12rpx;border-radius:12rpx}
+.profile-copy .profile-meta {margin-top:9rpx;font-size:25rpx;color:#40506b}
+.switch-entry {font-size:24rpx;color:#52637c;flex:none;padding:14rpx 0}
+.profile .study-row {padding:20rpx 0 0;margin-top:14rpx;font-size:31rpx;color:#10182e}
+.profile .study-row > view + view {border-left:2rpx solid #dce4ef}
+.profile .study-row .unit {display:inline;font-size:20rpx;color:inherit;margin-left:3rpx}
+.profile .study-row .record-title {font-size:24rpx}
+.profile .study-row .study-arrow {font-size:42rpx;color:#263449;margin:0}
+.bars {display:flex;justify-content:center;gap:6rpx;align-items:flex-end;margin-bottom:6rpx}
+.bars view {max-width:12rpx;border-radius:5rpx;height:24rpx;background:linear-gradient(135deg,#d5c0ff,#7550ee)}
+.bars view:nth-child(2) {height:34rpx}
+.bars view:last-child {height:46rpx}
+.personal-links > view + view {border-left:1rpx solid #e3eaf7}
+.personal-links > view {font-size:30rpx}
+.shortcut-sub {display:block;font-size:20rpx;font-weight:450;line-height:1.5;margin-top:10rpx;color:#384a69}
+.circle-admin .links .link-row {min-height:91rpx;color:#10182e;background:white}
+.circle-admin .links .link-label {font-size:28rpx;font-weight:700;color:#10182e}
+.shortcut-art {display:block;width:94rpx;height:84rpx;margin:0 auto 12rpx}
+.link-art {width:44rpx;flex:none;height:44rpx}
+.leave-art {width:60rpx;height:60rpx;background-size:1280% 2560%;background-position-x:8.47%}
+.leave-art {background-image:url('/static/circle-ui/11/art-3.png');background-repeat:no-repeat;background-position-y:83.13%}
+.circle-admin .mine-nav {padding-top:max(env(safe-area-inset-top), var(--tm-custom-header-top, 0px))}
+.circle-admin .study-row .record-title {font-size:25rpx}
+.circle-admin .personal-links > view {min-width:0}
+.circle-admin .link-row .link-chev {font-size:38rpx;color:#39465d}
+.member-avatar,.sheet-avatar {flex:none;overflow:hidden;border-radius:50%}
+.admin-roster {display:flex;align-items:center;margin-top:16rpx;font-size:23rpx;color:#102043}
+.mini-face {width:52rpx;height:52rpx;border-radius:50%;border:2rpx solid white}
+.mini-face + .mini-face {margin-left:-12rpx}
+.admin-roster text {margin-left:14rpx}
+.circle-admin .hero-title {font-weight:850;margin:10rpx 0}
+.circle-admin .workbench-title,.circle-admin .members-title,.circle-admin .announce-title {font-size:34rpx;font-weight:800}
+.workbench .tools {background:#f4f7ff;border-radius:22rpx;padding:16rpx 0}
+.workbench .tools image {width:86rpx;height:76rpx}
+.workbench .invite-banner image {width:110rpx;height:98rpx}
+.workbench .member-avatar,.member-mask .sheet-avatar {padding:0;box-sizing:border-box}
+.people-art {width:90rpx;height:90rpx;background:url('/static/circle-ui/11/art-2.png') 6.71% 37.82% / 640% 1280% no-repeat;mix-blend-mode:multiply}
+.workbench .tools .people-art {width:76rpx;height:76rpx;margin:0 auto 10rpx;flex:none}
+.overview-title .people-art {width:50rpx;height:50rpx}
+.mine-page.circle-admin {padding-top:0}
+.circle-theme.circle-admin.mine-page:not(.managing) {padding-left:12rpx;padding-right:12rpx}
+.mine-page.managing .mine-nav {padding:max(calc(24rpx + env(safe-area-inset-top)), var(--tm-custom-header-top, 0px)) 12rpx 0}
+.mine-page.managing .hero {padding:30rpx 16rpx 12rpx}
+.mine-page.managing .workbench {padding:26rpx 24rpx;margin-top:22rpx}
+.mine-page .member-mask .member-sheet {padding:38rpx 46rpx calc(36rpx + env(safe-area-inset-bottom))}
+.mine-page .member-mask .member-sheet button {margin-top:16rpx}
+.mine-page .profile {padding:24rpx 28rpx}
+.mine-page .study-row {padding:25rpx 0 8rpx;margin-top:20rpx}
+.mine-page .personal-links {margin:22rpx 0;padding:30rpx 0}
+.mine-page .links {margin-top:22rpx}
+.mine-page .links .link-row {box-sizing:border-box;min-height:100rpx;padding:20rpx 28rpx}
+.mine-page .workbench {margin-top:22rpx}
+
+.mine-page.managing .members-head {position:relative;margin:6rpx 0 12rpx}
+.manage-art {position:absolute;right:0;top:-12rpx;width:166rpx;height:135rpx;mask-image:radial-gradient(ellipse 62% 60%,black 69%,transparent 100%);background:url('/static/circle-ui/09/art-2.png') 91% 31.5% / 441.4% 1113% no-repeat}
+.manage-subtitle {font-size:23rpx;color:#475979;max-width:72%;margin-bottom:34rpx}
+.mine-page .member-filter-row {align-items:center;flex-wrap:wrap;gap:10rpx}
+.mine-page .member-filter-row .batch-toggle {order:3;margin-left:auto;font-size:22rpx}
+.mine-page .filter-chip {font-size:23rpx;padding:0 18rpx}
+.mine-page .filter-chip.active {background:#095aff;color:white;border-color:#095aff}
+.mine-page .workbench .member-item:not(.selecting) {background:#f8faff;border-radius:22rpx;padding:12rpx 14rpx;border:1rpx solid #edf1fa}
+.mine-page .workbench .member-name {font-size:28rpx}
+.mine-page .workbench .member-meta {font-size:22rpx}
+.mine-page .profile {padding:30rpx 28rpx}
+.mine-page .personal-links {padding:36rpx 0}
+
 </style>

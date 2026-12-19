@@ -276,6 +276,13 @@ export async function listCoursePackageEnrollments(
   return adminRequest(`/admin/course-packages/${encodeURIComponent(id)}/enrollments${suffix ? `?${suffix}` : ''}`)
 }
 
+export async function refundCoursePackageEnrollment(id: string, input: { reason: string }) {
+  return adminRequest<CoursePackageEnrollmentRow>(`/admin/course-package-enrollments/${encodeURIComponent(id)}/refund`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
 export async function listCourseApplications(
   filters: { role?: string; status?: string; keyword?: string; page?: number; page_size?: number } = {},
 ): Promise<{ items: CourseApplicationRow[]; pagination: { page: number; page_size: number; total: number } }> {

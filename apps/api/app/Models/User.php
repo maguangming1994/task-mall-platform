@@ -15,6 +15,7 @@ use App\Modules\Identity\Models\UserIdentityVerification;
 use App\Modules\Notification\Models\NotificationPreference;
 use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Task\Models\TaskPublisher;
+use App\Modules\Upload\Models\UploadedFile;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -86,6 +87,12 @@ class User extends Authenticatable
                 $user->campus_id = $campusId;
             }
         });
+    }
+
+    public function avatarFile(): BelongsTo
+    {
+        return $this->belongsTo(UploadedFile::class, 'avatar_file_id')
+            ->where('purpose', 'avatar')->where('status', 'clean');
     }
 
     public function identities(): HasMany

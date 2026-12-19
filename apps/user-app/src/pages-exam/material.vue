@@ -118,7 +118,9 @@ function goBack() {
   uni.navigateBack()
 }
 
+const fromCircle = ref(false)
 onLoad(async (query) => {
+  fromCircle.value = query?.from === 'circle'
   materialId.value = typeof query?.id === 'string' ? query.id : ''
   await modules.ensureReady()
   if (!moduleEnabled.value) {
@@ -127,7 +129,7 @@ onLoad(async (query) => {
   }
   if (!auth.isAuthenticated) {
     loading.value = false
-    navigateToLogin(`/pages-exam/material?id=${materialId.value}`)
+    navigateToLogin(`/pages-exam/material?id=${materialId.value}${fromCircle.value ? '&from=circle' : ''}`)
     return
   }
   await load()
@@ -151,7 +153,8 @@ onUnload(() => {
 </script>
 
 <template>
-  <view class="page">
+  <view class="page" :class="{ 'circle-exam': fromCircle }">
+    <image v-if="fromCircle" class="exam-sky" src="/static/circle-pilot/sky.jpg" mode="scaleToFill" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_exam" />
     <view v-else-if="loading" class="hint">加载中…</view>
     <view v-else-if="errorText" class="empty">
@@ -205,6 +208,7 @@ onUnload(() => {
 </template>
 
 <style scoped>
+@import "./circle-exam.css";
 .page { --green: #0BBF63; --green-deep: #08A152; --green-soft: #E7F9EF; --ink: #10213A; --muted: #748099; --line: #E7EAEE; min-height: 100vh; background: #F4F6F8; padding-bottom: 180rpx; box-sizing: border-box; }
 .hint { padding: 90rpx 0; text-align: center; color: var(--muted); font-size: 26rpx; }
 .empty { margin: 24rpx; padding: 90rpx 40rpx; border-radius: 24rpx; background: #fff; text-align: center; }

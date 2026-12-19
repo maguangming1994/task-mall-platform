@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view :style="navAreaStyle" class="page">
     <view class="hero">
       <view class="hero-badge">审</view>
       <text class="hero-title">审核工作台</text>
@@ -74,6 +74,8 @@
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ApiError } from '@/api/http'
@@ -235,7 +237,7 @@ function toastError(error: unknown, fallback: string) {
 </script>
 
 <style scoped>
-.page{min-height:100vh;padding:calc(var(--status-bar-height) + 48rpx) 40rpx 48rpx;box-sizing:border-box;background:linear-gradient(180deg,#EAFBF2 0%,#F4F6F4 360rpx)}
+.page{min-height:100vh;padding:max(calc(var(--status-bar-height) + 48rpx), var(--tm-custom-header-top, 0px)) 40rpx 48rpx;box-sizing:border-box;background:linear-gradient(180deg,#EAFBF2 0%,#F4F6F4 360rpx)}
 .hero{display:flex;align-items:center;flex-direction:column;padding:32rpx 0 48rpx;text-align:center}
 .hero-badge{display:flex;align-items:center;justify-content:center;width:112rpx;height:112rpx;border-radius:32rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:48rpx;font-weight:800;box-shadow:0 16rpx 40rpx rgba(8,161,82,.28)}
 .hero-title{display:block;margin-top:28rpx;color:#191B1F;font-size:44rpx;font-weight:800}

@@ -10,6 +10,7 @@ use App\Modules\Upload\Models\UploadedFile;
 use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -68,29 +69,42 @@ class AdminRiderApplicationController extends Controller
             throw ValidationException::withMessages(['note' => ['驳回时必须填写原因。']]);
         }
 
-        $riderApplication->update([
-            'status' => $data['decision'] === 'approve' ? RiderApplication::STATUS_APPROVED : RiderApplication::STATUS_REJECTED,
-            'review_note' => $data['note'] ?? null,
-            'reviewer_admin_id' => $request->user()?->id,
-            'reviewed_at' => now(),
-        ]);
-
-        // 审核通过后同步开通该校区的跑腿接单资格
-        if ($data['decision'] === 'approve' && $riderApplication->campus_id !== null) {
-            $runner = ExpressPickupRunner::query()->firstOrNew([
+        DB::transaction(function () use ($request, $riderApplication, $data): void {
+            $riderApplication = RiderApplication::query()->lockForUpdate()->findOrFail($riderApplication->id);
+            $approved = $riderApplication->status === RiderApplication::STATUS_APPROVED;
+            $runner = ExpressPickupRunner::query()->lockForUpdate()->firstOrNew([
                 'campus_id' => $riderApplication->campus_id,
                 'user_id' => $riderApplication->user_id,
             ]);
-            $runner->fill([
-                'status' => 'active',
-                'real_name' => $riderApplication->real_name,
-                'phone' => $riderApplication->phone,
-                'applied_at' => $runner->applied_at ?? now(),
+            if ($data['decision'] === 'approve') {
+                if (! $riderApplication->campus_id || $runner->status === 'suspended') {
+                    throw ValidationException::withMessages(['decision' => ['请先核实申请校区或恢复暂停的跑腿资格。']]);
+                }
+                $runner->fill([
+                    'status' => 'active',
+                    'real_name' => $riderApplication->real_name,
+                    'phone' => $riderApplication->phone,
+                    'applied_at' => $runner->applied_at ?? now(),
+                    'reviewed_at' => now(),
+                    'reviewed_by_admin_id' => $request->user()?->id,
+                    'reject_reason' => null,
+                ])->save();
+            } elseif ($approved && $runner->exists && $runner->status === 'active') {
+                $runner->update([
+                    'status' => 'rejected',
+                    'reject_reason' => $data['note'],
+                    'reviewed_at' => now(),
+                    'reviewed_by_admin_id' => $request->user()->id,
+                ]);
+            }
+
+            $riderApplication->update([
+                'status' => $data['decision'] === 'approve' ? RiderApplication::STATUS_APPROVED : RiderApplication::STATUS_REJECTED,
+                'review_note' => $data['note'] ?? null,
+                'reviewer_admin_id' => $request->user()?->id,
                 'reviewed_at' => now(),
-                'reviewed_by_admin_id' => $request->user()?->id,
-                'reject_reason' => null,
-            ])->save();
-        }
+            ]);
+        });
 
         return ApiResponse::success([
             'application' => $this->serialize($riderApplication->fresh(['user:id,public_id,nickname,campus_id', 'campus:id,name'])),

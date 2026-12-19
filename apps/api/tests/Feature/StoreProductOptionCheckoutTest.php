@@ -37,11 +37,16 @@ class StoreProductOptionCheckoutTest extends TestCase
         [$skuId] = $this->publishProduct();
         [$buyer, $buyerToken] = $this->loginAndConsent('13800138601');
 
+        $storeId = StoreProductSku::where('public_id', $skuId)->firstOrFail()->product->store->public_id;
+        $this->userRequest($buyerToken)->getJson("/api/v1/stores/$storeId/products")
+            ->assertOk()->assertJsonPath('data.items.0.cover_url', 'https://cdn.example.test/rice.png');
+
         $first = $this->userRequest($buyerToken)->postJson('/api/v1/cart/items', [
             'sku_id' => $skuId, 'purchase_mode' => 'cash', 'quantity' => 1,
             'attributes' => [['name' => '辣度', 'options' => ['微辣']]],
             'toppings' => [['name' => '加料', 'options' => ['加蛋']]],
         ])->assertCreated()
+            ->assertJsonPath('data.items.0.image_url', 'https://cdn.example.test/rice.png')
             ->assertJsonPath('data.items.0.unit_cash_amount', 1300)
             ->assertJsonPath('data.items.0.options_amount', 300)
             ->assertJsonPath('data.items.0.unit_points', 0);
@@ -122,6 +127,10 @@ class StoreProductOptionCheckoutTest extends TestCase
         $snapshot = $order->items()->where('option_amount', 300)->firstOrFail()->options_snapshot;
         $this->assertSame('微辣', collect($snapshot)->firstWhere('group_name', '辣度')['option']);
         $this->assertSame('加蛋', collect($snapshot)->firstWhere('group_name', '加料')['option']);
+
+        StoreProductSku::where('public_id', $skuId)->firstOrFail()->product->update(['gallery_images' => [], 'status' => 'off_shelf']);
+        $this->userRequest($buyerToken)->getJson('/api/v1/orders/'.$orderId)->assertOk()
+            ->assertJsonPath('data.items.0.image_url', 'https://cdn.example.test/rice.png');
 
         $invalid = $request;
         unset($invalid['preview_token']);
@@ -310,7 +319,7 @@ class StoreProductOptionCheckoutTest extends TestCase
             ->assertCreated()->json('data.access_token');
 
         $product = $this->withToken($managerToken)->postJson('/api/v1/store-manager/products', [
-            'name' => '招牌拌饭', 'status' => 'on_sale',
+            'name' => '招牌拌饭', 'gallery_images' => ['https://cdn.example.test/rice.png'], 'status' => 'on_sale',
             'skus' => [['name' => '标准份', 'cash_amount' => 1000, 'fulfillment_type' => 'logistics', 'stock_quantity' => 10]],
         ])->assertCreated();
         $productId = $product->json('data.id');

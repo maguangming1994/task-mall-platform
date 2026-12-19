@@ -112,6 +112,7 @@ onShow(() => { void load(true) })
 </script>
 
 <style scoped>
+@import './store-theme.css';
 .page { min-height: 100vh; background: #f4f6f4; padding-bottom: 60rpx; }
 .summary { display: flex; align-items: center; gap: 20rpx; padding: 28rpx 24rpx; background: #fff; }
 .score { font-size: 64rpx; font-weight: 800; color: #f2620a; }

@@ -1,6 +1,6 @@
 <template>
-  <view class="page">
-    <view class="head" :style="{ paddingTop: `calc(var(--status-bar-height) + 24rpx)` }">
+  <view :style="navAreaStyle" class="page">
+    <view class="head" :style="{ paddingTop: `max(calc(var(--status-bar-height) + 24rpx), var(--tm-custom-header-top, 0px))` }">
       <view class="head-top">
         <text class="head-title">审核工作台</text>
         <text class="logout" @click="logout">退出</text>
@@ -61,6 +61,8 @@
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { ApiError } from '@/api/http'

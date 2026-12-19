@@ -200,11 +200,14 @@ class StoreManagerProductController extends Controller
             'skus.*.specs' => ['sometimes', 'array', 'max:10'],
             'skus.*.specs.*' => ['nullable', 'string', 'max:40'],
             'skus.*.image_url' => ['sometimes', 'nullable', 'url:http,https', 'max:1500'],
-            'skus.*.fulfillment_type' => ['required', 'in:logistics,no_logistics'],
+            'skus.*.fulfillment_type' => ['required', 'in:logistics,no_logistics,virtual_delivery'],
             'skus.*.weight_grams' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000'],
             'skus.*.cash_amount' => ['required', 'integer', 'min:1', 'max:10000000'],
             'skus.*.limit_per_order' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:999'],
             'skus.*.stock_quantity' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000'],
+            'skus.*.card_key_enabled' => ['sometimes', 'boolean'],
+            'skus.*.card_key_copy_template' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'skus.*.card_key_delivery_note' => ['sometimes', 'nullable', 'string', 'max:500'],
             'skus.*.status' => ['sometimes', 'in:active,inactive'],
         ]);
     }

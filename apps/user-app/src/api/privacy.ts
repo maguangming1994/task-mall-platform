@@ -1,4 +1,4 @@
-import { apiRequest, apiUrl } from './http'
+import { ApiError, apiRequest, apiUrl } from './http'
 
 export interface PrivacyRequestItem {
   id: string
@@ -50,7 +50,10 @@ export function loadCancellationEligibility(token: string) {
 
 export async function loadCancellation(token: string) {
   try { return await apiRequest<CancellationRequest>({ path: '/me/account-cancellation', accessToken: token }) }
-  catch { return null }
+  catch (error) {
+    if (error instanceof ApiError && error.statusCode === 404 && error.code === 'ACCOUNT_CANCELLATION_NOT_FOUND') return null
+    throw error
+  }
 }
 
 export function requestCancellation(token: string, idempotencyKey = createPrivacyIdempotencyKey('account-cancel')) {

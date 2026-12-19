@@ -11,9 +11,13 @@ use App\Modules\Assets\Models\PointBatch;
 use App\Modules\Assets\Models\PointTransaction;
 use App\Modules\Assets\Models\UserCoupon;
 use App\Modules\CampusAddress\Services\CampusAddressService;
+use App\Modules\CardKey\Services\CardKeyDeliveryService;
+use App\Modules\CardKey\Services\CardKeyStockService;
+use App\Modules\CardKey\Support\CardKeyScope;
 use App\Modules\Distribution\Services\DistributionAttributionService;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\InventoryTransaction;
+use App\Modules\Media\Models\MediaAsset;
 use App\Modules\Order\Models\CheckoutPreview;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderBatch;
@@ -42,6 +46,8 @@ class CheckoutOrderService
         private readonly DistributionAttributionService $distributionAttributions,
         private readonly CampusAddressService $campusAddresses,
         private readonly StoreProductOptionService $storeOptions,
+        private readonly CardKeyStockService $cardKeys,
+        private readonly CardKeyDeliveryService $cardKeysDelivery,
     ) {}
 
     public function preview(User $user, array $request, string $platform): array
@@ -118,10 +124,17 @@ class CheckoutOrderService
         ];
     }
 
-    public function presentOrder(Order $order): array
+    /**
+     * @param  bool  $includeVirtualDelivery  列表场景传 false，避免批量返回卡密明文；详情仍返回。
+     */
+    public function presentOrder(Order $order, bool $includeVirtualDelivery = true): array
     {
         $order->loadMissing(['items.store', 'fulfillments']);
         $itemIds = $order->items->pluck('id');
+        $imageUrls = MediaAsset::query()
+            ->whereIn('public_id', $order->items->pluck('image_file_public_id')->filter()->all())
+            ->where('status', 'active')
+            ->pluck('public_url', 'public_id');
         $pendingRefunds = DB::table('refund_items')->join('refunds', 'refunds.id', '=', 'refund_items.refund_id')
             ->whereIn('refund_items.order_item_id', $itemIds)
             ->whereIn('refunds.status', ['submitted', 'awaiting_return', 'return_in_transit', 'processing'])
@@ -145,6 +158,7 @@ class CheckoutOrderService
             'preorder_ready_at' => $order->preorder_ready_at?->toIso8601String(),
             'pickup_code' => $order->store_fulfillment_mode === 'pickup' ? $order->pickup_code : null,
             'pickup_verified_at' => $order->pickup_verified_at?->toIso8601String(),
+            'card_key_stockout_at' => $order->card_key_stockout_at?->toIso8601String(),
             'items_cash_amount' => $order->items_cash_amount, 'items_points' => $order->items_points,
             'package_fee_amount' => $order->package_fee_amount, 'packing_fee_amount' => $order->packing_fee_amount,
             'cash_discount_amount' => $order->cash_discount_amount, 'fee_discount_amount' => $order->fee_discount_amount,
@@ -152,7 +166,7 @@ class CheckoutOrderService
             'shipping_amount' => $order->shipping_amount, 'shipping_breakdown' => $order->shipping_rule_snapshot,
             'payable_cash_amount' => $order->payable_cash_amount, 'payable_points' => $order->payable_points,
             'paid_wallet_amount' => $order->paid_wallet_amount, 'paid_external_amount' => $order->paid_external_amount, 'paid_points' => $order->paid_points,
-            'items' => $order->items->map(function ($item) use ($order, $pendingRefunds, $activeExchanges, $allRefundReservations) {
+            'items' => $order->items->map(function ($item) use ($order, $pendingRefunds, $activeExchanges, $allRefundReservations, $imageUrls) {
                 $pending = $pendingRefunds->get($item->id);
                 $pendingQuantity = (int) ($pending->quantity ?? 0);
                 $activeExchangeQuantity = (int) ($activeExchanges->get($item->id) ?? 0);
@@ -165,8 +179,12 @@ class CheckoutOrderService
                 $refundablePoints = $activeExchangeQuantity === 0
                     ? $remainingPoints
                     : min($remainingPoints, intdiv((int) $item->paid_points * $remainingRefundableQuantity, (int) $item->quantity));
-                $refundStatusAllowed = in_array($order->status, ['pending_fulfillment', 'fulfilled', 'completed', 'partially_refunded'], true);
-                $exchangeStatusAllowed = in_array($order->status, ['fulfilled', 'completed'], true);
+                // 卡密已交付才关闭自助售后：无缺货标记且订单离开待履约（fulfilled/completed/partially_refunded）；
+                // 仍待履约且无缺货标记时视为尚未发放，保留售后入口。
+                $cardKeyDelivered = (bool) $item->is_card_key && $order->card_key_stockout_at === null
+                    && in_array($order->status, ['fulfilled', 'completed', 'partially_refunded'], true);
+                $refundStatusAllowed = ! $cardKeyDelivered && in_array($order->status, ['pending_fulfillment', 'fulfilled', 'completed', 'partially_refunded'], true);
+                $exchangeStatusAllowed = ! $cardKeyDelivered && in_array($order->status, ['fulfilled', 'completed'], true);
                 $serviceTypes = [];
                 if ($refundStatusAllowed && $remainingRefundableQuantity > 0) {
                     $serviceTypes[] = 'refund_only';
@@ -185,12 +203,14 @@ class CheckoutOrderService
                     $serviceTypes !== [] && $returnMethod === 'no_logistics' => '支持仅退款、退货退款或换货，商品无需寄回物流',
                     $serviceTypes !== [] => '支持按剩余数量申请退款、退货退款或换货',
                     $hasActiveAfterSale => '当前数量已进入售后处理',
+                    $cardKeyDelivered => '卡密已发放，不支持自助售后，请联系客服处理',
                     ! $refundStatusAllowed => '订单当前状态暂不支持售后申请',
                     default => '该商品已无剩余可售后数量',
                 };
 
                 return [
-                    'id' => $item->public_id, 'product_name' => $item->product_name, 'sku_name' => $item->sku_name,
+                    'id' => $item->public_id, 'product_id' => $item->product_public_id, 'product_name' => $item->product_name, 'sku_name' => $item->sku_name,
+                    'image_url' => $item->image_url ?: ($imageUrls[$item->image_file_public_id] ?? null),
                     'store' => $item->store === null ? null : ['id' => $item->store->public_id, 'name' => $item->store->name],
                     'sku_description' => collect($item->specs_snapshot)
                         ->map(fn ($value, $key) => sprintf('%s: %s', $key, $value))
@@ -201,6 +221,7 @@ class CheckoutOrderService
                     'packing_fee_amount' => (int) $item->packing_fee_amount,
                     'package_fee_amount' => (int) $item->package_fee_amount,
                     'purchase_mode' => $item->purchase_mode, 'fulfillment_type' => $item->fulfillment_type,
+                    'is_card_key' => (bool) $item->is_card_key,
                     'quantity' => $item->quantity, 'unit_cash_amount' => $item->unit_cash_amount, 'unit_points' => $item->unit_points,
                     'paid_cash_amount' => $item->paid_cash_amount, 'paid_points' => $item->paid_points,
                     'unit_paid_cash_amount' => intdiv((int) $item->paid_cash_amount, (int) $item->quantity),
@@ -232,7 +253,8 @@ class CheckoutOrderService
                 'carrier_name' => $fulfillment->carrier_name,
                 'tracking_no' => $fulfillment->tracking_no,
                 'no_logistics_reason' => $fulfillment->no_logistics_reason,
-                'virtual_delivery' => $fulfillment->virtual_delivery_snapshot,
+                // 卡密交付内容含明文，仅在详情（$includeVirtualDelivery=true）输出。
+                ...($includeVirtualDelivery ? ['virtual_delivery' => $fulfillment->virtual_delivery_snapshot] : []),
                 'fulfilled_at' => $fulfillment->fulfilled_at?->toIso8601String(),
             ]),
             'auto_complete_at' => $order->auto_complete_at?->toIso8601String(), 'completed_at' => $order->completed_at?->toIso8601String(),
@@ -272,7 +294,12 @@ class CheckoutOrderService
                 if ($sku->limit_per_order && $quantity > $sku->limit_per_order) {
                     throw ValidationException::withMessages(['items' => '数量超过单笔限购。']);
                 }
-                if (! $sku->inventory || $sku->inventory->on_hand_quantity - $sku->inventory->reserved_quantity < $quantity) {
+                // 卡密类 SKU 不占用常规库存，售罄即停售（不预占）。
+                if ($sku->card_key_enabled) {
+                    if ($this->cardKeys->availableCount(CardKeyScope::platform((int) $sku->id)) < $quantity) {
+                        throw ValidationException::withMessages(['items' => '该卡密已售罄，请稍后再来。']);
+                    }
+                } elseif (! $sku->inventory || $sku->inventory->on_hand_quantity - $sku->inventory->reserved_quantity < $quantity) {
                     throw ValidationException::withMessages(['items' => '可售库存不足。']);
                 }
 
@@ -293,9 +320,15 @@ class CheckoutOrderService
             }
             // 门店按下单所在校区校验开通状态与分校区库存
             $storeCampusId = $this->storeCampuses->assertOpen($store, $this->storeCampuses->contextCampusId($store));
-            $storeInventory = $storeSku->inventoryForCampus($storeCampusId);
-            if (! $storeInventory || $storeInventory->on_hand_quantity - $storeInventory->reserved_quantity < $quantity) {
-                throw ValidationException::withMessages(['items' => '门店商品可售库存不足。']);
+            if ($storeSku->card_key_enabled) {
+                if ($this->cardKeys->availableCount(CardKeyScope::store((int) $store->id, (int) $storeSku->id)) < $quantity) {
+                    throw ValidationException::withMessages(['items' => '该门店卡密已售罄，请稍后再来。']);
+                }
+            } else {
+                $storeInventory = $storeSku->inventoryForCampus($storeCampusId);
+                if (! $storeInventory || $storeInventory->on_hand_quantity - $storeInventory->reserved_quantity < $quantity) {
+                    throw ValidationException::withMessages(['items' => '门店商品可售库存不足。']);
+                }
             }
             $options = $this->storeOptions->resolve($storeSku->product, $input['attributes'] ?? [], $input['toppings'] ?? []);
             $unitCashAmount = $storeSku->product->salePriceAmount((int) $storeSku->cash_amount) + $options['amount'];
@@ -461,6 +494,7 @@ class CheckoutOrderService
         $cashAllocations = $this->allocate($group['items'], $group['cash_discount_amount'], 'cash_subtotal');
         $pointsAllocations = $this->allocate($group['items'], $group['points_discount'], 'points_subtotal');
         $shippingAllocations = $this->allocate($group['items'], $group['shipping_amount'], 'quantity');
+        $imageUrls = $this->itemImageUrls($group['items']);
         $packageFeeStores = [];
         foreach ($group['items'] as $index => $priced) {
             $sku = $priced['sku'];
@@ -474,6 +508,9 @@ class CheckoutOrderService
                     $packageFeeStores[$storeId] = true;
                 }
             }
+            $imageUrl = $isStore
+                ? ($sku->image_url ?: $sku->product->displayCover())
+                : $sku->tradeImageUrl($imageUrls);
             $item = $order->items()->create([
                 'product_sku_id' => $isStore ? null : $sku->id,
                 'store_id' => $isStore ? $sku->product->store_id : null,
@@ -483,8 +520,9 @@ class CheckoutOrderService
                 'product_name' => $sku->product->name, 'sku_name' => $sku->name, 'specs_snapshot' => $sku->specs ?? [],
                 'options_snapshot' => $isStore ? ($priced['options'] ?? []) : null,
                 'image_file_public_id' => $isStore ? null : $sku->image_file_public_id,
+                'image_url' => $imageUrl ?: null,
                 'purchase_mode' => $isStore ? 'cash' : $option->purchase_mode,
-                'fulfillment_type' => $sku->fulfillment_type, 'quantity' => $priced['quantity'],
+                'fulfillment_type' => $sku->fulfillment_type, 'is_card_key' => (bool) $sku->card_key_enabled, 'quantity' => $priced['quantity'],
                 'unit_cash_amount' => $isStore ? (int) ($priced['unit_cash_amount'] ?? $sku->cash_amount) : $option->cash_amount,
                 'option_amount' => $isStore ? (int) ($priced['options_amount'] ?? 0) : 0,
                 'packing_fee_amount' => $isStore ? (int) ($priced['packing_fee_amount'] ?? 0) : 0,
@@ -506,9 +544,12 @@ class CheckoutOrderService
             if ($distributionSnapshot !== null) {
                 $item->update(['distribution_snapshot' => $distributionSnapshot]);
             }
+            // 卡密类订单不预占库存：支付后按卡密池实时分配。
             if ($isStore) {
-                $this->reserveStoreInventory($item, $sku, $priced['quantity'], $expiry, $priced['campus_id'] ?? null);
-            } else {
+                if (! $sku->card_key_enabled) {
+                    $this->reserveStoreInventory($item, $sku, $priced['quantity'], $expiry, $priced['campus_id'] ?? null);
+                }
+            } elseif (! $sku->card_key_enabled) {
                 $this->reserveInventory($item, $sku->inventory, $priced['quantity'], $expiry);
             }
         }
@@ -520,6 +561,36 @@ class CheckoutOrderService
         if (! $pendingCash) {
             $this->completeNonCashOrder($user, $order, $pointReservation);
         }
+    }
+
+    /**
+     * 下单时冻结封面地址：商品下架或删除后订单仍能展示交易时的图片。
+     *
+     * @param  array<int,array<string,mixed>>  $items
+     * @return array<string,string>
+     */
+    private function itemImageUrls(array $items): array
+    {
+        $fileIds = collect($items)
+            ->filter(fn (array $priced): bool => $priced['kind'] !== 'store')
+            ->flatMap(fn (array $priced): array => array_filter([
+                $priced['sku']->image_file_public_id,
+                $priced['sku']->product->cover_file_public_id,
+                ...collect($priced['sku']->product->gallery_images ?? [])->pluck('asset_id')->all(),
+            ]))
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($fileIds === []) {
+            return [];
+        }
+
+        return MediaAsset::query()
+            ->whereIn('public_id', $fileIds)
+            ->where('status', 'active')
+            ->pluck('public_url', 'public_id')
+            ->all();
     }
 
     private function reserveStoreInventory($orderItem, StoreProductSku $sku, int $quantity, $expiry, ?int $campusId): void
@@ -628,6 +699,11 @@ class CheckoutOrderService
     private function completeNonCashOrder(User $user, Order $order, ?object $pointReservation): void
     {
         foreach ($order->items as $item) {
+            if ($item->is_card_key) {
+                $item->update(['paid_cash_amount' => 0, 'paid_points' => $item->points_subtotal - $item->points_discount_allocated]);
+
+                continue;
+            }
             if ($item->store_sku_id !== null) {
                 $this->consumeStoreReservation($item);
                 $item->update(['paid_cash_amount' => 0, 'paid_points' => 0]);
@@ -659,6 +735,8 @@ class CheckoutOrderService
             CouponTransaction::query()->create(['user_id' => $user->id, 'user_coupon_id' => $coupon->id, 'transaction_type' => 'use', 'status_before' => 'locked', 'status_after' => 'used', 'business_type' => 'order', 'business_id' => $order->public_id, 'event_key_hash' => hash('sha256', 'order-coupon-use:'.$order->public_id), 'reason' => '非现金订单创建成功后核销优惠券。']);
         }
         $order->update(['paid_points' => $order->payable_points, 'paid_at' => now()]);
+        // 纯积分/零现金订单在创建时即视为已支付，同样需要自动发放卡密。
+        $this->cardKeysDelivery->deliver($order);
     }
 
     private function coupon(User $user, ?string $couponId, int $cash, int $points): array

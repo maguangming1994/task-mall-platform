@@ -4,6 +4,14 @@ namespace App\Modules\Product\Services;
 
 use App\Common\Support\RichTextSanitizer;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\CardKey\Models\CardKeyAuditLog;
+use App\Modules\CardKey\Models\CardKeyFieldTemplate;
+use App\Modules\CardKey\Models\CardKeyItem;
+use App\Modules\CardKey\Models\CardKeyStock;
+use App\Modules\CardKey\Services\CardKeyAuditService;
+use App\Modules\CardKey\Services\CardKeyFieldService;
+use App\Modules\CardKey\Services\CardKeyStockService;
+use App\Modules\CardKey\Support\CardKeyScope;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\ShippingTemplate;
 use App\Modules\Media\Models\MediaAsset;
@@ -20,7 +28,11 @@ class ProductCatalogService
 {
     private const CHANNELS = ['wechat_mini', 'wechat_h5', 'web_h5'];
 
-    public function __construct(private readonly RichTextSanitizer $richText) {}
+    public function __construct(
+        private readonly RichTextSanitizer $richText,
+        private readonly CardKeyStockService $cardKeyStocks,
+        private readonly CardKeyAuditService $cardKeyAudit,
+    ) {}
 
     public function createCategory(array $data): ProductCategory
     {
@@ -82,7 +94,7 @@ class ProductCatalogService
                 'cover_file_public_id' => $data['cover_file_id'] ?? null, 'gallery_images' => $data['gallery_images'] ?? $product->gallery_images ?? [],
                 'current_version_no' => $product->current_version_no + 1, 'lock_version' => $product->lock_version + 1,
             ]);
-            $this->syncSkus($product, $data['skus']);
+            $this->syncSkus($product, $data['skus'], $admin);
             if ($product->status === 'on_sale') {
                 $this->assertPublishable($product);
             }
@@ -195,9 +207,17 @@ class ProductCatalogService
     public function present(Product $product, bool $public = false): array
     {
         $product->loadMissing(['category', 'skus.purchaseOptions']);
+        // 卡密 SKU 的可售库存取自卡密池，售罄即停售；字段模板仅对用户端下发，且不含卡密内容。
+        $skuIds = $product->skus->pluck('id')->all();
+        $cardStocks = $public && $skuIds
+            ? CardKeyStock::query()->where('owner_type', CardKeyStock::OWNER_PLATFORM)->whereIn('product_sku_id', $skuIds)->pluck('available_count', 'product_sku_id')
+            : collect();
+        $cardFields = $public && $skuIds
+            ? CardKeyFieldTemplate::query()->whereIn('product_sku_id', $skuIds)->orderBy('sort_order')->orderBy('id')->get()->groupBy('product_sku_id')
+            : collect();
         $skus = $product->skus
             ->when($public, fn ($items) => $items->where('status', 'active'))
-            ->map(function (ProductSku $sku) use ($public) {
+            ->map(function (ProductSku $sku) use ($public, $cardStocks, $cardFields) {
                 $options = $sku->purchaseOptions->filter(function (SkuPurchaseOption $option) use ($public) {
                     if (! $public) {
                         return true;
@@ -213,6 +233,20 @@ class ProductCatalogService
                     'ends_at' => $option->ends_at?->toIso8601String(), 'version' => $option->lock_version,
                 ]);
 
+                $isCardKey = (bool) $sku->card_key_enabled;
+                $fields = collect($cardFields->get($sku->id, []))->map(fn (CardKeyFieldTemplate $field): array => [
+                    'key' => $field->field_key,
+                    'label' => $field->field_label,
+                    'is_sensitive' => (bool) $field->is_sensitive,
+                ])->values();
+                if ($public && $isCardKey && $fields->isEmpty()) {
+                    $fields = collect(CardKeyFieldService::DEFAULT_FIELDS)->map(fn (array $field): array => [
+                        'key' => $field['field_key'],
+                        'label' => $field['field_label'],
+                        'is_sensitive' => (bool) $field['is_sensitive'],
+                    ]);
+                }
+
                 return [
                     'id' => $sku->public_id, 'sku_code' => $sku->sku_code, 'name' => $sku->name,
                     'specs' => $sku->specs, 'image_file_id' => $sku->image_file_public_id,
@@ -220,7 +254,13 @@ class ProductCatalogService
                     'shipping_template_id' => $sku->shippingTemplate?->public_id, 'weight_grams' => $sku->weight_grams,
                     'free_shipping' => $sku->free_shipping, 'low_stock_threshold' => $sku->low_stock_threshold,
                     'purchase_limits' => ['per_order' => $sku->limit_per_order, 'per_day' => $sku->limit_per_day, 'campaign' => $sku->limit_campaign, 'lifetime' => $sku->limit_lifetime],
-                    'stock' => max(0, (int) (($sku->inventory?->on_hand_quantity ?? 0) - ($sku->inventory?->reserved_quantity ?? 0))),
+                    'stock' => $isCardKey && $public
+                        ? (int) ($cardStocks[$sku->id] ?? 0)
+                        : max(0, (int) (($sku->inventory?->on_hand_quantity ?? 0) - ($sku->inventory?->reserved_quantity ?? 0))),
+                    'card_key_enabled' => $isCardKey,
+                    'card_key_copy_template' => $sku->card_key_copy_template,
+                    'card_key_delivery_note' => $sku->card_key_delivery_note,
+                    'card_key_fields' => $public && $isCardKey ? $fields : null,
                     'purchase_options' => $options,
                 ];
             })->filter(fn ($sku) => ! $public || count($sku['purchase_options']) > 0)->values();
@@ -290,7 +330,7 @@ class ProductCatalogService
         foreach ($skus as $skuData) {
             $templateId = isset($skuData['shipping_template_id']) ? ShippingTemplate::query()->where('public_id', $skuData['shipping_template_id'])->value('id') : null;
             $sku = $product->skus()->create([
-                ...Arr::only($skuData, ['sku_code', 'name', 'specs', 'image_file_public_id', 'fulfillment_type', 'weight_grams', 'free_shipping', 'low_stock_threshold', 'limit_per_order', 'limit_per_day', 'limit_campaign', 'limit_lifetime', 'status', 'sort_order']),
+                ...Arr::only($skuData, ['sku_code', 'name', 'specs', 'image_file_public_id', 'fulfillment_type', 'card_key_enabled', 'card_key_copy_template', 'card_key_delivery_note', 'weight_grams', 'free_shipping', 'low_stock_threshold', 'limit_per_order', 'limit_per_day', 'limit_campaign', 'limit_lifetime', 'status', 'sort_order']),
                 'shipping_template_id' => $templateId,
             ]);
             Inventory::query()->create(['product_sku_id' => $sku->id]);
@@ -303,19 +343,21 @@ class ProductCatalogService
         }
     }
 
-    private function syncSkus(Product $product, array $skus): void
+    private function syncSkus(Product $product, array $skus, ?AdminUser $admin = null): void
     {
         $submittedCodes = [];
         foreach ($skus as $skuData) {
             $submittedCodes[] = $skuData['sku_code'];
             $templateId = isset($skuData['shipping_template_id']) ? ShippingTemplate::query()->where('public_id', $skuData['shipping_template_id'])->value('id') : null;
             $attributes = [
-                ...Arr::only($skuData, ['sku_code', 'name', 'specs', 'image_file_public_id', 'fulfillment_type', 'weight_grams', 'free_shipping', 'low_stock_threshold', 'limit_per_order', 'limit_per_day', 'limit_campaign', 'limit_lifetime', 'sort_order']),
+                ...Arr::only($skuData, ['sku_code', 'name', 'specs', 'image_file_public_id', 'fulfillment_type', 'card_key_enabled', 'card_key_copy_template', 'card_key_delivery_note', 'weight_grams', 'free_shipping', 'low_stock_threshold', 'limit_per_order', 'limit_per_day', 'limit_campaign', 'limit_lifetime', 'sort_order']),
                 'status' => $skuData['status'] ?? 'active',
                 'shipping_template_id' => $templateId,
             ];
             $sku = $product->skus()->where('sku_code', $skuData['sku_code'])->first();
+            $cardKeyWasEnabled = false;
             if ($sku) {
+                $cardKeyWasEnabled = (bool) $sku->card_key_enabled;
                 $sku->update([...$attributes, 'lock_version' => $sku->lock_version + 1]);
             } else {
                 $sku = $product->skus()->create($attributes);
@@ -337,9 +379,59 @@ class ProductCatalogService
                 }
             }
             $sku->purchaseOptions()->whereNotIn('purchase_mode', $submittedModes)->update(['enabled' => false, 'updated_at' => now()]);
+
+            // 关闭卡密交付开关时作废池内待售卡密，避免开关已关但旧卡密仍被发放。
+            if ($cardKeyWasEnabled && ! (bool) $sku->card_key_enabled) {
+                $this->voidPendingCardKeys($sku, $admin);
+            }
         }
 
         $product->skus()->whereNotIn('sku_code', $submittedCodes)->update(['status' => 'inactive', 'updated_at' => now()]);
+    }
+
+    /** 作废某个平台 SKU 卡密池内所有待售卡密，并同步池与批次计数；已售出卡密不处理。 */
+    private function voidPendingCardKeys(ProductSku $sku, ?AdminUser $admin): void
+    {
+        $stock = CardKeyStock::query()
+            ->where('scope_key', CardKeyScope::platform((int) $sku->id)->scopeKey())
+            ->lockForUpdate()
+            ->first();
+        if ($stock === null) {
+            return;
+        }
+
+        $items = CardKeyItem::query()
+            ->where('card_key_stock_id', $stock->id)
+            ->where('status', CardKeyItem::STATUS_AVAILABLE)
+            ->lockForUpdate()
+            ->get(['id', 'card_key_batch_id']);
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        CardKeyItem::query()->whereIn('id', $items->pluck('id'))->update([
+            'status' => CardKeyItem::STATUS_VOIDED,
+            'voided_at' => now(),
+            'void_reason' => '商品已关闭卡密交付',
+            'updated_at' => now(),
+        ]);
+        $this->cardKeyStocks->voided($stock, $items->count(), false);
+        foreach ($items->groupBy('card_key_batch_id') as $batchId => $batchItems) {
+            DB::table('card_key_batches')->where('id', $batchId)->update([
+                'available_count' => DB::raw('available_count - '.$batchItems->count()),
+                'voided_count' => DB::raw('voided_count + '.$batchItems->count()),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->cardKeyAudit->record(
+            CardKeyAuditLog::ACTION_VOID_ITEM,
+            'admin',
+            $admin?->id,
+            $admin?->display_name,
+            ['reason' => '商品已关闭卡密交付', 'voided' => $items->count()],
+            $stock->id,
+        );
     }
 
     private function assertPublishable(Product $product): void

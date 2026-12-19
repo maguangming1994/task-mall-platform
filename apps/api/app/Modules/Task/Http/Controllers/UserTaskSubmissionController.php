@@ -39,8 +39,8 @@ class UserTaskSubmissionController extends Controller
             'public_data.url' => ['sometimes', 'required', 'string', 'url:http,https', 'max:2048'],
             'public_data.screenshot_file_id' => ['sometimes', 'required', 'string', 'size:26'],
             'content.public_data' => ['sometimes', 'array'],
-            'content.public_data.url' => ['required', 'string', 'url:http,https', 'max:2048'],
-            'content.public_data.screenshot_file_id' => ['required', 'string', 'size:26'],
+            'content.public_data.url' => ['required_with:content.public_data', 'string', 'url:http,https', 'max:2048'],
+            'content.public_data.screenshot_file_id' => ['required_with:content.public_data', 'string', 'size:26'],
         ]);
         $nested = $data['content'] ?? [];
         $publicData = $nested['public_data'] ?? $data['public_data'] ?? null;

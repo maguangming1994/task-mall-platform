@@ -15,7 +15,7 @@ use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentCapabilityService;
 use App\Modules\Payment\Services\PaymentGatewayManager;
 use App\Modules\Payment\Services\PaymentSceneChannelService;
-use App\Modules\Refund\Models\Refund;
+use App\Modules\Refund\Services\PaymentAnomalyRefundService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +30,7 @@ class CommunityPromotionService
         private readonly PaymentGatewayManager $gateways,
         private readonly PaymentCapabilityService $capabilities,
         private readonly PaymentSceneChannelService $sceneChannels,
+        private readonly PaymentAnomalyRefundService $anomalyRefunds,
     ) {}
 
     /** @return Collection<int, CommunityAdPackage> */
@@ -299,6 +300,17 @@ class CommunityPromotionService
     public function expireDue(): array
     {
         $now = now();
+        // 放弃支付的置顶/广告单超过支付有效期（渠道单 30 分钟）后自动取消，
+        // 否则进行中的申请会永久占用帖子置顶与广告位，用户无法重新购买。
+        $staleBefore = $now->copy()->subMinutes(30);
+        $pinsCancelled = CommunityPostPin::query()
+            ->where('status', 'pending_payment')
+            ->where('created_at', '<=', $staleBefore)
+            ->update(['status' => 'cancelled']);
+        $campaignsCancelled = CommunityAdCampaign::query()
+            ->where('status', 'pending_payment')
+            ->where('created_at', '<=', $staleBefore)
+            ->update(['status' => 'cancelled']);
         $pins = CommunityPostPin::query()->where('status', 'active')->where('ends_at', '<=', $now)->update(['status' => 'expired']);
         $started = CommunityAdCampaignSchool::query()->where('status', 'queued')->where('starts_at', '<=', $now)->count();
         CommunityAdCampaignSchool::query()->where('status', 'queued')->where('starts_at', '<=', $now)->update(['status' => 'running']);
@@ -308,7 +320,13 @@ class CommunityPromotionService
             $this->syncCampaignStatus($campaign);
         }
 
-        return ['pins_expired' => $pins, 'schools_started' => $started, 'schools_finished' => $finished];
+        return [
+            'pins_expired' => $pins,
+            'pins_cancelled' => $pinsCancelled,
+            'campaigns_cancelled' => $campaignsCancelled,
+            'schools_started' => $started,
+            'schools_finished' => $finished,
+        ];
     }
 
     /**
@@ -379,7 +397,7 @@ class CommunityPromotionService
         ]);
         try {
             $payload = $this->gateways->for($channel)->prepare($payment, $user);
-            $payment->update(['client_payload' => $payload]);
+            $payment->update(['client_payload' => array_merge($payload, ['generated_at' => now()->toIso8601String()])]);
         } catch (Throwable $exception) {
             $payment->update(['status' => 'failed']);
             throw $exception;
@@ -390,23 +408,17 @@ class CommunityPromotionService
 
     private function refund(CommunityPostPin|CommunityAdCampaign $owner): void
     {
+        $amount = (int) $owner->amount_cents;
         if ($owner->payment_method !== 'wallet') {
+            // 线上支付统一走系统异常退款：落退款单与退款组件，渠道失败可重试并留痕。
             $payment = Payment::query()->whereKey($owner->payment_id)->first();
-            if ($payment !== null && $payment->status === 'succeeded' && $payment->channel === 'saobei') {
-                $refund = new Refund([
-                    'refund_no' => 'CPR'.$owner->public_id,
-                    'refund_external_amount' => (int) $owner->amount_cents,
-                ]);
-                try {
-                    $this->gateways->for('saobei')->refund($payment, $refund);
-                } catch (Throwable) {
-                    // 退款失败保留人工处理，不阻断审核结果。
-                }
+            if ($payment === null) {
+                return;
             }
+            $this->anomalyRefunds->refund($payment, 'promotion_rejected', '社区推广审核未通过，系统自动原路退款。');
 
             return;
         }
-        $amount = (int) $owner->amount_cents;
         if ($amount < 1) {
             return;
         }

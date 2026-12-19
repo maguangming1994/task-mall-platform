@@ -54,6 +54,9 @@ use App\Modules\CampusAddress\Http\Controllers\AdminCampusAddressController;
 use App\Modules\CampusAddress\Http\Controllers\CampusAddressController;
 use App\Modules\CampusAgent\Http\Controllers\AdminCampusAgentBindingController;
 use App\Modules\CampusAgent\Http\Controllers\CampusAgentPostController;
+use App\Modules\CardKey\Http\Controllers\AdminCardKeyController;
+use App\Modules\CardKey\Http\Controllers\CardKeyZoneController;
+use App\Modules\CardKey\Http\Controllers\StoreManagerCardKeyController;
 use App\Modules\Carpool\Http\Controllers\AdminCarpoolController;
 use App\Modules\Carpool\Http\Controllers\CarpoolController;
 use App\Modules\Cart\Http\Controllers\CartController;
@@ -61,6 +64,7 @@ use App\Modules\Chat\Http\Controllers\ChatController;
 use App\Modules\Circle\Http\Controllers\AdminCircleController;
 use App\Modules\Circle\Http\Controllers\AdminCircleDecorationController;
 use App\Modules\Circle\Http\Controllers\AdminCircleModerationLogController;
+use App\Modules\Circle\Http\Controllers\CircleCheckinController;
 use App\Modules\Circle\Http\Controllers\CircleController;
 use App\Modules\Circle\Http\Controllers\CircleCoverController;
 use App\Modules\Circle\Http\Controllers\CircleManageController;
@@ -82,7 +86,9 @@ use App\Modules\Community\Http\Controllers\CommunityUserProfileController;
 use App\Modules\Course\Http\Controllers\AdminCourseApplicationController;
 use App\Modules\Course\Http\Controllers\AdminCourseCategoryController;
 use App\Modules\Course\Http\Controllers\AdminCourseController;
+use App\Modules\Course\Http\Controllers\AdminCourseEnrollmentController;
 use App\Modules\Course\Http\Controllers\AdminCoursePackageController;
+use App\Modules\Course\Http\Controllers\AdminCoursePackageEnrollmentController;
 use App\Modules\Course\Http\Controllers\CourseApplicationController;
 use App\Modules\Course\Http\Controllers\CourseCatalogController;
 use App\Modules\Course\Http\Controllers\CourseController;
@@ -184,6 +190,7 @@ use App\Modules\Saobei\Http\Controllers\SaobeiPaymentNotificationController;
 use App\Modules\Saobei\Http\Controllers\SaobeiRefundNotificationController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandItemController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandOrderController;
+use App\Modules\SecondHand\Http\Controllers\SecondHandPhotoController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandRatingController;
 use App\Modules\SecondHand\Http\Controllers\SecondHandRefundController;
 use App\Modules\Settings\Http\Controllers\AdminPageDecorationController;
@@ -331,6 +338,8 @@ Route::middleware(['auth.optional', 'module.gate:module_mall'])->group(function 
     Route::get('/products', [ProductController::class, 'index']);
     Route::get('/product-categories', [ProductController::class, 'categories']);
     Route::get('/products/{product}', [ProductController::class, 'show']);
+    // 卡密专区：仅展示开启卡密交付且仍有货的商品
+    Route::get('/card-key-zone', [CardKeyZoneController::class, 'index'])->middleware('throttle:120,1');
 });
 // 多门店：门店列表、门店详情与门店商品（独立模块，便于审核期单独下线）
 Route::middleware(['auth.optional', 'module.gate:module_store'])->group(function () {
@@ -349,6 +358,8 @@ Route::middleware(['auth.optional', 'module.gate:module_second_hand'])->group(fu
     Route::get('/second-hand/items', [SecondHandItemController::class, 'index']);
     Route::get('/second-hand/items/{item}', [SecondHandItemController::class, 'show']);
 });
+Route::get('/second-hand/photos/{kind}/{source}/{photo}', [SecondHandPhotoController::class, 'show'])
+    ->whereIn('kind', ['item', 'order'])->middleware(['signed:relative', 'throttle:120,1'])->name('second-hand.photo');
 Route::get('/media/assets/{mediaAsset}', [MediaAssetController::class, 'show'])
     ->middleware('throttle:120,1');
 // 校园服务者（在岗跑腿员）公开列表，供装修「接单者卡组」等区块读取真实数据。
@@ -383,6 +394,7 @@ Route::middleware(['auth.optional', 'module.gate:module_community'])->group(func
 // 校历、拼车、圈子：浏览类接口（未登录可看，按校区隔离）
 Route::middleware('auth.optional')->group(function () {
     Route::get('/campus-calendar', [CampusCalendarController::class, 'index'])->middleware(['module.gate:module_campus_calendar', 'throttle:120,1']);
+    Route::get('/campus-calendar/{event}', [CampusCalendarController::class, 'show'])->whereNumber('event')->middleware(['module.gate:module_campus_calendar', 'throttle:120,1']);
     Route::get('/carpool/trips', [CarpoolController::class, 'index'])->middleware(['module.gate:module_carpool', 'throttle:120,1']);
     Route::get('/carpool/trips/{trip}', [CarpoolController::class, 'show'])->middleware(['module.gate:module_carpool', 'throttle:120,1']);
     Route::get('/circles', [CircleController::class, 'index'])->middleware(['module.gate:module_circle', 'throttle:120,1']);
@@ -400,10 +412,14 @@ Route::middleware('auth.optional')->group(function () {
         Route::get('/circles/{circle}/notification-summary', [CircleShellController::class, 'notificationSummary'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
         Route::get('/circles/{circle}/tasks', [CircleShellController::class, 'tasks'])->middleware(['module.gate:module_tasks', 'throttle:120,1']);
         Route::get('/circles/{circle}/courses', [CircleShellController::class, 'courses'])->middleware(['module.gate:module_course', 'throttle:120,1']);
+        Route::get('/circles/{circle}/courses/{course}', [CircleShellController::class, 'course'])->middleware(['module.gate:module_course', 'throttle:120,1']);
         Route::get('/circles/{circle}/materials', [CircleShellController::class, 'materials'])->middleware(['module.gate:module_material', 'throttle:120,1']);
+        Route::get('/circles/{circle}/materials/{material}', [CircleShellController::class, 'material'])->middleware(['module.gate:module_material', 'throttle:120,1']);
         Route::get('/circles/{circle}/manage', [CircleShellController::class, 'manage'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
         Route::get('/circles/{circle}/announcements', [CircleShellController::class, 'announcements'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
         Route::post('/circles/{circle}/announcements/read', [CircleShellController::class, 'markAnnouncementsRead'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
+        Route::get('/circles/{circle}/checkin', [CircleCheckinController::class, 'show'])->middleware(['module.gate:module_circle', 'throttle:120,1']);
+        Route::get('/circles/{circle}/checkins', [CircleCheckinController::class, 'history'])->middleware(['module.gate:module_circle', 'throttle:120,1']);
     });
 });
 Route::get('/after-sale-reasons', [AfterSaleReasonController::class, 'index'])->middleware(['auth.optional', 'module.gate:module_after_sale']);
@@ -492,6 +508,15 @@ Route::middleware(['auth.store', 'store.console.audit', 'module.gate:module_stor
     Route::post('/products/{storeProduct}/status', [StoreManagerProductController::class, 'status']);
     Route::get('/inventory', [StoreManagerInventoryController::class, 'index']);
     Route::post('/inventory/{storeSku}/adjust', [StoreManagerInventoryController::class, 'adjust']);
+    // 卡密：门店自有卡密池的导入、撤回与字段配置
+    Route::get('/card-keys', [StoreManagerCardKeyController::class, 'index'])->middleware('throttle:60,1');
+    Route::get('/card-keys/{storeSku}', [StoreManagerCardKeyController::class, 'show'])->middleware('throttle:60,1');
+    Route::put('/card-keys/{storeSku}/fields', [StoreManagerCardKeyController::class, 'updateFields'])->middleware('throttle:30,1');
+    Route::get('/card-keys/{storeSku}/template', [StoreManagerCardKeyController::class, 'template'])->middleware('throttle:60,1');
+    Route::get('/card-keys/{storeSku}/items', [StoreManagerCardKeyController::class, 'items'])->middleware('throttle:60,1');
+    Route::post('/card-keys/{storeSku}/import', [StoreManagerCardKeyController::class, 'import'])->middleware('throttle:10,1');
+    Route::post('/card-keys/{storeSku}/import-text', [StoreManagerCardKeyController::class, 'importText'])->middleware('throttle:10,1');
+    Route::post('/card-key-batches/{batch}/revoke', [StoreManagerCardKeyController::class, 'revokeBatch'])->middleware('throttle:20,1');
     Route::get('/orders', [StoreManagerOrderController::class, 'index']);
     Route::post('/orders/{order}/verify-pickup', [StoreManagerOrderController::class, 'verifyPickup'])->middleware('throttle:30,1');
     Route::post('/orders/{order}/cancel', [StoreManagerOrderController::class, 'cancel'])->middleware('throttle:30,1');
@@ -701,6 +726,7 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/community/my-activities', [CommunityActivityController::class, 'mine'])->middleware('legal.consent:community');
     });
     // 校园拼车：发布、报名、取消（校区绑定后可用）
+    Route::put('/campus-calendar/{event}/reminder', [CampusCalendarController::class, 'reminder'])->whereNumber('event')->middleware(['module.gate:module_campus_calendar', 'throttle:30,1']);
     Route::post('/carpool/trips', [CarpoolController::class, 'store'])->middleware(['module.gate:module_carpool', 'campus.bound', 'throttle:10,1']);
     Route::post('/carpool/trips/{trip}/cancel', [CarpoolController::class, 'cancel'])->middleware(['module.gate:module_carpool', 'throttle:20,1']);
     Route::post('/carpool/trips/{trip}/join', [CarpoolController::class, 'join'])->middleware(['module.gate:module_carpool', 'throttle:30,1']);
@@ -713,6 +739,8 @@ Route::middleware('auth.access')->group(function () {
     Route::post('/circles/{circle}/posts/{post}/like', [CirclePostController::class, 'like'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
     Route::delete('/circles/{circle}/posts/{post}/like', [CirclePostController::class, 'unlike'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
     Route::post('/circles/{circle}/posts/{post}/comments', [CirclePostController::class, 'storeComment'])->middleware(['module.gate:module_circle', 'throttle:30,1']);
+    // 圈内学习打卡：每天一次，发放积分并按需同步圈内动态
+    Route::post('/circles/{circle}/checkin', [CircleCheckinController::class, 'store'])->middleware(['module.gate:module_circle', 'throttle:20,1']);
     // 圈主台：公告与成员管理
     Route::put('/circles/{circle}/settings', [CircleManageController::class, 'updateSettings'])->middleware(['module.gate:module_circle', 'throttle:30,1']);
     Route::put('/circles/{circle}/announcement', [CircleManageController::class, 'updateAnnouncement'])->middleware(['module.gate:module_circle', 'throttle:30,1']);
@@ -884,6 +912,8 @@ Route::middleware('auth.access')->group(function () {
         Route::post('/course-enrollments/{enrollment}/cancel', [CourseEnrollmentController::class, 'cancel'])->middleware('throttle:20,1');
         Route::get('/course-enrollments/{enrollment}/outline', [CourseLearningController::class, 'outline']);
         Route::put('/course-enrollments/{enrollment}/lessons/{lesson}/progress', [CourseLearningController::class, 'progress'])->middleware('throttle:120,1');
+        Route::get('/course-enrollments/{enrollment}/lessons/{lesson}/notes', [CourseLearningController::class, 'notes'])->middleware('throttle:120,1');
+        Route::post('/course-enrollments/{enrollment}/lessons/{lesson}/notes', [CourseLearningController::class, 'saveNote'])->middleware('throttle:30,1');
         Route::post('/course-enrollments/{enrollment}/quizzes/{quiz}/attempts', [CourseLearningController::class, 'quiz'])->middleware('throttle:30,1');
         Route::post('/course-packages/{package}/enrollments', [CoursePackageEnrollmentController::class, 'store'])->middleware(['circle.context', 'campus.bound', 'throttle:20,1']);
         Route::get('/course-package-enrollments', [CoursePackageEnrollmentController::class, 'index']);
@@ -1087,6 +1117,21 @@ Route::prefix('admin')->group(function () {
         Route::get('/material-reports', [AdminMaterialController::class, 'reports'])->middleware('admin.permission:material.manage');
         Route::post('/material-reports/{materialReport:public_id}/handle', [AdminMaterialController::class, 'handleReport'])->middleware('admin.permission:material.manage');
 
+        // 卡密：平台卡密池、批量导入、批次撤回、解密审计与查看日志
+        Route::get('/card-keys', [AdminCardKeyController::class, 'index'])->middleware('admin.permission:card_key.view');
+        Route::get('/card-key-batches', [AdminCardKeyController::class, 'batches'])->middleware('admin.permission:card_key.view');
+        Route::get('/card-key-audit-logs', [AdminCardKeyController::class, 'auditLogs'])->middleware('admin.permission:card_key.view');
+        Route::get('/card-key-view-logs', [AdminCardKeyController::class, 'viewLogs'])->middleware('admin.permission:card_key.view');
+        Route::get('/card-keys/{productSku}', [AdminCardKeyController::class, 'show'])->middleware('admin.permission:card_key.view');
+        Route::put('/card-keys/{productSku}/fields', [AdminCardKeyController::class, 'updateFields'])->middleware(['admin.permission:card_key.manage', 'throttle:30,1']);
+        Route::get('/card-keys/{productSku}/template', [AdminCardKeyController::class, 'template'])->middleware('admin.permission:card_key.manage');
+        Route::get('/card-keys/{productSku}/items', [AdminCardKeyController::class, 'items'])->middleware('admin.permission:card_key.view');
+        Route::post('/card-keys/{productSku}/import', [AdminCardKeyController::class, 'import'])->middleware(['admin.permission:card_key.manage', 'throttle:10,1']);
+        Route::post('/card-keys/{productSku}/import-text', [AdminCardKeyController::class, 'importText'])->middleware(['admin.permission:card_key.manage', 'throttle:10,1']);
+        Route::post('/card-key-items/{item}/void', [AdminCardKeyController::class, 'voidItem'])->middleware(['admin.permission:card_key.manage', 'throttle:30,1']);
+        Route::post('/card-key-items/{item}/reveal', [AdminCardKeyController::class, 'reveal'])->middleware(['admin.permission:card_key.decrypt', 'admin.recent_verification', 'throttle:20,1']);
+        Route::post('/card-key-batches/{batch}/revoke', [AdminCardKeyController::class, 'revokeBatch'])->middleware(['admin.permission:card_key.manage', 'throttle:20,1']);
+
         // 活码管理
         Route::get('/live-codes', [AdminLiveCodeController::class, 'index'])->middleware('admin.permission:live_code.manage');
         Route::post('/live-codes', [AdminLiveCodeController::class, 'store'])->middleware('admin.permission:live_code.manage');
@@ -1112,6 +1157,10 @@ Route::prefix('admin')->group(function () {
         Route::post('/course-packages/{package}/status', [AdminCoursePackageController::class, 'status'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
         Route::get('/course-applications', [AdminCourseApplicationController::class, 'index'])->middleware('admin.permission:course.application_review');
         Route::post('/course-applications/{application}/review', [AdminCourseApplicationController::class, 'review'])->middleware(['admin.permission:course.application_review', 'throttle:30,1']);
+
+        // 现金报名退款：钱包原路退回余额，线上支付提交渠道退款后取消报名
+        Route::post('/course-enrollments/{enrollment}/refund', [AdminCourseEnrollmentController::class, 'refund'])->middleware(['admin.permission:after_sale.review|finance.manage', 'admin.recent_verification', 'throttle:30,1']);
+        Route::post('/course-package-enrollments/{enrollment}/refund', [AdminCoursePackageEnrollmentController::class, 'refund'])->middleware(['admin.permission:after_sale.review|finance.manage', 'admin.recent_verification', 'throttle:30,1']);
 
         // 培训考核：试题库、试卷、考核规则与成绩
         Route::prefix('exam')->group(function () {
@@ -2026,6 +2075,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/second-hand/refunds/{refund}/arbitrate', [SecondHandRefundController::class, 'arbitrate'])->middleware('admin.permission:after_sale.review');
         Route::get('/support-tickets', [AdminSupportTicketController::class, 'index'])->middleware('admin.permission:after_sale.review|privacy.manage');
         Route::get('/support-tickets/{supportTicket}', [AdminSupportTicketController::class, 'show'])->middleware('admin.permission:after_sale.review|privacy.manage');
+        Route::get('/support-tickets/{supportTicket}/screenshots/{fileId}', [AdminSupportTicketController::class, 'screenshot'])->middleware('admin.permission:after_sale.review|privacy.manage');
         Route::post('/support-tickets/{supportTicket}/messages', [AdminSupportTicketController::class, 'reply'])->middleware('admin.permission:after_sale.review|privacy.manage');
         Route::put('/support-tickets/{supportTicket}', [AdminSupportTicketController::class, 'update'])->middleware('admin.permission:after_sale.review|privacy.manage');
         Route::put('/community/config', [CommunityHomepageController::class, 'update'])->middleware('admin.permission:community.review');

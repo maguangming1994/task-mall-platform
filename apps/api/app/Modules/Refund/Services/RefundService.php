@@ -6,8 +6,12 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Assets\Models\UserCoupon;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\CardKey\Models\CardKeyItem;
+use App\Modules\CardKey\Services\CardKeyDeliveryService;
 use App\Modules\Distribution\Services\DistributionCommissionService;
 use App\Modules\ExpressPickup\Services\ExpressPickupRefundService;
+use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Models\InventoryTransaction;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Payment\Models\Payment;
@@ -19,6 +23,8 @@ use App\Modules\Refund\Models\ReturnShipment;
 use App\Modules\Refund\Models\ReturnShippingCompensation;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\Settings\Services\SystemSettingService;
+use App\Modules\Store\Models\StoreInventory;
+use App\Modules\Store\Models\StoreInventoryTransaction;
 use App\Modules\Upload\Models\UploadedFile;
 use App\Modules\Yunlaba\Services\YunlabaPushService;
 use Illuminate\Support\Collection;
@@ -36,6 +42,7 @@ class RefundService
         private readonly PaymentGatewayManager $gateways,
         private readonly DistributionCommissionService $distributionCommissions,
         private readonly SaobeiSplitPlanService $saobeiSplits,
+        private readonly CardKeyDeliveryService $cardKeys,
     ) {}
 
     public function create(User $user, Order $order, array $data, string $key): Refund
@@ -88,6 +95,12 @@ class RefundService
             }
 
             [$cash, $points, $rows] = $this->calculateItems($locked, $data['items']);
+            // 卡密已交付后不支持用户自助售后；仍在待履约（未发放、无缺货标记）的卡密仍可走退款。
+            foreach ($rows as [$cardItem]) {
+                if ($this->cardKeyDelivered($locked, $cardItem)) {
+                    throw ValidationException::withMessages(['items' => '卡密已发放，不支持自助售后，请联系客服处理。']);
+                }
+            }
             if ($cash > $locked->paid_wallet_amount + $locked->paid_external_amount - $locked->refunded_wallet_amount - $locked->refunded_external_amount
                 || $points > $locked->paid_points - $locked->refunded_points) {
                 throw ValidationException::withMessages(['refund' => '累计退款超过实际支付金额或积分。']);
@@ -132,6 +145,108 @@ class RefundService
 
             return $refund;
         });
+    }
+
+    /**
+     * 系统兜底退款：卡密等虚拟商品支付后长期无法交付时，由系统全额原路退回。
+     * 不经过用户申请与人工审核，退款单标记 origin=system 便于审计区分。
+     */
+    public function createSystemRefund(Order $order, string $reasonCode, string $reason): ?Refund
+    {
+        $hash = hash('sha256', 'system-order-refund:'.$order->public_id);
+        $refund = DB::transaction(function () use ($order, $reasonCode, $reason, $hash): ?Refund {
+            $locked = Order::query()->with('items')->lockForUpdate()->findOrFail($order->id);
+            $existing = Refund::query()->where('idempotency_key_hash', $hash)->lockForUpdate()->first();
+            if ($existing !== null) {
+                return $existing;
+            }
+            if ($locked->status !== 'pending_fulfillment') {
+                return null;
+            }
+            // 卡密缺货兜底只能整单退卡密订单：混合订单自动整单退款会把实物一起退掉，
+            // 因此跳过并留下 critical 日志，等人工拆分处理。
+            if ($locked->items->isEmpty() || $locked->items->contains(fn (OrderItem $item): bool => ! $item->is_card_key)) {
+                Log::critical('卡密缺货订单包含非卡密商品，已跳过系统自动整单退款，等待人工处理', [
+                    'order_no' => $locked->order_no,
+                    'order_id' => $locked->public_id,
+                ]);
+
+                return null;
+            }
+            $cash = $locked->paid_wallet_amount + $locked->paid_external_amount
+                - $locked->refunded_wallet_amount - $locked->refunded_external_amount;
+            $points = $locked->paid_points - $locked->refunded_points;
+            if ($cash <= 0 && $points <= 0) {
+                return null;
+            }
+            $wallet = max(0, min($locked->paid_wallet_amount - $locked->refunded_wallet_amount, $cash));
+            $external = $cash - $wallet;
+            $refund = Refund::query()->create([
+                'refund_no' => 'RS'.now()->format('YmdHis').strtoupper(Str::random(8)),
+                'order_id' => $locked->id,
+                'user_id' => $locked->user_id,
+                'origin' => 'system',
+                'service_type' => 'system_anomaly',
+                'reason_code' => $reasonCode,
+                'reason_name_snapshot' => mb_substr($reason, 0, 100),
+                'description' => mb_substr($reason, 0, 500),
+                'status' => 'processing',
+                'refund_cash_amount' => $cash,
+                'refund_wallet_amount' => $wallet,
+                'refund_external_amount' => $external,
+                'refund_points' => $points,
+                'idempotency_key_hash' => $hash,
+            ]);
+            $totalQuantity = max(1, (int) $locked->items->sum('quantity'));
+            foreach ($locked->items as $item) {
+                $quantity = (int) $item->quantity - (int) $item->refunded_quantity;
+                if ($quantity <= 0) {
+                    continue;
+                }
+                DB::table('refund_items')->insert([
+                    'refund_id' => $refund->id,
+                    'order_item_id' => $item->id,
+                    'quantity' => $quantity,
+                    'refund_cash_amount' => (int) round($cash * $quantity / $totalQuantity),
+                    'refund_points' => (int) round($points * $quantity / $totalQuantity),
+                    'remaining_refundable_snapshot' => $quantity,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+            if ($external > 0) {
+                DB::table('refund_components')->insert([
+                    'refund_id' => $refund->id,
+                    'component_type' => 'external',
+                    'amount' => $external,
+                    'status' => 'pending_provider',
+                    'retry_count' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            return $refund;
+        });
+        if ($refund === null || $refund->status === 'succeeded') {
+            return $refund;
+        }
+        if ((int) $refund->refund_external_amount > 0) {
+            try {
+                return $this->dispatchProviderRefund($refund);
+            } catch (Throwable $exception) {
+                // 渠道异常不能中断系统兜底流程，退款单保持可重试状态。
+                Log::critical('系统兜底退款提交渠道失败，等待重试', [
+                    'refund_no' => $refund->refund_no,
+                    'order_no' => $order->order_no,
+                    'error' => $exception->getMessage(),
+                ]);
+
+                return $refund->fresh() ?? $refund;
+            }
+        }
+
+        return DB::transaction(fn (): Refund => $this->finalizeSettlement($refund->fresh(), null));
     }
 
     public function reject(AdminUser $admin, Refund $refund, string $note): Refund
@@ -630,6 +745,9 @@ class RefundService
                 'refunded_points' => DB::raw('refunded_points + '.$row->refund_points),
             ]);
         }
+        if ($this->shouldRestoreStock($refund, $order)) {
+            $this->restoreRefundedStock($refund);
+        }
         $newWallet = $order->refunded_wallet_amount + $refund->refund_wallet_amount;
         $newExternal = $order->refunded_external_amount + $refund->refund_external_amount;
         $newPoints = $order->refunded_points + $refund->refund_points;
@@ -647,6 +765,8 @@ class RefundService
             $this->cancelRefundedStoreDeliveries($order);
         }
         $this->distributionCommissions->reverse($refund);
+        // 卡密类商品退款后作废已发放的卡密，不回池复用。
+        $this->cardKeys->voidForRefund($refund);
 
         $couponReturned = false;
         if ($order->user_coupon_id !== null && $this->couponReturnEnabled($fullyRefunded)) {
@@ -670,8 +790,129 @@ class RefundService
     }
 
     /**
-     * 部分退款后，若某个门店的商品已全部退完，则只撤销该门店的云喇叭配送。
+     * 退款完成后是否需要把商品退回可售库存：
+     * - 系统异常退款（未交付/账务兜底）不回补，避免凭空增加可售库存；
+     * - 已发货订单的「仅退款」货仍在用户手里，不回补；
+     * - 未发货的仅退款、退货退款（已收回货物）需要回补。
      */
+    private function shouldRestoreStock(Refund $refund, Order $order): bool
+    {
+        if ($refund->service_type === 'system_anomaly') {
+            return false;
+        }
+        if ($refund->service_type === 'refund_only' && $order->shipped_at !== null) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * 卡密是否已交付：优先按该订单项是否已有售出的卡密判断，
+     * 避免订单状态被改回待履约（或人工回退）后已发卡密仍可自助退款。
+     * 订单状态判断保留兜底，兼容历史无卡密明细的数据。
+     */
+    private function cardKeyDelivered(Order $order, OrderItem $item): bool
+    {
+        if (! $item->is_card_key) {
+            return false;
+        }
+        if (CardKeyItem::query()
+            ->where('order_item_id', $item->id)
+            ->where('status', CardKeyItem::STATUS_SOLD)
+            ->exists()) {
+            return true;
+        }
+
+        return $order->card_key_stockout_at === null
+            && in_array($order->status, ['fulfilled', 'completed', 'partially_refunded'], true);
+    }
+
+    /**
+     * 退款完成后回补库存：按退款明细把已售库存加回并写库存流水。
+     * 卡密类商品由卡密池管理、不占用库存，直接跳过；缺少预占记录的历史数据跳过。
+     */
+    private function restoreRefundedStock(Refund $refund): void
+    {
+        foreach (DB::table('refund_items')->where('refund_id', $refund->id)->get() as $row) {
+            $quantity = (int) $row->quantity;
+            $item = OrderItem::query()->find($row->order_item_id);
+            if ($item === null || $quantity < 1 || $item->is_card_key) {
+                continue;
+            }
+            if ($item->store_sku_id !== null) {
+                $this->restoreStoreStock($refund, $item, $quantity);
+
+                continue;
+            }
+            $this->restoreStock($refund, $item, $quantity);
+        }
+    }
+
+    private function restoreStock(Refund $refund, OrderItem $item, int $quantity): void
+    {
+        $reservation = DB::table('inventory_reservations')->where('order_item_id', $item->id)->first();
+        if ($reservation === null) {
+            return;
+        }
+        $hash = hash('sha256', 'refund-restock:'.$refund->public_id.'|'.$item->public_id);
+        if (InventoryTransaction::query()->where('idempotency_key_hash', $hash)->exists()) {
+            return;
+        }
+        $inventory = Inventory::query()->lockForUpdate()->find($reservation->inventory_id);
+        if ($inventory === null) {
+            return;
+        }
+        $before = (int) $inventory->on_hand_quantity;
+        $inventory->update(['on_hand_quantity' => $before + $quantity, 'version' => $inventory->version + 1]);
+        InventoryTransaction::query()->create([
+            'inventory_id' => $inventory->id,
+            'transaction_type' => 'refund_return',
+            'on_hand_change' => $quantity,
+            'reserved_change' => 0,
+            'on_hand_before' => $before,
+            'on_hand_after' => $inventory->on_hand_quantity,
+            'reserved_before' => $inventory->reserved_quantity,
+            'reserved_after' => $inventory->reserved_quantity,
+            'business_type' => 'refund',
+            'business_id' => $refund->public_id,
+            'reason' => '退款完成后回补库存。',
+            'idempotency_key_hash' => $hash,
+        ]);
+    }
+
+    private function restoreStoreStock(Refund $refund, OrderItem $item, int $quantity): void
+    {
+        $reservation = DB::table('store_inventory_reservations')->where('order_item_id', $item->id)->first();
+        if ($reservation === null) {
+            return;
+        }
+        $hash = hash('sha256', 'refund-restock-store:'.$refund->public_id.'|'.$item->public_id);
+        if (StoreInventoryTransaction::query()->where('idempotency_key_hash', $hash)->exists()) {
+            return;
+        }
+        $inventory = StoreInventory::query()->lockForUpdate()->find($reservation->store_inventory_id);
+        if ($inventory === null) {
+            return;
+        }
+        $before = (int) $inventory->on_hand_quantity;
+        $inventory->update(['on_hand_quantity' => $before + $quantity, 'version' => $inventory->version + 1]);
+        StoreInventoryTransaction::query()->create([
+            'store_inventory_id' => $inventory->id,
+            'transaction_type' => 'refund_return',
+            'on_hand_change' => $quantity,
+            'reserved_change' => 0,
+            'on_hand_before' => $before,
+            'on_hand_after' => $inventory->on_hand_quantity,
+            'reserved_before' => $inventory->reserved_quantity,
+            'reserved_after' => $inventory->reserved_quantity,
+            'business_type' => 'refund',
+            'business_id' => $refund->public_id,
+            'reason' => '退款完成后回补门店库存。',
+            'idempotency_key_hash' => $hash,
+        ]);
+    }
+
     private function cancelRefundedStoreDeliveries(Order $order): void
     {
         $items = $order->items()->get();

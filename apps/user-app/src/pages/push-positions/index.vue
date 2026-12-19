@@ -1,17 +1,19 @@
 <template>
-  <view class="push-page">
+  <view class="push-page promo">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
     </view>
     <template v-else>
+    <CampusArt name="promoSky" class="promo-sky" />
     <view class="tabs">
-      <view :class="['tab', tab === 'positions' ? 'on' : '']" @tap="tab = 'positions'">我的推广位</view>
-      <view :class="['tab', tab === 'submissions' ? 'on' : '']" @tap="switchSubmissions">交单记录</view>
+      <view :class="['tab', tab === 'positions' ? 'on' : '']" @tap="switchList('positions')">我的推广位</view>
+      <view :class="['tab', tab === 'submissions' ? 'on' : '']" @tap="switchList('submissions')" >交单记录</view>
     </view>
 
     <view v-if="loading" class="tip">加载中…</view>
+    <view v-else-if="loadError" class="empty" @tap="load">{{ loadError }}，点击重试</view>
 
     <template v-else-if="tab === 'positions'">
       <view v-if="!positions.length" class="empty">
@@ -19,21 +21,23 @@
         <text class="empty-desc">先去推广任务列表领取一个推广位，再回来交单。</text>
         <button class="primary-btn" @tap="goTasks">去领取推广位</button>
       </view>
-      <view v-for="position in positions" :key="position.id" class="card">
+      <view v-for="position in positions" :key="position.id" class="card claimed-slot">
+        <CampusArt class="slot-art" :name="pushArtwork(position.task?.title)" />
         <view class="card-head">
           <text class="card-title">{{ position.task?.title || '推广任务' }}</text>
-          <text :class="['status', isExpired(position) ? '' : 'active']">{{ isExpired(position) ? '已过期' : '进行中' }}</text>
+          <text :class="['status', isExpired(position) ? '' : 'active']">{{ positionLabel(position, isExpired(position)) }}</text>
         </view>
-        <text class="muted">关键词：{{ position.keyword || '未填写' }}</text>
-        <text class="muted">领取时间：{{ formatTime(position.claimed_at) }} · 截止 {{ formatTime(position.expires_at) }}</text>
+        <text class="keyword">关键词：{{ position.keyword || '未填写' }}</text>
+        <text class="muted">领取　{{ formatTime(position.claimed_at) }}</text>
+        <text class="muted">截止　{{ positionDeadline(position) ? formatTime(positionDeadline(position)) : '不限' }}</text>
         <text v-if="position.latest_submission?.status === 'pending'" class="muted">交单状态：待审核</text>
         <text v-else-if="position.latest_submission?.status === 'approved'" class="muted">交单状态：已通过</text>
         <text v-else-if="position.latest_submission?.status === 'rejected'" class="reject">上次未通过：{{ position.latest_submission.reject_reason || '凭证不符合要求' }}</text>
-        <view class="card-foot">
-          <text class="money">单价 ¥{{ position.task?.reward_amount || '0.00' }}</text>
+        <text class="unit">单价　<text class="money">¥{{ position.task?.reward_amount || '0.00' }}</text></text>
+        <view v-if="!isExpired(position) && !isSubmitted(position)" class="card-foot">
           <view class="foot-actions">
-            <button v-if="!isExpired(position) && !isSubmitted(position)" class="ghost-mini" @tap="releasePosition(position)">放弃</button>
-            <button v-if="!isExpired(position) && !isSubmitted(position)" class="primary-mini" @tap="goSubmit(position.id)">
+            <button class="ghost-mini" @tap="releasePosition(position)">放弃</button>
+            <button class="primary-mini" @tap="goSubmit(position)">
               {{ position.latest_submission?.status === 'rejected' ? '重新交单' : '去交单' }}
             </button>
           </view>
@@ -61,6 +65,10 @@
 </template>
 
 <script setup lang="ts">
+import { pushArtwork } from '@/utils/pushArtwork'
+import { usePushPositionClock } from '@/composables/usePushPositionClock'
+import { positionLabel, positionDeadline, positionUnavailable } from '@/utils/pushPosition'
+import CampusArt from '@/components/CampusArt.vue'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { listPushPositions, listPushSubmissions, releasePushPosition, type PushPosition, type PushSubmission } from '@/api/push'
@@ -69,6 +77,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useModulesStore } from '@/stores/modules'
 import { formatDateTime } from '@/utils/dateTime'
 
+const now = usePushPositionClock()
 const auth = useAuthStore()
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_referrals'))
@@ -76,6 +85,8 @@ const tab = ref<'positions' | 'submissions'>('positions')
 const positions = ref<PushPosition[]>([])
 const submissions = ref<PushSubmission[]>([])
 const loading = ref(false)
+const loadError = ref('')
+let requestId = 0
 
 async function load() {
   if (!modules.resolved || !moduleEnabled.value) return
@@ -83,33 +94,43 @@ async function load() {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
-  loading.value = positions.value.length === 0 && submissions.value.length === 0
+  const current = ++requestId
+  const target = tab.value
+  loading.value = true
+  loadError.value = ''
   try {
-    const [positionResult, submissionResult] = await Promise.all([
-      listPushPositions(auth.accessToken),
-      listPushSubmissions(auth.accessToken),
-    ])
-    positions.value = positionResult.items
-    submissions.value = submissionResult.items
-  } catch (error) {
-    uni.showToast({ title: error instanceof Error ? error.message : '推广位加载失败', icon: 'none' })
+    if (target === 'positions') {
+      const result = await listPushPositions(auth.accessToken)
+      if (current === requestId) positions.value = result.items
+    } else {
+      const result = await listPushSubmissions(auth.accessToken)
+      if (current === requestId) submissions.value = result.items
+    }
+  } catch {
+    if (current === requestId) loadError.value = target === 'positions' ? '推广位加载失败' : '交单记录加载失败'
   } finally {
-    loading.value = false
+    if (current === requestId) loading.value = false
   }
 }
 
-function switchSubmissions() { tab.value = 'submissions'; void load() }
+function switchList(target: 'positions' | 'submissions') {
+  tab.value = target
+  void load()
+}
 function goTasks() { uni.navigateTo({ url: '/pages/push-tasks/index' }) }
-function goSubmit(id: string) { uni.navigateTo({ url: `/pages/push-submit/index?id=${encodeURIComponent(id)}` }) }
+function goSubmit(position: PushPosition) {
+  if (positionUnavailable(position, Date.now()) || isSubmitted(position)) return
+  uni.navigateTo({ url: `/pages/push-submit/index?id=${encodeURIComponent(position.id)}` })
+}
 function releasePosition(position: PushPosition) {
   uni.showModal({
     title: '放弃推广位',
     content: '放弃后该推广位名额会退回，需重新领取。',
     success: async (result) => {
-      if (!result.confirm) return
+      if (!result.confirm || positionUnavailable(position, Date.now())) return
       try {
-        await releasePushPosition(auth.accessToken!, position.id)
-        uni.showToast({ title: '已放弃', icon: 'none' })
+        const released = await releasePushPosition(auth.accessToken!, position.id)
+        uni.showToast({ title: positionLabel(released, false), icon: 'none' })
         await load()
       } catch (error) {
         uni.showToast({ title: error instanceof Error ? error.message : '操作失败', icon: 'none' })
@@ -119,10 +140,7 @@ function releasePosition(position: PushPosition) {
 }
 function formatTime(value: string | null) { return formatDateTime(value) }
 function isExpired(position: PushPosition) {
-  if (position.status !== 'active') return true
-  if (position.task !== null && position.task.status !== 'published') return true
-  const deadline = position.expires_at || position.task?.ends_at || null
-  return deadline !== null && new Date(deadline).getTime() <= Date.now()
+  return positionUnavailable(position, now.value)
 }
 function isSubmitted(position: PushPosition) {
   return position.latest_submission?.status === 'pending' || position.latest_submission?.status === 'approved'
@@ -137,6 +155,7 @@ onShow(async () => {
 </script>
 
 <style scoped>
+@import '../push-center/promotion.css';
 .push-page { min-height: 100vh; background: #f4f6f4; padding: 12px 12px 32px; box-sizing: border-box; }
 .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .tab { padding: 7px 16px; border-radius: 16px; background: #fff; color: #767c85; font-size: 12px; }
@@ -159,4 +178,21 @@ onShow(async () => {
 .ghost-mini { height: 30px; line-height: 30px; padding: 0 14px; border-radius: 15px; background: #f4f6f4; color: #767c85; font-size: 12px; font-weight: 700; }
 .money { font-size: 12px; color: #f2620a; font-weight: 700; }
 .primary-mini { height: 30px; line-height: 30px; padding: 0 16px; border-radius: 15px; background: linear-gradient(135deg, #12d978, #08a152); color: #fff; font-size: 12px; font-weight: 700; }
+
+.promo .claimed-slot { position:relative; padding-left:212rpx; min-height:226rpx; }
+.slot-art { position:absolute; left:16rpx; top:28rpx; width:178rpx; height:160rpx; border-radius:20rpx; }
+.promo .card-foot { flex-wrap:wrap; gap:12rpx; }
+.promo .foot-actions { gap:12rpx; }
+.promo .card .muted { display:block; margin-top:12rpx; }
+.promo .card .status { white-space:nowrap; }
+
+
+.promo .claimed-slot { padding-left:242rpx; min-height:250rpx; }
+.slot-art { left:14rpx; width:210rpx; height:200rpx; top:50%; transform:translateY(-50%); }
+.keyword { display:inline-block; background:#eaf8e8; color:#176134; padding:8rpx 14rpx; margin-top:14rpx; border-radius:12rpx; font-size:24rpx; overflow-wrap:anywhere; }
+.claimed-slot .unit { display:block; margin-top:14rpx; color:#58665d; font-size:24rpx; }
+.promo .claimed-slot .card-foot { padding-top:16rpx; margin-top:14rpx; }
+.foot-actions { width:100%; }
+.foot-actions button { flex:1; margin:0; padding:0 6rpx; height:68rpx; line-height:68rpx; border-radius:38rpx; }
+
 </style>

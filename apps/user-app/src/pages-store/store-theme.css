@@ -1,0 +1,16 @@
+
+/* Shared across customer and merchant pages in the WeChat store subpackage. */
+.page { color:#163a31; background:linear-gradient(180deg,#e0f7e9 0,#f5f8f6 410rpx); }
+.page .card,.page .store-card,.page .panel,.page .section,.page .entry,.page .review,.page .form,.page .empty-card,.page .specials {
+  border-radius:28rpx; box-shadow:0 8rpx 28rpx rgba(31,74,56,.05);
+}
+.page .section-title,.page .panel-title,.page .store-name { font-size:31rpx; font-weight:750; color:#153d31; }
+.page .campus-bar { background:#fff; border-radius:24rpx; padding:22rpx 24rpx; margin-bottom:20rpx; }
+.page .field { padding-top:22rpx; padding-bottom:22rpx; border-color:#eaf0ec; }
+.page .chip,.page .filter { white-space:nowrap; }
+.page .filters,.page .chips { flex-wrap:wrap; }
+.page .search { min-width:0; }
+.page .create,.page .submit,.page .btn.primary { border-radius:48rpx; font-weight:700; }
+.page .create:not([disabled]),.page .submit:not([disabled]),.page .btn.primary:not([disabled]) { background:linear-gradient(115deg,#0bbb6b,#079553);color:white; }
+.page .empty { color:#61776d; line-height:1.75; }
+.page .store-logo,.page .logo.placeholder { border-radius:24rpx;background:#e6f7ee; }

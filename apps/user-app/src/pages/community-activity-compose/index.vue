@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view :style="navAreaStyle" class="page">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community_post" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -60,6 +60,8 @@
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { createCommunityActivity, listCommunityActivityCategories, type CommunityActivityCategory } from '@/api/community'
@@ -107,7 +109,7 @@ function toast(value:unknown){uni.showToast({title:message(value),icon:'none'})}
 .page{background:radial-gradient(circle at 92% 0,rgba(55,205,212,.18),transparent 28%),linear-gradient(180deg,#eefaff 0,#f7fbfd 44%,#f4f8fa 100%)!important}.back,.help{border:1rpx solid #cfe1e9!important;background:#fff!important;box-shadow:none!important;color:#1475c5}.step-card,.form-card,.agreement{border:1rpx solid #dce9ef!important;box-shadow:0 12rpx 30rpx rgba(34,78,103,.075)!important;background:rgba(255,255,255,.97)!important}.step-number{border:0!important;background:linear-gradient(145deg,#1268c9,#19abc4)!important;box-shadow:0 7rpx 16rpx rgba(18,104,220,.16)!important;color:#fff}.step-number.pink{background:linear-gradient(145deg,#e99c87,#f28b9c)!important}.step-number.blue{background:linear-gradient(145deg,#1599ce,#27c4c5)!important}.category{border:1rpx solid #d7e6ed!important;background:#f7fbfc!important;box-shadow:none!important}.category.active{border-color:#36b4c2!important;background:#e7f8fb!important;color:#146f88!important;box-shadow:none!important}.form-card>input,.form-card>textarea,.form-row>input,.picker-value,.counter{border:1rpx solid #cfe1e9!important;background:#fbfdfe!important}.counter text{background:#e7f8fb!important;color:#1475c5}.photo,.photo-add{border:1rpx solid #cfe1e9!important}.photo-add{border-style:dashed!important;background:#eefafd!important;color:#1475c5!important;box-shadow:none!important}.agreement{background:#f1fbf8!important}.agreement>view{border:1rpx solid #b9dbe5!important}.agreement>view.checked{border-color:#08a967!important;background:#08a967!important;color:#fff}.error-box{border:1rpx solid #f0c8c1!important;background:#fff4f1!important}.footer{border-top:1rpx solid #dce9ef!important;background:rgba(255,255,255,.95)!important;box-shadow:0 -10rpx 28rpx rgba(31,76,101,.08)}.footer button{border:0!important;background:linear-gradient(135deg,#1268c9,#19a7c8)!important;box-shadow:0 8rpx 18rpx rgba(18,104,201,.16)!important;color:#fff!important}.footer button[disabled]{opacity:.5;box-shadow:none!important}
 /* ===== 新视觉（设计屏 44 act-compose） ===== */
 .page{--green:#0BBF63;--green-deep:#08A152;--green-soft:#E7F9EF;--t1:#191B1F;--t2:#767C85;--t3:#AEB3BB;--line:#EDEFEF;background:#F4F6F4!important;padding:0 0 30rpx;color:var(--t1)}
-.subnav{display:flex;align-items:center;padding:calc(var(--status-bar-height,20px) + 8rpx) 20rpx 8rpx;background:#F4F6F4}
+.subnav{display:flex;align-items:center;padding:max(calc(var(--status-bar-height,20px) + 8rpx), var(--tm-custom-header-top, 0px)) 20rpx 8rpx;background:#F4F6F4}
 .subnav .back{width:64rpx;height:64rpx;display:flex;align-items:center;justify-content:center;font-size:44rpx;color:var(--t1);line-height:1}
 .nav-title{flex:1;text-align:center;font-size:32rpx;font-weight:800}
 .nav-action{font-size:26rpx;color:var(--t3);font-weight:600;padding:0 8rpx}

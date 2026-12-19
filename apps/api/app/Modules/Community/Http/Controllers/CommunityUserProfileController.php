@@ -5,6 +5,7 @@ namespace App\Modules\Community\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Account\Services\UserAvatarService;
 use App\Modules\Community\Models\CommunityActivity;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\UserBlock;
@@ -19,7 +20,6 @@ use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskPublisher;
 use App\Modules\Task\Models\TaskVersion;
-use App\Modules\Upload\Models\UploadedFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,6 +51,7 @@ class CommunityUserProfileController extends Controller
     public function __construct(
         private readonly ModuleGateService $modules,
         private readonly ModuleRegistry $registry,
+        private readonly UserAvatarService $avatars,
     ) {}
 
     public function show(Request $request, string $userId): JsonResponse
@@ -212,12 +213,8 @@ class CommunityUserProfileController extends Controller
 
     private function avatarUrl(User $user): ?string
     {
-        if ($user->avatar_file_id === null) {
-            return null;
-        }
-        $avatar = UploadedFile::query()->find($user->avatar_file_id);
-
-        return $avatar === null ? null : rtrim((string) config('app.url'), '/').route('user-avatars.show', ['file' => $avatar], false);
+        // 与社区动态一致：本人上传头像优先，未上传时回退微信授权头像。
+        return $this->avatars->urlFor($user);
     }
 
     private function emptyCounts(): array

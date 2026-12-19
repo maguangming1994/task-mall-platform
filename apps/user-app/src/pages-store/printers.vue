@@ -191,7 +191,8 @@ const openJobs = () => uni.navigateTo({ url: '/pages-store/print-jobs' })
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .nav-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 22rpx 24rpx; margin-bottom: 18rpx; border-radius: 20rpx; background: #fff; }
 .nav-title { display: block; color: #111827; font-size: 27rpx; font-weight: 700; }
 .nav-caption { display: block; margin-top: 6rpx; color: #9ca3af; font-size: 21rpx; }

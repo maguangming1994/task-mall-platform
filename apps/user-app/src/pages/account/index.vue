@@ -15,46 +15,68 @@
         <text class="guest-copy">{{ modules.reviewing ? '登录后查看任务进度、积分和订单。' : '登录后查看任务进度、校园钱包、积分和订单。' }}</text>
         <button class="guest-login-button" @click.stop="goLogin">{{ guestActionText }}</button>
       </view>
-      <text class="guest-admin-entry" @click="openAdminWorkbench">🛡️ 审核管理员入口</text>
+      <view class="guest-admin-entry" @click="openAdminWorkbench"><image src="/static/mine/shield-user.svg" mode="aspectFit" style="width:28rpx;height:28rpx;vertical-align:middle;flex:none" /> 审核管理员入口</view>
     </view>
 
     <template v-else>
     <view class="acc-head" :style="headStyle">
-      <view class="acc-top" :style="topBarStyle">
-        <button class="acc-top-btn" aria-label="消息中心" @click="openNotifications">🔔</button>
-        <button class="acc-top-btn" aria-label="设置" @click="openPrivacy">⚙️</button>
+      <image class="acc-sky" src="/static/circle-pilot/sky.jpg" mode="aspectFill" />
+      <view class="acc-bar">
+        <text class="acc-bar-title">我的</text>
+        <view class="acc-top" :style="topBarStyle">
+          <button class="acc-icon-btn" aria-label="消息中心" @click="openNotifications">
+            <image class="acc-icon-img" src="/static/mine/bell.svg" mode="aspectFit" />
+            <text v-if="notificationStore.unreadTotal > 0" class="acc-msg-badge">{{ notificationStore.badgeText }}</text>
+          </button>
+          <button class="acc-icon-btn" aria-label="设置" @click="openPrivacy">
+            <image class="acc-icon-img" src="/static/mine/settings.svg" mode="aspectFit" />
+          </button>
+        </view>
       </view>
-      <view class="acc-user">
+    </view>
+
+    <view class="user-card">
+      <view class="user-main">
         <!-- #ifdef MP-WEIXIN -->
-        <button class="acc-avatar" open-type="chooseAvatar" :disabled="uploading" aria-label="更新头像" @click="chooseLegacyAvatar" @chooseavatar="onChooseWechatAvatar">
+        <button class="user-avatar" open-type="chooseAvatar" :disabled="uploading" aria-label="更新头像" @click="chooseLegacyAvatar" @chooseavatar="onChooseWechatAvatar">
           <image v-if="displayAvatarUrl" :src="displayAvatarUrl" mode="aspectFill" @error="clearBrokenAvatar" />
           <text v-else>{{ uploading ? '···' : (auth.user?.nickname || '我').slice(0, 1) }}</text>
         </button>
         <!-- #endif -->
         <!-- #ifndef MP-WEIXIN -->
-        <button class="acc-avatar" :disabled="uploading" aria-label="更新头像" @click="chooseFallbackAvatar">
+        <button class="user-avatar" :disabled="uploading" aria-label="更新头像" @click="chooseFallbackAvatar">
           <image v-if="displayAvatarUrl" :src="displayAvatarUrl" mode="aspectFill" @error="clearBrokenAvatar" />
           <text v-else>{{ uploading ? '···' : (auth.user?.nickname || '我').slice(0, 1) }}</text>
         </button>
         <!-- #endif -->
-        <view class="acc-user-main">
-          <view class="acc-name-row">
-            <!-- #ifdef MP-WEIXIN -->
-            <input v-model="nickname" class="acc-nickname" type="nickname" maxlength="80" confirm-type="done" :disabled="savingNickname" placeholder="设置昵称" placeholder-style="color:rgba(255,255,255,.72)" @change="onNicknameChange" @nicknamereview="onNicknameReview" />
-            <!-- #endif -->
-            <!-- #ifndef MP-WEIXIN -->
-            <input v-model="nickname" class="acc-nickname" type="text" maxlength="80" confirm-type="done" :disabled="savingNickname" placeholder="设置昵称" placeholder-style="color:rgba(255,255,255,.72)" @change="onNicknameChange" />
-            <!-- #endif -->
-            <text class="acc-badge">{{ memberLevel }}</text>
+        <view class="user-info">
+          <view class="user-name-row">
+            <view v-if="nicknameEditing" class="user-name-box">
+              <!-- #ifdef MP-WEIXIN -->
+              <input v-model="nickname" class="user-nickname" type="nickname" maxlength="80" confirm-type="done" :focus="nicknameFocused" :disabled="savingNickname" placeholder="设置昵称" placeholder-style="color:#AEB3BB" @change="onNicknameChange" @blur="endNicknameEdit" @nicknamereview="onNicknameReview" />
+              <!-- #endif -->
+              <!-- #ifndef MP-WEIXIN -->
+              <input v-model="nickname" class="user-nickname" type="text" maxlength="80" confirm-type="done" :focus="nicknameFocused" :disabled="savingNickname" placeholder="设置昵称" placeholder-style="color:#AEB3BB" @change="onNicknameChange" @blur="endNicknameEdit" />
+              <!-- #endif -->
+            </view>
+            <text v-else class="user-name-text" @click="startNicknameEdit">{{ nickname || '设置昵称' }}</text>
           </view>
-          <text class="acc-id">{{ accountSubline }}</text>
+          <view class="user-school">
+            <image class="user-school-ic" src="/static/mine/school.svg" mode="aspectFit" />
+            <text class="user-school-name">{{ accountSubline }}</text>
+          </view>
+          <view class="user-tag">
+            <image class="user-tag-ic" src="/static/mine/leaf.svg" mode="aspectFit" />
+            <text>{{ memberLevel }}</text>
+          </view>
         </view>
+        <text class="user-arrow" aria-label="账号与安全" @click="openAccountSecurity">›</text>
       </view>
-      <view class="acc-stats">
-        <view v-if="followEnabled" class="st" @click="openFollows('following')"><b>{{ followingCount }}</b><span>关注</span></view>
-        <view v-if="followEnabled" class="st" @click="openFollows('followers')"><b>{{ followerCount }}</b><span>粉丝</span></view>
-        <view class="st"><b>0</b><span>信用分</span></view>
-        <view class="st"><b>{{ assets?.points.available ?? 0 }}</b><span>总积分</span></view>
+      <view class="user-stats">
+        <view v-if="followEnabled" class="ust" @click="openFollows('following')"><b>{{ followingCount }}</b><span>关注</span></view>
+        <view v-if="followEnabled" class="ust" @click="openFollows('followers')"><b>{{ followerCount }}</b><span>粉丝</span></view>
+        <view class="ust"><b>0</b><span>信用分</span></view>
+        <view class="ust"><b>{{ assets?.points.available ?? 0 }}</b><span>总积分</span></view>
       </view>
     </view>
 
@@ -64,82 +86,104 @@
       @navigate="handleDecorationLink"
     />
 
-    <view v-if="modules.isLaunched('module_membership')" class="vip-card" @click="openVip">
+    <view v-if="modules.isLaunched('module_membership')" class="vip-card">
+      <image class="vip-crown" src="/static/mine/crown.png" mode="aspectFit" />
       <view class="vip-main">
-        <text class="vip-title">👑 校园 PLUS 会员</text>
-        <text class="vip-sub">兑换 9 折起 · 每月领 50 积分券包</text>
+        <text class="vip-title">校园PLUS会员</text>
+        <text class="vip-sub">校园专属权益筹备中</text>
       </view>
-      <button class="vip-btn" @click.stop="openVip">立即开通</button>
+      <text class="vip-btn">即将上线</text>
     </view>
 
-    <view v-if="modules.isEnabled('module_wallet')" class="data-row">
-      <view class="d" @click="openAssets">
-        <b v-if="modules.reviewing">{{ assets?.points.available ?? 0 }}</b>
-        <b v-else>¥{{ money(assets?.wallet.available_amount ?? 0) }}</b>
-        <span>{{ modules.reviewing ? '积分' : '钱包' }}</span>
-      </view>
-      <view class="d" @click="openCoupons"><b>{{ assets?.coupons.available ?? 0 }}</b><span>优惠券</span></view>
-      <view class="d" @click="openFavorites"><b>{{ centerStats.favorites.product + centerStats.favorites.second_hand + centerStats.favorites.post }}</b><span>收藏</span></view>
-      <view class="d" @click="openBrowseHistory"><b>{{ centerStats.history.product + centerStats.history.second_hand + centerStats.history.post }}</b><span>足迹</span></view>
-    </view>
-
-    <view v-if="modules.isEnabled('module_second_hand')" class="my-task">
-      <view class="sec-title"><text class="sec-h">我的闲置</text><text class="sec-more" @click="openSecondHand">闲置市场 ›</text></view>
-      <view class="mt-row">
-        <view class="mt-chip" @click="openMySecondHand"><b>{{ centerStats.second_hand.published }}</b><span>我发布的</span></view>
-        <view class="mt-chip" @click="openSecondHandOrders('seller')"><b>{{ centerStats.second_hand.sold }}</b><span>我卖出的</span></view>
-        <view class="mt-chip" @click="openSecondHandOrders('buyer')"><b>{{ centerStats.second_hand.bought }}</b><span>我买到的</span></view>
-      </view>
-    </view>
-
-    <view v-if="modules.isEnabled('module_tasks')" class="my-task">
-      <view class="sec-title"><text class="sec-h">我的任务</text><text class="sec-more" @click="openTasks">全部记录 ›</text></view>
-      <view class="mt-row">
-        <view v-if="auth.user?.can_publish_tasks || auth.user?.can_publish_talent_tasks" class="mt-chip" @click="openPublisher"><b>{{ centerStats.tasks.published }}</b><span>我发布的</span></view>
-        <view class="mt-chip" @click="openTasks"><b>{{ centerStats.tasks.accepted }}</b><span>我接的</span></view>
-        <view class="mt-chip" @click="openTasks"><b>{{ centerStats.tasks.in_progress }}</b><span>进行中</span></view>
-        <view class="mt-chip" @click="openTasks"><b>0</b><span>待评价</span></view>
-      </view>
-    </view>
-
-    <view v-if="modules.isEnabled('module_mall_trade')" class="my-task">
-      <view class="sec-title"><text class="sec-h">我的订单</text><text class="sec-more" @click="openOrders()">全部订单 ›</text></view>
-      <view class="mt-row">
-        <view v-for="item in orderStatuses" :key="item.code" class="mt-chip" @click="item.action"><b>{{ item.count }}</b><span>{{ item.displayLabel }}</span></view>
-      </view>
-    </view>
-
-    <view v-if="modules.isEnabled('module_community')" class="my-task">
-      <view class="sec-title"><text class="sec-h">校园社区</text><text class="sec-more" @click="openCommunity()">进入社区 ›</text></view>
-      <view class="cm-grid">
-        <view v-for="item in communityServices" :key="item.code" class="cm-item" @click="item.action">
-          <view :class="['cm-ic', `tone-${item.tone}`]"><image class="cm-ic-img" :src="item.iconSrc" mode="aspectFit" /></view>
-          <text class="cm-label">{{ item.displayLabel }}</text>
+    <view v-if="modules.isEnabled('module_wallet')" class="asset-card">
+      <view v-for="item in assetEntries" :key="item.code" class="asset-item" @click="item.action">
+        <view class="asset-frame">
+          <image :class="['asset-ic', 'asset-' + item.code]" :src="item.icon" mode="aspectFit" />
         </view>
+        <text class="asset-value">{{ item.value }}</text>
+        <text class="asset-label">{{ item.label }}</text>
       </view>
     </view>
 
-    <view class="fn-list">
-      <view class="fn" @click="openAddresses"><view class="fn-ic" style="background:#E7F9EF">📍</view><text class="fn-label">收货地址</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isEnabled('module_exam')" class="fn" @click="openExamCenter"><view class="fn-ic" style="background:#EAF2FF">🎓</view><text class="fn-label">培训考核</text><view class="sp" /><text class="fn-note">学习 · 考试 · 接单资格</text><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isLaunched('module_lottery')" class="fn" @click="openLottery"><view class="fn-ic" style="background:#FFF2E5">🎡</view><text class="fn-label">幸运大转盘</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isEnabled('module_wallet')" class="fn" @click="openAssets"><view class="fn-ic" style="background:#FFF2E5">🎫</view><text class="fn-label">我的资产</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isLaunched('module_distribution')" class="fn" @click="openDistribution"><view class="fn-ic" style="background:#E7F9EF;color:#08A152;font-weight:800">分</view><text class="fn-label">分销中心</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="modules.isEnabled('module_wallet_recharge') && !modules.reviewing" class="fn" @click="openRecharge"><view class="fn-ic" style="background:#FFF6DE">💳</view><text class="fn-label">余额充值</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view v-if="auth.user?.phone_bound" class="fn" @click="openPhoneChange"><view class="fn-ic" style="background:#E7F9EF">📱</view><text class="fn-label">手机号</text><view class="sp" /><text class="fn-note">{{ auth.user?.phone_masked || '已绑定' }}</text><text class="fn-arrow">›</text></view>
-      <view v-if="isCampusAgent" class="fn" @click="openCampusAgentBoard"><view class="fn-ic" style="background:#EAF2FF">🏫</view><text class="fn-label">校区代理交流板</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view class="fn" @click="openSupport"><view class="fn-ic" style="background:#EAF2FF">🎧</view><text class="fn-label">帮助与反馈</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view class="fn" @click="openPrivacy"><view class="fn-ic" style="background:#EEF1F5">⚙️</view><text class="fn-label">隐私与账号</text><view class="sp" /><text class="fn-arrow">›</text></view>
-      <view class="fn" @click="openAdminWorkbench"><view class="fn-ic" style="background:#E9F7EF">🛡️</view><text class="fn-label">审核工作台</text><view class="sp" /><text v-if="admin.isLoggedIn" class="fn-note">{{ admin.displayName }}</text><text class="fn-arrow">›</text></view>
+    <view v-if="activeTab" class="sec-card">
+      <view class="sec-head">
+        <view class="sec-tabs" role="tablist">
+          <view v-for="tab in accountTabs" :key="tab.code" role="tab"
+            :aria-selected="activeTab.code === tab.code"
+            :class="['sec-tab', { selected: activeTab.code === tab.code }]"
+            @click="selectedTab = tab.code">{{ tab.label }}</view>
+        </view>
+        <view class="sec-arrow" role="button" :aria-label="'进入' + activeTab.label" @click="activeTab.open()">›</view>
+      </view>
+      <swiper class="account-panels" :class="{ expanded: activeTab.code === 'module_community' }"
+        :current="activeTabIndex" :duration="230" @change="changeAccountPanel">
+        <swiper-item v-for="panel in accountTabs" :key="panel.code">
+          <view v-if="panel.code === 'module_second_hand'" class="sec-row">
+            <view class="sec-item" @click="openMySecondHand">
+              <image class="sec-ic" src="/static/mine/publish.png" mode="aspectFit" />
+              <text class="sec-num">{{ centerStats.second_hand.published }}</text>
+              <text class="sec-label">我发布的</text>
+            </view>
+            <view class="sec-item" @click="openSecondHandOrders('seller')">
+              <image class="sec-ic" src="/static/mine/gift.svg" mode="aspectFit" />
+              <text class="sec-num">{{ centerStats.second_hand.sold }}</text>
+              <text class="sec-label">我卖出的</text>
+            </view>
+            <view class="sec-item" @click="openSecondHandOrders('buyer')">
+              <image class="sec-ic" src="/static/mine/cart.svg" mode="aspectFit" />
+              <text class="sec-num">{{ centerStats.second_hand.bought }}</text>
+              <text class="sec-label">我买到的</text>
+            </view>
+          </view>
+          <view v-if="panel.code === 'module_tasks'" class="sec-row">
+            <view v-if="auth.user?.can_publish_tasks || auth.user?.can_publish_talent_tasks" class="sec-item" @click="openPublisher">
+              <image class="sec-ic" src="/static/mine/megaphone.svg" mode="aspectFit" />
+              <text class="sec-num">{{ centerStats.tasks.published }}</text>
+              <text class="sec-label">我发布的</text>
+            </view>
+            <view class="sec-item" @click="openTasks">
+              <image class="sec-ic" src="/static/mine/accept.svg" mode="aspectFit" />
+              <text class="sec-num">{{ centerStats.tasks.accepted }}</text>
+              <text class="sec-label">我接的</text>
+            </view>
+            <view class="sec-item" @click="openTasks">
+              <image class="sec-ic" src="/static/mine/play.svg" mode="aspectFit" />
+              <text class="sec-num">{{ centerStats.tasks.in_progress }}</text>
+              <text class="sec-label">进行中</text>
+            </view>
+            <view class="sec-item" @click="openTasks">
+              <image class="sec-ic" src="/static/mine/favorite.png" mode="aspectFit" />
+              <text class="sec-num">0</text>
+              <text class="sec-label">待评价</text>
+            </view>
+          </view>
+          <view v-if="panel.code === 'module_mall_trade'" class="sec-row">
+            <view v-for="item in orderStatuses" :key="item.code" class="sec-item" @click="item.action">
+              <image class="sec-ic" :src="item.iconSrc" mode="aspectFit" />
+              <text class="sec-num">{{ item.count }}</text>
+              <text class="sec-label">{{ item.displayLabel }}</text>
+            </view>
+          </view>
+          <view v-if="panel.code === 'module_community'" class="cm-grid">
+            <view v-for="item in communityServices" :key="item.code" class="cm-item" @click="item.action">
+              <image class="sec-ic" :src="item.iconSrc" mode="aspectFit" />
+              <text class="cm-label">{{ item.displayLabel }}</text>
+            </view>
+          </view>
+        </swiper-item>
+      </swiper>
     </view>
 
-    <view v-if="moreServices.length" class="fn-list">
-      <view v-for="item in moreServices" :key="item.id" class="fn" @click="item.action">
-        <view :class="['fn-ic', `tone-${item.tone}`]"><image class="fn-ic-img" :src="item.iconSrc" mode="aspectFit" /></view>
-        <text class="fn-label">{{ item.displayLabel }}</text>
-        <view class="sp" />
-        <text class="fn-note">{{ item.note }}</text>
-        <text class="fn-arrow">›</text>
+    <view class="fn-card">
+      <view class="fn-head">
+        <text class="fn-title">常用服务</text>
+        <text class="fn-more" @click="openServices">全部服务 ›</text>
+      </view>
+      <view class="fn-grid">
+        <view v-for="item in quickServices" :key="item.code" class="fn-cell" @click="item.action">
+          <image class="fn-cell-ic" :src="item.iconSrc" mode="aspectFit" />
+          <text class="fn-cell-label">{{ item.displayLabel }}</text>
+        </view>
       </view>
     </view>
 
@@ -151,42 +195,48 @@
 </template>
 
 <script setup lang="ts">
+import { mineArtwork } from '@/constants/mineArtwork'
 import { onShow } from '@dcloudio/uni-app'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import AppTabBar from '@/components/AppTabBar.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import { emptyDecorationPage, loadPageDecoration, type DecorationPageConfig } from '@/api/decoration'
 import { loadAssetOverview, loadCenterStats, updateProfile, type AssetOverview, type CenterStats } from '@/api/account'
 import { getOrderStats, type OrderStats } from '@/api/orders'
 import { getCommunitySocialStats } from '@/api/community'
-import { listCampusAgentPosts } from '@/api/campusAgent'
-import { ApiError } from '@/api/http'
 import { loadAppearanceContent, type AccountAppearance } from '@/api/appearance'
 import { getSystemVersion } from '@/api/system'
 import { resolveApiAssetUrl } from '@/api/http'
 import { chooseAndUploadAvatar, uploadAvatarFromPath } from '@/api/upload'
+import {
+  accountCommunityCodes,
+  accountQuickServiceCodes,
+  visibleMineServices,
+  type MineService,
+  type MineServiceContext,
+} from '@/constants/mineServices'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/notifications'
 import { useAdminStore } from '@/stores/admin'
 import { useModulesStore } from '@/stores/modules'
 import { useIconConfigStore } from '@/stores/icons'
-import type { ModuleCode } from '@/platform/modules'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { trackAiLab } from '@/utils/aiLabTrack'
 
 declare const wx: { canIUse(schema: string): boolean }
 
 const auth = useAuthStore()
+const notificationStore = useNotificationStore()
 const admin = useAdminStore()
 const releaseShort = ref('')
 const versionLabel = computed(() => releaseShort.value ? `v${releaseShort.value}` : '版本未知')
 const modules = useModulesStore()
 const followEnabled = computed(() => modules.isLaunched('module_follow'))
 const icons = useIconConfigStore()
-const isCampusAgent = ref(false)
 const nickname = ref(auth.user?.nickname ?? '')
 const avatarFileId = ref(auth.user?.avatar_file_id ?? '')
 const avatarPreviewUrl = ref('')
 const avatarLoadFailed = ref(false)
+const brokenIcons = ref<Record<string,string>>({})
 const assets = ref<AssetOverview | null>(null)
 const orderStats = ref<OrderStats>({ pending_payment: 0, pending_fulfillment: 0, completed: 0, refund: 0 })
 const centerStats = ref<CenterStats>({
@@ -197,18 +247,19 @@ const centerStats = ref<CenterStats>({
 })
 const followingCount = ref(0)
 const followerCount = ref(0)
-const aiLabUsed = ref(false)
-const aiLabUsedCount = ref(0)
-function refreshAiLabEntry() {
-  // AI 实验室入口：模块上线即展示（不再要求先使用过），保证新用户可发现；使用次数仍用于副标题。
-  aiLabUsed.value = Boolean(auth.accessToken) && modules.isLaunched('module_ai_lab')
-  aiLabUsedCount.value = Number(uni.getStorageSync('ai_lab_used_count') || 0)
-}
-function openAiLab() {
-  trackAiLab('entry_click', { entry: 'profile', page: 'account' })
-  uni.navigateTo({ url: '/pages-zaoying/create?scope=user&source=profile' })
-}
 const savingNickname = ref(false)
+const nicknameEditing = ref(false)
+const nicknameFocused = ref(false)
+
+function startNicknameEdit() {
+  nicknameEditing.value = true
+  nextTick(() => { nicknameFocused.value = true })
+}
+
+function endNicknameEdit() {
+  nicknameEditing.value = false
+  nicknameFocused.value = false
+}
 const uploading = ref(false)
 const accountAppearance = ref<AccountAppearance>({ profile_icon_url: '', service_icons: [] })
 // 只有本地没有缓存用户、确实需要确认登录态时才展示全屏等待，避免每次返回页面都闪一次。
@@ -249,116 +300,94 @@ const displayAvatarUrl = computed(() => resolveApiAssetUrl(avatarPreviewUrl.valu
   ? ''
   : auth.user?.avatar_url || (!avatarFileId.value ? accountAppearance.value.profile_icon_url : ''))))
 const profileCompletion = computed(() => Math.min(100, (auth.user?.nickname.trim() ? 35 : 0) + (avatarFileId.value ? 35 : 0) + (auth.user ? 30 : 0)))
-const memberLevel = computed(() => (profileCompletion.value >= 100 ? '认证成员' : profileCompletion.value >= 65 ? '成长成员' : '新同学'))
+const memberLevel = computed(() => (profileCompletion.value >= 65 ? '成长成员' : '新同学'))
 const accountSubline = computed(() => auth.user?.campus?.name || '校园用户')
-const baseServices = [
-  { id: 'tasks', mark: '任', label: '我的任务', note: '提交与进度', tone: 'blue', action: openTasks, icon: '/static/icons/service-tasks.svg' },
-  { id: 'publisher', mark: '发', label: '发布任务', note: '创建与管理', tone: 'violet', action: openPublisher, icon: '/static/icons/module-task-publish.svg' },
-  { id: 'talent_publisher', mark: '保', label: '达人任务发布', note: '申请 · 保证金账户', tone: 'violet', action: openTalentPublisher, icon: '/static/icons/module-task-publish.svg' },
-  { id: 'orders', mark: '单', label: '我的订单', note: '支付与履约', tone: 'orange', action: () => openOrders(), icon: '/static/icons/service-orders.svg' },
-  { id: 'stores', mark: '门', label: '校园门店', note: '逛校园实体店', tone: 'blue', action: openStoreMarket, icon: '/static/icons/module-mall.svg' },
-  { id: 'my_stores', mark: '店', label: '我的店铺', note: '开店与门店工作台', tone: 'violet', action: openMyStores, icon: '/static/icons/module-mall-trade.svg' },
-  { id: 'second_hand', mark: '闲', label: '校园闲置', note: '买卖二手好物', tone: 'green', action: openSecondHand, icon: '/static/icons/service-secondhand.svg' },
-  { id: 'material', mark: '资', label: '资料共享', note: '真题 · 笔记 · 网盘', tone: 'blue', action: openMaterial, icon: '/static/icons/service-material.svg' },
-  { id: 'course', mark: '课', label: '我的课程', note: '学习中 · 已完成', tone: 'green', action: openCourse, icon: '/static/icons/service-course.svg' },
-  { id: 'talent', mark: '达', label: '达人中心', note: '入驻 · 合作 · 收益', tone: 'violet', action: openTalentCenter, icon: '/static/icons/service-talent.svg' },
-  { id: 'talent_hub', mark: '区', label: '达人专区', note: '全部达人页面入口', tone: 'violet', action: openTalentHub, icon: '/static/icons/service-talent.svg' },
-  { id: 'second_hand_orders', mark: '订', label: '闲置订单', note: '买卖交易记录', tone: 'orange', action: () => openSecondHandOrders(), icon: '/static/icons/service-orders.svg' },
-  { id: 'chat', mark: '聊', label: '消息聊天', note: '与同学沟通', tone: 'blue', action: openChat, icon: '/static/icons/service-messages.svg' },
-  { id: 'after_sales', mark: '售', label: '售后服务', note: '退款与换货', tone: 'red', action: openAfterSales, icon: '/static/icons/service-aftersale.svg' },
-  { id: 'referrals', mark: '邀', label: '邀请好友', note: '奖励与记录', tone: 'green', action: openReferrals, icon: '/static/icons/service-invite.svg' },
-  { id: 'push_team', mark: '推', label: '地推中心', note: '团队 · 推广位 · 佣金', tone: 'green', action: openPushCenter, icon: '/static/icons/service-push.svg' },
-  { id: 'check_in', mark: '签', label: '每日签到', note: '连续签到领积分', tone: 'orange', action: openCheckIn, icon: '/static/icons/service-checkin.svg' },
-  { id: 'notifications', mark: '信', label: '消息中心', note: '通知与提醒', tone: 'violet', action: openNotifications, icon: '/static/icons/service-messages.svg' },
-  { id: 'addresses', mark: '址', label: '收货地址', note: '管理配送信息', tone: 'green', action: openAddresses, icon: '/static/icons/service-address.svg' },
-  { id: 'legal', mark: '约', label: '协议与隐私', note: '授权与版本', tone: 'slate', action: openLegal, icon: '/static/icons/service-privacy.svg' },
-  { id: 'security', mark: '安', label: '账号安全', note: '昵称与 UID', tone: 'blue', action: openAccountSecurity, icon: '/static/icons/service-security.svg' },
-  { id: 'identity', mark: '证', label: '实名认证', note: '身份二要素核验', tone: 'green', action: openIdentityVerification, icon: '/static/icons/service-verify.svg' },
-  { id: 'campus_calendar', mark: '历', label: '校园校历', note: '学期 · 假期 · 考试', tone: 'blue', action: openCampusCalendar, icon: '/static/icons/service-calendar.svg' },
-  { id: 'carpool', mark: '车', label: '校园拼车', note: '同路拼车出行', tone: 'blue', action: openCarpool, icon: '/static/icons/service-carpool.svg' },
-  { id: 'circles', mark: '圈', label: '校园圈子', note: '找到同频同学', tone: 'violet', action: openCircles, icon: '/static/icons/service-circle.svg' },
-  { id: 'rider', mark: '骑', label: '骑手认证', note: '认证后接配送单', tone: 'orange', action: openRiderVerification, icon: '/static/icons/service-verify.svg' },
-  { id: 'support', mark: '服', label: '联系客服', note: '扫码进入小程序', tone: 'green', action: openSupport, icon: '/static/icons/service-support.svg' },
-]
-const serviceModuleMap: Record<string, ModuleCode> = {
-  tasks: 'module_tasks',
-  publisher: 'module_task_publish',
-  talent_publisher: 'module_talent',
-  orders: 'module_mall_trade',
-  stores: 'module_store',
-  my_stores: 'module_store_apply',
-  second_hand: 'module_second_hand',
-  second_hand_orders: 'module_second_hand',
-  chat: 'module_second_hand',
-  after_sales: 'module_after_sale',
-  referrals: 'module_referrals',
-  push_team: 'module_referrals',
-  check_in: 'module_checkin',
-  course: 'module_course',
-  talent: 'module_talent',
-  talent_hub: 'module_talent_hub',
-  campus_calendar: 'module_campus_calendar',
-  carpool: 'module_carpool',
-  circles: 'module_circle',
-  rider: 'module_rider',
+const accountServiceContext = computed<MineServiceContext>(() => ({
+  isEnabled: (code) => modules.isEnabled(code),
+  isLaunched: (code) => modules.isLaunched(code),
+  reviewing: modules.reviewing,
+  phoneBound: Boolean(auth.user?.phone_bound),
+  loggedIn: Boolean(auth.accessToken),
+  campusAgent: false,
+}))
+
+// 入口定义集中在 constants/mineServices，这里只补图标来源与跳转动作。
+function decorateService(item: MineService) {
+  const resolved = icons.resolve(item.icon)
+  const configured = accountAppearance.value.service_icons.find((icon) => icon.id === item.code)
+  const src = resolveApiAssetUrl(configured?.icon_url) || (resolved === item.icon ? mineArtwork[item.code] || resolved : resolved)
+  return {
+    ...item,
+    iconSrc: src && brokenIcons.value[item.code] !== src ? src : mineArtwork[item.code] || item.icon,
+    displayLabel: item.label,
+    action: () => openService(item),
+  }
 }
-const launchedServiceModuleMap: Record<string, ModuleCode> = {
-  identity: 'module_identity_verification',
-  // 资料共享为新增模块：未明确开启时不展示入口（fail-close）
-  material: 'module_material',
+
+const selectedTab = ref('')
+const accountTabs = computed(() => ([
+  { code: 'module_second_hand', label: '我的闲置', open: openSecondHand },
+  { code: 'module_tasks', label: '我的任务', open: openTasks },
+  { code: 'module_mall_trade', label: '我的订单', open: () => openOrders() },
+  { code: 'module_community', label: '校园社区', open: () => openCommunity() },
+] as const).filter(tab => modules.isEnabled(tab.code)))
+const activeTabIndex = computed(() => Math.max(0, accountTabs.value.findIndex(tab => tab.code === selectedTab.value)))
+const activeTab = computed(() => accountTabs.value[activeTabIndex.value])
+
+function changeAccountPanel(event: { detail: { current: number; source?: string } }) {
+  const tab = accountTabs.value[event.detail.current]
+  if (tab && event.detail.source === 'touch') selectedTab.value = tab.code
 }
-const aiLabService = computed(() => aiLabUsed.value
-  ? [{
-      id: 'ai_lab',
-      mark: 'AI',
-      label: 'AI 实验室',
-      note: aiLabUsedCount.value > 0 ? `已创作 ${aiLabUsedCount.value} 次` : '文案 · 图片 · 视频',
-      tone: 'violet',
-      action: openAiLab,
-      icon: '/static/icons/module-ai-lab.svg',
-    }]
-  : [])
-const services = computed(() => [...aiLabService.value, ...baseServices]
-  .filter((item) => item.id !== 'publisher'
-    || auth.user?.can_publish_tasks === true
-    || (auth.user?.can_publish_talent_tasks === true && modules.isEnabled('module_talent')))
-  .filter((item) => {
-    const code = serviceModuleMap[item.id]
-    return !code || modules.isEnabled(code)
-  })
-  .filter((item) => {
-    const code = launchedServiceModuleMap[item.id]
-    return !code || modules.isLaunched(code)
-  })
-  .map((item) => {
-    const configured = accountAppearance.value.service_icons.find((icon) => icon.id === item.id)
-    return {
-      ...item,
-      mark: configured?.mark || item.mark,
-      icon_url: configured?.icon_url || '',
-      iconSrc: configured?.icon_url || icons.resolve(item.icon),
-      displayLabel: item.label,
-    }
-  }))
-// 已在 v13 专属区块（头部、我的任务、我的闲置、我的订单、主功能列表）承载的服务不在“更多服务”中重复出现。
-const surfacedServiceIds = ['tasks', 'publisher', 'orders', 'second_hand', 'second_hand_orders', 'notifications', 'addresses', 'support', 'security']
-const moreServices = computed(() => services.value.filter((item) => !surfacedServiceIds.includes(item.id)))
+
 const orderStatuses = computed(() => [
-  { code: 'order-pending', mark: '待', label: '待付款', count: orderStats.value.pending_payment, tone: 'blue', action: () => openOrders('pending'), icon: '/static/icons/order-pending.svg' },
-  { code: 'order-review', mark: '审', label: '待履约', count: orderStats.value.pending_fulfillment, tone: 'orange', action: () => openOrders('reviewing'), icon: '/static/icons/order-review.svg' },
-  { code: 'order-completed', mark: '成', label: '已完成', count: orderStats.value.completed, tone: 'green', action: () => openOrders('completed'), icon: '/static/icons/order-completed.svg' },
-  { code: 'order-refund', mark: '售', label: '售后退款', count: orderStats.value.refund, tone: 'red', action: openAfterSales, icon: '/static/icons/order-refund.svg' },
+  { code: 'order-pending', mark: '待', label: '待付款', count: orderStats.value.pending_payment, tone: 'blue', action: () => openOrders('pending'), icon: '/static/mine/wallet.png' },
+  { code: 'order-review', mark: '审', label: '待履约', count: orderStats.value.pending_fulfillment, tone: 'orange', action: () => openOrders('reviewing'), icon: '/static/mine/chat.svg' },
+  { code: 'order-completed', mark: '成', label: '已完成', count: orderStats.value.completed, tone: 'green', action: () => openOrders('completed'), icon: '/static/mine/done.svg' },
+  { code: 'order-refund', mark: '售', label: '售后退款', count: orderStats.value.refund, tone: 'red', action: openAfterSales, icon: '/static/mine/refund.svg' },
 ].map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: item.label })))
-const communityServices = computed(() => [
-  { code: 'community-post', mark: '发', label: '发布帖子', note: '分享校园生活', tone: 'green', action: () => openCommunityCompose('experience'), needPost: true, icon: '/static/icons/community-post.svg' },
-  { code: 'community-group', mark: '团', label: '校园组团', note: '自习运动拼车', tone: 'orange', action: openActivities, needPost: false, icon: '/static/icons/community-group.svg' },
-  { code: 'community-help', mark: '助', label: '有偿求助', note: '发布校园需求', tone: 'red', action: () => openCommunityCompose('question'), needPost: true, icon: '/static/icons/community-help.svg' },
-  { code: 'community-study', mark: '学', label: '学习交流', note: '经验与攻略', tone: 'blue', action: () => openCommunity('guide'), needPost: false, icon: '/static/icons/community-study.svg' },
-  { code: 'community-showcase', mark: '展', label: '成果展示', note: '作品与成长', tone: 'violet', action: () => openCommunity('showcase'), needPost: false, icon: '/static/icons/community-showcase.svg' },
-  { code: 'community-qa', mark: '问', label: '互助问答', note: '同学来解答', tone: 'slate', action: () => openCommunity('question'), needPost: false, icon: '/static/icons/community-qa.svg' },
-]
-  .filter((item) => !item.needPost || modules.isEnabled('module_community_post'))
-  .map((item) => ({ ...item, iconSrc: icons.resolve(item.icon), displayLabel: item.label })))
+const assetEntries = computed(() => [
+  {
+    code: 'wallet',
+    label: modules.reviewing ? '积分' : '钱包',
+    value: modules.reviewing
+      ? String(assets.value?.points.available ?? 0)
+      : `¥${money(assets.value?.wallet.available_amount ?? 0)}`,
+    icon: '/static/mine/wallet.png',
+    action: openAssets,
+  },
+  {
+    code: 'coupon',
+    label: '优惠券',
+    value: String(assets.value?.coupons.available ?? 0),
+    icon: '/static/mine/coupon.png',
+    action: openCoupons,
+  },
+  {
+    code: 'favorite',
+    label: '收藏',
+    value: String(centerStats.value.favorites.product + centerStats.value.favorites.second_hand + centerStats.value.favorites.post),
+    icon: '/static/mine/favorite.png',
+    action: openFavorites,
+  },
+  {
+    code: 'history',
+    label: '足迹',
+    value: String(centerStats.value.history.product + centerStats.value.history.second_hand + centerStats.value.history.post),
+    icon: '/static/mine/footprint.png',
+    action: openBrowseHistory,
+  },
+])
+// 「常用服务」卡片：按优先级取过滤后的前 8 个入口，更多入口进「全部服务」页
+const quickServices = computed(() => visibleMineServices(accountQuickServiceCodes, accountServiceContext.value)
+  .slice(0, 8)
+  .map(decorateService))
+const communityServices = computed(() => visibleMineServices(accountCommunityCodes, accountServiceContext.value)
+  .map((item) => ({
+    ...item,
+    iconSrc: decorateService(item).iconSrc,
+    displayLabel: item.label,
+    action: () => openService(item),
+  })))
 
 async function loadSystemVersion() {
   try {
@@ -370,35 +399,13 @@ async function loadSystemVersion() {
 }
 
 onShow(() => {
+  void notificationStore.refresh()
   initCapsuleInset()
-  refreshAiLabEntry()
   void loadSystemVersion()
-  void modules.ensureReady().then(() => {
-    refreshAiLabEntry()
-    if (aiLabUsed.value) trackAiLab('entry_exposure', { entry: 'profile', page: 'account' })
-  })
+  void modules.ensureReady()
   void load()
   void loadDecoration()
-  void detectCampusAgent()
 })
-
-/** 探测当前用户是否已绑定为校区代理：能访问 /campus-agent/posts 就是代理 */
-async function detectCampusAgent() {
-  if (!auth.accessToken) { isCampusAgent.value = false; return }
-  try {
-    await listCampusAgentPosts(auth.accessToken, { page: 1, page_size: 1 })
-    isCampusAgent.value = true
-  } catch (e) {
-    if (e instanceof ApiError && e.code === 'NOT_CAMPUS_AGENT') {
-      isCampusAgent.value = false
-    } else {
-      // 网络错误等临时异常时不隐藏入口，避免代理用户无法进入
-      isCampusAgent.value = true
-    }
-  }
-}
-
-function openCampusAgentBoard() { uni.navigateTo({ url: '/pages/campus-agent/index' }) }
 
 async function loadDecoration() { decoration.value = (await loadPageDecoration()).pages.account }
 function handleDecorationLink(link: string) {
@@ -612,31 +619,16 @@ function openFollows(type: 'following' | 'followers') {
   if (!id) return
   uni.navigateTo({ url: `/pages/follows/index?id=${id}&type=${type}` })
 }
-function openDistribution() { uni.navigateTo({ url: '/pages/distribution/index' }) }
 function openCoupons() { uni.navigateTo({ url: '/pages/coupons/index' }) }
-function openRecharge() { uni.navigateTo({ url: '/pages/wallet-recharge/index' }) }
-function openVip() { uni.showToast({ title: '校园 PLUS 会员即将上线', icon: 'none' }) }
+
 function openTasks() { uni.setStorageSync('task_mall_open_my_tasks', true); uni.reLaunch({ url: '/pages/tasks/index' }) }
-function openExamCenter() { uni.navigateTo({ url: '/pages-exam/index' }) }
 function openPublisher() { uni.navigateTo({ url: '/pages/publisher/index' }) }
-function openTalentPublisher() { uni.navigateTo({ url: '/pages/talent-publisher/index' }) }
 function openOrders(status?: string) { uni.navigateTo({ url: `/pages/orders/index${status ? `?status=${status}` : ''}` }) }
-function openMyStores() { uni.navigateTo({ url: '/pages-store/index' }) }
-function openStoreMarket() { uni.navigateTo({ url: '/pages-store/stores' }) }
 function openAfterSales() { uni.navigateTo({ url: '/pages/after-sales/index' }) }
-function openReferrals() { uni.navigateTo({ url: '/pages/referrals/index' }) }
-function openPushCenter() { uni.navigateTo({ url: '/pages/push-center/index' }) }
-function openCheckIn() { uni.navigateTo({ url: '/pages/check-in/index' }) }
-function openLottery() { uni.navigateTo({ url: '/pages/lottery/index' }) }
 function openNotifications() { uni.navigateTo({ url: '/pages/notifications/index' }) }
 function openSecondHand() { uni.navigateTo({ url: '/pages/second-hand/index' }) }
-function openMaterial() { uni.navigateTo({ url: '/pages/material/index' }) }
-function openCourse() { uni.navigateTo({ url: '/pages-course/my' }) }
-function openTalentCenter() { uni.navigateTo({ url: '/pages-talent/center' }) }
-function openTalentHub() { uni.navigateTo({ url: '/pages-talent/hub' }) }
 function openMySecondHand() { uni.navigateTo({ url: '/pages/second-hand-my/index' }) }
 function openSecondHandOrders(role?: 'buyer' | 'seller') { uni.navigateTo({ url: `/pages/second-hand-orders/index${role ? `?role=${role}` : ''}` }) }
-function openChat() { uni.navigateTo({ url: '/pages/chat/index' }) }
 function openPrivacy() { uni.navigateTo({ url: '/pages/privacy/index' }) }
 function openAccountSecurity() { uni.navigateTo({ url: '/pages/account-security/index' }) }
 function openAdminWorkbench() {
@@ -644,18 +636,17 @@ function openAdminWorkbench() {
   const url = admin.isLoggedIn ? '/pages/admin/review/index' : '/pages/admin/login/index'
   uni.navigateTo({ url })
 }
-function openIdentityVerification() { uni.navigateTo({ url: '/pages/identity-verification/index' }) }
-function openCampusCalendar() { uni.navigateTo({ url: '/pages/campus-calendar/index' }) }
-function openCarpool() { uni.navigateTo({ url: '/pages/carpool/index' }) }
-function openCircles() { uni.navigateTo({ url: '/pages/circles/index' }) }
-function openRiderVerification() { uni.navigateTo({ url: '/pages/rider-verification/index' }) }
-function openAddresses() { uni.navigateTo({ url: '/pages/addresses/index' }) }
-function openLegal() { uni.navigateTo({ url: '/pages/legal/index' }) }
-function openSupport() { uni.navigateTo({ url: '/pages/support/index' }) }
-function openPhoneChange() { uni.navigateTo({ url: '/pages/phone-change/index' }) }
 function openCommunity(category?: string) { uni.reLaunch({ url: `/pages/community/index${category ? `?category=${category}` : ''}` }) }
-function openCommunityCompose(category: string) { uni.navigateTo({ url: `/pages/community-compose/index?category=${category}` }) }
-function openActivities() { uni.navigateTo({ url: '/pages/community-activities/index' }) }
+function openServices() { uni.navigateTo({ url: '/pages/services/index' }) }
+/** 统一按入口定义里的真实落地页跳转 */
+function openService(item: MineService) {
+  const url = !admin.isLoggedIn && item.guestUrl ? item.guestUrl : item.url
+  if (item.nav === 'reLaunch') {
+    uni.reLaunch({ url })
+    return
+  }
+  uni.navigateTo({ url })
+}
 async function logout() {
   const result = await uni.showModal({ title: '退出账号', content: '确认退出当前登录账号？' })
   if (!result.confirm) return
@@ -665,67 +656,83 @@ async function logout() {
 </script>
 
 <style scoped>
-/* 校圈 v13 个人中心：绿渐变头部 + 黑金会员卡 + 白色数据卡，390 设计稿数值 ×2 = rpx。 */
-.page{--green:#0BBF63;--green-deep:#08A152;--green-soft:#E7F9EF;--orange-deep:#F2620A;--t1:#191B1F;--t2:#767C85;--t3:#AEB3BB;min-height:100vh;padding-bottom:24rpx;box-sizing:border-box;background:#F4F6F4;color:var(--t1)}
-.acc-head{position:relative;overflow:hidden;padding:calc(var(--status-bar-height) + 20rpx) 32rpx 128rpx;background:linear-gradient(135deg,#12D978,#08A152)}
-.acc-head::before{content:'';position:absolute;top:-220rpx;right:-120rpx;width:440rpx;height:440rpx;border-radius:50%;background:rgba(255,255,255,.09)}
-.acc-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:20rpx}
-.acc-top-btn{display:flex;align-items:center;justify-content:center;width:64rpx;height:64rpx;margin:0;padding:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:30rpx;line-height:1}
-.acc-top-btn::after{border:0}
-.acc-user{position:relative;display:flex;align-items:center;gap:26rpx;margin-top:20rpx}
-.acc-avatar{display:flex;align-items:center;justify-content:center;width:124rpx;height:124rpx;flex:none;margin:0;padding:0;overflow:hidden;border:5rpx solid rgba(255,255,255,.7);border-radius:50%;background:rgba(255,255,255,.24);color:#fff;font-size:42rpx;font-weight:800;line-height:1}
-.acc-avatar::after{border:0}
-.acc-avatar image{width:100%;height:100%;border-radius:50%}
-.acc-user-main{min-width:0;flex:1}
-.acc-name-row{display:flex;align-items:center;gap:14rpx}
-.acc-nickname{min-width:0;flex:1;height:56rpx;padding:0;background:transparent;color:#fff;font-size:38rpx;font-weight:800;line-height:56rpx}
-.acc-badge{display:flex;align-items:center;flex:none;height:36rpx;padding:0 14rpx;border-radius:18rpx;background:rgba(255,255,255,.22);color:#fff;font-size:20rpx}
-.acc-id{display:block;margin-top:10rpx;color:rgba(255,255,255,.8);font-size:22rpx}
-.acc-stats{position:relative;display:flex;margin-top:28rpx;color:#fff}
-.acc-stats .st{flex:1}
-.acc-stats b{display:block;font-size:34rpx;font-weight:800;font-variant-numeric:tabular-nums}
-.acc-stats span{font-size:22rpx;opacity:.85}
-.vip-card{position:relative;z-index:5;display:flex;align-items:center;margin:-92rpx 24rpx 0;padding:30rpx 32rpx;overflow:hidden;border-radius:32rpx;background:linear-gradient(120deg,#2B2E33,#454A52 60%,#2B2E33);box-shadow:0 20rpx 48rpx rgba(30,33,38,.25);color:#F5C76A}
+/* 校圈 v14 我的：蓝天校园头图 + 白色用户卡 + 黑金会员卡 + 3D 图标数据卡，390 设计稿数值 ×2 = rpx。 */
+.page{--green:#0BBF63;--green-deep:#08A152;--green-soft:#E7F9EF;--gold:#F2C266;--t1:#161D18;--t2:#7C8580;--t3:#AFB6B2;--line:#F1F4F2;min-height:100vh;padding-bottom:24rpx;box-sizing:border-box;background:#F5F8F5;color:var(--t1)}
+.acc-head{position:relative;min-height:304rpx;padding-top:calc(var(--status-bar-height) + 16rpx);overflow:hidden}
+.acc-sky{position:absolute;top:0;left:0;width:100%;height:100%}
+.acc-bar{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;padding:14rpx 32rpx 0}
+.acc-bar-title{font-size:36rpx;font-weight:800;color:#13251A;letter-spacing:1rpx}
+.acc-top{position:absolute;right:0;display:flex;align-items:center;gap:14rpx;height:68rpx}
+/* #ifndef MP-WEIXIN */
+.acc-top{top:50%;transform:translateY(-50%)}
+/* #endif */
+.acc-icon-btn{position:relative;display:flex;align-items:center;justify-content:center;width:68rpx;height:68rpx;margin:0;padding:0;border-radius:50%;background:transparent}
+.acc-msg-badge{position:absolute;top:-2rpx;right:-4rpx;min-width:26rpx;height:26rpx;padding:0 6rpx;box-sizing:border-box;border-radius:26rpx;background:#FF3B30;color:#fff;font-size:18rpx;line-height:26rpx;font-weight:800;text-align:center}
+.acc-icon-btn::after{border:0}
+.acc-icon-img{display:block;width:42rpx;height:42rpx}
+.user-card{position:relative;z-index:5;margin:-104rpx 18rpx 0;padding:14rpx 24rpx 4rpx;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(20,30,24,.03),0 16rpx 44rpx rgba(20,30,24,.07)}
+.user-main{display:flex;align-items:center;gap:24rpx}
+.user-avatar{display:flex;align-items:center;justify-content:center;width:176rpx;height:176rpx;flex:none;margin:0;padding:0;overflow:hidden;border:4rpx solid #fff;border-radius:50%;background:var(--green-soft);box-shadow:0 8rpx 24rpx rgba(11,191,99,.18);color:var(--green-deep);font-size:40rpx;font-weight:800;line-height:1}
+.user-avatar::after{border:0}
+.user-avatar image{width:100%;height:100%;border-radius:50%}
+.user-info{min-width:0;flex:1}
+.user-name-row{display:flex;align-items:center;gap:14rpx}
+.user-name-box{width:260rpx;flex:none;overflow:hidden}
+.user-name-text{overflow:hidden;max-width:320rpx;font-size:34rpx;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.user-nickname{width:100%;height:52rpx;padding:0;background:transparent;color:var(--t1);font-size:34rpx;font-weight:800;line-height:52rpx}
+.user-school{display:flex;align-items:center;gap:8rpx;margin-top:10rpx}
+.user-school-ic{width:26rpx;height:26rpx}
+.user-school-name{overflow:hidden;max-width:420rpx;color:var(--t2);font-size:22rpx;text-overflow:ellipsis;white-space:nowrap}
+.user-tag{display:inline-flex;align-items:center;gap:6rpx;height:34rpx;margin-top:12rpx;padding:0 14rpx;border-radius:17rpx;background:var(--green-soft);color:var(--green-deep);font-size:20rpx;font-weight:600}
+.user-tag-ic{width:20rpx;height:20rpx}
+.user-arrow{flex:none;padding:0 4rpx;color:var(--t3);font-size:34rpx;font-weight:300;line-height:1}
+.user-stats{display:flex;padding:18rpx 0}
+.ust{display:flex;flex:1;align-items:center;flex-direction:column;gap:6rpx}
+.ust b{font-size:32rpx;font-weight:800;font-variant-numeric:tabular-nums}
+.ust span{order:-1;color:var(--t1);font-size:24rpx}
+.vip-card{position:relative;z-index:4;display:flex;align-items:center;gap:20rpx;margin:14rpx 18rpx 0;padding:18rpx 26rpx;overflow:hidden;border-radius:28rpx;background:linear-gradient(118deg,#2B2E33,#464B53 58%,#2A2D32);box-shadow:0 14rpx 36rpx rgba(30,33,38,.22);color:#F5C76A}
 .vip-card::after{content:'';position:absolute;top:-160rpx;right:-60rpx;width:300rpx;height:300rpx;border-radius:50%;background:rgba(245,199,106,.08)}
-.vip-main{position:relative;flex:1}
-.vip-title{display:block;font-size:30rpx;font-weight:800}
-.vip-sub{display:block;margin-top:10rpx;color:rgba(245,199,106,.75);font-size:20rpx}
-.vip-btn{position:relative;display:flex;align-items:center;height:56rpx;margin:0;padding:0 28rpx;border-radius:28rpx;background:linear-gradient(135deg,#F8D98A,#E8B84B);color:#5A3D00;font-size:22rpx;font-weight:800;line-height:56rpx}
+.vip-crown{position:relative;width:62rpx;height:62rpx;flex:none}
+.vip-main{position:relative;min-width:0;flex:1}
+.vip-title{display:block;font-size:32rpx;font-weight:800;letter-spacing:1rpx}
+.vip-sub{display:block;margin-top:8rpx;color:rgba(245,199,106,.7);font-size:20rpx}
+.vip-btn{position:relative;display:flex;flex:none;align-items:center;height:54rpx;margin:0;padding:0 24rpx;border-radius:27rpx;background:linear-gradient(135deg,#F8D98A,#E8B84B);color:#5A3D00;font-size:21rpx;font-weight:800;line-height:54rpx;white-space:nowrap}
 .vip-btn::after{border:0}
-.data-row{display:flex;margin:20rpx 24rpx 0;padding:30rpx 0;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
-.data-row .d{position:relative;display:flex;flex:1;align-items:center;flex-direction:column;gap:8rpx}
-.data-row .d+.d::before{content:'';position:absolute;top:16rpx;bottom:16rpx;left:0;width:1rpx;background:#EDEFEF}
-.data-row b{font-size:34rpx;font-weight:800;font-variant-numeric:tabular-nums}
-.data-row span{color:var(--t2);font-size:22rpx}
-.my-task{margin:20rpx 24rpx 0;padding-bottom:12rpx;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
-.sec-title{display:flex;align-items:center;justify-content:space-between;padding:28rpx 28rpx 20rpx}
-.sec-h{display:flex;align-items:center;gap:14rpx;font-size:32rpx;font-weight:700}
-.sec-h::before{content:'';width:8rpx;height:28rpx;border-radius:4rpx;background:var(--green)}
-.sec-more{display:flex;align-items:center;color:var(--t3);font-size:24rpx}
-.mt-row{display:flex;padding:4rpx 20rpx 20rpx}
-.mt-chip{display:flex;flex:1;align-items:center;flex-direction:column;gap:10rpx;margin:0 8rpx;padding:18rpx 4rpx;border-radius:22rpx;background:#F7F9F8}
-.mt-chip b{font-size:32rpx;font-weight:800}
-.mt-chip span{color:var(--t2);font-size:20rpx;white-space:nowrap}
-.cm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8rpx;padding:0 20rpx 20rpx}
-.cm-item{display:flex;min-width:0;align-items:center;flex-direction:column;gap:10rpx;padding:18rpx 6rpx;border-radius:22rpx;background:#F7F9F8}
-.cm-ic{display:flex;align-items:center;justify-content:center;width:64rpx;height:64rpx;border-radius:20rpx}
-.cm-ic-img{display:block;width:60%;height:60%}
-.cm-label{overflow:hidden;max-width:100%;color:var(--t1);font-size:22rpx;text-overflow:ellipsis;white-space:nowrap}
-.fn-list{margin:20rpx 24rpx 0;padding:8rpx 0;border-radius:32rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
-.fn{display:flex;align-items:center;gap:22rpx;padding:26rpx 30rpx;font-size:26rpx;font-weight:500}
-.fn+.fn{border-top:1rpx solid #F5F6F6}
-.fn-ic{display:flex;align-items:center;justify-content:center;width:64rpx;height:64rpx;flex:none;border-radius:20rpx;font-size:30rpx}
-.fn-ic-img{display:block;width:60%;height:60%}
-.fn-label{color:var(--t1)}
-.fn .sp{flex:1}
-.fn-note{overflow:hidden;max-width:40%;color:var(--t3);font-size:22rpx;text-overflow:ellipsis;white-space:nowrap}
-.fn-arrow{color:var(--t3);font-size:34rpx;font-weight:300;line-height:1}
-.tone-blue{background:#EAF2FF;color:#3B82F6}
-.tone-orange{background:#FFF2E5;color:#F2620A}
-.tone-red{background:#FFEAEA;color:#D14343}
-.tone-green{background:#E7F9EF;color:#0BBF63}
-.tone-violet{background:#F1EAFF;color:#8B5CF6}
-.tone-slate{background:#EEF1F5;color:#64748B}
+.asset-card{display:flex;margin:14rpx 18rpx 0;padding:14rpx 0;border-radius:28rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(20,30,24,.03),0 14rpx 40rpx rgba(20,30,24,.05)}
+.asset-item{display:flex;min-width:0;flex:1;align-items:center;flex-direction:column;gap:8rpx}
+.asset-frame{width:66rpx;height:66rpx;overflow:hidden;flex:none}
+.asset-ic{display:block;width:100%;height:100%}
+/* 原图为176px方形，券面约76×91，星标约118×117且偏右下。 */
+.asset-coupon{transform:scale(1.78)}
+.asset-favorite{transform:translate(-21%, -21%) scale(1.38)}
+.asset-value{order:1;color:var(--green-deep);overflow:hidden;max-width:100%;padding:0 6rpx;font-size:30rpx;font-weight:800;font-variant-numeric:tabular-nums;text-overflow:ellipsis;white-space:nowrap}
+.asset-label{color:var(--t1);font-size:23rpx}
+.sec-card{margin:14rpx 18rpx 0;padding-bottom:8rpx;overflow:hidden;border-radius:28rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(20,30,24,.03),0 14rpx 40rpx rgba(20,30,24,.05)}
+.sec-head{display:flex;align-items:center;padding:0 6rpx 0 12rpx;border-bottom:1rpx solid #edf3ef}
+.sec-tabs{display:flex;flex:1}
+.sec-tab{flex:1;text-align:center;position:relative;font-size:26rpx;line-height:88rpx;color:#64716b;white-space:nowrap}
+.sec-tab.selected{color:var(--green-deep);font-weight:700}
+.sec-tab.selected::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:44rpx;height:6rpx;border-radius:6rpx;background:var(--green)}
+.sec-h{display:flex;align-items:center;gap:14rpx;color:var(--t1);font-size:32rpx;font-weight:700}
+.sec-h::before{content:'';width:8rpx;height:26rpx;border-radius:4rpx;background:var(--green)}
+.sec-arrow{width:66rpx;line-height:88rpx;text-align:center;color:#798780;font-size:40rpx}
+.account-panels{height:190rpx}
+.account-panels.expanded{height:276rpx}
+.sec-row{display:flex;padding:24rpx 8rpx 12rpx}
+.sec-item,.cm-item{display:flex;min-width:0;flex:1;align-items:center;flex-direction:column;gap:6rpx}
+.sec-ic{display:block;width:72rpx;height:64rpx}
+.sec-num{order:1;color:var(--green-deep);font-size:26rpx;font-weight:800;font-variant-numeric:tabular-nums}
+.sec-label{color:var(--t1);font-size:24rpx;white-space:nowrap}
+.cm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22rpx;padding:24rpx 12rpx 16rpx}
+.cm-label{overflow:hidden;max-width:100%;color:var(--t1);font-size:24rpx;text-overflow:ellipsis;white-space:nowrap}
+.fn-card{margin:14rpx 18rpx 0;overflow:hidden;border-radius:28rpx;background:#fff;box-shadow:0 2rpx 4rpx rgba(20,30,24,.03),0 14rpx 40rpx rgba(20,30,24,.05)}
+.fn-head{display:flex;align-items:center;justify-content:space-between;padding:22rpx 24rpx 4rpx}
+.fn-title{color:var(--t1);font-size:30rpx;font-weight:700}
+.fn-more{color:var(--t3);font-size:24rpx}
+.fn-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22rpx 0;padding:12rpx 8rpx 18rpx}
+.fn-cell{display:flex;min-width:0;align-items:center;flex-direction:column;gap:8rpx;padding:6rpx 0}
+.fn-cell-ic{display:block;width:64rpx;height:56rpx}
+.fn-cell-label{overflow:hidden;max-width:100%;color:var(--t1);font-size:23rpx;text-overflow:ellipsis;white-space:nowrap}
 .logout{height:88rpx;margin:24rpx 24rpx 0;border-radius:24rpx;background:#fff;color:#D14343;font-size:28rpx;line-height:88rpx}
 .logout::after{border:0}
 .app-version{display:block;padding:20rpx 0 8rpx;color:#AEB3BB;font-size:22rpx;text-align:center}

@@ -28,6 +28,7 @@ import {
   type AdminManagerStore,
 } from '../../api/admin'
 import { orderStatusLabels } from '../../constants/businessLabels'
+import { StoreCardKeysTab } from '../card-keys/StoreCardKeysTab'
 
 const yuan = (cents: number | null | undefined) => ((cents ?? 0) / 100).toFixed(2)
 const fail = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback)
@@ -216,6 +217,7 @@ export function StoreManagerWorkspace() {
           { key: 'orders', label: '订单', children: <OrdersTab storeId={storeId} /> },
           { key: 'products', label: '商品', children: <ProductsTab storeId={storeId} /> },
           { key: 'inventory', label: '库存', children: <InventoryTab storeId={storeId} /> },
+          { key: 'card-keys', label: '卡密', children: <StoreCardKeysTab storeId={storeId} /> },
           { key: 'settings', label: '门店设置', children: <SettingsTab storeId={storeId} /> },
           { key: 'reviews', label: '评价', children: <ReviewsTab storeId={storeId} /> },
           { key: 'activities', label: '活动', children: <ActivitiesTab storeId={storeId} /> },

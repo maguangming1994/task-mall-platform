@@ -103,6 +103,23 @@ class CircleChannelWhitelistTest extends TestCase
             'share_text' => '线性代数 笔记 https://pan.baidu.com/s/1NoCircleMaterial 提取码：cd34',
             'agreement_accepted' => true,
         ])->assertStatus(403)->assertJsonPath('code', 'CAMPUS_NOT_BOUND');
+
+        $fetch = '/api/v1/materials/'.$material->public_id.'/fetch';
+        $this->flushHeaders();
+        $this->travel(2)->minutes();
+        [$reader] = $this->phoneLoginUnboundAndConsent('13800139502');
+        $this->withToken($reader)->withHeaders(['X-Circle-Id' => ''])
+            ->postJson($fetch)->assertNotFound();
+        $this->withToken($reader)->postJson('/api/v1/circles/join-by-code', ['code' => 'WHITELIST2026'])->assertOk();
+        $first = $this->withToken($reader)->withHeaders(['X-Circle-Id' => $circle->public_id, 'X-Entry-Channel' => 'circle'])
+            ->postJson($fetch)->assertOk()
+            ->assertJsonPath('data.share_url', $material->share_url)
+            ->assertJsonPath('data.extract_code', 'ab12')
+            ->assertJsonPath('data.already_owned', false);
+        $this->withToken($reader)->postJson($fetch)->assertOk()
+            ->assertJsonPath('data.already_owned', true)
+            ->assertJsonPath('data.quota.total_remaining', $first->json('data.quota.total_remaining'));
+        $this->assertSame(1, (int) $material->fresh()->fetch_count);
     }
 
     private function createCodeCircle(): Circle

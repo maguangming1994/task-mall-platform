@@ -4,6 +4,13 @@ const Jimp = require('jimp')
 
 const buildRoot = path.resolve(__dirname, '..', 'dist', 'build', 'mp-weixin')
 const assets = [
+  // Keep the board dimensions intact for percentage-based background crops.
+  ...['01', '02', '03', '04'].map(id => ({
+    source: `static/community-ui/${id}.png`,
+    target: `static/community-ui/${id}.jpg`,
+    maxWidth: 1536,
+    quality: 86,
+  })),
   {
     source: 'static/home/hero-campus-reward.png',
     target: 'static/home/hero-campus-reward.jpg',

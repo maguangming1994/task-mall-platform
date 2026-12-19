@@ -36,3 +36,13 @@ export function createTopSafeAreaStyle(): TopSafeAreaStyle {
     '--tm-custom-header-top': `${customHeaderTop}px`,
   }
 }
+
+/** Leave browser safe-area insets to CSS outside the mini program. */
+export function navigationArea(): TopSafeAreaStyle {
+  // #ifdef MP-WEIXIN
+  return createTopSafeAreaStyle()
+  // #endif
+  // #ifndef MP-WEIXIN
+  return {}
+  // #endif
+}

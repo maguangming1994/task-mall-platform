@@ -20,6 +20,7 @@ return [
         'refund_evidence' => ['categories' => ['image', 'document'], 'max_bytes' => 20 * 1024 * 1024],
         'return_shipping' => ['categories' => ['image', 'document'], 'max_bytes' => 20 * 1024 * 1024],
         'offline_recharge' => ['categories' => ['image'], 'max_bytes' => 20 * 1024 * 1024],
+        'support_feedback' => ['categories' => ['image'], 'max_bytes' => 10 * 1024 * 1024],
         'rider_application' => ['categories' => ['image'], 'max_bytes' => 20 * 1024 * 1024],
         'circle_cover' => ['categories' => ['image'], 'max_bytes' => 10 * 1024 * 1024],
     ],

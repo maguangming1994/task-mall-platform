@@ -148,6 +148,20 @@ class NotificationOperationsFlowTest extends TestCase
             ->assertJsonPath('data.quiet_hours_end', '07:15');
     }
 
+    public function test_circle_alerts_only_mute_the_selected_nonessential_events(): void
+    {
+        [$user, $token] = $this->loginAndConsent('13800002002');
+        $settings = $this->withToken($token)->getJson('/api/v1/notification-preferences')
+            ->assertOk()->assertJsonPath('data.circle_alerts.task', true)->json('data');
+        $settings['circle_alerts']['task'] = false;
+        $this->withToken($token)->putJson('/api/v1/notification-preferences', $settings)
+            ->assertOk()->assertJsonPath('data.circle_alerts.task', false);
+        $service = app(NotificationService::class);
+        $this->assertNotNull($service->create($user, 'circle', 'circle_task_published', '任务', '新任务', 'muted-task')->read_at);
+        $this->assertNull($service->create($user, 'circle', 'circle_announcement_updated', '公告', '新公告', 'normal-notice')->read_at);
+        $this->assertNull($service->create($user, 'circle', 'circle_task_published', '重要任务', '重要', 'required-task', true)->read_at);
+    }
+
     public function test_mark_all_read_is_scoped_to_authenticated_user_and_optionally_to_category(): void
     {
         [$user, $token] = $this->loginAndConsent('13800002002');

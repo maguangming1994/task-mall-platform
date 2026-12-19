@@ -145,6 +145,7 @@ class PushService
             'keyword' => $position->keyword,
             'status' => $position->status,
             'claimed_at' => $position->claimed_at?->toIso8601String(),
+            'close_reason' => $position->close_reason,
             'expires_at' => $position->expires_at?->toIso8601String(),
             'latest_submission' => $latestSubmission === null ? null : [
                 'id' => $latestSubmission->public_id,
@@ -359,7 +360,7 @@ class PushService
                 ->get();
             foreach ($positions as $position) {
                 $task = PushTask::query()->lockForUpdate()->find($position->task_id);
-                $this->closePosition($position, $task);
+                $this->closePosition($position, $task, 'membership_ended');
             }
         });
     }
@@ -472,7 +473,7 @@ class PushService
         if ($task->starts_at !== null && $task->starts_at->isAfter($now)) {
             throw ValidationException::withMessages(['task' => ['推广任务尚未开始。']]);
         }
-        if ($task->ends_at !== null && $task->ends_at->isBefore($now)) {
+        if ($task->ends_at !== null && $task->ends_at->lte($now)) {
             throw ValidationException::withMessages(['task' => ['推广任务已结束。']]);
         }
         $membership = $this->activeMembership($user);
@@ -541,7 +542,7 @@ class PushService
                 return ['error' => ['task' => ['推广任务已关闭。']]];
             }
             if ($this->positionExpired($locked, $task)) {
-                $this->closePosition($locked, $task);
+                $this->closePosition($locked, $task, 'expired');
 
                 return ['error' => ['position' => ['推广位已过期，无法继续交单。']]];
             }
@@ -601,7 +602,9 @@ class PushService
                     return;
                 }
                 $task = PushTask::query()->lockForUpdate()->find($locked->task_id);
-                $this->closePosition($locked, $task);
+                if ($this->positionExpired($locked, $task)) {
+                    $this->closePosition($locked, $task, 'expired');
+                }
             });
         }
     }
@@ -618,7 +621,7 @@ class PushService
             ->get();
         $lockedTask = PushTask::query()->lockForUpdate()->find($task->id);
         foreach ($positions as $position) {
-            $this->closePosition($position, $lockedTask);
+            $this->closePosition($position, $lockedTask, 'task_closed');
         }
     }
 
@@ -643,7 +646,10 @@ class PushService
                 throw ValidationException::withMessages(['position' => ['推广位已提交交单，无法放弃。']]);
             }
             $task = PushTask::query()->lockForUpdate()->find($locked->task_id);
-            $this->closePosition($locked, $task);
+            $reason = $task === null || $task->status !== 'published'
+                ? 'task_closed'
+                : ($this->positionExpired($locked, $task) ? 'expired' : 'released');
+            $this->closePosition($locked, $task, $reason);
 
             return $locked->fresh();
         });
@@ -652,17 +658,17 @@ class PushService
     private function positionExpired(PushPosition $position, ?PushTask $task): bool
     {
         $now = now();
-        if ($position->expires_at !== null && $position->expires_at->lt($now)) {
+        if ($position->expires_at !== null && $position->expires_at->lte($now)) {
             return true;
         }
 
-        return $task !== null && $task->ends_at !== null && $task->ends_at->lt($now);
+        return $task !== null && $task->ends_at !== null && $task->ends_at->lte($now);
     }
 
-    private function closePosition(PushPosition $position, ?PushTask $task): void
+    private function closePosition(PushPosition $position, ?PushTask $task, string $reason): void
     {
         if ($position->status === 'active') {
-            $position->forceFill(['status' => 'closed', 'closed_at' => now()])->save();
+            $position->forceFill(['status' => 'closed', 'closed_at' => now(), 'close_reason' => $reason])->save();
         }
         if ($task !== null && (int) $task->claimed_count > 0) {
             $task->forceFill(['claimed_count' => max(0, (int) $task->claimed_count - 1)])->save();
@@ -681,7 +687,7 @@ class PushService
             ->get();
         foreach ($positions as $position) {
             $task = PushTask::query()->lockForUpdate()->find($position->task_id);
-            $this->closePosition($position, $task);
+            $this->closePosition($position, $task, 'team_closed');
         }
     }
 

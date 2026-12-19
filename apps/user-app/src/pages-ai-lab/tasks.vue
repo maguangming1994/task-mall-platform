@@ -1,43 +1,55 @@
 <template>
-  <view class="page">
-    <view class="filters">
-      <view
-        v-for="item in filters"
-        :key="item.value"
-        class="filter"
-        :class="{ active: capability === item.value }"
-        @tap="switchFilter(item.value)"
-      >
-        {{ item.label }}
+  <AiLabPageShell title="生成记录">
+    <view class="ai-page tasks-page">
+      <image class="history-bg" src="/static/ai-lab/history.jpg" mode="widthFix" />
+      <view class="tasks-filters">
+        <view
+          v-for="item in filters"
+          :key="item.value"
+          class="tasks-filter"
+          :class="{ active: capability === item.value }"
+          @tap="switchFilter(item.value)"
+        >
+          {{ item.label }}
+        </view>
       </view>
+
+      <RequestFeedback v-if="loading && !tasks.length" loading message="正在加载生成记录" />
+      <RequestFeedback v-else-if="failed && !tasks.length" message="生成记录加载失败" @retry="load(true)" />
+      <view v-else-if="!tasks.length" class="ai-empty">暂无生成记录</view>
+
+      <view v-else class="tasks-list">
+        <view v-for="task in tasks" :key="task.id" class="tasks-row" @tap="open(task.id)">
+          <image v-if="taskThumb(task)" class="tasks-thumb" :src="taskThumb(task)" mode="aspectFill" />
+          <view v-else class="tasks-thumb tasks-thumb-icon">
+            <image :src="capabilityArt(task.capability)" mode="aspectFit" />
+          </view>
+          <view class="tasks-main">
+            <text class="tasks-title">{{ task.title }}</text>
+            <text class="tasks-meta">{{ capabilityLabels[task.capability] }} · {{ formatAiLabDate(task.created_at) }}</text>
+            <text v-if="reviewLabel(task.review_status)" class="tasks-review">{{ reviewLabel(task.review_status) }}</text>
+          </view>
+          <text class="tasks-status" :class="task.status">{{ taskStatusLabels[task.status] || task.status }}</text>
+        </view>
+      </view>
+
+      <RequestFeedback v-if="failed && tasks.length" message="更多记录加载失败" @retry="loadMore" />
+      <view v-else-if="tasks.length && hasMore" class="tasks-more" @tap="loadMore">{{ loading ? '加载中…' : '加载更多' }}</view>
     </view>
-
-    <view v-if="loading && !tasks.length" class="empty">加载中…</view>
-    <view v-else-if="!tasks.length" class="empty">暂无生成记录</view>
-
-    <view v-for="task in tasks" :key="task.id" class="row" @tap="open(task.id)">
-      <view class="row-main">
-        <text class="row-title">{{ task.title }}</text>
-        <text class="row-meta">{{ capabilityLabels[task.capability] }} · {{ formatAiLabDate(task.created_at) }}</text>
-      </view>
-      <view class="row-side">
-        <text class="row-status" :class="task.status">{{ taskStatusLabels[task.status] || task.status }}</text>
-        <text class="row-review">{{ reviewLabel(task.review_status) }}</text>
-      </view>
-    </view>
-
-    <view v-if="tasks.length && hasMore" class="more" @tap="loadMore">加载更多</view>
-  </view>
+  </AiLabPageShell>
 </template>
 
 <script setup lang="ts">
+import RequestFeedback from '@/components/RequestFeedback.vue'
 import { ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import AiLabPageShell from '@/components/AiLabPageShell.vue'
 import {
   capabilityLabels,
   formatAiLabDate,
   listAiLabTasks,
   taskStatusLabels,
+  type AiLabCapability,
   type AiLabScope,
   type AiLabTask,
 } from '@/api/aiLab'
@@ -49,6 +61,7 @@ const capability = ref('')
 const tasks = ref<AiLabTask[]>([])
 const page = ref(1)
 const hasMore = ref(false)
+const failed = ref(false)
 const loading = ref(false)
 const filters = [
   { value: '', label: '全部' },
@@ -57,6 +70,8 @@ const filters = [
   { value: 'video', label: '视频' },
 ]
 
+const capabilityArt = (value: AiLabCapability) => `/static/ai-lab/${value === 'copy' ? 'quill' : value === 'image' ? 'image-art' : 'video-art'}.jpg`
+const taskThumb = (task: AiLabTask) => task.capability === 'image' && task.result?.asset?.kind === 'image' ? task.result.asset.url : ''
 const reviewLabel = (status: string) => {
   if (status === 'approved') return '已通过审核'
   if (status === 'pending') return '待审核'
@@ -67,20 +82,22 @@ const reviewLabel = (status: string) => {
 const load = async (reset = false) => {
   if (loading.value) return
   loading.value = true
+  failed.value = false
   if (reset) {
-    page.value = 1
+    page.value = 0
     tasks.value = []
   }
   try {
     const result = await listAiLabTasks(scope.value, {
       capability: capability.value || undefined,
-      page: page.value,
+      page: page.value + 1,
       page_size: 20,
     })
     tasks.value = reset ? result.items : [...tasks.value, ...result.items]
+    page.value = result.pagination.page
     hasMore.value = result.pagination.page < result.pagination.last_page
-  } catch (cause) {
-    uni.showToast({ title: cause instanceof Error ? cause.message : '加载失败', icon: 'none' })
+  } catch {
+    failed.value = true
   } finally {
     loading.value = false
     uni.stopPullDownRefresh()
@@ -88,12 +105,12 @@ const load = async (reset = false) => {
 }
 
 const switchFilter = (value: string) => {
+  if (loading.value) return
   capability.value = value
   void load(true)
 }
 const loadMore = () => {
-  if (!hasMore.value) return
-  page.value += 1
+  if (loading.value || !hasMore.value) return
   void load()
 }
 const open = (id: string) => uni.navigateTo({ url: `/pages-ai-lab/task?scope=${scope.value}&id=${encodeURIComponent(id)}` })
@@ -109,19 +126,34 @@ onReachBottom(loadMore)
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
-.filters { display: flex; gap: 16rpx; margin-bottom: 20rpx; }
-.filter { flex: 1; text-align: center; padding: 16rpx 0; border-radius: 999rpx; background: #fff; color: #6b7280; font-size: 24rpx; }
-.filter.active { background: #2f6bff; color: #fff; }
-.empty { padding: 140rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
-.row { display: flex; justify-content: space-between; align-items: center; background: #fff; border-radius: 18rpx; padding: 24rpx; margin-bottom: 16rpx; }
-.row-main { flex: 1; min-width: 0; }
-.row-title { display: block; font-size: 28rpx; font-weight: 600; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-meta { display: block; margin-top: 8rpx; font-size: 20rpx; color: #9ca3af; }
-.row-side { text-align: right; margin-left: 16rpx; }
-.row-status { display: block; font-size: 24rpx; color: #6b7280; }
-.row-status.succeeded { color: #059669; }
-.row-status.failed { color: #dc2626; }
-.row-review { display: block; margin-top: 6rpx; font-size: 20rpx; color: #9ca3af; }
-.more { padding: 24rpx 0; text-align: center; color: #2f6bff; font-size: 24rpx; }
+.tasks-page { min-height: 70vh; }
+.tasks-filters { display: flex; gap: 14rpx; margin: 2rpx 0 18rpx; }
+.tasks-filter { flex: 1; height: 66rpx; border: 1rpx solid #e3eee6; border-radius: 999rpx; background: rgba(255, 255, 255, .86); color: #6f7f74; font-size: 24rpx; line-height: 66rpx; text-align: center; }
+.tasks-filter.active { border-color: #079653; background: #079653; box-shadow: 0 8rpx 18rpx rgba(7, 150, 83, .14); color: #fff; font-weight: 600; }
+.tasks-list { padding: 0 4rpx; }
+.tasks-row { display: flex; min-height: 154rpx; align-items: center; padding: 20rpx 0; border-bottom: 1rpx solid #e6eee8; box-sizing: border-box; }
+.tasks-thumb { width: 138rpx; height: 108rpx; flex: 0 0 auto; margin-right: 20rpx; border-radius: 14rpx; background: #eaf5ed; }
+.tasks-thumb-icon { display: flex; align-items: center; justify-content: center; }
+.tasks-thumb-icon image { width: 112rpx; height: 92rpx; }
+.tasks-main { flex: 1; min-width: 0; }
+.tasks-title { display: block; overflow: hidden; color: #1b2b21; font-size: 27rpx; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.tasks-meta { display: block; margin-top: 10rpx; color: #91a097; font-size: 20rpx; }
+.tasks-review { display: block; margin-top: 6rpx; color: #87958b; font-size: 20rpx; }
+.tasks-status { flex: 0 0 auto; margin-left: 14rpx; color: #718078; font-size: 22rpx; }
+.tasks-status.succeeded { color: #138653; }
+.tasks-status.failed { color: #c35a4d; }
+.tasks-more { padding: 28rpx 0; color: #168c55; font-size: 23rpx; text-align: center; }
+
+.history-bg{position:absolute;bottom:0;left:0;width:100%;pointer-events:none;mask-image:linear-gradient(transparent,#000 24%)}
+.tasks-filters,.tasks-list,.ai-empty,.tasks-more{position:relative}
+.tasks-filters{margin:12rpx 0 28rpx;gap:12rpx}
+.tasks-filter{font-size:27rpx;color:#374338;border-color:#dde5e0}
+.tasks-list{padding:0}
+.tasks-row{padding:18rpx 22rpx;margin:0 0 18rpx;background:#fffffff0;border:1rpx solid #ecf0ed;border-radius:26rpx;box-shadow:0 8rpx 26rpx #16433108}
+.tasks-thumb{width:178rpx;height:118rpx;border-radius:16rpx}
+.tasks-title{font-size:29rpx}.tasks-meta{font-size:22rpx;color:#717c76}
+.tasks-status{flex:none;padding:6rpx 14rpx;border-radius:24rpx;background:#eff3f7;color:#495d70;font-size:24rpx;font-weight:600}
+.tasks-status.succeeded{background:#e2f8ec}
+.tasks-status.failed{background:#fff0ec}
+
 </style>

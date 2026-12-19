@@ -1,0 +1,25 @@
+.page.talent-flow {
+  --pub-page:#eaf2ff;
+  --pub-ink:#09132d;
+  --pub-muted:#506589;
+  --pub-line:#dbe7fb;
+  --pub-accent:#1769fa;
+  --pub-deep:#1555cf;
+  --pub-light:#438aff;
+  --pub-soft:#e8f0ff;
+  --pub-shadow:rgba(23,105,250,.17);
+  background:#eaf2ff;
+  color:#09132d;
+}
+.talent-flow .card,.talent-flow .gate-card,.talent-flow .login-card {
+  background:#fafcff;border-radius:26rpx;box-shadow:0 5rpx 14rpx rgba(37,79,149,.063);
+}
+.talent-flow .subnav {background:transparent;color:#09132d}
+.talent-flow .hero-card,.talent-flow .publisher-banner {
+  background:linear-gradient(122deg,#cde6ff,#acd6ff 68%,#ddecff);
+  border:1rpx solid #fff;border-radius:28rpx;color:#09132d;
+}
+.talent-flow .publisher-caption,.talent-flow .hero-label {color:#2355a1;font-size:24rpx;font-weight:700}
+.talent-flow .hero-title,.talent-flow .publisher-heading {color:#09132d;font-size:42rpx;font-weight:800}
+.talent-flow .hero-copy,.talent-flow .publisher-tip,.talent-flow .normal-help {color:#294871}
+.talent-flow .publisher-art,.talent-flow .publisher-medal {mix-blend-mode:multiply}

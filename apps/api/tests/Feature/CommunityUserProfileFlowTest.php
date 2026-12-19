@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Auth\Models\UserIdentity;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Community\Models\CommunityActivity;
@@ -223,6 +224,29 @@ class CommunityUserProfileFlowTest extends TestCase
             'follower_id' => $viewer->id,
             'following_id' => $target->id,
         ]);
+    }
+
+    public function test_profile_and_chat_fall_back_to_wechat_avatar_when_upload_missing(): void
+    {
+        [$viewerToken, $viewer] = $this->phoneLoginWithConsents('13800139006');
+        [, $target] = $this->phoneLoginWithConsents('13800139007');
+        $headimgurl = 'https://thirdwx.qlogo.cn/mmopen/avatar/132';
+        UserIdentity::query()->where('user_id', $target->id)->delete();
+        UserIdentity::query()->create([
+            'user_id' => $target->id,
+            'provider' => 'wechat_mini',
+            'provider_user_id' => 'openid-avatar-fallback',
+            'metadata' => ['wechat_profile' => ['headimgurl' => $headimgurl]],
+            'last_login_at' => now(),
+        ]);
+
+        // 只授权过微信、没有上传头像时，个人主页与私信列表都要回退到微信头像。
+        $this->withToken($viewerToken)->getJson("/api/v1/community/users/{$target->public_id}/profile")
+            ->assertOk()->assertJsonPath('data.avatar_url', $headimgurl);
+
+        $this->withToken($viewerToken)->postJson('/api/v1/chat/conversations', ['user_id' => $target->public_id])->assertOk();
+        $this->withToken($viewerToken)->getJson('/api/v1/chat/conversations')
+            ->assertOk()->assertJsonPath('data.items.0.other_user.avatar_url', $headimgurl);
     }
 
     private function createPost(User $user, string $title, string $visibility = 'public', string $status = 'published'): CommunityPost

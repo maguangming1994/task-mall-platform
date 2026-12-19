@@ -82,9 +82,11 @@ export interface CheckoutPreview {
 }
 
 export interface OrderItem {
+  product_id?: string
   id: string
   store?: { id: string; name: string } | null
   product_name: string
+  image_url?: string | null
   sku_name: string
   sku_description: string
   options?: Array<{ type: 'attribute' | 'topping'; group_name: string; selection: 'single' | 'multi'; option: string; cash_amount: number }>
@@ -93,6 +95,8 @@ export interface OrderItem {
   packing_fee_amount?: number
   purchase_mode: PurchaseMode
   fulfillment_type: FulfillmentType
+  /** 该商品是否为卡密商品，用于卡密缺货与发货状态判断。 */
+  is_card_key?: boolean
   quantity: number
   unit_cash_amount: number
   unit_points: number
@@ -159,6 +163,8 @@ export interface Order {
   shipping_amount: number
   items: OrderItem[]
   fulfillments: Fulfillment[]
+  /** 卡密缺货开始时间，写入后由后端计时并在超时后自动原路退款。 */
+  card_key_stockout_at?: string | null
   auto_complete_at: string | null
   completed_at: string | null
   expires_at: string | null

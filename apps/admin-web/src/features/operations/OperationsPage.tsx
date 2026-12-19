@@ -29,6 +29,7 @@ import {
   type UatRun,
 } from '../../api/admin'
 import { useAdminAuth } from '../auth/AdminAuthContext'
+import { useRobotRecentVerification } from '../robot/useRobotRecentVerification'
 
 interface TemplateFormValue { scene_code: string; channel: string; subject: string; body: string; allowed_variables: string; provider_template_id?: string }
 interface RuleFormValue { enabled: boolean; channels: string[]; reason: string }
@@ -163,6 +164,11 @@ export function OperationsPage() {
   const [platformForm] = Form.useForm<PlatformModeFormValue>()
   const [editingPlatformFlag, setEditingPlatformFlag] = useState<ManagedFeatureFlag | null>(null)
   const [messageApi, contextHolder] = message.useMessage()
+  // 功能开关写接口要求近期二次验证；一键审核模式会批量改开关，漏掉核验会整批 403。
+  const { ensureVerified, verificationContext } = useRobotRecentVerification(
+    admin?.requires_mfa ?? false,
+    '功能开关变更会直接影响线上可用性，请输入当前管理员密码完成二次验证。',
+  )
   const templateChannel = Form.useWatch('channel', templateForm)
   const managedSceneName = (value: string) => rules.find((rule) => rule.scene_code === value)?.name ?? sceneName(value)
 
@@ -286,6 +292,7 @@ export function OperationsPage() {
 
   const setFlag = async (flag: ManagedFeatureFlag, percentage: number) => {
     if (!canDeploy) return
+    if (!(await ensureVerified())) { messageApi.warning('未完成身份核验，已取消开关变更。'); return }
     try {
       await updateFeatureFlag(flag.code, { mode: percentage === 0 ? 'disabled' : percentage === 100 ? 'enabled' : 'percentage', rollout_percentage: percentage, audience: flag.audience ?? {}, expected_version: flag.version, reason: `后台发布控制台将灰度比例调整为 ${percentage}%。` })
       await load(); messageApi.success('功能开关已更新并留存版本')
@@ -305,6 +312,7 @@ export function OperationsPage() {
 
   const savePlaceholder = async (values: PlaceholderFormValue) => {
     if (!canDeploy || !editingPlaceholder) return
+    if (!(await ensureVerified())) { messageApi.warning('未完成身份核验，已取消保存。'); return }
     setSubmitting(true)
     try {
       const flag = editingPlaceholder
@@ -341,6 +349,7 @@ export function OperationsPage() {
 
   const savePlatformModes = async (values: PlatformModeFormValue) => {
     if (!canDeploy || !editingPlatformFlag) return
+    if (!(await ensureVerified())) { messageApi.warning('未完成身份核验，已取消保存。'); return }
     setSubmitting(true)
     try {
       await updateFeatureFlag(editingPlatformFlag.code, {
@@ -366,6 +375,7 @@ export function OperationsPage() {
       okText: '确认全量开放',
       cancelText: '取消',
       onOk: async () => {
+        if (!(await ensureVerified())) { messageApi.warning('未完成身份核验，已取消 H5 全量开放。'); return }
         setSubmitting(true)
         try {
           const result = await openAllFeaturesOnH5('运营在发布控制台将全部功能在 H5 端开放。')
@@ -412,6 +422,8 @@ export function OperationsPage() {
       okText: '确认执行',
       cancelText: '取消',
       onOk: async () => {
+        // 每个开关变更都要过一次近期核验，批量前先完成，避免整批请求被 403 拒绝。
+        if (!(await ensureVerified())) { messageApi.warning('未完成身份核验，已取消审核模式切换。'); return }
         setReviewSwitching(reviewing)
         try {
           // 改前重新拉最新 version，避免乐观锁冲突
@@ -453,6 +465,7 @@ export function OperationsPage() {
 
   return <>
     {contextHolder}
+    {verificationContext}
     <div className="page-heading"><div><Typography.Text className="eyebrow">校园运营与消息</Typography.Text><Typography.Title level={2}>运营与消息</Typography.Title><Typography.Paragraph type="secondary">核心业务指标、运行韧性、通知模板、营销订阅触达与失败投递统一管理。</Typography.Paragraph></div><Tag color="cyan">运营工作台</Tag></div>
     {metrics && <div className="stat-grid"><Card bordered={false}><Statistic title="活跃用户" value={metrics.users.active_total} /></Card><Card bordered={false}><Statistic title="今日支付订单" value={metrics.orders.paid_today} /></Card><Card bordered={false}><Statistic title="待审核内容" value={metrics.community.pending_reviews} /></Card><Card bordered={false}><Statistic title="失败通知" value={metrics.notifications.failed_deliveries} /></Card></div>}
     <Card bordered={false} title="运营待办" style={{ marginTop: 16 }}><Space wrap><Tag color="gold">任务待审 {metrics?.tasks.pending_reviews ?? 0}</Tag><Tag color="orange">待履约 {metrics?.orders.pending_fulfillment ?? 0}</Tag><Tag color="red">售后 {metrics?.after_sales.pending_refunds ?? 0}</Tag><Tag color="purple">举报 {metrics?.community.open_reports ?? 0}</Tag><Tag color="volcano">账务差异 {metrics?.finance.reconciliation_differences ?? 0}</Tag></Space></Card>

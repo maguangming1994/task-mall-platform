@@ -332,6 +332,13 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         $this->assertSame([20, 150], TaskRewardBudget::query()->where('task_id', $task->id)->orderBy('id')->pluck('issued_amount')->all());
         $this->assertSame(20, $user->assetAccount()->firstOrFail()->points_available);
         $this->assertSame(150, $user->assetAccount()->firstOrFail()->wallet_available_cents);
+
+        // 重复审核只产生一笔积分和一笔钱包流水，分别核对变动及入账后余额。
+        $points = DB::table('point_transactions')->where('user_id', $user->id)->where('source_code', 'task_reward')->sole();
+        $this->assertSame($claim->public_id, $points->source_business_id);
+        $this->assertSame([20, 20, 0], [$points->change_available, $points->available_after, $points->change_frozen]);
+        $wallet = DB::table('wallet_transactions')->where('user_id', $user->id)->where('transaction_type', 'task_reward')->sole();
+        $this->assertSame([150, 150, 0], [$wallet->change_available_cents, $wallet->available_after_cents, $wallet->change_frozen_cents]);
         $this->assertSame(0, DB::table('notifications')->where('user_id', $user->id)->where('scene_code', 'task_review_started')->count());
         $rewardBody = (string) DB::table('notifications')->where('user_id', $user->id)->where('scene_code', 'task_reward_delivered')->value('body');
         $this->assertStringContainsString('积分 20', $rewardBody);

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#FFBC76"/><stop offset="1" stop-color="#F25936"/></linearGradient>
+    <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#ACEEFF"/><stop offset="1" stop-color="#549BF4"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#FFE87D"/><stop offset="1" stop-color="#FF9D0B"/></linearGradient>
+  </defs>
+  <ellipse cx="32" cy="57" rx="26" ry="4" fill="#DFE6F1"/>
+  <rect x="8" y="19" width="48" height="37" rx="5" fill="#FFF8EC" stroke="#FFBC76" stroke-width="3"/>
+  <path d="M4 21 11 9Q12 6 16 6H48Q52 6 53 9L60 21v2a7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0Z" fill="url(#roof)"/>
+  <path d="M21 6H32V23a7 7 0 0 1-14 0v-2Z" fill="white" opacity=".86"/>
+  <rect x="13" y="32" width="20" height="18" rx="3" fill="url(#glass)"/><path d="M16 43l8-8m-3 10 8-8" stroke="white" stroke-width="2"/><rect x="37" y="32" width="13" height="23" rx="3" fill="url(#glass)"/>
+</svg>

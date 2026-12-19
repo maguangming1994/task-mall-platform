@@ -1,11 +1,12 @@
 <template>
-  <view class="page">
+  <view class="page trade payment-result">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_mall_trade" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
+    <TradeHeader :title="loading || loadError ? '支付结果' : title" />
     <view v-if="loading" class="state">
       <view class="state-spinner" />
       <text class="state-title">正在同步支付结果</text>
@@ -19,14 +20,19 @@
     </view>
     <template v-else>
       <view class="result">
-        <view class="result-icon" :class="{ failure: !isSuccess }">{{ isSuccess ? '✓' : '!' }}</view>
+        <view v-if="isSuccess" class="gift" />
+        <view v-else class="result-icon" :class="{ failure: !isSuccess }">{{ isSuccess ? '✓' : '!' }}</view>
         <text class="result-title">{{ title }}</text>
         <text class="result-copy">{{ copy }}</text>
-        <text v-if="orders.length" class="result-amount">{{ totalAmountText }}</text>
+
       </view>
 
       <view v-if="orders.length" class="info-card">
-        <view v-for="item in orders" :key="item.id" class="info-group">
+        <view class="info-row"><text>商品及其他费用</text><text>{{ amountText(Math.max(0,totalCash - freight),totalPoints) }}</text></view>
+        <view class="info-row"><text>运费</text><text>¥{{ money(freight) }}</text></view>
+        <view class="info-row grand"><text>合计</text><text>{{ totalAmountText }}</text></view>
+        <view class="receipt-toggle" @click="expanded = !expanded">{{ expanded ? '收起明细' : '订单明细' }} {{ expanded ? '⌃' : '⌄' }}</view>
+        <view v-for="item in orders" v-show="expanded" :key="item.id" class="info-group">
           <view class="info-row"><text>支付方式</text><text>{{ paymentText(item.cash_payment_method) }}</text></view>
           <view class="info-row"><text>订单编号</text><text selectable>{{ item.order_no }}</text></view>
           <view class="info-row"><text>现金运费</text><text>¥{{ money(item.shipping_amount) }}</text></view>
@@ -34,7 +40,12 @@
         </view>
       </view>
 
-      <view v-if="!loading && !loadError && hasPoints" class="tips-card">
+      <view class="actions">
+        <button class="btn-ghost" @click="goHome">继续逛逛</button>
+        <button class="btn-main" :disabled="!orderIds.length" @click="goOrderEntry">{{ isSuccess ? '查看订单' : resultStatus === 'pending' ? '返回订单继续确认' : '返回订单重试支付' }}</button>
+      </view>
+
+      <view v-if="!loading && !loadError && isSuccess && hasPoints" class="tips-card">
         <view class="tips-ic">积</view>
         <view class="tips-body">
           <text class="tips-title">积分变动已记入资产流水</text>
@@ -53,11 +64,6 @@
       </view>
       <!-- #endif -->
 
-      <view class="actions">
-        <button class="btn-ghost" @click="goHome">继续逛逛</button>
-        <button class="btn-main" :disabled="!orderIds.length" @click="goOrderEntry">{{ isSuccess ? '查看订单' : resultStatus === 'pending' ? '返回订单继续确认' : '返回订单重试支付' }}</button>
-      </view>
-
       <view v-if="orders.some((item) => item.fulfillment_type === 'logistics')" class="ship-card">
         <view class="ship-ic">物</view>
         <text class="ship-copy">发货后可在「我的 - 订单记录」查看物流，到货记得来确认收货哦</text>
@@ -68,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import TradeHeader from '@/components/TradeHeader.vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { getOrder, getPayment, type Order, type Payment } from '@/api/orders'
@@ -95,6 +102,10 @@ const showOrderSubscription = computed(() => isSuccess.value && !orderSubscribed
 const resultStatus = ref<'success' | 'failed' | 'cancelled' | 'pending'>('success')
 const isSuccess = computed(() => resultStatus.value === 'success')
 const hasPoints = computed(() => orders.value.some((item) => item.payable_points > 0))
+const expanded = ref(false)
+const totalCash = computed(() => orders.value.reduce((sum,o) => sum + o.payable_cash_amount,0))
+const totalPoints = computed(() => orders.value.reduce((sum,o) => sum + o.payable_points,0))
+const freight = computed(() => orders.value.reduce((sum,o) => sum + o.shipping_amount,0))
 const totalAmountText = computed(() => amountText(
   orders.value.reduce((sum, item) => sum + item.payable_cash_amount, 0),
   orders.value.reduce((sum, item) => sum + item.payable_points, 0),
@@ -174,17 +185,17 @@ function resolveResult(payment: Payment | null): 'success' | 'failed' | 'cancell
   if (resultStatus.value === 'failed') return 'failed'
   return 'pending'
 }
-function isSettledOrderStatus(status: string) { return ['pending_fulfillment', 'fulfilled', 'completed', 'after_sale', 'partially_refunded', 'refunded'].includes(status) }
+function isSettledOrderStatus(status: string) { return ['pending_fulfillment', 'fulfilled', 'completed', 'after_sale', 'partially_refunded', 'refund_processing', 'refunded'].includes(status) }
 
 function money(value:number){return (value/100).toFixed(2)}
 function amountText(cash:number,points:number){return [cash?`¥${money(cash)}`:'',points?`${points} 积分`:''].filter(Boolean).join(' + ')||'无需支付'}
 function paymentText(value:string){return ({wallet:'余额全额支付',wechat:'在线现金支付',none:'积分兑换 / 无现金支付'} as Record<string,string>)[value]||'支付方式待确认'}
-function statusText(value:string){return ({pending_payment:'待支付',pending_fulfillment:'待履约',fulfilled:'待确认',completed:'已完成',partially_refunded:'部分退款',refunded:'已退款',cancelled:'已取消'} as Record<string,string>)[value]||'处理中'}
+function statusText(value:string){return ({pending_payment:'待支付',pending_fulfillment:'待履约',fulfilled:'待确认',completed:'已完成',partially_refunded:'部分退款',refund_processing:'退款处理中',refunded:'已退款',cancelled:'已取消'} as Record<string,string>)[value]||'处理中'}
 function goOrderEntry(){
   if (orderIds.value.length > 1) return uni.redirectTo({ url: `/pages/orders/index?ids=${encodeURIComponent(orderIds.value.join(','))}` })
   if (orderId.value) uni.redirectTo({url:`/pages/order-detail/index?id=${encodeURIComponent(orderId.value)}`})
 }
-function goHome(){uni.reLaunch({url:'/pages/index/index'})}
+function goHome(){uni.reLaunch({url:'/pages/products/index'})}
 </script>
 
 <style scoped>
@@ -227,4 +238,8 @@ function goHome(){uni.reLaunch({url:'/pages/index/index'})}
 .btn-main{background:linear-gradient(135deg,#12D978,#08A152);color:#fff;box-shadow:0 16rpx 36rpx rgba(11,191,99,.3)}
 .btn-main[disabled]{opacity:.5}
 @keyframes res-spin{to{transform:rotate(360deg)}}
+</style>
+
+<style scoped>
+@import "../../styles/trade-v2.css";
 </style>

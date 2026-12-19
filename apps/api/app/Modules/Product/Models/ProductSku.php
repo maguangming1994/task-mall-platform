@@ -12,9 +12,9 @@ use Illuminate\Support\Str;
 
 class ProductSku extends Model
 {
-    protected $fillable = ['public_id', 'product_id', 'sku_code', 'name', 'specs', 'image_file_public_id', 'fulfillment_type', 'shipping_template_id', 'weight_grams', 'free_shipping', 'low_stock_threshold', 'limit_per_order', 'limit_per_day', 'limit_campaign', 'limit_lifetime', 'status', 'sort_order', 'lock_version'];
+    protected $fillable = ['public_id', 'product_id', 'sku_code', 'name', 'specs', 'image_file_public_id', 'fulfillment_type', 'card_key_enabled', 'card_key_copy_template', 'card_key_delivery_note', 'shipping_template_id', 'weight_grams', 'free_shipping', 'low_stock_threshold', 'limit_per_order', 'limit_per_day', 'limit_campaign', 'limit_lifetime', 'status', 'sort_order', 'lock_version'];
 
-    protected $attributes = ['status' => 'active', 'free_shipping' => false, 'sort_order' => 0, 'lock_version' => 1];
+    protected $attributes = ['status' => 'active', 'free_shipping' => false, 'sort_order' => 0, 'lock_version' => 1, 'card_key_enabled' => false];
 
     protected static function booted(): void
     {
@@ -23,7 +23,7 @@ class ProductSku extends Model
 
     protected function casts(): array
     {
-        return ['specs' => 'array', 'free_shipping' => 'boolean', 'weight_grams' => 'integer', 'low_stock_threshold' => 'integer', 'limit_per_order' => 'integer', 'limit_per_day' => 'integer', 'limit_campaign' => 'integer', 'limit_lifetime' => 'integer', 'sort_order' => 'integer', 'lock_version' => 'integer'];
+        return ['specs' => 'array', 'card_key_enabled' => 'boolean', 'free_shipping' => 'boolean', 'weight_grams' => 'integer', 'low_stock_threshold' => 'integer', 'limit_per_order' => 'integer', 'limit_per_day' => 'integer', 'limit_campaign' => 'integer', 'limit_lifetime' => 'integer', 'sort_order' => 'integer', 'lock_version' => 'integer'];
     }
 
     public function getRouteKeyName(): string
@@ -49,5 +49,24 @@ class ProductSku extends Model
     public function shippingTemplate(): BelongsTo
     {
         return $this->belongsTo(ShippingTemplate::class);
+    }
+
+    /** @param array<string,string> $assetUrls */
+    public function tradeImageUrl(array $assetUrls): ?string
+    {
+        foreach ([$this->image_file_public_id, $this->product->cover_file_public_id] as $id) {
+            if (! empty($assetUrls[$id])) {
+                return $assetUrls[$id];
+            }
+        }
+
+        foreach (collect($this->product->gallery_images ?? [])->sortBy('sort_order') as $image) {
+            $url = $assetUrls[$image['asset_id'] ?? ''] ?? $image['url'] ?? null;
+            if (filled($url)) {
+                return $url;
+            }
+        }
+
+        return null;
     }
 }

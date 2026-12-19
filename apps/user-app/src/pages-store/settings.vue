@@ -111,7 +111,7 @@
         <view class="stack-main">
           <view class="switch-row">
             <text class="switch-label">不限配送范围</text>
-            <switch :checked="unlimitedRadius" color="#2f6bff" @change="onUnlimitedChange" />
+            <switch :checked="unlimitedRadius" color="#078653" @change="onUnlimitedChange" />
           </view>
           <input v-if="!unlimitedRadius" v-model="radiusMeters" class="input range-input" type="number" placeholder="100 - 50000 米" />
           <text v-else class="hint">开启后不再按距离限制下单范围，需先确认门店坐标正确。</text>
@@ -530,11 +530,12 @@ onMounted(() => { void load() })
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .section { background: #fff; border-radius: 20rpx; padding: 8rpx 24rpx 24rpx; margin-bottom: 20rpx; }
 .section-title { display: block; font-size: 28rpx; font-weight: 700; color: #111827; padding: 22rpx 0 8rpx; }
 .section-head { display: flex; justify-content: space-between; align-items: center; }
-.add { font-size: 24rpx; color: #2f6bff; }
+.add { font-size: 24rpx; color: #078653; }
 .field { display: flex; align-items: center; padding: 20rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .field:last-child { border-bottom: none; }
 .field.stack { align-items: flex-start; }
@@ -543,55 +544,55 @@ onMounted(() => { void load() })
 .input, .textarea { flex: 1; font-size: 27rpx; color: #111827; }
 .textarea { height: 120rpx; padding-top: 12rpx; }
 .logo-box { flex: 1; display: flex; align-items: center; gap: 20rpx; }
-.logo-preview, .logo-empty { width: 112rpx; height: 112rpx; border-radius: 20rpx; background: #eef2ff; }
-.logo-empty { display: flex; align-items: center; justify-content: center; color: #2f6bff; font-size: 44rpx; }
+.logo-preview, .logo-empty { width: 112rpx; height: 112rpx; border-radius: 20rpx; background: #e5f8ec; }
+.logo-empty { display: flex; align-items: center; justify-content: center; color: #078653; font-size: 44rpx; }
 .logo-actions { display: flex; flex-direction: column; gap: 14rpx; }
-.logo-action { font-size: 24rpx; color: #2f6bff; }
+.logo-action { font-size: 24rpx; color: #078653; }
 .logo-action.danger { color: #dc2626; }
 .credential-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 18rpx 0 6rpx; }
 .credential-row.separated { margin-top: 16rpx; border-top: 1rpx solid #f3f4f6; padding-top: 24rpx; }
 .credential-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16rpx; }
-.credential-thumb, .credential-empty { width: 104rpx; height: 76rpx; border-radius: 12rpx; background: #eef2ff; flex: none; }
-.credential-empty { display: flex; align-items: center; justify-content: center; color: #2f6bff; font-size: 40rpx; background: #f3f6ff; border: 1rpx dashed #c7d7ff; }
+.credential-thumb, .credential-empty { width: 104rpx; height: 76rpx; border-radius: 12rpx; background: #e5f8ec; flex: none; }
+.credential-empty { display: flex; align-items: center; justify-content: center; color: #078653; font-size: 40rpx; background: #f3f6ff; border: 1rpx dashed #c7d7ff; }
 .credential-empty.food { color: #ad6800; background: #fff7e6; border-color: #ffe2b0; }
 .credential-info { flex: 1; min-width: 0; }
 .credential-name { display: block; font-size: 26rpx; color: #111827; font-weight: 600; }
 .credential-status { display: inline-block; margin-top: 6rpx; font-size: 20rpx; color: #6b7280; background: #f3f4f6; padding: 2rpx 10rpx; border-radius: 8rpx; }
-.credential-status.ok { color: #2f6bff; background: #eef2ff; }
+.credential-status.ok { color: #078653; background: #e5f8ec; }
 .credential-status.warn { color: #ad6800; background: #fff7e6; }
 .credential-actions { flex: none; display: flex; flex-direction: column; gap: 10rpx; align-items: flex-end; }
-.link { font-size: 22rpx; color: #2f6bff; }
+.link { font-size: 22rpx; color: #078653; }
 .pick-value { font-size: 27rpx; color: #111827; }
 .env-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx; }
 .env-thumb-wrap { position: relative; aspect-ratio: 1 / 1; border-radius: 12rpx; overflow: hidden; background: #f3f4f6; }
 .env-thumb { width: 100%; height: 100%; }
 .env-del { position: absolute; top: 4rpx; right: 4rpx; width: 32rpx; height: 32rpx; line-height: 30rpx; text-align: center; border-radius: 50%; background: rgba(17, 24, 39, 0.55); color: #fff; font-size: 22rpx; }
 .env-add { aspect-ratio: 1 / 1; border-radius: 12rpx; border: 1rpx dashed #c7d7ff; background: #f7f9ff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4rpx; color: #6b7280; font-size: 20rpx; }
-.env-add-plus { font-size: 36rpx; color: #2f6bff; line-height: 1; }
-.credential-save { margin-top: 22rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 26rpx; }
+.env-add-plus { font-size: 36rpx; color: #078653; line-height: 1; }
+.credential-save { margin-top: 22rpx; background: #078653; color: #fff; border-radius: 999rpx; font-size: 26rpx; }
 .period-row { display: flex; align-items: center; gap: 12rpx; padding: 16rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .time-value { min-width: 132rpx; text-align: center; padding: 14rpx 0; border-radius: 14rpx; background: #f3f4f6; font-size: 26rpx; color: #111827; }
 .period-sep { font-size: 24rpx; color: #9ca3af; }
 .period-remove { margin-left: auto; width: 56rpx; text-align: center; font-size: 36rpx; color: #9ca3af; }
 .hours-actions { display: flex; align-items: center; gap: 28rpx; padding-top: 18rpx; }
-.hours-add, .hours-all-day { font-size: 24rpx; color: #2f6bff; }
+.hours-add, .hours-all-day { font-size: 24rpx; color: #078653; }
 .hours-all-day { color: #6b7280; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; }
 .switch-label { font-size: 26rpx; color: #374151; }
 .range-input { margin-top: 12rpx; }
 .location-text { display: block; font-size: 24rpx; color: #374151; }
 .location-actions { display: flex; flex-wrap: wrap; gap: 20rpx; margin-top: 12rpx; }
-.location-btn { font-size: 24rpx; color: #2f6bff; }
+.location-btn { font-size: 24rpx; color: #078653; }
 .location-btn.ghost { color: #6b7280; }
 .location-btn.danger { color: #dc2626; }
 .location-inputs { display: flex; flex-direction: column; gap: 12rpx; margin-top: 14rpx; }
 .hint { display: block; padding: 16rpx 0 0; font-size: 20rpx; color: #9ca3af; line-height: 1.6; }
-.save { background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; margin-bottom: 20rpx; }
+.save { background: #078653; color: #fff; border-radius: 999rpx; font-size: 28rpx; margin-bottom: 20rpx; }
 .members { padding-bottom: 12rpx; }
 .member { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 0; border-top: 1rpx solid #f3f4f6; }
 .member-main { flex: 1; min-width: 0; }
 .member-name { font-size: 26rpx; color: #111827; }
-.member-role { margin-left: 10rpx; font-size: 18rpx; color: #2f6bff; background: #eef2ff; padding: 2rpx 10rpx; border-radius: 999rpx; }
+.member-role { margin-left: 10rpx; font-size: 18rpx; color: #078653; background: #e5f8ec; padding: 2rpx 10rpx; border-radius: 999rpx; }
 .member-phone { display: block; margin-top: 4rpx; font-size: 20rpx; color: #9ca3af; }
 .remove { font-size: 22rpx; color: #dc2626; }
 .mask { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); display: flex; align-items: flex-end; z-index: 20; }
@@ -600,6 +601,6 @@ onMounted(() => { void load() })
 .sheet-input { margin-top: 20rpx; background: #f3f4f6; border-radius: 16rpx; padding: 20rpx 24rpx; font-size: 26rpx; }
 .roles { display: flex; gap: 16rpx; margin-top: 20rpx; }
 .role { flex: 1; text-align: center; padding: 16rpx 0; border-radius: 16rpx; background: #f3f4f6; color: #6b7280; font-size: 24rpx; }
-.role.active { background: #eef2ff; color: #2f6bff; font-weight: 600; }
-.sheet-submit { margin-top: 28rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; }
+.role.active { background: #e5f8ec; color: #078653; font-weight: 600; }
+.sheet-submit { margin-top: 28rpx; background: #078653; color: #fff; border-radius: 999rpx; font-size: 28rpx; }
 </style>

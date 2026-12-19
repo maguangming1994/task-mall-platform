@@ -1,11 +1,14 @@
 <template>
-  <view class="page">
+  <view class="page" :class="{history: recordsView}">
+    <TaskHeader warm :title="recordsView ? '我的中奖记录' : '幸运大转盘'" :fallback="recordsView ? '/pages/lottery/index' : '/pages/tasks/index'" />
+    <image class="lottery-scene" :src="recordsView ? '/static/task-v2/check.jpg' : '/static/task-v2/spin.jpg'" mode="aspectFill" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_lottery" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 260rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 560rpx; border-radius: 32rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
+      <template v-if="!recordsView">
       <view class="hero">
         <view class="hero-grid">
           <view class="hg-cell">
@@ -31,39 +34,57 @@
           <view v-if="prizes.length" class="wheel" :style="{ transform: `rotate(${rotation}deg)`, background: wheelGradient }">
             <view v-for="(p, i) in prizes" :key="p.public_id" class="wheel-label" :style="labelWrapStyle(i)">
               <view class="wheel-label-inner" :style="labelInnerStyle(i)">
+                <image v-if="prizes.length <= 8" class="prize-image" :src="p.image || prizeArt(p.prize_type)" mode="aspectFit" />
                 <text class="wl-name">{{ shortName(p) }}</text>
               </view>
             </view>
           </view>
           <view v-else class="wheel wheel-empty"><text class="wl-empty">暂无可抽取奖项</text></view>
-          <view class="spin-btn" :class="{ disabled: spinning || !activityActive || !prizes.length }" @click="spin">
-            <text class="spin-btn-txt">{{ spinning ? '抽奖中' : '抽奖' }}</text>
+          <view class="spin-btn" :class="{ disabled: spinning || confirming || !activityActive || !prizes.length }" @click="spin">
+            <text class="spin-btn-txt">{{ spinning ? '抽奖中' : confirming ? '确认中' : '抽奖' }}</text>
             <text class="spin-btn-sub">{{ nextCostLabel }}</text>
           </view>
         </view>
         <view v-if="activityNote" class="activity-note">{{ activityNote }}</view>
       </view>
 
-      <view class="card">
-        <view class="sec-title"><text class="sec-h">奖品池</text><text class="sec-more">共 {{ prizes.length }} 个奖项</text></view>
+      <view class="card pool">
+        <view class="sec-title" @click="expanded = !expanded">
+          <image class="link-icon" src="/static/task-v2/prize.jpg" />
+          <text class="sec-h">奖品池</text><text class="sec-more">共 {{ prizes.length }} 个奖项　{{ expanded ? '⌃' : '›' }}</text>
+        </view>
+        <template v-if="expanded">
         <scroll-view scroll-x class="prize-scroll" v-if="prizes.length">
           <view class="prize-row">
             <view v-for="p in prizes" :key="p.public_id" class="prize-chip">
               <image v-if="p.image" class="pc-img" :src="p.image" mode="aspectFill" />
-              <view v-else class="pc-img pc-ic">🎁</view>
+              <view v-else class="pc-img pc-ic"><image src="/static/mine/gift.svg" mode="aspectFit" style="width:52rpx;height:52rpx;vertical-align:middle;flex:none" /></view>
               <text class="pc-name">{{ p.name }}</text>
               <text class="pc-sub">{{ prizeSub(p) }}</text>
             </view>
           </view>
         </scroll-view>
         <view v-else class="empty-line">暂无启用的奖项</view>
+        </template>
       </view>
-
+      <view class="card sec-title records-link" @click="openRecords">
+        <image class="link-icon" src="/static/task-v2/records.jpg" />
+        <text class="sec-h">我的中奖记录</text><text class="sec-more">›</text>
+      </view>
+      <view v-if="config?.rule_text" class="card rule-card">
+        <view class="sec-title"><text class="sec-h">活动规则</text></view>
+        <text class="rule-text">{{ config.rule_text }}</text>
+      </view>
+      </template>
+      <template v-else>
       <view class="card">
         <view class="sec-title"><text class="sec-h">我的中奖记录</text><text class="sec-more">最近 20 条</text></view>
-        <view v-if="records.length" class="record-list">
+        <view v-if="recordsError" class="empty-line" @click="loadRecords">{{ recordsError }}</view>
+        <view v-else-if="loading" class="empty-line">正在加载中奖记录…</view>
+        <view v-else-if="records.length" class="record-list">
           <view v-for="r in records" :key="r.public_id" class="record-item">
             <view class="ri-main">
+              <image class="record-art" :src="prizeArt(r.prize_type)" mode="aspectFit" />
               <view class="ri-info">
                 <text class="ri-name">{{ r.prize_snapshot?.name ?? '（奖品已删除）' }}</text>
                 <text class="ri-meta">{{ formatTime(r.created_at) }} · {{ r.cost_type === 'free' ? '免费' : `${r.cost_points} 积分` }}</text>
@@ -77,6 +98,7 @@
               </view>
               <view class="ri-side">
                 <text class="ri-status" :style="{ color: statusLabel(r.status).color }">{{ statusLabel(r.status).text }}</text>
+                <button v-if="r.prize_type === 'coupon' && r.status === 'issued'" class="ri-btn" @click="openCoupons">去使用 ›</button>
                 <button v-if="r.status === 'pending_address' || r.status === 'pending_shipment'" class="ri-btn" @click="openAddress(r)">{{ r.status === 'pending_address' ? '填地址' : '改地址' }}</button>
                 <button v-else-if="r.status === 'shipped'" class="ri-btn primary" @click="confirmReceipt(r)">确认收货</button>
               </view>
@@ -86,20 +108,21 @@
         <view v-else class="empty-line">还没有中奖记录，快去抽奖吧</view>
       </view>
 
-      <view v-if="config?.rule_text" class="card rule-card">
-        <view class="sec-title"><text class="sec-h">活动规则</text></view>
-        <text class="rule-text">{{ config.rule_text }}</text>
-      </view>
+      <button class="result-btn return-wheel" @click="returnWheel">返回转盘</button>
+      </template>
     </template>
 
     <!-- 抽奖结果 -->
     <view v-if="result" class="mask" @click="closeResult">
-      <view class="result-modal" @click.stop>
-        <text class="result-emoji">{{ result.record.prize_type === 'none' ? '🙈' : '🎉' }}</text>
-        <text class="result-title">{{ result.record.prize_type === 'none' ? '谢谢参与' : '恭喜中奖' }}</text>
+      <view class="result-modal" :class="{won: result.record.prize_type !== 'none' && result.record.status === 'issued'}" @click.stop>
+        <image v-if="result.record.prize_type !== 'none' && result.record.status === 'issued'" class="prize-banner" src="/static/task-v2/jackpot.jpg" mode="aspectFit" aria-label="恭喜中奖" />
+        <button class="dismiss-prize" aria-label="关闭中奖结果" @click="closeResult">×</button>
+        <image class="result-art" :src="result.record.prize_type === 'points' ? '/static/task-v2/gold.jpg' : prizeArt(result.record.prize_type)" mode="aspectFit" />
+        <text v-if="result.record.prize_type === 'none' || result.record.status !== 'issued'" class="result-title">{{ result.record.prize_type === 'none' ? '谢谢参与' : result.record.status === 'failed' ? '发放失败' : '恭喜中奖' }}</text>
         <text class="result-prize">{{ result.record.prize_snapshot?.name ?? '—' }}</text>
         <text class="result-tip">{{ resultTip(result.record) }}</text>
-        <button class="result-btn" @click="closeResult">知道了</button>
+        <text v-if="userState" class="result-tip">剩余免费 {{ userState.free_remaining }} 次</text>
+        <button class="result-btn" @click="closeResult">{{ result.record.status === 'issued' && result.record.prize_type !== 'none' ? '收下奖励' : '知道了' }}</button>
       </view>
     </view>
 
@@ -122,7 +145,8 @@
 </template>
 
 <script setup lang="ts">
-import { onShow } from '@dcloudio/uni-app'
+import TaskHeader from '@/components/TaskHeader.vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { ApiError } from '@/api/http'
 import {
@@ -146,11 +170,27 @@ const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_lottery'))
 const auth = useAuthStore()
 
+const recordsView = ref(false)
+const expanded = ref(false)
+const recordsError = ref('')
+onLoad(query => { recordsView.value = query?.view === 'records' })
+function openRecords() { if (spinning.value) return; uni.navigateTo({ url: '/pages/lottery/index?view=records' }) }
+function returnWheel() {
+  const pages = getCurrentPages()
+  if (pages[pages.length - 2]?.route === 'pages/lottery/index') uni.navigateBack()
+  else uni.redirectTo({ url: '/pages/lottery/index' })
+}
+function openCoupons() { uni.navigateTo({ url: '/pages/coupons/index' }) }
+function prizeArt(type: string) {
+  const icon = type === 'points' ? 'stack' : type === 'coupon' ? 'voucher' : type === 'physical' ? 'gift' : 'records'
+  return `/static/task-v2/${icon}.jpg`
+}
 const config = ref<LotteryConfigResponse | null>(null)
 const userState = ref<LotteryUserState | null>(null)
 const records = ref<LotteryRecord[]>([])
 const loading = ref(false)
 const spinning = ref(false)
+const confirming = ref(false)
 const rotation = ref(0)
 const result = ref<{ record: LotteryRecord } | null>(null)
 const addressTarget = ref<LotteryRecord | null>(null)
@@ -185,6 +225,7 @@ const wheelGradient = computed(() => {
 })
 
 function shortName(p: LotteryPrize): string {
+  if (p.prize_type === 'points') return `${p.points_amount ?? 0} 积分`
   const name = p.name || ''
   return name.length > 5 ? `${name.slice(0, 4)}…` : name
 }
@@ -208,13 +249,14 @@ function labelInnerStyle(i: number): Record<string, string> {
 }
 
 function resultTip(record: LotteryRecord): string {
+  if (record.status === 'failed') return '奖品暂未发放，请联系客服'
   switch (record.prize_type) {
     case 'points':
       return `+${record.prize_snapshot?.points_amount ?? 0} 积分已发放至账户`
     case 'coupon':
       return '优惠券已发放至账户，可在卡券中查看'
     case 'physical':
-      return '实物奖品，请在下方记录中填写收货地址'
+      return '请在我的中奖记录中填写收货地址'
     default:
       return '再接再厉，下次一定会中大奖！'
   }
@@ -255,10 +297,10 @@ async function load() {
   if (!auth.isAuthenticated) return navigateToLogin()
   loading.value = true
   try {
+    if (recordsView.value) return await loadRecords()
     const cfg = await getLotteryConfig(auth.accessToken)
     config.value = cfg
     userState.value = cfg.user_state
-    await loadRecords()
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '加载失败，请稍后重试', icon: 'none' })
   } finally {
@@ -267,21 +309,60 @@ async function load() {
 }
 
 async function loadRecords() {
+  recordsError.value = ''
   try {
     const res = await getLotteryRecords(auth.accessToken, 1)
     records.value = res.data
   } catch {
-    // 记录加载失败不阻塞主流程
+    recordsError.value = '中奖记录加载失败，点击重试'
   }
 }
 
 async function spin() {
-  if (spinning.value || !activityActive.value || !prizes.value.length || !auth.accessToken) return
+  if (spinning.value || confirming.value || !activityActive.value || !prizes.value.length || !auth.accessToken) return
+  const state = userState.value
+  if (!state) {
+    uni.showToast({ title: '账户状态加载中，请稍后重试', icon: 'none' })
+    return
+  }
+  const isFree = state.free_remaining > 0
+  if (!isFree && state.points_available < state.point_cost_per_spin) {
+    uni.showModal({
+      title: '积分不足',
+      content: `本次抽奖需 ${state.point_cost_per_spin} 积分，当前可用 ${state.points_available} 积分。可通过签到或完成任务赚取积分。`,
+      confirmText: '去赚积分',
+      cancelText: '知道了',
+      success: (res) => {
+        if (res.confirm) uni.navigateTo({ url: '/pages/tasks/index' })
+      },
+    })
+    return
+  }
+  confirming.value = true
+  const confirmed = await new Promise<boolean>((resolve) => {
+    uni.showModal({
+      title: isFree ? '免费抽奖' : '积分抽奖',
+      content: isFree
+        ? `今日还有 ${state.free_remaining} 次免费机会，本次不消耗积分。`
+        : `本次将消耗 ${state.point_cost_per_spin} 积分，当前可用 ${state.points_available} 积分，抽奖后剩余 ${state.points_available - state.point_cost_per_spin} 积分。`,
+      confirmText: '开始抽奖',
+      cancelText: '再想想',
+      success: (res) => resolve(Boolean(res.confirm)),
+      fail: () => resolve(false),
+    })
+  })
+  confirming.value = false
+  if (!confirmed) return
   spinning.value = true
   try {
     const res = await spinLottery(auth.accessToken)
     userState.value = res.user_state
-    const winIndex = Math.max(0, prizes.value.findIndex((p) => p.public_id === res.record.prize_public_id))
+    const winIndex = prizes.value.findIndex(p => p.public_id === res.record.prize_public_id)
+    if (winIndex < 0) {
+      result.value = { record: res.record }
+      spinning.value = false
+      return
+    }
     const a = sectorAngle.value || 1
     const center = winIndex * a + a / 2
     const targetMod = (((360 - center) % 360) + 360) % 360
@@ -292,7 +373,6 @@ async function spin() {
     setTimeout(() => {
       result.value = { record: res.record }
       spinning.value = false
-      void loadRecords()
     }, 4200)
   } catch (error) {
     spinning.value = false
@@ -446,4 +526,56 @@ async function confirmReceipt(record: LotteryRecord) {
 .addr-btn.ghost { background: #F1F3F2; color: #767C85; }
 .addr-btn.primary { background: linear-gradient(135deg, #FF9A3D, #F2620A); color: #fff; }
 .addr-btn::after { border: 0; }
+.page{background:linear-gradient(#fff2c9,#ffb34e 70%,#ffe4b9);padding-bottom:calc(48rpx + env(safe-area-inset-bottom))}
+.page.history{background:linear-gradient(#e6f9ed,#fff7e8)}
+.lottery-scene{display:block;width:100%;height:315rpx;mask-image:linear-gradient(transparent,black 10%,black 92%,transparent)}
+.history .lottery-scene{height:184rpx}
+.hero{background:none;position:relative;padding:0 32rpx;margin-top:-22rpx}
+.hero-grid{background:#fffae9eb;border:3rpx solid #fff;box-shadow:0 6rpx 19rpx #ce6c1420}
+.hg-cell .hg-lab{color:#663412;font-weight:650;font-size:26rpx}
+.hg-cell .hg-num{color:#ef5c00}
+.hg-sep{background:#ffd798}
+.wheel-card{background:none;box-shadow:none;margin:0;padding:48rpx 0}
+.wheel-wrap,.wheel{width:622rpx;height:622rpx}
+.wheel-wrap{border-radius:50%;box-shadow:0 0 0 10rpx #ffbd24,0 0 0 16rpx #fff3a6,0 22rpx 36rpx #c96805a1}
+.wheel-wrap::after{content:'';position:absolute;inset:-12rpx;border-radius:50%;border:10rpx dotted #fff8cc;pointer-events:none}
+.wheel{border:10rpx solid #ff940e}
+.wheel-label-inner{top:-204rpx;transform-origin:50% 0}
+.prize-image{width:85rpx;height:59rpx;margin-top:-38rpx;mix-blend-mode:multiply;mask-image:radial-gradient(ellipse,#000 54%,transparent 73%)}
+.wl-name{font-size:25rpx;font-weight:800}
+.spin-btn{width:187rpx;height:187rpx;border:10rpx solid #ffd157;background:radial-gradient(circle at 42% 26%,#ffb537,#ff4a00 72%);box-shadow:0 5rpx 16rpx #df4a09aa,inset 0 0 16rpx #fff8b6}
+.pointer{top:-18rpx;border-top-width:69rpx}
+.pool,.records-link,.history .card,.rule-card{background:linear-gradient(120deg,#fffefa,#fff4df);border:3rpx solid #fff;box-shadow:0 8rpx 16rpx #bd6b1218}
+.pool,.records-link{padding:0}
+.pool .sec-title,.records-link{display:flex;align-items:center;justify-content:flex-start;gap:22rpx;padding:17rpx 30rpx}
+.link-icon{width:66rpx;height:66rpx;mix-blend-mode:multiply}
+.sec-more{margin-left:auto}
+.history .card{position:relative;margin-top:-12rpx}
+.ri-main{align-items:center}
+.record-art{width:104rpx;height:78rpx;mix-blend-mode:multiply}
+.ri-info{flex:1}
+.ri-name{color:#f26709;font-size:32rpx}
+.result-modal{background:radial-gradient(#fffef8,#fff0cc);border:7rpx solid #ffba44;border-radius:48rpx;box-shadow:0 0 38rpx #ffaf4966;max-width:84vw;box-sizing:border-box}
+.result-art{width:230rpx;height:146rpx;mix-blend-mode:multiply}
+.result-title{font-size:42rpx;color:#ea5700}
+.result-prize{font-size:55rpx;overflow-wrap:anywhere}
+.result-btn{background:linear-gradient(110deg,#00d87b,#00a343);font-size:34rpx}
+.return-wheel{margin:42rpx 32rpx 0}
+.result-art{mask-image:radial-gradient(ellipse,#000 52%,transparent 73%)}
+.page:not(.history) .lottery-scene{height:290rpx}
+.wheel-card{padding:37rpx 0 25rpx}
+.pool .sec-title,.records-link{padding-block:12rpx}
+.wl-name{white-space:nowrap}
+
+.result-modal { position:relative; }
+.result-modal.won { margin-top:116rpx; padding-top:86rpx; display:flex; flex-direction:column; align-items:center; }
+.prize-banner { position:absolute; width:108%; height:264rpx; left:-4%; top:-188rpx; mask-image:radial-gradient(ellipse 60% 60%,#000 58%,transparent 90%); }
+.dismiss-prize { position:absolute; top:-100rpx; right:-22rpx; width:66rpx; height:66rpx; line-height:58rpx; border-radius:50%; border:2rpx solid #fff; background:#5032186b; color:white; font-size:44rpx; padding:0; }
+.result-modal.won .result-prize { order:-1; margin:0 0 10rpx; }
+.result-modal.won .result-btn { width:100%; }
+.history .ri-status { padding:8rpx 16rpx; border-radius:28rpx; background:#eff8ee; }
+.history .ri-meta { font-size:23rpx; color:#76634f; }
+.history .ri-name { overflow-wrap:anywhere; }
+.history .ri-info { min-width:0; }
+
 </style>

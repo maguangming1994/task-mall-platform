@@ -10,21 +10,39 @@ use App\Modules\Assets\Models\UserCoupon;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\InventoryTransaction;
 use App\Modules\Order\Models\Order;
+use App\Modules\Payment\Models\Payment;
 use App\Modules\Store\Models\StoreInventory;
 use App\Modules\Store\Models\StoreInventoryTransaction;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class OrderPaymentReleaseService
 {
+    public function __construct(private readonly PaymentGatewayManager $gateways) {}
+
     public function close(Order $order, string $event, string $reason): Order
     {
-        return DB::transaction(function () use ($order, $event, $reason) {
+        $closedPayments = [];
+
+        $result = DB::transaction(function () use ($order, $event, $reason, &$closedPayments) {
             $locked = Order::query()->with('items')->lockForUpdate()->findOrFail($order->id);
             if ($locked->status === 'cancelled') {
                 return $locked;
             }
             if ($locked->status !== 'pending_payment') {
                 return $locked;
+            }
+            // 订单取消前必须本地关闭在途支付单，否则旧调起参数仍可付款。
+            $closedPayments = Payment::query()
+                ->where('order_id', $locked->id)
+                ->whereIn('status', ['pending', 'processing'])
+                ->get()
+                ->all();
+            if ($closedPayments !== []) {
+                Payment::query()
+                    ->whereIn('id', array_map(static fn (Payment $payment): int => (int) $payment->id, $closedPayments))
+                    ->update(['status' => 'closed', 'closed_at' => now()]);
             }
             foreach ($locked->items as $item) {
                 if ($item->store_sku_id !== null) {
@@ -67,6 +85,31 @@ class OrderPaymentReleaseService
 
             return $locked->fresh('items');
         });
+
+        $this->closeProviderPayments($closedPayments);
+
+        return $result;
+    }
+
+    /**
+     * 事务外关闭渠道支付单，避免网络调用持有订单行锁。
+     * 渠道关单失败不阻断本地取消：支付单已本地关闭，渠道迟到成功会在回调中自动原路退款。
+     *
+     * @param  array<int, Payment>  $payments
+     */
+    private function closeProviderPayments(array $payments): void
+    {
+        foreach ($payments as $payment) {
+            try {
+                $this->gateways->for($payment->channel)->close($payment);
+            } catch (Throwable $exception) {
+                Log::warning('订单取消时关闭渠道支付单失败，等待迟到支付回调兜底退款', [
+                    'payment_no' => $payment->payment_no,
+                    'channel' => $payment->channel,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
     }
 
     private function releaseStoreReservation($item, string $reason): void

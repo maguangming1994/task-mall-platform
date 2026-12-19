@@ -3,6 +3,7 @@
 namespace App\Modules\Course\Services;
 
 use App\Models\User;
+use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Course\Models\Course;
 use App\Modules\Course\Models\CourseEnrollment;
@@ -11,6 +12,7 @@ use App\Modules\Course\Models\CoursePackageEnrollment;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentSceneChannelService;
 use App\Modules\Payment\Services\PaymentService;
+use App\Modules\Refund\Services\PaymentAnomalyRefundService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -23,6 +25,7 @@ class CoursePackageEnrollmentService
         private readonly AssetLedgerService $ledger,
         private readonly PaymentService $payments,
         private readonly PaymentSceneChannelService $sceneChannels,
+        private readonly PaymentAnomalyRefundService $anomalyRefunds,
     ) {}
 
     /**
@@ -243,6 +246,84 @@ class CoursePackageEnrollmentService
         });
 
         return $enrollment->fresh();
+    }
+
+    /**
+     * 管理员为现金课程包报名退款：钱包报名原路退回余额，线上支付走系统退款通道，
+     * 退款后取消报名并级联取消包内单课报名。重复调用不会重复退款。
+     */
+    public function refundByAdmin(AdminUser $admin, CoursePackageEnrollment $enrollment, string $reason): CoursePackageEnrollment
+    {
+        $payment = null;
+        if ($enrollment->source === CoursePackageEnrollment::SOURCE_CASH && $enrollment->payment_method !== 'wallet') {
+            $payment = Payment::query()
+                ->where('course_package_enrollment_id', $enrollment->id)
+                ->where('status', 'succeeded')
+                ->latest('id')
+                ->first();
+            if ($payment === null) {
+                throw ValidationException::withMessages(['enrollment' => ['未找到该报名的成功支付单，无法原路退款。']]);
+            }
+        }
+
+        $refunded = DB::transaction(function () use ($admin, $enrollment): CoursePackageEnrollment {
+            $locked = CoursePackageEnrollment::query()->lockForUpdate()->findOrFail($enrollment->id);
+            if ($locked->status === CoursePackageEnrollment::STATUS_CANCELLED) {
+                return $locked;
+            }
+            if ($locked->source !== CoursePackageEnrollment::SOURCE_CASH
+                || $locked->status !== CoursePackageEnrollment::STATUS_ACTIVE) {
+                throw ValidationException::withMessages(['enrollment' => ['仅已支付的现金课程包报名可以退款。']]);
+            }
+            if ((int) $locked->paid_amount_cents < 1) {
+                throw ValidationException::withMessages(['enrollment' => ['该报名没有可退金额。']]);
+            }
+
+            if ($locked->payment_method === 'wallet') {
+                $this->ledger->changeWallet(
+                    User::query()->findOrFail($locked->user_id),
+                    (int) $locked->paid_amount_cents,
+                    '课程包报名退款：'.$locked->public_id,
+                    'course-package-admin-refund:'.$locked->public_id,
+                    $admin,
+                    'course',
+                );
+            }
+
+            $locked->forceFill([
+                'status' => CoursePackageEnrollment::STATUS_CANCELLED,
+                'cancelled_at' => now(),
+            ])->save();
+            CoursePackage::query()->withoutGlobalScope('campus_context')
+                ->whereKey($locked->package_id)
+                ->where('student_count', '>', 0)
+                ->decrement('student_count');
+
+            // 级联取消包内单课报名，避免退款后学员仍能进入学习页。
+            CourseEnrollment::query()
+                ->where('package_enrollment_id', $locked->id)
+                ->whereIn('status', [CourseEnrollment::STATUS_ACTIVE, CourseEnrollment::STATUS_LEARNING])
+                ->get()
+                ->each(function (CourseEnrollment $courseEnrollment): void {
+                    $courseEnrollment->forceFill([
+                        'status' => CourseEnrollment::STATUS_CANCELLED,
+                        'cancelled_at' => now(),
+                    ])->save();
+                    Course::query()->withoutGlobalScope('campus_context')
+                        ->whereKey($courseEnrollment->course_id)
+                        ->where('student_count', '>', 0)
+                        ->decrement('student_count');
+                });
+
+            return $locked->fresh();
+        });
+
+        // 线上支付在事务外提交渠道退款：退款单已落库且可重试，不阻塞报名取消结果。
+        if ($payment !== null) {
+            $this->anomalyRefunds->refund($payment, 'course_package_refund', $reason, $admin);
+        }
+
+        return $refunded;
     }
 
     /**

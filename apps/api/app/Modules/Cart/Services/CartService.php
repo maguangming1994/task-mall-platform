@@ -5,6 +5,7 @@ namespace App\Modules\Cart\Services;
 use App\Models\User;
 use App\Modules\Cart\Models\Cart;
 use App\Modules\Cart\Models\CartItem;
+use App\Modules\Media\Models\MediaAsset;
 use App\Modules\Product\Models\ProductSku;
 use App\Modules\Store\Models\StoreProductSku;
 use App\Modules\Store\Services\StoreCampusService;
@@ -180,7 +181,8 @@ class CartService
             'items.sku.product', 'items.sku.purchaseOptions', 'items.sku.inventory',
             'items.storeSku.product.store', 'items.storeSku.inventories',
         ]);
-        $items = $cart->items->map(function (CartItem $item) {
+        $imageUrls = $this->coverUrls($cart->items);
+        $items = $cart->items->map(function (CartItem $item) use ($imageUrls) {
             if ($item->store_sku_id !== null) {
                 return $this->presentStoreItem($item);
             }
@@ -195,6 +197,7 @@ class CartService
             return [
                 'id' => $item->public_id, 'source' => 'platform', 'store' => null,
                 'product_id' => $sku->product->public_id, 'product_name' => $sku->product->name,
+                'image_url' => $sku->tradeImageUrl($imageUrls),
                 'sku_id' => $sku->public_id, 'sku_name' => $sku->name, 'specs' => $sku->specs,
                 'fulfillment_type' => $sku->fulfillment_type, 'purchase_mode' => $item->purchase_mode,
                 'quantity' => $item->quantity, 'selected' => $item->selected,
@@ -205,6 +208,31 @@ class CartService
         });
 
         return ['items' => $items, 'summary' => ['item_count' => $items->count(), 'selected_quantity' => $items->where('selected', true)->sum('quantity'), 'all_valid' => $items->where('selected', true)->every('valid', true)]];
+    }
+
+    /** @return array<string,string> */
+    private function coverUrls($items): array
+    {
+        $fileIds = $items
+            ->filter(fn (CartItem $item): bool => $item->store_sku_id === null && $item->sku !== null)
+            ->flatMap(fn (CartItem $item): array => array_filter([
+                $item->sku->image_file_public_id,
+                $item->sku->product?->cover_file_public_id,
+                ...collect($item->sku->product?->gallery_images ?? [])->pluck('asset_id')->all(),
+            ]))
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($fileIds === []) {
+            return [];
+        }
+
+        return MediaAsset::query()
+            ->whereIn('public_id', $fileIds)
+            ->where('status', 'active')
+            ->pluck('public_url', 'public_id')
+            ->all();
     }
 
     /** @return array<string, mixed> */
@@ -249,6 +277,7 @@ class CartService
             'store' => $store === null ? null : ['id' => $store->public_id, 'name' => $store->name, 'logo_url' => $store->logo_url, 'support_pickup' => (bool) $store->support_pickup],
             'product_id' => $sku?->product?->public_id,
             'product_name' => $sku?->product?->name ?? '已失效商品',
+            'image_url' => $sku?->image_url ?: $sku?->product?->displayCover(),
             'sku_id' => $sku?->public_id,
             'sku_name' => $sku?->name,
             'specs' => $sku?->specs ?? [],

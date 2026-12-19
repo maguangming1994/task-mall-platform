@@ -14,8 +14,8 @@
         <text class="tag">待发货</text>
       </view>
       <view class="goods" @click="openItem">
-        <image v-if="order.cover" class="cover" :src="resolveCover(order.cover)" mode="aspectFill" />
-        <view v-else class="cover placeholder"><text>{{ order.title.slice(0, 1) }}</text></view>
+        <image v-if="order.cover" class="cover" :src="resolveCover(order.cover_url || order.cover)" mode="aspectFill" />
+        <view v-else class="cover placeholder"><image src="/static/icons/cat-secondhand.svg" mode="aspectFit" style="width:52rpx;height:52rpx;vertical-align:middle;flex:none" /></view>
         <view class="goods-main">
           <text class="goods-title">{{ order.title }}</text>
           <text v-if="order.counterparty" class="goods-sub">买家 {{ order.counterparty.nickname }}</text>

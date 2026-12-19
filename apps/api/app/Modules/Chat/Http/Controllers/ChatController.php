@@ -6,9 +6,11 @@ use App\Common\Support\ApiResponse;
 use App\Events\ChatMessageSent;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Account\Services\UserAvatarService;
 use App\Modules\Chat\Models\ChatConversation;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Community\Models\UserBlock;
+use App\Modules\SecondHand\Http\Controllers\SecondHandPhotoController;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use Illuminate\Http\JsonResponse;
@@ -17,10 +19,13 @@ use Illuminate\Support\Facades\DB;
 
 class ChatController extends Controller
 {
+    public function __construct(private readonly UserAvatarService $avatars) {}
+
     public function conversations(Request $request): JsonResponse
     {
         $userId = $request->user()->id;
         $convs = ChatConversation::query()
+            ->with(['userA.identities', 'userB.identities', 'item'])
             ->where(fn ($q) => $q->where('user_a_id', $userId)->orWhere('user_b_id', $userId))
             ->orderByDesc('last_message_at')
             ->latest('id')
@@ -40,7 +45,8 @@ class ChatController extends Controller
                 'item' => $c->item ? [
                     'id' => $c->item->public_id,
                     'title' => $c->item->title,
-                    'cover' => $c->item->cover_file_public_id,
+                    'cover' => $c->item->displayCover(),
+                    'cover_url' => $c->item->audit_status === 'approved' ? SecondHandPhotoController::url($c->item, $c->item->displayCover()) : null,
                     'price' => round($c->item->price / 100, 2),
                 ] : null,
             ];
@@ -93,7 +99,7 @@ class ChatController extends Controller
         $page = $data['page'] ?? 1;
         $size = $data['page_size'] ?? 50;
 
-        $query = ChatMessage::where('conversation_id', $conversation->id);
+        $query = ChatMessage::with('sender')->where('conversation_id', $conversation->id);
         $total = $query->count();
         $messages = $query->forPage($page, $size)->orderByDesc('id')->get()->reverse()->values();
 
@@ -183,7 +189,8 @@ class ChatController extends Controller
         return [
             'id' => $c->public_id,
             'other_user' => $this->presentUser($other),
-            'item' => $c->item ? ['id' => $c->item->public_id, 'title' => $c->item->title, 'cover' => $c->item->cover_file_public_id, 'price' => round($c->item->price / 100, 2)] : null,
+            'item' => $c->item ? ['id' => $c->item->public_id, 'title' => $c->item->title, 'cover' => $c->item->displayCover(),
+                'cover_url' => $c->item->audit_status === 'approved' ? SecondHandPhotoController::url($c->item, $c->item->displayCover()) : null, 'price' => round($c->item->price / 100, 2)] : null,
         ];
     }
 
@@ -193,6 +200,9 @@ class ChatController extends Controller
             return null;
         }
 
-        return ['id' => $user->public_id, 'nickname' => $user->nickname, 'avatar' => $user->avatar_file_id];
+        // 与社区动态一致：本人上传头像优先，未上传时回退微信授权头像。
+        $url = $user->status === 'active' ? $this->avatars->urlFor($user) : null;
+
+        return ['id' => $user->public_id, 'nickname' => $user->nickname, 'avatar' => $url, 'avatar_url' => $url];
     }
 }

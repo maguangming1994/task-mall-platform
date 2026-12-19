@@ -170,7 +170,7 @@ onLoad(async (query) => {
     <template v-else-if="detail">
       <view class="hero">
         <image v-if="detail.cover" class="cover" :src="resolveApiAssetUrl(detail.cover)" mode="aspectFill" />
-        <view v-else class="cover cover-fallback">{{ detail.title.slice(0, 1) }}</view>
+        <view v-else class="cover cover-fallback"><image src="/static/icons/cat-study.svg" mode="aspectFit" style="width:56rpx;height:56rpx;vertical-align:middle;flex:none" /></view>
         <view class="hero-body">
           <view class="badges">
             <text class="badge pack">{{ detail.course_count }} 门课程</text>
@@ -201,7 +201,7 @@ onLoad(async (query) => {
         <text class="sec-title">包内课程（{{ detail.courses.length }}）</text>
         <view v-for="course in detail.courses" :key="course.id" class="course" @click="openCourse(course.id)">
           <image v-if="course.cover" class="course-cover" :src="resolveApiAssetUrl(course.cover)" mode="aspectFill" />
-          <view v-else class="course-cover course-fallback">{{ course.title.slice(0, 1) }}</view>
+          <view v-else class="course-cover course-fallback"><image src="/static/icons/cat-study.svg" mode="aspectFit" style="width:56rpx;height:56rpx;vertical-align:middle;flex:none" /></view>
           <view class="course-body">
             <text class="course-title">{{ course.title }}</text>
             <text class="course-meta">{{ course.type === 'column' ? '图文专栏' : '录播课' }} · {{ course.lesson_count }} 节</text>

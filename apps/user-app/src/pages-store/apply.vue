@@ -1,10 +1,11 @@
 <template>
   <view class="page">
-    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store_apply" />
+    <view v-if="!modules.resolved" class="empty">正在加载门店…</view>
+    <ModulePlaceholder v-else-if="!moduleEnabled" code="module_store_apply" />
     <template v-else>
-    <view class="intro">
-      <text class="intro-title">开一家校园门店</text>
-      <text class="intro-copy">提交门店资料后由平台审核，通过后可在手机端上架商品、管理库存与查看结算。</text>
+    <view class="shop-intro">
+      <view class="shop-lead"><text class="shop-eyebrow">商家入驻</text><text class="shop-headline">{{ editingStoreId ? '修改门店资料' : '开一家校园门店' }}</text><text class="shop-caption">填写资料后提交，审核通过即可上架商品</text></view>
+      <view class="shop-front"><view class="shop-awning" /><view class="shop-door" /><view class="shop-window" /></view>
     </view>
 
     <view class="form">
@@ -86,6 +87,8 @@ const submit = async () => {
 }
 
 onLoad(async (query) => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
   const storeId = String(query?.id || '')
   if (!storeId || !auth.accessToken) return
   try {
@@ -105,7 +108,8 @@ onLoad(async (query) => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .intro { padding: 16rpx 8rpx 24rpx; }
 .intro-title { display: block; font-size: 34rpx; font-weight: 700; color: #111827; }
 .intro-copy { display: block; margin-top: 10rpx; font-size: 24rpx; color: #6b7280; line-height: 1.7; }
@@ -116,5 +120,14 @@ onLoad(async (query) => {
 .input, .textarea { width: 100%; font-size: 28rpx; color: #111827; }
 .textarea { height: 140rpx; line-height: 1.6; }
 .tip { display: block; padding: 24rpx 8rpx; font-size: 22rpx; color: #9ca3af; line-height: 1.6; }
-.submit { background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 30rpx; }
+.submit { background: #078653; color: #fff; border-radius: 999rpx; font-size: 30rpx; }
+
+.shop-intro{display:flex;align-items:center;justify-content:space-between;gap:20rpx;padding:36rpx 34rpx;margin-bottom:24rpx;border-radius:34rpx;background:linear-gradient(118deg,#084839,#087855);color:white}
+.shop-lead{flex:1;min-width:0}.shop-eyebrow,.shop-headline,.shop-caption{display:block}
+.shop-eyebrow{font-size:21rpx;color:#cffba9;font-weight:700;letter-spacing:3rpx}
+.shop-headline{font-size:42rpx;font-weight:800;margin:10rpx 0}.shop-caption{font-size:23rpx;color:#e3f9ed;line-height:1.55}
+.shop-front{width:134rpx;height:99rpx;background:#fff5ce;border-radius:9rpx;position:relative;flex:none;transform:rotate(5deg);margin:24rpx 14rpx 0 0;box-shadow:8rpx 12rpx #034f42}
+.shop-awning{position:absolute;top:-24rpx;left:-10rpx;width:154rpx;height:44rpx;background:repeating-linear-gradient(90deg,#ff9c55 0,#ff9c55 22rpx,#fff 22rpx,#fff 44rpx);border-radius:16rpx 16rpx 10rpx 10rpx;box-shadow:0 7rpx #edcc93}
+.shop-door,.shop-window{position:absolute;background:#17665c;border-radius:6rpx 6rpx 0 0;bottom:0;right:14rpx;width:37rpx;height:60rpx}
+.shop-window{left:14rpx;bottom:20rpx;width:52rpx;height:39rpx;background:linear-gradient(135deg,#7adac3 50%,#43b69c 50%);border-bottom:6rpx solid #d79043}
 </style>

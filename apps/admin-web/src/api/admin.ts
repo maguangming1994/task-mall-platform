@@ -747,6 +747,9 @@ export interface ManagedProductSku {
   stock: number
   status: 'active' | 'inactive'
   purchase_options: ManagedPurchaseOption[]
+  card_key_enabled?: boolean
+  card_key_copy_template?: string | null
+  card_key_delivery_note?: string | null
 }
 export interface ManagedProductGalleryImage { asset_id?: string; url: string; alt?: string | null; sort_order: number }
 export interface ManagedProduct { id: string; product_type: 'retail' | 'dealer'; name: string; subtitle: string | null; description: string; cover_file_id: string | null; category: { id: string; name: string } | null; gallery_images: ManagedProductGalleryImage[]; status: 'draft' | 'on_sale' | 'off_shelf'; distribution_l1_bps: number; distribution_l2_bps: number; version: number; definition_version: number; skus: ManagedProductSku[] }
@@ -768,6 +771,9 @@ export interface ManagedProductSkuInput {
   status: 'active' | 'inactive'
   sort_order: number
   purchase_options: ManagedPurchaseOptionInput[]
+  card_key_enabled?: boolean
+  card_key_copy_template?: string | null
+  card_key_delivery_note?: string | null
 }
 export interface ManagedProductInput {
   category_id: string
@@ -1703,7 +1709,7 @@ export interface ManagedNotificationDelivery {
 export interface RuntimeResilience { readiness: { status: 'ready' | 'not_ready'; checks: Record<string, { ready: boolean; latency_ms: number }>; checked_at: string }; consistency: { healthy: boolean; checks: Record<string, { violations: number; skipped: boolean }>; checked_at: string } }
 export interface UatRun { id: string; release_version: string; environment: string; status: 'passed' | 'passed_local' | 'failed'; summary: { passed: number; failed: number; blocked: number; total: number }; report_hash: string; completed_at: string; cases: Array<{ case_code: string; scope: string; status: string; evidence: Record<string, unknown> }> }
 export interface ManagedFeatureFlag { code: string; name: string; mode: 'disabled' | 'percentage' | 'enabled'; rollout_percentage: number; audience: Record<string, unknown> | null; platform_modes: Partial<Record<'wechat-mini' | 'h5', 'inherit' | 'enabled' | 'disabled'>> | null; placeholder_title_reviewing: string | null; placeholder_desc_reviewing: string | null; placeholder_title_reviewed: string | null; placeholder_desc_reviewed: string | null; version: number; updated_at: string }
-export interface ManagedSupportMessage { id: string; sender_type: 'user' | 'admin'; content: string; created_at: string }
+export interface ManagedSupportMessage { attachment_file_ids?: string[]; id: string; sender_type: 'user' | 'admin'; content: string; created_at: string }
 export interface ManagedSupportTicket {
   id: string; user_id: number; category: string; subject: string
   status: 'open' | 'processing' | 'waiting_user' | 'waiting_service' | 'resolved' | 'closed'
@@ -1969,19 +1975,20 @@ async function request<T>(path: string, init: RequestInit = {}, canRetry = true)
   return parseResponse<T>(response)
 }
 
-async function requestBlob(path: string, canRetry = true): Promise<Blob> {
+async function requestBlob(path: string, init: RequestInit = {}, canRetry = true): Promise<Blob> {
   const accessToken = getAdminAccessToken()
-  const headers = new Headers({ Accept: '*/*' })
+  const headers = new Headers(init.headers)
+  headers.set('Accept', '*/*')
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   const campusScope = getAdminCampusScope()
   if (campusScope) headers.set('X-Campus-Id', campusScope)
-  const response = await fetch(`/api/v1${path}`, { headers })
+  const response = await fetch(`/api/v1${path}`, { ...init, headers })
   if (response.status === 401 && canRetry) {
     const latestAccessToken = getAdminAccessToken()
     if (latestAccessToken && latestAccessToken !== accessToken) {
-      return requestBlob(path, false)
+      return requestBlob(path, init, false)
     }
-    if (await refreshSession()) return requestBlob(path, false)
+    if (await refreshSession()) return requestBlob(path, init, false)
   }
   if (!response.ok) await parseResponse<never>(response)
   return response.blob()
@@ -1993,6 +2000,13 @@ export function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T
 
 export function adminRequestBlob(path: string): Promise<Blob> {
   return requestBlob(path)
+}
+
+/** 店长工作台二进制下载（如卡密导入模板 CSV）：附带 X-Store-Id 指定门店。 */
+export function managerRequestBlob(path: string, storeId: string): Promise<Blob> {
+  const headers = new Headers()
+  headers.set('X-Store-Id', storeId)
+  return requestBlob(path, { headers })
 }
 
 export interface AdminManagerStore {
@@ -7055,4 +7069,186 @@ export function getCateringCompanySettlements(id: string, filters: Record<string
 }
 export function exportCateringCompanySettlements(id: string, filters: Record<string, unknown> = {}): Promise<Blob> {
   return requestBlob(`/admin/catering-companies/${encodeURIComponent(id)}/settlements/export${chainQuery(filters)}`)
+}
+
+/* ---------------- 卡密自动发货 ---------------- */
+
+export interface AdminCardKeyPool {
+  sku_id: string
+  sku_name: string
+  product_name: string | null
+  fulfillment_type: string
+  status: string
+  copy_template: string | null
+  delivery_note: string | null
+  available_count: number
+  sold_count: number
+  voided_count: number
+  total_count: number
+  last_imported_at: string | null
+}
+
+export interface AdminCardKeyField {
+  field_key: string
+  field_label: string
+  is_sensitive: boolean
+  include_in_copy_all: boolean
+}
+
+export interface AdminCardKeyStock {
+  stock_id: string
+  name: string
+  available_count: number
+  sold_count: number
+  voided_count: number
+  total_count: number
+  last_imported_at: string | null
+}
+
+export interface AdminCardKeyBatch {
+  id: string
+  batch_no: string
+  source_type: string
+  source_name: string | null
+  field_names: string[] | null
+  total_count: number
+  available_count: number
+  sold_count: number
+  voided_count: number
+  status: string
+  imported_by_name: string | null
+  revoked_by_name: string | null
+  revoked_at: string | null
+  note: string | null
+  sku_id: string | null
+  created_at: string | null
+}
+
+export interface AdminCardKeyItem {
+  id: string
+  masked_preview: string
+  status: string
+  order_id: number | null
+  batch_id: number | null
+  sold_at: string | null
+  voided_at: string | null
+  void_reason: string | null
+  created_at: string | null
+}
+
+export interface AdminCardKeyDetail {
+  sku: { sku_id: string; sku_name: string; copy_template: string | null; delivery_note: string | null }
+  stock: AdminCardKeyStock | null
+  fields: AdminCardKeyField[]
+  batches: AdminCardKeyBatch[]
+}
+
+export interface AdminCardKeyImportResult {
+  batch: AdminCardKeyBatch
+  imported: number
+  duplicates: number
+  invalid: number
+  fields: AdminCardKeyField[]
+  sku_id: string
+}
+
+export interface AdminCardKeyFieldInput {
+  fields: Array<{ field_key: string; field_label?: string | null; is_sensitive?: boolean; include_in_copy_all?: boolean }>
+  copy_template?: string | null
+  delivery_note?: string | null
+}
+
+export function listAdminCardKeys(keyword?: string): Promise<{ items: AdminCardKeyPool[] }> {
+  const qs = keyword ? `?keyword=${encodeURIComponent(keyword)}` : ''
+  return adminRequest(`/admin/card-keys${qs}`)
+}
+
+export function getAdminCardKey(skuId: string): Promise<AdminCardKeyDetail> {
+  return adminRequest(`/admin/card-keys/${encodeURIComponent(skuId)}`)
+}
+
+export function updateAdminCardKeyFields(skuId: string, input: AdminCardKeyFieldInput): Promise<{ fields: AdminCardKeyField[] }> {
+  return adminRequest(`/admin/card-keys/${encodeURIComponent(skuId)}/fields`, { method: 'PUT', body: JSON.stringify(input) })
+}
+
+export function importAdminCardKeys(skuId: string, file: File, note?: string): Promise<AdminCardKeyImportResult> {
+  const body = new FormData()
+  body.append('file', file)
+  if (note) body.append('note', note)
+  return adminRequest(`/admin/card-keys/${encodeURIComponent(skuId)}/import`, { method: 'POST', body })
+}
+
+export function importAdminCardKeysText(skuId: string, text: string, note?: string): Promise<AdminCardKeyImportResult> {
+  return adminRequest(`/admin/card-keys/${encodeURIComponent(skuId)}/import-text`, {
+    method: 'POST',
+    body: JSON.stringify({ text, note: note ?? null }),
+  })
+}
+
+export function downloadAdminCardKeyTemplate(skuId: string): Promise<Blob> {
+  return adminRequestBlob(`/admin/card-keys/${encodeURIComponent(skuId)}/template`)
+}
+
+export function listAdminCardKeyItems(skuId: string, filters: { status?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminCardKeyItem[]; pagination: AdminStorePagination }> {
+  const query = new URLSearchParams()
+  if (filters.status) query.set('status', filters.status)
+  query.set('page', String(filters.page ?? 1))
+  query.set('page_size', String(filters.page_size ?? 20))
+  return adminRequest(`/admin/card-keys/${encodeURIComponent(skuId)}/items?${query.toString()}`)
+}
+
+export function voidAdminCardKeyItem(itemId: string, reason: string): Promise<{ item: AdminCardKeyItem }> {
+  return adminRequest(`/admin/card-key-items/${encodeURIComponent(itemId)}/void`, { method: 'POST', body: JSON.stringify({ reason }) })
+}
+
+/** 解密查看卡密明文：confirmed 仅在管理员完成近期核验后传 true，由调用方负责。 */
+export function revealAdminCardKeyItem(itemId: string, reason: string, confirmed: boolean): Promise<{ item: string; fields: Record<string, string> }> {
+  return adminRequest(`/admin/card-key-items/${encodeURIComponent(itemId)}/reveal`, { method: 'POST', body: JSON.stringify({ confirmed, reason }) })
+}
+
+export function listAdminCardKeyBatches(filters: { status?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminCardKeyBatch[]; pagination: AdminStorePagination }> {
+  const query = new URLSearchParams()
+  if (filters.status) query.set('status', filters.status)
+  if (filters.keyword) query.set('keyword', filters.keyword)
+  query.set('page', String(filters.page ?? 1))
+  query.set('page_size', String(filters.page_size ?? 20))
+  return adminRequest(`/admin/card-key-batches?${query.toString()}`)
+}
+
+export function revokeAdminCardKeyBatch(batchId: string, note?: string): Promise<{ batch: AdminCardKeyBatch }> {
+  return adminRequest(`/admin/card-key-batches/${encodeURIComponent(batchId)}/revoke`, { method: 'POST', body: JSON.stringify({ note: note ?? null }) })
+}
+
+export interface AdminCardKeyAuditLog {
+  id: string
+  action: string
+  actor_type: string
+  actor_name: string | null
+  detail: Record<string, unknown> | null
+  ip: string | null
+  created_at: string | null
+}
+
+export interface AdminCardKeyViewLog {
+  item_id: number
+  order_id: number | null
+  viewer_type: string
+  viewer_id: number | null
+  view_type: string
+  created_at: string | null
+}
+
+export function listAdminCardKeyAuditLogs(filters: { action?: string; page?: number; page_size?: number } = {}): Promise<{ items: AdminCardKeyAuditLog[]; pagination: AdminStorePagination }> {
+  const query = new URLSearchParams()
+  if (filters.action) query.set('action', filters.action)
+  query.set('page', String(filters.page ?? 1))
+  query.set('page_size', String(filters.page_size ?? 20))
+  return adminRequest(`/admin/card-key-audit-logs?${query.toString()}`)
+}
+
+export function listAdminCardKeyViewLogs(filters: { page?: number; page_size?: number } = {}): Promise<{ items: AdminCardKeyViewLog[]; pagination: AdminStorePagination }> {
+  const query = new URLSearchParams()
+  query.set('page', String(filters.page ?? 1))
+  query.set('page_size', String(filters.page_size ?? 20))
+  return adminRequest(`/admin/card-key-view-logs?${query.toString()}`)
 }

@@ -1,0 +1,12 @@
+.page.pickup-surface { padding-top:0; padding-inline:20rpx; background:linear-gradient(#c3ebff,#f5fbf6 380rpx,#faf9f5); color:#111a14; }
+.parcel-scene { margin:0 -20rpx; height:134rpx; }
+.pickup-surface .card,.pickup-surface .section { position:relative; border-radius:26rpx; background:#fffefd; border:1px solid white; box-shadow:0 8rpx 22rpx #2b522917; }
+.pickup-surface .filters { display:flex; align-items:center; gap:8rpx; margin:24rpx 0; flex-wrap:wrap; }
+.pickup-surface .chip { flex:1; padding:13rpx 6rpx; border-radius:38rpx; text-align:center; background:#f0f2ef; white-space:nowrap; color:#303932; font-size:24rpx; }
+.pickup-surface .chip.active,.pickup-surface .notice-btn,.pickup-surface .accept,.pickup-surface .submit,.pickup-surface .btn.primary,.pickup-surface .mini.primary { background:linear-gradient(120deg,#37bf50,#159a40); color:#fff; font-weight:700; border-radius:52rpx; }
+.pickup-surface .submit,.pickup-surface .accept { width:100%; font-size:32rpx; line-height:90rpx; }
+.pickup-surface .card-no { color:#303c34; font-size:24rpx; font-weight:600; overflow-wrap:anywhere; }
+.pickup-surface .row { gap:12rpx; align-items:center; }
+.pickup-surface .value { color:#14211b; font-size:27rpx; font-weight:600; overflow-wrap:anywhere; }
+.pickup-surface .label { color:#5d6c62; font-size:24rpx; }
+.pickup-surface .card .row:first-of-type { margin-top:12rpx; }

@@ -1,5 +1,5 @@
 <template>
-  <view class="page poster-page">
+  <view :style="navAreaStyle" class="page poster-page">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -12,29 +12,23 @@
       <text class="poster-nav-rule" @click="showRules">规则</text>
     </view>
 
-    <view class="poster-card">
-      <view class="poster-logo">校</view>
-      <text class="poster-name">校圈</text>
-      <text class="poster-slogan">做任务赚积分 · 好物送到宿舍</text>
-      <view class="poster-deco"><text>校园任务</text><text>积分商城</text><text>闲置交易</text></view>
-      <view class="poster-qr"><view class="qr-inner"><text class="qr-mark">码</text></view></view>
-      <text class="poster-hint">长按识别小程序码，和我一起赚积分</text>
+    <view v-if="dashboard" class="poster-card">
+      <image src="/static/home/hero-campus-reward.png" mode="aspectFit" style="width:340rpx;height:230rpx" />
+      <text class="poster-name">我的邀请码</text>
+      <text class="poster-slogan">{{ referralCode }}</text>
+      <text class="poster-hint">保存海报后发送给好友，或直接分享邀请卡片。</text>
     </view>
-    <view class="poster-btns">
-      <button class="btn-save" :disabled="!referralCode" @click="openPoster">保存图片</button>
-      <button class="btn-share" :disabled="!referralCode" @click="shareWechat">分享给好友</button>
+    <view v-if="referralCode" class="poster-btns">
+      <button class="btn-save" @click="openPoster">查看并保存海报</button>
+      <!-- #ifdef MP-WEIXIN -->
+      <button class="btn-share" open-type="share">分享给好友</button>
+      <!-- #endif -->
+      <!-- #ifndef MP-WEIXIN -->
+      <button class="btn-share" @click="copyLink">复制邀请链接</button>
+      <!-- #endif -->
     </view>
-
     <view v-if="loading && !dashboard" class="state-card" role="status" aria-live="polite"><text>正在加载邀请信息…</text></view>
     <view v-if="loadError" class="state-card error-state" role="alert"><text>{{ loadError }}</text><button @click="load">重新加载</button></view>
-
-    <view class="poster-hero"><image class="poster-hero-art" src="/static/home/hero-campus-reward.png" mode="aspectFit" /><view class="hero-copy"><text class="hero-title">邀请好友，一起成长</text><text class="hero-subtitle">邀请好友加入，奖励自动进入积分账户</text></view><view class="hero-reward"><text>{{ rewardPoints }}</text><small>积分 / 人</small></view><view class="code-box"><text>我的邀请码</text><view><text>{{ displayReferralCode }}</text><button :disabled="!referralCode" @click="copyCode">复制邀请码</button></view></view><view class="hero-actions"><button class="generate-button" :disabled="!referralCode" @click="openPoster">▣　生成邀请海报<small>分享海报，邀请更方便</small></button><button class="copy-link-button" :disabled="!referralCode" @click="copyLink"><text class="chain-icon">↗</text><view><text>复制链接</text><small>复制链接，快速分享</small></view></button></view></view>
-
-    <view class="section-card rules-card"><view class="section-heading"><text class="section-icon">♢</text><view><text class="section-title">邀请好友奖励规则</text><text class="section-subtitle">好友完成全部条件，奖励自动到账，每人仅可获得一次奖励</text></view></view><view class="rule-flow"><view><view class="flow-icon">♙+</view><text>好友通过你的<br />专属邀请加入</text></view><text class="arrow">→</text><view><view class="flow-icon">✓</view><text>好友完成全部<br />配置条件</text></view><text class="arrow">→</text><view><view class="flow-icon">▣</view><text>奖励自动发放至<br />你的积分账户</text></view></view><view class="rule-note">ⓘ　禁止刷单、虚假邀请等违规行为，发现后将取消奖励资格并进行处理。详情见《用户协议》和《隐私政策》。</view></view>
-
-    <view class="section-card progress-card"><view class="section-heading"><text class="section-icon people">♙♙</text><view><text class="section-title">邀请进度</text></view></view><view class="metrics"><view><strong>{{ invitedCount }}</strong><text>已邀请</text></view><view><strong>{{ rewardedCount }}</strong><text>已完成</text></view><view><strong>{{ rewardTotal }}</strong><text>可得积分</text></view></view><view v-if="!items.length" class="empty-progress"><view class="empty-art"><text>➤</text></view><view><text class="empty-title">还没有邀请记录</text><text class="empty-copy">快去分享邀请好友，完成条件后可获得积分奖励~</text></view></view><view v-else class="friend-list"><view v-for="item in items" :key="item.id" class="friend-row"><view class="friend-avatar">{{ item.referred_user.nickname.slice(0, 1) }}</view><view><text>{{ item.referred_user.nickname }}</text><small>{{ statusText(item.status) }}</small></view></view></view></view>
-
-    <view class="section-card quick-share"><view class="section-heading"><text class="section-icon">↗</text><view><text class="section-title">快速分享</text><text class="section-subtitle">选择以下方式，快速分享给好友</text></view></view><view class="share-grid"><button v-for="item in shareOptions" :key="item.key" :class="['share-option', item.tone]" :disabled="!referralCode" @click="item.action"><text class="share-option-icon">{{ item.icon }}</text><text>{{ item.label }}</text></button></view></view>
 
     <SharePosterSheet
       :visible="posterVisible"
@@ -43,7 +37,7 @@
       heading="邀请海报"
       label="邀请好友"
       title="邀请好友，一起成长"
-      :content="`每人奖励 ${rewardPoints} 积分，好友完成条件后自动到账。`"
+      :content="`我的邀请码：${referralCode}，欢迎加入校园任务商城。`"
       :link="inviteLink()"
       qr-target-type="referral"
       :qr-target-id="referralCode"
@@ -55,6 +49,8 @@
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
 import { onShareAppMessage, onShow } from '@dcloudio/uni-app'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { computed, ref } from 'vue'
@@ -80,13 +76,7 @@ const rewardedCount = computed(() => dashboard.value?.summary.rewarded_count ?? 
 const rewardTotal = computed(() => dashboard.value?.summary.reward_points_total ?? 0)
 const displayReferralCode = computed(() => referralCode.value ? `********${referralCode.value.slice(-2)}` : '加载中')
 const sharePath = computed(() => dashboard.value?.share.path || '/pages/referrals/index')
-const shareOptions = [
-  { key: 'wechat', label: '好友', icon: '●', tone: 'wechat', action: () => shareWechat() },
-  { key: 'moments', label: '朋友圈', icon: '◉', tone: 'moments', action: () => copyLink() },
-  { key: 'qq', label: 'QQ 好友', icon: '♟', tone: 'qq', action: () => copyLink() },
-  { key: 'space', label: 'QQ 空间', icon: '★', tone: 'space', action: () => copyLink() },
-  { key: 'copy', label: '复制链接', icon: '↗', tone: 'copy', action: () => copyLink() },
-]
+const opened = ref(false)
 
 onShow(async () => { await modules.ensureReady(); if (!moduleEnabled.value) return; if (!auth.isAuthenticated) { navigateToLogin(); return }; void load() })
 onShareAppMessage(() => ({ title: shareTitle(), path: sharePath.value }))
@@ -97,6 +87,7 @@ async function load() {
   loadError.value = ''
   try {
     dashboard.value = await getReferrals(auth.accessToken)
+    if (!opened.value && referralCode.value) { opened.value = true; openPoster() }
   }
   catch (error) { loadError.value = errorMessage(error, '邀请信息加载失败，请稍后重试'); uni.showToast({ title: loadError.value, icon: 'none' }) }
   finally { loading.value = false }
@@ -105,14 +96,20 @@ async function load() {
 function goBack() { const pages = getCurrentPages(); if (pages.length > 1) uni.navigateBack({ delta: 1 }); else uni.redirectTo({ url: '/pages/referrals/index' }) }
 function showRules() { uni.showModal({ title: '邀请规则说明', content: '好友通过你的邀请加入并完成后台配置的全部条件后，奖励会自动到账。每位好友仅奖励一次。', showCancel: false }) }
 function copyCode() { if (referralCode.value) uni.setClipboardData({ data: referralCode.value, success: () => uni.showToast({ title: '邀请码已复制', icon: 'success' }) }) }
-function inviteLink() { let link = sharePath.value; const publicBase = String(import.meta.env.VITE_H5_PUBLIC_URL || '').trim().replace(/\/$/, ''); if (publicBase) link = `${publicBase}/#${sharePath.value}`; /* #ifdef H5 */ if (!publicBase) link = `${window.location.origin}/#${sharePath.value}`; /* #endif */ return link }
+function inviteLink() {
+  let base = String(import.meta.env.VITE_H5_PUBLIC_URL || '').trim().replace(/\/$/, '')
+  // #ifdef H5
+  if (!base) base = window.location.origin
+  // #endif
+  return base ? base + '/#' + sharePath.value : sharePath.value
+}
 function copyLink() { if (referralCode.value) uni.setClipboardData({ data: inviteLink(), success: () => uni.showToast({ title: '邀请链接已复制', icon: 'success' }) }) }
 function shareWechat() { if (!referralCode.value) return; uni.showToast({ title: '请使用右上角分享给好友', icon: 'none' }) }
 function openPoster() {
   if (!referralCode.value) return uni.showToast({ title: '邀请码加载完成后再生成海报', icon: 'none' })
   posterVisible.value = true
 }
-function shareTitle() { return `邀请你加入任务商城，完成条件可得 ${rewardPoints.value} 积分奖励` }
+function shareTitle() { return '邀请你加入校园任务商城，和我一起做任务' }
 function statusText(value: string) { return ({ tracking: '进行中', rewarded: '奖励已到账', qualified_cap_reached: '已达标', revoked: '已失效' } as Record<string, string>)[value] || '进度跟踪中' }
 function errorMessage(error: unknown, fallback: string) { return error instanceof Error ? error.message : fallback }
 </script>
@@ -122,7 +119,7 @@ function errorMessage(error: unknown, fallback: string) { return error instanceo
 .poster-hero-art{position:absolute;right:0;top:50%;width:365rpx;height:365rpx;transform:translateY(-50%)}
 /* ===== 新视觉（设计屏 49 ref-poster） ===== */
 .poster-page{--green:#0BBF63;--green-deep:#08A152;--green-soft:#E7F9EF;--t1:#191B1F;--t2:#767C85;--t3:#AEB3BB;--line:#EDEFEF;background:linear-gradient(160deg,#12D978 0%,#08A152 100%)!important;padding:0 32rpx 48rpx;color:#fff;min-height:100vh}
-.poster-subnav{display:flex;align-items:center;padding:calc(var(--status-bar-height,20px) + 12rpx) 4rpx 8rpx}
+.poster-subnav{display:flex;align-items:center;padding:max(calc(var(--status-bar-height,20px) + 12rpx), var(--tm-custom-header-top, 0px)) 4rpx 8rpx}
 .poster-back{width:64rpx;height:64rpx;display:flex;align-items:center;justify-content:center;font-size:44rpx;color:#fff;line-height:1}
 .poster-nav-title{flex:1;text-align:center;font-size:32rpx;font-weight:800;margin-right:64rpx}
 .poster-nav-rule{font-size:26rpx;color:rgba(255,255,255,.9);padding:0 8rpx}

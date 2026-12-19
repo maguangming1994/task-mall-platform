@@ -6,12 +6,16 @@ use App\Models\User;
 use App\Modules\Account\Models\UserAssetAccount;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use App\Modules\SecondHand\Models\SecondHandRefund;
+use App\Modules\Upload\Models\UploadedFile;
 use Database\Seeders\LegalDocumentSeeder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class SecondHandAuditRatingRefundFlowTest extends TestCase
@@ -65,6 +69,70 @@ class SecondHandAuditRatingRefundFlowTest extends TestCase
         $this->getJson('/api/v1/second-hand/items')->assertOk()
             ->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.id', $itemId);
+    }
+
+    public function test_uploaded_photos_and_retained_transaction_cover(): void
+    {
+        [$seller, $sellerToken] = $this->loginAndConsent('13800138002');
+        [, $buyerToken] = $this->loginAndConsent('13800138003');
+        [, $adminToken] = $this->loginAdmin();
+        $disk = Storage::fake('local');
+        $disk->put('tests/image.png', 'photo');
+        $file = UploadedFile::create([
+            'owner_user_id' => $seller->id, 'purpose' => 'second_hand', 'original_name' => 'image.png', 'extension' => 'png',
+            'declared_mime' => 'image/png', 'detected_mime' => 'image/png', 'declared_size' => 5, 'actual_size' => 5,
+            'sha256' => hash('sha256', 'photo'), 'disk' => 'local', 'quarantine_path' => 'tests/image.png', 'status' => 'clean',
+            'idempotency_key_hash' => hash('sha256', 'photo'), 'ticket_expires_at' => now()->addHour(), 'uploaded_at' => now(), 'scanned_at' => now(),
+        ]);
+        $payload = ['title' => '木书架', 'price' => 100];
+        $path = '/api/v1/second-hand/items';
+        $item = $this->withToken($sellerToken)->postJson($path, $payload + ['cover' => $file->public_id])->assertCreated()->json('data.id');
+        $this->putJson("$path/$item", $payload + ['cover' => null, 'images' => []])->assertOk()->assertJsonPath('data.cover', null);
+        $this->putJson("$path/$item", $payload + ['images' => [$file->public_id]])->assertOk();
+        $this->withToken($adminToken)->postJson("/api/v1/admin/second-hand/items/$item/review", ['decision' => 'approve'])->assertOk();
+        $url = $this->withToken($buyerToken)->getJson($path)->assertOk()->assertJsonPath('data.items.0.cover', $file->public_id)->json('data.items.0.cover_url');
+        $this->get($url)->assertOk()->assertStreamedContent('photo');
+        $detailUrl = $this->getJson("$path/$item")->assertOk()->json('data.photo_urls.'.$file->public_id);
+        $this->get($detailUrl)->assertOk()->assertStreamedContent('photo');
+        $chat = $this->postJson('/api/v1/chat/conversations', [
+            'user_id' => $seller->public_id, 'item_id' => $item,
+        ])->assertOk()->json('data.id');
+        $this->getJson('/api/v1/chat/conversations')->assertOk()->assertJsonPath('data.items.0.item.cover', $file->public_id);
+        $chatUrl = $this->getJson("/api/v1/chat/conversations/$chat/messages")->assertOk()->json('data.conversation.item.cover_url');
+        $this->get($chatUrl)->assertOk()->assertStreamedContent('photo');
+        $order = $this->postJson('/api/v1/second-hand/orders', ['item_id' => $item])->assertCreated()->json('data.id');
+        SecondHandItem::where('public_id', $item)->update(['status' => 'off_shelf', 'images' => '[]']);
+        $this->get($url)->assertNotFound();
+        $orderUrl = $this->getJson('/api/v1/second-hand/orders/'.$order)->assertOk()->json('data.cover_url');
+        $this->get($orderUrl)->assertOk()->assertStreamedContent('photo');
+        $file->update(['status' => 'rejected']);
+        $this->get($orderUrl)->assertNotFound();
+    }
+
+    public function test_gallery_cover_snapshot_in_chat_and_order(): void
+    {
+        [$seller, $sellerToken] = $this->loginAndConsent('13800138002');
+        [$buyer, $buyerToken] = $this->loginAndConsent('13800138003');
+        [$admin, $adminToken] = $this->loginAdmin();
+
+        $cover = (string) Str::ulid();
+
+        // 卖家发布并审核通过
+        $item = $this->withToken($sellerToken)->postJson('/api/v1/second-hand/items', [
+            'title' => '测试商品',
+            'price' => 100, 'images' => [$cover],
+        ])->assertCreated();
+        $this->withToken($adminToken)->postJson('/api/v1/admin/second-hand/items/'.$item->json('data.id').'/review', ['decision' => 'approve'])->assertOk();
+
+        // 买家下单并支付
+        $order = $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders', [
+            'item_id' => $item->json('data.id'),
+        ])->assertCreated();
+
+        SecondHandItem::where('public_id', $item->json('data.id'))
+            ->update(['title' => '已下架', 'status' => 'off_shelf', 'images' => '[]']);
+        $this->getJson('/api/v1/second-hand/orders/'.$order->json('data.id'))->assertOk()
+            ->assertJsonPath('data.cover', $cover)->assertJsonPath('data.title', '测试商品');
     }
 
     public function test_rating_after_order_completion(): void

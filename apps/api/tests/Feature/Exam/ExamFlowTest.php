@@ -136,6 +136,9 @@ class ExamFlowTest extends TestCase
         $this->assertCount(3, $attempt['questions']);
         $this->assertArrayNotHasKey('answer', $attempt['questions'][0]);
 
+        $this->withToken($this->userToken)->getJson('/api/v1/exam/attempts/'.$attempt['attempt_id'])
+            ->assertOk()->assertJsonPath('data.requirement_id', $requirement['id']);
+
         $answers = [];
         foreach ($attempt['questions'] as $question) {
             $answers[$question['id']] = match ($question['type']) {
@@ -150,6 +153,14 @@ class ExamFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.passed', true)
             ->assertJsonPath('data.score', 100);
+
+        $this->withToken($this->userToken)->getJson('/api/v1/exam/attempts/'.$attempt['attempt_id'])
+            ->assertOk()->assertJsonPath('data.requirement_id', $requirement['id'])
+            ->assertJsonPath('data.score', 100);
+
+        $this->withToken($this->userToken)->getJson('/api/v1/exam/requirements?history=1')
+            ->assertOk()->assertJsonPath('data.items.0.history.0.id', $attempt['attempt_id'])
+            ->assertJsonPath('data.items.0.history.0.score', 100);
 
         $after = app(ExamEligibilityService::class)->check($user, 'onboarding', $this->campus->id);
         $this->assertTrue($after['passed']);

@@ -7,8 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Auth\Services\WechatCustomerServiceMessageSender;
 use App\Modules\Support\Models\SupportTicket;
+use App\Modules\Upload\Models\UploadedFile;
+use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminSupportTicketController extends Controller
 {
@@ -27,6 +30,21 @@ class AdminSupportTicketController extends Controller
     public function show(SupportTicket $supportTicket): JsonResponse
     {
         return ApiResponse::success($this->data($supportTicket->load('messages')));
+    }
+
+    public function screenshot(SupportTicket $supportTicket, string $fileId, ControlledUploadDiskResolver $disks): StreamedResponse
+    {
+        abort_unless($supportTicket->related_type === 'feedback'
+            && $supportTicket->messages()->where('sender_type', 'user')->get()
+                ->contains(fn ($message) => in_array($fileId, $message->attachment_file_ids ?? [], true)), 404);
+        $file = UploadedFile::query()->where('public_id', $fileId)->where('purpose', 'support_feedback')
+            ->where('owner_user_id', $supportTicket->user_id)->where('status', 'clean')->firstOrFail();
+
+        return $disks->disk($file->disk)->response($file->quarantine_path, 'feedback.'.$file->extension, [
+            'Content-Type' => $file->detected_mime ?? $file->declared_mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function reply(
@@ -67,6 +85,6 @@ class AdminSupportTicketController extends Controller
 
     private function data(SupportTicket $ticket): array
     {
-        return ['id' => $ticket->public_id, 'user_id' => $ticket->user_id, 'category' => $ticket->category, 'subject' => $ticket->subject, 'status' => $ticket->status, 'priority' => $ticket->priority, 'related_type' => $ticket->related_type, 'related_public_id' => $ticket->related_public_id, 'assigned_admin_id' => $ticket->assigned_admin_id, 'created_at' => $ticket->created_at?->toIso8601String(), 'updated_at' => $ticket->updated_at?->toIso8601String(), 'messages' => $ticket->messages->map(fn ($message) => ['id' => $message->public_id, 'sender_type' => $message->sender_type, 'content' => $message->content, 'created_at' => $message->created_at?->toIso8601String()])];
+        return ['id' => $ticket->public_id, 'user_id' => $ticket->user_id, 'category' => $ticket->category, 'subject' => $ticket->subject, 'status' => $ticket->status, 'priority' => $ticket->priority, 'related_type' => $ticket->related_type, 'related_public_id' => $ticket->related_public_id, 'assigned_admin_id' => $ticket->assigned_admin_id, 'created_at' => $ticket->created_at?->toIso8601String(), 'updated_at' => $ticket->updated_at?->toIso8601String(), 'messages' => $ticket->messages->map(fn ($message) => ['id' => $message->public_id, 'sender_type' => $message->sender_type, 'content' => $message->content, 'attachment_file_ids' => $message->attachment_file_ids ?? [], 'created_at' => $message->created_at?->toIso8601String()])];
     }
 }

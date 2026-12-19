@@ -1,14 +1,14 @@
 <template>
-  <view class="page" :class="{ 'style-v2': styleVersion === 'v2' }">
+  <view :style="navAreaStyle" class="page community-green green-detail" :class="{ 'style-v2': styleVersion === 'v2' }">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_community" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
-    <view class="subnav">
-      <button class="nav-back" aria-label="返回社区" @click="goCommunity">‹</button>
-      <view class="nav-spacer" />
+    <view class="green-top">
+      <button class="green-back" aria-label="返回社区" @click="goCommunity">‹</button>
+      <text class="green-heading">校园动态</text>
       <button v-if="post" class="nav-more" aria-label="更多操作" @click="report('post', post.id)">•••</button>
       <view v-else class="nav-more" />
     </view>
@@ -47,7 +47,7 @@
             <text class="pub-name">{{ post.author.nickname }}</text>
             <text class="pub-sub">校园伙伴 · {{ formatTime(post.published_at || post.created_at) }}</text>
           </view>
-          <button class="btn-follow" @click="openSharePanel">分享</button>
+          <button class="btn-follow" @click="openSharePanel"><text class="ci ci-share" />分享</button>
         </view>
         <view class="post-body">
           <text class="post-topic"># {{ post.category_label }}</text>
@@ -57,10 +57,10 @@
         <view v-if="images.length" :class="['post-imgs', `count-${Math.min(images.length, 3)}`]">
           <image v-for="(item, index) in images" :key="item.file_id" :src="communityAttachmentUrl(item)" mode="aspectFill" @click="previewImages(index)" />
         </view>
-        <video v-if="videoUrl" class="post-video" :src="videoUrl" controls />
+        <CommunityPostVideo v-if="videoUrl" class="post-video" :src="videoUrl" />
         <view v-if="post.product?.id" :class="['goods-card', { disabled: !post.product.available }]" @click="openProduct(post.product)">
           <image v-if="post.product.cover_url" class="goods-cover" :src="goodsCoverUrl(post.product.cover_url)" mode="aspectFill" />
-          <view v-else class="goods-cover goods-cover-placeholder"><text>🛍</text></view>
+          <view v-else class="goods-cover goods-cover-placeholder"><image src="/static/community-ui/bag.svg" mode="aspectFit" style="width:48rpx;height:48rpx;vertical-align:middle;flex:none" /></view>
           <view class="goods-info">
             <text class="goods-label">好物推荐</text>
             <text class="goods-name">{{ post.product.name }}</text>
@@ -73,11 +73,11 @@
           </view>
         </view>
         <view class="metrics">
-          <text :class="['metric-like', { liked: post.liked_by_me }]" @click="toggleLike">{{ post.liked_by_me ? '♥' : '♡' }} {{ post.like_count }} 赞</text>
-          <text :class="['metric-like', { liked: post.favorited_by_me }]" @click="toggleFavorite">{{ post.favorited_by_me ? '★' : '☆' }} {{ post.favorite_count }} 收藏</text>
+          <text :class="['metric-like', { liked: post.liked_by_me }]" @click="toggleLike"><text class="ci ci-like" /> {{ post.like_count }}</text>
+          <text :class="['metric-like', { liked: post.favorited_by_me }]" @click="toggleFavorite"><text class="ci ci-star" />收藏 {{ post.favorite_count }}</text>
           <view class="metric metric-comment">
-            <view class="comment-bubble" />
-            <text>{{ post.comment_count }} 评论</text>
+            <text class="ci ci-chat" />
+            <text>评论 {{ post.comment_count }}</text>
           </view>
         </view>
       </view>
@@ -86,7 +86,7 @@
         <view class="sec-head"><text>全部评论</text><text class="sec-count">{{ comments.length }}</text></view>
         <view v-if="commentsLoading" class="cstate">评论加载中…</view>
         <view v-else-if="commentsError" class="cstate error"><text>{{ commentsError }}</text><text class="cstate-retry" @click="retryComments">重新加载</text></view>
-        <view v-else-if="!comments.length" class="cstate">还没有评论，来坐第一排吧。</view>
+        <view v-else-if="!comments.length" class="cstate"><view class="comment-art" />还没有评论，来坐第一排吧。</view>
         <view v-for="item in comments" v-else :key="item.id" :class="['cmt', { 'cmt-reply-row': item.parent_comment_id }]">
           <view class="cmt-av" @click="openUserProfile(item.author.id)">{{ avatarText(item.author.nickname) }}</view>
           <view class="cmt-main">
@@ -105,9 +105,9 @@
       </view>
 
       <view class="cmt-bar">
-        <view class="cmt-input" @click="openCommentComposer()">说点什么…</view>
-        <view class="cmt-ic" :class="{ hot: post.liked_by_me }" @click="toggleLike"><text class="cmt-ic-ico">{{ post.liked_by_me ? '♥' : '♡' }}</text><text>{{ post.like_count }}</text></view>
-        <view class="cmt-ic" @click="openSharePanel"><text class="cmt-ic-ico">↗</text><text>分享</text></view>
+        <view class="cmt-input" @click="openCommentComposer()"><text class="ci ci-edit" />说点什么…</view>
+        <view class="cmt-ic" :class="{ hot: post.liked_by_me }" @click="toggleLike"><text class="ci ci-like" /><text>点赞</text></view>
+        <view class="cmt-ic" @click="openSharePanel"><text class="ci ci-share" /><text>分享</text></view>
       </view>
     </template>
 
@@ -162,6 +162,10 @@
   </view>
 </template>
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
+import { communityPostPath, communityShareLink } from '@/utils/communityShare'
+import CommunityPostVideo from '@/components/CommunityPostVideo.vue'
 import { formatDateTime as formatTime } from '@/utils/dateTime'
 import { onLoad, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { enableWechatShare } from '@/platform/wechatJssdk'
@@ -209,7 +213,7 @@ const videoUrl = computed(() => {
   const attachment = (post.value?.attachments || []).find((item) => item.type === 'video')
   return (attachment ? communityAttachmentUrl(attachment) : '') || safeHttpUrl(post.value?.external_video_url)
 })
-const sharePath = computed(() => `/pages/community-detail/index?id=${encodeURIComponent(post.value?.id || postId.value)}`)
+const sharePath = computed(() => communityPostPath(post.value?.id || postId.value))
 
 onLoad(async (query) => {
   void ensureStyle()
@@ -362,19 +366,7 @@ async function report(type: 'post' | 'comment', id: string) {
 function previewImages(index: number) { const urls = images.value.map(communityAttachmentUrl).filter(Boolean); if (urls.length) uni.previewImage({ urls, current: urls[index] }) }
 
 function shareTitle() { return post.value ? `${post.value.title}｜校园动态` : '校园动态分享' }
-function shareLink() {
-  const configured = String(import.meta.env.VITE_H5_PUBLIC_URL || '').replace(/\/$/, '')
-  if (configured) return `${configured.replace(/#.*$/, '')}/#${sharePath.value}`
-  // #ifdef H5
-  const url = new URL(window.location.href)
-  url.search = ''
-  url.hash = sharePath.value
-  return url.toString()
-  // #endif
-  // #ifndef H5
-  return sharePath.value
-  // #endif
-}
+function shareLink() { return communityShareLink(sharePath.value) }
 function openSharePanel() { if (post.value) shareVisible.value = true }
 function closeSharePanel() { shareVisible.value = false }
 async function shareToFriend() {
@@ -422,6 +414,8 @@ function openProduct(product: CommunityPost['product']) {
 }
 </script>
 <style scoped>
+@import "../community/community.css";
+
 .page{min-height:100vh;padding-bottom:150rpx;background:#F4F6F4;color:#191B1F}
 .subnav{display:flex;align-items:center;height:88rpx;padding:0 16rpx;background:#fff}
 .nav-back{display:flex;align-items:center;justify-content:center;width:68rpx;height:68rpx;margin:0;padding:0;color:#191B1F;font-size:40rpx;line-height:60rpx}
@@ -573,4 +567,31 @@ function openProduct(product: CommunityPost['product']) {
 .style-v2 .state-icon{background:#DDF4E7;color:#0B7A46}
 .style-v2 .btn-main{border-radius:20rpx;background:linear-gradient(145deg,#19C078,#08713F)}
 .style-v2 .loading-hero,.style-v2 .loading-comments{border-radius:40rpx}
+
+.page.green-detail {background:white!important}
+.green-detail .post-card {position:relative;margin:-20rpx 0 0;border-radius:40rpx 40rpx 0 0;padding:24rpx 26rpx}
+.green-detail .green-top .nav-more {margin:0;background:transparent}
+.green-detail .post-card .publisher{padding:26rpx 28rpx 8rpx;gap:16rpx}
+.green-detail .pub-name{font-size:30rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.green-detail .pub-sub{color:#697570;font-size:23rpx}
+.green-detail .post-card .post-body{padding:12rpx 28rpx 0}
+.green-detail .post-card .post-imgs{margin:16rpx 28rpx 0}
+.green-detail .post-imgs.count-1 image{height:386rpx}
+.green-detail .post-title {font-size:34rpx;font-weight:800;line-height:1.4;margin-top:12rpx;overflow-wrap:anywhere}
+.green-detail .post-topic,.green-detail .btn-follow {color:#087846;background:#dff7eb;border-radius:30rpx}
+.green-detail .post-content {font-size:28rpx;line-height:1.55;margin-top:8rpx}
+.green-detail .metrics {border-bottom:1rpx solid #dae6df;padding:22rpx 0}
+.green-detail .comment-art {width:405rpx;height:192rpx;margin:8rpx auto 25rpx;background:url('/static/community-ui/01.png') 48.9% 85.5% / 548.57% 775.76% no-repeat}
+.green-detail .cstate {color:#526057;font-size:26rpx;padding:32rpx 28rpx}
+.green-detail .cmt-bar {border-radius:32rpx 32rpx 0 0;background:white;box-shadow:0 -6rpx 20rpx #113d2710}
+
+
+.green-detail .post-card .btn-follow{display:flex;align-items:center;justify-content:center;min-width:145rpx;font-size:25rpx;padding:0 18rpx;line-height:52rpx}
+.green-detail .post-card .btn-follow .ci{width:32rpx;height:32rpx}
+.green-detail .cmt-bar .cmt-input{display:flex;align-items:center;color:#444d49;background:#edf0f1;height:60rpx;line-height:60rpx;min-width:0;padding:0 22rpx}
+.green-detail .cmt-input .ci{width:29rpx;height:29rpx}
+.green-detail .cmt-bar{padding:0 22rpx env(safe-area-inset-bottom);gap:14rpx;height:calc(104rpx + env(safe-area-inset-bottom))}
+.green-detail .sec-head>text:first-child{position:relative}
+.green-detail .sec-head>text:first-child::after{position:absolute;content:'';bottom:-12rpx;left:0;width:48rpx;height:6rpx;border-radius:4rpx;background:#10995a}
+
 </style>

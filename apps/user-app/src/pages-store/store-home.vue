@@ -6,7 +6,7 @@
       <view class="hero">
         <view class="hero-top">
           <image v-if="store.logo_url" class="logo" :src="store.logo_url" mode="aspectFill" />
-          <view v-else class="logo placeholder">{{ store.name.slice(0, 1) }}</view>
+          <view v-else class="logo placeholder"><image src="/static/mall-v2/house.jpg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
           <view class="hero-main">
             <view class="name-row">
               <text class="name">{{ store.name }}</text>
@@ -112,7 +112,7 @@
           <view v-for="section in productSections" :id="`cat-${section.id}`" :key="section.id" class="category-section">
             <view class="category-head">{{ section.name }}</view>
             <view v-for="product in section.products" :key="product.id" class="product" @tap="openProduct(product)">
-              <image v-if="product.cover_url" class="cover" :src="product.cover_url" mode="aspectFill" @load="scheduleMeasure" />
+              <image v-if="product.cover_url" class="cover" :src="resolveApiAssetUrl(product.cover_url)" mode="aspectFill" @load="scheduleMeasure" />
               <view v-else class="cover placeholder">品</view>
               <view class="product-main">
                 <text class="product-name">{{ product.name }}</text>
@@ -183,6 +183,7 @@
 </template>
 
 <script setup lang="ts">
+import { resolveApiAssetUrl } from '@/api/http'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref } from 'vue'
 import { addCartItem, deleteCartItem, getCart, updateCartItem, type Cart } from '@/api/cart'
@@ -547,6 +548,7 @@ onLoad((query) => {
 </script>
 
 <style scoped>
+@import './store-theme.css';
 .page { height: 100vh; display: flex; flex-direction: column; background: #f4f6f4; padding-bottom: calc(132rpx + env(safe-area-inset-bottom)); box-sizing: border-box; overflow: hidden; }
 .empty { padding: 160rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .empty.small { padding: 80rpx 0; }
@@ -652,4 +654,6 @@ onLoad((query) => {
 .line-stepper { flex: none; display: flex; align-items: center; gap: 12rpx; }
 .line-step { width: 44rpx; height: 44rpx; line-height: 40rpx; text-align: center; border-radius: 10rpx; background: #eef7f1; color: #08a152; font-size: 28rpx; font-weight: 700; }
 .line-step-value { min-width: 40rpx; text-align: center; font-size: 24rpx; color: #191b1f; font-weight: 600; }
+.page .hero{background:linear-gradient(150deg,#d9f9e8,#fff 85%);padding:30rpx 26rpx;border-bottom:1rpx solid #e6f3eb}
+.page .name-row{flex-wrap:wrap}.page .name{font-size:36rpx;color:#103e32;font-weight:800}.page .logo{border-radius:26rpx}
 </style>

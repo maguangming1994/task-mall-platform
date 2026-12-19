@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="paShield" x1="10" y1="6" x2="38" y2="42" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8FE9B8"/>
+      <stop offset=".55" stop-color="#22C36F"/>
+      <stop offset="1" stop-color="#0A9550"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 6l14 5.2v13.2C38 34.4 31.4 40.4 24 43 16.6 40.4 10 34.4 10 24.4V11.2L24 6Z" fill="#0B8C4F" opacity=".12" transform="translate(0 2)"/>
+  <path d="M24 4l14 5.2v13.2C38 32.4 31.4 38.4 24 41 16.6 38.4 10 32.4 10 22.4V9.2L24 4Z" fill="url(#paShield)"/>
+  <path d="M17.4 21.6l5 5 9.2-9.6" stroke="#fff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

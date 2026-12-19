@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class SecondHandItemController extends Controller
 {
@@ -93,9 +94,16 @@ class SecondHandItemController extends Controller
 
         $total = $query->count();
         $items = $query->forPage($page, $size)->with('seller')->get();
+        $favoritedIds = $request->user() === null || $items->isEmpty()
+            ? []
+            : SecondHandFavorite::query()
+                ->where('user_id', $request->user()->id)
+                ->whereIn('second_hand_item_id', $items->pluck('id'))
+                ->pluck('second_hand_item_id')
+                ->all();
 
         return ApiResponse::success([
-            'items' => $items->map(fn (SecondHandItem $i) => $this->present($i)),
+            'items' => $items->map(fn (SecondHandItem $i) => $this->present($i, false, false, in_array($i->id, $favoritedIds, true))),
             'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total],
         ]);
     }
@@ -214,7 +222,7 @@ class SecondHandItemController extends Controller
             'price' => (int) round(($data['price'] ?? 0) * 100),
             'shipping_fee' => array_key_exists('shipping_fee', $data) ? (int) round(($data['shipping_fee'] ?? 0) * 100) : $item->shipping_fee,
             'condition' => $data['condition'] ?? 'like_new',
-            'cover_file_public_id' => $data['cover'] ?? $item->cover_file_public_id,
+            'cover_file_public_id' => array_key_exists('cover', $data) ? $data['cover'] : $item->cover_file_public_id,
             'images' => $data['images'] ?? $item->images,
             'trade_type' => $data['trade_type'] ?? 'meetup',
             'location' => $data['location'] ?? null,
@@ -403,7 +411,7 @@ class SecondHandItemController extends Controller
 
     private function validateInput(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:80'],
             'description' => ['nullable', 'string', 'max:2000'],
             'price' => ['required', 'numeric', 'min:0', 'max:999999'],
@@ -416,6 +424,16 @@ class SecondHandItemController extends Controller
             'trade_type' => ['nullable', Rule::in(['meetup', 'mail', 'both'])],
             'location' => ['nullable', 'string', 'max:120'],
         ]);
+        if (isset($data['category_id'])) {
+            $categoryId = SecondHandCategory::query()->where('status', 'active')
+                ->where('public_id', $data['category_id'])->value('id');
+            if ($categoryId === null) {
+                throw ValidationException::withMessages(['category_id' => '分类不可用，请重新选择。']);
+            }
+            $data['category_id'] = $categoryId;
+        }
+
+        return $data;
     }
 
     private function present(SecondHandItem $item, bool $detail = false, bool $isOwner = false, bool $favoritedByMe = false): array
@@ -429,7 +447,11 @@ class SecondHandItemController extends Controller
             'shipping_fee_fen' => (int) $item->shipping_fee,
             'condition' => $item->condition,
             'condition_label' => self::CONDITIONS[$item->condition] ?? $item->condition,
-            'cover' => $item->cover_file_public_id,
+            'cover' => $item->displayCover(),
+            'cover_url' => SecondHandPhotoController::url($item, $item->displayCover()),
+            'photo_urls' => $detail ? collect($item->images ?? [])->mapWithKeys(
+                fn ($id) => [$id => SecondHandPhotoController::url($item, $id)]
+            )->all() : [],
             'images' => $item->images ?? [],
             'status' => $item->status,
             'audit_status' => $item->audit_status,
@@ -442,12 +464,12 @@ class SecondHandItemController extends Controller
             // 校区隔离：换校后历史发布仍归属原校，前端据此展示「原·XX学校」
             'campus_name' => $item->campus_id === null ? null : Campus::query()->whereKey($item->campus_id)->value('name'),
             'seller' => $this->presentUser($item->seller),
+            'favorite_count' => (int) $item->favorite_count,
+            'favorited_by_me' => $favoritedByMe,
         ];
 
         if ($detail) {
             $base['description'] = $item->description;
-            $base['favorite_count'] = (int) $item->favorite_count;
-            $base['favorited_by_me'] = $favoritedByMe;
             $base['is_owner'] = $isOwner;
         }
 

@@ -1,46 +1,64 @@
 <template>
-  <view class="page">
-    <view class="card">
-      <text class="label">模板</text>
-      <picker :range="templateNames" :value="templateIndex" @change="(e:any) => templateIndex = Number(e.detail.value)">
-        <view class="picker">{{ templateNames[templateIndex] || '默认模板' }}</view>
-      </picker>
-
-      <text class="label">画面描述</text>
-      <input v-model="form.topic" class="input" maxlength="100" placeholder="例如：刚出锅的鸡腿煎蛋饭" />
-
-      <text class="label">补充信息</text>
-      <textarea v-model="form.keywords" class="textarea" maxlength="300" placeholder="光线、背景、构图（选填）" />
-
-      <text class="label">尺寸</text>
-      <picker :range="sizeOptions" :value="sizeIndex" @change="(e:any) => sizeIndex = Number(e.detail.value)">
-        <view class="picker">{{ sizeOptions[sizeIndex] }}</view>
-      </picker>
-
-      <view v-if="capability && capability.status !== 'ready'" class="notice">
-        {{ capability.reason || '该能力尚未配置，暂不可生成。' }}
+  <AiLabPageShell title="AI 图片">
+    <view class="ai-page image-page">
+      <view class="ai-quota-banner">
+        <image class="ai-quota-art" src="/static/ai-lab/image-art.jpg" mode="aspectFill" />
+        <view class="ai-quota-copy">本月剩余 <text class="ai-quota-number">{{ capability?.quota.available ?? 0 }}</text> 张</view>
+        <view class="ai-quota-sparkle" />
       </view>
 
-      <button class="submit" :disabled="submitting || !canSubmit" @tap="submit">
-        {{ submitting ? '提交中…' : '开始生成' }}
-      </button>
-    </view>
+      <view class="ai-soft-card ai-form-card">
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/layers.svg" /><text>模板</text></view>
+          <picker :range="templateNames" :value="templateIndex" @change="(e:any) => templateIndex = Number(e.detail.value)">
+            <view class="ai-picker">{{ templateNames[templateIndex] || '默认模板' }}</view>
+          </picker>
+        </view>
 
-    <view v-if="task" class="card">
-      <view class="status-line">
-        <text class="status">{{ taskStatusLabels[task.status] || task.status }}</text>
-        <text class="progress">{{ task.progress }}%</text>
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/edit.svg" /><text>画面描述</text></view>
+          <input v-model="form.topic" class="ai-input" maxlength="100" placeholder="例如：刚出锅的鸡腿煎蛋饭" />
+        </view>
+
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/note.svg" /><text>补充信息</text></view>
+          <textarea v-model="form.keywords" class="ai-textarea" maxlength="300" placeholder="光线、背景、构图（选填）" />
+        </view>
+
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/size.svg" /><text>尺寸</text></view>
+          <picker :range="sizeOptions" :value="sizeIndex" @change="(e:any) => sizeIndex = Number(e.detail.value)">
+            <view class="ai-picker">{{ sizeOptions[sizeIndex]?.replace('*', '×') }}</view>
+          </picker>
+        </view>
+
+        <view v-if="capability && capability.status !== 'ready'" class="ai-notice">
+          <text class="ai-info-icon">i</text>
+          <text>{{ capability.reason || '图片服务暂不可用。' }}</text>
+        </view>
+
+        <button class="ai-submit" :disabled="submitting || !canSubmit" @tap="submit">
+          {{ submitting ? '提交中…' : '开始生成' }}
+        </button>
       </view>
-      <view v-if="task.error_message" class="notice">{{ task.error_message }}</view>
-      <image v-if="task.result?.asset" class="result-image" :src="task.result.asset.url" mode="widthFix" @tap="preview" />
-      <text v-if="task.status === 'succeeded'" class="disclosure">内容由 AI 生成，请核对后使用。</text>
+
+      <view v-if="task" class="ai-soft-card ai-result-card">
+        <view class="ai-status-line">
+          <text class="ai-result-title">{{ taskStatusLabels[task.status] || task.status }}</text>
+          <text class="ai-progress">{{ task.progress }}%</text>
+        </view>
+        <view v-if="task.error_message" class="ai-notice"><text class="ai-info-icon">i</text><text>{{ task.error_message }}</text></view>
+        <image v-if="task.result?.asset" class="ai-result-image" :src="task.result.asset.url" mode="widthFix" @tap="preview" />
+        <text v-if="task.status === 'succeeded'" class="ai-disclosure">内容由 AI 生成，请核对后使用。</text>
+      </view>
     </view>
-  </view>
+  </AiLabPageShell>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
+import AiLabPageShell from '@/components/AiLabPageShell.vue'
 import {
   createAiLabImage,
   getAiLabCatalog,
@@ -147,18 +165,5 @@ onUnload(stopPolling)
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
-.card { background: #fff; border-radius: 20rpx; padding: 28rpx; margin-bottom: 20rpx; }
-.label { display: block; margin: 22rpx 0 10rpx; font-size: 24rpx; color: #6b7280; }
-.label:first-child { margin-top: 0; }
-.input, .picker, .textarea { background: #f5f6f8; border-radius: 14rpx; padding: 20rpx; font-size: 26rpx; color: #111827; }
-.textarea { width: 100%; height: 140rpx; box-sizing: border-box; }
-.notice { margin-top: 18rpx; padding: 18rpx; border-radius: 12rpx; background: #fff7ed; color: #b45309; font-size: 22rpx; line-height: 1.6; }
-.submit { margin-top: 28rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; line-height: 84rpx; }
-.submit[disabled] { background: #e5e7eb; color: #9ca3af; }
-.status-line { display: flex; justify-content: space-between; align-items: center; }
-.status { font-size: 28rpx; font-weight: 700; color: #111827; }
-.progress { font-size: 24rpx; color: #6b7280; }
-.result-image { display: block; width: 100%; margin-top: 20rpx; border-radius: 16rpx; }
-.disclosure { display: block; margin-top: 14rpx; font-size: 20rpx; color: #9ca3af; }
+.image-page .ai-textarea{height:154rpx}.image-page .ai-notice{margin-top:28rpx}
 </style>

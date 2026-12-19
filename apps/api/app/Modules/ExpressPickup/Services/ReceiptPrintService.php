@@ -52,10 +52,21 @@ class ReceiptPrintService
         try {
             $printer = $this->activePrinter((int) $order->campus_id);
             if ($printer === null) {
+                if ($order->print_status === null) {
+                    $order->forceFill(['print_status' => 'not_configured'])->save();
+                }
+
                 return;
+            }
+            if ($order->print_status !== ExpressPickupOrder::PRINT_STATUS_PRINTED) {
+                $order->forceFill(['print_status' => ExpressPickupOrder::PRINT_STATUS_PENDING])->save();
             }
             $this->dispatch($printer, $order, false);
         } catch (Throwable $exception) {
+            // A printer or template error must never reverse the payment result.
+            rescue(fn () => ExpressPickupOrder::query()->whereKey($order->id)
+                ->where('print_status', ExpressPickupOrder::PRINT_STATUS_PENDING)
+                ->update(['print_status' => ExpressPickupOrder::PRINT_STATUS_FAILED]));
             Log::warning('快递代取小票打印失败', [
                 'order' => $order->public_id,
                 'error' => $exception->getMessage(),

@@ -1,25 +1,36 @@
 <template>
-  <view class="page">
+  <view class="page pickup-surface">
+    <CampusArt class="parcel-scene" name="parcelSky" />
     <view v-if="loading" class="empty">加载中…</view>
     <template v-else-if="order">
       <view class="hero">
-        <text class="hero-status">{{ expressStatusLabel(order.status) }}</text>
-        <text class="hero-no">{{ order.order_no }}</text>
-        <text class="hero-reward">￥{{ expressMoney(order.total_cents) }}</text>
-        <text class="hero-tip">{{ statusTip }}</text>
+        <CampusArt class="clock-art" name="clock" />
+        <view v-if="order.status === 'pending_accept'" class="hero-status"><text class="paid-check">✓</text>支付成功，等待接单</view>
+        <template v-else>
+          <text class="hero-status">{{ expressStatusLabel(order.status) }}</text>
+          <text class="hero-tip">{{ statusTip }}</text>
+        </template>
+        <text v-if="printTip" class="hero-tip">{{ printTip }}</text>
+        <view v-if="progressIndex >= 0" class="order-steps">
+          <view v-for="(label, i) in stages" :key="label" :class="['parcel-stage', { reached: i <= progressIndex }]">
+            <view class="stage-dot">{{ i <= progressIndex ? '✓' : '' }}</view>{{ label }}
+          </view>
+        </view>
       </view>
 
-      <view class="section">
-        <view class="row"><text class="label">取件点</text><text class="value">{{ order.pickup_site }}</text></view>
-        <view class="row"><text class="label">取件码</text><text class="value strong">{{ order.pickup_code }}</text></view>
-        <view class="row"><text class="label">包裹</text><text class="value">{{ order.package_info || '—' }} × {{ order.package_count }}</text></view>
-        <view class="row"><text class="label">送达</text><text class="value">{{ order.campus_address_path || order.deliver_building }} {{ order.deliver_address }}</text></view>
-        <view class="row"><text class="label">联系人</text><text class="value">{{ order.contact_name }} {{ order.contact_phone }}</text></view>
-        <view class="row"><text class="label">期望送达</text><text class="value">{{ order.expected_at || '不限' }}</text></view>
-        <view class="row"><text class="label">跑腿费</text><text class="value">￥{{ expressMoney(order.reward_cents) }}</text></view>
-        <view class="row"><text class="label">配送费</text><text class="value">￥{{ expressMoney(order.delivery_fee_cents || 0) }}</text></view>
-        <view class="row" v-if="order.remark"><text class="label">备注</text><text class="value">{{ order.remark }}</text></view>
-        <view class="row" v-if="order.runner_name"><text class="label">跑腿</text><text class="value">{{ order.runner_name }}</text></view>
+      <view class="section order-summary">
+        <view class="row"><view class="label"><CampusArt name="address" class="row-icon" />取件点</view><text class="value">{{ order.pickup_site }}</text></view>
+        <view class="row"><view class="label"><CampusArt name="pickupCode" class="row-icon" />取件码</view><text class="value strong" @tap="revealCode = !revealCode">{{ revealCode ? order.pickup_code : '••••••' }}　{{ revealCode ? '隐藏' : '显示' }}</text></view>
+        <view class="row"><view class="label"><CampusArt name="parcelBox" class="row-icon" />包裹</view><text class="value">{{ order.package_info || '—' }} × {{ order.package_count }}</text></view>
+        <view class="row"><view class="label"><CampusArt name="building" class="row-icon" />送达</view><text class="value">{{ order.campus_address_path || order.deliver_building }} {{ order.deliver_address }}</text></view>
+        <view class="row"><view class="label"><CampusArt name="recipient" class="row-icon" />联系人</view><text class="value">{{ order.contact_name }} {{ order.contact_phone }}</text></view>
+        <view class="row"><view class="label"><CampusArt name="deadline" class="row-icon" />期望送达</view><text class="value">{{ order.expected_at || '不限' }}</text></view>
+        <view class="row" v-if="order.remark"><view class="label"><CampusArt name="parcelNote" class="row-icon" />备注</view><text class="value">{{ order.remark }}</text></view>
+        <view class="row" v-if="order.runner_name"><view class="label"><CampusArt name="recipient" class="row-icon" />跑腿</view><text class="value">{{ order.runner_name }}</text></view>
+        <view v-if="order.delivery_fee_cents" class="row"><view class="label"><CampusArt name="parcelFee" class="row-icon" />跑腿费</view><text class="value">￥{{ expressMoney(order.reward_cents) }}</text></view>
+        <view v-if="order.delivery_fee_cents" class="row"><view class="label"><CampusArt name="parcelFee" class="row-icon" />配送费</view><text class="value">￥{{ expressMoney(order.delivery_fee_cents || 0) }}</text></view>
+        <view class="row"><view class="label"><CampusArt name="parcelNote" class="row-icon" />订单编号</view><text class="value">{{ order.order_no }}</text></view>
+        <view class="row"><view class="label"><CampusArt name="parcelFee" class="row-icon" />订单金额</view><text class="value amount">¥{{ expressMoney(order.total_cents) }}</text></view>
       </view>
 
       <view v-if="delivery" class="section">
@@ -61,12 +72,14 @@
         <template v-else-if="order.status === 'delivered'">
           <button class="btn primary" :loading="busy" @tap="confirm">确认完成</button>
         </template>
+        <button v-if="order.status !== 'pending_payment' && order.status !== 'delivered'" class="btn primary" @tap="backToOrders">返回订单列表</button>
       </view>
     </template>
   </view>
 </template>
 
 <script setup lang="ts">
+import CampusArt from '@/components/CampusArt.vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import {
@@ -89,6 +102,7 @@ import { useModulesStore } from '@/stores/modules'
 const modules = useModulesStore()
 
 const auth = useAuthStore()
+const revealCode = ref(false)
 const orderId = ref('')
 const order = ref<ExpressPickupOrderDetail | null>(null)
 const delivery = ref<YunlabaDeliveryView | null>(null)
@@ -97,10 +111,27 @@ const paying = ref(false)
 const autoPay = ref(false)
 const busy = ref(false)
 
+function backToOrders() {
+  const pages = getCurrentPages()
+  if (pages[pages.length - 2]?.route === 'pages-express/index') uni.navigateBack()
+  else uni.redirectTo({ url: '/pages-express/index' })
+}
+
+const stages = ['待接单', '取件中', '配送中', '已送达', '已完成']
+const progressIndex = computed(() => ['pending_accept','accepted','picked_up','delivered','completed'].indexOf(order.value?.status || ''))
+const printTip = computed(() => {
+  if (!order.value?.paid_at || order.value.status === 'cancelled') return ''
+  switch (order.value.print_status) {
+    case 'not_configured': return '本校区未启用小票打印，请查看电子订单。'
+    case 'pending': return '小票待打印'
+    case 'printed': return '小票已打印'
+    case 'failed': return '小票打印失败，不影响已支付订单，无需重复付款。'
+    default: return '暂无小票打印记录'
+  }
+})
 const statusTip = computed(() => {
   switch (order.value?.status) {
     case 'pending_payment': return '完成支付后跑腿即可接单。'
-    case 'pending_accept': return '正在等待跑腿接单，可随时取消并原路退回。'
     case 'accepted': return '跑腿已接单，正在前往取件。'
     case 'picked_up': return '跑腿已取件，正在送往你的地址。'
     case 'delivered': return '跑腿已送达，请确认后完成订单。'
@@ -263,9 +294,10 @@ onShow(async () => {
 </script>
 
 <style scoped>
+@import './pickup.css';
 .page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 140rpx; box-sizing: border-box; }
 .empty { padding: 160rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
-.hero { background: linear-gradient(140deg, #2f6bff, #5b8dff); border-radius: 24rpx; padding: 32rpx; display: flex; flex-direction: column; color: #fff; }
+.hero { background: linear-gradient(140deg, #20a94c, #37be64); border-radius: 24rpx; padding: 32rpx; display: flex; flex-direction: column; color: #fff; }
 .hero-status { font-size: 26rpx; opacity: 0.9; }
 .hero-no { font-size: 24rpx; opacity: 0.8; margin-top: 8rpx; }
 .hero-reward { font-size: 56rpx; font-weight: 700; margin-top: 16rpx; }
@@ -278,12 +310,38 @@ onShow(async () => {
 .value.strong { font-weight: 700; letter-spacing: 2rpx; }
 .section-title { font-size: 26rpx; font-weight: 600; color: #111827; display: block; padding-top: 12rpx; }
 .event { display: flex; padding: 8rpx 0; }
-.event-dot { color: #2f6bff; margin-right: 8rpx; }
+.event-dot { color: #20a94c; margin-right: 8rpx; }
 .event-text { font-size: 24rpx; color: #6b7280; }
 .footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 20rpx 24rpx 40rpx; background: #fff; display: flex; gap: 16rpx; box-shadow: 0 -4rpx 16rpx rgba(17, 24, 39, 0.05); }
 .btn { flex: 1; border-radius: 999rpx; font-size: 28rpx; line-height: 84rpx; height: 84rpx; padding: 0; }
-.btn.primary { background: #2f6bff; color: #fff; }
-.btn.plain { background: #eef2ff; color: #2f6bff; }
+.btn.primary { background: #20a94c; color: #fff; }
+.btn.plain { background: #ebf9ee; color: #20a94c; }
 .btn.ghost { background: #f3f4f6; color: #6b7280; }
-.rider-card{display:flex;align-items:center;gap:18rpx;padding:20rpx;border-radius:20rpx;background:#eef2ff;margin-top:12rpx}.rider-avatar{display:flex;align-items:center;justify-content:center;width:72rpx;height:72rpx;border-radius:22rpx;background:linear-gradient(135deg,#2f6bff,#5b8dff);color:#fff;font-size:20px;font-weight:700;flex:none}.rider-main{min-width:0;flex:1}.rider-name,.rider-meta{display:block}.rider-name{font-size:28rpx;font-weight:700;color:#111827}.rider-meta{margin-top:6rpx;color:#6b7280;font-size:24rpx}.rider-call{height:64rpx;margin:0;padding:0 24rpx;border:1rpx solid #2f6bff;border-radius:999rpx;background:#fff;color:#2f6bff;font-size:26rpx;line-height:62rpx;flex:none}.tl-row{display:flex;gap:18rpx;padding-top:20rpx}.tl-row:first-of-type{padding-top:16rpx}.tl-dot{width:18rpx;height:18rpx;margin-top:9rpx;border-radius:50%;background:#d1d5db;box-shadow:0 0 0 4rpx #fff;flex:none}.tl-row.done .tl-dot{background:#2f6bff;box-shadow:0 0 0 4rpx #eef2ff}.tl-row.current .tl-dot{background:#2f6bff;box-shadow:0 0 0 6rpx rgba(47,107,255,.2)}.tl-content{min-width:0;flex:1}.tl-label,.tl-time{display:block}.tl-label{font-size:26rpx;color:#9ca3af}.tl-row.done .tl-label{color:#111827;font-weight:600}.tl-row.current .tl-label{color:#2f6bff;font-weight:700}.tl-time{margin-top:4rpx;color:#9ca3af;font-size:22rpx}
+.rider-card{display:flex;align-items:center;gap:18rpx;padding:20rpx;border-radius:20rpx;background:#ebf9ee;margin-top:12rpx}.rider-avatar{display:flex;align-items:center;justify-content:center;width:72rpx;height:72rpx;border-radius:22rpx;background:linear-gradient(135deg,#20a94c,#37be64);color:#fff;font-size:20px;font-weight:700;flex:none}.rider-main{min-width:0;flex:1}.rider-name,.rider-meta{display:block}.rider-name{font-size:28rpx;font-weight:700;color:#111827}.rider-meta{margin-top:6rpx;color:#6b7280;font-size:24rpx}.rider-call{height:64rpx;margin:0;padding:0 24rpx;border:1rpx solid #20a94c;border-radius:999rpx;background:#fff;color:#20a94c;font-size:26rpx;line-height:62rpx;flex:none}.tl-row{display:flex;gap:18rpx;padding-top:20rpx}.tl-row:first-of-type{padding-top:16rpx}.tl-dot{width:18rpx;height:18rpx;margin-top:9rpx;border-radius:50%;background:#d1d5db;box-shadow:0 0 0 4rpx #fff;flex:none}.tl-row.done .tl-dot{background:#20a94c;box-shadow:0 0 0 4rpx #ebf9ee}.tl-row.current .tl-dot{background:#20a94c;box-shadow:0 0 0 6rpx rgba(47,107,255,.2)}.tl-content{min-width:0;flex:1}.tl-label,.tl-time{display:block}.tl-label{font-size:26rpx;color:#9ca3af}.tl-row.done .tl-label{color:#111827;font-weight:600}.tl-row.current .tl-label{color:#20a94c;font-weight:700}.tl-time{margin-top:4rpx;color:#9ca3af;font-size:22rpx}
+
+.pickup-surface .hero { background:#fff; border-radius:30rpx; text-align:center; color:#142519; padding:22rpx; }
+.clock-art { width:394rpx; height:236rpx; margin:auto; }
+.pickup-surface .hero-status { color:#102317; font-size:38rpx; font-weight:800; }
+.pickup-surface .hero-reward { font-size:43rpx; color:#088339; }
+.pickup-surface .hero-no,.pickup-surface .hero-tip { color:#506259; opacity:1; font-size:24rpx; }
+.order-steps { display:flex; margin-top:30rpx; }
+.parcel-stage { flex:1; position:relative; font-size:24rpx; color:#58675f; }
+.stage-dot { width:26rpx; height:26rpx; border:3rpx solid #c7d1c9; border-radius:50%; margin:0 auto 12rpx; }
+.parcel-stage + .parcel-stage::before { content:''; position:absolute; height:4rpx; top:14rpx; left:-34%; width:68%; background:#d5e1d7; }
+.reached { color:#09803a; font-weight:700; }
+.reached .stage-dot,.parcel-stage.reached::before { border-color:#19b74d; background:#19b74d; }
+.pickup-surface .section .row { padding:15rpx 0; }
+
+
+.page.pickup-surface { padding-bottom:calc(172rpx + env(safe-area-inset-bottom)); }
+.order-summary .label { display:flex; gap:12rpx; align-items:center; width:176rpx; color:#263027; }
+.row-icon { width:42rpx; height:42rpx; }
+.order-summary .value { text-align:right; min-width:0; }
+.order-summary .row { padding:13rpx 0; }
+.order-summary .amount { font-size:35rpx; color:#098737; }
+.paid-check { display:inline-block; margin-right:14rpx; width:54rpx; line-height:54rpx; color:white; background:#1cc453; border-radius:50%; }
+.parcel-stage .stage-dot { width:30rpx; height:30rpx; font-size:22rpx; line-height:30rpx; color:white; }
+.parcel-stage + .parcel-stage::before { top:17rpx; left:calc(-50% + 18rpx); width:calc(100% - 36rpx); }
+.footer { padding-bottom:calc(24rpx + env(safe-area-inset-bottom)); }
+
 </style>

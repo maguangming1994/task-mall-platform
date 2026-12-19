@@ -7,15 +7,23 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Circle\Models\CircleAnnouncement;
+use App\Modules\Circle\Models\CircleCheckin;
 use App\Modules\Circle\Models\CircleMember;
+use App\Modules\Circle\Services\CircleCourseService;
 use App\Modules\Circle\Services\CircleDecorationService;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostLike;
 use App\Modules\Course\Models\Course;
+use App\Modules\Course\Models\CourseEnrollment;
+use App\Modules\Course\Models\CourseLessonProgress;
 use App\Modules\Material\Models\Material;
+use App\Modules\Material\Models\MaterialFetch;
 use App\Modules\Notification\Models\Notification;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Services\TaskClaimService;
+use App\Modules\Upload\Models\UploadedFile;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -43,6 +51,26 @@ class CircleShellController extends Controller
         ]);
     }
 
+    private function learningStats(Circle $circle, User $user): array
+    {
+        $claims = TaskClaim::query()->where('user_id', $user->id)->whereNull('cancelled_at')
+            ->whereIn('task_id', Task::query()->withoutGlobalScope('campus_context')
+                ->where('circle_id', $circle->id)->select('id'));
+        $total = (clone $claims)->count();
+        $enrollments = CourseEnrollment::query()->withoutGlobalScope('campus_context')
+            ->where('user_id', $user->id)
+            ->whereIn('course_id', $this->courseQuery($circle, null)->reorder()->select('id'))
+            ->select('id');
+
+        return [
+            'checkin_days' => CircleCheckin::query()->where('circle_id', $circle->id)
+                ->where('user_id', $user->id)->distinct()->count('checkin_date'),
+            'study_seconds' => (int) CourseLessonProgress::query()->whereIn('enrollment_id', $enrollments)
+                ->sum('position_seconds'),
+            'completion_rate' => $total ? (int) round(100 * $claims->whereNotNull('approved_at')->count() / $total) : null,
+        ];
+    }
+
     public function home(Request $request, Circle $circle, TaskClaimService $claims): JsonResponse
     {
         $this->assertAccessible($request, $circle);
@@ -60,11 +88,7 @@ class CircleShellController extends Controller
         $member->forceFill(['last_active_at' => now()])->saveQuietly();
 
         $recentPosts = $this->postQuery($circle, null)->limit(5)->get();
-        $recentTasks = Task::query()->withoutGlobalScope('campus_context')
-            ->where('status', 'published')
-            ->where(fn ($query) => $query
-                ->where('circle_id', $circle->id)
-                ->orWhere(fn ($nested) => $nested->whereNull('circle_id')->where('is_platform_wide', true)))
+        $recentTasks = $this->publishedTasks($circle)
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->limit(3)
@@ -86,15 +110,12 @@ class CircleShellController extends Controller
                 'mute_reason' => $member->isMuted() ? $member->mute_reason : null,
             ],
             'member_preview' => $this->memberPreview($circle),
+            'learning_stats' => $request->boolean('learning_stats')
+                ? $this->learningStats($circle, $request->user()) : null,
             'stats' => [
                 'member_count' => $circle->activeMembers()->count(),
                 'post_count' => $this->postQuery($circle, null)->count(),
-                'task_count' => Task::query()->withoutGlobalScope('campus_context')
-                    ->where('status', 'published')
-                    ->where(fn ($query) => $query
-                        ->where('circle_id', $circle->id)
-                        ->orWhere(fn ($nested) => $nested->whereNull('circle_id')->where('is_platform_wide', true)))
-                    ->count(),
+                'task_count' => $this->publishedTasks($circle)->count(),
                 'course_count' => $this->courseQuery($circle, null)->count(),
             ],
             'recent_posts' => $this->presentPosts($recentPosts, $request),
@@ -109,12 +130,13 @@ class CircleShellController extends Controller
 
         $data = $request->validate([
             'keyword' => ['nullable', 'string', 'max:60'],
+            'filter' => ['nullable', 'string', 'in:all,featured,question,experience,guide'],
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
         $page = (int) ($data['page'] ?? 1);
         $size = (int) ($data['page_size'] ?? 20);
-        $query = $this->postQuery($circle, $data['keyword'] ?? null);
+        $query = $this->postQuery($circle, $data['keyword'] ?? null, $data['filter'] ?? null);
         $total = (clone $query)->count();
         $items = $query->forPage($page, $size)->get();
 
@@ -122,6 +144,15 @@ class CircleShellController extends Controller
             'items' => $this->presentPosts($items, $request),
             'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total, 'has_more' => $page * $size < $total],
         ]);
+    }
+
+    private function publishedTasks(Circle $circle): Builder
+    {
+        return Task::query()->withoutGlobalScope('campus_context')
+            ->where('status', 'published')
+            ->where(fn ($query) => $query
+                ->where('circle_id', $circle->id)
+                ->orWhere(fn ($nested) => $nested->whereNull('circle_id')->where('is_platform_wide', true)));
     }
 
     public function tasks(Request $request, Circle $circle, TaskClaimService $claims): JsonResponse
@@ -136,11 +167,7 @@ class CircleShellController extends Controller
         $page = (int) ($data['page'] ?? 1);
         $size = (int) ($data['page_size'] ?? 20);
 
-        $query = Task::query()->withoutGlobalScope('campus_context')
-            ->where('status', 'published')
-            ->where(fn ($nested) => $nested
-                ->where('circle_id', $circle->id)
-                ->orWhere(fn ($platform) => $platform->whereNull('circle_id')->where('is_platform_wide', true)));
+        $query = $this->publishedTasks($circle);
         $total = (clone $query)->count();
         $tasks = $query->orderByDesc('published_at')->orderByDesc('id')->forPage($page, $size)->get();
 
@@ -150,38 +177,26 @@ class CircleShellController extends Controller
         ]);
     }
 
-    public function courses(Request $request, Circle $circle): JsonResponse
+    public function courses(Request $request, Circle $circle, CircleCourseService $courses): JsonResponse
     {
         $this->assertAccessible($request, $circle);
         $this->requireMember($request, $circle);
 
         $data = $request->validate([
+            'status' => ['nullable', Rule::in(['all', 'learning', 'completed'])],
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
-        $page = (int) ($data['page'] ?? 1);
-        $size = (int) ($data['page_size'] ?? 20);
 
-        $query = $this->courseQuery($circle, null);
-        $total = (clone $query)->count();
-        $courses = $query->forPage($page, $size)->get();
+        return ApiResponse::success($courses->paginate($circle, $request->user(), $data));
+    }
 
-        return ApiResponse::success([
-            'items' => $courses->map(fn (Course $course) => [
-                'id' => $course->public_id,
-                'title' => $course->title,
-                'subtitle' => $course->subtitle,
-                'cover' => $course->cover,
-                'type' => $course->type,
-                'sale_type' => $course->sale_type,
-                'price_cents' => (int) $course->price_cents,
-                'points_price' => (int) $course->points_price,
-                'student_count' => (int) $course->student_count,
-                'lesson_count' => (int) $course->lesson_count,
-                'rating' => (float) $course->rating,
-            ])->values(),
-            'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total, 'has_more' => $page * $size < $total],
-        ]);
+    public function course(Request $request, Circle $circle, string $course, CircleCourseService $courses): JsonResponse
+    {
+        $this->assertAccessible($request, $circle);
+        $this->requireMember($request, $circle);
+
+        return ApiResponse::success($courses->detail($circle, $request->user(), $course));
     }
 
     /**
@@ -194,6 +209,7 @@ class CircleShellController extends Controller
 
         $data = $request->validate([
             'keyword' => ['nullable', 'string', 'max:60'],
+            'category_id' => ['nullable', 'string', 'max:40'],
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
@@ -210,9 +226,12 @@ class CircleShellController extends Controller
             ->when($data['keyword'] ?? null, fn ($nested, $keyword) => $nested
                 ->where(fn ($text) => $text
                     ->where('title', 'like', '%'.$keyword.'%')
-                    ->orWhere('description', 'like', '%'.$keyword.'%')));
+                    ->orWhere('description', 'like', '%'.$keyword.'%')))
+            ->when($data['category_id'] ?? null, fn ($nested, $categoryId) => $nested
+                ->whereHas('category', fn ($category) => $category->where('public_id', $categoryId)));
         $total = (clone $query)->count();
         $items = $query
+            ->with('category')
             ->orderByRaw('CASE WHEN circle_id IS NULL THEN 1 ELSE 0 END')
             ->latest('id')
             ->forPage($page, $size)
@@ -223,7 +242,12 @@ class CircleShellController extends Controller
                 'id' => $material->public_id,
                 'title' => $material->title,
                 'description' => $material->description,
+                'category' => $material->category ? [
+                    'id' => $material->category->public_id,
+                    'name' => $material->category->name,
+                ] : null,
                 'netdisk_type' => $material->netdisk_type,
+                'netdisk_label' => Material::NETDISK_TYPES[$material->netdisk_type] ?? '其他资源',
                 'file_type' => $material->file_type,
                 'uploader_name' => $material->uploader_name ?: '圈成员',
                 'view_count' => (int) $material->view_count,
@@ -232,6 +256,56 @@ class CircleShellController extends Controller
                 'created_at' => $material->created_at?->toDateTimeString(),
             ]),
             'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total, 'has_more' => $page * $size < $total],
+        ]);
+    }
+
+    /**
+     * 圈内资料详情：本圈资料 + 平台共享资料，附带分享人信息与获取状态。
+     */
+    public function material(Request $request, Circle $circle, string $material): JsonResponse
+    {
+        $this->assertAccessible($request, $circle);
+        $this->requireMember($request, $circle);
+
+        $item = Material::query()
+            ->withoutGlobalScope('campus_context')
+            ->where('public_id', $material)
+            ->where('status', 'approved')
+            ->where(fn ($nested) => $nested
+                ->where('circle_id', $circle->id)
+                ->orWhereNull('circle_id'))
+            ->with(['category', 'uploader'])
+            ->first();
+        abort_if($item === null, 404, '资料不存在或尚未通过审核。');
+
+        $item->increment('view_count');
+        $user = $request->user();
+
+        return ApiResponse::success([
+            'material' => [
+                'id' => $item->public_id,
+                'title' => $item->title,
+                'description' => $item->description,
+                'category' => $item->category ? [
+                    'id' => $item->category->public_id,
+                    'name' => $item->category->name,
+                ] : null,
+                'netdisk_type' => $item->netdisk_type,
+                'netdisk_label' => Material::NETDISK_TYPES[$item->netdisk_type] ?? '其他资源',
+                'file_type' => $item->file_type,
+                'uploader' => [
+                    'id' => $item->uploader?->public_id,
+                    'name' => $item->uploader_name ?: ($item->uploader?->nickname ?? '圈成员'),
+                ],
+                'view_count' => (int) $item->view_count,
+                'fetch_count' => (int) $item->fetch_count,
+                'created_at' => $item->created_at?->toDateTimeString(),
+                'is_circle_material' => $item->circle_id === $circle->id,
+            ],
+            'already_fetched' => $user !== null && MaterialFetch::query()
+                ->where('material_id', $item->id)
+                ->where('user_id', $user->id)
+                ->exists(),
         ]);
     }
 
@@ -362,6 +436,8 @@ class CircleShellController extends Controller
 
         $data = $request->validate([
             'member_keyword' => ['nullable', 'string', 'max:30'],
+            'recent_only' => ['sometimes', 'boolean'],
+            'overview' => ['sometimes', 'boolean'],
             'member_role' => ['nullable', Rule::in([CircleMember::ROLE_OWNER, CircleMember::ROLE_ADMIN, CircleMember::ROLE_MEMBER])],
             'member_muted' => ['nullable', Rule::in(['0', '1'])],
             'member_page' => ['nullable', 'integer', 'min:1'],
@@ -370,7 +446,21 @@ class CircleShellController extends Controller
         $memberPage = (int) ($data['member_page'] ?? 1);
         $memberSize = (int) ($data['member_page_size'] ?? 20);
 
+        $since = now()->subDays(7);
+        $overview = null;
+        if ($request->boolean('overview')) {
+            $active = $circle->activeMembers()->where('last_active_at', '>=', $since);
+            $notices = CircleAnnouncement::query()->where('circle_id', $circle->id);
+            $overview = [
+                'recent_count' => (clone $active)->count(),
+                'recent' => $active->with('user:id,public_id,nickname')->latest('last_active_at')->limit(3)->get()
+                    ->map(fn ($item) => ['user_id' => $item->user?->public_id, 'nickname' => $item->user?->nickname ?? '同学']),
+                'announcement_count' => max($circle->announcement ? 1 : 0, (clone $notices)->count()),
+                'latest' => $circle->announcement ?? $notices->latest('id')->value('content'),
+            ];
+        }
         $memberQuery = $circle->activeMembers()
+            ->when($request->boolean('recent_only'), fn ($q) => $q->where('last_active_at', '>=', $since)->latest('last_active_at'))
             ->with('user:id,public_id,nickname')
             ->when($data['member_keyword'] ?? null, fn ($query, $keyword) => $query
                 ->whereHas('user', fn ($user) => $user->where('nickname', 'like', '%'.$keyword.'%')))
@@ -404,7 +494,7 @@ class CircleShellController extends Controller
                 'member_count' => $circle->activeMembers()->count(),
                 'new_members_7d' => $circle->activeMembers()->where('joined_at', '>=', now()->subDays(7))->count(),
                 'post_count' => $this->postQuery($circle, null)->count(),
-                'task_count' => Task::query()->withoutGlobalScope('campus_context')->where('circle_id', $circle->id)->count(),
+                'task_count' => $this->publishedTasks($circle)->count(),
                 'course_count' => $this->courseQuery($circle, null)->count(),
             ],
             'code' => [
@@ -416,6 +506,7 @@ class CircleShellController extends Controller
                 'used_count' => (int) $circle->code_used_count,
                 'remaining_uses' => $circle->remainingCodeUses(),
             ],
+            'overview' => $overview,
             'members' => $members,
             'member_pagination' => [
                 'page' => $memberPage,
@@ -433,17 +524,22 @@ class CircleShellController extends Controller
      */
     private function memberPreview(Circle $circle, int $limit = 6): array
     {
-        return $circle->activeMembers()
-            ->with('user:id,public_id,nickname')
+        $members = $circle->activeMembers()
+            ->with('user:id,public_id,nickname,avatar_file_id')
             ->orderByRaw("CASE WHEN role = 'owner' THEN 0 WHEN role = 'admin' THEN 1 ELSE 2 END")
             ->orderBy('id')
             ->limit($limit)
-            ->get()
-            ->map(fn (CircleMember $member) => [
-                'user_id' => $member->user?->public_id,
-                'nickname' => $member->user?->nickname ?: '同学',
-                'role' => $member->role,
-            ])
+            ->get();
+        $avatars = UploadedFile::query()->whereIn('id', $members->pluck('user.avatar_file_id')->filter())
+            ->get()->mapWithKeys(fn ($file) => [$file->id => rtrim((string) config('app.url'), '/')
+                .route('user-avatars.show', ['file' => $file], false)]);
+
+        return $members->map(fn (CircleMember $member) => [
+            'user_id' => $member->user?->public_id,
+            'avatar_url' => $avatars->get($member->user?->avatar_file_id),
+            'nickname' => $member->user?->nickname ?: '同学',
+            'role' => $member->role,
+        ])
             ->values()
             ->all();
     }
@@ -497,7 +593,7 @@ class CircleShellController extends Controller
         ];
     }
 
-    private function postQuery(Circle $circle, ?string $keyword)
+    private function postQuery(Circle $circle, ?string $keyword, ?string $filter = null)
     {
         return CommunityPost::query()
             // 圈内动态按圈子隔离，不再叠加校区过滤（口令圈本身就是跨校入口）
@@ -505,6 +601,13 @@ class CircleShellController extends Controller
             ->where('status', 'published')
             ->whereHas('circles', fn ($query) => $query->where('circles.id', $circle->id))
             ->when($keyword, fn ($query, $value) => $query->where('title', 'like', '%'.$value.'%'))
+            ->when($filter === 'featured', fn ($query) => $query
+                ->whereNotNull('circle_featured_at')
+                ->where(fn ($nested) => $nested
+                    ->whereNull('circle_featured_until')
+                    ->orWhere('circle_featured_until', '>', now())))
+            ->when(in_array($filter, ['question', 'experience', 'guide'], true), fn ($query, $value) => $query
+                ->where('category_code', $value))
             ->orderByRaw('CASE WHEN circle_pinned_at IS NOT NULL THEN 0 ELSE 1 END')
             ->orderBy('circle_pin_order')
             ->orderByDesc('published_at')
@@ -542,6 +645,7 @@ class CircleShellController extends Controller
                     'id' => $author?->public_id,
                     'nickname' => $author?->nickname ?: '同学',
                 ],
+                'category_code' => $post->category_code,
                 'like_count' => (int) $post->like_count,
                 'liked_by_me' => in_array($post->id, $likedIds, true),
                 'comment_count' => (int) $post->comment_count,
@@ -562,8 +666,17 @@ class CircleShellController extends Controller
     {
         $user = $request->user();
 
+        $mine = $user ? TaskClaim::query()->where('user_id', $user->id)
+            ->whereIn('task_id', $tasks->pluck('id'))->latest('id')->get() : collect();
+        $latest = $mine->whereNotIn('status', ['cancelled', 'expired'])->groupBy('task_id');
+
         return $tasks
-            ->map(fn (Task $task) => $claims->publicTask($task, false, $user))
+            ->map(function (Task $task) use ($claims, $user, $mine, $latest): array {
+                $item = $claims->publicTask($task, false, $user, $mine);
+                $item['my_claim_id'] = $latest->get($task->id)?->first()?->public_id;
+
+                return $item;
+            })
             ->filter(fn (array $task) => ($task['visibility'] ?? 'public') === 'public')
             ->values()
             ->all();

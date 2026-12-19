@@ -4,7 +4,9 @@
     :class="{ 'is-authenticated': auth.isAuthenticated, 'is-guest': !auth.isAuthenticated }"
     :style="pageStyle"
   >
-    <view class="home-v13-safe" />
+    <image v-if="!home.modules.page_background_url && !decorationProvidesHeader" class="campus-sky" :src="campus.selected && campus.selected.name !== '南昌大学' ? '/static/campus-v2/messages.jpg' : '/static/campus-v2/home.jpg'" mode="aspectFill"  />
+    <view v-else class="home-v13-safe" />
+    <CampusReward :status="rewardStatus" @close="rewardStatus = null" />
 
     <!-- 顶部：校区 + 搜索 + 消息（装修自带顶部区块时隐藏，避免与装修重复） -->
     <view v-if="!(decorationMode && decorationProvidesHeader)" class="home-v13-head">
@@ -27,7 +29,7 @@
         @click="openNotifications"
       >
         <view class="home-v13-bell-icon" />
-        <view v-if="auth.isAuthenticated" class="home-v13-bell-dot" />
+        <view v-if="notificationStore.unreadTotal > 0" class="home-v13-bell-dot">{{ notificationStore.badgeText }}</view>
       </view>
     </view>
 
@@ -50,9 +52,9 @@
             <text class="home-v13-pc-sub">今日已赚 +{{ todayEarned }}</text>
           </text>
         </view>
-        <button class="home-v13-pc-sign" :class="{ signed: checkedInToday }" @click="goCheckIn">
+        <button class="home-v13-pc-sign" :disabled="signing" :class="{ signed: checkedInToday }" @click="goCheckIn">
           <text class="home-v13-pc-sign-icon">✓</text>
-          {{ checkedInToday ? '今日已签' : '每日签到' }}
+          {{ signing ? '签到中' : checkedInToday ? '今日已签' : '每日签到' }}
         </button>
       </view>
       <view class="home-v13-sign-strip">
@@ -64,7 +66,7 @@
         >
           <view class="home-v13-sign-day-badge">
             <text v-if="day.done" class="home-v13-sign-day-check">✓</text>
-            <text v-else class="home-v13-sign-day-coin">{{ day.reward ?? '¥' }}</text>
+            <text v-else class="home-v13-sign-day-coin">{{ day.reward ?? '–' }}</text>
           </view>
           <text class="home-v13-sign-day-label">{{ day.label }}</text>
         </view>
@@ -81,7 +83,7 @@
       >
         <view class="home-v13-king-icon" :style="kingIconStyle(item.tone)">
           <image v-if="item.iconSrc" class="home-v13-king-icon-img" :src="item.iconSrc" mode="aspectFit" />
-          <text v-else>{{ item.mark || item.displayLabel.slice(0, 1) }}</text>
+          <text v-else-if="item.mark">{{ item.mark }}</text><image v-else class="home-v13-king-icon-img" src="/static/icons/cat-all.svg" mode="aspectFit" />
         </view>
         <text class="home-v13-king-label">{{ item.displayLabel }}</text>
       </view>
@@ -99,16 +101,15 @@
         <text class="home-v13-promo-btn">{{ activeHeroSlide.button_text || '立即查看' }}</text>
       </view>
       <image
-        v-if="activeHeroSlide.image_url && !failedHeroImages[activeHeroSlide.id]"
-        class="home-v13-promo-img"
+        class="home-v13-promo-img" :class="{ wide: activeHeroSlide.image_url && !failedHeroImages[activeHeroSlide.id] }"
         :src="heroImageSource(activeHeroSlide)"
-        mode="aspectFill"
+        mode="aspectFit"
         @error="handleHeroImageError(activeHeroSlide)"
       />
     </view>
 
     <!-- 任务推荐流 -->
-    <view v-if="!overrideFeed" class="home-v13-feed-tabs">
+    <view v-if="!overrideFeed" class="home-v13-feed-tabs" :class="{ 'without-head': decorationMode && decorationProvidesHeader }">
       <text
         v-for="tab in feedTabOptions"
         :key="tab.id"
@@ -170,7 +171,7 @@
       </view>
 
       <view class="home-v13-post-foot">
-        <text class="home-v13-post-pts">{{ taskRewardText(task) }}</text>
+        <text class="home-v13-post-pts" :class="{ multi: task.rewards?.length > 1 }">{{ taskRewardSummary(task.rewards) }}</text>
         <text v-if="task.location_text" class="home-v13-post-loc">@ {{ task.location_text }}</text>
         <button class="home-v13-post-btn" :class="{ 'home-v13-post-btn--disabled': !task.can_claim }" :disabled="!task.can_claim" @click.stop="openTaskDetail(task.id)">{{ taskActionLabel(task) }}</button>
       </view>
@@ -212,7 +213,9 @@ import { openPrimaryNavigation } from '@/api/navigation'
 import { listProducts, type MallProduct } from '@/api/products'
 import { listHallTasks, listMyTaskClaims, type HallTask, type TaskClaim, type TaskReward } from '@/api/tasks'
 import { getPointAccount } from '@/api/assets'
-import { getDailyCheckIn, type DailyCheckInStatus } from '@/api/growth'
+import CampusReward from '@/components/CampusReward.vue'
+import { taskRewardSummary } from '@/utils/taskReward'
+import { getDailyCheckIn, submitDailyCheckIn, type DailyCheckInStatus } from '@/api/growth'
 import { resolveApiAssetUrl } from '@/api/http'
 import { enableWechatShare } from '@/platform/wechatJssdk'
 import { formatRelativeTime } from '@/utils/dateTime'
@@ -222,6 +225,7 @@ import CampusSelector from '@/components/CampusSelector.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
 import type { Campus } from '@/api/campuses'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/notifications'
 import { useCampusStore } from '@/stores/campus'
 import { useModulesStore } from '@/stores/modules'
 import { useIconConfigStore } from '@/stores/icons'
@@ -237,6 +241,7 @@ type RegisteredProductCard = { id: string; name: string; image_url: string; pric
 
 const fallbackHeroImage = '/static/home/hero-campus-reward.png'
 const auth = useAuthStore()
+const notificationStore = useNotificationStore()
 const campus = useCampusStore()
 const modules = useModulesStore()
 const icons = useIconConfigStore()
@@ -393,6 +398,10 @@ function createDefaultHome(): HomeContent {
 const home = ref<HomeContent>(createDefaultHome())
 const topSafeAreaStyle = createTopSafeAreaStyle()
 const activeHeroSlide = computed(() => home.value.carousel.items[activeHeroIndex.value] || home.value.carousel.items[0])
+const campusIcons: Record<string, string> = Object.fromEntries(
+  ['cat-errand','cat-ai-lab','cat-lottery','cat-study','cat-express','cat-course','cat-secondhand','cat-skill']
+    .map((id, i) => [id, '/static/campus-v2/icon' + i + '.jpg'])
+)
 const categoryIconMap: Record<string, string> = {
   'cat-errand': '/static/icons/cat-errand.svg',
   'cat-study': '/static/icons/cat-study.svg',
@@ -468,7 +477,7 @@ const quickEntries = computed(() => {
     .map((item) => ({
       ...item,
       action: () => handleKingLink(item.link_type, item.id),
-      iconSrc: icons.resolve(categoryIconMap[item.id] || item.icon_url),
+      iconSrc: campusIcons[item.id] || icons.resolve(categoryIconMap[item.id] || item.icon_url),
       displayLabel: icons.label(item.label, categoryIconMap[item.id] || item.icon_url),
     }))
 })
@@ -492,7 +501,7 @@ const activeClaimPercent = computed(() => {
 })
 const recommendedRewardText = computed(() => {
   const rewards = recommendedTask.value?.rewards || []
-  return rewards.length ? rewards.map(rewardLabel).join(' + ') : home.value.modules.recommendation.reward_text
+  return rewards.length ? taskRewardSummary(rewards) : home.value.modules.recommendation.reward_text
 })
 const recommendedTimeText = computed(() => {
   const minutes = recommendedTask.value?.average_completion_minutes
@@ -516,13 +525,13 @@ const activeClaimDescriptionText = computed(() => plainText(
 ))
 const activeClaimRewardText = computed(() => {
   const rewards = activeClaim.value?.rewards || []
-  return rewards.length ? rewards.map(rewardLabel).join(' + ') : '任务奖励'
+  return taskRewardSummary(rewards)
 })
 const registeredProducts = computed<RegisteredProductCard[]>(() => {
   const live = mallProducts.value.slice(0, 4).map((product) => ({
     id: product.id,
     name: product.name,
-    image_url: product.gallery_images?.[0]?.url || '',
+    image_url: resolveApiAssetUrl(product.gallery_images?.[0]?.url || product.cover_file_id),
     price_text: mallProductPrice(product),
     live: true,
   }))
@@ -641,6 +650,7 @@ function stopDecorationAutoRefresh() {
 }
 
 onShow(async () => {
+  void notificationStore.refresh()
   // 登录用户未绑校 / 档案不完整：强制进入三步绑校向导（匿名浏览不拦截）
   void ensureCampusBinding()
   void modules.ensureReady().then(() => {
@@ -829,7 +839,7 @@ function quickArtIcon(id: string, linkType: HomeLinkType) {
 
 function heroImageSource(slide: HomeCarouselItem) {
   if (slide.image_url && !failedHeroImages.value[slide.id]) return resolveApiAssetUrl(slide.image_url)
-  return fallbackHeroImage
+  return '/static/campus-v2/bike.jpg'
 }
 
 function handleHeroImageError(slide: HomeCarouselItem) {
@@ -845,11 +855,6 @@ function priorityIcon(id: 'assets' | 'referrals') {
   return home.value.modules.priority_entries?.find((entry) => entry.id === id)?.icon_url || ''
 }
 
-function rewardLabel(reward: TaskReward) {
-  if (reward.type === 'wallet_balance') return `+¥${Number(reward.balance_amount || 0).toFixed(2)}`
-  if (reward.type === 'coupon') return `+${reward.quantity || 1}张券`
-  return `+${Number(reward.points || 0).toLocaleString()} 积分`
-}
 
 function taskDifficultyLabel(task: HallTask | null) {
   if (!task) return home.value.modules.recommendation.tag || '简单'
@@ -893,12 +898,27 @@ function openOrders() { auth.isAuthenticated ? uni.navigateTo({ url: '/pages/ord
 function openSecondHand() { uni.navigateTo({ url: '/pages/second-hand/index' }) }
 function openMaterial() { uni.navigateTo({ url: '/pages/material/index' }) }
 function openExpressPickup() { uni.navigateTo({ url: '/pages-express/index' }) }
-function openNotifications() { auth.isAuthenticated ? uni.navigateTo({ url: '/pages/notifications/index' }) : openLogin() }
+function openNotifications() { auth.isAuthenticated ? uni.navigateTo({ url: '/pages/message/index' }) : openLogin() }
 function openAssets() { auth.isAuthenticated ? uni.navigateTo({ url: '/pages/assets/index' }) : openLogin() }
 function openPushCenter() { auth.isAuthenticated ? uni.navigateTo({ url: '/pages/push-center/index' }) : openLogin() }
 function openReferrals() { auth.isAuthenticated ? uni.navigateTo({ url: '/pages/referrals/index' }) : openLogin() }
 function openFloatingSupport() { uni.navigateTo({ url: '/pages/support/index' }) }
-function goCheckIn() { uni.navigateTo({ url: '/pages/check-in/index' }) }
+const signing = ref(false)
+const rewardStatus = ref<DailyCheckInStatus | null>(null)
+async function goCheckIn() {
+  if (signing.value) return
+  if (!auth.accessToken) return openLogin()
+  if (checkedInToday.value) return uni.navigateTo({ url: '/pages/check-in/index' })
+  signing.value = true
+  try {
+    const status = await submitDailyCheckIn(auth.accessToken)
+    checkInStatus.value = status
+    if (status.checked_in_today) rewardStatus.value = status
+    void loadRegisteredHomeData()
+  } catch (e) {
+    uni.showToast({ title: e instanceof Error ? e.message : '签到失败，请稍后重试', icon: 'none' })
+  } finally { signing.value = false }
+}
 function openTaskDetail(id: string) { uni.navigateTo({ url: `/pages/task-detail/index?id=${id}` }) }
 
 function handleDecorationLink(link: string) {
@@ -989,11 +1009,6 @@ function handlePopupAction() {
 }
 
 // v13 新增工具函数
-function taskRewardText(task: HallTask) {
-  const rewards = task.rewards || []
-  if (!rewards.length) return '+0 积分'
-  return rewards.map(rewardLabel).join(' + ')
-}
 
 const feedTabOptions: Array<{ id: FeedTab; label: string }> = [
   { id: 'recommend', label: '推荐' },
@@ -1074,7 +1089,7 @@ function kingIconStyle(tone: string) {
 .home-v13-bell-icon{width:34rpx;height:38rpx;border:3rpx solid #191B1F;border-bottom:0;border-radius:16rpx 16rpx 4rpx 4rpx;position:relative}
 .home-v13-bell-icon::before{content:'';position:absolute;right:-6rpx;bottom:-4rpx;left:-6rpx;height:4rpx;border-radius:4rpx;background:#191B1F}
 .home-v13-bell-icon::after{content:'';position:absolute;bottom:-10rpx;left:10rpx;width:12rpx;height:6rpx;border-radius:0 0 8rpx 8rpx;background:#191B1F}
-.home-v13-bell-dot{position:absolute;top:14rpx;right:16rpx;width:14rpx;height:14rpx;border-radius:50%;background:#FF3B30;border:3rpx solid #fff}
+.home-v13-bell-dot{position:absolute;top:4rpx;right:2rpx;min-width:26rpx;height:26rpx;padding:0 6rpx;box-sizing:border-box;border-radius:26rpx;background:#FF3B30;border:3rpx solid #fff;color:#fff;font-size:18rpx;line-height:20rpx;font-weight:800;text-align:center}
 
 /* ============ 积分卡片 ============ */
 .home-v13-point-card{margin:24rpx 24rpx 0;border-radius:36rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;padding:32rpx 32rpx 28rpx;position:relative;overflow:hidden;box-shadow:0 20rpx 48rpx rgba(11,191,99,.28)}
@@ -1106,19 +1121,21 @@ function kingIconStyle(tone: string) {
 .home-v13-king-label{font-size:22rpx;color:#3A3D43}
 
 /* ============ 橙色推广横幅 ============ */
-.home-v13-promo{margin:20rpx 24rpx 0;border-radius:32rpx;background:linear-gradient(135deg,#FF9A3D,#F2620A);height:168rpx;display:flex;align-items:center;overflow:hidden;position:relative;color:#fff;box-shadow:0 16rpx 36rpx rgba(242,98,10,.22)}
+.home-v13-promo{min-height:196rpx;margin:20rpx 24rpx 0;border-radius:32rpx;background:linear-gradient(135deg,#FF9A3D,#F2620A);height:auto;display:flex;align-items:center;overflow:hidden;position:relative;color:#fff;box-shadow:0 16rpx 36rpx rgba(242,98,10,.22)}
 .home-v13-promo-text{flex:1;padding:0 32rpx;position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center}
 .home-v13-promo-title{font-size:34rpx;font-weight:800;display:flex;align-items:center;gap:10rpx}
 .home-v13-promo-desc{font-size:22rpx;opacity:.92;margin-top:6rpx}
 .home-v13-promo-btn{display:inline-flex;align-items:center;height:48rpx;padding:0 20rpx;border-radius:24rpx;background:#fff;color:#F2620A;font-size:22rpx;font-weight:700;margin-top:12rpx;align-self:flex-start}
-.home-v13-promo-img{width:300rpx;height:100%;flex:none;mask-image:linear-gradient(to right,transparent,#000 38%);-webkit-mask-image:linear-gradient(to right,transparent,#000 38%)}
+.home-v13-promo-img{width:260rpx;height:100%;flex:none;mask-image:linear-gradient(to right,transparent,#000 38%);-webkit-mask-image:linear-gradient(to right,transparent,#000 38%)}
 
 /* ============ Feed Tabs ============ */
-.home-v13-feed-tabs{display:flex;align-items:center;gap:36rpx;padding:28rpx 32rpx 4rpx;font-size:26rpx;color:#767C85}
-.home-v13-feed-tab{padding-bottom:8rpx}
+.home-v13-feed-tabs{position:sticky;top:var(--campus-head-height);z-index:11;display:flex;align-items:center;gap:32rpx;padding:0 32rpx;background:#faf8f3;font-size:26rpx;color:#535e64}
+.home-v13-feed-tabs.without-head{top:env(safe-area-inset-top,0px)}
+.home-v13-feed-tabs .home-v13-feed-tab,.home-v13-feed-tabs .home-v13-feed-more{display:flex;align-items:center;min-height:44px;padding:0 4rpx}
+
 .home-v13-feed-tab.active{color:#191B1F;font-size:30rpx;font-weight:700;position:relative}
-.home-v13-feed-tab.active::after{content:'';position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:36rpx;height:6rpx;border-radius:4rpx;background:#0BBF63}
-.home-v13-feed-more{margin-left:auto;font-size:24rpx;color:#9AA0A8;padding-bottom:8rpx}
+.home-v13-feed-tab.active::after{content:'';position:absolute;left:50%;bottom:6rpx;transform:translateX(-50%);width:36rpx;height:6rpx;border-radius:4rpx;background:#0BBF63}
+.home-v13-feed-more{margin-left:auto;font-size:24rpx;color:#66746f}
 
 /* ============ 社交式任务卡片 post ============ */
 .home-v13-post{background:#fff;border-radius:28rpx;margin:20rpx 24rpx 0;padding:28rpx 24rpx 22rpx;box-shadow:0 2rpx 4rpx rgba(23,26,23,.03),0 12rpx 40rpx rgba(23,26,23,.05)}
@@ -1140,11 +1157,15 @@ function kingIconStyle(tone: string) {
 .home-v13-post-gallery{margin-top:16rpx;display:grid;gap:10rpx}
 .home-v13-post-gallery.g-1{grid-template-columns:1fr}
 .home-v13-post-gallery.g-2{grid-template-columns:1fr 1fr}
-.home-v13-post-gallery.g-3{grid-template-columns:1fr 1fr 1fr}
-.home-v13-post-gallery-img{width:100%;aspect-ratio:1/1;border-radius:16rpx;background:#F4F6F4}
+.home-v13-post-gallery.g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g-3 .home-v13-post-gallery-img{height:204rpx}
+.g-2 .home-v13-post-gallery-img{height:310rpx}
+.g-1 .home-v13-post-gallery-img{height:394rpx}
+.home-v13-post-gallery-img{display:block;width:100%;height:auto;min-width:0;aspect-ratio:1/1;border-radius:16rpx;background:#F4F6F4}
 .home-v13-post-gallery.g-1 .home-v13-post-gallery-img{aspect-ratio:16/10}
 .home-v13-post-foot{display:flex;align-items:center;margin-top:18rpx;gap:14rpx}
 .home-v13-post-pts{font-size:34rpx;font-weight:800;color:#08A152;line-height:1}
+.home-v13-post-pts.multi{min-width:0;font-size:25rpx;line-height:1.4;overflow-wrap:anywhere}
 .home-v13-post-loc{font-size:21rpx;color:#9AA0A8;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-v13-post-btn{margin-left:auto;height:60rpx;padding:0 34rpx;border-radius:30rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:24rpx;font-weight:600;box-shadow:0 8rpx 20rpx rgba(11,191,99,.28);border:0}
 .home-v13-post-btn::after{display:none}
@@ -1170,4 +1191,27 @@ function kingIconStyle(tone: string) {
 .home-v13-popup-button{height:82rpx;margin-top:26rpx;border:0;border-radius:999rpx;background:linear-gradient(110deg,#08ac69,#0ac383);color:#fff;font-size:15px;font-weight:900;line-height:82rpx;box-shadow:0 12rpx 26rpx rgba(7,170,105,.2)}
 .home-v13-popup-button::after{display:none}
 .home-v13-popup-muted{display:block;margin-top:20rpx;color:#71818c;font-size:13px;line-height:1.4;text-align:center;text-decoration:underline;text-underline-offset:4rpx}
+
+.campus-sky{display:block;width:100%;height:calc(188rpx + env(safe-area-inset-top));mask-image:linear-gradient(black 80%,transparent)}
+.home-v13{background:linear-gradient(#d9f8ec,#f4fdf0 388rpx,#faf7f1 980rpx);min-height:100vh}
+.home-v13{--campus-head-height:calc(env(safe-area-inset-top,0px) + max(42px,72rpx) + 24rpx)}
+.home-v13-head{position:sticky;top:0;z-index:12;height:var(--campus-head-height);box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 10rpx) 30rpx 14rpx;background:linear-gradient(#dff9f0,#f3fcf2)}
+.home-v13-search{min-width:0;height:62rpx;font-size:24rpx}
+.home-v13-search-placeholder{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.home-v13-point-card{margin:10rpx 32rpx 20rpx;border-radius:28rpx;background:radial-gradient(circle at 95% 0,#ffffff1a 0 32%,transparent 32%),linear-gradient(128deg,#02cb6b,#00a451);box-shadow:0 12rpx 30rpx #08bd6120}
+.home-v13-sign-strip{margin-top:16rpx;padding:12rpx 8rpx}
+.home-v13-king,.home-v13-post,.home-v13-promo{margin:18rpx 32rpx;border-radius:30rpx;box-shadow:0 10rpx 30rpx #5945230c}
+.home-v13-king-icon-img{width:80rpx;height:74rpx;border-radius:20rpx}
+.home-v13-post{padding:20rpx 26rpx;background:white}
+.home-v13-post-body{font-size:26rpx;line-height:1.48;color:#121920}
+.home-v13-post-btn:not([disabled]){background:linear-gradient(140deg,#0ad580,#00a654);box-shadow:0 8rpx 16rpx #00b65a22}
+.home-v13-post-gallery-img{border-radius:16rpx}
+
+.home-v13-promo-text{min-width:0;box-sizing:border-box;padding:17rpx 252rpx 17rpx 28rpx}
+.home-v13-promo-img{position:absolute;right:0;top:0;height:100%}
+.home-v13-promo-img.wide{width:100%;right:-12%;z-index:0;mask-image:linear-gradient(to right,transparent 45%,#000 70%);-webkit-mask-image:linear-gradient(to right,transparent 45%,#000 70%)}
+.home-v13-promo-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-v13-promo-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.34}
+.home-v13-promo-btn{width:fit-content;height:40rpx;margin-top:8rpx}
+
 </style>

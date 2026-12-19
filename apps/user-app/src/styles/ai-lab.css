@@ -1,0 +1,96 @@
+/* AI 实验室校园绿意主题，供首页、记录、创作点与生成页共享。 */
+.ai-page { color: #15251b; font-size: 26rpx; }
+.ai-soft-card {
+  border: 1rpx solid rgba(43, 133, 80, .06);
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 8rpx 26rpx rgba(37, 93, 57, .05);
+}
+.ai-section-head { display: flex; align-items: center; justify-content: space-between; margin: 28rpx 4rpx 16rpx; }
+.ai-section-title { color: #142219; font-size: 30rpx; font-weight: 700; }
+.ai-section-note { color: #8a998f; font-size: 22rpx; }
+.ai-empty { padding: 120rpx 20rpx; color: #93a097; font-size: 25rpx; text-align: center; }
+
+.ai-form-card { padding: 30rpx 28rpx 42rpx; }
+.ai-field { margin-top: 24rpx; }
+.ai-field:first-child { margin-top: 0; }
+.ai-label { display: flex; align-items: center; gap: 10rpx; margin-bottom: 12rpx; color: #24352a; font-size: 25rpx; font-weight: 600; }
+.ai-label-icon { width: 28rpx; height: 28rpx; flex: 0 0 auto; }
+.ai-input,
+.ai-picker,
+.ai-textarea {
+  width: 100%;
+  border: 1rpx solid rgba(59, 143, 90, .03);
+  border-radius: 16rpx;
+  background: #eef6f0;
+  color: #1c2d22;
+  font-size: 26rpx;
+  box-sizing: border-box;
+}
+.ai-input,
+.ai-picker { min-height: 78rpx; padding: 20rpx 22rpx; line-height: 38rpx; }
+.ai-textarea { height: 174rpx; padding: 20rpx 22rpx; line-height: 1.65; }
+.ai-input::placeholder,
+.ai-textarea::placeholder { color: #9aa99e; }
+.ai-picker { position: relative; padding-right: 56rpx; }
+.ai-picker::after {
+  position: absolute;
+  top: 28rpx;
+  right: 26rpx;
+  width: 12rpx;
+  height: 12rpx;
+  border-right: 2rpx solid #90a095;
+  border-bottom: 2rpx solid #90a095;
+  content: '';
+  transform: rotate(45deg);
+}
+.ai-tip { display: block; margin: 12rpx 2rpx 0; color: #87958b; font-size: 21rpx; line-height: 1.65; }
+.ai-notice { display: flex; align-items: flex-start; gap: 10rpx; margin-top: 22rpx; padding: 18rpx 20rpx; border-radius: 14rpx; background: #fff3df; color: #b47622; font-size: 23rpx; line-height: 1.55; }
+.ai-info-icon { display: inline-flex; width: 28rpx; height: 28rpx; align-items: center; justify-content: center; flex: 0 0 auto; border: 2rpx solid currentColor; border-radius: 50%; font-family: serif; font-size: 20rpx; font-weight: 700; line-height: 1; }
+.ai-submit { height: 98rpx; margin-top: 36rpx; padding: 0; border-radius: 999rpx; background: #079653; box-shadow: 0 12rpx 26rpx rgba(7, 150, 83, .18); color: #fff; font-size: 28rpx; font-weight: 600; line-height: 98rpx; }
+.ai-submit[disabled] { background: #d4d8d6; box-shadow: none; color: #747e78; }
+.ai-result-card { margin-top: 22rpx; padding: 26rpx 24rpx; }
+.ai-result-title { color: #173522; font-size: 29rpx; font-weight: 700; }
+.ai-result-content { display: block; margin-top: 18rpx; color: #405248; font-size: 26rpx; line-height: 1.85; white-space: pre-wrap; }
+.ai-disclosure { display: block; margin-top: 16rpx; color: #93a097; font-size: 21rpx; line-height: 1.6; }
+.ai-result-image,
+.ai-result-video { display: block; width: 100%; margin-top: 20rpx; border-radius: 16rpx; }
+.ai-copy-btn { height: 72rpx; margin-top: 20rpx; border-radius: 999rpx; background: #e9f6ed; color: #07844c; font-size: 25rpx; line-height: 72rpx; }
+.ai-status-line { display: flex; align-items: center; justify-content: space-between; }
+.ai-progress { color: #728178; font-size: 23rpx; }
+
+.ai-quota-banner {
+  position: relative;
+  display: flex;
+  height: 96rpx;
+  align-items: center;
+  overflow: hidden;
+  width: 560rpx;
+  margin: 0 auto 32rpx;
+  padding: 0 12rpx 0 190rpx;
+  border: 1rpx solid rgba(70, 160, 102, .08);
+  border-radius: 999rpx;
+  background: linear-gradient(105deg, #e3f8e8 0%, #f4fcf4 58%, #e6f8e9 100%);
+  box-sizing: border-box;
+}
+.ai-quota-art { position: absolute; top: 0; left: 0; width: 162rpx; height: 96rpx; mix-blend-mode: multiply; }
+.ai-quota-copy { padding-left: 28rpx; border-left: 2rpx solid #21a05b; color: #05572c; font-weight: 600; font-size: 30rpx; white-space: nowrap; }
+.ai-quota-number { margin: 0 8rpx; color: #087f48; font-size: 38rpx; font-weight: 800; }
+.ai-quota-sparkle { position: absolute; right: 26rpx; width: 12rpx; height: 12rpx; border-radius: 50%; background: #7ed69c; box-shadow: 20rpx 26rpx 0 -2rpx #a2dfaf, -4rpx 46rpx 0 -3rpx #5fc88a; }
+
+.ai-form-card .ai-input {height:80rpx;padding:0 24rpx;line-height:80rpx}
+.ai-form-card .ai-label {font-size:29rpx;gap:14rpx;margin-bottom:14rpx}
+.ai-form-card .ai-label-icon {width:36rpx;height:36rpx}
+.ai-form-card .ai-picker {font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-form-card .ai-notice {padding:22rpx 24rpx;background:#fff2df;color:#ac5000;font-size:26rpx;align-items:center}
+.ai-form-card .ai-submit {font-weight:700;font-size:32rpx}
+.ai-page button:after {border:none}
+.ai-page button:not([disabled]):active {opacity:.82}
+.ai-form-card .ai-tip{display:block;line-height:1.5;color:#6c7a70}
+.ai-quota-banner{overflow:visible;background:linear-gradient(180deg,#effff4,#cef6dd)}
+.ai-quota-number{font-size:50rpx}
+.ai-quota-sparkle{top:22rpx}
+.ai-form-card {border-radius:38rpx;box-shadow:0 10rpx 34rpx #0a7d400e}
+
+.ai-page .ai-form-card .ai-submit[disabled]{background:#dbdee2;color:#69747f;opacity:1;box-shadow:none}
+.ai-quota-art {border-radius:60rpx 0 0 60rpx}

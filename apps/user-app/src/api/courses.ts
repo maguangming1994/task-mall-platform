@@ -179,7 +179,7 @@ export function cancelEnrollment(id: string, accessToken: string) {
 
 export function getEnrollmentOutline(id: string, accessToken: string) {
   return apiRequest<{
-    enrollment: { id: string; status: string; progress: number }
+    enrollment: { id: string; status: string; progress: number; resume_lesson_id?: number | null }
     course: { id: string; title: string; type: CourseType; chapters: CourseChapter[] }
   }>({ path: `/course-enrollments/${id}/outline`, accessToken })
 }
@@ -195,6 +195,28 @@ export function saveLessonProgress(
     path: `/course-enrollments/${enrollmentId}/lessons/${lessonId}/progress`,
     method: 'PUT',
     data: { position_seconds: positionSeconds, duration_seconds: durationSeconds },
+    accessToken,
+  })
+}
+
+export interface LessonNote {
+  id: number
+  content: string
+  created_at: string | null
+}
+
+export function listLessonNotes(enrollmentId: string, lessonId: number, accessToken: string) {
+  return apiRequest<{ items: LessonNote[] }>({
+    path: `/course-enrollments/${enrollmentId}/lessons/${lessonId}/notes`,
+    accessToken,
+  })
+}
+
+export function createLessonNote(enrollmentId: string, lessonId: number, content: string, accessToken: string) {
+  return apiRequest<{ note: LessonNote }>({
+    path: `/course-enrollments/${enrollmentId}/lessons/${lessonId}/notes`,
+    method: 'POST',
+    data: { content },
     accessToken,
   })
 }

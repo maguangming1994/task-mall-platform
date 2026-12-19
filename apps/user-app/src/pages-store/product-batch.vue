@@ -223,27 +223,28 @@ onLoad(() => { void load(true) })
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 180rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 180rpx; box-sizing: border-box; }
 .campus-bar { display: flex; gap: 12rpx; margin-bottom: 16rpx; padding: 0 4rpx; font-size: 22rpx; color: #6b7280; }
-.campus-name { color: #2f6bff; font-weight: 600; }
+.campus-name { color: #078653; font-weight: 600; }
 .section { background: #fff; border-radius: 20rpx; padding: 8rpx 24rpx 24rpx; margin-bottom: 20rpx; }
 .section-head { display: flex; align-items: center; justify-content: space-between; }
 .section-title { display: block; font-size: 28rpx; font-weight: 700; color: #111827; padding: 22rpx 0 8rpx; }
-.link { font-size: 24rpx; color: #2f6bff; }
+.link { font-size: 24rpx; color: #078653; }
 .hint { display: block; font-size: 22rpx; line-height: 1.6; color: #9ca3af; padding: 6rpx 0; }
 .empty { padding: 60rpx 0; text-align: center; color: #9ca3af; font-size: 24rpx; }
 .list { margin-top: 8rpx; }
 .row { display: flex; align-items: center; gap: 16rpx; padding: 18rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .row:last-child { border-bottom: none; }
 .check { width: 40rpx; height: 40rpx; border-radius: 50%; border: 2rpx solid #d1d5db; color: #fff; font-size: 24rpx; text-align: center; line-height: 40rpx; flex-shrink: 0; }
-.check.checked { background: #2f6bff; border-color: #2f6bff; }
+.check.checked { background: #078653; border-color: #078653; }
 .row-main { flex: 1; min-width: 0; }
 .name { display: block; font-size: 27rpx; color: #111827; font-weight: 600; }
 .meta { display: block; margin-top: 6rpx; font-size: 22rpx; color: #9ca3af; }
-.more { text-align: center; color: #2f6bff; font-size: 24rpx; padding: 20rpx; }
+.more { text-align: center; color: #078653; font-size: 24rpx; padding: 20rpx; }
 .chips { display: flex; flex-wrap: wrap; gap: 12rpx; padding: 12rpx 0; }
 .chip { padding: 12rpx 24rpx; border-radius: 999rpx; background: #f3f4f6; color: #6b7280; font-size: 24rpx; }
-.chip.active { background: #2f6bff; color: #fff; }
+.chip.active { background: #078653; color: #fff; }
 .field { display: flex; align-items: center; padding: 20rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .field.column { display: block; }
 .field:last-child { border-bottom: none; }
@@ -252,10 +253,10 @@ onLoad(() => { void load(true) })
 .textarea { width: 100%; height: 180rpx; margin-top: 12rpx; font-size: 26rpx; line-height: 1.6; }
 .segments { display: flex; gap: 8rpx; flex: 1; }
 .segment { padding: 10rpx 22rpx; border-radius: 10rpx; background: #f3f4f6; color: #6b7280; font-size: 23rpx; }
-.segment.active { background: #eef2ff; color: #2f6bff; font-weight: 600; }
+.segment.active { background: #e5f8ec; color: #078653; font-weight: 600; }
 .preview { display: flex; flex-wrap: wrap; gap: 12rpx; padding-top: 12rpx; }
 .tag { font-size: 22rpx; padding: 8rpx 18rpx; border-radius: 999rpx; background: #f3f4f6; color: #4b5563; }
 .actions { position: fixed; left: 0; right: 0; bottom: 0; padding: 20rpx 24rpx 40rpx; background: #fff; box-shadow: 0 -4rpx 20rpx rgba(17, 24, 39, 0.06); }
 .btn { margin: 0; border-radius: 999rpx; font-size: 28rpx; }
-.btn.primary { background: #2f6bff; color: #fff; }
+.btn.primary { background: #078653; color: #fff; }
 </style>

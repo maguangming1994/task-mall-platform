@@ -5,7 +5,7 @@
         <text class="option-sheet-title">{{ title }}</text>
         <text class="option-sheet-close" @tap="close">×</text>
       </view>
-      <scroll-view scroll-y class="option-sheet-body">
+      <scroll-view scroll-y class="option-sheet-body" :style="{ pointerEvents: submitting ? 'none' : 'auto' }">
         <view v-for="group in attributes" :key="'attribute-' + group.name" class="option-group">
           <view class="option-head">
             <text class="option-title">{{ group.name }}</text>
@@ -38,7 +38,7 @@
           <text class="option-total-amount">{{ money(basePrice + amount) }}</text>
           <text v-if="amount > 0" class="option-total-extra">含加价 {{ money(amount) }}</text>
         </view>
-        <button class="option-confirm" @tap="confirm">{{ confirmText }}</button>
+        <button class="option-confirm" :disabled="submitting" :loading="submitting" @tap="confirm">{{ submitting ? '保存中' : confirmText }}</button>
       </view>
     </view>
   </view>
@@ -63,6 +63,7 @@ const props = withDefaults(defineProps<{
   initial?: StoreOptionPayload
   basePrice?: number
   title?: string
+  submitting?: boolean
   confirmText?: string
 }>(), {
   basePrice: 0,
@@ -131,6 +132,7 @@ function toggle(type: StoreOptionType, group: StoreProductOptionGroup, optionNam
 }
 
 function confirm() {
+  if (props.submitting) return
   const invalid = validateOptionSelection(props.attributes, props.toppings, payload.value)
   if (invalid) {
     uni.showToast({ title: invalid, icon: 'none' })
@@ -139,7 +141,7 @@ function confirm() {
   emit('confirm', payload.value, amount.value)
 }
 
-function close() { emit('close') }
+function close() { if (!props.submitting) emit('close') }
 function money(cents: number) { return `¥${(cents / 100).toFixed(2)}` }
 </script>
 
@@ -149,7 +151,8 @@ function money(cents: number) { return `¥${(cents / 100).toFixed(2)}` }
 .option-sheet-head{display:flex;align-items:center;justify-content:space-between;padding:28rpx 32rpx 18rpx;border-bottom:1rpx solid #F2F4F3}
 .option-sheet-title{font-size:32rpx;font-weight:800;color:#191B1F}
 .option-sheet-close{width:48rpx;text-align:center;color:#AEB3BB;font-size:44rpx;line-height:1}
-.option-sheet-body{flex:1;max-height:56vh;padding:8rpx 32rpx 0;box-sizing:border-box}
+.option-confirm[disabled]{opacity:.55}
+.option-sheet-body{min-height:0;flex:1;max-height:56vh;padding:8rpx 32rpx 0;box-sizing:border-box}
 .option-group{margin-top:26rpx}
 .option-head{display:flex;align-items:baseline;gap:12rpx;margin-bottom:14rpx}
 .option-title{font-size:27rpx;font-weight:700;color:#191B1F}

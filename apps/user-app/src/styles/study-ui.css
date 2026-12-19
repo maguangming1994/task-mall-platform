@@ -1,0 +1,334 @@
+/* 学习资料 / 在线课程 UI（study 设计稿）
+ * 画布基准：512×1024 设计图 → 390 CSS 宽；1 设计像素 ≈ 1.4648rpx
+ */
+
+.st {
+  --st-green: #2fae54;
+  --st-green-deep: #1f9f4a;
+  --st-green-bright: #35b65a;
+  --st-green-soft: #e9f8ec;
+  --st-green-line: #cdeed3;
+  --st-ink: #1a1d21;
+  --st-ink-2: #3c434b;
+  --st-ink-3: #6b737b;
+  --st-muted: #8b939c;
+  --st-line: #eef1ee;
+  --st-field: #f6f8f6;
+  --st-field-line: #e6eae6;
+  --st-canvas: #fafcfa;
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--st-canvas);
+  color: var(--st-ink);
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* 顶部校园背景图 */
+.st-hero {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.st-hero--material { height: 308rpx; }
+.st-hero--course { height: 264rpx; }
+
+/* 顶部占位（导航 + 可选胶囊），高度与白底面板起点一致 */
+.st-top {
+  --study-inset: 0px;
+  /* #ifdef MP-WEIXIN */
+  --study-inset: max(var(--tm-status-bar-height, 0px), calc(var(--tm-custom-header-top, 0px) - 78rpx));
+  /* #endif */
+  position: relative;
+  z-index: 2;
+  padding-top: calc(var(--status-bar-height, 0px) + 78rpx);
+  /* #ifdef MP-WEIXIN */
+  padding-top: calc(var(--study-inset) + 78rpx);
+  /* #endif */
+  box-sizing: border-box;
+}
+.st-top--material { height: calc(274rpx + var(--study-inset)); }
+.st-top--course { height: calc(217rpx + var(--study-inset)); }
+.st-top--tall { height: calc(245rpx + var(--study-inset)); }
+
+.st-nav {
+  position: relative;
+  display: flex;
+  height: 56rpx;
+  margin: 0 28rpx;
+  align-items: center;
+}
+.st-back {
+  display: flex;
+  width: 56rpx;
+  height: 56rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 4rpx 14rpx rgba(20, 60, 30, .12);
+}
+.st-back:active { opacity: .75; }
+.st-back-icon { width: 30rpx; height: 30rpx; }
+.st-nav-title {
+  position: absolute;
+  right: 120rpx;
+  left: 120rpx;
+  overflow: hidden;
+  color: var(--st-ink);
+  font-size: 44rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  line-height: 56rpx;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-nav-right {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  margin-left: auto;
+  align-items: center;
+  gap: 12rpx;
+}
+.st-pill {
+  display: inline-flex;
+  height: 54rpx;
+  padding: 0 20rpx;
+  align-items: center;
+  gap: 8rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 4rpx 14rpx rgba(20, 60, 30, .12);
+  color: var(--st-ink);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+.st-pill:active { opacity: .78; }
+.st-pill-icon { width: 28rpx; height: 28rpx; }
+
+/* 白色圆角面板 */
+.st-sheet {
+  position: relative;
+  z-index: 1;
+  min-height: calc(100vh - 220rpx);
+  padding-bottom: 48rpx;
+  border-radius: 40rpx 40rpx 0 0;
+  background: var(--st-canvas);
+  box-sizing: border-box;
+}
+.st-sheet--white { background: #fff; }
+.st-sheet--material { min-height: calc(100vh - 274rpx); }
+.st-sheet--tall { min-height: calc(100vh - 245rpx); }
+
+/* 通用按钮 */
+.st-btn-primary {
+  display: flex;
+  height: 88rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  border-radius: 44rpx;
+  background: linear-gradient(165deg, #55bf41, #149540 85%);
+  box-shadow: 0 10rpx 22rpx rgba(47, 174, 84, .26);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+.st-btn-primary:active { opacity: .86; }
+.st-btn-primary.is-disabled {
+  background: #e8eae8;
+  box-shadow: none;
+  color: #a9afb5;
+}
+.st-btn-icon { width: 34rpx; height: 34rpx; }
+
+/* 分段标签（投喂资料 / 提交需求共用） */
+.st-seg {
+  display: flex;
+  height: 82rpx;
+  margin: 24rpx 24rpx 0;
+  padding: 6rpx;
+  align-items: center;
+  border: 1rpx solid #ecefec;
+  border-radius: 44rpx;
+  background: #f4f6f4;
+  box-sizing: border-box;
+}
+.st-seg-item {
+  display: flex;
+  flex: 1;
+  height: 68rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  border-radius: 999rpx;
+  color: var(--st-ink-2);
+  font-size: 27rpx;
+  font-weight: 700;
+}
+.st-seg-item.is-on {
+  background: linear-gradient(135deg, #d7f5db 0%, #e7fae8 100%);
+  box-shadow: 0 4rpx 12rpx rgba(47, 174, 84, .10);
+  color: #1f8f44;
+}
+.st-seg-icon { width: 34rpx; height: 34rpx; }
+
+/* 骨架屏 */
+.st-skel {
+  position: relative;
+  overflow: hidden;
+  background: #eef0ee;
+}
+.st-skel::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 60%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .75) 50%, rgba(255, 255, 255, 0) 100%);
+  animation: st-shimmer 1.35s ease-in-out infinite;
+  content: '';
+}
+@keyframes st-shimmer {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(260%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-skel::after { animation: none; }
+}
+
+/* 搜索条（在线课程 / 课程包共用） */
+.st-search {
+  display: flex;
+  height: 76rpx;
+  margin: 22rpx 20rpx 0;
+  padding: 0 8rpx 0 22rpx;
+  align-items: center;
+  border: 1rpx solid var(--st-line);
+  border-radius: 999rpx;
+  background: #fff;
+  box-shadow: 0 4rpx 14rpx rgba(30, 80, 40, .04);
+  box-sizing: border-box;
+}
+.st-search-icon { width: 32rpx; height: 32rpx; flex: none; }
+.st-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  padding: 0 14rpx;
+  color: var(--st-ink);
+  font-size: 26rpx;
+}
+.st-search-ph { color: #8b939c; }
+.st-search-btn {
+  display: flex;
+  height: 60rpx;
+  padding: 0 34rpx;
+  align-items: center;
+  border-radius: 999rpx;
+  background: linear-gradient(165deg, #55bf41, #149540 85%);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+/* 空态 */
+.st-empty {
+  display: flex;
+  padding: 40rpx 40rpx 0;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.st-empty-art { width: 450rpx; }
+.st-empty-title {
+  margin-top: 26rpx;
+  color: var(--st-ink);
+  font-size: 38rpx;
+  font-weight: 800;
+}
+.st-empty-sub {
+  margin-top: 14rpx;
+  color: var(--st-ink-3);
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+.st-empty-btn {
+  display: flex;
+  height: 84rpx;
+  margin-top: 40rpx;
+  padding: 0 56rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(165deg, #55bf41, #149540 85%);
+  box-shadow: 0 10rpx 22rpx rgba(47, 174, 84, .26);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 800;
+}
+
+/* 加载更多 */
+.st-more {
+  padding: 26rpx 0 8rpx;
+  color: var(--st-muted);
+  font-size: 23rpx;
+  text-align: center;
+}
+
+/* 胶囊标签 */
+.st-tag {
+  display: inline-flex;
+  padding: 4rpx 14rpx;
+  align-items: center;
+  border-radius: 8rpx;
+  background: var(--st-green-soft);
+  color: var(--st-green);
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.st-tag--gray { background: #f2f4f2; color: #5b6b80; }
+.st-tag--amber { background: #fff3e0; color: #b26a00; }
+
+
+/* 无封面课程使用黑板排版，保留真实课程名 */
+.st-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 6%;
+  border: .18em solid #c99864;
+  box-shadow: inset 0 0 0 .07em #f3cf94, inset 0 0 1em #082c25;
+  background: radial-gradient(ellipse at 32% 16%, #38745f, #173f36 92%);
+  text-align: center;
+}
+.st-board-label {
+  color: #f9dd9a;
+  font-size: .68em;
+  letter-spacing: .15em;
+  margin-bottom: .34em;
+}
+.st-board-title {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  color: #fffdf3;
+  font-weight: 700;
+  line-height: 1.32;
+  word-break: break-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

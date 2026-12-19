@@ -29,7 +29,7 @@ export function listSupportTickets(accessToken: string) {
   return apiRequest<{ items: SupportTicket[] }>({ path: '/support-tickets', accessToken })
 }
 
-export function createSupportTicket(accessToken: string, input: { category: SupportTicketCategory; subject: string; content: string }) {
+export function createSupportTicket(accessToken: string, input: { category: SupportTicketCategory; subject: string; content: string; related_type?: 'feedback'; attachment_file_ids?: string[] }) {
   return apiRequest<SupportTicket>({ path: '/support-tickets', method: 'POST', accessToken, data: input })
 }
 

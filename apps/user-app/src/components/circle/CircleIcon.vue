@@ -1,5 +1,7 @@
 <template>
-  <image class="circle-icon" :src="CIRCLE_ICON_PATHS[name]" mode="aspectFit" />
+  <view class="circle-icon-host">
+    <image class="circle-icon-image" :src="CIRCLE_ICON_PATHS[name]" mode="aspectFit" />
+  </view>
 </template>
 
 <script setup lang="ts">
@@ -9,6 +11,9 @@ defineProps<{ name: CircleIconName }>()
 </script>
 
 <style scoped>
-/* 尺寸由使用处的 class 控制，组件只负责图标来源与渲染模式 */
-.circle-icon { display: block; flex: none; }
+.circle-icon-host { display: block; flex: none; }
+/* #ifdef MP-WEIXIN */
+.circle-icon-host { width: 100%; height: 100%; }
+/* #endif */
+.circle-icon-image { display: block; width: 100%; height: 100%; }
 </style>

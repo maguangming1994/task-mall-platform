@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page" :style="safeArea">
     <view class="head">
       <view class="back" @click="goBack"><text class="back-ic">‹</text></view>
       <text class="head-title">添加银行卡</text>
@@ -7,18 +7,19 @@
     </view>
 
     <view class="notice">
-      <text class="notice-ic">🛡</text>
+      <image src="/static/mine/shield-check.svg" mode="aspectFit" style="width:30rpx;height:30rpx;vertical-align:middle;flex:none" />
       <text class="notice-text">请绑定本人储蓄卡，信息需与实名认证保持一致</text>
     </view>
 
     <view class="form-card">
       <view class="frow">
         <text class="flabel">持卡人</text>
-        <input v-model="form.cardholder_name" class="finput" placeholder="请输入本人姓名" maxlength="20">
+        <input v-model="form.cardholder_name" @blur="touched.name = true" :cursor-spacing="100" class="finput" placeholder="请输入本人姓名" maxlength="20">
       </view>
       <view class="frow">
         <text class="flabel">卡号</text>
-        <input v-model="form.card_number" class="finput" type="number" placeholder="请输入储蓄卡卡号" maxlength="19">
+        <text v-if="!editingCard && form.card_number.length >= 12" class="finput card-mask" role="button" @click="editingCard = true">**** **** **** {{ form.card_number.slice(-4) }}</text>
+        <input v-else :focus="editingCard" @focus="editingCard = true" @blur="editingCard = false; touched.card = true" v-model="form.card_number" :cursor-spacing="100" class="finput" type="number" placeholder="请输入储蓄卡卡号" maxlength="19">
       </view>
       <view class="frow" @click="bankPickerVisible = true">
         <text class="flabel">银行</text>
@@ -27,15 +28,17 @@
       </view>
       <view class="frow">
         <text class="flabel">手机号</text>
-        <input v-model="form.phone" class="finput" type="number" placeholder="银行预留手机号" maxlength="11">
+        <text v-if="!editingPhone && form.phone.length === 11" class="finput phone-mask" role="button" @click="editingPhone = true">{{ form.phone.slice(0,3) }}****{{ form.phone.slice(-4) }}</text>
+        <input v-else :focus="editingPhone" @focus="editingPhone = true" @blur="editingPhone = false; touched.phone = true" :disabled="codeSending || submitting" v-model="form.phone" :cursor-spacing="100" class="finput" type="number" placeholder="银行预留手机号" maxlength="11">
       </view>
       <view class="frow">
         <text class="flabel">验证码</text>
-        <input v-model="smsCode" class="finput" type="number" placeholder="6 位验证码" maxlength="6">
+        <input v-model="smsCode" password @blur="touched.code = true" :cursor-spacing="100" class="finput" type="number" placeholder="6 位验证码" maxlength="6">
         <text class="code-btn" :class="{ disabled: codeCountdown > 0 || codeSending }" @click="sendCode">{{ codeCountdown > 0 ? `${codeCountdown}s 后重发` : codeSending ? '发送中' : '获取验证码' }}</text>
       </view>
     </view>
 
+    <text v-if="inputError" class="field-error" role="alert">{{ inputError }}</text>
     <view class="agree-card" @click="agreed = !agreed">
       <view class="agree-check" :class="{ on: agreed }"><text v-if="agreed" class="agree-tick">✓</text></view>
       <text class="agree-text">我已阅读并同意<text class="link">《支付服务协议》</text>和<text class="link">《银行卡绑定须知》</text></text>
@@ -60,13 +63,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref } from 'vue'
+import { createTopSafeAreaStyle } from '@/utils/safeArea'
+const safeArea = createTopSafeAreaStyle()
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { createBankCard } from '@/api/bank-cards'
 
 const auth = useAuthStore()
 const form = reactive({ cardholder_name: '', card_number: '', bank_name: '', phone: '' })
 const smsCode = ref('')
+const editingCard = ref(false)
+const editingPhone = ref(false)
+const touched = reactive({ name: false, card: false, phone: false, code: false })
+watch(() => form.phone, () => {
+  smsCode.value = ''
+  touched.code = false
+})
 const agreed = ref(false)
 const submitting = ref(false)
 const bankPickerVisible = ref(false)
@@ -80,8 +92,15 @@ const banks = [
   '光大银行', '华夏银行', '广发银行', '平安银行', '兴业银行',
 ]
 
+const inputError = computed(() => {
+  if (touched.name && !form.cardholder_name.trim()) return '请输入本人姓名'
+  if (touched.card && !/^\d{12,19}$/.test(form.card_number)) return '卡号应为 12 至 19 位数字'
+  if (touched.phone && !/^1[3-9]\d{9}$/.test(form.phone)) return '请输入正确的 11 位银行预留手机号'
+  if (touched.code && !/^\d{6}$/.test(smsCode.value)) return '请输入 6 位验证码'
+  return ''
+})
 const canSubmit = computed(() =>
-  agreed.value
+  agreed.value && !codeSending.value
   && form.cardholder_name.trim().length > 0
   && /^\d{12,19}$/.test(form.card_number)
   && form.bank_name.length > 0
@@ -95,7 +114,7 @@ function pickBank(b: string) {
 }
 
 async function sendCode() {
-  if (codeCountdown.value > 0 || codeSending.value) return
+  if (codeCountdown.value > 0 || codeSending.value || submitting.value) return
   if (!/^1[3-9]\d{9}$/.test(form.phone)) {
     uni.showToast({ title: '请填写正确的手机号', icon: 'none' })
     return
@@ -132,6 +151,9 @@ async function submit() {
       phone: form.phone,
       sms_code: smsCode.value,
     })
+    smsCode.value = ''
+    form.card_number = ''
+    touched.card = touched.code = false
     uni.showToast({ title: '绑卡成功', icon: 'success' })
     setTimeout(() => uni.navigateBack({ delta: 1 }), 600)
   } catch (e: any) {
@@ -161,7 +183,9 @@ onUnmounted(() => {
 .frow{display:flex;align-items:center;gap:20rpx;padding:30rpx 0;border-bottom:2rpx solid #F0F2F0}
 .frow:last-child{border-bottom:0}
 .flabel{width:120rpx;font-size:28rpx;color:#191B1F;font-weight:600;flex:none}
-.finput{flex:1;font-size:28rpx;color:#191B1F}
+.field-error{display:block;margin:12rpx 32rpx;color:#b42318;font-size:24rpx}
+.flabel::after{content:' *';color:#b42318}
+.finput{min-width:0;flex:1;font-size:28rpx;color:#191B1F}
 .finput.placeholder{color:#AEB3BB}
 .farrow{font-size:36rpx;color:#C9CEC9;line-height:1}
 .code-btn{flex:none;font-size:24rpx;color:#08A152;font-weight:600;padding:10rpx 20rpx;border-radius:28rpx;background:#E7F9EF}
@@ -183,4 +207,7 @@ onUnmounted(() => {
 .picker-list{max-height:60vh}
 .picker-item{padding:28rpx 32rpx;font-size:28rpx;color:#191B1F;border-bottom:2rpx solid #F7F8F7}
 .picker-item.on{color:#08A152;font-weight:700}
+/* #ifdef MP-WEIXIN */
+.page { padding-top: var(--tm-custom-header-top); }
+/* #endif */
 </style>

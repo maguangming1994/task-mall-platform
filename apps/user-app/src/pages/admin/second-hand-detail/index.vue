@@ -17,7 +17,7 @@
         <view class="info-row">
           <text v-if="item.category" class="info-chip">{{ item.category.name }}</text>
           <text class="info-chip">{{ item.condition_label }}</text>
-          <text v-if="item.location" class="info-chip">📍 {{ item.location }}</text>
+          <view v-if="item.location" class="info-chip"><image src="/static/icons/market/pin.png" mode="aspectFit" style="width:26rpx;height:26rpx;vertical-align:middle;flex:none" /> {{ item.location }}</view>
         </view>
         <text v-if="item.description" class="desc">{{ item.description }}</text>
       </view>

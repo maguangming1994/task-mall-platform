@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CircleTabBar from '@/components/circle/CircleTabBar.vue'
+import CircleContextHeader from '@/components/circle/CircleContextHeader.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -37,13 +39,13 @@ async function load() {
   loading.value = items.value.length === 0
   errorText.value = ''
   try {
-    const result = await listExamRequirements(auth.accessToken as string)
+    const result = await listExamRequirements(auth.accessToken as string, fromCircle.value)
     items.value = result.items
     if (highlightId.value && !autoOpened) {
       const target = items.value.find((item) => item.id === highlightId.value)
       if (target) {
         autoOpened = true
-        uni.navigateTo({ url: `/pages-exam/detail?id=${target.id}` })
+        uni.navigateTo({ url: `/pages-exam/detail?id=${target.id}${fromCircle.value ? '&from=circle' : ''}` })
       }
     }
   } catch (error) {
@@ -54,14 +56,24 @@ async function load() {
 }
 
 function openItem(item: ExamRequirementCard) {
-  uni.navigateTo({ url: `/pages-exam/detail?id=${item.id}` })
+  uni.navigateTo({ url: `/pages-exam/detail?id=${item.id}${fromCircle.value ? '&from=circle' : ''}` })
 }
 
 function goTaskHall() {
   uni.navigateTo({ url: '/pages/tasks/index' })
 }
 
+const fromCircle = ref(false)
+const historyExpanded = ref(false)
+const scores = computed(() => items.value.flatMap(item => (item.history ?? []).map(record => ({
+  ...record, requirement: item.id, title: item.title,
+}))).sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)))
+function openScore(attempt: string, requirement: string) {
+  uni.navigateTo({ url: '/pages-exam/result?from=circle&attempt=' + encodeURIComponent(attempt) + '&requirement=' + encodeURIComponent(requirement) })
+}
 onLoad(async (query) => {
+  fromCircle.value = query?.from === 'circle'
+  if (fromCircle.value) uni.setNavigationBarTitle({ title: '圈内考试' })
   highlightId.value = typeof query?.requirement === 'string' ? query.requirement : ''
   await modules.ensureReady()
   if (!moduleEnabled.value) {
@@ -70,7 +82,7 @@ onLoad(async (query) => {
   }
   if (!auth.isAuthenticated) {
     loading.value = false
-    navigateToLogin('/pages-exam/index')
+    navigateToLogin(fromCircle.value ? '/pages-exam/index?from=circle' : '/pages-exam/index')
     return
   }
   await load()
@@ -82,12 +94,14 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="page">
+  <view class="page" :class="{ 'circle-exam': fromCircle }">
+    <image v-if="fromCircle" class="exam-sky" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
+    <CircleContextHeader v-if="fromCircle" label="我的圈子" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_exam" />
     <template v-else>
-      <view class="hero">
-        <text class="hero-kicker">TRAINING · EXAM</text>
-        <text class="hero-title">培训考核中心</text>
+      <view v-if="!fromCircle" class="hero">
+        <text class="hero-kicker">{{ fromCircle ? '圈内考试' : 'TRAINING · EXAM' }}</text>
+        <text class="hero-title">{{ fromCircle ? '学习与考核' : '培训考核中心' }}</text>
         <text class="hero-copy">完成指定课程与文本学习，通过考试后即可解锁对应分类任务的接单资格。</text>
       </view>
 
@@ -102,11 +116,13 @@ onShow(() => {
         <view class="btn ghost" @click="goTaskHall">去任务大厅</view>
       </view>
       <view v-else class="list">
+        <view v-if="fromCircle" class="exam-section"><image src="/static/circle-ui/02/q_note.png" mode="aspectFit" />考试列表</view>
         <view v-for="item in items" :key="item.id" class="card" @click="openItem(item)">
           <view class="card-head">
             <view class="chip">{{ item.category_label }}</view>
             <text :class="['status', item.status]">{{ statusText[item.status] || '待完成' }}</text>
           </view>
+          <image v-if="fromCircle" class="exam-art" src="/static/circle-ui/04/clipboard.png" mode="aspectFit" />
           <text class="title">{{ item.title }}</text>
           <text v-if="item.description" class="desc">{{ item.description }}</text>
           <view class="meta">
@@ -124,11 +140,21 @@ onShow(() => {
           </view>
         </view>
       </view>
+      <view v-if="fromCircle && !loading && !errorText" class="score-map">
+        <view class="history-head"><view class="exam-section"><image src="/static/circle-ui/02/q_task.png" mode="aspectFit" />历史成绩</view><text v-if="scores.length > 3" @click="historyExpanded = !historyExpanded">{{ historyExpanded ? '收起' : '查看更多 ›' }}</text></view>
+        <view v-for="entry in scores.slice(0, historyExpanded ? scores.length : 3)" :key="entry.id" class="history-entry" @click="openScore(entry.id, entry.requirement)">
+          <image class="history-icon" src="/static/circle-ui/02/q_note.png" mode="aspectFit" /><view>{{ entry.title }}<text>{{ entry.submitted_at.slice(0, 16).replace('T', ' ') }}</text></view>
+          <text>{{ entry.score }} 分 ›</text>
+        </view>
+        <text v-if="!scores.length" class="history-note">交卷后可在这里查看成绩和解析</text>
+      </view>
     </template>
+    <CircleTabBar v-if="fromCircle" current="home" allow-reselect />
   </view>
 </template>
 
 <style scoped>
+@import "./circle-exam.css";
 .page { --green: #0BBF63; --green-deep: #08A152; --green-soft: #E7F9EF; --ink: #10213A; --muted: #748099; --line: #E7EAEE; min-height: 100vh; background: #F4F6F8; padding: 24rpx 24rpx 60rpx; box-sizing: border-box; }
 .hero { padding: 36rpx 32rpx; border-radius: 24rpx; background: linear-gradient(135deg, #0BBF63 0%, #08A152 100%); color: #fff; }
 .hero-kicker { display: block; font-size: 20rpx; letter-spacing: 4rpx; opacity: 0.78; }
@@ -159,4 +185,20 @@ onShow(() => {
 .card-foot { margin-top: 22rpx; display: flex; align-items: center; justify-content: space-between; }
 .attempts { font-size: 22rpx; color: var(--muted); }
 .go { font-size: 26rpx; font-weight: 800; color: var(--green-deep); }
+.history-head,.history-entry {display:flex;align-items:center;justify-content:space-between;gap:16rpx;font-size:30rpx;font-weight:750}
+.history-head text,.history-entry > text {color:#095aff;font-size:24rpx;flex:none}
+.history-entry {font-size:26rpx;padding:18rpx 0;border-bottom:1rpx solid #edf1fa}
+.history-entry view text,.history-note {display:block;font-size:22rpx;margin-top:8rpx;color:#657590;font-weight:400}
+.circle-exam .list {background:#ffffffdc;border-radius:30rpx;padding:20rpx;gap:16rpx}
+.exam-section {display:flex;align-items:center;gap:10rpx;font-size:34rpx;font-weight:800;color:#0b193a}
+.exam-section image,.history-icon {width:54rpx;height:54rpx;flex:none}
+.circle-exam .list .card {background:linear-gradient(120deg,#f4f6ff,#dbe5ff);padding:22rpx;box-shadow:none;border-radius:24rpx}
+.circle-exam .card .title {font-size:38rpx;font-weight:850;line-height:1.35;overflow-wrap:anywhere}
+.circle-exam .card .exam-art {width:34%;height:202rpx;margin:18rpx 0 4rpx 12rpx}
+.circle-exam .card .meta {display:flex;flex-direction:column;gap:9rpx;align-items:flex-start}
+.circle-exam .meta-item {color:#2b4165;font-size:24rpx;overflow-wrap:anywhere}
+.circle-exam .card-foot {clear:both;flex-direction:column;align-items:stretch;gap:14rpx;border:0;padding-top:10rpx}
+.circle-exam .card-foot .go {text-align:center;line-height:48rpx;font-size:29rpx;font-weight:750;box-shadow:0 8rpx 20rpx #145eff26}
+.circle-exam .history-entry view {flex:1;min-width:0;overflow-wrap:anywhere}
+.circle-exam .history-entry > text {background:#eef3ff;padding:7rpx 18rpx;border-radius:30rpx;font-weight:750}
 </style>

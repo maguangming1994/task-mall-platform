@@ -6,28 +6,36 @@
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 32rpx; margin: 20rpx 24rpx;" />
     </view>
     <template v-else>
-    <view class="hero">
-      <view class="hero-icon">骑</view>
-      <view class="hero-main">
-        <text class="hero-title">校园骑手认证</text>
-        <text class="hero-sub">认证通过后可承接校园代取、跑腿等配送订单</text>
-      </view>
-    </view>
-
+    <CampusArt :name="state?.status === 'approved' || state?.status === 'pending' ? 'landscape' : 'rider'" class="rider-art" :class="{compact: ['approved','pending'].includes(state?.status || '')}" />
     <view v-if="loading" class="state-panel">正在读取认证状态…</view>
 
-    <view v-else-if="state?.status === 'approved'" class="state-panel approved">
-      <text class="approved-mark">✓</text>
-      <text class="state-title">骑手认证已通过</text>
+    <button v-else-if="failed" class="submit" @click="load()">资格读取失败，点击重试</button>
+    <view v-else-if="eligibility?.can_take_orders" class="state-panel approved">
+      <CampusArt name="verified" class="verified-art" />
+      <text class="state-title">{{ state?.status === 'approved' ? '骑手认证已通过' : '本校区接单资格已开通' }}</text>
       <text class="state-copy">你现在已具备接单资格，可前往快递代取等配送场景接单。</text>
-      <view class="result-row"><text>姓名</text><strong>{{ state.real_name }}</strong></view>
-      <view class="result-row"><text>学号</text><strong>{{ state.student_no }}</strong></view>
-      <view class="result-row"><text>认证时间</text><strong>{{ state.reviewed_at ? formatDateTime(state.reviewed_at) : '—' }}</strong></view>
+      <view v-if="state?.status === 'approved'" class="result-row"><text>姓名</text><strong>{{ state.real_name }}</strong></view>
+      <view v-if="state?.status === 'approved'" class="result-row"><text>学号</text><strong>{{ state.student_no }}</strong></view>
+      <view v-if="modules.isEnabled('module_express_pickup')" class="rider-go" @click="goHall">前往跑腿大厅 ›</view>
+      <view v-if="state?.status === 'approved'" class="result-row"><text>认证时间</text><strong>{{ state.reviewed_at ? formatDateTime(state.reviewed_at) : '—' }}</strong></view>
     </view>
 
+    <view v-else-if="eligibility?.runner_status === 'suspended'" class="state-panel">
+      <text class="state-title">跑腿资格已暂停</text>
+      <text class="state-copy">{{ eligibility.runner_reason || '请联系管理员复核接单资格。' }}</text>
+      <button class="rider-go" @click="contactSupport">联系客服复核</button>
+    </view>
+    <view v-else-if="eligibility?.other_campus || state?.status === 'approved' || eligibility?.runner_status === 'pending'" class="state-panel">
+      <text class="state-title">{{ eligibility?.runner_status === 'pending' ? '跑腿申请审核中' : '本校区暂未开通接单资格' }}</text>
+      <text class="state-copy">{{ eligibility?.runner_reason || (eligibility?.other_campus ? '原校区的认证不适用于当前校区。' : '请前往跑腿大厅查看申请状态。') }}</text>
+      <button v-if="modules.isEnabled('module_express_pickup')" class="rider-go" @click="goHall">查看跑腿资格</button>
+    </view>
     <view v-else-if="state?.status === 'pending'" class="state-panel pending">
-      <text class="pending-mark">⏳</text>
-      <text class="state-title">资料审核中</text>
+      <CampusArt name="checking" class="pending-art" />
+      <text class="state-title">审核中</text>
+      <view class="rider-track"><view class="step completed">资料已提交</view>
+        <view class="step current">平台审核中</view>
+        <view class="step">等待结果</view></view>
       <text class="state-copy">你的骑手申请已提交，管理员会在 1-3 个工作日内完成审核，结果将通过站内通知发送。</text>
     </view>
 
@@ -37,19 +45,19 @@
       </view>
 
       <view class="field">
-        <text class="field-label">真实姓名</text>
+        <view class="field-label"><CampusArt name="person" class="field-art" />真实姓名</view>
         <input v-model="form.real_name" class="input" maxlength="40" placeholder="请输入真实姓名" />
       </view>
       <view class="field">
-        <text class="field-label">手机号</text>
+        <view class="field-label"><CampusArt name="phone" class="field-art" />手机号</view>
         <input v-model="form.phone" class="input" type="number" maxlength="11" placeholder="请输入本人实名手机号" />
       </view>
       <view class="field">
-        <text class="field-label">学号</text>
+        <view class="field-label"><CampusArt name="student" class="field-art" />学号</view>
         <input v-model="form.student_no" class="input" maxlength="40" placeholder="请输入教务系统学号" />
       </view>
       <view class="field">
-        <text class="field-label">身份证号</text>
+        <view class="field-label"><CampusArt name="id" class="field-art" />身份证号</view>
         <input v-model="form.id_card_no" class="input" maxlength="18" placeholder="请输入 18 位身份证号码" />
       </view>
 
@@ -88,9 +96,10 @@
 </template>
 
 <script setup lang="ts">
+import CampusArt from '@/components/CampusArt.vue'
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { loadRiderApplication, submitRiderApplication, type RiderApplication } from '@/api/rider'
+import { loadRiderApplication, submitRiderApplication, type RiderApplication, type RiderApplicationResult } from '@/api/rider'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -99,9 +108,14 @@ import { navigateToLogin } from '@/utils/authRedirect'
 import { formatDateTime } from '@/utils/dateTime'
 
 const auth = useAuthStore()
+function contactSupport() { uni.navigateTo({ url: '/pages/support/index?panel=contact' }) }
+function goHall() { uni.navigateTo({ url: '/pages-express/runner-hall' }) }
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_rider'))
 const state = ref<RiderApplication | null>(null)
+const eligibility = ref<RiderApplicationResult | null>(null)
+const failed = ref(false)
+let sequence = 0
 const loading = ref(true)
 const submitting = ref(false)
 const uploading = ref<'front' | 'back' | 'student' | null>(null)
@@ -131,9 +145,13 @@ onShow(async () => {
 
 async function load() {
   if (!auth.isAuthenticated) return navigateToLogin('/pages/rider-verification/index')
-  loading.value = state.value === null
+  const current = ++sequence
+  loading.value = true
+  failed.value = false
   try {
     const result = await loadRiderApplication(auth.accessToken)
+    if (current !== sequence) return
+    eligibility.value = result
     state.value = result.application
     if (result.application) {
       form.real_name = result.application.real_name
@@ -143,9 +161,11 @@ async function load() {
       student.fileId = student.fileId || (result.application.student_card_url ?? '')
     }
   } catch (error) {
+    if (current !== sequence) return
+    failed.value = true
     uni.showToast({ title: error instanceof Error ? error.message : '认证状态加载失败', icon: 'none' })
   } finally {
-    loading.value = false
+    if (current === sequence) loading.value = false
   }
 }
 
@@ -178,6 +198,7 @@ async function submit() {
       id_card_back_url: back.fileId,
       student_card_url: student.fileId || null,
     })
+    eligibility.value = result
     state.value = result.application
     uni.showToast({ title: '已提交，等待审核', icon: 'success' })
   } catch (error) {
@@ -190,7 +211,7 @@ async function submit() {
 
 <style scoped>
 .page { min-height: 100vh; background: #f6f9f9; padding: 24rpx 28rpx 60rpx; box-sizing: border-box; }
-.hero { background: linear-gradient(135deg, #ea580c, #fbbf24); border-radius: 28rpx; padding: 30rpx; color: #fff; display: flex; align-items: center; gap: 24rpx; box-shadow: 0 18rpx 40rpx rgba(234, 88, 12, 0.22); }
+.hero { background: linear-gradient(135deg, #00b875, #fbbf24); border-radius: 28rpx; padding: 30rpx; color: #fff; display: flex; align-items: center; gap: 24rpx; box-shadow: 0 18rpx 40rpx rgba(0, 154, 93, 0.22); }
 .hero-icon { width: 90rpx; height: 90rpx; border-radius: 24rpx; background: rgba(255, 255, 255, 0.22); display: flex; align-items: center; justify-content: center; font-size: 40rpx; font-weight: 700; }
 .hero-main { display: flex; flex-direction: column; gap: 8rpx; }
 .hero-title { font-size: 34rpx; font-weight: 700; }
@@ -212,10 +233,44 @@ async function submit() {
 .upload-item { flex: 1; display: flex; flex-direction: column; gap: 8rpx; }
 .upload-empty, .upload-img { width: 100%; height: 180rpx; border-radius: 18rpx; border: 1rpx dashed #cbd5e1; background: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6rpx; overflow: hidden; }
 .upload-img { border-style: solid; }
-.upload-plus { font-size: 40rpx; color: #ea580c; }
+.upload-plus { font-size: 40rpx; color: #00b875; }
 .upload-text { font-size: 22rpx; color: #94a3b8; text-align: center; padding: 0 8rpx; }
 .upload-caption { font-size: 21rpx; color: #94a3b8; text-align: center; }
-.submit { height: 92rpx; line-height: 92rpx; background: #ea580c; color: #fff; font-size: 30rpx; border-radius: 999rpx; box-shadow: 0 16rpx 30rpx rgba(234, 88, 12, 0.26); }
+.submit { height: 92rpx; line-height: 92rpx; background: #00b875; color: #fff; font-size: 30rpx; border-radius: 999rpx; box-shadow: 0 16rpx 30rpx rgba(0, 154, 93, 0.26); }
 .submit[disabled] { opacity: 0.55; }
 .secure-tip { text-align: center; font-size: 22rpx; color: #94a3b8; }
+
+.page { padding: 0 20rpx calc(100rpx + env(safe-area-inset-bottom)); background: linear-gradient(#d5f8f8,#f8faf4 390rpx,#faf8f5); color: #111c29; }
+.scenery { height: 152rpx; margin: 0 -20rpx; }
+.card,.event-card,.trip-card,.form-panel,.state-panel { border: 1px solid #fff; border-radius: 28rpx; background: #fffefd; box-shadow: 0 8rpx 20rpx #644a2410; }
+.section-title,.event-title,.route-text,.field-label { color: #0c1521; font-weight: 700; }
+.field-art { width: 48rpx; height: 48rpx; margin-right: 12rpx; display: inline-block; vertical-align: middle; mix-blend-mode: multiply; }
+.submit,.fab,.action.primary { background: linear-gradient(110deg,#00c783,#00ad69); font-weight: 700; font-size: 32rpx; border-radius: 54rpx; }
+.input,.picker,.textarea { background: #f6f7f6; border-radius: 18rpx; color: #151e2c; }
+
+.rider-art { height:305rpx; margin:0 -20rpx; }
+.pending-art { width:388rpx; height:350rpx; }
+.verified-art { width:582rpx; height:392rpx; }
+.rider-track { font-size:23rpx; color:#08794e; background:#effbf2; border-radius:22rpx; padding:22rpx; margin:16rpx 0; }
+.state-panel .state-title { font-weight:800; color:#0f1728; font-size:46rpx; }
+.approved .state-title { color:#008e4c; }
+.rider-go { width:100%; background:#00b86b; color:white; border-radius:48rpx; text-align:center; line-height:90rpx; font-weight:700; order:2; margin-top:34rpx; }
+.page .field { display:flex; flex-direction:row; align-items:center; gap:12rpx; }
+.field-label { width:224rpx; font-size:26rpx; }
+.field .input { flex:1; min-width:0; }
+.upload-empty { background:#f6fbf6; border-color:#afcdb9; }
+.upload-plus { color:#00ac6d; }
+.submit[disabled] { background:#e1e3e6; color:#767d89; box-shadow:none; }
+
+
+.rider-art.compact { height:158rpx; }
+.form-panel .submit { width:100%; opacity:1; }
+.rider-track { display:flex; width:100%; background:none; padding:0; margin:42rpx 0; }
+.step { flex:1; position:relative; text-align:center; color:#676e75; }
+.step::before { content:''; display:block; margin:0 auto 14rpx; width:36rpx; height:36rpx; border-radius:50%; border:3rpx solid #dadddf; background:white; }
+.step.completed::before { content:'✓'; color:white; background:#00ba70; border-color:#00ba70; line-height:36rpx; }
+.step.current::before { border-color:#00ba70; background:radial-gradient(circle,#00ba70 40%,white 44%); }
+.step + .step::after { content:''; position:absolute; top:20rpx; right:calc(50% + 21rpx); width:calc(100% - 42rpx); height:3rpx; background:#dadddf; }
+.step.current::after { background:#00ba70; }
+
 </style>

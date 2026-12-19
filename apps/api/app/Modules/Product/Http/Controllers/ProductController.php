@@ -4,6 +4,8 @@ namespace App\Modules\Product\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Order\Models\Order;
+use App\Modules\Order\Models\OrderItem;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductCategory;
 use App\Modules\Product\Models\ProductFavorite;
@@ -40,6 +42,18 @@ class ProductController extends Controller
                 $q->where('name', 'like', "%{$keyword}%")->orWhere('subtitle', 'like', "%{$keyword}%");
             }))
             ->latest('published_at')->get()->map(fn ($product) => $catalog->present($product, true))->filter(fn ($product) => count($product['skus']) > 0)->values();
+
+        if ($request->query('sort') === 'hot' && $products->isNotEmpty()) {
+            $sales = OrderItem::query()
+                ->whereNull('store_sku_id')
+                ->whereIn('order_id', Order::query()->where('paid_at', '>=', now()->subDays(30))->select('id'))
+                ->whereIn('product_public_id', $products->pluck('id'))
+                ->selectRaw('product_public_id, SUM(quantity - COALESCE(refunded_quantity, 0)) AS sold')
+                ->groupBy('product_public_id')->pluck('sold', 'product_public_id');
+            $products = $products->map(fn ($item) => $item + ['sales_count' => (int) $sales->get($item['id'], 0)])
+                ->filter(fn ($item) => $item['sales_count'] > 0)
+                ->sortByDesc('sales_count')->take(30)->values();
+        }
 
         return ApiResponse::success(['items' => $products, 'pagination' => ['page' => 1, 'page_size' => $products->count(), 'total' => $products->count()]]);
     }

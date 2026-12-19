@@ -122,6 +122,16 @@ class CircleOwnerManageTest extends TestCase
             ->assertJsonPath('data.member_pagination.total', 1)
             ->assertJsonPath('data.members.0.user_id', $admin->public_id);
 
+        $circle->activeMembers()->update(['last_active_at' => now()->subDays(8)]);
+        $circle->activeMembers()->where('user_id', $admin->id)->update(['last_active_at' => now()]);
+        $this->withToken($ownerToken)
+            ->getJson("/api/v1/circles/{$circle->public_id}/manage?overview=1&recent_only=1")
+            ->assertOk()
+            ->assertJsonPath('data.overview.recent_count', 1)
+            ->assertJsonPath('data.overview.recent.0.user_id', $admin->public_id)
+            ->assertJsonPath('data.member_pagination.total', 1)
+            ->assertJsonPath('data.members.0.user_id', $admin->public_id);
+
         // 成员分页：每页 2 条，第一页仍有更多
         $this->withToken($ownerToken)
             ->getJson("/api/v1/circles/{$circle->public_id}/manage?member_page=1&member_page_size=2")

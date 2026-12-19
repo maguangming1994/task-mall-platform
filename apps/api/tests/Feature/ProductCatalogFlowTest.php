@@ -87,6 +87,7 @@ class ProductCatalogFlowTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'on_sale');
 
         $this->flushHeaders();
+        $this->getJson('/api/v1/products?sort=hot')->assertOk()->assertJsonCount(0, 'data.items');
         $mini = $this->withHeader('X-Client-Platform', 'wechat_mini')->getJson("/api/v1/products/{$id}")->assertOk()->json('data.skus.0.purchase_options');
         $inside = $this->withHeader('X-Client-Platform', 'wechat_h5')->getJson("/api/v1/products/{$id}")->assertOk()->json('data.skus.0.purchase_options');
         $outside = $this->withHeader('X-Client-Platform', 'web_h5')->getJson("/api/v1/products/{$id}")->assertOk()->json('data.skus.0.purchase_options');

@@ -1,0 +1,250 @@
+/* 校圈 v14「我的」模块公共视觉：蓝天校园头图 + 白卡 + 绿色胶囊，供 account / services / notifications / assets 等页面复用 */
+.mine-page {
+  min-height: 100vh;
+  padding-bottom: 40rpx;
+  background: #f5f8f5;
+  color: #161d18;
+  box-sizing: border-box;
+}
+
+.mine-body {
+  position: relative;
+  z-index: 3;
+  padding: 0 24rpx;
+  margin-top: -28rpx;
+}
+
+.mine-card {
+  overflow: hidden;
+  border-radius: 28rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 4rpx rgba(20, 30, 24, .03), 0 14rpx 40rpx rgba(20, 30, 24, .05);
+}
+
+.mine-card + .mine-card {
+  margin-top: 20rpx;
+}
+
+.mine-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 28rpx 4rpx;
+}
+
+.mine-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  color: #161d18;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.mine-sec-title::before {
+  content: '';
+  width: 8rpx;
+  height: 26rpx;
+  flex: none;
+  border-radius: 4rpx;
+  background: #0bbf63;
+}
+
+.mine-sec-arrow {
+  padding: 0 4rpx;
+  color: #c6ccc9;
+  font-size: 34rpx;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.mine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  min-height: 36rpx;
+  padding: 0 14rpx;
+  border-radius: 18rpx;
+  background: #e7f9ef;
+  color: #08a152;
+  font-size: 20rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mine-pill-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid #0bbf63;
+  border-radius: 24rpx;
+  background: #fff;
+  color: #08a152;
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 46rpx;
+}
+
+.mine-btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 44rpx;
+  background: linear-gradient(135deg, #19cf78, #0aa957);
+  box-shadow: 0 14rpx 30rpx rgba(11, 191, 99, .22);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 88rpx;
+}
+
+.mine-btn-primary::after,
+.mine-pill-outline::after {
+  border: 0;
+}
+
+.mine-btn-primary[disabled],
+.mine-btn-primary.is-disabled {
+  background: #d7dcd9;
+  box-shadow: none;
+  color: #fff;
+}
+
+.mine-btn-ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 42rpx;
+  background: #fff;
+  color: #08a152;
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 84rpx;
+  box-shadow: 0 10rpx 26rpx rgba(20, 30, 24, .06);
+}
+
+.mine-btn-ghost::after {
+  border: 0;
+}
+
+.mine-icon-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60rpx;
+  height: 60rpx;
+  flex: none;
+  border-radius: 18rpx;
+  background: #e7f9ef;
+}
+
+.mine-icon-chip image {
+  width: 58%;
+  height: 58%;
+}
+
+.mine-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx 30rpx;
+  font-size: 28rpx;
+}
+
+.mine-row + .mine-row {
+  border-top: 1rpx solid #f1f4f2;
+}
+
+.mine-row-label {
+  flex: 1;
+  min-width: 0;
+  color: #161d18;
+  font-weight: 500;
+}
+
+.mine-row-value {
+  color: #7c8580;
+  font-size: 24rpx;
+  text-align: right;
+  word-break: break-all;
+}
+
+.mine-empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 48rpx 40rpx 56rpx;
+}
+
+.mine-empty-illus {
+  width: 360rpx;
+  height: 300rpx;
+}
+
+.mine-empty-title {
+  margin-top: 24rpx;
+  color: #161d18;
+  font-size: 34rpx;
+  font-weight: 800;
+}
+
+.mine-empty-copy {
+  margin-top: 14rpx;
+  color: #7c8580;
+  font-size: 24rpx;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.mine-empty .mine-btn-primary {
+  width: 420rpx;
+  margin-top: 40rpx;
+}
+
+.mine-tips {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  padding: 18rpx 8rpx 0;
+  color: #9aa3a0;
+  font-size: 21rpx;
+  line-height: 1.6;
+}
+
+.mine-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  padding: 24rpx 4rpx;
+  color: #7c8580;
+  font-size: 21rpx;
+  line-height: 1.7;
+}
+
+.mine-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32rpx;
+  height: 32rpx;
+  flex: none;
+  margin-top: 2rpx;
+  border: 2rpx solid #cfd6d2;
+  border-radius: 8rpx;
+  background: #fff;
+  color: #fff;
+  font-size: 22rpx;
+}
+
+.mine-check.on {
+  border-color: #0bbf63;
+  background: #0bbf63;
+}

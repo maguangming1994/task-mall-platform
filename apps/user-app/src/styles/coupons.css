@@ -1,0 +1,54 @@
+.page{min-height:100vh;background:#ebfaf1;color:#101920}
+.sheet{position:relative;box-sizing:border-box;min-height:calc(100vh - 226rpx);padding:24rpx 20rpx calc(180rpx + env(safe-area-inset-bottom));border-radius:48rpx 48rpx 0 0;background:linear-gradient(160deg,#f3fbf5,#fffcfa 45%,#edf9f3);isolation:isolate}
+.sheet::after{content:'';position:absolute;inset:auto 0 0;height:240rpx;background:url('/static/mall-v2/leaves.jpg') left bottom/100% auto no-repeat;mask-image:linear-gradient(transparent,#000 38%);z-index:-1}
+.sheet .claim-btn,.sheet .use-btn,.sheet .empty-btn,.stale-text{background:linear-gradient(120deg,#00d579,#00a649);color:white;border-radius:99rpx;font-weight:750;margin:0;padding:0}
+.sheet button::after{border:0}
+.bar,.more{display:flex;justify-content:flex-end}
+.bar{position:absolute;top:-77rpx;right:26rpx}
+.more{margin:12rpx 0}
+.sheet .bar button,.sheet .more button{background:#ffffffeb;border-radius:60rpx;font-weight:700;line-height:60rpx;color:#008747;padding:0 20rpx;font-size:26rpx}
+.tabs,.cp,.hero{display:flex;align-items:center;background:#fff;border-radius:30rpx;box-shadow:0 8rpx 18rpx #42662b10,0 2rpx 6rpx #42662b08}
+.tabs{padding:4rpx;margin:0 8rpx}
+.tab{flex:1;text-align:center;line-height:72rpx;font-size:29rpx;color:#657180}
+.tab.on{border-radius:25rpx;background:linear-gradient(125deg,#00d371,#00ac4e);color:white;font-weight:750}
+.hero{position:relative;display:block;padding:18rpx 26rpx;margin:0 4rpx 30rpx;background:linear-gradient(115deg,#00d475,#00ae53);overflow:hidden;color:white;border:7rpx solid #fff}
+.gift{position:absolute;right:0;top:0;width:235rpx;height:100%;mask-image:linear-gradient(90deg,transparent,#000 26%)}
+.hero-title,.hero-sub{display:block;position:relative}
+.hero-title{font-size:45rpx;font-weight:850}
+.hero-sub{font-size:25rpx;margin-top:8rpx}
+.cp{gap:16rpx;padding-right:14rpx;margin-bottom:16rpx;overflow:hidden;min-height:148rpx;background:linear-gradient(115deg,white,#fffdf9)}
+.cp-left{width:218rpx;align-self:stretch;flex:none;display:flex;flex-direction:column;justify-content:center;position:relative;border-radius:26rpx;overflow:hidden;background:linear-gradient(140deg,#46df72,#00af50);color:white}
+.cp-left.cash{background:linear-gradient(130deg,#ffab38,#ff6700)}
+.coupon-art{position:absolute;right:0;width:48%;height:100%;mask-image:linear-gradient(90deg,transparent,black 30%)}
+.amount,.kind{position:relative;margin-left:15rpx;font-weight:850;text-shadow:0 2rpx 6rpx #0001}
+.amount{font-size:43rpx;line-height:1.2}
+.amount.small{font-size:30rpx;max-width:185rpx;overflow-wrap:anywhere;text-shadow:0 2rpx 4rpx #532c0b80}
+.kind{font-size:23rpx;margin-top:5rpx}
+.cp-mid{min-width:0;flex:1;padding:14rpx 0;overflow-wrap:anywhere}
+.cp-name,.cp-desc,.cp-time{display:block}
+.cp-name{font-size:28rpx;font-weight:800;line-height:1.4}
+.cp-desc,.cp-time,.stock-text{font-size:22rpx;color:#687783;line-height:1.45;margin-top:5rpx}
+.stock-row{display:flex;align-items:center;gap:12rpx}
+.stock-bar{height:10rpx;flex:1;background:#e7f2eb;border-radius:10rpx;overflow:hidden}
+.stock-fill{height:100%;background:#00c967;border-radius:10rpx}
+.stock-text{font-size:20rpx}
+.cp-right{flex:none}
+.sheet .claim-btn,.sheet .use-btn,.stale-text{display:block;line-height:58rpx;font-size:23rpx;text-align:center;padding:0 16rpx}
+.disabled .cp-left,.disabled .first-art{filter:grayscale(.85);opacity:.69}
+.stale-text{background:#c3c9c8}
+.tip{display:flex;gap:20rpx;align-items:center;padding:22rpx 30rpx;border-radius:22rpx;color:#008643;background:#e0faeb;font-size:26rpx;margin:36rpx 5rpx}
+.tip-icon{width:40rpx;line-height:40rpx;border-radius:50%;background:#00aa54;text-align:center;font-weight:800;color:white}
+.empty{text-align:center;padding:14vh 12rpx 0}
+.empty-mark{width:470rpx;max-width:100%;height:360rpx;mask-image:radial-gradient(ellipse 52% 50%,#000 82%,transparent 100%)}
+.empty-title,.empty-sub{display:block}
+.empty-title{font-size:43rpx;font-weight:850;margin:36rpx 0 14rpx}
+.empty-sub{font-size:29rpx;color:#697483}
+.sheet .empty-btn{margin:48rpx auto;width:380rpx;line-height:92rpx;font-size:36rpx}
+.first-art{width:168rpx;height:156rpx;border-radius:24rpx;flex:none}
+.first .cp{padding:8rpx 15rpx 8rpx 8rpx;gap:24rpx}
+.first .cp-name{font-size:32rpx;color:#ea5607}
+.first .cp-desc{font-size:24rpx}
+.value{color:#ff5500}
+.skel-card{margin-top:24rpx}
+.skel-line{height:24rpx;margin:17rpx;border-radius:16rpx}
+.short{width:60%}

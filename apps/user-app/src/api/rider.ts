@@ -20,6 +20,9 @@ export interface RiderApplication {
 export interface RiderApplicationResult {
   application: RiderApplication | null
   can_take_orders: boolean
+  other_campus?: boolean
+  runner_status?: 'pending' | 'active' | 'suspended' | 'rejected' | null
+  runner_reason?: string | null
 }
 
 export interface RiderApplicationInput {

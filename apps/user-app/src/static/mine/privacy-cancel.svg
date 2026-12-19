@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none">
+  <defs>
+    <linearGradient id="pcShield" x1="80" y1="34" x2="164" y2="152" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A6F0C6"/>
+      <stop offset=".55" stop-color="#3FC983"/>
+      <stop offset="1" stop-color="#0E9C58"/>
+    </linearGradient>
+    <linearGradient id="pcWarn" x1="138" y1="112" x2="198" y2="178" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD27A"/>
+      <stop offset=".55" stop-color="#F9A22C"/>
+      <stop offset="1" stop-color="#F08300"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="120" cy="182" rx="78" ry="10" fill="#E4F3E9"/>
+  <path d="M120 22l52 18v50c0 39-52 62-52 62S68 129 68 90V40l52-18Z" fill="#fff"/>
+  <path d="M120 30l45 15.6v44.2c0 34-45 54-45 54s-45-20-45-54V45.6L120 30Z" fill="url(#pcShield)"/>
+  <circle cx="118" cy="76" r="15.5" fill="#fff" opacity=".95"/>
+  <path d="M94 126c0-13.4 10.8-23 24-23s24 9.6 24 23c-7.4 4.8-15.4 7.2-24 7.2s-16.6-2.4-24-7.2Z" fill="#fff" opacity=".95"/>
+  <path d="M168 118 198 172H138Z" fill="url(#pcWarn)" stroke="url(#pcWarn)" stroke-width="14" stroke-linejoin="round"/>
+  <rect x="164.6" y="134" width="6.8" height="18" rx="3.4" fill="#fff"/>
+  <circle cx="168" cy="161" r="4" fill="#fff"/>
+  <path d="M58 152c-15-8-22-22-21-39 16 3 27 18 28 34 0 3-4 6-7 5Z" fill="#A8E8C3"/>
+  <path d="M186 158c15-8 22-22 21-39-16 3-27 18-28 34 0 3 4 6 7 5Z" fill="#A8E8C3"/>
+</svg>

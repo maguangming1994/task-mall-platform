@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pfBack" x1="12" y1="14" x2="52" y2="34" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C9F4DC"/>
+      <stop offset="1" stop-color="#63CB92"/>
+    </linearGradient>
+    <linearGradient id="pfFront" x1="12" y1="30" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8FE2B0"/>
+      <stop offset=".55" stop-color="#2FBF74"/>
+      <stop offset="1" stop-color="#0E9C58"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="56" rx="22" ry="4" fill="#E4F3E9"/>
+  <rect x="20" y="8" width="26" height="26" rx="4" fill="#F4FBF7"/>
+  <rect x="25" y="15" width="16" height="3.4" rx="1.7" fill="#BFE3CE"/>
+  <rect x="25" y="21.6" width="11" height="3.4" rx="1.7" fill="#CDEADA"/>
+  <path d="M9 21a7 7 0 0 1 7-7h7.6l4.4 5.4h18A7 7 0 0 1 53 26.4v4.2H9V21Z" fill="url(#pfBack)"/>
+  <path d="M9 32h44v14a7 7 0 0 1-7 7H16a7 7 0 0 1-7-7V32Z" fill="url(#pfFront)"/>
+  <path d="M9 34.4h44" stroke="#fff" stroke-width="2.4" opacity=".28"/>
+</svg>

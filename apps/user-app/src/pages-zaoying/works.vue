@@ -23,7 +23,7 @@
       <!-- 列表 -->
       <view v-if="loading && !allTasks.length" class="zy-empty">加载中…</view>
       <view v-else-if="!visibleTasks.length" class="zy-empty">
-        <text class="zy-empty__icon">🎬</text>
+        <view class="zy-empty__icon"><image src="/static/community-ui/video.svg" mode="aspectFit" style="width:68rpx;height:68rpx;vertical-align:middle;flex:none" /></view>
         <text class="zy-empty__text">还没有作品，去创作页生成第一个吧</text>
       </view>
 

@@ -1,18 +1,24 @@
 <template>
-  <view class="push-page">
+  <view class="push-page promo">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
     </view>
     <template v-else>
-    <view class="hero">
+    <CampusArt name="promoSky" class="promo-sky" />
+    <view class="hero" role="button" aria-label="查看地推收益" @tap="go('/pages/push-earnings/index')">
+      <CampusArt name="coins" class="coin-art" />
       <view class="hero-top">
         <view>
-          <text class="hero-label">地推收益</text>
-          <view class="hero-amount"><text class="cny">¥</text>{{ center?.wallet.available_amount || '0.00' }}</view>
+          <text class="hero-label">累计地推佣金</text>
+          <view class="hero-amount"><text class="cny">¥</text>{{ center?.wallet.total_commission || '0.00' }}</view>
         </view>
         <view class="level-chip">{{ center?.wallet.level_code || 'A1' }} · {{ center?.wallet.level_name || '新手' }}</view>
+      </view>
+      <view class="commission-summary">
+        <text>本月佣金 ¥{{ center?.wallet.month_commission || '0.00' }}</text>
+        <text>钱包可提现 ¥{{ center?.wallet.available_amount || '0.00' }}</text>
       </view>
       <view class="hero-stats">
         <view class="stat"><text class="num">¥{{ center?.wallet.pending_amount || '0.00' }}</text><text class="lab">待结算</text></view>
@@ -29,27 +35,25 @@
 
     <view class="entry-grid">
       <view class="entry" @tap="go('/pages/push-my-team/index')">
-        <text class="entry-ic">团</text><text class="entry-name">我的团队</text>
-        <text class="entry-sub">{{ center?.membership ? center.membership.team_name : '未加入' }}</text>
+        <CampusArt class="promo-badge" name="group" /><text class="entry-name">我的团队</text>
       </view>
       <view class="entry" @tap="go('/pages/push-tasks/index')">
-        <text class="entry-ic">推</text><text class="entry-name">推广任务</text>
-        <text class="entry-sub">领取推广位</text>
+        <CampusArt class="promo-badge" name="checklist" /><text class="entry-name">推广任务</text>
       </view>
       <view class="entry" @tap="go('/pages/push-positions/index')">
-        <text class="entry-ic">位</text><text class="entry-name">我的推广位</text>
-        <text class="entry-sub">{{ center?.counts.positions || 0 }} 个进行中</text>
+        <CampusArt class="promo-badge" name="location" /><text class="entry-name">我的推广位</text>
       </view>
       <view class="entry" @tap="go('/pages/push-earnings/index')">
-        <text class="entry-ic">收</text><text class="entry-name">收益明细</text>
-        <text class="entry-sub">佣金与结算</text>
+        <CampusArt class="promo-badge" name="income" /><text class="entry-name">收益明细</text>
       </view>
     </view>
 
     <view v-if="center?.team" class="card team-card" @tap="openMyTeam">
       <view class="card-head">
+        <CampusArt :name="/跑|运动|体育/.test(center.team.name) ? 'athletes' : 'school'" class="team-crest" />
         <text class="card-title">{{ center.team.name }}</text>
-        <text class="tag">{{ center.team.level_code }} 团队</text>
+        <text class="tag">{{ center.team.level_code }}</text>
+        <text class="team-link">查看团队 ›</text>
       </view>
       <text class="muted">{{ center.team.slogan || '和队友一起做校园推广' }}</text>
       <view class="team-stats">
@@ -77,21 +81,23 @@
         <text class="more" @tap="go('/pages/push-tasks/index')">全部</text>
       </view>
       <view v-for="task in center.tasks" :key="task.id" class="task-row" @tap="openTask(task.id)">
-        <view class="task-cover">{{ task.cover_text || '推' }}</view>
+        <CampusArt class="promo-task" :name="pushArtwork(task.title)" />
         <view class="task-main">
           <text class="task-title">{{ task.title }}</text>
-          <text class="muted">单价 ¥{{ task.reward_amount }} · 剩余 {{ task.remaining === null ? '不限' : task.remaining }} 个推广位</text>
+
         </view>
-        <text class="arrow">›</text>
+        <text class="task-price">¥{{ task.reward_amount }}</text>
+        <text class="slot-count">{{ task.remaining === null ? '不限量' : '余 ' + task.remaining + ' 位' }}</text>
       </view>
     </view>
 
     <view v-if="center?.levels?.length" class="card">
       <text class="card-title">等级与佣金规则</text>
+      <view class="level-row rule-head"><text>等级</text><text>佣金系数</text><text>团队加成</text></view>
       <view v-for="level in center.levels" :key="level.code" class="level-row">
-        <text class="level-code">{{ level.code }}</text>
-        <text class="level-name">{{ level.name }}</text>
-        <text class="muted">系数 ×{{ level.coefficient.toFixed(3) }} · 团队加成 {{ (level.team_bonus_rate * 100).toFixed(1) }}%</text>
+        <text>{{ level.code }} {{ level.name }}</text>
+        <text>×{{ level.coefficient.toFixed(3) }}</text>
+        <text>{{ (level.team_bonus_rate * 100).toFixed(1) }}%</text>
       </view>
       <text class="tiny">团队加成由平台承担；佣金与任务积分分账，提现沿用现有提现审核。</text>
     </view>
@@ -100,6 +106,8 @@
 </template>
 
 <script setup lang="ts">
+import { pushArtwork } from '@/utils/pushArtwork'
+import CampusArt from '@/components/CampusArt.vue'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { getPushCenter, applyPushLeader, type PushCenter } from '@/api/push'
@@ -169,6 +177,7 @@ onShow(async () => {
 </script>
 
 <style scoped>
+@import '../push-center/promotion.css';
 .push-page { min-height: 100vh; padding: 12px 12px 32px; background: #f4f6f4; box-sizing: border-box; }
 .hero { border-radius: 18px; padding: 18px; background: linear-gradient(135deg, #12d978, #08a152); color: #fff; box-shadow: 0 8px 20px rgba(11, 191, 99, .24); }
 .hero-top { display: flex; align-items: flex-start; justify-content: space-between; }
@@ -211,4 +220,32 @@ onShow(async () => {
 .err-title { color: #b91c1c; font-weight: 700; font-size: 14px; }
 .err-desc { color: #b91c1c; font-size: 12px; }
 .more { font-size: 12px; color: #aeb3bb; }
+
+.promo .hero { padding:0; margin-bottom:20rpx; }
+.promo .hero-top { padding:24rpx 30rpx; display:block; position:relative; }
+.coin-art { position:absolute; width:242rpx; height:194rpx; top:8rpx; right:10rpx; mask-image:radial-gradient(ellipse,#000 48%,transparent 75%); }
+.promo .hero-amount { font-size:58rpx; }
+.promo .level-chip { display:inline-block; color:#14582c; background:#e0f9d8; font-weight:700; margin-top:6rpx; font-size:22rpx; }
+.promo .hero-stats { background:#fff; color:#17231c; padding:22rpx 0; margin-top:0; }
+.promo .stat { flex-direction:column-reverse; text-align:center; }
+.promo .stat + .stat { border-left:1px solid #e6ede7; }
+.promo .stat .lab { color:#506459; opacity:1; }
+.promo .stat .num { color:#171e18; margin-top:4rpx; }
+.promo .entry-grid { padding-inline:6rpx; }
+.promo-task { width:68rpx; height:56rpx; border-radius:12rpx; }
+.promo .level-row { padding:16rpx 0; }
+
+
+.promo .entry-grid { gap:0; padding:20rpx 0; }
+.promo .entry { gap:0; min-width:0; }
+.team-crest { width:90rpx; height:92rpx; }
+.team-card .card-title { flex:1; min-width:0; }
+.team-link,.slot-count { flex:none; background:#ebf9e8; color:#127038; border-radius:24rpx; padding:6rpx 14rpx; font-size:23rpx; }
+.promo .task-row { gap:14rpx; padding:14rpx 0; }
+.promo .task-title { font-size:26rpx; }
+.task-price { color:#0a833c; font-size:30rpx; font-weight:750; }
+.promo .level-row { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:8rpx; padding:16rpx; text-align:center; font-size:25rpx; }
+.rule-head { background:#e7f8eb; margin-top:18rpx; border-radius:12rpx; font-weight:700; }
+
+.commission-summary { position:relative; display:flex; flex-wrap:wrap; gap:12rpx 28rpx; padding:12rpx 24rpx; font-size:24rpx; background:#fff; color:#175333; }
 </style>

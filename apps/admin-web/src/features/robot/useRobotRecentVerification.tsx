@@ -26,6 +26,22 @@ export function useRobotRecentVerification(requiresMfa: boolean, alertMessage = 
     verifyForm.resetFields()
   }, [verifyForm])
 
+  /** 主动发起近期核验：核验通过返回 true；取消或未通过返回 false。 */
+  const ensureVerified = useCallback(async (): Promise<boolean> => {
+    if (pendingRef.current) {
+      messageApi.warning('请先完成或取消当前身份核验。')
+      return false
+    }
+    return new Promise<boolean>((resolve) => {
+      pendingRef.current = {
+        action: async () => true,
+        resolve: (value) => resolve(value === true),
+      }
+      verifyForm.setFieldsValue({ current_password: '', mfa_code: '' })
+      setVerifyOpen(true)
+    })
+  }, [messageApi, verifyForm])
+
   const runWrite = useCallback(async <T,>(action: () => Promise<T>, failureMessage = '操作失败，请稍后重试。'): Promise<T | undefined> => {
     if (pendingRef.current) {
       messageApi.warning('请先完成或取消当前身份核验。')
@@ -107,5 +123,5 @@ export function useRobotRecentVerification(requiresMfa: boolean, alertMessage = 
     </Modal>
   </>
 
-  return { runWrite, verificationContext }
+  return { runWrite, ensureVerified, verificationContext }
 }

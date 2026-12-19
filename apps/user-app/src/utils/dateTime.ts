@@ -29,6 +29,11 @@ function beijingDate(value: TimeValue): Date | null {
   return new Date(local.getTime() + (BEIJING_OFFSET_MINUTES - offset) * 60000)
 }
 
+export function timestampMs(value: TimeValue): number {
+  const date = beijingDate(value)
+  return date ? date.getTime() - BEIJING_OFFSET_MINUTES * 60000 : NaN
+}
+
 function datePart(date: Date): string {
   return `${String(date.getUTCFullYear()).padStart(4, '0')}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
 }

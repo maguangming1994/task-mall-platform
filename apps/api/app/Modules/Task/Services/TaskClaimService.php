@@ -830,6 +830,7 @@ class TaskClaimService
             'id' => $claim->public_id, 'task_id' => $claim->task_snapshot['task_id'], 'title' => $claim->task_snapshot['title'],
             'description' => $claim->task_snapshot['description'] ?? '',
             'description_text' => $claim->task_snapshot['description_text'] ?? strip_tags((string) ($claim->task_snapshot['description'] ?? '')),
+            'talent_only' => (bool) ($claim->task_snapshot['talent_only'] ?? false),
             'business_scenario' => $claim->task_snapshot['business_scenario'] ?? 'platform_task',
             'project_name' => $claim->task_snapshot['project_name'] ?? null,
             'cover_image_url' => $claim->task_snapshot['cover_image_url'] ?? null,
@@ -838,6 +839,7 @@ class TaskClaimService
             'tags' => $claim->task_snapshot['tags'] ?? [], 'steps' => $claim->task_snapshot['steps'] ?? [], 'rules' => $claim->task_snapshot['rules'] ?? [],
             'attachment_rules' => $claim->task_snapshot['attachment_rules'] ?? [],
             'public_data_verification' => $claim->task_snapshot['public_data_verification'] ?? ['enabled' => false, 'relative_threshold_percent' => 20, 'absolute_threshold' => 10],
+            'participation_mode' => $claim->task_snapshot['participation_mode'] ?? null,
             'enrollment_source' => $claim->enrollment_source, 'cycle_key' => $claim->cycle_key,
             'cycle_starts_at' => $claim->cycle_starts_at?->toIso8601String(),
             'cycle_ends_at' => $claim->cycle_ends_at?->toIso8601String(),
@@ -889,7 +891,10 @@ class TaskClaimService
         $revisionStepIds = array_values(array_unique($latestSubmission?->revision_step_ids ?? []));
         $submissionLimit = (int) ($claim->task_snapshot['submission_limit'] ?? 3);
         $deadlineActive = $claim->completion_deadline_at?->isFuture() ?? false;
-        $canSubmit = in_array($claim->status, ['claimed', 'withdrawn', 'rejected'], true)
+        $mode = $claim->task_snapshot['participation_mode'] ?? null;
+        $automatic = in_array($mode, ['claim_and_auto_verify', 'auto_enroll'], true);
+        $canSubmit = $mode === 'claim_and_submit'
+            && in_array($claim->status, ['claimed', 'withdrawn', 'rejected'], true)
             && $claim->submission_count < $submissionLimit
             && $deadlineActive;
         $canWithdraw = $claim->status === 'submitted'
@@ -910,6 +915,7 @@ class TaskClaimService
             $canWithdraw => ['code' => 'withdraw', 'label' => '撤回本次提交'],
             $canAppeal => ['code' => 'appeal', 'label' => '申请复核'],
             $claim->status === 'approved' => ['code' => 'view_rewards', 'label' => '查看奖励到账'],
+            $automatic && $claim->status === 'claimed' && $deadlineActive => ['code' => 'wait', 'label' => '等待系统核验'],
             default => ['code' => 'wait', 'label' => '等待处理'],
         };
 
@@ -919,7 +925,9 @@ class TaskClaimService
             'withdraw' => '材料正在排队，审核员接单前仍可撤回修改。',
             'appeal' => '提交次数已用完，如对审核结果有异议可以申请异人复核。',
             'view_rewards' => '任务已通过，奖励组件将分别发放并显示到账结果。',
-            default => in_array($claim->status, ['submitted', 'reviewing'], true) ? '材料已提交，请等待审核结果。' : '当前任务暂无可执行操作。',
+            default => $automatic && $claim->status === 'claimed' && $deadlineActive
+                ? '请在截止前完成任务要求，系统会自动核验进度，无需上传材料。'
+                : (in_array($claim->status, ['submitted', 'reviewing'], true) ? '材料已提交，请等待审核结果。' : '当前任务暂无可执行操作。'),
         };
 
         return [

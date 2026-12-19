@@ -16,16 +16,17 @@ class ExpressPickupRunnerService
         if ($user->campus_id === null) {
             throw ValidationException::withMessages(['campus' => ['请先绑定学校后再申请成为跑腿。']]);
         }
-        $existing = ExpressPickupRunner::query()
-            ->where('campus_id', (int) $user->campus_id)
-            ->where('user_id', $user->id)
-            ->first();
+        $existing = $this->current($user);
 
         if ($existing !== null && $existing->status === 'active') {
             throw ValidationException::withMessages(['runner' => ['你已经是该学校的跑腿员。']]);
         }
         if ($existing !== null && $existing->status === 'pending') {
             throw ValidationException::withMessages(['runner' => ['申请正在审核中，请耐心等待。']]);
+        }
+
+        if ($existing?->status === 'suspended') {
+            throw ValidationException::withMessages(['runner' => ['跑腿资格已暂停，请联系管理员恢复。']]);
         }
 
         $attributes = [
@@ -61,9 +62,17 @@ class ExpressPickupRunnerService
                 'status' => $status,
                 'reviewed_at' => now(),
                 'reviewed_by_admin_id' => $adminId,
-                'reject_reason' => $status === 'rejected' ? $reason : null,
+                'reject_reason' => in_array($status, ['rejected', 'suspended'], true) ? $reason : null,
             ])->save();
         })->fresh();
+    }
+
+    public function current(User $user): ?ExpressPickupRunner
+    {
+        return $user->campus_id === null ? null : ExpressPickupRunner::query()
+            ->where('campus_id', (int) $user->campus_id)
+            ->where('user_id', $user->id)
+            ->first();
     }
 
     public function isActiveRunner(User $user, int $campusId): bool

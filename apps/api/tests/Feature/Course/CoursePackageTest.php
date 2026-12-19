@@ -307,6 +307,47 @@ class CoursePackageTest extends TestCase
             ->assertJsonPath('data.items.0.source', 'free');
     }
 
+    public function test_admin_can_refund_cash_package_enrollment_and_close_unlocked_courses(): void
+    {
+        [$student, $token] = $this->makeUser('13900000440');
+        $first = $this->course('退款课程一');
+        $second = $this->course('退款课程二');
+        $package = $this->package([
+            'access_type' => CoursePackage::ACCESS_PAID,
+            'sale_type' => CoursePackage::SALE_CASH,
+            'price_cents' => 15000,
+        ], [$first, $second]);
+        app(AssetLedgerService::class)->changeWallet($student, 20000, '课程包退款测试充值', 'course-package-refund-topup');
+
+        $enrollmentId = $this->withToken($token)
+            ->withHeaders(['Idempotency-Key' => 'course-package-refund-key-1'])
+            ->postJson('/api/v1/course-packages/'.$package->public_id.'/enrollments', ['method' => 'wallet'])
+            ->assertCreated()
+            ->json('data.enrollment.id');
+        $this->assertSame(5000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+
+        [, $adminToken] = $this->loginAdmin();
+        $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/course-package-enrollments/'.$enrollmentId.'/refund', ['reason' => '课程包调整，原路退款。'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+
+        $enrollment = CoursePackageEnrollment::query()->where('public_id', $enrollmentId)->firstOrFail();
+        $this->assertSame(CoursePackageEnrollment::STATUS_CANCELLED, $enrollment->status);
+        $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+        $this->assertSame(0, (int) $package->fresh()->student_count);
+        $this->assertSame(0, CourseEnrollment::query()
+            ->where('package_enrollment_id', $enrollment->id)
+            ->whereIn('status', [CourseEnrollment::STATUS_ACTIVE, CourseEnrollment::STATUS_LEARNING])
+            ->count());
+
+        // 重复退款必须幂等，不能二次入账。
+        $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/course-package-enrollments/'.$enrollmentId.'/refund', ['reason' => '重复退款测试。'])
+            ->assertOk();
+        $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+    }
+
     public function test_stale_pending_enrollments_are_expired_but_inflight_payments_are_protected(): void
     {
         [$student] = $this->makeUser('13900000430');

@@ -46,9 +46,23 @@ class PaymentService
                 ->whereIn('status', ['pending', 'processing'])
                 ->latest('id')
                 ->first();
+
+            // 复用旧支付单前必须确认订单仍可支付：订单已取消或已过期时继续返回旧单，
+            // 会让用户为无效订单付款，钱到账后只能走异常退款。
+            if ($lockedOrder->status !== 'pending_payment' || $lockedOrder->payable_cash_amount < 1 || $lockedOrder->expires_at?->isPast()) {
+                throw ValidationException::withMessages(['order' => '订单当前不可支付。']);
+            }
+            $channel = $lockedOrder->cash_payment_method;
+            if (! in_array($channel, ['wallet', 'wechat', 'saobei'], true)) {
+                throw ValidationException::withMessages(['order' => '订单现金资金来源无效。']);
+            }
             if ($active) {
                 if ($active->scene !== $scene) {
                     throw ValidationException::withMessages(['payment' => '该订单已有其他终端发起的支付，请返回原终端继续支付或等待结果。']);
+                }
+                // 在途支付单的渠道必须与订单当前支付方式一致，避免按旧渠道重复收款。
+                if ($active->channel !== $channel) {
+                    throw ValidationException::withMessages(['payment' => '该订单已有其他支付渠道的在途支付单，请等待其关闭后重试。']);
                 }
                 if (! $this->clientPayloadExpired($active)) {
                     return $active;
@@ -57,13 +71,6 @@ class PaymentService
                 $this->closeStale($active);
             }
 
-            if ($lockedOrder->status !== 'pending_payment' || $lockedOrder->payable_cash_amount < 1 || $lockedOrder->expires_at?->isPast()) {
-                throw ValidationException::withMessages(['order' => '订单当前不可支付。']);
-            }
-            $channel = $lockedOrder->cash_payment_method;
-            if (! in_array($channel, ['wallet', 'wechat', 'saobei'], true)) {
-                throw ValidationException::withMessages(['order' => '订单现金资金来源无效。']);
-            }
             $this->sceneChannels->assertAllowed('mall_order', $channel);
             $capability = $this->capabilities->forPlatform($scene)[$channel];
             if (! $capability['enabled']) {

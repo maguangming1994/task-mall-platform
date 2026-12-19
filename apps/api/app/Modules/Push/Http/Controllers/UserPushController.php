@@ -48,6 +48,7 @@ class UserPushController extends Controller
         return ApiResponse::success([
             'wallet' => [
                 'available_amount' => $this->push->money((int) $account->wallet_available_cents),
+                'total_commission' => $this->push->money($pendingAmount + $settledAmount),
                 'pending_amount' => $this->push->money($pendingAmount),
                 'settled_amount' => $this->push->money($settledAmount),
                 'month_commission' => $this->push->money($monthCommission),
@@ -351,6 +352,8 @@ class UserPushController extends Controller
         return ApiResponse::success([
             'wallet' => [
                 'available_amount' => $this->push->money((int) $account->wallet_available_cents),
+                'total_commission' => $this->push->money($pending + $settled),
+                'month_commission' => $this->push->money((int) (clone $approved)->where('reviewed_at', '>=', now()->startOfMonth())->sum('commission_cents')),
                 'pending_amount' => $this->push->money($pending),
                 'settled_amount' => $this->push->money($settled),
             ],

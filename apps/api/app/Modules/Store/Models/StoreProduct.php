@@ -74,6 +74,11 @@ class StoreProduct extends Model
         return $member > 0 && $member < $skuCashAmount ? $member : $skuCashAmount;
     }
 
+    public function displayCover(): ?string
+    {
+        return $this->cover_url ?: ($this->gallery_images[0] ?? null);
+    }
+
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);

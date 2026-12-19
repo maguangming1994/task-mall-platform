@@ -84,7 +84,7 @@ onShow(() => {
         <view v-for="course in items" :key="course.id" class="card">
           <view class="card-main" @click="edit(course)">
             <image v-if="course.cover" class="cover" :src="resolveApiAssetUrl(course.cover)" mode="aspectFill" />
-            <view v-else class="cover cover-fallback">{{ course.title.slice(0, 1) }}</view>
+            <view v-else class="cover cover-fallback"><image src="/static/icons/cat-study.svg" mode="aspectFit" style="width:56rpx;height:56rpx;vertical-align:middle;flex:none" /></view>
             <view class="info">
               <text class="title">{{ course.title }}</text>
               <text class="meta">{{ course.type === 'column' ? '图文专栏' : '录播课' }} · {{ course.lesson_count }} 节 · {{ course.student_count }} 人</text>

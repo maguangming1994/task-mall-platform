@@ -18,6 +18,8 @@ export interface SecondHandItem {
   condition: SecondHandCondition
   condition_label: string
   cover: string | null
+  cover_url?: string | null
+  photo_urls?: Record<string, string | null>
   images: string[]
   status: SecondHandItemStatus
   audit_status: 'pending' | 'approved' | 'rejected'
@@ -56,6 +58,7 @@ export interface SecondHandOrder {
   status: string
   title: string
   cover: string | null
+  cover_url?: string | null
   price: number
   shipping_fee: number
   total_amount: number
@@ -74,6 +77,11 @@ export interface SecondHandOrder {
   seller?: SecondHandUser | null
   has_refund?: boolean
   has_rated?: boolean
+  /** 订单详情回读商品的成色与交易地点 */
+  item_condition?: string | null
+  item_condition_label?: string | null
+  location?: string | null
+  campus_name?: string | null
 }
 
 export interface SecondHandRating {
@@ -167,7 +175,7 @@ export function createSecondHandOrder(token: string, data: { item_id: string; tr
 }
 
 // 订单列表
-export function listSecondHandOrders(token: string, params: { role: 'buyer' | 'seller'; status?: string; page?: number; page_size?: number }) {
+export function listSecondHandOrders(token: string, params: { role: 'buyer' | 'seller'; counterparty_id?: string; status?: string; page?: number; page_size?: number }) {
   const qs = toQueryString(params)
   return apiRequest<{ items: SecondHandOrder[]; pagination: { page: number; page_size: number; total: number } }>({ path: `/second-hand/orders${qs ? `?${qs}` : ''}`, accessToken: token })
 }

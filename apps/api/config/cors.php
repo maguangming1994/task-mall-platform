@@ -19,6 +19,8 @@ return [
         'X-Device-Id',
         'X-Device-Name',
         'X-Campus-Id',
+        'X-Circle-Id',
+        'X-Entry-Channel',
         'X-Wechat-*',
     ],
     'exposed_headers' => ['X-Request-Id'],

@@ -9,6 +9,7 @@ use App\Modules\Assets\Models\WalletWithdrawal;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Task\Models\Task;
@@ -110,6 +111,46 @@ class TaskHallAndClaimFlowTest extends TestCase
         }
     }
 
+    public function test_claim_deadline_matches_earliest_window_global_or_cycle_limit(): void
+    {
+        $this->travelTo(now()->setTime(23, 50));
+        foreach (['window' => 1440, 'global' => 5, 'cycle' => 10] as $case => $minutes) {
+            $end = $case === 'global' ? now()->addMinutes(5) : now()->addDays(7);
+            [, $task] = $this->publishedTask(2, 'deadline-'.$case, extra: [
+                'task_type' => $case === 'cycle' ? 'daily' : 'one_time',
+                'reward_quota_per_cycle' => $case === 'cycle' ? 2 : null,
+                'claim_ends_at' => $end->copy()->subMinute()->toIso8601String(),
+                'submit_ends_at' => $end->toIso8601String(),
+            ]);
+            $this->flushHeaders();
+            $detail = $this->getJson('/api/v1/tasks/'.$task->public_id)->assertOk()->json('data');
+            $expected = $case === 'cycle' ? now()->endOfDay() : now()->addMinutes($minutes);
+            $this->assertSame(24, $detail['completion_window_hours']);
+            $this->assertSame($end->timestamp, strtotime($detail['submit_ends_at']));
+            if ($case === 'cycle') {
+                $this->assertSame($expected->timestamp, strtotime($detail['current_cycle']['ends_at']));
+            }
+            $campus = Campus::query()->create([
+                'code' => 'deadline-'.$case, 'name' => '测试学校'.$case, 'province' => '江西省',
+                'city' => '南昌市', 'district' => '青山湖区', 'status' => 'active',
+            ]);
+            $user = $this->eligibleUser();
+            $user->forceFill(['campus_id' => $campus->id, 'grade_year' => 2025, 'major' => '数学'])->save();
+            $token = $this->userToken($user);
+            $pending = $this->withToken($token)->getJson('/api/v1/me/legal-consents/pending?scope=task')->assertOk()->json('data');
+            foreach ($pending as $index => $document) {
+                $this->withHeaders(['Idempotency-Key' => 'deadline-consent-'.$case.'-'.$index, 'X-Client-Platform' => 'h5-browser'])
+                    ->postJson('/api/v1/me/legal-consents', [
+                        'legal_document_version_id' => $document['id'], 'action' => 'accept',
+                        'acknowledge_service_restriction' => false,
+                    ])->assertCreated();
+            }
+            $this->withHeaders(['Idempotency-Key' => 'deadline-claim-'.$case])
+                ->postJson('/api/v1/tasks/'.$task->public_id.'/claims')
+                ->assertCreated()->assertJsonPath('data.completion_deadline_at', $expected->toIso8601String());
+        }
+    }
+
     public function test_due_claim_expiry_releases_slots_idempotently(): void
     {
         [, $task] = $this->publishedTask(1, 'claim-expire-root');
@@ -121,6 +162,26 @@ class TaskHallAndClaimFlowTest extends TestCase
         $this->assertSame('expired', $claim->fresh()->status);
         $this->assertSame([0, 0], TaskRewardBudget::query()->where('task_id', $task->id)->orderBy('reward_sequence')->pluck('reserved_amount')->all());
         $this->assertDatabaseCount('task_claim_status_changes', 2);
+    }
+
+    public function test_participation_mode_controls_submission_actions(): void
+    {
+        $service = app(TaskClaimService::class);
+        foreach (['claim_and_submit', 'claim_and_auto_verify', 'auto_enroll'] as $i => $mode) {
+            [, $task] = $this->publishedTask(1, 'mode-test-'.$i, $mode);
+            $source = $mode === 'auto_enroll' ? 'system' : 'user';
+            $claim = $service->claim($this->eligibleUser(), $task, 'mode-claim-test-'.$i, $source);
+            $data = $service->presentClaim($claim);
+            $this->assertSame($mode, $data['participation_mode']);
+            $workflow = $data['workflow'];
+            $manual = $mode === 'claim_and_submit';
+            $this->assertSame($manual, in_array('submit', $workflow['allowed_actions'], true));
+            $this->assertSame($manual ? 'submit' : 'wait', $workflow['primary_action']['code']);
+            if (! $manual) {
+                $this->assertSame([], $workflow['editable_step_ids']);
+                $this->assertStringContainsString('无需上传材料', $workflow['message']);
+            }
+        }
     }
 
     public function test_auto_enroll_requires_system_source_and_still_reserves_every_reward(): void
@@ -192,6 +253,7 @@ class TaskHallAndClaimFlowTest extends TestCase
         $this->assertSame($task->public_id, $exclusive[0]['id']);
         $this->assertTrue($exclusive[0]['can_claim']);
         $claim = $service->claim($talent->fresh(), $task, 'talent-only-claim-allowed');
+        $this->assertTrue($service->presentClaim($claim)['talent_only']);
         $this->assertSame('claimed', $claim->status);
     }
 

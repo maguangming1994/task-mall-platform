@@ -119,18 +119,19 @@ onShow(() => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 60rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 60rpx; box-sizing: border-box; }
 .campus-bar { display: flex; gap: 12rpx; margin-bottom: 16rpx; padding: 0 4rpx; font-size: 22rpx; color: #6b7280; }
-.campus-name { color: #2f6bff; font-weight: 600; }
+.campus-name { color: #078653; font-weight: 600; }
 .intro { font-size: 22rpx; color: #9ca3af; padding: 0 4rpx 16rpx; line-height: 1.5; }
 .toolbar { display: flex; align-items: center; gap: 16rpx; }
 .search { flex: 1; background: #fff; border-radius: 999rpx; padding: 18rpx 28rpx; font-size: 26rpx; }
-.search-btn { font-size: 26rpx; color: #2f6bff; }
+.search-btn { font-size: 26rpx; color: #078653; }
 .empty { padding: 140rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .list { margin-top: 16rpx; }
 .card { display: flex; gap: 20rpx; background: #fff; border-radius: 20rpx; padding: 20rpx; margin-bottom: 16rpx; }
-.cover { width: 150rpx; height: 150rpx; border-radius: 16rpx; background: #eef2ff; flex-shrink: 0; }
-.cover.placeholder { display: flex; align-items: center; justify-content: center; color: #2f6bff; font-size: 40rpx; font-weight: 700; }
+.cover { width: 150rpx; height: 150rpx; border-radius: 16rpx; background: #e5f8ec; flex-shrink: 0; }
+.cover.placeholder { display: flex; align-items: center; justify-content: center; color: #078653; font-size: 40rpx; font-weight: 700; }
 .card-main { flex: 1; min-width: 0; }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
 .name { font-size: 28rpx; font-weight: 600; color: #111827; }
@@ -139,6 +140,6 @@ onShow(() => {
 .meta { display: block; margin-top: 10rpx; font-size: 22rpx; color: #9ca3af; }
 .ops { display: flex; gap: 12rpx; margin-top: 16rpx; }
 .mini { margin: 0; font-size: 22rpx; height: 56rpx; line-height: 56rpx; padding: 0 24rpx; border-radius: 999rpx; background: #f3f4f6; color: #374151; }
-.mini.primary { background: #2f6bff; color: #fff; }
-.more { text-align: center; color: #2f6bff; font-size: 24rpx; padding: 20rpx; }
+.mini.primary { background: #078653; color: #fff; }
+.more { text-align: center; color: #078653; font-size: 24rpx; padding: 20rpx; }
 </style>

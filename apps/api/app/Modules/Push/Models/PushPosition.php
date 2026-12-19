@@ -14,7 +14,7 @@ class PushPosition extends Model
 
     protected $fillable = [
         'public_id', 'campus_id', 'task_id', 'user_id', 'team_id', 'keyword',
-        'status', 'claimed_at', 'expires_at', 'closed_at',
+        'status', 'claimed_at', 'expires_at', 'closed_at', 'close_reason',
     ];
 
     protected static function booted(): void

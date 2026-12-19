@@ -1,24 +1,46 @@
 <template>
   <view class="page">
+    <TaskHeader warm :title="pointsView ? '积分记录' : '每日签到'" />
+    <image class="check-scene" src="/static/task-v2/check.jpg" mode="aspectFill" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_checkin" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
+    <template v-else-if="pointsView">
+      <view class="balance card">
+        <view>可用积分<text>{{ balance ?? '—' }}</text></view>
+        <image src="/static/task-v2/coins.jpg" mode="aspectFit" />
+      </view>
+      <view class="card ledger">
+        <view class="directions">
+          <button v-for="(label, i) in ['全部','收入','支出']" :key="label" :class="{active: direction === i}" @click="direction = i">{{ label }}</button>
+        </view>
+        <view v-if="loading" class="state-card">正在加载积分记录…</view>
+        <view v-else-if="loadError" class="state-card">{{ loadError }}<button class="retry-button" @click="load">重新加载</button></view>
+        <view v-else-if="!rows.length" class="state-card">暂无积分记录</view>
+        <view v-for="row in rows" :key="row.id" class="entry">
+          <image :src="row.change_points < 0 ? '/static/task-v2/gift.jpg' : row.reason?.includes('签到') ? '/static/task-v2/note.jpg' : '/static/task-v2/medal.jpg'" mode="aspectFit" />
+          <view class="reason">{{ row.reason || '积分变动' }}<text>{{ formatDateTime(row.created_at) }}</text></view>
+          <text :class="{expense: row.change_points < 0}">{{ row.change_points > 0 ? '+' : '' }}{{ row.change_points }}</text>
+        </view>
+      </view>
+    </template>
     <template v-else>
     <view class="hero-band">
       <view class="sign-hero">
+        <image class="hero-coin" src="/static/task-v2/gold.jpg" mode="aspectFit" />
         <view class="hero-row">
           <view>
             <text class="hero-lab">已连续签到</text>
             <text class="hero-num">{{ status?.current_streak ?? 0 }}<text class="hero-unit"> 天</text></text>
           </view>
           <view class="hero-right">
-            <text class="hero-lab">今日可领</text>
+            <text class="hero-lab">{{ status?.checked_in_today ? '今日已领' : '今日可领' }}</text>
             <text class="hero-num small">+{{ status?.today_reward_points ?? 0 }}<text class="hero-unit"> 积分</text></text>
           </view>
         </view>
-        <view class="sign-streak"><text class="streak-ic">★</text><text v-if="nextMilestone">再签 {{ Math.max(0, nextMilestone.days - (status?.current_streak ?? 0)) }} 天可得 +{{ nextMilestone.points }} 积分里程碑奖励</text><text v-else>{{ milestoneNote }}</text></view>
+        <view class="sign-streak">★　{{ milestoneNote }}</view>
         <button class="sign-btn" :disabled="checking || !status?.workflow.can_check_in" :loading="checking" @click="checkIn">{{ status?.checked_in_today ? '今日已签到 ✓' : status?.workflow.can_check_in ? `立即签到 · 领 ${status?.today_reward_points ?? 0} 积分` : status?.workflow.status_label || '暂不可签到' }}</button>
       </view>
     </view>
@@ -40,16 +62,15 @@
     </view>
 
     <view class="card">
-      <view class="sec-title"><text class="sec-h">连续签到奖励</text><text class="sec-more">连续签到，奖励升级</text></view>
+      <view class="sec-title"><text class="sec-h">连续签到目标</text><text class="sec-more">按当前每日奖励估算</text></view>
       <view class="reward-grid">
         <view v-for="milestone in rewardMilestones" :key="milestone.days" :class="['r7', { done: (status?.current_streak ?? 0) >= milestone.days, today: nextMilestone?.days === milestone.days && (status?.current_streak ?? 0) < milestone.days }]">
-          <text v-if="(status?.current_streak ?? 0) >= milestone.days" class="r7-ic">✓</text>
-          <text v-else class="r7-ic star">★</text>
-          <text class="r7-b">+{{ milestone.points }}</text>
-          <text class="r7-l">{{ nextMilestone?.days === milestone.days && (status?.current_streak ?? 0) < milestone.days ? '进行中' : `${milestone.days} 天` }}</text>
+          <image class="medal" :src="milestone.days === 30 ? '/static/task-v2/gift.jpg' : '/static/task-v2/medal.jpg'" mode="aspectFit" />
+          <text class="r7-b">{{ milestone.points }}</text>
+          <text class="r7-l">{{ milestone.days }} 天</text>
         </view>
       </view>
-      <view class="milestone-note"><text>{{ milestoneNote }}</text></view>
+      <view class="milestone-note">以上为累计积分估算，每日实际奖励以签到结果为准。</view>
     </view>
 
     <view class="card rule-card">
@@ -59,11 +80,25 @@
     </view>
     </template>
     </template>
+    <view v-if="success && status" class="success-mask" @click.self="success = false">
+      <view class="sign-result">
+        <image class="success-badge" src="/static/task-v2/badge.jpg" mode="aspectFit" aria-label="签到成功" />
+        <image class="cheer" src="/static/task-v2/cheer.jpg" mode="aspectFit" />
+
+        <text class="earned">+{{ status.today_reward_points }} 积分</text>
+        <text class="streak">已连续签到 {{ status.current_streak }} 天</text>
+        <text v-if="status.workflow.next_action" class="next-reward">{{ status.workflow.next_action }}</text>
+        <button @click="success = false">开心收下</button>
+      </view>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { onShow } from '@dcloudio/uni-app'
+import TaskHeader from '@/components/TaskHeader.vue'
+import { formatDateTime } from '@/utils/dateTime'
+import { getPointAccount, listPointTransactions, type PointTransaction } from '@/api/assets'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { getDailyCheckIn, submitDailyCheckIn, type CheckInDay, type DailyCheckInStatus } from '@/api/growth'
 import { useAuthStore } from '@/stores/auth'
@@ -80,14 +115,15 @@ const loading = ref(false)
 const loadError = ref('')
 const checking = ref(false)
 const placeholders: CheckInDay[] = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((weekday, index) => ({ date: `placeholder-${index}`, weekday, is_today: false, checked_in: false, reward_points: 0 }))
-const rewardMilestones = [
-  { days: 1, points: 5 },
-  { days: 3, points: 15 },
-  { days: 7, points: 35 },
-  { days: 15, points: 80 },
-  { days: 30, points: 200 },
-]
-const nextMilestone = computed(() => rewardMilestones.find((milestone) => (status.value?.current_streak ?? 0) < milestone.days))
+const pointsView = ref(false)
+const balance = ref<number | null>(null)
+const transactions = ref<PointTransaction[]>([])
+const direction = ref(0)
+const success = ref(false)
+const rows = computed(() => transactions.value.filter(row => !direction.value || (direction.value === 1 ? row.change_points > 0 : row.change_points < 0)))
+onLoad(query => { pointsView.value = query?.view === 'points' })
+const rewardMilestones = computed(() => [1, 3, 7, 15, 30].map(days => ({ days, points: days * (status.value?.rules.daily_reward_points ?? 0) })))
+const nextMilestone = computed(() => rewardMilestones.value.find((milestone) => (status.value?.current_streak ?? 0) < milestone.days))
 const milestoneNote = computed(() => status.value?.workflow.next_action || '同步完成后可领取今天的签到积分')
 
 onShow(load)
@@ -99,22 +135,28 @@ async function load() {
   // 已有签到状态时返回页面只静默刷新，避免整页闪「正在同步今日签到状态」。
   loading.value = !status.value
   loadError.value = ''
-  try { status.value = await getDailyCheckIn(auth.accessToken) }
+  try {
+    if (pointsView.value) {
+      const [account, history] = await Promise.all([getPointAccount(auth.accessToken), listPointTransactions(auth.accessToken)])
+      balance.value = account.available_points
+      transactions.value = history.items
+    } else status.value = await getDailyCheckIn(auth.accessToken)
+  }
   catch (error) { status.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试'; uni.showToast({ title: error instanceof Error ? error.message : '签到状态加载失败', icon: 'none' }) }
   finally { loading.value = false }
 }
 
 async function checkIn() {
-  if (!auth.accessToken || !status.value?.workflow.can_check_in) return
+  if (checking.value || !auth.accessToken || !status.value?.workflow.can_check_in) return
   checking.value = true
   try {
     status.value = await submitDailyCheckIn(auth.accessToken)
-    uni.showToast({ title: `签到成功 +${status.value.today_reward_points}积分`, icon: 'success' })
+    success.value = status.value.checked_in_today
   } catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '签到失败，请稍后重试', icon: 'none' }) }
   finally { checking.value = false }
 }
 
-function openAssets() { uni.navigateTo({ url: '/pages/assets/index' }) }
+function openAssets() { uni.navigateTo({ url: '/pages/check-in/index?view=points' }) }
 function openTasks() { uni.reLaunch({ url: '/pages/tasks/index' }) }
 </script>
 
@@ -150,7 +192,7 @@ function openTasks() { uni.reLaunch({ url: '/pages/tasks/index' }) }
 .cal-d.done .cal-sub{color:#0BBF63}
 .cal-d.today{background:linear-gradient(135deg,#12D978,#08A152);color:#fff;box-shadow:0 8rpx 20rpx rgba(11,191,99,.35)}
 .cal-d.today .cal-sub{color:rgba(255,255,255,.9)}
-/* 连续签到奖励 */
+/* 连续签到目标 */
 .reward-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12rpx;padding:8rpx 28rpx 24rpx}
 .r7{display:flex;flex-direction:column;align-items:center;gap:8rpx;padding:18rpx 0;border-radius:20rpx;background:#F7F9F8;font-size:20rpx;color:#767C85}
 .r7-ic{font-size:28rpx;color:#AEB3BB}
@@ -179,4 +221,59 @@ function openTasks() { uni.reLaunch({ url: '/pages/tasks/index' }) }
 .retry-button{height:64rpx;margin-top:24rpx;padding:0 32rpx;border:2rpx solid #0BBF63;border-radius:32rpx;background:#fff;color:#08A152;font-size:26rpx;font-weight:700;line-height:60rpx}
 .retry-button::after{border:0}
 @keyframes checkin-spin{to{transform:rotate(360deg)}}
+.page{background:linear-gradient(#ddf7e9,#f6fcf5 65%);padding-bottom:calc(50rpx + env(safe-area-inset-bottom))}
+.check-scene{display:block;width:100%;height:187rpx;margin-top:-3rpx;mask-image:linear-gradient(transparent,black 16%)}
+.hero-band{background:none;padding:0;margin-top:-26rpx}
+.sign-hero{background:linear-gradient(130deg,#00cd76,#009e50);border:4rpx solid white;padding:24rpx 36rpx;box-shadow:0 12rpx 30rpx #04ad4736}
+.hero-row{justify-content:flex-start;gap:46rpx}
+.hero-right{border-left:2rpx solid #ffffff99;padding-left:44rpx;text-align:left}
+.hero-num,.hero-num.small{font-size:58rpx}
+.hero-coin{position:absolute;width:185rpx;height:135rpx;right:15rpx;top:15rpx;mask-image:radial-gradient(ellipse,#000 30%,transparent 72%)}
+.sign-streak{padding:10rpx 16rpx;margin-top:18rpx}
+.sign-btn{margin-top:16rpx;height:80rpx;line-height:80rpx}
+.page .card{border-radius:34rpx;background:#fffefa;box-shadow:0 10rpx 25rpx #4863310b}
+.sec-title{padding:22rpx 26rpx 16rpx}
+.page .card{margin-top:14rpx}
+.page .sec-title{padding-top:18rpx;padding-bottom:10rpx}
+.cal-grid,.reward-grid{padding-bottom:12rpx}
+.r7{padding:10rpx 0;gap:4rpx}
+.milestone-note{margin-bottom:10rpx;padding:12rpx 20rpx;font-size:22rpx}
+.links{padding-top:14rpx}
+.rule-card{padding-bottom:16rpx}
+.cal-d.today .cal-sub{color:white}
+.cal-d.today:not(.done) .cal-sub{display:none}
+
+.medal{width:72rpx;height:62rpx;border-radius:20rpx}
+.r7.today{background:linear-gradient(140deg,#00d578,#00a24e);box-shadow:0 6rpx 16rpx #00ba4e35}
+.sign-result button,.directions .active,.links button:last-child{background:linear-gradient(115deg,#02d878,#00a34b);color:white}
+.success-mask{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;background:#08180f8a}
+.sign-result{position:relative;width:630rpx;box-sizing:border-box;padding:60rpx 40rpx 36rpx;border-radius:46rpx;background:linear-gradient(#fffbe8,#effff4);box-shadow:0 20rpx 75rpx #0454273d}
+.cheer{position:absolute;right:10rpx;bottom:124rpx;width:240rpx;height:300rpx;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,black 15%,black 87%,transparent)}
+.sign-title,.earned,.streak{display:block;position:relative;font-size:33rpx;color:#007a42;font-weight:800}
+.earned{font-size:53rpx;color:#00a853;margin:36rpx 0}
+.streak{font-size:27rpx;color:#182f25}
+.sign-result button{border-radius:80rpx;margin-top:76rpx;font-size:37rpx;font-weight:800}
+.balance,.entry,.directions{display:flex;align-items:center;gap:18rpx}
+.page .balance{position:relative;justify-content:space-between;margin-top:-20rpx;padding:26rpx 38rpx;background:linear-gradient(115deg,#fff,#fff9df);font-size:28rpx;font-weight:700}
+.balance text{display:block;color:#00a74d;font-size:60rpx}
+.balance image{width:320rpx;height:146rpx;mix-blend-mode:multiply}
+.ledger{padding:26rpx}
+.directions button{flex:1;margin:0;padding:0;line-height:65rpx;border-radius:60rpx;font-size:28rpx}
+.directions button::after,.sign-result button::after{border:0}
+.entry{padding:24rpx 0;border-bottom:1px solid #edf2eb;font-weight:750;color:#00a252;font-size:30rpx}
+.entry image{width:70rpx;height:70rpx;border-radius:16rpx}
+.reason{flex:1;color:#15211f;font-size:28rpx;overflow-wrap:anywhere}
+.reason text{display:block;color:#7a8784;font-weight:400;font-size:23rpx;margin-top:8rpx}
+.expense{color:#fa5637}
+.success-badge{position:absolute;width:146rpx;height:120rpx;top:-75rpx;left:50%;transform:translateX(-50%);border-radius:50%;box-shadow:0 6rpx 30rpx #f6aa2955}
+.cheer{mask-image:radial-gradient(ellipse 52% 54%,black 72%,transparent)}
+
+.sign-result .success-badge { width:362rpx; height:244rpx; top:-178rpx; border-radius:0; box-shadow:none; mask-image:radial-gradient(ellipse,#000 55%,transparent 75%); }
+.sign-result .earned { font-size:56rpx; margin:42rpx 0 28rpx; }
+.next-reward { position:relative; display:block; margin-top:16rpx; width:62%; color:#386046; font-size:24rpx; line-height:1.5; }
+.sign-result .cheer { bottom:124rpx; width:248rpx; }
+.sign-result button { margin-top:54rpx; }
+.ledger .entry { padding:20rpx 0; }
+.ledger .reason { min-width:0; overflow-wrap:anywhere; }
+
 </style>

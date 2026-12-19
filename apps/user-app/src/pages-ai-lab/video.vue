@@ -1,57 +1,73 @@
 <template>
-  <view class="page">
-    <view class="card">
-      <text class="label">模板</text>
-      <picker :range="templateNames" :value="templateIndex" @change="(e:any) => templateIndex = Number(e.detail.value)">
-        <view class="picker">{{ templateNames[templateIndex] || '默认模板' }}</view>
-      </picker>
+  <AiLabPageShell title="AI 视频">
+    <view class="ai-page video-page">
+      <view class="ai-quota-banner">
+        <image class="ai-quota-art" src="/static/ai-lab/video-art.jpg" mode="aspectFill" />
+        <view class="ai-quota-copy">本月剩余 <text class="ai-quota-number">{{ capability?.quota.available ?? 0 }}</text> 条</view>
+        <view class="ai-quota-sparkle" />
+      </view>
 
-      <text class="label">菜品/商品名称</text>
-      <input v-model="form.topic" class="input" maxlength="100" placeholder="例如：招牌鸡腿煎蛋饭" />
-
-      <text class="label">首帧图 URL</text>
-      <input v-model="form.imageUrl" class="input" maxlength="2000" placeholder="https:// 开头的菜品图片地址" />
-      <text class="tip">万相按首帧图比例出片；竖版视频请使用 9:16 图片。门店商品图需为公网可访问地址。</text>
-
-      <view class="row">
-        <view class="col">
-          <text class="label">清晰度</text>
-          <picker :range="resolutionOptions" :value="resolutionIndex" @change="(e:any) => resolutionIndex = Number(e.detail.value)">
-            <view class="picker">{{ resolutionOptions[resolutionIndex] }}</view>
+      <view class="ai-soft-card ai-form-card">
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/layers.svg" /><text>模板</text></view>
+          <picker :range="templateNames" :value="templateIndex" @change="(e:any) => templateIndex = Number(e.detail.value)">
+            <view class="ai-picker">{{ templateNames[templateIndex] || '默认模板' }}</view>
           </picker>
         </view>
-        <view class="col">
-          <text class="label">时长</text>
-          <picker :range="durationOptions.map(String)" :value="durationIndex" @change="(e:any) => durationIndex = Number(e.detail.value)">
-            <view class="picker">{{ durationOptions[durationIndex] }} 秒</view>
-          </picker>
+
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/note.svg" /><text>菜品/商品名称</text></view>
+          <input v-model="form.topic" class="ai-input" maxlength="100" placeholder="例如：招牌鸡腿煎蛋饭" />
         </view>
+
+        <view class="ai-field">
+          <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/link.svg" /><text>首帧图 URL</text></view>
+          <input v-model="form.imageUrl" class="ai-input" maxlength="2000" placeholder="https:// 开头的菜品图片地址" />
+          <text class="ai-tip">万相按首帧图比例出片；竖版视频请使用 9:16 图片。门店商品图需为公网可访问地址。</text>
+        </view>
+
+        <view class="video-options">
+          <view class="ai-field video-option">
+            <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/size.svg" /><text>清晰度</text></view>
+            <picker :range="resolutionOptions" :value="resolutionIndex" @change="(e:any) => resolutionIndex = Number(e.detail.value)">
+              <view class="ai-picker">{{ resolutionOptions[resolutionIndex] }}</view>
+            </picker>
+          </view>
+          <view class="ai-field video-option">
+            <view class="ai-label"><image class="ai-label-icon" src="/static/ai-lab/clock.svg" /><text>时长</text></view>
+            <picker :range="durationOptions.map(String)" :value="durationIndex" @change="(e:any) => durationIndex = Number(e.detail.value)">
+              <view class="ai-picker">{{ durationOptions[durationIndex] }} 秒</view>
+            </picker>
+          </view>
+        </view>
+
+        <view v-if="capability && capability.status !== 'ready'" class="ai-notice">
+          <text class="ai-info-icon">i</text>
+          <text>{{ capability.reason || '视频服务暂不可用。' }}</text>
+        </view>
+
+        <button class="ai-submit" :disabled="submitting || !canSubmit" @tap="submit">
+          {{ submitting ? '提交中…' : '生成视频' }}
+        </button>
       </view>
 
-      <view v-if="capability && capability.status !== 'ready'" class="notice">
-        {{ capability.reason || '该能力尚未配置，暂不可生成。' }}
+      <view v-if="task" class="ai-soft-card ai-result-card">
+        <view class="ai-status-line">
+          <text class="ai-result-title">{{ taskStatusLabels[task.status] || task.status }}</text>
+          <text class="ai-progress">{{ task.progress }}%</text>
+        </view>
+        <view v-if="task.error_message" class="ai-notice"><text class="ai-info-icon">i</text><text>{{ task.error_message }}</text></view>
+        <video v-if="task.result?.asset" class="ai-result-video" :src="task.result.asset.url" controls />
+        <text v-if="task.status === 'succeeded'" class="ai-disclosure">内容由 AI 生成，请核对后使用；正式使用前需通过内容审核。</text>
       </view>
-
-      <button class="submit" :disabled="submitting || !canSubmit" @tap="submit">
-        {{ submitting ? '提交中…' : '生成视频' }}
-      </button>
     </view>
-
-    <view v-if="task" class="card">
-      <view class="status-line">
-        <text class="status">{{ taskStatusLabels[task.status] || task.status }}</text>
-        <text class="progress">{{ task.progress }}%</text>
-      </view>
-      <view v-if="task.error_message" class="notice">{{ task.error_message }}</view>
-      <video v-if="task.result?.asset" class="result-video" :src="task.result.asset.url" controls />
-      <text v-if="task.status === 'succeeded'" class="disclosure">内容由 AI 生成，请核对后使用；正式使用前需通过内容审核。</text>
-    </view>
-  </view>
+  </AiLabPageShell>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
+import AiLabPageShell from '@/components/AiLabPageShell.vue'
 import {
   createAiLabVideo,
   getAiLabCatalog,
@@ -163,20 +179,7 @@ onUnload(stopPolling)
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
-.card { background: #fff; border-radius: 20rpx; padding: 28rpx; margin-bottom: 20rpx; }
-.label { display: block; margin: 22rpx 0 10rpx; font-size: 24rpx; color: #6b7280; }
-.label:first-child { margin-top: 0; }
-.input, .picker { background: #f5f6f8; border-radius: 14rpx; padding: 20rpx; font-size: 26rpx; color: #111827; }
-.tip { display: block; margin-top: 10rpx; font-size: 20rpx; color: #9ca3af; line-height: 1.6; }
-.row { display: flex; gap: 20rpx; }
-.col { flex: 1; }
-.notice { margin-top: 18rpx; padding: 18rpx; border-radius: 12rpx; background: #fff7ed; color: #b45309; font-size: 22rpx; line-height: 1.6; }
-.submit { margin-top: 28rpx; background: #2f6bff; color: #fff; border-radius: 999rpx; font-size: 28rpx; line-height: 84rpx; }
-.submit[disabled] { background: #e5e7eb; color: #9ca3af; }
-.status-line { display: flex; justify-content: space-between; align-items: center; }
-.status { font-size: 28rpx; font-weight: 700; color: #111827; }
-.progress { font-size: 24rpx; color: #6b7280; }
-.result-video { width: 100%; margin-top: 20rpx; border-radius: 16rpx; }
-.disclosure { display: block; margin-top: 14rpx; font-size: 20rpx; color: #9ca3af; }
+.video-options { display: flex; gap: 20rpx; margin-top: 24rpx; }
+.video-option { flex: 1; min-width: 0; margin-top: 0; }
+.video-page .video-options{gap:34rpx}.video-page .ai-input{height:74rpx}.video-page .ai-field{margin-top:21rpx}.video-page .video-option,.video-page .ai-field:first-child{margin-top:0}
 </style>

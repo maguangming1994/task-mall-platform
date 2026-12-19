@@ -1,64 +1,166 @@
 ﻿<template>
-  <CirclePageShell current="tasks">
-    <view v-if="customActive && customPage" class="custom-deco">
-      <DecorationRenderer :page="customPage" :link-overrides="circleLinkOverrides" context="circle" />
-    </view>
-    <template v-else>
-    <CircleSkeleton v-if="loading" :rows="3" :height="170" />
-
-    <view v-else-if="items.length" class="list">
-      <view v-for="task in items" :key="task.id" class="task-card" @click="openTask(task.id)">
-        <view class="task-icon">
-          <CircleIcon class="task-img" name="task-amber" />
+  <view :style="circleSafeArea" class="cu">
+    <image class="cu-hero cu-hero-02" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
+    <view class="cu-hero-fade" style="top: 300rpx" />
+    <view class="cu-body cu-with-tabbar">
+      <view class="cu-nav">
+        <view class="cu-pill" @click="backToCampus">
+          <text>‹</text>
+          <text>校园版</text>
+          <text>›</text>
         </view>
-        <view class="task-main">
-          <text class="task-title">{{ task.title || '圈子任务' }}</text>
-          <view class="task-tags">
-            <text v-if="task.category" class="tag">{{ categoryLabel(String(task.category)) }}</text>
-            <text v-if="task.task_type" class="tag ghost">{{ typeLabel(String(task.task_type)) }}</text>
+        <view class="cu-nav-spacer" />
+        <view class="cu-nav-actions">
+          <view class="cu-bell" @click="openMessages">
+            <CircleIcon class="cu-bell-img" name="bell-ink" />
+            <view v-if="home?.announcement_unread" class="cu-bell-dot" />
+          </view>
+          <view v-if="circleStore.isManager" class="cu-pill" @click="go('/pages-circle/mine/index')">
+            <CircleIcon class="cu-pill-icon" name="settings-ink" />
+            <text>圈子管理</text>
           </view>
         </view>
-        <view class="task-side">
-          <text class="task-reward">{{ rewardText(task) }}</text>
-          <text class="task-more">去完成 ›</text>
+      </view>
+
+      <view class="cu-head">
+        <text class="cu-title">{{ circleStore.circle?.name || '圈子' }}</text>
+        <text class="cu-role">{{ circleStore.roleLabel || '圈成员' }}</text>
+        <view class="cu-members" @click="openMembers">
+          <view class="cu-faces">
+            <view v-for="(m, faceIndex) in (home?.member_preview || []).slice(0, 6)" :key="m.user_id || m.nickname" class="cu-face">
+              <CircleFace :src="m.avatar_url" :index="faceIndex" />
+            </view>
+          </view>
+          <text class="cu-members-text">{{ circleStore.circle?.member_count || 0 }} 位成员</text>
+          <text class="cu-members-chev">›</text>
         </view>
       </view>
-      <view class="load-more" @click="loadMore">
-        {{ hasMore ? (loadingMore ? '加载中…' : '加载更多') : '没有更多了' }}
-      </view>
-    </view>
 
-    <CircleEmpty
-      v-else
-      icon="task-muted"
-      title="圈内暂时没有任务"
-      note="新任务发布后会出现在这里，也包括平台面向所有圈子的任务。"
-      action="去任务大厅看看"
-      @action="goHall"
-    />
-    </template>
-  </CirclePageShell>
+      <view v-if="customActive && customPage" class="custom-deco">
+        <DecorationRenderer :page="customPage" :link-overrides="circleLinkOverrides" context="circle" />
+      </view>
+
+      <template v-else>
+        <view class="cu-card task-card">
+          <image class="task-art" src="/static/circle-ui/04/clipboard.png" mode="aspectFit" />
+          <view class="task-head">
+            <text class="cu-h2">圈内任务</text>
+            <text class="task-head-note">完成任务获取积分，一起坚持上岸！</text>
+          </view>
+
+          <view class="task-item">
+            <image class="task-item-art" src="/static/circle-ui/02/cal_checkin.png" mode="aspectFit" />
+            <view class="task-item-main">
+              <view class="task-item-title-row">
+                <text class="task-item-title">学习打卡分享</text>
+                <text class="task-item-reward">+{{ checkinStatus?.reward_points ?? 15 }} 积分</text>
+              </view>
+              <text class="task-item-note">分享今日学习内容和学习照片，记录备考进度</text>
+            </view>
+            <view
+              class="task-item-btn"
+              :class="{ done: checkinStatus?.today_checked }"
+              @click="openCheckin"
+            >{{ checkinStatus?.today_checked ? '已打卡' : '去完成' }}</view>
+          </view>
+          <text class="task-item-foot">
+            {{ checkinStatus?.today_checked ? `今日已打卡，已连续 ${checkinStatus.streak_days} 天` : `完成后可获得 ${checkinStatus?.reward_points ?? 15} 积分` }}
+          </text>
+
+          <view v-if="loading" class="task-skeleton">
+            <view class="tm-skeleton skel-row" />
+            <view class="tm-skeleton skel-row" />
+          </view>
+          <template v-else-if="items.length">
+            <view class="card-divider" />
+            <view v-for="task in items" :key="task.id" class="task-row" @click="openTask(task)">
+              <view class="task-row-icon">
+                <CircleIcon class="task-row-img" name="task-amber" />
+              </view>
+              <view class="task-row-main">
+                <text class="task-row-title">{{ task.title || '圈子任务' }}</text>
+                <text class="task-row-note">{{ categoryLabel(String(task.category || '')) }} · {{ typeLabel(String(task.task_type || '')) }}</text>
+              </view>
+              <text class="task-row-reward">{{ rewardText(task) }}</text>
+              <text class="task-row-more">{{ task.my_claim_id && !task.can_claim ? '查看进度' : task.can_claim === false ? '查看详情' : '去完成' }} ›</text>
+            </view>
+          </template>
+        </view>
+
+        <view class="cu-card entry-card" @click="go('/pages-circle/materials/index')">
+          <image class="entry-art" src="/static/circle-ui/06/books-stack.png" mode="aspectFit" />
+          <view class="entry-main">
+            <text class="entry-title">圈内资料</text>
+            <text class="entry-note">政治、英语、真题等网盘资料，圈友一起共享</text>
+          </view>
+          <text class="entry-more">去看看 ›</text>
+        </view>
+
+        <view class="cu-card history-card">
+          <view class="history-head">
+            <text class="history-title">已完成记录</text>
+            <text v-if="history.length > 3" class="history-more" @click="expandHistory">
+              {{ expanded ? '收起' : '查看全部' }} ›
+            </text>
+          </view>
+          <view v-if="historyLoading" class="history-empty">正在加载打卡记录…</view>
+          <view v-else-if="!history.length" class="history-empty">还没有打卡记录，完成第一次学习打卡吧。</view>
+          <view v-for="record in visibleHistory" v-else :key="record.id" class="history-row">
+            <view class="history-icon">
+              <CircleIcon class="history-icon-img" name="calendar-check-green" />
+            </view>
+            <view class="history-main">
+              <text class="history-row-title">学习打卡分享</text>
+              <text class="history-row-note">{{ completedLabel(record.created_at) }}</text>
+            </view>
+            <view class="history-pill">
+              <text class="history-pill-check">✓</text>
+              <text>已完成</text>
+            </view>
+          </view>
+        </view>
+      </template>
+    </view>
+    <CircleTabBar current="tasks" />
+  </view>
 </template>
 
 <script setup lang="ts">
+import { createTopSafeAreaStyle } from '@/utils/safeArea'
+const circleSafeArea = createTopSafeAreaStyle()
+import CircleFace from '@/components/circle/CircleFace.vue'
 import { computed, ref } from 'vue'
-import { onReachBottom, onShow } from '@dcloudio/uni-app'
-import CirclePageShell from '@/components/circle/CirclePageShell.vue'
+import { onShow } from '@dcloudio/uni-app'
+import CircleTabBar from '@/components/circle/CircleTabBar.vue'
 import DecorationRenderer from '@/components/decoration/DecorationRenderer.vue'
-import { listCircleTasks, type CircleTaskItem } from '@/api/circles'
+import CircleIcon from '@/components/circle/CircleIcon.vue'
+import {
+  getCircleCheckinStatus,
+  getCircleHome,
+  listCircleCheckins,
+  listCircleTasks,
+  type CircleCheckinRecord,
+  type CircleCheckinStatus,
+  type CircleHomeResult,
+  type CircleTaskItem,
+} from '@/api/circles'
 import { useAuthStore } from '@/stores/auth'
 import { useCircleStore } from '@/stores/circle'
 import { useCircleDecorationStore } from '@/stores/circleDecoration'
 import { ensureCircleEntry } from '@/utils/circleGuard'
 import { isDecorationSectionVisible } from '@/utils/decorationVisibility'
-import CircleIcon from '@/components/circle/CircleIcon.vue'
-import CircleEmpty from '@/components/circle/CircleEmpty.vue'
-import CircleSkeleton from '@/components/circle/CircleSkeleton.vue'
 
 const auth = useAuthStore()
 const circleStore = useCircleStore()
 const decorationStore = useCircleDecorationStore()
+
+const home = ref<CircleHomeResult | null>(null)
+const checkinStatus = ref<CircleCheckinStatus | null>(null)
+const history = ref<CircleCheckinRecord[]>([])
 const items = ref<CircleTaskItem[]>([])
+const loading = ref(true)
+const historyLoading = ref(true)
+const expanded = ref(false)
 
 const customPage = computed(() => {
   const circle = circleStore.circle
@@ -73,10 +175,8 @@ const circleLinkOverrides: Record<string, string> = {
   mall: '/pages-circle/courses/index',
   material: '/pages-circle/materials/index',
 }
-const page = ref(1)
-const hasMore = ref(false)
-const loading = ref(true)
-const loadingMore = ref(false)
+
+const visibleHistory = computed(() => (expanded.value ? history.value : history.value.slice(0, 3)))
 
 const categoryLabels: Record<string, string> = {
   onboarding: '新人',
@@ -106,44 +206,52 @@ onShow(() => {
   void reload()
 })
 
-onReachBottom(() => {
-  if (hasMore.value && !loadingMore.value) void loadMore()
-})
-
 async function reload() {
-  page.value = 1
-  items.value = []
-  loading.value = true
-  const circle = circleStore.circle
-  if (circle) void decorationStore.ensure(circle.id, auth.accessToken || null)
-  await load(true)
-}
-
-async function load(reset: boolean) {
   const circle = circleStore.circle
   if (!circle) return
-  try {
-    const result = await listCircleTasks(circle.id, { page: page.value, page_size: 20 }, auth.accessToken || null)
-    items.value = reset ? result.items : [...items.value, ...result.items]
-    hasMore.value = result.pagination.has_more
-  } catch (error) {
-    uni.showToast({ title: error instanceof Error ? error.message : '任务加载失败', icon: 'none' })
-  } finally {
-    loading.value = false
-    loadingMore.value = false
+  loading.value = true
+  historyLoading.value = true
+  void decorationStore.ensure(circle.id, auth.accessToken || null)
+  const [homeResult, checkinResult, historyResult, taskResult] = await Promise.allSettled([
+    getCircleHome(circle.id, auth.accessToken || null),
+    getCircleCheckinStatus(circle.id, auth.accessToken || null),
+    listCircleCheckins(circle.id, { page: 1, page_size: 30 }, auth.accessToken || null),
+    listCircleTasks(circle.id, { page: 1, page_size: 20 }, auth.accessToken || null),
+  ])
+  if (homeResult.status === 'fulfilled') {
+    home.value = homeResult.value
+    circleStore.updateMeta({ member_count: homeResult.value.circle.member_count })
   }
+  if (checkinResult.status === 'fulfilled') checkinStatus.value = checkinResult.value
+  history.value = historyResult.status === 'fulfilled' ? historyResult.value.items : []
+  items.value = taskResult.status === 'fulfilled' ? taskResult.value.items : []
+  historyLoading.value = false
+  loading.value = false
 }
 
-async function loadMore() {
-  loadingMore.value = true
-  page.value += 1
-  await load(false)
-  if (!hasMore.value) page.value = Math.max(1, page.value - 1)
+function expandHistory() {
+  expanded.value = !expanded.value
+}
+
+function completedLabel(value: string | null) {
+  if (!value) return '已完成'
+  const time = new Date(value.replace(' ', 'T'))
+  if (Number.isNaN(time.getTime())) return `完成于 ${value.slice(5, 16)}`
+  const hh = String(time.getHours()).padStart(2, '0')
+  const mm = String(time.getMinutes()).padStart(2, '0')
+  const today = new Date()
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+  const day = new Date(time.getFullYear(), time.getMonth(), time.getDate()).getTime()
+  const diff = Math.round((start - day) / 86400000)
+  if (diff === 0) return `完成于 今天 ${hh}:${mm}`
+  if (diff === 1) return `完成于 昨天 ${hh}:${mm}`
+  if (diff === 2) return `完成于 前天 ${hh}:${mm}`
+  return `完成于 ${time.getMonth() + 1}月${time.getDate()}日 ${hh}:${mm}`
 }
 
 function rewardText(task: CircleTaskItem) {
   const reward = (task.rewards ?? [])[0] as { type?: string; points?: number; balance_amount?: number } | undefined
-  if (!reward) return '任务奖励'
+  if (!reward) return Array.isArray(task.rewards) ? '无奖励' : '查看详情'
   if (reward.type === 'points') return `+${reward.points ?? 0} 积分`
   if (reward.type === 'wallet_balance') return `+¥${(((reward.balance_amount ?? 0) / 100)).toFixed(2)}`
   return '优惠券奖励'
@@ -157,28 +265,148 @@ function typeLabel(value: string) {
   return typeLabels[value] ?? value
 }
 
-function openTask(id: string) {
-  uni.navigateTo({ url: `/pages/task-detail/index?id=${encodeURIComponent(id)}` })
+function openCheckin() {
+  uni.navigateTo({ url: '/pages-circle/checkin/index' })
 }
 
-function goHall() {
-  uni.navigateTo({ url: '/pages/tasks/index' })
+function openTask(task: CircleTaskItem) {
+  if (task.my_claim_id && !task.can_claim) {
+    uni.navigateTo({ url: '/pages/task-claim/index?id=' + encodeURIComponent(task.my_claim_id) })
+    return
+  }
+  uni.navigateTo({ url: '/pages/task-detail/index?from=circle&id=' + encodeURIComponent(task.id) })
+}
+
+function openMembers() {
+  uni.navigateTo({ url: '/pages-circle/members/index' })
+}
+
+function openMessages() {
+  uni.navigateTo({ url: '/pages/notifications/index?category=circle' })
+}
+
+function go(url: string) {
+  uni.reLaunch({ url })
+}
+
+function backToCampus() {
+  uni.showModal({
+    title: '返回校园版',
+    content: '返回后将离开当前圈子入口，可随时凭口令再次进入。',
+    confirmText: '返回',
+    cancelText: '留在圈子',
+    success(result) {
+      if (!result.confirm) return
+      circleStore.clear()
+      uni.reLaunch({ url: '/pages/index/index' })
+    },
+  })
 }
 </script>
 
 <style scoped>
-.custom-deco { padding-bottom: 8rpx; }
-.list { display: flex; flex-direction: column; gap: 16rpx; }
-.task-card { display: flex; align-items: center; gap: 18rpx; padding: 22rpx 24rpx; border: 1rpx solid var(--tm-theme-line); border-radius: 32rpx; background: #fff; box-shadow: var(--tm-theme-shadow); }
-.task-icon { display: flex; width: 68rpx; height: 68rpx; align-items: center; justify-content: center; flex: none; border-radius: 22rpx; background: #fff6ce; }
-.task-img { width: 36rpx; height: 36rpx; }
-.task-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 10rpx; }
-.task-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--tm-theme-ink); font-size: 26rpx; font-weight: 700; line-height: 1.45; }
-.task-tags { display: flex; flex-wrap: wrap; gap: 8rpx; }
-.tag { height: 32rpx; padding: 0 12rpx; border-radius: 999rpx; background: var(--tm-theme-brand-soft); color: var(--tm-theme-brand-deep); font-size: 17rpx; font-weight: 600; line-height: 32rpx; }
-.tag.ghost { background: var(--tm-theme-soft); color: var(--tm-theme-ink-3); }
-.task-side { display: flex; flex: none; align-items: flex-end; flex-direction: column; gap: 8rpx; }
-.task-reward { color: #e56a16; font-size: 25rpx; font-weight: 800; }
-.task-more { color: var(--tm-theme-ink-3); font-size: 19rpx; }
-.load-more { padding: 24rpx; color: var(--tm-theme-ink-3); font-size: 21rpx; text-align: center; }
+@import "../circle-ui.css";
+
+.custom-deco { margin-top: 30rpx; padding-bottom: 8rpx; }
+
+.task-card { position: relative; margin-top: 26rpx; padding: 28rpx 26rpx 24rpx; }
+.task-art {
+  position: absolute;
+  top: 6rpx;
+  right: 18rpx;
+  width: 176rpx;
+  height: 164rpx;
+  pointer-events: none;
+}
+.task-head { display: flex; flex-direction: column; gap: 12rpx; padding-top: 6rpx; }
+.task-head-note { width: 66%; color: #4a566e; font-size: 26rpx; line-height: 1.4; }
+
+.task-item { display: flex; margin-top: 70rpx; align-items: center; gap: 18rpx; }
+.task-item-art { width: 116rpx; height: 88rpx; flex: none; }
+.task-item-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 8rpx; }
+.task-item-title-row { display: flex; align-items: baseline; gap: 12rpx; }
+.task-item-title { color: #16233b; font-size: 32rpx; font-weight: 800; }
+.task-item-reward { color: #f0862c; font-size: 27rpx; font-weight: 800; }
+.task-item-note { color: #6c7a94; font-size: 24rpx; line-height: 1.45; }
+.task-item-btn {
+  display: flex;
+  width: 140rpx;
+  height: 58rpx;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #2b7bff 0%, #0a56fb 100%);
+  box-shadow: 0 10rpx 22rpx rgba(11, 91, 255, .24);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.task-item-btn.done { background: #cfe0ff; box-shadow: none; color: #4d76bd; }
+.task-item-foot { display: block; margin-top: 36rpx; color: #6c7a94; font-size: 24rpx; text-align: right; }
+
+.task-skeleton { margin-top: 24rpx; }
+.skel-row { height: 96rpx; border-radius: 20rpx; }
+.skel-row + .skel-row { margin-top: 14rpx; }
+.card-divider { height: 2rpx; margin: 24rpx 0 8rpx; background: #eff3fb; }
+
+.task-row { display: flex; padding: 18rpx 0; align-items: center; gap: 16rpx; }
+.task-row-icon { display: flex; width: 64rpx; height: 64rpx; align-items: center; justify-content: center; flex: none; border-radius: 20rpx; background: #fff6ce; }
+.task-row-img { width: 34rpx; height: 34rpx; }
+.task-row-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 6rpx; }
+.task-row-title { overflow: hidden; color: #16233b; font-size: 28rpx; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.task-row-note { color: #8b99b0; font-size: 22rpx; }
+.task-row-reward { flex: none; color: #e56a16; font-size: 25rpx; font-weight: 800; }
+.task-row-more { flex: none; color: #0b5bff; font-size: 23rpx; font-weight: 700; }
+
+.entry-card { display: flex; margin-top: 18rpx; padding: 22rpx 24rpx; align-items: center; gap: 14rpx; }
+.entry-card:active { opacity: .88; }
+.entry-art { width: 86rpx; height: 82rpx; flex: none; }
+.entry-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4rpx; }
+.entry-title { color: #0d1b3e; font-size: 30rpx; font-weight: 800; }
+.entry-note { color: #8b99b0; font-size: 22rpx; }
+.entry-more { flex: none; color: #0b5bff; font-size: 24rpx; font-weight: 700; }
+
+.history-card { margin-top: 18rpx; padding: 28rpx 26rpx 20rpx; }
+.history-head { display: flex; align-items: center; justify-content: space-between; }
+.history-title { color: #0d1b3e; font-size: 34rpx; font-weight: 800; }
+.history-more { color: #0b5bff; font-size: 24rpx; font-weight: 700; }
+.history-empty { padding: 40rpx 0 30rpx; color: #8b99b0; font-size: 25rpx; text-align: center; }
+.history-row {
+  display: flex;
+  margin-top: 16rpx;
+  padding: 20rpx 22rpx;
+  align-items: center;
+  gap: 16rpx;
+  border-radius: 26rpx;
+  background: #f7f9fd;
+}
+.history-icon {
+  display: flex;
+  width: 64rpx;
+  height: 64rpx;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 20rpx;
+  background: #e2f7ea;
+}
+.history-icon-img { width: 38rpx; height: 38rpx; }
+.history-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 8rpx; }
+.history-row-title { color: #16233b; font-size: 28rpx; font-weight: 700; }
+.history-row-note { color: #8b99b0; font-size: 22rpx; }
+.history-pill {
+  display: inline-flex;
+  height: 52rpx;
+  padding: 0 18rpx;
+  align-items: center;
+  gap: 4rpx;
+  flex: none;
+  border-radius: 999rpx;
+  background: #dbf9e7;
+  color: #17a35c;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+.history-pill-check { font-size: 26rpx; font-weight: 800; }
 </style>

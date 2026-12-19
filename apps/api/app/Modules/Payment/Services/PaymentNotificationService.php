@@ -93,8 +93,9 @@ class PaymentNotificationService
                     if ($locked->status === 'succeeded') {
                         return;
                     }
-                    // 非商城订单的本地关单不等于渠道未收款；迟到 SUCCESS 需登记实收并原路退款。
-                    $lateClosedPayment = $locked->status === 'closed' && $locked->order_id === null;
+                    // 已本地关闭的支付单仍可能收到渠道迟到成功（含订单取消时关单），
+                    // 此时业务已不可交付，只能登记实收后原路退款，不能抛异常让回调永久失败。
+                    $lateClosedPayment = $locked->status === 'closed';
                     if (! in_array($locked->status, ['pending', 'processing'], true) && ! $lateClosedPayment) {
                         throw ValidationException::withMessages(['payment' => '终态支付单不能重新置为成功。']);
                     }

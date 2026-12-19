@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TalentBanner from '@/components/TalentBanner.vue'
+import TalentArt from '@/components/TalentArt.vue'
 import { computed, onUnmounted, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -103,9 +105,11 @@ function applyCenter(data: TalentCenter) {
 
 async function load() {
   if (!auth.isAuthenticated) return
+  failed.value = false
   try {
     applyCenter(await getTalentCenter(auth.accessToken as string))
   } catch {
+    failed.value = true
     uni.showToast({ title: '达人资料加载失败', icon: 'none' })
   }
   try {
@@ -149,6 +153,7 @@ async function sendPhoneCode() {
 }
 
 async function saveProfile() {
+  if (saving.value) return
   if (!profileForm.displayName.trim()) return uni.showToast({ title: '达人昵称不能为空', icon: 'none' })
   if (profileForm.phone && !/^1[3-9]\d{9}$/.test(profileForm.phone.trim())) {
     return uni.showToast({ title: '请填写有效手机号', icon: 'none' })
@@ -170,11 +175,26 @@ async function saveProfile() {
     // 关键字段变更需平台复核，提示语必须区分「已保存」与「已提交复核」。
     uni.showToast({ title: result.change_request ? '已提交资料复核' : '资料已保存', icon: 'success' })
     await load()
+    if (!failed.value) editingProfile.value = false
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '保存失败', icon: 'none' })
   } finally {
     saving.value = false
   }
+}
+
+const editingProfile = ref(false)
+const loaded = ref(false)
+const failed = ref(false)
+
+function cancelProfile() {
+  if (saving.value || !center.value) return
+  applyCenter(center.value)
+  editingProfile.value = false
+}
+
+function openCenter() {
+  uni.navigateTo({ url: '/pages-talent/center' })
 }
 
 function openAdd() {
@@ -186,6 +206,7 @@ function openAdd() {
   accountForm.follower = ''
   accountForm.like = ''
   accountForm.collect = ''
+  uni.pageScrollTo({ scrollTop: 0, duration: 0 })
   editorOpen.value = true
 }
 
@@ -199,10 +220,12 @@ function openEdit(account: NonNullable<TalentCenter['profile']>['accounts'][numb
   accountForm.follower = String(account.follower_count)
   accountForm.like = String(account.like_count)
   accountForm.collect = String(account.collect_count)
+  uni.pageScrollTo({ scrollTop: 0, duration: 0 })
   editorOpen.value = true
 }
 
 async function saveAccount() {
+  if (saving.value) return
   if (!accountForm.platform?.code) return uni.showToast({ title: '请选择平台', icon: 'none' })
   if (!accountForm.accountId.trim()) return uni.showToast({ title: '请填写达人 ID', icon: 'none' })
   saving.value = true
@@ -275,6 +298,7 @@ onLoad(async () => {
     // 字典失败时仍可展示已有资料
   }
   await load()
+  loaded.value = true
 })
 
 onUnmounted(() => {
@@ -285,9 +309,21 @@ onUnmounted(() => {
 <template>
   <view class="page">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_talent" />
-    <template v-else-if="center?.profile">
-      <view class="card">
-        <text class="sec-title">基础资料</text>
+    <view v-else-if="!loaded" class="card">正在加载资料…</view>
+    <view v-else-if="failed" class="card" @click="load">加载失败，点击重试</view>
+    <view v-else-if="!center?.profile || !center.can_manage" class="card">
+      <view class="portrait"><TalentArt name="talent_accounts" /></view>
+      <view>{{ center?.profile ? '达人身份已停用，暂不可编辑' : '入驻后即可管理资料与平台账号' }}</view>
+      <view class="btn" @click="openCenter">查看达人中心</view>
+    </view>
+    <template v-else>
+      <TalentBanner variant="account" :title="editingProfile ? '编辑达人资料' : editorOpen ? (editingId ? '编辑平台账号' : '添加平台账号') : '资料与账号管理'" />
+      <view v-if="!editorOpen" :class="['card', { overview: !editingProfile }]">
+        <view class="section-heading">
+          <image v-if="auth.user?.avatar_url" class="portrait" :src="auth.user.avatar_url" mode="aspectFill" />
+          <view v-else class="portrait initials">{{ center.profile.display_name.slice(0, 1) }}</view>
+          <view>{{ center.profile.display_name }}<view class="badge">{{ center.level?.name || '校园创作者' }}</view></view>
+        </view>
         <view v-if="latestChange" :class="['change-tip', latestChange.status]">
           <text class="change-text">
             {{ changeStatusText(latestChange) }}
@@ -296,6 +332,20 @@ onUnmounted(() => {
             驳回原因：{{ latestChange.review_note }}
           </text>
         </view>
+        <view v-if="!editingProfile">
+          <view class="summary-row" @click="editingProfile = true">
+            <view class="section-icon"><TalentArt name="profile" /></view><view>个人资料<view class="sub">查看与管理你的达人资料</view></view>
+            <text class="add">编辑资料</text>
+          </view>
+          <view class="summary-row">
+            <view class="section-icon"><TalentArt name="contact" /></view>
+            <view>联系方式<text class="privacy">（已脱敏）</text>
+              <view class="sub"><view class="inline-icon"><TalentArt name="wechat" /></view>微信　{{ center.profile.wechat ? center.profile.wechat.slice(0, 1) + '****' : '未填写' }}</view>
+              <view class="sub"><view class="inline-icon"><TalentArt name="phone" /></view>手机号　{{ center.profile.phone ? center.profile.phone.slice(0, 3) + '****' + center.profile.phone.slice(-4) : '未填写' }}</view>
+            </view>
+          </view>
+        </view>
+        <template v-else>
         <view class="field">
           <text class="label">达人昵称</text>
           <input v-model="profileForm.displayName" class="input" maxlength="80" />
@@ -324,59 +374,66 @@ onUnmounted(() => {
         <view class="field column">
           <text class="label">个人简介</text>
           <textarea v-model="profileForm.intro" class="textarea" maxlength="500" />
+          <view class="counter">{{ profileForm.intro.length }}/500</view>
         </view>
         <view class="btn" :class="{ disabled: saving }" @click="saveProfile">保存资料</view>
+        <view class="back-link" @click="cancelProfile">取消编辑</view>
+        </template>
       </view>
 
-      <view class="card">
-        <view class="card-head">
+      <view v-if="!editingProfile" class="card">
+        <view v-if="!editorOpen" class="card-head">
           <text class="sec-title">平台账号</text>
-          <text class="add" @click="openAdd">+ 添加账号</text>
+
         </view>
 
         <view v-if="editorOpen" class="editor">
           <view class="field">
-            <text class="label">平台</text>
+            <text class="label">平台<text class="required"> *</text></text>
             <picker class="picker-wrap" mode="selector" :range="platformNames" :disabled="!platformNames.length" @change="onPickAccountPlatform">
               <view :class="['picker', accountForm.platform ? '' : 'placeholder']">{{ accountForm.platform?.name || (platformNames.length ? '请选择' : '平台列表加载中') }}</view>
             </picker>
           </view>
           <view class="field">
-            <text class="label">达人 ID</text>
-            <input v-model="accountForm.accountId" class="input" maxlength="100" />
+            <text class="label">达人 ID<text class="required"> *</text></text>
+            <input v-model="accountForm.accountId" placeholder="请输入平台达人 ID" class="input" maxlength="100" />
           </view>
           <view class="field">
             <text class="label">账号昵称</text>
-            <input v-model="accountForm.accountNickname" class="input" maxlength="80" />
+            <input v-model="accountForm.accountNickname" placeholder="请输入账号昵称（选填）" class="input" maxlength="80" />
           </view>
           <view class="field">
             <text class="label">主页链接</text>
             <input v-model="accountForm.homepageUrl" class="input" placeholder="https://" maxlength="500" />
           </view>
+          <view class="numbers">
           <view class="field">
             <text class="label">粉丝数</text>
-            <input v-model="accountForm.follower" class="input" type="number" />
+            <input v-model="accountForm.follower" class="input" type="number" placeholder="请输入数字" />
           </view>
           <view class="field">
             <text class="label">点赞数</text>
-            <input v-model="accountForm.like" class="input" type="number" />
+            <input v-model="accountForm.like" class="input" type="number" placeholder="请输入数字" />
           </view>
           <view class="field">
             <text class="label">收藏数</text>
-            <input v-model="accountForm.collect" class="input" type="number" />
+            <input v-model="accountForm.collect" class="input" type="number" placeholder="请输入数字" />
+          </view>
           </view>
           <view class="editor-actions">
-            <text class="cancel" @click="editorOpen = false">取消</text>
+            <text class="cancel" @click="!saving && (editorOpen = false)">取消</text>
             <view class="save" :class="{ disabled: saving }" @click="saveAccount">保存账号</view>
           </view>
         </view>
 
+        <template v-if="!editorOpen">
         <view v-for="account in center.profile.accounts" :key="account.id" class="account">
-          <view class="row">
+          <view class="row" @click="openEdit(account)">
+            <view class="network"><TalentArt :name="account.platform_name === '小红书' ? 'red' : account.platform_name === '抖音' ? 'douyin' : 'video'" /></view>
             <text class="account-name">{{ account.platform_name }}{{ account.is_primary ? ' · 主营' : '' }}</text>
             <text class="account-id">{{ account.account_id }}</text>
           </view>
-          <text class="account-meta">{{ account.account_nickname || '—' }}</text>
+          <text v-if="account.account_nickname" class="account-meta">{{ account.account_nickname }}</text>
           <text class="account-meta">粉丝 {{ account.follower_count }} · 点赞 {{ account.like_count }} · 收藏 {{ account.collect_count }}</text>
           <view class="account-actions">
             <text class="action" @click="openEdit(account)">编辑</text>
@@ -384,17 +441,19 @@ onUnmounted(() => {
             <text v-if="!account.is_primary" class="action danger" @click="removeAccount(account)">删除</text>
           </view>
         </view>
+        <view class="new-account" @click="openAdd">+ 添加账号</view>
         <text class="tip">主营账号不可删除；至少保留一个平台账号。修改账号 ID 会重新校验唯一性。</text>
+        </template>
       </view>
     </template>
   </view>
 </template>
 
 <style scoped>
-.page { --green: #0BBF63; --green-deep: #08A152; --ink: #10213A; --muted: #748099; min-height: 100vh; background: #F4F6F8; padding: 24rpx 24rpx 60rpx; }
+.page { --green: #2369fa; --green-deep: #145bea; --ink: #10213A; --muted: #748099; min-height: 100vh; background: #eaf2ff; padding: 0 18rpx 60rpx; }
 .card { margin-bottom: 20rpx; padding: 24rpx; background: #fff; border-radius: 20rpx; }
 .card-head { display: flex; justify-content: space-between; align-items: center; }
-.sec-title { display: block; font-size: 28rpx; font-weight: 800; color: var(--ink); margin-bottom: 8rpx; }
+.sec-title { display: block; font-size: 38rpx; font-weight: 800; color: var(--ink); margin-bottom: 12rpx; }
 .add { font-size: 24rpx; color: var(--green-deep); font-weight: 700; }
 .field { display: flex; align-items: center; padding: 20rpx 0; border-bottom: 1rpx solid #F2F4F7; }
 .field.column { display: block; }
@@ -412,7 +471,7 @@ onUnmounted(() => {
 .picker-wrap { flex: 1; }
 .picker.placeholder { color: #8A94A6; }
 .textarea { width: 100%; height: 140rpx; margin-top: 12rpx; font-size: 25rpx; color: #42526A; }
-.btn { margin-top: 24rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 27rpx; font-weight: 800; }
+.btn { margin-top: 24rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: linear-gradient(135deg, #408afe, #145bea); color: #fff; font-size: 27rpx; font-weight: 800; }
 .btn.disabled, .save.disabled { opacity: .6; }
 .editor { margin-top: 12rpx; padding: 16rpx 20rpx; background: #F7F9FB; border-radius: 14rpx; }
 .editor-actions { display: flex; justify-content: flex-end; align-items: center; margin-top: 16rpx; }
@@ -427,4 +486,67 @@ onUnmounted(() => {
 .action { margin-right: 28rpx; font-size: 23rpx; color: var(--green-deep); font-weight: 700; }
 .action.danger { color: #F04438; }
 .tip { display: block; margin-top: 16rpx; font-size: 21rpx; color: var(--muted); line-height: 1.6; }
+
+.page { box-sizing: border-box; color: #101b35; }
+.card, .empty { border-radius: 26rpx; background: #fcfdff; box-shadow: 0 6rpx 16rpx #23468810; }
+.section-heading { display: flex; align-items: center; gap: 14rpx; margin-bottom: 14rpx; font-size: 34rpx; font-weight: 750; }
+.section-icon { width: 78rpx; height: 72rpx; }
+.btn { border-radius: 24rpx; }
+
+.field { padding: 12rpx 0; border: 0; }
+.field .input, .picker, .textarea { box-sizing: border-box; padding: 0 16rpx; background: #f3f6fc; border: 1px solid #e2e9f6; border-radius: 14rpx; }
+.field .input, .picker { min-width: 0; height: 72rpx; line-height: 72rpx; }
+.picker::after { content: '⌄'; float: right; }
+.textarea { padding: 16rpx; }
+.label { width: 170rpx; }
+.column .label { width: auto; }
+.add { background: #e5efff; padding: 12rpx 20rpx; border-radius: 14rpx; }
+
+.portrait { width: 116rpx; height: 116rpx; border-radius: 50%; }
+.sub { margin-top: 8rpx; color: #536383; font-size: 24rpx; font-weight: 400; }
+.summary-row { display: flex; align-items: center; gap: 22rpx; padding: 30rpx 0; border-top: 1px solid #e5ebf7; font-weight: 700; font-size: 30rpx; }
+.summary-row .add { margin-left: auto; }
+.back-link { text-align: center; padding: 22rpx; color: #345b94; font-size: 26rpx; }
+.card .editor { padding: 0; background: transparent; }
+.account { background: #f2f6ff; padding: 22rpx; border-radius: 22rpx; overflow-wrap: anywhere; }
+
+
+.page .overview { background: transparent; padding: 0; box-shadow: none; }
+.overview .section-heading,.overview .summary-row { gap: 22rpx; background: #fafcff; border-radius: 24rpx; padding: 20rpx 28rpx; margin-bottom: 16rpx; box-shadow: 0 4rpx 12rpx #20477c0d; }
+.overview .section-heading { font-size: 42rpx; }
+.portrait { width: 158rpx; height: 158rpx; }
+.badge { display: table; margin-top: 10rpx; background: #e1edff; border-radius: 32rpx; color: #115bd6; font-size: 25rpx; padding: 8rpx 20rpx; }
+.summary-row .section-icon { width: 112rpx; height: 106rpx; mix-blend-mode: multiply; }
+.summary-row .add { color: white; background: #166cf6; border-radius: 32rpx; font-size: 23rpx; }
+.sub { display: flex; align-items: center; font-size: 23rpx; }
+.inline-icon { width: 40rpx; height: 40rpx; margin-right: 12rpx; }
+.privacy { font-size: 22rpx; font-weight: 400; color: #58647c; }
+.network { width: 76rpx; height: 76rpx; border-radius: 18rpx; margin-right: 18rpx; }
+.account .account-name { flex: 1; font-size: 29rpx; }
+.account-id { max-width: 44%; color: #4c576b; }
+.account-meta { font-size: 23rpx; color: #57647b; }
+.new-account { margin: 24rpx 0; line-height: 94rpx; border-radius: 20rpx; background: #e3eeff; color: #1358c4; text-align: center; font-size: 32rpx; font-weight: 700; }
+.editor .field { display: block; margin-bottom: 14rpx; }
+.editor .input,.editor .picker { display: block; margin-top: 12rpx; }
+.editor .label { font-size: 29rpx; }
+.required { color: #c93137; }
+.numbers { display: flex; gap: 18rpx; }
+.numbers .field { flex: 1; min-width: 0; }
+.numbers .input { font-size: 23rpx; }
+.editor-actions { margin-top: 40rpx; }
+.editor-actions .save,.card .btn { border-radius: 24rpx; font-size: 32rpx; line-height: 86rpx; }
+.editor-actions .save { flex: 1; padding: 0; text-align: center; }
+.editor-actions .cancel { font-size: 28rpx; padding: 20rpx; color: #174ea0; }
+.counter { text-align: right; font-size: 22rpx; color: #59647b; }
+
+
+.initials { background: #e1edff; color: #155cbb; font-size: 66rpx; line-height: 158rpx; text-align: center; font-weight: 700; }
+.page .overview { border: 0; }
+.overview .summary-row > view { min-width: 0; }
+.summary-row .add { white-space: nowrap; flex-shrink: 0; }
+.overview .section-heading > view:last-child { min-width: 0; overflow-wrap: anywhere; }
+.account .account-actions { margin-top: 14rpx; gap: 28rpx; }
+.account .action { font-size: 25rpx; }
+.numbers .input { padding-inline: 10rpx; }
+
 </style>

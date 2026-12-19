@@ -94,7 +94,7 @@ const newKey = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toSt
 
 export function listMyExpressPickupOrders(token: string, status?: string) {
   const query = buildQueryString({ status })
-  return apiRequest<{ items: ExpressPickupOrder[] }>({ path: `/express-pickup/orders${query}`, accessToken: token })
+  return apiRequest<{ items: ExpressPickupOrder[] }>({ path: `/express-pickup/orders${query ? '?' + query : ''}`, accessToken: token })
 }
 
 export function getExpressPickupOrder(token: string, id: string) {
@@ -146,13 +146,16 @@ export function applyExpressPickupRunner(token: string, input: { real_name: stri
   return apiRequest<ExpressPickupRunnerProfile>({ path: '/express-pickup/runners/apply', method: 'POST', accessToken: token, data: input })
 }
 
-export function listRunnerHall(token: string) {
-  return apiRequest<{ items: ExpressPickupOrder[] }>({ path: '/express-pickup/runner/orders', accessToken: token })
+export type RunnerHallItem = Pick<ExpressPickupOrder, 'id' | 'package_count' | 'reward_cents' | 'expected_at'>
+
+export function listRunnerHall(token: string, sort: string, page: number) {
+  const query = buildQueryString({ sort, page })
+  return apiRequest<{ items: RunnerHallItem[]; has_more: boolean }>({ path: `/express-pickup/runner/orders?${query}`, accessToken: token })
 }
 
 export function listMyRunnerOrders(token: string, status?: string) {
   const query = buildQueryString({ status })
-  return apiRequest<{ items: ExpressPickupOrder[] }>({ path: `/express-pickup/runner/mine${query}`, accessToken: token })
+  return apiRequest<{ items: ExpressPickupOrder[] }>({ path: `/express-pickup/runner/mine${query ? '?' + query : ''}`, accessToken: token })
 }
 
 export function acceptExpressPickupOrder(token: string, id: string) {

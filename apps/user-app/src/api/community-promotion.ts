@@ -113,8 +113,8 @@ export function createCommunityPromotionKey(scope: 'pin' | 'ad') {
   return `community-${scope}-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
 }
 
-export function listCommunityAdPackages(scene: CommunityAdScene) {
-  return apiRequest<CommunityAdPackageResult>({ path: `/community/ad-packages?${buildQueryString({ scene })}` })
+export function listCommunityAdPackages(token: string, scene: CommunityAdScene) {
+  return apiRequest<CommunityAdPackageResult>({ accessToken: token, path: `/community/ad-packages?${buildQueryString({ scene })}` })
 }
 
 export function pinCommunityPost(

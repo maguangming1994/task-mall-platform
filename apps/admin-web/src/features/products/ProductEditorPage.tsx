@@ -1,5 +1,5 @@
 import { ArrowLeftOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Col, Form, Input, InputNumber, Radio, Row, Select, Space, Spin, Switch, TreeSelect, Typography, message } from 'antd'
+import { Alert, Button, Card, Col, Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Spin, Switch, TreeSelect, Typography, message } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ApiError,
@@ -45,6 +45,9 @@ interface SkuFormValue {
   limit_lifetime?: number | null
   status: 'active' | 'inactive'
   stock?: number
+  card_key_enabled: boolean
+  card_key_copy_template?: string | null
+  card_key_delivery_note?: string | null
   purchase_options: Record<ProductPurchaseMode, PurchaseOptionFormValue>
 }
 interface ProductEditorValues {
@@ -79,6 +82,9 @@ const emptySku = (): SkuFormValue => ({
   limit_campaign: null,
   limit_lifetime: null,
   status: 'active',
+  card_key_enabled: false,
+  card_key_copy_template: null,
+  card_key_delivery_note: null,
   purchase_options: { cash: emptyOption(true), points: emptyOption(), cash_points: emptyOption() },
 })
 const emptyValues = (): ProductEditorValues => ({
@@ -124,6 +130,9 @@ function toFormValues(product: ManagedProduct): ProductEditorValues {
         limit_lifetime: sku.purchase_limits.lifetime,
         status: sku.status,
         stock: sku.stock,
+        card_key_enabled: Boolean(sku.card_key_enabled),
+        card_key_copy_template: sku.card_key_copy_template ?? null,
+        card_key_delivery_note: sku.card_key_delivery_note ?? null,
         purchase_options: options,
       }
     }),
@@ -179,6 +188,9 @@ function toPayload(values: ProductEditorValues): ManagedProductInput {
       status: sku.status,
       sort_order: index,
       purchase_options: purchaseOptions,
+      card_key_enabled: sku.fulfillment_type === 'virtual_delivery' && Boolean(sku.card_key_enabled),
+      card_key_copy_template: sku.card_key_copy_template?.trim() || null,
+      card_key_delivery_note: sku.card_key_delivery_note?.trim() || null,
     }
   })
   const galleryImages = values.gallery_images.map((image, sort_order) => ({
@@ -292,6 +304,23 @@ export function ProductEditorPage() {
 
   const totalStock = watchedSkus.reduce((sum, sku) => sum + (sku?.stock ?? 0), 0)
   const activeSkus = watchedSkus.filter((sku) => sku?.status === 'active').length
+
+  /** 关闭卡密自动发放会让该 SKU 待售卡密全部作废，先二次确认再写入表单值。 */
+  const toggleCardKeyEnabled = (index: number, checked: boolean) => {
+    if (checked) {
+      form.setFieldValue(['skus', index, 'card_key_enabled'], true)
+      return
+    }
+    const skuName = watchedSkus[index]?.name?.trim()
+    Modal.confirm({
+      title: `关闭${skuName ? `「${skuName}」的` : '该 SKU 的'}卡密自动发放？`,
+      content: '关闭后该 SKU 的待售卡密将全部作废、不可恢复，已售出卡密不受影响；重新开售需要重新导入卡密。',
+      okText: '确认关闭',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: () => form.setFieldValue(['skus', index, 'card_key_enabled'], false),
+    })
+  }
   const saveButton = <Button type="primary" loading={saving} onClick={() => form.submit()}>{product ? '保存修改' : '保存草稿'}</Button>
 
   return (
@@ -484,6 +513,39 @@ export function ProductEditorPage() {
                                     <InputNumber min={1} precision={0} addonAfter="g" style={{ width: '100%' }} placeholder="商品重量" />
                                   </Form.Item>
                                 </Col> : null}
+                                {sku.fulfillment_type === 'virtual_delivery' ? (
+                                  <>
+                                    <Col xs={24} md={8}>
+                                      <Form.Item {...restField} name={[name, 'card_key_enabled']} hidden valuePropName="checked"><Switch /></Form.Item>
+                                      <Form.Item label="卡密自动发放">
+                                        <Switch checked={Boolean(sku.card_key_enabled)} onChange={(checked) => toggleCardKeyEnabled(name, checked)} />
+                                      </Form.Item>
+                                    </Col>
+                                    <Col xs={24}>
+                                      <Form.Item noStyle shouldUpdate={(prev, next) => prev.skus?.[name]?.card_key_enabled !== next.skus?.[name]?.card_key_enabled}>
+                                        {({ getFieldValue }) => getFieldValue(['skus', name, 'card_key_enabled']) ? (
+                                          <Row gutter={16}>
+                                            <Col xs={24} md={12}>
+                                              <Form.Item {...restField} name={[name, 'card_key_copy_template']} label="整条复制模板">
+                                                <Input.TextArea rows={3} maxLength={500} placeholder={'账号：{账号}\n密码：{密码}\n到期：{到期时间}'} />
+                                              </Form.Item>
+                                            </Col>
+                                            <Col xs={24} md={12}>
+                                              <Form.Item {...restField} name={[name, 'card_key_delivery_note']} label="交付说明">
+                                                <Input.TextArea rows={3} maxLength={500} placeholder="例如：付款后自动发放，不支持自助售后。" />
+                                              </Form.Item>
+                                            </Col>
+                                            <Col xs={24}>
+                                              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                                开启后该 SKU 从卡密池自动发货；卡密字段与库存请在「卡密池管理」中导入和维护。
+                                              </Typography.Text>
+                                            </Col>
+                                          </Row>
+                                        ) : null}
+                                      </Form.Item>
+                                    </Col>
+                                  </>
+                                ) : null}
                                 <Col xs={24} md={8}><Form.Item {...restField} name={[name, 'low_stock_threshold']} label="低库存预警"><InputNumber min={0} precision={0} style={{ width: '100%' }} placeholder="例如 10" /></Form.Item></Col>
                                 <Col xs={24} md={8}><Form.Item {...restField} name={[name, 'limit_per_order']} label="每单限购"><InputNumber min={1} precision={0} style={{ width: '100%' }} placeholder="不限" /></Form.Item></Col>
                                 <Col xs={24} md={8}><Form.Item {...restField} name={[name, 'limit_per_day']} label="每日限购"><InputNumber min={1} precision={0} style={{ width: '100%' }} placeholder="不限" /></Form.Item></Col>

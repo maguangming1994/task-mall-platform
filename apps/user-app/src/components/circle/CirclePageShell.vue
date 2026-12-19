@@ -17,7 +17,7 @@
       <view class="hero-row">
         <view class="hero-cover">
           <image v-if="circle?.cover_url" class="hero-cover-img" :src="circle.cover_url" mode="aspectFill" />
-          <text v-else class="hero-cover-text">{{ coverText }}</text>
+          <image v-else src="/static/icons/service-circle.svg" mode="aspectFit" style="width:60rpx;height:60rpx;vertical-align:middle;flex:none" />
         </view>
         <view class="hero-copy">
           <text class="hero-name">{{ circle?.name || '圈子' }}</text>
@@ -53,7 +53,7 @@ defineProps<{ current: CircleTabKey; compact?: boolean; title?: string }>()
 const circleStore = useCircleStore()
 const circle = computed(() => circleStore.circle)
 const roleLabel = computed(() => circleStore.roleLabel || '圈成员')
-const coverText = computed(() => (circle.value?.name || '圈').slice(0, 1))
+
 
 const categoryLabels: Record<string, string> = {
   general: '综合',

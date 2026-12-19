@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view :style="navAreaStyle" class="page">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_second_hand" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -25,8 +25,8 @@
       <!-- 商品 + 卖家 -->
       <view class="card item-card">
         <view class="goods">
-          <image v-if="item.cover" class="cover" :src="resolveApiAssetUrl(item.cover)" mode="aspectFill" />
-          <view v-else class="cover placeholder"><text>{{ item.title.slice(0, 1) }}</text></view>
+          <image v-if="item.cover" class="cover" :src="resolveApiAssetUrl(item.cover_url || item.cover)" mode="aspectFill" />
+          <view v-else class="cover placeholder"><image src="/static/icons/cat-secondhand.svg" mode="aspectFit" style="width:52rpx;height:52rpx;vertical-align:middle;flex:none" /></view>
           <view class="goods-main">
             <text class="title">{{ item.title }}</text>
             <view class="tags">
@@ -43,7 +43,7 @@
           <image v-if="item.seller?.avatar" class="avatar" :src="resolveApiAssetUrl(item.seller.avatar)" mode="aspectFill" />
           <view v-else class="avatar placeholder"><text>{{ item.seller?.nickname?.slice(0, 1) || '卖' }}</text></view>
           <text class="seller-name">卖家 <text class="seller-b">{{ item.seller?.nickname || '校园用户' }}</text></text>
-          <text class="chat" @click.stop="goChat">聊一聊</text>
+          <view class="chat" @click.stop="goChat"><image src="/static/mine/chat.svg" mode="aspectFit" style="width:26rpx;height:26rpx;vertical-align:middle;flex:none" /> 聊一聊</view>
         </view>
       </view>
 
@@ -103,7 +103,7 @@
 
       <!-- 托管提示 -->
       <view class="escrow">
-        <view class="escrow-icon"><text>🛡</text></view>
+        <view class="escrow-icon"><image src="/static/icons/market/shield-check-safe.png" mode="aspectFit" style="width:34rpx;height:34rpx;vertical-align:middle;flex:none" /></view>
         <text class="escrow-copy">支付后款项由平台托管，确认收货后结算给卖家；取消订单将全额退款。</text>
       </view>
 
@@ -127,13 +127,15 @@
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getSecondHandItem, createSecondHandOrder, paySecondHandOrder, type SecondHandItem, type SecondHandTradeType } from '@/api/second-hand'
 import { ensureChatConversation } from '@/api/chat'
 import { getWalletAccount, type WalletAccount } from '@/api/assets'
 import { listAddresses, type UserAddress } from '@/api/account'
-import { resolveApiAssetUrl } from '@/api/http'
+import { ApiError, resolveApiAssetUrl } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -195,6 +197,11 @@ async function load() {
       getWalletAccount(auth.accessToken).catch(() => null),
       listAddresses(auth.accessToken).catch(() => [] as UserAddress[]),
     ])
+    if (detail.status !== 'on_sale' || detail.audit_status !== 'approved') {
+      item.value = null
+      loadError.value = detail.status === 'sold' ? '商品已售出' : detail.status === 'reserved' ? '商品已被预订' : '商品暂不可购买'
+      return
+    }
     item.value = detail
     wallet.value = account
     addresses.value = addressList
@@ -202,7 +209,8 @@ async function load() {
     const preferred: TradeChoice = detail.trade_type === 'mail' ? 'mail' : 'meetup'
     tradeType.value = allowed.includes(preferred) ? preferred : allowed[0]
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '加载失败'
+    item.value = null
+    loadError.value = error instanceof ApiError && error.statusCode === 404 ? '商品已下架或不可查看' : error instanceof Error ? error.message : '加载失败'
   } finally {
     loading.value = false
   }
@@ -285,7 +293,7 @@ function goBack() {
 <style scoped>
 .page { min-height: 100vh; background: #F4F6F4; padding-bottom: calc(180rpx + env(safe-area-inset-bottom)); }
 
-.subnav { display: flex; align-items: center; height: 88rpx; padding: 0 24rpx; padding-top: var(--status-bar-height, 0); background: #0BBF63; }
+.subnav { display: flex; align-items: center; height: 88rpx; padding: 0 24rpx; padding-top: max(var(--status-bar-height, 0px), var(--tm-custom-header-top, 0px)); background: #0BBF63; }
 .back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; }
 .back text { font-size: 52rpx; line-height: 1; color: #fff; margin-top: -6rpx; }
 .nav-title { flex: 1; text-align: center; font-size: 32rpx; font-weight: 800; color: #fff; }
@@ -313,7 +321,7 @@ function goBack() {
 .seller-name { font-size: 24rpx; color: #767C85; }
 .seller-b { color: #191B1F; font-weight: 700; }
 .chat { margin-left: auto; font-size: 24rpx; color: #08A152; font-weight: 700; }
-.chat::before { content: '💬 '; }
+
 
 .form-card { padding: 8rpx 28rpx; }
 .frow { display: flex; align-items: center; min-height: 96rpx; padding: 20rpx 0; border-bottom: 2rpx solid #F5F6F6; }

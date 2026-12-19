@@ -70,11 +70,11 @@ class CarpoolController extends Controller
         $trip->load(['creator:id,public_id,nickname', 'joinedSignups.user:id,public_id,nickname']);
 
         $data = $this->item($trip, $request->user());
-        $data['participants'] = $trip->joinedSignups
+        $data['participants'] = ($data['is_mine'] || $data['joined_by_me'] ? $trip->joinedSignups : collect())
             ->map(fn (CarpoolSignup $signup) => [
                 'user_id' => $signup->user?->public_id,
                 'nickname' => $signup->user?->nickname ?: '同学',
-                'remark' => $signup->remark,
+                'remark' => $data['is_mine'] || $signup->user_id === $request->user()?->id ? $signup->remark : null,
             ])
             ->values();
         $data['can_join'] = $trip->status === CarpoolTrip::STATUS_OPEN && $data['seats_left'] > 0;
@@ -209,7 +209,18 @@ class CarpoolController extends Controller
     {
         $campusId = $request->attributes->get('campus_database_id');
         $user = $request->user();
-        if ($user !== null && $trip->creator_user_id === $user->id) {
+        if ($user === null) {
+            // 分享链接允许未登录同学查看行程本身，但仍按请求校区隔离：缺少校区上下文或跨校区一律按不存在处理。
+            if ($trip->campus_id === null) {
+                return;
+            }
+            if (! is_int($campusId) || $trip->campus_id !== $campusId) {
+                abort(404);
+            }
+
+            return;
+        }
+        if ($trip->creator_user_id === $user->id) {
             return;
         }
         if ($trip->campus_id === null) {
@@ -240,7 +251,9 @@ class CarpoolController extends Controller
             'seats_left' => max(0, $trip->seats_total - $joinedCount),
             'price_per_person' => $trip->price_per_person === null ? null : (float) $trip->price_per_person,
             'vehicle_type' => $trip->vehicle_type,
-            'contact_note' => $trip->contact_note,
+            'contact_note' => $viewer !== null && ($trip->creator_user_id === $viewer->id
+                || $joined->contains(fn (CarpoolSignup $signup) => $signup->user_id === $viewer->id))
+                ? $trip->contact_note : null,
             'description' => $trip->description,
             'status' => $trip->status,
             'creator' => [

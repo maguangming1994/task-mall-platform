@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createTopSafeAreaStyle } from '@/utils/safeArea'
+const studySafeArea = createTopSafeAreaStyle()
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -58,11 +60,6 @@ function pickAccess(value: string) {
   void load()
 }
 
-function pickCategory(value: string) {
-  categoryId.value = value
-  void load()
-}
-
 function openPackage(id: string) {
   uni.navigateTo({ url: `/pages-course/package-detail?id=${id}` })
 }
@@ -79,6 +76,12 @@ function openMyPackages() {
   uni.navigateTo({ url: '/pages-course/my-packages' })
 }
 
+function goBack() {
+  const pages = getCurrentPages()
+  if (pages.length > 1) uni.navigateBack()
+  else uni.reLaunch({ url: '/pages-course/index' })
+}
+
 onLoad(() => { void init() })
 onPullDownRefresh(async () => {
   await load()
@@ -87,114 +90,250 @@ onPullDownRefresh(async () => {
 </script>
 
 <template>
-  <view class="page">
-    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_course" />
-    <template v-else>
-      <view class="hero">
-        <text class="hero-title">课程包 · 一次报名学多门</text>
-        <text class="hero-sub">组合课程更划算，报名后自动解锁包内全部课程</text>
-        <view class="search">
-          <input v-model="keyword" class="search-input" placeholder="搜索课程包" confirm-type="search" @confirm="load" />
-          <text class="search-btn" @click="load">搜索</text>
+  <view v-if="modules.resolved && !moduleEnabled" class="st" :style="studySafeArea">
+    <ModulePlaceholder code="module_course" />
+  </view>
+  <view v-else class="st" :style="studySafeArea">
+    <image class="st-hero st-hero--course" src="/static/study-ui/hero-course-tall.png" mode="scaleToFill" />
+
+    <view class="st-top st-top--tall">
+      <view class="st-nav">
+        <view class="st-back" @click="goBack">
+          <image class="st-back-icon" src="/static/study-ui/icons/back-ink.png" mode="aspectFit" />
+        </view>
+        <text class="st-nav-title">课程包</text>
+      </view>
+    </view>
+
+    <view class="st-sheet st-sheet--tall">
+      <image class="cp-hero" src="/static/study-ui/packages-hero.png" mode="widthFix" />
+
+      <view class="st-search">
+        <image class="st-search-icon" src="/static/study-ui/icons/search-gray.png" mode="aspectFit" />
+        <input
+          v-model="keyword"
+          class="st-search-input"
+          placeholder="搜索课程包"
+          placeholder-class="st-search-ph"
+          confirm-type="search"
+          @confirm="load"
+        />
+        <view class="st-search-btn" @click="load">搜索</view>
+      </view>
+
+      <view class="cp-quick-wrap">
+        <image class="cp-quick" src="/static/study-ui/packages-quick.png" mode="widthFix" />
+        <view class="cp-quick-zones">
+          <view class="cp-quick-zone" @click="openCatalog" />
+          <view class="cp-quick-zone" @click="openSquare" />
+          <view class="cp-quick-zone" @click="openMyPackages" />
         </view>
       </view>
 
-      <view class="quick">
-        <view class="quick-item" @click="openCatalog">
-          <text class="quick-title">课程目录</text>
-          <text class="quick-desc">按分类浏览课程包与课程</text>
-        </view>
-        <view class="quick-item" @click="openSquare">
-          <text class="quick-title">课程广场</text>
-          <text class="quick-desc">查看全部单门课程</text>
-        </view>
-        <view class="quick-item" @click="openMyPackages">
-          <text class="quick-title">我的课程包</text>
-          <text class="quick-desc">查看已报名课程包</text>
-        </view>
-      </view>
-
-      <view class="chips">
+      <scroll-view scroll-x class="cp-filter" :show-scrollbar="false">
+        <text class="cp-filter-label">筛选</text>
         <view
           v-for="tab in accessTabs"
           :key="tab.value"
-          :class="['chip', accessType === tab.value ? 'on' : '']"
+          :class="['cp-chip', accessType === tab.value ? 'on' : '']"
           @click="pickAccess(tab.value)"
         >{{ tab.label }}</view>
-      </view>
-
-      <scroll-view v-if="meta?.categories?.length" scroll-x class="chips cat">
-        <view :class="['chip', categoryId === '' ? 'on' : '']" @click="pickCategory('')">全部分类</view>
-        <view
-          v-for="cat in meta.categories"
-          :key="cat.id"
-          :class="['chip', categoryId === cat.id ? 'on' : '']"
-          @click="pickCategory(cat.id)"
-        >{{ cat.name }}</view>
       </scroll-view>
 
-      <view v-if="loading" class="hint">加载中…</view>
-      <view v-else-if="!items.length" class="empty">
-        <text class="empty-title">暂无课程包</text>
-        <text class="empty-desc">换个分类或关键词试试</text>
+      <view v-if="loading" class="cp-list">
+        <view v-for="i in 3" :key="i" class="cp-skel-card">
+          <view class="cp-skel-cover st-skel" />
+          <view class="cp-skel-main">
+            <view class="cp-skel-line st-skel" />
+            <view class="cp-skel-line mid st-skel" />
+            <view class="cp-skel-line short st-skel" />
+          </view>
+        </view>
+        <view class="cp-loading">
+          <view class="cp-spinner" />
+          <text>加载中...</text>
+        </view>
       </view>
-      <view v-else class="list">
-        <view v-for="item in items" :key="item.id" class="card" @click="openPackage(item.id)">
-          <image v-if="item.cover" class="cover" :src="resolveApiAssetUrl(item.cover)" mode="aspectFill" />
-          <view v-else class="cover cover-fallback">{{ item.title.slice(0, 1) }}</view>
-          <view class="info">
-            <text class="title">{{ item.title }}</text>
-            <text v-if="item.subtitle" class="subtitle">{{ item.subtitle }}</text>
-            <view class="tags">
-              <text class="tag pack">{{ item.course_count }} 门课程</text>
-              <text v-if="item.visible_scope === 'all'" class="tag cross">跨校</text>
-              <text v-if="item.access_type === 'permission'" class="tag permission">{{ item.access_label }}</text>
-              <text v-if="item.category" class="tag">{{ item.category.name }}</text>
+
+      <view v-else-if="!items.length" class="st-empty cp-empty">
+        <image class="st-empty-art cp-empty-art" src="/static/study-ui/empty-box.png" mode="aspectFit" />
+        <text class="st-empty-title">暂无课程包</text>
+        <text class="st-empty-sub">换个分类或关键词试试。</text>
+      </view>
+
+      <view v-else class="cp-list">
+        <view v-for="item in items" :key="item.id" class="cp-card" @click="openPackage(item.id)">
+          <view class="cp-cover">
+            <image v-if="item.cover" class="cp-cover-img" :src="resolveApiAssetUrl(item.cover)" mode="aspectFill" />
+            <view v-else class="st-board cp-cover-fallback"><text class="st-board-label">课程包</text><text class="st-board-title">{{ item.title }}</text></view>
+          </view>
+          <view class="cp-info">
+            <text class="cp-title">{{ item.title }}</text>
+            <text v-if="item.subtitle" class="cp-subtitle">{{ item.subtitle }}</text>
+            <view class="cp-tags">
+              <text class="st-tag">{{ item.course_count }} 门课程</text>
+              <text v-if="item.visible_scope === 'all'" class="st-tag">跨校</text>
+              <text v-if="item.access_type === 'permission'" class="st-tag st-tag--amber">{{ item.access_label }}</text>
+              <text v-if="item.category" class="st-tag st-tag--gray">{{ item.category.name }}</text>
             </view>
-            <view class="foot">
-              <text class="price">{{ priceText(item) }}</text>
-              <text class="meta">{{ item.student_count }} 人报名</text>
+            <view class="cp-foot">
+              <text class="cp-price">{{ priceText(item) }}</text>
+              <text class="cp-meta">{{ item.student_count }} 人报名</text>
             </view>
           </view>
         </view>
       </view>
-    </template>
+    </view>
   </view>
 </template>
 
 <style scoped>
-.page { --green: #0BBF63; --green-deep: #08A152; --ink: #10213A; --muted: #748099; min-height: 100vh; background: #F4F6F8; padding-bottom: 40rpx; }
-.hero { padding: 32rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; }
-.hero-title { display: block; font-size: 40rpx; font-weight: 800; }
-.hero-sub { display: block; margin-top: 8rpx; font-size: 24rpx; opacity: .9; }
-.search { display: flex; align-items: center; margin-top: 24rpx; padding: 0 20rpx; height: 76rpx; border-radius: 38rpx; background: rgba(255,255,255,.96); }
-.search-input { flex: 1; font-size: 26rpx; color: var(--ink); }
-.search-btn { font-size: 26rpx; font-weight: 700; color: var(--green-deep); padding-left: 16rpx; }
-.quick { display: flex; padding: 20rpx 24rpx 0; }
-.quick-item { flex: 1; margin-right: 16rpx; padding: 20rpx; background: #fff; border-radius: 20rpx; }
-.quick-item:last-child { margin-right: 0; }
-.quick-title { display: block; font-size: 27rpx; font-weight: 800; color: var(--ink); }
-.quick-desc { display: block; margin-top: 6rpx; font-size: 21rpx; color: var(--muted); }
-.chips { display: flex; flex-wrap: wrap; padding: 16rpx 24rpx 0; }
-.chips.cat { flex-wrap: nowrap; white-space: nowrap; padding-top: 8rpx; }
-.chip { padding: 10rpx 24rpx; margin: 0 16rpx 12rpx 0; border-radius: 28rpx; background: #fff; color: #42526A; font-size: 24rpx; }
-.chip.on { background: var(--ink); color: #fff; font-weight: 700; }
-.list { padding: 16rpx 24rpx 0; }
-.card { display: flex; padding: 20rpx; margin-bottom: 20rpx; background: #fff; border-radius: 20rpx; }
-.cover { width: 200rpx; height: 150rpx; border-radius: 14rpx; background: #E7F9EF; }
-.cover-fallback { display: flex; align-items: center; justify-content: center; font-size: 52rpx; font-weight: 800; color: var(--green-deep); }
-.info { flex: 1; min-width: 0; margin-left: 20rpx; }
-.title { display: block; font-size: 30rpx; font-weight: 700; color: var(--ink); }
-.subtitle { display: block; margin-top: 6rpx; font-size: 22rpx; color: var(--muted); }
-.tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; }
-.tag { padding: 2rpx 12rpx; margin-right: 10rpx; border-radius: 8rpx; background: #F1F4F7; font-size: 20rpx; color: #5B6B80; }
-.tag.pack { background: #E7F9EF; color: var(--green-deep); }
-.tag.cross { background: #E7F9EF; color: var(--green-deep); }
-.tag.permission { background: #FFF3E0; color: #B26A00; }
-.foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; }
-.price { font-size: 30rpx; font-weight: 800; color: #F04438; }
-.meta { font-size: 20rpx; color: var(--muted); }
-.hint, .empty { padding: 120rpx 0; text-align: center; color: var(--muted); font-size: 26rpx; }
-.empty-title { display: block; font-size: 30rpx; font-weight: 700; color: var(--ink); }
-.empty-desc { display: block; margin-top: 10rpx; font-size: 24rpx; }
+@import "../styles/study-ui.css";
+
+.st-sheet--tall { padding-bottom: 50rpx; }
+
+.cp-hero {
+  display: block;
+  width: calc(100% - 40rpx);
+  margin: 16rpx 20rpx 0;
+  border-radius: 30rpx;
+}
+
+.cp-quick-wrap {
+  position: relative;
+  margin: 22rpx 20rpx 0;
+}
+.cp-quick {
+  display: block;
+  width: 100%;
+  border-radius: 20rpx;
+}
+.cp-quick-zones {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+}
+.cp-quick-zone { flex: 1; }
+
+.cp-filter {
+  margin-top: 26rpx;
+  padding: 0 20rpx;
+  white-space: nowrap;
+}
+.cp-filter-label {
+  display: inline-block;
+  margin-right: 8rpx;
+  color: var(--st-ink);
+  font-size: 27rpx;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.cp-chip {
+  display: inline-flex;
+  height: 56rpx;
+  margin-right: 12rpx;
+  padding: 0 22rpx;
+  align-items: center;
+  border: 1rpx solid var(--st-field-line);
+  border-radius: 999rpx;
+  background: #fff;
+  color: var(--st-ink-2);
+  font-size: 23rpx;
+  vertical-align: middle;
+}
+.cp-chip.on {
+  border-color: var(--st-green-line);
+  background: #e4f7e7;
+  color: #1f8f44;
+  font-weight: 700;
+}
+
+.cp-list { padding: 26rpx 20rpx 0; }
+.cp-skel-card {
+  display: flex;
+  margin-bottom: 20rpx;
+  padding: 20rpx;
+  border: 1rpx solid var(--st-line);
+  border-radius: 24rpx;
+  background: #fff;
+}
+.cp-skel-cover { width: 150rpx; height: 110rpx; border-radius: 14rpx; flex: none; }
+.cp-skel-main { flex: 1; margin-left: 18rpx; padding-top: 6rpx; }
+.cp-skel-line { height: 26rpx; margin-bottom: 16rpx; border-radius: 8rpx; }
+.cp-skel-line.mid { width: 62%; }
+.cp-skel-line.short { width: 38%; }
+.cp-loading {
+  display: flex;
+  margin-top: 10rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  color: var(--st-ink);
+  font-size: 26rpx;
+}
+.cp-spinner {
+  width: 38rpx;
+  height: 38rpx;
+  border: 5rpx solid #e2f2e5;
+  border-top-color: var(--st-green);
+  border-radius: 50%;
+  animation: cp-spin .9s linear infinite;
+}
+@keyframes cp-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-spinner { animation: none; }
+}
+
+.cp-empty { padding-top: 40rpx; }
+.cp-empty-art { width: 450rpx; }
+
+.cp-card {
+  display: flex;
+  margin-bottom: 20rpx;
+  padding: 20rpx;
+  border: 1rpx solid var(--st-line);
+  border-radius: 26rpx;
+  background: #fff;
+  box-shadow: 0 6rpx 18rpx rgba(30, 80, 40, .04);
+}
+.cp-cover {
+  width: 300rpx;
+  height: 210rpx;
+  overflow: hidden;
+  border-radius: 18rpx;
+  background: #eaf7ec;
+  flex: none;
+}
+.cp-cover-img { display: block; width: 100%; height: 100%; }
+.cp-cover-fallback { font-size: 30rpx; }
+.cp-info { display: flex; flex: 1; min-width: 0; margin-left: 18rpx; flex-direction: column; }
+.cp-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--st-ink);
+  font-size: 29rpx;
+  font-weight: 800;
+  line-height: 1.36;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.cp-subtitle {
+  display: -webkit-box;
+  margin-top: 6rpx;
+  overflow: hidden;
+  color: var(--st-ink-3);
+  font-size: 22rpx;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.cp-tags { display: flex; margin-top: 10rpx; flex-wrap: wrap; gap: 8rpx; }
+.cp-foot { display: flex; margin-top: auto; padding-top: 12rpx; align-items: baseline; justify-content: space-between; }
+.cp-price { color: var(--st-green); font-size: 28rpx; font-weight: 800; }
+.cp-meta { color: var(--st-ink-3); font-size: 21rpx; }
 </style>

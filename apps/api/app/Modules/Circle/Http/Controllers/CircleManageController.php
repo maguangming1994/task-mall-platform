@@ -31,6 +31,7 @@ class CircleManageController extends Controller
         $member = $this->requireManager($request, $circle);
         $data = $request->validate([
             'announcement' => ['nullable', 'string', 'max:500'],
+            'notify' => ['sometimes', 'boolean'],
         ]);
 
         $announcement = filled($data['announcement'] ?? null) ? trim((string) $data['announcement']) : null;
@@ -51,7 +52,7 @@ class CircleManageController extends Controller
             'has_announcement' => $circle->announcement !== null,
         ]);
         // 公告有实际变化时通知本圈活跃成员；清空公告不打扰成员。
-        if ($changed && $announcement !== null) {
+        if ($changed && $announcement !== null && ($data['notify'] ?? true)) {
             $notifications->announcementUpdated($circle, $request->user()->id);
         }
 
@@ -347,6 +348,7 @@ class CircleManageController extends Controller
     {
         $this->requireManager($request, $circle);
         $data = $request->validate([
+            'status' => ['sometimes', 'in:read,unread'],
             'page' => ['nullable', 'integer', 'min:1'],
             'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
@@ -361,9 +363,16 @@ class CircleManageController extends Controller
             }
         });
         $unreadTotal = $circle->announcement === null ? 0 : (clone $unreadQuery)->count();
+        $read = ($data['status'] ?? 'unread') === 'read';
+        $readTotal = $circle->announcement === null ? 0 : max(0, $total - $unreadTotal);
+        $listTotal = $read ? $readTotal : $unreadTotal;
+        $query = $read
+            ? $circle->activeMembers()->whereNotNull('announcement_read_at')
+                ->when($circle->announcement_updated_at, fn ($q, $date) => $q->where('announcement_read_at', '>=', $date))
+            : $unreadQuery;
         $items = $circle->announcement === null
             ? collect()
-            : $unreadQuery
+            : $query
                 ->with('user:id,public_id,nickname')
                 ->orderBy('id')
                 ->forPage($page, $size)
@@ -377,14 +386,14 @@ class CircleManageController extends Controller
 
         return ApiResponse::success([
             'total' => $total,
-            'read_count' => max(0, $total - $unreadTotal),
+            'read_count' => $readTotal,
             'unread_count' => $unreadTotal,
             'items' => $items,
             'pagination' => [
                 'page' => $page,
                 'page_size' => $size,
-                'total' => $unreadTotal,
-                'has_more' => $page * $size < $unreadTotal,
+                'total' => $listTotal,
+                'has_more' => $page * $size < $listTotal,
             ],
         ]);
     }

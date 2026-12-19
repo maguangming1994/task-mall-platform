@@ -1,82 +1,111 @@
 <template>
-  <view class="page">
-    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_material_request" />
-    <template v-else>
-      <view class="head">
-        <view class="head-back" @click="goBack">‹</view>
-        <text class="head-title">提交需求</text>
+  <view v-if="modules.resolved && !moduleEnabled" class="st" :style="studySafeArea">
+    <ModulePlaceholder code="module_material_request" />
+  </view>
+  <view v-else class="st" :style="studySafeArea">
+    <image class="st-hero st-hero--material" src="/static/study-ui/hero-material.png" mode="scaleToFill" />
+
+    <view class="st-top st-top--material">
+      <view class="st-nav">
+        <view class="st-back" @click="goBack">
+          <image class="st-back-icon" src="/static/study-ui/icons/back-ink.png" mode="aspectFit" />
+        </view>
+        <text class="st-nav-title">提交需求</text>
       </view>
+    </view>
 
-      <text class="intro">没找到想要的资料？告诉我们具体需求，平台会尽快帮你寻找。</text>
-
-      <view class="tabs">
-        <view :class="['tab', { active: tab === 'form' }]" @click="tab = 'form'">填写需求</view>
-        <view :class="['tab', { active: tab === 'mine' }]" @click="switchMine">我的需求</view>
+    <view class="st-sheet st-sheet--material st-sheet--white">
+      <view class="st-seg">
+        <view :class="['st-seg-item', { 'is-on': tab === 'form' }]" @click="tab = 'form'">
+          <image class="st-seg-icon" :src="tab === 'form' ? '/static/study-ui/icons/pen-green.png' : '/static/study-ui/icons/pen-ink.png'" mode="aspectFit" />
+          <text>填写需求</text>
+        </view>
+        <view :class="['st-seg-item', { 'is-on': tab === 'mine' }]" @click="switchMine">
+          <image class="st-seg-icon" :src="tab === 'mine' ? '/static/study-ui/icons/doc-green.png' : '/static/study-ui/icons/doc-ink.png'" mode="aspectFit" />
+          <text>我的需求</text>
+        </view>
       </view>
 
       <template v-if="tab === 'form'">
-        <view class="form-card">
-          <text class="form-label">资料名称</text>
-          <input v-model="title" class="form-input" maxlength="60" placeholder="例如：高等数学期末历年真题（至少 2 个字）" />
+        <image class="mr-intro" src="/static/study-ui/request-intro.png" mode="widthFix" />
 
-          <view class="label-row">
-            <text class="form-label">具体要求</text>
-          </view>
-          <textarea
-            v-model="requirement"
-            class="form-textarea"
-            maxlength="2000"
-            placeholder="请说明课程、版本、年份等，至少 5 个字"
-          />
-          <text class="counter">{{ requirement.length }}/2000</text>
-
-          <text class="form-tip">需求仅你和管理员可见，不消耗资料获取次数。</text>
-          <button class="submit" :disabled="submitting || !canSubmit" @click="submit">
-            {{ submitting ? '提交中…' : '提交需求' }}
-          </button>
+        <view class="mr-label">
+          <image class="mr-label-ic" src="/static/study-ui/icons/layers-green.png" mode="aspectFit" />
+          <text>资料名称</text>
+        </view>
+        <view class="mr-input-box">
+          <input v-model="title" class="mr-input" maxlength="60" placeholder="例如高等数学期末历年真题（至少2个字）" placeholder-class="mr-ph" />
         </view>
 
-        <view class="foot">
-          <text class="foot-link" @click="openLegal">平台用户协议</text>
-          <text class="foot-dot">·</text>
-          <text class="foot-link" @click="openReport">侵权投诉与反馈</text>
-          <text class="foot-note">全国高校学习资料共享平台 · 纯公益知识交流</text>
+        <view class="mr-label">
+          <image class="mr-label-ic" src="/static/study-ui/icons/doc-green.png" mode="aspectFit" />
+          <text>具体要求</text>
+        </view>
+        <view class="mr-textarea-box">
+          <textarea
+            v-model="requirement"
+            class="mr-textarea"
+            maxlength="2000"
+            placeholder="请说明课程、版本、年份等，至少5个字。"
+            placeholder-class="mr-ph"
+          />
+          <text class="mr-counter">{{ requirement.length }}/2000</text>
+        </view>
+
+        <view class="mr-tip">
+          <image class="mr-tip-ic" src="/static/study-ui/icons/lock-green.png" mode="aspectFit" />
+          <text>需求仅你和管理员可见，不消耗资料获取次数。</text>
+        </view>
+
+        <view class="mr-submit-wrap">
+          <view :class="['st-btn-primary', { 'is-disabled': submitting || !canSubmit }]" @click="submit">
+            {{ submitting ? '提交中…' : '提交需求' }}
+          </view>
+        </view>
+
+        <view class="mr-foot">
+          <text class="mr-foot-link" @click="openLegal">平台用户协议</text>
+          <view class="mr-foot-sep" />
+          <text class="mr-foot-link" @click="openReport">侵权投诉与反馈</text>
         </view>
       </template>
 
       <template v-else>
-        <view v-if="loadingMine" class="mine-list">
-          <view v-for="i in 3" :key="i" class="mine-card tm-skeleton" />
+        <view v-if="loadingMine" class="mr-mine">
+          <view v-for="i in 3" :key="i" class="mr-mine-skel st-skel" />
         </view>
-        <view v-else-if="mineList.length" class="mine-list">
-          <view v-for="item in mineList" :key="item.id" class="mine-card">
-            <view class="mine-top">
-              <text class="mine-title">{{ item.title }}</text>
-              <text :class="['pill', `p-${item.status}`]">{{ statusLabel(item.status) }}</text>
+        <view v-else-if="mineList.length" class="mr-mine">
+          <view v-for="item in mineList" :key="item.id" class="mr-mine-card">
+            <view class="mr-mine-top">
+              <text class="mr-mine-title">{{ item.title }}</text>
+              <text :class="['mr-pill', `p-${item.status}`]">{{ statusLabel(item.status) }}</text>
             </view>
-            <text class="mine-req">{{ item.requirement }}</text>
-            <view class="mine-meta">
+            <text class="mr-mine-req">{{ item.requirement }}</text>
+            <view class="mr-mine-meta">
               <text>{{ formatTime(item.created_at) }}</text>
-              <text v-if="item.admin_note" class="mine-note">管理员回复：{{ item.admin_note }}</text>
+              <text v-if="item.admin_note" class="mr-mine-note">管理员回复：{{ item.admin_note }}</text>
             </view>
           </view>
-          <view class="load-more" @click="loadMine(false)">
+          <view class="st-more" @click="loadMine(false)">
             <text v-if="loadingMore">加载中…</text>
             <text v-else-if="hasMore">加载更多</text>
             <text v-else>已经到底啦</text>
           </view>
         </view>
-        <view v-else class="empty">
-          <text class="empty-title">还没有提交过需求</text>
-          <text class="empty-sub">把想要的资料告诉我们，我们会尽力帮你找到</text>
-          <button class="empty-btn" @click="tab = 'form'">去填写需求</button>
+        <view v-else class="st-empty mr-empty">
+          <image class="st-empty-art mr-empty-art" src="/static/study-ui/folder-search.png" mode="aspectFit" />
+          <text class="st-empty-title">还没有提交过需求</text>
+          <text class="st-empty-sub">把想要的资料告诉我们，我们会尽力帮你找到。</text>
+          <view class="st-empty-btn" @click="tab = 'form'">去填写需求</view>
         </view>
       </template>
-    </template>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { createTopSafeAreaStyle } from '@/utils/safeArea'
+const studySafeArea = createTopSafeAreaStyle()
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import {
@@ -205,51 +234,112 @@ onLoad(async (query) => {
 })
 </script>
 
-<style lang="scss" scoped>
-.page { min-height: 100vh; background: #F4F6F4; padding-bottom: 60rpx; }
-.head { display: flex; align-items: center; gap: 16rpx; padding: calc(var(--status-bar-height) + 16rpx) 24rpx 12rpx; }
-.head-back { width: 60rpx; height: 60rpx; border-radius: 30rpx; background: #fff; font-size: 40rpx; line-height: 54rpx; text-align: center; }
-.head-title { font-size: 34rpx; font-weight: 800; color: #191B1F; }
-.intro { display: block; padding: 0 28rpx 18rpx; font-size: 23rpx; color: #6B7280; line-height: 1.6; }
+<style scoped>
+@import "../../styles/study-ui.css";
 
-.tabs { display: flex; gap: 8rpx; margin: 0 24rpx 20rpx; padding: 6rpx; border-radius: 999rpx; background: #E9EFEA; }
-.tab { flex: 1; height: 68rpx; line-height: 68rpx; border-radius: 999rpx; text-align: center; font-size: 25rpx; color: #6B7280; }
-.tab.active { background: #0A6B42; color: #fff; font-weight: 700; }
+.mr-intro {
+  display: block;
+  width: calc(100% - 40rpx);
+  margin: 24rpx 20rpx 0;
+  border-radius: 28rpx;
+}
 
-.form-card { margin: 0 24rpx; padding: 26rpx; border-radius: 28rpx; background: #fff; }
-.form-label { display: block; font-size: 24rpx; font-weight: 700; color: #191B1F; }
-.form-input { margin-top: 14rpx; height: 82rpx; padding: 0 20rpx; border-radius: 16rpx; background: #F7F8F7; font-size: 24rpx; }
-.label-row { margin-top: 26rpx; }
-.form-textarea { margin-top: 14rpx; width: 100%; height: 300rpx; padding: 20rpx; box-sizing: border-box; border-radius: 16rpx; background: #F7F8F7; font-size: 24rpx; line-height: 1.6; }
-.counter { display: block; margin-top: 8rpx; text-align: right; font-size: 19rpx; color: #AEB3BB; }
-.form-tip { display: block; margin-top: 14rpx; font-size: 21rpx; color: #8A9A90; line-height: 1.6; }
-.submit { margin-top: 26rpx; height: 88rpx; line-height: 88rpx; border-radius: 44rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 27rpx; font-weight: 700; }
-.submit::after { border: 0; }
-.submit[disabled] { opacity: .55; }
+.mr-label {
+  display: flex;
+  margin: 30rpx 24rpx 0;
+  align-items: center;
+  gap: 10rpx;
+  color: var(--st-ink);
+  font-size: 30rpx;
+  font-weight: 800;
+}
+.mr-label-ic { width: 34rpx; height: 34rpx; }
 
-.foot { margin-top: 70rpx; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12rpx; }
-.foot-link { font-size: 22rpx; color: #AEB3BB; }
-.foot-dot { font-size: 20rpx; color: #D1D5DB; }
-.foot-note { width: 100%; margin-top: 8rpx; text-align: center; font-size: 19rpx; color: #C4C9CF; }
+.mr-input-box {
+  margin: 16rpx 20rpx 0;
+  height: 82rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--st-field-line);
+  border-radius: 18rpx;
+  background: var(--st-field);
+  box-sizing: border-box;
+}
+.mr-input { width: 100%; height: 82rpx; color: var(--st-ink); font-size: 26rpx; }
+.mr-ph { color: var(--st-muted); }
 
-.mine-list { padding: 0 24rpx; display: flex; flex-direction: column; gap: 16rpx; }
-.mine-card { padding: 22rpx; border-radius: 24rpx; background: #fff; }
-.mine-card.tm-skeleton { height: 150rpx; }
-.mine-top { display: flex; align-items: flex-start; gap: 12rpx; }
-.mine-title { flex: 1; min-width: 0; font-size: 26rpx; font-weight: 700; color: #191B1F; line-height: 1.4; }
-.pill { flex: none; padding: 4rpx 12rpx; border-radius: 8rpx; font-size: 19rpx; }
-.p-pending { background: #FFF4E5; color: #B7791F; }
-.p-processing { background: #E8F0FE; color: #2B6CE6; }
-.p-done { background: #E7F9EF; color: #08A152; }
-.p-closed { background: #F2F4F3; color: #6B7280; }
-.mine-req { display: block; margin-top: 10rpx; font-size: 22rpx; color: #6B7280; line-height: 1.6; }
-.mine-meta { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 12rpx; font-size: 20rpx; color: #AEB3BB; }
-.mine-note { width: 100%; color: #08A152; }
-.load-more { padding: 20rpx 0 8rpx; text-align: center; font-size: 22rpx; color: #AEB3BB; }
+.mr-textarea-box {
+  position: relative;
+  margin: 16rpx 20rpx 0;
+  height: 252rpx;
+  padding: 22rpx 22rpx 40rpx;
+  border: 1rpx solid var(--st-field-line);
+  border-radius: 18rpx;
+  background: var(--st-field);
+  box-sizing: border-box;
+}
+.mr-textarea { width: 100%; height: 182rpx; color: var(--st-ink); font-size: 26rpx; line-height: 1.55; }
+.mr-counter {
+  position: absolute;
+  right: 22rpx;
+  bottom: 16rpx;
+  color: var(--st-muted);
+  font-size: 22rpx;
+}
 
-.empty { display: flex; flex-direction: column; align-items: center; padding: 120rpx 40rpx; }
-.empty-title { font-size: 28rpx; font-weight: 700; color: #191B1F; }
-.empty-sub { margin-top: 12rpx; font-size: 22rpx; color: #AEB3BB; text-align: center; }
-.empty-btn { margin-top: 28rpx; height: 76rpx; padding: 0 52rpx; line-height: 76rpx; border-radius: 38rpx; background: #0A6B42; color: #fff; font-size: 25rpx; }
-.empty-btn::after { border: 0; }
+.mr-tip {
+  display: flex;
+  height: 82rpx;
+  margin: 22rpx 20rpx 0;
+  padding: 0 20rpx;
+  align-items: center;
+  gap: 10rpx;
+  border-radius: 18rpx;
+  background: #eaf9ec;
+  color: var(--st-ink);
+  font-size: 23rpx;
+}
+.mr-tip-ic { width: 30rpx; height: 30rpx; flex: none; }
+
+.mr-submit-wrap { margin: 30rpx 20rpx 0; }
+
+.mr-foot {
+  display: flex;
+  margin-top: 52rpx;
+  padding-bottom: 40rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 28rpx;
+}
+.mr-foot-link { color: #1f8f44; font-size: 24rpx; }
+.mr-foot-sep { width: 2rpx; height: 24rpx; background: #c9d0c9; }
+
+.mr-mine { padding: 22rpx 20rpx 0; }
+.mr-mine-card {
+  margin-bottom: 18rpx;
+  padding: 24rpx 24rpx 22rpx;
+  border: 1rpx solid #f0f3f0;
+  border-radius: 26rpx;
+  background: #fff;
+  box-shadow: 0 6rpx 18rpx rgba(30, 80, 40, .05);
+}
+.mr-mine-top { display: flex; align-items: flex-start; gap: 12rpx; }
+.mr-mine-title { flex: 1; min-width: 0; color: var(--st-ink); font-size: 29rpx; font-weight: 800; line-height: 1.4; }
+.mr-pill {
+  flex: none;
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+}
+.mr-pill.p-pending { background: #fff4e5; color: #b7791f; }
+.mr-pill.p-processing { background: #e8f0fe; color: #2b6ce6; }
+.mr-pill.p-done { background: #e7f9ef; color: #1f9f4a; }
+.mr-pill.p-closed { background: #f2f4f2; color: #6b737b; }
+.mr-mine-req { display: block; margin-top: 12rpx; color: var(--st-ink-2); font-size: 24rpx; line-height: 1.6; }
+.mr-mine-meta { display: flex; margin-top: 12rpx; flex-wrap: wrap; gap: 10rpx; color: var(--st-muted); font-size: 21rpx; }
+.mr-mine-note { width: 100%; color: #1f9f4a; }
+.mr-mine-skel { height: 160rpx; margin-bottom: 18rpx; border-radius: 26rpx; }
+
+.mr-empty { padding-top: 48rpx; }
+.mr-empty-art { width: 460rpx; }
 </style>

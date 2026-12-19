@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view :style="navAreaStyle" class="page">
     <ModulePlaceholder v-if="modules.resolved && !communityEnabled" code="module_community" />
     <view v-else-if="loading" class="loading-page">
       <view class="loading-hero tm-skeleton" />
@@ -128,7 +128,7 @@
 
             <view v-else-if="activeTab === 'second_hand'" class="content-card goods-card" @click="openItem(item)">
               <image v-if="item.cover" class="goods-cover" :src="assetUrl(item.cover)" mode="aspectFill" />
-              <view v-else class="goods-cover goods-placeholder">{{ (item.title || '闲').slice(0, 1) }}</view>
+              <view v-else class="goods-cover goods-placeholder"><image src="/static/icons/cat-secondhand.svg" mode="aspectFit" style="width:54rpx;height:54rpx;vertical-align:middle;flex:none" /></view>
               <view class="goods-main">
                 <text class="card-title clamp-2">{{ item.title }}</text>
                 <view class="goods-tags"><text>{{ item.condition_label }}</text><text v-if="item.category">{{ item.category.name }}</text></view>
@@ -180,6 +180,8 @@
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
 import { computed, ref } from 'vue'
 import { onLoad, onReachBottom } from '@dcloudio/uni-app'
 import {
@@ -465,7 +467,7 @@ function goBack() {
 .profile-hero { position:relative;overflow:hidden;padding:0 30rpx 80rpx;background:linear-gradient(145deg,#075E43,#0BBF63 58%,#72D6A5);color:#fff; }
 .hero-bg { position:absolute;inset:-60rpx;width:calc(100% + 120rpx);height:calc(100% + 120rpx);filter:blur(36rpx);transform:scale(1.12); }
 .hero-shade { position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,25,19,.42),rgba(4,61,43,.68) 48%,rgba(3,84,54,.9)); }
-.topnav { position:relative;height:88rpx;padding-top:var(--status-bar-height);display:flex;align-items:center;justify-content:space-between; }
+.topnav { position:relative;height:88rpx;padding-top:max(var(--status-bar-height), var(--tm-custom-header-top, 0px));display:flex;align-items:center;justify-content:space-between; }
 .nav-circle { width:64rpx;height:64rpx;border-radius:50%;background:rgba(0,0,0,.2);color:#fff;font-size:46rpx;line-height:58rpx;padding:0;margin:0;text-align:center; }
 .nav-circle::after { border:0; }
 .nav-title { font-size:30rpx;font-weight:650; }

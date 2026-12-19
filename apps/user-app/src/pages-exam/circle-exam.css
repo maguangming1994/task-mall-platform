@@ -1,0 +1,47 @@
+.page.circle-exam {
+  --green:#125eff;
+  --green-deep:#0b4bd3;
+  --green-soft:#e6efff;
+  --ink:#0d1b3e;
+  --muted:#627492;
+  --line:#e4ebfa;
+  background:#eff4fd;
+  position:relative;
+  isolation:isolate;
+}
+.exam-sky { position:absolute; top:0; left:0; width:100%; height:380rpx; z-index:-1; pointer-events:none }
+.circle-exam .hero { background:none; color:#0d1b3e; padding:48rpx 8rpx 32rpx }
+.circle-exam .hero-kicker { display:inline-block; background:white; border-radius:32rpx; color:#145eff; padding:8rpx 20rpx; opacity:1; letter-spacing:0 }
+.circle-exam .hero-title { font-size:44rpx; margin-top:26rpx }
+.circle-exam .hero-copy { max-width:68%; font-size:23rpx }
+.circle-exam .card,.circle-exam .question,.circle-exam .section,.circle-exam .summary,.circle-exam .detail,.circle-exam .head {
+  border-radius:28rpx; background:#fff; box-shadow:0 8rpx 24rpx #264e9612; border-color:#e8eefb;
+}
+.circle-exam .head,.circle-exam .result { margin-top:12rpx }
+.circle-exam .result.passed { background:linear-gradient(130deg,#357fff,#1053da) }
+.circle-exam .top { background:#ffffffef; border-bottom:1rpx solid var(--line) }
+.circle-exam .option.on { border-color:#145eff; background:#e6efff }
+.circle-exam .btn.primary,.circle-exam .bar-inner,.circle-exam .go { background:linear-gradient(120deg,#3684ff,#0b55fa); color:white; border-radius:40rpx }
+
+.circle-exam .go { padding:12rpx 26rpx; font-size:24rpx }
+.circle-exam .score-map { padding:24rpx; margin:20rpx 0; background:white; border-radius:26rpx }
+.circle-exam .map-title { font-size:28rpx; font-weight:700; margin-bottom:20rpx }
+.circle-exam .map-title text { font-size:22rpx; color:#647694; font-weight:400 }
+.circle-exam .answer-grid { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:10rpx }
+.circle-exam .answer-cell { background:#f1f4fb; border-radius:12rpx; font-size:23rpx; text-align:center; line-height:52rpx; color:#476085; font-weight:700 }
+.circle-exam .answer-cell.filled { background:#e0ebff; color:#125eff }
+.circle-exam .answer-cell.current { box-shadow:inset 0 0 0 3rpx #125eff }
+.circle-exam .right-answer { background:#dff7e8; color:#127344 }
+.circle-exam .wrong-answer { background:#ffe5e5; color:#bc3434 }
+
+.circle-exam .exam-art {float:right;width:148rpx;height:142rpx;margin:10rpx 0 4rpx 16rpx}
+.circle-exam .top {margin:0 22rpx;border-radius:26rpx;gap:24rpx;font-size:24rpx;color:#132247}
+.circle-exam .timer {padding:8rpx 0 0;background:none;font-size:36rpx}
+.circle-exam .progress-block {flex:1;border-left:2rpx solid #dfe7fc;padding-left:30rpx}
+.progress-track {height:14rpx;background:#dee8ff;border-radius:20rpx;overflow:hidden;margin-top:16rpx}
+.progress-track view {height:100%;background:#095aff;border-radius:20rpx}
+.circle-exam .result.passed,.circle-exam .result.failed {background:linear-gradient(120deg,#e4edff,white);color:#112042;padding:28rpx}
+.circle-exam .score {color:#095aff}
+.circle-exam .failed .score {color:#c13c49}
+.circle-exam .answer-cell.blank-answer {background:#edf0f6;color:#52637c}
+.circle-exam .exam-sky {top:-62rpx;height:420rpx;mask-image:linear-gradient(black 72%,transparent);-webkit-mask-image:linear-gradient(black 72%,transparent)}

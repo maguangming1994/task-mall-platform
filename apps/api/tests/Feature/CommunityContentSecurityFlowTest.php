@@ -367,11 +367,11 @@ class CommunityContentSecurityFlowTest extends TestCase
 
     /**
      * 绕过真实微信凭据配置：让 access_token 服务直接返回假 token，
-     * 网络层由 Http::fake 接管。createMock 不调用构造函数。
+     * 网络层由 Http::fake 接管。createStub 不调用构造函数。
      */
     private function fakeWechatToken(): void
     {
-        $tokenService = $this->createMock(WechatAccessTokenService::class);
+        $tokenService = $this->createStub(WechatAccessTokenService::class);
         $tokenService->method('token')->willReturn('fake-token');
         $this->app->instance(WechatAccessTokenService::class, $tokenService);
     }

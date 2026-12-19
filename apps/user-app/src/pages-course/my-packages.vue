@@ -129,7 +129,7 @@ onPullDownRefresh(async () => {
         <view v-for="item in items" :key="item.id" class="card">
           <view class="card-main" @click="openPackage(item)">
             <image v-if="item.package?.cover" class="cover" :src="resolveApiAssetUrl(item.package.cover)" mode="aspectFill" />
-            <view v-else class="cover cover-fallback">{{ (item.package?.title ?? '包').slice(0, 1) }}</view>
+            <view v-else class="cover cover-fallback"><image src="/static/icons/cat-study.svg" mode="aspectFit" style="width:56rpx;height:56rpx;vertical-align:middle;flex:none" /></view>
             <view class="info">
               <view class="title-row">
                 <text class="title">{{ item.package?.title ?? '课程包' }}</text>

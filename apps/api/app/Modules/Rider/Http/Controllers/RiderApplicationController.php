@@ -4,6 +4,7 @@ namespace App\Modules\Rider\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\ExpressPickup\Services\ExpressPickupRunnerService;
 use App\Modules\Rider\Models\RiderApplication;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,19 +12,25 @@ use Illuminate\Validation\ValidationException;
 
 class RiderApplicationController extends Controller
 {
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, ExpressPickupRunnerService $runners): JsonResponse
     {
         $application = RiderApplication::query()
             ->where('user_id', $request->user()->id)
             ->first();
 
+        $runner = $runners->current($request->user());
+        $otherCampus = $application !== null && (int) $application->campus_id !== (int) $request->user()->campus_id;
+
         return ApiResponse::success([
-            'application' => $application === null ? null : $this->serialize($application),
-            'can_take_orders' => $application?->status === RiderApplication::STATUS_APPROVED,
+            'other_campus' => $otherCampus,
+            'runner_status' => $runner?->status,
+            'runner_reason' => $runner?->reject_reason,
+            'application' => $otherCampus || $application === null ? null : $this->serialize($application),
+            'can_take_orders' => $runner?->status === 'active',
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ExpressPickupRunnerService $runners): JsonResponse
     {
         $data = $request->validate([
             'real_name' => ['required', 'string', 'max:40'],
@@ -36,6 +43,13 @@ class RiderApplicationController extends Controller
         ]);
 
         $user = $request->user();
+        if (! $user->campus_id) {
+            throw ValidationException::withMessages(['campus' => ['请先绑定学校。']]);
+        }
+        $runner = $runners->current($user);
+        if ($runner?->status === 'suspended') {
+            throw ValidationException::withMessages(['runner' => ['接单资格已暂停，请联系管理员恢复。']]);
+        }
         $application = RiderApplication::query()->where('user_id', $user->id)->first();
 
         if ($application !== null && $application->status === RiderApplication::STATUS_APPROVED) {
@@ -47,7 +61,7 @@ class RiderApplicationController extends Controller
 
         $payload = [
             ...$data,
-            'campus_id' => $request->attributes->get('campus_database_id'),
+            'campus_id' => $user->campus_id,
             'status' => RiderApplication::STATUS_PENDING,
             'review_note' => null,
             'reviewer_admin_id' => null,
@@ -62,7 +76,7 @@ class RiderApplicationController extends Controller
 
         return ApiResponse::success([
             'application' => $this->serialize($application->fresh()),
-            'can_take_orders' => false,
+            'can_take_orders' => $runner?->status === 'active',
         ], 201);
     }
 

@@ -1,24 +1,18 @@
 <template>
-  <view class="page">
+  <view :style="navAreaStyle" class="page order-view overview">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_mall_trade" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
     </view>
     <template v-else>
-    <view class="subnav"><text class="nav-title">订单与任务</text></view>
+    <view class="campus-head"><button aria-label="返回" @click="backToList">‹</button><view>我的订单</view><text>校园权益与商品订单管理</text></view>
 
     <scroll-view class="tabs" scroll-x>
       <view v-for="tab in tabs" :key="tab.value" :class="['tab', { active: activeStatus === tab.value }]" @click="activeStatus = tab.value">
-        {{ tab.label }}<text v-if="tabCount(tab.value)" class="tab-count">{{ tabCount(tab.value) }}</text>
+        {{ tab.label }}
       </view>
     </scroll-view>
-
-    <button class="after-sale" @click="openAfterSales">
-      <text class="as-ic">售</text>
-      <view class="as-main"><text class="as-title">售后服务</text><text class="as-sub">退款、退货与换货进度</text></view>
-      <text class="as-arrow">›</text>
-    </button>
 
     <view v-if="loading" class="skeleton-list"><view v-for="index in 3" :key="index" class="skeleton-card tm-skeleton" /></view>
     <view v-else-if="loadError" class="state-card error">
@@ -28,28 +22,18 @@
     </view>
 
     <view v-for="order in filteredOrders" :key="order.id" class="card" @click="openOrder(order)">
-      <view class="row"><text class="number">{{ order.order_no }}</text><text class="status-tag" :class="{ pending: order.status === 'pending_payment', success: ['fulfilled', 'completed'].includes(order.status), danger: ['cancelled', 'closed', 'refunded'].includes(order.status) }">{{ statusText(order.status) }}</text></view>
-      <text class="meta">{{ fulfillmentText(order.fulfillment_type) }} · {{ paymentText(order.cash_payment_method) }}<text v-if="order.is_preorder" class="preorder-meta"> · 预定单{{ order.preorder_ready_at ? `，${order.preorder_ready_at.slice(5, 16).replace('T', ' ')} 起处理` : '，营业后处理' }}</text></text>
-      <view v-for="item in order.items" :key="item.id" class="item-row">
-        <view class="item-mark">{{ item.product_name.slice(0, 1) }}</view>
-        <view class="item-main">
-          <text class="item-name">{{ item.product_name }}</text>
-          <text class="item-sku">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
-          <text class="item-qty">×{{ item.quantity }}</text>
+      <view class="order-line">
+        <TradeThumb v-if="order.items.length" class="order-image" area="orders" :item="order.items[0]" :catalog="catalog" />
+        <view class="order-main">
+          <view class="order-top"><text>{{ order.items[0]?.product_name || order.order_no }}{{ order.items.length > 1 ? ' 等' + order.items.length + '项' : '' }}</text><text class="badge" :class="order.status">{{ statusText(order.status) }}</text></view>
+          <view class="order-cost">{{ amountText(order.payable_cash_amount,order.payable_points) }}<text>›</text></view>
+          <view class="order-time">下单时间：{{ formatTime(order.created_at) }}</view>
+          <text v-if="order.is_preorder" class="order-time">预定单 {{ order.preorder_ready_at ? formatTime(order.preorder_ready_at) : '' }}</text>
         </view>
       </view>
-      <view class="total"><text>应付</text><text class="total-val">{{ amountText(order.payable_cash_amount, order.payable_points) }}</text></view>
       <text v-if="order.package_fee_amount || order.packing_fee_amount" class="shipping">含餐盒费 ¥{{ money(order.package_fee_amount || 0) }} · 打包费 ¥{{ money(order.packing_fee_amount || 0) }}</text>
       <text v-if="order.shipping_amount" class="shipping">含现金运费 ¥{{ money(order.shipping_amount) }}</text>
-      <view v-for="fulfillment in order.fulfillments || []" :key="fulfillment.id" class="delivery">
-        <text class="delivery-title">{{ fulfillmentText(fulfillment.method) }}</text>
-        <text v-if="fulfillment.method === 'logistics'">{{ fulfillment.carrier_name || fulfillment.carrier_code || '承运商' }} · {{ fulfillment.tracking_no }}</text>
-        <text v-else-if="fulfillment.method === 'no_logistics'">无需物流原因：{{ fulfillment.no_logistics_reason }}</text>
-        <text v-else>虚拟交付内容：{{ deliveryText(fulfillment.virtual_delivery) }}</text>
-      </view>
-      <view class="card-entry"><text>查看订单详情</text><text>›</text></view>
       <button v-if="order.status === 'pending_payment'" class="pay" :loading="payingOrderId === order.id || isPaymentPolling(order.id)" :disabled="!!payingOrderId || isPaymentPolling(order.id)" @click.stop="pay(order)">{{ isPaymentPolling(order.id) ? '支付结果确认中…' : (order.cash_payment_method === 'wallet' ? '余额全额支付' : '在线支付') }}</button>
-      <button v-if="order.status === 'fulfilled'" class="pay" :loading="payingOrderId === order.id" @click.stop="confirmComplete(order)">确认完成</button>
     </view>
 
     <view v-if="!loading && !loadError && !filteredOrders.length" class="state-card">
@@ -58,16 +42,26 @@
       <text class="state-copy">商城支持现金、积分和现金＋积分三种购买方式</text>
       <button class="btn-main" @click="openProducts">去逛商城</button>
     </view>
+    <button class="after-sale" @click="openAfterSales">
+      <text class="as-ic"></text>
+      <view class="as-main"><text class="as-title">售后服务</text><text class="as-sub">申请退款、换货、问题反馈</text></view>
+      <text class="as-arrow">›</text>
+    </button>
+
     </template>
-    <AppTabBar current-target="account" />
+
   </view>
 </template>
 
 <script setup lang="ts">
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
+import TradeThumb from '@/components/TradeThumb.vue'
+import { listProducts, type MallProduct } from '@/api/products'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { completeOrder, createPayment, getPayment, listAllOrders, type Order, type Payment } from '@/api/orders'
-import AppTabBar from '@/components/AppTabBar.vue'
+import { createPayment, getPayment, listAllOrders, type Order, type Payment } from '@/api/orders'
+import { formatDateTime as formatTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -78,6 +72,14 @@ import { invokeSaobeiPayment } from '@/platform/saobeiPay'
 const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_mall_trade'))
 
+const catalog = ref<MallProduct[]>([])
+function backToList() {
+  if (getCurrentPages().length > 1) uni.navigateBack()
+  else uni.reLaunch({url:'/pages/products/index'})
+}
+onShow(() => {
+  if (!catalog.value.length) void listProducts().then(data => { catalog.value = data.items }).catch(() => undefined)
+})
 const auth = useAuthStore()
 const orders = ref<Order[]>([])
 const loading = ref(false)
@@ -142,7 +144,7 @@ async function reloadOrders() {
 
 function money(cents: number) { return (cents / 100).toFixed(2) }
 function amountText(cash: number, points: number) { return [cash ? `¥${money(cash)}` : '', points ? `${points} 积分` : ''].filter(Boolean).join(' + ') || '无需支付' }
-function statusText(status: string) { return ({ pending_payment: '待支付', pending_fulfillment: '待履约', fulfilled: '待确认', completed: '已完成', partially_refunded: '部分退款', refunded: '已退款', cancelled: '已取消', closed: '已关闭' } as Record<string, string>)[status] || '状态更新中' }
+function statusText(status: string) { return ({ pending_payment: '待支付', pending_fulfillment: '待履约', fulfilled: '待确认', completed: '已完成', partially_refunded: '部分退款', refund_processing: '退款处理中', refunded: '已退款', cancelled: '已取消', closed: '已关闭' } as Record<string, string>)[status] || '状态更新中' }
 function fulfillmentText(type: string) { return ({ logistics: '物流配送', no_logistics: '无需物流', virtual_delivery: '虚拟交付' } as Record<string, string>)[type] || type }
 function paymentText(method: string) { return ({ wallet: '余额全额', wechat: '在线支付', none: '无现金支付' } as Record<string, string>)[method] || method }
 function modeText(mode: string) { return ({ cash: '现金', points: '积分', cash_points: '现金 + 积分' } as Record<string, string>)[mode] || mode }
@@ -247,7 +249,6 @@ async function resumeStoredPayment() {
   await pollPayment(stored.paymentId, stored.orderId)
 }
 async function refreshOrders() { if (auth.accessToken) orders.value = await listAllOrders(auth.accessToken) }
-async function confirmComplete(order: Order) { if (!auth.accessToken) return; payingOrderId.value = order.id; try { await completeOrder(auth.accessToken, order.id); await refreshOrders(); uni.showToast({ title: '订单已完成', icon: 'success' }) } catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '确认失败', icon: 'none' }) } finally { payingOrderId.value = '' } }
 function openAfterSales() { uni.navigateTo({ url: '/pages/after-sales/index' }) }
 function openProducts() { uni.reLaunch({ url: '/pages/products/index' }) }
 function openOrder(order: Pick<Order, 'id'>) { uni.navigateTo({ url: `/pages/order-detail/index?id=${encodeURIComponent(order.id)}` }) }
@@ -306,4 +307,8 @@ function tabCount(status: string) { return status === 'all' ? visibleOrders.valu
 .state-card.error .state-title{color:#FF3B30}
 .btn-main{height:80rpx;margin:32rpx auto 0;padding:0 48rpx;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:28rpx;font-weight:700;line-height:80rpx}
 .btn-main::after{border:0}
+</style>
+
+<style scoped>
+@import "../../styles/orders-v2.css";
 </style>

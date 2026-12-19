@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CircleContextHeader from '@/components/circle/CircleContextHeader.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -28,6 +29,7 @@ const timerText = computed(() => {
   const seconds = Math.max(0, remainingSeconds.value)
   const minutes = Math.floor(seconds / 60)
   const rest = seconds % 60
+  if (fromCircle.value) return [Math.floor(minutes / 60), minutes % 60, rest].map(n => String(n).padStart(2, '0')).join(':')
   return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
 })
 
@@ -43,10 +45,11 @@ async function load() {
   try {
     if (attemptId.value) {
       const data = await getExamAttempt(attemptId.value, auth.accessToken)
+      if (data.requirement_id) requirementId.value = data.requirement_id
       if ('questions' in data) {
         paper.value = data
       } else {
-        uni.redirectTo({ url: `/pages-exam/result?attempt=${attemptId.value}` })
+        uni.redirectTo({ url: `/pages-exam/result?attempt=${attemptId.value}${fromCircle.value ? '&from=circle' : ''}` })
         return
       }
     } else if (requirementId.value) {
@@ -187,7 +190,7 @@ async function doSubmit(auto: boolean) {
     submittedOnce = true
     clearDraft()
     uni.redirectTo({
-      url: `/pages-exam/result?attempt=${paper.value.attempt_id}&requirement=${requirementId.value}`,
+      url: `/pages-exam/result?attempt=${paper.value.attempt_id}&requirement=${requirementId.value}${fromCircle.value ? '&from=circle' : ''}`,
     })
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '交卷失败', icon: 'none' })
@@ -201,7 +204,18 @@ function goBack() {
   uni.navigateBack()
 }
 
+const questionIndex = ref(0)
+const showSheet = ref(false)
+function selectQuestion(index: number) {
+  if (!paper.value || index < 0 || index >= paper.value.questions.length) return
+  questionIndex.value = index
+  showSheet.value = false
+  uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+}
+const fromCircle = ref(false)
 onLoad(async (query) => {
+  fromCircle.value = query?.from === 'circle'
+  if (fromCircle.value) uni.setNavigationBarTitle({ title: '在线考试' })
   requirementId.value = typeof query?.requirement === 'string' ? query.requirement : ''
   attemptId.value = typeof query?.attempt === 'string' ? query.attempt : ''
   await modules.ensureReady()
@@ -211,7 +225,7 @@ onLoad(async (query) => {
   }
   if (!auth.isAuthenticated) {
     loading.value = false
-    navigateToLogin('/pages-exam/index')
+    navigateToLogin(fromCircle.value ? '/pages-exam/index?from=circle' : '/pages-exam/index')
     return
   }
   await load()
@@ -225,7 +239,9 @@ onUnload(() => {
 </script>
 
 <template>
-  <view class="page">
+  <view class="page" :class="{ 'circle-exam': fromCircle }">
+    <image v-if="fromCircle" class="exam-sky" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
+    <CircleContextHeader v-if="fromCircle" label="我的圈子" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_exam" />
     <view v-else-if="loading" class="hint">正在准备试卷…</view>
     <view v-else-if="errorText" class="empty">
@@ -234,18 +250,24 @@ onUnload(() => {
     </view>
     <template v-else-if="paper">
       <view class="top">
-        <view class="top-main">
+        <view v-if="fromCircle" class="time-block"><text>倒计时</text><view :class="['timer', { danger: remainingSeconds <= 60 }]">{{ timerText }}</view></view>
+        <view v-if="fromCircle" class="progress-block">
+          <text>答题进度　{{ answeredCount }} / {{ paper.questions.length }}</text>
+          <view class="progress-track"><view :style="{width: (100 * answeredCount / Math.max(1, paper.questions.length)) + '%'}" /></view>
+        </view>
+        <view v-else class="top-main">
           <text class="top-title">{{ paper.paper.title }}</text>
           <text class="top-sub">已答 {{ answeredCount }}/{{ paper.questions.length }} · 及格 {{ paper.paper.pass_score }} 分</text>
         </view>
-        <view :class="['timer', remainingSeconds <= 60 ? 'danger' : '']">{{ timerText }}</view>
+        <view v-if="!fromCircle" :class="['timer', remainingSeconds <= 60 ? 'danger' : '']">{{ timerText }}</view>
       </view>
 
       <view class="questions">
-        <view v-for="(question, index) in paper.questions" :key="question.id" class="question">
+        <view v-for="(question, index) in paper.questions" :key="question.id" v-show="!fromCircle || questionIndex === index" class="question">
           <view class="q-head">
             <text class="q-index">{{ index + 1 }}</text>
             <text class="q-type">{{ question.type === 'single' ? '单选题' : question.type === 'judge' ? '判断题' : '填空题' }}</text>
+            <text v-if="fromCircle" class="q-count">第 {{ index + 1 }} / {{ paper.questions.length }} 题</text>
             <text class="q-score">{{ question.score }} 分</text>
           </view>
           <text class="q-stem">{{ question.stem }}</text>
@@ -272,7 +294,22 @@ onUnload(() => {
         </view>
       </view>
 
+      <view v-if="fromCircle && showSheet" class="answer-mask" @click.self="showSheet = false">
+        <view class="answer-panel">
+          <view class="sheet-heading">答题卡 · 已答 {{ answeredCount }}/{{ paper.questions.length }}<text @click="showSheet = false">收起</text></view>
+          <scroll-view scroll-y class="answer-scroll">
+            <view class="answer-grid">
+              <view v-for="(q,i) in paper.questions" :key="q.id" class="answer-cell" :class="{ filled: answers[q.id]?.trim(), current: questionIndex === i }" @click="selectQuestion(i)">{{ i+1 }}</view>
+            </view>
+          </scroll-view>
+        </view>
+      </view>
       <view class="footer">
+        <view v-if="fromCircle && paper.questions.length" class="question-nav">
+          <button :disabled="questionIndex === 0" @click="selectQuestion(questionIndex - 1)">上一题</button>
+          <button @click="showSheet = true">答题卡 {{ questionIndex + 1 }}/{{ paper.questions.length }}</button>
+          <button :disabled="questionIndex >= paper.questions.length - 1" @click="selectQuestion(questionIndex + 1)">下一题</button>
+        </view>
         <view class="footer-inner">
           <view class="footer-meta">
             <text>共 {{ paper.questions.length }} 题</text>
@@ -288,6 +325,7 @@ onUnload(() => {
 </template>
 
 <style scoped>
+@import "./circle-exam.css";
 .page { --green: #0BBF63; --green-deep: #08A152; --green-soft: #E7F9EF; --ink: #10213A; --muted: #748099; --line: #E7EAEE; min-height: 100vh; background: #F4F6F8; padding-bottom: 190rpx; box-sizing: border-box; }
 .hint { padding: 90rpx 0; text-align: center; color: var(--muted); font-size: 26rpx; }
 .empty { margin: 24rpx; padding: 90rpx 40rpx; border-radius: 24rpx; background: #fff; text-align: center; }
@@ -320,4 +358,21 @@ onUnload(() => {
 .footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 18rpx 24rpx calc(18rpx + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, 0.97); box-shadow: 0 -8rpx 24rpx rgba(16, 33, 58, 0.06); }
 .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .footer-meta { display: flex; flex-direction: column; gap: 4rpx; font-size: 22rpx; color: var(--muted); }
+.page.circle-exam { padding-bottom:calc(290rpx + env(safe-area-inset-bottom)) }
+.question-nav,.sheet-heading { display:flex; align-items:center; justify-content:space-between; gap:12rpx; margin-bottom:20rpx; font-size:26rpx; font-weight:700 }
+.question-nav button { flex:1; border-radius:20rpx; font-size:24rpx; color:#125eff; background:#e9f0ff; line-height:76rpx; padding:0 }
+.question-nav button[disabled] { background:#f0f3fa; color:#93a0b4 }
+.sheet-heading text { color:#125eff; padding:12rpx }
+.answer-mask { position:fixed; inset:0; z-index:999; background:#0b183766; display:flex; align-items:flex-end }
+.answer-panel { width:100%; background:white; border-radius:40rpx 40rpx 0 0; padding:30rpx 30rpx calc(40rpx + env(safe-area-inset-bottom)); box-sizing:border-box }
+.answer-scroll { max-height:54vh }
+.circle-exam .q-count {font-size:23rpx;color:#455778}
+.circle-exam .q-stem {font-size:31rpx;font-weight:700;line-height:1.5;margin:24rpx 0;overflow-wrap:anywhere}
+.circle-exam .option {align-items:center;background:#f9fbff;border-color:#d6def0;border-radius:20rpx}
+.circle-exam .option.on {background:#e6efff;border-color:#1260ff}
+.circle-exam .option.on .option-text {font-weight:700;color:#095aff}
+.circle-exam .option:not(.on) .option-key {box-shadow:inset 0 0 0 2rpx #c3cde0}
+.circle-exam .question-nav button:not([disabled]) {background:white;color:#095aff;box-shadow:inset 0 0 0 2rpx #095aff}
+.circle-exam .question-nav button:last-child:not([disabled]) {background:#095aff;color:white}
+.circle-exam .timer.danger {color:#d32e42}
 </style>

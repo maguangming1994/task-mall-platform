@@ -1,7 +1,7 @@
 import { apiRequest } from '@/api/http'
 import { buildQueryString } from '@/utils/query'
 
-export type NotificationCategory = 'task' | 'asset' | 'order' | 'after_sale' | 'community' | 'system' | 'material' | 'circle'
+export type NotificationCategory = 'task' | 'asset' | 'order' | 'after_sale' | 'community' | 'system' | 'material' | 'circle' | 'second_hand'
 
 export interface AppNotification {
   id: string
@@ -29,7 +29,8 @@ export interface NotificationListResponse {
   category_unread_counts: Partial<Record<NotificationCategory, number>>
 }
 
-export interface NotificationPreference { in_app_enabled: boolean; wechat_enabled: boolean; sms_enabled: boolean; marketing_subscribed: boolean; quiet_hours_start: string; quiet_hours_end: string }
+export type CircleAlert = 'circle' | 'announcement' | 'task' | 'interaction' | 'material'
+export interface NotificationPreference { circle_alerts?: Record<CircleAlert, boolean>; in_app_enabled: boolean; wechat_enabled: boolean; sms_enabled: boolean; marketing_subscribed: boolean; quiet_hours_start: string; quiet_hours_end: string }
 export type NotificationSubscriptionContext = 'task' | 'order' | 'community'
 export interface WechatSubscriptionGrantState { template_id: string; status: string; available_count: number }
 export interface WechatSubscriptionResult { template_id: string; status: string }

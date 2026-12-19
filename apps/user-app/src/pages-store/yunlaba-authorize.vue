@@ -29,7 +29,7 @@
           :class="{ selected: selectedId === store.id }"
           @tap="selectedId = store.id"
         >
-          <view class="store-marker">{{ store.name.slice(0, 1) }}</view>
+          <view class="store-marker"><image src="/static/mall-v2/house.jpg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
           <view class="store-main">
             <view class="store-name-row"><text class="store-name">{{ store.name }}</text><text v-if="store.mapping" class="mapping" :class="store.mapping.status">{{ mappingLabel(store) }}</text></view>
             <text class="store-campus">{{ store.campus_name || '未配置校区' }}</text>
@@ -162,6 +162,7 @@ onLoad(options => {
 </script>
 
 <style scoped>
+@import './store-theme.css';
 .page { min-height: 100vh; box-sizing: border-box; padding: 28rpx 28rpx 72rpx; background: #f3f6fa; color: #14213d; }
 .hero { position: relative; overflow: hidden; padding: 36rpx 32rpx 30rpx; border-radius: 28rpx; background: #173f73; color: #fff; box-shadow: 0 18rpx 46rpx rgba(23, 63, 115, 0.18); }
 .hero::after { content: ''; position: absolute; width: 240rpx; height: 240rpx; right: -80rpx; top: -110rpx; border: 44rpx solid rgba(255,255,255,.07); border-radius: 50%; }

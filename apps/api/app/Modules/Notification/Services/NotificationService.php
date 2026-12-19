@@ -43,9 +43,10 @@ class NotificationService
 
         return DB::transaction(function () use ($user, $category, $scene, $title, $body, $hash, $essential, $channels, $data, $channelPayloads, $releaseContext, $externalNotificationsEnabled, $wechatDelayMinutes) {
             $preference = $this->preference($user);
+            $muted = ! $essential && ! $preference->allowsCircleAlert($category, $scene, $data);
             $notification = Notification::query()->firstOrCreate(
                 ['event_key_hash' => $hash],
-                ['user_id' => $user->id, 'category' => $category, 'scene_code' => $scene, 'title' => $title, 'body' => $body, 'data' => $data, 'essential' => $essential],
+                ['user_id' => $user->id, 'category' => $category, 'scene_code' => $scene, 'title' => $title, 'body' => $body, 'data' => $data, 'essential' => $essential, 'read_at' => $muted ? now() : null],
             );
             if (! $notification->wasRecentlyCreated) {
                 return $notification;
@@ -61,7 +62,11 @@ class NotificationService
                 $errorCode = null;
                 $errorMessage = null;
                 $aggregateScheduledAt = null;
-                if ($channel !== 'in_app' && ! $externalNotificationsEnabled) {
+                if ($muted) {
+                    $status = 'skipped';
+                    $errorCode = 'CIRCLE_ALERT_DISABLED';
+                    $errorMessage = '用户已关闭此类圈子提醒。';
+                } elseif ($channel !== 'in_app' && ! $externalNotificationsEnabled) {
                     $status = 'skipped';
                     $errorCode = 'EXTERNAL_NOTIFICATIONS_DISABLED';
                     $errorMessage = '外部通知当前未开放，本次投递已终止。';

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 144">
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e9efff"/></linearGradient>
+    <linearGradient id="fold" x2=".7" y2="1"><stop stop-color="#8dc7ff"/><stop offset="1" stop-color="#5077ee"/></linearGradient>
+  </defs>
+  <ellipse cx="102" cy="134" rx="67" ry="6" fill="#edf1fc"/>
+  <circle cx="97" cy="70" r="65" fill="#f1f6ff"/>
+  <g transform="rotate(-7 100 83)">
+    <path d="M43 62 91 24q10-8 20 0l48 38v52H43Z" fill="#466bd5"/>
+    <rect x="58" y="28" width="86" height="83" rx="10" fill="url(#paper)" stroke="#d9e6ff" stroke-width="3"/>
+    <path d="M75 48h34M75 61h51M75 74h25" stroke="#a6c4ff" stroke-width="6" stroke-linecap="round"/>
+    <path d="m43 61 58 36 58-36v54q0 12-12 12H55q-12 0-12-12Z" fill="url(#fold)"/>
+    <path d="m46 123 49-35q6-4 12 0l49 35q-3 4-10 4H56q-7 0-10-4" fill="#759efa"/>
+  </g>
+  <path d="M142 56c-9-7-22-16-19-27 3-10 15-11 21-2 9-8 21-3 20 8-1 9-12 16-22 21" fill="#ff7186"/>
+  <path d="m26 38 4 10 10 4-10 4-4 11-4-11-10-4 10-4Zm153 35 3 8 9 3-9 3-3 9-3-9-8-3 8-3Z" fill="#ffbe52"/>
+  <circle cx="32" cy="96" r="5" fill="#b19aef"/>
+</svg>

@@ -58,6 +58,9 @@ function isUnauthorized(error: unknown) {
   return error instanceof ApiError && error.statusCode === 401
 }
 
+// Concurrent reads must share one refresh because the server rotates on success.
+const refreshes = new WeakMap<object, { session: string; pending: Promise<void> }>()
+
 export const useAuthStore = defineStore('auth', {
   state: () => {
     const stored = loadStoredAuth()
@@ -186,42 +189,31 @@ export const useAuthStore = defineStore('auth', {
     async fetchCurrentUser() {
       if (!this.accessToken) return
       try {
-        if (this.expiresAt <= Date.now() && this.refreshToken) {
-          await this.refreshSession()
-        }
-        this.user = await apiRequest<CurrentUser>({
-          path: '/me',
-          accessToken: this.accessToken,
-        })
+        this.user = await apiRequest<CurrentUser>({ path: '/me', accessToken: this.accessToken })
         this.persist()
-      } catch (error) {
-        if (error instanceof ApiError && error.statusCode === 401 && this.refreshToken) {
-          try {
-            await this.refreshSession()
-            this.user = await apiRequest<CurrentUser>({
-              path: '/me',
-              accessToken: this.accessToken,
-            })
-            this.persist()
-            return
-          } catch {
-            // 刷新失败后统一清理本地凭证。
-          }
-        }
-        this.clear()
+      } catch {
+        // 登录失效由统一请求层处理。网络中断保留本地登录状态。
       }
     },
     async refreshSession() {
-      const tokens = await apiRequest<AuthTokens>({
+      const session = this.refreshToken
+      // Pinia 开发模式可能为每次 action 创建不同的 this 代理。
+      const state = this.$state
+      const active = refreshes.get(state)
+      if (active?.session === session) return active.pending
+      const pending = apiRequest<AuthTokens>({
         path: '/auth/refresh',
         method: 'POST',
-        data: { refresh_token: this.refreshToken },
+        data: { refresh_token: session },
+      }).then(tokens => {
+        if (this.refreshToken === session) this.applyTokens(tokens)
       })
-      this.accessToken = tokens.access_token
-      this.refreshToken = tokens.refresh_token
-      this.expiresAt = Date.now() + tokens.expires_in * 1000
-      this.user = tokens.user
-      this.persist()
+      refreshes.set(state, { session, pending })
+      try {
+        await pending
+      } finally {
+        if (refreshes.get(state)?.pending === pending) refreshes.delete(state)
+      }
     },
     async logout() {
       if (this.accessToken) {

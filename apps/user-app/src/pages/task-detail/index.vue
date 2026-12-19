@@ -1,5 +1,6 @@
 <template>
-  <view class="page task-theme">
+  <view class="page task-theme" :class="{ 'talent-detail': task?.talent_only }">
+    <TaskHeader :title="task?.talent_only ? '达人任务详情' : '任务详情'" compact />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_tasks" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -10,19 +11,25 @@
     <view v-else-if="loadError" class="state-error"><text class="state-error-icon">!</text><text class="state-error-title">任务详情加载失败</text><text class="state-error-copy">{{ loadError }}</text><button class="state-error-action" @click="loadTask">重试</button></view>
     <view v-else-if="!task" class="state-text">任务不存在或已经下线</view>
     <template v-else>
-      <view class="detail-hero">
+      <view v-if="task.talent_only" class="talent-intro"><TalentBanner variant="task" title="达人任务详情" /></view>
+      <view v-if="!task.talent_only || task.cover_image_url" class="detail-hero">
         <image class="detail-hero-img" :src="heroImageSrc" mode="aspectFill" @error="onHeroImageError" />
-        <view class="hero-nav">
-          <view class="hero-nav-btn" @click="goBack">‹</view>
-          <view class="hero-nav-btn" @click="openSharePanel">↗</view>
-        </view>
       </view>
 
-      <view class="detail-title-card">
+      <view v-if="task.talent_only" class="talent-summary">
+        <view class="lead-art"><TalentArt :name="talentArtwork(task.title, task.talent_category_name)" /></view>
+        <view class="summary-copy">
+          <view class="summary-name">{{ task.title }}</view>
+          <view class="summary-meta">{{ task.talent_category_name || categoryLabel(task.category) }} · {{ task.is_platform_wide ? '全校' : fromCircle ? '圈内' : '本校' }} · {{ taskTypeLabel(task.task_type) }}</view>
+          <view class="summary-meta">{{ task.view_count }} 人浏览 · 剩余 {{ task.remaining_reward_slots }} 份</view>
+        </view>
+        <text v-if="task.rewards.length" class="bonus">{{ primaryRewardText(task) }}</text>
+      </view>
+      <view v-else class="detail-title-card">
         <text class="detail-h1">{{ task.title }}</text>
         <view class="tags">
-          <text :class="['tag', task.is_platform_wide ? 'tag-platform' : 'tag-campus']">{{ task.is_platform_wide ? '平台·全校' : '本校' }}</text>
-          <text class="tag tag-red">悬赏</text>
+          <text :class="['tag', task.is_platform_wide ? 'tag-platform' : 'tag-campus']">{{ task.is_platform_wide ? '平台·全校' : fromCircle ? '圈内' : '本校' }}</text>
+          <text v-if="task.rewards.length" class="tag tag-red">悬赏</text>
           <text class="tag tag-orange">{{ categoryLabel(task.category) }}</text>
           <text class="tag">{{ taskTypeLabel(task.task_type) }}</text>
         </view>
@@ -33,13 +40,21 @@
         </view>
       </view>
 
+      <view v-if="task.rewards.length" class="card reward-detail">
+        <view class="reward-detail-head"><text class="reward-detail-title">奖励明细</text><text class="reward-detail-count">共 {{ task.rewards.length }} 项</text></view>
+        <view v-for="(reward, index) in task.rewards" :key="index" class="reward-detail-row">
+          <text class="reward-detail-name">奖励 {{ index + 1 }}</text>
+          <text class="reward-detail-value">{{ taskRewardText(reward) }}</text>
+        </view>
+      </view>
+
       <view class="card">
         <view v-if="task.talent_category_name" class="info-row"><text class="info-ic">#</text><text>任务类目</text><text class="sp" /><text class="v">{{ task.talent_category_name }}</text></view>
         <view v-if="task.min_level_name" class="info-row"><text class="info-ic">★</text><text>参与等级</text><text class="sp" /><text class="v">Lv.{{ task.min_level_code?.replace('L', '') }} {{ task.min_level_name }} 及以上</text></view>
-        <view class="info-row"><text class="info-ic">⏱</text><text>限时完成</text><text class="sp" /><text class="v">领取后 {{ task.completion_window_hours }} 小时</text></view>
-        <view class="info-row"><text class="info-ic">📅</text><text>领取截止</text><text class="sp" /><text class="v">{{ formatTime(task.claim_ends_at) }}</text></view>
+        <view class="info-row"><text class="info-ic">⏱</text><text>预计完成截止</text><text class="sp" /><text class="v">{{ deadlineText }}</text></view>
+        <view class="info-row"><image src="/static/mine/calendar-7.svg" mode="aspectFit" style="width:28rpx;height:28rpx;vertical-align:middle;flex:none" /><text>领取截止</text><text class="sp" /><text class="v">{{ formatTime(task.claim_ends_at) }}</text></view>
         <view class="info-row"><text class="info-ic">✓</text><text>通过率</text><text class="sp" /><text class="v">{{ passRateText(task.pass_rate_percent) }} · 已完成 {{ task.completed_user_count }} 单</text></view>
-        <view class="info-row"><text class="info-ic">☎</text><text>联系方式</text><text class="sp" /><text class="v">接单后按步骤指引联系</text></view>
+        <view v-if="!automatic" class="info-row"><text class="info-ic">☎</text><text>联系方式</text><text class="sp" /><text class="v">接单后按步骤指引联系</text></view>
       </view>
 
       <view v-if="task.training && task.training.required && !task.training.passed" class="card training-card">
@@ -56,47 +71,7 @@
         <button class="training-btn" @click="goTraining">去学习并考试</button>
       </view>
 
-      <view v-if="task.steps.length" class="card steps-card">
-        <view class="sec-title"><text class="sec-h2">任务步骤 / 流程</text><text v-if="evidenceSummary.requiredCount" class="sec-more">{{ evidenceSummary.requiredCount }} 项必做</text></view>
-        <view v-for="(step, index) in task.steps" :key="step.id" class="step-row">
-          <view class="step-index">{{ index + 1 }}</view>
-          <view class="step-main">
-            <view class="step-title-row"><text class="step-title">{{ step.title }}</text><text v-if="step.required" class="required-badge">必做</text></view>
-            <text v-if="step.description" class="step-description">{{ step.description }}</text>
-            <view v-if="step.example_image_url" class="step-guide-link" @click="previewStepImage(step.example_image_url)">查看示例图</view>
-            <video v-if="step.example_video_url" class="step-guide-video" :src="step.example_video_url" controls :show-center-play-btn="true" object-fit="contain" />
-            <view v-if="step.link_url || step.copy_text" class="step-actions"><button v-if="step.link_url" class="step-action" @click="openStepLink(step.link_url)">{{ step.button_text || '打开链接' }}</button><button class="step-action secondary" @click="copyStepValue(step.copy_text || step.link_url || '')">复制{{ step.copy_text ? '内容' : '链接' }}</button></view>
-            <text class="step-input-tip">{{ stepInputText(step.input_type) }}</text>
-          </view>
-        </view>
-      </view>
-
-      <view class="card">
-        <view class="sec-title"><text class="sec-h2">任务说明</text><text class="sec-more">{{ task.view_count }} 次浏览</text></view>
-        <rich-text class="desc rich-content" :nodes="taskDescriptionContent(task.description)" />
-        <view v-if="task.tags.length || task.talent_only || task.talent_category_name" class="tag-row">
-          <text v-if="task.talent_only" class="tag tag-talent">达人专属</text>
-          <text v-if="task.talent_category_name" class="tag tag-orange">{{ task.talent_category_name }}</text>
-          <text v-if="task.min_level_name" class="tag">Lv.{{ task.min_level_code?.replace('L', '') }}+ 可领</text>
-          <text v-for="tag in task.tags" :key="tag" class="tag tag-green">{{ tag }}</text>
-        </view>
-      </view>
-
-      <view class="card">
-        <view class="sec-title"><text class="sec-h2">领取与审核规则</text></view>
-        <view class="info-row"><text>领取截止</text><text class="sp" /><text class="v">{{ formatTime(task.claim_ends_at) }}</text></view>
-        <view class="info-row"><text>完成时限</text><text class="sp" /><text class="v">领取后 {{ task.completion_window_hours }} 小时</text></view>
-        <view class="info-row"><text>提交机会</text><text class="sp" /><text class="v">最多 {{ task.submission_limit }} 次</text></view>
-        <view class="info-row"><text>审核期限</text><text class="sp" /><text class="v">提交后 {{ task.review_deadline_hours }} 小时</text></view>
-        <view class="info-row"><text>申诉期限</text><text class="sp" /><text class="v">审核结果后 {{ task.appeal_deadline_days }} 天</text></view>
-      </view>
-
-      <view v-if="task.rules.length" class="card">
-        <view class="sec-title"><text class="sec-h2">补充要求</text></view>
-        <view class="rules-list"><text v-for="(rule, index) in task.rules" :key="index" class="rule-copy">{{ ruleText(rule, index) }}</text></view>
-      </view>
-
-      <view class="card">
+      <view v-if="task.publisher" class="card">
         <view class="publisher">
           <view class="av">{{ (task.publisher?.display_name || '校').charAt(0) }}</view>
           <view class="publisher-main">
@@ -108,6 +83,54 @@
           </view>
           <text class="sp" />
         </view>
+      </view>
+
+      <view class="card">
+        <view class="sec-title"><view v-if="task.talent_only" class="section-art"><TalentArt name="requirements" /></view><text class="sec-h2">{{ task.talent_only ? '任务要求' : '任务说明' }}</text><text class="sec-more">{{ task.view_count }} 次浏览</text></view>
+        <rich-text class="desc rich-content" :nodes="taskDescriptionContent(task.description)" />
+        <view v-if="task.tags.length || task.talent_only || task.talent_category_name" class="tag-row">
+          <text v-if="task.talent_only" class="tag tag-talent">达人专属</text>
+          <text v-if="task.talent_category_name" class="tag tag-orange">{{ task.talent_category_name }}</text>
+          <text v-if="task.min_level_name" class="tag">Lv.{{ task.min_level_code?.replace('L', '') }}+ 可领</text>
+          <text v-for="tag in task.tags" :key="tag" class="tag tag-green">{{ tag }}</text>
+        </view>
+      </view>
+
+      <view v-if="automatic" class="card">
+        <view class="sec-title"><text class="sec-h2">{{ systemJoin ? '系统加入' : '接单后自动核验' }}</text></view>
+        <text class="step-description">{{ systemJoin ? '满足条件后系统自动加入，无需手动接单。' : '先接单，再完成任务要求。' }}系统自动记录进度，无需上传材料。</text>
+        <text v-if="task.current_cycle" class="step-description">本期目标 {{ task.current_cycle.progress_target }} 次</text>
+      </view>
+      <view v-if="task.steps.length" class="card steps-card">
+        <view class="sec-title"><view v-if="task.talent_only" class="section-art"><TalentArt name="steps" /></view><text class="sec-h2">{{ task.talent_only ? '创作步骤' : '任务步骤 / 流程' }}</text><text v-if="evidenceSummary.requiredCount" class="sec-more">{{ evidenceSummary.requiredCount }} 项必做</text></view>
+        <view v-for="(step, index) in task.steps" :key="step.id" class="step-row">
+          <view class="step-index">{{ index + 1 }}</view>
+          <view class="step-main">
+            <view class="step-title-row"><text class="step-title">{{ step.title }}</text><text v-if="step.required" class="required-badge">必做</text></view>
+            <text v-if="step.description" class="step-description">{{ step.description }}</text>
+            <view v-if="step.example_image_url" class="step-guide-link" @click="previewStepImage(step.example_image_url)">查看示例图</view>
+            <video v-if="step.example_video_url" class="step-guide-video" :src="step.example_video_url" controls :show-center-play-btn="true" object-fit="contain" />
+            <view v-if="step.link_url || step.copy_text" class="step-actions"><button v-if="step.link_url" class="step-action" @click="openStepLink(step.link_url)">{{ step.button_text || '打开链接' }}</button><button class="step-action secondary" @click="copyStepValue(step.copy_text || step.link_url || '')">复制{{ step.copy_text ? '内容' : '链接' }}</button></view>
+            <view v-if="!automatic" class="input-guide">
+              <image :src="['image','text_image'].includes(step.input_type) ? '/static/task-v2/proof.jpg' : '/static/task-v2/note.jpg'" mode="aspectFit" />
+              <text>{{ stepInputText(step.input_type) }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="sec-title"><text class="sec-h2">{{ automatic ? '参与与核验规则' : '领取与审核规则' }}</text></view>
+        <view class="info-row"><text>领取截止</text><text class="sp" /><text class="v">{{ formatTime(task.claim_ends_at) }}</text></view>
+        <view class="info-row"><text>预计完成截止</text><text class="sp" /><text class="v">{{ deadlineText }}</text></view>
+        <view v-if="!automatic" class="info-row"><text>提交机会</text><text class="sp" /><text class="v">最多 {{ task.submission_limit }} 次</text></view>
+        <view v-if="!automatic" class="info-row"><text>审核期限</text><text class="sp" /><text class="v">提交后 {{ task.review_deadline_hours }} 小时</text></view>
+        <view v-if="!automatic" class="info-row"><text>申诉期限</text><text class="sp" /><text class="v">审核结果后 {{ task.appeal_deadline_days }} 天</text></view>
+      </view>
+
+      <view v-if="task.rules.length" class="card">
+        <view class="sec-title"><text class="sec-h2">补充要求</text></view>
+        <view class="rules-list"><text v-for="(rule, index) in task.rules" :key="index" class="rule-copy">{{ ruleText(rule, index) }}</text></view>
       </view>
 
       <view v-if="task.material_pack_hidden === true" class="card">
@@ -124,29 +147,27 @@
       <view class="action-bar">
         <view class="ab-ic" @click="openSharePanel"><text class="ab-ic-glyph">↗</text><text>分享</text></view>
         <view class="ab-ic" @click="reportCurrentTask"><text class="ab-ic-glyph">!</text><text>举报</text></view>
-        <button class="ab-main" :disabled="claiming || (!task.can_claim && auth.isAuthenticated && !['talent_required', 'training_required'].includes(task.claim_unavailable_reason || ''))" :loading="claiming" @click="claimCurrentTask">{{ !auth.isAuthenticated ? '登录后接单' : task.can_claim ? `我要接单 · ${primaryRewardText(task)}` : task.claim_unavailable_reason === 'talent_required' ? '达人专属 · 去认证' : task.claim_unavailable_reason === 'training_required' ? '先完成培训考核' : reasonText(task.claim_unavailable_reason) }}</button>
+        <button v-if="systemJoin" class="ab-main" disabled>系统自动加入</button>
+        <button v-else class="ab-main" :disabled="claiming || (!task.can_claim && auth.isAuthenticated && !['talent_required', 'training_required', 'level_required'].includes(task.claim_unavailable_reason || ''))" :loading="claiming" @click="claimCurrentTask">{{ !auth.isAuthenticated ? '登录后接单' : task.can_claim ? (automatic ? '接单并自动核验' : '立即接单') : task.claim_unavailable_reason === 'level_required' ? '等级不足 · 查看等级说明' : task.claim_unavailable_reason === 'talent_required' ? '达人专属 · 去认证' : task.claim_unavailable_reason === 'training_required' ? '先完成培训考核' : reasonText(task.claim_unavailable_reason) }}</button>
       </view>
 
       <template v-if="claimConfirmVisible">
         <view class="sheet-mask" @click.self="closeClaimConfirm" />
-        <view class="sheet">
-          <view class="sheet-grip" />
-          <text class="sheet-h3">确认接单</text>
+        <view class="sheet confirm-sheet">
+          <image class="confirm-art" src="/static/task-v2/confirm.jpg" mode="aspectFit" />
+          <text class="sheet-h3">确认接单该任务？</text>
+          <text class="confirm-task">{{ task.title }}</text>
           <view class="task-sum">
-            <view class="task-sum-icon">任</view>
-            <view class="task-sum-main">
-              <text class="task-sum-title">{{ task.title }}</text>
-              <text class="task-sum-sub">领取后 {{ task.completion_window_hours }} 小时内完成 · 剩余 {{ task.remaining_reward_slots }} 份</text>
-            </view>
+            <image class="task-sum-icon" src="/static/task-v2/medal.jpg" mode="aspectFit" />
             <text class="pts">{{ primaryRewardText(task) }}</text>
+            <text class="time-limit">最多 {{ task.completion_window_hours }} 小时</text>
           </view>
-          <view class="notice-list">
-            <view class="notice-li"><text class="notice-check">✓</text>接单后请尽快按步骤完成，系统会立即预留全部奖励</view>
-            <view class="notice-li"><text class="notice-check">✓</text>完成后按步骤提交材料，审核通过即可到账 {{ primaryRewardText(task) }}</view>
-            <view class="notice-li"><text class="notice-check">✓</text>超时未提交将释放奖励名额，请合理安排时间</view>
+          <view class="info-row"><text>现在接单预计截止</text><text class="sp" /><text class="v">{{ deadlineText }}</text></view>
+          <view class="claim-notes">
+            剩余 {{ task.remaining_reward_slots }} 份，接单后为你预留奖励。{{ automatic ? '请在截止前完成要求，系统自动核验，无需提交材料。' : '请按步骤提交材料，审核通过后发放奖励。逾期未提交会释放名额。' }}
           </view>
           <view class="sheet-btns">
-            <button class="cancel" @click="closeClaimConfirm">我再看看</button>
+            <button class="cancel" @click="closeClaimConfirm">取消</button>
             <button class="ok" :loading="claiming" @click="confirmClaim">确认接单</button>
           </view>
         </view>
@@ -192,13 +213,19 @@
 </template>
 
 <script setup lang="ts">
-import { formatDateTime as formatTime } from '@/utils/dateTime'
-import { onLoad, onShareAppMessage, onShareTimeline, onShow } from '@dcloudio/uni-app'
+import { talentArtwork } from '@/utils/talentArtwork'
+import TalentArt from '@/components/TalentArt.vue'
+import TalentBanner from '@/components/TalentBanner.vue'
+import TaskHeader from '@/components/TaskHeader.vue'
+import { taskDeadline } from '@/utils/taskDeadline'
+import { formatDateTime as formatTime, timestampMs } from '@/utils/dateTime'
+import { onHide, onUnload, onLoad, onShareAppMessage, onShareTimeline, onShow } from '@dcloudio/uni-app'
 import { enableWechatShare } from '@/platform/wechatJssdk'
 import { computed, ref } from 'vue'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { ApiError } from '@/api/http'
-import { claimTask, getHallTask, reportTask, type HallTask, type TaskReward } from '@/api/tasks'
+import { claimTask, getHallTask, reportTask, type HallTask } from '@/api/tasks'
+import { taskRewardSummary, taskRewardText } from '@/utils/taskReward'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { primeSubscription, requestSubscription } from '@/utils/wechatSubscription'
@@ -212,6 +239,8 @@ const moduleEnabled = computed(() => modules.isEnabled('module_tasks'))
 
 const auth = useAuthStore()
 const task = ref<HallTask | null>(null)
+const systemJoin = computed(() => task.value?.participation_mode === 'auto_enroll')
+const automatic = computed(() => systemJoin.value || task.value?.participation_mode === 'claim_and_auto_verify')
 const loading = ref(true)
 const loadError = ref('')
 const claiming = ref(false)
@@ -221,7 +250,7 @@ const posterVisible = ref(false)
 const heroImageFallback = ref(false)
 const heroImageSrc = computed(() => {
   const configured = task.value?.cover_image_url?.trim()
-  return !heroImageFallback.value && configured ? configured : '/static/tasks/hero-task-campus-v09-final.png'
+  return !heroImageFallback.value && configured ? configured : task.value?.category === 'errand' ? '/static/task-v2/station.jpg' : '/static/tasks/hero-task-campus-v09-final.png'
 })
 const evidenceSummary = computed(() => {
   const required = (task.value?.steps ?? []).filter((step) => step.required)
@@ -233,10 +262,12 @@ const evidenceSummary = computed(() => {
   }
 })
 let taskId = ''
+let fromCircle = false
 
 onLoad(async (options) => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
+  fromCircle = options?.from === 'circle'
   taskId = typeof options?.id === 'string' ? options.id : ''
   if (!taskId) { loading.value = false; return }
   await loadTask()
@@ -261,7 +292,22 @@ onShareTimeline(() => ({
 
 // 从登录页或培训考核返回时刷新任务数据，避免沿用未登录/未通过考核时的旧领取资格。
 let pageShown = false
+const previewNow = ref(Date.now())
+const deadlineText = computed(() => {
+  const end = task.value && taskDeadline(task.value, previewNow.value)
+  if (!end) return '以接单结果为准'
+  return timestampMs(end) <= previewNow.value ? '已截止，请刷新' : formatTime(end)
+})
+let deadlineTimer: ReturnType<typeof setInterval> | undefined
+function stopDeadlineTimer() {
+  clearInterval(deadlineTimer)
+}
+onHide(stopDeadlineTimer)
+onUnload(stopDeadlineTimer)
 onShow(() => {
+  stopDeadlineTimer()
+  previewNow.value = Date.now()
+  deadlineTimer = setInterval(() => { previewNow.value = Date.now() }, 10000)
   if (!pageShown) {
     pageShown = true
     return
@@ -301,8 +347,10 @@ async function claimCurrentTask() {
     uni.navigateTo({ url: requirementId ? `/pages-exam/index?requirement=${requirementId}` : '/pages-exam/index' })
     return
   }
+  if (!task.value.can_claim) return
   // 在点击回调内同步拉起任务进度订阅授权，未配置模板时会自动跳过。
   requestSubscription(auth.accessToken, 'task')
+  previewNow.value = Date.now()
   claimConfirmVisible.value = true
 }
 
@@ -324,11 +372,12 @@ function goBack() {
 const claimIdempotencyKey = `task-claim-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
 async function confirmClaim() {
-  if (!task.value || !auth.accessToken || claiming.value) return
+  if (!task.value?.can_claim || !auth.accessToken || claiming.value) return
   claimConfirmVisible.value = false
   claiming.value = true
+  let claimId: string
   try {
-    await claimTask(auth.accessToken, task.value.id, claimIdempotencyKey)
+    claimId = (await claimTask(auth.accessToken, task.value.id, claimIdempotencyKey)).id
   } catch (error) {
     claiming.value = false
     await handleClaimError(error)
@@ -337,9 +386,13 @@ async function confirmClaim() {
   claiming.value = false
   // 领取已在服务端成功：后续结果弹窗/跳转异常绝不能再报“领取失败”
   try {
-    const result = await uni.showModal({ title: '领取成功', content: '任务已加入“我的任务”，请在规定时间内提交完成材料。', confirmText: '查看我的任务', cancelText: '继续浏览' })
+    if (fromCircle && claimId) {
+      uni.redirectTo({ url: '/pages/task-claim/index?id=' + encodeURIComponent(claimId) })
+      return
+    }
+    const result = await uni.showModal({ title: '领取成功', content: automatic.value ? '请在截止前完成任务要求，系统将自动核验。' : '任务已加入“我的任务”，请在规定时间内提交完成材料。', confirmText: '查看我的任务', cancelText: '继续浏览' })
     if (result.confirm) {
-      uni.setStorageSync('task_mall_open_my_tasks', true)
+      uni.setStorageSync('task_mall_open_my_tasks', task.value?.talent_only ? 'talent' : true)
       uni.reLaunch({ url: '/pages/tasks/index' })
     } else {
       await loadTask()
@@ -352,7 +405,7 @@ async function confirmClaim() {
 
 async function handleClaimError(error: unknown) {
   if (error instanceof ApiError && error.code === 'LEGAL_DOCUMENT_CONSENT_REQUIRED') {
-    const returnUrl = encodeURIComponent(`/pages/task-detail/index?id=${taskId}`)
+    const returnUrl = encodeURIComponent(`/pages/task-detail/index?id=${taskId}${fromCircle ? '&from=circle' : ''}`)
     const choice = await uni.showModal({ title: '需要先确认协议', content: '领取任务前请先阅读并确认相关协议。', confirmText: '去确认', cancelText: '取消' }).catch(() => null)
     if (choice?.confirm) uni.navigateTo({ url: `/pages/legal-consent/index?scope=task&returnUrl=${returnUrl}` })
     return
@@ -384,12 +437,11 @@ async function reportCurrentTask() {
   catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '举报失败', icon: 'none' }) }
 }
 
-function rewardText(reward: TaskReward) { if (reward.type === 'points') return `+${reward.points} 积分`; if (reward.type === 'wallet_balance') return `+¥${((reward.balance_amount || 0) / 100).toFixed(2)} 余额`; return '优惠券奖励' }
-function primaryRewardText(value: HallTask) { return value.rewards[0] ? rewardText(value.rewards[0]).replace(' 余额', '') : '任务奖励' }
-function categoryLabel(value: string) { return ({ onboarding: '新手', daily: '日常', community: '社区', commerce: '商城', research: '调研', campaign: '活动' } as Record<string, string>)[value] || '其他' }
+function primaryRewardText(value: HallTask) { return taskRewardSummary(value.rewards) }
+function categoryLabel(value: string) { return ({ onboarding: '新手', daily: '日常', community: '社区', commerce: '商城', research: '调研', campaign: '活动', errand: '跑腿', study: '学习', skill: '技能', lost_found: '失物招领', teamup: '组队' } as Record<string, string>)[value] || '其他' }
 function taskTypeLabel(value: string) { return ({ one_time: '单次任务', daily: '每日任务', weekly: '每周任务', repeatable: '可重复任务' } as Record<string, string>)[value] || '常规任务' }
 function durationText(value: number | null) { if (value === null) return '暂无'; if (value < 60) return `${value} 分钟`; return `${(value / 60).toFixed(value % 60 === 0 ? 0 : 1)} 小时` }
-function passRateText(value: number | null) { return value === null ? '暂无' : `${value}%` }
+function passRateText(value: number | null) { return value == null ? '暂无' : `${value}%` }
 function reasonText(reason: string | null) { return ({ not_started: '尚未开始', ended: '已结束', quota_exhausted: '名额已满', ineligible: '系统自动加入', login_required: '登录后接单', account_disabled: '账号已停用', phone_unverified: '请先验证手机', blacklisted: '已被限制领取', talent_required: '达人专属', level_required: '等级不足', training_required: '需先完成培训考核', already_claimed_cycle: '本周期已领取', cycle_quota_exhausted: '本周期名额已满' } as Record<string, string>)[reason || ''] || '暂不可领取' }
 function ruleText(rule: string | Record<string, unknown>, index: number) { if (typeof rule === 'string') return `${index + 1}. ${rule}`; return `${index + 1}. ${String(rule.title || rule.description || JSON.stringify(rule))}` }
 function stepInputText(value: string) { return ({ none: '按说明完成，无需单独填写', text: '需要填写文字结果', image: '需要上传截图凭证', text_image: '需要填写文字并上传截图', link: '需要访问或复制指定链接' } as Record<string, string>)[value] || '' }
@@ -484,6 +536,13 @@ function closePoster() { posterVisible.value = false }
 .tag{display:inline-flex;align-items:center;height:36rpx;padding:0 12rpx;border-radius:10rpx;font-size:20rpx;font-weight:500;background:var(--tm-theme-soft);color:var(--tm-theme-ink-2)}
 .tag-red{background:#fff0ef;color:var(--tm-theme-coral)}
 .tag-orange{background:var(--tm-reward-100);color:var(--tm-reward-600)}
+.reward-detail-head{display:flex;align-items:center;justify-content:space-between}
+.reward-detail-title{font-size:30rpx;font-weight:800;color:#14241e}
+.reward-detail-count{font-size:23rpx;color:#7b8b84}
+.reward-detail-row{display:flex;align-items:center;justify-content:space-between;padding:18rpx 0;border-top:1rpx solid #eef2ef}
+.reward-detail-head + .reward-detail-row{margin-top:14rpx}
+.reward-detail-name{font-size:25rpx;color:#5f6f68}
+.reward-detail-value{font-size:26rpx;font-weight:800;color:#08a152}
 .tag-green{background:var(--tm-theme-brand-soft);color:var(--tm-theme-brand-deep)}
 .tag-talent{background:#F3E8FF;color:#7E22CE;font-weight:700}
 .tag-platform{background:linear-gradient(135deg,#4C8DFF,#2F6BDE);color:#fff}
@@ -608,4 +667,65 @@ function closePoster() { posterVisible.value = false }
 @keyframes detail-skeleton-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
 .rich-content{display:block;width:100%;margin-top:16rpx!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible;color:var(--tm-theme-ink-2);font-size:28rpx;line-height:1.75}
 @media screen and (min-width:768px){.page{width:750rpx;margin:0 auto}.action-bar{left:50%;width:750rpx;box-sizing:border-box;transform:translateX(-50%)}.sheet{width:750rpx;margin:0 auto;left:50%;transform:translateX(-50%);border-radius:40rpx 40rpx 0 0}}
+.page.task-theme{background:linear-gradient(#e4f5e9,#f7fbf5);padding-inline:22rpx}
+.task-header,.detail-hero{margin:0 -22rpx}
+.detail-hero{height:365rpx;border-radius:0}
+.detail-title-card,.card{margin-inline:0;border-radius:32rpx;background:linear-gradient(115deg,#fff,#fffdfa);box-shadow:0 10rpx 26rpx #3054310b}
+.detail-title-card{margin-top:-28rpx;padding:26rpx 28rpx}
+.detail-h1{font-size:38rpx;font-weight:850;line-height:1.4}
+.price-row .big,.task-sum .pts{color:#ff5428;font-size:38rpx;font-weight:850}
+.info-row{padding:14rpx 0}
+.card .sec-h2{font-size:32rpx;font-weight:800}
+.step-row{gap:20rpx}
+.input-guide{display:flex;align-items:center;gap:25rpx;padding:12rpx 24rpx;background:#edf8f1;border-radius:22rpx;color:#007443;font-size:25rpx;margin:16rpx 0}
+.input-guide image{width:125rpx;height:99rpx;flex:none;mix-blend-mode:multiply}
+.confirm-sheet{max-height:88vh;overflow:auto;box-sizing:border-box;background:linear-gradient(#effbf3,#fff 40%)}
+.confirm-art{display:block;width:100%;height:218rpx;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,black 12%,black 90%,transparent)}
+.confirm-sheet .sheet-h3{font-size:39rpx;font-weight:850;margin:10rpx 0 24rpx}
+.confirm-sheet .task-sum{background:#eaf9ef}
+.confirm-sheet .task-sum-icon{width:64rpx;height:64rpx;mix-blend-mode:multiply}
+.confirm-sheet .ok,.action-bar .ab-main{background:linear-gradient(110deg,#00d576,#00aa50);border-radius:70rpx}
+.confirm-sheet .cancel{border:2rpx solid #b1bdb9;background:white;border-radius:70rpx}
+
+.page.task-theme.talent-detail { background: #eaf2ff; padding-inline: 0; --tm-theme-brand: #1767fa; --tm-theme-brand-deep: #145edf; }
+.talent-detail .task-header { margin: 0; }
+.talent-detail .input-guide { background: #edf3ff; color: #245dbd; }
+.talent-detail .sec-h2::before { background: #1767fa; }
+.talent-intro { padding: 0 18rpx; }
+.talent-detail .detail-hero { height: 240rpx; overflow: hidden; border-radius: 22rpx; margin: 0 20rpx; }
+.talent-detail .detail-hero-img { height: 100%; }
+.talent-detail .card { background: #fcfdff; margin: 16rpx 20rpx; padding: 24rpx; border-radius: 24rpx; box-shadow: 0 6rpx 16rpx #23468810; }
+.talent-detail .step-index, .talent-detail .ab-main:not([disabled]) { background: #1767fa; color: white; }
+.talent-detail .tag-talent { color: #155fe5; background: #e4eeff; }
+
+
+.talent-summary { display: flex; gap: 16rpx; align-items: center; padding: 26rpx 18rpx; margin: 0 18rpx; background: #fcfdff; border-radius: 24rpx; box-shadow: 0 6rpx 16rpx #23468810; }
+.lead-art { width: 134rpx; height: 132rpx; }
+.summary-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.summary-name { font-size: 35rpx; color: #0b1328; font-weight: 800; line-height: 1.35; }
+.summary-meta { margin-top: 9rpx; font-size: 22rpx; color: #475874; }
+.bonus { background: #fff0c4; color: #92470d; font-size: 24rpx; font-weight: 700; padding: 7rpx 14rpx; border-radius: 24rpx; max-width: 168rpx; }
+.section-art { width: 84rpx; height: 88rpx; margin-right: 12rpx; mix-blend-mode: multiply; }
+.talent-detail .sec-title .section-art + .sec-h2::before { display: none; }
+.talent-detail .card .sec-h2 { font-size: 34rpx; color: #0a1429; }
+
+
+.talent-detail .sec-title { padding: 0 0 14rpx; }
+.talent-detail .sec-title .sec-h2 { flex: 1; }
+.talent-detail .step-index { border-radius: 50%; width: 40rpx; height: 40rpx; }
+.talent-detail .step-row { padding: 16rpx 0; }
+.talent-detail .input-guide image { width: 64rpx; height: 54rpx; }
+.talent-detail .input-guide { padding: 8rpx 16rpx; gap: 12rpx; }
+.talent-detail .info-row { font-size: 25rpx; }
+
+
+.confirm-sheet .confirm-task { display:block; font-size:27rpx; text-align:center; color:#41564a; overflow-wrap:anywhere; }
+.confirm-sheet .task-sum { align-items:center; gap:12rpx; flex-wrap:wrap; justify-content:center; border-radius:28rpx; }
+.confirm-sheet .task-sum .pts { font-size:36rpx; overflow-wrap:anywhere; }
+.time-limit { font-size:26rpx; color:#1b4431; font-weight:700; margin-left:auto; }
+.claim-notes { margin-top:24rpx; font-size:24rpx; color:#56655d; line-height:1.65; }
+.steps-card .step-index { border-radius:50%; }
+.steps-card .step-row { position:relative; }
+.steps-card .step-row:not(:last-child)::before { content:''; position:absolute; left:23rpx; top:76rpx; bottom:0; border-left:2rpx dashed #92dbae; }
+
 </style>

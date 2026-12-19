@@ -1,15 +1,16 @@
 <template>
-  <view class="push-page">
+  <view class="push-page promo">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
     </view>
     <template v-else>
+    <CampusArt name="promoSky" class="promo-sky" />
     <view v-if="loading" class="tip">加载中…</view>
     <view v-else-if="detail" class="wrap">
       <view class="hero">
-        <view class="avatar">{{ detail.team.name.slice(0, 1) }}</view>
+        <CampusArt class="group-art" :name="/跑|运动|体育/.test(detail.team.name) ? 'athletes' : 'school'" />
         <view class="hero-main">
           <view class="name-row">
             <text class="team-name">{{ detail.team.name }}</text>
@@ -74,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import CampusArt from '@/components/CampusArt.vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { applyPushTeam, getPushTeam, type PushTeamDetail } from '@/api/push'
@@ -148,6 +150,7 @@ onLoad(async (options) => {
 </script>
 
 <style scoped>
+@import '../push-center/promotion.css';
 .push-page { min-height: 100vh; background: #f4f6f4; padding: 12px 12px 90px; box-sizing: border-box; }
 .wrap { display: flex; flex-direction: column; gap: 12px; }
 .tip { text-align: center; color: #aeb3bb; font-size: 12px; padding: 40px 0; }
@@ -187,4 +190,15 @@ onLoad(async (options) => {
 .primary-btn { width: 100%; height: 44px; line-height: 44px; border-radius: 22px; background: linear-gradient(135deg, #12d978, #08a152); color: #fff; font-size: 15px; font-weight: 700; }
 .primary-btn[disabled] { background: #c9cfcb; color: #fff; }
 .ghost-btn { width: 100%; height: 44px; line-height: 44px; border-radius: 22px; background: #f4f6f4; color: #767c85; font-size: 14px; }
+
+.promo .hero { background:linear-gradient(125deg,#e4f9e8,#fafff9); color:#17271a; }
+.promo .hero .team-name,.promo .hero .title { font-weight:800; font-size:36rpx; color:#102116; }
+.promo .hero .campus,.promo .hero .slogan,.promo .hero .reward-label { color:#475c48; opacity:1; font-size:25rpx; }
+.group-art { width:150rpx; height:155rpx; }
+.poster-art { width:214rpx; height:176rpx; margin-bottom:18rpx; border-radius:20rpx; }
+.promo .hero .reward { color:#ce4c1a; }
+.promo .input,.promo .textarea { padding:22rpx; border-radius:18rpx; font-size:27rpx; box-sizing:border-box; background:#f3f7f4; }
+.promo .wrap { gap:14rpx; }
+.promo .bottom-bar .primary-btn { line-height:92rpx; font-size:32rpx; }
+
 </style>

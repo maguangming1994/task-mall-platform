@@ -9,6 +9,7 @@ use App\Modules\Assets\Models\PointBatch;
 use App\Modules\Assets\Models\PointTransaction;
 use App\Modules\Assets\Models\UserCoupon;
 use App\Modules\Assets\Models\WalletTransaction;
+use App\Modules\CardKey\Services\CardKeyDeliveryService;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\InventoryTransaction;
 use App\Modules\Order\Models\Order;
@@ -20,7 +21,10 @@ use Illuminate\Validation\ValidationException;
 
 class OrderSettlementService
 {
-    public function __construct(private readonly YunlabaPushService $yunlaba) {}
+    public function __construct(
+        private readonly YunlabaPushService $yunlaba,
+        private readonly CardKeyDeliveryService $cardKeys,
+    ) {}
 
     public function settleWallet(Order $order, User $user): Order
     {
@@ -43,6 +47,8 @@ class OrderSettlementService
             DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => 'pending_payment', 'to_status' => 'pending_fulfillment', 'event' => 'wallet_payment_succeeded', 'reason' => '余额全额扣款并完成资源结算。', 'created_at' => now(), 'updated_at' => now()]);
             $paid = $locked->fresh('items');
             $this->yunlaba->prepareStoreDeliveries($paid);
+            // 卡密类订单在支付成功后立即自动发放，无货则标记待补货。
+            $this->cardKeys->deliver($paid);
 
             return $paid;
         });
@@ -65,6 +71,7 @@ class OrderSettlementService
             DB::table('order_status_changes')->insert(['order_id' => $locked->id, 'from_status' => 'pending_payment', 'to_status' => 'pending_fulfillment', 'event' => $event, 'reason' => $reason, 'created_at' => now(), 'updated_at' => now()]);
             $paid = $locked->fresh('items');
             $this->yunlaba->prepareStoreDeliveries($paid);
+            $this->cardKeys->deliver($paid);
 
             return $paid;
         });
@@ -73,6 +80,12 @@ class OrderSettlementService
     private function consumeReservedResources(Order $order, User $user): void
     {
         foreach ($order->items as $item) {
+            // 卡密类订单项不预占库存，支付后由卡密池直接分配。
+            if ($item->is_card_key) {
+                $item->update(['paid_cash_amount' => $item->cash_subtotal - $item->cash_discount_allocated, 'paid_points' => $item->points_subtotal - $item->points_discount_allocated]);
+
+                continue;
+            }
             if ($item->store_sku_id !== null) {
                 $this->consumeStoreReservation($item);
                 $item->update(['paid_cash_amount' => $item->cash_subtotal - $item->cash_discount_allocated, 'paid_points' => 0]);

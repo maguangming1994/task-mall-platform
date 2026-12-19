@@ -245,6 +245,7 @@ onShow(() => { if (storeId.value && !loading.value) void load() })
 </script>
 
 <style scoped>
+@import './store-theme.css';
 .page { min-height: 100vh; background: #f4f6f4; padding: 20rpx 24rpx 200rpx; box-sizing: border-box; }
 .empty { padding: 160rpx 0; text-align: center; color: #9ca3af; font-size: 26rpx; }
 .empty.small { padding: 50rpx 0; }

@@ -92,6 +92,7 @@ export interface HallTask {
   can_claim: boolean
   claim_unavailable_reason: string | null
   claim_block_message?: string | null
+  current_cycle?: TaskClaim['current_cycle']
   /** 达人专属任务：非达人可见但锁定，前端应引导去认证而不是直接报错 */
   requires_talent?: boolean
   talent_module_enabled?: boolean
@@ -131,6 +132,7 @@ export interface HallListResponse {
 }
 export type HallSort = 'default' | 'latest' | 'reward'
 export interface TaskClaim {
+  participation_mode?: string | null
   id: string
   task_id: string
   title: string
@@ -195,7 +197,11 @@ export function listHallTasks(filters: { category?: string; level_code?: string;
   })
   return apiRequest<HallListResponse>({ path: `/tasks${suffix ? `?${suffix}` : ''}`, accessToken })
 }
-export function getHallTask(taskId: string, accessToken?: string | null) { return apiRequest<HallTask>({ path: `/tasks/${taskId}`, accessToken }) }
+export async function getHallTask(taskId: string, accessToken?: string | null) {
+  const task = await apiRequest<HallTask>({ path: `/tasks/${taskId}`, accessToken })
+  // Published task snapshots can omit optional lists.
+  return { ...task, steps: task.steps ?? [], rules: task.rules ?? [], tags: task.tags ?? [], rewards: task.rewards ?? [] }
+}
 export function claimTask(token: string, taskId: string, idempotencyKey = `task-claim-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
   return apiRequest<TaskClaim>({ path: `/tasks/${taskId}/claims`, method: 'POST', accessToken: token, headers: { 'Idempotency-Key': idempotencyKey } })
 }

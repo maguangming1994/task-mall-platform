@@ -9,6 +9,7 @@ export interface CampusCalendarEvent {
   title: string
   type: CalendarEventType
   start_date: string
+  start_time: string | null
   end_date: string | null
   semester: string | null
   week_no: number | null
@@ -28,6 +29,23 @@ export interface CampusCalendarMeta {
 export interface CampusCalendarResult {
   items: CampusCalendarEvent[]
   meta: CampusCalendarMeta
+}
+
+export interface CalendarDetail {
+  event: CampusCalendarEvent
+  starts_at: string | null
+  reminder_minutes: number
+}
+
+export function getCalendarEvent(id: number, accessToken?: string | null) {
+  return apiRequest<CalendarDetail>({ path: '/campus-calendar/' + id, accessToken })
+}
+
+export function setCalendarReminder(id: number, minutes: number, accessToken: string) {
+  return apiRequest<{ reminder_minutes: number }>({
+    path: '/campus-calendar/' + id + '/reminder',
+    method: 'PUT', accessToken, data: { minutes },
+  })
 }
 
 export function listCampusCalendar(params: { month?: string; type?: string; from?: string; to?: string } = {}, accessToken?: string | null) {

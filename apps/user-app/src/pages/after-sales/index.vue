@@ -1,24 +1,13 @@
 <template>
-  <view class="page">
+  <view class="page sale">
+    <TradeHeader title="售后服务" :subtitle="loading ? '为校园购物提供贴心保障' : '管理您的校园交易售后申请'" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_after_sale" />
-    <view v-else-if="!modules.resolved" class="mp-skeleton">
-      <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
-      <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 28rpx;" />
-    </view>
+    <AfterSaleLoading v-else-if="!modules.resolved || loading" />
     <template v-else>
-      <!-- 顶部横幅 -->
-      <view class="hero">
-        <view class="hero-copy">
-          <text class="hero-kicker">AFTER SALES</text>
-          <text class="hero-title">售后服务</text>
-          <text class="hero-sub">退款、退货、换货，处理进度与责任规则一目了然</text>
-        </view>
-        <view class="hero-badge">
-          <text class="hero-badge-num">{{ processingCount }}</text>
-          <text class="hero-badge-label">处理中</text>
-        </view>
+      <view class="stats">
+        <view @click="activeTab = 'processing'"><view class="parcel green" /><text>{{ processingCount }}</text>处理中</view>
+        <view @click="activeTab = 'all'"><view class="parcel" />全部  ›</view>
       </view>
-
       <!-- Tabs -->
       <view class="tabs">
         <view :class="['tab', activeTab === 'all' && 'active']" @click="activeTab = 'all'">全部</view>
@@ -26,8 +15,7 @@
         <view :class="['tab', activeTab === 'finished' && 'active']" @click="activeTab = 'finished'">已完成</view>
       </view>
 
-      <view v-if="loading" class="loading-state"><view v-for="index in 3" :key="index" class="loading-line tm-skeleton" /></view>
-      <view v-else-if="loadError" class="error-state">
+      <view v-if="loadError" class="error-state">
         <text>售后信息加载失败</text>
         <small>{{ loadError }}</small>
         <button @click="load">重新加载</button>
@@ -36,12 +24,9 @@
       <template v-else>
         <!-- 售后入口 -->
         <view class="entry-card" @click="showEligible = !showEligible">
-          <view class="entry-icon refund">退</view>
-          <view class="entry-main">
-            <text class="entry-title">申请售后</text>
-            <text class="entry-sub">{{ eligibleOrders.length ? `${eligibleOrders.length} 个订单可申请退款/退货/换货` : '暂无可申请售后的订单' }}</text>
-          </view>
-          <text :class="['entry-arrow', showEligible && 'up']">›</text>
+          <view class="shop" />
+          <text class="entry-title">申请售后 {{ showEligible ? '⌃' : '›' }}</text>
+          <text class="idle-link" @click.stop="openSecondHandOrders">闲置交易售后</text>
         </view>
 
         <view v-if="showEligible">
@@ -66,27 +51,18 @@
           </view>
         </view>
 
-        <!-- 闲置售后入口 -->
-        <view class="entry-card" @click="openSecondHandOrders">
-          <view class="entry-icon idle">闲</view>
-          <view class="entry-main">
-            <text class="entry-title">闲置交易售后</text>
-            <text class="entry-sub">二手订单退款协商与平台仲裁入口</text>
-          </view>
-          <text class="entry-arrow">›</text>
-        </view>
-
         <!-- 统一售后单列表 -->
         <view v-if="visibleRecords.length">
           <view v-for="record in visibleRecords" :key="record.key" class="card record-card" @click="openRecord(record)">
             <view class="record-head">
-              <view :class="['record-icon', record.kind]">{{ record.kind === 'refund' ? '退' : '换' }}</view>
+              <TradeThumb v-if="record.product" class="sale-img" :item="record.product" :catalog="catalog" area="orders" />
+              <view v-else class="parcel" />
               <view class="record-main">
                 <view class="row">
                   <text class="record-title">{{ record.typeLabel }}</text>
                   <text :class="['status', record.finished ? (record.bad ? 'danger' : 'success') : 'pending']">{{ record.statusLabel }}</text>
                 </view>
-                <text class="record-no">{{ record.no }}</text>
+                <text class="record-no">{{ record.product?.product_name || record.no }}</text>
                 <text class="record-reason">{{ record.reason }}</text>
                 <view class="record-foot">
                   <text class="record-money">{{ record.moneyText }}</text>
@@ -94,7 +70,7 @@
                 </view>
               </view>
             </view>
-            <view v-if="record.actionText" class="record-action" @click.stop="openRecord(record)">{{ record.actionText }}</view>
+            <view class="record-action" @click.stop="openRecord(record)">{{ record.actionText || '查看售后详情' }}</view>
           </view>
         </view>
         <view v-else class="empty-inline">
@@ -108,6 +84,11 @@
 </template>
 
 <script setup lang="ts">
+import AfterSaleLoading from '@/components/AfterSaleLoading.vue'
+import TradeHeader from '@/components/TradeHeader.vue'
+import TradeThumb from '@/components/TradeThumb.vue'
+import { listProducts, type MallProduct } from '@/api/products'
+
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { listExchanges, listRefunds, type Exchange, type Refund } from '@/api/after-sales'
@@ -121,6 +102,7 @@ import { formatRelativeTime } from '@/utils/dateTime'
 type TabKey = 'all' | 'processing' | 'finished'
 
 interface UnifiedRecord {
+  product?: OrderItem
   key: string
   kind: 'refund' | 'exchange'
   id: string
@@ -140,10 +122,11 @@ const modules = useModulesStore()
 const moduleEnabled = computed(() => modules.isEnabled('module_after_sale'))
 
 const auth = useAuthStore()
+const catalog = ref<MallProduct[]>([])
 const orders = ref<Order[]>([])
 const refunds = ref<Refund[]>([])
 const exchanges = ref<Exchange[]>([])
-const loading = ref(false)
+const loading = ref(true)
 const loadError = ref('')
 const activeTab = ref<TabKey>('all')
 const showEligible = ref(false)
@@ -156,20 +139,22 @@ const eligibleOrders = computed(() => orders.value.filter(order => ['pending_ful
 
 /** 退款与换货合并，按提交时间倒序 */
 const allRecords = computed<UnifiedRecord[]>(() => {
+  const products = new Map(orders.value.filter(order => order.items.length === 1).map(order => [order.order_no, order.items[0]]))
   const refundRecords = refunds.value.map((item): UnifiedRecord => {
     const finished = REFUND_FINISHED.includes(item.status)
     return {
       key: `refund-${item.id}`,
       kind: 'refund',
+      product: products.get(item.order_no || ''),
       id: item.id,
       no: item.refund_no,
       typeLabel: item.service_type === 'return_and_refund' ? '退货退款' : '仅退款',
       reason: item.reason_name,
       status: item.status,
-      statusLabel: statusText(item.status),
+      statusLabel: item.external_refund_failed ? '本次渠道退款失败' : statusText(item.status),
       finished,
       bad: BAD_FINISHED.includes(item.status),
-      moneyText: `退款 ¥${money(item.refund_cash_amount)}${item.refund_points ? ` + ${item.refund_points} 积分` : ''}`,
+      moneyText: [item.refund_cash_amount ? `¥${money(item.refund_cash_amount)}` : '', item.refund_points ? `${item.refund_points} 积分` : ''].filter(Boolean).join(' + ') || '无需退款',
       createdAt: item.created_at || '',
       actionText: item.status === 'awaiting_return' ? '填写退货物流' : (!finished ? '查看售后进度' : ''),
     }
@@ -179,6 +164,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
     return {
       key: `exchange-${item.id}`,
       kind: 'exchange',
+      product: products.get(item.order_no || ''),
       id: item.id,
       no: item.exchange_no,
       typeLabel: '换货',
@@ -206,6 +192,7 @@ const visibleRecords = computed(() => {
 onShow(async () => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
+  if (!catalog.value.length) void listProducts().then(data => { catalog.value = data.items }).catch(() => undefined)
   await load()
 })
 
@@ -244,15 +231,6 @@ function partyText(value: string) { return ({ buyer: '买家', seller: '卖家',
 
 <style scoped>
 .page { min-height: 100vh; padding: 24rpx 24rpx 90rpx; background: #F4F6F4; box-sizing: border-box; }
-
-.hero { display: flex; align-items: center; justify-content: space-between; padding: 36rpx 32rpx; border-radius: 28rpx; background: linear-gradient(135deg, #12D978, #08A152); box-shadow: 0 14rpx 34rpx rgba(11,191,99,.26); }
-.hero-copy { display: flex; flex-direction: column; }
-.hero-kicker { color: rgba(255,255,255,.85); font-size: 20rpx; font-weight: 800; letter-spacing: 3rpx; }
-.hero-title { margin-top: 8rpx; color: #fff; font-size: 40rpx; font-weight: 900; }
-.hero-sub { margin-top: 10rpx; color: rgba(255,255,255,.88); font-size: 23rpx; line-height: 1.5; }
-.hero-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 120rpx; height: 120rpx; border-radius: 28rpx; background: rgba(255,255,255,.2); }
-.hero-badge-num { color: #fff; font-size: 44rpx; font-weight: 900; line-height: 1.1; }
-.hero-badge-label { margin-top: 4rpx; color: rgba(255,255,255,.9); font-size: 20rpx; }
 
 .tabs { display: flex; margin: 24rpx 0 8rpx; }
 .tab { flex: 1; text-align: center; padding: 20rpx 0; margin: 0 8rpx; border-radius: 20rpx; color: #767C85; font-size: 27rpx; font-weight: 600; }
@@ -303,12 +281,30 @@ function partyText(value: string) { return ({ buyer: '买家', seller: '卖家',
 .empty-inline text:nth-child(2) { margin-top: 10rpx; color: #767C85; font-size: 23rpx; line-height: 1.5; }
 .empty-retry { display: inline-block; margin-top: 24rpx; padding: 12rpx 48rpx; border-radius: 36rpx; background: #08A152; color: #fff; font-size: 24rpx; }
 
-.loading-state { margin-top: 8rpx; }
-.loading-line { height: 180rpx; margin-top: 16rpx; border-radius: 24rpx; }
 .error-state { margin-top: 16rpx; padding: 50rpx 28rpx; text-align: center; border: 1rpx solid rgba(255,59,48,.2); border-radius: 24rpx; background: #FFEEEA; }
 .error-state text, .error-state small { display: block; }
 .error-state text { font-size: 30rpx; font-weight: 900; color: #FF3B30; }
 .error-state small { margin-top: 9rpx; color: #767C85; font-size: 23rpx; }
 .error-state button { height: 66rpx; margin: 22rpx auto 0; border: 0; border-radius: 999rpx; background: linear-gradient(135deg,#12D978,#08A152); color: #fff; font-weight: 800; line-height: 66rpx; }
 .error-state button::after { border: 0; }
+.stats,.stats>view{display:flex;align-items:center;justify-content:center}
+.stats{height:130rpx}
+.stats>view{flex:1;gap:12rpx;font-size:31rpx;font-weight:750}
+.stats>view+view{border-left:2rpx solid #e6eee7}
+.stats text{font-size:48rpx;color:#ff8100}
+.sale .parcel.green{background-position:-78rpx -290rpx}
+.sale .tabs{margin:0 0 24rpx}
+.sale .tab{font-size:32rpx;font-weight:750}
+.sale .tab.active{box-shadow:none;background:transparent;position:relative}
+.tab.active::after{content:'';position:absolute;bottom:0;left:28%;right:28%;height:5rpx;background:#00ae50;border-radius:4rpx}
+.shop{width:62rpx;height:68rpx;background:url('/static/mall-v2/05.png') -54rpx -558rpx /2250rpx 1500rpx no-repeat;margin-right:20rpx}
+.sale .entry-title,.sale .record-title{font-size:32rpx}
+.idle-link{margin-left:auto;background:#e7fbee;color:#009848;font-size:26rpx;padding:12rpx 16rpx;border-radius:18rpx}
+.sale .record-head{align-items:center}
+.sale .record-no{font-size:28rpx;color:#172222;overflow-wrap:anywhere}
+.sale .record-foot{flex-wrap:wrap}
+.sale .status.pending{color:#f77700;background:#fff2dc}
+.sale .status{font-size:26rpx}
+.sale .record-action{background:none;color:#00a84c;border:2rpx solid #00c76a;box-shadow:none;font-size:31rpx;height:80rpx;line-height:80rpx}
 </style>
+<style scoped src="@/styles/after-sale.css"></style>

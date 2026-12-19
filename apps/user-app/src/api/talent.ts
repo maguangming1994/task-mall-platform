@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/http'
+import type { TaskReward } from '@/api/tasks'
 
 export interface TalentOption {
   code: string
@@ -150,7 +151,7 @@ export interface TalentExclusiveTask {
   id: string
   title: string
   cover_image_url?: string | null
-  rewards: Array<{ type: string; points?: number; balance_amount?: number; quantity?: number }>
+  rewards: TaskReward[]
   remaining_reward_slots: number
   can_claim: boolean
   claim_unavailable_reason: string | null

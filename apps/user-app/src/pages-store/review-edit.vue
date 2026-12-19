@@ -108,6 +108,7 @@ onLoad((query) => {
 </script>
 
 <style scoped>
+@import './store-theme.css';
 .page { min-height: 100vh; background: #f4f6f4; padding: 20rpx 24rpx 80rpx; box-sizing: border-box; }
 .card { background: #fff; border-radius: 20rpx; padding: 24rpx; margin-bottom: 16rpx; }
 .label { font-size: 26rpx; font-weight: 700; color: #191b1f; }

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none">
+  <defs>
+    <linearGradient id="flHoodie" x1="52" y1="126" x2="126" y2="176" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B9F2D2"/><stop offset="1" stop-color="#24BE74"/>
+    </linearGradient>
+    <linearGradient id="flHoodie2" x1="120" y1="128" x2="194" y2="176" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCEBE2"/>
+    </linearGradient>
+    <linearGradient id="flCap" x1="135" y1="46" x2="183" y2="70" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A8F1CB"/><stop offset="1" stop-color="#17B76C"/>
+    </linearGradient>
+    <linearGradient id="flBadge" x1="162" y1="132" x2="200" y2="170" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3FD98C"/><stop offset="1" stop-color="#0AA957"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="120" cy="176" rx="76" ry="11" fill="#E4F3E9"/>
+
+  <path d="M48 172c0-28 18-46 40-46s40 18 40 46Z" fill="url(#flHoodie)"/>
+  <path d="M78 132h20l-4 12H82l-4-12Z" fill="#FFFFFF" opacity=".5"/>
+  <rect x="78" y="104" width="20" height="26" rx="9" fill="#FFD9B6"/>
+  <circle cx="88" cy="84" r="30" fill="#FFE2C6"/>
+  <path d="M58 84a30 30 0 0 1 60 0c-4-7-10-11-17-12.5-8 4.5-18.5 4.5-26.5 1.5-7 2-13 6-16.5 11Z" fill="#4A3626"/>
+  <circle cx="78" cy="89" r="3.2" fill="#3A2A1E"/>
+  <circle cx="99" cy="89" r="3.2" fill="#3A2A1E"/>
+  <path d="M79 98c4.4 5 13.6 5 18 0" stroke="#3A2A1E" stroke-width="2.6" stroke-linecap="round"/>
+  <ellipse cx="70" cy="96" rx="5" ry="3" fill="#FFBFA6" opacity=".7"/>
+  <ellipse cx="107" cy="96" rx="5" ry="3" fill="#FFBFA6" opacity=".7"/>
+
+  <path d="M127 78c0-17.1 13.9-31 31-31s31 13.9 31 31v32c0 6-8 8-10.5 2.5-3-8-4.5-15-4.5-22.5h-32c0 7.5-1.5 14.5-4.5 22.5C135 118 127 116 127 110V78Z" fill="#6B4A34"/>
+  <path d="M118 172c0-26 17-44 38-44s38 18 38 44Z" fill="url(#flHoodie2)"/>
+  <path d="M148 130c4 7 12 7 16 0l-8-5-8 5Z" fill="#24BE74" opacity=".5"/>
+  <circle cx="158" cy="82" r="27" fill="#FFE2C6"/>
+  <path d="M131 82c0-15 12-27 27-27s27 12 27 27c-9-7-18-10-27-10s-18 3-27 10Z" fill="#6B4A34"/>
+  <path d="M135 66c4-12 13-19 24-19s20 7 24 19c-15 5-33 5-48 0Z" fill="url(#flCap)"/>
+  <path d="M183 66c8 1 12 4 12 8-8 3-17 3-25 1 5-2 9-5 13-9Z" fill="#0EAC60"/>
+  <circle cx="149" cy="86" r="3" fill="#3A2A1E"/>
+  <circle cx="168" cy="86" r="3" fill="#3A2A1E"/>
+  <path d="M151 95c4 4.4 12 4.4 16 0" stroke="#3A2A1E" stroke-width="2.4" stroke-linecap="round"/>
+  <ellipse cx="141" cy="93" rx="4.6" ry="2.8" fill="#FFBFA6" opacity=".7"/>
+  <ellipse cx="176" cy="93" rx="4.6" ry="2.8" fill="#FFBFA6" opacity=".7"/>
+
+  <circle cx="180" cy="150" r="21" fill="url(#flBadge)"/>
+  <path d="M180 141v18M171 150h18" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+  <g stroke="#17B76C" stroke-width="5" stroke-linecap="round">
+    <path d="M206 52 197 43"/>
+    <path d="M214 66 204 60"/>
+  </g>
+</svg>

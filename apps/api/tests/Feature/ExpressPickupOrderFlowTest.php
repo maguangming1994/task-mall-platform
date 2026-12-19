@@ -14,6 +14,7 @@ use App\Modules\ExpressPickup\Models\CampusPrinter;
 use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
 use App\Modules\ExpressPickup\Models\PrinterPrintJob;
+use App\Modules\ExpressPickup\Services\ExpressPickupRunnerService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -38,6 +39,55 @@ class ExpressPickupOrderFlowTest extends TestCase
         $this->campus = Campus::query()->firstOrFail();
         config()->set('services.yunlaba.enabled', false);
         Http::fake(fn () => Http::response($this->feieResponse));
+    }
+
+    public function test_suspended_runner_needs_review_but_rejected_runner_can_reapply(): void
+    {
+        $user = $this->runner('13800001009');
+        $runner = ExpressPickupRunner::query()->where('user_id', $user->id)->firstOrFail();
+        $service = app(ExpressPickupRunnerService::class);
+        $this->adminToken('review-runner');
+        $admin = AdminUser::query()->where('account', 'review-runner')->firstOrFail();
+        $service->review($admin->id, $runner, 'suspended', '校区资料待复核');
+        $token = $this->userToken($user);
+        $payload = ['real_name' => '测试同学', 'phone' => '13800001009'];
+        $this->withToken($token)->getJson('/api/v1/express-pickup/runners/me')
+            ->assertOk()->assertJsonPath('data.runner.reject_reason', '校区资料待复核');
+        $this->withToken($token)->postJson('/api/v1/express-pickup/runners/apply', $payload)->assertStatus(422);
+        $this->assertSame('suspended', $runner->fresh()->status);
+        $service->review($admin->id, $runner, 'rejected', '请更正资料');
+        $this->withToken($token)->postJson('/api/v1/express-pickup/runners/apply', $payload)
+            ->assertCreated()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.reject_reason', null);
+    }
+
+    public function test_hall_sorts_all_orders_before_pagination(): void
+    {
+        $owner = $this->userWithWallet('13800001501', 0);
+        $token = $this->userToken($this->runner('13800001502'));
+        $ids = [];
+        for ($i = 0; $i < 53; $i++) {
+            $ids[] = ExpressPickupOrder::query()->create([
+                'user_id' => $owner->id, 'campus_id' => $this->campus->id,
+                'status' => 'pending_accept', 'order_no' => 'SORT'.$i,
+                'pickup_site' => '校门', 'pickup_code' => 'test', 'package_count' => 1,
+                'deliver_building' => '教学楼', 'deliver_address' => '校内', 'contact_name' => '测试', 'contact_phone' => $owner->phone,
+                'reward_cents' => 500 - $i, 'total_cents' => 500 - $i,
+                'expected_at' => $i >= 51 ? null : now()->addMinutes($i + 1),
+                'idempotency_key_hash' => hash('sha256', 'sort-'.$i),
+            ])->public_id;
+        }
+        foreach (['fee', 'time', 'all'] as $sort) {
+            $url = '/api/v1/express-pickup/runner/orders?sort='.$sort;
+            $one = $this->withToken($token)->getJson($url)->assertOk()->assertJsonPath('data.has_more', true)->json('data.items');
+            $two = $this->withToken($token)->getJson($url.'&page=2')->assertOk()->assertJsonPath('data.has_more', false)->json('data.items');
+            $expected = match ($sort) {
+                'fee' => $ids,
+                'time' => [...array_slice($ids, 0, 51), $ids[52], $ids[51]],
+                'all' => array_reverse($ids),
+            };
+            $this->assertCount(50, $one);
+            $this->assertSame($expected, array_column([...$one, ...$two], 'id'));
+        }
     }
 
     public function test_full_flow_payment_print_accept_deliver_confirm_and_settle(): void
@@ -85,15 +135,38 @@ class ExpressPickupOrderFlowTest extends TestCase
         Http::assertSent(fn ($request): bool => str_contains((string) $request['content'], '8-2-3021'));
 
         $runnerToken = $this->userToken($runner);
+        $otherToken = $this->userToken($this->runner('13800001003'));
+        foreach ([$runnerToken, $otherToken] as $token) {
+            $item = $this->withToken($token)->getJson('/api/v1/express-pickup/runner/orders')
+                ->assertOk()->assertJsonPath('data.items.0.id', $orderId)->json('data.items.0');
+            $this->assertEqualsCanonicalizing(['id', 'package_count', 'reward_cents', 'expected_at'], array_keys($item));
+            $this->withToken($token)->getJson("/api/v1/express-pickup/orders/{$orderId}")->assertNotFound();
+        }
         $this->withToken($runnerToken)->postJson("/api/v1/express-pickup/runner/orders/{$orderId}/accept")
             ->assertOk()->assertJsonPath('data.status', 'accepted');
+        $this->withToken($runnerToken)->getJson("/api/v1/express-pickup/orders/{$orderId}")
+            ->assertOk()->assertJsonPath('data.pickup_code', '8-2-3021')
+            ->assertJsonPath('data.deliver_address', '3-412')
+            ->assertJsonPath('data.contact_phone', $owner->phone)
+            ->assertJsonPath('data.contact_name', '张同学');
+        $this->withToken($otherToken)->getJson("/api/v1/express-pickup/orders/{$orderId}")->assertNotFound();
+        $this->withToken($otherToken)->getJson('/api/v1/express-pickup/runner/orders')
+            ->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($ownerToken)->getJson('/api/v1/express-pickup/orders?status=in_progress')
+            ->assertOk()->assertJsonPath('data.items.0.id', $orderId);
         $this->withToken($runnerToken)->postJson("/api/v1/express-pickup/runner/orders/{$orderId}/accept")
             ->assertStatus(422);
 
         $this->withToken($runnerToken)->postJson("/api/v1/express-pickup/runner/orders/{$orderId}/pickup")
             ->assertOk()->assertJsonPath('data.status', 'picked_up');
+        $this->withToken($ownerToken)->getJson('/api/v1/express-pickup/orders?status=in_progress')
+            ->assertOk()->assertJsonPath('data.items.0.id', $orderId);
         $this->withToken($runnerToken)->postJson("/api/v1/express-pickup/runner/orders/{$orderId}/deliver")
             ->assertOk()->assertJsonPath('data.status', 'delivered');
+        $this->withToken($ownerToken)->getJson('/api/v1/express-pickup/orders?status=in_progress')
+            ->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($ownerToken)->getJson('/api/v1/express-pickup/orders?status=delivered')
+            ->assertOk()->assertJsonPath('data.items.0.id', $orderId);
         $this->withToken($ownerToken)->postJson("/api/v1/express-pickup/orders/{$orderId}/confirm")
             ->assertOk()->assertJsonPath('data.status', 'completed');
 
@@ -151,6 +224,8 @@ class ExpressPickupOrderFlowTest extends TestCase
             ->postJson("/api/v1/express-pickup/orders/{$orderId}/payments", ['method' => 'wallet'])
             ->assertOk();
         $this->assertSame(9200, $this->wallet($owner));
+        $this->withToken($token)->getJson("/api/v1/express-pickup/orders/{$orderId}")
+            ->assertOk()->assertJsonPath('data.print_status', 'not_configured');
 
         $this->withToken($token)->postJson("/api/v1/express-pickup/orders/{$orderId}/cancel", ['reason' => '取件时间临时有变'])
             ->assertOk()->assertJsonPath('data.status', 'cancelled');

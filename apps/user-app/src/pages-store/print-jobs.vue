@@ -114,7 +114,8 @@ onPullDownRefresh(async () => {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #f5f6f8; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
+@import './store-theme.css';
+.page { min-height: 100vh; background: linear-gradient(180deg,#e3f7eb,#f5f8f6 420rpx); padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .head { padding: 4rpx 4rpx 12rpx; }
 .head-title { display: block; color: #111827; font-size: 32rpx; font-weight: 700; }
 .head-caption { display: block; margin-top: 8rpx; color: #9ca3af; font-size: 22rpx; line-height: 1.5; }

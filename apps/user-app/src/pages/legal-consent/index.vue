@@ -1,23 +1,49 @@
 <template>
-  <view class="page">
-    <view class="intro">
-      <text class="eyebrow">CURRENT AGREEMENTS</text>
-      <text class="title">请确认当前协议</text>
-      <text class="subtitle">继续使用任务、社区、商城和资产服务前，请阅读并接受当前生效版本。</text>
+  <view class="mine-page legal-page">
+    <MineSkyHeader :title="readOnly ? '协议详情' : '协议确认'" :fallback="backUrl" compact />
+    <view class="mine-body legal-body">
+    <view v-if="!readOnly" class="mine-card intro">
+      <image class="row-icon" :src="mineArtwork.legal" mode="aspectFit" />
+      <text class="headline">请确认当前协议</text>
+      <text class="caption">继续使用任务、社区、商城和资产服务前，请阅读并接受当前生效版本。</text>
     </view>
 
-    <view v-if="loading" class="state-card loading-state" role="status" aria-live="polite"><text class="state-title">正在加载当前协议…</text><text class="state-copy">正在同步当前生效版本。</text></view>
-    <view v-else-if="loadError" class="state-card error-state" role="alert"><text class="state-title">协议加载失败</text><text class="state-copy">{{ loadError }}</text><button class="retry-button" @click="loadDocuments">重新加载</button></view>
-    <view v-else-if="documents.length === 0" class="state-card success"><text>✓ 当前没有待确认的必要协议</text></view>
+    <view v-if="loading" class="mine-card state loading-state" role="status" aria-live="polite"><text class="state-title">正在加载当前协议…</text><text class="state-copy">正在同步当前生效版本。</text></view>
+    <view v-else-if="loadError" class="mine-card state error-state" role="alert"><text class="state-title">协议加载失败</text><text class="state-copy">{{ loadError }}</text><button class="retry" @click="loadDocuments">重新加载</button></view>
+    <view v-else-if="documents.length === 0" class="mine-card state success"><text>{{ readOnly ? '暂无可查看的有效文件' : '✓ 当前没有待确认的必要协议' }}</text></view>
+    <template v-else-if="readOnly">
+      <view v-for="document in documents" :key="document.id" class="reading">
+        <view class="mine-card document-card">
+          <view class="document-heading">
+            <view :class="['chip', document.document_type === 'privacy_policy' ? 'mint' : 'blue']">
+              <image class="row-icon" :src="documentArtwork(document.document_type)" mode="aspectFit" />
+            </view>
+            <view class="details">
+              <view class="headline">{{ document.title }}</view>
+              <view class="meta">版本 {{ document.version }}　{{ formatDate(document.effective_at) }}</view>
+            </view>
+          </view>
+          <view class="reading-body">
+            <rich-text v-if="document.content_format === 'rich_text_html'" :nodes="document.content" />
+            <view v-else><text v-for="(line, i) in markdownLines(document.content)" :key="i" selectable :class="['md-line', 'md-' + line.kind]">{{ line.text }}</text></view>
+          </view>
+          <view v-if="isTestVersion(document.version)" class="test-warning">⚠　仅供开发测试，不可用于生产环境。</view>
+        </view>
+      </view>
+      <button class="secondary" @click="goBack">{{ documentType ? '返回登录' : '返回协议与隐私' }}</button>
+    </template>
     <template v-else>
       <checkbox-group @change="onSelectionChange">
-        <view v-for="(document, index) in documents" :key="document.id" class="document-card">
+        <view v-for="(document, index) in documents" :key="document.id" class="mine-card document-card">
           <view class="document-heading" @click="toggle(index)">
-            <view>
-              <text class="document-title">{{ document.title }}</text>
-              <text class="document-version">版本 {{ document.version }} · {{ formatDate(document.effective_at) }}</text>
+            <view :class="['chip', document.document_type === 'privacy_policy' ? 'mint' : 'blue']">
+              <image class="row-icon" :src="documentArtwork(document.document_type)" mode="aspectFit" />
             </view>
-            <text class="toggle">{{ expandedIndex === index ? '收起' : '查看全文' }}</text>
+            <view class="details">
+              <text class="headline">{{ document.title }}</text>
+              <text class="meta">版本 {{ document.version }} · {{ formatDate(document.effective_at) }}</text>
+            </view>
+            <text class="link">{{ expandedIndex === index ? '收起' : '查看全文' }}</text>
           </view>
           <view v-if="expandedIndex === index" class="document-content">
             <rich-text v-if="document.content_format === 'rich_text_html'" :nodes="document.content" />
@@ -25,22 +51,26 @@
               <text v-for="(line, lineIndex) in markdownLines(document.content)" :key="lineIndex" :class="['md-line', `md-${line.kind}`]" selectable>{{ line.text }}</text>
             </view>
           </view>
-          <label v-if="!readOnly" class="consent-row">
+          <label class="consent-row">
             <checkbox :value="document.id" color="#0BBF63" />
             <text>我已阅读并同意《{{ document.title }}》</text>
           </label>
         </view>
       </checkbox-group>
 
-      <view v-if="!readOnly" class="notice">协议记录将保存版本、时间、客户端和必要安全摘要，已发布正文及同意记录不可被后台直接改写。</view>
-      <button class="accept-button" :loading="submitting" :disabled="!readOnly && (!allSelected || submitting)" @click="readOnly ? goBack() : acceptAll()">
-        {{ readOnly ? '返回登录' : '同意并继续' }}
+      <view class="notice">协议记录将保存版本、时间、客户端和必要安全摘要，已发布正文及同意记录不可被后台直接改写。</view>
+      <button class="accept-button" :loading="submitting" :disabled="!allSelected || submitting" @click="acceptAll">
+        同意并继续
       </button>
     </template>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { documentArtwork } from '@/constants/legalArtwork'
+import { mineArtwork } from '@/constants/mineArtwork'
+import MineSkyHeader from '@/components/MineSkyHeader.vue'
 import { formatDate as formatBusinessDate } from '@/utils/dateTime'
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
@@ -60,6 +90,9 @@ const loadError = ref('')
 const next = ref<'home' | 'bind-phone'>('home')
 const readOnly = ref(false)
 const documentType = ref<string>()
+const focusType = ref('')
+const backUrl = computed(() => documentType.value ? '/pages/login/index' : '/pages/legal/index')
+function isTestVersion(version: string) { return /^dev[-.]/i.test(version) }
 const scope = ref('account')
 const returnUrl = ref<string | null>(null)
 const allSelected = computed(() => documents.value.length > 0 && selectedIds.value.length === documents.value.length)
@@ -67,6 +100,7 @@ const allSelected = computed(() => documents.value.length > 0 && selectedIds.val
 onLoad((options) => {
   readOnly.value = options?.mode === 'read'
   documentType.value = options?.type
+  focusType.value = options?.focus || ''
   next.value = options?.next === 'bind-phone' ? 'bind-phone' : 'home'
   if (typeof options?.scope === 'string' && options.scope) scope.value = options.scope
   returnUrl.value = resolveReturnUrl(options?.returnUrl)
@@ -89,6 +123,9 @@ async function loadDocuments() {
     documents.value = readOnly.value
       ? await loadCurrentLegalDocuments(documentType.value)
       : await loadPendingLegalDocuments(auth.accessToken, scope.value)
+    if (readOnly.value && focusType.value) {
+      documents.value = documents.value.filter(doc => doc.document_type === focusType.value)
+    }
     if (!readOnly.value && documents.value.length === 0) setTimeout(continueFlow, 300)
   } catch (error) {
     loadError.value = error instanceof ApiError ? error.message : '协议加载失败，请稍后重试。'
@@ -107,7 +144,7 @@ function toggle(index: number) {
 }
 
 async function acceptAll() {
-  if (!allSelected.value) return
+  if (submitting.value || !allSelected.value) return
   submitting.value = true
   try {
     for (const document of documents.value) {
@@ -133,7 +170,8 @@ function continueFlow() {
 }
 
 function goBack() {
-  uni.navigateBack()
+  if (getCurrentPages().length > 1) uni.navigateBack()
+  else uni.redirectTo({ url: backUrl.value })
 }
 
 function formatDate(value: string) {
@@ -147,37 +185,23 @@ function showError(error: unknown) {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; padding: 48rpx 32rpx 80rpx; box-sizing: border-box; background: #F4F6F4; }
-.intro { padding: 24rpx 16rpx 36rpx; }
-.eyebrow, .title, .subtitle, .document-title, .document-version { display: block; }
-.eyebrow { color: #08A152; font-size: 14px; font-weight: 700; letter-spacing: 3rpx; }
-.title { margin-top: 18rpx; color: #191B1F; font-size: 26px; font-weight: 750; }
-.subtitle { margin-top: 14rpx; color: #767C85; font-size: 15px; line-height: 1.7; }
-.state-card, .document-card { margin-bottom: 20rpx; border: 1rpx solid #EDEFEF; border-radius: 28rpx; background: #fff; }
-.state-card { padding: 34rpx; color: #767C85; text-align: center; }
-.state-card.success { color: #08A152; }
-.document-heading { display: flex; align-items: center; justify-content: space-between; padding: 30rpx; }
-.document-title { color: #191B1F; font-size: 17px; font-weight: 650; }
-.document-version { margin-top: 8rpx; color: #AEB3BB; font-size: 14px; }
-.toggle { color: #08A152; font-size: 14px; }
-.document-content { max-height: 520rpx; overflow-y: auto; margin: 0 30rpx; padding: 28rpx; border-radius: 16rpx; background: #F7F9F8; color: #767C85; font-size: 15px; line-height: 1.9; white-space: pre-wrap; }
-.consent-row { display: flex; align-items: flex-start; gap: 14rpx; padding: 28rpx 30rpx; color: #4B515A; font-size: 15px; line-height: 1.6; }
-.notice { margin: 26rpx 8rpx; color: #767C85; font-size: 14px; line-height: 1.7; }
-.accept-button { height: 96rpx; border: 0; border-radius: 999rpx; background: linear-gradient(135deg, #12D978, #08A152); color: #fff; font-size: 17px; font-weight: 650; line-height: 96rpx; box-shadow: 0 12rpx 28rpx rgba(11,191,99,.22); }
-.accept-button[disabled] { background: #DDE3DE; color: #fff; box-shadow: none; }
-.accept-button::after { border: 0; }
-/* V13 agreement center: green soft hero, white content cards and an accessible primary action. */
-.page{background:#F4F6F4}
-.intro{margin-bottom:24rpx;padding:30rpx 26rpx;border:1rpx solid #CDE8D2;border-radius:28rpx;background:linear-gradient(135deg,#E7F9EF,#F0FBF5);box-shadow:0 12rpx 40rpx rgba(23,26,23,.05)}
-.eyebrow{color:#08A152}.title{color:#191B1F}.subtitle{color:#767C85;font-weight:550}
-.state-card,.document-card{border:1rpx solid #EDEFEF;box-shadow:0 12rpx 40rpx rgba(23,26,23,.05)}
-.state-card.success{background:#F0FBF5}.document-card:nth-child(even){background:#fff}
-.toggle{padding:7rpx 12rpx;border:1rpx solid #9FD8B6;border-radius:10rpx;background:#E7F9EF;color:#08A152}
-.document-content{border:1rpx solid #EDEFEF;background:#F7F9F8}.consent-row{background:#F4FBF7}
-.md-line{display:block;font-size:15px;line-height:1.85}.md-h1{margin:8rpx 0 12rpx;color:#191B1F;font-size:20px;font-weight:900}.md-h2{margin:18rpx 0 8rpx;color:#191B1F;font-size:17px;font-weight:800}.md-h3{margin:12rpx 0 6rpx;color:#191B1F;font-size:16px;font-weight:700}.md-quote{padding:10rpx 16rpx;border-left:6rpx solid #9FD8B6;background:#EFF8F2}.md-list{padding-left:8rpx}
-.notice{padding:18rpx;border:1rpx solid #CDE8D2;border-radius:16rpx;background:#F0FBF5;color:#767C85}
-.accept-button{border:0;background:linear-gradient(135deg,#12D978,#08A152);box-shadow:0 12rpx 28rpx rgba(11,191,99,.22)}
-.retry-button{height:64rpx;margin:20rpx auto 0;padding:0 24rpx;border:0;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:13px;line-height:64rpx}.retry-button::after{border:0}
-.state-title,.state-copy{display:block}.state-title{color:#191B1F;font-size:15px;font-weight:850}.state-copy{margin-top:8rpx;color:#767C85;font-size:13px;line-height:1.5}
-.state-card.error-state{border-color:rgba(255,59,48,.18);background:#FFEEEA;color:#D0322B}.state-card.error-state .state-title{color:#D0322B}
+@import '../../styles/legal.css';
+.intro { margin-bottom:20rpx; padding:28rpx; background:linear-gradient(115deg,#e7fff1,#fff); }
+.intro .row-icon { float:left; margin-right:12rpx; }
+.intro .headline { line-height:52rpx; }
+.document-card { padding:30rpx 28rpx; }
+.document-heading { display:flex; gap:18rpx; align-items:center; }
+.document-heading .link { flex:none; }
+.reading + .reading { margin-top:20rpx; }
+.reading-body,.document-content { border-top:1rpx solid #eaf0ec; padding-top:22rpx; margin-top:24rpx; color:#32473b; font-size:29rpx; line-height:1.85; overflow-wrap:anywhere; word-break:break-word; }
+.md-line { display:block; margin-bottom:14rpx; }
+.md-h1,.md-h2,.md-h3 { margin:24rpx 0 12rpx; font-weight:700; line-height:1.5; color:#162d21; }
+.md-h1 { font-size:36rpx; }
+.md-h2 { font-size:32rpx; }
+.md-h3 { font-size:30rpx; }
+.md-quote { background:#eff9f2; border-left:6rpx solid #65ce91; padding:12rpx 18rpx; }
+.md-list { padding-left:10rpx; }
+.notice,.test-warning { margin:22rpx 0; font-size:24rpx; line-height:1.65; color:#64776c; }
+.test-warning { padding:18rpx; color:#8b550e; background:#fff6df; border-radius:16rpx; }
+.document-card .consent-row { margin:22rpx 0 0; border-top:1rpx solid #edf2ef; padding-top:22rpx; }
 </style>

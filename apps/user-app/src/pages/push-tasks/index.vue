@@ -1,13 +1,14 @@
 <template>
-  <view class="push-page">
+  <view class="push-page promo">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
     </view>
     <template v-else>
+    <CampusArt name="promoSky" class="promo-sky" />
     <view class="banner">
-      <text class="banner-title">推广任务</text>
+      <CampusArt name="speaker" class="speaker-art" />
       <text class="banner-sub">领取推广位后按任务要求完成拉新，提交凭证审核通过后按等级结算佣金。</text>
     </view>
 
@@ -19,20 +20,17 @@
 
     <view v-for="task in tasks" :key="task.id" class="task-card" @tap="openTask(task.id)">
       <view class="task-top">
-        <view class="cover">{{ task.cover_text || '推' }}</view>
+        <CampusArt class="campaign-art" :name="pushArtwork(task.title)" />
         <view class="task-main">
           <text class="task-title">{{ task.title }}</text>
+          <view class="unit-price">¥{{ task.reward_amount }}<text> / 单</text></view>
           <text class="desc">{{ task.description || '按任务说明完成校园推广' }}</text>
         </view>
-        <view class="reward">
-          <text class="reward-amount">¥{{ task.reward_amount }}</text>
-          <text class="reward-label">单价</text>
-        </view>
+        <text class="remaining">{{ task.remaining === null ? '不限量' : '剩余' + task.remaining }}</text>
       </view>
       <view class="task-foot">
         <view class="chips">
           <text v-if="isNotStarted(task)" class="chip">未开始</text>
-          <text class="chip">剩余 {{ task.remaining === null ? '不限' : task.remaining }}</text>
           <text class="chip">每人限领 {{ task.per_user_limit }} 次</text>
           <text v-if="task.ends_at" class="chip">{{ formatDate(task.ends_at) }} 截止</text>
         </view>
@@ -44,6 +42,8 @@
 </template>
 
 <script setup lang="ts">
+import { pushArtwork } from '@/utils/pushArtwork'
+import CampusArt from '@/components/CampusArt.vue'
 import { onReachBottom, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { listPushTasks, type PushTask } from '@/api/push'
@@ -104,6 +104,7 @@ onReachBottom(() => {
 </script>
 
 <style scoped>
+@import '../push-center/promotion.css';
 .push-page { min-height: 100vh; background: #f4f6f4; padding: 12px 12px 32px; box-sizing: border-box; }
 .banner { background: linear-gradient(135deg, #12d978, #08a152); border-radius: 16px; padding: 16px; color: #fff; margin-bottom: 12px; }
 .banner-title { font-size: 18px; font-weight: 800; }
@@ -125,4 +126,25 @@ onReachBottom(() => {
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { font-size: 10px; color: #767c85; background: #f4f6f4; border-radius: 4px; padding: 2px 6px; }
 .go { font-size: 12px; color: #08a152; font-weight: 700; }
+
+.promo .banner { display:flex; align-items:center; gap:18rpx; background:linear-gradient(115deg,#effce4,#d8f6df); padding:16rpx 24rpx; border-radius:26rpx; }
+.speaker-art { width:176rpx; height:142rpx; mix-blend-mode:multiply; }
+.promo .banner .banner-sub { color:#19552b; font-size:27rpx; line-height:1.6; font-weight:700; opacity:1; }
+.campaign-art { width:210rpx; height:180rpx; border-radius:19rpx; }
+.promo .task-top { gap:18rpx; }
+.promo .task-foot { padding-top:20rpx; }
+.promo .chips { gap:10rpx; flex-wrap:wrap; }
+.promo .go { flex-shrink:0; padding:12rpx 24rpx; }
+
+
+.promo .task-top { position:relative; align-items:flex-start; }
+.promo .task-main { flex:1; }
+.promo .task-title { display:block; padding-right:112rpx; overflow-wrap:anywhere; }
+.remaining { position:absolute; right:0; top:0; background:#e6f9e8; color:#11622d; border-radius:30rpx; padding:7rpx 12rpx; font-size:22rpx; max-width:108rpx; overflow-wrap:anywhere; }
+.unit-price { color:#f05f16; font-size:39rpx; font-weight:800; margin:6rpx 0; }
+.unit-price text { font-size:23rpx; }
+.promo .task-foot { gap:12rpx; }
+.promo .chip { padding:4rpx; background:none; color:#48584d; }
+.promo .go { font-size:28rpx; padding:14rpx 26rpx; }
+
 </style>

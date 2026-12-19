@@ -3,6 +3,7 @@ import { apiRequest } from '@/api/http'
 export type ExamQuestionType = 'single' | 'judge' | 'fill'
 
 export interface ExamRequirementCard {
+  history?: Array<{ id: string; score: number; submitted_at: string }>
   id: string
   category: string
   category_label: string
@@ -76,6 +77,7 @@ export interface ExamQuestion {
 }
 
 export interface ExamAttemptPaper {
+  requirement_id?: string | null
   attempt_id: string
   paper: { title: string; pass_score: number; duration_minutes: number; total_score: number }
   expires_at: string | null
@@ -97,6 +99,7 @@ export interface ExamResultDetail {
 }
 
 export interface ExamResult {
+  requirement_id?: string | null
   attempt_id: string
   status: 'passed' | 'failed' | 'expired' | 'in_progress'
   score: number
@@ -112,8 +115,8 @@ export interface ExamResult {
   qualification_note?: string | null
 }
 
-export function listExamRequirements(accessToken: string) {
-  return apiRequest<{ items: ExamRequirementCard[] }>({ path: '/exam/requirements', accessToken })
+export function listExamRequirements(accessToken: string, history = false) {
+  return apiRequest<{ items: ExamRequirementCard[] }>({ path: history ? '/exam/requirements?history=1' : '/exam/requirements', accessToken })
 }
 
 export function getExamRequirement(requirementId: string, accessToken: string) {

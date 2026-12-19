@@ -12,8 +12,10 @@ use App\Modules\Community\Models\CommunityAdCampaign;
 use App\Modules\Community\Models\CommunityAdCampaignSchool;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostPin;
+use App\Modules\Payment\Models\Payment;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CommunityPromotionFlowTest extends TestCase
@@ -135,6 +137,73 @@ class CommunityPromotionFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.sponsored.content', '本校周边打印店，凭学生证立减，支持线上传文件。');
         $this->assertSame(1, CommunityAdCampaign::query()->where('status', 'running')->count());
+    }
+
+    public function test_wechat_paid_ad_campaign_records_system_refund_after_rejection(): void
+    {
+        [$token, $user] = $this->login('13800138204');
+        $campus = Campus::query()->findOrFail($user->campus_id);
+
+        $created = $this->withToken($token)
+            ->withHeaders(['Idempotency-Key' => 'ad-http-wechat', 'X-Client-Platform' => 'wechat-mini'])
+            ->postJson('/api/v1/community/ad-campaigns', [
+                'section' => 'business_promotion',
+                'content' => '校园周边打印店，凭学生证立减，支持线上传文件。',
+                'schools' => [['campus_id' => $campus->id, 'days' => 1]],
+                'payment_method' => 'wechat',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.campaign.status', 'pending_payment');
+        $payment = $created->json('data.payment');
+        $this->assertNotEmpty($payment['payment_no']);
+
+        $this->postJson('/api/v1/payment-notifications/wechat', [
+            'id' => 'notify-promotion-campaign-1',
+            'event_type' => 'TRANSACTION.SUCCESS',
+            'resource' => [
+                'out_trade_no' => $payment['payment_no'],
+                'transaction_id' => 'wx-'.$payment['payment_no'],
+                'trade_state' => 'SUCCESS',
+                'amount' => ['total' => $payment['cash_amount']],
+                'success_time' => now()->toIso8601String(),
+            ],
+        ], ['Wechatpay-Signature' => 'local-test-signature'])->assertOk();
+        $this->assertSame('pending_review', CommunityAdCampaign::query()->where('public_id', $created->json('data.campaign.id'))->value('status'));
+
+        [, $adminToken] = $this->admin('promotion-ad-wechat-reviewer', $user->campus_id);
+        $this->withToken($adminToken)->postJson('/api/v1/admin/community/ad-campaigns/'.$created->json('data.campaign.id').'/review', [
+            'decision' => 'reject',
+            'note' => '宣传内容缺少资质说明。',
+        ])->assertOk()->assertJsonPath('data.campaign.status', 'rejected');
+
+        // 微信支付的推广驳回必须落退款单并提交渠道，不能静默不退款。
+        $refund = DB::table('refunds')->where('payment_id', Payment::query()->where('payment_no', $payment['payment_no'])->value('id'))->first();
+        $this->assertNotNull($refund);
+        $this->assertSame('system', $refund->origin);
+        $this->assertSame((int) $payment['cash_amount'], (int) $refund->refund_external_amount);
+        $this->assertDatabaseHas('refund_components', ['refund_id' => $refund->id, 'component_type' => 'external']);
+    }
+
+    public function test_abandoned_unpaid_promotion_is_cancelled_after_payment_window(): void
+    {
+        [$token, $user] = $this->login('13800138205');
+        $campus = Campus::query()->findOrFail($user->campus_id);
+        $campaignId = $this->withToken($token)
+            ->withHeaders(['Idempotency-Key' => 'ad-http-abandoned', 'X-Client-Platform' => 'wechat-mini'])
+            ->postJson('/api/v1/community/ad-campaigns', [
+                'section' => 'business_promotion',
+                'content' => '校园周边打印店，凭学生证立减，支持线上传文件。',
+                'schools' => [['campus_id' => $campus->id, 'days' => 1]],
+                'payment_method' => 'wechat',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.campaign.status', 'pending_payment')
+            ->json('data.campaign.id');
+
+        // 放弃支付超过渠道支付有效期后必须自动取消，否则永久占用广告位。
+        $this->travel(31)->minutes();
+        $this->artisan('community:expire-promotions')->assertSuccessful();
+        $this->assertSame('cancelled', CommunityAdCampaign::query()->where('public_id', $campaignId)->value('status'));
     }
 
     private function wallet(User $user): int

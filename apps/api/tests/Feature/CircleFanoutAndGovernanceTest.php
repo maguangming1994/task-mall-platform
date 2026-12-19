@@ -228,6 +228,11 @@ class CircleFanoutAndGovernanceTest extends TestCase
         $this->withToken($ownerToken)
             ->putJson("/api/v1/circles/{$circle->public_id}/announcement", ['announcement' => '本周六晚八点线上答疑，记得准时参加。'])
             ->assertOk();
+        $this->withToken($ownerToken)
+            ->putJson("/api/v1/circles/{$circle->public_id}/announcement", ['announcement' => '调整时间', 'notify' => false])
+            ->assertOk();
+        $this->assertSame(1, DB::table('notification_business_events')
+            ->where('user_id', $member->id)->where('scene_code', 'circle_announcement_updated')->count());
         // member 已读公告，其余成员仍未读
         $this->withToken($memberToken)
             ->postJson("/api/v1/circles/{$circle->public_id}/announcements/read")
@@ -240,6 +245,11 @@ class CircleFanoutAndGovernanceTest extends TestCase
         $unreadUserIds = collect($reads->json('data.items'))->pluck('user_id');
         $this->assertTrue($unreadUserIds->contains($member2->public_id));
         $this->assertFalse($unreadUserIds->contains($member->public_id));
+
+        $this->withToken($ownerToken)
+            ->getJson("/api/v1/circles/{$circle->public_id}/announcement-reads?status=read")
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.user_id', $member->public_id);
 
         // 一键提醒：只提醒未读成员，已读成员与操作者不打扰
         $this->withToken($ownerToken)

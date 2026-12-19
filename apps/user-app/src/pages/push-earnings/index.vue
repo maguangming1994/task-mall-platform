@@ -1,31 +1,43 @@
 <template>
-  <view class="push-page">
+  <view class="push-page promo">
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_referrals" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 0;" />
       <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 0;" />
     </view>
     <template v-else>
+    <CampusArt name="promoSky" class="promo-sky" />
     <view class="hero">
-      <text class="hero-label">可提现余额</text>
-      <view class="hero-amount"><text class="cny">¥</text>{{ earnings?.wallet.available_amount || '0.00' }}</view>
+      <CampusArt name="wallet" class="wallet-art" />
+      <text class="hero-label">累计地推佣金</text>
+      <view class="hero-amount"><text class="cny">¥</text>{{ earnings?.wallet.total_commission || '0.00' }}</view>
+      <view class="commission-summary">
+        <text>本月佣金 ¥{{ earnings?.wallet.month_commission || '0.00' }}</text>
+        <text>钱包可提现 ¥{{ earnings?.wallet.available_amount || '0.00' }}</text>
+      </view>
       <view class="hero-stats">
         <view class="stat"><text class="num">¥{{ earnings?.wallet.pending_amount || '0.00' }}</text><text class="lab">待结算</text></view>
         <view class="stat"><text class="num">¥{{ earnings?.wallet.settled_amount || '0.00' }}</text><text class="lab">已结算</text></view>
         <view class="stat"><text class="num">{{ earnings?.level.code || 'A1' }}</text><text class="lab">当前等级</text></view>
+        <button class="withdraw-btn" @tap="goWithdraw">去提现</button>
       </view>
-      <button class="withdraw-btn" @tap="goWithdraw">去提现</button>
     </view>
 
     <view v-if="earnings" class="card rule-card">
       <text class="card-title">当前等级规则</text>
-      <text class="muted">{{ earnings.level.name }} · 佣金系数 ×{{ earnings.level.coefficient.toFixed(3) }} · 团队加成 {{ (earnings.level.team_bonus_rate * 100).toFixed(1) }}%（平台承担）</text>
+      <view class="level-panel">
+        <view class="level-badge">{{ earnings.level.code }}</view>
+        <view>
+          <view>{{ earnings.level.name }} · 佣金系数 ×{{ earnings.level.coefficient.toFixed(3) }}</view>
+          <view>团队加成 {{ (earnings.level.team_bonus_rate * 100).toFixed(1) }}%（平台承担）</view>
+        </view>
+      </view>
       <text class="tiny">佣金与任务积分分账；提现复用现有提现审核流程。</text>
     </view>
 
     <view class="card">
       <text class="card-title">佣金明细</text>
-      <view v-if="!earnings?.items.length" class="muted pad">暂无佣金记录，完成交单并通过审核后会显示在这里。</view>
+      <view v-if="!earnings?.items.length" class="muted pad"><CampusArt name="ledger" class="ledger-art" />暂无佣金记录，完成交单并通过审核后会显示在这里。</view>
       <view v-for="item in earnings?.items" :key="item.id" class="item-row">
         <view class="item-main">
           <text class="item-title">{{ item.task_title || '地推推广' }}</text>
@@ -42,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import CampusArt from '@/components/CampusArt.vue'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { getPushEarnings, type PushEarnings } from '@/api/push'
@@ -80,6 +93,7 @@ onShow(async () => {
 </script>
 
 <style scoped>
+@import '../push-center/promotion.css';
 .push-page { min-height: 100vh; background: #f4f6f4; padding: 12px 12px 32px; box-sizing: border-box; }
 .hero { border-radius: 18px; padding: 18px; background: linear-gradient(135deg, #12d978, #08a152); color: #fff; box-shadow: 0 8px 20px rgba(11, 191, 99, .24); }
 .hero-label { font-size: 12px; opacity: .85; }
@@ -103,4 +117,22 @@ onShow(async () => {
 .item-right { text-align: right; }
 .money { display: block; font-size: 14px; font-weight: 800; color: #08a152; }
 .settle { font-size: 10px; color: #aeb3bb; }
+
+.wallet-art { position:absolute; right:12rpx; top:14rpx; width:256rpx; height:176rpx; mask-image:radial-gradient(ellipse,#000 52%,transparent 74%); }
+.promo .hero-stats { margin-top:48rpx; }
+.ledger-art { width:380rpx; height:270rpx; margin:20rpx auto; }
+.promo .pad { text-align:center; }
+.promo .rule-card { background:linear-gradient(120deg,#fff,#f3fcef); }
+.promo .rule-card .muted { display:block; margin:16rpx 0; font-size:27rpx; }
+.promo .hero .withdraw-btn { background:#fff; color:#0b7932; font-size:30rpx; font-weight:700; }
+
+
+.promo .hero-stats { align-items:center; gap:8rpx; margin-top:28rpx; }
+.promo .stat { min-width:0; flex-direction:column-reverse; gap:8rpx; overflow-wrap:anywhere; }
+.promo .stat .num { font-size:26rpx; }
+.promo .hero .withdraw-btn { margin:0; padding:0 22rpx; font-size:26rpx; height:64rpx; line-height:64rpx; }
+.level-panel { display:flex; align-items:center; gap:32rpx; margin:24rpx 0; font-size:27rpx; line-height:1.9; color:#243b29; }
+.level-badge { width:132rpx; line-height:122rpx; text-align:center; background:linear-gradient(150deg,#8be05b,#0d9443); border:6rpx solid #e5f59a; border-radius:30rpx 30rpx 60rpx 60rpx; color:white; font-weight:850; font-size:48rpx; }
+
+.commission-summary { margin-top:16rpx; border-radius:16rpx; position:relative; display:flex; flex-wrap:wrap; gap:12rpx 28rpx; padding:12rpx 24rpx; font-size:24rpx; background:#fff; color:#175333; }
 </style>

@@ -6,7 +6,10 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\Carpool\Models\CarpoolSignup;
+use App\Modules\Carpool\Models\CarpoolTrip;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
+use App\Modules\Notification\Models\Notification;
 use App\Modules\Operations\Models\FeatureFlag;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,6 +74,67 @@ class CampusToolsFlowTest extends TestCase
             ->assertJsonCount(1, 'data.items');
     }
 
+    public function test_calendar_reminders_are_personal_rescheduled_and_sent_once(): void
+    {
+        $this->travelTo(now()->startOfDay()->setTime(14, 0));
+        $campus = $this->seedCampus();
+        [$token, $user] = $this->phoneLogin('13800139081');
+        [$other] = $this->phoneLogin('13800139082');
+        $admin = $this->adminToken('calendar-reminder-admin');
+        $id = $this->withToken($admin)->postJson('/api/v1/admin/campus-calendar', [
+            'campus_id' => $campus->id, 'title' => '校园迎新晚会', 'type' => 'activity',
+            'start_date' => today()->toDateString(), 'is_published' => true,
+        ])->assertCreated()->json('data.event.id');
+        $path = '/api/v1/campus-calendar/'.$id;
+        $adminPath = '/api/v1/admin/campus-calendar/'.$id;
+        $this->withHeaders(['Authorization' => ''])->getJson($path)->assertNotFound();
+        $this->withToken($token)->putJson($path.'/reminder', ['minutes' => 15])->assertUnprocessable();
+        $this->withToken($admin)->putJson($adminPath, ['start_time' => '15:00'])->assertOk();
+        $this->withToken($token)->getJson($path)->assertOk()->assertJsonPath('data.event.start_time', '15:00');
+        $this->putJson($path.'/reminder', ['minutes' => 17])->assertUnprocessable();
+        $this->putJson($path.'/reminder', ['minutes' => 30])->assertOk();
+        $this->getJson($path)->assertJsonPath('data.reminder_minutes', 30);
+        $this->withToken($other)->getJson($path)->assertJsonPath('data.reminder_minutes', 0);
+        $this->withToken($token)->putJson($path.'/reminder', ['minutes' => 0])->assertOk();
+        $this->assertDatabaseCount('campus_calendar_reminders', 0);
+        $this->putJson($path.'/reminder', ['minutes' => 15])->assertOk();
+        $this->putJson($path.'/reminder', ['minutes' => 30])->assertOk();
+        $this->assertDatabaseCount('campus_calendar_reminders', 1);
+        $this->withToken($admin)->putJson($adminPath, ['start_time' => '15:10'])->assertOk();
+        $this->travel(31)->minutes();
+        $this->artisan('calendar:send-reminders')->assertSuccessful();
+        $this->assertDatabaseCount('campus_calendar_reminders', 1);
+        $this->travel(9)->minutes();
+        $this->artisan('calendar:send-reminders')->assertSuccessful();
+        $this->artisan('calendar:send-reminders')->assertSuccessful();
+        $this->assertDatabaseCount('campus_calendar_reminders', 0);
+        $this->assertSame(1, Notification::query()
+            ->where('user_id', $user->id)->where('scene_code', 'campus_calendar_reminder')->count());
+    }
+
+    public function test_calendar_rejects_elapsed_reminders_and_clears_unpublished_events(): void
+    {
+        $this->travelTo(now()->startOfDay()->setTime(23, 10));
+        $this->seedCampus();
+        [$token] = $this->phoneLogin('13800139083');
+        $admin = $this->adminToken('calendar-unpublish-admin');
+        $id = $this->withToken($admin)->postJson('/api/v1/admin/campus-calendar', [
+            'title' => '跨日活动', 'type' => 'activity',
+            'start_date' => today()->addDay()->toDateString(), 'start_time' => '00:20',
+            'is_published' => true,
+        ])->assertCreated()->json('data.event.id');
+        $path = '/api/v1/campus-calendar/'.$id;
+        $this->withHeaders(['Authorization' => ''])->putJson($path.'/reminder', ['minutes' => 60])->assertUnauthorized();
+        $this->withToken($token)->putJson($path.'/reminder', ['minutes' => 60])->assertOk();
+        $this->travel(11)->minutes();
+        $this->putJson($path.'/reminder', ['minutes' => 60])->assertUnprocessable();
+        $this->putJson($path.'/reminder', ['minutes' => 30])->assertOk();
+        $this->withToken($admin)->putJson('/api/v1/admin/campus-calendar/'.$id, ['is_published' => false])->assertOk();
+        $this->assertDatabaseCount('campus_calendar_reminders', 0);
+        $this->withToken($token)->getJson($path)->assertNotFound();
+        $this->putJson($path.'/reminder', ['minutes' => 15])->assertNotFound();
+    }
+
     public function test_carpool_publish_join_full_leave_and_admin_close_flow(): void
     {
         [$creatorToken] = $this->phoneLogin('13800139002');
@@ -122,6 +186,130 @@ class CampusToolsFlowTest extends TestCase
 
         $this->withToken($thirdToken)->postJson("/api/v1/carpool/trips/{$tripId}/join")
             ->assertUnprocessable()->assertJsonPath('details.errors.trip.0', '该行程已结束，无法报名。');
+    }
+
+    public function test_carpool_share_link_privacy_and_cancelled_state(): void
+    {
+        [$creatorToken] = $this->phoneLogin('13800139031');
+        [$joinerToken] = $this->phoneLogin('13800139032');
+        [$visitorToken] = $this->phoneLogin('13800139033');
+
+        $tripId = $this->withToken($creatorToken)->postJson('/api/v1/carpool/trips', [
+            'origin' => '东校区南门',
+            'destination' => '高铁站',
+            'depart_at' => now()->addDay()->toIso8601String(),
+            'seats_total' => 3,
+            'price_per_person' => 12,
+            'vehicle_type' => '轿车',
+            'contact_note' => '提前十分钟集合',
+        ])->assertCreated()->json('data.id');
+
+        // 分享链接回跳：游客打开同一行程（带本校区头），只能看到行程本身，成员与集合方式隐藏。
+        $campus = Campus::query()->where('code', 'test-campus')->firstOrFail();
+        $this->flushHeaders();
+        $this->withHeaders(['X-Campus-Id' => $campus->public_id])
+            ->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.id', $tripId)
+            ->assertJsonPath('data.contact_note', null)
+            ->assertJsonCount(0, 'data.participants')
+            ->assertJsonPath('data.can_join', true);
+
+        // 已登录但未报名：同样不返回成员和联系方式。
+        $this->withToken($visitorToken)->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.contact_note', null)
+            ->assertJsonCount(0, 'data.participants');
+
+        $this->withToken($joinerToken)->postJson("/api/v1/carpool/trips/{$tripId}/join")
+            ->assertOk()
+            ->assertJsonPath('data.joined_by_me', true)
+            ->assertJsonPath('data.seats_taken', 2);
+
+        $this->withToken($joinerToken)->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.contact_note', '提前十分钟集合')
+            ->assertJsonCount(2, 'data.participants');
+
+        // 备注只对发起人本人和该成员可见。
+        $tripDatabaseId = CarpoolTrip::query()->where('public_id', $tripId)->value('id');
+        $signups = CarpoolSignup::query()->where('trip_id', $tripDatabaseId)->orderBy('id')->get();
+        $signups[0]->update(['remark' => '带一把伞']);
+        $signups[1]->update(['remark' => '东门等']);
+
+        $this->withToken($joinerToken)->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.participants.0.remark', null)
+            ->assertJsonPath('data.participants.1.remark', '东门等');
+
+        $this->withToken($creatorToken)->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.participants.0.remark', '带一把伞')
+            ->assertJsonPath('data.participants.1.remark', '东门等');
+
+        // 发起人取消后，已报名成员仍能看到取消状态与成员信息，游客只看到已取消。
+        $this->withToken($creatorToken)->postJson("/api/v1/carpool/trips/{$tripId}/cancel")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+
+        $this->flushHeaders();
+        $this->withHeaders(['X-Campus-Id' => $campus->public_id])
+            ->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')
+            ->assertJsonPath('data.contact_note', null)
+            ->assertJsonCount(0, 'data.participants');
+
+        $this->withToken($joinerToken)->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')
+            ->assertJsonPath('data.contact_note', '提前十分钟集合')
+            ->assertJsonCount(2, 'data.participants');
+
+        $this->withToken($visitorToken)->postJson("/api/v1/carpool/trips/{$tripId}/join")
+            ->assertUnprocessable()
+            ->assertJsonPath('details.errors.trip.0', '该行程已结束，无法报名。');
+    }
+
+    public function test_carpool_guest_detail_is_isolated_by_request_campus(): void
+    {
+        [$creatorToken] = $this->phoneLogin('13800139051');
+        $campus = Campus::query()->where('code', 'test-campus')->firstOrFail();
+
+        $tripId = $this->withToken($creatorToken)->postJson('/api/v1/carpool/trips', [
+            'origin' => '东校区南门',
+            'destination' => '高铁站',
+            'depart_at' => now()->addDay()->toIso8601String(),
+            'seats_total' => 3,
+            'price_per_person' => 12,
+        ])->assertCreated()->json('data.id');
+
+        // 同校区游客可以打开分享链接。
+        $this->flushHeaders();
+        $this->withHeaders(['X-Campus-Id' => $campus->public_id])
+            ->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertOk()
+            ->assertJsonPath('data.id', $tripId);
+
+        // 异校区游客按不存在处理，避免分享链接跨校区泄露行程。
+        $other = Campus::query()->create([
+            'code' => 'carpool-other-campus',
+            'name' => '拼车第二校区',
+            'status' => 'active',
+            'catalog_type' => 'manual',
+            'catalog_status' => 'manual',
+        ]);
+        $this->flushHeaders();
+        $this->withHeaders(['X-Campus-Id' => $other->public_id])
+            ->getJson('/api/v1/carpool/trips/'.$tripId)
+            ->assertNotFound();
+
+        // 缺少校区上下文同样不可见。
+        $this->flushHeaders();
+        $this->getJson('/api/v1/carpool/trips/'.$tripId)->assertNotFound();
+
+        // 已登录用户仍按自身绑定校区访问，不受游客规则影响。
+        $this->withToken($creatorToken)->getJson('/api/v1/carpool/trips/'.$tripId)->assertOk();
     }
 
     public function test_circle_list_join_leave_and_members(): void
@@ -220,6 +408,34 @@ class CampusToolsFlowTest extends TestCase
         $runner = ExpressPickupRunner::query()->where('user_id', $riderUser->id)->first();
         $this->assertNotNull($runner);
         $this->assertSame('active', $runner->status);
+        $campusId = $riderUser->campus_id;
+        $this->assertEquals($campusId, $runner->campus_id);
+        $check = function (?string $status, bool $other = false) use ($userToken): void {
+            $this->withToken($userToken)->getJson('/api/v1/me/rider-application')->assertOk()
+                ->assertJsonPath('data.can_take_orders', $status === 'active')
+                ->assertJsonPath('data.other_campus', $other)
+                ->assertJsonPath('data.runner_status', $status);
+            $profile = $this->getJson('/api/v1/express-pickup/runners/me')->assertOk();
+            $this->assertSame($status, $profile->json('data.runner.status'));
+            $this->getJson('/api/v1/express-pickup/runner/orders')->assertStatus($status === 'active' ? 200 : 422);
+        };
+        $check('active');
+        $review = "/api/v1/admin/rider-applications/$applicationId/review";
+        $runnerReview = "/api/v1/admin/express-pickup/runners/{$runner->public_id}/review";
+        $this->withToken($adminToken)->postJson($runnerReview, ['status' => 'suspended', 'reason' => '待复核'])->assertOk();
+        $check('suspended');
+        $this->withToken($adminToken)->postJson($review, ['decision' => 'approve'])->assertUnprocessable();
+        $check('suspended');
+        $this->withToken($adminToken)->postJson($runnerReview, ['status' => 'active'])->assertOk();
+        $check('active');
+        $other = Campus::create(['code' => 'second-campus', 'name' => '第二校区', 'status' => 'active',
+            'catalog_type' => 'manual', 'catalog_status' => 'manual']);
+        $riderUser->forceFill(['campus_id' => $other->id])->save();
+        $check(null, true);
+        $riderUser->forceFill(['campus_id' => $campusId])->save();
+        $check('active');
+        $this->withToken($adminToken)->postJson($review, ['decision' => 'reject', 'note' => '撤销认证'])->assertOk();
+        $check('rejected');
     }
 
     private function seedCampus(): Campus

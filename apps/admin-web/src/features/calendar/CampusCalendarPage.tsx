@@ -19,6 +19,7 @@ interface FormValues {
   title: string
   type: CalendarEventType
   start_date: string
+  start_time?: string
   end_date?: string
   semester?: string
   week_no?: number
@@ -68,7 +69,7 @@ export function CampusCalendarPage() {
 
   const openCreate = () => {
     setEditing(null)
-    form.setFieldsValue({ campus_id: null, title: '', type: 'other', start_date: '', end_date: '', semester: '', week_no: undefined, location: '', description: '', is_published: true, sort_order: 0 })
+    form.setFieldsValue({ campus_id: null, title: '', type: 'other', start_date: '', start_time: '', end_date: '', semester: '', week_no: undefined, location: '', description: '', is_published: true, sort_order: 0 })
     setModalOpen(true)
   }
 
@@ -79,6 +80,7 @@ export function CampusCalendarPage() {
       title: row.title,
       type: row.type,
       start_date: row.start_date,
+      start_time: row.start_time ?? '',
       end_date: row.end_date ?? '',
       semester: row.semester ?? '',
       week_no: row.week_no ?? undefined,
@@ -95,6 +97,7 @@ export function CampusCalendarPage() {
     const payload: CampusCalendarEventInput = {
       ...values,
       campus_id: values.campus_id ?? null,
+      start_time: values.start_time || null,
       end_date: values.end_date?.trim() ? values.end_date.trim() : null,
       semester: values.semester?.trim() ? values.semester.trim() : null,
       week_no: values.week_no ?? null,
@@ -179,7 +182,7 @@ export function CampusCalendarPage() {
             },
             {
               title: '日期', dataIndex: 'start_date', width: 200,
-              render: (_: string, row) => `${row.start_date}${row.end_date ? ` ~ ${row.end_date}` : ''}`,
+              render: (_: string, row) => `${row.start_date} ${row.start_time ?? ''}${row.end_date ? ` ~ ${row.end_date}` : ''}`,
             },
             {
               title: '学期 / 周次', width: 180,
@@ -259,6 +262,11 @@ export function CampusCalendarPage() {
             </Col>
           </Row>
           <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="start_time" label="开始时间（北京时间）" extra="填写后，用户可设置活动前的站内提醒。">
+                <Input type="time" step={60} />
+              </Form.Item>
+            </Col>
             <Col span={12}>
               <Form.Item name="sort_order" label="排序">
                 <InputNumber min={0} max={9999} style={{ width: '100%' }} />

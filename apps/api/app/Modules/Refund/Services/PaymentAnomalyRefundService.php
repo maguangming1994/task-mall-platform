@@ -2,6 +2,7 @@
 
 namespace App\Modules\Refund\Services;
 
+use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Refund\Models\Refund;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,7 @@ use Throwable;
  * 适用于非订单类支付（课程报名、课程包、二手、代取、社区推广、钱包充值）。
  * 这些业务没有订单可走售后流程，因此由支付回调在事务提交后直接补一笔
  * origin=system 的退款单，并立即提交外部渠道。
+ * 管理员主动发起的退款沿用同一套落库与重试机制，仅把来源标记为 origin=admin。
  */
 class PaymentAnomalyRefundService
 {
@@ -22,7 +24,7 @@ class PaymentAnomalyRefundService
 
     public function __construct(private readonly RefundService $refunds) {}
 
-    public function refund(Payment $payment, string $reasonCode, string $reason): ?Refund
+    public function refund(Payment $payment, string $reasonCode, string $reason, ?AdminUser $admin = null): ?Refund
     {
         $payment = Payment::query()->find($payment->id);
         if ($payment === null || $payment->status !== 'succeeded' || (int) $payment->cash_amount <= 0) {
@@ -38,7 +40,7 @@ class PaymentAnomalyRefundService
             return $existing;
         }
 
-        $refund = $this->createRefund($payment, $reasonCode, $reason);
+        $refund = $this->createRefund($payment, $reasonCode, $reason, $admin);
 
         try {
             return $this->refunds->dispatchProviderRefund($refund);
@@ -51,7 +53,7 @@ class PaymentAnomalyRefundService
         }
     }
 
-    private function createRefund(Payment $payment, string $reasonCode, string $reason): Refund
+    private function createRefund(Payment $payment, string $reasonCode, string $reason, ?AdminUser $admin = null): Refund
     {
         $idempotencyHash = hash('sha256', 'system-refund:'.$payment->payment_no);
         $existing = Refund::query()->where('idempotency_key_hash', $idempotencyHash)->first();
@@ -59,14 +61,14 @@ class PaymentAnomalyRefundService
             return $existing;
         }
 
-        return DB::transaction(function () use ($payment, $reasonCode, $reason, $idempotencyHash): Refund {
+        return DB::transaction(function () use ($payment, $reasonCode, $reason, $idempotencyHash, $admin): Refund {
             $refund = Refund::query()->create([
                 'refund_no' => 'RS'.now()->format('YmdHis').strtoupper(Str::random(8)),
                 'order_id' => null,
                 'payment_id' => $payment->id,
                 'user_id' => $payment->user_id,
-                'origin' => 'system',
-                'service_type' => 'system_anomaly',
+                'origin' => $admin === null ? 'system' : 'admin',
+                'service_type' => $admin === null ? 'system_anomaly' : 'refund_only',
                 'reason_code' => $reasonCode,
                 'reason_name_snapshot' => mb_substr($reason, 0, 100),
                 'description' => mb_substr($reason, 0, 500),
@@ -75,6 +77,8 @@ class PaymentAnomalyRefundService
                 'refund_wallet_amount' => 0,
                 'refund_points' => 0,
                 'refund_external_amount' => (int) $payment->cash_amount,
+                'reviewed_by_admin_id' => $admin?->id,
+                'review_note' => $admin === null ? null : mb_substr($reason, 0, 500),
                 'idempotency_key_hash' => $idempotencyHash,
             ]);
             DB::table('refund_components')->insert([

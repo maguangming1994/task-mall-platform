@@ -1,12 +1,12 @@
 <template>
-  <view v-if="visible" class="poster-mask" @click.self="emit('close')">
-    <view class="poster-sheet">
+  <view v-if="visible" class="poster-mask" :class="{ 'circle-overlay': qrTargetType === 'circle' }" @click.self="!savingPoster && emit('close')">
+    <view class="poster-sheet" :class="{ 'circle-poster': qrTargetType === 'circle' }">
       <view class="poster-head">
         <view>
           <text class="poster-kicker">{{ kicker }}</text>
           <text class="poster-title">{{ heading }}</text>
         </view>
-        <button class="poster-close" aria-label="关闭海报" @click="emit('close')">×</button>
+        <button class="poster-close" :disabled="savingPoster" aria-label="关闭海报" @click="emit('close')">×</button>
       </view>
       <view class="poster-preview" :style="previewStyle">
         <canvas :id="canvasId" :canvas-id="canvasId" class="poster-canvas" :style="previewStyle" :width="posterWidth" :height="posterHeight" />
@@ -14,8 +14,9 @@
       </view>
       <text class="poster-tip">保存海报后可发送给好友或发布到朋友圈，扫码即可查看详情。</text>
       <view class="poster-actions">
+        <button v-if="inviteCode" class="poster-copy" @click="copyInviteCode">复制口令</button>
         <button class="poster-copy" @click="copyLink">复制链接</button>
-        <button class="poster-save" :disabled="!posterReady" @click="savePoster">保存海报</button>
+        <button class="poster-save" :loading="savingPoster" :disabled="!posterReady || savingPoster" @click="savePoster">保存海报</button>
       </view>
     </view>
 
@@ -45,6 +46,7 @@ const props = withDefaults(defineProps<{
   /** 是否显示海报弹层 */
   visible: boolean
   /** 后端海报模板编码，为空时直接使用内置默认模板 */
+  inviteCode?: string
   templateCode?: string
   /** 弹层顶部小标题 */
   kicker?: string
@@ -99,6 +101,7 @@ const auth = useAuthStore()
 const instance = getCurrentInstance()
 
 const posterReady = ref(false)
+const savingPoster = ref(false)
 const posterWidth = ref(330)
 const posterHeight = ref(520)
 // H5 保存时生成的图片地址，用于长按保存
@@ -144,6 +147,7 @@ watch(
 
 // 内置默认模板：后端模板不存在或接口失败时兜底，保证海报始终可生成
 function createDefaultTemplate(): PosterTemplate {
+  const circle = props.qrTargetType === 'circle'
   return {
     public_id: 'default',
     code: 'default',
@@ -151,15 +155,15 @@ function createDefaultTemplate(): PosterTemplate {
     canvas_width: 330,
     canvas_height: 520,
     background_type: 'gradient',
-    background_value: { stops: ['#0e799d', '#19c6d1', '#76df63'], angle: 135 },
+    background_value: { stops: circle ? ['#387fff', '#164bdd'] : ['#0e799d', '#19c6d1', '#76df63'], angle: 135 },
     banner_config: {
-      label_text: '', label_color: '#10213a', label_bg: '#ffdb4d',
-      title_text: '', title_color: '#ffffff',
+      label_text: circle ? '校园圈子 · 邀请函' : '', label_color: '#10213a', label_bg: circle ? '#ffffff' : '#ffdb4d',
+      title_text: '', title_color: circle ? '#102650' : '#ffffff',
     },
     body_config: { card_bg: 'rgba(255,255,255,.96)', category_color: '#60798d', content_color: '#173c58' },
     qrcode_config: {
-      cta_text: '扫码查看详情', cta_color: '#173c58',
-      helper_text: '扫码查看详情，分享给朋友', helper_color: '#173c58',
+      cta_text: circle ? '扫码加入圈子' : '扫码查看详情', cta_color: '#173c58',
+      helper_text: circle ? '也可在探索圈子输入口令' : '扫码查看详情，分享给朋友', helper_color: '#173c58',
       brand_watermark: '任务商城 · 校园生活', brand_color: '#748895',
       footer_text: '任务商城 · 校园成长与奖励平台', footer_color: '#ffffff',
     },
@@ -200,7 +204,10 @@ function fitCanvas() {
   const system = uni.getSystemInfoSync()
   const baseW = template.value.canvas_width || 330
   const baseH = template.value.canvas_height || 520
-  const fitW = Math.max(300, Math.min(360, system.windowWidth - 48))
+  // The circle sheet has 24rpx outer and 24rpx inner gutters on each side.
+  const fitW = props.qrTargetType === 'circle'
+    ? Math.floor(Math.min(360, system.windowWidth * (750 - 96) / 750))
+    : Math.max(300, Math.min(360, system.windowWidth - 48))
   posterWidth.value = fitW
   posterHeight.value = Math.round(fitW * (baseH / baseW))
 }
@@ -211,7 +218,9 @@ async function drawPoster() {
   const backgroundTemplate = tpl.background_type === 'image' && !tpl.background_value?.image_url && props.imageUrl
     ? { ...tpl, background_value: { ...tpl.background_value, image_url: props.imageUrl } }
     : tpl
-  const background = await getPosterBackground(backgroundTemplate)
+  const background = props.qrTargetType === 'circle' && tpl.public_id === 'default'
+    ? await uni.getImageInfo({ src: '/static/circle-ui/02/hero.png' }).catch(() => null)
+    : await getPosterBackground(backgroundTemplate)
   if (!props.visible) return
   let ctx: UniApp.CanvasContext
   // #ifdef MP
@@ -272,7 +281,15 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
   const txt = (value: unknown, fallback: string) => applyPosterVars((value as string) || fallback, vars)
 
   // 背景：图片背景按 cover 铺满，避免拉伸变形
-  if (bg) {
+  if (props.qrTargetType === 'circle' && tpl.public_id === 'default') {
+    applyBackground(ctx, width, height, scale, tpl)
+    ctx.setFillStyle('#c8e4ff')
+    ctx.fillRect(0, 0, width, px(225))
+    if (bg) ctx.drawImage(bg.path, -width * 0.053, -px(44), width * 1.08, px(266))
+    ctx.setFillStyle('rgba(255,255,255,.52)')
+    roundedRect(ctx, px(12), px(54), px(306), px(115), px(16))
+    ctx.fill()
+  } else if (bg) {
     const imgRatio = bg.width / bg.height
     const canvasRatio = width / height
     let drawW = width
@@ -320,9 +337,15 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
     ctx.fillText(`# ${props.label}`, px(cardX + 20), px(cardY + 32))
   }
   if (props.content) {
-    ctx.setFillStyle(contentColor); ctx.setFontSize(px(16))
+    const circleInvite = props.qrTargetType === 'circle' && tpl.public_id === 'default'
+    if (circleInvite) {
+      ctx.setFillStyle('#edf4ff')
+      roundedRect(ctx, px(cardX + 14), px(cardY + 42), px(cardW - 28), px(70), px(16))
+      ctx.fill()
+    }
+    ctx.setFillStyle(circleInvite ? '#1059eb' : contentColor); ctx.setFontSize(px(16))
     // 卡片宽 294，内边距 40，可用 254px；254/16≈15.9，故每行最多 15 字
-    posterLines(props.content, 15).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + 64 + index * 25)))
+    posterLines(props.content, 15).slice(0, 2).forEach((line, index) => ctx.fillText(line, px(cardX + 20), px(cardY + (circleInvite ? 72 : 64) + index * 25)))
   }
 
   // CTA 小标签
@@ -368,7 +391,8 @@ function paint(ctx: UniApp.CanvasContext, bg: { path: string; width: number; hei
 }
 
 function savePoster() {
-  if (!posterReady.value) return
+  if (!posterReady.value || savingPoster.value) return
+  savingPoster.value = true
   const options: UniApp.CanvasToTempFilePathOptions = {
     canvasId: props.canvasId,
     width: posterWidth.value,
@@ -378,27 +402,40 @@ function savePoster() {
     success: (result) => {
       // #ifdef H5
       // H5 无法直接写入相册，展示图片引导用户长按保存
+      savingPoster.value = false
       previewImage.value = result.tempFilePath
       uni.showToast({ title: '长按图片可保存', icon: 'none' })
       // #endif
       // #ifndef H5
       uni.saveImageToPhotosAlbum({
         filePath: result.tempFilePath,
+        complete: () => { savingPoster.value = false },
         success: () => uni.showToast({ title: '海报已保存', icon: 'success' }),
         fail: () => uni.showToast({ title: '请允许保存到相册', icon: 'none' }),
       })
       // #endif
     },
-    fail: () => uni.showToast({ title: '海报生成失败，请重试', icon: 'none' }),
+    fail: () => {
+      savingPoster.value = false
+      uni.showToast({ title: '海报生成失败，请重试', icon: 'none' })
+    },
   }
-  // #ifdef MP
-  uni.canvasToTempFilePath(options, instance?.proxy)
-  // #endif
-  // #ifndef MP
-  uni.canvasToTempFilePath(options)
-  // #endif
+  try {
+    // #ifdef MP
+    uni.canvasToTempFilePath(options, instance?.proxy)
+    // #endif
+    // #ifndef MP
+    uni.canvasToTempFilePath(options)
+    // #endif
+  } catch {
+    savingPoster.value = false
+    uni.showToast({ title: '海报生成失败，请重试', icon: 'none' })
+  }
 }
 
+function copyInviteCode() {
+  if (props.inviteCode) uni.setClipboardData({ data: props.inviteCode })
+}
 function copyLink() {
   if (!shareLink.value) return
   uni.setClipboardData({ data: shareLink.value, success: () => uni.showToast({ title: '链接已复制', icon: 'success' }) })
@@ -407,7 +444,7 @@ function copyLink() {
 
 <style scoped>
 .poster-mask{position:fixed;z-index:90;inset:0;display:flex;align-items:center;justify-content:center;padding:28rpx;box-sizing:border-box;background:rgba(23,26,23,.45)}
-.poster-sheet{width:100%;max-width:720rpx;padding:30rpx 28rpx 28rpx;box-sizing:border-box;border-radius:36rpx;background:#fff;box-shadow:0 30rpx 80rpx rgba(23,26,23,.25)}
+.poster-sheet{max-height:90vh;overflow-y:auto;width:100%;max-width:720rpx;padding:30rpx 28rpx 28rpx;box-sizing:border-box;border-radius:36rpx;background:#fff;box-shadow:0 30rpx 80rpx rgba(23,26,23,.25)}
 .poster-head{display:flex;align-items:center;justify-content:space-between}
 .poster-kicker,.poster-title{display:block}
 .poster-kicker{color:#08A152;font-size:22rpx;font-weight:800;letter-spacing:2rpx}
@@ -432,4 +469,16 @@ function copyLink() {
 .poster-image-done{height:72rpx;margin:0;padding:0 56rpx;border:0;border-radius:999rpx;background:#fff;color:#191B1F;font-size:28rpx;font-weight:700;line-height:72rpx}
 .poster-image-done::after{border:0}
 @keyframes poster-spin{to{transform:rotate(360deg)}}
+.circle-poster { background:linear-gradient(180deg,#e9f3ff,#fff 30%); color:#0d1b3e }
+.circle-poster .poster-kicker { color:#145eff }
+.circle-poster .poster-copy { background:#e7efff; color:#145eff }
+.circle-poster .poster-save { background:linear-gradient(125deg,#3384ff,#0c54ee); color:white }
+.poster-mask.circle-overlay { z-index:1500; padding:20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom)) }
+.circle-overlay .circle-poster { max-height:100%; overflow-y:auto; padding:24rpx }
+.circle-overlay .poster-actions { position:sticky; bottom:0; background:white; padding:10rpx 0 }
+.circle-overlay .poster-actions {display:flex;gap:10rpx}
+.circle-overlay .poster-actions button {flex:1;padding:0;font-size:24rpx;border-radius:40rpx}
+.circle-overlay .poster-preview {margin:20rpx auto 0}
+.circle-overlay .poster-actions {padding:14rpx 0 0}
+.circle-overlay .poster-tip {margin:16rpx 0}
 </style>

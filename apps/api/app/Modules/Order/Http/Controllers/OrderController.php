@@ -5,12 +5,15 @@ namespace App\Modules\Order\Http\Controllers;
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\CardKey\Models\CardKeyItem;
+use App\Modules\CardKey\Models\CardKeyViewLog;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderBatch;
 use App\Modules\Order\Services\CheckoutOrderService;
 use App\Modules\Refund\Models\Refund;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
@@ -35,7 +38,8 @@ class OrderController extends Controller
                 (int) ($filters['page'] ?? 1),
             );
 
-        $orders = collect($paginator->items())->map(fn ($order) => $service->presentOrder($order))->values();
+        // 列表不返回卡密明文交付内容，避免整页订单批量泄露；详情接口仍完整返回。
+        $orders = collect($paginator->items())->map(fn ($order) => $service->presentOrder($order, false))->values();
 
         return ApiResponse::success([
             'items' => $orders,
@@ -76,7 +80,10 @@ class OrderController extends Controller
     {
         abort_unless($order->user_id === $request->user()->id, 404);
 
-        return ApiResponse::success($service->presentOrder($order));
+        $payload = $service->presentOrder($order);
+        $this->recordCardKeyView($request, $order);
+
+        return ApiResponse::success($payload);
     }
 
     public function batch(Request $request, OrderBatch $orderBatch, CheckoutOrderService $service): JsonResponse
@@ -84,5 +91,28 @@ class OrderController extends Controller
         abort_unless($orderBatch->user_id === $request->user()->id, 404);
 
         return ApiResponse::success($service->presentBatch($orderBatch));
+    }
+
+    /** 记录用户查看已发放卡密的时间与次数，用于售后争议溯源。 */
+    private function recordCardKeyView(Request $request, Order $order): void
+    {
+        $itemIds = DB::table('card_key_items')
+            ->where('order_id', $order->id)
+            ->where('status', CardKeyItem::STATUS_SOLD)
+            ->pluck('id');
+        if ($itemIds->isEmpty()) {
+            return;
+        }
+        foreach ($itemIds as $itemId) {
+            CardKeyViewLog::query()->create([
+                'card_key_item_id' => (int) $itemId,
+                'order_id' => $order->id,
+                'viewer_type' => CardKeyViewLog::VIEWER_USER,
+                'viewer_id' => $order->user_id,
+                'view_type' => CardKeyViewLog::VIEW_DETAIL,
+                'ip' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
+            ]);
+        }
     }
 }

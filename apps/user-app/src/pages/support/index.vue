@@ -1,37 +1,41 @@
 <template>
-  <view class="page">
+  <view :style="navAreaStyle" class="page">
     <view class="subnav">
       <view class="back" role="button" aria-label="返回上一页" @click="goBack"><text>‹</text></view>
-      <text class="nav-title">帮助与反馈</text>
+      <text class="nav-title">{{ panel === 'help' ? '帮助与反馈' : panel === 'contact' ? '联系客服' : '意见反馈' }}</text>
       <view class="nav-spacer" aria-hidden="true" />
     </view>
 
-    <view class="search-bar">
-      <view class="search-box"><text class="search-ic">⌕</text><text>搜索常见问题</text></view>
-    </view>
-
-    <view class="card">
-      <view class="sec-title"><text class="sec-name">常见问题</text></view>
-      <view class="qa-row">如何接单？<text class="chev">›</text></view>
-      <view class="qa-row">积分如何获取？<text class="chev">›</text></view>
-      <view class="qa-row">如何发布闲置？<text class="chev">›</text></view>
-      <view class="qa-row">如何联系卖家？<text class="chev">›</text></view>
-    </view>
-
-    <view class="card">
-      <view class="sec-title"><text class="sec-name">联系客服</text></view>
-      <view class="sp-svc" @click="previewQRCode">
-        <view class="svc-ic">服</view>
-        <view class="svc-tx"><text class="svc-b">在线客服</text><text class="svc-p">工作日 9:00 - 21:00</text></view>
-        <text class="tag tag-green">在线</text>
+    <CampusArt class="support-sky" name="landscape" />
+    <template v-if="panel === 'help'">
+      <view class="card questions">
+        <view class="query"><icon type="search" size="16" /><input v-model="query" placeholder="搜索常见问题" /></view>
+        <view v-for="item in matches" :key="item.icon">
+          <view class="qa-row" @click="expanded = expanded === item.icon ? '' : item.icon">
+            <CampusArt :name="item.icon" class="question-icon" />
+            <text class="question">{{ item.title }}</text><text class="chev">{{ expanded === item.icon ? '−' : '›' }}</text>
+          </view>
+          <view v-if="expanded === item.icon" class="answer">{{ item.answer }}</view>
+        </view>
+        <view v-if="!matches.length" class="answer">没有找到相关问题，可直接联系客服。</view>
       </view>
-      <view class="sp-svc">
-        <view class="svc-ic">☎</view>
-        <view class="svc-tx"><text class="svc-b">客服电话</text><text class="svc-p">400-820-1024</text></view>
-        <text class="chev">›</text>
+      <view class="card help-agent" @click="switchPanel('contact')">
+        <CampusArt name="assistant" class="assistant" />
+        <view><view class="agent-title">在线客服</view><view>工作日 9:00 - 21:00</view>
+          <view>客服电话　400-820-1024</view><view>{{ support.qr_code_url ? '查看客服二维码' : '客服二维码待配置' }}</view>
+        </view>
       </view>
-    </view>
-
+      <view class="help-actions">
+        <button v-if="modules.isLaunched('module_feedback')" class="help-secondary" @click="switchPanel('feedback')">意见反馈</button>
+        <button class="help-primary" @click="switchPanel('contact')">联系客服</button>
+      </view>
+    </template>
+    <template v-else-if="panel === 'contact'">
+      <view class="card hotline">
+        <CampusArt name="headset" class="headset" />
+        <view class="agent-title">在线客服和热线</view>
+        <view class="phone-number" @click="callService">400-820-1024</view>
+      </view>
     <view class="card qr-card">
       <view class="sec-title"><text class="sec-name">客服二维码</text><text class="online-pill" :class="{ configured: Boolean(support.qr_code_url) }">{{ support.qr_code_url ? '已配置' : '待配置' }}</text></view>
       <view class="qr-stage">
@@ -46,38 +50,57 @@
           <button class="retry-button" @click="loadSupport">重新加载</button>
         </view>
         <view v-else-if="support.qr_code_url" class="qr-frame" role="button" aria-label="预览客服二维码" @click="previewQRCode">
-          <image class="qr-image" :src="support.qr_code_url" mode="aspectFit" :show-menu-by-longpress="true" />
+          <image class="qr-image" :src="support.qr_code_url" mode="aspectFit" :show-menu-by-longpress="true" @error="loadError = '图片暂时无法显示，请重新加载'" />
         </view>
         <view v-else class="qr-empty">
           <text class="qr-empty-mark">码</text>
           <strong>客服二维码待配置</strong>
-          <text>请管理员在后台“首页悬浮客服”中上传二维码。</text>
+          <text>可拨打上方热线或返回帮助页提交意见反馈。</text>
         </view>
       </view>
 
-      <text class="scan-tip">{{ support.qr_code_url ? (support.qr_code_tip || '长按二维码识别，或使用扫一扫') : '配置后可扫码联系在线客服' }}</text>
-      <button v-if="support.qr_code_url" class="preview-button" @click="previewQRCode">查看二维码大图</button>
+      <text v-if="!loading && !loadError" class="scan-tip">{{ support.qr_code_url ? (support.qr_code_tip || '长按二维码识别，或使用扫一扫') : '配置后可扫码联系在线客服' }}</text>
+      <button v-if="!loading && !loadError && support.qr_code_url" class="preview-button" @click="previewQRCode">查看二维码大图</button>
     </view>
 
-    <view class="card">
+    <view v-if="support.qr_code_url" class="card">
       <view class="sec-title"><text class="sec-name">扫码说明</text></view>
       <view class="guide-step"><strong>1</strong><text>长按二维码，选择识别图中二维码</text></view>
       <view class="guide-step"><strong>2</strong><text>进入客服小程序后发送你的问题</text></view>
       <view class="guide-step"><strong>3</strong><text>涉及订单或任务时，请同时提供相关编号</text></view>
     </view>
 
-    <view v-if="modules.isLaunched('module_feedback')" class="card feedback-card">
-      <view class="sec-title"><text class="sec-name">意见反馈</text></view>
-      <textarea v-model="feedback" class="feedback-input" placeholder="描述你遇到的问题或建议…" />
-      <view class="upload-grid"><view class="upload-add"><text class="up-plus">＋</text><text class="up-text">添加截图 0/3</text></view></view>
+    </template>
+    <view v-else-if="modules.isLaunched('module_feedback')" class="card feedback-card">
+      <view class="agent-title">描述你遇到的问题或建议</view>
+      <textarea v-model="feedback" :disabled="sending" class="feedback-input" maxlength="5000" placeholder="请输入详细内容，至少 5 个字" />
+      <view class="char-count">{{ feedback.length }}/5000</view>
+      <view class="agent-title">添加截图　{{ screenshots.length }}/3</view>
+      <view class="feedback-files">
+        <view v-for="(file, i) in screenshots" :key="file.fileId" class="feedback-image">
+          <image :src="file.previewUrl" mode="aspectFill" @click="previewFile(i)" />
+          <view class="remove-file" role="button" aria-label="移除截图" @click="!sending && screenshots.splice(i,1)">×</view>
+        </view>
+        <view v-if="screenshots.length < 3" class="plus-file" role="button" aria-label="添加截图" @click="pickFile">{{ uploading ? '…' : '＋' }}</view>
+      </view>
+      <view class="privacy-tip">请遮挡手机号、取件码等个人信息后再上传。</view>
+      <button class="help-primary" :loading="sending" :disabled="sending || uploading" @click="submitFeedback">提交反馈</button>
     </view>
-    <view v-if="modules.isLaunched('module_feedback')" class="feedback-action"><button class="feedback-btn" @click="submitFeedback">提交反馈</button></view>
-    <AppTabBar current-target="account" />
+    <view v-else class="card answer">{{ modules.resolved ? '意见反馈暂未开放，可通过客服联系平台。' : '正在加载…' }}</view>
+    <AppTabBar v-if="panel === 'help'" current-target="account" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { navigationArea } from '@/utils/safeArea'
+const navAreaStyle = navigationArea()
+import CampusArt from '@/components/CampusArt.vue'
+import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { useAuthStore } from '@/stores/auth'
+import { navigateToLogin } from '@/utils/authRedirect'
+import { createSupportTicket } from '@/api/support'
+import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { onShow } from '@dcloudio/uni-app'
 import { loadHomeContent, type HomeFloatingSupport } from '@/api/home'
 import AppTabBar from '@/components/AppTabBar.vue'
@@ -101,12 +124,61 @@ const loadError = ref('')
 const feedback = ref('')
 let supportLoaded = false
 
-function submitFeedback() {
-  if (!feedback.value.trim()) {
-    uni.showToast({ title: '请描述你遇到的问题或建议', icon: 'none' })
-    return
-  }
-  uni.showModal({ title: '提交反馈', content: '意见反馈提交功能即将开放，当前可通过上方在线客服二维码联系我们。', showCancel: false })
+const auth = useAuthStore()
+type Panel = 'help' | 'feedback' | 'contact'
+const panel = ref<Panel>('help')
+const expanded = ref('')
+const query = ref('')
+const faqs = [
+  { icon: 'order', title: '如何接单？', answer: '进入任务大厅，选择任务并阅读领取条件和提交要求。点击立即接单后，可在我的任务中查看进度。' },
+  { icon: 'points', title: '积分如何获取？', answer: '在任务大厅选择带积分奖励的任务，按要求完成并提交。奖励发放后可在资产明细中查看。' },
+  { icon: 'store', title: '如何发布闲置？', answer: '进入闲置市场，点击发布，添加商品照片、价格与描述，确认信息后提交。' },
+  { icon: 'seller', title: '如何联系卖家？', answer: '打开闲置商品详情，通过聊天入口联系卖家，可在消息列表中继续沟通。' },
+]
+const matches = computed(() => faqs.filter(f => (f.title + f.answer).includes(query.value.trim())))
+const screenshots = ref<Array<{ fileId: string; previewUrl: string }>>([])
+const uploading = ref(false)
+const sending = ref(false)
+onLoad(options => {
+  if (options?.panel === 'contact' || options?.panel === 'feedback') panel.value = options.panel
+})
+function switchPanel(next: Panel) {
+  if (next === 'feedback' && !auth.accessToken) return navigateToLogin('/pages/support/index?panel=feedback')
+  panel.value = next
+  uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+}
+function callService() { uni.makePhoneCall({ phoneNumber: '4008201024' }) }
+function previewFile(i: number) {
+  uni.previewImage({ current: screenshots.value[i].previewUrl, urls: screenshots.value.map(f => f.previewUrl) })
+}
+async function pickFile() {
+  if (sending.value || uploading.value || screenshots.value.length >= 3) return
+  if (!auth.accessToken) return navigateToLogin('/pages/support/index?panel=feedback')
+  uploading.value = true
+  try {
+    screenshots.value.push(await chooseAndUploadPrivateImage(auth.accessToken, 'support_feedback'))
+  } catch (e) {
+    if (!/cancel|取消/i.test(String(e))) uni.showToast({ title: e instanceof Error ? e.message : '上传失败', icon: 'none' })
+  } finally { uploading.value = false }
+}
+async function submitFeedback() {
+  if (sending.value || uploading.value) return
+  if (!auth.accessToken) return navigateToLogin('/pages/support/index?panel=feedback')
+  const content = feedback.value.trim()
+  if (content.length < 5) return uni.showToast({ title: '请至少填写 5 个字', icon: 'none' })
+  sending.value = true
+  try {
+    const ticket = await createSupportTicket(auth.accessToken, {
+      category: 'other', subject: '意见反馈', related_type: 'feedback', content,
+      attachment_file_ids: screenshots.value.map(f => f.fileId),
+    })
+    screenshots.value = []
+    feedback.value = ''
+    switchPanel('help')
+    uni.showModal({ title: '反馈已提交', content: '客服工单号 ' + ticket.id, showCancel: false })
+  } catch (e) {
+    uni.showToast({ title: e instanceof Error ? e.message : '提交失败，请稍后重试', icon: 'none' })
+  } finally { sending.value = false }
 }
 
 onShow(async () => {
@@ -117,16 +189,16 @@ onShow(async () => {
 async function loadSupport() {
   if (loading.value) return
   // 已成功加载过客服配置时，返回页面只静默刷新，不再替换二维码区域。
-  loading.value = !supportLoaded
+  loading.value = !supportLoaded || !!loadError.value
   loadError.value = ''
   try {
     const content = await loadHomeContent()
-    support.value = { ...support.value, ...(content.floating_support || {}) }
+    support.value = content.floating_support ?? { ...support.value, qr_code_url: '', qr_code_tip: '' }
+    supportLoaded = true
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '请检查网络后重试'
     uni.showToast({ title: '客服二维码加载失败，请稍后重试', icon: 'none' })
   } finally {
-    supportLoaded = true
     loading.value = false
   }
 }
@@ -137,6 +209,7 @@ function previewQRCode() {
 }
 
 function goBack() {
+  if (panel.value !== 'help') return switchPanel('help')
   const pages = getCurrentPages()
   if (pages.length > 1) {
     uni.navigateBack()
@@ -147,7 +220,7 @@ function goBack() {
 </script>
 
 <style scoped>
-.support-topbar{display:flex;align-items:center;justify-content:space-between;height:84rpx;padding:calc(var(--status-bar-height) + 4rpx) 4rpx 0;box-sizing:content-box}.support-back{display:flex;width:64rpx;height:64rpx;align-items:center;justify-content:center;border-radius:18rpx;color:#10283f;font-size:30px;font-weight:350;line-height:1}.support-topbar-spacer{width:64rpx;height:64rpx}.support-page-title{color:#0d2740;font-size:22px;font-weight:950}
+.support-topbar{display:flex;align-items:center;justify-content:space-between;height:84rpx;padding:max(calc(var(--status-bar-height) + 4rpx), var(--tm-custom-header-top, 0px)) 4rpx 0;box-sizing:content-box}.support-back{display:flex;width:64rpx;height:64rpx;align-items:center;justify-content:center;border-radius:18rpx;color:#10283f;font-size:30px;font-weight:350;line-height:1}.support-topbar-spacer{width:64rpx;height:64rpx}.support-page-title{color:#0d2740;font-size:22px;font-weight:950}
 .page{min-height:100vh;padding:30rpx 26rpx 100rpx;box-sizing:border-box;background:radial-gradient(circle at 90% 0,rgba(55,211,211,.24),transparent 28%),linear-gradient(180deg,#eefaff 0,#f8fbfc 48%,#f5f8fa 100%)}
 .support-hero{position:relative;overflow:hidden;padding:34rpx 32rpx;border-radius:30rpx;background:linear-gradient(128deg,#075eb7 0%,#0b82bd 54%,#168b80 100%);box-shadow:0 18rpx 42rpx rgba(16,86,139,.24);color:#fff}.support-hero::before,.support-hero::after{content:'';position:absolute;border-radius:50%;background:rgba(255,255,255,.09)}.support-hero::before{right:-52rpx;top:-80rpx;width:220rpx;height:220rpx}.support-hero::after{right:104rpx;bottom:-96rpx;width:150rpx;height:150rpx}.support-hero-kicker,.support-hero-title,.support-hero-copy,.service-title,.service-subtitle,.scan-tip,.guide-title,.guide-step text,.qr-empty text,.qr-empty strong{position:relative;z-index:1;display:block}.support-hero-kicker{color:#dffbff;font-size:13px;font-weight:900;letter-spacing:.14em;text-shadow:0 2rpx 8rpx rgba(3,42,78,.2)}.support-hero-title{margin-top:12rpx;color:#fff;font-size:24px;font-weight:950;line-height:1.3;text-shadow:0 3rpx 12rpx rgba(3,42,78,.26)}.support-hero-copy{max-width:590rpx;margin-top:10rpx;color:#effdff;font-size:14px;font-weight:650;line-height:1.65;text-shadow:0 2rpx 8rpx rgba(3,42,78,.18)}
 .qr-card{margin-top:22rpx;padding:27rpx;border:1rpx solid #d9e9ef;border-radius:30rpx;background:#fff;box-shadow:0 16rpx 38rpx rgba(38,85,111,.1)}.qr-card-head{display:flex;align-items:center}.service-avatar{position:relative;display:flex;align-items:center;justify-content:center;width:76rpx;height:76rpx;border-radius:23rpx;background:linear-gradient(145deg,#8cf27c,#40d7c0);color:#123a4d;font-size:17px;font-weight:950}.service-avatar i{position:absolute;right:-2rpx;top:-2rpx;width:15rpx;height:15rpx;border:4rpx solid #fff;border-radius:50%;background:#20c878}.service-copy{min-width:0;margin-left:18rpx;flex:1}.service-title{font-size:17px;font-weight:900}.service-subtitle{margin-top:5rpx;color:#74818b;font-size:13px}.online-pill{padding:6rpx 14rpx;border-radius:999rpx;background:#fff1d1;color:#b36b00;font-size:13px;font-weight:850}.online-pill.configured{background:#ddf8e9;color:#087b4b}
@@ -158,7 +231,7 @@ function goBack() {
 @keyframes support-spin{to{transform:rotate(360deg)}}
 /* ===== 新视觉（设计屏 51 support） ===== */
 .page{--green:#0BBF63;--green-deep:#08A152;--green-soft:#E7F9EF;--t1:#191B1F;--t2:#767C85;--t3:#AEB3BB;--line:#EDEFEF;background:#F4F6F4!important;padding:0 0 150rpx;color:var(--t1)}
-.subnav{display:flex;align-items:center;padding:calc(var(--status-bar-height,20px) + 8rpx) 20rpx 8rpx;background:#F4F6F4}
+.subnav{display:flex;align-items:center;padding:max(calc(var(--status-bar-height,20px) + 8rpx), var(--tm-custom-header-top, 0px)) 20rpx 8rpx;background:#F4F6F4}
 .subnav .back{width:64rpx;height:64rpx;display:flex;align-items:center;justify-content:center;font-size:44rpx;color:var(--t1);line-height:1}
 .nav-title{flex:1;text-align:center;font-size:32rpx;font-weight:800}
 .nav-spacer{width:64rpx;height:64rpx}
@@ -206,4 +279,44 @@ function goBack() {
 .feedback-action{padding:24rpx 24rpx 0}
 .feedback-btn{height:88rpx;border-radius:44rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:30rpx;font-weight:700;line-height:88rpx;box-shadow:0 8rpx 18rpx rgba(11,191,99,.22)}
 .feedback-btn::after{border:0}
+
+.page { background:linear-gradient(#d9fbf7,#fcf9f5 420rpx); padding:0 20rpx calc(184rpx + env(safe-area-inset-bottom)); }
+.page .subnav { background:transparent; }
+.support-sky { margin:0 -20rpx; height:158rpx; }
+.page .card { margin:0 0 20rpx; padding:24rpx; border-radius:30rpx; background:#fffefd; box-shadow:0 6rpx 18rpx #624f2610; }
+.query,.qa-row,.help-actions,.help-agent,.feedback-files { display:flex; gap:20rpx; align-items:center; }
+.query { background:#eaf7ef; border-radius:46rpx; height:84rpx; padding:0 30rpx; margin-bottom:12rpx; }
+.query input,.question { flex:1; }
+.query input { font-size:27rpx; }
+.page .qa-row { padding:16rpx 10rpx; font-size:31rpx; font-weight:700; color:#101824; min-height:84rpx; }
+.question-icon { width:120rpx; height:92rpx; mix-blend-mode:multiply; }
+.answer { padding:18rpx 20rpx; background:#effaf3; font-size:26rpx; line-height:1.65; color:#334d41; border-radius:18rpx; }
+.assistant { width:208rpx; height:232rpx; }
+.help-agent { color:#414d49; line-height:1.85; font-size:25rpx; }
+.agent-title { font-size:34rpx; font-weight:750; color:#101720; }
+.help-actions button { flex:1; }
+.help-primary,.help-secondary { margin:0; border-radius:52rpx; font-size:32rpx; font-weight:700; line-height:96rpx; }
+.help-primary { background:linear-gradient(110deg,#00c983,#00ad69); color:white; }
+.help-secondary { color:#008556; background:#edfcf3; border:1px solid #bcdfc9; }
+.hotline { text-align:center; }
+.headset { width:390rpx; height:320rpx; margin:12rpx auto; }
+.phone-number { font-size:55rpx; color:#00ac68; font-weight:800; }
+.page .feedback-card { padding:44rpx 28rpx; }
+.page .feedback-input { width:100%; box-sizing:border-box; height:340rpx; padding:24rpx; margin:24rpx 0 0; background:#f5f6f6; border:1px solid #e5e8e6; border-radius:20rpx; font-size:28rpx; }
+.char-count,.privacy-tip { font-size:23rpx; color:#576762; margin:10rpx 0 36rpx; }
+.char-count { text-align:right; }
+.feedback-files { margin:30rpx 0; }
+.feedback-image,.plus-file { position:relative; width:168rpx; height:168rpx; border-radius:20rpx; }
+.plus-file { line-height:168rpx; font-size:58rpx; text-align:center; color:#8a9791; border:1px dashed #adbbb4; }
+.feedback-image image { width:100%; height:100%; border-radius:20rpx; }
+.remove-file { position:absolute; right:-12rpx; top:-14rpx; width:48rpx; line-height:48rpx; text-align:center; color:white; background:#283f36; border-radius:50%; }
+
+
+.page .qr-empty { width:100%; height:auto; min-height:146rpx; padding:22rpx; background:#ecfaf2; border:0; text-align:center; }
+.page .qr-empty .qr-empty-mark { display:none; }
+.page .qr-stage { padding:0; }
+.page .hotline { margin-top:-12rpx; }
+.page .preview-button { background:#00ae69; border-radius:48rpx; }
+.feedback-files .plus-file { color:#78828b; background:#fafbfa; }
+
 </style>

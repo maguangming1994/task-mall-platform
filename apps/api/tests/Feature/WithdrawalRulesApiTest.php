@@ -44,7 +44,10 @@ class WithdrawalRulesApiTest extends TestCase
         $this->seed(SystemSettingDefinitionSeeder::class);
         $token = $this->userToken(User::factory()->create());
 
-        // 无最低提现门槛（minimum=0），0.01 元即可提现；实算手续费不足 1 分时免收。
+        $this->withToken($token)->getJson('/api/v1/wallet/withdrawal-quote?amount=2')
+            ->assertOk()->assertJsonPath('data.fee_amount', 1)->assertJsonPath('data.received_amount', 1);
+
+        // 无最低提现门槛（minimum=0），0.01 元即可提现；取整后手续费等于提现额时免收。
         $this->withToken($token)->getJson('/api/v1/wallet/withdrawal-quote?amount=1')
             ->assertOk()
             ->assertJsonPath('data.requested_amount', 1)

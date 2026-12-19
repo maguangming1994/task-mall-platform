@@ -1,0 +1,21 @@
+.push-page.promo { min-height:100vh; box-sizing:border-box; background:linear-gradient(180deg,#c2edff,#eff9f1 300rpx,#faf9f5 680rpx); padding:0 20rpx calc(60rpx + env(safe-area-inset-bottom)); color:#142119; }
+.promo-sky { height:128rpx; margin:0 -20rpx; mask-image:linear-gradient(transparent,#000 15%); }
+.promo .card,.promo .team-card,.promo .task-card,.promo .quick-grid,.promo .entry-grid { background:#fffefd; padding:25rpx 22rpx; border-radius:26rpx; box-shadow:0 6rpx 20rpx #38543412; margin-bottom:18rpx; }
+.promo .card-title,.promo .task-title,.promo .team-name { color:#101913; font-size:31rpx; line-height:1.4; font-weight:750; overflow-wrap:anywhere; }
+.promo .muted,.promo .desc,.promo .meta { color:#4e5b52; font-size:24rpx; line-height:1.5; overflow-wrap:anywhere; }
+.promo .tag,.promo .chip,.promo .status.active { padding:6rpx 13rpx; background:#e6f9e8; color:#166939; font-size:22rpx; font-weight:600; border-radius:18rpx; }
+.promo .primary-btn,.promo .primary-mini,.promo .go,.promo .search-btn,.promo .tab.active,.promo .tab.on { color:white; background:linear-gradient(125deg,#4dc65e,#159443); font-size:27rpx; font-weight:650; border-radius:48rpx; }
+.promo .hero { position:relative; overflow:hidden; border-radius:28rpx; padding:34rpx 30rpx; background:linear-gradient(120deg,#159a60,#49b95d 62%,#78ce61); box-shadow:0 10rpx 22rpx #2ea34f1f; }
+.promo .hero-amount { font-size:62rpx; line-height:1.28; font-weight:800; max-width:68%; overflow-wrap:anywhere; }
+.promo .hero-label { font-size:28rpx; font-weight:600; }
+.promo .num { font-weight:750; font-size:29rpx; }
+.promo .lab { font-size:23rpx; }
+.promo .promo-badge { width:105rpx; height:90rpx; mix-blend-mode:multiply; }
+.promo .entry,.promo .quick { display:flex; align-items:center; flex-direction:column; gap:8rpx; padding:0; box-shadow:none; color:#121d13; font-size:28rpx; font-weight:650; background:transparent; }
+.promo .entry-name { font-size:26rpx; font-weight:700; }
+.promo .entry-sub { font-size:21rpx; color:#5b675f; }
+.promo .tabs { display:flex; padding:7rpx; background:#ebf0ee; border-radius:46rpx; margin:18rpx 0 22rpx; }
+.promo .tab { text-align:center; padding:14rpx 4rpx; font-size:27rpx; font-weight:650; flex:1; }
+.promo .reward-amount,.promo .money { color:#d64b17; font-size:31rpx; font-weight:750; }
+.promo .card-head { gap:12rpx; }
+.promo .task-main,.promo .team-main,.promo .hero-main { min-width:0; }

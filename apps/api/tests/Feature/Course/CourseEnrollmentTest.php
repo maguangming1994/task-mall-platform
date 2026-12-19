@@ -3,6 +3,7 @@
 namespace Tests\Feature\Course;
 
 use App\Models\User;
+use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Assets\Services\AssetLedgerService;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
@@ -15,6 +16,7 @@ use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Payment\Contracts\WechatPaymentGateway;
 use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentService;
+use App\Modules\Refund\Models\Refund;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -220,6 +222,104 @@ class CourseEnrollmentTest extends TestCase
             'course-channel-guard-key-1',
             'saobei',
         );
+    }
+
+    public function test_admin_refund_returns_wallet_cash_course_and_cancels_enrollment(): void
+    {
+        [$student] = $this->makeUser('13900000108');
+        $course = $this->course(['sale_type' => Course::SALE_CASH, 'price_cents' => 9900]);
+        app(AssetLedgerService::class)->changeWallet($student, 20000, '退款测试充值', 'course-refund-wallet-topup');
+        app(AssetLedgerService::class)->changeWallet($student, -9900, '课程报名扣款', 'course-refund-wallet-pay');
+        $enrollment = CourseEnrollment::query()->create([
+            'campus_id' => $this->campus->id,
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'source' => CourseEnrollment::SOURCE_CASH,
+            'status' => CourseEnrollment::STATUS_ACTIVE,
+            'price_cents' => 9900,
+            'paid_amount_cents' => 9900,
+            'payment_method' => 'wallet',
+            'paid_at' => now(),
+            'idempotency_key_hash' => hash('sha256', 'course-refund-wallet-enroll'),
+        ]);
+        Course::query()->whereKey($course->id)->update(['student_count' => 1]);
+
+        $admin = $this->admin();
+        $refunded = app(CourseEnrollmentService::class)->refundByAdmin($admin, $enrollment, '课程取消，退回学费。');
+
+        $this->assertSame(CourseEnrollment::STATUS_CANCELLED, $refunded->status);
+        $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+        $this->assertSame(0, (int) $course->fresh()->student_count);
+
+        // 重复退款必须幂等，不能二次入账。
+        app(CourseEnrollmentService::class)->refundByAdmin($admin, $refunded, '重复退款测试');
+        $this->assertSame(20000, (int) app(AssetLedgerService::class)->account($student)->wallet_available_cents);
+    }
+
+    public function test_admin_refund_submits_provider_refund_for_online_cash_course(): void
+    {
+        [$student] = $this->makeUser('13900000109');
+        $course = $this->course(['sale_type' => Course::SALE_CASH, 'price_cents' => 9900]);
+        $enrollment = CourseEnrollment::query()->create([
+            'campus_id' => $this->campus->id,
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'source' => CourseEnrollment::SOURCE_CASH,
+            'status' => CourseEnrollment::STATUS_ACTIVE,
+            'price_cents' => 9900,
+            'paid_amount_cents' => 9900,
+            'payment_method' => 'wechat',
+            'paid_at' => now(),
+            'idempotency_key_hash' => hash('sha256', 'course-refund-online-enroll'),
+        ]);
+        Course::query()->whereKey($course->id)->update(['student_count' => 1]);
+        $payment = Payment::query()->create([
+            'payment_no' => 'P-COURSE-ADMIN-REFUND',
+            'course_enrollment_id' => $enrollment->id,
+            'user_id' => $student->id,
+            'channel' => 'wechat',
+            'scene' => 'wechat-mini',
+            'cash_amount' => 9900,
+            'status' => 'succeeded',
+            'succeeded_at' => now(),
+            'idempotency_key_hash' => hash('sha256', 'course-refund-online-payment'),
+            'expires_at' => now()->addMinutes(15),
+        ]);
+        $gateway = \Mockery::mock(WechatPaymentGateway::class);
+        $gateway->shouldReceive('refund')->once()->andReturnUsing(function (Payment $paid, Refund $refund): array {
+            return [
+                'notification_id' => 'course-admin-refund-event-1',
+                'refund_no' => $refund->refund_no,
+                'provider' => 'wechat',
+                'refund_state' => 'SUCCESS',
+                'provider_refund_no' => 'wx-refund-'.$refund->refund_no,
+                'refund_amount' => (int) $refund->refund_external_amount,
+                'success_time' => now()->toIso8601String(),
+            ];
+        });
+        $this->app->instance(WechatPaymentGateway::class, $gateway);
+
+        $admin = $this->admin();
+        $refunded = app(CourseEnrollmentService::class)->refundByAdmin($admin, $enrollment, '课程无法开课，原路退款。');
+
+        $this->assertSame(CourseEnrollment::STATUS_CANCELLED, $refunded->status);
+        $refund = Refund::query()->where('payment_id', $payment->id)->firstOrFail();
+        $this->assertSame('admin', $refund->origin);
+        $this->assertSame('course_refund', $refund->reason_code);
+        $this->assertSame($admin->id, (int) $refund->reviewed_by_admin_id);
+        $this->assertSame('succeeded', $refund->status);
+        $this->assertSame(9900, (int) $refund->refund_external_amount);
+        $this->assertSame(0, (int) $course->fresh()->student_count);
+    }
+
+    private function admin(): AdminUser
+    {
+        return AdminUser::query()->create([
+            'account' => 'course-refund-admin',
+            'display_name' => 'course-refund-admin',
+            'password' => 'AdminPassword12345!',
+            'status' => 'active',
+        ]);
     }
 
     private function makeUser(string $phone): array

@@ -55,6 +55,7 @@ class StoreOrderService
             'sku_description' => $this->itemDescription($item),
             'options' => $item->options_snapshot ?? [],
             'image_file_public_id' => $item->image_file_public_id,
+            'image_url' => $item->image_url,
             'quantity' => (int) $item->quantity,
             'unit_cash_amount' => (int) $item->unit_cash_amount,
             'packing_fee_amount' => (int) $item->packing_fee_amount,

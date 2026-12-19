@@ -102,12 +102,15 @@ class NotificationController extends Controller
 
     public function preference(Request $request, NotificationService $service): JsonResponse
     {
-        return ApiResponse::success($this->preferenceData($service->preference($request->user())));
+        return ApiResponse::success($this->preferenceData($service->preference($request->user())->refresh()));
     }
 
     public function updatePreference(Request $request, NotificationService $service): JsonResponse
     {
-        $data = $request->validate(['in_app_enabled' => ['required', 'boolean'], 'wechat_enabled' => ['required', 'boolean'], 'sms_enabled' => ['required', 'boolean'], 'marketing_subscribed' => ['required', 'boolean'], 'quiet_hours_start' => ['required', 'date_format:H:i'], 'quiet_hours_end' => ['required', 'date_format:H:i']]);
+        $data = $request->validate([
+            'circle_alerts' => ['sometimes', 'array:'.implode(',', NotificationPreference::CIRCLE_ALERTS), 'size:5'],
+            'circle_alerts.*' => ['boolean'],
+            'in_app_enabled' => ['required', 'boolean'], 'wechat_enabled' => ['required', 'boolean'], 'sms_enabled' => ['required', 'boolean'], 'marketing_subscribed' => ['required', 'boolean'], 'quiet_hours_start' => ['required', 'date_format:H:i'], 'quiet_hours_end' => ['required', 'date_format:H:i']]);
         $preference = $service->preference($request->user());
         $preference->update($data);
 
@@ -183,6 +186,7 @@ class NotificationController extends Controller
     private function preferenceData(NotificationPreference $preference): array
     {
         return [
+            'circle_alerts' => array_replace(array_fill_keys(NotificationPreference::CIRCLE_ALERTS, true), $preference->circle_alerts ?? []),
             'in_app_enabled' => $preference->in_app_enabled,
             'wechat_enabled' => $preference->wechat_enabled,
             'sms_enabled' => $preference->sms_enabled,

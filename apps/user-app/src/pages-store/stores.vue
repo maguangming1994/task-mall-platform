@@ -1,7 +1,12 @@
 <template>
   <view class="page">
-    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store" />
+    <view v-if="!modules.resolved" class="empty">正在加载门店…</view>
+    <ModulePlaceholder v-else-if="!moduleEnabled" code="module_store" />
     <template v-else>
+    <view class="shop-intro">
+      <view class="shop-lead"><text class="shop-eyebrow">校园好店</text><text class="shop-headline">逛逛校内好店</text><text class="shop-caption">找门店、看特价，选购校园好物</text></view>
+      <view class="shop-front"><view class="shop-awning" /><view class="shop-door" /><view class="shop-window" /></view>
+    </view>
     <view class="toolbar">
       <input v-model="keyword" class="search" placeholder="搜索校园门店" confirm-type="search" @confirm="reload" />
       <text class="search-btn" @tap="reload">搜索</text>
@@ -23,7 +28,7 @@
         <view class="specials-row">
           <view v-for="item in specials" :key="item.id" class="special" @tap="openSpecial(item)">
             <view class="special-media">
-              <image v-if="item.cover_url" class="special-img" :src="item.cover_url" mode="aspectFill" />
+              <image v-if="item.cover_url" class="special-img" :src="resolveApiAssetUrl(item.cover_url)" mode="aspectFill" />
               <view v-else class="special-img placeholder">特</view>
               <text class="special-tag">特价</text>
             </view>
@@ -51,7 +56,7 @@
     <view v-else class="list">
       <view v-for="store in stores" :key="store.id" class="card" :class="{ resting: store.business_status === 'resting' }" @tap="open(store)">
         <image v-if="store.logo_url" class="logo" :src="store.logo_url" mode="aspectFill" />
-        <view v-else class="logo placeholder">{{ store.name.slice(0, 1) }}</view>
+        <view v-else class="logo placeholder"><image src="/static/mall-v2/house.jpg" mode="aspectFit" style="width:42rpx;height:42rpx;vertical-align:middle;flex:none" /></view>
         <view class="main">
           <view class="title-row">
             <text class="name">{{ store.name }}</text>
@@ -81,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import { resolveApiAssetUrl } from '@/api/http'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { listSpecialProducts, listStores, type StoreSpecialProduct, type StoreSummary } from '@/api/stores'
@@ -146,13 +152,16 @@ const open = (store: StoreSummary) => {
   uni.navigateTo({ url: `/pages-store/store-home?id=${store.id}` })
 }
 
-onShow(() => {
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
   void load(true)
   void loadSpecials()
 })
 </script>
 
 <style scoped>
+@import './store-theme.css';
 .page { min-height: 100vh; background: #f4f6f4; padding: 24rpx 24rpx 80rpx; box-sizing: border-box; }
 .toolbar { display: flex; gap: 16rpx; align-items: center; }
 .search { flex: 1; background: #fff; border-radius: 999rpx; padding: 18rpx 28rpx; font-size: 26rpx; }
@@ -204,4 +213,18 @@ onShow(() => {
 .tag.plain { color: #767c85; background: #f2f4f3; }
 .arrow { color: #d1d5db; font-size: 36rpx; align-self: center; }
 .more { text-align: center; color: #08a152; font-size: 24rpx; padding: 20rpx; }
+
+.shop-intro{display:flex;align-items:center;justify-content:space-between;gap:20rpx;padding:36rpx 34rpx;margin-bottom:24rpx;border-radius:34rpx;background:linear-gradient(118deg,#084839,#087855);color:white}
+.shop-lead{flex:1;min-width:0}.shop-eyebrow,.shop-headline,.shop-caption{display:block}
+.shop-eyebrow{font-size:21rpx;color:#cffba9;font-weight:700;letter-spacing:3rpx}
+.shop-headline{font-size:42rpx;font-weight:800;margin:10rpx 0}.shop-caption{font-size:23rpx;color:#e3f9ed;line-height:1.55}
+.shop-front{width:134rpx;height:99rpx;background:#fff5ce;border-radius:9rpx;position:relative;flex:none;transform:rotate(5deg);margin:24rpx 14rpx 0 0;box-shadow:8rpx 12rpx #034f42}
+.shop-awning{position:absolute;top:-24rpx;left:-10rpx;width:154rpx;height:44rpx;background:repeating-linear-gradient(90deg,#ff9c55 0,#ff9c55 22rpx,#fff 22rpx,#fff 44rpx);border-radius:16rpx 16rpx 10rpx 10rpx;box-shadow:0 7rpx #edcc93}
+.shop-door,.shop-window{position:absolute;background:#17665c;border-radius:6rpx 6rpx 0 0;bottom:0;right:14rpx;width:37rpx;height:60rpx}
+.shop-window{left:14rpx;bottom:20rpx;width:52rpx;height:39rpx;background:linear-gradient(135deg,#7adac3 50%,#43b69c 50%);border-bottom:6rpx solid #d79043}
+.page .toolbar{border-radius:50rpx;padding:8rpx;background:white;box-shadow:0 7rpx 18rpx #093d2610}
+.page .search-btn{padding:15rpx 34rpx;color:white;background:#068955;border-radius:42rpx}
+.page .filters{gap:10rpx}.page .chip{padding:12rpx 22rpx}.page .title-row{flex-wrap:wrap}
+.page .promo{background:#fff4de}.page .promo-title{color:#7f470d}.page .promo-sub{color:#956025}.page .promo-btn{background:#9b5618}
+.page .name{font-weight:800;font-size:31rpx}.page .logo{border-radius:25rpx}
 </style>

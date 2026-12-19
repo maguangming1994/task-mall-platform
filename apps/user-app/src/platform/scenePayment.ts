@@ -33,7 +33,7 @@ function scenePaymentConfig(scene: PaymentSceneCode): ScenePaymentConfig {
 }
 
 export function scenePaymentOptions(scene: PaymentSceneCode): ScenePaymentChannel[] {
-  return scenePaymentConfig(scene).channels
+  return scenePaymentConfig(scene).channels.filter(item => item.code !== 'saobei' || item.enabled)
 }
 
 export function defaultSceneMethod(scene: PaymentSceneCode): CashPaymentMethod | null {
