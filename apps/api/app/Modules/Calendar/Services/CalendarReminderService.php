@@ -17,7 +17,8 @@ class CalendarReminderService
             ->lazyById(100)->each(function ($candidate) {
                 try {
                     DB::transaction(function () use ($candidate) {
-                        $event = CampusCalendarEvent::query()->lockForUpdate()->find($candidate->event_id);
+                        // 活动只读，不加行锁：同一活动的多条提醒曾因锁事件行被迫串行发送。
+                        $event = CampusCalendarEvent::query()->find($candidate->event_id);
                         $query = DB::table('campus_calendar_reminders')->where('id', $candidate->id)
                             ->where('remind_at', '<=', now());
                         $row = (clone $query)->lockForUpdate()->first();

@@ -206,7 +206,7 @@ function displayValue(value: unknown) { return typeof value === 'object' ? JSON.
 function copyValue(value: unknown) {
   const text = displayValue(value).trim()
   if (!text) { uni.showToast({ title: '暂无可复制内容', icon: 'none' }); return }
-  uni.setClipboardData({ data: text, fail: showCopyFailure })
+  uni.setClipboardData({ data: text, success: () => scheduleClipboardClear(text), fail: showCopyFailure })
 }
 function showCopyFailure() {
   clearTimeout(copyTimer)
@@ -233,10 +233,26 @@ function cardNote(entry: FulfillmentEntry) { return cardKey(entry)?.note ?? '' }
 const revealedKeys = ref<Record<string, boolean>>({})
 const copiedCard = ref('')
 let copyTimer: ReturnType<typeof setTimeout> | undefined
+let clipboardClearTimer: ReturnType<typeof setTimeout> | undefined
+/** 复制卡密 60 秒后自动清理剪贴板，避免明文长期留在系统剪贴板里。 */
+function scheduleClipboardClear(text: string) {
+  clearTimeout(clipboardClearTimer)
+  clipboardClearTimer = setTimeout(() => {
+    // 只在剪贴板仍是这条卡密时清理，不覆盖用户之后复制的内容。
+    uni.getClipboardData({
+      success(res) {
+        if (String(res.data ?? '').trim() !== text) return
+        uni.setClipboardData({ data: ' ', showToast: false, fail: () => {} })
+      },
+      fail: () => {},
+    })
+  }, 60_000)
+}
 function clearCardState() {
   revealedKeys.value = {}
   copiedCard.value = ''
   clearTimeout(copyTimer)
+  clearTimeout(clipboardClearTimer)
 }
 onHide(clearCardState)
 onUnmounted(clearCardState)
@@ -250,6 +266,7 @@ function copyCard(entryId: string, card: CardKeyCard) {
       clearTimeout(copyTimer)
       copiedCard.value = entryId + ':' + card.index
       copyTimer = setTimeout(() => { copiedCard.value = '' }, 1800)
+      scheduleClipboardClear(text)
     },
     fail: showCopyFailure,
   })

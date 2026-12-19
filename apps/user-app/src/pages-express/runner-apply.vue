@@ -1,5 +1,8 @@
 <template>
-  <view class="page pickup-surface">
+  <view v-if="modules.resolved && !moduleEnabled" class="page">
+    <ModulePlaceholder code="module_rider" />
+  </view>
+  <view v-else class="page pickup-surface">
     <CampusArt class="parcel-scene" name="parcelSky" />
     <view v-if="loading" class="empty">加载中…</view>
     <button v-else-if="loadFailed" class="submit" @tap="load">加载失败，点击重试</button>
@@ -44,8 +47,12 @@ import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { applyExpressPickupRunner, getExpressPickupRunnerProfile, type ExpressPickupRunnerProfile } from '@/api/express-pickup'
 import { useAuthStore } from '@/stores/auth'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_rider'))
 const runner = ref<ExpressPickupRunnerProfile | null>(null)
 const loading = ref(false)
 const submitting = ref(false)
@@ -116,7 +123,11 @@ const submit = async () => {
   }
 }
 
-onShow(() => { void load() })
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  void load()
+})
 </script>
 
 <style scoped>

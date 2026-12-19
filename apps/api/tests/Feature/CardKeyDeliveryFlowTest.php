@@ -328,6 +328,37 @@ class CardKeyDeliveryFlowTest extends TestCase
             ->assertJsonPath('details.errors.file.0', '单条卡密最多 20 个字段，请精简表头后重试。');
     }
 
+    public function test_card_key_zone_lists_only_in_stock_skus_with_pagination(): void
+    {
+        $admin = $this->adminToken('card-key-zone-admin');
+        $product = $this->cardKeyProduct($admin, 'CARD-KEY-013');
+
+        // 未导入卡密即无库存，专区不应展示。
+        $this->getJson('/api/v1/card-key-zone')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 0)
+            ->assertJsonCount(0, 'data.items');
+
+        $this->withToken($admin)
+            ->postJson('/api/v1/admin/card-keys/'.$product['sku_id'].'/import-text', [
+                'text' => "账号,密码\nzone@example.com,ZonePass1",
+            ])
+            ->assertCreated();
+
+        $this->getJson('/api/v1/card-key-zone?page=1&page_size=10')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.pagination.has_more', false)
+            ->assertJsonPath('data.items.0.sku_id', $product['sku_id'])
+            ->assertJsonPath('data.items.0.available_count', 1);
+
+        // 关键词由服务端过滤，未命中时分页总数同步归零。
+        $this->getJson('/api/v1/card-key-zone?keyword=完全不存在的卡密名称')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 0)
+            ->assertJsonCount(0, 'data.items');
+    }
+
     public function test_order_list_hides_card_key_plaintext_while_detail_returns_it(): void
     {
         $admin = $this->adminToken('card-key-list-admin');

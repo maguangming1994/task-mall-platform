@@ -1,5 +1,8 @@
 <template>
-  <view class="page pickup-surface">
+  <view v-if="modules.resolved && !moduleEnabled" class="page">
+    <ModulePlaceholder code="module_express_pickup" />
+  </view>
+  <view v-else class="page pickup-surface">
     <CampusArt class="parcel-scene" name="parcelSky" />
     <view class="section">
       <view class="field">
@@ -81,8 +84,13 @@ import { createExpressPickupOrder, type CreateExpressPickupInput } from '@/api/e
 import { getCampusAddressConfig, type CampusAddressConfig, type CampusAddressNode } from '@/api/campus-address'
 import CampusAddressPicker from '@/components/CampusAddressPicker.vue'
 import { useAuthStore } from '@/stores/auth'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_express_pickup'))
+
 const submitting = ref(false)
 const packageCountText = ref('1')
 const visibleCode = ref(false)
@@ -126,6 +134,8 @@ const totalFeeCents = computed(() => {
 })
 
 onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
   if (!auth.accessToken) return
   try { campusConfig.value = await getCampusAddressConfig(auth.accessToken) }
   catch (error) { toast(error instanceof Error ? error.message : '校区地址配置加载失败') }

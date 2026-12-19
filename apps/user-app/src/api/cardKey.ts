@@ -22,7 +22,14 @@ export interface CardKeyZoneItem {
   purchase_options: CardKeyZoneOption[]
 }
 
-export function getCardKeyZone(keyword?: string) {
-  const qs = toQueryString({ keyword })
-  return apiRequest<{ items: CardKeyZoneItem[] }>({ path: `/card-key-zone${qs ? `?${qs}` : ''}` })
+export interface CardKeyZonePagination {
+  page: number
+  page_size: number
+  total: number
+  has_more: boolean
+}
+
+export function getCardKeyZone(params: { keyword?: string; page?: number; page_size?: number } = {}) {
+  const qs = toQueryString({ keyword: params.keyword, page: params.page, page_size: params.page_size })
+  return apiRequest<{ items: CardKeyZoneItem[]; pagination: CardKeyZonePagination }>({ path: `/card-key-zone${qs ? `?${qs}` : ''}` })
 }

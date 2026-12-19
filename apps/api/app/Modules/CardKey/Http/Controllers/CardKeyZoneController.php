@@ -19,19 +19,31 @@ class CardKeyZoneController extends Controller
     {
         $data = $request->validate([
             'keyword' => ['nullable', 'string', 'max:60'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'page_size' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
-        $skus = ProductSku::query()
+        $page = (int) ($data['page'] ?? 1);
+        $size = (int) ($data['page_size'] ?? 20);
+
+        $query = ProductSku::query()
             ->with(['product.category', 'purchaseOptions'])
             ->where('card_key_enabled', true)
             ->where('status', 'active')
             ->whereHas('product', fn ($query) => $query->where('status', 'on_sale'))
+            // 售罄即停售：只在 SQL 层筛出平台池有货的 SKU，分页总数才与列表一致。
+            ->whereIn('id', CardKeyStock::query()
+                ->where('owner_type', CardKeyStock::OWNER_PLATFORM)
+                ->where('available_count', '>', 0)
+                ->select('product_sku_id'))
             ->when(! empty($data['keyword']), function ($query) use ($data): void {
                 $keyword = '%'.$data['keyword'].'%';
                 $query->where(fn ($inner) => $inner->where('name', 'like', $keyword)->orWhereHas('product', fn ($p) => $p->where('name', 'like', $keyword)));
             })
             ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        $total = (clone $query)->count();
+        $skus = $query->forPage($page, $size)->get();
         $available = CardKeyStock::query()
             ->where('owner_type', CardKeyStock::OWNER_PLATFORM)
             ->whereIn('product_sku_id', $skus->pluck('id'))
@@ -69,6 +81,14 @@ class CardKeyZoneController extends Controller
             ->reject(fn (array $item): bool => $item['sold_out'])
             ->values();
 
-        return ApiResponse::success(['items' => $items]);
+        return ApiResponse::success([
+            'items' => $items,
+            'pagination' => [
+                'page' => $page,
+                'page_size' => $size,
+                'total' => $total,
+                'has_more' => $page * $size < $total,
+            ],
+        ]);
     }
 }

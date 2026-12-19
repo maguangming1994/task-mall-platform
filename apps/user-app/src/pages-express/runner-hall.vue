@@ -1,5 +1,8 @@
 <template>
-  <view class="page pickup-surface">
+  <view v-if="modules.resolved && !moduleEnabled" class="page">
+    <ModulePlaceholder code="module_rider" />
+  </view>
+  <view v-else class="page pickup-surface">
     <CampusArt v-if="loading || runnerStatus === 'active'" class="parcel-scene" name="parcelSky" />
     <view v-if="loading" class="empty">加载中…</view>
     <button v-else-if="loadFailed" class="notice-btn" @tap="load()">加载失败，点击重试</button>
@@ -55,8 +58,10 @@
 <script setup lang="ts">
 import ParcelRoute from './ParcelRoute.vue'
 import CampusArt from '@/components/CampusArt.vue'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import { useModulesStore } from '@/stores/modules'
 import { onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   acceptExpressPickupOrder,
   expressMoney,
@@ -139,7 +144,14 @@ const accept = async (id: string) => {
 
 const goApply = () => uni.navigateTo({ url: '/pages-express/runner-apply' })
 
-onShow(() => { void load() })
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_rider'))
+
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  void load()
+})
 </script>
 
 <style scoped>

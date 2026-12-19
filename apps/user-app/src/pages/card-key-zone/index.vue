@@ -33,7 +33,7 @@
         <text>付款成功后 <text class="strong">1 秒自动发放</text>，订单详情页即可复制卡密</text>
       </view>
 
-      <view class="sec-head"><text>热门卡密</text><text class="sec-sub">{{ filtered.length }} 件可售</text></view>
+      <view class="sec-head"><text>热门卡密</text><text class="sec-sub">{{ total }} 件可售</text></view>
 
       <view v-if="loading" class="grid">
         <view v-for="index in 4" :key="index" class="card">
@@ -64,6 +64,7 @@
           </view>
         </view>
       </view>
+      <view v-else-if="hasMore" class="more" @click="loadMore">{{ loadingMore ? '加载中…' : '加载更多' }}</view>
       <view v-else class="empty tm-panel">
         <text class="empty-title">暂无匹配卡密</text>
         <text>换个关键词或分类试试</text>
@@ -76,7 +77,7 @@
 <script setup lang="ts">
 import { navigationArea } from '@/utils/safeArea'
 const navAreaStyle = navigationArea()
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onReachBottom } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { resolveApiAssetUrl } from '@/api/http'
 import { getCardKeyZone, type CardKeyZoneItem } from '@/api/cardKey'
@@ -92,6 +93,11 @@ const loading = ref(true)
 const loadError = ref('')
 const keyword = ref('')
 const category = ref('')
+const page = ref(1)
+const pageSize = 20
+const total = ref(0)
+const hasMore = ref(false)
+const loadingMore = ref(false)
 
 const categories = computed(() => Array.from(new Set(items.value.map((item) => item.category_name).filter((name): name is string => Boolean(name)))).slice(0, 6))
 
@@ -111,13 +117,35 @@ onLoad(async () => {
 async function load() {
   loading.value = true
   loadError.value = ''
+  page.value = 1
   try {
-    const result = await getCardKeyZone()
+    const result = await getCardKeyZone({ keyword: keyword.value.trim() || undefined, page: 1, page_size: pageSize })
     items.value = result.items
+    total.value = result.pagination.total
+    hasMore.value = result.pagination.has_more
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '请稍后重试。'
   } finally {
     loading.value = false
+  }
+}
+
+async function loadMore() {
+  if (!hasMore.value || loading.value || loadingMore.value) return
+  loadingMore.value = true
+  try {
+    const next = page.value + 1
+    const result = await getCardKeyZone({ keyword: keyword.value.trim() || undefined, page: next, page_size: pageSize })
+    // 分页期间库存变化可能让同一 SKU 落在相邻两页，追加前按 sku_id 去重。
+    const seen = new Set(items.value.map((item) => item.sku_id))
+    items.value = [...items.value, ...result.items.filter((item) => !seen.has(item.sku_id))]
+    page.value = next
+    total.value = result.pagination.total
+    hasMore.value = result.pagination.has_more
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '加载更多失败', icon: 'none' })
+  } finally {
+    loadingMore.value = false
   }
 }
 
@@ -128,7 +156,10 @@ function search() {
 function reset() {
   keyword.value = ''
   category.value = ''
+  void load()
 }
+
+onReachBottom(() => { void loadMore() })
 
 // 记录加载失败的封面，回退到占位图，避免缩略图破图。
 const failedCovers = ref(new Set<string>())
@@ -212,5 +243,6 @@ function goBack() {
 .empty text{display:block;color:#9AA0A6;font-size:24rpx}
 .empty-btn{width:260rpx;height:72rpx;margin:26rpx auto 0;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:26rpx;font-weight:700;line-height:72rpx}
 .empty-btn::after{border:0}
+.more{margin:24rpx 28rpx 0;padding:24rpx;border-radius:999rpx;background:#fff;color:#08A152;font-size:25rpx;font-weight:700;text-align:center;box-shadow:0 8rpx 24rpx rgba(23,26,23,.05)}
 .mp-skeleton{display:block}
 </style>

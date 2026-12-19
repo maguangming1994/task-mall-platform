@@ -1,5 +1,8 @@
 <template>
-  <view class="page pickup-surface">
+  <view v-if="modules.resolved && !moduleEnabled" class="page">
+    <ModulePlaceholder code="module_express_pickup" />
+  </view>
+  <view v-else class="page pickup-surface">
     <CampusArt class="parcel-scene" name="parcelSky" />
     <view v-if="loading" class="empty">加载中…</view>
     <template v-else-if="order">
@@ -98,8 +101,10 @@ import { invokeSaobeiPayment } from '@/platform/saobeiPay'
 import { defaultSceneMethod, scenePaymentOptions } from '@/platform/scenePayment'
 import type { ScenePaymentChannel } from '@/platform/capabilities'
 import { useModulesStore } from '@/stores/modules'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 
 const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_express_pickup'))
 
 const auth = useAuthStore()
 const revealCode = ref(false)
@@ -283,6 +288,8 @@ onLoad(async (query) => {
   await modules.ensureReady()
 })
 onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
   await load()
   if (!autoPay.value || paying.value) return
   autoPay.value = false

@@ -183,18 +183,22 @@ class CardKeyDeliveryService
         return $result;
     }
 
-    /** @return array<int,CardKeyScope> 门店池优先，不足回落平台公共池。 */
+    /**
+     * 卡密池按订单项归属取唯一作用域：门店商品用门店池，平台商品用平台池。
+     * 门店 SKU 与平台 SKU 是两套独立实体，不做跨池兜底，避免门店订单消耗平台卡密。
+     *
+     * @return array<int,CardKeyScope>
+     */
     private function candidateScopes(OrderItem $item): array
     {
-        $scopes = [];
         if ($item->store_sku_id !== null && $item->store_id !== null) {
-            $scopes[] = CardKeyScope::store((int) $item->store_id, (int) $item->store_sku_id);
+            return [CardKeyScope::store((int) $item->store_id, (int) $item->store_sku_id)];
         }
         if ($item->product_sku_id !== null) {
-            $scopes[] = CardKeyScope::platform((int) $item->product_sku_id);
+            return [CardKeyScope::platform((int) $item->product_sku_id)];
         }
 
-        return $scopes;
+        return [];
     }
 
     /** @param Collection<int,CardKeyItem> $cards */

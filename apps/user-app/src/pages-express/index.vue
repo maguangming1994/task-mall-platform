@@ -1,5 +1,8 @@
 <template>
-  <view class="page pickup-surface">
+  <view v-if="modules.resolved && !moduleEnabled" class="page">
+    <ModulePlaceholder code="module_express_pickup" />
+  </view>
+  <view v-else class="page pickup-surface">
     <CampusArt class="parcel-scene" name="parcelSky" />
     <view class="actions">
       <view class="action" @tap="goCreate">
@@ -47,7 +50,7 @@
 import ParcelRoute from './ParcelRoute.vue'
 import CampusArt from '@/components/CampusArt.vue'
 import { onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   expressMoney,
   expressStatusLabel,
@@ -55,8 +58,12 @@ import {
   type ExpressPickupOrder,
 } from '@/api/express-pickup'
 import { useAuthStore } from '@/stores/auth'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import { useModulesStore } from '@/stores/modules'
 
 const auth = useAuthStore()
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_express_pickup'))
 const orders = ref<ExpressPickupOrder[]>([])
 const loading = ref(false)
 const status = ref('')
@@ -98,7 +105,9 @@ const goHall = () => { if (requireLogin()) uni.navigateTo({ url: '/pages-express
 const goRunner = () => { if (requireLogin()) uni.navigateTo({ url: '/pages-express/runner-center' }) }
 const openDetail = (id: string) => uni.navigateTo({ url: `/pages-express/detail?id=${id}` })
 
-onShow(() => {
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
   if (auth.accessToken) void load()
 })
 </script>

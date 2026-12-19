@@ -1,5 +1,8 @@
 <template>
-  <view class="page pickup-surface">
+  <view v-if="modules.resolved && !moduleEnabled" class="page">
+    <ModulePlaceholder code="module_rider" />
+  </view>
+  <view v-else class="page pickup-surface">
     <CampusArt class="parcel-scene" name="parcelSky" />
     <template v-if="!loadFailed">
       <view class="profile"><CampusArt name="pack" class="runner-pack" />
@@ -53,6 +56,8 @@
 
 <script setup lang="ts">
 import CampusArt from '@/components/CampusArt.vue'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import { useModulesStore } from '@/stores/modules'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import {
@@ -156,7 +161,14 @@ const act = async (id: string, action: 'pickup' | 'deliver') => {
 const goApply = () => uni.navigateTo({ url: '/pages-express/runner-apply' })
 const goHall = () => uni.navigateTo({ url: '/pages-express/runner-hall' })
 
-onShow(() => { void load() })
+const modules = useModulesStore()
+const moduleEnabled = computed(() => modules.isEnabled('module_rider'))
+
+onShow(async () => {
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  void load()
+})
 </script>
 
 <style scoped>

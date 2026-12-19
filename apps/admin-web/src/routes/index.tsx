@@ -263,7 +263,7 @@ export const ADMIN_GROUPS: AdminGroupDef[] = [
   { key: 'orders', label: '订单与售后', icon: <ShoppingCartOutlined />, accent: '#6366f1', pages: [
     { path: '/orders', title: '订单管理', navCode: 'orders', description: '查询订单、处理发货与异常订单。', icon: <ShoppingCartOutlined />, element: OrdersPage },
     { path: '/after-sales', title: '售后管理', navCode: 'orders', description: '处理退款、换货与售后工单。', icon: <CustomerServiceOutlined />, element: AfterSalesPage },
-    { path: '/support/tickets', title: '工单客服', navCode: 'support', description: '处理用户咨询与售后工单。', icon: <CustomerServiceOutlined />, element: SupportPage },
+    { path: '/support/tickets', title: '工单客服', navCode: 'support', permission: 'after_sale.review|privacy.manage', description: '处理用户咨询与售后工单。', icon: <CustomerServiceOutlined />, element: SupportPage },
   ] },
   { key: 'finance', label: '资产与财务', icon: <WalletOutlined />, accent: '#14b8a6', pages: [
     { path: '/finance/withdrawals', title: '资产与提现复核', navCode: 'finance', description: '复核提现申请并登记打款结果。', icon: <WalletOutlined />, element: AssetManagementPage },
@@ -423,9 +423,15 @@ export function visibleGroups(navigation: NavigationItem[], permissions: string[
   return ADMIN_GROUPS
     .map((g) => ({
       ...g,
-      pages: g.pages.filter((p) => codes.has(p.navCode) && (!p.permission || permissions.includes(p.permission))),
+      pages: g.pages.filter((p) => codes.has(p.navCode) && hasRoutePermission(p.permission, permissions)),
     }))
     .filter((g) => g.pages.length > 0)
+}
+
+/** 路由权限码支持用「|」书写「任一满足」的多权限，与后端 admin.permission 中间件同口径。 */
+function hasRoutePermission(required: string | undefined, permissions: string[]): boolean {
+  if (!required) return true
+  return required.split('|').some((code) => permissions.includes(code.trim()))
 }
 
 export function findRoute(path: string, groups: AdminGroupDef[]): { group: AdminGroupDef; page: AdminPageDef } | null {
