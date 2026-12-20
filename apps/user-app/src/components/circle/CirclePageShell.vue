@@ -64,7 +64,7 @@ const categoryLabels: Record<string, string> = {
   life: '生活',
 }
 const categoryLabel = computed(() => categoryLabels[circle.value?.category ?? ''] ?? '综合')
-const accessLabel = computed(() => (circle.value?.access_mode === 'code' ? '口令入圈' : '开放加入'))
+const accessLabel = computed(() => (circle.value?.access_mode === 'code' ? '口令入圈' : circle.value?.access_mode === 'review' ? '审核入圈' : '开放加入'))
 
 function openMessages() {
   uni.navigateTo({ url: '/pages/notifications/index?category=circle' })

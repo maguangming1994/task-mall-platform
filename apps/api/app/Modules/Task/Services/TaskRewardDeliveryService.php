@@ -13,6 +13,7 @@ use App\Modules\Task\Models\TaskRewardDelivery;
 use App\Modules\Task\Models\TaskRewardReservation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class TaskRewardDeliveryService
@@ -66,12 +67,7 @@ class TaskRewardDeliveryService
         $processed = 0;
 
         // 1) 对账补建：approved 但完全没有投递单的领取记录（审核通过后进程中断 / 历史数据缺失）。
-        TaskClaim::query()
-            ->where('status', 'approved')
-            ->whereHas('reservations')
-            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
-                ->from('task_reward_deliveries')
-                ->whereColumn('task_reward_deliveries.task_claim_id', 'task_claims.id'))
+        $this->missingClaims()
             ->orderBy('id')
             ->limit($limit)
             ->get()
@@ -104,14 +100,25 @@ class TaskRewardDeliveryService
         return $processed;
     }
 
+    public function missingClaims(): Builder
+    {
+        return TaskClaim::query()
+            ->where('status', 'approved')
+            ->whereDoesntHave('frozenRiskCases')
+            ->whereHas('reservations')
+            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
+                ->from('task_reward_deliveries')
+                ->whereColumn('task_reward_deliveries.task_claim_id', 'task_claims.id'));
+    }
+
     /** failed 已到重试时间、或 pending 超过等待窗口仍未推进（进程中断遗留）的投递单。 */
-    private function dueDeliveries(): Builder
+    public function dueDeliveries(): Builder
     {
         $staleBefore = now()->subMinutes(self::STALE_PENDING_MINUTES);
 
         return TaskRewardDelivery::query()
             // attempt 只对 approved 的领取记录发奖，非 approved 的投递单重试只会持续报错。
-            ->whereHas('claim', fn (Builder $query) => $query->where('status', 'approved'))
+            ->whereHas('claim', fn (Builder $query) => $query->where('status', 'approved')->whereDoesntHave('frozenRiskCases'))
             ->where(function (Builder $query) use ($staleBefore): void {
                 $query->where(function (Builder $failed): void {
                     $failed->where('status', 'failed')
@@ -139,6 +146,9 @@ class TaskRewardDeliveryService
                     return;
                 }
                 $claim = TaskClaim::query()->lockForUpdate()->findOrFail($locked->task_claim_id);
+                if ($claim->frozenRiskCases()->exists()) {
+                    return;
+                }
                 if ($claim->status !== 'approved') {
                     throw new \RuntimeException('Only approved task claims can receive rewards.');
                 }
@@ -207,6 +217,9 @@ class TaskRewardDeliveryService
 
     public function manualRetry(TaskRewardDelivery $delivery, AdminUser $admin, string $reason, string $idempotencyKey): TaskRewardDelivery
     {
+        if ($delivery->status !== 'delivered' && $delivery->claim->frozenRiskCases()->exists()) {
+            throw ValidationException::withMessages(['risk' => ['奖励已冻结，暂不能补发。']]);
+        }
         $hash = hash_hmac('sha256', 'task-reward-retry:'.$delivery->id.':'.$idempotencyKey, hash('sha256', (string) config('admin_auth.hash_secret')));
         $inserted = DB::table('task_reward_delivery_attempts')->insertOrIgnore([
             'task_reward_delivery_id' => $delivery->id, 'source' => 'admin', 'idempotency_key_hash' => $hash,

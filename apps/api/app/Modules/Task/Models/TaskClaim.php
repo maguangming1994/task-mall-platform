@@ -55,6 +55,11 @@ class TaskClaim extends Model
         return $this->hasOne(TaskSubmission::class, 'task_claim_id')->latestOfMany('id');
     }
 
+    public function frozenRiskCases(): HasMany
+    {
+        return $this->hasMany(TaskRiskCase::class, 'task_claim_id')->where('reward_frozen', true);
+    }
+
     public function rewardDeliveries(): HasMany
     {
         return $this->hasMany(TaskRewardDelivery::class);

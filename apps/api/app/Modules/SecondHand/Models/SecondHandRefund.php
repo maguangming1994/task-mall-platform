@@ -4,12 +4,22 @@ namespace App\Modules\SecondHand\Models;
 
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Campus\Models\Concerns\ScopesAdminCampusThroughRelation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 class SecondHandRefund extends Model
 {
+    use ScopesAdminCampusThroughRelation;
+
+    public const REVIEW_STATUSES = ['seller_rejected', 'arbitrating'];
+
+    protected static function adminCampusRelation(): string
+    {
+        return 'order.item';
+    }
+
     protected $fillable = [
         'public_id', 'order_id', 'buyer_user_id', 'seller_user_id',
         'amount', 'reason', 'images', 'status',

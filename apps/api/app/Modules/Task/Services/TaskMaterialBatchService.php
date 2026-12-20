@@ -272,7 +272,7 @@ class TaskMaterialBatchService
      * 释放或作废该次领取占用的素材组。
      *
      * usage_based（默认）：用户还没看过素材、也没提交过材料时回收可再次发放；否则作废。
-     * always_release：一律回收可再次发放。always_void：一律作废。
+     * 旧 always_release 也只回收未使用的组。always_void：一律作废。
      */
     public function releaseForClaim(TaskClaim $claim, string $trigger): void
     {
@@ -284,12 +284,7 @@ class TaskMaterialBatchService
             $batch = TaskMaterialBatch::query()->find($set->task_material_batch_id);
             $policy = $batch->release_policy ?? $this->defaultReleasePolicy();
             $used = $set->first_viewed_at !== null || (int) $claim->submission_count > 0;
-            $reusable = match ($policy) {
-                'always_release' => true,
-                'always_void' => false,
-                default => ! $used,
-            };
-
+            $reusable = ! $used && $policy !== 'always_void';
             $allocationStatus = $reusable ? 'released' : 'void';
             if ($reusable) {
                 $set->update([
@@ -322,16 +317,24 @@ class TaskMaterialBatchService
             return;
         }
         $set->update(['status' => TaskMaterialSet::STATUS_USED]);
+        TaskMaterialAllocation::where('task_claim_id', $claim->id)->where('status', 'allocated')
+            ->update(['status' => 'used']);
     }
 
-    /** 用户查看素材时打点；只有看过素材才会影响 usage_based 的回收判断。 */
-    public function markViewed(TaskClaim $claim): void
+    // 调用方已在同一事务中锁定领取记录。与取消、到期处理保持相同锁顺序。
+    public function markViewed(TaskClaim $claim): array
     {
-        $set = TaskMaterialSet::query()->where('allocated_task_claim_id', $claim->id)->first();
-        if ($set === null || $set->status !== TaskMaterialSet::STATUS_ALLOCATED || $set->first_viewed_at !== null) {
-            return;
+        $set = TaskMaterialSet::where('allocated_task_claim_id', $claim->id)
+            ->where('allocated_user_id', $claim->user_id)->lockForUpdate()->first();
+        if (! $set || ! in_array($set->status, [TaskMaterialSet::STATUS_ALLOCATED, TaskMaterialSet::STATUS_USED], true)
+            || ($claim->status === 'claimed' && $claim->completion_deadline_at?->isPast())) {
+            throw ValidationException::withMessages(['task' => ['当前任务已无法查看素材，请刷新任务。']]);
         }
-        $set->update(['first_viewed_at' => now()]);
+        if (! $set->first_viewed_at) {
+            $set->update(['first_viewed_at' => now()]);
+        }
+
+        return $this->presentClaimSet($claim);
     }
 
     public function availableCount(TaskVersion $version): ?int
@@ -463,12 +466,13 @@ class TaskMaterialBatchService
     }
 
     /** @return array<string,mixed>|null */
-    public function presentClaimSet(TaskClaim $claim): ?array
+    public function presentClaimSet(TaskClaim $claim, bool $forReview = false): ?array
     {
         $set = TaskMaterialSet::query()->where('allocated_task_claim_id', $claim->id)->with(['assets.media', 'batch'])->first();
         if ($set === null || ! in_array($set->status, [TaskMaterialSet::STATUS_ALLOCATED, TaskMaterialSet::STATUS_USED], true)) {
             return null;
         }
+        $visible = $forReview || $set->first_viewed_at !== null;
         $slots = collect($set->batch?->slot_definitions ?? [])->keyBy('key');
 
         return [
@@ -479,8 +483,8 @@ class TaskMaterialBatchService
             'slots' => $set->assets->sortBy('sort_order')->map(fn (TaskMaterialAsset $asset): array => [
                 'slot_key' => $asset->slot_key,
                 'slot_label' => $slots->get($asset->slot_key)['label'] ?? $asset->slot_key,
-                'file_id' => $asset->media?->public_id,
-                'url' => $asset->media?->deliveryUrl(),
+                'file_id' => $visible ? $asset->media?->public_id : null,
+                'url' => $visible ? $asset->media?->deliveryUrl() : null,
             ])->values()->all(),
         ];
     }

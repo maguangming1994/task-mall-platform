@@ -70,7 +70,7 @@
 <script setup lang="ts">
 import CampusArt from '@/components/CampusArt.vue'
 import { computed, ref } from 'vue'
-import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { cancelCarpoolTrip, getCarpoolTrip, joinCarpoolTrip, leaveCarpoolTrip, type CarpoolTrip, type CarpoolTripStatus } from '@/api/carpool'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -119,8 +119,8 @@ function copyTripLink() {
 
 onLoad((options?: Record<string, string | undefined>) => {
   id.value = options?.id ?? ''
-  void load()
 })
+onShow(() => { if (!acting.value) void load() })
 
 async function load() {
   if (!id.value) {
@@ -140,12 +140,14 @@ async function load() {
 }
 
 async function join() {
+  if (acting.value || !canJoin.value) return
   if (!auth.isAuthenticated) return navigateToLogin(`/pages/carpool-detail/index?id=${id.value}`)
   acting.value = true
   try {
     trip.value = await joinCarpoolTrip(auth.accessToken, id.value)
     uni.showToast({ title: '报名成功', icon: 'success' })
   } catch (err) {
+    await load()
     uni.showToast({ title: err instanceof Error ? err.message : '报名失败', icon: 'none' })
   } finally {
     acting.value = false
@@ -153,11 +155,13 @@ async function join() {
 }
 
 async function leave() {
+  if (acting.value || !canLeave.value) return
   acting.value = true
   try {
     trip.value = await leaveCarpoolTrip(auth.accessToken, id.value)
     uni.showToast({ title: '已取消报名', icon: 'none' })
   } catch (err) {
+    await load()
     uni.showToast({ title: err instanceof Error ? err.message : '操作失败', icon: 'none' })
   } finally {
     acting.value = false
@@ -183,6 +187,7 @@ async function cancelTrip() {
     trip.value = await cancelCarpoolTrip(auth.accessToken, id.value)
     uni.showToast({ title: '行程已取消', icon: 'none' })
   } catch (err) {
+    await load()
     uni.showToast({ title: err instanceof Error ? err.message : '操作失败', icon: 'none' })
   } finally {
     acting.value = false

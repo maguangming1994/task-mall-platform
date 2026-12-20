@@ -7,11 +7,13 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Audit\Models\OperationLog;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskMaterialBatch;
 use App\Modules\Task\Models\TaskPublisher;
 use App\Modules\Task\Models\TaskPublisherSession;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class UserTaskPublishingPermissionFlowTest extends TestCase
@@ -80,6 +82,56 @@ class UserTaskPublishingPermissionFlowTest extends TestCase
         $audit = OperationLog::query()->where('action', 'user.task_publishing_permission_granted')->firstOrFail();
         $this->assertSame('已核验用户身份及校园任务发布用途。', $audit->reason);
         $this->assertSame($user->public_id, $audit->subject_id);
+    }
+
+    public function test_publisher_material_batch_ownership_and_capacity(): void
+    {
+        [$user, $userToken] = $this->phoneLogin('13800138102');
+        [$superToken] = $this->adminLogin('task-owner-super', 'super_admin');
+        $path = '/api/v1/admin/user-center/users/'.$user->public_id.'/task-publishing-permission';
+        $this->withToken($superToken)->putJson($path, [
+            'granted' => true,
+            'reason' => '授权该用户发布校园活动任务。',
+        ])->assertOk();
+
+        $publisher = TaskPublisher::query()->where('linked_user_id', $user->id)->firstOrFail();
+        $proxyId = $publisher->admin_user_id;
+        $publisherToken = $this->withToken($userToken)->postJson('/api/v1/me/task-publisher-session')
+            ->assertCreated()
+            ->assertJsonPath('data.publisher.publisher_type', 'user')
+            ->assertJsonPath('data.publisher.admin_display_name', $user->nickname)
+            ->assertJsonPath('data.publisher.can_publish', true)
+            ->json('data.access_token');
+
+        $pool = $this->withToken($superToken)
+            ->withHeaders(['Idempotency-Key' => 'user-publisher-points-pool-01'])
+            ->postJson('/api/v1/admin/reward-budget-pools', [
+                'name' => '用户发布专项积分池',
+                'asset_type' => 'points',
+                'total_amount' => 10000,
+                'reason' => '初始化用户发布专项测试预算。',
+            ])->assertCreated()->json('data');
+
+        $batchId = $this->withToken($superToken)->postJson('/api/v1/admin/task-material-batches', [
+            'name' => '专项测试素材', 'slot_definitions' => [['key' => 'photo', 'label' => '图片']],
+            'release_policy' => 'usage_based',
+        ])->assertCreated()->json('data.id');
+        $this->withToken($superToken)->post("/api/v1/admin/task-material-batches/{$batchId}/sets", [
+            'files' => ['photo' => [UploadedFile::fake()->image('sample.png', 57, 82)]],
+        ])->assertCreated();
+        $list = '/api/v1/task-publisher/material-batches';
+        $this->withToken($publisherToken)->getJson($list)->assertOk()->assertJsonCount(0, 'data');
+        $payload = $this->taskPayload($pool['id']);
+        $payload['material_batch_id'] = $batchId;
+        $payload['reward_quota_total'] = 1;
+        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-foreign-material'])
+            ->postJson('/api/v1/task-publisher/tasks', $payload)->assertStatus(422);
+        TaskMaterialBatch::where('public_id', $batchId)->update(['created_by_admin_id' => $proxyId]);
+        $this->withToken($publisherToken)->getJson($list)->assertOk()->assertJsonPath('data.0.id', $batchId);
+        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-material-over-capacity'])
+            ->postJson('/api/v1/task-publisher/tasks', ['reward_quota_total' => 2] + $payload)->assertStatus(422);
+        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-own-material'])
+            ->postJson('/api/v1/task-publisher/tasks', $payload)->assertCreated()->assertJsonPath('data.material_batch.id', $batchId);
     }
 
     public function test_authorized_user_can_exchange_session_create_tasks_and_regrant_reuses_ownership(): void

@@ -88,6 +88,9 @@ class TaskAppealService
             if ($claim->status !== 'appealed') {
                 throw ValidationException::withMessages(['appeal' => ['该申诉对应的任务状态已变更，不能继续审核。']]);
             }
+            if ($decision === 'approve' && $claim->frozenRiskCases()->exists()) {
+                throw ValidationException::withMessages(['risk' => ['奖励已冻结，暂不能通过申诉。']]);
+            }
             $locked->update([
                 'status' => $decision === 'approve' ? 'approved' : 'rejected', 'reviewer_admin_id' => $admin->id,
                 'decision' => $decision, 'result_reason' => $reason, 'review_idempotency_key_hash' => $hash, 'reviewed_at' => now(),

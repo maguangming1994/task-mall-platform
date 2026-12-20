@@ -61,6 +61,7 @@ use App\Modules\Carpool\Http\Controllers\AdminCarpoolController;
 use App\Modules\Carpool\Http\Controllers\CarpoolController;
 use App\Modules\Cart\Http\Controllers\CartController;
 use App\Modules\Chat\Http\Controllers\ChatController;
+use App\Modules\Circle\Http\Controllers\AdminCircleCheckinController;
 use App\Modules\Circle\Http\Controllers\AdminCircleController;
 use App\Modules\Circle\Http\Controllers\AdminCircleDecorationController;
 use App\Modules\Circle\Http\Controllers\AdminCircleModerationLogController;
@@ -465,6 +466,7 @@ Route::middleware(['auth.publisher', 'module.gate:module_task_publish'])->prefix
     Route::delete('/session', [TaskPublisherAuthController::class, 'destroy']);
     Route::get('/profile', [TaskPublisherAuthController::class, 'profile']);
     Route::get('/options', [TaskPublisherTaskController::class, 'options']);
+    Route::get('/material-batches', [TaskPublisherTaskController::class, 'materialBatches']);
     Route::get('/budget-pools', [TaskPublisherTaskController::class, 'budgets']);
     Route::get('/deposit-account', [TaskPublisherDepositController::class, 'show']);
     Route::post('/media/assets/upload', [TaskPublisherMediaController::class, 'upload'])->middleware('throttle:30,1');
@@ -551,17 +553,17 @@ Route::middleware(['auth.store', 'store.console.audit', 'module.gate:module_stor
     Route::delete('/members/{member}', [StoreManagerMemberController::class, 'destroy']);
 
     // AI 实验室（门店版）：三类能力的任务与额度按门店隔离
-    Route::prefix('ai-lab')->middleware(['module.gate:module_ai_lab', 'throttle:60,1'])->group(function () {
+    Route::prefix('ai-lab')->middleware(['module.gate:module_ai_lab', 'throttle:60,1,ai-store-all:'])->group(function () {
         Route::get('/catalog', [StoreManagerAiLabController::class, 'catalog']);
-        Route::post('/copy/tasks', [StoreManagerAiLabController::class, 'createCopy'])->middleware('throttle:10,1');
-        Route::post('/image/tasks', [StoreManagerAiLabController::class, 'createImage'])->middleware('throttle:5,1');
-        Route::post('/video/tasks', [StoreManagerAiLabController::class, 'createVideo'])->middleware('throttle:3,1');
+        Route::post('/copy/tasks', [StoreManagerAiLabController::class, 'createCopy'])->middleware('throttle:10,1,ai-store-write-10:');
+        Route::post('/image/tasks', [StoreManagerAiLabController::class, 'createImage'])->middleware('throttle:5,1,ai-store-write-5:');
+        Route::post('/video/tasks', [StoreManagerAiLabController::class, 'createVideo'])->middleware('throttle:3,1,ai-store-write-3:');
         Route::get('/tasks', [StoreManagerAiLabController::class, 'index']);
         Route::get('/tasks/{task}', [StoreManagerAiLabController::class, 'show']);
-        Route::post('/tasks/{task}/cancel', [StoreManagerAiLabController::class, 'cancel'])->middleware('throttle:10,1');
-        Route::post('/tasks/{task}/regenerate', [StoreManagerAiLabController::class, 'regenerate'])->middleware('throttle:5,1');
-        Route::post('/replica/resolve-link', [StoreManagerAiLabController::class, 'resolveReplicaLink'])->middleware('throttle:10,1');
-        Route::post('/replica/sources', [StoreManagerAiLabController::class, 'uploadReplicaSource'])->middleware('throttle:5,1');
+        Route::post('/tasks/{task}/cancel', [StoreManagerAiLabController::class, 'cancel'])->middleware('throttle:10,1,ai-store-write-10:');
+        Route::post('/tasks/{task}/regenerate', [StoreManagerAiLabController::class, 'regenerate'])->middleware('throttle:5,1,ai-store-write-5:');
+        Route::post('/replica/resolve-link', [StoreManagerAiLabController::class, 'resolveReplicaLink'])->middleware('throttle:10,1,ai-store-write-10:');
+        Route::post('/replica/sources', [StoreManagerAiLabController::class, 'uploadReplicaSource'])->middleware('throttle:5,1,ai-store-write-5:');
         Route::get('/replica/sources', [StoreManagerAiLabController::class, 'replicaSources']);
     });
 });
@@ -576,17 +578,17 @@ Route::middleware('auth.access')->group(function () {
     Route::get('/me', [CurrentUserController::class, 'show']);
 
     // AI 实验室（用户版）：文案/图片/视频，额度按用户隔离
-    Route::prefix('ai-lab')->middleware(['module.gate:module_ai_lab', 'throttle:60,1'])->group(function () {
+    Route::prefix('ai-lab')->middleware(['module.gate:module_ai_lab', 'throttle:60,1,ai-user-all:'])->group(function () {
         Route::get('/catalog', [AiLabUserController::class, 'catalog']);
-        Route::post('/copy/tasks', [AiLabUserController::class, 'createCopy'])->middleware('throttle:10,1');
-        Route::post('/image/tasks', [AiLabUserController::class, 'createImage'])->middleware('throttle:5,1');
-        Route::post('/video/tasks', [AiLabUserController::class, 'createVideo'])->middleware('throttle:3,1');
+        Route::post('/copy/tasks', [AiLabUserController::class, 'createCopy'])->middleware('throttle:10,1,ai-user-write-10:');
+        Route::post('/image/tasks', [AiLabUserController::class, 'createImage'])->middleware('throttle:5,1,ai-user-write-5:');
+        Route::post('/video/tasks', [AiLabUserController::class, 'createVideo'])->middleware('throttle:3,1,ai-user-write-3:');
         Route::get('/tasks', [AiLabUserController::class, 'index']);
         Route::get('/tasks/{task}', [AiLabUserController::class, 'show']);
-        Route::post('/tasks/{task}/cancel', [AiLabUserController::class, 'cancel'])->middleware('throttle:10,1');
-        Route::post('/tasks/{task}/regenerate', [AiLabUserController::class, 'regenerate'])->middleware('throttle:5,1');
-        Route::post('/replica/resolve-link', [AiLabUserController::class, 'resolveReplicaLink'])->middleware('throttle:10,1');
-        Route::post('/replica/sources', [AiLabUserController::class, 'uploadReplicaSource'])->middleware('throttle:5,1');
+        Route::post('/tasks/{task}/cancel', [AiLabUserController::class, 'cancel'])->middleware('throttle:10,1,ai-user-write-10:');
+        Route::post('/tasks/{task}/regenerate', [AiLabUserController::class, 'regenerate'])->middleware('throttle:5,1,ai-user-write-5:');
+        Route::post('/replica/resolve-link', [AiLabUserController::class, 'resolveReplicaLink'])->middleware('throttle:10,1,ai-user-write-10:');
+        Route::post('/replica/sources', [AiLabUserController::class, 'uploadReplicaSource'])->middleware('throttle:5,1,ai-user-write-5:');
         Route::get('/replica/sources', [AiLabUserController::class, 'replicaSources']);
 
         // C 端创作点：套餐、钱包支付、账户、订单与流水
@@ -595,8 +597,8 @@ Route::middleware('auth.access')->group(function () {
             Route::get('/account', [AiLabUserCreditController::class, 'account']);
             Route::get('/orders', [AiLabUserCreditController::class, 'orders']);
             Route::post('/orders', [AiLabUserCreditController::class, 'purchase'])
-                ->middleware(['legal.consent:wallet', 'throttle:10,1']);
-            Route::post('/orders/{order}/cancel', [AiLabUserCreditController::class, 'cancel'])->middleware('throttle:10,1');
+                ->middleware(['legal.consent:wallet', 'throttle:10,1,ai-user-write-10:']);
+            Route::post('/orders/{order}/cancel', [AiLabUserCreditController::class, 'cancel'])->middleware('throttle:10,1,ai-user-write-10:');
             Route::get('/ledger', [AiLabUserCreditController::class, 'ledger']);
         });
     });
@@ -742,6 +744,8 @@ Route::middleware('auth.access')->group(function () {
     // 圈内学习打卡：每天一次，发放积分并按需同步圈内动态
     Route::post('/circles/{circle}/checkin', [CircleCheckinController::class, 'store'])->middleware(['module.gate:module_circle', 'throttle:20,1']);
     // 圈主台：公告与成员管理
+    Route::get('/circles/{circle}/applications', [CircleManageController::class, 'applications'])->middleware(['module.gate:module_circle', 'throttle:60,1']);
+    Route::post('/circles/{circle}/applications/{application}', [CircleManageController::class, 'review'])->whereNumber('application')->middleware(['module.gate:module_circle', 'throttle:60,1']);
     Route::put('/circles/{circle}/settings', [CircleManageController::class, 'updateSettings'])->middleware(['module.gate:module_circle', 'throttle:30,1']);
     Route::put('/circles/{circle}/announcement', [CircleManageController::class, 'updateAnnouncement'])->middleware(['module.gate:module_circle', 'throttle:30,1']);
     Route::put('/circles/{circle}/members/{user}/role', [CircleManageController::class, 'updateMemberRole'])->middleware(['module.gate:module_circle', 'throttle:30,1']);
@@ -942,6 +946,7 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/applications', [TalentApplicationController::class, 'index']);
         Route::post('/applications', [TalentApplicationController::class, 'store'])->middleware(['campus.bound', 'throttle:5,60']);
         Route::post('/applications/{application}/withdraw', [TalentApplicationController::class, 'withdraw'])->middleware('throttle:10,1');
+        Route::post('/reauthorization', [TalentApplicationController::class, 'requestReauthorization'])->middleware('throttle:5,1');
         Route::get('/center', [TalentApplicationController::class, 'center']);
         Route::put('/profile', [TalentApplicationController::class, 'updateProfile'])->middleware('throttle:20,1');
         Route::get('/profile-change-requests', [TalentApplicationController::class, 'profileChangeRequests']);
@@ -1471,6 +1476,8 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:campus.module_manage', 'admin.recent_verification']);
         Route::get('/user-center/overview', [AdminUserCenterController::class, 'overview'])->middleware('admin.permission:user.view_masked|user.view_sensitive');
         Route::get('/user-center/users', [AdminUserCenterController::class, 'users'])->middleware('admin.permission:user.view_masked|user.view_sensitive');
+        Route::get('/user-center/directory', [AdminUserCenterController::class, 'directory'])
+            ->middleware('admin.permission:user.view_masked|user.view_sensitive')->name('admin.next.directory');
         Route::put('/user-center/users/{user:public_id}/task-publishing-permission', [AdminUserCenterController::class, 'updateTaskPublishingPermission'])
             ->middleware(['admin.permission:rbac.manage', 'admin.recent_verification']);
         // 校区隔离：用户换校历史与管理员强制改校（不受 30 天冷却限制，必填原因并写审计）
@@ -1623,6 +1630,8 @@ Route::prefix('admin')->group(function () {
             ->middleware(['admin.permission:community.review', 'admin.recent_verification']);
         Route::delete('/circles/{circle}/members/{user}', [AdminCircleController::class, 'removeMember'])
             ->middleware(['admin.permission:community.review', 'throttle:30,1']);
+        Route::get('/circles/{circle}/checkins', [AdminCircleCheckinController::class, 'index'])
+            ->middleware('admin.permission:community.review');
         Route::get('/circles/{circle}/workbench', [AdminCircleController::class, 'workbench'])
             ->middleware('admin.permission:community.review');
         // 圈子 DIY 装修：圈首页 + 4 个一级页面
@@ -1921,11 +1930,14 @@ Route::prefix('admin')->group(function () {
         Route::post('/task-templates/{taskTemplate}/status', [AdminTaskTemplateController::class, 'status'])->middleware('admin.permission:task.manage');
         Route::get('/task-templates/{taskTemplate}/versions', [AdminTaskTemplateController::class, 'versions'])->middleware('admin.permission:task.view');
         Route::post('/task-templates/{taskTemplate}/create-task', [AdminTaskTemplateController::class, 'createTask'])->middleware('admin.permission:task.manage');
+        Route::get('/task-audit', [AdminTaskSubmissionController::class, 'auditQueue'])->middleware('admin.permission:task.review');
+        Route::get('/task-audit/{submissionId}', [AdminTaskSubmissionController::class, 'auditDetail'])->middleware('admin.permission:task.review');
         Route::get('/task-submissions', [AdminTaskSubmissionController::class, 'index'])->middleware('admin.permission:task.review');
         Route::get('/talent-publisher-applications', [AdminTalentPublisherApplicationController::class, 'index'])->middleware('admin.permission:task.publisher_review');
         Route::post('/talent-publisher-applications/{application}/review', [AdminTalentPublisherApplicationController::class, 'review'])->middleware(['admin.permission:task.publisher_review', 'throttle:30,1']);
         Route::put('/talent-publisher-applications/{application}/deposit-exemption', [AdminTalentPublisherApplicationController::class, 'depositExemption'])->middleware(['admin.permission:task.publisher_review', 'admin.recent_verification', 'throttle:30,1']);
         Route::get('/task-review-reasons', [AdminTaskSubmissionController::class, 'reviewReasons'])->middleware('admin.permission:task.review');
+        Route::get('/task-reward-monitor', [AdminTaskSubmissionController::class, 'rewardMonitor'])->middleware('admin.permission:task.review');
         Route::get('/task-reward-deliveries', [AdminTaskSubmissionController::class, 'rewardDeliveries'])->middleware('admin.permission:task.review');
         Route::get('/task-submissions/{taskSubmission}/files/{file}', [AdminTaskSubmissionController::class, 'file'])->middleware('admin.permission:task.review');
         Route::post('/task-submissions/{taskSubmission}/start-review', [AdminTaskSubmissionController::class, 'startReview'])->middleware('admin.permission:task.review');
@@ -2067,7 +2079,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/community/post-pins/{pin}/review', [AdminCommunityPromotionController::class, 'reviewPin'])->middleware(['admin.permission:community.review', 'admin.recent_verification']);
         Route::get('/community/ad-campaigns', [AdminCommunityPromotionController::class, 'campaigns'])->middleware('admin.permission:community.review');
         Route::post('/community/ad-campaigns/{campaign}/review', [AdminCommunityPromotionController::class, 'reviewCampaign'])->middleware(['admin.permission:community.review', 'admin.recent_verification']);
-        Route::get('/review-workbench/summary', [ReviewWorkbenchController::class, 'summary'])->middleware('admin.permission:community.review|task.review|identity.review|after_sale.review');
+        Route::get('/review-workbench/summary', [ReviewWorkbenchController::class, 'summary'])->middleware('admin.permission:community.review|task.review|identity.review|after_sale.review|material.manage');
         Route::get('/second-hand/items', [SecondHandItemController::class, 'adminIndex'])->middleware('admin.permission:community.review');
         Route::get('/second-hand/items/{item}', [SecondHandItemController::class, 'adminShow'])->middleware('admin.permission:community.review');
         Route::post('/second-hand/items/{item}/review', [SecondHandItemController::class, 'adminReview'])->middleware('admin.permission:community.review');

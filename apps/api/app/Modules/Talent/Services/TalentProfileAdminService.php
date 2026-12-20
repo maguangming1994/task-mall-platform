@@ -7,6 +7,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Talent\Models\TalentProfile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * 达人主档在后台的运营动作。
@@ -20,6 +21,31 @@ class TalentProfileAdminService
         private readonly TalentNotificationService $notifications,
         private readonly AuditLogger $audit,
     ) {}
+
+    public function lifecycle(AdminUser $admin, TalentProfile $profile, array $input): TalentProfile
+    {
+        return DB::transaction(function () use ($admin, $profile, $input) {
+            $locked = TalentProfile::query()->lockForUpdate()->findOrFail($profile->id);
+            $action = $input['operation'];
+            if ($locked->cooperation_terminated_at ||
+                ($action === 'reauthorize' && ! $locked->authorization_invalidated_at) ||
+                ($action === 'invalidate' && $locked->authorization_invalidated_at)) {
+                throw ValidationException::withMessages(['operation' => '当前状态不可执行该操作。']);
+            }
+            $patch = match ($action) {
+                'renew' => ['certification_expires_at' => $input['expires_at']],
+                'invalidate' => ['authorization_invalidated_at' => now()],
+                'reauthorize' => ['authorization_invalidated_at' => null, 'reauthorization_requested_at' => null],
+                'terminate' => ['cooperation_terminated_at' => now(), 'reauthorization_requested_at' => null],
+            };
+            $before = $locked->only(array_keys($patch));
+            $locked->forceFill($patch)->save();
+            $this->audit->record($admin, 'talent_profile.'.$action, 'talent_profile', $locked->public_id,
+                $before, $locked->only(array_keys($patch)), $input['reason']);
+
+            return $locked;
+        });
+    }
 
     public function changeStatus(AdminUser $admin, TalentProfile $profile, string $status, ?string $reason = null): TalentProfile
     {

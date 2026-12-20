@@ -18,15 +18,19 @@ use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class TaskAppealRiskReferralPublisherFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_appeal_requires_a_different_reviewer_and_approval_delivers_reward(): void
+    #[TestWith(['campaign'])]
+    #[TestWith(['lost_found'])]
+    #[TestWith(['errand'])]
+    public function test_appeal_requires_a_different_reviewer_and_approval_delivers_reward(string $category): void
     {
-        [$publisherToken, $publisher, $task] = $this->publishedTask('appeal-approve');
+        [$publisherToken, $publisher, $task] = $this->publishedTask('appeal-approve', $category);
         $original = $this->admin('appeal-original', 'task_reviewer');
         $different = $this->admin('appeal-different', 'task_reviewer');
         $user = $this->eligibleUser();
@@ -49,9 +53,12 @@ class TaskAppealRiskReferralPublisherFlowTest extends TestCase
         $this->assertNotSame($original->id, $appeal->fresh()->reviewer_admin_id);
     }
 
-    public function test_rejected_appeal_releases_slot_and_all_reward_reservations(): void
+    #[TestWith(['campaign'])]
+    #[TestWith(['lost_found'])]
+    #[TestWith(['errand'])]
+    public function test_rejected_appeal_releases_slot_and_all_reward_reservations(string $category): void
     {
-        [, , $task] = $this->publishedTask('appeal-reject');
+        [, , $task] = $this->publishedTask('appeal-reject', $category);
         $original = $this->admin('appeal-reject-original', 'task_reviewer');
         $different = $this->admin('appeal-reject-different', 'task_reviewer');
         $user = $this->eligibleUser();
@@ -68,6 +75,27 @@ class TaskAppealRiskReferralPublisherFlowTest extends TestCase
         $this->assertStringContainsString('复核后仍无法证实完成', $notificationBody);
         $this->assertStringNotContainsString('材料无法核验', $notificationBody);
         $this->assertDatabaseMissing('task_reward_reservations', ['task_claim_id' => $claim->id, 'status' => 'reserved']);
+    }
+
+    public function test_resolved_violation_with_reward_freeze_still_blocks_approval(): void
+    {
+        [, , $task] = $this->publishedTask('risk-duplicate');
+        $reviewer = $this->admin('risk-reviewer', 'task_reviewer');
+        $riskAdmin = $this->admin('risk-admin', 'task_reviewer');
+        $firstUser = $this->eligibleUser();
+        $secondUser = $this->eligibleUser();
+        $firstClaim = app(TaskClaimService::class)->claim($firstUser, $task, 'risk-first-claim');
+        $secondClaim = app(TaskClaimService::class)->claim($secondUser, $task, 'risk-second-claim');
+        app(TaskSubmissionService::class)->submit($firstUser, $firstClaim, ['text' => '完全相同的批量提交材料', 'fields' => []], [], 'risk-first-submit');
+        $duplicate = app(TaskSubmissionService::class)->submit($secondUser, $secondClaim, ['text' => '完全相同的批量提交材料', 'fields' => []], [], 'risk-second-submit');
+        $case = TaskRiskCase::query()->where('task_claim_id', $secondClaim->id)->firstOrFail();
+
+        app(TaskRiskService::class)->review($riskAdmin, $case, 'confirm_violation', ['freeze_reward'], '确认违规保留冻结', 'risk-confirm-case');
+        $this->assertSame('resolved', $case->fresh()->status);
+        $this->assertTrue($case->fresh()->reward_frozen);
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('该提交的奖励已被风险案件冻结');
+        app(TaskSubmissionService::class)->review($reviewer, $duplicate, 'approve', null, '结案后尝试通过', 'risk-block-after-close');
     }
 
     public function test_duplicate_submission_opens_risk_case_blocks_reward_and_clear_restores_review(): void
@@ -156,14 +184,14 @@ class TaskAppealRiskReferralPublisherFlowTest extends TestCase
     }
 
     /** @return array{string,AdminUser,Task} */
-    private function publishedTask(string $key): array
+    private function publishedTask(string $key, string $category = 'campaign'): array
     {
         [$token, $publisher] = $this->adminWithToken($key.'-publisher', 'super_admin');
         $pool = $this->withToken($token)->withHeaders(['Idempotency-Key' => $key.'-pool-create'])->postJson('/api/v1/admin/reward-budget-pools', [
             'name' => $key.'积分池', 'asset_type' => 'points', 'total_amount' => 10000, 'reason' => '第15批专项测试预算',
         ])->assertCreated()->json('data');
         $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => $key.'-task-create'])->postJson('/api/v1/admin/tasks', [
-            'visibility' => 'public', 'category' => 'campaign', 'task_type' => 'one_time', 'participation_mode' => 'claim_and_submit', 'verification_mode' => 'manual',
+            'visibility' => 'public', 'category' => $category, 'task_type' => 'one_time', 'participation_mode' => 'claim_and_submit', 'verification_mode' => 'manual',
             'title' => '第15批-'.$key, 'description' => '申诉风控推荐发布者专项测试', 'tags' => ['第15批'],
             'rewards' => [['type' => 'points', 'points' => 10]], 'reward_budgets' => [['reward_sequence' => 1, 'budget_pool_id' => $pool['id']]],
             'reward_quota_total' => 10, 'completion_window_hours' => 24, 'submission_limit' => 3, 'review_deadline_hours' => 48, 'appeal_deadline_days' => 7, 'appeal_limit' => 1,

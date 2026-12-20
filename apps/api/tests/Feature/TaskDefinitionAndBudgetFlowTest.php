@@ -202,6 +202,17 @@ class TaskDefinitionAndBudgetFlowTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_FAILED');
 
         $reviewerToken = $this->adminToken('high-reward-reviewer');
+        $rejected = $this->withToken($reviewerToken)->withHeaders(['Idempotency-Key' => 'high-task-reject-0001'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/publish-approval", ['decision' => 'reject', 'note' => '请明确任务标题。'])
+            ->assertOk()->assertJsonPath('data.status', 'draft');
+        $payload['version'] = $rejected->json('data.version');
+        $payload['title'] = '修改后重新提交的高额任务';
+        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'high-task-update-0001'])
+            ->putJson("/api/v1/admin/tasks/{$taskId}", $payload)->assertOk();
+        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'high-task-resubmit-0001'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/status", ['action' => 'publish', 'reason' => '已按要求修改。'])
+            ->assertOk()->assertJsonPath('data.publish_approval.status', 'pending');
+        $this->assertDatabaseCount('task_reward_budgets', 0);
         $reviewHeaders = ['Idempotency-Key' => 'high-task-review-0001'];
         $this->withToken($reviewerToken)->withHeaders($reviewHeaders)
             ->postJson("/api/v1/admin/tasks/{$taskId}/publish-approval", ['decision' => 'approve', 'note' => '财务预算核验通过。'])

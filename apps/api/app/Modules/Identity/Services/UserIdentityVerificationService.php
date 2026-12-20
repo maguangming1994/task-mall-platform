@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Auth\Services\IdentityHasher;
 use App\Modules\Identity\Models\UserIdentityVerification;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -26,6 +27,8 @@ class UserIdentityVerificationService
         return [
             'enabled' => (bool) $configuration['collection_enabled'] && $configuration['driver'] !== 'disabled',
             'driver' => $configuration['driver'],
+            'can_retry_automatically' => $configuration['driver'] === 'aliyun'
+                && $verification?->status === 'pending' && $verification->provider === 'manual',
             'status' => $verification?->status ?? 'not_submitted',
             'real_name_masked' => $verification?->real_name_masked,
             'identity_number_masked' => $verification?->identity_number_masked,
@@ -65,30 +68,38 @@ class UserIdentityVerificationService
         }
 
         $provider = (string) $configuration['driver'];
+        $fallback = false;
         $result = ['matched' => false, 'request_id' => null, 'provider_code' => 'manual'];
         if ($provider === 'aliyun') {
             try {
                 $result = $this->aliyun->verify($realName, $identityNumber);
             } catch (RuntimeException $exception) {
-                UserIdentityVerification::query()->create($this->recordData(
-                    $user, $realName, $identityNumber, $hash, $provider, 'provider_error', null, 'provider_unavailable',
-                ));
-                throw $exception;
+                if (! $configuration['manual_review_enabled']) {
+                    UserIdentityVerification::query()->create($this->recordData(
+                        $user, $realName, $identityNumber, $hash, $provider, 'provider_error', null, 'provider_unavailable',
+                    ));
+                    throw $exception;
+                }
+                $fallback = true;
             }
         }
 
-        $status = $provider === 'manual' ? 'pending' : ($result['matched'] ? 'verified' : 'failed');
+        $status = $provider === 'manual' || $fallback ? 'pending' : ($result['matched'] ? 'verified' : 'failed');
+        $failure = $fallback ? 'provider_unavailable' : ($status === 'failed' ? 'identity_mismatch' : null);
+        $record = $this->recordData($user, $realName, $identityNumber, $hash, $provider,
+            $status, $result['request_id'], $failure);
         try {
-            UserIdentityVerification::query()->create($this->recordData(
-                $user,
-                $realName,
-                $identityNumber,
-                $hash,
-                $provider,
-                $status,
-                $result['request_id'],
-                $status === 'failed' ? 'identity_mismatch' : null,
-            ));
+            DB::transaction(function () use ($user, $record) {
+                User::query()->lockForUpdate()->findOrFail($user->id);
+                $records = UserIdentityVerification::query()->where('user_id', $user->id);
+                (clone $records)->where('status', 'pending')->update([
+                    'status' => 'failed', 'failure_code' => 'superseded',
+                ]);
+                if ($records->where('status', 'verified')->exists()) {
+                    throw ValidationException::withMessages(['identity_number' => '当前账号已经完成实名认证。']);
+                }
+                UserIdentityVerification::query()->create($record);
+            });
         } catch (QueryException $exception) {
             // 并发提交时由数据库唯一索引兜底，避免同一身份证落到多个账号。
             if ($this->isUniqueViolation($exception)) {

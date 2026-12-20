@@ -86,7 +86,7 @@ class ReviewWorkbenchController extends Controller
             // 商城退款待处理；闲置退款需仲裁（卖家拒绝或仲裁中）
             $summary['refunds_pending'] = Refund::query()->where('status', 'submitted')->count();
             $summary['second_hand_refunds_pending'] = SecondHandRefund::query()
-                ->whereIn('status', ['seller_rejected', 'arbitrating'])
+                ->whereIn('status', SecondHandRefund::REVIEW_STATUSES)
                 ->count();
         }
 

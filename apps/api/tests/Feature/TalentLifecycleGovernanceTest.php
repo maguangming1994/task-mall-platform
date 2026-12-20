@@ -15,6 +15,7 @@ use App\Modules\Talent\Services\TalentApplicationService;
 use App\Modules\Talent\Services\TalentProfileChangeService;
 use App\Modules\Talent\Services\TalentQueryService;
 use App\Modules\Talent\Services\TalentSelfService;
+use App\Modules\Task\Services\TaskClaimService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -152,9 +153,65 @@ class TalentLifecycleGovernanceTest extends TestCase
         $this->assertSame([], $center['exclusive_tasks']);
     }
 
+    public function test_admin_reauthorization_and_terminated_history(): void
+    {
+        $user = $this->user();
+        $profile = $this->profile($user, TalentProfile::STATUS_ACTIVE);
+        $record = $profile->businessRecords()->create(['title' => 'History']);
+        $profile->settlements()->create([
+            'business_record_id' => $record->id, 'user_id' => $user->id, 'pricing_mode' => 'fixed',
+            'settlement_no' => 'D14', 'amount_cents' => 1200, 'status' => 'credited', 'credited_at' => now(),
+        ]);
+        $token = $this->adminToken('lifecycle-admin');
+        FeatureFlag::query()->updateOrCreate(['code' => 'module_talent'], [
+            'mode' => 'enabled', 'platform_modes' => ['h5' => 'enabled'], 'rollout_percentage' => 100,
+        ]);
+        $url = '/api/v1/admin/talent/profiles/'.$profile->public_id.'/status';
+        foreach (['renew' => 'active', 'invalidate' => 'authorization_invalid', 'reauthorize' => 'active', 'terminate' => 'terminated'] as $op => $state) {
+            $this->withToken($token)->postJson($url, [
+                'operation' => $op, 'reason' => 'verified', 'expires_at' => now()->addMonth()->format('Y-m-d H:i'),
+            ])->assertOk()->assertJsonPath('data.profile.claim_status', $state);
+            if ($op === 'invalidate') {
+                $userToken = $this->userToken($user);
+                for ($i = 0; $i < 2; $i++) {
+                    $this->withToken($userToken)->postJson('/api/v1/me/talent/reauthorization')->assertOk()
+                        ->assertJsonPath('data.profile.reauthorization_pending', true)
+                        ->assertJsonPath('data.profile.claim_status', 'authorization_invalid');
+                }
+            } elseif ($op === 'reauthorize') {
+                $this->assertNull($profile->fresh()->reauthorization_requested_at);
+            }
+            $this->assertDatabaseHas('operation_logs', ['action' => 'talent_profile.'.$op, 'subject_id' => $profile->public_id]);
+        }
+        $this->withToken($token)->postJson($url, ['operation' => 'reauthorize', 'reason' => 'repeat'])->assertStatus(422);
+        $center = app(TalentQueryService::class)->talentCenter($user);
+        $this->assertSame('History', $center['cooperations'][0]['title']);
+        $this->assertSame(1200, $center['earnings']['total_credited_cents']);
+        $this->assertSame('D14', $center['earnings']['items'][0]['settlement_no']);
+    }
+
     private function user(): User
     {
         return User::factory()->create(['status' => 'active', 'phone_verified_at' => now()]);
+    }
+
+    public function test_claim_lifecycle_preserves_profile_and_blocks_new_claims(): void
+    {
+        $user = User::factory()->create(['is_talent' => true]);
+        $profile = $this->profile($user, TalentProfile::STATUS_ACTIVE);
+        $claims = app(TaskClaimService::class);
+        $this->freezeSecond();
+        $profile->forceFill(['certification_expires_at' => now()->addDay()])->save();
+        $this->assertStringContainsString('将于', $profile->claimNotice());
+        $this->assertTrue($claims->talentActive($user));
+        foreach (['certification_expires_at', 'authorization_invalidated_at', 'cooperation_terminated_at'] as $field) {
+            $profile->forceFill([$field => now()])->save();
+            $this->assertNotNull($profile->claimNotice());
+            $this->assertFalse($claims->talentActive($user));
+            $this->assertSame(TalentProfile::STATUS_ACTIVE, $profile->fresh()->status);
+            $profile->forceFill([$field => null])->save();
+            $this->assertTrue($claims->talentActive($user));
+        }
     }
 
     private function profile(User $user, string $status): TalentProfile

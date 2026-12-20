@@ -568,6 +568,10 @@ export interface ManagedTaskVersionSummary {
 }
 
 export interface ManagedTaskSubmission {
+  task_type: string
+  blocking_case?: string | null
+  material_set?: { set_no: number; slots: Array<{ slot_key: string; slot_label: string; url: string | null }> } | null
+  material_match?: { slots: Array<{ slot_key: string; status: 'pass' | 'suspect' | 'mismatch' | 'unavailable' }> } | null
   id: string
   task_claim_id: string
   user_id: string
@@ -1576,6 +1580,7 @@ export interface ManagedWechatChannel {
   bound_at: string | null; last_login_at: string | null
 }
 export interface ManagedEndUser {
+  real_name_status: string
   id: string; nickname: string; avatar_url: string | null; phone_masked: string | null; status: string; level: { code: string; name: string }
   assets: { points_available: number; points_frozen: number; wallet_available_cents: number; wallet_frozen_cents: number; coupons_available: number }
   task_metrics: { claimed: number; approved: number }; cash_order_count: number; referral_count: number
@@ -1679,7 +1684,7 @@ export interface ManagedReferralTeamDetail {
 }
 export interface ManagedAccountVerification {
   user: { id: string; nickname: string; phone_masked: string | null }; phone_verified: boolean; profile_completed: boolean; wechat_bound: boolean
-  status: 'verified' | 'partial' | 'unverified'; real_name_status: 'not_collected'; updated_at: string
+  status: 'verified' | 'partial' | 'unverified'; real_name_status: string; updated_at: string
 }
 export interface ManagedNotificationTemplateVersion {
   version_no: number; subject: string; body: string; allowed_variables: string[]; provider_template_id: string | null;
@@ -3118,9 +3123,9 @@ export async function updateTalentPublisherDepositExemption(id: string, exempt: 
   })
 }
 
-export async function listTaskSubmissions(status = 'submitted', talentOnly = false): Promise<{ items: ManagedTaskSubmission[] }> {
-  const params = new URLSearchParams({ status })
-  if (talentOnly) params.set('talent_only', '1')
+export async function listTaskSubmissions(status = 'submitted', talentOnly?: boolean): Promise<{ items: ManagedTaskSubmission[] }> {
+  const params = new URLSearchParams(status ? { status } : {})
+  if (talentOnly !== undefined) params.set('talent_only', talentOnly ? '1' : '0')
   return request(`/admin/task-submissions?${params.toString()}`)
 }
 

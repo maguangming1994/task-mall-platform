@@ -15,11 +15,13 @@ use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Services\TaskClaimService;
+use App\Modules\Task\Services\TaskDefinitionService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class TaskHallAndClaimFlowTest extends TestCase
@@ -79,9 +81,17 @@ class TaskHallAndClaimFlowTest extends TestCase
             ->assertJsonPath('data.withdrawal_notices.0.withdrawal_amount', 6000);
     }
 
-    public function test_cancel_releases_every_reservation_but_same_cycle_cannot_be_claimed_again(): void
+    #[TestWith(['campaign'])]
+    #[TestWith(['lost_found'])]
+    #[TestWith(['errand'])]
+    public function test_cancel_releases_every_reservation_but_same_cycle_cannot_be_claimed_again(string $category): void
     {
-        [, $task] = $this->publishedTask(1, 'claim-cancel-root');
+        [, $task] = $this->publishedTask(1, 'claim-cancel-root', extra: ['category' => $category]);
+        $this->flushHeaders();
+        $this->getJson('/api/v1/tasks?category='.$category)->assertOk()
+            ->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.category', $category);
+        $other = $category === 'errand' ? 'lost_found' : 'errand';
+        $this->getJson('/api/v1/tasks?category='.$other)->assertOk()->assertJsonCount(0, 'data.items');
         $user = $this->eligibleUser();
         $service = app(TaskClaimService::class);
         $claim = $service->claim($user, $task, 'claim-cancel-create-1');
@@ -94,6 +104,34 @@ class TaskHallAndClaimFlowTest extends TestCase
 
         $this->expectException(ValidationException::class);
         $service->claim($user, $task, 'claim-cancel-reclaim-1');
+    }
+
+    public function test_pause_resume_and_close_preserve_existing_snapshot_and_reservations(): void
+    {
+        [, $task] = $this->publishedTask(3, 'claim-transition-root');
+        $admin = AdminUser::query()->where('account', 'claim-transition-root')->sole();
+        $definitions = app(TaskDefinitionService::class);
+        $claims = app(TaskClaimService::class);
+        $first = $claims->claim($this->eligibleUser(), $task, 'transition-first');
+        $snapshot = $first->fresh()->task_snapshot;
+        foreach (['pause', 'resume', 'close'] as $action) {
+            $task = $definitions->transition($admin, $task, $action, '验证在途任务继续执行', 'transition-'.$action);
+            if ($action === 'resume') {
+                $claims->claim($this->eligibleUser(), $task, 'transition-second');
+            } else {
+                try {
+                    $claims->claim($this->eligibleUser(), $task, 'blocked-'.$action);
+                    $this->fail('Unexpected claim after '.$action);
+                } catch (ValidationException) {
+                    $this->assertDatabaseCount('task_claims', $action === 'pause' ? 1 : 2);
+                }
+            }
+            $this->assertSame($snapshot, $first->fresh()->task_snapshot);
+            $this->assertSame($first->status, $first->fresh()->status);
+            $this->assertSame($action === 'pause' ? [10, 100] : [20, 200],
+                TaskRewardBudget::query()->where('task_id', $task->id)->orderBy('reward_sequence')->pluck('reserved_amount')->all());
+        }
+        $this->assertDatabaseCount('task_reward_reservations', 4);
     }
 
     public function test_full_quota_rejects_next_user_without_partial_reservation(): void
@@ -145,15 +183,23 @@ class TaskHallAndClaimFlowTest extends TestCase
                         'acknowledge_service_restriction' => false,
                     ])->assertCreated();
             }
+            $user->forceFill(['status' => 'disabled'])->save();
+            $this->withHeaders(['Idempotency-Key' => 'disabled-claim-'.$case])
+                ->postJson('/api/v1/tasks/'.$task->public_id.'/claims')->assertUnauthorized();
+            $this->assertDatabaseMissing('task_claims', ['user_id' => $user->id]);
+            $user->forceFill(['status' => 'active'])->save();
             $this->withHeaders(['Idempotency-Key' => 'deadline-claim-'.$case])
                 ->postJson('/api/v1/tasks/'.$task->public_id.'/claims')
                 ->assertCreated()->assertJsonPath('data.completion_deadline_at', $expected->toIso8601String());
         }
     }
 
-    public function test_due_claim_expiry_releases_slots_idempotently(): void
+    #[TestWith(['campaign'])]
+    #[TestWith(['lost_found'])]
+    #[TestWith(['errand'])]
+    public function test_due_claim_expiry_releases_slots_idempotently(string $category): void
     {
-        [, $task] = $this->publishedTask(1, 'claim-expire-root');
+        [, $task] = $this->publishedTask(1, 'claim-expire-root', extra: ['category' => $category]);
         $service = app(TaskClaimService::class);
         $claim = $service->claim($this->eligibleUser(), $task, 'claim-expire-create-1');
         $claim->update(['completion_deadline_at' => now()->subMinute()]);
@@ -245,6 +291,22 @@ class TaskHallAndClaimFlowTest extends TestCase
             $this->fail('Expected non-talent claim to be rejected.');
         } catch (ValidationException) {
             $this->assertDatabaseCount('task_claims', 0);
+        }
+
+        $profile = TalentProfile::create([
+            'user_id' => $talent->id, 'source' => 'application', 'display_name' => '核验达人',
+            'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_ACTIVE,
+        ]);
+        foreach (['certification_expires_at', 'authorization_invalidated_at', 'cooperation_terminated_at'] as $field) {
+            $profile->forceFill([$field => now()->subMinute()])->save();
+            try {
+                $service->claim($talent->fresh(), $task, 'blocked-'.$field);
+                $this->fail('Expected blocked claim for '.$field);
+            } catch (ValidationException) {
+                $this->assertDatabaseCount('task_claims', 0);
+                $this->assertDatabaseCount('task_reward_reservations', 0);
+            }
+            $profile->forceFill([$field => null])->save();
         }
 
         // 达人专属任务只在达人中心链路返回：正常达人可领取。

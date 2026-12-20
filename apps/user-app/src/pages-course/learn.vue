@@ -43,9 +43,6 @@ function selectLesson(lesson: CourseLesson) {
   showCatalog.value = false
   answers.value = (lesson.quiz?.questions ?? []).map(() => -1)
   quizResult.value = null
-  if (lesson.type === 'article') {
-    void report(lesson, 0, 0)
-  }
 }
 
 async function load() {
@@ -74,7 +71,7 @@ async function report(lesson: CourseLesson, position: number, duration: number) 
       lesson.completed = true
     }
   } catch {
-    // 进度上报失败不打断学习，下次心跳重试
+    if (lesson.type === 'article') uni.showToast({ title: '进度保存失败，请重试', icon: 'none' })
   } finally {
     saving.value = false
   }
@@ -177,7 +174,8 @@ onLoad(async (query) => {
 
         <template v-else-if="current.type === 'article'">
           <rich-text class="rich" :nodes="current.content || '<p>暂无内容</p>'" />
-          <text class="tip">阅读到底即计入完成进度</text>
+          <text v-if="current.completed" class="tip">本节已完成</text>
+          <button v-else class="btn" :disabled="saving" :loading="saving" @click="report(current, 0, 0)">已读完，完成本节</button>
         </template>
 
         <template v-else>

@@ -11,19 +11,23 @@
     <view v-else-if="loadError" class="state-error"><text class="state-error-icon">!</text><text class="state-error-title">任务详情加载失败</text><text class="state-error-copy">{{ loadError }}</text><button class="state-error-action" @click="loadTask">重试</button></view>
     <view v-else-if="!task" class="state-text">任务不存在或已经下线</view>
     <template v-else>
-      <view v-if="task.talent_only" class="talent-intro"><TalentBanner variant="task" title="达人任务详情" /></view>
-      <view v-if="!task.talent_only || task.cover_image_url" class="detail-hero">
+      <view v-if="!task.talent_only" class="detail-hero">
         <image class="detail-hero-img" :src="heroImageSrc" mode="aspectFill" @error="onHeroImageError" />
       </view>
 
       <view v-if="task.talent_only" class="talent-summary">
         <view class="lead-art"><TalentArt :name="talentArtwork(task.title, task.talent_category_name)" /></view>
         <view class="summary-copy">
+          <view class="summary-eyebrow"><text class="tag tag-talent">达人专属</text><text class="summary-cat">{{ task.talent_category_name || categoryLabel(task.category) }}</text></view>
           <view class="summary-name">{{ task.title }}</view>
-          <view class="summary-meta">{{ task.talent_category_name || categoryLabel(task.category) }} · {{ task.is_platform_wide ? '全校' : fromCircle ? '圈内' : '本校' }} · {{ taskTypeLabel(task.task_type) }}</view>
+          <view class="summary-meta">{{ task.is_platform_wide ? '全校' : fromCircle ? '圈内' : '本校' }} · {{ taskTypeLabel(task.task_type) }}</view>
           <view class="summary-meta">{{ task.view_count }} 人浏览 · 剩余 {{ task.remaining_reward_slots }} 份</view>
         </view>
         <text v-if="task.rewards.length" class="bonus">{{ primaryRewardText(task) }}</text>
+      </view>
+      <view v-if="task.talent_only && task.cover_image_url" class="talent-cover">
+        <image class="talent-cover-img" :src="heroImageSrc" mode="aspectFill" @error="onHeroImageError" />
+        <text class="talent-cover-tag">任务参考图</text>
       </view>
       <view v-else class="detail-title-card">
         <text class="detail-h1">{{ task.title }}</text>
@@ -215,7 +219,6 @@
 <script setup lang="ts">
 import { talentArtwork } from '@/utils/talentArtwork'
 import TalentArt from '@/components/TalentArt.vue'
-import TalentBanner from '@/components/TalentBanner.vue'
 import TaskHeader from '@/components/TaskHeader.vue'
 import { taskDeadline } from '@/utils/taskDeadline'
 import { formatDateTime as formatTime, timestampMs } from '@/utils/dateTime'
@@ -688,23 +691,25 @@ function closePoster() { posterVisible.value = false }
 .confirm-sheet .cancel{border:2rpx solid #b1bdb9;background:white;border-radius:70rpx}
 
 .page.task-theme.talent-detail { background: #eaf2ff; padding-inline: 0; --tm-theme-brand: #1767fa; --tm-theme-brand-deep: #145edf; }
-.talent-detail .task-header { margin: 0; }
+.talent-detail .task-header { margin: 0; background: linear-gradient(135deg, #d6e8ff, #eef5ff 68%, #f8fbff); }
 .talent-detail .input-guide { background: #edf3ff; color: #245dbd; }
 .talent-detail .sec-h2::before { background: #1767fa; }
-.talent-intro { padding: 0 18rpx; }
-.talent-detail .detail-hero { height: 240rpx; overflow: hidden; border-radius: 22rpx; margin: 0 20rpx; }
-.talent-detail .detail-hero-img { height: 100%; }
 .talent-detail .card { background: #fcfdff; margin: 16rpx 20rpx; padding: 24rpx; border-radius: 24rpx; box-shadow: 0 6rpx 16rpx #23468810; }
 .talent-detail .step-index, .talent-detail .ab-main:not([disabled]) { background: #1767fa; color: white; }
 .talent-detail .tag-talent { color: #155fe5; background: #e4eeff; }
 
 
-.talent-summary { display: flex; gap: 16rpx; align-items: center; padding: 26rpx 18rpx; margin: 0 18rpx; background: #fcfdff; border-radius: 24rpx; box-shadow: 0 6rpx 16rpx #23468810; }
-.lead-art { width: 134rpx; height: 132rpx; }
+.talent-summary { display: flex; gap: 16rpx; align-items: flex-start; padding: 28rpx 24rpx; margin: 18rpx 20rpx 0; background: #fcfdff; border-radius: 24rpx; box-shadow: 0 6rpx 16rpx #23468810; }
+.lead-art { width: 134rpx; height: 132rpx; flex: none; }
 .summary-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.summary-eyebrow { display: flex; align-items: center; gap: 10rpx; margin-bottom: 8rpx; }
+.summary-cat { padding: 4rpx 12rpx; border-radius: 12rpx; background: #e9f1ff; color: #4c6a9a; font-size: 20rpx; }
 .summary-name { font-size: 35rpx; color: #0b1328; font-weight: 800; line-height: 1.35; }
 .summary-meta { margin-top: 9rpx; font-size: 22rpx; color: #475874; }
-.bonus { background: #fff0c4; color: #92470d; font-size: 24rpx; font-weight: 700; padding: 7rpx 14rpx; border-radius: 24rpx; max-width: 168rpx; }
+.bonus { flex: none; background: #fff0c4; color: #92470d; font-size: 24rpx; font-weight: 700; padding: 7rpx 14rpx; border-radius: 24rpx; max-width: 168rpx; }
+.talent-cover { position: relative; height: 300rpx; margin: 16rpx 20rpx 0; border-radius: 24rpx; overflow: hidden; background: #dce8f8; }
+.talent-cover-img { width: 100%; height: 100%; }
+.talent-cover-tag { position: absolute; left: 16rpx; top: 16rpx; padding: 6rpx 14rpx; border-radius: 20rpx; background: rgba(11, 20, 40, 0.56); color: #fff; font-size: 20rpx; letter-spacing: 1rpx; }
 .section-art { width: 84rpx; height: 88rpx; margin-right: 12rpx; mix-blend-mode: multiply; }
 .talent-detail .sec-title .section-art + .sec-h2::before { display: none; }
 .talent-detail .card .sec-h2 { font-size: 34rpx; color: #0a1429; }

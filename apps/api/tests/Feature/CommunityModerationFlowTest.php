@@ -44,6 +44,8 @@ class CommunityModerationFlowTest extends TestCase
 
         $action = $moderation->moderate($originalReviewer, 'post', $post->public_id, ['decision' => 'hide', 'reason_code' => 'fraud', 'note' => '核验后先隐藏并限制发帖。', 'restrictions' => ['post'], 'restriction_days' => 3], 'moderation-action-001');
         $this->assertSame('hidden', $post->fresh()->status);
+        $this->getJson('/api/v1/community/posts')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson('/api/v1/community/posts/'.$post->public_id)->assertNotFound();
         $this->assertDatabaseHas('notifications', ['user_id' => $author->id, 'scene_code' => 'post_hidden']);
         $this->assertDatabaseMissing('notifications', ['user_id' => $author->id, 'scene_code' => 'content_moderated']);
         $this->assertTrue($action->reward_revoked);
@@ -68,6 +70,8 @@ class CommunityModerationFlowTest extends TestCase
         $reviewed = $moderation->reviewAppeal($appealReviewer, $appeal, ['decision' => 'approve', 'note' => '复核确认误判，恢复帖子、积分和发帖权限。']);
         $this->assertSame('approved', $reviewed->status);
         $this->assertSame('published', $post->fresh()->status);
+        $this->getJson('/api/v1/community/posts')->assertOk()->assertJsonPath('data.items.0.id', $post->public_id);
+        $this->getJson('/api/v1/community/posts/'.$post->public_id)->assertOk();
         $this->assertSame('reversed', $action->fresh()->status);
         $this->assertSame(10, $author->assetAccount()->firstOrFail()->points_available);
         $this->assertSame('revoked', UserRestriction::query()->firstOrFail()->status);

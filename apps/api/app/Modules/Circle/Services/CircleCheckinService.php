@@ -4,13 +4,13 @@ namespace App\Modules\Circle\Services;
 
 use App\Models\User;
 use App\Modules\Assets\Services\AssetLedgerService;
+use App\Modules\Circle\Exceptions\AlreadyCheckedIn;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Circle\Models\CircleCheckin;
 use App\Modules\Community\Services\CommunityContentService;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Upload\Models\UploadedFile;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -56,7 +56,7 @@ class CircleCheckinService
             ->where('circle_id', $circle->id)
             ->where('user_id', $user->id)
             ->orderByDesc('checkin_date')
-            ->limit(60)
+            ->limit(10)
             ->get();
         $todayRecord = $records->first(fn (CircleCheckin $item) => $item->checkin_date->isSameDay($today));
         // 打卡奖励每天只发一次：已在本圈或其它圈领过，本圈今天再打卡不再加积分。
@@ -64,7 +64,7 @@ class CircleCheckinService
 
         return [
             'today_checked' => $todayRecord !== null,
-            'streak_days' => $this->streakDays($records, $today),
+            'streak_days' => $this->streakDays($user, $circle, $today),
             'total_days' => CircleCheckin::query()
                 ->where('circle_id', $circle->id)
                 ->where('user_id', $user->id)
@@ -74,7 +74,7 @@ class CircleCheckinService
             'content_min_length' => self::CONTENT_MIN,
             'content_max_length' => self::CONTENT_MAX,
             'max_images' => self::MAX_IMAGES,
-            'recent' => $records->take(10)->map(fn (CircleCheckin $item) => $this->present($item))->values(),
+            'recent' => $records->map(fn (CircleCheckin $item) => $this->present($item))->values(),
         ];
     }
 
@@ -94,14 +94,6 @@ class CircleCheckinService
         if (mb_strlen($content) > self::CONTENT_MAX) {
             throw ValidationException::withMessages(['content' => '打卡内容不能超过 '.self::CONTENT_MAX.' 个字。']);
         }
-        if (CircleCheckin::query()
-            ->where('circle_id', $circle->id)
-            ->where('user_id', $user->id)
-            ->whereDate('checkin_date', $today)
-            ->exists()) {
-            throw ValidationException::withMessages(['checkin' => '今天已经打过卡了，明天再来。']);
-        }
-
         $imageIds = $this->validateImages($user, $data['image_file_ids'] ?? []);
         $reward = $this->rewardPoints();
         $syncToCircle = (bool) ($data['sync_to_circle'] ?? true);
@@ -109,6 +101,10 @@ class CircleCheckinService
         $record = DB::transaction(function () use ($user, $circle, $today, $content, $imageIds, $reward, $syncToCircle): CircleCheckin {
             // 奖励每天只发一次：先锁用户行，避免同时在多个圈子提交时各领一份积分。
             User::query()->whereKey($user->id)->lockForUpdate()->first();
+            if (CircleCheckin::where('circle_id', $circle->id)->where('user_id', $user->id)
+                ->whereDate('checkin_date', $today)->exists()) {
+                throw new AlreadyCheckedIn;
+            }
             $reward = $this->rewardedToday($user, $today) ? 0 : $reward;
             $record = CircleCheckin::query()->create([
                 'circle_id' => $circle->id,
@@ -153,15 +149,7 @@ class CircleCheckinService
             'checkin_date' => $record->checkin_date->toDateString(),
             'content' => $record->content,
             'reward_points' => (int) $record->reward_points,
-            'streak_days' => $this->streakDays(
-                CircleCheckin::query()
-                    ->where('circle_id', $circle->id)
-                    ->where('user_id', $user->id)
-                    ->orderByDesc('checkin_date')
-                    ->limit(60)
-                    ->get(),
-                $today,
-            ),
+            'streak_days' => $this->streakDays($user, $circle, $today),
             'post_id' => $post?->public_id,
             'post_status' => $post?->status,
         ];
@@ -191,17 +179,22 @@ class CircleCheckinService
         ];
     }
 
-    /**
-     * @param  Collection<int, CircleCheckin>  $records
-     */
-    private function streakDays($records, CarbonImmutable $today): int
+    private function streakDays(User $user, Circle $circle, CarbonImmutable $today): int
     {
-        $dates = $records
-            ->map(fn (CircleCheckin $item) => $item->checkin_date->toDateString())
-            ->flip();
-        $cursor = $dates->has($today->toDateString()) ? $today : $today->subDay();
+        $records = CircleCheckin::query()
+            ->where('circle_id', $circle->id)
+            ->where('user_id', $user->id)
+            ->orderByDesc('checkin_date')
+            ->select('checkin_date')->lazy(90);
+        $cursor = $today;
         $streak = 0;
-        while ($dates->has($cursor->toDateString())) {
+        foreach ($records as $row) {
+            if ($streak === 0 && ! $row->checkin_date->isSameDay($today)) {
+                $cursor = $today->subDay();
+            }
+            if (! $row->checkin_date->isSameDay($cursor)) {
+                break;
+            }
             $streak++;
             $cursor = $cursor->subDay();
         }

@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Talent\Models\TalentAccount;
 use App\Modules\Talent\Models\TalentApplication;
+use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Talent\Services\TalentApplicationService;
 use App\Modules\Talent\Services\TalentDictionaryService;
 use App\Modules\Talent\Services\TalentLevelService;
@@ -14,7 +15,9 @@ use App\Modules\Talent\Services\TalentQueryService;
 use App\Modules\Talent\Services\TalentSelfService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TalentApplicationController extends Controller
 {
@@ -85,6 +88,21 @@ class TalentApplicationController extends Controller
         return ApiResponse::success([
             'application' => $this->applications->present($application),
         ], 201);
+    }
+
+    public function requestReauthorization(Request $request): JsonResponse
+    {
+        DB::transaction(function () use ($request) {
+            $profile = TalentProfile::query()->where('user_id', $request->user()->id)->lockForUpdate()->firstOrFail();
+            if ($profile->claimStatus() !== 'authorization_invalid') {
+                throw ValidationException::withMessages(['profile' => '当前状态无法提交重新授权核验。']);
+            }
+            if (! $profile->reauthorization_requested_at) {
+                $profile->forceFill(['reauthorization_requested_at' => now()])->save();
+            }
+        });
+
+        return $this->center($request);
     }
 
     public function center(Request $request): JsonResponse

@@ -311,6 +311,50 @@ class CircleOwnerManageTest extends TestCase
         );
     }
 
+    public function test_owner_reviews_reapplications_and_notifies_users(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        [$ownerToken, $owner] = $this->phoneLogin('13800139701');
+        [$memberToken, $member] = $this->phoneLogin('13800139702');
+
+        $circle = $this->createCircle($owner);
+        CircleMember::query()->create([
+            'circle_id' => $circle->id,
+            'user_id' => $owner->id,
+            'role' => CircleMember::ROLE_OWNER,
+            'status' => CircleMember::STATUS_ACTIVE,
+            'joined_via' => CircleMember::JOINED_VIA_CODE,
+            'joined_at' => now(),
+        ]);
+        $base = '/api/v1/circles/'.$circle->public_id;
+        $this->withToken($ownerToken)->putJson($base.'/settings', ['access_mode' => 'review'])->assertOk();
+        $this->withToken($memberToken)->getJson($base.'/applications')->assertForbidden();
+        foreach (['rejected', 'approved'] as $decision) {
+            for ($i = 0; $i < 2; $i++) {
+                $this->withToken($memberToken)->postJson($base.'/join')->assertOk()
+                    ->assertJsonPath('data.joined_by_me', false)->assertJsonPath('data.application_status', 'pending');
+            }
+            $id = $this->withToken($ownerToken)->getJson($base.'/applications')->assertOk()
+                ->assertJsonCount(1, 'data.items')->json('data.items.0.id');
+            $url = $base.'/applications/'.$id;
+            $input = ['decision' => $decision, 'reason' => '请补充资料'];
+            $this->withToken($memberToken)->postJson($url, $input)->assertForbidden();
+            $this->withToken($ownerToken)->postJson($url, $input)->assertOk();
+            $this->withToken($ownerToken)->postJson($url, $input)->assertStatus(409);
+            $this->assertDatabaseHas('notifications', ['user_id' => $member->id, 'scene_code' => 'circle_join_'.$decision]);
+            $this->assertSame($decision === 'approved' ? 2 : 1, $circle->activeMembers()->count());
+        }
+        $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'scene_code' => 'circle_join_pending']);
+        $this->assertSame(2, $circle->fresh()->member_count);
+        $this->withToken($memberToken)->deleteJson($base.'/join')->assertOk();
+        $this->withToken($memberToken)->postJson($base.'/join')->assertJsonPath('data.application_status', 'pending');
+        $this->withToken($ownerToken)->putJson($base.'/settings', ['access_mode' => 'campus'])->assertOk();
+        $this->assertDatabaseHas('circle_join_requests', ['circle_id' => $circle->id, 'status' => 'cancelled']);
+        $this->withToken($memberToken)->postJson($base.'/join')->assertOk()->assertJsonPath('data.joined_by_me', true);
+        $this->withToken($ownerToken)->putJson($base.'/settings', ['access_mode' => 'code'])->assertStatus(422);
+        $this->withToken($ownerToken)->putJson($base.'/settings', ['access_mode' => 'code', 'join_code' => 'FRESH'])->assertOk();
+    }
+
     private function createCircle(User $owner): Circle
     {
         return Circle::query()->create([

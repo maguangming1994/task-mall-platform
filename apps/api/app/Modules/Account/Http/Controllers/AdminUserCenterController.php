@@ -88,6 +88,27 @@ class AdminUserCenterController extends Controller
         TaskPublishingPermissionService $permissions,
         UserAvatarService $avatars,
     ): JsonResponse {
+        return $this->userList($request, $phones, $settings, $permissions, $avatars, false);
+    }
+
+    public function directory(
+        Request $request,
+        PhoneVerificationService $phones,
+        SystemSettingService $settings,
+        TaskPublishingPermissionService $permissions,
+        UserAvatarService $avatars,
+    ): JsonResponse {
+        return $this->userList($request, $phones, $settings, $permissions, $avatars, true);
+    }
+
+    private function userList(
+        Request $request,
+        PhoneVerificationService $phones,
+        SystemSettingService $settings,
+        TaskPublishingPermissionService $permissions,
+        UserAvatarService $avatars,
+        bool $directory,
+    ): JsonResponse {
         $filters = $request->validate([
             'keyword' => ['sometimes', 'string', 'max:100'],
             'status' => ['sometimes', 'in:active,disabled,cancelled,merged'],
@@ -120,7 +141,7 @@ class AdminUserCenterController extends Controller
         ];
 
         $query = User::query()
-            ->with(['assetAccount', 'identities', 'taskPublisher', 'campus'])
+            ->with(['assetAccount', 'identities', 'taskPublisher', 'campus', 'identityVerification:user_identity_verifications.id,user_identity_verifications.user_id,user_identity_verifications.status'])
             ->select('users.*')
             ->selectSub(fn ($sub) => $sub->from('task_claims')->selectRaw('COUNT(*)')->whereColumn('task_claims.user_id', 'users.id'), 'task_claim_count')
             ->selectSub(fn ($sub) => $sub->from('task_claims')->selectRaw('COUNT(*)')->whereColumn('task_claims.user_id', 'users.id')->where('task_claims.status', 'approved'), 'approved_task_count')
@@ -141,7 +162,25 @@ class AdminUserCenterController extends Controller
         $avatarFiles = $avatarIds === []
             ? collect()
             : UploadedFile::query()->whereIn('id', $avatarIds)->get()->keyBy('id');
-        $items = $pageUsers->map(fn (User $user) => $this->presentUser($user, $rules, $permissions, $avatars, $avatarFiles));
+        $includeAssets = $directory && $request->user()->hasPermission('finance.manage');
+        $items = $pageUsers->map(function (User $user) use ($rules, $permissions, $avatars, $avatarFiles, $directory, $includeAssets) {
+            $record = $this->presentUser($user, $rules, $permissions, $avatars, $avatarFiles);
+            if (! $directory) {
+                return $record;
+            }
+
+            // Only send fields consumed by the read-only user directory.
+            $profile = \Illuminate\Support\Arr::only($record, [
+                'id', 'nickname', 'phone_masked', 'status', 'real_name_status', 'level',
+                'task_metrics', 'campus', 'verification', 'created_at', 'last_login_at',
+            ]);
+            $profile['task_publishing_permission'] = ['granted' => $record['task_publishing_permission']['granted']];
+            if ($includeAssets) {
+                $profile['assets'] = $record['assets'];
+            }
+
+            return $profile;
+        });
 
         return ApiResponse::success([
             'items' => $items,
@@ -503,6 +542,7 @@ class AdminUserCenterController extends Controller
             'avatar_url' => $avatars->urlFor($user, $avatarFiles),
             'phone_masked' => $this->maskPhone($user->phone),
             'status' => $user->status,
+            'real_name_status' => $user->identityVerification?->status ?? 'not_collected',
             'can_publish_tasks' => $user->status === 'active' && $user->can_publish_tasks,
             'task_publishing_permission' => $permissions->present($user),
             'level' => ['code' => $level['code'], 'name' => $level['name']],

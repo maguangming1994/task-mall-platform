@@ -69,17 +69,22 @@ class CarpoolController extends Controller
         $this->assertVisible($request, $trip);
         $trip->load(['creator:id,public_id,nickname', 'joinedSignups.user:id,public_id,nickname']);
 
-        $data = $this->item($trip, $request->user());
+        return ApiResponse::success($this->detail($trip, $request->user()));
+    }
+
+    private function detail(CarpoolTrip $trip, mixed $user): array
+    {
+        $data = $this->item($trip, $user);
         $data['participants'] = ($data['is_mine'] || $data['joined_by_me'] ? $trip->joinedSignups : collect())
             ->map(fn (CarpoolSignup $signup) => [
                 'user_id' => $signup->user?->public_id,
                 'nickname' => $signup->user?->nickname ?: '同学',
-                'remark' => $data['is_mine'] || $signup->user_id === $request->user()?->id ? $signup->remark : null,
+                'remark' => $data['is_mine'] || $signup->user_id === $user?->id ? $signup->remark : null,
             ])
             ->values();
         $data['can_join'] = $trip->status === CarpoolTrip::STATUS_OPEN && $data['seats_left'] > 0;
 
-        return ApiResponse::success($data);
+        return $data;
     }
 
     public function store(Request $request): JsonResponse
@@ -124,14 +129,21 @@ class CarpoolController extends Controller
         if ($trip->creator_user_id !== $user->id) {
             return ApiResponse::error('FORBIDDEN', '只有发起人可以取消行程。', 403);
         }
-        if ($trip->status === CarpoolTrip::STATUS_COMPLETED) {
-            throw ValidationException::withMessages(['trip' => ['行程已完成，无法取消。']]);
-        }
+        $trip = DB::transaction(function () use ($trip): CarpoolTrip {
+            $locked = CarpoolTrip::query()->lockForUpdate()->findOrFail($trip->id);
+            if ($locked->status === CarpoolTrip::STATUS_CANCELLED) {
+                return $locked;
+            }
+            if (! in_array($locked->status, [CarpoolTrip::STATUS_OPEN, CarpoolTrip::STATUS_FULL], true)) {
+                throw ValidationException::withMessages(['trip' => ['行程已结束，无法取消。']]);
+            }
+            $locked->update(['status' => CarpoolTrip::STATUS_CANCELLED]);
 
-        $trip->update(['status' => CarpoolTrip::STATUS_CANCELLED]);
-        $trip->load(['creator:id,public_id,nickname', 'joinedSignups:id,trip_id,user_id,status']);
+            return $locked;
+        });
+        $trip->load(['creator:id,public_id,nickname', 'joinedSignups.user:id,public_id,nickname']);
 
-        return ApiResponse::success($this->item($trip, $user));
+        return ApiResponse::success($this->detail($trip, $user));
     }
 
     public function join(Request $request, CarpoolTrip $trip): JsonResponse
@@ -166,9 +178,9 @@ class CarpoolController extends Controller
             ]);
         });
 
-        $trip->refresh()->load(['creator:id,public_id,nickname', 'joinedSignups:id,trip_id,user_id,status']);
+        $trip->refresh()->load(['creator:id,public_id,nickname', 'joinedSignups.user:id,public_id,nickname']);
 
-        return ApiResponse::success($this->item($trip, $user));
+        return ApiResponse::success($this->detail($trip, $user));
     }
 
     public function leave(Request $request, CarpoolTrip $trip): JsonResponse
@@ -180,6 +192,9 @@ class CarpoolController extends Controller
 
         DB::transaction(function () use ($trip, $user): void {
             $locked = CarpoolTrip::query()->lockForUpdate()->findOrFail($trip->id);
+            if (! in_array($locked->status, [CarpoolTrip::STATUS_OPEN, CarpoolTrip::STATUS_FULL], true)) {
+                throw ValidationException::withMessages(['trip' => ['行程已结束，无法取消报名。']]);
+            }
             $signup = CarpoolSignup::query()
                 ->where('trip_id', $locked->id)
                 ->where('user_id', $user->id)
@@ -194,15 +209,13 @@ class CarpoolController extends Controller
                 ->count();
             $locked->update([
                 'seats_taken' => $joinedCount,
-                'status' => in_array($locked->status, [CarpoolTrip::STATUS_CLOSED, CarpoolTrip::STATUS_CANCELLED], true)
-                    ? $locked->status
-                    : ($joinedCount >= $locked->seats_total ? CarpoolTrip::STATUS_FULL : CarpoolTrip::STATUS_OPEN),
+                'status' => $joinedCount >= $locked->seats_total ? CarpoolTrip::STATUS_FULL : CarpoolTrip::STATUS_OPEN,
             ]);
         });
 
-        $trip->refresh()->load(['creator:id,public_id,nickname', 'joinedSignups:id,trip_id,user_id,status']);
+        $trip->refresh()->load(['creator:id,public_id,nickname', 'joinedSignups.user:id,public_id,nickname']);
 
-        return ApiResponse::success($this->item($trip, $user));
+        return ApiResponse::success($this->detail($trip, $user));
     }
 
     private function assertVisible(Request $request, CarpoolTrip $trip): void

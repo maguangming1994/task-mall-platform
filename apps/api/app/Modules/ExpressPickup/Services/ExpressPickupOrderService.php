@@ -198,11 +198,7 @@ class ExpressPickupOrderService
             if ($locked->paid_at === null || $locked->refunded_at !== null) {
                 return null;
             }
-            if ($locked->payment_method === 'wechat') {
-                $this->refunds->prepareWechatRefundLocked($locked);
-            } else {
-                $this->refundLocked($locked);
-            }
+            $this->refundLocked($locked);
             if ($locked->cancel_reason === null) {
                 $locked->forceFill(['cancel_reason' => $reason])->save();
             }
@@ -476,17 +472,22 @@ class ExpressPickupOrderService
         $this->log($locked, $from, ExpressPickupOrder::STATUS_CANCELLED, 'cancelled', $actorType, $actorId, $reason);
 
         if ($locked->paid_at !== null && $locked->refunded_at === null) {
-            if ($locked->payment_method === 'wechat') {
-                $this->refunds->prepareWechatRefundLocked($locked);
-            } else {
-                $this->refundLocked($locked);
-            }
+            $this->refundLocked($locked);
         }
         $this->yunlaba->queueExpressCancel($locked, $reason);
     }
 
     private function refundLocked(ExpressPickupOrder $locked): void
     {
+        if (in_array($locked->payment_method, ['wechat', 'saobei'], true)) {
+            $this->refunds->prepareProviderRefundLocked($locked);
+
+            return;
+        }
+        if ($locked->payment_method !== 'wallet') {
+            throw ValidationException::withMessages(['order' => ['无法确认原支付渠道，请联系客服核对退款。']]);
+        }
+
         User::query()->lockForUpdate()->findOrFail($locked->user_id);
         $account = UserAssetAccount::query()->firstOrCreate(['user_id' => $locked->user_id]);
         $account = UserAssetAccount::query()->where('user_id', $locked->user_id)->lockForUpdate()->firstOrFail();

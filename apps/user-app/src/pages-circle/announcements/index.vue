@@ -1,6 +1,6 @@
 ﻿<template>
   <view class="announce-page circle-theme circle-admin">
-    <image class="admin-sky" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
+    <CircleSky />
     <view class="hero">
 
       <text class="hero-title">{{ circleStore.circle?.name || '圈子公告' }}</text>
@@ -83,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import CircleSky from '@/components/circle/CircleSky.vue'
 import CircleFace from '@/components/circle/CircleFace.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
@@ -287,7 +288,6 @@ function openWorkbench() {
 .history-label {font-size:34rpx;font-weight:800;margin:32rpx 10rpx 16rpx}
 .announce-page .latest-notice {white-space:pre-wrap;overflow-wrap:anywhere}
 .announce-page .mgr-btn.primary {background:#095aff;border-radius:40rpx;color:white}
-.announce-page .admin-sky {top:-62rpx;height:420rpx;mask-image:linear-gradient(black 72%,transparent);-webkit-mask-image:linear-gradient(black 72%,transparent)}
 .announce-page .mgr {display:flex;flex-direction:column}
 .announce-page .mgr-title {font-size:34rpx}
 .announce-page .mgr-meta {font-size:22rpx}

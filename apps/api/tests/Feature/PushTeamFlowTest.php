@@ -844,6 +844,11 @@ class PushTeamFlowTest extends TestCase
 
         $this->assertSame('rejected', $application->fresh()->status);
         $this->assertNotNull($application->fresh()->review_note);
+        $url = '/api/v1/push/teams/'.$team->public_id;
+        $this->withToken($this->tokenFor($applicant))->getJson($url)
+            ->assertOk()->assertJsonPath('data.last_rejection', $application->fresh()->review_note);
+        $this->withToken($this->tokenFor($leader))->getJson($url)
+            ->assertOk()->assertJsonPath('data.last_rejection', null);
     }
 
     public function test_releasing_position_returns_quota_and_frees_per_user_limit(): void

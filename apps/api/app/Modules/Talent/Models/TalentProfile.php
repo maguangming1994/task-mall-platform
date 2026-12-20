@@ -36,7 +36,40 @@ class TalentProfile extends Model
         'total_view_count' => 'integer',
         'level_updated_at' => 'datetime',
         'approved_at' => 'datetime',
+        'certification_expires_at' => 'datetime',
+        'authorization_invalidated_at' => 'datetime',
+        'reauthorization_requested_at' => 'datetime',
+        'cooperation_terminated_at' => 'datetime',
     ];
+
+    public function claimStatus(): string
+    {
+        if ($this->status !== self::STATUS_ACTIVE) {
+            return $this->status;
+        }
+
+        return match (true) {
+            $this->cooperation_terminated_at !== null => 'terminated',
+            $this->certification_expires_at?->lte(now()) === true => 'expired',
+            $this->authorization_invalidated_at !== null => 'authorization_invalid',
+            default => self::STATUS_ACTIVE,
+        };
+    }
+
+    public function claimNotice(): ?string
+    {
+        return match ($this->claimStatus()) {
+            'terminated' => '合作已终止，无法领取新的达人任务。历史订单和收益仍可查看。',
+            'expired' => '达人认证已到期，请联系平台续期后再领取达人任务。',
+            'authorization_invalid' => $this->reauthorization_requested_at
+                ? '重新授权待平台核验，核验通过前暂不可接单。'
+                : '平台授权已失效，请在原平台完成重新授权后提交核验。',
+            self::STATUS_ACTIVE => $this->certification_expires_at?->lte(now()->addDays(7))
+                ? '达人认证将于'.$this->certification_expires_at->format('Y-m-d H:i').'到期，请及时续期。'
+                : null,
+            default => null,
+        };
+    }
 
     protected static function booted(): void
     {

@@ -22,7 +22,7 @@ class TaskHallController extends Controller
     public function index(Request $request, TaskClaimService $claims, TalentDictionaryService $dictionary, TalentLevelService $levels): JsonResponse
     {
         $filters = $request->validate([
-            'keyword' => ['sometimes', 'string', 'max:100'], 'category' => ['sometimes', 'in:onboarding,daily,community,commerce,research,campaign,errand,study,skill,lost_found,teamup'],
+            'keyword' => ['sometimes', 'string', 'max:100'], 'category' => ['sometimes', Task::CATEGORY_RULE],
             'participation_mode' => ['sometimes', 'in:claim_and_submit,claim_and_auto_verify,auto_enroll'],
             'reward_type' => ['sometimes', 'in:points,coupon,wallet_balance'], 'task_type' => ['sometimes', 'in:one_time,daily,weekly,monthly,milestone,repeatable'],
             'talent_category' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->taskCategoryCodes())],
@@ -141,9 +141,9 @@ class TaskHallController extends Controller
     public function markMaterialViewed(Request $request, TaskClaim $taskClaim, TaskClaimService $claims): JsonResponse
     {
         abort_unless($taskClaim->user_id === $request->user()->id, 404);
-        $claims->markMaterialViewed($request->user(), $taskClaim);
+        $set = $claims->markMaterialViewed($request->user(), $taskClaim);
 
-        return ApiResponse::success(['viewed_at' => now()->toIso8601String()]);
+        return ApiResponse::success(['viewed_at' => $set['viewed_at'], 'material_set' => $set]);
     }
 
     private function key(Request $request): string

@@ -39,6 +39,10 @@ export interface TalentApplicationRow {
 }
 
 export interface TalentProfileRow {
+  certification_expires_at?: string | null
+  reauthorization_pending: boolean
+  authorization_invalid: boolean
+  terminated: boolean
   id: string
   display_name: string
   gender: string
@@ -331,6 +335,13 @@ export function listTalentProfiles(
 
 export function getTalentProfile(id: string) {
   return adminRequest<{ profile: TalentProfileRow }>(`/admin/talent/profiles/${encodeURIComponent(id)}`)
+}
+
+export function manageTalent(id: string, operation: string, reason: string, expires_at?: string) {
+  return adminRequest<{ profile: TalentProfileRow }>(
+    `/admin/talent/profiles/${encodeURIComponent(id)}/status`,
+    { method: 'POST', body: JSON.stringify({ operation, reason, expires_at }) },
+  )
 }
 
 export function updateTalentProfileStatus(id: string, status: 'active' | 'suspended') {

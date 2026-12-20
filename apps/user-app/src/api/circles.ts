@@ -4,9 +4,10 @@ import { buildQueryString } from '@/utils/query'
 
 export type CircleRole = 'owner' | 'admin' | 'member'
 
-export type CircleAccessMode = 'campus' | 'code'
+export type CircleAccessMode = 'campus' | 'code' | 'review'
 
 export interface Circle {
+  application_status?: 'pending' | 'approved' | 'rejected' | 'cancelled' | null
   id: string
   campus_id: number | null
   access_mode: CircleAccessMode
@@ -336,7 +337,18 @@ export function getCircleMaterial(id: string, materialId: string, accessToken?: 
   })
 }
 
+export function getJoinRequests(accessToken: string, id: string) {
+  return apiRequest<{ items: Array<{ id: number; nickname: string; created_at: string }> }>({
+    path: `/circles/${encodeURIComponent(id)}/applications`, accessToken,
+  })
+}
+
+export function reviewJoin(accessToken: string, id: string, requestId: number, decision: 'approved' | 'rejected', reason: string) {
+  return apiRequest({ path: `/circles/${encodeURIComponent(id)}/applications/${requestId}`, method: 'POST', accessToken, data: { decision, reason } })
+}
+
 export interface CircleSettingsPayload {
+  access_mode?: CircleAccessMode
   name?: string
   description?: string | null
   category?: string | null

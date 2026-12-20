@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 
 class Task extends Model
 {
+    public const CATEGORY_RULE = 'in:onboarding,daily,community,commerce,research,campaign,errand,study,skill,lost_found,teamup';
+
     use BelongsToCampus;
 
     protected $fillable = ['public_id', 'campus_id', 'circle_id', 'is_platform_wide', 'created_by_admin_id', 'creation_channel', 'source_task_template_id', 'source_task_template_version_no', 'status', 'current_version_no', 'published_version_no', 'lock_version', 'view_count', 'idempotency_key_hash', 'scheduled_at', 'published_at', 'closed_at'];

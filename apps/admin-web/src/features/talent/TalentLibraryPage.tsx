@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Descriptions, Input, InputNumber, Modal, Select, Table, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { downloadTalentProfilesCsv, getTalentMeta, getTalentReport, listTalentProfiles, updateTalentProfileStatus, type TalentOption, type TalentProfileRow, type TalentReport } from '../../api/talent'
+import { manageTalent, downloadTalentProfilesCsv, getTalentMeta, getTalentReport, listTalentProfiles, updateTalentProfileStatus, type TalentOption, type TalentProfileRow, type TalentReport } from '../../api/talent'
 import { Links, PageHead, Pill, type PillTone } from '../../components/xq'
 
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—')
@@ -86,6 +86,34 @@ export function TalentLibraryPage() {
 
   useEffect(() => { void load() }, [load])
 
+  const manage = (row: TalentProfileRow, operation: string, title: string) => {
+    let reason = ''
+    let expiry = ''
+    Modal.confirm({
+      title: title + ' · ' + row.display_name,
+      okButtonProps: { danger: operation === 'terminate' },
+      content: <>
+        {operation === 'terminate' && <p>终止后不可撤销，停止接单并保留历史合作和收益。</p>}
+        {operation === 'renew' && <Input type="datetime-local" onChange={e => { expiry = e.target.value.replace('T', ' ') }} />}
+        <Input.TextArea maxLength={500} placeholder="填写操作原因或重新授权核验依据，请勿填写密钥" onChange={e => { reason = e.target.value.trim() }} />
+      </>,
+      async onOk() {
+        if (!reason || (operation === 'renew' && !expiry)) {
+          messageApi.warning('请完整填写操作信息')
+          throw new Error('Incomplete form')
+        }
+        try {
+          const result = await manageTalent(row.id, operation, reason, expiry || undefined)
+          setDetail(result.profile)
+          await load()
+        } catch (error) {
+          messageApi.error('更新失败，请核对日期和当前状态')
+          throw error
+        }
+      },
+    })
+  }
+
   const changeStatus = (row: TalentProfileRow, next: 'active' | 'suspended') => {
     Modal.confirm({
       title: next === 'suspended' ? `停用达人「${row.display_name}」？` : `恢复达人「${row.display_name}」？`,
@@ -131,6 +159,8 @@ export function TalentLibraryPage() {
       title: '状态',
       width: 100,
       render: (_, r) => {
+        if (r.terminated) return <Pill tone="gray">已终止</Pill>
+        if (r.reauthorization_pending) return <Pill tone="gray">待核验</Pill>
         const p = statusPills[r.status] ?? { tone: 'gray' as PillTone, label: r.status }
         return <Pill tone={p.tone}>{p.label}</Pill>
       },
@@ -253,6 +283,15 @@ export function TalentLibraryPage() {
                 { key: 'name', label: '达人昵称', children: detail.display_name },
                 { key: 'user', label: '平台用户', children: detail.user?.nickname ?? '—' },
                 { key: 'platform', label: '主营平台', children: detail.primary_platform_name ?? detail.primary_platform_code },
+                { key: 'expiry', label: '认证到期', children: detail.certification_expires_at || '未设置' },
+                { key: 'auth', label: '平台授权', children: detail.reauthorization_pending ? '重新授权待核验' : detail.authorization_invalid ? '已失效' : '未标记失效' },
+                { key: 'actions', label: '合作管理', span: 2, children: detail.terminated ? '已终止' : <>
+                  <Button onClick={() => manage(detail, 'renew', '设置认证到期时间')}>认证续期</Button>
+                  {detail.authorization_invalid
+                    ? <Button onClick={() => manage(detail, 'reauthorize', '确认已核验重新授权')}>核验重新授权</Button>
+                    : <Button onClick={() => manage(detail, 'invalidate', '标记授权失效')}>授权失效</Button>}
+                  <Button danger onClick={() => manage(detail, 'terminate', '终止合作')}>终止合作</Button>
+                </> },
                 { key: 'status', label: '状态', children: statusPills[detail.status]?.label ?? detail.status },
                 { key: 'types', label: '达人类型', children: detail.types.map((item) => item.name).join(' / ') || '—' },
                 { key: 'level', label: '成长等级', children: detail.level_code ? `${detail.level_code.replace('L', 'Lv.')} ${detail.level_name ?? ''} · ${detail.growth_score ?? 0} 分` : '—' },

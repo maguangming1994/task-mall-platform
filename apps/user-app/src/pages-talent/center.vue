@@ -10,7 +10,7 @@ import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 import { useModulesStore } from '@/stores/modules'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
-import { getTalentCenter, type TalentCenter } from '@/api/talent'
+import { requestReauthorization, getTalentCenter, type TalentCenter } from '@/api/talent'
 import { formatDate, formatDateTime } from '@/utils/dateTime'
 
 const modules = useModulesStore()
@@ -50,6 +50,27 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+const submitting = ref(false)
+function confirmAuthorization() {
+  if (submitting.value) return
+  uni.showModal({
+    title: '提交重新授权核验',
+    content: '请确认已在原平台完成重新授权。管理员核验后才可恢复接单，无需提交密码或验证码。',
+    confirmText: '已授权',
+    async success(result) {
+      if (!result.confirm || !auth.accessToken || submitting.value) return
+      submitting.value = true
+      try {
+        center.value = await requestReauthorization(auth.accessToken)
+      } catch {
+        uni.showToast({ title: '提交失败，请刷新后重试', icon: 'none' })
+      } finally {
+        submitting.value = false
+      }
+    },
+  })
 }
 
 function goApply() {
@@ -95,6 +116,10 @@ onShow(() => {
         <text v-if="loading || !ready">正在加载达人资料…</text>
         <view v-else @click="load">资料加载失败，点击重试</view>
       </view>
+      <view v-else-if="center.talent_status === 'suspended'" class="suspended">
+        <text class="suspended-title">达人身份已停用</text>
+        <text class="suspended-copy">停用期间不展示达人标识，达人专属任务不可见也不可领取。如需恢复请联系平台客服申诉。</text>
+      </view>
       <view v-else-if="!center.is_talent" class="empty">
         <view class="creator"><TalentArt name="creator" /></view>
         <text class="empty-title">{{ pending ? '入驻申请审核中' : rejected ? '入驻申请未通过' : '你还不是达人' }}</text>
@@ -110,6 +135,11 @@ onShow(() => {
       </view>
 
       <template v-else-if="center.profile">
+        <view v-if="center.claim_notice" class="suspended">
+          <text class="suspended-copy">{{ center.claim_notice }}</text>
+          <view v-if="center.profile.claim_status === 'authorization_invalid' && !center.profile.reauthorization_pending"
+            class="btn" @click="confirmAuthorization">{{ submitting ? '提交中…' : '提交重新授权核验' }}</view>
+        </view>
         <view class="hero">
           <view class="identity" @click="tab = 'profile'">
             <image v-if="auth.user?.avatar_url" class="avatar" :src="auth.user.avatar_url" mode="aspectFill" />
@@ -132,11 +162,6 @@ onShow(() => {
         <view class="summary" @click="tab = 'earnings'">
           <view class="small"><TalentArt name="talent_earnings" /></view>收益概览
           <view class="value">¥{{ money(center.earnings.total_credited_cents) }}<view class="caption">累计到账</view></view>›
-        </view>
-
-        <view v-if="center.talent_status === 'suspended'" class="suspended">
-          <text class="suspended-title">达人身份已停用</text>
-          <text class="suspended-copy">停用期间不展示达人标识，达人专属任务不可见也不可领取。如需恢复请联系平台客服申诉。</text>
         </view>
 
         <view v-if="center.pending_profile_change" class="pending">

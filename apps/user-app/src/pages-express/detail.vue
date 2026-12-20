@@ -13,6 +13,7 @@
           <text class="hero-status">{{ expressStatusLabel(order.status) }}</text>
           <text class="hero-tip">{{ statusTip }}</text>
         </template>
+        <text v-if="deliveryIssue" class="hero-tip">{{ deliveryIssue }}</text>
         <text v-if="printTip" class="hero-tip">{{ printTip }}</text>
         <view v-if="progressIndex >= 0" class="order-steps">
           <view v-for="(label, i) in stages" :key="label" :class="['parcel-stage', { reached: i <= progressIndex }]">
@@ -40,7 +41,7 @@
         <text class="section-title">云喇叭配送</text>
         <view v-if="delivery.rider.name || delivery.rider.phone" class="rider-card">
           <view class="rider-avatar">骑</view>
-          <view class="rider-main"><text class="rider-name">{{ delivery.rider.name || '骑手' }}</text><text class="rider-meta">{{ delivery.last_event_at ? `最近更新 ${delivery.last_event_at}` : '正在为你配送' }}</text></view>
+          <view class="rider-main"><text class="rider-name">{{ delivery.rider.name || '骑手' }}</text><text class="rider-meta">{{ delivery.last_event_at ? `最近更新 ${delivery.last_event_at}` : order.status === 'cancelled' ? '配送已结束' : '正在为你配送' }}</text></view>
           <button v-if="delivery.rider.phone" class="rider-call" @click="callRider">联系骑手</button>
         </view>
         <view v-for="node in delivery.timeline" :key="node.status" class="tl-row" :class="{ done: node.done, current: node.current }">
@@ -59,7 +60,7 @@
 
       <view class="footer">
         <template v-if="order.status === 'pending_payment'">
-          <button class="btn ghost" @tap="cancel">取消</button>
+          <button class="btn ghost" :disabled="busy || paying" @tap="cancel">取消</button>
           <button
             v-for="item in scenePaymentOptions('express_pickup')"
             :key="item.code"
@@ -70,7 +71,7 @@
           >{{ item.label }}</button>
         </template>
         <template v-else-if="order.status === 'pending_accept'">
-          <button class="btn ghost" @tap="cancel">取消需求</button>
+          <button class="btn ghost" :disabled="busy || paying" @tap="cancel">取消需求</button>
         </template>
         <template v-else-if="order.status === 'delivered'">
           <button class="btn primary" :loading="busy" @tap="confirm">确认完成</button>
@@ -82,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import { ApiError } from '@/api/http'
 import CampusArt from '@/components/CampusArt.vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
@@ -124,6 +126,15 @@ function backToOrders() {
 
 const stages = ['待接单', '取件中', '配送中', '已送达', '已完成']
 const progressIndex = computed(() => ['pending_accept','accepted','picked_up','delivered','completed'].indexOf(order.value?.status || ''))
+const deliveryIssue = computed(() => {
+  if (order.value?.status !== 'cancelled') return ''
+  switch (delivery.value?.status) {
+    case 'exception': return '外部配送异常，订单已取消。'
+    case 'timeout': return '外部配送超时，订单已取消。'
+    case 'cancelled': return '外部配送已取消。'
+  }
+  return !delivery.value && order.value.cancel_reason?.includes('超时无人接单') ? '超时无人接单，系统已自动取消。' : ''
+})
 const printTip = computed(() => {
   if (!order.value?.paid_at || order.value.status === 'cancelled') return ''
   switch (order.value.print_status) {
@@ -141,7 +152,17 @@ const statusTip = computed(() => {
     case 'picked_up': return '跑腿已取件，正在送往你的地址。'
     case 'delivered': return '跑腿已送达，请确认后完成订单。'
     case 'completed': return '订单已完成，感谢使用。'
-    case 'cancelled': return '订单已取消。'
+    case 'cancelled': {
+      const item = order.value
+      if (!item.paid_at) return '订单已取消，未支付。'
+      if (item.refunded_at || item.refund_status === 'refunded') {
+        if (item.payment_method === 'wallet') return '已退回钱包余额。'
+        return item.refund_status === 'refunded' ? '已原路退款，请查看支付渠道账单。' : '退款已完成，请核对钱包和支付渠道账单。'
+      }
+      if (item.refund_status === 'failed') return '退款失败，请联系客服核对。'
+      if (item.refund_status === 'processing') return '原路退款处理中，请稍后查看。'
+      return item.refund_status === 'pending' ? '原路退款待提交。' : '退款状态待确认，请稍后查看。'
+    }
     default: return ''
   }
 })
@@ -241,22 +262,26 @@ const pay = async (method: 'wallet' | 'wechat' | 'saobei') => {
     toast('支付结果确认中')
     await load()
   } catch (error) {
-    toast(error instanceof Error ? error.message : '支付失败')
+    const errors = error instanceof ApiError ? error.details?.errors as { wallet?: string[] } | undefined : undefined
+    toast(errors?.wallet?.[0] || (error instanceof Error ? error.message : '支付失败'))
   } finally {
     paying.value = false
   }
 }
 
 const cancel = () => {
-  if (!auth.accessToken || !order.value) return
+  if (!auth.accessToken || !order.value || busy.value || paying.value) return
+  const content = !order.value.paid_at ? '订单尚未支付，确认取消这笔代取需求？'
+    : order.value.payment_method === 'wallet' ? '取消后，已支付的金额会退回钱包余额。'
+    : '取消后将申请原路退款，到账进度请查看订单详情。'
   uni.showModal({
     title: '取消代取需求',
-    content: '已支付的金额会退回钱包余额。',
+    content,
     success: async (result) => {
       if (!result.confirm || !order.value || !auth.accessToken) return
       busy.value = true
       try {
-        await cancelExpressPickupOrder(auth.accessToken, order.value.id, '用户主动取消')
+        order.value = await cancelExpressPickupOrder(auth.accessToken, order.value.id, '用户主动取消')
         toast('已取消')
         await load()
       } catch (error) {

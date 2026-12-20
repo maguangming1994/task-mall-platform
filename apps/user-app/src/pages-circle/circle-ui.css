@@ -30,10 +30,9 @@
   pointer-events: none;
 }
 .cu-hero-01 { height: 425rpx; }
-.cu-hero-02 { height: 404rpx; }
 /* Crop the gutters embedded in the campus illustration only. */
+.cu-hero-02 { height: 404rpx; left: -6%; width: 110%; }
 .cu.cu-wide { width: 100%; margin: 0; }
-.cu-wide .cu-hero-02 { left: -6%; width: 110%; }
 .cu-wide .cu-body { padding-left: 12rpx; padding-right: 12rpx; }
 .cu-wide .cu-head { padding-left: 12rpx; }
 .cu-wide .cu-nav { margin-left: 12rpx; margin-right: 12rpx; }
@@ -409,7 +408,7 @@
 /* #ifdef H5 */
 .cu .cu-hero {top:-62rpx}
 .cu .cu-nav {margin-top:32rpx}
-.cu .cu-hero-fade {transform:translateY(-62rpx)}
+.cu > .cu-hero-fade {transform:translateY(-62rpx)}
 /* #endif */
 
 .cu .cu-title {font-weight:850;overflow-wrap:anywhere}

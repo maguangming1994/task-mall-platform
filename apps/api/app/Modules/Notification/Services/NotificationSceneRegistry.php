@@ -72,6 +72,9 @@ class NotificationSceneRegistry
             'circle_member_muted' => $this->scene('circle', '成员禁言', '你已被禁言', '你在「{{circle_name}}」被禁言至 {{muted_until}}{{reason}}', ['in_app'], 50, true, 'pages-circle/join/index?circle={{circle_id}}'),
             'circle_member_unmuted' => $this->scene('circle', '解除禁言', '禁言已解除', '你在「{{circle_name}}」的禁言已解除，可以正常发帖与评论了。', ['in_app'], 55, true, 'pages-circle/join/index?circle={{circle_id}}'),
             'circle_member_role_changed' => $this->scene('circle', '身份变更', '圈子身份已变更', '你在「{{circle_name}}」的身份已调整为：{{role_name}}。', ['in_app'], 60, false, 'pages-circle/join/index?circle={{circle_id}}'),
+            'circle_join_pending' => $this->scene('circle', '入圈申请', '有新的入圈申请', '请到「{{circle_name}}」圈子设置审核申请。', ['in_app'], 70, true, 'pages/circles-detail/index?id={{circle_id}}'),
+            'circle_join_approved' => $this->scene('circle', '入圈通过', '入圈申请已通过', '你已加入「{{circle_name}}」。', ['in_app'], 70, true, 'pages/circles-detail/index?id={{circle_id}}'),
+            'circle_join_rejected' => $this->scene('circle', '入圈拒绝', '入圈申请未通过', '「{{circle_name}}」拒绝原因：{{reason}}。可重新申请。', ['in_app'], 70, true, 'pages/circles-detail/index?id={{circle_id}}'),
             'circle_member_removed' => $this->scene('circle', '移出圈子', '你已被移出圈子', '你已被移出「{{circle_name}}」，如有疑问请联系圈主。', ['in_app'], 70, true, 'pages-circle/join/index?circle={{circle_id}}'),
             // 动态被置顶 / 加精：只通知动态作者本人。
             'circle_post_pinned' => $this->scene('circle', '动态置顶', '你的动态被设为置顶', '你的动态“{{post_title}}”被「{{circle_name}}」设为置顶。', ['in_app'], 80, false, 'pages/community-detail/index?id={{post_id}}'),

@@ -16,6 +16,13 @@ class CircleNotificationService
 {
     public function __construct(private readonly NotificationBusinessEventService $events) {}
 
+    public function joinReview(Circle $circle, User $target, int $id, string $state, string $reason = ''): void
+    {
+        $this->events->record($target, 'circle_join_'.$state, [
+            'circle_name' => $circle->name, 'reason' => $reason,
+        ], 'circle-join:'.$id.':'.$state, $this->meta($circle));
+    }
+
     public function postPublished(Circle $circle, int $authorUserId, string $authorName, string $postPublicId, string $title): void
     {
         $this->fanOut(

@@ -181,6 +181,7 @@ for(const {id,items} of modules) for(const x of items){
   x.referenceType = x.type
   x.img = latest
   x.type = 'mock'
+  if(latest.includes('/b25/')) x.source = 'H5 · 最新核查'
 }
 const photos=all.filter(x=>x.img)
 if(new Set(photos.map(x=>x.img)).size!==photos.length)throw Error('重复截图')

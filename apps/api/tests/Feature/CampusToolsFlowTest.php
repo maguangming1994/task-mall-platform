@@ -13,6 +13,7 @@ use App\Modules\Notification\Models\Notification;
 use App\Modules\Operations\Models\FeatureFlag;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class CampusToolsFlowTest extends TestCase
@@ -269,6 +270,28 @@ class CampusToolsFlowTest extends TestCase
         $this->withToken($visitorToken)->postJson("/api/v1/carpool/trips/{$tripId}/join")
             ->assertUnprocessable()
             ->assertJsonPath('details.errors.trip.0', '该行程已结束，无法报名。');
+    }
+
+    #[TestWith(['completed'])]
+    #[TestWith(['closed'])]
+    #[TestWith(['cancelled'])]
+    public function test_finished_trips_cannot_be_reopened_by_stale_actions(string $status): void
+    {
+        [$owner] = $this->phoneLogin('13800139056');
+        [$passenger] = $this->phoneLogin('13800139057');
+        $tripId = $this->withToken($owner)->postJson('/api/v1/carpool/trips', [
+            'origin' => '东校区', 'destination' => '车站', 'depart_at' => now()->addDay()->toIso8601String(),
+            'seats_total' => 2, 'vehicle_type' => '轿车',
+        ])->assertCreated()->json('data.id');
+        $path = '/api/v1/carpool/trips/'.$tripId;
+        $this->withToken($passenger)->postJson($path.'/join')->assertOk();
+        $trip = CarpoolTrip::where('public_id', $tripId)->firstOrFail();
+        $trip->update(['status' => $status]);
+        $this->withToken($passenger)->deleteJson($path.'/join')->assertUnprocessable();
+        $response = $this->withToken($owner)->postJson($path.'/cancel');
+        $status === 'cancelled' ? $response->assertOk() : $response->assertUnprocessable();
+        $this->assertSame($status, $trip->fresh()->status);
+        $this->assertSame(2, $trip->joinedSignups()->count());
     }
 
     public function test_carpool_guest_detail_is_isolated_by_request_campus(): void

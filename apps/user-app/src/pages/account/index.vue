@@ -731,7 +731,7 @@ async function logout() {
 .fn-more{color:var(--t3);font-size:24rpx}
 .fn-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22rpx 0;padding:12rpx 8rpx 18rpx}
 .fn-cell{display:flex;min-width:0;align-items:center;flex-direction:column;gap:8rpx;padding:6rpx 0}
-.fn-cell-ic{display:block;width:64rpx;height:56rpx}
+.fn-cell-ic{display:block;width:72rpx;height:64rpx}
 .fn-cell-label{overflow:hidden;max-width:100%;color:var(--t1);font-size:23rpx;text-overflow:ellipsis;white-space:nowrap}
 .logout{height:88rpx;margin:24rpx 24rpx 0;border-radius:24rpx;background:#fff;color:#D14343;font-size:28rpx;line-height:88rpx}
 .logout::after{border:0}

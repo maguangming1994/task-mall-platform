@@ -29,7 +29,7 @@
           <view v-else class="directory-cover fallback-cover" :class="{ library: circle.category === 'study' }" />
           <view class="directory-name">{{ circle.name }}<text>{{ directoryLabel(circle.category) }}</text></view>
           <text class="directory-copy">{{ circle.description || '欢迎加入校园圈子' }}</text>
-          <view class="directory-foot">{{ circle.member_count }} 位成员<button @click.stop="circle.joined_by_me ? openDetail(circle.id) : toggleJoin(circle)">{{ circle.joined_by_me ? '查看' : circle.access_mode === 'code' ? '口令入圈' : '加入' }}</button></view>
+          <view class="directory-foot">{{ circle.member_count }} 位成员<button @click.stop="circle.joined_by_me ? openDetail(circle.id) : toggleJoin(circle)">{{ circle.joined_by_me ? '查看' : circle.access_mode === 'code' ? '口令入圈' : circle.application_status === 'pending' ? '审核中' : circle.application_status === 'rejected' ? '重新申请' : circle.access_mode === 'review' ? '申请加入' : '加入' }}</button></view>
         </view>
       </view>
     </template>
@@ -146,7 +146,7 @@
               <view class="circle-top-row">
                 <text class="cu-circle-name">{{ circle.name }}</text>
                 <view class="cu-join" :class="{ joined: circle.joined_by_me }" @click.stop="toggleJoin(circle)">
-                  {{ circle.joined_by_me ? '进入' : '加入' }}
+                  {{ circle.joined_by_me ? '进入' : circle.application_status === 'pending' ? '审核中' : circle.application_status === 'rejected' ? '重新申请' : circle.access_mode === 'review' ? '申请加入' : '加入' }}
                 </view>
               </view>
               <view class="cu-row">
@@ -360,6 +360,11 @@ async function toggleJoin(circle: Circle) {
   }
   try {
     const updated = await joinCircle(auth.accessToken, circle.id)
+    circle.application_status = updated.application_status
+    if (updated.application_status === 'pending') {
+      uni.showToast({ title: '申请已提交，等待圈主审核', icon: 'none' })
+      return
+    }
     circle.joined_by_me = updated.joined_by_me
     circle.member_count = updated.member_count
     if (communityMode.value) openDetail(updated.id)

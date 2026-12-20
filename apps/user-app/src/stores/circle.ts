@@ -11,7 +11,7 @@ export interface ActiveCircle {
   name: string
   cover_url: string | null
   category: string
-  access_mode: 'campus' | 'code'
+  access_mode: 'campus' | 'code' | 'review'
   role: CircleRole
   member_count?: number
 }
@@ -27,7 +27,7 @@ function readStored(): ActiveCircle | null {
       name: typeof value.name === 'string' ? value.name : '圈子',
       cover_url: typeof value.cover_url === 'string' ? value.cover_url : null,
       category: typeof value.category === 'string' ? value.category : 'general',
-      access_mode: value.access_mode === 'code' ? 'code' : 'campus',
+      access_mode: value.access_mode === 'code' || value.access_mode === 'review' ? value.access_mode : 'campus',
       role: value.role === 'owner' || value.role === 'admin' ? value.role : 'member',
       member_count: typeof value.member_count === 'number' ? value.member_count : 0,
     }

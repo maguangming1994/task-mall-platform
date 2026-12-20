@@ -303,7 +303,7 @@ export function ThirdPartyServicesPanel() {
       {identity && statusTags(identity.ready, null)}
       <Form.Item name="driver" label="实名认证模式"><Select options={[{ value: 'disabled', label: '关闭' }, { value: 'manual', label: '人工审核' }, { value: 'aliyun', label: '阿里云身份二要素核验' }]} /></Form.Item>
       <Form.Item name="collection_enabled" label="允许收集实名资料" valuePropName="checked"><Switch /></Form.Item>
-      <Form.Item name="manual_review_enabled" label="启用人工复核" valuePropName="checked"><Switch /></Form.Item>
+      <Form.Item name="manual_review_enabled" label="启用人工复核" extra="阿里云模式下，仅核验服务异常时转人工复核。姓名与证件不匹配时直接判定未通过。" valuePropName="checked"><Switch /></Form.Item>
     </section>
     <section className="third-party-section">
       <Typography.Title level={5}>阿里云信息核验</Typography.Title>

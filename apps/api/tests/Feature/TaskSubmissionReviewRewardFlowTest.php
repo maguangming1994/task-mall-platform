@@ -14,7 +14,9 @@ use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Models\TaskRewardDelivery;
+use App\Modules\Task\Models\TaskRiskCase;
 use App\Modules\Task\Services\TaskClaimService;
+use App\Modules\Task\Services\TaskRewardDeliveryService;
 use App\Modules\Task\Services\TaskSubmissionService;
 use App\Modules\Task\Services\TaskVerificationService;
 use App\Modules\Upload\Models\UploadedFile;
@@ -271,6 +273,13 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
 
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'step-partial-start'])
             ->postJson('/api/v1/admin/task-submissions/'.$first->public_id.'/start-review')->assertOk();
+        // The former quick-review form submitted a note without a reason code.
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'step-partial-missing-code'])
+            ->postJson('/api/v1/admin/task-submissions/'.$first->public_id.'/review', [
+                'decision' => 'reject', 'reason_code' => null, 'note' => '请补交',
+                'step_results' => [['step_id' => 'proof', 'decision' => 'reject', 'note' => '请补交']],
+            ])->assertUnprocessable();
+        $this->assertSame('reviewing', $first->fresh()->status);
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'step-partial-reject'])
             ->postJson('/api/v1/admin/task-submissions/'.$first->public_id.'/review', [
                 'decision' => 'reject', 'reason_code' => 'evidence_unclear', 'note' => '订单截图不清晰，请补交。',
@@ -296,12 +305,28 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         ]], [$newProof->public_id], 'step-partial-second');
 
         $this->assertSame($first->id, $second->supersedes_submission_id);
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit?queue=revision&keyword='.$second->public_id)
+            ->assertOk()->assertJsonPath('data.counts.revision', 1)
+            ->assertJsonPath('data.items.0.id', $second->public_id);
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit/'.$second->public_id)
+            ->assertOk()->assertJsonPath('data.previous.id', $first->public_id)
+            ->assertJsonPath('data.current.revision_step_ids.0', 'proof');
         $this->assertSame(['proof'], $second->revision_step_ids);
         $this->assertSame('ORDER-001', $second->content_snapshot['fields']['steps']['answer']);
         $this->assertTrue($second->content_snapshot['fields']['completed_steps']['confirm']);
         $this->assertSame([$newProof->public_id], $second->content_snapshot['fields']['step_files']['proof']);
         $this->assertSame([$newProof->public_id], $second->file_public_ids);
         $this->assertDatabaseCount('task_step_reviews', 3);
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'step-partial-outside'])
+            ->postJson('/api/v1/admin/task-submissions/'.$second->public_id.'/review', [
+                'decision' => 'approve', 'step_results' => [['step_id' => 'answer', 'decision' => 'approve']],
+            ])->assertUnprocessable();
+        $this->assertSame('submitted', $second->fresh()->status);
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'step-partial-final'])
+            ->postJson('/api/v1/admin/task-submissions/'.$second->public_id.'/review', [
+                'decision' => 'approve', 'step_results' => [['step_id' => 'proof', 'decision' => 'approve']],
+            ])->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->assertDatabaseCount('task_step_reviews', 4);
 
         $this->withToken($token)->getJson('/api/v1/admin/task-review-reasons')
             ->assertOk()->assertJsonFragment(['code' => 'evidence_unclear', 'label' => '证明材料不清晰']);
@@ -411,8 +436,9 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             'idempotency_key_hash' => hash('sha256', 'coupon-retry-template'),
         ]);
         $pool = $this->pool($token, 'coupon-retry-pool', 'coupon', 10, $template->public_id);
-        $task = $this->createAndPublish($token, 'coupon-retry', [['type' => 'coupon', 'coupon_template_id' => $template->public_id, 'quantity' => 2]], [$pool['id']], 'claim_and_submit');
-        $this->assertSame(10, TaskRewardBudget::query()->where('task_id', $task->id)->value('locked_amount'));
+        $pointsPool = $this->pool($token, 'mixed-retry-points', 'points', 100);
+        $task = $this->createAndPublish($token, 'coupon-retry', [['type' => 'points', 'points' => 10], ['type' => 'coupon', 'coupon_template_id' => $template->public_id, 'quantity' => 2]], [$pointsPool['id'], $pool['id']], 'claim_and_submit');
+        $this->assertSame(10, TaskRewardBudget::query()->where('task_id', $task->id)->where('locked_amount', 10)->sole()->locked_amount);
         $user = $this->eligibleUser();
         $claim = app(TaskClaimService::class)->claim($user, $task, 'coupon-retry-claim');
         $submission = app(TaskSubmissionService::class)->submit($user, $claim, ['text' => '领取优惠券', 'fields' => []], [], 'coupon-retry-submit');
@@ -420,10 +446,10 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         $template->update(['status' => 'inactive']);
         app(TaskSubmissionService::class)->review($admin, $submission, 'approve', null, '审核通过', 'coupon-retry-review');
         $this->assertSame('approved', $claim->fresh()->status);
-        $this->assertSame('delivery_failed', $claim->fresh()->reward_status);
+        $this->assertSame('partially_delivered', $claim->fresh()->reward_status);
         $this->assertDatabaseHas('task_reward_deliveries', ['status' => 'failed']);
 
-        $delivery = TaskRewardDelivery::query()->firstOrFail();
+        $delivery = TaskRewardDelivery::query()->where('asset_type', 'coupon')->sole();
         $this->withToken($token)->getJson('/api/v1/admin/task-reward-deliveries?status=failed')
             ->assertOk()
             ->assertJsonPath('data.items.0.id', $delivery->public_id)
@@ -431,12 +457,29 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             ->assertJsonPath('data.items.0.attempt_count', 1)
             ->assertJsonPath('data.pagination.total', 1);
 
+        $this->assertSame(10, $user->assetAccount()->sole()->points_available);
         $template->update(['status' => 'active']);
+        $case = TaskRiskCase::query()->create([
+            'task_id' => $task->id, 'task_claim_id' => $claim->id, 'source' => 'submission_rule',
+            'risk_level' => 'high', 'reward_frozen' => true, 'response_due_at' => now()->addHour(),
+        ]);
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'coupon-retry-frozen-admin'])
+            ->postJson('/api/v1/admin/task-reward-deliveries/'.$delivery->public_id.'/retry', ['reason' => '核验冻结中的人工补发。'])
+            ->assertUnprocessable();
+        $delivery->update(['next_retry_at' => now()->subMinute()]);
+        $service = app(TaskRewardDeliveryService::class);
+        $this->assertSame(0, $service->retryDue());
+        $service->attempt($delivery);
+        $this->assertSame(1, $delivery->fresh()->attempt_count);
+        $this->assertDatabaseCount('user_coupons', 0);
+        $case->update(['status' => 'resolved', 'reward_frozen' => false]);
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'coupon-retry-manual-admin'])
             ->postJson('/api/v1/admin/task-reward-deliveries/'.$delivery->public_id.'/retry', ['reason' => '优惠券模板已重新启用，执行人工补发。'])
             ->assertStatus(202)
             ->assertJsonPath('data.status', 'delivered');
         $this->assertSame('delivered', $claim->fresh()->reward_status);
+        $this->assertSame(10, $user->assetAccount()->sole()->points_available);
+        $this->assertDatabaseCount('point_transactions', 1);
         $this->assertDatabaseCount('user_coupons', 2);
         $this->assertDatabaseHas('task_reward_deliveries', ['status' => 'delivered', 'amount' => 2]);
         $this->assertDatabaseHas('task_reward_budgets', ['task_id' => $task->id, 'issued_amount' => 2, 'locked_amount' => 10]);
@@ -472,7 +515,15 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             ->assertJsonPath('data.items.0.talent_only', true)
             ->assertJsonPath('data.items.0.task_title', '第14批任务-talent-audit-talent');
 
-        // 普通任务审核队列仍能看到全部提交
+        $normalUrl = '/api/v1/admin/task-submissions?status=submitted&talent_only=0';
+        $this->withToken($reviewerToken)->getJson($normalUrl)->assertOk()
+            ->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.talent_only', false);
+        $snapshot = $normalClaim->task_snapshot;
+        unset($snapshot['talent_only']);
+        $normalClaim->forceFill(['task_snapshot' => $snapshot])->save();
+        $this->withToken($reviewerToken)->getJson($normalUrl)->assertOk()->assertJsonCount(1, 'data.items');
+
+        // 管理总览不指定类型，保留全部提交
         $this->withToken($reviewerToken)->getJson('/api/v1/admin/task-submissions?status=submitted')
             ->assertOk()
             ->assertJsonCount(2, 'data.items');

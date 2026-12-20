@@ -63,6 +63,18 @@ class AdminTalentProfileController extends Controller
 
     public function status(Request $request, TalentProfile $profile): JsonResponse
     {
+        if ($request->has('operation')) {
+            $campus = $request->attributes->get('campus_database_id');
+            abort_if($campus !== null && (int) $campus !== (int) $profile->campus_id, 403);
+            $input = $request->validate([
+                'operation' => ['required', Rule::in(['renew', 'invalidate', 'reauthorize', 'terminate'])],
+                'expires_at' => ['required_if:operation,renew', 'nullable', 'date_format:Y-m-d H:i', 'after:now'],
+                'reason' => ['required', 'string', 'max:500'],
+            ]);
+            $updated = $this->admin->lifecycle($request->user(), $profile, $input);
+
+            return ApiResponse::success(['profile' => $this->queries->presentProfile($updated, $this->sensitive($request))]);
+        }
         $data = $request->validate([
             'status' => ['required', Rule::in([TalentProfile::STATUS_ACTIVE, TalentProfile::STATUS_SUSPENDED])],
             'reason' => ['nullable', 'string', 'max:500'],

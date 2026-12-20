@@ -42,6 +42,8 @@ export interface ExpressPickupOrder {
   completed_at: string | null
   cancelled_at: string | null
   cancel_reason: string | null
+  refund_status?: 'pending' | 'processing' | 'refunded' | 'failed' | null
+  refunded_at?: string | null
   print_status: string | null
   created_at: string | null
 }

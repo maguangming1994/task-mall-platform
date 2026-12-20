@@ -21,7 +21,7 @@ module.exports = function useBundleArt() {
   const missing = Object.keys(sha256).filter(key => !names.has(key) && !key.startsWith('art/login-2-'))
   if (missing.length) throw Error('Bundle artwork inventory changed: '+missing.join(', '))
   // Keep navigation and shortcut icons available before the network is ready.
-  const localIcon = key => /^(?:icons\/circle\/|circle-ui\/01\/(?:cat_|key\.)|circle-ui\/02\/(?:q_|megaphone\.|cal_checkin\.))/.test(key)
+  const localIcon = key => /^(?:icons\/circle\/\w+-(?:in)?active\.png$|circle-ui\/02\/(?:q_|megaphone\.))/.test(key)
   const updates = new Map()
   for (const file of files.filter(f=>/\.(js|wxss|wxml)$/.test(f))) {
     const input = fs.readFileSync(file,'utf8')

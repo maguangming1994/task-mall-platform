@@ -21,8 +21,10 @@ use App\Modules\Task\Models\TaskRewardReservation;
 use App\Modules\Task\Models\TaskRiskCase;
 use App\Modules\Task\Models\TaskSubmission;
 use App\Modules\Task\Models\TaskVersion;
+use App\Modules\Upload\Models\UploadedFile;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CampusAgentIsolationTest extends TestCase
@@ -40,10 +42,58 @@ class CampusAgentIsolationTest extends TestCase
         $own = $this->taskWorkflow($assigned, $root, 'own');
         $foreign = $this->taskWorkflow($outside, $root, 'foreign');
         $token = $this->login($agent);
+        $navigation = $this->withToken($token)->getJson('/api/v1/admin/navigation')->assertOk()->json('data');
+        $this->assertContains('tasks', array_column($navigation, 'code'));
+        Storage::fake('local');
+        foreach (['own' => $own, 'foreign' => $foreign] as $key => $workflow) {
+            $submission = $workflow['submission'];
+            $file = UploadedFile::create([
+                'owner_user_id' => $submission->user_id, 'purpose' => 'task_submission',
+                'original_name' => 'proof.png', 'extension' => 'png', 'declared_mime' => 'image/png',
+                'detected_mime' => 'image/png', 'declared_size' => strlen($key), 'actual_size' => strlen($key),
+                'sha256' => hash('sha256', $key), 'disk' => 'local', 'quarantine_path' => 'tests/'.$key.'.png',
+                'status' => 'clean', 'idempotency_key_hash' => hash('sha256', $key),
+                'ticket_expires_at' => now()->addHour(), 'scanned_at' => now(),
+            ]);
+            Storage::disk('local')->put($file->quarantine_path, $key);
+            $submission->update(['file_public_ids' => [$file->public_id]]);
+            $response = $this->withToken($token)->get("/api/v1/admin/task-submissions/{$submission->public_id}/files/{$file->public_id}");
+            if ($key === 'own') {
+                $this->assertSame($key, $response->assertOk()->streamedContent());
+            } else {
+                $response->assertNotFound();
+            }
+        }
 
+        foreach (['export-options', 'export'] as $action) {
+            $this->withToken($token)->getJson("/api/v1/admin/tasks/{$own['task']->public_id}/orders/{$action}")
+                ->assertOk();
+            $this->withToken($token)->getJson("/api/v1/admin/tasks/{$foreign['task']->public_id}/orders/{$action}")
+                ->assertNotFound();
+        }
+
+        $this->withToken($token)->getJson('/api/v1/admin/review-workbench/summary')
+            ->assertOk()->assertJsonPath('data.task_submissions_pending', 1);
         $this->withToken($token)->getJson('/api/v1/admin/task-submissions')
             ->assertOk()->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.id', $own['submission']->public_id);
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit?queue=pending')
+            ->assertOk()->assertJsonPath('data.counts.pending', 1)
+            ->assertJsonPath('data.items.0.id', $own['submission']->public_id)
+            ->assertJsonMissingPath('data.items.0.content');
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit?queue=pending&keyword='.$foreign['submission']->public_id)
+            ->assertOk()->assertJsonPath('data.counts.pending', 0);
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit/'.$foreign['submission']->public_id)->assertNotFound();
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit/'.$own['submission']->public_id)
+            ->assertOk()->assertJsonPath('data.current.id', $own['submission']->public_id);
+        $this->withToken($token)->getJson('/api/v1/admin/task-reward-monitor?queue=failed')
+            ->assertOk()->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.items.0.id', $own['delivery']->public_id)
+            ->assertJsonMissingPath('data.items.0.reward_snapshot');
+        foreach (['missing', 'due', 'pending', 'delivered'] as $queue) {
+            $this->withToken($token)->getJson('/api/v1/admin/task-reward-monitor?queue='.$queue)
+                ->assertOk()->assertJsonPath('data.total', 0);
+        }
         $this->withToken($token)->getJson('/api/v1/admin/task-reward-deliveries')
             ->assertOk()->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.id', $own['delivery']->public_id);
@@ -80,6 +130,9 @@ class CampusAgentIsolationTest extends TestCase
         $foreign = $this->communityWorkflow($outside, $root, 'foreign');
         $token = $this->login($agent);
 
+        $this->withToken($token)->getJson('/api/v1/admin/review-workbench/summary')
+            ->assertOk()->assertJsonPath('data.community_comments_pending', 1)
+            ->assertJsonPath('data.community_reports_pending', 1);
         $this->withToken($token)->getJson('/api/v1/admin/community/comments')
             ->assertOk()->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.id', $own['comment']->public_id);
@@ -206,7 +259,7 @@ class CampusAgentIsolationTest extends TestCase
             'status' => 'failed',
         ]);
 
-        return compact('submission', 'delivery', 'appeal', 'risk');
+        return compact('task', 'submission', 'delivery', 'appeal', 'risk');
     }
 
     /** @return array{comment: CommunityComment, report: ContentReport, appeal: ContentAppeal} */

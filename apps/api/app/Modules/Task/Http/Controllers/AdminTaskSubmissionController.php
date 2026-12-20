@@ -11,8 +11,10 @@ use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskReviewReason;
 use App\Modules\Task\Models\TaskRewardDelivery;
+use App\Modules\Task\Models\TaskRiskCase;
 use App\Modules\Task\Models\TaskSubmission;
 use App\Modules\Task\Models\TaskVersion;
+use App\Modules\Task\Services\TaskMaterialBatchService;
 use App\Modules\Task\Services\TaskRewardDeliveryService;
 use App\Modules\Task\Services\TaskSubmissionService;
 use App\Modules\Task\Support\TaskClaimState;
@@ -26,6 +28,46 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminTaskSubmissionController extends Controller
 {
+    public function rewardMonitor(Request $request, TaskRewardDeliveryService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'queue' => ['required', 'in:missing,due,pending,failed,delivered'],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+        ]);
+        $queue = $data['queue'];
+        $query = match ($queue) {
+            'missing' => $service->missingClaims(),
+            'due' => $service->dueDeliveries(),
+            default => TaskRewardDelivery::query()->where('status', $queue),
+        };
+        if ($queue !== 'missing') {
+            $query->with('claim');
+        }
+        $page = $query->orderBy('id', in_array($queue, ['missing', 'due']) ? 'asc' : 'desc')->paginate(20);
+        $items = $page->getCollection()->map(function ($row) {
+            $claim = $row instanceof TaskClaim ? $row : $row->claim;
+            $item = [
+                'claim_id' => $claim?->public_id,
+                'task_title' => $claim?->task_snapshot['title'] ?? null,
+                'created_at' => $row->created_at?->toIso8601String(),
+            ];
+            if ($row instanceof TaskClaim) {
+                return $item + ['status' => 'missing'];
+            }
+
+            return $item + [
+                'id' => $row->public_id,
+                'status' => $row->status,
+                'attempt_count' => $row->attempt_count,
+                'last_error_code' => $row->last_error_code,
+                'next_retry_at' => $row->next_retry_at?->toIso8601String(),
+                'delivered_at' => $row->delivered_at?->toIso8601String(),
+            ];
+        });
+
+        return ApiResponse::success(['items' => $items, 'total' => $page->total()]);
+    }
+
     public function rewardDeliveries(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -58,6 +100,73 @@ class AdminTaskSubmissionController extends Controller
         ]);
     }
 
+    private function ordinarySubmissions(): \Illuminate\Database\Eloquent\Builder
+    {
+        return TaskSubmission::query()->whereHas('claim', fn ($claim) => $claim
+            ->where(fn ($q) => $q->where('task_snapshot->talent_only', false)->orWhereNull('task_snapshot->talent_only')));
+    }
+
+    public function auditQueue(Request $request): JsonResponse
+    {
+        $input = $request->validate([
+            'queue' => ['required', 'in:pending,late,revision,frozen,history'],
+            'keyword' => ['nullable', 'string', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+        ]);
+        $base = $this->ordinarySubmissions();
+        $term = trim($input['keyword'] ?? '');
+        if ($term !== '') {
+            $like = '%'.$term.'%';
+            $base->where(fn ($q) => $q->whereLike('public_id', $like)
+                ->orWhereHas('claim', fn ($claim) => $claim->where(fn ($c) => $c
+                    ->whereLike('public_id', $like)->orWhereLike('task_snapshot->title', $like)
+                    ->orWhereHas('user', fn ($user) => $user->whereLike('public_id', $like)))));
+        }
+        $open = ['submitted', 'reviewing'];
+        $pending = (clone $base)->whereIn('status', $open);
+        $queues = [
+            'pending' => $pending,
+            'late' => (clone $pending)->where('review_due_at', '<=', now()),
+            'revision' => (clone $pending)->whereNotNull('supersedes_submission_id'),
+            'frozen' => (clone $pending)->whereHas('claim.frozenRiskCases'),
+            'history' => (clone $base)->whereNotIn('status', $open),
+        ];
+        $counts = array_map(fn ($query) => $query->count(), $queues);
+        $query = $queues[$input['queue']]->with(['claim.user', 'reviewer', 'supersededSubmission'])
+            ->withExists(['claim as blocking_case' => fn ($claim) => $claim->whereHas('frozenRiskCases')]);
+        if ($input['queue'] !== 'history') {
+            $query->orderByRaw('case when review_due_at is null then 1 else 0 end')->orderBy('review_due_at');
+        }
+        $items = $query->latest('id')->forPage($input['page'] ?? 1, 10)->get()->map(fn ($row) => [
+            'id' => $row->public_id,
+            'user_id' => $row->claim?->user?->public_id,
+            'task_title' => $row->claim?->task_snapshot['title'] ?? null,
+            'submission_no' => $row->submission_no,
+            'status' => $row->status,
+            'submitted_at' => $row->submitted_at?->toIso8601String(),
+            'review_due_at' => $row->review_due_at?->toIso8601String(),
+            'review_lock_expires_at' => $row->review_lock_expires_at?->toIso8601String(),
+            'reviewer' => $row->reviewer ? ['id' => $row->reviewer->public_id] : null,
+            'blocking_case' => (bool) $row->blocking_case,
+            'supersedes_submission_id' => $row->supersededSubmission?->public_id,
+        ]);
+
+        return ApiResponse::success(compact('items', 'counts'));
+    }
+
+    public function auditDetail(string $submissionId, TaskSubmissionService $submissions): JsonResponse
+    {
+        $row = $this->ordinarySubmissions()->where('public_id', $submissionId)->firstOrFail();
+        $row->setAttribute('blocking_case', $row->claim->frozenRiskCases()->value('public_id'));
+        $previous = $row->supersededSubmission;
+
+        return ApiResponse::success([
+            'current' => $this->presentForAdmin($row, $submissions),
+            'previous' => $previous && $previous->task_claim_id === $row->task_claim_id
+                ? $this->presentForAdmin($previous, $submissions) : null,
+        ]);
+    }
+
     public function index(Request $request, TaskSubmissionService $submissions): JsonResponse
     {
         $data = $request->validate([
@@ -67,7 +176,12 @@ class AdminTaskSubmissionController extends Controller
             'overdue' => ['sometimes', 'boolean'],
             'talent_only' => ['sometimes', 'boolean'],
         ]);
-        $query = TaskSubmission::query()->with(['claim', 'reviewer'])->latest('id');
+        $query = TaskSubmission::query()->with(['claim', 'reviewer'])
+            ->addSelect(['blocking_case' => TaskRiskCase::query()->select('public_id')
+                ->whereColumn('task_claim_id', 'task_submissions.task_claim_id')
+                ->where('reward_frozen', true)
+                ->latest('id')->limit(1)])
+            ->latest('id');
         if (isset($data['status'])) {
             $query->where('status', $data['status']);
         }
@@ -81,8 +195,15 @@ class AdminTaskSubmissionController extends Controller
             $query->whereIn('status', ['submitted', 'reviewing'])->where('review_due_at', '<=', now());
         }
         // 达人任务审核页据此只展示达人专属任务（任务内容 talent_only=true）的提交记录
-        if ($data['talent_only'] ?? false) {
-            $query->whereHas('claim', fn ($claim) => $claim->where('task_snapshot->talent_only', true));
+        if (array_key_exists('talent_only', $data)) {
+            $query->whereHas('claim', function ($claim) use ($data) {
+                if ($data['talent_only']) {
+                    $claim->where('task_snapshot->talent_only', true);
+                } else {
+                    $claim->where(fn ($scope) => $scope->where('task_snapshot->talent_only', false)
+                        ->orWhereNull('task_snapshot->talent_only'));
+                }
+            });
         }
         $items = $query->get()->map(fn (TaskSubmission $submission): array => $this->presentForAdmin($submission, $submissions));
 
@@ -109,7 +230,9 @@ class AdminTaskSubmissionController extends Controller
         return [
             ...$submissions->present($submission),
             'user_id' => $submission->claim?->user?->public_id,
+            'task_type' => $snapshot['task_type'] ?? 'one_time',
             'task_title' => $snapshot['title'] ?? null,
+            'blocking_case' => $submission->blocking_case,
             'task_steps' => $snapshot['steps'] ?? [],
             'talent_only' => (bool) ($snapshot['talent_only'] ?? false),
             'talent_category_code' => $categoryCode,
@@ -119,8 +242,17 @@ class AdminTaskSubmissionController extends Controller
         ];
     }
 
-    public function exportOptions(Task $task): JsonResponse
+    private function ensureExportScope(Request $request, Task $task): void
     {
+        $campusId = $request->attributes->get('campus_database_id');
+        if (is_int($campusId)) {
+            abort_unless((int) $task->campus_id === $campusId, 404);
+        }
+    }
+
+    public function exportOptions(Request $request, Task $task): JsonResponse
+    {
+        $this->ensureExportScope($request, $task);
         $system = $this->orderSystemFields();
 
         return ApiResponse::success([
@@ -133,6 +265,7 @@ class AdminTaskSubmissionController extends Controller
 
     public function exportOrders(Request $request, Task $task, AuditLogger $audit): StreamedResponse
     {
+        $this->ensureExportScope($request, $task);
         $data = $request->validate([
             'fields' => ['sometimes', 'nullable', 'string', 'max:4000'],
             'file_ttl_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
@@ -217,6 +350,8 @@ class AdminTaskSubmissionController extends Controller
         $before = $submissions->present($taskSubmission);
         $started = $submissions->startReview($admin, $taskSubmission, $this->key($request));
         $after = $this->presentForAdmin($started, $submissions);
+        $after['material_set'] = app(TaskMaterialBatchService::class)
+            ->presentClaimSet($started->claim, true);
         $audit->record($admin, 'task_submission.start_review', 'task_submission', $taskSubmission->public_id, $before, $after);
 
         return ApiResponse::success($after);
@@ -268,6 +403,8 @@ class AdminTaskSubmissionController extends Controller
 
     public function file(TaskSubmission $taskSubmission, UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse|JsonResponse
     {
+        // Route binding may precede the admin's campus selection. Reapply the submission scope.
+        abort_unless(TaskSubmission::query()->whereKey($taskSubmission->getKey())->exists(), 404);
         abort_unless(in_array($file->public_id, $taskSubmission->file_public_ids ?? [], true), 404);
         abort_unless($file->purpose === 'task_submission', 404);
         if ($file->status !== 'clean') {

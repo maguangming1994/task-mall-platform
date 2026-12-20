@@ -111,6 +111,8 @@ export interface TalentLevelInfo {
 }
 
 export interface TalentProfileView {
+  claim_status?: string
+  reauthorization_pending?: boolean
   id: string
   display_name: string
   gender: string
@@ -167,6 +169,7 @@ export interface TalentProfileChangeRequestView {
 }
 
 export interface TalentCenter {
+  claim_notice?: string | null
   is_talent: boolean
   talent_status: 'none' | 'pending' | 'rejected' | 'active' | 'suspended'
   can_manage: boolean
@@ -237,6 +240,10 @@ export function sendTalentProfileChangePhoneCode(phone: string) {
     method: 'POST',
     data: { phone, purpose: 'talent_profile_change' },
   })
+}
+
+export function requestReauthorization(accessToken: string) {
+  return apiRequest<TalentCenter>({ path: '/me/talent/reauthorization', method: 'POST', data: {}, accessToken })
 }
 
 export function getTalentCenter(accessToken: string) {

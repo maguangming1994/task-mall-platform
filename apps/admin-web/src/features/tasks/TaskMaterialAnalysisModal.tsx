@@ -201,7 +201,7 @@ export function TaskMaterialAnalysisModal({ open, canManage, onClose, onApplied 
           <Form.Item name="release_policy" label="释放策略">
             <Select style={{ width: 220 }} options={[
               { value: 'usage_based', label: '按使用情况' },
-              { value: 'always_release', label: '一律回收' },
+
               { value: 'always_void', label: '一律作废' },
             ]} />
           </Form.Item>

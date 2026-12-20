@@ -144,7 +144,7 @@ import { computed, ref } from 'vue'
 import { openPrimaryNavigation } from '@/api/navigation'
 import { onLoad } from '@dcloudio/uni-app'
 import { useCampusStore } from '@/stores/campus'
-import { resolveApiAssetUrl } from '@/api/http'
+import { ApiError, resolveApiAssetUrl } from '@/api/http'
 import { listCommunityActivities, communityActivityImageUrl, getCommunityActivity, joinCommunityActivity, leaveCommunityActivity, type CommunityActivity } from '@/api/community'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -216,7 +216,29 @@ const statusLabel=computed(()=>activity.value?.status==='approved'&&activity.val
 const joinLabel=computed(()=>activity.value?.remaining_slots===0?'已经满员':activity.value?.status!=='approved'?'暂不可报名':'立即报名')
 
 onLoad(async (options?:Record<string,string|undefined>)=>{fromCommunity.value=options?.from==='community';await modules.ensureReady();if(!moduleEnabled.value){loading.value=false;return}id.value=options?.id||'';void load()})
-async function load(){if(!id.value){error.value='缺少组团编号';loading.value=false;return}loading.value=true;error.value='';try{activity.value=await getCommunityActivity(id.value,auth.accessToken||undefined);if(activity.value)void enableWechatShare({title:activity.value.title||'校园组团',desc:activity.value.details||'一起参加校园组团，名额有限。',link:`/pages/community-activity-detail/index?id=${encodeURIComponent(activity.value.id)}${fromCommunity.value ? '&from=community' : ''}`,imageUrl:firstImage.value||DEFAULT_WECHAT_SHARE_IMAGE})}catch(cause){error.value=message(cause)}finally{loading.value=false}}
+async function load() {
+  if (!id.value) {
+    error.value = '缺少组团编号'
+    loading.value = false
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    activity.value = await getCommunityActivity(id.value, auth.accessToken || undefined)
+    if (activity.value) void enableWechatShare({
+      title: activity.value.title || '校园组团',
+      desc: activity.value.details || '一起参加校园组团，名额有限。',
+      link: `/pages/community-activity-detail/index?id=${encodeURIComponent(activity.value.id)}${fromCommunity.value ? '&from=community' : ''}`,
+      imageUrl: firstImage.value || DEFAULT_WECHAT_SHARE_IMAGE
+    })
+  } catch (cause) {
+    activity.value = null
+    if (!(cause instanceof ApiError && cause.statusCode === 404)) error.value = message(cause)
+  } finally {
+    loading.value = false
+  }
+}
 function ensureAuth(){if(auth.isAuthenticated)return true;uni.showModal({title:'登录后报名',content:'登录后即可参加校园组团并接收活动消息。',confirmText:'去登录',success:result=>{if(result.confirm)navigateToLogin()}});return false}
 async function join(){if(submitting.value||!ensureAuth()||!auth.accessToken||!selected.value?.can_join)return;submitting.value=true;try{activity.value=await joinCommunityActivity(auth.accessToken,selected.value.id);id.value=activity.value.id;uni.pageScrollTo({scrollTop:0,duration:0});if(activity.value.joined_by_me)step.value='success';else step.value='detail'}catch(cause){toast(cause)}finally{submitting.value=false}}
 async function leave(confirmed=false){if(!auth.accessToken||!activity.value||submitting.value)return;if(!confirmed){const result=await uni.showModal({title:'退出这个组团？',content:'退出后名额会释放给其他同学。',cancelText:'取消',confirmText:'确认退出'});if(!result.confirm)return}exitVisible.value=false;submitting.value=true;try{activity.value=await leaveCommunityActivity(auth.accessToken,id.value);uni.showToast({title:'已退出组团',icon:'success'})}catch(cause){toast(cause)}finally{submitting.value=false}}

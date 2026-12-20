@@ -16,12 +16,54 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * 圈主台：圈公告与成员管理；公告下放给圈主与管理员，成员任命仍仅圈主可操作。
  */
 class CircleManageController extends Controller
 {
+    public function applications(Request $request, Circle $circle): JsonResponse
+    {
+        $this->requireOwner($request, $circle);
+        $items = DB::table('circle_join_requests as r')->join('users as u', 'u.id', '=', 'r.user_id')
+            ->where('r.circle_id', $circle->id)->where('r.status', 'pending')->orderBy('r.id')
+            ->limit(50)->get(['r.id', 'u.nickname', 'r.created_at']);
+
+        return ApiResponse::success(['items' => $items]);
+    }
+
+    public function review(Request $request, Circle $circle, int $application, CircleNotificationService $notifications): JsonResponse
+    {
+        $data = $request->validate([
+            'decision' => ['required', Rule::in(['approved', 'rejected'])],
+            'reason' => ['required_if:decision,rejected', 'nullable', 'string', 'max:200'],
+        ]);
+        DB::transaction(function () use ($request, $circle, $application, $notifications, $data) {
+            $locked = Circle::query()->lockForUpdate()->findOrFail($circle->id);
+            $this->requireOwner($request, $locked);
+            abort_unless($locked->is_published && $locked->access_mode === Circle::ACCESS_REVIEW, 409);
+            $query = DB::table('circle_join_requests')->where('circle_id', $locked->id)
+                ->where('id', $application)->where('status', 'pending');
+            $row = $query->lockForUpdate()->first();
+            abort_unless($row, 409);
+            $target = User::query()->findOrFail($row->user_id);
+            $query->update(['status' => $data['decision'], 'reason' => $data['reason'] ?? null,
+                'reviewer_id' => $request->user()->id, 'updated_at' => now()]);
+            if ($data['decision'] === 'approved') {
+                $member = CircleMember::query()->firstOrNew(['circle_id' => $locked->id, 'user_id' => $target->id]);
+                if (! $member->exists || $member->status !== CircleMember::STATUS_ACTIVE) {
+                    $member->fill(['role' => CircleMember::ROLE_MEMBER, 'status' => CircleMember::STATUS_ACTIVE,
+                        'joined_via' => CircleMember::JOINED_VIA_BROWSE, 'joined_at' => now(), 'last_active_at' => now()])->save();
+                    $locked->update(['member_count' => $locked->activeMembers()->count()]);
+                }
+            }
+            $notifications->joinReview($locked, $target, $application, $data['decision'], $data['reason'] ?? '');
+        });
+
+        return ApiResponse::success(['status' => $data['decision']]);
+    }
+
     public function updateAnnouncement(
         Request $request,
         Circle $circle,
@@ -69,6 +111,7 @@ class CircleManageController extends Controller
     ): JsonResponse {
         $member = $this->requireOwner($request, $circle);
         $data = $request->validate([
+            'access_mode' => ['sometimes', Rule::in([Circle::ACCESS_CAMPUS, Circle::ACCESS_REVIEW, Circle::ACCESS_CODE])],
             'name' => ['sometimes', 'required', 'string', 'max:60'],
             'description' => ['nullable', 'string', 'max:1000'],
             'category' => ['nullable', 'string', 'max:32'],
@@ -95,7 +138,12 @@ class CircleManageController extends Controller
                 .route('circle-covers.show', ['circle' => $circle, 'file' => $file], false);
         }
         // 口令仅对口令圈生效，避免校区圈误配无法使用的字段
-        if ($circle->isCodeEntry()) {
+        $mode = $data['access_mode'] ?? $circle->access_mode;
+        $payload['access_mode'] = $mode;
+        if ($mode === Circle::ACCESS_CODE) {
+            if (! filled($data['join_code'] ?? $circle->join_code) || (array_key_exists('join_code', $data) && ! filled($data['join_code']))) {
+                throw ValidationException::withMessages(['join_code' => '请设置口令。']);
+            }
             if (array_key_exists('join_code', $data)) {
                 $code = trim((string) $data['join_code']);
                 $code = $code === '' ? null : strtoupper($code);
@@ -112,7 +160,7 @@ class CircleManageController extends Controller
             }
         }
 
-        $circle->update($payload);
+        $circle->updateEntrySettings($payload);
         $this->log($circle, $logger, $member, 'settings_updated', [
             'fields' => array_keys($payload),
         ]);

@@ -1,8 +1,9 @@
 ﻿const assert=require('node:assert/strict')
 const withTestApi=require('./local-h5-test-api.cjs')
 const {verifyConsent}=require('./local-h5-login.cjs')
+const card=process.argv.includes('--card')
 const quantity=process.argv.includes('--d06')?2:1
-const method=process.argv.includes('--shipping')?'logistics':process.argv.includes('--virtual')?'virtual_delivery':'no_logistics'
+const method=process.argv.includes('--shipping')?'logistics':card||process.argv.includes('--virtual')?'virtual_delivery':'no_logistics'
 withTestApi(async({newPage,php})=>{
   const page=await newPage()
   page.setDefaultTimeout(15000)
@@ -23,10 +24,16 @@ withTestApi(async({newPage,php})=>{
     $category=App\Modules\Product\Models\ProductCategory::create(['slug'=>'d05','name'=>'临时分类','status'=>'active','sort_order'=>1]);
     $product=$catalog->create($admin,['product_type'=>'retail','category_id'=>$category->public_id,'name'=>'组合结算测试商品','description'=>'临时库商品',
       'skus'=>[['sku_code'=>'D05-SKU','name'=>'标准规格','specs'=>['规格'=>'标准'],'fulfillment_type'=>'${method}','shipping_template_id'=>$shipping,
+        'card_key_enabled'=>${card?'true':'false'},
         'purchase_options'=>[['purchase_mode'=>'cash_points','cash_amount'=>990,'points'=>1200,'enabled'=>true]]]]],'d05-create');
     $catalog->transition($admin,$product,'publish','临时库上架','d05-publish');
     $sku=$product->skus()->firstOrFail();
-    app(App\Modules\Inventory\Services\InventoryService::class)->adjust($admin,$sku,'increase',${quantity},1,'测试入库','d05-stock');
+    if ($sku->card_key_enabled) {
+      $import=app(App\Modules\CardKey\Services\CardKeyImportService::class);
+      $rows=[];
+      for($i=0;$i<${quantity};$i++) $rows[]=['账号'=>Str::random(10),'密码'=>Str::random(20)];
+      $import->importFromRows(App\Modules\CardKey\Support\CardKeyScope::platform($sku->id),$rows,'text',null,'admin',$admin->id,'本地测试');
+    } else app(App\Modules\Inventory\Services\InventoryService::class)->adjust($admin,$sku,'increase',${quantity},1,'测试入库','d05-stock');
     $ledger=app(App\Modules\Assets\Services\AssetLedgerService::class);
     $ledger->grantPoints($user,3000,'daily_check_in','test','临时库积分','seed-points');
     $ledger->changeWallet($user,2000,'临时库余额','seed-wallet',$admin);
@@ -39,6 +46,12 @@ withTestApi(async({newPage,php})=>{
   await page.goto(url.replace('quantity=1','quantity='+quantity))
   await page.locator('.pay-choice .wallet').first().click()
   await page.locator('.pay-choice.selected .wallet').waitFor()
+  if(method==='logistics'){
+    await page.locator('.ab-main:not([disabled])').last().waitFor().catch(async e=>{
+      console.log('checkout',await page.locator('.ab-main').last().innerText(),await page.locator('.amount-row').allInnerTexts())
+      throw e
+    })
+  }
   const details = new Map()
   page.on('response', r => {
     if (r.request().method()==='GET' && /\/(orders|payments)\/[^/]+$/.test(new URL(r.url()).pathname)) details.set(r.url(),r)
@@ -56,6 +69,7 @@ withTestApi(async({newPage,php})=>{
     $a=$user->assetAccount()->firstOrFail();
     echo json_encode([$a->wallet_available_cents,$a->points_available,DB::table('payments')->count(),DB::table('orders')->count()]);
   `))
+  if(card) return require('./check-d21-card.cjs')({page,php,quantity})
   if(quantity===2){
     assert.deepEqual(ledger,[20,600,1,1])
     const context=user+String.raw`

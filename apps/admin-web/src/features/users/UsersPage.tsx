@@ -73,6 +73,7 @@ export function UsersPage() {
   const [historyLoading, setHistoryLoading] = useState(false)
   const [forceForm] = Form.useForm<ForceCampusFormValues>()
 
+  const [exportEnabled, setExportEnabled] = useState(false)
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -82,6 +83,7 @@ export function UsersPage() {
         page,
         page_size: pageSize,
       })
+      setExportEnabled(result.privacy?.bulk_export_enabled === true)
       setUsers(result.items)
       setSummary(result.summary)
       setTotal(result.pagination.total)
@@ -201,6 +203,10 @@ export function UsersPage() {
         return <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{labels.map((l) => <Pill key={l} tone="green">{l}</Pill>)}</div>
       },
     },
+    { title: '实名状态', render: (_, r) => {
+      const labels: Record<string, string> = { verified: '已实名', pending: '待审核', failed: '未通过', rejected: '已驳回', not_collected: '未提交', superseded: '已替换' }
+      return <Pill tone={r.real_name_status === 'verified' ? 'green' : 'gray'}>{labels[r.real_name_status] ?? '待核对'}</Pill>
+    } },
     { title: '注册时间', render: (_, r) => fmtDate(r.created_at) },
     { title: '积分余额', render: (_, r) => r.assets.points_available.toLocaleString() },
     { title: '状态', render: (_, r) => { const p = statusPills[r.status] ?? { tone: 'gray' as PillTone, label: r.status }; return <Pill tone={p.tone}>{p.label}</Pill> } },
@@ -252,7 +258,7 @@ export function UsersPage() {
         <Input placeholder="昵称/微信昵称/手机号/UID" value={keyword} onChange={(e) => setKeyword(e.target.value)} onPressEnter={() => { setPage(1); setApplied({ status, keyword }); setAppliedRole(role) }} style={{ maxWidth: 220 }} />
         <Button type="primary" onClick={() => { setPage(1); setApplied({ status, keyword }); setAppliedRole(role) }}>查询</Button>
         <Button onClick={() => { setStatus(''); setRole(''); setKeyword(''); setPage(1); setApplied({ status: '', keyword: '' }); setAppliedRole('') }}>重置</Button>
-        <Button onClick={exportCsv}>导出</Button>
+        {exportEnabled && <Button onClick={exportCsv}>导出当前页</Button>}
       </div>
 
       <div className="xq-card xq-table">

@@ -54,7 +54,7 @@ class TaskClaimService
         if ($user === null) {
             return false;
         }
-        $status = $profileStatus ?? TalentProfile::query()->where('user_id', $user->id)->value('status');
+        $status = $profileStatus ?? $this->talentProfileStatus($user);
         if ($status === null) {
             // 历史数据可能只有 users.is_talent 而没有主档，按标记兜底。
             return (bool) $user->is_talent;
@@ -106,7 +106,7 @@ class TaskClaimService
 
     private function talentProfileStatus(?User $user): ?string
     {
-        return $user === null ? null : TalentProfile::query()->where('user_id', $user->id)->value('status');
+        return $user === null ? null : TalentProfile::query()->where('user_id', $user->id)->first()?->claimStatus();
     }
 
     /** @var array<int,string|null> */
@@ -540,6 +540,11 @@ class TaskClaimService
 
         return DB::transaction(function () use ($user, $task, $hash, $source): TaskClaim {
             $lockedTask = Task::query()->lockForUpdate()->findOrFail($task->id);
+            // 同键请求可能在本次等待任务锁时已完成。
+            $existing = TaskClaim::query()->where('claim_idempotency_key_hash', $hash)->first();
+            if ($existing !== null) {
+                return $existing;
+            }
             if ($lockedTask->status !== 'published' || $lockedTask->published_version_no === null) {
                 throw ValidationException::withMessages(['task' => ['任务当前不可领取。']]);
             }
@@ -639,6 +644,11 @@ class TaskClaimService
 
         return DB::transaction(function () use ($user, $claim, $reason, $hash): TaskClaim {
             $locked = TaskClaim::query()->where('user_id', $user->id)->lockForUpdate()->findOrFail($claim->id);
+            // 在领取记录锁内复核，避免并发重试被误判为二次取消。
+            if (DB::table('task_claim_status_changes')->where('task_claim_id', $locked->id)
+                ->where('idempotency_key_hash', $hash)->exists()) {
+                return $locked->fresh('reservations');
+            }
             if ($locked->status !== 'claimed' || $locked->progress_started_at !== null || $locked->submission_count > 0 || $locked->cancel_count >= 1) {
                 throw ValidationException::withMessages(['claim' => ['当前用户任务不能取消。']]);
             }
@@ -812,10 +822,13 @@ class TaskClaimService
     }
 
     /** 用户查看素材打点：只有真正看过素材才会影响 usage_based 的回收判断。 */
-    public function markMaterialViewed(User $user, TaskClaim $claim): void
+    public function markMaterialViewed(User $user, TaskClaim $claim): array
     {
-        $locked = TaskClaim::query()->where('user_id', $user->id)->findOrFail($claim->id);
-        $this->materialBatches->markViewed($locked);
+        return DB::transaction(function () use ($user, $claim) {
+            $locked = TaskClaim::where('user_id', $user->id)->lockForUpdate()->findOrFail($claim->id);
+
+            return $this->materialBatches->markViewed($locked);
+        });
     }
 
     /** @return array<string,mixed> */

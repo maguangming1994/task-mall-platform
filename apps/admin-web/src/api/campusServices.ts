@@ -104,7 +104,7 @@ export async function closeCarpoolTrip(id: string, reason?: string): Promise<{ i
 export interface CircleRow {
   id: string
   campus_id: number | null
-  access_mode: 'campus' | 'code'
+  access_mode: 'campus' | 'code' | 'review'
   join_code: string | null
   code_expires_at: string | null
   code_max_uses: number | null
@@ -124,7 +124,7 @@ export interface CircleRow {
 
 export interface CircleInput {
   campus_id?: number | null
-  access_mode?: 'campus' | 'code'
+  access_mode?: 'campus' | 'code' | 'review'
   join_code?: string | null
   code_expires_at?: string | null
   code_max_uses?: number | null
@@ -180,6 +180,37 @@ export interface CircleMemberListResult {
   items: CircleMemberRow[]
   pagination: { page: number; page_size: number; total: number; has_more: boolean }
   stats: CircleMemberStats
+}
+
+export interface CircleCheckinQuery {
+  keyword?: string
+  sync?: 'synced' | 'private'
+  reward?: 'granted' | 'none'
+  start_date?: string
+  end_date?: string
+  page: number
+  page_size: number
+}
+
+export interface CircleCheckinReport {
+  items: Array<{
+    id: string
+    user_id: string | null
+    nickname: string
+    checkin_date: string
+    created_at: string
+    reward_points: number
+    post_id: string | null
+    post_status: string | null
+    content: string | null
+  }>
+  pagination: { page: number; page_size: number; total: number }
+  stats: { participants: number; synced: number; points: number }
+  reward_points: number
+}
+
+export function listCircleCheckins(id: string, filters: CircleCheckinQuery): Promise<CircleCheckinReport> {
+  return adminRequest(`/admin/circles/${encodeURIComponent(id)}/checkins${query({ ...filters })}`)
 }
 
 export interface CircleWorkbenchResult {

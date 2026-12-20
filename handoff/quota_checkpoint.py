@@ -61,6 +61,9 @@ def checkpoint(quota, base=BASE):
         save(table, body)
         position = updated
     note = position.split('**接续位置**', 1)[1].strip()
+    backend = next((r[2:] for r in rows if r.startswith('> 后台 C 方案')), '')
+    if backend:
+        note += '\n' + backend + '\n接续后台时先查原表“后台重设计”与 F/G/H 试点。旧版独立保留，不以兼容页或设计稿代替新版业务验收。'
     details = '\n'.join(' '.join(c.strip() for c in r.split('|')[1:3]) + '。' + r.split('|')[-3].strip() for r in active)
     save(base / '新账号交接指令.md', f"""# 新账号交接指令
 

@@ -127,7 +127,7 @@
         <view class="md-foot">
           <view class="md-foot-item" @click="openReport">
             <image class="md-foot-ic" src="/static/study-ui/icons/info-muted.png" mode="aspectFit" />
-            <text>侵权举报</text>
+            <text>链接失效或举报</text>
           </view>
           <view class="md-foot-sep" />
           <view class="md-foot-item" @click="openLegal">

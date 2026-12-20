@@ -4,6 +4,7 @@ namespace App\Modules\Circle\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Circle\Exceptions\AlreadyCheckedIn;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Circle\Models\CircleCheckin;
 use App\Modules\Circle\Models\CircleMember;
@@ -41,15 +42,11 @@ class CircleCheckinController extends Controller
             'image_file_ids.*' => ['string', 'size:26'],
             'sync_to_circle' => ['nullable', 'boolean'],
         ]);
-        if (CircleCheckin::query()
-            ->where('circle_id', $circle->id)
-            ->where('user_id', $request->user()->id)
-            ->whereDate('checkin_date', today())
-            ->exists()) {
+        try {
+            return ApiResponse::success($service->submit($request->user(), $circle, $data), 201);
+        } catch (AlreadyCheckedIn) {
             return ApiResponse::error('CIRCLE_CHECKIN_DONE', '今天已经打过卡了，明天再来。', 422);
         }
-
-        return ApiResponse::success($service->submit($request->user(), $circle, $data), 201);
     }
 
     public function history(Request $request, Circle $circle, CircleCheckinService $service): JsonResponse
@@ -63,7 +60,7 @@ class CircleCheckinController extends Controller
         $size = (int) ($data['page_size'] ?? 20);
 
         $query = CircleCheckin::query()
-            ->with('syncedPost:id,public_id')
+            ->with('syncedPost:id,public_id,status')
             ->where('circle_id', $circle->id)
             ->where('user_id', $request->user()->id);
         $total = (clone $query)->count();

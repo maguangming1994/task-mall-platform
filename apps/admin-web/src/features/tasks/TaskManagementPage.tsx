@@ -1,3 +1,4 @@
+import { SubmissionEvidenceGallery } from './SubmissionEvidenceGallery'
 import { CheckOutlined, CloseOutlined, DownloadOutlined, EditOutlined, HistoryOutlined, PlusOutlined, RocketOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Checkbox, Divider, Form, Image, Input, InputNumber, Modal, Radio, Select, Space, Spin, Table, Tabs, Tag, Typography, message } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -8,7 +9,6 @@ import {
   createManagedTask,
   createRewardBudgetPool,
   downloadTaskOrders,
-  downloadTaskSubmissionFile,
   getTaskOrderExportOptions,
   getTaskPublicDataCollector,
   listManagedTaskClaims,
@@ -79,7 +79,7 @@ import { businessLabel, riskLevelLabels, taskRiskSourceLabels } from '../../cons
 interface PoolForm { name: string; asset_type: 'points' | 'wallet_cash' | 'coupon'; coupon_template_id?: string; total_amount: number; reason: string; password: string; mfa_code?: string }
 interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; public_data_verification_enabled?: boolean; public_data_relative_threshold?: number; public_data_absolute_threshold?: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; material_batch_id?: string; material_release_policy?: 'usage_based' | 'always_release' | 'always_void'; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; circle_id?: string | null; is_platform_wide: boolean; talent_only?: boolean; talent_category_code?: string | null; min_level_code?: string | null; publisher_alias?: string; hide_material_pack_before_claim?: boolean }
 interface ApprovalForm { note: string; password: string; mfa_code?: string }
-interface SubmissionReviewForm { note: string; play_count?: number; view_count?: number; step_results?: Record<string, { decision: 'approve' | 'reject'; reason_code?: string; note?: string }> }
+interface SubmissionReviewForm { decision?: 'approve' | 'reject'; reason_code?: string; note: string; play_count?: number; view_count?: number; step_results?: Record<string, { decision: 'approve' | 'reject'; reason_code?: string; note?: string }> }
 interface ReviewTransferForm { target_admin_id: string; reason: string }
 interface TaskTransitionForm { reason: string; existing_claim_policy?: 'continue' | 'terminate_without_compensation' | 'terminate_with_compensation' }
 interface RewardRetryForm { reason: string }
@@ -95,6 +95,11 @@ const taskCategoryOptions = [
   { value: 'commerce', label: '商城任务' },
   { value: 'research', label: '调研任务' },
   { value: 'campaign', label: '活动任务' },
+  { value: 'errand', label: '跑腿代办' },
+  { value: 'study', label: '学习助力' },
+  { value: 'skill', label: '技能服务' },
+  { value: 'lost_found', label: '失物招领' },
+  { value: 'teamup', label: '组队拼单' },
 ]
 
 const taskCategoryLabels = Object.fromEntries(taskCategoryOptions.map((item) => [item.value, item.label])) as Record<string, string>
@@ -169,47 +174,6 @@ const taskVersionChangeTypeLabels: Record<string, string> = {
   reward: '奖励调整',
   schedule: '时间调整',
   workflow: '步骤调整',
-}
-
-function SubmissionEvidenceGallery({ submissionId, fileIds }: { submissionId: string; fileIds: string[] }) {
-  const [files, setFiles] = useState<Record<string, { url: string; type: string } | null>>({})
-  const fileKey = fileIds.join(',')
-
-  useEffect(() => {
-    let active = true
-    const objectUrls: string[] = []
-    const ids = fileKey ? fileKey.split(',') : []
-    setFiles({})
-    void Promise.all(ids.map(async (fileId) => {
-      try {
-        const blob = await downloadTaskSubmissionFile(submissionId, fileId)
-        const url = URL.createObjectURL(blob)
-        objectUrls.push(url)
-        return [fileId, { url, type: blob.type }] as const
-      } catch {
-        return [fileId, null] as const
-      }
-    })).then((items) => {
-      if (active) setFiles(Object.fromEntries(items))
-    })
-
-    return () => {
-      active = false
-      objectUrls.forEach((url) => URL.revokeObjectURL(url))
-    }
-  }, [fileKey, submissionId])
-
-  if (!fileIds.length) return <Typography.Text type="secondary">未提交凭证</Typography.Text>
-
-  return <Image.PreviewGroup><Space wrap style={{ marginTop: 8 }}>
-    {fileIds.map((fileId, index) => {
-      const file = files[fileId]
-      if (file === undefined) return <Tag key={fileId} color="processing">凭证 {index + 1} 加载中</Tag>
-      if (file === null) return <Tag key={fileId} color="error">凭证 {index + 1} 无法预览</Tag>
-      if (file.type.startsWith('image/')) return <Image key={fileId} width={96} height={96} src={file.url} alt={`任务凭证 ${index + 1}`} style={{ objectFit: 'cover', borderRadius: 8 }} />
-      return <Button key={fileId} href={file.url} target="_blank">打开凭证 {index + 1}</Button>
-    })}
-  </Space></Image.PreviewGroup>
 }
 
 function PublicDataEvidencePanel({ submission }: { submission: ManagedTaskSubmission }) {
@@ -574,7 +538,7 @@ export function TaskManagementPage() {
         progress_target: values.progress_target || 1, progress_event_type: values.progress_event_type?.trim() || null,
         data_batch_id: values.data_batch_id || null,
         material_batch_id: values.material_batch_id || null,
-        material_release_policy: values.material_batch_id ? (values.material_release_policy ?? 'usage_based') : null,
+        material_release_policy: values.material_batch_id ? (values.material_release_policy ?? null) : null,
         review_deadline_hours: values.review_deadline_hours, appeal_deadline_days: 7, appeal_limit: 1,
         completion_window_hours: values.completion_window_hours, submission_limit: values.submission_limit,
         attachment_rules: { max_count: 20, max_images: 20, max_image_bytes: 10485760 }, steps: values.steps,
@@ -629,10 +593,12 @@ export function TaskManagementPage() {
     try {
       const scope = reviewSubmission.revision_step_ids?.length ? reviewSubmission.revision_step_ids : reviewSubmission.task_steps.map((step) => step.id)
       const stepResults = scope.map((stepId) => ({ step_id: stepId, decision: values.step_results?.[stepId]?.decision ?? 'approve', reason_code: values.step_results?.[stepId]?.reason_code ?? null, note: values.step_results?.[stepId]?.note ?? null }))
-      const decision = stepResults.some((item) => item.decision === 'reject') ? 'reject' : 'approve'
-      await reviewTaskSubmission(reviewSubmission.id, decision, null, values.note || '', stepResults, { play_count: values.play_count ?? null, view_count: values.view_count ?? null })
+      const decision = scope.length ? (stepResults.some((item) => item.decision === 'reject') ? 'reject' : 'approve') : values.decision
+      if (!decision) return messageApi.warning('请先选择审核结论。')
+      const reason = !scope.length && decision === 'reject' ? values.reason_code ?? null : null
+      await reviewTaskSubmission(reviewSubmission.id, decision, reason, values.note?.trim() || '', stepResults, { play_count: values.play_count ?? null, view_count: values.view_count ?? null })
       setReviewSubmission(null); submissionReviewForm.resetFields(); await load()
-      messageApi.success(decision === 'approve' ? '全部步骤通过，奖励进入独立发放流程。' : '已仅驳回失败步骤，用户补交时会复用其他已通过材料。')
+      messageApi.success(decision === 'approve' ? '审核通过，奖励进入独立发放流程。' : scope.length ? '已驳回失败步骤，补交时会复用其他已通过材料。' : '已驳回，用户可按说明补交材料。')
     } catch (cause) { messageApi.error(cause instanceof ApiError ? cause.message : '任务提交审核失败。') }
     finally { setSubmitting(false) }
   }
@@ -651,12 +617,12 @@ export function TaskManagementPage() {
     if (!canReview) return messageApi.warning('当前角色没有任务审核权限。')
     setSubmitting(true)
     try {
-      const reviewing = item.status === 'submitted' ? await startTaskSubmissionReview(item.id) : item
+      const reviewing = await startTaskSubmissionReview(item.id)
       setReviewSubmission(reviewing)
       submissionReviewForm.resetFields()
       submissionReviewForm.setFieldsValue({ play_count: reviewing.play_count, view_count: reviewing.view_count })
+      setSubmissions((current) => current.map((submission) => submission.id === item.id ? { ...submission, ...reviewing } : submission))
       if (item.status === 'submitted') {
-        setSubmissions((current) => current.map((submission) => submission.id === item.id ? { ...submission, ...reviewing, status: 'reviewing' } : submission))
         messageApi.success('已接单并开始审核，用户不能再撤回本次提交。')
       }
     } catch (cause) { messageApi.error(cause instanceof ApiError ? cause.message : '开始审核失败，请刷新队列后重试。') }
@@ -1002,6 +968,7 @@ export function TaskManagementPage() {
     </Card>}
     {canReview && <Card bordered={false} style={{ marginTop: 16 }} title="任务风险案件">
       <Table rowKey="id" dataSource={riskCases} pagination={false} columns={[
+        { title: '案件编号', dataIndex: 'id', render: (value: string) => <Typography.Text copyable>{value}</Typography.Text> },
         { title: '任务', dataIndex: 'task_id' }, { title: '来源', dataIndex: 'source', render: (value: string) => businessLabel(taskRiskSourceLabels, value) }, { title: '等级', dataIndex: 'risk_level', render: (value: string) => <Tag color={value === 'high' ? 'error' : value === 'medium' ? 'warning' : 'success'}>{businessLabel(riskLevelLabels, value)}</Tag> },
         { title: '响应期限', dataIndex: 'response_due_at', render: (value: string, item: ManagedTaskRiskCase) => <Tag color={item.overdue ? 'error' : 'processing'}>{new Date(value).toLocaleString()}</Tag> },
         { title: '操作', render: (_: unknown, item: ManagedTaskRiskCase) => <Space><Button onClick={async () => { await reviewTaskRiskCase(item.id, 'clear', ['restore'], '人工核查未发现违规'); await load() }}>解除</Button><Button danger onClick={async () => { await reviewTaskRiskCase(item.id, 'confirm_violation', ['stop_claiming', 'freeze_reward'], '确认违规并暂停领取'); await load() }}>确认违规</Button></Space> },
@@ -1057,14 +1024,14 @@ export function TaskManagementPage() {
         <Space wrap align="start"><Form.Item name="completion_window_hours" label="领取后完成时限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item><Form.Item name="submission_limit" label="最多提交次数" rules={[{ required: true }]}><InputNumber min={1} max={20} /></Form.Item><Form.Item name="review_deadline_hours" label="审核期限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item></Space>
         <Form.Item name="data_batch_id" label="绑定批量数据（选填）" extra="仅能选择预检通过且未被锁定的批次；发布时批次有效行数必须不少于奖励总名额。"><Select allowClear showSearch optionFilterProp="label" placeholder="普通任务无需选择" options={dataBatches.filter((item) => item.status === 'ready' && item.invalid_count === 0).map((item) => ({ value: item.id, label: `${item.name}（${item.available_count} 条可用）` }))} /></Form.Item>
         <Space align="start" wrap>
-          <Form.Item name="material_batch_id" label="绑定任务素材组（选填）" extra="按槽位配对的唯一图片组：第 1 人拿第 1 组，第 2 人拿第 2 组，全批次不重复。发布时素材组数必须不少于奖励总名额。">
-            <Select allowClear showSearch optionFilterProp="label" style={{ width: 320 }} placeholder="普通任务无需选择" options={materialBatches.filter((item) => item.status === 'ready').map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）` }))} />
+          <Form.Item name="material_batch_id" label="绑定任务素材组（选填）" extra="按槽位配对的唯一图片组：发布时打乱组序，每单独占一组，已查看或已提交的组不再发放。发布时素材组数必须不少于奖励总名额。">
+            <Select allowClear showSearch optionFilterProp="label" onChange={() => taskForm.setFieldValue('material_release_policy', undefined)} style={{ width: 320 }} placeholder="普通任务无需选择"  options={materialBatches.filter((item) => item.status === 'ready').map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）` }))} />
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(prev, next) => prev.material_batch_id !== next.material_batch_id}>
-            {({ getFieldValue }) => getFieldValue('material_batch_id') ? <Form.Item name="material_release_policy" label="领取未完成时素材处理" extra="默认按是否查看/提交判断；发布后可在这里覆盖。">
-              <Select style={{ width: 260 }} options={[
+            {({ getFieldValue }) => getFieldValue('material_batch_id') ? <Form.Item name="material_release_policy" label="领取未完成时素材处理" extra="留空沿用素材包策略，发布后锁定。">
+              <Select allowClear placeholder={materialBatches.find(b => b.id === getFieldValue('material_batch_id'))?.release_policy === 'always_void' ? '继承素材包：一律作废' : '继承素材包：未看未提交可回收'} style={{ width: 260 }} options={[
                 { value: 'usage_based', label: '按使用情况（未看未提交则回收）' },
-                { value: 'always_release', label: '一律回收再发' },
+
                 { value: 'always_void', label: '一律作废' },
               ]} />
             </Form.Item> : null}
@@ -1086,32 +1053,72 @@ export function TaskManagementPage() {
       ]} />
     </Modal>
     {canFinance && <Modal title={approvalDecision === 'approve' ? '批准任务发布' : '拒绝任务发布'} open={approvalTask !== null} onCancel={() => setApprovalTask(null)} onOk={() => approvalForm.submit()} confirmLoading={submitting} destroyOnHidden><Form form={approvalForm} layout="vertical" onFinish={reviewApproval}><Alert showIcon type="warning" message="必须由非申请人的财务管理员完成，并进行密码/MFA 二次验证。" style={{ marginBottom: 16 }} /><Form.Item name="note" label="复核意见" rules={[{ required: true }]}><Input.TextArea rows={3} /></Form.Item><Form.Item name="password" label="管理员密码" rules={[{ required: true }]}><Input.Password /></Form.Item><Form.Item name="mfa_code" label="MFA 动态码"><Input /></Form.Item></Form></Modal>}
-    {canReview && <Modal title="逐步骤审核任务提交" width={900} open={reviewSubmission !== null} onCancel={() => setReviewSubmission(null)} onOk={() => submissionReviewForm.submit()} okText="提交审核结论" confirmLoading={submitting} destroyOnHidden>
+    {canReview && <Modal title={reviewSubmission?.task_steps.length ? "逐步骤审核任务提交" : "审核任务提交"} width={900} open={reviewSubmission !== null} onCancel={() => setReviewSubmission(null)} onOk={() => submissionReviewForm.submit()} okText="提交审核结论" confirmLoading={submitting} destroyOnHidden>
       <Form form={submissionReviewForm} layout="vertical" onFinish={submitReview}>
+        {reviewSubmission?.material_set && <Card size="small" title={'专属素材核验 · 第 ' + reviewSubmission.material_set.set_no + ' 组'} style={{ marginBottom: 16 }}>
+          <Alert type="info" showIcon message="比对结果仅供参考。无法比对或疑似重复时，请人工核对原图和凭证。" />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 12 }}>
+            <div><Typography.Title level={5}>分配原图</Typography.Title>
+              <Space wrap align="start">{reviewSubmission.material_set.slots.map(slot => {
+                const match = reviewSubmission.material_match?.slots.find(item => item.slot_key === slot.slot_key)
+                const state = match?.status ?? 'unavailable'
+                return <Space direction="vertical" key={slot.slot_key}>
+                  {slot.url && <Image src={slot.url} width={96} height={96} style={{ objectFit: 'contain', borderRadius: 8 }} />}
+                  <strong>{slot.slot_label}</strong>
+                  <Tag color={{ pass: 'green', suspect: 'orange', mismatch: 'red', unavailable: 'default' }[state]}>
+                    {{ pass: '匹配', suspect: '存疑', mismatch: '不匹配', unavailable: '无法比对' }[state]}
+                  </Tag>
+                </Space>
+              })}</Space>
+            </div>
+            <div><Typography.Title level={5}>用户凭证</Typography.Title>
+              {!reviewSubmission.file_ids.length && '未提交图片附件'}
+              {!!reviewSubmission.file_ids.length && <SubmissionEvidenceGallery submissionId={reviewSubmission.id} fileIds={reviewSubmission.file_ids} />}
+            </div>
+          </div>
+        </Card>}
         {reviewSubmission && <PublicDataEvidencePanel submission={reviewSubmission} />}
-        {reviewSubmission && <Card size="small" title="按步骤核验材料" style={{ marginBottom: 16 }}><Space direction="vertical" style={{ width: '100%' }}>
+        {reviewSubmission && <Card size="small" title={reviewSubmission.task_steps.length ? "按步骤核验材料" : "整单审核"} style={{ marginBottom: 16 }}><Space direction="vertical" style={{ width: '100%' }}>
+          {reviewSubmission.content?.text && <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{reviewSubmission.content.text}</Typography.Paragraph>}
+          {!reviewSubmission.task_steps.length && <>
+            <Form.Item name="decision" label="审核结论" rules={[{ required: true, message: '请选择审核结论' }]}>
+              <Select placeholder="请选择审核结论" options={[{ value: 'approve', label: '整单通过' }, { value: 'reject', label: '驳回并要求补交' }]} />
+            </Form.Item>
+            <Form.Item noStyle shouldUpdate>{({ getFieldValue }) => getFieldValue('decision') === 'reject' &&
+              <Form.Item name="reason_code" label="驳回原因" preserve={false} rules={[{ required: true, message: '请选择驳回原因' }]}>
+                <Select placeholder="请选择驳回原因" options={reviewReasons.map(reason => ({ value: reason.code, label: reason.label }))} />
+              </Form.Item>}
+            </Form.Item>
+          </>}
           {reviewSubmission.task_steps.map((step, index) => {
             const fields = reviewSubmission.content?.fields ?? {}
             const answers = (fields.steps ?? {}) as Record<string, string>
             const checks = (fields.completed_steps ?? {}) as Record<string, boolean>
             const stepFiles = (fields.step_files ?? {}) as Record<string, string[]>
             const evidenceIds = stepFiles[step.id] ?? []
+            const evidenceNumbers = evidenceIds.map(id => reviewSubmission.file_ids.indexOf(id) + 1)
+            const shownAbove = reviewSubmission.material_set && evidenceNumbers.length > 0 && evidenceNumbers.every(n => n > 0)
             const disabled = !!reviewSubmission.revision_step_ids?.length && !reviewSubmission.revision_step_ids.includes(step.id)
-            return <div key={step.id} style={{ paddingBottom: 16, borderBottom: '1px solid #f0f0f0', opacity: disabled ? 0.55 : 1 }}><Space><Tag>{index + 1}</Tag><strong>{step.title}</strong>{step.required && <Tag color="red">必填</Tag>}{disabled && <Tag color="success">上次已通过</Tag>}</Space><Typography.Paragraph style={{ margin: '6px 0 0' }}>{answers[step.id] || (checks[step.id] ? '用户已确认完成' : '无文字结果')}</Typography.Paragraph><Typography.Text type="secondary">凭证 {evidenceIds.length} 个</Typography.Text><SubmissionEvidenceGallery submissionId={reviewSubmission.id} fileIds={evidenceIds} />{!disabled && <Form.Item name={['step_results', step.id, 'decision']} label="本步骤结论" initialValue="approve" rules={[{ required: true }]} style={{ marginTop: 10 }}><Select options={[{ value: 'approve', label: '通过本步骤' }, { value: 'reject', label: '驳回并要求补交' }]} /></Form.Item>}<Form.Item noStyle shouldUpdate>{({ getFieldValue }) => !disabled && getFieldValue(['step_results', step.id, 'decision']) === 'reject' ? <Space align="start" wrap><Form.Item name={['step_results', step.id, 'reason_code']} label="驳回原因" rules={[{ required: true }]}><Select style={{ width: 220 }} options={reviewReasons.map((reason) => ({ value: reason.code, label: reason.label }))} /></Form.Item><Form.Item name={['step_results', step.id, 'note']} label="补交说明" rules={[{ required: true }]}><Input.TextArea style={{ width: 430 }} rows={2} maxLength={500} /></Form.Item></Space> : null}</Form.Item></div>
+            return <div key={step.id} style={{ paddingBottom: 16, borderBottom: '1px solid #f0f0f0', opacity: disabled ? 0.55 : 1 }}><Space><Tag>{index + 1}</Tag><strong>{step.title}</strong>{step.required && <Tag color="red">必填</Tag>}{disabled && <Tag color="success">上次已通过</Tag>}</Space><Typography.Paragraph style={{ margin: '6px 0 0' }}>{answers[step.id] || (checks[step.id] ? '用户已确认完成' : '无文字结果')}</Typography.Paragraph><Typography.Text type="secondary">{shownAbove ? '见上方用户凭证 ' + evidenceNumbers.join('、') : '凭证 ' + evidenceIds.length + ' 个'}</Typography.Text>{!shownAbove && <SubmissionEvidenceGallery submissionId={reviewSubmission.id} fileIds={evidenceIds} />}{!disabled && <Form.Item name={['step_results', step.id, 'decision']} label="本步骤结论" initialValue="approve" rules={[{ required: true }]} style={{ marginTop: 10 }}><Select options={[{ value: 'approve', label: '通过本步骤' }, { value: 'reject', label: '驳回并要求补交' }]} /></Form.Item>}<Form.Item noStyle shouldUpdate>{({ getFieldValue }) => !disabled && getFieldValue(['step_results', step.id, 'decision']) === 'reject' ? <Space align="start" wrap><Form.Item name={['step_results', step.id, 'reason_code']} label="驳回原因" rules={[{ required: true }]}><Select style={{ width: 220 }} options={reviewReasons.map((reason) => ({ value: reason.code, label: reason.label }))} /></Form.Item><Form.Item name={['step_results', step.id, 'note']} label="补交说明" rules={[{ required: true }]}><Input.TextArea style={{ width: 430 }} rows={2} maxLength={500} /></Form.Item></Space> : null}</Form.Item></div>
           })}
-          <div><Typography.Text strong>全部提交附件（{reviewSubmission.file_ids.length}）</Typography.Text><SubmissionEvidenceGallery submissionId={reviewSubmission.id} fileIds={reviewSubmission.file_ids} /></div>
+          {!reviewSubmission.material_set && <div><Typography.Text strong>全部提交附件（{reviewSubmission.file_ids.length}）</Typography.Text><SubmissionEvidenceGallery submissionId={reviewSubmission.id} fileIds={reviewSubmission.file_ids} /></div>}
           <Typography.Text type="secondary">请逐项核对步骤说明、文字结果与原始凭证，预览失败时不得直接判定通过。</Typography.Text>
         </Space></Card>}
         {reviewSubmission?.talent_only && <Alert showIcon type="info" style={{ marginBottom: 16 }} message={`达人填写数据：播放量 ${(reviewSubmission.play_count ?? 0).toLocaleString()} · 浏览量 ${(reviewSubmission.view_count ?? 0).toLocaleString()}`} description="审核通过后按播放量每 1 万计 15 分、浏览量每 1 万计 8 分入账；如需修正请在下方填写最终值。" />}
-        <Space align="start" wrap>
+        {reviewSubmission?.talent_only && <Space align="start" wrap>
           <Form.Item name="play_count" label="修正播放量（选填）" extra="仅达人任务成长积分入账使用，留空则沿用达人填写值。">
             <InputNumber min={0} max={100000000000} style={{ width: 200 }} />
           </Form.Item>
           <Form.Item name="view_count" label="修正浏览量（选填）">
             <InputNumber min={0} max={100000000000} style={{ width: 200 }} />
           </Form.Item>
-        </Space>
-        <Form.Item name="note" label="整单审核备注（可选）"><Input.TextArea rows={3} maxLength={500} /></Form.Item>
+        </Space>}
+        <Form.Item noStyle shouldUpdate>{({ getFieldValue }) => {
+          const reject = !reviewSubmission?.task_steps.length && getFieldValue('decision') === 'reject'
+          return <Form.Item name="note" label={reject ? '补交说明' : '整单审核备注（可选）'} rules={reject ? [{ required: true, whitespace: true, message: '请填写补交说明' }] : []}>
+            <Input.TextArea rows={3} maxLength={500} />
+          </Form.Item>
+        }}</Form.Item>
       </Form>
     </Modal>}
     {canReview && <Modal title="转派审核任务" open={transferSubmission !== null} onCancel={() => setTransferSubmission(null)} onOk={() => reviewTransferForm.submit()} okText="确认转派" confirmLoading={submitting} destroyOnHidden><Form form={reviewTransferForm} layout="vertical" onFinish={transferReview}><Alert showIcon type="info" message="转派后当前审核员立即失去占用权，新审核员获得 30 分钟处理锁。" style={{ marginBottom: 16 }} /><Form.Item name="target_admin_id" label="目标审核员" rules={[{ required: true }]}><Select options={reviewAdmins.filter((item) => item.id !== admin?.id).map((item) => ({ value: item.id, label: `${item.display_name}（${item.account}）` }))} /></Form.Item><Form.Item name="reason" label="转派原因" rules={[{ required: true, min: 2 }]}><Input.TextArea rows={3} /></Form.Item></Form></Modal>}

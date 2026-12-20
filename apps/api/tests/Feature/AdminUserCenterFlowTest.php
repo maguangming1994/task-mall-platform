@@ -58,6 +58,7 @@ class AdminUserCenterFlowTest extends TestCase
             ->assertJsonPath('data.privacy.phone_masked_by_default', true)
             ->assertJsonPath('data.privacy.bulk_export_enabled', false)
             ->assertJsonPath('data.items.0.phone_masked', '138****8088')
+            ->assertJsonPath('data.items.0.real_name_status', 'not_collected')
             ->assertJsonPath('data.items.0.verification.wechat', true);
 
         $this->withToken($token)->getJson('/api/v1/admin/user-center/verifications')

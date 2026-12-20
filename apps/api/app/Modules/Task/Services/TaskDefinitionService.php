@@ -750,7 +750,7 @@ class TaskDefinitionService
 
     private function changeType(array $fields): string
     {
-        $major = ['business_scenario', 'supported_devices', 'description', 'steps', 'attachment_rules', 'rewards', 'reward_budgets', 'reward_quota_total', 'reward_quota_per_cycle', 'participation_mode', 'verification_mode', 'progress_target', 'progress_event_type', 'rules', 'claim_starts_at', 'claim_ends_at', 'submit_ends_at', 'completion_window_hours', 'submission_limit', 'review_deadline_hours', 'appeal_deadline_days', 'talent_only', 'publisher_alias', 'hide_material_pack_before_claim', 'public_data_verification'];
+        $major = ['material_batch', 'business_scenario', 'supported_devices', 'description', 'steps', 'attachment_rules', 'rewards', 'reward_budgets', 'reward_quota_total', 'reward_quota_per_cycle', 'participation_mode', 'verification_mode', 'progress_target', 'progress_event_type', 'rules', 'claim_starts_at', 'claim_ends_at', 'submit_ends_at', 'completion_window_hours', 'submission_limit', 'review_deadline_hours', 'appeal_deadline_days', 'talent_only', 'publisher_alias', 'hide_material_pack_before_claim', 'public_data_verification'];
 
         return array_intersect($major, $fields) === [] ? 'minor' : 'major';
     }

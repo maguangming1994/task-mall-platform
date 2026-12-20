@@ -26,7 +26,7 @@ class ExpressPickupRefundService
     /**
      * 事务内调用：只登记退款单号与待提交状态，不发外部请求。
      */
-    public function prepareWechatRefundLocked(ExpressPickupOrder $order): void
+    public function prepareProviderRefundLocked(ExpressPickupOrder $order): void
     {
         if ($order->refund_no !== null) {
             return;
@@ -39,7 +39,7 @@ class ExpressPickupRefundService
     }
 
     /**
-     * 事务提交后调用：把待提交的微信退款提交给渠道。
+     * 事务提交后调用：把待提交的渠道退款提交给渠道。
      */
     public function dispatch(ExpressPickupOrder $order): void
     {
@@ -52,7 +52,7 @@ class ExpressPickupRefundService
         }
         $payment = $this->succeededPayment($order);
         if ($payment === null) {
-            $this->markFailed($order, '没有找到该代取单已成功的微信支付单。');
+            $this->markFailed($order, '没有找到该代取单已成功的渠道支付单。');
 
             return;
         }
@@ -74,10 +74,10 @@ class ExpressPickupRefundService
         }
         try {
             $payment = $this->succeededPayment($order);
-            $result = $this->gateways->for($payment?->channel ?? 'wechat')->queryRefund($this->transientRefund($order, $payment));
+            $result = $this->gateways->for($payment?->channel ?? $order->payment_method)->queryRefund($this->transientRefund($order, $payment));
             $this->applyResult($order, $result);
         } catch (Throwable $exception) {
-            Log::warning('快递代取微信退款查询失败', [
+            Log::warning('快递代取渠道退款查询失败', [
                 'order' => $order->public_id,
                 'error' => $exception->getMessage(),
             ]);
@@ -107,7 +107,7 @@ class ExpressPickupRefundService
     }
 
     /**
-     * 微信退款通知兜底入口；返回 false 表示该退款单不属于代取业务。
+     * 渠道退款通知兜底入口；返回 false 表示该退款单不属于代取业务。
      *
      * @param  array<string, mixed>  $result
      */
@@ -125,7 +125,7 @@ class ExpressPickupRefundService
     }
 
     /**
-     * 取消未支付订单时关闭在途微信支付，避免取消后仍被扣款。
+     * 取消未支付订单时关闭在途支付，避免取消后仍被扣款。
      */
     public function closePendingPayments(ExpressPickupOrder $order): void
     {
@@ -167,12 +167,12 @@ class ExpressPickupRefundService
             return;
         }
         if (in_array($state, ['ABNORMAL', 'CLOSED', 'FAILED'], true)) {
-            $this->markFailed($order, '微信退款返回终态失败：'.$state);
+            $this->markFailed($order, '渠道退款返回终态失败：'.$state);
 
             return;
         }
 
-        Log::warning('快递代取微信退款返回未知状态', [
+        Log::warning('快递代取渠道退款返回未知状态', [
             'order' => $order->public_id,
             'state' => $state,
         ]);
@@ -184,7 +184,7 @@ class ExpressPickupRefundService
             return;
         }
         $order->forceFill(['refund_status' => ExpressPickupOrder::REFUND_STATUS_FAILED])->save();
-        Log::warning('快递代取微信退款失败', [
+        Log::warning('快递代取渠道退款失败', [
             'order' => $order->public_id,
             'error' => mb_substr($message, 0, 480),
         ]);
@@ -206,6 +206,7 @@ class ExpressPickupRefundService
     {
         return Payment::query()
             ->where('express_pickup_order_id', $order->id)
+            ->where('channel', $order->payment_method)
             ->where('status', 'succeeded')
             ->latest('id')
             ->first();

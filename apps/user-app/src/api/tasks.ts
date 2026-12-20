@@ -210,7 +210,7 @@ export function listMyTaskClaims(token: string, group = '') {
 }
 export function getTaskClaim(token: string, claimId: string) { return apiRequest<TaskClaim>({ path: `/task-claims/${claimId}`, accessToken: token }) }
 export function markTaskMaterialViewed(token: string, claimId: string) {
-  return apiRequest<{ viewed_at: string }>({ path: `/task-claims/${claimId}/material-viewed`, method: 'POST', accessToken: token, data: {} })
+  return apiRequest<{ viewed_at: string; material_set?: TaskMaterialSet }>({ path: `/task-claims/${claimId}/material-viewed`, method: 'POST', accessToken: token, data: {} })
 }
 export function cancelTaskClaim(token: string, claimId: string) {
   return apiRequest<TaskClaim>({ path: `/task-claims/${claimId}/cancel`, method: 'POST', accessToken: token, data: { reason: '用户在未开始任务前主动取消。' }, headers: { 'Idempotency-Key': `task-cancel-${Date.now()}-${Math.random().toString(36).slice(2)}` } })

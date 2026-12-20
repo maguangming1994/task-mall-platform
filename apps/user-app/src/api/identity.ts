@@ -2,6 +2,7 @@ import { apiRequest } from '@/api/http'
 
 export interface IdentityVerificationStatus {
   enabled: boolean
+  can_retry_automatically?: boolean
   driver: 'disabled' | 'manual' | 'aliyun'
   status: 'not_submitted' | 'pending' | 'verified' | 'failed' | 'provider_error'
   real_name_masked: string | null

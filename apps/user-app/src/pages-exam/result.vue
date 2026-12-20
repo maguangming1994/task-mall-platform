@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CircleSky from '@/components/circle/CircleSky.vue'
 import CircleTabBar from '@/components/circle/CircleTabBar.vue'
 import CircleContextHeader from '@/components/circle/CircleContextHeader.vue'
 import { computed, nextTick, ref } from 'vue'
@@ -104,7 +105,7 @@ async function goAnswer(index: number) {
 
 <template>
   <view class="page" :class="{ 'circle-exam': fromCircle }">
-    <image v-if="fromCircle" class="exam-sky" src="/static/circle-ui/02/hero.png" mode="scaleToFill" />
+    <CircleSky v-if="fromCircle" />
     <CircleContextHeader v-if="fromCircle" label="我的圈子" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_exam" />
     <view v-else-if="loading" class="hint">加载中…</view>

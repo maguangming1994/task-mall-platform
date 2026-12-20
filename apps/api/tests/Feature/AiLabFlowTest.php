@@ -15,6 +15,7 @@ use App\Modules\AiLab\Models\AiLabQuota;
 use App\Modules\AiLab\Models\AiLabUsageLedger;
 use App\Modules\AiLab\Services\AiLabCreditOrderService;
 use App\Modules\AiLab\Services\AiLabCreditService;
+use App\Modules\AiLab\Services\AiLabPresenter;
 use App\Modules\AiLab\Services\AiLabTaskService;
 use App\Modules\AiLab\Services\Providers\ProviderFactory;
 use App\Modules\AiLab\Support\AiLabErrorCode;
@@ -97,6 +98,46 @@ class AiLabFlowTest extends TestCase
         $this->assertContains('reserve', $types);
         $this->assertContains('consume', $types);
         $this->assertDatabaseHas('ai_call_logs', ['call_id' => $task->result_payload['call_id']]);
+    }
+
+    public function test_video_failure_returns_reserved_credits_once_after_free_quota_is_exhausted(): void
+    {
+        Queue::fake();
+        config([
+            'services.ai_lab.providers.video.base_url' => 'https://video.test',
+            'services.ai_lab.providers.video.api_key' => 'fixture',
+            'services.ai_lab.providers.video.model' => 'wan2.5-i2v-preview',
+        ]);
+        $user = User::factory()->create();
+        AiLabQuota::create([
+            'scope_type' => 'user', 'scope_id' => $user->id, 'capability' => 'video',
+            'period' => now()->format('Y-m'), 'monthly_limit' => 1, 'used_units' => 1,
+        ]);
+        $tasks = app(AiLabTaskService::class);
+        $create = fn () => $tasks->create('user', $user->id, $user->id, null, null, 'video', [
+            'template_code' => 'dish_preview', 'topic' => '午餐',
+            'image_url' => 'https://img.test/dish.jpg', 'resolution' => '480P', 'duration' => 10,
+        ]);
+        try {
+            $create();
+            $this->fail('创作点不足不应进入队列');
+        } catch (AiLabException $error) {
+            $this->assertSame(AiLabErrorCode::CREDITS_EXHAUSTED, $error->errorCode);
+        }
+        $credits = app(AiLabCreditService::class);
+        $account = $credits->account('user', $user->id);
+        $credits->adjust($account, 10000, 1, '测试额度');
+        $task = $create();
+        $presenter = app(AiLabPresenter::class);
+        $this->assertFalse($presenter->task($task, true)['billing_refunded']);
+        $this->assertGreaterThan(0, $task->credit_units);
+        $this->assertSame($task->credit_units, $account->fresh()->reserved_units);
+        $tasks->markFailed($task, 'TEST', '测试失败');
+        $tasks->markFailed($task->fresh(), 'TEST', '重复通知');
+        $this->assertTrue($presenter->task($task->fresh(), true)['billing_refunded']);
+        $this->assertSame(0, $account->fresh()->reserved_units);
+        $this->assertSame(10000, $account->fresh()->balance);
+        $this->assertSame(1, AiLabCreditLedger::where('task_id', $task->id)->where('type', 'refund')->count());
     }
 
     public function test_video_payload_matches_dashscope_contract(): void

@@ -6,8 +6,10 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Circle\Models\Circle;
+use App\Modules\Circle\Models\CircleCheckin;
 use App\Modules\Circle\Models\CircleMember;
 use Database\Seeders\RbacSeeder;
+use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
@@ -166,6 +168,34 @@ class AdminCircleMembersTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/admin/circles/'.$circle->public_id.'/announcements/remind')
             ->assertStatus(422)->assertJsonPath('code', 'CIRCLE_ANNOUNCEMENT_EMPTY');
+    }
+
+    public function test_admin_checkin_report_filters_scopes_and_keeps_private_notes_private(): void
+    {
+        $this->seed(SystemSettingDefinitionSeeder::class);
+        $circle = $this->createCircle();
+        $other = Circle::create(['name' => '其他圈', 'category' => 'study', 'is_published' => true]);
+        $member = $this->createMember($circle, '小明', 'member', 'code', 'active');
+        $base = ['user_id' => $member->id, 'content' => '不公开的学习笔记', 'image_file_ids' => ['private-photo']];
+        foreach ([$circle, $other] as $target) {
+            CircleCheckin::create($base + ['circle_id' => $target->id, 'checkin_date' => today(), 'reward_points' => 15]);
+        }
+        CircleCheckin::create($base + ['circle_id' => $circle->id, 'checkin_date' => today()->subDay(), 'reward_points' => 0]);
+        $url = '/api/v1/admin/circles/'.$circle->public_id.'/checkins';
+        $this->getJson($url)->assertUnauthorized();
+        [, $token] = $this->loginAdmin();
+        $this->withToken($token)->getJson($url.'?page_size=1')->assertOk()
+            ->assertJsonCount(1, 'data.items')->assertJsonPath('data.pagination.total', 2)
+            ->assertJsonPath('data.stats.participants', 1)->assertJsonPath('data.stats.points', 15)
+            ->assertJsonPath('data.items.0.content', null)->assertJsonMissingPath('data.items.0.image_file_ids')
+            ->assertJsonPath('data.reward_points', 15);
+        $day = today()->toDateString();
+        $this->withToken($token)->getJson($url.'?keyword='.urlencode('小明').'&sync=private&reward=granted&start_date='.$day.'&end_date='.$day)
+            ->assertOk()->assertJsonPath('data.pagination.total', 1)->assertJsonPath('data.items.0.checkin_date', $day);
+        $this->withToken($token)->getJson($url.'?reward=none')->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)->assertJsonPath('data.stats.points', 0);
+        $this->withToken($token)->getJson($url.'?sync=synced')->assertOk()->assertJsonPath('data.pagination.total', 0);
+        $this->withToken($token)->getJson($url.'?start_date=2026-05-02&end_date=2026-05-01')->assertStatus(422);
     }
 
     private function createCircle(): Circle

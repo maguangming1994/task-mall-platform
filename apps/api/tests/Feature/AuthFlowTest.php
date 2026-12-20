@@ -84,6 +84,27 @@ class AuthFlowTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
+    public function test_disabled_user_loses_access_to_task_and_wallet_routes_until_restored(): void
+    {
+        $headers = ['X-Client-Platform' => 'h5-browser', 'X-Device-Id' => 'test-status-device-001'];
+        $phone = '13800138009';
+        $this->postJson('/api/v1/auth/phone/verification-codes', [
+            'phone' => $phone, 'purpose' => 'login',
+        ], $headers)->assertAccepted();
+        $token = $this->postJson('/api/v1/auth/phone/login', [
+            'phone' => $phone, 'verification_code' => '246810',
+        ], $headers)->assertOk()->json('data.access_token');
+        $user = User::query()->where('phone_hash', app(PhoneVerificationService::class)->phoneHash($phone))->sole();
+        $user->forceFill(['status' => 'disabled'])->save();
+        foreach (['/api/v1/task-claims', '/api/v1/wallet/withdrawals'] as $path) {
+            $this->withToken($token)->getJson($path)->assertUnauthorized()->assertJsonPath('code', 'AUTH_SESSION_REVOKED');
+        }
+        $this->withToken($token)->postJson('/api/v1/wallet/withdrawals', ['amount_cents' => 1000])->assertUnauthorized();
+        $this->assertDatabaseCount('wallet_withdrawals', 0);
+        $user->forceFill(['status' => 'active'])->save();
+        $this->withToken($token)->getJson('/api/v1/me')->assertOk();
+    }
+
     public function test_disabled_user_cannot_create_a_new_session(): void
     {
         $phoneHash = app(PhoneVerificationService::class)->phoneHash('13800138002');

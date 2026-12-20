@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Circle\Models\CircleMember;
+use App\Modules\Circle\Services\CircleNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,11 @@ class CircleController extends Controller
             ->orderByDesc('member_count')
             ->orderBy('id');
 
+        if ($user !== null) {
+            $query->addSelect(['latest_application' => DB::table('circle_join_requests')
+                ->select('status')->whereColumn('circle_id', 'circles.id')
+                ->where('user_id', $user->id)->latest('id')->limit(1)]);
+        }
         $total = (clone $query)->count();
         $circles = $query->forPage($page, $size)->get();
 
@@ -110,10 +116,26 @@ class CircleController extends Controller
         }
         $user = $request->user();
 
-        DB::transaction(function () use ($circle, $user): void {
+        $joined = DB::transaction(function () use ($circle, $user, $request): bool {
             $locked = Circle::query()->lockForUpdate()->findOrFail($circle->id);
+            $this->assertVisible($request, $locked);
+            abort_if($locked->isCodeEntry(), 403);
             $member = CircleMember::query()->firstOrNew(['circle_id' => $locked->id, 'user_id' => $user->id]);
             $wasActive = $member->exists && $member->status === CircleMember::STATUS_ACTIVE;
+
+            if (! $wasActive && $locked->access_mode === Circle::ACCESS_REVIEW) {
+                $key = ['circle_id' => $locked->id, 'user_id' => $user->id];
+                if (! DB::table('circle_join_requests')->where($key)->where('status', 'pending')->exists()) {
+                    $owner = $locked->activeMembers()->where('role', CircleMember::ROLE_OWNER)->first()?->user;
+                    if (! $owner) {
+                        throw ValidationException::withMessages(['circle' => '当前圈子暂无圈主，暂不能申请。']);
+                    }
+                    $id = DB::table('circle_join_requests')->insertGetId($key + ['created_at' => now(), 'updated_at' => now()]);
+                    app(CircleNotificationService::class)->joinReview($locked, $owner, $id, 'pending');
+                }
+
+                return false;
+            }
 
             $member->fill([
                 'role' => $member->exists ? $member->role : CircleMember::ROLE_MEMBER,
@@ -127,11 +149,13 @@ class CircleController extends Controller
             if (! $wasActive) {
                 $locked->update(['member_count' => $locked->activeMembers()->count()]);
             }
+
+            return true;
         });
 
         $circle->refresh();
 
-        return ApiResponse::success($this->item($circle, true));
+        return ApiResponse::success($this->item($circle, $joined));
     }
 
     public function leave(Request $request, Circle $circle): JsonResponse
@@ -317,6 +341,12 @@ class CircleController extends Controller
             'id' => $circle->public_id,
             'campus_id' => $circle->campus_id,
             'access_mode' => $circle->access_mode,
+            'application_status' => ! $joined && $circle->access_mode === Circle::ACCESS_REVIEW && request()->user()
+                ? (array_key_exists('latest_application', $circle->getAttributes())
+                    ? $circle->latest_application
+                    : DB::table('circle_join_requests')->where('circle_id', $circle->id)
+                        ->where('user_id', request()->user()->id)->latest('id')->value('status'))
+                : null,
             'name' => $circle->name,
             'description' => $circle->description,
             'cover_url' => $circle->cover_url,

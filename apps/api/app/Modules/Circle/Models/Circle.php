@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Circle extends Model
@@ -17,6 +18,8 @@ class Circle extends Model
     public const ACCESS_CAMPUS = 'campus';
 
     /** 口令准入：不按地理与校区限制，凭口令入圈 */
+    public const ACCESS_REVIEW = 'review';
+
     public const ACCESS_CODE = 'code';
 
     protected $fillable = [
@@ -56,6 +59,26 @@ class Circle extends Model
         static::creating(function (self $circle): void {
             $circle->public_id ??= (string) Str::ulid();
         });
+    }
+
+    public function updateEntrySettings(array $settings): void
+    {
+        DB::transaction(function () use ($settings) {
+            $current = self::query()->lockForUpdate()->findOrFail($this->id);
+            $next = $settings['access_mode'] ?? $current->access_mode;
+            if ($current->access_mode === self::ACCESS_REVIEW && $next !== self::ACCESS_REVIEW) {
+                DB::table('circle_join_requests')
+                    ->where('circle_id', $current->id)->where('status', 'pending')
+                    ->update(['status' => 'cancelled', 'updated_at' => now()]);
+            }
+            if ($next !== self::ACCESS_CODE && $current->isCodeEntry()) {
+                $settings = array_merge($settings, [
+                    'join_code' => null, 'code_expires_at' => null, 'code_max_uses' => null, 'code_used_count' => 0,
+                ]);
+            }
+            $current->update($settings);
+        });
+        $this->refresh();
     }
 
     public function getRouteKeyName(): string

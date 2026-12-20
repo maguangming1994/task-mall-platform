@@ -140,8 +140,8 @@ class TaskSubmissionService
             }
             $claim = TaskClaim::query()->lockForUpdate()->findOrFail($locked->task_claim_id);
             $this->claimReviewOwnership($admin, $locked);
-            if ($decision === 'approve' && DB::table('task_risk_cases')->where('task_claim_id', $claim->id)->whereIn('status', ['open', 'reviewing'])->where('reward_frozen', true)->exists()) {
-                throw ValidationException::withMessages(['risk' => ['该提交存在尚未结案的高风险案件，暂不能通过或发奖。']]);
+            if ($decision === 'approve' && $claim->frozenRiskCases()->exists()) {
+                throw ValidationException::withMessages(['risk' => ['该提交的奖励已被风险案件冻结，暂不能通过或发奖。']]);
             }
             if ($locked->status === 'submitted') {
                 $locked->update(['status' => 'reviewing', 'review_started_at' => now()]);
@@ -217,9 +217,6 @@ class TaskSubmissionService
     public function startReview(AdminUser $admin, TaskSubmission $submission, string $idempotencyKey): TaskSubmission
     {
         $hash = $this->fingerprint('task-start-review:'.$submission->id.':'.$idempotencyKey);
-        if (DB::table('task_claim_status_changes')->where('idempotency_key_hash', $hash)->exists()) {
-            return $submission->fresh();
-        }
 
         return DB::transaction(function () use ($admin, $submission, $hash): TaskSubmission {
             $locked = TaskSubmission::query()->lockForUpdate()->findOrFail($submission->id);
@@ -227,7 +224,17 @@ class TaskSubmissionService
                 throw ValidationException::withMessages(['submission' => ['只有待审核或审核中的提交可以占用。']]);
             }
             $claim = TaskClaim::query()->lockForUpdate()->findOrFail($locked->task_claim_id);
+            if ($locked->status === 'reviewing' && $locked->reviewer_admin_id === $admin->id
+                && $locked->review_lock_expires_at?->isFuture()) {
+                return $locked;
+            }
+            if (DB::table('task_claim_status_changes')->where('idempotency_key_hash', $hash)->exists()) {
+                throw ValidationException::withMessages(['submission' => ['审核占用已变更，请刷新后重新接单。']]);
+            }
             $this->claimReviewOwnership($admin, $locked);
+            if ($locked->status === 'reviewing') {
+                return $locked->fresh();
+            }
             $locked->update(['status' => 'reviewing', 'review_started_at' => $locked->review_started_at ?? now()]);
             $claim->update(['status' => 'reviewing', 'execution_status' => TaskClaimState::EXECUTION_UNDER_REVIEW, 'review_status' => TaskClaimState::REVIEW_REVIEWING]);
             $this->recordChange($claim, 'submitted', 'reviewing', 'start_review', '审核员开始处理任务材料。', 'admin', $admin->id, $hash);

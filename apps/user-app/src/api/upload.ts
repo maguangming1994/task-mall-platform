@@ -87,7 +87,7 @@ function detectImageFormat(data: ArrayBuffer) {
     return { extension: 'webp', contentType: 'image/webp' } as const
   }
 
-  throw new Error('头像仅支持 JPG、PNG 或 WebP 图片。')
+  throw new Error('仅支持 JPG、PNG 或 WebP 图片。')
 }
 
 export async function uploadAvatarFromPath(token: string, path: string): Promise<string> {
@@ -118,26 +118,7 @@ export async function chooseAndUploadAvatar(token: string): Promise<string> {
 }
 
 export async function chooseAndUploadTaskImage(token: string): Promise<string> {
-  const selected = await chooseImage()
-  const path = selected.tempFilePaths[0]
-  const selectedFiles = Array.isArray(selected.tempFiles) ? selected.tempFiles : [selected.tempFiles]
-  const size = selectedFiles[0]?.size ?? (await readFile(path)).byteLength
-  const extension = /\.png(?:$|\?)/i.test(path) ? 'png' : 'jpg'
-  const contentType = extension === 'png' ? 'image/png' : 'image/jpeg'
-  const ticket = await apiRequest<UploadTicket>({
-    path: '/files/upload-tickets', method: 'POST', accessToken: token,
-    headers: { 'Idempotency-Key': `task-evidence-${Date.now()}-${Math.random().toString(36).slice(2)}` },
-    data: { filename: `task-evidence-${Date.now()}.${extension}`, content_type: contentType, size, purpose: 'task_submission' },
-  })
-  await putFile(ticket.upload_url, await readFile(path), ticket.headers)
-  let file = await apiRequest<PrivateFile>({ path: `/files/${ticket.file_id}/complete`, method: 'POST', accessToken: token, data: {} })
-  for (let attempt = 0; attempt < 10 && ['uploaded', 'scanning'].includes(file.status); attempt += 1) {
-    await delay(800)
-    file = await apiRequest<PrivateFile>({ path: `/files/${ticket.file_id}`, accessToken: token })
-  }
-  if (file.status !== 'clean') throw new Error(file.rejection_code ? `附件未通过安全检查：${file.rejection_code}` : '附件仍在安全检查中，请稍后重试。')
-
-  return ticket.file_id
+  return (await chooseAndUploadPrivateImage(token, 'task_submission')).fileId
 }
 
 export type PrivateImagePurpose = 'support_feedback' | 'task_submission' | 'task_report' | 'refund_evidence' | 'return_shipping' | 'community' | 'campus_agent_post' | 'second_hand' | 'offline_recharge' | 'rider_application' | 'circle_cover'
@@ -145,11 +126,9 @@ export type PrivateImagePurpose = 'support_feedback' | 'task_submission' | 'task
 export async function chooseAndUploadPrivateImage(token: string, purpose: PrivateImagePurpose): Promise<{ fileId: string; previewUrl: string }> {
   const selected = await chooseImage()
   const path = selected.tempFilePaths[0]
-  const selectedFiles = Array.isArray(selected.tempFiles) ? selected.tempFiles : [selected.tempFiles]
   const data = await readFile(path)
-  const size = selectedFiles[0]?.size ?? data.byteLength
-  const extension = /\.png(?:$|\?)/i.test(path) ? 'png' : 'jpg'
-  const contentType = extension === 'png' ? 'image/png' : 'image/jpeg'
+  const size = data.byteLength
+  const { extension, contentType } = detectImageFormat(data)
   const fileId = await uploadPrivateFile(token, {
     purpose, filename: `${purpose}-${Date.now()}.${extension}`, contentType, size, data, mediaLabel: '图片',
   })

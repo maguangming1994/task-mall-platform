@@ -10,8 +10,8 @@ withTestApi(async ({newPage,php}) => {
   p.setDefaultTimeout(15000)
   await verifyConsent(p,false,'13800000001')
   await go(p,'account/index')
-  await p.locator('.fn-grid .fn').first().waitFor()
-  assert.ok(await p.locator('.fn-grid .fn').count()<=8)
+  await p.locator('.fn-grid .fn-cell').first().waitFor()
+  assert.ok(await p.locator('.fn-grid .fn-cell').count()<=8)
   const tabs = p.locator('.sec-tab')
   await tabs.nth(3).waitFor().catch(async error=>{
     console.log('Tabs',await tabs.allTextContents(),errors)
@@ -26,8 +26,8 @@ withTestApi(async ({newPage,php}) => {
       return panel && Math.abs(panel.getBoundingClientRect().left-box.left)<1
     },i)
     await p.waitForFunction(()=>{
-      const ref=document.querySelector('.fn-ic-img').getBoundingClientRect()
-      const icons=[...document.querySelectorAll('.sec-ic,.fn-ic-img')]
+      const ref=document.querySelector('.fn-cell-ic').getBoundingClientRect()
+      const icons=[...document.querySelectorAll('.sec-ic,.fn-cell-ic')]
       return icons.length>8 && icons.every(el=>{
         const rect=el.getBoundingClientRect()
         return el.querySelector('img')?.naturalWidth && rect.width===ref.width && rect.height===ref.height
@@ -139,7 +139,7 @@ withTestApi(async ({newPage,php}) => {
     echo json_encode([$c->public_id,$file->public_id]);
   `
   const [id,file]=JSON.parse(php(seed))
-  await p.route('**/avatars/'+file,route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20" fill="green"/></svg>'}))
+  await p.route(url=>url.pathname.endsWith('/avatars/'+file),route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20" fill="green"/></svg>'}))
   await go(p,'chat/index')
   await p.locator('.conv .avatar img').first().waitFor({state:'attached'})
   assert.ok((await p.locator('.conv .avatar img').first().getAttribute('src')).includes(file))

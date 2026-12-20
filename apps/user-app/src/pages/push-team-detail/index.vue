@@ -21,6 +21,7 @@
         </view>
       </view>
 
+        <text v-if="!detail.is_member && !detail.pending_application && detail.last_rejection" class="application-feedback">上次入团申请未通过：{{ detail.last_rejection }}</text>
       <view class="stats">
         <view class="stat"><text class="num">{{ detail.team.member_count }}</text><text class="lab">成员</text></view>
         <view class="stat"><text class="num">{{ detail.team.month_orders }}</text><text class="lab">本月单量</text></view>
@@ -76,7 +77,7 @@
 
 <script setup lang="ts">
 import CampusArt from '@/components/CampusArt.vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { applyPushTeam, getPushTeam, type PushTeamDetail } from '@/api/push'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
@@ -133,6 +134,7 @@ async function apply() {
   try {
     await applyPushTeam(auth.accessToken, teamId.value, result.content || undefined)
     detail.value.pending_application = true
+    detail.value.last_rejection = null
     uni.showToast({ title: '已提交申请', icon: 'success' })
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '申请失败', icon: 'none' })
@@ -141,8 +143,8 @@ async function apply() {
 
 function goMyTeam() { uni.navigateTo({ url: '/pages/push-my-team/index' }) }
 
-onLoad(async (options) => {
-  teamId.value = String(options?.id || '')
+onLoad((options) => { teamId.value = String(options?.id || '') })
+onShow(async () => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
   await load()
@@ -198,6 +200,8 @@ onLoad(async (options) => {
 .poster-art { width:214rpx; height:176rpx; margin-bottom:18rpx; border-radius:20rpx; }
 .promo .hero .reward { color:#ce4c1a; }
 .promo .input,.promo .textarea { padding:22rpx; border-radius:18rpx; font-size:27rpx; box-sizing:border-box; background:#f3f7f4; }
+.push-page.promo { padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
+.application-feedback { display:block; padding:20rpx 24rpx; font-size:26rpx; line-height:1.5; color:#92400e; background:#fff7e6; border-radius:20rpx; overflow-wrap:anywhere; }
 .promo .wrap { gap:14rpx; }
 .promo .bottom-bar .primary-btn { line-height:92rpx; font-size:32rpx; }
 

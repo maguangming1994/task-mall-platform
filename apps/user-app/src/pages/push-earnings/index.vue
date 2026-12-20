@@ -32,7 +32,7 @@
           <view>团队加成 {{ (earnings.level.team_bonus_rate * 100).toFixed(1) }}%（平台承担）</view>
         </view>
       </view>
-      <text class="tiny">佣金与任务积分分账；提现复用现有提现审核流程。</text>
+      <text class="tiny">佣金与任务积分分开计算。结算未成功时仍显示待结算，到账前不冻结钱包余额。提交提现申请后，申请金额会冻结至审核处理。</text>
     </view>
 
     <view class="card">

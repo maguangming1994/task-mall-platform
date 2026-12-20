@@ -8,8 +8,12 @@ use App\Modules\Campus\Models\Campus;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Circle\Models\CircleCheckin;
 use App\Modules\Community\Models\CommunityPost;
+use App\Modules\Settings\Models\SystemSettingDefinition;
+use App\Modules\Settings\Services\SystemSettingValidator;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class CircleCheckinFlowTest extends TestCase
@@ -73,7 +77,8 @@ class CircleCheckinFlowTest extends TestCase
 
         $this->withToken($token)->getJson("/api/v1/circles/{$circle->public_id}/checkins")
             ->assertOk()
-            ->assertJsonPath('data.pagination.total', 1);
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.synced_post_status', 'pending_review');
     }
 
     public function test_check_in_reward_is_granted_only_once_per_day_across_circles(): void
@@ -155,6 +160,49 @@ class CircleCheckinFlowTest extends TestCase
             ])
             ->assertForbidden()
             ->assertJsonPath('code', 'CIRCLE_MEMBERSHIP_REQUIRED');
+    }
+
+    public function test_streak_spans_pages_and_zero_reward_still_allows_checkin(): void
+    {
+        $circle = $this->makeCircle($this->seedCampus());
+        [$token, $user] = $this->phoneLoginWithCommunityConsent('13800139309');
+        $this->withToken($token)->postJson("/api/v1/circles/{$circle->public_id}/join")->assertOk();
+        $definition = SystemSettingDefinition::where('setting_key', 'points.source_reward_amounts')->firstOrFail();
+        $amounts = $definition->default_value;
+        $amounts['circle_checkin'] = 0;
+        $definition->update(['default_value' => $amounts]);
+        Cache::forget('system-setting:active:points.source_reward_amounts');
+        foreach (range(1, 92) as $offset) {
+            CircleCheckin::create(['circle_id' => $circle->id, 'user_id' => $user->id,
+                'checkin_date' => today()->subDays($offset), 'content' => '历史笔记']);
+        }
+        $url = "/api/v1/circles/{$circle->public_id}/checkin";
+        $this->withToken($token)->getJson($url)->assertOk()->assertJsonPath('data.streak_days', 92)
+            ->assertJsonCount(10, 'data.recent')->assertJsonPath('data.reward_points', 0);
+        $this->withToken($token)->postJson($url, ['content' => '今天集中整理了本学期的学习笔记。', 'sync_to_circle' => false])
+            ->assertCreated()->assertJsonPath('data.reward_points', 0)->assertJsonPath('data.streak_days', 93);
+        $amounts['circle_checkin'] = -1;
+        $this->expectException(ValidationException::class);
+        app(SystemSettingValidator::class)->validate($definition, $amounts);
+    }
+
+    public function test_reward_migration_preserves_existing_settings_and_accepts_legacy_values(): void
+    {
+        $definition = SystemSettingDefinition::where('setting_key', 'points.source_reward_amounts')->firstOrFail();
+        $migration = require database_path('migrations/2026_12_19_120000_add_circle_checkin_reward_setting.php');
+        $migration->down();
+        $legacy = $definition->refresh()->default_value;
+        $this->assertArrayNotHasKey('circle_checkin', $legacy);
+        $legacy['post'] = 73;
+        $definition->update(['default_value' => $legacy]);
+        $migration->up();
+        $definition->refresh();
+        $this->assertSame(73, $definition->default_value['post']);
+        $this->assertSame(15, $definition->default_value['circle_checkin']);
+        $validator = app(SystemSettingValidator::class);
+        $this->assertEquals($legacy, $validator->validate($definition, $legacy));
+        $this->expectException(ValidationException::class);
+        $validator->validate($definition, $legacy + ['circle_checkin' => 100001]);
     }
 
     private function makeCircle(Campus $campus): Circle

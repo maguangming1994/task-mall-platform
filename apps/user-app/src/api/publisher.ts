@@ -42,6 +42,7 @@ export interface PublisherTask {
   has_unpublished_changes?: boolean
   /** 阶段控制：接单前发布人强制模糊展示，可自定义代称；素材包可配置是否隐藏 */
   publisher_alias?: string | null
+  material_batch?: PublisherBatch | null
   hide_material_pack_before_claim?: boolean
   talent_only?: boolean
   talent_category_code?: string | null
@@ -59,6 +60,10 @@ export function loginPublisher(account: string, password: string, mfaCode?: stri
 }
 export function createMyPublisherSession(token: string) {
   return apiRequest<PublisherSession>({ path: '/me/task-publisher-session', method: 'POST', accessToken: token, data: {} })
+}
+export interface PublisherBatch { id: string; name: string; set_count: number; release_policy: string }
+export function listPublisherBatches(token: string) {
+  return apiRequest<PublisherBatch[]>({ path: '/task-publisher/material-batches', accessToken: token })
 }
 export function listPublisherPools(token: string, assetType: 'points' | 'wallet_cash' = 'points') { return apiRequest<PublisherPool[]>({ path: `/task-publisher/budget-pools?asset_type=${assetType}`, accessToken: token }) }
 export function getPublisherOptions(token: string) { return apiRequest<PublisherOptions>({ path: '/task-publisher/options', accessToken: token }) }

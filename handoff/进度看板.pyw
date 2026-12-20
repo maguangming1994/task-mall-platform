@@ -52,10 +52,25 @@ def build():
     count=0
     for i,color in enumerate(['126A70','2856A5','69449D','92521D'],1):
         key,title,total,_=summary[i]
-        tasks=[r for r in rows if re.match(key+r'\d',r[0])]
+        # Historical rows sometimes split dates and evidence into extra cells.
+        tasks=[r[:5]+[' · '.join(r[5:-1]),r[-1]] for r in rows if re.match(key+r'\d',r[0])]
         count+=len(tasks)
         sheet(key+'阶段',title+'     /     '+total,[10,26,58,27,13,26,10],[header]+tasks,color)
         home.cell(i+2,1).hyperlink="#'"+key+"阶段'!A1"
+    design=[r for r in rows if re.fullmatch(r'R\d+',r[0])]
+    pilot=[r for r in rows if re.fullmatch(r'[FGH]\d+',r[0])]
+    if design:
+        note=next(l[2:] for l in data.splitlines() if l.startswith('> 后台 C 方案'))
+        progress=lambda items: f"{sum(r[-1]=='☑' for r in items)} / {len(items)}"
+        # Keep the original A–D row positions stable for the workbook checks.
+        sheet('新版后台','新版后台重设计    '+progress(design)+'    /    试点    '+progress(pilot),
+              [12,30,15,82,10],[['编号','阶段','状态','证据及下一步','验收']]+design+
+              [[r[0],'独立试点',r[2],r[1],r[3]] for r in pilot],'126A70')
+        home.append(['新版后台',note,progress(design),'点击新版后台查看阶段与试点'])
+        for cell in home[home.max_row]:
+            cell.alignment=Alignment(wrap_text=True,vertical='center')
+        home.row_dimensions[home.max_row].height=210
+        home.cell(home.max_row,1).hyperlink="#'新版后台'!A1"
     sheet('交接日志','变更与交接日志',[18,13,40,37,50],rows[rows.index(next(r for r in rows if r[:2]==['日期','编号'])):],'32536D')
     cache=Path(os.environ['LOCALAPPDATA'])/'TaskMallProgress'
     cache.mkdir(exist_ok=True)

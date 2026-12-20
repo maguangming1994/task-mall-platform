@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Permission;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Community\Models\CommunityComment;
@@ -369,6 +370,18 @@ class ReviewWorkbenchAndComplianceFlowTest extends TestCase
             ->assertJsonMissingPath('data.identity_verifications_pending')
             ->assertJsonMissingPath('data.materials_pending')
             ->assertJsonMissingPath('data.refunds_pending');
+    }
+
+    public function test_material_only_reviewer_sees_only_material_counts(): void
+    {
+        $role = Role::query()->create(['code' => 'material_only', 'name' => '资料专员', 'scope' => Role::SCOPE_GLOBAL]);
+        $role->permissions()->attach(Permission::query()->where('code', 'material.manage')->firstOrFail());
+        [, $token] = $this->loginAdmin('rw-material-only', 'material_only');
+        $this->withToken($token)->getJson('/api/v1/admin/review-workbench/summary')
+            ->assertOk()->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.permissions.material', true)
+            ->assertJsonPath('data.materials_pending', 0)
+            ->assertJsonPath('data.material_reports_pending', 0);
     }
 
     /** @return array{AdminUser, string} */

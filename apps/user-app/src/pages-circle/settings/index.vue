@@ -5,7 +5,7 @@
     <view class="hero">
 
       <text class="hero-title">{{ form.name || '未命名圈子' }}</text>
-      <text class="hero-sub">{{ editing ? '修改口令后已用次数会重置' : (form.description || '圈主 · ' + (circleStore.circle?.member_count ?? 0) + ' 位成员') }}</text>
+      <text class="hero-sub">{{ editing ? '修改口令后已用次数会重置' : (form.description || '圈主 · ' + (panel?.stats.member_count ?? circleStore.circle?.member_count ?? 0) + ' 位成员') }}</text>
     </view>
 
     <view v-if="loading" class="card">
@@ -22,6 +22,17 @@
         </view>
       </view>
       <view class="card overview">
+        <view class="overview-row" @click="editing = true"><text>入圈方式</text><text>{{ labels[modes.indexOf(mode)] }} ›</text></view>
+        <template v-if="mode === 'review'">
+          <view v-if="!requests.length">暂无待审申请</view>
+          <view v-for="item in requests" :key="item.id" class="review-row">
+            <view>{{ item.nickname || '同学' }}<text>{{ item.created_at }}</text></view>
+            <button size="mini" @click="decide(item.id, false)">拒绝</button>
+            <button size="mini" style="background:#1865d8;color:white" @click="decide(item.id, true)">通过</button>
+          </view>
+        </template>
+      </view>
+      <view v-if="isCodeCircle" class="card overview">
         <CircleCodeBar :code="form.join_code" compact editable @copy="copyCode" @edit="editing = true" />
         <view class="code-facts">
           <view><text>▣</text>{{ form.code_expires_at || '长期有效' }}</view>
@@ -73,6 +84,9 @@
         </view>
       </view>
 
+      <picker :range="labels" :value="modes.indexOf(mode)" @change="mode = modes[Number($event.detail.value)]">
+        <view class="card overview-row"><text>入圈方式</text><text>{{ labels[modes.indexOf(mode)] }} ›</text></view>
+      </picker>
       <view v-if="isCodeCircle" class="card">
         <view class="card-head">
           <text class="card-label">入圈口令</text>
@@ -113,7 +127,7 @@ import CircleSky from '@/components/circle/CircleSky.vue'
 import CircleTabBar from '@/components/circle/CircleTabBar.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { getCircleManage, updateCircleSettings } from '@/api/circles'
+import { getJoinRequests, reviewJoin, getCircleManage, updateCircleSettings } from '@/api/circles'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
 import { useCircleStore } from '@/stores/circle'
@@ -156,6 +170,33 @@ const summaries = computed(() => [
   { icon:'activity', label:'最近活跃', info:'近 7 天活跃成员 ' + (panel.value?.overview?.recent_count ?? 0) + ' 人', path:'mine/index?section=members&recent=1', users:panel.value?.overview?.recent ?? [] },
   { icon:'notice', label:'公告管理', info:'共 ' + (panel.value?.overview?.announcement_count ?? 0) + ' 条公告', path:'announcements/index', users:[] },
 ])
+const modes = ['campus', 'review', 'code'] as const
+const labels = ['直接加入', '圈主审核', '口令入圈']
+const mode = ref<typeof modes[number]>('campus')
+const requests = ref<Awaited<ReturnType<typeof getJoinRequests>>['items']>([])
+function decide(id: number, approve: boolean) {
+  const circleId = circleStore.circle?.id
+  if (!circleId || !auth.accessToken) return
+  uni.showModal({
+    title: approve ? '确认同意入圈？' : '拒绝入圈申请',
+    editable: !approve,
+    placeholderText: '请填写拒绝原因，申请人将收到通知',
+    async success(result) {
+      if (!result.confirm) return
+      const reason = result.content?.trim() || ''
+      if (!approve && (!reason || reason.length > 200)) {
+        uni.showToast({ title: '请填写 1 至 200 字原因', icon: 'none' })
+        return
+      }
+      try {
+        await reviewJoin(auth.accessToken || '', circleId, id, approve ? 'approved' : 'rejected', reason)
+        await load()
+      } catch {
+        uni.showToast({ title: '操作失败，请刷新重试', icon: 'none' })
+      }
+    },
+  })
+}
 const form = ref({
   name: '',
   description: '',
@@ -165,7 +206,7 @@ const form = ref({
   code_max_uses: '',
 })
 
-const isCodeCircle = computed(() => circleStore.circle?.access_mode === 'code')
+const isCodeCircle = computed(() => mode.value === 'code')
 const categoryIndex = computed(() => {
   const index = categories.findIndex((item) => item.value === form.value.category)
   return index >= 0 ? index : 0
@@ -188,6 +229,8 @@ async function load() {
   try {
     const manage = await getCircleManage(circle.id, { member_page: 1, member_page_size: 3, overview: '1' }, auth.accessToken || null)
     panel.value = manage
+    mode.value = manage.circle.access_mode
+    requests.value = mode.value === 'review' ? (await getJoinRequests(auth.accessToken || '', circle.id)).items : []
     form.value = {
       name: manage.circle.name,
       description: manage.circle.description ?? '',
@@ -255,6 +298,7 @@ async function save() {
   saving.value = true
   try {
     const result = await updateCircleSettings(auth.accessToken || '', circle.id, {
+      access_mode: mode.value,
       name: form.value.name.trim(),
       description: form.value.description.trim() || null,
       category: form.value.category,
@@ -269,6 +313,7 @@ async function save() {
     })
     circleStore.enter({
       ...circle,
+      access_mode: mode.value,
       name: result.circle.name,
       cover_url: result.circle.cover_url,
       category: result.circle.category,
@@ -286,6 +331,9 @@ async function save() {
 <style scoped>
 @import "../overview-icons.css";
 @import "../management.css";
+.review-row { display:flex; align-items:center; gap:12rpx; padding:20rpx 0; border-top:1px solid #edf1f7 }
+.review-row view { flex:1; min-width:0; overflow-wrap:anywhere }
+.review-row text { display:block; color:#63748a; font-size:22rpx }
 .settings-page { min-height: 100vh; padding: 28rpx 28rpx 60rpx; box-sizing: border-box; }
 .hero-kicker { position: relative; z-index: 1; display: inline-flex; height: 34rpx; padding: 0 14rpx; align-items: center; border-radius: 999rpx; background: rgba(255, 255, 255, .18); font-size: 17rpx; font-weight: 700; letter-spacing: .08em; }
 .hero-title { position: relative; z-index: 1; display: block; margin-top: 14rpx; font-size: 38rpx; font-weight: 800; }

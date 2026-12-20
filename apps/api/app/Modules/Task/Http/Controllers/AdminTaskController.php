@@ -136,7 +136,7 @@ class AdminTaskController extends Controller
             'cover_image_url' => ['sometimes', 'nullable', app()->environment('production') ? 'url:https' : 'url:http,https', 'max:2048'],
             'supported_devices' => ['sometimes', 'array', 'min:1', 'max:2'],
             'supported_devices.*' => ['in:android,ios'],
-            'visibility' => ['required', 'in:public,targeted_private'], 'category' => ['required', 'in:onboarding,daily,community,commerce,research,campaign'],
+            'visibility' => ['required', 'in:public,targeted_private'], 'category' => ['required', Task::CATEGORY_RULE],
             'task_type' => ['required', 'in:one_time,daily,weekly,monthly,milestone,repeatable'], 'participation_mode' => ['required', 'in:claim_and_submit,claim_and_auto_verify,auto_enroll'],
             'progress_target' => ['sometimes', 'integer', 'min:1'], 'progress_event_type' => ['sometimes', 'nullable', 'string', 'max:64'],
             'verification_mode' => ['required', 'in:manual,automatic'], 'title' => ['required', 'string', 'min:1', 'max:160'], 'description' => ['required', 'string', 'min:1', 'max:200000'],

@@ -94,7 +94,9 @@
               <text class="cu-checkin-note">
                 <template v-if="checkinStatus?.today_checked">已连续打卡 {{ checkinStatus.streak_days }} 天，继续保持！</template>
                 <template v-else-if="checkinStatus?.daily_reward_claimed">今日打卡积分已在其他圈子领取，本圈打卡不再加积分</template>
-                <template v-else>分享学习进度，赚 <text class="hi">{{ checkinStatus?.reward_points ?? 15 }}</text> 积分</template>
+                <template v-else-if="!checkinStatus">暂未获取打卡状态，进入查看</template>
+                <template v-else-if="!checkinStatus.reward_points">记录今日学习，分享备考进度</template>
+                <template v-else>分享学习进度，赚 <text class="hi">{{ checkinStatus.reward_points }}</text> 积分</template>
               </text>
             </view>
             <view class="cu-checkin-btn" :class="{ done: checkinStatus?.today_checked }">

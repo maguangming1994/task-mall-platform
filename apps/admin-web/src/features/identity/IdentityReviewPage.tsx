@@ -31,6 +31,9 @@ const statusMeta: Record<string, { label: string; color: string }> = {
 
 const failureLabels: Record<string, string> = {
   manual_rejected: '人工审核驳回',
+  provider_unavailable: '自动核验服务异常',
+  identity_mismatch: '姓名与证件不匹配',
+  superseded: '已由新申请替代',
   name_mismatch: '姓名不一致',
   id_number_invalid: '证件号无效',
   provider_error: '服务商核验异常',

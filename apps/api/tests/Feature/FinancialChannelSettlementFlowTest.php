@@ -96,6 +96,10 @@ class FinancialChannelSettlementFlowTest extends TestCase
         $service->review($admin, $failed, 'approve', '审核通过', 'payout-review-key-0002');
         $provider->state = 'FAILED';
         $service->sync($failed->fresh());
+        $service->processProviderResult($provider->query($failed->fresh()));
+        foreach ([$successUser, $failedUser] as $recipient) {
+            $this->assertSame(3, DB::table('wallet_transactions')->where('user_id', $recipient->id)->count());
+        }
 
         $this->assertSame(10_000, $ledger->account($failedUser)->wallet_available_cents);
         $this->assertSame(0, $ledger->account($failedUser)->wallet_frozen_cents);

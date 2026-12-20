@@ -36,6 +36,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -1101,14 +1102,18 @@ class YunlabaIntegrationTest extends TestCase
         $this->assertSame('refunded', $order->fresh()->status);
     }
 
-    public function test_express_cancelled_callback_refunds_buyer_after_commit(): void
+    #[TestWith(['cancelled'])]
+    #[TestWith(['exception'])]
+    #[TestWith(['timeout'])]
+    public function test_express_cancelled_callback_refunds_buyer_after_commit(string $event): void
     {
         $express = $this->expressOrder('EP-YUN-AUTO-REFUND-001', ExpressPickupOrder::STATUS_PENDING_ACCEPT);
+        $express->update(['payment_method' => 'wallet']);
         $this->campusMapping();
         $record = app(YunlabaPushService::class)->queueExpressCreate($express);
         $this->assertNotNull($record);
 
-        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($express->order_no, 'cancelled', now()->toIso8601String()))
+        $this->postJson('/api/v1/yunlaba/callback', $this->signedCallback($express->order_no, $event, now()->toIso8601String()))
             ->assertOk()->assertJsonPath('data.result', 'processed');
 
         $this->assertSame(ExpressPickupOrder::STATUS_CANCELLED, $express->fresh()->status);
@@ -1116,6 +1121,9 @@ class YunlabaIntegrationTest extends TestCase
 
         (new RefundYunlabaReverseDeliveryJob($record->delivery_id))->handle();
 
+        (new RefundYunlabaReverseDeliveryJob($record->delivery_id))->handle();
+        $this->assertSame(1, DB::table('wallet_transactions')
+            ->where('business_id', $express->public_id)->where('transaction_type', 'express_pickup_refund')->count());
         $this->assertNotNull($express->fresh()->refunded_at);
         $this->assertDatabaseHas('wallet_transactions', [
             'user_id' => $express->user_id,

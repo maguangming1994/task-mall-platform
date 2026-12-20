@@ -14,7 +14,7 @@ interface CreateForm { name: string; release_policy: string; slot_definitions: T
 
 const releasePolicyMeta: Record<string, { label: string; color: string; hint: string }> = {
   usage_based: { label: '按使用情况', color: 'processing', hint: '用户未查看、未提交则回收可再次发放；看过或提交过则作废。' },
-  always_release: { label: '一律回收', color: 'success', hint: '无论是否查看或提交，都回收后继续发给下一个人。' },
+  always_release: { label: '按使用情况（旧配置）', color: 'blue', hint: '仅未查看且未提交的素材可回收。' },
   always_void: { label: '一律作废', color: 'warning', hint: '只要发出过就作废，图片不会重复发给其他人。' },
 }
 
@@ -142,7 +142,7 @@ export function TaskMaterialBatchPanel({ canManage, onChanged }: Props) {
           </Form.List>
         </Form.Item>
         <Form.Item name="release_policy" label="未完成时素材如何处理" required extra="任务发布时还可以单独覆盖该策略。">
-          <Select options={Object.entries(releasePolicyMeta).map(([value, meta]) => ({ value, label: `${meta.label}：${meta.hint}` }))} />
+          <Select options={Object.entries(releasePolicyMeta).filter(([value]) => value !== 'always_release').map(([value, meta]) => ({ value, label: `${meta.label}：${meta.hint}` }))} />
         </Form.Item>
       </Form>
     </Modal>

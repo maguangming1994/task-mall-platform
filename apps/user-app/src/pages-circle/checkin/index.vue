@@ -44,6 +44,7 @@
           </view>
         </view>
 
+        <view v-if="statusError" class="checkin-error" role="alert">{{ statusError }}</view>
         <view class="field-label first">今日学习内容 <text class="req">*</text></view>
         <view class="field-box">
           <textarea
@@ -81,8 +82,8 @@
           </view>
         </view>
 
-        <view class="cu-btn submit-btn" :class="{ disabled: submitting }" @click="submit">
-          {{ submitting ? '提交中…' : '提交打卡' }}
+        <view class="cu-btn submit-btn" :class="{ disabled: submitting || checking || uploading }" @click="submit">
+          {{ checking ? '正在查询打卡状态…' : statusError ? '重新查询打卡状态' : submitting ? '提交中…' : '提交打卡' }}
         </view>
       </view>
 
@@ -91,9 +92,11 @@
         <text class="success-title">打卡成功！</text>
         <text class="success-note">
           <template v-if="success?.reward_points">恭喜你完成学习打卡，获得 <text class="hi">{{ success.reward_points }}</text> 积分！</template>
-          <template v-else>打卡成功！今日打卡积分已在其他圈子领取，本次不再重复加分。</template>
+          <template v-else-if="status?.daily_reward_claimed">今日打卡积分已在其他圈子领取，本次不再重复加分。</template>
+          <template v-else>今日学习记录已保存，本次未发放打卡积分。</template>
         </text>
-        <view class="cu-btn success-action" @click="openSyncedPost">查看动态</view>
+        <view v-if="success?.post_id && success.post_status === 'published'" class="cu-btn success-action" @click="openSyncedPost">查看动态</view>
+        <text v-else-if="success?.post_id" class="success-note">{{ success.post_status === 'pending_review' ? '同步动态审核中' : '同步动态暂未公开' }}</text>
         <view class="cu-btn-ghost success-back" @click="backHome">返回首页</view>
       </view>
     </view>
@@ -137,10 +140,17 @@ const images = ref<Array<{ fileId: string; previewUrl: string }>>([])
 const syncToCircle = ref(true)
 const uploading = ref(false)
 const submitting = ref(false)
+const checking = ref(false)
+const statusError = ref('')
+
+function unavailable(error: unknown) {
+  return error instanceof ApiError && [404, 405].includes(error.statusCode)
+}
+const serviceMessage = '当前圈子的学习打卡服务暂不可用，请稍后重新查询。'
 
 const maxLength = computed(() => status.value?.content_max_length ?? 300)
 const maxImages = computed(() => status.value?.max_images ?? 9)
-const count = computed(() => unicodeLength(content.value))
+const count = computed(() => unicodeLength(content.value.trim()))
 
 onLoad(async () => {
   if (!ensureCircleEntry()) return
@@ -150,20 +160,28 @@ onLoad(async () => {
 async function load() {
   const circle = circleStore.circle
   if (!circle) return
+  if (checking.value) return
+  checking.value = true
   const [homeResult, statusResult] = await Promise.allSettled([
     getCircleHome(circle.id, auth.accessToken || null),
     getCircleCheckinStatus(circle.id, auth.accessToken || null),
   ])
+  checking.value = false
   if (homeResult.status === 'fulfilled') {
     home.value = homeResult.value
     circleStore.updateMeta({ member_count: homeResult.value.circle.member_count })
   }
   if (statusResult.status === 'fulfilled') {
+    statusError.value = ''
     status.value = statusResult.value
     // 今日已打卡：直接展示成功态，避免用户重复提交后才看到报错
     if (statusResult.value.today_checked) {
       showSuccessFromStatus(statusResult.value)
     }
+  } else {
+    const error = statusResult.reason
+    statusError.value = unavailable(error) ? serviceMessage
+      : error instanceof Error ? error.message : '暂时无法查询打卡状态，请重试。'
   }
 }
 
@@ -203,15 +221,19 @@ function removeImage(fileId: string) {
 }
 
 async function submit() {
-  if (submitting.value) return
+  if (submitting.value || checking.value || uploading.value) return
   const circle = circleStore.circle
   if (!circle) return
-  if (count.value < 10) {
-    uni.showToast({ title: '学习内容不少于 10 个字', icon: 'none' })
-    return
-  }
   if (!auth.accessToken) {
     navigateToLogin('/pages-circle/checkin/index')
+    return
+  }
+  if (statusError.value) {
+    await load()
+    return
+  }
+  if (count.value < 10) {
+    uni.showToast({ title: '学习内容不少于 10 个字', icon: 'none' })
     return
   }
   submitting.value = true
@@ -226,6 +248,10 @@ async function submit() {
     if (error instanceof ApiError && error.code === 'CIRCLE_CHECKIN_DONE') {
       uni.showToast({ title: error.message, icon: 'none' })
       await load()
+      return
+    }
+    if (unavailable(error)) {
+      statusError.value = serviceMessage
       return
     }
     uni.showModal({
@@ -276,6 +302,7 @@ function go(url: string) {
 <style scoped>
 @import "../circle-ui.css";
 
+.checkin-error { margin-top: 24rpx; padding: 20rpx; background: #fff4e2; color: #864014; border-radius: 16rpx; font-size: 26rpx; }
 .checkin-card { margin-top: 26rpx; padding: 16rpx 28rpx 26rpx; }
 .checkin-head { display: flex; align-items: center; gap: 18rpx; }
 .checkin-art { width: 100rpx; height: 76rpx; flex: none; }

@@ -27,6 +27,11 @@ const categoryLabels: Record<string, string> = {
   commerce: '商业推广',
   research: '调研',
   campaign: '活动',
+  errand: '跑腿代办',
+  study: '学习助力',
+  skill: '技能服务',
+  lost_found: '失物招领',
+  teamup: '组队拼单',
 }
 
 export function TaskPublishApprovalPage() {

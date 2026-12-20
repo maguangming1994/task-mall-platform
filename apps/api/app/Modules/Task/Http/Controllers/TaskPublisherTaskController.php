@@ -12,11 +12,14 @@ use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Talent\Services\TalentDictionaryService;
 use App\Modules\Task\Models\RewardBudgetPool;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskMaterialBatch;
+use App\Modules\Task\Models\TaskMaterialSet;
 use App\Modules\Task\Models\TaskPublisher;
 use App\Modules\Task\Models\TaskVersion;
 use App\Modules\Task\Services\PublisherDepositService;
 use App\Modules\Task\Services\RewardBudgetService;
 use App\Modules\Task\Services\TaskDefinitionService;
+use App\Modules\Task\Services\TaskMaterialBatchService;
 use App\Modules\Task\Services\TaskPublishingPermissionService;
 use App\Modules\Task\Services\TaskPublishOptionService;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +29,27 @@ use Illuminate\Validation\ValidationException;
 
 class TaskPublisherTaskController extends Controller
 {
+    private function ownBatches(Request $request)
+    {
+        $owner = $this->publisher($request)->admin_user_id;
+        abort_unless($owner, 403);
+
+        return TaskMaterialBatch::query()
+            ->where('created_by_admin_id', $owner)
+            ->where('status', 'ready')->whereNull('locked_at')
+            ->withCount(['sets as available_count' => fn ($query) => $query->where(
+                'status', '!=', TaskMaterialSet::STATUS_INVALID
+            )]);
+    }
+
+    public function materialBatches(Request $request): JsonResponse
+    {
+        return ApiResponse::success($this->ownBatches($request)->latest('id')->get()
+            ->filter(fn ($batch) => $batch->available_count > 0)->values()
+            ->map(fn ($batch) => ['id' => $batch->public_id, 'name' => $batch->name,
+                'set_count' => $batch->available_count, 'release_policy' => $batch->release_policy]));
+    }
+
     public function budgets(Request $request, RewardBudgetService $budgets): JsonResponse
     {
         $type = $request->validate(['asset_type' => ['sometimes', 'in:points,coupon,wallet_cash']])['asset_type'] ?? null;
@@ -236,7 +260,7 @@ class TaskPublisherTaskController extends Controller
             'cover_image_url' => ['sometimes', 'nullable', app()->environment('production') ? 'url:https' : 'url:http,https', 'max:2048'],
             'supported_devices' => ['sometimes', 'array', 'min:1', 'max:2'],
             'supported_devices.*' => ['in:android,ios'],
-            'visibility' => ['required', 'in:public,targeted_private'], 'category' => ['required', 'in:onboarding,daily,community,commerce,research,campaign'],
+            'visibility' => ['required', 'in:public,targeted_private'], 'category' => ['required', Task::CATEGORY_RULE],
             'task_type' => ['required', 'in:one_time,daily,weekly,monthly,milestone,repeatable'], 'participation_mode' => ['required', 'in:claim_and_submit,claim_and_auto_verify,auto_enroll'],
             'progress_target' => ['sometimes', 'integer', 'min:1'], 'progress_event_type' => ['sometimes', 'nullable', 'string', 'max:64'],
             'verification_mode' => ['required', 'in:manual,automatic'], 'title' => ['required', 'string', 'min:1', 'max:160'], 'description' => ['required', 'string', 'min:1', 'max:200000'],
@@ -262,10 +286,23 @@ class TaskPublisherTaskController extends Controller
             // 发布人昵称在接单前强制隐藏，可用模糊代称替代（如「某知名奶茶」）。
             'publisher_alias' => ['sometimes', 'nullable', 'string', 'max:40'],
             // 素材包是否在接单前隐藏由任务主决定，默认不隐藏。
+            'material_batch_id' => ['sometimes', 'nullable', 'string', 'size:26'],
             'hide_material_pack_before_claim' => ['sometimes', 'boolean'],
             'talent_category_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->taskCategoryCodes())],
             'min_level_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->levelCodes())],
         ]);
+
+        if (! empty($data['material_batch_id'])) {
+            if (! $this->ownBatches($request)->where('public_id', $data['material_batch_id'])->exists()) {
+                throw ValidationException::withMessages(['material_batch_id' => ['素材包不可用，请重新选择。']]);
+            }
+            $data['material_batch'] = app(TaskMaterialBatchService::class)
+                ->reference($data['material_batch_id']);
+            if ($data['reward_quota_total'] > $data['material_batch']['set_count']) {
+                throw ValidationException::withMessages(['material_batch_id' => ['可用素材组数不足，请减少任务名额。']]);
+            }
+        }
+        unset($data['material_batch_id']);
 
         $businessScenario = $data['business_scenario'] ?? 'user_bounty';
         $talentOnly = (bool) ($data['talent_only'] ?? false) || $publishOptions->isTalentScenario($businessScenario);

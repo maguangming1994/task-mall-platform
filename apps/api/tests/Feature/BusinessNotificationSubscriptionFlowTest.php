@@ -7,6 +7,7 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Auth\Models\UserIdentity;
 use App\Modules\Community\Models\CommunityPost;
 use App\Modules\Community\Models\CommunityPostVersion;
+use App\Modules\Notification\Models\Notification;
 use App\Modules\Notification\Models\NotificationBusinessEvent;
 use App\Modules\Notification\Models\WechatSubscriptionGrant;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
@@ -108,6 +109,39 @@ class BusinessNotificationSubscriptionFlowTest extends TestCase
         }
         $this->assertDatabaseCount('notification_business_events', 1);
         $this->assertDatabaseCount('notifications', 1);
+        $claim->updateQuietly(['status' => 'reviewing']);
+        $events->record($user, 'task_review_started', $variables, 'review:valid', ['task_claim_id' => $claim->public_id]);
+        $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'scene_code' => 'task_review_started']);
+        $claim->updateQuietly(['status' => 'approved']);
+        $events->record($user, 'task_review_started', $variables, 'review:stale', ['task_claim_id' => $claim->public_id]);
+        $this->assertDatabaseCount('notifications', 2);
+    }
+
+    public function test_business_retries_preserve_recipient_and_navigation_ids(): void
+    {
+        $events = app(NotificationBusinessEventService::class);
+        $users = User::factory()->count(2)->create(['status' => 'active']);
+        $scenes = ['task_submission_received', 'task_revision_required', 'task_completed',
+            'task_reward_delivered', 'task_reward_failed', 'order_refunded', 'order_partially_refunded'];
+        foreach ($scenes as $index => $scene) {
+            $user = $users[$index % 2];
+            $data = str_starts_with($scene, 'order_')
+                ? ['order_id' => (string) Str::ulid(), 'refund_id' => (string) Str::ulid()]
+                : ['task_claim_id' => (string) Str::ulid()];
+            $variables = ['task_title' => '校园任务', 'order_no' => 'ORD-1',
+                'reward_summary' => '10积分', 'refund_summary' => '5元', 'review_note' => '请补交'];
+            $first = $events->record($user, $scene, $variables, 'retry:'.$scene, $data);
+            $retry = $events->record($user, $scene, $variables, 'retry:'.$scene, $data);
+            $this->assertSame($first->id, $retry->id);
+            $this->assertSame('processed', $first->fresh()->status, $scene);
+            $this->assertFalse($events->process($first->id));
+            $row = Notification::where('scene_code', $scene)->sole();
+            $this->assertSame($user->id, $row->user_id);
+            foreach ($data as $key => $id) {
+                $this->assertSame($id, $row->data[$key]);
+            }
+        }
+        $this->assertDatabaseCount('notifications', count($scenes));
     }
 
     public function test_post_version_statuses_are_observed_after_commit_without_duplicate_hard_coded_notifications(): void

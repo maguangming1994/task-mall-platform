@@ -225,6 +225,11 @@ class AliyunIdentityVerificationFlowTest extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/admin/identity-verifications')
             ->assertOk()->assertJsonPath('data.pagination.total', 2);
+        $items = $this->withToken($token)->getJson('/api/v1/admin/user-center/users')
+            ->assertOk()->assertJsonMissingPath('data.items.0.identity_number_hash')->json('data.items');
+        $statuses = array_column($items, 'real_name_status', 'id');
+        $this->assertSame('verified', $statuses[$verifiedUser->public_id]);
+        $this->assertSame('pending', $statuses[$pendingUser->public_id]);
     }
 
     public function test_admin_cannot_approve_duplicate_identity_for_another_account(): void
@@ -251,11 +256,58 @@ class AliyunIdentityVerificationFlowTest extends TestCase
         $this->assertSame('pending', $pending->fresh()->status);
     }
 
-    private function enableAliyun(): void
+    public function test_aliyun_manual_fallback_only_handles_provider_exceptions(): void
+    {
+        $this->enableAliyun(true);
+        [$user, $token] = $this->loginUser('13800138109');
+        $this->issueIdentityCode('13800138109');
+        $this->mock(AliyunIdentityVerifier::class)->shouldReceive('verify')->once()
+            ->andThrow(new RuntimeException('upstream unavailable'));
+        $this->withToken($token)->postJson('/api/v1/me/identity-verification', [
+            'real_name' => '测试用户', 'identity_number' => '11010519491231002X',
+            'phone' => '13800138109', 'phone_verification_code' => '246810',
+            'personal_information_consent' => true,
+        ])->assertOk()->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.can_retry_automatically', false);
+        $this->assertDatabaseHas('user_identity_verifications', [
+            'user_id' => $user->id, 'provider' => 'aliyun', 'status' => 'pending',
+            'failure_code' => 'provider_unavailable', 'verified_at' => null,
+        ]);
+    }
+
+    public function test_old_manual_application_can_be_replaced_but_mismatch_is_never_pending(): void
+    {
+        $this->enableAliyun(true);
+        [$user, $token] = $this->loginUser('13800138108');
+        $old = UserIdentityVerification::query()->create([
+            'user_id' => $user->id, 'provider' => 'manual', 'status' => 'pending',
+            'real_name_masked' => '测*', 'identity_number_masked' => '110***********002X',
+            'identity_number_hash' => str_repeat('b', 64),
+        ]);
+        $this->withToken($token)->getJson('/api/v1/me/identity-verification')
+            ->assertOk()->assertJsonPath('data.can_retry_automatically', true);
+        $this->issueIdentityCode('13800138108');
+        $this->mock(AliyunIdentityVerifier::class)->shouldReceive('verify')->once()
+            ->andReturn(['matched' => false, 'request_id' => 'test', 'provider_code' => '2']);
+        $this->withToken($token)->postJson('/api/v1/me/identity-verification', [
+            'real_name' => '测试用户', 'identity_number' => '11010519491231002X',
+            'phone' => '13800138108', 'phone_verification_code' => '246810',
+            'personal_information_consent' => true,
+        ])->assertOk()->assertJsonPath('data.status', 'failed');
+        $this->assertSame('superseded', $old->fresh()->failure_code);
+        $this->withToken($this->adminToken('stale-identity-reviewer'))
+            ->postJson("/api/v1/admin/identity-verifications/{$old->public_id}/review", ['decision' => 'approve'])
+            ->assertStatus(409)->assertJsonPath('code', 'REVIEW_ALREADY_FINISHED');
+        $this->assertNull($old->fresh()->verified_at);
+        $this->assertDatabaseMissing('user_identity_verifications', ['user_id' => $user->id, 'status' => 'pending']);
+        $this->assertDatabaseHas('user_identity_verifications', ['user_id' => $user->id, 'failure_code' => 'identity_mismatch']);
+    }
+
+    private function enableAliyun(bool $fallback = false): void
     {
         $token = $this->adminToken('identity-enable-'.str()->lower(str()->random(5)));
         $this->withToken($token)->putJson('/api/v1/admin/identity-verification/settings', [
-            'driver' => 'aliyun', 'collection_enabled' => true, 'manual_review_enabled' => false,
+            'driver' => 'aliyun', 'collection_enabled' => true, 'manual_review_enabled' => $fallback,
             'aliyun' => ['region' => 'cn-hangzhou', 'endpoint' => 'cloudauth.aliyuncs.com', 'timeout_seconds' => 8],
             'access_key_id' => 'LTAI5tTestOnly', 'access_key_secret' => 'test-only-secret',
             'reason' => '测试启用阿里云实名认证服务。',

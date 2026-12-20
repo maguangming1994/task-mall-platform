@@ -51,7 +51,7 @@ module.exports = async function withTestApi(run) {
       })
       return page
     }
-    await run({php,newPage})
+    await run({php,newPage,apiOrigin:'http://127.0.0.1:'+port})
   } finally {
     await browser?.close()
     if(server && server.exitCode===null){

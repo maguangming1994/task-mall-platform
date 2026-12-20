@@ -30,15 +30,16 @@
       </view>
 
       <!-- 审核中 -->
-      <view v-else-if="state.status === 'pending'" class="state-panel pending-box">
+      <view v-else-if="state.status === 'pending' && !state.can_retry_automatically" class="state-panel pending-box">
         <text class="pending-mark">审</text>
         <text class="state-title">资料审核中</text>
-        <text class="state-copy">你的实名资料已提交，管理员一般会在 1-3 个工作日内完成人工审核，结果会通过站内通知发送，请勿重复提交。</text>
+        <text class="state-copy">{{ state.driver === 'aliyun' ? '自动核验服务暂时不可用，已转人工复核。' : '资料已提交人工审核。' }}审核结果将通过站内通知发送，请勿重复提交。</text>
       </view>
 
       <!-- 表单：未提交 / 未通过 / 服务商异常 -->
       <view v-else class="form-panel">
-        <view v-if="state.status === 'failed'" class="notice danger">上次审核未通过，请核对信息后重新提交。</view>
+        <view v-if="state.can_retry_automatically" class="notice">原申请仍在人工审核中。可重新填写资料进行阿里云自动核验，新结果将替代原申请。</view>
+        <view v-else-if="state.status === 'failed'" class="notice danger">上次审核未通过，请核对信息后重新提交。</view>
         <view v-else-if="state.status === 'provider_error'" class="notice danger">上次认证服务异常，本次可以重新提交。</view>
 
         <view class="field-row">
@@ -194,8 +195,9 @@ async function submit() {
     )
     form.realName = ''; form.identityNumber = ''; form.phone = ''; form.code = ''
     consented.value = false
-    const manual = state.value.driver === 'manual'
-    uni.showToast({ title: state.value.status === 'verified' ? '实名认证已通过' : '资料已提交，等待审核', icon: manual ? 'none' : 'success' })
+    const verified = state.value.status === 'verified'
+    const title = verified ? '实名认证已通过' : state.value.status === 'pending' ? '已提交人工复核' : '核验未通过，请核对姓名和证件号'
+    uni.showToast({ title, icon: verified ? 'success' : 'none' })
     await auth.fetchCurrentUser()
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '实名认证失败', icon: 'none' })

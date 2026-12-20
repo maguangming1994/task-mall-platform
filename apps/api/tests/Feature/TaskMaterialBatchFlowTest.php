@@ -12,10 +12,12 @@ use App\Modules\Task\Models\TaskMaterialSet;
 use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Services\PerceptualHashService;
 use App\Modules\Task\Services\TaskClaimService;
+use App\Modules\Task\Services\TaskSubmissionService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -39,7 +41,14 @@ class TaskMaterialBatchFlowTest extends TestCase
         $setNos = [];
         $assetHashes = [];
         for ($index = 0; $index < 40; $index++) {
-            $presented = $service->presentClaim($service->claim($this->eligibleUser(), $task, 'material-claim-'.$index));
+            $user = $this->eligibleUser();
+            $claim = $service->claim($user, $task, 'material-claim-'.$index);
+            $hidden = $service->presentClaim($claim)['material_set'];
+            $this->assertNull($hidden['slots'][0]['url']);
+            $this->assertNull($hidden['slots'][0]['file_id']);
+            $opened = $service->markMaterialViewed($user, $claim);
+            $this->assertSame($hidden['id'], $opened['id']);
+            $presented = $service->presentClaim($claim);
             $this->assertNotNull($presented['material_set']);
             $this->assertCount(1, $presented['material_set']['slots']);
             $this->assertNotEmpty($presented['material_set']['slots'][0]['url']);
@@ -75,7 +84,7 @@ class TaskMaterialBatchFlowTest extends TestCase
         $firstClaim = $service->claim($first, $task, 'material-slot-claim-1');
         $firstSet = $service->presentClaim($firstClaim)['material_set'];
         $this->assertSame(['门头图', '菜单图', '收银图'], array_column($firstSet['slots'], 'slot_label'));
-        $this->assertCount(3, array_unique(array_column($firstSet['slots'], 'file_id')));
+        $this->assertSame([null, null, null], array_column($firstSet['slots'], 'file_id'));
 
         // 未查看、未提交就取消：默认 usage_based 回收，可再次发给别人。
         $service->cancel($first, $firstClaim, '临时有事，取消任务。', 'material-cancel-1');
@@ -88,7 +97,9 @@ class TaskMaterialBatchFlowTest extends TestCase
         $second = $this->eligibleUser();
         $secondClaim = $service->claim($second, $task, 'material-slot-claim-2');
         $this->assertSame($firstSet['set_no'], $service->presentClaim($secondClaim)['material_set']['set_no']);
-        $service->markMaterialViewed($second, $secondClaim);
+        $opened = $service->markMaterialViewed($second, $secondClaim);
+        $this->assertCount(3, array_unique(array_column($opened['slots'], 'file_id')));
+        $this->assertSame($opened, $service->markMaterialViewed($second, $secondClaim));
         $service->cancel($second, $secondClaim, '看过素材后取消任务。', 'material-cancel-2');
         $this->assertSame(TaskMaterialSet::STATUS_VOID, TaskMaterialSet::query()->where('set_no', $firstSet['set_no'])->value('status'));
         $this->assertDatabaseHas('task_material_allocations', ['task_claim_id' => $secondClaim->id, 'status' => 'void']);
@@ -98,7 +109,7 @@ class TaskMaterialBatchFlowTest extends TestCase
         $this->assertNotSame($firstSet['set_no'], $service->presentClaim($thirdClaim)['material_set']['set_no']);
     }
 
-    public function test_always_release_and_always_void_policies(): void
+    public function test_legacy_release_cannot_reissue_viewed_sets_and_always_void_discards_unopened_sets(): void
     {
         $service = app(TaskClaimService::class);
 
@@ -110,8 +121,8 @@ class TaskMaterialBatchFlowTest extends TestCase
         $releaseUser = $this->eligibleUser();
         $releaseClaim = $service->claim($releaseUser, $releaseTask, 'material-release-claim');
         $service->markMaterialViewed($releaseUser, $releaseClaim);
-        $service->cancel($releaseUser, $releaseClaim, '看过也允许回收。', 'material-release-cancel');
-        $this->assertSame(TaskMaterialSet::STATUS_AVAILABLE, TaskMaterialSet::query()->where('task_material_batch_id', TaskMaterialBatch::query()->where('public_id', $releaseBatch)->value('id'))->value('status'));
+        $service->cancel($releaseUser, $releaseClaim, '旧策略也不可重发已看过的素材。', 'material-release-cancel');
+        $this->assertSame(TaskMaterialSet::STATUS_VOID, TaskMaterialSet::query()->where('task_material_batch_id', TaskMaterialBatch::query()->where('public_id', $releaseBatch)->value('id'))->value('status'));
 
         $voidToken = $this->adminToken('material-void-admin');
         $voidBatch = $this->batch($voidToken, '总是作废素材包', [['key' => 'photo', 'label' => '图片']], 'always_void');
@@ -181,6 +192,47 @@ class TaskMaterialBatchFlowTest extends TestCase
         } finally {
             $this->assertSame($originalNo, $set->fresh()->set_no);
             $this->assertNotNull($asset->fresh());
+        }
+    }
+
+    public function test_admin_review_pairs_original_with_matching_and_mismatched_image_evidence(): void
+    {
+        $token = $this->adminToken('material-review-admin');
+        $disk = Storage::fake('local');
+        $batch = $this->batch($token, '审核比对', [['key' => 'photo', 'label' => '指定图片']]);
+        $images = [];
+        foreach ([100, 120] as $width) {
+            $images[] = UploadedFile::fake()->createWithContent("original-{$width}.png", $this->gradientPng($width, 80, false));
+        }
+        $this->withToken($token)->post("/api/v1/admin/task-material-batches/{$batch}/sets", [
+            'files' => ['photo' => $images],
+        ])->assertCreated();
+        $pool = $this->pool($token, '图片审核池', 200, 'review-image-pool');
+        $taskId = $this->createPublishedTask($token, $pool['id'], 2, $batch, 'usage_based');
+        $task = Task::where('public_id', $taskId)->firstOrFail();
+        $claims = app(TaskClaimService::class);
+        foreach (['pass', 'mismatch'] as $expected) {
+            $user = $this->eligibleUser();
+            $claim = $claims->claim($user, $task, 'review-image-'.$expected);
+            $original = $claims->markMaterialViewed($user, $claim);
+            $bytes = $this->gradientPng(150, 80, $expected === 'mismatch');
+            $path = "quarantine/{$expected}.png";
+            $disk->put($path, $bytes);
+            $file = \App\Modules\Upload\Models\UploadedFile::create([
+                'owner_user_id' => $user->id, 'purpose' => 'task_submission',
+                'idempotency_key_hash' => hash('sha256', $expected), 'ticket_expires_at' => now()->addHour(),
+                'original_name' => 'evidence.png', 'extension' => 'png', 'declared_mime' => 'image/png',
+                'detected_mime' => 'image/png', 'declared_size' => strlen($bytes), 'actual_size' => strlen($bytes),
+                'status' => 'clean', 'disk' => 'local', 'quarantine_path' => $path,
+            ]);
+            $submission = app(TaskSubmissionService::class)
+                ->submit($user, $claim, ['fields' => []], [$file->public_id], 'submit-'.$expected);
+            $this->withToken($token)->withHeaders(['Idempotency-Key' => 'review-image-start-'.$expected])
+                ->postJson('/api/v1/admin/task-submissions/'.$submission->public_id.'/start-review')
+                ->assertOk()->assertJsonPath('data.material_set.id', $original['id'])
+                ->assertJsonPath('data.material_set.slots.0.file_id', $original['slots'][0]['file_id'])
+                ->assertJsonPath('data.material_match.status', $expected)
+                ->assertJsonPath('data.material_match.slots.0.status', $expected);
         }
     }
 

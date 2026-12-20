@@ -24,7 +24,7 @@
         <view class="hero-foot">
           <text class="member-count"><text v-if="communityMode" class="ci ci-users" />{{ circle.member_count }} 位成员 · {{ circle.post_count ?? postsTotal }} 条动态</text>
           <view :class="['join-btn', circle.joined_by_me ? 'joined' : '']" @click="toggleJoin">
-            {{ circle.joined_by_me ? (circle.my_role === 'owner' ? '圈主' : '已加入') : communityMode && circle.access_mode === 'code' ? '口令入圈' : '加入圈子' }}
+            {{ circle.joined_by_me ? (circle.my_role === 'owner' ? '圈主' : '已加入') : communityMode && circle.access_mode === 'code' ? '口令入圈' : circle.application_status === 'pending' ? '审核中' : circle.application_status === 'rejected' ? '重新申请' : circle.access_mode === 'review' ? '申请加入' : '加入圈子' }}
           </view>
         </view>
       </view>
@@ -317,6 +317,10 @@ async function toggleJoin() {
       ? await leaveCircle(auth.accessToken, circle.value.id)
       : await joinCircle(auth.accessToken, circle.value.id)
     circle.value = { ...circle.value, ...updated, members: circle.value.members, my_role: updated.joined_by_me ? (circle.value.my_role ?? 'member') : null }
+    if (updated.application_status === 'pending') {
+      uni.showToast({ title: '申请已提交，等待圈主审核', icon: 'none' })
+      return
+    }
     if (!updated.joined_by_me) {
       members.value = members.value.filter((member) => member.user_id !== auth.user?.id)
     } else if (auth.user) {

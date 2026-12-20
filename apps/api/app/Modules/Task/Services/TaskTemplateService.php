@@ -183,7 +183,7 @@ class TaskTemplateService
         }
         $validator = Validator::make($content, [
             'visibility' => ['required', 'in:public,targeted_private'],
-            'category' => ['required', 'in:onboarding,daily,community,commerce,research,campaign'],
+            'category' => ['required', Task::CATEGORY_RULE],
             'task_type' => ['required', 'in:one_time,daily,weekly,monthly,milestone,repeatable'],
             'progress_target' => ['sometimes', 'integer', 'min:1'],
             'progress_event_type' => ['sometimes', 'nullable', 'string', 'max:64'],

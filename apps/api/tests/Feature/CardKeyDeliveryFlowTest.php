@@ -54,6 +54,10 @@ class CardKeyDeliveryFlowTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.status', 'succeeded');
 
+        $this->userRequest($token, ['Idempotency-Key' => 'card-key-payment-1'])
+            ->postJson('/api/v1/orders/'.$order['id'].'/payments')
+            ->assertSuccessful()->assertJsonPath('data.status', 'succeeded');
+
         $this->assertDatabaseHas('orders', ['public_id' => $order['id'], 'status' => 'fulfilled', 'card_key_stockout_at' => null]);
         $this->assertDatabaseHas('card_key_stocks', ['available_count' => 0, 'sold_count' => 2]);
         $this->assertDatabaseCount('card_key_items', 2);

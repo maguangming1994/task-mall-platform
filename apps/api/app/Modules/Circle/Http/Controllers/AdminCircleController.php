@@ -64,7 +64,7 @@ class AdminCircleController extends Controller
             $data['announcement_updated_at'] = $next === null ? null : now();
         }
 
-        $circle->update($data);
+        $circle->updateEntrySettings($data);
         // 后台改公告同样写入历史，保证成员端未读提示与历史完整
         if ($announcementChanged && $next !== null) {
             $actor = $request->user();
@@ -314,6 +314,7 @@ class AdminCircleController extends Controller
                     ->where('role', CircleMember::ROLE_OWNER)
                     ->where('user_id', '!=', $target->id)
                     ->update(['role' => CircleMember::ROLE_MEMBER]);
+                $circle->update(['owner_user_id' => $target->id]);
             }
             $member->update(['role' => $data['role']]);
         });
@@ -527,7 +528,9 @@ class AdminCircleController extends Controller
 
         return [
             'campus_id' => ['nullable', 'integer', 'exists:campuses,id'],
-            'access_mode' => ['nullable', Rule::in([Circle::ACCESS_CAMPUS, Circle::ACCESS_CODE])],
+            'access_mode' => ['nullable', Rule::in($circle?->activeMembers()->where('role', CircleMember::ROLE_OWNER)->exists()
+                ? [Circle::ACCESS_CAMPUS, Circle::ACCESS_REVIEW, Circle::ACCESS_CODE]
+                : [Circle::ACCESS_CAMPUS, Circle::ACCESS_CODE])],
             'join_code' => ['required_if:access_mode,'.Circle::ACCESS_CODE, 'nullable', 'string', 'max:32', 'alpha_dash', Rule::unique('circles', 'join_code')->ignore($circle?->id)],
             'code_expires_at' => ['nullable', 'date'],
             'code_max_uses' => ['nullable', 'integer', 'min:1', 'max:1000000'],

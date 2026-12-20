@@ -194,7 +194,9 @@ class SecondHandRefundController extends Controller
         $size = $data['page_size'] ?? 20;
 
         $query = SecondHandRefund::query()->latest('id');
-        if (! empty($data['status'])) {
+        if (($data['status'] ?? null) === 'awaiting_arbitration') {
+            $query->whereIn('status', SecondHandRefund::REVIEW_STATUSES);
+        } elseif (! empty($data['status'])) {
             $query->where('status', $data['status']);
         }
         $total = $query->count();
@@ -215,12 +217,13 @@ class SecondHandRefundController extends Controller
         /** @var AdminUser $admin */
         $admin = $request->user();
 
-        abort_unless(in_array($refund->status, ['pending', 'arbitrating', 'seller_rejected'], true), 409, '当前退款状态不可仲裁');
+        $refund = DB::transaction(function () use ($refund, $data, $admin) {
+            $refund = SecondHandRefund::query()->lockForUpdate()->findOrFail($refund->id);
+            abort_unless(in_array($refund->status, ['pending', 'arbitrating', 'seller_rejected'], true), 409, '当前退款状态不可仲裁');
 
-        if ($data['decision'] === 'approve') {
-            DB::transaction(function () use ($refund, $data, $admin) {
+            if ($data['decision'] === 'approve') {
                 $order = SecondHandOrder::query()->lockForUpdate()->findOrFail($refund->order_id);
-                abort_unless(in_array($order->status, ['paid', 'shipped', 'refunded'], true), 409, '订单状态已变更');
+                abort_unless(in_array($order->status, ['paid', 'shipped'], true), 409, '订单状态已变更');
 
                 if ($refund->amount > 0) {
                     $buyer = User::query()->findOrFail($refund->buyer_user_id);
@@ -244,15 +247,17 @@ class SecondHandRefundController extends Controller
                 if ($order->item()->whereIn('status', ['reserved', 'sold'])->exists()) {
                     $order->item()->update(['status' => 'on_sale']);
                 }
-            });
-        } else {
-            $refund->update([
-                'status' => 'arbitrated_rejected',
-                'admin_note' => $data['note'],
-                'admin_user_id' => $admin->id,
-                'arbitrated_at' => now(),
-            ]);
-        }
+            } else {
+                $refund->update([
+                    'status' => 'arbitrated_rejected',
+                    'admin_note' => $data['note'],
+                    'admin_user_id' => $admin->id,
+                    'arbitrated_at' => now(),
+                ]);
+            }
+
+            return $refund;
+        });
         $refund = $refund->fresh(['order']);
         $this->notify->refundArbitrated($refund, $data['decision'] === 'approve');
 

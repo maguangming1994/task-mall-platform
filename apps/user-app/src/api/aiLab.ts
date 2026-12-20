@@ -63,6 +63,7 @@ export interface AiLabTask {
   review_status: string
   ai_generated: boolean
   quota_units: number
+  billing_refunded?: boolean
   billing_mode?: 'free_quota' | 'credit' | 'admin_free'
   credit_units?: number
   estimated_cost_micros: number

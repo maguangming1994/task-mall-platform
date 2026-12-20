@@ -3,9 +3,11 @@
 namespace App\Modules\AiLab\Services;
 
 use App\Modules\AiLab\Models\AiLabAsset;
+use App\Modules\AiLab\Models\AiLabCreditLedger;
 use App\Modules\AiLab\Models\AiLabQuota;
 use App\Modules\AiLab\Models\AiLabTask;
 use App\Modules\AiLab\Models\AiLabTemplate;
+use App\Modules\AiLab\Models\AiLabUsageLedger;
 
 class AiLabPresenter
 {
@@ -40,6 +42,9 @@ class AiLabPresenter
         ];
 
         if ($detail) {
+            $ledger = $task->credit_units > 0 ? AiLabCreditLedger::class : AiLabUsageLedger::class;
+            $payload['billing_refunded'] = ($task->credit_units > 0 || $task->quota_units > 0)
+                && $ledger::query()->where('task_id', $task->id)->where('type', 'refund')->exists();
             $payload['prompt_snapshot'] = $task->prompt_snapshot;
             $payload['provider'] = $task->provider;
             $payload['provider_model'] = $task->provider_model;

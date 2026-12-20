@@ -111,15 +111,20 @@ class UserPushController extends Controller
         $user = $request->user();
         $membership = $this->push->activeMembership($user);
 
+        $conditions = $this->push->entryConditions($user, $team);
+        $latest = PushTeamApplication::query()
+            ->where('team_id', $team->id)
+            ->where('user_id', $user->id)
+            ->where('type', 'join')
+            ->latest('id')->first(['status', 'review_note']);
+
         return ApiResponse::success([
             'team' => $this->push->presentTeam($team, true),
-            'conditions' => $this->push->entryConditions($user, $team),
+            'conditions' => $conditions,
             'is_member' => $membership !== null && (int) $membership->team_id === (int) $team->id,
-            'pending_application' => PushTeamApplication::query()
-                ->where('team_id', $team->id)
-                ->where('user_id', $user->id)
-                ->where('status', 'pending')
-                ->exists(),
+            'pending_application' => $conditions['pending_application'],
+            'last_rejection' => ! $conditions['pending_application'] && $latest?->status === 'rejected'
+                ? ($latest->review_note ?: '请核对申请资料后重新申请。') : null,
         ]);
     }
 

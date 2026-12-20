@@ -37,6 +37,12 @@
       </view>
 
       <template v-if="order.fulfillment_type === 'virtual_delivery'">
+        <view v-if="cardDeliveryMissing" class="keycard pending tm-panel">
+          <text class="keycard-title">卡密尚未交付</text>
+          <text class="keycard-sub">请刷新订单查看发放结果。如仍未收到卡密，请联系客服，无需重复付款。</text>
+          <button class="key-refresh" :loading="loading" :disabled="loading" @click="load">刷新订单</button>
+          <button class="stockout-btn" @click="contactSupport">联系客服</button>
+        </view>
         <template v-for="entry in order.fulfillments" :key="entry.id">
           <view v-if="cardKey(entry) && !cardKeyStockout" class="keycard tm-panel">
             <view class="keycard-head">
@@ -60,7 +66,7 @@
             <text v-if="cardNote(entry)" class="key-note">{{ cardNote(entry) }}</text>
             <text class="key-hint">卡密一经发放即视为已交付，不支持七天无理由退换；如卡密无法使用，请联系客服协助处理。</text>
           </view>
-          <view v-else-if="isCardKeyEntry(entry) && !cardKeyStockout" class="keycard pending tm-panel">
+          <view v-else-if="isCardKeyEntry(entry) && !cardKeyStockout && order.status === 'pending_fulfillment'" class="keycard pending tm-panel">
             <view class="keycard-head">
               <view class="keycard-ico">密</view>
               <view class="keycard-copy">
@@ -298,6 +304,11 @@ const cardKeyStockout = computed(() => {
   if (!value.card_key_stockout_at) return false
   // 商品带卡密标记，或履约快照为卡密交付，都算含卡密商品。
   return value.items.some(item => item.is_card_key) || value.fulfillments.some(isCardKeyEntry)
+})
+const cardDeliveryMissing = computed(() => {
+  const value = order.value
+  return value?.status === 'pending_fulfillment' && !cardKeyStockout.value
+    && value.items.some(item => item.is_card_key) && !value.fulfillments.some(isCardKeyEntry)
 })
 function contactSupport() { uni.navigateTo({ url: '/pages/support/index?panel=contact' }) }
 

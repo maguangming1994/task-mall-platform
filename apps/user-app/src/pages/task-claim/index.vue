@@ -27,8 +27,8 @@
             <text :class="['tag', 'tag-status', `status-${claim.status}`]">{{ claimStatusLabel(claim) }}</text>
             <text v-if="claim.review_status_label" class="tag tag-review">{{ claim.review_status_label }}</text>
           </view>
+          <text class="sum-pts">{{ taskRewardSummary(claim.rewards) }}</text>
         </view>
-        <text class="sum-pts">{{ taskRewardSummary(claim.rewards) }}</text>
       </view>
 
       <view v-if="automatic" class="card"><text class="card-title">{{ claim.participation_mode === 'auto_enroll' || claim.enrollment_source === 'system' ? '系统加入' : '自动核验' }}</text><text class="section-copy">完成截止 {{ formatTime(claim.completion_deadline_at) }}</text><view v-for="step in claim.steps" :key="step.id" class="section-copy">{{ step.title }} {{ step.description }}</view></view>
@@ -116,7 +116,7 @@
         <view class="section-head"><text class="card-title">我的专属素材</text><text class="section-note">第 {{ materialSet.set_no }} 组</text></view>
         <text class="submission-hint">这组素材由平台分配给你，其他人拿到的图片与你不重复。请按任务要求使用，不要转给他人；查看后若取消任务，平台不会再把这组图发给别人。</text>
         <view v-if="!materialRevealed" class="material-reveal" @click="revealMaterial">
-          <text class="material-reveal-title">查看我的素材</text>
+          <text class="material-reveal-title">{{ revealingMaterial ? '正在获取素材…' : '查看我的素材' }}</text>
           <text class="material-reveal-note">共 {{ materialSet.slots.length }} 张：{{ materialSet.slots.map((slot) => slot.slot_label).join(' + ') }}</text>
         </view>
         <view v-else class="material-set-grid">
@@ -380,15 +380,25 @@ function goLogin() {
   navigateToLogin()
 }
 
+const revealingMaterial = ref(false)
 async function revealMaterial() {
-  if (!claim.value) return
-  materialRevealed.value = true
-  if (!auth.accessToken || claim.value.material_set?.viewed_at) return
+  const current = claim.value
+  if (!current?.material_set || !auth.accessToken || revealingMaterial.value) return
+  revealingMaterial.value = true
   try {
-    await markTaskMaterialViewed(auth.accessToken, claim.value.id)
-    if (claim.value.material_set) claim.value.material_set.viewed_at = new Date().toISOString()
+    const result = await markTaskMaterialViewed(auth.accessToken, current.id)
+    if (claim.value !== current) return
+    // 旧接口只回传时间，必须等到确认成功才能显示此前返回的图片。
+    const set = result.material_set ?? { ...current.material_set, viewed_at: result.viewed_at }
+    if (!set.viewed_at || set.id !== current.material_set.id || !set.slots.length || set.slots.some(slot => !slot.url)) {
+      throw new Error('素材暂不可用')
+    }
+    current.material_set = set
+    materialRevealed.value = true
   } catch {
-    uni.showToast({ title: '素材状态同步失败，请稍后重试', icon: 'none' })
+    uni.showToast({ title: '素材获取失败，请点击重试', icon: 'none' })
+  } finally {
+    revealingMaterial.value = false
   }
 }
 
@@ -511,7 +521,11 @@ function rewardAmountText(type: string, amount: number) { if (type === 'wallet_c
 function rewardDeliveryStatusText(value: string) { return ({ locked: '审核通过后发放', pending: '发放处理中', delivered: '已到账', failed: '发放失败，系统重试中' } as Record<string, string>)[value] || '奖励状态待同步' }
 function rewardStatusMark(value: string) { return ({ locked: '待', pending: '…', delivered: '✓', failed: '!' } as Record<string, string>)[value] || '·' }
 function rewardOverallStatusText(value: string) {
-  if (pendingReview.value && ['reserved','locked','not_started'].includes(value)) return '待审核'
+  if (['reserved', 'locked', 'not_started', 'pending'].includes(value)) {
+    if (pendingReview.value) return '待审核'
+    if (claim.value?.status === 'rejected') return editable.value ? '待补交' : '已驳回'
+    if (['claimed', 'withdrawn'].includes(claim.value?.status || '')) return '待完成'
+  }
   return ({ reserved: '待完成', not_started: '待完成', pending: '发放中', delivering: '发放中', partially_delivered: '部分到账', delivered: '全部到账', delivery_failed: '待重试' } as Record<string, string>)[value] || (claim.value?.status === 'approved' ? '发放中' : '待完成') }
 function categoryLabel(value: string) { return ({ onboarding: '新手', daily: '日常', community: '社区', commerce: '商城', research: '调研', campaign: '活动', errand: '跑腿', study: '学习', skill: '技能', lost_found: '失物招领', teamup: '组队' } as Record<string, string>)[value] || '其他' }
 function categoryMark(value: string) { return ({ onboarding: '新', daily: '学', community: '享', commerce: '购', research: '研', campaign: '活' } as Record<string, string>)[value] || '任' }
@@ -565,7 +579,7 @@ function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' &
 .tag-orange{background:#FFF3E8;color:#F2620A}
 .tag-status{background:#E7F9EF;color:#08A152}
 .tag-review{background:#FFF7E6;color:#F2620A;font-weight:800}
-.sum-pts{flex:none;color:#FF3B30;font-size:17px;font-weight:800;white-space:nowrap}
+.sum-pts{display:block;margin-top:12rpx;font-weight:800;white-space:normal}
 
 /* 指标条 */
 .metric-strip{display:grid;grid-template-columns:repeat(3,1fr);padding:24rpx 6rpx}
@@ -782,7 +796,7 @@ function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' &
 .task-sum{align-items:center;flex-wrap:wrap}
 .task-sum .sum-icon{height:144rpx;width:144rpx;border-radius:22rpx;flex:none}
 .task-sum .sum-title{font-size:32rpx;font-weight:800}
-.task-sum .sum-pts{color:#fe5629;max-width:210rpx;font-size:31rpx;overflow-wrap:anywhere}
+.task-sum .sum-pts{color:#fe5629;font-size:30rpx;overflow-wrap:anywhere;word-break:break-word}
 .page .card-title{border-left:8rpx solid #00c762;padding-left:14rpx;font-size:31rpx;font-weight:800}
 .guide-row{display:flex;align-items:center;gap:18rpx;padding:18rpx;margin-top:18rpx;border-radius:20rpx;background:linear-gradient(110deg,#eff9f3,#f7f8f6)}
 .guide-number{color:white;background:#00b355;border-radius:15rpx;width:50rpx;line-height:48rpx;text-align:center;font-weight:800}

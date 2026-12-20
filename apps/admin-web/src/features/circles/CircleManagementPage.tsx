@@ -23,13 +23,14 @@ import {
   type CircleRow,
   type CircleWorkbenchResult,
 } from '../../api/campusServices'
+import { CircleCheckinDrawer } from './CircleCheckinDrawer'
 import { CircleDecorationDrawer } from './CircleDecorationDrawer'
 
 interface CampusOption { id: number; name: string }
 
 interface FormValues {
   campus_id?: number | null
-  access_mode: 'campus' | 'code'
+  access_mode: 'campus' | 'code' | 'review'
   join_code?: string
   code_expires_at?: string
   code_max_uses?: number | null
@@ -142,6 +143,7 @@ export function CircleManagementPage() {
   const [postsLoading, setPostsLoading] = useState(false)
   const [postsTitle, setPostsTitle] = useState('')
   const [postsCircleId, setPostsCircleId] = useState('')
+  const [checkinCircle, setCheckinCircle] = useState<CircleRow | null>(null)
   const [workbenchOpen, setWorkbenchOpen] = useState(false)
   const [workbench, setWorkbench] = useState<CircleWorkbenchResult | null>(null)
   const [workbenchLoading, setWorkbenchLoading] = useState(false)
@@ -462,6 +464,7 @@ export function CircleManagementPage() {
           rowKey="id"
           loading={loading}
           dataSource={items}
+          scroll={{ x: 1500 }}
           pagination={{ pageSize: 20, showSizeChanger: false }}
           columns={[
             {
@@ -509,10 +512,11 @@ export function CircleManagementPage() {
             },
             { title: '排序', dataIndex: 'sort_order', width: 80 },
             {
-              title: '操作', width: 500, fixed: 'right',
+              title: '操作', width: 595, fixed: 'right',
               render: (_: unknown, row) => (
                 <Space>
                   <Button size="small" icon={<DashboardOutlined />} onClick={() => void openWorkbench(row)}>工作台</Button>
+                  <Button size="small" onClick={() => setCheckinCircle(row)}>学习打卡</Button>
                   <Button size="small" icon={<TeamOutlined />} onClick={() => void openMembers(row)}>成员</Button>
                   <Button size="small" icon={<BellOutlined />} disabled={!row.announcement} onClick={() => openAnnouncementReads(row)}>公告</Button>
                   <Button size="small" icon={<LayoutOutlined />} onClick={() => { setDecorCircle(row); setDecorOpen(true) }}>装修</Button>
@@ -552,7 +556,7 @@ export function CircleManagementPage() {
               <Form.Item name="access_mode" label="准入方式" tooltip="口令圈不按校区限制，凭口令入圈">
                 <Select
                   options={[
-                    { value: 'campus', label: '按校区展示' },
+                    { value: 'campus', label: '按校区展示' }, { value: 'review', label: '圈主审核（须已有圈主）', disabled: !editing },
                     { value: 'code', label: '口令入圈' },
                   ]}
                 />
@@ -921,7 +925,7 @@ export function CircleManagementPage() {
               <Col span={6}><Statistic title="圈内任务" value={workbench.stats.task_count} /></Col>
             </Row>
             <Descriptions size="small" column={2} bordered>
-              <Descriptions.Item label="准入方式">{workbench.circle.access_mode === 'code' ? '口令入圈' : '按校区展示'}</Descriptions.Item>
+              <Descriptions.Item label="准入方式">{workbench.circle.access_mode === 'code' ? '口令入圈' : workbench.circle.access_mode === 'review' ? '圈主审核' : '按校区展示'}</Descriptions.Item>
               <Descriptions.Item label="入圈口令">{workbench.circle.join_code || '未设置'}</Descriptions.Item>
               <Descriptions.Item label="口令有效期">{workbench.circle.code_expires_at ? validityLabel(workbench.circle.code_expires_at) : '长期'}</Descriptions.Item>
               <Descriptions.Item label="已用 / 上限">
@@ -968,6 +972,7 @@ export function CircleManagementPage() {
         )}
       </Modal>
 
+      {checkinCircle && <CircleCheckinDrawer key={checkinCircle.id} circle={checkinCircle} onClose={() => setCheckinCircle(null)} />}
       <CircleDecorationDrawer open={decorOpen} circle={decorCircle} onClose={() => setDecorOpen(false)} />
     </Card>
   )

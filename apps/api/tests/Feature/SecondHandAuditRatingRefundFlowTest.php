@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Account\Models\UserAssetAccount;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Permission;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\SecondHand\Models\SecondHandItem;
 use App\Modules\SecondHand\Models\SecondHandOrder;
 use App\Modules\SecondHand\Models\SecondHandRefund;
@@ -258,6 +260,9 @@ class SecondHandAuditRatingRefundFlowTest extends TestCase
             'seller_note' => '商品无问题',
         ])->assertOk()->assertJsonPath('data.status', 'seller_rejected');
 
+        $queue = '/api/v1/admin/second-hand/refunds?status=awaiting_arbitration';
+        $this->withToken($adminToken)->getJson($queue)->assertOk()
+            ->assertJsonPath('data.items.0.status', 'seller_rejected');
         // 买家申请平台介入
         $this->withToken($buyerToken)->postJson('/api/v1/second-hand/orders/'.$orderId.'/refund/escalate')
             ->assertOk()->assertJsonPath('data.status', 'arbitrating');
@@ -265,10 +270,42 @@ class SecondHandAuditRatingRefundFlowTest extends TestCase
         // 管理员仲裁通过
         $orderModel = SecondHandOrder::query()->where('public_id', $orderId)->firstOrFail();
         $refund = SecondHandRefund::query()->where('order_id', $orderModel->id)->firstOrFail();
+        $campus = Campus::query()->create(['code' => 'refund-own', 'name' => '本校', 'status' => 'active']);
+        $other = Campus::query()->create(['code' => 'refund-other', 'name' => '外校', 'status' => 'active']);
+        $orderModel->item->forceFill(['campus_id' => $campus->id])->save();
+        $agentRole = Role::query()->where('code', 'campus_agent')->firstOrFail();
+        $agentRole->permissions()->syncWithoutDetaching([
+            Permission::query()->where('code', 'after_sale.review')->firstOrFail()->id,
+        ]);
+        $agent = AdminUser::query()->create([
+            'account' => 'refund-agent', 'display_name' => '校区售后', 'password' => 'StrongPassword123!', 'status' => 'active',
+        ]);
+        $agent->roles()->attach($agentRole);
+        $agent->campuses()->attach($other->id, ['is_primary' => true]);
+        $token = $this->postJson('/api/v1/admin/auth/login', [
+            'account' => $agent->account, 'password' => 'StrongPassword123!',
+        ])->assertOk()->json('data.access_token');
+        $url = '/api/v1/admin/second-hand/refunds';
+        $this->withToken($token)->getJson($url)->assertOk()->assertJsonCount(0, 'data.items');
+        $this->withToken($token)->getJson('/api/v1/admin/review-workbench/summary')
+            ->assertOk()->assertJsonPath('data.second_hand_refunds_pending', 0);
+        $this->withToken($token)->postJson($url.'/'.$refund->public_id.'/arbitrate', [
+            'decision' => 'reject', 'note' => '跨校操作应被拒绝',
+        ])->assertNotFound();
+        $agent->campuses()->sync([$campus->id => ['is_primary' => true]]);
+        $this->withToken($token)->getJson($url)->assertOk()->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.amount', 80);
+        $this->withToken($token)->getJson($queue)->assertOk()
+            ->assertJsonPath('data.items.0.status', 'arbitrating');
         $this->withToken($adminToken)->postJson('/api/v1/admin/second-hand/refunds/'.$refund->public_id.'/arbitrate', [
             'decision' => 'approve',
             'note' => '支持买家',
         ])->assertOk()->assertJsonPath('data.status', 'arbitrated_approved');
+        $this->withToken($adminToken)->postJson($url.'/'.$refund->public_id.'/arbitrate', [
+            'decision' => 'reject', 'note' => '另一审核员重复处理',
+        ])->assertStatus(409);
+        $this->assertSame('arbitrated_approved', $refund->refresh()->status);
+        $this->withToken($adminToken)->getJson($queue)->assertOk()->assertJsonCount(0, 'data.items');
 
         // 订单状态 refunded
         $this->withToken($buyerToken)->getJson('/api/v1/second-hand/orders/'.$orderId)

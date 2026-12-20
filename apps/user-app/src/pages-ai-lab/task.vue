@@ -1,6 +1,9 @@
 <template>
   <view class="page">
-    <view v-if="!task" class="empty">{{ loading ? '加载中…' : '任务不存在或无权访问' }}</view>
+    <view v-if="!task" class="empty">
+      {{ loading ? '加载中…' : loadError || '缺少任务编号' }}
+      <button v-if="!loading && id" size="mini" @click="load">重新加载</button>
+    </view>
     <template v-else>
       <view class="card">
         <view class="head">
@@ -45,7 +48,10 @@
         <text class="section">任务信息</text>
         <view class="kv"><text>任务号</text><text class="kv-value">{{ task.id }}</text></view>
         <view class="kv"><text>审核状态</text><text class="kv-value">{{ reviewLabel(task.review_status) }}</text></view>
-        <view class="kv"><text>额度消耗</text><text class="kv-value">{{ task.quota_units }} 次</text></view>
+        <view class="kv">
+          <text>{{ task.credit_units ? '创作点' : '免费额度' }}</text>
+          <text class="kv-value">{{ task.credit_units ? task.credit_units + ' 点' : task.quota_units + ' 次' }}{{ task.billing_refunded ? '（已退回）' : isActive ? '（预占中）' : '' }}</text>
+        </view>
         <view class="kv"><text>完成时间</text><text class="kv-value">{{ formatAiLabDate(task.finished_at) }}</text></view>
       </view>
 
@@ -77,6 +83,7 @@ const scope = ref<AiLabScope>('user')
 const id = ref('')
 const task = ref<AiLabTask | null>(null)
 const loading = ref(false)
+const loadError = ref('')
 let timer: ReturnType<typeof setInterval> | null = null
 
 const isActive = computed(() => Boolean(task.value && ['queued', 'running', 'finalizing'].includes(task.value.status)))
@@ -112,7 +119,7 @@ const load = async () => {
     task.value = await getAiLabTask(scope.value, id.value)
     if (isActive.value) startPolling()
   } catch (cause) {
-    uni.showToast({ title: cause instanceof Error ? cause.message : '加载失败', icon: 'none' })
+    loadError.value = cause instanceof Error ? cause.message : '加载失败'
   } finally {
     loading.value = false
   }

@@ -261,7 +261,12 @@ async function pack() {
       const compressed=await (await Jimp.read(original)).quality(75).getBufferAsync(Jimp.MIME_JPEG)
       if (compressed.length < original.length) write(file,compressed)
     }
-    if (file==='static/study-ui/books-raw.png' && !refs.length) { fs.unlinkSync(file); continue }
+    // Remove retired boards only when the compiled app no longer references them.
+    if (['static/study-ui/books-raw.png','static/circle-ui/10/art-2.png','static/mall-hero-campus.jpg'].includes(file)
+        && ![...text.values()].some(source => source.includes(file))) {
+      fs.unlinkSync(file)
+      continue
+    }
     if (['static/circle-ui/10/art-3.png','static/study-ui/hero-material.png','static/market-ui/hero.png'].includes(file) && refs.length && refs.every(([f])=>scope(f))) {
       const image=await Jimp.read(file)
       if (image.hasAlpha()) throw Error('Cannot flatten transparent artwork: '+file)

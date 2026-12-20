@@ -13,11 +13,13 @@ use App\Modules\ExpressPickup\Models\ExpressPickupOrder;
 use App\Modules\ExpressPickup\Models\ExpressPickupRunner;
 use App\Modules\ExpressPickup\Models\PrinterPrintJob;
 use App\Modules\ExpressPickup\Services\ExpressPickupOrderService;
+use App\Modules\ExpressPickup\Services\ExpressPickupRefundService;
 use App\Modules\Payment\Models\Payment;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ExpressPickupMaintenanceTest extends TestCase
@@ -111,19 +113,22 @@ class ExpressPickupMaintenanceTest extends TestCase
         $this->travelBack();
     }
 
-    public function test_wechat_paid_order_cancel_submits_provider_refund(): void
+    #[TestWith(['wechat', false])]
+    #[TestWith(['saobei', false])]
+    #[TestWith(['saobei', true])]
+    public function test_paid_order_cancel_submits_provider_refund(string $channel, bool $fromDelivery): void
     {
         $owner = $this->userWithWallet('13900004001', 10000);
         $token = $this->userToken($owner);
         $orderId = $this->createOrder($token, 'ep-maint-wechat-0001', '13900004001', 800);
 
         $order = ExpressPickupOrder::query()->where('public_id', $orderId)->firstOrFail();
-        app(ExpressPickupOrderService::class)->markPaid($order, 'wechat', 800);
+        app(ExpressPickupOrderService::class)->markPaid($order, $channel, 800);
         Payment::query()->create([
             'payment_no' => 'P'.now()->format('YmdHis').'WX0001',
             'express_pickup_order_id' => $order->id,
             'user_id' => $owner->id,
-            'channel' => 'wechat',
+            'channel' => $channel,
             'scene' => 'wechat-mini',
             'cash_amount' => 800,
             'status' => 'succeeded',
@@ -131,14 +136,24 @@ class ExpressPickupMaintenanceTest extends TestCase
             'expires_at' => now()->addMinutes(15),
         ]);
 
-        $this->withToken($token)->postJson("/api/v1/express-pickup/orders/{$orderId}/cancel", ['reason' => '不想要了'])
-            ->assertOk()->assertJsonPath('data.status', 'cancelled');
+        if ($fromDelivery) {
+            $order->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+            app(ExpressPickupOrderService::class)->refundForYunlabaCallback($order, '配送取消');
+        } else {
+            $this->withToken($token)->postJson("/api/v1/express-pickup/orders/{$orderId}/cancel", ['reason' => '不想要了'])
+                ->assertOk()->assertJsonPath('data.status', 'cancelled');
+        }
 
         $order->refresh();
         $this->assertSame('EPR'.$order->order_no, $order->refund_no);
         $this->assertSame(ExpressPickupOrder::REFUND_STATUS_PROCESSING, $order->refund_status);
         $this->assertNull($order->refunded_at);
         $this->assertSame(10000, $this->wallet($owner));
+        if ($channel === 'saobei') {
+            app(ExpressPickupRefundService::class)->sync($order);
+            $this->assertSame('refunded', $order->fresh()->refund_status);
+            $this->assertSame(10000, $this->wallet($owner));
+        }
     }
 
     public function test_failed_print_job_is_retried(): void

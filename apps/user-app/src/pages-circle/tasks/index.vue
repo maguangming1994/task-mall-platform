@@ -53,7 +53,7 @@
             <view class="task-item-main">
               <view class="task-item-title-row">
                 <text class="task-item-title">学习打卡分享</text>
-                <text class="task-item-reward">{{ checkinStatus?.daily_reward_claimed && !checkinStatus?.today_checked ? '今日积分已领' : `+${checkinStatus?.reward_points ?? 15} 积分` }}</text>
+                <text v-if="checkinStatus && (checkinStatus.reward_points || checkinStatus.daily_reward_claimed)" class="task-item-reward">{{ checkinStatus.daily_reward_claimed && !checkinStatus.reward_points ? '今日积分已领' : `+${checkinStatus.reward_points} 积分` }}</text>
               </view>
               <text class="task-item-note">分享今日学习内容和学习照片，记录备考进度</text>
             </view>
@@ -64,7 +64,7 @@
             >{{ checkinStatus?.today_checked ? '已打卡' : '去完成' }}</view>
           </view>
           <text class="task-item-foot">
-            {{ checkinStatus?.today_checked ? `今日已打卡，已连续 ${checkinStatus.streak_days} 天` : checkinStatus?.daily_reward_claimed ? '今日打卡积分已在其他圈子领取，本圈打卡不再加积分' : `完成后可获得 ${checkinStatus?.reward_points ?? 15} 积分` }}
+            {{ !checkinStatus ? '暂未获取打卡状态，进入查看' : checkinStatus.today_checked ? `今日已打卡，已连续 ${checkinStatus.streak_days} 天` : checkinStatus.daily_reward_claimed ? '今日打卡积分已在其他圈子领取，本圈打卡不再加积分' : checkinStatus.reward_points ? `完成后可获得 ${checkinStatus.reward_points} 积分` : '记录今日学习，分享备考进度' }}
           </text>
 
           <view v-if="loading" class="task-skeleton">
@@ -104,19 +104,24 @@
             </text>
           </view>
           <view v-if="historyLoading" class="history-empty">正在加载打卡记录…</view>
+          <view v-else-if="historyError && !history.length" class="history-empty" @click="reload">打卡记录加载失败，点此重试</view>
           <view v-else-if="!history.length" class="history-empty">还没有打卡记录，完成第一次学习打卡吧。</view>
           <view v-for="record in visibleHistory" v-else :key="record.id" class="history-row">
             <view class="history-icon">
               <CircleIcon class="history-icon-img" name="calendar-check-green" />
             </view>
             <view class="history-main">
-              <text class="history-row-title">学习打卡分享</text>
+              <text class="history-row-title">{{ record.content || '学习打卡' }}</text>
+              <text class="history-row-note">{{ record.reward_points ? '+' + record.reward_points + ' 积分 · ' : '' }}{{ historySyncLabel(record) }}</text>
               <text class="history-row-note">{{ completedLabel(record.created_at) }}</text>
             </view>
             <view class="history-pill">
               <text class="history-pill-check">✓</text>
               <text>已完成</text>
             </view>
+          </view>
+          <view v-if="expanded && hasMoreHistory" class="history-empty" @click="loadMoreHistory">
+            {{ loadingMore ? '加载中…' : historyError ? '加载失败，点此重试' : '加载更多记录' }}
           </view>
         </view>
       </template>
@@ -161,6 +166,11 @@ const items = ref<CircleTaskItem[]>([])
 const loading = ref(true)
 const historyLoading = ref(true)
 const expanded = ref(false)
+const historyError = ref(false)
+const hasMoreHistory = ref(false)
+const loadingMore = ref(false)
+let historyPage = 1
+let reloadId = 0
 
 const customPage = computed(() => {
   const circle = circleStore.circle
@@ -210,7 +220,9 @@ async function reload() {
   const circle = circleStore.circle
   if (!circle) return
   loading.value = true
+  const requestId = ++reloadId
   historyLoading.value = true
+  loadingMore.value = false
   void decorationStore.ensure(circle.id, auth.accessToken || null)
   const [homeResult, checkinResult, historyResult, taskResult] = await Promise.allSettled([
     getCircleHome(circle.id, auth.accessToken || null),
@@ -218,15 +230,46 @@ async function reload() {
     listCircleCheckins(circle.id, { page: 1, page_size: 30 }, auth.accessToken || null),
     listCircleTasks(circle.id, { page: 1, page_size: 20 }, auth.accessToken || null),
   ])
+  if (requestId !== reloadId || circleStore.circle?.id !== circle.id) return
+  historyPage = 1
+  historyError.value = historyResult.status === 'rejected'
+  hasMoreHistory.value = historyResult.status === 'fulfilled' && Boolean(historyResult.value.pagination.has_more)
   if (homeResult.status === 'fulfilled') {
     home.value = homeResult.value
     circleStore.updateMeta({ member_count: homeResult.value.circle.member_count })
   }
-  if (checkinResult.status === 'fulfilled') checkinStatus.value = checkinResult.value
+  checkinStatus.value = checkinResult.status === 'fulfilled' ? checkinResult.value : null
   history.value = historyResult.status === 'fulfilled' ? historyResult.value.items : []
   items.value = taskResult.status === 'fulfilled' ? taskResult.value.items : []
   historyLoading.value = false
   loading.value = false
+}
+
+function historySyncLabel(item: CircleCheckinRecord) {
+  if (!item.synced_post_id) return '仅自己可见'
+  if (item.synced_post_status === 'published') return '动态已发布'
+  if (item.synced_post_status === 'pending_review') return '动态审核中'
+  return '动态暂未公开'
+}
+
+async function loadMoreHistory() {
+  const circle = circleStore.circle
+  if (!circle || historyLoading.value || loadingMore.value || !hasMoreHistory.value) return
+  const requestId = reloadId
+  loadingMore.value = true
+  historyError.value = false
+  try {
+    const result = await listCircleCheckins(circle.id, { page: historyPage + 1, page_size: 30 }, auth.accessToken || null)
+    if (requestId !== reloadId || circleStore.circle?.id !== circle.id) return
+    const seen = new Set(history.value.map(item => item.id))
+    history.value.push(...result.items.filter(item => !seen.has(item.id)))
+    historyPage = result.pagination.page
+    hasMoreHistory.value = result.pagination.has_more
+  } catch {
+    if (requestId === reloadId) historyError.value = true
+  } finally {
+    if (requestId === reloadId) loadingMore.value = false
+  }
 }
 
 function expandHistory() {
@@ -393,7 +436,7 @@ function backToCampus() {
 }
 .history-icon-img { width: 38rpx; height: 38rpx; }
 .history-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 8rpx; }
-.history-row-title { color: #16233b; font-size: 28rpx; font-weight: 700; }
+.history-row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: #16233b; font-size: 28rpx; font-weight: 700; }
 .history-row-note { color: #8b99b0; font-size: 22rpx; }
 .history-pill {
   display: inline-flex;

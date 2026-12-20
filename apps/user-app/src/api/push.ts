@@ -113,6 +113,7 @@ export interface PushCenter {
 }
 
 export interface PushTeamDetail {
+  last_rejection?: string | null
   team: PushTeamSummary
   conditions: { identity_verified: boolean; campus_matched: boolean; no_other_team: boolean; pending_application: boolean; can_apply: boolean }
   is_member: boolean
