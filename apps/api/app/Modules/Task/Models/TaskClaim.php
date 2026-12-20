@@ -45,6 +45,13 @@ class TaskClaim extends Model
         return $this->hasMany(TaskRewardReservation::class);
     }
 
+    /** 旧版撤回补交时，领取状态为 withdrawn，但原驳回记录仍有效。 */
+    public function hasOutstandingRejection(): bool
+    {
+        return $this->status === 'rejected' || ($this->status === 'withdrawn'
+            && $this->submissions()->where('status', 'rejected')->exists());
+    }
+
     public function submissions(): HasMany
     {
         return $this->hasMany(TaskSubmission::class);

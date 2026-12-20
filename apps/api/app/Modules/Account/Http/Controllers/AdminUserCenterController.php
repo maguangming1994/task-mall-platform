@@ -22,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -170,7 +171,7 @@ class AdminUserCenterController extends Controller
             }
 
             // Only send fields consumed by the read-only user directory.
-            $profile = \Illuminate\Support\Arr::only($record, [
+            $profile = Arr::only($record, [
                 'id', 'nickname', 'phone_masked', 'status', 'real_name_status', 'level',
                 'task_metrics', 'campus', 'verification', 'created_at', 'last_login_at',
             ]);

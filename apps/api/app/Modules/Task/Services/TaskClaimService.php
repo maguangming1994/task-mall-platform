@@ -22,6 +22,7 @@ use App\Modules\Task\Models\TaskVersion;
 use App\Modules\Task\Support\TaskClaimState;
 use App\Modules\Task\Support\TaskCycle;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -781,18 +782,20 @@ class TaskClaimService
     public function expireDue(): int
     {
         $count = 0;
-        TaskClaim::query()->where('status', 'claimed')->where('completion_deadline_at', '<=', now())->orderBy('id')->each(function (TaskClaim $claim) use (&$count): void {
+        TaskClaim::query()->whereIn('status', ['claimed', 'withdrawn'])->where('completion_deadline_at', '<=', now())->eachById(function (TaskClaim $claim) use (&$count): void {
             DB::transaction(function () use ($claim, &$count): void {
                 $locked = TaskClaim::query()->lockForUpdate()->findOrFail($claim->id);
-                if ($locked->status !== 'claimed' || $locked->completion_deadline_at->isFuture()) {
+                if (! in_array($locked->status, ['claimed', 'withdrawn'], true)
+                    || $locked->completion_deadline_at->isFuture() || $locked->hasOutstandingRejection()) {
                     return;
                 }
+                $from = $locked->status;
                 $hash = $this->fingerprint('task-claim-expire:'.$locked->id);
                 $this->releaseReservations($locked);
                 $this->dataBatches->releaseForClaim($locked);
                 $this->materialBatches->releaseForClaim($locked, 'claim_expired');
                 $locked->update(['status' => 'expired', 'execution_status' => TaskClaimState::EXECUTION_EXPIRED, 'review_status' => TaskClaimState::REVIEW_VOIDED, 'slot_status' => 'released']);
-                $this->recordChange($locked, 'claimed', 'expired', 'expire', '超过实际完成期限，系统释放名额和奖励预留。', 'system', null, $hash);
+                $this->recordChange($locked, $from, 'expired', 'expire', '超过实际完成期限，系统释放名额和奖励预留。', 'system', null, $hash);
                 $count++;
             });
         });
@@ -807,7 +810,7 @@ class TaskClaimService
             if ($locked->slot_status === 'released') {
                 return $locked;
             }
-            if (! in_array($locked->status, ['rejected', 'appealed', 'appeal_rejected'], true)) {
+            if (! $locked->hasOutstandingRejection() && ! in_array($locked->status, ['appealed', 'appeal_rejected'], true)) {
                 throw ValidationException::withMessages(['claim' => ['只有最终驳回的任务可以释放预留。']]);
             }
             $this->releaseReservations($locked);
@@ -897,25 +900,38 @@ class TaskClaimService
         ];
     }
 
+    public function hasSubmissionWindow(TaskClaim $claim): bool
+    {
+        return ($claim->task_snapshot['participation_mode'] ?? null) === 'claim_and_submit'
+            && $claim->submission_count < (int) ($claim->task_snapshot['submission_limit'] ?? 3)
+            && $claim->completion_deadline_at?->isFuture();
+    }
+
+    public function appealDeadline(TaskClaim $claim): ?CarbonInterface
+    {
+        $review = TaskReview::query()->where('task_claim_id', $claim->id)
+            ->where('decision', 'reject')->latest('id')->first();
+
+        return $review?->reviewed_at?->copy()->addDays((int) ($claim->task_snapshot['appeal_deadline_days'] ?? 7));
+    }
+
     /** @return array<string,mixed> */
-    private function claimWorkflow(TaskClaim $claim, ?TaskSubmission $latestSubmission): array
+    public function claimWorkflow(TaskClaim $claim, ?TaskSubmission $latestSubmission): array
     {
         $allStepIds = collect($claim->task_snapshot['steps'] ?? [])->pluck('id')->filter()->values()->all();
         $revisionStepIds = array_values(array_unique($latestSubmission?->revision_step_ids ?? []));
-        $submissionLimit = (int) ($claim->task_snapshot['submission_limit'] ?? 3);
         $deadlineActive = $claim->completion_deadline_at?->isFuture() ?? false;
         $mode = $claim->task_snapshot['participation_mode'] ?? null;
         $automatic = in_array($mode, ['claim_and_auto_verify', 'auto_enroll'], true);
-        $canSubmit = $mode === 'claim_and_submit'
-            && in_array($claim->status, ['claimed', 'withdrawn', 'rejected'], true)
-            && $claim->submission_count < $submissionLimit
-            && $deadlineActive;
+        $canSubmit = in_array($claim->status, ['claimed', 'withdrawn', 'rejected'], true)
+            && $this->hasSubmissionWindow($claim);
         $canWithdraw = $claim->status === 'submitted'
             && $latestSubmission !== null
             && $latestSubmission->review_started_at === null;
         $appealLimit = (int) ($claim->task_snapshot['appeal_limit'] ?? 1);
-        $canAppeal = $claim->status === 'rejected'
-            && ! $canSubmit
+        $appealDeadline = $claim->hasOutstandingRejection() ? $this->appealDeadline($claim) : null;
+        $canAppeal = ! $canSubmit
+            && $appealDeadline?->isFuture()
             && $claim->appeal_count < $appealLimit;
         $canCancel = $claim->status === 'claimed'
             && $claim->progress_started_at === null
@@ -936,15 +952,21 @@ class TaskClaimService
             'resubmit_failed_steps' => '只需补交未通过步骤；已通过材料会由系统沿用，请勿重复提交。',
             'submit' => '按步骤完成材料后提交，审核开始前可以撤回，但不会返还提交次数。',
             'withdraw' => '材料正在排队，审核员接单前仍可撤回修改。',
-            'appeal' => '提交次数已用完，如对审核结果有异议可以申请异人复核。',
+            'appeal' => ($deadlineActive ? '提交次数已用完。' : '补交期限已过。').'如有异议，可申请其他审核员复核。',
+            'wait' => match (true) {
+                $claim->status === 'appealed' => '申诉复核中，请等待其他审核员处理。',
+                $claim->status === 'appeal_rejected' => '审核已结束，无法继续补交或申诉。',
+                $appealDeadline && ! $appealDeadline->isFuture() => '申诉期限已过，无法继续申请复核。',
+                in_array($claim->status, ['submitted', 'reviewing'], true) => '材料已提交，请等待审核结果。',
+                $automatic && $claim->status === 'claimed' && $deadlineActive => '请在截止前完成任务要求，系统会自动核验进度，无需上传材料。',
+                default => '当前任务暂无可执行操作。',
+            },
             'view_rewards' => '任务已通过，奖励组件将分别发放并显示到账结果。',
-            default => $automatic && $claim->status === 'claimed' && $deadlineActive
-                ? '请在截止前完成任务要求，系统会自动核验进度，无需上传材料。'
-                : (in_array($claim->status, ['submitted', 'reviewing'], true) ? '材料已提交，请等待审核结果。' : '当前任务暂无可执行操作。'),
         };
 
         return [
             'primary_action' => $primaryAction,
+            'appeal_deadline_at' => $appealDeadline?->toIso8601String(),
             'allowed_actions' => array_values(array_filter([
                 $canSubmit ? ($revisionStepIds === [] ? 'submit' : 'resubmit_failed_steps') : null,
                 $canWithdraw ? 'withdraw' : null,

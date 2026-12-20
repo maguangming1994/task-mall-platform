@@ -77,6 +77,36 @@ class TaskAppealRiskReferralPublisherFlowTest extends TestCase
         $this->assertDatabaseMissing('task_reward_reservations', ['task_claim_id' => $claim->id, 'status' => 'reserved']);
     }
 
+    public function test_rejection_windows_preserve_revisions_and_hide_expired_appeals(): void
+    {
+        $this->freezeTime();
+        [, , $task] = $this->publishedTask('window');
+        $user = $this->eligibleUser();
+        $reviewer = $this->admin('window-reviewer', 'task_reviewer');
+        $claims = app(TaskClaimService::class);
+        $appeals = app(TaskAppealService::class);
+        $claim = $claims->claim($user, $task, 'window-claim');
+        $submission = app(TaskSubmissionService::class)->submit($user, $claim, ['text' => '提交材料', 'fields' => []], [], 'window-submit');
+        app(TaskSubmissionService::class)->review($reviewer, $submission, 'reject', 'incomplete', '缺少材料', 'window-review');
+        $claim->update(['completion_deadline_at' => now()]);
+        $workflow = $claims->presentClaim($claim->fresh())['workflow'];
+        $this->assertContains('appeal', $workflow['allowed_actions']);
+        $this->assertNotContains('submit', $workflow['allowed_actions']);
+        $this->assertStringContainsString('期限', $workflow['message']);
+
+        $claim->update(['completion_deadline_at' => now()->addDays(8)]);
+        $this->travel(7)->days();
+        $this->assertSame(0, $appeals->expireWindows());
+        $this->assertSame('rejected', $claim->fresh()->status);
+        $this->assertContains('submit', $claims->presentClaim($claim->fresh())['workflow']['allowed_actions']);
+        $this->assertDatabaseHas('task_reward_reservations', ['task_claim_id' => $claim->id, 'status' => 'reserved']);
+        $this->travel(1)->days();
+        $this->assertNotContains('appeal', $claims->presentClaim($claim->fresh())['workflow']['allowed_actions']);
+        $this->assertSame(1, $appeals->expireWindows());
+        $this->assertSame('released', $claim->fresh()->slot_status);
+        $this->assertSame(0, $appeals->expireWindows());
+    }
+
     public function test_resolved_violation_with_reward_freeze_still_blocks_approval(): void
     {
         [, , $task] = $this->publishedTask('risk-duplicate');

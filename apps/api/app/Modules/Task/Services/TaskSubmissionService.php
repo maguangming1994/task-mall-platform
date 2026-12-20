@@ -45,7 +45,7 @@ class TaskSubmissionService
             if (! in_array($locked->status, ['claimed', 'withdrawn', 'rejected'], true)) {
                 throw ValidationException::withMessages(['claim' => ['当前任务状态不能提交。']]);
             }
-            if ($locked->completion_deadline_at->isPast()) {
+            if (! $locked->completion_deadline_at?->isFuture()) {
                 throw ValidationException::withMessages(['claim' => ['任务实际完成期限已过。']]);
             }
             $limit = (int) ($locked->task_snapshot['submission_limit'] ?? 3);
@@ -54,7 +54,7 @@ class TaskSubmissionService
             }
             $superseded = null;
             $revisionStepIds = [];
-            if ($locked->status === 'rejected') {
+            if ($locked->hasOutstandingRejection()) {
                 $superseded = TaskSubmission::query()->where('task_claim_id', $locked->id)->where('status', 'rejected')->latest('submission_no')->lockForUpdate()->first();
                 $revisionStepIds = array_values(array_unique($superseded?->revision_step_ids ?? []));
                 if ($superseded !== null && $revisionStepIds !== []) {
@@ -116,8 +116,11 @@ class TaskSubmissionService
             }
             $claim = TaskClaim::query()->lockForUpdate()->findOrFail($locked->task_claim_id);
             $locked->update(['status' => 'withdrawn', 'withdrawn_at' => now()]);
-            $claim->update(['status' => 'withdrawn', 'execution_status' => TaskClaimState::EXECUTION_IN_PROGRESS, 'review_status' => TaskClaimState::REVIEW_VOIDED]);
-            $this->recordChange($claim, 'submitted', 'withdrawn', 'withdraw_submission', $reason, 'user', $user->id, $hash);
+            // 撤回本轮补交不撤销上一次驳回，保留原审核范围和申诉依据。
+            $claim->update($locked->supersedes_submission_id !== null
+                ? ['status' => 'rejected', 'execution_status' => TaskClaimState::EXECUTION_REVISION_REQUIRED, 'review_status' => TaskClaimState::REVIEW_NEEDS_REVISION]
+                : ['status' => 'withdrawn', 'execution_status' => TaskClaimState::EXECUTION_IN_PROGRESS, 'review_status' => TaskClaimState::REVIEW_VOIDED]);
+            $this->recordChange($claim, 'submitted', $claim->status, 'withdraw_submission', $reason, 'user', $user->id, $hash);
 
             return $locked->fresh();
         });

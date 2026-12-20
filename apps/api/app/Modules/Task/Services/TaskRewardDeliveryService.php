@@ -29,9 +29,16 @@ class TaskRewardDeliveryService
 
     public function prepare(TaskClaim $claim): void
     {
+        $this->prepareMissing($claim);
+    }
+
+    /** @return list<TaskRewardDelivery> */
+    private function prepareMissing(TaskClaim $claim): array
+    {
+        $created = [];
         $rewards = collect($claim->task_snapshot['rewards'] ?? [])->values();
-        $claim->reservations()->orderBy('reward_sequence')->get()->each(function (TaskRewardReservation $reservation) use ($claim, $rewards): void {
-            TaskRewardDelivery::query()->firstOrCreate(
+        $claim->reservations()->where('status', 'reserved')->orderBy('reward_sequence')->get()->each(function (TaskRewardReservation $reservation) use ($claim, $rewards, &$created): void {
+            $delivery = TaskRewardDelivery::query()->firstOrCreate(
                 ['task_reward_reservation_id' => $reservation->id],
                 [
                     'task_claim_id' => $claim->id,
@@ -40,7 +47,12 @@ class TaskRewardDeliveryService
                     'reward_snapshot' => $rewards->get($reservation->reward_sequence - 1, ['type' => $reservation->asset_type]),
                 ],
             );
+            if ($delivery->wasRecentlyCreated) {
+                $created[] = $delivery;
+            }
         });
+
+        return $created;
     }
 
     public function deliverForClaim(TaskClaim $claim): TaskClaim
@@ -66,23 +78,17 @@ class TaskRewardDeliveryService
         $limit = max(1, $limit);
         $processed = 0;
 
-        // 1) 对账补建：approved 但完全没有投递单的领取记录（审核通过后进程中断 / 历史数据缺失）。
+        // 1) 对账补建：approved 但仍有预留缺少投递单的领取记录（审核通过后进程中断 / 历史数据缺失）。
         $this->missingClaims()
             ->orderBy('id')
             ->limit($limit)
             ->get()
             ->each(function (TaskClaim $claim) use (&$processed): void {
-                // prepare 用 firstOrCreate 按预留唯一键补建，重复执行不会产生重复投递单。
-                $this->prepare($claim);
-                TaskRewardDelivery::query()
-                    ->where('task_claim_id', $claim->id)
-                    ->whereIn('status', ['pending', 'failed'])
-                    ->orderBy('id')
-                    ->get()
-                    ->each(function (TaskRewardDelivery $delivery) use (&$processed): void {
-                        $this->attempt($delivery);
-                        $processed++;
-                    });
+                // 只尝试本轮补建的单，其他失败单仍遵守各自的重试时间。
+                foreach ($this->prepareMissing($claim) as $delivery) {
+                    $this->attempt($delivery);
+                    $processed++;
+                }
                 $this->syncClaimRewardStatus($claim->fresh());
             });
 
@@ -105,10 +111,10 @@ class TaskRewardDeliveryService
         return TaskClaim::query()
             ->where('status', 'approved')
             ->whereDoesntHave('frozenRiskCases')
-            ->whereHas('reservations')
-            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
-                ->from('task_reward_deliveries')
-                ->whereColumn('task_reward_deliveries.task_claim_id', 'task_claims.id'));
+            ->whereHas('reservations', fn ($rows) => $rows->where('status', 'reserved')
+                ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
+                    ->from('task_reward_deliveries')
+                    ->whereColumn('task_reward_deliveries.task_reward_reservation_id', 'task_reward_reservations.id')));
     }
 
     /** failed 已到重试时间、或 pending 超过等待窗口仍未推进（进程中断遗留）的投递单。 */
@@ -158,6 +164,17 @@ class TaskRewardDeliveryService
                 }
                 $budget = TaskRewardBudget::query()->lockForUpdate()->findOrFail($reservation->task_reward_budget_id);
                 $pool = RewardBudgetPool::query()->lockForUpdate()->findOrFail($budget->reward_budget_pool_id);
+                if ($reservation->task_claim_id !== $claim->id
+                    || $budget->task_id !== $claim->task_id || $budget->task_version_id !== $claim->task_version_id
+                    || $budget->reward_sequence !== $reservation->reward_sequence
+                    || $locked->asset_type !== $reservation->asset_type || $budget->asset_type !== $reservation->asset_type
+                    || $pool->asset_type !== $budget->asset_type
+                    || $locked->amount <= 0 || $locked->amount !== $reservation->amount || $budget->unit_amount !== $reservation->amount
+                    || $budget->reserved_amount < $reservation->amount || $pool->locked_amount < $reservation->amount
+                    || $budget->reserved_amount + $budget->issued_amount + $budget->released_amount > $budget->locked_amount
+                    || $pool->locked_amount + $pool->issued_amount > $pool->total_amount) {
+                    throw new \RuntimeException('Reward budget settlement mismatch.');
+                }
                 $user = User::query()->findOrFail($claim->user_id);
                 $eventKey = 'task-reward:'.$locked->public_id;
 
@@ -174,9 +191,6 @@ class TaskRewardDeliveryService
                     default => throw new \RuntimeException('Unsupported reward asset type.'),
                 };
 
-                if ($budget->reserved_amount < $reservation->amount || $pool->locked_amount < $reservation->amount) {
-                    throw new \RuntimeException('Reward budget settlement mismatch.');
-                }
                 $budget->update([
                     'reserved_amount' => $budget->reserved_amount - $reservation->amount,
                     'issued_amount' => $budget->issued_amount + $reservation->amount,
@@ -215,24 +229,32 @@ class TaskRewardDeliveryService
         return $fresh ?? $delivery;
     }
 
-    public function manualRetry(TaskRewardDelivery $delivery, AdminUser $admin, string $reason, string $idempotencyKey): TaskRewardDelivery
+    public function manualRetry(TaskRewardDelivery $delivery, AdminUser $admin, string $reason, string $idempotencyKey, ?int $expectedAttempts = null): TaskRewardDelivery
     {
-        if ($delivery->status !== 'delivered' && $delivery->claim->frozenRiskCases()->exists()) {
-            throw ValidationException::withMessages(['risk' => ['奖励已冻结，暂不能补发。']]);
-        }
         $hash = hash_hmac('sha256', 'task-reward-retry:'.$delivery->id.':'.$idempotencyKey, hash('sha256', (string) config('admin_auth.hash_secret')));
-        $inserted = DB::table('task_reward_delivery_attempts')->insertOrIgnore([
-            'task_reward_delivery_id' => $delivery->id, 'source' => 'admin', 'idempotency_key_hash' => $hash,
-            'admin_user_id' => $admin->id, 'reason' => $reason, 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        if ($inserted === 0) {
-            $current = $delivery->fresh();
-            $this->syncClaimRewardStatus(TaskClaim::query()->findOrFail($current->task_claim_id));
+        $retried = DB::transaction(function () use ($delivery, $admin, $reason, $hash, $expectedAttempts) {
+            $current = TaskRewardDelivery::query()->lockForUpdate()->findOrFail($delivery->id);
+            if ($current->status === 'delivered'
+                || DB::table('task_reward_delivery_attempts')->where('idempotency_key_hash', $hash)->exists()) {
+                return $current;
+            }
+            if ($expectedAttempts !== null && ($current->status !== 'failed' || $current->attempt_count !== $expectedAttempts)) {
+                throw ValidationException::withMessages(['delivery' => ['投递状态已变化，请刷新后核对。']]);
+            }
+            $claim = TaskClaim::query()->lockForUpdate()->findOrFail($current->task_claim_id);
+            if ($claim->status !== 'approved') {
+                throw ValidationException::withMessages(['claim' => ['领取记录未通过审核，不能补发。']]);
+            }
+            if ($claim->frozenRiskCases()->exists()) {
+                throw ValidationException::withMessages(['risk' => ['奖励已冻结，暂不能补发。']]);
+            }
+            DB::table('task_reward_delivery_attempts')->insert([
+                'task_reward_delivery_id' => $current->id, 'source' => 'admin', 'idempotency_key_hash' => $hash,
+                'admin_user_id' => $admin->id, 'reason' => $reason, 'created_at' => now(), 'updated_at' => now(),
+            ]);
 
-            return $current;
-        }
-
-        $retried = $this->attempt($delivery);
+            return $this->attempt($current);
+        });
         $this->syncClaimRewardStatus(TaskClaim::query()->findOrFail($retried->task_claim_id));
 
         return $retried;
@@ -241,7 +263,8 @@ class TaskRewardDeliveryService
     private function syncClaimRewardStatus(TaskClaim $claim): void
     {
         $statuses = TaskRewardDelivery::query()->where('task_claim_id', $claim->id)->pluck('status');
-        $status = $statuses->isNotEmpty() && $statuses->every(fn (string $value): bool => $value === 'delivered')
+        $status = $statuses->isNotEmpty() && ! $claim->reservations()->where('status', 'reserved')->exists()
+            && $statuses->every(fn (string $value): bool => $value === 'delivered')
             ? 'delivered'
             : ($statuses->contains('delivered') ? 'partially_delivered' : 'delivery_failed');
         $claim->update(['reward_status' => $status]);

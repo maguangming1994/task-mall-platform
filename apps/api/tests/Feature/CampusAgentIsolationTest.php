@@ -118,6 +118,30 @@ class CampusAgentIsolationTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_audit_queue_orders_overdue_first_and_keeps_frozen_counts_across_pages(): void
+    {
+        $this->seed(RbacSeeder::class);
+        $admin = $this->createAdmin('audit-queue-root', 'super_admin');
+        $campus = Campus::query()->create(['code' => 'queue', 'name' => '审核校区', 'status' => 'active']);
+        $first = $this->taskWorkflow($campus, $admin, 'queue-first');
+        $first['submission']->update(['review_due_at' => now()->subMinute()]);
+        $first['risk']->update(['reward_frozen' => true]);
+        foreach (range(1, 10) as $i) {
+            $this->taskWorkflow($campus, $admin, "queue-{$i}");
+        }
+        $token = $this->login($admin);
+        $url = '/api/v1/admin/task-audit?keyword=queue&queue=';
+        $ids = $this->withToken($token)->getJson($url.'pending')->assertOk()
+            ->assertJsonPath('data.counts.pending', 11)->assertJsonPath('data.counts.late', 1)
+            ->assertJsonPath('data.counts.frozen', 1)->assertJsonCount(10, 'data.items')
+            ->assertJsonPath('data.items.0.id', $first['submission']->public_id)
+            ->assertJsonPath('data.items.0.blocking_case', true)->json('data.items');
+        $last = $this->withToken($token)->getJson($url.'pending&page=2')->assertOk()
+            ->assertJsonCount(1, 'data.items')->json('data.items.0.id');
+        $this->assertNotContains($last, array_column($ids, 'id'));
+        $this->withToken($token)->getJson($url.'frozen')->assertOk()->assertJsonCount(1, 'data.items');
+    }
+
     public function test_campus_agent_cannot_view_or_moderate_another_campus_community_workflow(): void
     {
         $this->seed(RbacSeeder::class);

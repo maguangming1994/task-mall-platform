@@ -14,12 +14,14 @@ use App\Modules\Task\Models\TaskRewardDelivery;
 use App\Modules\Task\Models\TaskRiskCase;
 use App\Modules\Task\Models\TaskSubmission;
 use App\Modules\Task\Models\TaskVersion;
+use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Services\TaskMaterialBatchService;
 use App\Modules\Task\Services\TaskRewardDeliveryService;
 use App\Modules\Task\Services\TaskSubmissionService;
 use App\Modules\Task\Support\TaskClaimState;
 use App\Modules\Upload\Models\UploadedFile;
 use App\Modules\Upload\Services\ControlledUploadDiskResolver;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
@@ -41,7 +43,7 @@ class AdminTaskSubmissionController extends Controller
             default => TaskRewardDelivery::query()->where('status', $queue),
         };
         if ($queue !== 'missing') {
-            $query->with('claim');
+            $query->with(['claim' => fn ($claim) => $claim->withExists('frozenRiskCases')]);
         }
         $page = $query->orderBy('id', in_array($queue, ['missing', 'due']) ? 'asc' : 'desc')->paginate(20);
         $items = $page->getCollection()->map(function ($row) {
@@ -55,8 +57,19 @@ class AdminTaskSubmissionController extends Controller
                 return $item + ['status' => 'missing'];
             }
 
+            $blocked = match (true) {
+                $row->status !== 'failed' => null,
+                $claim?->status !== 'approved' => '领取记录未通过审核',
+                $claim->frozen_risk_cases_exists => '奖励已冻结',
+                default => null,
+            };
+
             return $item + [
                 'id' => $row->public_id,
+                'asset_type' => $row->asset_type,
+                'amount' => $row->amount,
+                'can_retry' => $row->status === 'failed' && $blocked === null,
+                'retry_blocked_reason' => $blocked,
                 'status' => $row->status,
                 'attempt_count' => $row->attempt_count,
                 'last_error_code' => $row->last_error_code,
@@ -100,7 +113,7 @@ class AdminTaskSubmissionController extends Controller
         ]);
     }
 
-    private function ordinarySubmissions(): \Illuminate\Database\Eloquent\Builder
+    private function ordinarySubmissions(): Builder
     {
         return TaskSubmission::query()->whereHas('claim', fn ($claim) => $claim
             ->where(fn ($q) => $q->where('task_snapshot->talent_only', false)->orWhereNull('task_snapshot->talent_only')));
@@ -154,13 +167,29 @@ class AdminTaskSubmissionController extends Controller
         return ApiResponse::success(compact('items', 'counts'));
     }
 
-    public function auditDetail(string $submissionId, TaskSubmissionService $submissions): JsonResponse
+    public function auditDetail(string $submissionId, TaskSubmissionService $submissions, TaskClaimService $claims): JsonResponse
     {
         $row = $this->ordinarySubmissions()->where('public_id', $submissionId)->firstOrFail();
         $row->setAttribute('blocking_case', $row->claim->frozenRiskCases()->value('public_id'));
         $previous = $row->supersededSubmission;
+        $claim = $row->claim;
+        $latest = $claim->submissions()->latest('submission_no')->first();
+        $appeal = $claim->appeals()->where('task_submission_id', $row->id)->latest('id')->first();
 
         return ApiResponse::success([
+            'context' => [
+                'is_latest' => $latest?->id === $row->id,
+                'completion_deadline_at' => $claim->completion_deadline_at?->toIso8601String(),
+                'submissions_left' => max(0, (int) ($claim->task_snapshot['submission_limit'] ?? 3) - $claim->submission_count),
+                'appeals_left' => max(0, (int) ($claim->task_snapshot['appeal_limit'] ?? 1) - $claim->appeal_count),
+                'revision_window' => $claims->hasSubmissionWindow($claim),
+                'workflow' => $claims->claimWorkflow($claim, $latest),
+                'appeal' => $appeal ? [
+                    'status' => $appeal->status,
+                    'result_reason' => $appeal->result_reason,
+                    'reviewed_at' => $appeal->reviewed_at?->toIso8601String(),
+                ] : null,
+            ],
             'current' => $this->presentForAdmin($row, $submissions),
             'previous' => $previous && $previous->task_claim_id === $row->task_claim_id
                 ? $this->presentForAdmin($previous, $submissions) : null,
@@ -424,10 +453,13 @@ class AdminTaskSubmissionController extends Controller
 
     public function retryReward(Request $request, TaskRewardDelivery $taskRewardDelivery, TaskRewardDeliveryService $rewards, AuditLogger $audit): JsonResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:1', 'max:500']]);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:1', 'max:500'],
+            'expected_attempts' => ['sometimes', 'integer', 'min:0'],
+        ]);
         /** @var AdminUser $admin */ $admin = $request->user();
         $before = $taskRewardDelivery->toArray();
-        $retried = $rewards->manualRetry($taskRewardDelivery, $admin, $data['reason'], $this->key($request));
+        $retried = $rewards->manualRetry($taskRewardDelivery, $admin, $data['reason'], $this->key($request), $data['expected_attempts'] ?? null);
         $audit->record($admin, 'task_reward.retry', 'task_reward_delivery', $taskRewardDelivery->public_id, $before, $retried->toArray(), $data['reason']);
 
         return ApiResponse::success(['id' => $retried->public_id, 'status' => $retried->status, 'attempt_count' => $retried->attempt_count], 202);

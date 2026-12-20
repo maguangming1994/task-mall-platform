@@ -35,12 +35,11 @@ class TaskAppealService
 
         return DB::transaction(function () use ($user, $claim, $reason, $fileIds, $hash): TaskAppeal {
             $locked = TaskClaim::query()->where('user_id', $user->id)->lockForUpdate()->findOrFail($claim->id);
-            if ($locked->status !== 'rejected') {
+            if (! $locked->hasOutstandingRejection()) {
                 throw ValidationException::withMessages(['claim' => ['只有被驳回的任务可以申诉。']]);
             }
             $limit = (int) ($locked->task_snapshot['appeal_limit'] ?? 1);
-            $submissionLimit = (int) ($locked->task_snapshot['submission_limit'] ?? 3);
-            if ($locked->submission_count < $submissionLimit && $locked->completion_deadline_at->isFuture()) {
+            if ($this->claims->hasSubmissionWindow($locked)) {
                 throw ValidationException::withMessages(['appeal' => ['仍可重新提交材料；只有最终驳回后才能申诉。']]);
             }
             if ($locked->appeal_count >= $limit) {
@@ -48,8 +47,8 @@ class TaskAppealService
             }
             $submission = TaskSubmission::query()->where('task_claim_id', $locked->id)->where('status', 'rejected')->latest('id')->lockForUpdate()->firstOrFail();
             $review = TaskReview::query()->where('task_submission_id', $submission->id)->where('decision', 'reject')->latest('id')->firstOrFail();
-            $deadline = $review->reviewed_at->addDays((int) ($locked->task_snapshot['appeal_deadline_days'] ?? 7));
-            if ($deadline->isPast()) {
+            $deadline = $this->claims->appealDeadline($locked);
+            if (! $deadline?->isFuture()) {
                 throw ValidationException::withMessages(['appeal' => ['申诉期限已过。']]);
             }
             $number = $locked->appeal_count + 1;
@@ -59,8 +58,9 @@ class TaskAppealService
                 'original_reviewer_admin_id' => $review->reviewer_admin_id, 'create_idempotency_key_hash' => $hash,
                 'appeal_deadline_at' => $deadline,
             ]);
+            $from = $locked->status;
             $locked->update(['status' => 'appealed', 'execution_status' => TaskClaimState::EXECUTION_UNDER_APPEAL, 'review_status' => TaskClaimState::REVIEW_REJECTED, 'appeal_count' => $number]);
-            $this->recordChange($locked, 'rejected', 'appealed', 'appeal', $reason, 'user', $user->id, $hash);
+            $this->recordChange($locked, $from, 'appealed', 'appeal', $reason, 'user', $user->id, $hash);
 
             return $appeal->fresh();
         });
@@ -99,6 +99,8 @@ class TaskAppealService
                 $claim->update(['status' => 'approved', 'execution_status' => TaskClaimState::EXECUTION_COMPLETED, 'review_status' => TaskClaimState::REVIEW_APPROVED, 'slot_status' => 'consumed', 'approved_at' => now()]);
                 TaskSubmission::query()->whereKey($locked->task_submission_id)->update(['status' => 'approved']);
                 $this->recordChange($claim, 'appealed', 'approved', 'approve_appeal', $reason, 'admin', $admin->id, $hash);
+            } else {
+                $this->claims->releaseAfterFinalRejection($claim, $reason, 'appeal-'.$locked->id);
             }
 
             return $locked->fresh();
@@ -109,8 +111,6 @@ class TaskAppealService
             $this->rewards->deliverForClaim($claim);
             $this->referrals->recordFirstTask($claim->fresh());
             $this->talents->creditForClaim($claim->fresh(), TaskSubmission::query()->find($claim->task_submission_id));
-        } else {
-            $this->claims->releaseAfterFinalRejection($claim, $reason, 'appeal-'.$reviewed->id);
         }
 
         return $reviewed->fresh();
@@ -119,13 +119,26 @@ class TaskAppealService
     public function expireWindows(): int
     {
         $count = 0;
-        TaskClaim::query()->where('status', 'rejected')->orderBy('id')->each(function (TaskClaim $claim) use (&$count): void {
-            $reviewedAt = TaskReview::query()->where('task_claim_id', $claim->id)->where('decision', 'reject')->latest('id')->first()?->reviewed_at;
-            if ($reviewedAt === null || now()->lt($reviewedAt->copy()->addDays((int) ($claim->task_snapshot['appeal_deadline_days'] ?? 7)))) {
-                return;
-            }
-            $this->claims->releaseAfterFinalRejection($claim, '申诉期限已过，释放任务名额和奖励预留。', 'appeal-window-expired');
-            $count++;
+        $candidates = TaskClaim::query()->where(fn ($q) => $q->where('status', 'rejected')
+            ->orWhere(fn ($legacy) => $legacy->where('status', 'withdrawn')
+                ->whereHas('submissions', fn ($rows) => $rows->where('status', 'rejected'))));
+        $candidates->eachById(function (TaskClaim $claim) use (&$count): void {
+            $count += DB::transaction(function () use ($claim): int {
+                $locked = TaskClaim::query()->lockForUpdate()->find($claim->id);
+                if (! $locked?->hasOutstandingRejection() || $locked->slot_status === 'released') {
+                    return 0;
+                }
+                $deadline = $this->claims->appealDeadline($locked);
+                if (! $deadline || $deadline->isFuture()) {
+                    return 0;
+                }
+                if ($this->claims->hasSubmissionWindow($locked)) {
+                    return 0;
+                }
+                $this->claims->releaseAfterFinalRejection($locked, '申诉期限已过，释放任务名额和奖励预留。', 'appeal-window-expired');
+
+                return 1;
+            });
         });
 
         return $count;

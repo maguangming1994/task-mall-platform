@@ -82,6 +82,12 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         $this->assertSame('queued', $claim->fresh()->review_status);
         $this->assertDatabaseCount('task_submissions', 2);
         $this->assertDatabaseHas('task_submissions', ['id' => $first->id, 'status' => 'withdrawn']);
+        $service->withdraw($user, $second, '撤回后到期', 'manual-submit-withdraw-again');
+        $claim->update(['completion_deadline_at' => now()->subMinute()]);
+        $this->assertSame(1, app(TaskClaimService::class)->expireDue());
+        $this->assertSame('expired', $claim->fresh()->status);
+        $this->assertSame('released', $claim->fresh()->slot_status);
+        $this->assertSame(0, app(TaskClaimService::class)->expireDue());
     }
 
     public function test_reviewer_can_preview_only_clean_files_attached_to_the_selected_submission(): void
@@ -310,12 +316,31 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             ->assertJsonPath('data.items.0.id', $second->public_id);
         $this->withToken($token)->getJson('/api/v1/admin/task-audit/'.$second->public_id)
             ->assertOk()->assertJsonPath('data.previous.id', $first->public_id)
+            ->assertJsonPath('data.context.is_latest', true)
+            ->assertJsonPath('data.context.revision_window', true)
+            ->assertJsonPath('data.context.submissions_left', 1)
             ->assertJsonPath('data.current.revision_step_ids.0', 'proof');
         $this->assertSame(['proof'], $second->revision_step_ids);
         $this->assertSame('ORDER-001', $second->content_snapshot['fields']['steps']['answer']);
         $this->assertTrue($second->content_snapshot['fields']['completed_steps']['confirm']);
         $this->assertSame([$newProof->public_id], $second->content_snapshot['fields']['step_files']['proof']);
         $this->assertSame([$newProof->public_id], $second->file_public_ids);
+        $service = app(TaskSubmissionService::class);
+        $service->withdraw($user, $second, '更正补交截图', 'step-partial-withdraw');
+        $this->assertSame('rejected', $claim->fresh()->status);
+        $this->assertSame(['proof'], app(TaskClaimService::class)->presentClaim($claim->fresh())['workflow']['editable_step_ids']);
+        // 兼容升级前已撤回的补交单，普通过期流程不得抢先结束申诉窗口。
+        $claim->update(['status' => 'withdrawn', 'completion_deadline_at' => now()->subMinute()]);
+        $this->assertSame(0, app(TaskClaimService::class)->expireDue());
+        $this->assertContains('appeal', app(TaskClaimService::class)->presentClaim($claim->fresh())['workflow']['allowed_actions']);
+        $claim->update(['completion_deadline_at' => now()->addHour()]);
+        $finalProof = $this->cleanFile($user, 'step-partial-final-proof');
+        $second = $service->submit($user, $claim->fresh(), ['text' => '补交更正截图', 'fields' => [
+            'step_files' => ['proof' => [$finalProof->public_id]],
+        ]], [$finalProof->public_id], 'step-partial-third');
+        $this->assertSame(3, $second->submission_no);
+        $this->assertSame($first->id, $second->supersedes_submission_id);
+        $this->assertSame('ORDER-001', $second->content_snapshot['fields']['steps']['answer']);
         $this->assertDatabaseCount('task_step_reviews', 3);
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'step-partial-outside'])
             ->postJson('/api/v1/admin/task-submissions/'.$second->public_id.'/review', [
@@ -330,6 +355,34 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/admin/task-review-reasons')
             ->assertOk()->assertJsonFragment(['code' => 'evidence_unclear', 'label' => '证明材料不清晰']);
+    }
+
+    public function test_partial_reward_repair_respects_retry_time_and_checks_amount_before_credit(): void
+    {
+        [$token, , $task] = $this->publishedTask('partial-repair', [
+            ['type' => 'points', 'points' => 20], ['type' => 'wallet_balance', 'balance_amount' => 150],
+        ]);
+        $user = $this->eligibleUser();
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'partial-repair-claim');
+        $claim->update(['status' => 'approved']);
+        $service = app(TaskRewardDeliveryService::class);
+        $service->prepare($claim);
+        $points = $claim->rewardDeliveries()->where('asset_type', 'points')->sole();
+        $claim->rewardDeliveries()->where('asset_type', 'wallet_cash')->delete();
+        $points->update(['amount' => 21]);
+        $this->assertSame('failed', $service->attempt($points)->status);
+        $this->assertDatabaseCount('point_transactions', 0);
+        $this->withToken($token)->getJson('/api/v1/admin/task-reward-monitor?queue=missing')
+            ->assertOk()->assertJsonPath('data.total', 1);
+        $this->assertSame(1, $service->retryDue());
+        $this->assertSame(1, $points->fresh()->attempt_count);
+        $this->assertSame('partially_delivered', $claim->fresh()->reward_status);
+        $this->assertSame(0, $service->retryDue());
+        $points->update(['amount' => 20, 'next_retry_at' => now()->subMinute()]);
+        $this->assertSame(1, $service->retryDue());
+        $this->assertSame('delivered', $claim->fresh()->reward_status);
+        $this->assertDatabaseCount('point_transactions', 1);
+        $this->assertSame(0, $service->retryDue());
     }
 
     public function test_approval_delivers_every_reward_and_settles_reservations_and_budgets_once(): void
@@ -463,6 +516,9 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             'task_id' => $task->id, 'task_claim_id' => $claim->id, 'source' => 'submission_rule',
             'risk_level' => 'high', 'reward_frozen' => true, 'response_due_at' => now()->addHour(),
         ]);
+        $this->withToken($token)->getJson('/api/v1/admin/task-reward-monitor?queue=failed')
+            ->assertOk()->assertJsonPath('data.items.0.can_retry', false)
+            ->assertJsonPath('data.items.0.retry_blocked_reason', '奖励已冻结');
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'coupon-retry-frozen-admin'])
             ->postJson('/api/v1/admin/task-reward-deliveries/'.$delivery->public_id.'/retry', ['reason' => '核验冻结中的人工补发。'])
             ->assertUnprocessable();
@@ -473,10 +529,20 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         $this->assertSame(1, $delivery->fresh()->attempt_count);
         $this->assertDatabaseCount('user_coupons', 0);
         $case->update(['status' => 'resolved', 'reward_frozen' => false]);
+        $this->withToken($token)->getJson('/api/v1/admin/task-reward-monitor?queue=failed')
+            ->assertOk()->assertJsonPath('data.items.0.can_retry', true);
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'coupon-stale'])
+            ->postJson('/api/v1/admin/task-reward-deliveries/'.$delivery->public_id.'/retry', ['reason' => '旧页面', 'expected_attempts' => 0])
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('task_reward_delivery_attempts', 0);
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'coupon-retry-manual-admin'])
-            ->postJson('/api/v1/admin/task-reward-deliveries/'.$delivery->public_id.'/retry', ['reason' => '优惠券模板已重新启用，执行人工补发。'])
+            ->postJson('/api/v1/admin/task-reward-deliveries/'.$delivery->public_id.'/retry', ['reason' => '优惠券模板已重新启用，执行人工补发。', 'expected_attempts' => 1])
             ->assertStatus(202)
             ->assertJsonPath('data.status', 'delivered');
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'coupon-retry-manual-admin'])
+            ->postJson('/api/v1/admin/task-reward-deliveries/'.$delivery->public_id.'/retry', ['reason' => '重放请求', 'expected_attempts' => 1])
+            ->assertStatus(202)->assertJsonPath('data.status', 'delivered');
+        $this->assertDatabaseCount('task_reward_delivery_attempts', 1);
         $this->assertSame('delivered', $claim->fresh()->reward_status);
         $this->assertSame(10, $user->assetAccount()->sole()->points_available);
         $this->assertDatabaseCount('point_transactions', 1);
