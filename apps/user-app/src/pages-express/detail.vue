@@ -74,7 +74,8 @@
           <button class="btn ghost" :disabled="busy || paying" @tap="cancel">取消需求</button>
         </template>
         <template v-else-if="order.status === 'delivered'">
-          <button class="btn primary" :loading="busy" @tap="confirm">确认完成</button>
+          <button class="btn ghost" :disabled="busy" @tap="dispute">{{ order.dispute_opened_at ? '撤回争议' : '发起争议' }}</button>
+          <button v-if="!order.dispute_opened_at" class="btn primary" :loading="busy" @tap="confirm" >确认完成</button>
         </template>
         <button v-if="order.status !== 'pending_payment' && order.status !== 'delivered'" class="btn primary" @tap="backToOrders">返回订单列表</button>
       </view>
@@ -90,6 +91,7 @@ import { computed, ref } from 'vue'
 import {
   cancelExpressPickupOrder,
   confirmExpressPickupOrder,
+  disputeExpressPickupOrder,
   expressMoney,
   expressStatusLabel,
   getExpressPickupOrder,
@@ -150,7 +152,12 @@ const statusTip = computed(() => {
     case 'pending_payment': return '完成支付后跑腿即可接单。'
     case 'accepted': return '跑腿已接单，正在前往取件。'
     case 'picked_up': return '跑腿已取件，正在送往你的地址。'
-    case 'delivered': return '跑腿已送达，请确认后完成订单。'
+    case 'delivered': {
+      const item = order.value
+      if (item.dispute_opened_at) return '争议处理中，已暂停确认和结算。'
+      if (item.confirmation_due_at) return '预计自动确认时间：' + new Date(item.confirmation_due_at).toLocaleString()
+      return '跑腿已送达，请确认后完成订单。'
+    }
     case 'completed': return '订单已完成，感谢使用。'
     case 'cancelled': {
       const item = order.value
@@ -288,6 +295,32 @@ const cancel = () => {
         toast(error instanceof Error ? error.message : '取消失败')
       } finally {
         busy.value = false
+      }
+    },
+  })
+}
+
+const dispute = () => {
+  if (!order.value || busy.value) return
+  const id = order.value.id
+  const action = order.value.dispute_opened_at ? 'withdraw' : 'open'
+  uni.showModal({
+    title: action === 'open' ? '发起争议并暂停确认和结算' : '撤回争议并恢复计时',
+    editable: true,
+    placeholderText: '请填写原因（最多200字）',
+    success: async result => {
+      if (!result.confirm || busy.value || !auth.accessToken || order.value?.id !== id) return
+      const reason = result.content?.trim()
+      if (!reason || reason.length > 200) return toast('请填写1至200字原因')
+      busy.value = true
+      try {
+        await disputeExpressPickupOrder(auth.accessToken, id, action, reason)
+        toast(action === 'open' ? '已发起争议' : '已撤回争议')
+      } catch (error) {
+        toast(error instanceof Error ? error.message : '操作未确认，请核实订单状态')
+      } finally {
+        busy.value = false
+        await load()
       }
     },
   })

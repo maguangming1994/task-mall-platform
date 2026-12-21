@@ -257,3 +257,8 @@ export function getPayment(token: string, paymentId: string) {
 }
 
 export function completeOrder(token: string, orderId: string) { return apiRequest<{ id: string; status: 'completed' }>({ path: `/orders/${orderId}/complete`, method: 'POST', accessToken: token }) }
+
+/** 用户取消待付款订单：后端释放库存/积分/优惠券占用并关闭在途支付单。 */
+export function cancelOrder(token: string, orderId: string) {
+  return apiRequest<{ id: string; status: string }>({ path: `/orders/${orderId}/cancel`, method: 'POST', accessToken: token })
+}

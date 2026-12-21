@@ -10,7 +10,7 @@ class ContentReport extends Model
 {
     use ScopesAdminCampusCommunityContent;
 
-    protected $fillable = ['public_id', 'reporter_user_id', 'content_type', 'content_id', 'reason_code', 'description', 'evidence_file_ids', 'status', 'idempotency_key_hash', 'resolved_at'];
+    protected $fillable = ['public_id', 'reporter_user_id', 'reported_version_no', 'content_type', 'content_id', 'reason_code', 'description', 'evidence_file_ids', 'status', 'idempotency_key_hash', 'resolved_at'];
 
     protected static function booted(): void
     {
@@ -19,7 +19,7 @@ class ContentReport extends Model
 
     protected function casts(): array
     {
-        return ['evidence_file_ids' => 'array', 'resolved_at' => 'datetime'];
+        return ['reported_version_no' => 'integer', 'evidence_file_ids' => 'array', 'resolved_at' => 'datetime'];
     }
 
     public function getRouteKeyName(): string

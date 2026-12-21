@@ -23,6 +23,12 @@
           <view v-for="i in 4" :key="i" class="fl-skeleton-row tm-skeleton" />
         </view>
 
+        <view v-else-if="needLogin" class="fl-state">
+          <text class="mine-empty-title">登录后查看关注与粉丝</text>
+          <text class="fl-state-copy">登录后可查看你关注的人和关注你的同学。</text>
+          <button class="mine-btn-primary fl-retry" @click="goLogin">去登录</button>
+        </view>
+
         <view v-else-if="loadError" class="fl-state">
           <text class="mine-empty-title">列表暂时打不开</text>
           <text class="fl-state-copy">{{ loadError }}</text>
@@ -111,6 +117,7 @@ const loading = ref(true)
 const loadingMore = ref(false)
 const hasMore = ref(false)
 const loadError = ref('')
+const needLogin = ref(false)
 const page = ref(1)
 const pendingId = ref('')
 
@@ -131,7 +138,9 @@ onLoad(async (query) => {
   }
   if (!targetUserId.value) {
     loading.value = false
-    loadError.value = '用户信息无效，请稍后重试。'
+    // 游客直接打开关注/粉丝页（无 id）时应引导登录，而不是报「用户信息无效」。
+    if (!auth.isAuthenticated) needLogin.value = true
+    else loadError.value = '用户信息无效，请稍后重试。'
     return
   }
   await loadList(true)
@@ -203,6 +212,10 @@ function openProfile(id: string) {
 
 function goDiscover() {
   uni.reLaunch({ url: '/pages/community/index' })
+}
+
+function goLogin() {
+  navigateToLogin(`/pages/follows/index?type=${activeType.value}`)
 }
 
 function avatarText(nickname: string) {

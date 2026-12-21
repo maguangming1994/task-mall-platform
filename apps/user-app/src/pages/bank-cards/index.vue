@@ -8,7 +8,8 @@
       </view>
 
       <RequestFeedback v-else-if="!auth.accessToken" message="登录后查看银行卡" action="去登录" @retry="openLogin" />
-      <RequestFeedback v-else-if="failed" message="银行卡列表加载失败" @retry="load" />
+      <RequestFeedback v-else-if="consentRequired" message="需先签署钱包相关协议才能查看银行卡" action="去签署" @retry="openConsent" />
+      <RequestFeedback v-else-if="failed" :message="failMessage" @retry="load" />
       <template v-else>
         <view v-if="cards.length" class="bc-list">
           <view v-for="c in cards" :key="c.id" class="bc-card">
@@ -48,12 +49,16 @@ import RequestFeedback from '@/components/RequestFeedback.vue'
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import MineSkyHeader from '@/components/MineSkyHeader.vue'
+import { ApiError } from '@/api/http'
+import { navigateToLogin } from '@/utils/authRedirect'
 import { useAuthStore } from '@/stores/auth'
 import { listBankCards, setDefaultBankCard, deleteBankCard, type BankCard } from '@/api/bank-cards'
 
 const auth = useAuthStore()
 const cards = ref<BankCard[]>([])
 const failed = ref(false)
+const failMessage = ref('银行卡列表加载失败')
+const consentRequired = ref(false)
 const loading = ref(false)
 
 onShow(() => { load() })
@@ -62,16 +67,28 @@ function openLogin() {
   uni.navigateTo({ url: '/pages/login/index' })
 }
 
+function openConsent() {
+  uni.navigateTo({ url: '/pages/legal-consent/index?scope=wallet&returnUrl=/pages/bank-cards/index' })
+}
+
 async function load() {
-  if (!auth.accessToken) { cards.value = []; return }
+  // 与订单、收货地址一致：游客直接跳登录页，页内提示只作为返回后的兜底。
+  if (!auth.accessToken) { cards.value = []; navigateToLogin('/pages/bank-cards/index'); return }
   if (loading.value) return
   failed.value = false
+  consentRequired.value = false
   loading.value = true
   try {
     const res = await listBankCards(auth.accessToken)
     cards.value = res.items
-  } catch {
-    failed.value = true
+  } catch (error) {
+    // 钱包协议门禁要给出可操作入口，其余错误展示后端原因而不是笼统「加载失败」。
+    if (error instanceof ApiError && error.code === 'LEGAL_DOCUMENT_CONSENT_REQUIRED') {
+      consentRequired.value = true
+    } else {
+      failed.value = true
+      failMessage.value = error instanceof ApiError && error.message ? error.message : '银行卡列表加载失败'
+    }
   } finally {
     loading.value = false
   }

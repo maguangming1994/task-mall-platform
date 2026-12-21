@@ -182,8 +182,13 @@ class CampusToolsFlowTest extends TestCase
         $this->withToken($adminToken)->getJson('/api/v1/admin/carpool/trips')
             ->assertOk()->assertJsonPath('data.items.0.id', $tripId);
 
-        $this->withToken($adminToken)->postJson("/api/v1/admin/carpool/trips/{$tripId}/close", ['reason' => '车主临时有事'])
+        $close = "/api/v1/admin/carpool/trips/{$tripId}/close";
+        $this->withToken($adminToken)->postJson($close, ['reason' => ' '])->assertUnprocessable();
+        $this->withToken($adminToken)->postJson($close, ['reason' => '异常', 'expected_seats' => 2])->assertUnprocessable();
+        $this->withToken($adminToken)->postJson($close, ['reason' => '车主临时有事', 'expected_status' => 'open', 'expected_seats' => 1])
             ->assertOk()->assertJsonPath('data.status', 'closed');
+        $this->withToken($adminToken)->postJson($close, ['reason' => '重复'])->assertUnprocessable();
+        $this->assertDatabaseHas('operation_logs', ['action' => 'carpool.trip.close', 'reason' => '车主临时有事']);
 
         $this->withToken($thirdToken)->postJson("/api/v1/carpool/trips/{$tripId}/join")
             ->assertUnprocessable()->assertJsonPath('details.errors.trip.0', '该行程已结束，无法报名。');

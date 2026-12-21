@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Notification\Services\NotificationService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,6 +63,24 @@ class AdminNotificationOperationsManagementTest extends TestCase
             'action' => 'notification_template.version.publish',
             'subject_id' => $created['id'],
         ]);
+    }
+
+    public function test_delivery_list_summary_and_retry_use_the_recipient_campus(): void
+    {
+        [, $token] = $this->admin('operations_admin', 'delivery-scope');
+        $campus = Campus::query()->create(['name' => '投递校区', 'code' => 'delivery-scope', 'status' => 'active']);
+        $outside = Campus::query()->create(['name' => '其他校区', 'code' => 'delivery-other', 'status' => 'active']);
+        foreach ([$campus, $outside] as $school) {
+            $user = User::factory()->create(['status' => 'active', 'campus_id' => $school->id]);
+            $message = app(NotificationService::class)->create($user, 'system', 'campaign_launch', '通知', '测试', 'scoped-'.$school->id, false, ['wechat']);
+            $id = DB::table('notification_deliveries')->where('notification_id', $message->id)->where('channel', 'wechat')->value('id');
+            DB::table('notification_deliveries')->where('id', $id)->update(['status' => 'failed']);
+        }
+        $url = '/api/v1/admin/notification-deliveries';
+        $this->withToken($token)->withHeader('X-Campus-Id', $campus->public_id)
+            ->getJson($url)->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.summary.today_failed', 1);
+        $this->withToken($token)->postJson($url.'/'.$id.'/retry', ['reason' => '不允许操作外校投递'])->assertNotFound();
+        $this->assertDatabaseHas('notification_deliveries', ['id' => $id, 'status' => 'failed']);
     }
 
     public function test_campaign_cancel_and_failed_delivery_retry_enforce_state_machine_are_idempotent_and_audited(): void

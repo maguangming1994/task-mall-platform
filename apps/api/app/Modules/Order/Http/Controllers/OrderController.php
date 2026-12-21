@@ -10,10 +10,12 @@ use App\Modules\CardKey\Models\CardKeyViewLog;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderBatch;
 use App\Modules\Order\Services\CheckoutOrderService;
+use App\Modules\Payment\Services\OrderPaymentReleaseService;
 use App\Modules\Refund\Models\Refund;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
@@ -91,6 +93,20 @@ class OrderController extends Controller
         abort_unless($orderBatch->user_id === $request->user()->id, 404);
 
         return ApiResponse::success($service->presentBatch($orderBatch));
+    }
+
+    /** 用户取消自己的待付款订单：释放库存、积分与优惠券占用，并关闭在途支付单。 */
+    public function cancel(Request $request, Order $order, OrderPaymentReleaseService $release): JsonResponse
+    {
+        abort_unless($order->user_id === $request->user()->id, 404);
+
+        if ($order->status !== 'pending_payment') {
+            throw ValidationException::withMessages(['order' => '仅待付款订单可以取消。']);
+        }
+
+        $cancelled = $release->close($order, 'user_cancelled', '用户取消未支付订单');
+
+        return ApiResponse::success(['id' => $cancelled->public_id, 'status' => $cancelled->status]);
     }
 
     /** 记录用户查看已发放卡密的时间与次数，用于售后争议溯源。 */

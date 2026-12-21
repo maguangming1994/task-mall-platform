@@ -522,6 +522,12 @@
       "style": {
         "navigationBarTitleText": "骑手认证"
       }
+    },
+    {
+      "path": "pages/not-found/index",
+      "style": {
+        "navigationBarTitleText": "页面不存在"
+      }
     }
   ],
   "globalStyle": {

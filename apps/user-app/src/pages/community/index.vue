@@ -224,7 +224,7 @@
 
     <template v-else>
       <view class="mine-hero"><view><text>我的校园发布</text><text>审核、修改与处置记录都在这里</text></view><button v-if="modules.isEnabled('module_community_post')" @click="showPublishSheet = true">＋ 新发布</button></view>
-      <view class="mine-summary"><view><strong>{{ myPosts.length }}</strong><text>全部</text></view><view><strong>{{ pendingCount }}</strong><text>审核中</text></view><view><strong>{{ publishedCount }}</strong><text>已公开</text></view></view>
+      <view class="mine-summary" :class="{ 'four-cols': deletedCount > 0 }"><view><strong>{{ myPosts.length }}</strong><text>全部</text></view><view><strong>{{ pendingCount }}</strong><text>审核中</text></view><view><strong>{{ publishedCount }}</strong><text>已公开</text></view><view v-if="deletedCount"><strong>{{ deletedCount }}</strong><text>已删除</text></view></view>
       <view v-if="mineError" class="state-card error-card"><text class="state-title">我的发布加载失败</text><text class="state-copy">{{ mineError }}</text><button @click="loadMine">重试</button></view>
       <view v-for="post in myPosts" v-else :key="post.id" class="mine-card">
         <view class="mine-head">
@@ -317,7 +317,7 @@
 
     </template>
 
-    <view v-if="canOpenPublishSheet && !showPublishSheet && !pinSheetVisible" class="publish-fab" role="button" aria-label="发布" @click="showPublishSheet = true">＋ 发布</view>
+    <view v-if="canOpenPublishSheet && !showPublishSheet && !pinSheetVisible" class="publish-fab" role="button" aria-label="发布" hover-class="none" @click.stop="openPublishSheet" @tap.stop="openPublishSheet">＋ 发布</view>
     <AppTabBar variant="flat" current-target="community" @compose="showPublishSheet = canOpenPublishSheet" />
   </view>
 </template>
@@ -546,8 +546,10 @@ const feedHeadingCopy = computed(() => {
   if (activeFeed.value === 'featured') return '大家都在看的热门'
   return '校园真实动态 · 友善交流'
 })
-const pendingCount = computed(() => myPosts.value.filter(post => post.latest_version?.review_status === 'pending').length)
-const publishedCount = computed(() => myPosts.value.filter(post => post.status === 'published').length)
+const deletedCount = computed(() => myPosts.value.filter(post => post.status === 'deleted').length)
+const liveMyPosts = computed(() => myPosts.value.filter(post => post.status !== 'deleted'))
+const pendingCount = computed(() => liveMyPosts.value.filter(post => post.latest_version?.review_status === 'pending').length)
+const publishedCount = computed(() => liveMyPosts.value.filter(post => post.status === 'published').length)
 const feedPosts = computed(() => {
   const pinnedIds = new Set(pinnedPosts.value.map(post => post.id))
   const all = [...pinnedPosts.value, ...posts.value.filter(post => !pinnedIds.has(post.id))]
@@ -728,6 +730,7 @@ function openTarget(target: string) {
   const url = routes[target]
   if (url) uni.navigateTo({ url })
 }
+function openPublishSheet() { if (!canOpenPublishSheet.value) return; showPublishSheet.value = true }
 function openCompose(category?: CommunityCategory['code'], postId?: string) { if (!ensureAuth()) return; showPublishSheet.value = false; const suffix = buildQueryString({ category, postId }); uni.navigateTo({ url: `/pages/community-compose/index${suffix ? `?${suffix}` : ''}` }) }
 function openGoodsCompose() { if (!ensureAuth()) return; showPublishSheet.value = false; uni.navigateTo({ url: '/pages/community-compose/index?attach=product' }) }
 function openPost(id: string) { uni.navigateTo({ url: communityPostPath(id) }) }
@@ -945,7 +948,7 @@ async function submitComment(content: string) {
 }
 async function report(type: 'post' | 'comment', id: string) { if (!ensureAuth() || !auth.accessToken) return; const description = await input('请说明举报原因'); if (!description) return; try { await reportCommunityContent(auth.accessToken, type, id, 'other', description); uni.showToast({ title: '举报已提交', icon: 'success' }) } catch (error) { toast(error) } }
 async function removePost(post: CommunityPost) { if (!auth.accessToken) return; const result = await uni.showModal({ title: '删除这条发布？', content: '删除后无法恢复，已发放的帖子奖励会按规则处理。', confirmText: '删除', confirmColor: '#e93f4f' }); if (!result.confirm) return; try { await deleteCommunityPost(auth.accessToken, post.id); await Promise.all([loadMine(), refreshSquare()]); uni.showToast({ title: '已删除', icon: 'success' }) } catch (error) { toast(error) } }
-function displayStatus(post: CommunityPost) { const review = post.latest_version?.review_status; if (review === 'pending') return { label: '审核中', tone: 'pending' }; if (review === 'rejected') return { label: '未通过', tone: 'danger' }; if (post.status === 'published') return { label: '已公开', tone: 'success' }; return { label: '处理中', tone: 'pending' } }
+function displayStatus(post: CommunityPost) { if (post.status === 'deleted') return { label: '已删除', tone: 'muted' }; const review = post.latest_version?.review_status; if (review === 'pending') return { label: '审核中', tone: 'pending' }; if (review === 'rejected') return { label: '未通过', tone: 'danger' }; if (post.status === 'published') return { label: '已公开', tone: 'success' }; return { label: '处理中', tone: 'pending' } }
 function input(title: string): Promise<string | null> { return new Promise(resolve => uni.showModal({ title, editable: true, success: result => resolve(result.confirm ? result.content?.trim() || null : null) })) }
 function errorMessage(error: unknown) { return error instanceof Error ? error.message : '操作失败，请稍后重试。' }
 function toast(error: unknown) { uni.showToast({ title: errorMessage(error), icon: 'none' }) }
@@ -1111,6 +1114,7 @@ text{box-sizing:border-box}
 .mine-hero>view text:last-child{margin-top:5rpx;color:var(--t2);font-size:12px}
 .mine-hero button{width:auto;height:60rpx;margin:0;padding:0 24rpx;border:0;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:12px;font-weight:800;line-height:60rpx;box-shadow:0 8rpx 18rpx rgba(11,191,99,.22)}
 .mine-summary{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16rpx;border-radius:20rpx;background:#fff;box-shadow:0 8rpx 22rpx rgba(23,26,23,.04)}
+.mine-summary.four-cols{grid-template-columns:repeat(4,1fr)}
 .mine-summary view{padding:22rpx;text-align:center}
 .mine-summary view+view{border-left:1rpx solid #F2F4F3}
 .mine-summary strong,.mine-summary text{display:block}
@@ -1127,6 +1131,7 @@ text{box-sizing:border-box}
 .status-success{background:#E7F9EF;color:#08A152}
 .status-pending{background:#EAF2FF;color:#3B82F6}
 .status-danger{background:#FFEEEA;color:#FF3B30}
+.status-muted{background:#F2F4F3;color:#9AA3AD}
 .mine-title{display:block;margin-top:16rpx;color:var(--t1);font-size:15px;font-weight:850}
 .mine-content{display:-webkit-box;overflow:hidden;margin-top:8rpx;color:var(--t2);font-size:13px;line-height:1.6;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .review-note{margin-top:14rpx;padding:14rpx 16rpx;border-radius:14rpx;background:#FFEEEA;color:#D0322B;font-size:12px;line-height:1.5}
@@ -1309,10 +1314,12 @@ text{box-sizing:border-box}
 .wall-green .post-card .post-content{font-size:27rpx;line-height:1.55;margin-top:6rpx;overflow-wrap:anywhere}
 .wall-green .media-grid.count-1 .post-image {height:364rpx;border-radius:19rpx}
 .wall-green .publish-fab {
-  position:fixed;right:26rpx;bottom:calc(148rpx + env(safe-area-inset-bottom));z-index:86;
+  position:fixed;right:26rpx;bottom:calc(148rpx + env(safe-area-inset-bottom));z-index:calc(var(--tm-z-bottom-nav, 950) + 5);
   display:flex;align-items:center;justify-content:center;white-space:nowrap;height:82rpx;padding:0 32rpx;
   color:white;font-size:29rpx;font-weight:750;border-radius:44rpx;background:linear-gradient(120deg,#ff805a,#ec4766);
   box-shadow:0 12rpx 28rpx rgba(222,69,94,.26);
+  /* 真机反馈点击穿透到下层动态：显式声明可点击并独占命中区域 */
+  pointer-events:auto;touch-action:manipulation;isolation:isolate;
 }
 .wall-green .search-panel {position:relative;margin:12rpx 24rpx 36rpx}
 

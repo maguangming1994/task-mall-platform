@@ -113,8 +113,13 @@ class AdminTaskSubmissionController extends Controller
         ]);
     }
 
-    private function ordinarySubmissions(): Builder
+    private function auditSubmissions(Request $request): Builder
     {
+        $request->validate(['talent_only' => ['sometimes', 'boolean']]);
+        if ($request->boolean('talent_only')) {
+            return TaskSubmission::query()->whereHas('claim', fn ($claim) => $claim->where('task_snapshot->talent_only', true));
+        }
+
         return TaskSubmission::query()->whereHas('claim', fn ($claim) => $claim
             ->where(fn ($q) => $q->where('task_snapshot->talent_only', false)->orWhereNull('task_snapshot->talent_only')));
     }
@@ -126,7 +131,7 @@ class AdminTaskSubmissionController extends Controller
             'keyword' => ['nullable', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ]);
-        $base = $this->ordinarySubmissions();
+        $base = $this->auditSubmissions($request);
         $term = trim($input['keyword'] ?? '');
         if ($term !== '') {
             $like = '%'.$term.'%';
@@ -167,9 +172,9 @@ class AdminTaskSubmissionController extends Controller
         return ApiResponse::success(compact('items', 'counts'));
     }
 
-    public function auditDetail(string $submissionId, TaskSubmissionService $submissions, TaskClaimService $claims): JsonResponse
+    public function auditDetail(Request $request, string $submissionId, TaskSubmissionService $submissions, TaskClaimService $claims): JsonResponse
     {
-        $row = $this->ordinarySubmissions()->where('public_id', $submissionId)->firstOrFail();
+        $row = $this->auditSubmissions($request)->where('public_id', $submissionId)->firstOrFail();
         $row->setAttribute('blocking_case', $row->claim->frozenRiskCases()->value('public_id'));
         $previous = $row->supersededSubmission;
         $claim = $row->claim;

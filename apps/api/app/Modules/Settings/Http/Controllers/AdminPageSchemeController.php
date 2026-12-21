@@ -20,12 +20,19 @@ class AdminPageSchemeController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $overview = $this->schemes->overview();
+        return ApiResponse::success($this->visibleOverview($request));
+    }
+
+    private function visibleOverview(Request $request, ?array $overview = null): array
+    {
+        $overview ??= $this->schemes->overview();
         if (! $this->isCampusScoped($request)) {
-            return ApiResponse::success($overview);
+            return $overview;
         }
 
         $allowed = $this->allowedCampusIds($request);
+        $selected = $request->attributes->get('campus_database_id');
+        $overview['selected_campus_id'] = in_array($selected, $allowed, true) ? $selected : null;
         $overview['schemes'] = array_values(array_filter(
             $overview['schemes'],
             fn (array $scheme): bool => isset($scheme['campus_id'])
@@ -36,7 +43,7 @@ class AdminPageSchemeController extends Controller
             array_flip(array_map('strval', $allowed)),
         );
 
-        return ApiResponse::success($overview);
+        return $overview;
     }
 
     /** 装修模板库：平台预置模板，可按页面类型筛选后套用为学校自己的方案。 */
@@ -111,7 +118,7 @@ class AdminPageSchemeController extends Controller
 
         return ApiResponse::success([
             'scheme' => $scheme,
-            'overview' => $this->schemes->overview(),
+            'overview' => $this->visibleOverview($request),
         ], 201, '模板已套用为页面方案。');
     }
 
@@ -138,7 +145,7 @@ class AdminPageSchemeController extends Controller
 
         return ApiResponse::success([
             'scheme' => $scheme,
-            'overview' => $this->schemes->overview(),
+            'overview' => $this->visibleOverview($request),
         ], 201, '页面方案已创建。');
     }
 
@@ -165,7 +172,7 @@ class AdminPageSchemeController extends Controller
 
         return ApiResponse::success([
             'scheme' => $saved,
-            'overview' => $this->schemes->overview(),
+            'overview' => $this->visibleOverview($request),
         ], 200, '页面方案已保存。');
     }
 
@@ -179,7 +186,7 @@ class AdminPageSchemeController extends Controller
 
         return ApiResponse::success([
             'scheme' => $copy,
-            'overview' => $this->schemes->overview(),
+            'overview' => $this->visibleOverview($request),
         ], 201, '页面方案已复制。');
     }
 
@@ -203,7 +210,7 @@ class AdminPageSchemeController extends Controller
             (bool) $data['enabled'] ? '启用页面方案渠道。' : '停用页面方案渠道。',
         );
 
-        return ApiResponse::success($overview, 200, (bool) $data['enabled'] ? '方案已生效。' : '方案已停用。');
+        return ApiResponse::success($this->visibleOverview($request, $overview), 200, (bool) $data['enabled'] ? '方案已生效。' : '方案已停用。');
     }
 
     public function destroy(Request $request, string $scheme, AuditLogger $audit): JsonResponse

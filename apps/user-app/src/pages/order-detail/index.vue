@@ -18,7 +18,7 @@
       <view class="section tm-panel order-products">
         <view v-for="item in order.items" :key="item.id" class="product-row">
           <TradeThumb class="order-image" area="orderDetail" :item="item" :catalog="catalog" />
-          <view class="product-main"><text class="product-name">{{ item.product_name }}</text><text v-if="item.quantity > 1 || item.options_text" class="product-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }} · ×{{ item.quantity }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text><text class="product-price">{{ amountText(item.paid_cash_amount, item.paid_points) }}</text><text class="method-label">{{ fulfillmentText(order.fulfillment_type) }}</text><text v-if="!item.after_sale_workflow.allowed" class="after-sale-note">{{ item.after_sale_workflow.summary }}</text></view>
+          <view class="product-main"><text class="product-name">{{ item.product_name }}</text><text v-if="item.quantity > 1 || item.options_text" class="product-meta">{{ item.sku_name }} · {{ modeText(item.purchase_mode) }} · ×{{ item.quantity }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text><text class="product-price">{{ amountText(item.paid_cash_amount || item.unit_cash_amount * item.quantity, item.paid_points || item.unit_points * item.quantity, order.status === 'pending_payment' ? '待支付' : '无需支付') }}</text><text class="method-label">{{ fulfillmentText(order.fulfillment_type) }}</text><text v-if="!item.after_sale_workflow.allowed" class="after-sale-note">{{ item.after_sale_workflow.summary }}</text></view>
           <button v-if="order.items.length > 1 && item.after_sale_workflow.allowed" class="mini-action" @click="applyAfterSale(item)">申请售后</button>
           <button v-else-if="item.store && order.status === 'completed'" class="mini-action" @click="writeReview(item)">评价</button>
         </view>
@@ -158,7 +158,7 @@
         <view v-else-if="order.auto_complete_at" class="kv"><text>自动完成</text><text>{{ formatTime(order.auto_complete_at) }}</text></view>
       </view>
 
-      <view class="bottom-actions"><button v-if="order.items.length === 1 && order.items[0].after_sale_workflow.allowed" class="secondary" @click="applyAfterSale(order.items[0])">申请售后</button><button v-else class="secondary" @click="goOrders">全部订单</button><button v-if="order.status === 'pending_payment'" class="primary" :loading="working" :disabled="working" @click="payOrder">去支付</button><button v-else-if="order.status === 'fulfilled'" class="primary" :loading="working" @click="confirmOrder">{{ order.fulfillment_type === 'logistics' ? '确认收货' : '确认完成' }}</button><button v-else-if="order.items.length !== 1 || !order.items[0].after_sale_workflow.allowed" class="primary" @click="goProducts">继续逛逛</button></view>
+      <view class="bottom-actions"><button v-if="order.items.length === 1 && order.items[0].after_sale_workflow.allowed" class="secondary" @click="applyAfterSale(order.items[0])">申请售后</button><button v-else class="secondary" @click="goOrders">全部订单</button><button v-if="order.status === 'pending_payment'" class="secondary" :loading="working" :disabled="working" @click="cancelUnpaidOrder">取消订单</button><button v-if="order.status === 'pending_payment'" class="primary" :loading="working" :disabled="working" @click="payOrder">去支付</button><button v-else-if="order.status === 'fulfilled'" class="primary" :loading="working" @click="confirmOrder">{{ order.fulfillment_type === 'logistics' ? '确认收货' : '确认完成' }}</button><button v-else-if="order.items.length !== 1 || !order.items[0].after_sale_workflow.allowed" class="primary" @click="goProducts">继续逛逛</button></view>
     </template>
     <view v-else-if="loadError" class="empty-card error-card tm-panel"><text>订单详情加载失败</text><small>{{ loadError }}</small><button class="primary" :loading="loading" :disabled="loading" @click="load">重新加载</button><button class="secondary" @click="goOrders">返回订单列表</button></view>
     <view v-else class="empty-card tm-panel"><text>没有找到该订单</text><button class="primary" @click="goOrders">返回订单列表</button></view>
@@ -174,7 +174,7 @@ import { listProducts, type MallProduct } from '@/api/products'
 import { formatDateTime as formatTime } from '@/utils/dateTime'
 import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, onUnmounted, ref } from 'vue'
-import { completeOrder, createPayment, getOrder, getPayment, type Order, type OrderItem, type Payment } from '@/api/orders'
+import { cancelOrder as cancelOrderRequest, completeOrder, createPayment, getOrder, getPayment, type Order, type OrderItem, type Payment } from '@/api/orders'
 import { fetchBuyerDeliveryByOrder, yunlabaDeliveryStatusLabel, type YunlabaDeliveryView } from '@/api/yunlaba'
 import { useAuthStore } from '@/stores/auth'
 import { redirectToLogin } from '@/utils/authRedirect'
@@ -295,7 +295,11 @@ const pendingPaymentStorageKey = 'task_mall_pending_payment'
 const addressText = computed(() => {
   const value = order.value?.address
   if (!value) return ''
-  return [value.recipient_name, value.phone, value.province, value.city, value.district, value.detail].filter(Boolean).map(String).join(' ')
+  // 直辖市等省市同名时去重，避免出现「北京市 北京市 东城区」。
+  const region = [value.province, value.city, value.district]
+    .map((part) => String(part ?? '').trim())
+    .filter((part, index, list) => part && list.indexOf(part) === index)
+  return [value.recipient_name, value.phone, ...region, value.detail].filter(Boolean).map(String).join(' ')
 })
 /** 卡密缺货：后端写入 card_key_stockout_at 表示已开始补货计时，超时自动原路退款。 */
 const cardKeyStockout = computed(() => {
@@ -452,7 +456,7 @@ async function pollPayment(paymentId: string, targetOrderId: string) {
 }
 
 function money(value: number) { return (value / 100).toFixed(2) }
-function amountText(cash: number, points: number) { return [cash ? `¥${money(cash)}` : '', points ? `${points} 积分` : ''].filter(Boolean).join(' + ') || '无需支付' }
+function amountText(cash: number, points: number, fallback = '无需支付') { return [cash ? `¥${money(cash)}` : '', points ? `${points} 积分` : ''].filter(Boolean).join(' + ') || fallback }
 function statusText(value: string) { return ({ pending_payment:'等待支付',pending_fulfillment:'商家准备中',fulfilled:'待确认',completed:'已完成',partially_refunded:'部分退款完成',refund_processing:'退款处理中',refunded:'退款完成',cancelled:'订单已取消',closed:'订单已关闭' } as Record<string,string>)[value] || '订单处理中' }
 function statusIcon(value: string) { return ({ pending_payment:'付',pending_fulfillment:'备',fulfilled:'收',completed:'✓',partially_refunded:'退',refund_processing:'退',refunded:'退',cancelled:'停',closed:'关' } as Record<string,string>)[value] || '单' }
 function statusDescription(value: Order) { if (value.status === 'pending_payment') return `请在有效期内完成${paymentText(value.cash_payment_method)}`; if (value.status === 'pending_fulfillment') return value.fulfillment_type === 'virtual_delivery' ? '虚拟内容正在准备交付' : '订单已支付，正在准备履约'; if (value.status === 'fulfilled') return '履约已完成，请核对后确认'; if (value.status === 'completed') return value.fulfillment_type === 'virtual_delivery' ? '订单已完成，感谢你的兑换' : '订单已完成，感谢你的购买'; return '订单状态和资产变化均可追踪' }
@@ -463,6 +467,19 @@ function modeText(value: string) { return ({cash:'现金购买',points:'积分�
 function applyAfterSale(item: OrderItem) { if (order.value && item.after_sale_workflow.recommended_service_type) uni.navigateTo({ url: `/pages/after-sale-apply/index?orderId=${encodeURIComponent(order.value.id)}&itemId=${encodeURIComponent(item.id)}&type=${encodeURIComponent(item.after_sale_workflow.recommended_service_type)}` }) }
 function writeReview(item: OrderItem) { if (!item.store) return; uni.navigateTo({ url: `/pages-store/review-edit?store_id=${encodeURIComponent(item.store.id)}&order_item_id=${encodeURIComponent(item.id)}` }) }
 async function confirmOrder() { if (!auth.accessToken || !order.value) return; working.value = true; try { await completeOrder(auth.accessToken, order.value.id); order.value = await getOrder(auth.accessToken, order.value.id); uni.showToast({ title:'订单已完成', icon:'success' }) } catch (error) { uni.showToast({ title:error instanceof Error ? error.message : '确认失败', icon:'none' }) } finally { working.value = false } }
+async function cancelUnpaidOrder() {
+  if (!auth.accessToken || !order.value || working.value) return
+  const confirmed = await uni.showModal({ title: '取消订单', content: '取消后将释放库存、积分与优惠券占用，确定取消该订单吗？', confirmText: '取消订单', confirmColor: '#FF3B30' })
+  if (!confirmed.confirm) return
+  working.value = true
+  try {
+    await cancelOrderRequest(auth.accessToken, order.value.id)
+    order.value = await getOrder(auth.accessToken, order.value.id)
+    uni.showToast({ title: '订单已取消', icon: 'success' })
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '取消失败，请重试', icon: 'none' })
+  } finally { working.value = false }
+}
 function goOrders() { uni.redirectTo({ url:'/pages/orders/index' }) }
 function goProducts() { uni.reLaunch({ url:'/pages/products/index' }) }
 function openPaymentResult(payment: Payment) { uni.navigateTo({ url: `/pages/payment-result/index?orderId=${encodeURIComponent(payment.order_id)}&paymentId=${encodeURIComponent(payment.id)}&status=success` }) }

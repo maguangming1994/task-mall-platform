@@ -51,6 +51,7 @@ class CampusDecorationScopeTest extends TestCase
         $overview = $this->withToken($token)->getJson('/api/v1/admin/decoration/schemes')
             ->assertOk()
             ->json('data');
+        $this->assertSame($own->id, $overview['selected_campus_id']);
         $this->assertSame([$ownScheme], array_column($overview['schemes'], 'id'));
         $this->assertArrayNotHasKey('all', $overview['pages']);
         $this->assertArrayHasKey((string) $own->id, $overview['pages']);
@@ -86,7 +87,17 @@ class CampusDecorationScopeTest extends TestCase
         $this->withToken($token)->putJson("/api/v1/admin/decoration/schemes/{$ownScheme}", [
             'name' => '本校首页方案',
             'page' => ['sections' => []],
-        ])->assertOk();
+        ])->assertOk()->assertJsonCount(2, 'data.overview.schemes')
+            ->assertJsonMissingPath('data.overview.pages.all')
+            ->assertJsonMissingPath('data.overview.pages.'.$other->id);
+        $channel = "/api/v1/admin/decoration/schemes/{$ownScheme}/channel";
+        foreach ([true, false] as $enabled) {
+            $this->withToken($token)->putJson($channel, ['channel' => 'miniapp', 'enabled' => $enabled])
+                ->assertOk()->assertJsonCount(2, 'data.schemes')
+                ->assertJsonMissingPath('data.pages.all')
+                ->assertJsonMissingPath('data.pages.'.$other->id)
+                ->assertJsonPath('data.pages.'.$own->id.'.home.miniapp', $enabled ? $ownScheme : null);
+        }
 
         $templates = $this->withToken($token)->getJson('/api/v1/admin/decoration/templates')
             ->assertOk()

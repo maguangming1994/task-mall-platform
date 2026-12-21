@@ -63,9 +63,14 @@ def build():
         note=next(l[2:] for l in data.splitlines() if l.startswith('> 后台 C 方案'))
         progress=lambda items: f"{sum(r[-1]=='☑' for r in items)} / {len(items)}"
         # Keep the original A–D row positions stable for the workbook checks.
-        sheet('新版后台','新版后台重设计    '+progress(design)+'    /    试点    '+progress(pilot),
-              [12,30,15,82,10],[['编号','阶段','状态','证据及下一步','验收']]+design+
-              [[r[0],'独立试点',r[2],r[1],r[3]] for r in pilot],'126A70')
+        def overview(r):
+            parts=r[3].split('；',3)
+            if len(parts)!=4:
+                parts=['见证据','待核对','待核对',r[3]]
+            return r[:3]+parts+[r[-1]]
+        sheet('新版后台','整阶段已验收    '+progress(design)+'    /    独立试点已验收    '+progress(pilot),
+              [10,23,12,29,30,34,34,9],[['编号','阶段','状态','开发与交付','测试与模拟','接口联调（隔离环境）','验收结论与剩余工作','验收']]+
+              [overview(r) for r in design]+[overview([r[0],'独立试点',r[2],r[1],r[3]]) for r in pilot],'126A70')
         home.append(['新版后台',note,progress(design),'点击新版后台查看阶段与试点'])
         for cell in home[home.max_row]:
             cell.alignment=Alignment(wrap_text=True,vertical='center')

@@ -39,7 +39,7 @@ class CommunityModerationService
             return $existing->fresh();
         }
 
-        return ContentReport::query()->create(['reporter_user_id' => $user->id, 'content_type' => $type, 'content_id' => $content->id, 'reason_code' => $data['reason_code'], 'description' => $data['description'] ?? null, 'evidence_file_ids' => $evidence, 'status' => 'submitted', 'idempotency_key_hash' => $hash]);
+        return ContentReport::query()->create(['reported_version_no' => $type === 'post' ? $content->published_version_no : null, 'reporter_user_id' => $user->id, 'content_type' => $type, 'content_id' => $content->id, 'reason_code' => $data['reason_code'], 'description' => $data['description'] ?? null, 'evidence_file_ids' => $evidence, 'status' => 'submitted', 'idempotency_key_hash' => $hash]);
     }
 
     public function moderate(AdminUser $admin, string $type, string $publicId, array $data, string $key): ModerationAction
@@ -52,6 +52,18 @@ class CommunityModerationService
 
         return DB::transaction(function () use ($admin, $type, $content, $model, $data, $hash) {
             $locked = $model::query()->lockForUpdate()->findOrFail($content->id);
+            if (isset($data['report_id'])) {
+                $report = ContentReport::query()->where([
+                    'public_id' => $data['report_id'],
+                    'content_type' => $type,
+                    'content_id' => $locked->id,
+                    'status' => 'submitted',
+                ])->lockForUpdate()->first();
+                if (! $report || $type !== 'post' || $locked->status !== 'published'
+                    || $locked->published_version_no !== (int) ($data['expected_version'] ?? 0)) {
+                    throw ValidationException::withMessages(['report_id' => ['举报或发布版本已变化，请重新核对。']]);
+                }
+            }
             $previous = $locked->status;
             $decision = $data['decision'];
             $rewardRevoked = false;

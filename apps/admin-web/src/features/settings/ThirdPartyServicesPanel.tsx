@@ -96,6 +96,21 @@ export function ThirdPartyServicesPanel() {
   const [busy, setBusy] = useState('')
   const [verificationFile, setVerificationFile] = useState<UploadFile | null>(null)
   const [oaMenu, setOaMenu] = useState<WechatOfficialAccountMenu | null>(null)
+  const [menuError, setMenuError] = useState(false)
+  const account = wechat?.official_account
+  const menuReady = account?.driver === 'wechat' && account.ready
+  useEffect(() => {
+    let active = true
+    setOaMenu(null)
+    setMenuError(false)
+    if (menuReady) {
+      void getWechatOfficialAccountMenu().then(
+        menu => { if (active) setOaMenu(menu) },
+        () => { if (active) setMenuError(true) },
+      )
+    }
+    return () => { active = false }
+  }, [account, menuReady])
   const [wechatForm] = Form.useForm<WechatFormValues>()
   const [identityForm] = Form.useForm<IdentityFormValues>()
   const [messageApi, contextHolder] = message.useMessage()
@@ -108,8 +123,6 @@ export function ThirdPartyServicesPanel() {
       ])
       setWechat(wechatValue); setIdentity(identityValue)
       wechatForm.setFieldsValue({ mini: appValues(wechatValue.mini), official_account: appValues(wechatValue.official_account), reason: '', current_password: '', mfa_code: '' })
-      // 菜单接口在未配置公众号时返回 503，不能影响其它配置加载。
-      void getWechatOfficialAccountMenu().then(setOaMenu).catch(() => setOaMenu(null))
       identityForm.setFieldsValue({
         driver: identityValue.driver, collection_enabled: identityValue.collection_enabled,
         manual_review_enabled: identityValue.manual_review_enabled, aliyun: identityValue.aliyun,
@@ -285,9 +298,11 @@ export function ThirdPartyServicesPanel() {
     <section className="third-party-section">
       <div className="third-party-section-heading">
         <div><Typography.Title level={5}>公众号自定义菜单</Typography.Title>
-          <Tag color={oaMenu?.configured ? 'success' : 'warning'}>{oaMenu?.configured ? '已发布' : '未发布'}</Tag>
+          <Tag color={menuReady && oaMenu?.configured ? 'success' : 'warning'}>
+            {!menuReady ? '请先保存完整的微信公众号配置' : menuError ? '菜单读取失败，请刷新重试' : !oaMenu ? '读取中' : oaMenu.configured ? '已发布' : '未发布'}
+          </Tag>
         </div>
-        <Button type="primary" loading={busy === 'oa-menu'} onClick={() => void publishMenu()}>发布默认菜单</Button>
+        <Button type="primary" disabled={!menuReady || !oaMenu || loading || !!busy} loading={busy === 'oa-menu'} onClick={() => void publishMenu()}>发布默认菜单</Button>
       </div>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 10 }}>
         默认菜单为「逛逛 / 做任务 / 我的」，均跳转公众号内 H5。发布后微信客户端最长 24 小时全量生效；修改前请先填写下方管理员密码与修改原因。

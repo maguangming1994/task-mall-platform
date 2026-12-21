@@ -44,6 +44,13 @@
       <view v-if="editingTaskId" class="edit-strip"><text>正在编辑：{{ editingTaskTitle }}</text><text>保存后生成新的任务版本快照，线上已发布版本不被覆盖。</text></view>
       <scroll-view class="stepper" scroll-x :show-scrollbar="false"><view class="stepper-inner"><view v-for="(item,index) in stages" :key="item" :class="['stage', {active:index===stage, done:index<stage}]" @click="jumpStage(index)"><text class="stage-index">{{ index < stage ? '✓' : index + 1 }}</text><text>{{ item }}</text></view></view></scroll-view>
 
+      <view v-if="stage<=2 && pools.length" class="budget-strip">
+        <view><text class="bs-label">预计锁定预算</text><text class="bs-value">{{ budgetText }}</text></view>
+        <view><text class="bs-label">{{ rewardType==='points' ? '积分' : '余额' }}预算池可用</text><text :class="['bs-pool',{bad:!matchingPool}]">{{ matchingPool ? poolAmountText(matchingPool.available_amount) : '额度不足' }}</text></view>
+      </view>
+      <view v-if="draftRestored && !editingTaskId" class="draft-strip"><text>已恢复上次未提交的草稿</text><text @click="clearDraft">清除</text></view>
+      <view v-if="stageError" class="stage-error">{{ stageError }}</view>
+
       <view v-if="stage===0">
         <view class="card">
           <text class="card-title">选择任务类型</text>
@@ -60,16 +67,19 @@
         <view class="card">
           <text class="card-title">基础信息</text>
           <text class="field-label">任务标题</text>
-          <input v-model="title" class="input" maxlength="80" placeholder="一句话说清需求，如：西门取 2 个快递送到 3 舍" />
+          <input v-model="title" :class="['input',{invalid:fieldErrors.title}]" maxlength="80" placeholder="一句话说清需求，如：西门取 2 个快递送到 3 舍" />
+          <text v-if="fieldErrors.title" class="field-error">{{ fieldErrors.title }}</text>
           <text class="char-count">{{ title.length }}/80</text>
           <text class="field-label">任务说明</text>
-          <textarea v-model="description" class="textarea" maxlength="2000" placeholder="详细描述任务要求、取件码、送达位置、注意事项…" />
+          <textarea v-model="description" :class="['textarea',{invalid:fieldErrors.description}]" maxlength="2000" placeholder="详细描述任务要求、取件码、送达位置、注意事项…" />
+          <text v-if="fieldErrors.description" class="field-error">{{ fieldErrors.description }}</text>
           <text class="field-label">添加图片</text>
           <view v-if="coverImageUrl" class="cover-preview">
             <image :src="coverImageUrl" mode="aspectFill" />
             <text class="cover-remove" @click="coverWorking || (coverImageUrl='')">移除</text>
           </view>
-          <input v-model="coverImageUrl" class="input" :disabled="coverWorking" placeholder="也可以直接填写 HTTPS 图片链接" />
+          <input v-model="coverImageUrl" class="input" :class="{invalid:fieldErrors.cover}" :disabled="coverWorking" placeholder="也可以直接填写 HTTPS 图片链接" />
+          <text v-if="fieldErrors.cover" class="field-error">{{ fieldErrors.cover }}</text>
           <view class="media-actions">
             <button class="media-button primary" :disabled="coverWorking" :loading="coverAction==='upload'" @click="uploadCover">本地上传</button>
             <button class="media-button" :disabled="coverWorking || !validCoverUrl(coverImageUrl)" :loading="coverAction==='import'" @click="rehostCover">链接转存</button>
@@ -93,6 +103,7 @@
             <view class="choice-row">
               <view v-for="item in talentCategories" :key="item.code" :class="['choice-chip',{active:talentCategoryCode===item.code}]" @click="talentCategoryCode=talentCategoryCode===item.code?'':item.code"><text>{{ item.name }}</text></view>
             </view>
+            <text v-if="fieldErrors.talent_category" class="field-error">{{ fieldErrors.talent_category }}</text>
             </template>
             <text v-else class="field-help">暂无达人任务类目，请在后台“达人合作 → 任务类目”中添加。</text>
             <text class="field-label">最低参与等级（选填）</text>
@@ -112,6 +123,7 @@
         <text class="card-title">领取、完成与审核时限</text>
         <text class="section-copy">三个时间分别控制“还能否领取”“领取后多久完成”“提交后多久必须审核”。</text>
         <view class="field-grid"><view><text class="field-label">可领取天数</text><input v-model.number="claimDays" class="input compact" type="number" /></view><view><text class="field-label">领取后完成</text><input v-model.number="completionHours" class="input compact" type="number" /></view><view><text class="field-label">审核期限</text><input v-model.number="reviewHours" class="input compact" type="number" /></view><view><text class="field-label">最多提交次数</text><input v-model.number="submissionLimit" class="input compact" type="number" /></view></view>
+        <text v-if="fieldErrors.limits" class="field-error">{{ fieldErrors.limits }}</text>
         <text class="field-label">每人可领取频率</text><view class="choice-row"><view v-for="item in taskTypeOptions" :key="item.value" :class="['choice-chip small',{active:taskType===item.value}]" @click="taskType=item.value"><text>{{ item.label }}</text><small>{{ item.tip }}</small></view></view>
         <view class="rule-note"><text>规则说明</text><text>未领取：不占奖励；领取成功：立即预留对应奖励；超时未提交：释放奖励名额；审核通过：奖励发放；审核驳回：可在剩余次数内重交。</text></view>
       </view>
@@ -122,12 +134,14 @@
         <text class="field-label">奖励类型</text><view class="inline-choices"><text :class="['inline-choice',{active:rewardType==='points'}]" @click="changeRewardType('points')">积分奖励</text><text :class="['inline-choice',{active:rewardType==='wallet_balance'}]" @click="changeRewardType('wallet_balance')">余额奖励</text></view>
         <view class="field-grid two"><view><text class="field-label">每人奖励{{ rewardType==='points'?'积分':'金额（元）' }}</text><input v-model.number="rewardUnit" class="input compact" type="digit" /></view><view><text class="field-label">奖励名额</text><input v-model.number="quota" class="input compact" type="number" /></view></view>
         <view class="budget-summary"><view><text class="budget-label">预计锁定预算</text><text class="budget-value">{{ budgetText }}</text></view><view><text class="budget-label">平台发布服务费</text><text class="budget-free">{{ publishChargeText }}</text></view></view>
+        <text v-if="fieldErrors.budget" class="field-error">{{ fieldErrors.budget }}</text>
         <view class="pool-card"><text class="pool-title">预算池校验</text><text v-if="matchingPool" class="pool-ok">✓ {{ matchingPool.name }} 可用 {{ poolAmountText(matchingPool.available_amount) }}</text><text v-else class="pool-error">未找到足额的{{ rewardType==='points'?'积分':'余额' }}预算池</text><button class="refresh-button" @click="loadPools">重新校验</button></view>
         <view class="risk-note">余额单人奖励或总预算超过后台阈值时，会自动进入财务二次复核；提交人不能审核自己的高风险发布。</view>
       </view>
 
       <view v-else-if="stage===3" class="card">
         <text class="card-title">做单步骤与验收材料</text>
+        <text v-if="fieldErrors.steps" class="field-error">{{ fieldErrors.steps }}</text>
         <text class="section-copy">每一步明确动作和证据类型。网址、二维码或复制内容建议放在第一步。</text>
         <view v-for="(item,index) in steps" :key="item.id" class="step-editor">
           <view class="step-editor-head"><text>第 {{ index+1 }} 步</text><text v-if="steps.length>1" class="delete-link" @click="removeStep(index)">删除</text></view>
@@ -190,7 +204,7 @@
 
 <script setup lang="ts">
 import { listPublisherBatches, type PublisherBatch } from '@/api/publisher'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { chooseAndUploadPublisherMedia, chooseAndUploadPublisherVideo, createMyPublisherSession, createPublisherTask, getPublisherOptions, getPublisherTask, importPublisherMediaUrl, listPublisherPools, listPublisherTasks, publishPublisherTask, updatePublisherTask, type PublisherPool, type PublisherScenarioOption, type PublisherStep, type PublisherTask } from '@/api/publisher'
 import { useAuthStore } from '@/stores/auth'
@@ -248,6 +262,71 @@ const publishChargeText=computed(()=>{
 const stepMediaWorking=ref<Record<string,'image'|'video'|null>>({})
 const stepMediaBusy=computed(()=>Object.values(stepMediaWorking.value).some(Boolean))
 
+// 字段级错误与整步提示：校验不再只靠 3 秒 toast。
+const fieldErrors=ref<Record<string,string>>({})
+const stageError=ref('')
+// 本地草稿：误触返回或崩溃后可恢复到上次填写状态。
+const DRAFT_KEY='task_mall_task_publisher_draft_v1'
+const draftRestored=ref(false)
+let draftTimer: ReturnType<typeof setTimeout> | null = null
+
+function draftPayload(){
+  return {
+    scenario:scenario.value,category:category.value,device:device.value,title:title.value,projectName:projectName.value,
+    coverImageUrl:coverImageUrl.value,description:description.value,selectedTags:selectedTags.value,
+    claimDays:claimDays.value,completionHours:completionHours.value,reviewHours:reviewHours.value,submissionLimit:submissionLimit.value,
+    taskType:taskType.value,rewardType:rewardType.value,rewardUnit:rewardUnit.value,quota:quota.value,rulesText:rulesText.value,
+    publisherAlias:publisherAlias.value,hideMaterialPack:hideMaterialPack.value,talentCategoryCode:talentCategoryCode.value,
+    minLevelCode:minLevelCode.value,steps:steps.value.map(item=>({...item})),
+  }
+}
+
+function restorePublisherDraft(){
+  try{
+    const raw=uni.getStorageSync(DRAFT_KEY)
+    if(!raw||typeof raw!=='object')return
+    const draft=raw as ReturnType<typeof draftPayload>
+    if(typeof draft.title==='string')title.value=draft.title
+    if(typeof draft.description==='string')description.value=draft.description
+    if(typeof draft.coverImageUrl==='string')coverImageUrl.value=draft.coverImageUrl
+    if(typeof draft.projectName==='string')projectName.value=draft.projectName
+    if(typeof draft.category==='string')category.value=draft.category
+    if(typeof draft.device==='string')device.value=draft.device
+    if(typeof draft.scenario==='string'&&draft.scenario)scenario.value=draft.scenario
+    if(Array.isArray(draft.selectedTags))selectedTags.value=draft.selectedTags
+    if(Number(draft.claimDays)>0)claimDays.value=Number(draft.claimDays)
+    if(Number(draft.completionHours)>0)completionHours.value=Number(draft.completionHours)
+    if(Number(draft.reviewHours)>0)reviewHours.value=Number(draft.reviewHours)
+    if(Number(draft.submissionLimit)>0)submissionLimit.value=Number(draft.submissionLimit)
+    if(typeof draft.taskType==='string')taskType.value=draft.taskType
+    if(draft.rewardType==='points'||draft.rewardType==='wallet_balance')rewardType.value=draft.rewardType
+    if(Number(draft.rewardUnit)>0)rewardUnit.value=Number(draft.rewardUnit)
+    if(Number(draft.quota)>0)quota.value=Number(draft.quota)
+    if(typeof draft.rulesText==='string')rulesText.value=draft.rulesText
+    if(typeof draft.publisherAlias==='string')publisherAlias.value=draft.publisherAlias
+    hideMaterialPack.value=draft.hideMaterialPack===true
+    if(typeof draft.talentCategoryCode==='string')talentCategoryCode.value=draft.talentCategoryCode
+    if(typeof draft.minLevelCode==='string')minLevelCode.value=draft.minLevelCode
+    if(Array.isArray(draft.steps)&&draft.steps.length)steps.value=draft.steps
+    draftRestored.value=true
+  }catch{/* 草稿损坏时忽略，按空表单继续 */}
+}
+
+function scheduleDraftSave(){
+  if(pendingEditId.value||editingTaskId.value)return
+  if(draftTimer)clearTimeout(draftTimer)
+  draftTimer=setTimeout(()=>{
+    try{uni.setStorageSync(DRAFT_KEY,draftPayload())}catch{/* 存储已满时忽略，不阻断填写 */}
+  },400)
+}
+
+function clearDraft(){
+  if(draftTimer)clearTimeout(draftTimer)
+  draftTimer=null
+  try{uni.removeStorageSync(DRAFT_KEY)}catch{/* ignore */}
+  draftRestored.value=false
+}
+
 const requiredBudget=computed(()=>rewardType.value==='points'?Math.max(0,Math.round(rewardUnit.value))*Math.max(0,Math.round(quota.value)):Math.max(0,Math.round(rewardUnit.value*100))*Math.max(0,Math.round(quota.value)))
 const selectedPool=computed(()=>pools.value.find(item=>item.id===selectedBudgetPoolId.value)||null)
 const matchingPool=computed(()=>selectedPool.value||pools.value.find(item=>item.available_amount>=requiredBudget.value)||null)
@@ -258,7 +337,15 @@ let enteringPublisher=false
 let leavingPublisher=false
 
 const preferTalent=ref(false)
-onLoad((options)=>{preferTalent.value=options?.kind==='talent'; pendingEditId.value=String(options?.edit||'')})
+onLoad((options)=>{
+  preferTalent.value=options?.kind==='talent'
+  pendingEditId.value=String(options?.edit||'')
+  // 新建任务时恢复本地草稿；编辑已有任务不读草稿，避免覆盖线上版本。
+  if(!pendingEditId.value){
+    restorePublisherDraft()
+    watch(()=>JSON.stringify(draftPayload()),()=>scheduleDraftSave())
+  }
+})
 onShow(async()=>{await modules.ensureReady();if(!moduleEnabled.value)return;void enterPublisher()})
 
 async function enterPublisher(){
@@ -347,24 +434,32 @@ function optionLabel(options:Array<{value:string;label:string}>,value:string){re
 function poolAmountText(value:number){return rewardType.value==='points'?`${value} 积分`:`¥${(value/100).toFixed(2)}`}
 function addStep(){if(steps.value.length>=20)return uni.showToast({title:'最多添加 20 个步骤',icon:'none'});steps.value.push({id:`step-${Date.now()}`,title:'',description:'',input_type:'image',required:true})}
 function removeStep(index:number){steps.value.splice(index,1)}
-function jumpStage(index:number){if(index<stage.value)stage.value=index}
+function jumpStage(index:number){if(index<stage.value){stageError.value='';stage.value=index}}
 function validateStage(index:number){
-  if(index===0&&!scenario.value)return '暂无可用任务类型，请联系平台工作人员'
-  if(index===0&&isTalentTask.value&&!talentCategories.value.length)return '后台还没有配置达人任务类目，请联系平台工作人员'
-  if(index===0&&isTalentTask.value&&!talentCategoryCode.value)return '请选择达人任务类目'
-  if(index===0&&(!title.value.trim()||!description.value.trim()))return '请填写任务标题和说明'
-  if(index===0&&coverImageUrl.value.trim()&&!validCoverUrl(coverImageUrl.value))return '任务封面必须使用 HTTPS 图片地址'
-  if(index===1&&(claimDays.value<1||completionHours.value<1||reviewHours.value<1||submissionLimit.value<1))return '时限和提交次数必须大于 0'
-  if(index===2&&(!rewardUnit.value||!quota.value||!matchingPool.value))return '奖励、名额或预算池校验未通过'
+  fieldErrors.value={}
+  stageError.value=''
+  const fail=(field:string,message:string)=>{fieldErrors.value={...fieldErrors.value,[field]:message};stageError.value=message;return message}
+  if(index===0&&!scenario.value)return fail('scenario','暂无可用任务类型，请联系平台工作人员')
+  if(index===0&&isTalentTask.value&&!talentCategories.value.length)return fail('talent_category','后台还没有配置达人任务类目，请联系平台工作人员')
+  if(index===0&&isTalentTask.value&&!talentCategoryCode.value)return fail('talent_category','请选择达人任务类目')
+  if(index===0&&!title.value.trim())return fail('title','请填写任务标题')
+  if(index===0&&!description.value.trim())return fail('description','请填写任务说明')
+  if(index===0&&coverImageUrl.value.trim()&&!validCoverUrl(coverImageUrl.value))return fail('cover','任务封面必须使用 HTTPS 图片地址')
+  // 预算与预算池前置到第一、二步提示，避免填到最后才发现额度不足。
+  if(index===0&&requiredBudget.value>0&&pools.value.length>0&&!matchingPool.value)return fail('budget',`预算池可用额度不足，无法锁定 ${budgetText.value}，请先补充预算后再发布`)
+  if(index===1&&(claimDays.value<1||completionHours.value<1||reviewHours.value<1||submissionLimit.value<1))return fail('limits','时限和提交次数必须大于 0')
+  if(index===1&&requiredBudget.value>0&&pools.value.length>0&&!matchingPool.value)return fail('budget',`预算池可用额度不足，无法锁定 ${budgetText.value}，请先补充预算后再发布`)
+  if(index===2&&(!rewardUnit.value||!quota.value))return fail('budget','请填写单人奖励和奖励名额')
+  if(index===2&&!matchingPool.value)return fail('budget',`预算池可用额度不足，无法锁定 ${budgetText.value}，请先补充预算后再发布`)
   if(index===3){
-    if(stepMediaBusy.value)return '案例素材仍在上传，请等待完成'
-    if(!steps.value.length||steps.value.some(item=>!item.title.trim()||!item.description.trim()))return '请完整填写每个任务步骤'
+    if(stepMediaBusy.value)return fail('steps','案例素材仍在上传，请等待完成')
+    if(!steps.value.length||steps.value.some(item=>!item.title.trim()||!item.description.trim()))return fail('steps','请完整填写每个任务步骤')
     for(const [stepIndex,item] of steps.value.entries()){
       const number=stepIndex+1
-      if(item.input_type==='link'&&!item.link_url?.trim())return `第 ${number} 步必须填写访问链接`
-      if(item.link_url?.trim()&&!validCoverUrl(item.link_url.trim()))return `第 ${number} 步的参考链接格式不正确`
-      if(item.example_image_url?.trim()&&!validCoverUrl(item.example_image_url.trim()))return `第 ${number} 步的案例图片地址格式不正确`
-      if(item.example_video_url?.trim()&&!validCoverUrl(item.example_video_url.trim()))return `第 ${number} 步的案例视频地址格式不正确`
+      if(item.input_type==='link'&&!item.link_url?.trim())return fail('steps',`第 ${number} 步必须填写访问链接`)
+      if(item.link_url?.trim()&&!validCoverUrl(item.link_url.trim()))return fail('steps',`第 ${number} 步的参考链接格式不正确`)
+      if(item.example_image_url?.trim()&&!validCoverUrl(item.example_image_url.trim()))return fail('steps',`第 ${number} 步的案例图片地址格式不正确`)
+      if(item.example_video_url?.trim()&&!validCoverUrl(item.example_video_url.trim()))return fail('steps',`第 ${number} 步的案例视频地址格式不正确`)
     }
   }
   return ''
@@ -383,8 +478,8 @@ function validCoverUrl(value:string){
   if(/^\d+(?:\.\d+){3}$/.test(host)&&host.split('.').some(part=>Number(part)>255))return false
   return true
 }
-function nextStage(){const error=validateStage(stage.value);if(error)return uni.showToast({title:error,icon:'none'});stage.value++}
-async function saveTask(publishAfter:boolean){if(!publisherToken.value||working.value)return;for(let index=0;index<4;index++){const error=validateStage(index);if(error){stage.value=index;return uni.showToast({title:error,icon:'none'})}}if(publishAfter&&!agreed.value)return uni.showToast({title:'请先同意悬赏发布规则',icon:'none'});working.value=true;try{await loadPools();const budgetPool=matchingPool.value;if(!budgetPool)throw new Error('请先选择可用预算池');if(publishAfter&&budgetPool.available_amount<requiredBudget.value)throw new Error('奖励预算不足，请调整奖励或名额');const now=Date.now();const claimStart=editingTaskId.value&&editClaimStartsAt.value?editClaimStartsAt.value:new Date(now+60000).toISOString();const claimEnd=editingTaskId.value&&editClaimEndsAt.value?editClaimEndsAt.value:new Date(now+claimDays.value*86400000).toISOString();const submitEnd=editingTaskId.value&&editSubmitEndsAt.value?editSubmitEndsAt.value:new Date(new Date(claimEnd).getTime()+completionHours.value*3600000).toISOString();const reward=rewardType.value==='points'?{type:'points',points:Math.round(rewardUnit.value)}:{type:'wallet_balance',balance_amount:Math.round(rewardUnit.value*100)};const payload={business_scenario:scenario.value,project_name:projectName.value.trim()||null,cover_image_url:coverImageUrl.value.trim()||null,supported_devices:device.value==='all'?['android','ios']:[device.value],visibility:'public',category:category.value,task_type:taskType.value,participation_mode:'claim_and_submit',verification_mode:'manual',title:title.value.trim(),description:description.value.trim(),tags:[...selectedTags.value],rewards:[reward],reward_budgets:[{reward_sequence:1,budget_pool_id:budgetPool.id}],reward_quota_total:Math.round(quota.value),reward_quota_per_cycle:taskType.value==='one_time'?null:Math.round(quota.value),completion_window_hours:Math.round(completionHours.value),submission_limit:Math.round(submissionLimit.value),review_deadline_hours:Math.round(reviewHours.value),appeal_deadline_days:7,appeal_limit:1,attachment_rules:{max_count:9,max_images:9,max_image_bytes:10485760},steps:steps.value.map(item=>({...item,link_url:item.link_url?.trim()||null,copy_text:item.copy_text||null,example_image_url:item.example_image_url?.trim()||null,example_video_url:item.example_video_url?.trim()||null})),claim_starts_at:claimStart,claim_ends_at:claimEnd,submit_ends_at:submitEnd,talent_only:isTalentTask.value,publisher_alias:publisherAlias.value.trim()||null,hide_material_pack_before_claim:hideMaterialPack.value,material_batch_id:materialBatchId.value||null,talent_category_code:isTalentTask.value?(talentCategoryCode.value||null):null,min_level_code:isTalentTask.value?(minLevelCode.value||null):null,rules:rulesText.value.split('\n').map(item=>item.trim()).filter(Boolean)};const task=editingTaskId.value?await updatePublisherTask(publisherToken.value,editingTaskId.value,payload,editingVersion.value||1):await createPublisherTask(publisherToken.value,payload);const wasEditing=Boolean(editingTaskId.value);editingTaskId.value=task.id;editingTaskTitle.value=task.title;editingVersion.value=task.version;editingStatus.value=task.status;pendingEditId.value=task.id;if(publishAfter)await publishPublisherTask(publisherToken.value,task.id);await load();if(publishAfter){materialBatchId.value='';void loadBatches();editingTaskId.value=null;editingTaskTitle.value='';editingVersion.value=null;editingStatus.value='';pendingEditId.value=''}uni.showToast({title:publishAfter?'已提交发布流程':(wasEditing?'新版本已保存':'草稿已保存'),icon:'success'})}catch(error){toastError(error,publishAfter?'发布失败，当前内容已保留为草稿':'保存失败')}finally{working.value=false}}
+function nextStage(){const error=validateStage(stage.value);if(error)return uni.showToast({title:error,icon:'none'});stageError.value='';stage.value++}
+async function saveTask(publishAfter:boolean){if(!publisherToken.value||working.value)return;for(let index=0;index<4;index++){const error=validateStage(index);if(error){stage.value=index;return uni.showToast({title:error,icon:'none'})}}if(publishAfter&&!agreed.value)return uni.showToast({title:'请先同意悬赏发布规则',icon:'none'});working.value=true;try{await loadPools();const budgetPool=matchingPool.value;if(!budgetPool)throw new Error('请先选择可用预算池');if(publishAfter&&budgetPool.available_amount<requiredBudget.value)throw new Error('奖励预算不足，请调整奖励或名额');const now=Date.now();const claimStart=editingTaskId.value&&editClaimStartsAt.value?editClaimStartsAt.value:new Date(now+60000).toISOString();const claimEnd=editingTaskId.value&&editClaimEndsAt.value?editClaimEndsAt.value:new Date(now+claimDays.value*86400000).toISOString();const submitEnd=editingTaskId.value&&editSubmitEndsAt.value?editSubmitEndsAt.value:new Date(new Date(claimEnd).getTime()+completionHours.value*3600000).toISOString();const reward=rewardType.value==='points'?{type:'points',points:Math.round(rewardUnit.value)}:{type:'wallet_balance',balance_amount:Math.round(rewardUnit.value*100)};const payload={business_scenario:scenario.value,project_name:projectName.value.trim()||null,cover_image_url:coverImageUrl.value.trim()||null,supported_devices:device.value==='all'?['android','ios']:[device.value],visibility:'public',category:category.value,task_type:taskType.value,participation_mode:'claim_and_submit',verification_mode:'manual',title:title.value.trim(),description:description.value.trim(),tags:[...selectedTags.value],rewards:[reward],reward_budgets:[{reward_sequence:1,budget_pool_id:budgetPool.id}],reward_quota_total:Math.round(quota.value),reward_quota_per_cycle:taskType.value==='one_time'?null:Math.round(quota.value),completion_window_hours:Math.round(completionHours.value),submission_limit:Math.round(submissionLimit.value),review_deadline_hours:Math.round(reviewHours.value),appeal_deadline_days:7,appeal_limit:1,attachment_rules:{max_count:9,max_images:9,max_image_bytes:10485760},steps:steps.value.map(item=>({...item,link_url:item.link_url?.trim()||null,copy_text:item.copy_text||null,example_image_url:item.example_image_url?.trim()||null,example_video_url:item.example_video_url?.trim()||null})),claim_starts_at:claimStart,claim_ends_at:claimEnd,submit_ends_at:submitEnd,talent_only:isTalentTask.value,publisher_alias:publisherAlias.value.trim()||null,hide_material_pack_before_claim:hideMaterialPack.value,material_batch_id:materialBatchId.value||null,talent_category_code:isTalentTask.value?(talentCategoryCode.value||null):null,min_level_code:isTalentTask.value?(minLevelCode.value||null):null,rules:rulesText.value.split('\n').map(item=>item.trim()).filter(Boolean)};const task=editingTaskId.value?await updatePublisherTask(publisherToken.value,editingTaskId.value,payload,editingVersion.value||1):await createPublisherTask(publisherToken.value,payload);const wasEditing=Boolean(editingTaskId.value);editingTaskId.value=task.id;editingTaskTitle.value=task.title;editingVersion.value=task.version;editingStatus.value=task.status;pendingEditId.value=task.id;if(publishAfter)await publishPublisherTask(publisherToken.value,task.id);await load();if(publishAfter){materialBatchId.value='';void loadBatches();editingTaskId.value=null;editingTaskTitle.value='';editingVersion.value=null;editingStatus.value='';pendingEditId.value=''}clearDraft();uni.showToast({title:publishAfter?'已提交发布流程':(wasEditing?'新版本已保存':'草稿已保存'),icon:'success'})}catch(error){toastError(error,publishAfter?'发布失败，当前内容已保留为草稿':'保存失败')}finally{working.value=false}}
 async function publishExisting(id:string){if(!publisherToken.value)return;try{await publishPublisherTask(publisherToken.value,id);await load();uni.showToast({title:'已提交发布流程',icon:'success'})}catch(error){toastError(error,'发布失败')}}
 function statusText(value:string){return({draft:'草稿',pending_approval:'待财务复核',published:'发布中',scheduled:'待开始',paused:'已暂停',closed:'已关闭'} as Record<string,string>)[value]||'状态待同步'}
 function toastError(error:unknown,fallback:string){if(handlePublisherAccessError(error))return;uni.showToast({title:error instanceof Error?error.message:fallback,icon:'none'})}
@@ -504,6 +599,17 @@ function toastError(error:unknown,fallback:string){if(handlePublisherAccessError
 .step-case-image{display:block;width:100%;max-height:420rpx;margin-top:14rpx;border-radius:16rpx;background:var(--pub-line,#EDEFEF)}
 .step-case-video{display:block;width:100%;height:360rpx;margin-top:14rpx;border-radius:16rpx;background:#111}
 .field-help{display:block;margin-top:10rpx;color:var(--pub-muted,#767C85);font-size:12px;line-height:1.55}
+.field-error{display:block;margin-top:8rpx;color:#FF3B30;font-size:12px;line-height:1.5}
+.input.invalid,.textarea.invalid{border-color:#FFB4AC;background:#FFF7F6}
+.budget-strip{display:flex;gap:12rpx;margin:16rpx 0 0}
+.budget-strip>view{flex:1;padding:20rpx 22rpx;border-radius:18rpx;background:#fff;box-shadow:0 8rpx 22rpx rgba(23,26,23,.04)}
+.bs-label{display:block;color:var(--pub-muted,#767C85);font-size:12px}
+.bs-value{display:block;margin-top:6rpx;color:#FF3B30;font-size:17px;font-weight:850}
+.bs-pool{display:block;margin-top:6rpx;color:var(--pub-deep,#08A152);font-size:17px;font-weight:850}
+.bs-pool.bad{color:#FF3B30}
+.draft-strip{display:flex;align-items:center;justify-content:space-between;margin-top:14rpx;padding:16rpx 22rpx;border-radius:16rpx;background:#EAF2FF;color:#345EC8;font-size:12px}
+.draft-strip text:last-child{font-weight:800;text-decoration:underline}
+.stage-error{margin-top:14rpx;padding:16rpx 22rpx;border-radius:16rpx;background:#FFEEEA;color:#C8372D;font-size:13px;line-height:1.5}
 .delete-link{color:#FF3B30;font-size:13px;font-weight:500}
 .required-row,.agreement-row{display:flex;align-items:flex-start;gap:12rpx;margin-top:18rpx;color:var(--pub-muted,#767C85);font-size:14px;line-height:1.55}
 .check{display:flex;align-items:center;justify-content:center;width:34rpx;height:34rpx;flex:none;border:1rpx solid var(--pub-line,#EDEFEF);border-radius:9rpx;color:transparent}

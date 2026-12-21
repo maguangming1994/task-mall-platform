@@ -167,10 +167,19 @@ class ExpressPickupOrderFlowTest extends TestCase
             ->assertOk()->assertJsonCount(0, 'data.items');
         $this->withToken($ownerToken)->getJson('/api/v1/express-pickup/orders?status=delivered')
             ->assertOk()->assertJsonPath('data.items.0.id', $orderId);
+        $adminToken = $this->adminToken('express-settle-admin');
+        $disputeUrl = "/api/v1/admin/express-pickup/orders/{$orderId}/dispute";
+        $this->withToken($adminToken)->postJson($disputeUrl, ['action' => 'open', 'reason' => '送达存疑'])
+            ->assertOk()->assertJsonPath('data.dispute_reason', '送达存疑');
+        $this->withToken($adminToken)->postJson('/api/v1/admin/express-pickup/settlements', [
+            'period_start' => now()->toDateString(),
+            'period_end' => now()->toDateString(),
+        ])->assertUnprocessable();
+        $this->withToken($adminToken)->postJson($disputeUrl, ['action' => 'reject', 'reason' => '签收已核实'])
+            ->assertOk()->assertJsonPath('data.dispute_opened_at', null);
         $this->withToken($ownerToken)->postJson("/api/v1/express-pickup/orders/{$orderId}/confirm")
             ->assertOk()->assertJsonPath('data.status', 'completed');
 
-        $adminToken = $this->adminToken('express-settle-admin');
         $settlement = $this->withToken($adminToken)->postJson('/api/v1/admin/express-pickup/settlements', [
             'period_start' => now()->toDateString(),
             'period_end' => now()->toDateString(),

@@ -4,11 +4,14 @@ namespace App\Modules\Carpool\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Carpool\Models\CarpoolSignup;
 use App\Modules\Carpool\Models\CarpoolTrip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminCarpoolController extends Controller
 {
@@ -44,19 +47,30 @@ class AdminCarpoolController extends Controller
         return ApiResponse::success(['items' => $items]);
     }
 
-    public function close(Request $request, CarpoolTrip $trip): JsonResponse
+    public function close(Request $request, CarpoolTrip $trip, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate([
-            'reason' => ['nullable', 'string', 'max:255'],
+            'reason' => ['required', 'string', 'max:255'],
+            'expected_status' => ['sometimes', Rule::in(['open', 'full'])],
+            'expected_seats' => ['sometimes', 'integer', 'min:0'],
         ]);
 
-        if ($trip->status !== CarpoolTrip::STATUS_CLOSED) {
-            $trip->update(['status' => CarpoolTrip::STATUS_CLOSED]);
-        }
+        return DB::transaction(function () use ($request, $trip, $data, $audit): JsonResponse {
+            $locked = CarpoolTrip::query()->lockForUpdate()->findOrFail($trip->id);
+            $locked->load(['creator:id,public_id,nickname', 'joinedSignups:id,trip_id,user_id,status']);
+            $count = $locked->joinedSignups->count();
+            if (! in_array($locked->status, [CarpoolTrip::STATUS_OPEN, CarpoolTrip::STATUS_FULL], true)
+                || ($data['expected_status'] ?? $locked->status) !== $locked->status
+                || (int) ($data['expected_seats'] ?? $count) !== $count) {
+                throw ValidationException::withMessages(['trip' => ['行程或报名人数已变化，请刷新后核对。']]);
+            }
+            $before = ['status' => $locked->status, 'seats_taken' => $count];
+            $locked->update(['status' => CarpoolTrip::STATUS_CLOSED]);
+            $audit->record($request->user(), 'carpool.trip.close', 'carpool_trip', $locked->public_id,
+                $before, ['status' => $locked->status, 'seats_taken' => $count], $data['reason']);
 
-        $trip->load(['creator:id,public_id,nickname', 'joinedSignups:id,trip_id,user_id,status']);
-
-        return ApiResponse::success($this->serialize($trip) + ['close_reason' => $data['reason'] ?? null]);
+            return ApiResponse::success($this->serialize($locked) + ['close_reason' => $data['reason']]);
+        });
     }
 
     /**

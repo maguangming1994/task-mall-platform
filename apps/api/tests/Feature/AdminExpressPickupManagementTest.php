@@ -171,6 +171,13 @@ class AdminExpressPickupManagementTest extends TestCase
         $this->assertCount(1, $list['items']);
         $this->assertSame('5***5', $list['items'][0]['pickup_code']);
         $this->assertSame('138****9002', $list['items'][0]['contact_phone']);
+        $url = "/api/v1/admin/express-pickup/orders/{$order->public_id}/cancel";
+        $this->withToken($token)->postJson($url, ['reason' => '异常', 'expected_status' => 'pending_payment'])->assertStatus(422);
+        $this->assertSame('pending_accept', $order->fresh()->status);
+        $payload = ['reason' => '异常', 'expected_status' => 'pending_accept'];
+        $this->withToken($token)->postJson($url, $payload)->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->withToken($token)->postJson($url, $payload)->assertStatus(422);
+        $this->assertSame(1, DB::table('operation_logs')->where('action', 'express_pickup.order.cancel')->count());
     }
 
     private function user(string $phone): User

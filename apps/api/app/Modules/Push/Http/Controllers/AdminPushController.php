@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Push\Models\PushLevel;
+use App\Modules\Push\Models\PushPosition;
 use App\Modules\Push\Models\PushSettlement;
 use App\Modules\Push\Models\PushSubmission;
 use App\Modules\Push\Models\PushTask;
@@ -496,6 +497,53 @@ class AdminPushController extends Controller
         $audit->record($admin, 'push_application.review', 'push_team_application', $application->public_id, $before, $this->push->presentApplication($reviewed));
 
         return ApiResponse::success($this->push->presentApplication($reviewed));
+    }
+
+    public function positions(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'status' => ['sometimes', 'in:active,closed'],
+            'reason' => ['sometimes', 'in:released,expired,team_closed,task_closed,membership_ended,unknown'],
+            'keyword' => ['sometimes', 'nullable', 'string', 'max:60'],
+        ]);
+        $query = PushPosition::query()->with(['task:id,title,ends_at', 'user:id,nickname'])->latest('id');
+        if (isset($data['reason'])) {
+            $query->where('status', 'closed');
+            if ($data['reason'] === 'unknown') {
+                $query->where(fn ($q) => $q->whereNull('close_reason')->orWhere('close_reason', ''));
+            } else {
+                $query->where('close_reason', $data['reason']);
+            }
+        } elseif (isset($data['status'])) {
+            $query->where('status', $data['status']);
+        }
+        if (isset($data['keyword'])) {
+            $like = '%'.$data['keyword'].'%';
+            $query->where(fn ($q) => $q->where('keyword', 'like', $like)
+                ->orWhereHas('task', fn ($task) => $task->where('title', 'like', $like)));
+        }
+        $page = $query->paginate(20);
+        $submissions = PushSubmission::query()->whereIn('position_id', $page->getCollection()->pluck('id'))
+            ->latest('id')->get(['position_id', 'public_id', 'status', 'commission_cents', 'created_at', 'settled_at'])
+            ->groupBy('position_id');
+
+        return ApiResponse::success([
+            'items' => $page->getCollection()->map(static fn (PushPosition $position) => [
+                'id' => $position->public_id,
+                'task' => $position->task?->title,
+                'member' => $position->user?->nickname,
+                'keyword' => $position->keyword,
+                'status' => $position->status,
+                'close_reason' => $position->close_reason,
+                'closed_at' => $position->closed_at?->toIso8601String(),
+                'expires_at' => $position->expires_at?->toIso8601String(),
+                'task_end' => $position->task?->ends_at?->toIso8601String(),
+                'submissions' => $submissions->get($position->id, collect())->map(
+                    static fn (PushSubmission $item) => $item->only(['public_id', 'status', 'commission_cents', 'created_at', 'settled_at'])
+                ),
+            ]),
+            'pagination' => ['page' => $page->currentPage(), 'total' => $page->total()],
+        ]);
     }
 
     public function submissions(Request $request): JsonResponse

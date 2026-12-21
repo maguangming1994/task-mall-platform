@@ -14,6 +14,7 @@ use App\Modules\Community\Models\ModerationAction;
 use App\Modules\Community\Services\CommunityModerationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CommunityModerationController extends Controller
 {
@@ -32,9 +33,29 @@ class CommunityModerationController extends Controller
         return ApiResponse::success($this->appealData($service->appeal($request->user(), $action, $data, $this->key($request))), 201);
     }
 
-    public function reports(): JsonResponse
+    public function reports(Request $request): JsonResponse
     {
-        return ApiResponse::success(['items' => ContentReport::query()->where('status', 'submitted')->latest()->limit(100)->get()->map(fn (ContentReport $report) => $this->reportData($report))]);
+        $query = ContentReport::query()->where('status', 'submitted');
+        if (! $request->has('report_id')) {
+            return ApiResponse::success(['items' => $query->latest()->limit(100)->get()->map(fn (ContentReport $report) => $this->reportData($report))]);
+        }
+
+        $id = $request->validate(['report_id' => ['required', 'string', 'max:64']])['report_id'];
+        $report = $query->where('public_id', $id)->where('content_type', 'post')->firstOrFail();
+        $post = CommunityPost::query()->findOrFail($report->content_id);
+        $version = $report->reported_version_no !== null
+            ? $post->versions()->where('version_no', $report->reported_version_no)->first(['version_no', 'title', 'content'])
+            : null;
+
+        return ApiResponse::success([
+            'reported_version' => $version?->only(['version_no', 'title', 'content']),
+            'published_version' => $post->published_version_no ? [
+                'version_no' => $post->published_version_no,
+                'title' => $post->title,
+                'content' => $post->content,
+                'status' => $post->status,
+            ] : null,
+        ]);
     }
 
     public function appeals(): JsonResponse
@@ -58,6 +79,8 @@ class CommunityModerationController extends Controller
         abort_unless(in_array($contentType, ['post', 'comment'], true), 404);
         $data = $request->validate([
             'decision' => ['required', 'in:warning,hide,delete'],
+            'report_id' => ['required_with:expected_version', 'string', 'max:64'],
+            'expected_version' => ['required_with:report_id', 'integer', 'min:1'],
             'reason_code' => ['required', 'in:spam,sexual,fraud,abuse,infringement,illegal,other'],
             'note' => ['required', 'string', 'max:500'],
             'restrictions' => ['nullable', 'array', 'max:4'],
@@ -88,29 +111,25 @@ class CommunityModerationController extends Controller
         $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'note' => ['required', 'string', 'max:500']]); /** @var AdminUser $admin */
         $admin = $request->user();
 
-        // 终态保护：只有已提交的申诉可复核
-        if ($appeal->status !== 'submitted') {
-            return ApiResponse::error(
-                'APPEAL_ALREADY_FINISHED',
-                '该申诉已经完成复核，不能重复操作。',
-                409,
+        return DB::transaction(function () use ($admin, $appeal, $data, $service, $audit): JsonResponse {
+            $current = ContentAppeal::query()->lockForUpdate()->findOrFail($appeal->id);
+            if ($current->status !== 'submitted') {
+                return ApiResponse::error('APPEAL_ALREADY_FINISHED', '该申诉已经完成复核，不能重复操作。', 409);
+            }
+            $before = $this->appealData($current);
+            $after = $this->appealData($service->reviewAppeal($admin, $current, $data));
+            $audit->record(
+                $admin,
+                'community.appeal.'.$data['decision'],
+                'community_appeal',
+                $current->public_id,
+                $before,
+                $after,
+                $data['note'],
             );
-        }
 
-        $before = $this->appealData($appeal);
-        $reviewed = $service->reviewAppeal($admin, $appeal, $data);
-        $after = $this->appealData($reviewed);
-        $audit->record(
-            $admin,
-            'community.appeal.'.$data['decision'],
-            'community_appeal',
-            $appeal->public_id,
-            $before,
-            $after,
-            $data['note'],
-        );
-
-        return ApiResponse::success($after);
+            return ApiResponse::success($after);
+        }, 3);
     }
 
     private function key(Request $request): string

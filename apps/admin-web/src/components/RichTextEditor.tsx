@@ -32,6 +32,8 @@ export function RichTextEditor({ value = '', onChange, placeholder = '请输入�
   const [imageOpen, setImageOpen] = useState(false)
   const [resourceUrl, setResourceUrl] = useState('')
   const editor = useEditor({
+    // Let React commit the editor host before TipTap builds its view.
+    immediatelyRender: false,
     editable: !disabled,
     extensions: [
       StarterKit.configure({ link: false, underline: false }),
@@ -48,13 +50,13 @@ export function RichTextEditor({ value = '', onChange, placeholder = '请输入�
   })
 
   useEffect(() => {
-    if (!editor || editor.getHTML() === value) return
+    if (!editor || editor.isDestroyed || editor.getHTML() === value) return
     editor.commands.setContent(value || '', { emitUpdate: false })
   }, [editor, value])
 
-  useEffect(() => { editor?.setEditable(!disabled) }, [disabled, editor])
+  useEffect(() => { if (editor && !editor.isDestroyed) editor.setEditable(!disabled) }, [disabled, editor])
 
-  if (!editor) return null
+  if (!editor || editor.isDestroyed) return null
 
   const toolbarButton = (label: string, icon: ReactNode, action: () => void, active = false, actionDisabled = false) => (
     <Tooltip title={label}>

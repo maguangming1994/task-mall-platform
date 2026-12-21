@@ -92,6 +92,8 @@ class SecondHandRefundController extends Controller
 
         if ($data['action'] === 'approve') {
             DB::transaction(function () use ($order, $refund, $data) {
+                $refund = SecondHandRefund::query()->lockForUpdate()->findOrFail($refund->id);
+                abort_unless($refund->status === 'pending', 409, '退款状态已变更');
                 $lockedOrder = SecondHandOrder::query()->lockForUpdate()->findOrFail($order->id);
                 abort_unless(in_array($lockedOrder->status, ['paid', 'shipped'], true), 409, '订单状态已变更');
 
@@ -119,11 +121,12 @@ class SecondHandRefundController extends Controller
                 }
             });
         } else {
-            $refund->update([
+            $changed = SecondHandRefund::query()->whereKey($refund->id)->where('status', 'pending')->update([
                 'status' => 'seller_rejected',
                 'seller_note' => $data['seller_note'] ?? null,
                 'seller_responded_at' => now(),
             ]);
+            abort_unless($changed === 1, 409, '退款状态已变更');
         }
         $refund = $refund->fresh(['order']);
         $this->notify->refundResponded($refund, $data['action'] === 'approve');
@@ -175,8 +178,13 @@ class SecondHandRefundController extends Controller
         $user = $request->user();
         abort_unless($order->buyer_user_id === $user->id, 403);
 
-        $refund = SecondHandRefund::query()->where('order_id', $order->id)->where('status', 'seller_rejected')->firstOrFail();
-        $refund->update(['status' => 'arbitrating']);
+        $refund = DB::transaction(function () use ($order) {
+            $locked = SecondHandRefund::query()->where('order_id', $order->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'seller_rejected', 409, '退款状态已变更');
+            $locked->update(['status' => 'arbitrating']);
+
+            return $locked;
+        });
 
         return ApiResponse::success($this->present($refund));
     }
@@ -213,6 +221,8 @@ class SecondHandRefundController extends Controller
         $data = $request->validate([
             'decision' => ['required', 'in:approve,reject'],
             'note' => ['required', 'string', 'max:500'],
+            'expected_status' => ['sometimes', 'in:seller_rejected,arbitrating'],
+            'expected_cents' => ['sometimes', 'integer', 'min:0'],
         ]);
         /** @var AdminUser $admin */
         $admin = $request->user();
@@ -220,10 +230,15 @@ class SecondHandRefundController extends Controller
         $refund = DB::transaction(function () use ($refund, $data, $admin) {
             $refund = SecondHandRefund::query()->lockForUpdate()->findOrFail($refund->id);
             abort_unless(in_array($refund->status, ['pending', 'arbitrating', 'seller_rejected'], true), 409, '当前退款状态不可仲裁');
+            abort_if(isset($data['expected_status']) && $data['expected_status'] !== $refund->status, 409, '介入状态已变更');
+            abort_if(isset($data['expected_cents']) && (int) $data['expected_cents'] !== $refund->amount, 409, '退款金额已变更');
 
             if ($data['decision'] === 'approve') {
                 $order = SecondHandOrder::query()->lockForUpdate()->findOrFail($refund->order_id);
                 abort_unless(in_array($order->status, ['paid', 'shipped'], true), 409, '订单状态已变更');
+                abort_unless($refund->buyer_user_id === $order->buyer_user_id
+                    && $refund->seller_user_id === $order->seller_user_id
+                    && $refund->amount >= 0 && $refund->amount === (int) $order->paid_amount, 409, '退款资料与订单不一致');
 
                 if ($refund->amount > 0) {
                     $buyer = User::query()->findOrFail($refund->buyer_user_id);

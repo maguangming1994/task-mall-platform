@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Community\Http\Controllers\CommunityModerationController;
 use App\Modules\Community\Models\ContentReport;
 use App\Modules\Community\Models\UserRestriction;
 use App\Modules\Community\Services\CommunityContentService;
 use App\Modules\Community\Services\CommunityModerationService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
@@ -37,9 +39,29 @@ class CommunityModerationFlowTest extends TestCase
         $this->assertSame(10, $author->assetAccount()->firstOrFail()->points_available);
 
         $first = $moderation->report($reporter, 'post', $post->public_id, ['reason_code' => 'spam', 'description' => '疑似广告。'], 'content-report-001');
+        $this->assertSame(1, $first->reported_version_no);
+        $post = $content->editPost($author, $post, ['title' => '修改后的社区测试帖', 'content' => '修改后只保留这段文字，用于核对首次举报时的历史版本。']);
+        $post = $content->reviewPost($originalReviewer, $post, ['decision' => 'approve', 'note' => '第二次内容审核通过。']);
+        $response = app(CommunityModerationController::class)->reports(new Request(['report_id' => $first->public_id]))->getData(true);
+        $this->assertSame('社区举报处置测试帖', $response['data']['reported_version']['title']);
+        $this->assertSame(2, $response['data']['published_version']['version_no']);
         $updated = $moderation->report($reporter, 'post', $post->public_id, ['reason_code' => 'fraud', 'description' => '补充：疑似欺诈。'], 'content-report-002');
         $this->assertSame($first->public_id, $updated->public_id);
         $this->assertSame('fraud', $updated->reason_code);
+        $this->assertSame(1, $updated->reported_version_no);
+        foreach ([[$updated->public_id, 1], ['different-report', 2]] as [$reportId, $version]) {
+            try {
+                $moderation->moderate($originalReviewer, 'post', $post->public_id, [
+                    'decision' => 'hide', 'reason_code' => 'fraud', 'note' => '旧页面操作',
+                    'report_id' => $reportId, 'expected_version' => $version,
+                ], 'stale-moderation-'.$version);
+                $this->fail('Expected stale moderation to be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('report_id', $exception->errors());
+            }
+            $this->assertSame('published', $post->fresh()->status);
+            $this->assertSame('submitted', $updated->fresh()->status);
+        }
         $this->assertDatabaseCount('content_reports', 1);
 
         $action = $moderation->moderate($originalReviewer, 'post', $post->public_id, ['decision' => 'hide', 'reason_code' => 'fraud', 'note' => '核验后先隐藏并限制发帖。', 'restrictions' => ['post'], 'restriction_days' => 3], 'moderation-action-001');

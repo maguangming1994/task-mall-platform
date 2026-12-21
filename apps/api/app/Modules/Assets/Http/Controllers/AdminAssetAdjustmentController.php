@@ -79,8 +79,22 @@ class AdminAssetAdjustmentController extends Controller
         return ApiResponse::success(['id' => $coupon->public_id, 'status' => $coupon->status]);
     }
 
-    public function withdrawals(Request $request, WalletWithdrawalService $withdrawals): JsonResponse
+    public function withdrawals(Request $request, WalletWithdrawalService $withdrawals, AssetLedgerService $ledger): JsonResponse
     {
+        if ($request->has('withdrawal_no')) {
+            $number = $request->validate(['withdrawal_no' => ['required', 'string', 'max:100']])['withdrawal_no'];
+            $record = WalletWithdrawal::query()->where('withdrawal_no', $number)->firstOrFail();
+
+            return ApiResponse::success([
+                'withdrawal_no' => $record->withdrawal_no,
+                'status' => $record->status,
+                'requested_amount' => $record->requested_amount_cents,
+                'fee_amount' => $record->fee_amount_cents,
+                'received_amount' => $record->received_amount_cents,
+                'entries' => $ledger->withdrawalEntries($record),
+            ]);
+        }
+
         $status = $request->string('status', 'reviewing')->toString();
         $items = WalletWithdrawal::query()->when($status !== '', fn ($query) => $query->where('status', $status))->latest('id')->limit(100)->get()
             ->map(fn (WalletWithdrawal $withdrawal) => $withdrawals->present($withdrawal));

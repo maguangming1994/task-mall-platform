@@ -12,6 +12,14 @@ use Illuminate\Http\Request;
 
 class ExpressPickupOrderController extends Controller
 {
+    public function dispute(Request $request, ExpressPickupOrder $order, ExpressPickupOrderService $service): JsonResponse
+    {
+        $data = $request->validate(['action' => 'required|in:open,withdraw', 'reason' => 'required|string|max:200']);
+        $result = $service->dispute($order, $request->user()->id, $data['action'], $data['reason'], false);
+
+        return ApiResponse::success($service->present($result, false));
+    }
+
     public function index(Request $request, ExpressPickupOrderService $service): JsonResponse
     {
         /** @var User $user */

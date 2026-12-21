@@ -734,6 +734,13 @@ class CheckoutOrderCreationFlowTest extends TestCase
         $this->assertStringContainsString(number_format($first->json('data.refund_cash_amount') / 100, 2, '.', ''), $partialRefundBody);
         $this->assertStringContainsString('积分 '.$first->json('data.refund_points'), $partialRefundBody);
         $this->assertDatabaseHas('refunds', ['public_id' => $first->json('data.id'), 'coupon_returned' => false]);
+        $lookup = '/api/v1/admin/refunds?order_no='.rawurlencode($order['order_no']);
+        $this->withToken($admin)->getJson($lookup)->assertOk()
+            ->assertJsonPath('data.coupon_used', true)
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.platform_restock', 2)
+            ->assertJsonPath('data.items.0.coupon_returned', false)
+            ->assertJsonPath('data.items.0.refund_cash_amount', $first->json('data.refund_cash_amount'));
         $this->assertDatabaseHas('user_coupons', ['id' => $coupon->id, 'status' => 'used']);
         $this->assertDatabaseHas('orders', ['public_id' => $order['id'], 'status' => 'partially_refunded']);
         $remainingItem = $this->userRequest($token)->getJson('/api/v1/orders/'.$order['id'])->assertOk()
@@ -754,6 +761,15 @@ class CheckoutOrderCreationFlowTest extends TestCase
             'decision' => 'approve', 'note' => '累计已达到整单全额退款。',
         ])->assertOk();
         $this->assertDatabaseHas('refunds', ['public_id' => $second->json('data.id'), 'coupon_returned' => true]);
+        $details = collect($this->withToken($admin)->getJson($lookup)->assertOk()
+            ->assertJsonCount(2, 'data.items')->json('data.items'));
+        $this->assertSame(1, $details->where('coupon_returned', true)->count());
+        $this->assertSame(3, $details->sum('platform_restock'));
+        $this->assertSame($initialItem['paid_cash_amount'], $details->sum('refund_wallet_amount'));
+        $this->assertSame(0, $details->sum('refund_external_amount'));
+        $this->assertSame(0, $details->sum('store_restock'));
+        $this->assertSame($initialItem['paid_cash_amount'], $details->sum('refund_cash_amount'));
+        $this->assertSame($initialItem['paid_points'], $details->sum('refund_points'));
         $this->assertSame(1, DB::table('notifications')->where('user_id', $user->id)->where('scene_code', 'order_partially_refunded')->count());
         $this->assertSame(1, DB::table('notifications')->where('user_id', $user->id)->where('scene_code', 'order_refunded')->count());
 
@@ -1014,6 +1030,25 @@ class CheckoutOrderCreationFlowTest extends TestCase
         ])->assertOk()->assertJsonPath('data.status', 'replacement_shipped')->assertJsonFragment(['direction' => 'replacement', 'tracking_no' => 'SF400000001']);
         $this->userRequest($token)->postJson('/api/v1/exchanges/'.$exchangeId.'/complete')->assertOk()->assertJsonPath('data.status', 'completed');
         $this->assertDatabaseHas('exchange_shipments', ['exchange_id' => DB::table('exchanges')->where('public_id', $exchangeId)->value('id'), 'direction' => 'replacement', 'status' => 'received']);
+    }
+
+    public function test_user_can_cancel_own_pending_payment_order_and_inventory_is_released(): void
+    {
+        $product = $this->product($this->adminToken('user-cancel-admin'), 'CANCEL-L', 'logistics', 3);
+        [$user, $token] = $this->loginAndConsent('13800138260');
+        $order = $this->payableLogisticsOrder($token, $product['sku_id'], 'wechat', 'user-cancel-order-1');
+        $other = $this->payableLogisticsOrder($token, $product['sku_id'], 'wechat', 'user-cancel-order-2');
+
+        $this->userRequest($token)->postJson('/api/v1/orders/'.$order['id'].'/cancel')
+            ->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->assertDatabaseHas('orders', ['public_id' => $order['id'], 'status' => 'cancelled']);
+        $this->assertDatabaseHas('inventory_reservations', ['status' => 'released']);
+        $this->userRequest($token)->getJson('/api/v1/orders/'.$order['id'])->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+        // 已取消订单不能重复取消；其他待付款订单仍可单独取消。
+        $this->userRequest($token)->postJson('/api/v1/orders/'.$order['id'].'/cancel')->assertStatus(422);
+        $this->userRequest($token)->postJson('/api/v1/orders/'.$other['id'].'/cancel')->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
     }
 
     private function localWechatNotification(string $id, string $paymentNo, string $state, int $amount): array

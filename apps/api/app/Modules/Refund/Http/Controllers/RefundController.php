@@ -52,6 +52,36 @@ class RefundController extends Controller
 
     public function adminIndex(Request $request): JsonResponse
     {
+        if ($request->has('order_no')) {
+            $number = $request->validate(['order_no' => ['required', 'string', 'max:100']])['order_no'];
+            $order = Order::query()->where('order_no', $number)->firstOrFail();
+            $refunds = Refund::query()->where('order_id', $order->id)->latest('id')->get();
+            $stock = static fn (string $table) => DB::table($table)
+                ->where('business_type', 'refund')->where('transaction_type', 'refund_return')
+                ->whereIn('business_id', $refunds->pluck('public_id'))
+                ->groupBy('business_id')->selectRaw('business_id, SUM(on_hand_change) AS quantity')
+                ->pluck('quantity', 'business_id');
+            $platform = $stock('inventory_transactions');
+            $stores = $stock('store_inventory_transactions');
+
+            return ApiResponse::success([
+                'order_no' => $order->order_no,
+                'coupon_used' => $order->user_coupon_id !== null,
+                'items' => $refunds->map(static fn (Refund $refund) => [
+                    'refund_no' => $refund->refund_no,
+                    'status' => $refund->status,
+                    'refund_cash_amount' => $refund->refund_cash_amount,
+                    'refund_wallet_amount' => $refund->refund_wallet_amount,
+                    'refund_external_amount' => $refund->refund_external_amount,
+                    'refund_points' => $refund->refund_points,
+                    'coupon_returned' => $refund->coupon_returned,
+                    'platform_restock' => (int) $platform->get($refund->public_id, 0),
+                    'store_restock' => (int) $stores->get($refund->public_id, 0),
+                    'completed_at' => $refund->completed_at?->toIso8601String(),
+                ]),
+            ]);
+        }
+
         $status = $request->validate(['status' => ['nullable', 'string', 'max:24']])['status'] ?? null;
         $query = Refund::query()->with(['order:id,order_no', 'payment:id,payment_no', 'user:id,public_id,nickname'])->latest();
         if ($status) {

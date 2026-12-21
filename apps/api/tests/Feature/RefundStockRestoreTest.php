@@ -36,6 +36,14 @@ class RefundStockRestoreTest extends TestCase
 
         $this->assertDatabaseHas('inventories', ['on_hand_quantity' => 2, 'reserved_quantity' => 0]);
         $this->assertDatabaseHas('inventory_transactions', ['transaction_type' => 'refund_return', 'on_hand_change' => 1]);
+        $this->withToken($adminToken)->getJson('/api/v1/admin/refunds?order_no='.$order['order_no'])
+            ->assertOk()->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.status', 'succeeded')
+            ->assertJsonPath('data.items.0.platform_restock', 1)
+            ->assertJsonPath('data.items.0.store_restock', 0)
+            ->assertJsonMissingPath('data.items.0.user');
+        $this->withToken($adminToken)->getJson('/api/v1/admin/refunds?order_no=missing')->assertNotFound();
+
     }
 
     public function test_refund_only_after_shipping_keeps_stock_untouched(): void

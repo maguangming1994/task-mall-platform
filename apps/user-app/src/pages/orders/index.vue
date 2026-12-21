@@ -34,6 +34,9 @@
       <text v-if="order.package_fee_amount || order.packing_fee_amount" class="shipping">含餐盒费 ¥{{ money(order.package_fee_amount || 0) }} · 打包费 ¥{{ money(order.packing_fee_amount || 0) }}</text>
       <text v-if="order.shipping_amount" class="shipping">含现金运费 ¥{{ money(order.shipping_amount) }}</text>
       <button v-if="order.status === 'pending_payment'" class="pay" :loading="payingOrderId === order.id || isPaymentPolling(order.id)" :disabled="!!payingOrderId || isPaymentPolling(order.id)" @click.stop="pay(order)">{{ isPaymentPolling(order.id) ? '支付结果确认中…' : (order.cash_payment_method === 'wallet' ? '余额全额支付' : '在线支付') }}</button>
+      <view v-if="order.status === 'pending_payment'" class="order-actions">
+        <button class="cancel" :loading="cancellingOrderId === order.id" :disabled="!!cancellingOrderId || !!payingOrderId || isPaymentPolling(order.id)" @click.stop="cancel(order)">取消订单</button>
+      </view>
     </view>
 
     <view v-if="!loading && !loadError && !filteredOrders.length" class="state-card">
@@ -60,7 +63,7 @@ import TradeThumb from '@/components/TradeThumb.vue'
 import { listProducts, type MallProduct } from '@/api/products'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { createPayment, getPayment, listAllOrders, type Order, type Payment } from '@/api/orders'
+import { createPayment, getPayment, listAllOrders, cancelOrder, type Order, type Payment } from '@/api/orders'
 import { formatDateTime as formatTime } from '@/utils/dateTime'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -85,6 +88,7 @@ const orders = ref<Order[]>([])
 const loading = ref(false)
 const loadError = ref('')
 const payingOrderId = ref('')
+const cancellingOrderId = ref('')
 const pendingPaymentByOrder = ref<Record<string, string>>({})
 const pendingPaymentStorageKey = 'task_mall_pending_payment'
 const activeStatus = ref('all')
@@ -249,6 +253,28 @@ async function resumeStoredPayment() {
   await pollPayment(stored.paymentId, stored.orderId)
 }
 async function refreshOrders() { if (auth.accessToken) orders.value = await listAllOrders(auth.accessToken) }
+
+async function cancel(order: Order) {
+  if (!auth.accessToken || cancellingOrderId.value) return
+  const confirmed = await uni.showModal({
+    title: '取消订单',
+    content: '取消后将释放库存、积分与优惠券占用，确定取消该订单吗？',
+    confirmText: '取消订单',
+    confirmColor: '#FF3B30',
+  })
+  if (!confirmed.confirm) return
+  cancellingOrderId.value = order.id
+  try {
+    await cancelOrder(auth.accessToken, order.id)
+    clearPendingPayment(order.id)
+    await refreshOrders()
+    uni.showToast({ title: '订单已取消', icon: 'success' })
+  } catch (error) {
+    uni.showToast({ title: error instanceof Error ? error.message : '取消失败，请重试', icon: 'none' })
+  } finally {
+    cancellingOrderId.value = ''
+  }
+}
 function openAfterSales() { uni.navigateTo({ url: '/pages/after-sales/index' }) }
 function openProducts() { uni.reLaunch({ url: '/pages/products/index' }) }
 function openOrder(order: Pick<Order, 'id'>) { uni.navigateTo({ url: `/pages/order-detail/index?id=${encodeURIComponent(order.id)}` }) }
@@ -300,6 +326,10 @@ function tabCount(status: string) { return status === 'all' ? visibleOrders.valu
 .pay{height:80rpx;margin-top:20rpx;border-radius:999rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:28rpx;font-weight:700;line-height:80rpx;box-shadow:0 12rpx 28rpx rgba(11,191,99,.3)}
 .pay::after{border:0}
 .pay[disabled]{opacity:.5}
+.order-actions{display:flex;justify-content:flex-end;margin-top:14rpx}
+.cancel{height:68rpx;padding:0 34rpx;border:1rpx solid #e5e7eb;border-radius:999rpx;background:#fff;color:#767C85;font-size:26rpx;font-weight:600;line-height:66rpx}
+.cancel::after{border:0}
+.cancel[disabled]{opacity:.5}
 .state-card{margin:20rpx 24rpx 0;padding:80rpx 40rpx;border-radius:32rpx;background:#fff;text-align:center}
 .state-icon{display:flex;align-items:center;justify-content:center;width:120rpx;height:120rpx;margin:0 auto;border-radius:32rpx;background:#E7F9EF;color:#08A152;font-size:34rpx;font-weight:800}
 .state-title{display:block;margin-top:24rpx;font-size:30rpx;font-weight:700}

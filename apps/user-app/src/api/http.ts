@@ -184,7 +184,10 @@ function sendRequest<T>(options: ApiRequestOptions): Promise<T> {
         }
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
-          resolve((response.data as ApiEnvelope<T>).data)
+          const body = response.data as ApiEnvelope<T> | T
+          // 兼容未包裹 data 的扁平响应（如 /system/version），否则页面只能拿到 undefined。
+          const wrapped = body !== null && typeof body === 'object' && !Array.isArray(body) && 'data' in (body as Record<string, unknown>)
+          resolve(wrapped ? (body as ApiEnvelope<T>).data : body as T)
           return
         }
 
@@ -208,7 +211,9 @@ function sendRequest<T>(options: ApiRequestOptions): Promise<T> {
         ))
       },
       fail(error) {
-        reject(new ApiError('NETWORK_ERROR', error.errMsg || '网络连接失败。', 0))
+        // 不把 request:fail 之类的运行时错误串直接暴露给用户。
+        console.warn('[api] 网络请求失败', error?.errMsg || error)
+        reject(new ApiError('NETWORK_ERROR', '网络连接失败，请检查网络后重试。', 0))
       },
     })
   })

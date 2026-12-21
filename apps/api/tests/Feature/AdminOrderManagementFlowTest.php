@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Account\Models\UserAssetAccount;
 use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Permission;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Audit\Models\OperationLog;
 use App\Modules\Auth\Services\PhoneVerificationService;
+use App\Modules\Campus\Models\Campus;
 use App\Modules\Fulfillment\Models\Fulfillment;
 use App\Modules\Order\Http\Controllers\AdminOrderController;
 use App\Modules\Order\Models\Order;
@@ -39,6 +41,28 @@ class AdminOrderManagementFlowTest extends TestCase
             ->get('/api/v1/test-admin/orders/{order}', [AdminOrderController::class, 'show']);
         Route::middleware(['api', 'auth.admin', 'admin.permission:fulfillment.manage|after_sale.review'])
             ->post('/api/v1/test-admin/orders/{order}/cancel', [AdminOrderController::class, 'cancel']);
+    }
+
+    public function test_finance_only_requires_exact_order_number_and_cannot_read_private_fields_or_cancel(): void
+    {
+        $this->seed(RbacSeeder::class);
+        $role = Role::query()->create(['code' => 'finance_only', 'name' => '纯财务', 'scope' => 'global']);
+        $role->permissions()->attach(Permission::query()->where('code', 'finance.manage')->firstOrFail()->id);
+        [$admin, $token] = $this->admin('exact-only', 'finance_only');
+        [$order] = $this->order($admin, $this->customer('13800139009'), 'LOOKUP-001', 'pending_fulfillment', 1, 0);
+        $base = '/api/v1/admin/orders';
+        $this->withToken($token)->getJson($base)->assertUnprocessable();
+        $this->withToken($token)->getJson($base.'?search=LOOKUP')->assertUnprocessable();
+        $this->withToken($token)->getJson($base.'?order_no=LOOKUP%25')->assertNotFound();
+        $this->withToken($token)->getJson($base.'?order_no=LOOKUP-001')->assertOk()
+            ->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.order_no', 'LOOKUP-001')
+            ->assertJsonMissingPath('data.items.0.user')->assertJsonMissingPath('data.items.0.address_snapshot')
+            ->assertJsonMissingPath('data.items.0.id')->assertJsonMissingPath('data.summary');
+        $this->withToken($token)->getJson($base.'/'.$order->public_id)->assertForbidden();
+        $this->withToken($token)->postJson($base.'/'.$order->public_id.'/cancel', ['reason' => '无权限测试'])->assertForbidden();
+        $campus = Campus::query()->create(['name' => '隔离校区', 'code' => 'exact-other', 'status' => 'active']);
+        $this->withToken($token)->withHeader('X-Campus-Id', $campus->public_id)
+            ->getJson($base.'?order_no=LOOKUP-001')->assertNotFound();
     }
 
     public function test_authorized_admin_can_filter_search_and_paginate_orders(): void

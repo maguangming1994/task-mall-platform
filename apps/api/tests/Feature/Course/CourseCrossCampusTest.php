@@ -3,6 +3,8 @@
 namespace Tests\Feature\Course;
 
 use App\Models\User;
+use App\Modules\Admin\Models\AdminUser;
+use App\Modules\Admin\Models\Role;
 use App\Modules\Auth\Models\UserDevice;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
@@ -65,6 +67,20 @@ class CourseCrossCampusTest extends TestCase
         $enrollment = CourseEnrollment::query()->where('public_id', $enrolled->json('data.enrollment.id'))->firstOrFail();
         $this->assertSame($campusB->id, (int) $enrollment->campus_id);
         $this->assertSame($student->id, (int) $enrollment->user_id);
+        $password = Str::random(32);
+        $admin = AdminUser::query()->create(['account' => 'enrollment-review', 'display_name' => '课程管理员', 'password' => $password, 'status' => 'active']);
+        $admin->roles()->attach(Role::query()->where('code', 'super_admin')->value('id'));
+        $token = $this->postJson('/api/v1/admin/auth/login', ['account' => $admin->account, 'password' => $password])
+            ->assertOk()->json('data.access_token');
+        $url = '/api/v1/admin/course-enrollments?course_campus=A&student_campus=B';
+        $this->withToken($token)->getJson($url)->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.course_campus', 'A 大学')
+            ->assertJsonPath('data.items.0.student_campus', 'B 大学')
+            ->assertJsonMissingPath('data.items.0.user_id');
+        $this->withToken($token)->getJson('/api/v1/admin/course-enrollments?student_campus=A')
+            ->assertOk()->assertJsonCount(0, 'data.items');
+
     }
 
     private function campus(string $code, string $name): Campus

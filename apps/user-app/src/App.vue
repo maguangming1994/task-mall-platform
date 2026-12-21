@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onLaunch, onShow, onHide } from "@dcloudio/uni-app";
+import { onLaunch, onShow, onHide, onPageNotFound } from "@dcloudio/uni-app";
 import { useModulesStore } from '@/stores/modules'
 import { useIconConfigStore } from '@/stores/icons'
 import { useCampusProfileStore } from '@/stores/campusProfile'
@@ -54,6 +54,31 @@ function handleCampusRequired(code?: string) {
   showCampusRequiredModal(code)
 }
 
+/** 无效路由兜底：小程序 / App 走 onPageNotFound，H5 直链无匹配页面时页面栈为空。 */
+function goNotFound() {
+  uni.reLaunch({ url: '/pages/not-found/index' })
+}
+
+let notFoundRedirected = false
+function guardMissingRoute() {
+  if (notFoundRedirected) return
+  // #ifdef H5
+  const hash = window.location.hash || ''
+  if (!hash.startsWith('#/pages/') || hash.startsWith('#/pages/not-found/')) return
+  setTimeout(() => {
+    if (notFoundRedirected || getCurrentPages().length > 0) return
+    notFoundRedirected = true
+    goNotFound()
+  }, 1000)
+  // #endif
+}
+
+onPageNotFound(() => {
+  if (notFoundRedirected) return
+  notFoundRedirected = true
+  goNotFound()
+})
+
 /** 分享链接 / 二维码携带的圈子口令：?circle_code=xxx */
 function launchedCircleCode(): string {
   try {
@@ -104,6 +129,7 @@ onLaunch(() => {
 onShow(() => {
   // 登录用户未绑校 / 档案不完整时强制进入三步绑校向导
   void ensureCampusBinding()
+  guardMissingRoute()
 });
 onHide(() => {
   // Sensitive drafts are persisted by their owning pages before backgrounding.

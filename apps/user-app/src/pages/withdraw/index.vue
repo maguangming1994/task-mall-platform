@@ -2,7 +2,8 @@
   <view class="mine-page wd-page">
     <MineSkyHeader title="余额提现" compact />
     <view class="mine-body">
-      <ModulePlaceholder v-if="modules.resolved && (!moduleEnabled || modules.reviewing)" code="module_withdraw" />
+      <RequestFeedback v-if="!auth.accessToken" message="登录后可申请提现" action="去登录" @retry="openLogin" />
+      <ModulePlaceholder v-else-if="modules.resolved && (!moduleEnabled || modules.reviewing)" code="module_withdraw" />
       <view v-else-if="!modules.resolved" class="mp-skeleton">
         <view class="tm-skeleton" style="height: 220rpx; border-radius: 24rpx; margin: 24rpx 4rpx;" />
         <view class="tm-skeleton" style="height: 320rpx; border-radius: 24rpx; margin: 20rpx 4rpx;" />
@@ -182,6 +183,7 @@ import { listBankCards, type BankCard } from '@/api/bank-cards'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
+import RequestFeedback from '@/components/RequestFeedback.vue'
 import MineSkyHeader from '@/components/MineSkyHeader.vue'
 import { useModulesStore } from '@/stores/modules'
 
@@ -218,10 +220,15 @@ const feeRateText = computed(() => feeRatePpm.value === null ? '—' : `${(feeRa
 
 onShow(load)
 
+function openLogin() {
+  navigateToLogin()
+}
+
 async function load() {
+  // 游客先引导登录，避免模块未开启时只看到「开发中」而无法理解原因。
+  if (!auth.isAuthenticated) return navigateToLogin()
   await modules.ensureReady()
   if (!moduleEnabled.value || modules.reviewing) return
-  if (!auth.isAuthenticated) return navigateToLogin()
   loading.value = true
   onAmountInput()
   loadError.value = ''

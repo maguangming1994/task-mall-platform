@@ -217,7 +217,7 @@ import {
   type CommunityShareableProduct,
   type CommunityVisibility,
 } from '@/api/community'
-import { chooseAndUploadPrivateImage, chooseAndUploadPrivateVideo } from '@/api/upload'
+import { chooseAndUploadPrivateVideo, choosePrivateImage, uploadPrivateImagePath } from '@/api/upload'
 import { listCircles, type Circle } from '@/api/circles'
 import { apiUrl } from '@/api/http'
 import { openExternalLink, safeHttpUrl, splitContentByUrl } from '@/utils/externalLink'
@@ -557,8 +557,14 @@ async function selectVisibility() {
 }
 async function addImage() {
   if (!auth.accessToken || uploading.value || images.value.length >= 9) return
-  uploading.value = true; uploadError.value = ''
-  try { const uploaded = await chooseAndUploadPrivateImage(auth.accessToken, 'community'); images.value.push({ fileId: uploaded.fileId, previewUrl: uploaded.previewUrl }) }
+  uploadError.value = ''
+  try {
+    // 先选图再进入上传态：取消选图不会把页面卡在「上传中…」。
+    const path = await choosePrivateImage()
+    uploading.value = true
+    const uploaded = await uploadPrivateImagePath(auth.accessToken, 'community', path)
+    images.value.push({ fileId: uploaded.fileId, previewUrl: uploaded.previewUrl })
+  }
   catch (error) { uploadError.value = errorMessage(error) }
   finally { uploading.value = false }
 }

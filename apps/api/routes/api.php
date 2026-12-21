@@ -817,6 +817,7 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/orders/stats', [OrderController::class, 'stats'])->middleware('legal.consent:account');
         Route::post('/orders', [CheckoutController::class, 'store'])->middleware('legal.consent:account');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->middleware('legal.consent:account');
+        Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->middleware(['legal.consent:account', 'throttle:20,1']);
         Route::post('/orders/{order}/complete', [FulfillmentController::class, 'complete'])->middleware('legal.consent:account');
         Route::get('/orders/{order}/payments', [PaymentController::class, 'index'])->middleware('legal.consent:account');
         Route::post('/orders/{order}/payments', [PaymentController::class, 'store'])->middleware(['legal.consent:account', 'throttle:20,1']);
@@ -962,6 +963,7 @@ Route::middleware('auth.access')->group(function () {
         Route::get('/orders/{order}', [ExpressPickupOrderController::class, 'show']);
         Route::post('/orders/{order}/cancel', [ExpressPickupOrderController::class, 'cancel'])->middleware('throttle:20,1');
         Route::post('/orders/{order}/confirm', [ExpressPickupOrderController::class, 'confirm'])->middleware('throttle:20,1');
+        Route::post('/orders/{order}/dispute', [ExpressPickupOrderController::class, 'dispute'])->middleware('throttle:10,1');
         Route::post('/orders/{order}/payments', [ExpressPickupPaymentController::class, 'store'])->middleware('throttle:20,1');
 
         Route::get('/runners/me', [ExpressPickupRunnerController::class, 'profile']);
@@ -1148,6 +1150,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/course/categories', [AdminCourseCategoryController::class, 'store'])->middleware('admin.permission:course.category_manage');
         Route::put('/course/categories/{category}', [AdminCourseCategoryController::class, 'update'])->middleware('admin.permission:course.category_manage');
         Route::delete('/course/categories/{category}', [AdminCourseCategoryController::class, 'destroy'])->middleware('admin.permission:course.category_manage');
+        Route::get('/course-enrollments', [AdminCourseEnrollmentController::class, 'index'])->middleware('admin.permission:course.view');
         Route::get('/courses', [AdminCourseController::class, 'index'])->middleware('admin.permission:course.view');
         Route::get('/courses/{course}', [AdminCourseController::class, 'show'])->middleware('admin.permission:course.view');
         Route::post('/courses/{course}/review', [AdminCourseController::class, 'review'])->middleware(['admin.permission:course.review', 'throttle:30,1']);
@@ -1241,6 +1244,7 @@ Route::prefix('admin')->group(function () {
             Route::get('/orders', [AdminExpressPickupOrderController::class, 'index'])->middleware('admin.permission:express_pickup.view');
             Route::get('/orders/{order}', [AdminExpressPickupOrderController::class, 'show'])->middleware('admin.permission:express_pickup.view');
             Route::post('/orders/{order}/cancel', [AdminExpressPickupOrderController::class, 'cancel'])->middleware(['admin.permission:express_pickup.manage', 'throttle:30,1']);
+            Route::post('/orders/{order}/dispute', [AdminExpressPickupOrderController::class, 'dispute'])->middleware(['admin.permission:express_pickup.manage', 'throttle:30,1']);
             Route::post('/orders/{order}/reprint', [AdminExpressPickupOrderController::class, 'reprint'])->middleware(['admin.permission:express_pickup.manage', 'throttle:30,1']);
 
             Route::get('/runners', [AdminExpressPickupRunnerController::class, 'index'])->middleware('admin.permission:express_pickup.view');
@@ -1285,6 +1289,7 @@ Route::prefix('admin')->group(function () {
             Route::put('/tasks/{task}', [AdminPushController::class, 'updateTask'])->middleware('admin.permission:push.task_manage');
             Route::get('/applications', [AdminPushController::class, 'applications'])->middleware('admin.permission:push.view');
             Route::post('/applications/{application}/review', [AdminPushController::class, 'reviewApplication'])->middleware('admin.permission:push.review');
+            Route::get('/positions', [AdminPushController::class, 'positions'])->middleware('admin.permission:push.view');
             Route::get('/submissions', [AdminPushController::class, 'submissions'])->middleware('admin.permission:push.view');
             Route::post('/submissions/{submission}/review', [AdminPushController::class, 'reviewSubmission'])->middleware('admin.permission:push.review');
             Route::get('/settlements', [AdminPushController::class, 'settlements'])->middleware('admin.permission:push.view');

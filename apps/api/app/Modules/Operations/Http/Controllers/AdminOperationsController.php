@@ -17,6 +17,7 @@ use App\Modules\Operations\Models\UatRun;
 use App\Modules\Operations\Services\OperationsDashboardService;
 use App\Modules\Operations\Services\ReleaseControlService;
 use App\Modules\Operations\Services\ResilienceService;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -202,6 +203,18 @@ class AdminOperationsController extends Controller
         return ApiResponse::success($after);
     }
 
+    private function scopedDeliveries(Request $request): Builder
+    {
+        $query = DB::table('notification_deliveries as deliveries')
+            ->join('notifications', 'notifications.id', '=', 'deliveries.notification_id');
+        $campus = $request->attributes->get('campus_database_id');
+        if (is_int($campus)) {
+            $query->whereIn('notifications.user_id', DB::table('users')->select('id')->where('campus_id', $campus));
+        }
+
+        return $query;
+    }
+
     public function deliveries(Request $request): JsonResponse
     {
         $filters = $request->validate([
@@ -211,8 +224,7 @@ class AdminOperationsController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
-        $query = DB::table('notification_deliveries as deliveries')
-            ->join('notifications', 'notifications.id', '=', 'deliveries.notification_id');
+        $query = $this->scopedDeliveries($request);
         $status = $filters['status'] ?? null;
         if ($status === null) {
             // 运营看板默认只展示异常投递，便于快速重试。
@@ -239,9 +251,9 @@ class AdminOperationsController extends Controller
                 'deliveries.error_code', 'deliveries.error_message', 'deliveries.created_at', 'deliveries.sent_at', 'deliveries.updated_at',
             ]);
 
-        $summaryRow = DB::table('notification_deliveries')
-            ->where('created_at', '>=', now()->startOfDay())
-            ->selectRaw("count(*) as total, sum(case when status = 'sent' then 1 else 0 end) as sent, sum(case when status = 'skipped' then 1 else 0 end) as skipped, sum(case when status = 'failed' then 1 else 0 end) as failed")
+        $summaryRow = $this->scopedDeliveries($request)
+            ->where('deliveries.created_at', '>=', now()->startOfDay())
+            ->selectRaw("count(*) as total, sum(case when deliveries.status = 'sent' then 1 else 0 end) as sent, sum(case when deliveries.status = 'skipped' then 1 else 0 end) as skipped, sum(case when deliveries.status = 'failed' then 1 else 0 end) as failed")
             ->first();
 
         return ApiResponse::success([
@@ -258,16 +270,19 @@ class AdminOperationsController extends Controller
     public function retryDelivery(Request $request, int $delivery, NotificationService $service, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
-        $before = DB::table('notification_deliveries')->find($delivery);
-        abort_if($before === null, 404);
-        /** @var AdminUser $admin */
-        $admin = $request->user();
-        $after = $service->retryDelivery($delivery);
-        if ($before->status !== $after->status) {
-            $audit->record($admin, 'notification_delivery.retry', 'notification_delivery', (string) $delivery, (array) $before, (array) $after, $data['reason']);
-        }
 
-        return ApiResponse::success($after);
+        return DB::transaction(function () use ($request, $delivery, $service, $audit, $data): JsonResponse {
+            $before = $this->scopedDeliveries($request)->where('deliveries.id', $delivery)
+                ->lockForUpdate()->first(['deliveries.*']);
+            abort_if($before === null, 404);
+            $after = $service->retryDelivery($delivery);
+            if ($before->status !== $after->status) {
+                $audit->record($request->user(), 'notification_delivery.retry', 'notification_delivery', (string) $delivery,
+                    (array) $before, (array) $after, $data['reason']);
+            }
+
+            return ApiResponse::success($after);
+        });
     }
 
     private function templateData(NotificationTemplate $template, bool $includeVersions = false): array

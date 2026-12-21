@@ -7,6 +7,14 @@
       <view class="loading-list tm-skeleton" />
     </view>
 
+    <view v-else-if="needLogin" class="page-state">
+      <view class="state-symbol">?</view>
+      <text class="state-title">登录后查看个人主页</text>
+      <text class="state-copy">你打开的链接没有指定同学，登录后可进入自己的主页。</text>
+      <button class="primary-btn" @click="goLogin">去登录</button>
+      <button class="plain-btn" @click="goBack">返回上一页</button>
+    </view>
+
     <view v-else-if="loadError" class="page-state">
       <view class="state-symbol">!</view>
       <text class="state-title">主页暂时打不开</text>
@@ -227,6 +235,7 @@ const activeTab = ref<CommunityUserContentType>('posts')
 const items = ref<CommunityUserContentItem[]>([])
 const loading = ref(true)
 const loadError = ref('')
+const needLogin = ref(false)
 const contentLoading = ref(false)
 const contentError = ref('')
 const actionLoading = ref(false)
@@ -247,7 +256,8 @@ const emptyContent = computed(() => {
 })
 
 onLoad(async (query) => {
-  userId.value = String(query?.id || '')
+  // 与关注页保持一致：深链未带 id 时回落到当前登录用户。
+  userId.value = String(query?.id || '') || (auth.user?.id ?? '')
   await modules.ensureReady()
   if (!communityEnabled.value) {
     loading.value = false
@@ -255,7 +265,8 @@ onLoad(async (query) => {
   }
   if (!userId.value) {
     loading.value = false
-    loadError.value = '用户链接无效，请从校园动态重新进入。'
+    if (!auth.isAuthenticated) needLogin.value = true
+    else loadError.value = '用户链接无效，请从校园动态重新进入。'
     return
   }
   await initialize()
@@ -451,6 +462,7 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError && error.message ? error.message : fallback
 }
 function editProfile() { uni.navigateTo({ url: '/pages/account/index' }) }
+function goLogin() { navigateToLogin() }
 function goBack() {
   const pages = getCurrentPages()
   if (pages.length > 1) uni.navigateBack()

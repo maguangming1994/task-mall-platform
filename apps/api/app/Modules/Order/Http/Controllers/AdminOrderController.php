@@ -17,8 +17,28 @@ use Illuminate\Http\Request;
 
 class AdminOrderController extends Controller
 {
+    private function financeOnly(AdminUser $admin): bool
+    {
+        return $admin->hasPermission('finance.manage')
+            && ! $admin->hasPermission('fulfillment.manage')
+            && ! $admin->hasPermission('after_sale.review');
+    }
+
     public function index(Request $request, AdminOrderPresenter $presenter, PhoneVerificationService $phoneVerification): JsonResponse
     {
+        if ($this->financeOnly($request->user())) {
+            $number = $request->validate(['order_no' => ['required', 'string', 'max:100']])['order_no'];
+            $order = Order::query()->where('order_no', $number)
+                ->when(is_int($request->attributes->get('campus_database_id')),
+                    fn ($query) => $query->where('campus_id', $request->attributes->get('campus_database_id')))
+                ->firstOrFail();
+
+            return ApiResponse::success(['items' => [$order->only([
+                'order_no', 'status', 'paid_wallet_amount', 'paid_external_amount', 'paid_points',
+                'refunded_wallet_amount', 'refunded_external_amount', 'refunded_points',
+            ])]]);
+        }
+
         $filters = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1'],
             'page_size' => ['sometimes', 'integer', 'min:10', 'max:100'],
@@ -83,6 +103,7 @@ class AdminOrderController extends Controller
 
     public function show(Request $request, Order $order, AdminOrderPresenter $presenter): JsonResponse
     {
+        abort_if($this->financeOnly($request->user()), 403);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $items = $presenter->presentMany(

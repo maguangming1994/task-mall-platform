@@ -15,7 +15,14 @@ interface PrivateFile {
 }
 
 function chooseImage(): Promise<UniApp.ChooseImageSuccessCallbackResult> {
-  return new Promise((resolve, reject) => uni.chooseImage({ count: 1, sizeType: ['compressed'], success: resolve, fail: reject }))
+  return new Promise((resolve, reject) => uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    // 显式声明相册 + 拍照，避免部分浏览器只拉起相机、无法从相册选图。
+    sourceType: ['album', 'camera'],
+    success: resolve,
+    fail: reject,
+  }))
 }
 
 function chooseVideo(): Promise<UniNamespace.ChooseVideoSuccess> {
@@ -123,9 +130,14 @@ export async function chooseAndUploadTaskImage(token: string): Promise<string> {
 
 export type PrivateImagePurpose = 'support_feedback' | 'task_submission' | 'task_report' | 'refund_evidence' | 'return_shipping' | 'community' | 'campus_agent_post' | 'second_hand' | 'offline_recharge' | 'rider_application' | 'circle_cover'
 
-export async function chooseAndUploadPrivateImage(token: string, purpose: PrivateImagePurpose): Promise<{ fileId: string; previewUrl: string }> {
+/** 只负责选图，上传前再置「上传中」，避免用户取消选图后一直停在加载态。 */
+export async function choosePrivateImage(): Promise<string> {
   const selected = await chooseImage()
-  const path = selected.tempFilePaths[0]
+
+  return selected.tempFilePaths[0]
+}
+
+export async function uploadPrivateImagePath(token: string, purpose: PrivateImagePurpose, path: string): Promise<{ fileId: string; previewUrl: string }> {
   const data = await readFile(path)
   const size = data.byteLength
   const { extension, contentType } = detectImageFormat(data)
@@ -134,6 +146,12 @@ export async function chooseAndUploadPrivateImage(token: string, purpose: Privat
   })
 
   return { fileId, previewUrl: path }
+}
+
+export async function chooseAndUploadPrivateImage(token: string, purpose: PrivateImagePurpose): Promise<{ fileId: string; previewUrl: string }> {
+  const path = await choosePrivateImage()
+
+  return uploadPrivateImagePath(token, purpose, path)
 }
 
 const MAX_PRIVATE_VIDEO_SIZE = 100 * 1024 * 1024

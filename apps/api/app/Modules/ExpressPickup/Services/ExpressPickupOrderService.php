@@ -169,12 +169,15 @@ class ExpressPickupOrderService
         return $cancelled->fresh();
     }
 
-    public function adminCancel(int $adminId, ExpressPickupOrder $order, string $reason): ExpressPickupOrder
+    public function adminCancel(int $adminId, ExpressPickupOrder $order, string $reason, ?string $expectedStatus = null): ExpressPickupOrder
     {
-        $cancelled = DB::transaction(function () use ($order, $reason, $adminId): ExpressPickupOrder {
+        $cancelled = DB::transaction(function () use ($order, $reason, $adminId, $expectedStatus): ExpressPickupOrder {
             $locked = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($order->id);
             if (in_array($locked->status, [ExpressPickupOrder::STATUS_COMPLETED, ExpressPickupOrder::STATUS_CANCELLED], true)) {
                 throw ValidationException::withMessages(['order' => ['该订单已终态，不能取消。']]);
+            }
+            if ($expectedStatus !== null && $locked->status !== $expectedStatus) {
+                throw ValidationException::withMessages(['expected_status' => ['履约状态已变化，请刷新后重新核对。']]);
             }
             $this->cancelLocked($locked, 'admin', $adminId, $reason);
 
@@ -265,13 +268,40 @@ class ExpressPickupOrderService
         });
     }
 
+    public function dispute(ExpressPickupOrder $order, int $actorId, string $action, string $reason, bool $admin): ExpressPickupOrder
+    {
+        return DB::transaction(function () use ($order, $actorId, $action, $reason, $admin) {
+            $locked = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($order->id);
+            abort_unless($admin || $locked->user_id === $actorId, 404);
+            abort_unless(in_array($action, $admin ? ['open', 'reject'] : ['open', 'withdraw'], true), 403);
+            $opening = $action === 'open';
+            if ($locked->status !== ExpressPickupOrder::STATUS_DELIVERED || ! $locked->delivered_at
+                || $opening === ($locked->dispute_opened_at !== null) || $locked->settled_at || $locked->cbk_settled_at) {
+                throw ValidationException::withMessages(['order' => ['订单或争议状态已变化，请刷新后核对。']]);
+            }
+            $now = now()->startOfSecond();
+            $due = $locked->confirmation_due_at ?? $locked->delivered_at->copy()->addHours(self::DELIVERED_AUTO_CONFIRM_HOURS);
+            if ($opening && $due->lte($now)) {
+                throw ValidationException::withMessages(['order' => ['已过确认期限，请联系售后。']]);
+            }
+            $locked->forceFill([
+                'confirmation_due_at' => $opening ? $due : $now->copy()->addSeconds(max(0, $due->timestamp - $locked->dispute_opened_at->timestamp)),
+                'dispute_opened_at' => $opening ? $now : null,
+                'dispute_reason' => $opening ? $reason : null,
+            ])->save();
+            $this->log($locked, $locked->status, $locked->status, 'dispute_'.$action, $admin ? 'admin' : 'user', $actorId, $reason);
+
+            return $locked;
+        });
+    }
+
     public function confirm(User $user, ExpressPickupOrder $order): ExpressPickupOrder
     {
         abort_unless($order->user_id === $user->id, 404);
 
         $completed = DB::transaction(function () use ($order, $user): ExpressPickupOrder {
             $locked = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($order->id);
-            if ($locked->status !== ExpressPickupOrder::STATUS_DELIVERED) {
+            if ($locked->status !== ExpressPickupOrder::STATUS_DELIVERED || $locked->dispute_opened_at) {
                 throw ValidationException::withMessages(['order' => ['当前订单还不能确认完成。']]);
             }
             $this->transition($locked, ExpressPickupOrder::STATUS_COMPLETED, 'completed', 'user', $user->id);
@@ -364,7 +394,10 @@ class ExpressPickupOrderService
         ExpressPickupOrder::query()
             ->where('status', ExpressPickupOrder::STATUS_DELIVERED)
             ->whereNotNull('delivered_at')
-            ->where('delivered_at', '<=', now()->subHours(self::DELIVERED_AUTO_CONFIRM_HOURS))
+            ->whereNull('dispute_opened_at')
+            ->where(fn ($q) => $q->where('confirmation_due_at', '<=', now())
+                ->orWhere(fn ($legacy) => $legacy->whereNull('confirmation_due_at')
+                    ->where('delivered_at', '<=', now()->subHours(self::DELIVERED_AUTO_CONFIRM_HOURS))))
             ->orderBy('id')
             ->limit($limit)
             ->get()
@@ -372,7 +405,8 @@ class ExpressPickupOrderService
                 try {
                     $completed = DB::transaction(function () use ($order): bool {
                         $locked = ExpressPickupOrder::query()->lockForUpdate()->findOrFail($order->id);
-                        if ($locked->status !== ExpressPickupOrder::STATUS_DELIVERED) {
+                        if ($locked->status !== ExpressPickupOrder::STATUS_DELIVERED || $locked->dispute_opened_at
+                            || $locked->confirmation_due_at?->isFuture()) {
                             return false;
                         }
                         $this->transition($locked, ExpressPickupOrder::STATUS_COMPLETED, 'auto_completed', 'system', null, '送达超过 24 小时未确认，系统自动完成。');
@@ -436,6 +470,9 @@ class ExpressPickupOrderService
             'accepted_at' => $order->accepted_at?->toIso8601String(),
             'picked_up_at' => $order->picked_up_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
+            'dispute_opened_at' => $order->dispute_opened_at?->toIso8601String(),
+            'dispute_reason' => $maskSensitive ? null : $order->dispute_reason,
+            'confirmation_due_at' => $order->dispute_opened_at ? null : $order->confirmation_due_at?->toIso8601String(),
             'completed_at' => $order->completed_at?->toIso8601String(),
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             'cancel_reason' => $order->cancel_reason,
@@ -467,6 +504,9 @@ class ExpressPickupOrderService
         $locked->forceFill([
             'status' => ExpressPickupOrder::STATUS_CANCELLED,
             'cancelled_at' => now(),
+            'dispute_opened_at' => null,
+            'dispute_reason' => null,
+            'confirmation_due_at' => null,
             'cancel_reason' => $reason,
         ])->save();
         $this->log($locked, $from, ExpressPickupOrder::STATUS_CANCELLED, 'cancelled', $actorType, $actorId, $reason);

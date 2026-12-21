@@ -12,6 +12,7 @@ use App\Modules\Assets\Models\PointDebt;
 use App\Modules\Assets\Models\PointTransaction;
 use App\Modules\Assets\Models\UserCoupon;
 use App\Modules\Assets\Models\WalletTransaction;
+use App\Modules\Assets\Models\WalletWithdrawal;
 use App\Modules\Settings\Services\SystemSettingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -198,6 +199,19 @@ class AssetLedgerService
 
             return $account->fresh();
         });
+    }
+
+    public function withdrawalEntries(WalletWithdrawal $withdrawal): array
+    {
+        $keys = array_map(
+            fn (string $event) => $this->fingerprint('wallet:withdrawal-'.$event.':'.$withdrawal->public_id),
+            ['freeze', 'unfreeze', 'success', 'failed'],
+        );
+
+        return WalletTransaction::query()->where('user_id', $withdrawal->user_id)
+            ->whereIn('event_key_hash', $keys)->orderBy('id')
+            ->get(['public_id', 'transaction_type', 'change_available_cents', 'change_frozen_cents', 'created_at'])
+            ->toArray();
     }
 
     public function freezeWallet(User $user, int $cents, string $reason, string $eventKey): UserAssetAccount

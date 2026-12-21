@@ -130,6 +130,16 @@ class CampusAgentIsolationTest extends TestCase
             $this->taskWorkflow($campus, $admin, "queue-{$i}");
         }
         $token = $this->login($admin);
+        $talent = $this->taskWorkflow($campus, $admin, 'queue-talent');
+        $claim = $talent['submission']->claim;
+        $claim->forceFill(['task_snapshot' => array_merge($claim->task_snapshot, ['talent_only' => true])])->save();
+        $detail = '/api/v1/admin/task-audit/'.$talent['submission']->public_id;
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit?queue=pending&talent_only=1')
+            ->assertOk()->assertJsonPath('data.counts.pending', 1)
+            ->assertJsonPath('data.items.0.id', $talent['submission']->public_id);
+        $this->withToken($token)->getJson($detail)->assertNotFound();
+        $this->withToken($token)->getJson($detail.'?talent_only=1')->assertOk();
+        $this->withToken($token)->getJson('/api/v1/admin/task-audit/'.$first['submission']->public_id.'?talent_only=1')->assertNotFound();
         $url = '/api/v1/admin/task-audit?keyword=queue&queue=';
         $ids = $this->withToken($token)->getJson($url.'pending')->assertOk()
             ->assertJsonPath('data.counts.pending', 11)->assertJsonPath('data.counts.late', 1)
@@ -160,6 +170,8 @@ class CampusAgentIsolationTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/admin/community/comments')
             ->assertOk()->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.id', $own['comment']->public_id);
+        $this->withToken($token)->getJson('/api/v1/admin/community/reports?report_id='.$foreign['report']->public_id)
+            ->assertNotFound();
         $this->withToken($token)->getJson('/api/v1/admin/community/reports')
             ->assertOk()->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.id', $own['report']->public_id);

@@ -38,6 +38,8 @@ export interface ExpressPickupOrder {
   runner_name: string | null
   accepted_at: string | null
   picked_up_at: string | null
+  dispute_opened_at: string | null
+  confirmation_due_at: string | null
   delivered_at: string | null
   completed_at: string | null
   cancelled_at: string | null
@@ -120,6 +122,10 @@ export function cancelExpressPickupOrder(token: string, id: string, reason: stri
     accessToken: token,
     data: { reason },
   })
+}
+
+export function disputeExpressPickupOrder(token: string, id: string, action: 'open' | 'withdraw', reason: string) {
+  return apiRequest<ExpressPickupOrder>({ path: `/express-pickup/orders/${id}/dispute`, method: 'POST', accessToken: token, data: { action, reason } })
 }
 
 export function confirmExpressPickupOrder(token: string, id: string) {

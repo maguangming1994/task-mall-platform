@@ -51,6 +51,17 @@ class AdminExpressPickupOrderController extends Controller
         ]);
     }
 
+    public function dispute(Request $request, ExpressPickupOrder $order, ExpressPickupOrderService $service, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['action' => 'required|in:open,reject', 'reason' => 'required|string|max:200']);
+        $actor = $request->user();
+        $result = $service->dispute($order, $actor->id, $data['action'], $data['reason'], true);
+        $audit->record($actor, 'express_pickup.dispute.'.$data['action'], 'express_pickup_order', $order->public_id,
+            null, $result->only(['dispute_opened_at', 'confirmation_due_at']), $data['reason']);
+
+        return ApiResponse::success($service->present($result, false));
+    }
+
     public function show(ExpressPickupOrder $order, ExpressPickupOrderService $service): JsonResponse
     {
         $order->loadMissing('runner');
@@ -86,11 +97,11 @@ class AdminExpressPickupOrderController extends Controller
         ExpressPickupOrderService $service,
         AuditLogger $audit,
     ): JsonResponse {
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']]);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:200'], 'expected_status' => ['sometimes', 'required', 'string', 'max:32']]);
         /** @var AdminUser $admin */
         $admin = $request->user();
         $before = $service->present($order, false);
-        $cancelled = $service->adminCancel($admin->id, $order, $data['reason']);
+        $cancelled = $service->adminCancel($admin->id, $order, $data['reason'], $data['expected_status'] ?? null);
         $after = $service->present($cancelled, false);
         $audit->record($admin, 'express_pickup.order.cancel', 'express_pickup_order', $order->public_id, $before, $after, $data['reason']);
 

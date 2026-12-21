@@ -297,8 +297,15 @@ class SecondHandAuditRatingRefundFlowTest extends TestCase
             ->assertJsonPath('data.items.0.amount', 80);
         $this->withToken($token)->getJson($queue)->assertOk()
             ->assertJsonPath('data.items.0.status', 'arbitrating');
+        foreach ([['seller_rejected', 8000], ['arbitrating', 7999]] as [$status, $cents]) {
+            $this->withToken($adminToken)->postJson($url.'/'.$refund->public_id.'/arbitrate', [
+                'decision' => 'approve', 'note' => '过期页面', 'expected_status' => $status, 'expected_cents' => $cents,
+            ])->assertStatus(409);
+        }
+        $this->assertSame('arbitrating', $refund->refresh()->status);
         $this->withToken($adminToken)->postJson('/api/v1/admin/second-hand/refunds/'.$refund->public_id.'/arbitrate', [
             'decision' => 'approve',
+            'expected_status' => 'arbitrating', 'expected_cents' => 8000,
             'note' => '支持买家',
         ])->assertOk()->assertJsonPath('data.status', 'arbitrated_approved');
         $this->withToken($adminToken)->postJson($url.'/'.$refund->public_id.'/arbitrate', [

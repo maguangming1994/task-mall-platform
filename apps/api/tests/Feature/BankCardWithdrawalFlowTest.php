@@ -220,6 +220,17 @@ class BankCardWithdrawalFlowTest extends TestCase
             'note' => '开户行信息有误，转账被退回。',
         ])->assertOk()->assertJsonPath('data.status', 'failed');
 
+        foreach ([[$withdrawal, 'withdrawal', 0], [$failed, 'unfreeze', 1000]] as [$record, $type, $available]) {
+            $this->withToken($adminToken)->getJson('/api/v1/admin/wallet-withdrawals?withdrawal_no='.$record->withdrawal_no)
+                ->assertOk()->assertJsonCount(2, 'data.entries')
+                ->assertJsonPath('data.entries.0.change_frozen_cents', 1000)
+                ->assertJsonPath('data.entries.1.change_frozen_cents', -1000)
+                ->assertJsonPath('data.entries.1.change_available_cents', $available)
+                ->assertJsonPath('data.entries.1.transaction_type', $type)
+                ->assertJsonMissingPath('data.bank_card')
+                ->assertJsonMissingPath('data.entries.0.event_key_hash');
+        }
+
         $account->refresh();
         $this->assertSame(19000, $account->wallet_available_cents);
         $this->assertSame(0, $account->wallet_frozen_cents);

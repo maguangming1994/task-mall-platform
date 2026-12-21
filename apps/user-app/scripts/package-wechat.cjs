@@ -19,7 +19,7 @@ async function pack() {
   const main = new Set([app.pages[0], ...(app.tabBar?.list || []).map(t => t.pagePath)])
   // Small utility screens cost less than another package request.
   const utilities = new Set(['webview','wechat-subscribe','decoration','services',
-    'second-hand-rate','second-hand-ship',
+    'second-hand-rate','second-hand-ship','not-found',
     'chat','message','phone-change','live-code','account-security'])
   for (const p of app.pages) if (utilities.has(p.split('/')[1])) main.add(p)
   const groups = new Map()

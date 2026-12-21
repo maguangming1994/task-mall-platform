@@ -52,16 +52,17 @@ async function main() {
       const state = async () => JSON.parse(await php(String.raw`
         echo json_encode([DB::table('migrations')->count(),
           Schema::hasColumn('talent_profiles','certification_expires_at'),
-          Schema::hasTable('circle_join_requests')]);
+          Schema::hasTable('circle_join_requests'),
+          Schema::hasColumn('content_reports','reported_version_no')]);
       `))
       const baseline = await state()
       console.log('local schema copy',baseline)
-      assert.deepEqual(baseline,[267,false,false])
+      assert.deepEqual(baseline,[267,false,false,false])
       for (const action of ['migrate','migrate:rollback','migrate']) {
         await php(`if(Artisan::call('${action}',['--force'=>true])!==0)exit(4);`)
         const result = await state()
         console.log(action,result)
-        assert.deepEqual(result,action==='migrate'? [270,true,true]:baseline)
+        assert.deepEqual(result,action==='migrate'? [271,true,true,true]:baseline)
       }
       return
     }

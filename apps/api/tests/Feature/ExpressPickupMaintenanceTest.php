@@ -98,7 +98,27 @@ class ExpressPickupMaintenanceTest extends TestCase
         $this->withToken($runnerToken)->postJson("/api/v1/express-pickup/runner/orders/{$orderId}/deliver")
             ->assertOk()->assertJsonPath('data.status', 'delivered');
 
+        $service = app(ExpressPickupOrderService::class);
+        $target = ExpressPickupOrder::query()->where('public_id', $orderId)->firstOrFail();
+        $this->travel(20)->hours();
+        $url = "/api/v1/express-pickup/orders/{$orderId}/dispute";
+        $token = $this->userToken($owner);
+        $this->withToken($token)->postJson($url, ['action' => 'open', 'reason' => '未收到包裹'])->assertOk();
+        $this->withToken($token)->postJson($url, ['action' => 'open', 'reason' => '重复'])->assertUnprocessable();
         $this->travel(25)->hours();
+        $this->assertSame(0, $service->autoConfirmDelivered());
+        $token = $this->userToken($owner);
+        $this->withToken($token)->postJson("/api/v1/express-pickup/orders/{$orderId}/confirm")->assertUnprocessable();
+        $this->withToken($token)->postJson($url, ['action' => 'withdraw', 'reason' => '已核实'])->assertOk();
+        $due = $target->fresh()->confirmation_due_at;
+        $service->dispute($target, 1, 'open', '核查配送', true);
+        $this->travel(2)->hours();
+        $resolved = $service->dispute($target, 1, 'reject', '已核实签收', true);
+        $this->assertNull($resolved->dispute_opened_at);
+        $this->assertSame($due->copy()->addHours(2)->timestamp, $resolved->confirmation_due_at->timestamp);
+        $this->travel(3)->hours();
+        $this->assertSame(0, $service->autoConfirmDelivered());
+        $this->travel(2)->hours();
         $this->artisan('express-pickup:expire-orders')->assertSuccessful();
 
         $order = ExpressPickupOrder::query()->where('public_id', $orderId)->firstOrFail();
@@ -269,16 +289,17 @@ class ExpressPickupMaintenanceTest extends TestCase
 
     private function userToken(User $user): string
     {
-        $device = UserDevice::query()->create([
+        $device = UserDevice::query()->firstOrCreate([
             'user_id' => $user->id,
             'device_fingerprint_hash' => hash('sha256', 'ep-maint-device-'.$user->id),
+        ], [
             'client_platform' => 'wechat-mini',
             'last_active_at' => now(),
         ]);
         $session = UserSession::query()->create([
             'user_id' => $user->id,
             'user_device_id' => $device->id,
-            'refresh_token_hash' => hash('sha256', 'ep-maint-refresh-'.$user->id),
+            'refresh_token_hash' => hash('sha256', random_bytes(32)),
             'issued_at' => now(),
             'expires_at' => now()->addDay(),
         ]);

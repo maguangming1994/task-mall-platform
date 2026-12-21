@@ -75,6 +75,8 @@ class ExpressPickupOrder extends Model
             'accepted_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'dispute_opened_at' => 'datetime',
+            'confirmation_due_at' => 'datetime',
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'refunded_at' => 'datetime',

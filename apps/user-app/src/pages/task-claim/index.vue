@@ -251,7 +251,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { appealTaskClaim, cancelTaskClaim, getTaskClaim, getTaskClaimRewards, listTaskSubmissions, markTaskMaterialViewed, submitTaskClaim, withdrawTaskSubmission, type PublicDataVerification, type TaskClaim, type TaskClaimRewardSummary, type TaskReward, type TaskStep, type TaskSubmission } from '@/api/tasks'
 import { taskRewardSummary } from '@/utils/taskReward'
-import { chooseAndUploadPrivateImage } from '@/api/upload'
+import { chooseAndUploadPrivateImage, choosePrivateImage, uploadPrivateImagePath } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
 import { richTextContent } from '@/utils/richText'
@@ -409,17 +409,25 @@ function previewMaterial(url?: string | null) {
 async function uploadStepImage(step: TaskStep) {  const stepId = step.id
   if (!auth.accessToken || uploadingStep.value) return
   if ((stepFiles.value[stepId] || []).length >= (step.max_files || 3)) return uni.showToast({ title: `最多上传 ${step.max_files || 3} 张`, icon: 'none' })
-  uploadingStep.value = stepId
-  try { const file = await chooseAndUploadPrivateImage(auth.accessToken, 'task_submission'); stepFiles.value[stepId] = [...(stepFiles.value[stepId] || []), file.fileId]; stepPreviews.value[stepId] = [...(stepPreviews.value[stepId] || []), file.previewUrl]; uni.showToast({ title: '截图已添加', icon: 'success' }) }
+  try {
+    // 先选图再进入上传态，取消选图不会让按钮一直停在「上传中」。
+    const path = await choosePrivateImage()
+    uploadingStep.value = stepId
+    const file = await uploadPrivateImagePath(auth.accessToken, 'task_submission', path)
+    stepFiles.value[stepId] = [...(stepFiles.value[stepId] || []), file.fileId]
+    stepPreviews.value[stepId] = [...(stepPreviews.value[stepId] || []), file.previewUrl]
+    uni.showToast({ title: '截图已添加', icon: 'success' })
+  }
   catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '图片上传失败', icon: 'none' }) }
   finally { uploadingStep.value = '' }
 }
 
 async function uploadPublicScreenshot() {
   if (!auth.accessToken || uploadingPublicShot.value) return
-  uploadingPublicShot.value = true
   try {
-    const file = await chooseAndUploadPrivateImage(auth.accessToken, 'task_submission')
+    const path = await choosePrivateImage()
+    uploadingPublicShot.value = true
+    const file = await uploadPrivateImagePath(auth.accessToken, 'task_submission', path)
     publicScreenshotFileId.value = file.fileId
     publicScreenshotPreview.value = file.previewUrl
     uni.showToast({ title: '公开截图已添加', icon: 'success' })

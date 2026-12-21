@@ -116,6 +116,10 @@ class PushTeamFlowTest extends TestCase
             ->postJson('/api/v1/admin/push/submissions/'.$submission['id'].'/review', ['decision' => 'approve'])
             ->assertOk()->json('data');
         $this->assertSame('approved', $reviewed['status']);
+        $this->withToken($adminToken)->withHeaders($headers)->getJson('/api/v1/admin/push/positions')
+            ->assertOk()->assertJsonPath('data.items.0.id', $position['id'])
+            ->assertJsonPath('data.items.0.submissions.0.commission_cents', 800)
+            ->assertJsonMissingPath('data.items.0.submissions.0.contact_phone');
         $this->assertSame('8.00', $reviewed['commission']);
 
         $this->withToken($memberToken)->getJson('/api/v1/push/earnings')->assertOk()
@@ -926,6 +930,13 @@ class PushTeamFlowTest extends TestCase
         $this->assertSame(0, (int) $task->fresh()->claimed_count);
         $this->assertSame('closed', (string) PushPosition::query()->where('public_id', $position['id'])->value('status'));
         $this->assertSame('task_closed', PushPosition::query()->where('public_id', $position['id'])->value('close_reason'));
+        $this->withToken($adminToken)->withHeaders($headers)->getJson('/api/v1/admin/push/positions?reason=task_closed')
+            ->assertOk()->assertJsonPath('data.items.0.close_reason', 'task_closed')
+            ->assertJsonPath('data.items.0.id', $position['id']);
+        $other = $this->campus('push-other-positions', '其他校区');
+        $this->withToken($adminToken)->withHeaders(['X-Campus-Id' => $other->public_id])
+            ->getJson('/api/v1/admin/push/positions')->assertOk()->assertJsonCount(0, 'data.items');
+
     }
 
     public function test_draft_settlement_cannot_be_paid(): void
