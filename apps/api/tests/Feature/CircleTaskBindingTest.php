@@ -107,6 +107,43 @@ class CircleTaskBindingTest extends TestCase
             ->assertOk()->assertJsonCount(1, 'data.items');
     }
 
+    public function test_update_without_circle_id_keeps_existing_circle_binding(): void
+    {
+        $circle = $this->createCodeCircle('TASKKEEPCIRCLE');
+        $adminToken = $this->adminToken('circle-keep-admin');
+        $pool = $this->withToken($adminToken)->withHeaders(['Idempotency-Key' => 'circle-keep-pool-01'])
+            ->postJson('/api/v1/admin/reward-budget-pools', [
+                'name' => '圈内任务保留积分池', 'asset_type' => 'points', 'total_amount' => 1000, 'reason' => '圈内任务绑定保留测试。',
+            ])->assertCreated()->json('data');
+
+        $taskId = $this->withToken($adminToken)->withHeaders(['Idempotency-Key' => 'circle-keep-task-01'])
+            ->postJson('/api/v1/admin/tasks', $this->taskPayload($pool['id'], $circle->public_id))
+            ->assertCreated()->json('data.id');
+        $this->withToken($adminToken)->withHeaders(['Idempotency-Key' => 'circle-keep-publish-01'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/status", ['action' => 'publish', 'reason' => '圈内任务发布。'])
+            ->assertOk();
+
+        // 不带 circle_id 的保存（例如其他页面改标题）不应清空已有关联。
+        $payload = $this->taskPayload($pool['id'], $circle->public_id);
+        unset($payload['circle_id']);
+        $payload['title'] = '圈子专属打卡任务（改标题）';
+        $version = (int) Task::query()->where('public_id', $taskId)->value('lock_version');
+        $this->withToken($adminToken)
+            ->putJson("/api/v1/admin/tasks/{$taskId}", [...$payload, 'version' => $version])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'published');
+
+        $this->assertSame($circle->id, Task::query()->where('public_id', $taskId)->value('circle_id'), '未携带 circle_id 的保存不应清空归属圈子');
+
+        [$memberToken] = $this->phoneLoginWithConsent('13800139611');
+        $this->withToken($memberToken)->postJson('/api/v1/circles/join-by-code', ['code' => 'TASKKEEPCIRCLE'])->assertOk();
+        $this->withToken($memberToken)
+            ->withHeaders(['X-Circle-Id' => $circle->public_id])
+            ->getJson("/api/v1/circles/{$circle->public_id}/tasks")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $taskId);
+    }
+
     private function createCodeCircle(string $code): Circle
     {
         return Circle::query()->create([

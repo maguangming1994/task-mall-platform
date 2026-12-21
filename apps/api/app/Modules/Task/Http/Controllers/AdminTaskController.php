@@ -207,7 +207,6 @@ class AdminTaskController extends Controller
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
             'steps' => $data['steps'] ?? [],
-            'circle_id' => filled($data['circle_id'] ?? null) ? $data['circle_id'] : null,
             'is_platform_wide' => (bool) ($data['is_platform_wide'] ?? false),
             'talent_only' => (bool) ($data['talent_only'] ?? false),
             'talent_category_code' => ! empty($data['talent_only']) ? ($data['talent_category_code'] ?? null) : null,
@@ -215,6 +214,12 @@ class AdminTaskController extends Controller
             'publisher_alias' => filled($data['publisher_alias'] ?? null) ? trim((string) $data['publisher_alias']) : null,
             'hide_material_pack_before_claim' => (bool) ($data['hide_material_pack_before_claim'] ?? false),
         ];
+        // 归属圈子只在请求显式携带时写入，否则沿用任务已有关联，避免清理式保存把它改成 null。
+        if (array_key_exists('circle_id', $data)) {
+            $content['circle_id'] = filled($data['circle_id']) ? $data['circle_id'] : null;
+        } else {
+            unset($content['circle_id']);
+        }
         unset($content['data_batch_id'], $content['material_batch_id'], $content['material_release_policy']);
         if (! empty($data['data_batch_id'])) {
             $content['data_batch'] = $batches->reference($data['data_batch_id']);
