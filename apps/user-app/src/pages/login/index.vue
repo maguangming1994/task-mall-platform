@@ -162,7 +162,25 @@ const wechatMethod = computed(() => capabilities.value?.login_methods.find(metho
 const wechatPhoneAvailable = computed(() => capabilities.value?.login_methods.includes('wechat_mini') === true)
 let timer: ReturnType<typeof setInterval> | undefined
 
+function openPendingConsent(bindPhone: boolean) {
+  const next = bindPhone ? 'bind-phone' : 'home'
+  uni.navigateTo({ url: appendReturnUrl('/pages/legal-consent/index?next=' + next, returnUrl.value) })
+}
+
+async function needsConsentBeforeBinding() {
+  if (!needsPhoneBinding.value || !auth.accessToken) return false
+  const documents = await loadPendingLegalDocuments(auth.accessToken, 'account')
+  if (!documents.length) return false
+  openPendingConsent(true)
+  return true
+}
+
 function showError(error: unknown) {
+  // 协议可能在发送验证码后更新，仍以绑定接口的校验为准。
+  if (error instanceof ApiError && error.code === 'LEGAL_DOCUMENT_CONSENT_REQUIRED' && auth.accessToken) {
+    openPendingConsent(!auth.user?.phone_bound)
+    return
+  }
   const message = error instanceof ApiError ? error.message : error instanceof Error ? error.message : '操作失败，请稍后重试。'
   formError.value = message
   uni.showToast({ title: message, icon: 'none', duration: 3000 })
@@ -178,6 +196,7 @@ async function requestCode() {
   }
   requestingCode.value = true
   try {
+    if (await needsConsentBeforeBinding()) return
     await auth.requestPhoneCode(phone.value, needsPhoneBinding.value ? 'bind_phone' : 'login')
     uni.showToast({ title: '验证码已发送，请注意查收', icon: 'success' })
     sentTo.value = phone.value
@@ -232,6 +251,7 @@ async function phoneAction() {
   }
   try {
     if (needsPhoneBinding.value) {
+      if (await needsConsentBeforeBinding()) return
       const result = await auth.bindPhone(phone.value, code.value)
       await routeAfterAuthentication(false, result.accountResolution?.message)
     } else {
@@ -340,8 +360,7 @@ async function refreshCapabilities() {
 async function routeAfterAuthentication(bindPhone: boolean, successMessage?: string) {
   const pending = await loadPendingLegalDocuments(auth.accessToken, 'account')
   if (pending.length > 0) {
-    const consentUrl = `/pages/legal-consent/index?next=${bindPhone ? 'bind-phone' : 'home'}`
-    uni.navigateTo({ url: appendReturnUrl(consentUrl, returnUrl.value) })
+    openPendingConsent(bindPhone)
     return
   }
   if (bindPhone) {
