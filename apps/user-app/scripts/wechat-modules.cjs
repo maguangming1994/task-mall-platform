@@ -56,8 +56,11 @@ module.exports = function splitModules(app, files, scope) {
       if (dest!==file && modules.has(dest)) throw Error('Module collision: '+dest)
       const output = code.replace(imports,(original,link)=>{
         const target = resolve(file,link)
-        if (dest===file && !moved.has(target)) return original
+        if (dest===file && !moved.has(target) && root === '') return original
         const next = moved.has(target) ? root+target : target
+        // 分包页面引用主包模块时必须用绝对路径：微信编译器会把分包内的相对路径
+        // 按分包根目录解析（../../api/x.js 会被解析成 <root>/api/x.js）并报文件不存在。
+        if (root !== '' && !next.startsWith(root)) return 'require(' + JSON.stringify('/'+next) + ')'
         const relative = path.relative(path.dirname(dest),next)
         return 'require('+JSON.stringify(relative.startsWith('.') ? relative : './'+relative)+')'
       })

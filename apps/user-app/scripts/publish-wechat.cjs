@@ -85,9 +85,18 @@ function upload() {
   const buildArg = (value) => (useShell ? quote(value) : value)
   const result = spawnSync(command, [
     'upload', '--project', buildArg(distDir), '-v', buildArg(version), '-d', buildArg(desc),
-  ], { stdio: 'inherit', shell: useShell })
+  ], { shell: useShell, encoding: 'utf8' })
+  if (result.stdout) process.stdout.write(result.stdout)
+  if (result.stderr) process.stderr.write(result.stderr)
   if (result.error) fail(`CLI 调用异常：${result.error.message}`)
-  if (result.status !== 0) fail(`CLI 上传退出码 ${result.status}，请确认开发者工具已登录、服务端口已开启，且登录账号是该小程序的开发者`)
+  // 开发者工具 CLI 有些错误（如登录账号不是该小程序开发者）仍返回退出码 0，必须按输出判定。
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
+  if (output.includes('不是该小程序的开发者')) {
+    fail('当前开发者工具登录账号不是该 AppID 的开发者：请到 mp.weixin.qq.com 该小程序的「管理 → 成员管理」添加该账号为开发者，或用有权限的账号重新登录开发者工具后重试')
+  }
+  if (result.status !== 0 || /\[error\]|上传失败/.test(output)) {
+    fail(`CLI 上传失败（退出码 ${result.status}），请根据上方 CLI 输出排查`)
+  }
   console.log('[publish-wechat] 上传成功。请到 mp.weixin.qq.com 「版本管理 → 开发版本」提交审核。')
 }
 
