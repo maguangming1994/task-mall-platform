@@ -1,0 +1,38 @@
+.nx-access,.nx-shell{display:grid;min-height:100dvh;color:#142947;background:#f4f7fb;font:14px/1.6 "Microsoft YaHei",sans-serif}
+.nx-access{grid-template-columns:1fr 1fr;background:white}
+.nx-access aside,.nx-hero{background:radial-gradient(ellipse at 90% 0%,#367ff8 0%,transparent 64%),linear-gradient(125deg,#0a1e42,#1745a0);color:white}
+.nx-access aside{padding:10vh 7vw;display:flex;flex-direction:column;justify-content:center}
+.nx-access aside h1{font-size:clamp(36px,4vw,72px);line-height:1.35;margin:12vh 0 24px;color:white}
+.nx-access form{width:min(380px,85%);margin:auto;display:grid;gap:22px}
+.nx-access h2{font-size:28px;margin:0}
+.nx-access input{margin-top:8px}
+.nx-access small{color:#2563eb;font-weight:bold;letter-spacing:1px}
+.nx-shell{grid-template-columns:232px minmax(0,1fr)}
+.nx-shell>nav{background:#10203b;color:#e2ebff;height:100dvh;position:sticky;top:0;overflow:auto;padding:18px 14px;box-sizing:border-box}
+.nx-shell>nav a,.nx-shell summary{display:block;padding:10px 14px;border-radius:7px;color:inherit;cursor:pointer}
+.nx-shell summary:after{content:'+';float:right}
+.nx-shell details[open] summary:after{content:'−'}
+.nx-shell>nav details a{padding-left:28px;color:#c1d0eb}
+.nx-shell>nav a:hover,.nx-shell summary:hover{background:#20385b}
+.nx-shell>nav a.chosen{background:#2563eb;color:white}
+.nx-brand{font-size:18px;font-weight:700}
+.nx-shell>nav>.ant-input-affix-wrapper{margin:18px 0}
+.nx-body>header,.nx-desk header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.nx-body>header{background:white;padding:14px 24px;border-bottom:1px solid #e4eaf2}
+.nx-body>header strong,.nx-desk header h2{margin-right:auto}
+.nx-body>main{padding:24px;overflow:auto}
+.nx-desk{max-width:1440px;margin:auto;display:grid;gap:20px}
+.nx-desk>section,.nx-hero{padding:26px;border-radius:16px}
+.nx-hero h1{color:white;margin:6px 0;font-size:30px}
+.nx-desk>section{background:white;border:1px solid #e4eaf2}
+.nx-desk h2{margin:0 0 16px;font-size:18px}
+.nx-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.nx-grid a{display:flex;align-items:center;justify-content:space-between;background:#f6f9ff;padding:20px;border-radius:10px;color:#233c65}
+.nx-grid b{color:#2563eb;font-size:26px}
+.nx-grid a:hover{background:#e7efff}
+@media(max-width:760px){
+.nx-access,.nx-shell{grid-template-columns:minmax(0,1fr)}
+.nx-access aside{display:none}
+.nx-shell>nav{position:static;height:auto;max-height:36vh}
+.nx-body>main,.nx-body>header{padding:12px}
+}

@@ -1,0 +1,30 @@
+.nx-users .nx-heading{margin-bottom:18px}
+.nx-users .nx-heading>div{margin-right:auto}
+.nx-users>section{background:white;border:1px solid #e2e9f3;border-radius:14px;overflow:hidden;padding-bottom:16px}
+.nx-users form,.nx-user-tabs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:16px}
+.nx-users form .ant-input-affix-wrapper{max-width:290px}
+.nx-users form .ant-select{min-width:210px}
+.nx-user-tabs{padding-top:0;gap:6px}
+.nx-uid small,.nx-compact-users small{display:block;color:#728098;font-size:12px;overflow-wrap:anywhere}
+.nx-user-intro{background:#f3f6ff;padding:17px;border-radius:12px;margin-bottom:16px;overflow-wrap:anywhere}
+.nx-user-intro strong{margin-right:12px;font-size:18px}
+.nx-users .ant-pagination{padding:14px 14px 0;justify-content:end}
+.nx-compact-users{display:none}
+@media(max-width:760px){
+.nx-wide-users{display:none}
+.nx-compact-users{display:block}
+.nx-compact-users button{background:white;display:block;width:100%;border:0;border-top:1px solid #edf0f7;text-align:left;padding:15px 19px;line-height:1.8}
+.nx-compact-users .ant-tag{float:right}
+.nx-users form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px}
+.nx-users form .ant-input-affix-wrapper{max-width:none;min-width:0}
+.nx-users form .ant-select{min-width:0;width:100%}
+.nx-users .nx-heading span{font-size:12px}
+.nx-users .nx-heading{gap:8px;margin-bottom:12px}
+.nx-users .nx-heading>div{flex-basis:100%}
+.nx-users .nx-heading a{display:none}
+.nx-user-tabs{flex-wrap:nowrap;overflow:auto;padding:0 12px 10px}
+.nx-user-tabs .ant-btn{padding-inline:9px;flex-shrink:0}
+.nx-users .nx-metrics{gap:8px;margin-bottom:10px}
+.nx-users .nx-metrics>div{display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:10px}
+.nx-users .nx-metrics strong{margin-top:0;font-size:18px}
+}
