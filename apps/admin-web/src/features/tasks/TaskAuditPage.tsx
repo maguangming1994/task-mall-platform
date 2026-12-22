@@ -76,7 +76,9 @@ const frequencies: Record<string, string> = {
   milestone: '永久里程碑', repeatable: '可重复领取',
 }
 const canApprove = (item: ManagedTaskSubmission) =>
-  !item.blocking_case && (item.status === 'submitted' || item.status === 'reviewing')
+  !item.blocking_case && (!item.supplier_stage || item.supplier_stage === 'first_approve') &&
+  (item.status === 'submitted' || item.status === 'reviewing')
+const supplierStage = { pending: '等待供应商初审', first_approve: '供应商初审通过', first_reject: '供应商建议退回' }
 const queueStatuses = ['submitted', 'reviewing', 'approved', 'rejected']
 
 export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } = {}) {
@@ -124,7 +126,9 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
   const filtered = useMemo(() => items.filter((item) => {
     if (taskType && item.task_type !== taskType) return false
     if (status && item.status !== status) return false
-    if (keyword && !item.task_title?.toLowerCase().includes(keyword.toLowerCase())) return false
+    if (keyword && ![item.task_title, item.id, item.task_claim_id, item.batch_ref,
+      item.selected_account?.handle, item.selected_account?.nickname]
+      .some(value => value?.toLowerCase().includes(keyword.toLowerCase()))) return false
     return true
   }), [items, status, keyword, taskType])
 
@@ -206,7 +210,7 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
           ]}
         />
         <Input
-          placeholder="关键词搜索"
+          placeholder="标题、账号、批次号或交单号"
           style={{ maxWidth: 220 }}
           value={keywordInput}
           onChange={(event) => setKeywordInput(event.target.value)}
@@ -234,9 +238,12 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
           columns={[
             { title: '任务标题', dataIndex: 'task_title', render: (value: string) => <span style={{ fontWeight: 600 }}>{value || '—'}</span> },
             {
-              title: '发布人',
+              title: '提交用户',
               render: (_: unknown, item: ManagedTaskSubmission) => (
-                <UCell name={`用户 ${item.user_id.slice(-4) || '—'}`} sub={`ID:${item.user_id}`} />
+                <div style={{ overflowWrap: 'anywhere' }}>
+                  <UCell name={`用户 ${item.user_id.slice(-4) || '—'}`} sub={`ID:${item.user_id}`} />
+                  {item.selected_account && <div>{item.batch_position ? `第 ${item.batch_position} 份 · ` : ''}{item.selected_account.handle}</div>}
+                </div>
               ),
             },
             { title: '参与频率', render: (_, item) => frequencies[item.task_type] || item.task_type },
@@ -259,7 +266,8 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
               title: '状态',
               render: (_: unknown, item: ManagedTaskSubmission) => {
                 const meta = statusMeta[item.status] ?? { label: item.status, tone: 'gray' as PillTone }
-                return <Pill tone={meta.tone}>{meta.label}</Pill>
+                return <><Pill tone={meta.tone}>{meta.label}</Pill>
+                  {item.supplier_stage && <div>{supplierStage[item.supplier_stage]}</div>}</>
               },
             },
             { title: '提交时间', dataIndex: 'submitted_at', render: (value: string) => formatDate(value) },
@@ -271,10 +279,10 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
                   <Links items={[
                     { label: '查看', onClick: () => setDetail(item) },
                     pending && Boolean(item.blocking_case) && { label: '风险冻结', onClick: () => setDetail(item) },
-                    pending && !item.blocking_case && (item.talent_only
+                    canApprove(item) && (item.talent_only
                       ? { label: '核对并通过', onClick: () => setDetail(item) }
                       : { label: '通过', onClick: () => { void review(item, 'approve', '后台审核通过。') } }),
-                    pending && { label: '驳回', danger: true, onClick: () => { void openReject(item) } },
+                    pending && item.supplier_stage !== 'pending' && { label: '驳回', danger: true, onClick: () => { void openReject(item) } },
                   ]} />
                 )
               },
@@ -288,7 +296,12 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
           <div style={{ lineHeight: 2 }}>
             <p><b>任务：</b>{detail.task_title}</p>
             <p><b>提交用户：</b>{detail.user_id}（第 {detail.submission_no} 次提交）</p>
+            {detail.selected_account && <div style={{ overflowWrap: 'anywhere' }}>
+              <p><b>交单账号：</b>{detail.selected_account.nickname}（{detail.selected_account.handle}）</p>
+              <p><b>领取批次：</b>{detail.batch_ref}{detail.batch_position ? ` · 第 ${detail.batch_position} 份` : ''}</p>
+            </div>}
             <p><b>状态：</b>{statusMeta[detail.status]?.label ?? detail.status} · 提交于 {formatDate(detail.submitted_at)}</p>
+            {detail.supplier_stage && <p><b>供应商初审：</b>{supplierStage[detail.supplier_stage]}</p>}
             <p><b>文字说明：</b><WorkText value={detail.content?.text || '无'} /></p>
             {detail.public_data_verification && <div>
               <b>作品原链接 </b><WorkText value={detail.public_data_verification.original_url} />
@@ -304,7 +317,7 @@ export function TaskAuditPage({ talentOnly = false }: { talentOnly?: boolean } =
             </div>
             {detail.talent_only && <div style={{ borderTop: '1px solid #eee', marginTop: 16, paddingTop: 12 }}>
               <b>作品数据</b>　播放 {detail.play_count ?? 0} · 浏览 {detail.view_count ?? 0}
-              {!detail.blocking_case && ['submitted', 'reviewing'].includes(detail.status) &&
+              {canApprove(detail) &&
                 <Form<Measurements> key={detail.id} layout="vertical" preserve={false}
                   onFinish={async values => {
                     if (await review(detail, 'approve', '后台核对达人作品通过。', undefined, values)) setDetail(null)

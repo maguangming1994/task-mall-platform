@@ -50,6 +50,11 @@ class Task extends Model
         return 'public_id';
     }
 
+    public function isAssigned(): bool
+    {
+        return ($this->versions()->where('version_no', $this->published_version_no)->first()?->content['dispatch_mode'] ?? 'public') === 'assigned';
+    }
+
     public function versions(): HasMany
     {
         return $this->hasMany(TaskVersion::class);

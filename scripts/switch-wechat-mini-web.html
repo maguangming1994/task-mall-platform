@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微信小程序参数切换</title>
+<style>
+:root {
+  --bg: #f3f5f9;
+  --card: #ffffff;
+  --text: #172033;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --danger: #b42318;
+  --soft: #f8fafc;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar h1 { margin: 0; font-size: 18px; }
+.topbar .muted { margin: 2px 0 0; font-size: 12px; }
+main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 60px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.card h2 { margin: 0 0 12px; font-size: 16px; }
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.card-head h2 { margin: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.hidden { display: none !important; }
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+input[type="text"], input[type="password"] {
+  width: 100%;
+  margin-top: 5px;
+  padding: 9px 11px;
+  border: 1px solid #cfd6e3;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+  background: #fff;
+  color: var(--text);
+}
+input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.btn {
+  border: 1px solid #cfd6e3;
+  background: #fff;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+.btn:hover { background: var(--soft); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-dark); }
+.btn.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn.ghost { background: transparent; }
+.btn.danger-ghost { color: var(--danger); border-color: #fecdca; }
+.btn.tiny { padding: 4px 8px; font-size: 12px; margin-top: 5px; flex: none; }
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.login-card { max-width: 440px; margin: 48px auto; }
+.login-card h2 { margin-bottom: 6px; }
+.error {
+  color: var(--danger);
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.session { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.orig-group { margin-bottom: 16px; }
+.orig-group:last-child { margin-bottom: 0; }
+.orig-group h3 { margin: 0 0 6px; font-size: 14px; color: #344054; }
+.orig-table { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.orig-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 34%) 1fr;
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.orig-row:first-child { border-top: none; }
+.orig-row:nth-child(odd) { background: var(--soft); }
+.orig-label { color: #475467; word-break: break-word; }
+.orig-value { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+.form-section { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.section-head h3 { margin: 0; font-size: 14px; display: inline; }
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #3538cd;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.toggle { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; cursor: pointer; }
+.toggle input { margin: 0; }
+.section-body { padding: 0 14px; }
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.1fr);
+  gap: 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.field-row:first-child { border-top: none; }
+.field-label { font-weight: 600; }
+.field-orig { margin-top: 4px; color: var(--muted); font-size: 12px; word-break: break-word; }
+.field-note { margin-top: 4px; color: #475467; font-size: 12px; }
+.field-control { display: flex; flex-direction: column; align-items: flex-start; }
+.field-control input { margin-top: 0; }
+.field-error { color: var(--danger); font-size: 12px; margin-top: 5px; }
+.plan-list {
+  margin: 0 0 14px;
+  padding: 10px 14px 10px 30px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 320px;
+  overflow: auto;
+}
+.plan-list li {
+  margin: 4px 0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-word;
+}
+.result-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.result-ok { border-color: #a6f4c5; background: #ecfdf3; }
+.result-warn { border-color: #fedf89; background: #fffaeb; }
+.result-box h3 { margin: 0 0 10px; font-size: 15px; }
+.result-box ul { margin: 6px 0 12px; padding-left: 20px; }
+.result-box li { margin: 4px 0; }
+.result-meta { font-size: 12px; color: var(--muted); word-break: break-all; }
+@media (max-width: 760px) {
+  .orig-row, .field-row { grid-template-columns: 1fr; gap: 6px; }
+  .topbar { padding: 12px 14px; }
+  main { padding: 14px 10px 40px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>微信小程序参数切换</h1>
+    <p class="muted" id="baseUrlText"></p>
+  </div>
+  <div class="session hidden" id="sessionBox">
+    <span id="accountText"></span>
+    <button class="btn ghost" id="logoutBtn" type="button">退出登录</button>
+  </div>
+</header>
+<main>
+  <section class="card login-card" id="loginView">
+    <h2>登录线上后台</h2>
+    <p class="muted">使用超级管理员账号读取原有参数并更新微信配置。密码仅保存在本机本次服务内存中。</p>
+    <label>后台账号
+      <input id="loginAccount" type="text" autocomplete="username" placeholder="输入后台账号">
+    </label>
+    <label>后台密码
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="输入后台密码">
+    </label>
+    <label class="hidden" id="loginMfaWrap">MFA 验证码
+      <input id="loginMfa" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码或恢复码">
+    </label>
+    <div class="error hidden" id="loginError"></div>
+    <button class="btn primary" id="loginBtn" type="button">登录</button>
+  </section>
+
+  <div class="hidden" id="appView">
+    <section class="card">
+      <div class="card-head">
+        <h2>原有参数</h2>
+        <span class="muted">读取自本地仓库与线上后台，密钥已脱敏</span>
+      </div>
+      <div id="originalParams"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>填写新参数</h2>
+        <div class="actions">
+          <span class="muted" id="saveStatus"></span>
+          <button class="btn" id="saveBtn" type="button">保存草稿</button>
+          <button class="btn danger-ghost" id="clearBtn" type="button">清空草稿</button>
+        </div>
+      </div>
+      <p class="muted">输入框留空表示保持原值；可选节勾选“填写本节”后展开。草稿保存在本机 .tmp/wechat-mini-switch/draft.json，含明文新密钥，请勿提交或分享。</p>
+      <div id="formSections"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>一次性替换</h2>
+        <button class="btn primary" id="previewBtn" type="button">预览替换清单</button>
+      </div>
+      <p class="muted">会同时更新线上后台（小程序 / 公众号 / 微信支付 / 订阅消息模板）和本地 manifest.json、apps/api/.env。</p>
+      <div class="hidden" id="planBox">
+        <ul class="plan-list" id="planList"></ul>
+        <div class="error hidden" id="applyError"></div>
+        <label>操作原因（写入后台审计日志，至少 4 个字）
+          <input id="reasonInput" type="text" placeholder="例如：切换微信小程序主体">
+        </label>
+        <label class="hidden" id="applyMfaWrap">MFA 验证码
+          <input id="applyMfa" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码或恢复码">
+        </label>
+        <div class="actions">
+          <button class="btn primary" id="applyBtn" type="button">确认替换</button>
+        </div>
+      </div>
+      <div class="hidden" id="resultBox"></div>
+    </section>
+  </div>
+</main>
+<script>
+const el = (id) => document.getElementById(id);
+const state = {
+  items: [],
+  sections: [],
+  draft: {},
+  saveTimer: null,
+  loginChallenge: null,
+  account: ""
+};
+
+async function api(path, method = "GET", body) {
+  const options = { method, headers: {} };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (error) {
+    return { status: 0, data: { ok: false, error: "无法连接本地服务，请确认启动窗口仍在运行。" } };
+  }
+  let data = {};
+  try { data = await response.json(); } catch (error) { data = {}; }
+  return { status: response.status, data };
+}
+
+function setSaveStatus(text) {
+  el("saveStatus").textContent = text || "";
+}
+
+function showLoginError(message) {
+  el("loginError").textContent = message || "";
+  el("loginError").classList.toggle("hidden", !message);
+}
+
+function showLogin(message = "") {
+  el("appView").classList.add("hidden");
+  el("sessionBox").classList.add("hidden");
+  el("loginView").classList.remove("hidden");
+  el("loginPassword").value = "";
+  el("loginBtn").disabled = false;
+  el("loginBtn").textContent = "登录";
+  showLoginError(message);
+}
+
+function renderOriginal(groups) {
+  const box = el("originalParams");
+  box.innerHTML = "";
+  groups.forEach((group) => {
+    const wrap = document.createElement("div");
+    wrap.className = "orig-group";
+    const title = document.createElement("h3");
+    title.textContent = group.title;
+    wrap.appendChild(title);
+    const table = document.createElement("div");
+    table.className = "orig-table";
+    (group.rows || []).forEach(([label, value]) => {
+      const row = document.createElement("div");
+      row.className = "orig-row";
+      const labelEl = document.createElement("span");
+      labelEl.className = "orig-label";
+      labelEl.textContent = label;
+      const valueEl = document.createElement("span");
+      valueEl.className = "orig-value";
+      valueEl.textContent = value;
+      row.append(labelEl, valueEl);
+      table.appendChild(row);
+    });
+    wrap.appendChild(table);
+    box.appendChild(wrap);
+  });
+}
+
+function showFieldError(key, message) {
+  document.querySelectorAll(".field-error").forEach((node) => {
+    if (node.dataset.errorFor === key) {
+      node.textContent = message;
+      node.classList.remove("hidden");
+    }
+  });
+}
+
+function clearAllFieldErrors() {
+  document.querySelectorAll(".field-error").forEach((node) => {
+    node.textContent = "";
+    node.classList.add("hidden");
+  });
+}
+
+function renderItem(item) {
+  const row = document.createElement("div");
+  row.className = "field-row";
+
+  const meta = document.createElement("div");
+  meta.className = "field-meta";
+  const label = document.createElement("div");
+  label.className = "field-label";
+  label.textContent = item.label;
+  const original = document.createElement("div");
+  original.className = "field-orig";
+  original.textContent = "原值：" + item.original;
+  meta.append(label, original);
+  if (item.note) {
+    const note = document.createElement("div");
+    note.className = "field-note";
+    note.textContent = item.note;
+    meta.appendChild(note);
+  }
+
+  const control = document.createElement("div");
+  control.className = "field-control";
+  const input = document.createElement("input");
+  input.type = item.secret ? "password" : "text";
+  input.dataset.key = item.key;
+  input.value = state.draft[item.key] || "";
+  input.placeholder = "保持原值";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.addEventListener("input", () => {
+    const value = input.value.trim();
+    if (value) {
+      state.draft[item.key] = value;
+    } else {
+      delete state.draft[item.key];
+    }
+    const errorNode = row.querySelector(".field-error");
+    if (errorNode) {
+      errorNode.textContent = "";
+      errorNode.classList.add("hidden");
+    }
+    scheduleSave();
+  });
+  control.appendChild(input);
+
+  if (item.secret) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "btn tiny";
+    toggle.textContent = "显示";
+    toggle.addEventListener("click", () => {
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      toggle.textContent = showing ? "显示" : "隐藏";
+    });
+    control.appendChild(toggle);
+  }
+
+  const error = document.createElement("div");
+  error.className = "field-error hidden";
+  error.dataset.errorFor = item.key;
+  control.appendChild(error);
+
+  row.append(meta, control);
+  return row;
+}
+
+function renderForm() {
+  const box = el("formSections");
+  box.innerHTML = "";
+  state.sections.forEach((section) => {
+    const sectionItems = state.items.filter((item) => item.section === section.name);
+    if (!sectionItems.length) return;
+    const optional = Boolean(section.optional);
+    const open = !optional || sectionItems.some((item) => state.draft[item.key]);
+
+    const wrap = document.createElement("div");
+    wrap.className = "form-section";
+
+    const head = document.createElement("div");
+    head.className = "section-head";
+    const titleWrap = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = section.name;
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = section.count + " 项";
+    titleWrap.append(title, badge);
+    head.appendChild(titleWrap);
+
+    const body = document.createElement("div");
+    body.className = "section-body" + (open ? "" : " hidden");
+
+    if (optional) {
+      const toggleLabel = document.createElement("label");
+      toggleLabel.className = "toggle";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = open;
+      const text = document.createElement("span");
+      text.textContent = "填写本节";
+      toggleLabel.append(checkbox, text);
+      checkbox.addEventListener("change", () => {
+        body.classList.toggle("hidden", !checkbox.checked);
+      });
+      head.appendChild(toggleLabel);
+    }
+
+    sectionItems.forEach((item) => body.appendChild(renderItem(item)));
+    wrap.append(head, body);
+    box.appendChild(wrap);
+  });
+}
+
+function showApp(data) {
+  el("loginView").classList.add("hidden");
+  el("appView").classList.remove("hidden");
+  el("sessionBox").classList.remove("hidden");
+  el("accountText").textContent = data.account ? "已登录：" + data.account : "已登录";
+  el("baseUrlText").textContent = "线上：" + data.base_url + "　项目：" + data.root;
+  state.account = data.account || "";
+  renderOriginal(data.original || []);
+  state.items = data.items || [];
+  state.sections = data.sections || [];
+  state.draft = {};
+  state.items.forEach((item) => {
+    if (item.draft) state.draft[item.key] = item.draft;
+  });
+  renderForm();
+  if (data.draft_updated_at) {
+    setSaveStatus("已载入草稿（" + data.draft_count + " 项，更新于 " + data.draft_updated_at + "）");
+  } else {
+    setSaveStatus("");
+  }
+}
+
+async function loadState(keepResult = false, silent = false) {
+  const { status, data } = await api("/api/state");
+  if (status === 401) {
+    showLogin(silent ? "" : (data.error || "请先登录线上后台。"));
+    return false;
+  }
+  if (!data.ok) {
+    if (!silent) showLogin(data.error || "读取配置失败。");
+    return false;
+  }
+  if (!keepResult) el("resultBox").classList.add("hidden");
+  showApp(data);
+  return true;
+}
+
+function collectValues() {
+  const values = {};
+  document.querySelectorAll("#formSections input[data-key]").forEach((input) => {
+    const value = input.value.trim();
+    if (value) values[input.dataset.key] = value;
+  });
+  return values;
+}
+
+async function saveDraft(showErrors = true) {
+  clearTimeout(state.saveTimer);
+  const values = collectValues();
+  const { status, data } = await api("/api/draft", "POST", { values });
+  if (status === 401) {
+    showLogin(data.error || "登录已过期，请重新登录。");
+    return false;
+  }
+  clearAllFieldErrors();
+  if (!data.ok) {
+    if (data.errors) {
+      Object.entries(data.errors).forEach(([key, message]) => showFieldError(key, message));
+    }
+    setSaveStatus(showErrors ? "保存失败：请修正标红的输入项" : "有输入项未通过校验，暂未保存");
+    return false;
+  }
+  state.draft = values;
+  const now = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+  setSaveStatus("已保存草稿（" + data.count + " 项，" + now + "）");
+  return true;
+}
+
+function scheduleSave() {
+  setSaveStatus("正在输入…");
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(() => { saveDraft(false); }, 900);
+}
+
+function showApplyError(message) {
+  el("applyError").textContent = message || "";
+  el("applyError").classList.toggle("hidden", !message);
+}
+
+function renderPlan(lines) {
+  const list = el("planList");
+  list.innerHTML = "";
+  (lines || []).forEach((line) => {
+    const item = document.createElement("li");
+    item.textContent = line;
+    list.appendChild(item);
+  });
+}
+
+function renderResult(data) {
+  const box = el("resultBox");
+  box.innerHTML = "";
+  box.className = "result-box " + (data.test_failed ? "result-warn" : "result-ok");
+  const heading = document.createElement("h3");
+  heading.textContent = data.test_failed ? "替换已完成，但连接测试存在失败项" : "替换完成";
+  box.appendChild(heading);
+
+  const addList = (title, lines) => {
+    if (!lines || !lines.length) return;
+    const label = document.createElement("div");
+    label.className = "field-label";
+    label.textContent = title;
+    box.appendChild(label);
+    const list = document.createElement("ul");
+    lines.forEach((line) => {
+      const item = document.createElement("li");
+      item.textContent = line;
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+  };
+  addList("线上更新", data.done_online || []);
+  addList("本地文件", data.done_local || []);
+  addList("连接测试", Object.entries(data.tests || {}).map(([key, value]) => key + "：" + value));
+  addList("后续仍需人工确认", data.reminders || []);
+
+  const meta = document.createElement("div");
+  meta.className = "result-meta";
+  const parts = [];
+  if (data.backup_dir) parts.push("本地备份：" + data.backup_dir);
+  if (data.summary_path) parts.push("执行摘要：" + data.summary_path);
+  parts.push(data.draft_deleted ? "草稿已删除" : "草稿已保留，可在修正后重新替换");
+  meta.textContent = parts.join("　");
+  box.appendChild(meta);
+  box.classList.remove("hidden");
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function doLogin() {
+  const body = {
+    account: el("loginAccount").value.trim(),
+    password: el("loginPassword").value
+  };
+  if (state.loginChallenge) {
+    body.challenge_id = state.loginChallenge.challenge_id;
+    body.challenge_token = state.loginChallenge.challenge_token;
+    body.mfa_code = el("loginMfa").value.trim();
+  }
+  if (!body.account || !body.password) {
+    showLoginError("请输入后台账号和密码。");
+    return;
+  }
+  if (state.loginChallenge && !body.mfa_code) {
+    showLoginError("请输入 MFA 验证码。");
+    return;
+  }
+  el("loginBtn").disabled = true;
+  el("loginBtn").textContent = "登录中…";
+  const { status, data } = await api("/api/login", "POST", body);
+  el("loginBtn").disabled = false;
+  el("loginBtn").textContent = "登录";
+  if (status === 0) {
+    showLoginError(data.error);
+    return;
+  }
+  if (!data.ok) {
+    if (data.mfa_required && data.challenge_id) {
+      state.loginChallenge = { challenge_id: data.challenge_id, challenge_token: data.challenge_token };
+      el("loginMfaWrap").classList.remove("hidden");
+    }
+    showLoginError(data.error || "登录失败。");
+    return;
+  }
+  if (data.mfa_required && data.challenge_id) {
+    state.loginChallenge = { challenge_id: data.challenge_id, challenge_token: data.challenge_token };
+    el("loginMfaWrap").classList.remove("hidden");
+    showLoginError("");
+    el("loginMfa").focus();
+    return;
+  }
+  state.loginChallenge = null;
+  el("loginMfaWrap").classList.add("hidden");
+  el("loginMfa").value = "";
+  showLoginError("");
+  showApp(data);
+}
+
+el("loginBtn").addEventListener("click", doLogin);
+["loginAccount", "loginPassword", "loginMfa"].forEach((id) => {
+  el(id).addEventListener("keydown", (event) => {
+    if (event.key === "Enter") doLogin();
+  });
+});
+
+el("logoutBtn").addEventListener("click", async () => {
+  await api("/api/logout", "POST", {});
+  state.loginChallenge = null;
+  el("loginMfaWrap").classList.add("hidden");
+  showLogin();
+});
+
+el("saveBtn").addEventListener("click", () => { saveDraft(true); });
+
+el("clearBtn").addEventListener("click", async () => {
+  if (!confirm("确定清空草稿吗？已填写的草稿值会被删除。")) return;
+  const { status, data } = await api("/api/clear-draft", "POST", {});
+  if (status === 401) {
+    showLogin(data.error || "登录已过期，请重新登录。");
+    return;
+  }
+  el("planBox").classList.add("hidden");
+  el("resultBox").classList.add("hidden");
+  await loadState(true, true);
+});
+
+el("previewBtn").addEventListener("click", async () => {
+  el("resultBox").classList.add("hidden");
+  showApplyError("");
+  el("planBox").classList.add("hidden");
+  el("previewBtn").disabled = true;
+  const saved = await saveDraft(true);
+  el("previewBtn").disabled = false;
+  if (!saved) return;
+  const { status, data } = await api("/api/plan", "POST", {});
+  if (status === 401) {
+    showLogin(data.error || "登录已过期，请重新登录。");
+    return;
+  }
+  if (!data.ok) {
+    renderPlan([]);
+    el("planBox").classList.remove("hidden");
+    showApplyError(data.error || "生成替换清单失败。");
+    return;
+  }
+  renderPlan(data.plan || []);
+  el("planBox").classList.remove("hidden");
+  el("planBox").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+el("applyBtn").addEventListener("click", async () => {
+  const reason = el("reasonInput").value.trim();
+  if (reason.length < 4) {
+    showApplyError("请填写至少 4 个字的操作原因。");
+    return;
+  }
+  const body = { reason };
+  if (!el("applyMfaWrap").classList.contains("hidden")) {
+    body.mfa_code = el("applyMfa").value.trim();
+  }
+  el("applyBtn").disabled = true;
+  el("applyBtn").textContent = "正在替换…";
+  const { status, data } = await api("/api/apply", "POST", body);
+  el("applyBtn").disabled = false;
+  el("applyBtn").textContent = "确认替换";
+  if (status === 401) {
+    showLogin(data.error || "登录已过期，请重新登录。");
+    return;
+  }
+  if (data.code === "MFA_REQUIRED") {
+    el("applyMfaWrap").classList.remove("hidden");
+    showApplyError(data.error || "请输入 MFA 验证码。");
+    el("applyMfa").focus();
+    return;
+  }
+  if (!data.ok) {
+    showApplyError(data.error || "替换失败。");
+    if (Array.isArray(data.plan) && data.plan.length) renderPlan(data.plan);
+    return;
+  }
+  showApplyError("");
+  el("planBox").classList.add("hidden");
+  renderResult(data);
+  await loadState(true, true);
+});
+
+loadState(false, true);
+</script>
+</body>
+</html>

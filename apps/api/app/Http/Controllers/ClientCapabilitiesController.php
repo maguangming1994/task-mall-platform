@@ -6,6 +6,7 @@ use App\Common\Support\ApiResponse;
 use App\Modules\Auth\Services\WechatIdentityProvider;
 use App\Modules\Auth\Services\WechatProviderSettingsService;
 use App\Modules\Campus\Models\CampusMembershipChange;
+use App\Modules\CampusChannel\CampusChannelSwitch;
 use App\Modules\Circle\Models\Circle;
 use App\Modules\Circle\Models\CircleMember;
 use App\Modules\Notification\Services\NotificationSceneConfigService;
@@ -163,6 +164,7 @@ class ClientCapabilitiesController extends Controller
         }
 
         return ApiResponse::success([
+            'campus_channel' => ['enabled' => app(CampusChannelSwitch::class)->enabled()],
             'version' => 8,
             'entry_channel' => $entryChannel,
             'circle' => $circlePayload,

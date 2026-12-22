@@ -14,6 +14,7 @@ use App\Modules\Task\Models\TaskRewardDelivery;
 use App\Modules\Task\Models\TaskRiskCase;
 use App\Modules\Task\Models\TaskSubmission;
 use App\Modules\Task\Models\TaskVersion;
+use App\Modules\Task\Services\AccountBatchService;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Services\TaskMaterialBatchService;
 use App\Modules\Task\Services\TaskRewardDeliveryService;
@@ -24,8 +25,10 @@ use App\Modules\Upload\Services\ControlledUploadDiskResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\UnableToReadFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminTaskSubmissionController extends Controller
@@ -183,6 +186,11 @@ class AdminTaskSubmissionController extends Controller
 
         return ApiResponse::success([
             'context' => [
+                'supplier_review' => DB::table('supplier_task_projects')->where('task_version_id', $claim->task_version_id)
+                    ->where('review_mode', 'double')->where('status', 'linked')->exists()
+                    ? json_decode(DB::table('supplier_task_events')->where('submission_id', $row->id)->value('payload') ?? '{"decision":"pending"}', true) : null,
+                'batch' => $claim->batch_ref ? app(AccountBatchService::class)
+                    ->progress($claim->task_id, $claim->batch_ref)['items']->first() : null,
                 'is_latest' => $latest?->id === $row->id,
                 'completion_deadline_at' => $claim->completion_deadline_at?->toIso8601String(),
                 'submissions_left' => max(0, (int) ($claim->task_snapshot['submission_limit'] ?? 3) - $claim->submission_count),
@@ -211,6 +219,11 @@ class AdminTaskSubmissionController extends Controller
             'talent_only' => ['sometimes', 'boolean'],
         ]);
         $query = TaskSubmission::query()->with(['claim', 'reviewer'])
+            ->addSelect(['supplier_stage' => DB::table('supplier_task_projects as p')
+                ->join('task_claims as c', 'c.task_version_id', '=', 'p.task_version_id')
+                ->whereColumn('c.id', 'task_submissions.task_claim_id')
+                ->where('p.status', 'linked')->where('p.review_mode', 'double')
+                ->selectRaw("COALESCE((SELECT e.action FROM supplier_task_events e WHERE e.project_id = p.id AND e.submission_id = task_submissions.id LIMIT 1), 'pending')")])
             ->addSelect(['blocking_case' => TaskRiskCase::query()->select('public_id')
                 ->whereColumn('task_claim_id', 'task_submissions.task_claim_id')
                 ->where('reward_frozen', true)
@@ -263,10 +276,14 @@ class AdminTaskSubmissionController extends Controller
 
         return [
             ...$submissions->present($submission),
+            'selected_account' => $snapshot['selected_account'] ?? null,
+            'batch_ref' => $submission->claim?->batch_ref,
+            'batch_position' => $submission->claim?->batchPosition(),
             'user_id' => $submission->claim?->user?->public_id,
             'task_type' => $snapshot['task_type'] ?? 'one_time',
             'task_title' => $snapshot['title'] ?? null,
             'blocking_case' => $submission->blocking_case,
+            'supplier_stage' => $submission->supplier_stage,
             'task_steps' => $snapshot['steps'] ?? [],
             'talent_only' => (bool) ($snapshot['talent_only'] ?? false),
             'talent_category_code' => $categoryCode,
@@ -287,7 +304,7 @@ class AdminTaskSubmissionController extends Controller
     public function exportOptions(Request $request, Task $task): JsonResponse
     {
         $this->ensureExportScope($request, $task);
-        $system = $this->orderSystemFields();
+        $system = $this->orderSystemFields($task);
 
         return ApiResponse::success([
             'system_fields' => collect($system)->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values()->all(),
@@ -305,7 +322,7 @@ class AdminTaskSubmissionController extends Controller
             'file_ttl_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
         ]);
         /** @var AdminUser $admin */ $admin = $request->user();
-        $system = $this->orderSystemFields();
+        $system = $this->orderSystemFields($task);
         $labels = $system;
         foreach ($this->submissionExportFields($task) as $field) {
             $labels[$field['key']] = $field['label'];
@@ -335,7 +352,7 @@ class AdminTaskSubmissionController extends Controller
         ], '导出任务订单。');
         $filename = 'task-orders-'.$task->public_id.'-'.now()->format('YmdHis').'.csv';
         $submissionStatusLabels = ['submitted' => '待审核', 'reviewing' => '审核中', 'approved' => '已通过', 'rejected' => '已驳回', 'withdrawn' => '已撤回', 'cancelled' => '后台取消'];
-        $rewardStatusLabels = ['pending' => '待发放', 'issued' => '已发放', 'delivered' => '已发放', 'failed' => '发放失败', 'cancelled' => '已取消', 'skipped' => '无需发放'];
+        $rewardStatusLabels = ['pending' => '待发放', 'issued' => '已发放', 'delivered' => '已发放', 'failed' => '发放失败', 'delivery_failed' => '发放失败', 'partially_delivered' => '部分发放', 'cancelled' => '已取消', 'skipped' => '无需发放'];
 
         return response()->streamDownload(function () use ($query, $task, $selected, $labels, $submissionStatusLabels, $rewardStatusLabels, $fileTtlDays): void {
             $output = fopen('php://output', 'wb');
@@ -471,8 +488,11 @@ class AdminTaskSubmissionController extends Controller
     }
 
     /** @return array<string,string> */
-    private function orderSystemFields(): array
+    private function orderSystemFields(Task $task): array
     {
+        $hasAccounts = TaskClaim::query()->where('task_id', $task->id)
+            ->whereNotNull('task_snapshot->selected_account->handle')->exists();
+
         return [
             'system:order_id' => '订单号',
             'system:task_id' => '任务ID',
@@ -492,6 +512,12 @@ class AdminTaskSubmissionController extends Controller
             'system:reviewer' => '审核员',
             'system:reward_status' => '奖励状态',
             'system:completed_at' => '完成时间',
+            ...($hasAccounts ? [
+                'system:batch_ref' => '领取批次号',
+                'system:batch_position' => '批次内份号',
+                'system:account_handle' => '平台账号',
+                'system:account_nickname' => '平台昵称',
+            ] : []),
         ];
     }
 
@@ -535,6 +561,10 @@ class AdminTaskSubmissionController extends Controller
 
         return match (true) {
             $key === 'system:order_id' => (string) $claim->public_id,
+            $key === 'system:batch_ref' => (string) $claim->batch_ref,
+            $key === 'system:batch_position' => (string) $claim->batchPosition(),
+            $key === 'system:account_handle' => (string) ($snapshot['selected_account']['handle'] ?? ''),
+            $key === 'system:account_nickname' => (string) ($snapshot['selected_account']['nickname'] ?? ''),
             $key === 'system:task_id' => (string) $task->public_id,
             $key === 'system:task_title' => (string) ($snapshot['title'] ?? ''),
             $key === 'system:talent_category' => $this->talentCategoryName($snapshot['talent_category_code'] ?? null),
@@ -601,12 +631,22 @@ class AdminTaskSubmissionController extends Controller
         return implode("\n", $urls);
     }
 
-    private function streamFile(UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse
+    private function streamFile(UploadedFile $file, ControlledUploadDiskResolver $disks): StreamedResponse|JsonResponse
     {
-        return response()->streamDownload(function () use ($file, $disks): void {
+        // Open before sending headers so an unavailable object cannot become an empty 200 download.
+        try {
             $stream = $disks->disk($file->disk)->readStream($file->quarantine_path);
-            if (is_resource($stream)) {
+        } catch (UnableToReadFile) {
+            $stream = null;
+        }
+        if (! is_resource($stream)) {
+            return ApiResponse::error('FILE_NOT_AVAILABLE', '暂时无法读取凭证，请稍后重试。', 503);
+        }
+
+        return response()->streamDownload(function () use ($stream): void {
+            try {
                 fpassthru($stream);
+            } finally {
                 fclose($stream);
             }
         }, $file->original_name, [

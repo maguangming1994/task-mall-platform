@@ -5,11 +5,18 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
+use App\Modules\Auth\Models\UserDevice;
+use App\Modules\Auth\Models\UserSession;
+use App\Modules\Auth\Services\AccessTokenService;
+use App\Modules\Notification\Models\NotificationBusinessEvent;
+use App\Modules\Notification\Services\BusinessNotificationService;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskMaterialAsset;
 use App\Modules\Task\Models\TaskMaterialBatch;
 use App\Modules\Task\Models\TaskMaterialSet;
 use App\Modules\Task\Models\TaskRewardBudget;
+use App\Modules\Task\Services\AccountBatchService;
 use App\Modules\Task\Services\PerceptualHashService;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Services\TaskSubmissionService;
@@ -17,7 +24,9 @@ use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -26,6 +35,231 @@ class TaskMaterialBatchFlowTest extends TestCase
     use RefreshDatabase;
 
     private bool $seeded = false;
+
+    public function test_batch_claim_shows_cycle_capacity_to_other_users(): void
+    {
+        $token = $this->adminToken('cycle-admin');
+        $batch = $this->batch($token, '周期素材', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 4], 0);
+        $pool = $this->pool($token, '周期积分', 1000, 'cycle-points-pool');
+        $id = $this->createPublishedTask($token, $pool['id'], 4, $batch, 'usage_based', [
+            'batch_platform' => 'xiaohongshu', 'batch_limit' => 4, 'task_type' => 'daily', 'reward_quota_per_cycle' => 3,
+        ]);
+        $task = Task::where('public_id', $id)->firstOrFail();
+        $claims = app(TaskClaimService::class);
+        $viewer = $this->eligibleUser();
+        $this->assertSame(3, $claims->publicTask($task, false, $viewer)['remaining_reward_slots']);
+        $user = $this->eligibleUser();
+        $db = DB::class;
+        $account = (string) Str::ulid();
+        $db::table('user_identity_verifications')->insert(['public_id' => (string) Str::ulid(), 'user_id' => $user->id,
+            'provider' => 'test', 'status' => 'verified', 'real_name_masked' => '测*', 'identity_number_masked' => '***', 'identity_number_hash' => hash('sha256', 'cycle')]);
+        $db::table('task_platform_accounts')->insert(['public_id' => $account, 'user_id' => $user->id, 'handle' => 'cycle', 'nickname' => '周期', 'homepage' => 'https://example.org', 'platform' => 'xiaohongshu', 'status' => 'approved']);
+        $ids = [$account];
+        foreach ([2, 3] as $number) {
+            $ids[] = $next = (string) Str::ulid();
+            $db::table('task_platform_accounts')->insert(['public_id' => $next, 'user_id' => $user->id, 'handle' => 'cycle'.$number, 'nickname' => '周期'.$number, 'homepage' => 'https://example.org', 'platform' => 'xiaohongshu', 'status' => 'approved']);
+        }
+        $service = app(AccountBatchService::class);
+        $batch = $service->claim($user, $task, $ids, 'cycle-claim-one', $claims);
+        $rows = TaskClaim::where('batch_ref', $batch['id'])->orderBy('id')->get();
+        $budget = TaskRewardBudget::where('task_id', $task->id)->sole();
+        $this->assertSame(30, $budget->reserved_amount);
+        $this->assertSame(0, $claims->publicTask($task, false, $viewer)['remaining_reward_slots']);
+        $claims->cancel($user, $rows[0], '未查看素材取消本份', 'cycle-cancel-one');
+        $this->assertSame(20, $budget->fresh()->reserved_amount);
+        $this->assertSame(1, $claims->publicTask($task, false, $viewer)['remaining_reward_slots']);
+        $claims->markMaterialViewed($user, $rows[1]);
+        $rows[1]->update(['completion_deadline_at' => now()->subMinute()]);
+        $this->assertSame(1, $claims->expireDue());
+        $this->assertSame(0, $claims->expireDue());
+        $this->assertSame(10, $budget->fresh()->reserved_amount);
+        $this->assertSame(2, $claims->publicTask($task, false, $viewer)['remaining_reward_slots']);
+        $orders = $service->progress($task->id)['items']->sole()['orders'];
+        $this->assertSame(['已取消', '已超时', '待交单'], $orders->pluck('status')->all());
+        $this->assertSame(['素材已回收', '素材已作废', '素材已分配'], $orders->pluck('material')->all());
+        $this->assertSame(['名额已释放', '名额已释放', '待结算'], $orders->pluck('reward')->all());
+        $this->assertSame('reserved', $rows[2]->fresh()->slot_status);
+        $due = fn () => $db::table('notification_business_events')->where('scene_code', 'task_batch_due_soon');
+        $rows[0]->update(['completion_deadline_at' => now()->addMinutes(10)]);
+        $rows[2]->update(['completion_deadline_at' => now()->addMinutes(65)]);
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $this->assertSame(0, $due()->count());
+        $this->travel(5)->minutes();
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $event = NotificationBusinessEvent::findOrFail($due()->sole()->id);
+        $this->assertSame(3, $event->data['batch_position']);
+        $this->assertSame($rows[2]->public_id, $event->data['task_claim_id']);
+        $this->assertSame(1, $db::table('notifications')->where('scene_code', 'task_batch_due_soon')->count());
+        $rows[2]->update(['completion_deadline_at' => now()->addMinutes(15)]);
+        $dispatcher = app(BusinessNotificationService::class);
+        $this->assertNull($dispatcher->dispatch($event));
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $this->assertSame(2, $due()->count());
+        $this->travel(15)->minutes();
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $this->assertSame(2, $due()->count());
+        $this->assertSame(1, $claims->expireDue());
+        $this->assertSame(0, $budget->fresh()->reserved_amount);
+        $this->travelBack();
+    }
+
+    public function test_batch_claim_allocates_ten_distinct_sets_and_replays_once(): void
+    {
+        $token = $this->adminToken('multi-admin');
+        $batch = $this->batch($token, '十个账号', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 10], 0);
+        $pool = $this->pool($token, '十份积分', 1000, 'multi-points-pool');
+        $id = $this->createPublishedTask($token, $pool['id'], 10, $batch, 'usage_based', ['batch_platform' => 'xiaohongshu', 'batch_limit' => 10]);
+        $task = Task::query()->where('public_id', $id)->firstOrFail();
+        $user = $this->eligibleUser();
+        $db = DB::class;
+        $db::table('user_identity_verifications')->insert(['public_id' => (string) Str::ulid(), 'user_id' => $user->id,
+            'provider' => 'test', 'status' => 'verified', 'real_name_masked' => '测*', 'identity_number_masked' => '***', 'identity_number_hash' => hash('sha256', 'example')]);
+        $userToken = $this->userToken($user);
+        $url = '/api/v1/task-accounts';
+        $registration = ['platform' => 'xiaohongshu', 'handle' => 'demo10', 'nickname' => '第十号', 'homepage' => 'https://www.xiaohongshu.com/user/profile/demo10', 'followers' => 500];
+        $accountId = $this->withToken($userToken)->postJson($url, $registration)->assertCreated()->json('data.id');
+        $this->withToken($userToken)->postJson($url, $registration)->assertUnprocessable();
+        $this->withToken($token)->getJson('/api/v1/admin/task-accounts')->assertOk()->assertJsonPath('data.items.0.id', $accountId);
+        $reviewUrl = '/api/v1/admin/task-accounts/'.$accountId.'/review';
+        $this->withToken($token)->postJson($reviewUrl, ['status' => 'rejected', 'note' => '粉丝数需要修正'])->assertOk();
+        $registration['followers'] = 450;
+        $registration['revision'] = $accountId;
+        $accountId = $this->withToken($userToken)->postJson($url, $registration)->assertCreated()->json('data.id');
+        $this->assertNotSame($registration['revision'], $accountId);
+        $this->withToken($userToken)->postJson($url, $registration)->assertStatus(409);
+        $this->withToken($token)->postJson($reviewUrl, ['status' => 'approved', 'note' => '旧页面'])->assertStatus(409);
+        $this->withToken($token)->postJson('/api/v1/admin/task-accounts/'.$accountId.'/review', ['status' => 'approved', 'note' => '已核对'])->assertOk();
+        $this->withToken($userToken)->getJson($url)->assertOk()->assertJsonPath('data.items.0.status', 'approved');
+        $ids = [$accountId];
+        foreach (range(1, 9) as $i) {
+            $ids[] = $account = (string) Str::ulid();
+            $db::table('task_platform_accounts')->insert(['public_id' => $account, 'user_id' => $user->id, 'handle' => 'demo'.$i, 'nickname' => '账号'.$i, 'homepage' => 'https://example.org', 'platform' => 'xiaohongshu', 'status' => 'approved']);
+        }
+        $service = app(AccountBatchService::class);
+        $claims = app(TaskClaimService::class);
+        $budget = TaskRewardBudget::where('task_id', $task->id)->firstOrFail();
+        $budget->update(['reserved_amount' => 10]);
+        try {
+            $service->claim($user, $task, $ids, 'batch-failure-test', $claims);
+            $this->fail('Insufficient budget must roll back the batch');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('task_claims', 0);
+            $this->assertDatabaseCount('task_claim_batches', 0);
+            $this->assertDatabaseCount('task_reward_reservations', 0);
+        }
+        $budget->update(['reserved_amount' => 0]);
+        $result = $service->claim($user, $task, $ids, 'batch-claim-test', $claims);
+        $this->assertSame($result['id'], $service->claim($user, $task, $ids, 'batch-claim-test', $claims)['id']);
+        $rows = TaskClaim::where('batch_ref', $result['id'])->get();
+        $this->assertCount(10, $rows);
+        $this->withToken($userToken)->getJson('/api/v1/task-batches/'.$result['id'])->assertOk()->assertJsonCount(10, 'data.items');
+        $this->withToken($this->userToken($this->eligibleUser()))->getJson('/api/v1/task-batches/'.$result['id'])->assertNotFound();
+        $this->assertCount(10, $rows->map(fn ($row) => $claims->presentClaim($row)['material_set']['id'])->unique());
+        $this->assertDatabaseCount('task_reward_reservations', 10);
+        $submit = app(TaskSubmissionService::class);
+        foreach ($rows as $i => $row) {
+            $file = \App\Modules\Upload\Models\UploadedFile::create([
+                'owner_user_id' => $user->id, 'purpose' => 'task_submission', 'status' => 'clean',
+                'idempotency_key_hash' => hash('sha256', 'proof'.$i), 'ticket_expires_at' => now()->addHour(),
+                'sha256' => hash('sha256', 'image-content-'.$i),
+                'original_name' => 'proof.png', 'extension' => 'png', 'declared_mime' => 'image/png',
+                'detected_mime' => 'image/png', 'declared_size' => 100, 'actual_size' => 100, 'disk' => 'local', 'quarantine_path' => 'test/'.$i.'.png',
+            ]);
+            $content = ['fields' => ['step_files' => ['account_proof' => [$file->public_id]]]];
+            $first = $submit->submit($user, $row, $content, [$file->public_id], 'submit-multi-'.$i);
+            if ($i === 0) {
+                $replay = $submit->submit($user, $row, $content, [$file->public_id], 'submit-multi-0');
+                $this->assertTrue($first->is($replay));
+                $this->assertSame(1, $row->fresh()->submission_count);
+                $copy = $file->replicate(['public_id']);
+                $copy->idempotency_key_hash = hash('sha256', 'another-upload');
+                $copy->quarantine_path = 'test/another.png';
+                $copy->save();
+                $this->assertNotSame($file->public_id, $copy->public_id);
+                try {
+                    $submit->submit($user, $rows[1], ['fields' => ['step_files' => ['account_proof' => [$copy->public_id]]]], [$copy->public_id], 'same-image-new-upload');
+                    $this->fail('Re-uploaded duplicate proof must be blocked');
+                } catch (ValidationException $e) {
+                    $this->assertStringContainsString('其他账号', $e->getMessage());
+                }
+                $this->assertSame(0, $rows[1]->fresh()->submission_count);
+                try {
+                    $submit->submit($user, $rows[1], $content, [$file->public_id], 'duplicate-multi');
+                    $this->fail('Duplicate proof must be blocked');
+                } catch (ValidationException $e) {
+                    $this->assertStringContainsString('其他账号', $e->getMessage());
+                }
+            }
+        }
+        $this->assertDatabaseCount('task_submissions', 10);
+        // The first T01 snapshots predate stored positions.
+        $oldSnapshot = $rows[7]->task_snapshot;
+        unset($oldSnapshot['batch_position']);
+        $rows[7]->update(['task_snapshot' => $oldSnapshot]);
+        $this->assertSame(8, $rows[7]->fresh()->batchPosition());
+        $export = '/api/v1/admin/tasks/'.$task->public_id.'/orders/export';
+        $this->withToken($token)->getJson($export.'-options')->assertOk()
+            ->assertJsonFragment(['key' => 'system:account_handle', 'label' => '平台账号']);
+        $csv = $this->withToken($token)->get($export.'?fields=system:order_id,system:batch_ref,system:batch_position,system:account_handle,system:account_nickname')
+            ->assertOk()->streamedContent();
+        $lines = array_map('str_getcsv', explode("\n", trim(str_replace("\xEF\xBB\xBF", '', $csv))));
+        $this->assertSame(['订单号', '领取批次号', '批次内份号', '平台账号', '平台昵称'], array_shift($lines));
+        $this->assertCount(10, $lines);
+        foreach ($rows as $i => $claim) {
+            $account = $claim->task_snapshot['selected_account'];
+            $this->assertSame([$claim->public_id, $result['id'], (string) ($i + 1), $account['handle'], $account['nickname']], $lines[$i]);
+        }
+        $admin = AdminUser::where('account', 'multi-admin')->firstOrFail();
+        foreach ($rows->take(7) as $i => $row) {
+            $submit->review($admin, $row->submissions()->sole(), 'approve', null, '截图核对通过', 'multi-review-'.$i);
+        }
+        $submit->review($admin, $rows[7]->submissions()->sole(), 'reject', 'evidence_unclear', '截图模糊请补交', 'multi-review-7');
+        $this->assertSame('rejected', $rows[7]->fresh()->status);
+        $events = $db::table('notification_business_events')->where('user_id', $user->id);
+        $this->assertSame(10, (clone $events)->where('scene_code', 'task_claimed')->count());
+        $notice = (clone $events)->where('scene_code', 'task_revision_required')->sole();
+        $payload = json_decode($notice->data, true);
+        $this->assertSame($result['id'], $payload['batch_ref']);
+        $this->assertSame($rows[7]->public_id, $payload['task_claim_id']);
+        $this->assertSame(8, $payload['batch_position']);
+        $this->assertSame('demo7', $payload['account_handle']);
+        TaskClaim::where('batch_ref', $result['id'])->update(['completion_deadline_at' => now()->addMinutes(30)]);
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $due = (clone $events)->where('scene_code', 'task_batch_due_soon')->sole();
+        $this->assertSame($rows[7]->public_id, json_decode($due->data, true)['task_claim_id']);
+        $this->assertStringContainsString('第8份', json_decode($notice->variables, true)['task_title']);
+        $this->assertSame(7, (clone $events)->where('scene_code', 'task_reward_delivered')->count());
+        $rows[7]->fresh()->update(['completion_deadline_at' => now()->subSecond()]);
+        try {
+            $submit->submit($user, $rows[7], $content, [$file->public_id], 'expired-revision');
+            $this->fail('Expired revision must be blocked');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('期限已过', $e->getMessage());
+        }
+        $this->assertFalse($service->present($user, $result['id'])['items'][7]['can_submit']);
+        $this->assertSame(1, $rows[7]->fresh()->submission_count);
+        $this->assertSame('submitted', $rows[8]->fresh()->status);
+        // A withdrawn child is still actionable, unless its last attempt was spent.
+        $submit->withdraw($user, $rows[8]->submissions()->sole(), '重新核对截图', 'withdraw-child-9');
+        $rows[9]->fresh()->update(['submission_count' => 3]);
+        $submit->withdraw($user, $rows[9]->submissions()->sole(), '撤回最后一次提交', 'withdraw-child-10');
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $this->artisan('tasks:remind-batch-deadlines')->assertSuccessful();
+        $reminders = (clone $events)->where('scene_code', 'task_batch_due_soon')->orderBy('id')->get();
+        $this->assertSame([8, 9], $reminders->map(fn ($event) => json_decode($event->data, true)['batch_position'])->all());
+        $this->assertFalse($service->present($user, $result['id'])['items'][9]['can_submit']);
+        $delayed = NotificationBusinessEvent::findOrFail($reminders->last()->id);
+        $rows[8]->fresh()->update(['status' => 'submitted']);
+        $this->assertNull(app(BusinessNotificationService::class)->dispatch($delayed));
+        $this->assertSame(70, $user->assetAccount()->sole()->points_available);
+        $this->assertSame(30, $budget->fresh()->reserved_amount);
+        $this->assertSame(7, collect($service->present($user, $result['id'])['items'])->where('reward_status', 'delivered')->count());
+        $submit->review($admin, $rows[0]->submissions()->sole(), 'approve', null, '截图核对通过', 'multi-review-0');
+        $this->assertDatabaseCount('point_transactions', 7);
+    }
 
     public function test_forty_claimants_each_receive_a_distinct_material_set(): void
     {
@@ -299,11 +533,12 @@ class TaskMaterialBatchFlowTest extends TestCase
             ->assertJsonPath('data.set_count', max($counts));
     }
 
-    private function createPublishedTask(string $token, string $poolId, int $quota, string $batchId, string $policy): string
+    private function createPublishedTask(string $token, string $poolId, int $quota, string $batchId, string $policy, array $extra = []): string
     {
         $payload = $this->taskPayload($poolId, $quota);
         $payload['material_batch_id'] = $batchId;
         $payload['material_release_policy'] = $policy;
+        $payload = array_replace($payload, $extra);
         $taskId = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'material-task-'.$batchId])
             ->postJson('/api/v1/admin/tasks', $payload)->assertCreated()->json('data.id');
         $this->withToken($token)->withHeaders(['Idempotency-Key' => 'material-publish-'.$batchId])
@@ -340,6 +575,25 @@ class TaskMaterialBatchFlowTest extends TestCase
     private function eligibleUser(): User
     {
         return User::factory()->create(['status' => 'active', 'phone_verified_at' => now()]);
+    }
+
+    private function userToken(User $user): string
+    {
+        $device = UserDevice::query()->create([
+            'user_id' => $user->id,
+            'device_fingerprint_hash' => hash('sha256', 'task-talent-device-'.$user->id),
+            'client_platform' => 'h5-browser',
+            'last_active_at' => now(),
+        ]);
+        $session = UserSession::query()->create([
+            'user_id' => $user->id,
+            'user_device_id' => $device->id,
+            'refresh_token_hash' => hash('sha256', 'task-talent-refresh-'.Str::ulid()),
+            'issued_at' => now(),
+            'expires_at' => now()->addDay(),
+        ]);
+
+        return app(AccessTokenService::class)->issue($user, $session)['token'];
     }
 
     private function adminToken(string $account): string

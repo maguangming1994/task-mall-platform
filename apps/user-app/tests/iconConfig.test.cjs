@@ -118,3 +118,15 @@ test('normalizeIconConfigs 只保留启用且结构合法的条目', () => {
   assert.equal(Object.keys(normalizeIconConfigs(null)).length, 0)
   assert.equal(Object.keys(normalizeIconConfigs('nope')).length, 0)
 })
+
+test('active tab overrides never replace normal icons and can be disabled', () => {
+  for (const name of ['home', 'tasks', 'mall', 'community', 'discover', 'message', 'account']) {
+    const normal = '/static/icons/tabbar-' + name + '.svg'
+    const active = normal.replace('.svg', '-active.svg')
+    const override = { code: 'tabbar-' + name + '-active', svg_path: '/static/custom.svg', is_active: true }
+    const map = normalizeIconConfigs([override])
+    assert.equal(resolveIconSrc(normal, map), normal)
+    assert.equal(resolveIconSrc(active, map), override.svg_path)
+    assert.equal(resolveIconSrc(active, normalizeIconConfigs([{...override, is_active:false}])), active)
+  }
+})

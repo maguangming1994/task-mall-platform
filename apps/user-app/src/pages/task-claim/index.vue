@@ -21,6 +21,7 @@
         <image class="sum-icon" :src="taskArtwork(claim.category, claim.title)" mode="aspectFill" />
         <view class="sum-main">
           <text class="sum-title">{{ claim.title }}</text>
+          <text v-if="claim.selected_account" class="tag tag-orange">本份交单账号 {{ claim.selected_account.nickname }} · {{ claim.selected_account.handle }}</text>
           <view class="sum-tags">
             <text class="tag tag-orange">{{ categoryLabel(claim.category) }}</text>
             <text class="tag">{{ taskTypeLabel(claim.task_type) }}</text>
@@ -77,8 +78,9 @@
           <textarea v-model="publicDataUrl" class="public-url-input" maxlength="2048" placeholder="粘贴小红书笔记长链接或 xhslink.com 短链接" />
         </view>
         <view class="public-upload-row">
-          <view v-if="publicScreenshotPreview" class="public-shot" @click="previewPublicScreenshot">
-            <image :src="publicScreenshotPreview" mode="aspectFill" />
+          <view v-if="publicScreenshotFileId" class="public-shot" @click="previewPublicScreenshot">
+            <image v-if="publicScreenshotPreview" :src="publicScreenshotPreview" mode="aspectFill" />
+            <view v-else class="preview-placeholder">已上传</view>
             <text @click.stop="removePublicScreenshot">删除</text>
           </view>
           <view v-else class="upload-box public-upload" @click="uploadPublicScreenshot">
@@ -162,7 +164,11 @@
                 <view v-else class="preview-placeholder">已上传</view>
                 <text @click.stop="removeStepImage(step.id, fileIndex)">删除</text>
               </view>
-              <view v-if="(stepFiles[step.id] || []).length < (step.max_files || 3)" class="upload-box" @click="uploadStepImage(step)"><text class="camera-mark">＋</text><text class="upload-title">上传截图凭证</text><text class="upload-note">{{ (stepFiles[step.id] || []).length }}/{{ step.max_files || 3 }} 张</text></view>
+              <view v-if="(stepFiles[step.id] || []).length < (step.max_files || 3)" class="upload-box" @click="uploadStepImage(step)"><text class="camera-mark">＋</text><text class="upload-title">{{ uploadingStep===step.id?'上传中…':failedUploads[step.id]?'重新选图':'上传截图凭证' }}</text><text class="upload-note">{{ (stepFiles[step.id] || []).length }}/{{ step.max_files || 3 }} 张</text></view>
+            </view>
+            <view v-if="failedUploads[step.id] && isStepEditable(step.id) && !uploadingStep" class="submission-hint">
+              <text>{{ failedUploads[step.id].message }}</text>
+              <button size="mini" class="retry-proof" @click="uploadStepImage(step, failedUploads[step.id].path)">重试上传</button>
             </view>
             <view v-if="isStepEditable(step.id) && ['none', 'link'].includes(step.input_type)" class="check-row" @click="stepChecks[step.id] = !stepChecks[step.id]"><view :class="['fake-check', { checked: stepChecks[step.id] }]">✓</view><text>我已完成此步骤</text></view>
             <view v-if="!isStepEditable(step.id)" class="locked-step-note">上次审核已通过，本次补交会自动沿用原材料。</view>
@@ -236,7 +242,7 @@
         <button v-if="canCancel" class="alt" @click="cancelCurrent">放弃任务</button>
         <button class="ab-main" @click="startFilling">去填写</button>
       </view>
-      <view v-else-if="editable" class="action-bar"><view class="ab-count"><text class="submit-caption">剩余时间</text><text class="submit-countdown">{{ countdownText }}</text></view><button class="ab-main" :loading="submitting" @click="submitCurrent">{{ primaryActionLabel }}</button></view>
+      <view v-else-if="editable" class="action-bar"><view class="ab-count"><text class="submit-caption">剩余时间</text><text class="submit-countdown">{{ countdownText }}</text></view><button class="ab-main" :class="{ 'submit-busy': submitBusy }" :loading="submitting" @click="submitCurrent">{{ uploadingStep || uploadingPublicShot ? '上传中…' : primaryActionLabel }}</button></view>
     </template>
     </template>
   </view>
@@ -270,6 +276,9 @@ const loading = ref(true)
 const loadError = ref('')
 const submitting = ref(false)
 const uploadingStep = ref('')
+const choosing = ref(false)
+const confirming = ref(false)
+const failedUploads = ref<Record<string, {path:string; message:string}>>({})
 const appealVisible = ref(false)
 const appealReason = ref('')
 const appealFiles = ref<string[]>([])
@@ -286,6 +295,7 @@ const publicDataUrl = ref('')
 const publicScreenshotFileId = ref('')
 const publicScreenshotPreview = ref('')
 const uploadingPublicShot = ref(false)
+const submitBusy = computed(() => submitting.value || confirming.value || choosing.value || !!uploadingStep.value || uploadingPublicShot.value)
 const nowEpoch = ref(Date.now())
 // 素材默认收起：真正点开后才上报「已查看」，平台据此判断取消任务时能否回收这组图。
 const materialRevealed = ref(false)
@@ -321,7 +331,7 @@ function openMine() {
 }
 const automatic = computed(() => claim.value?.participation_mode === 'claim_and_auto_verify'
   || claim.value?.participation_mode === 'auto_enroll' || claim.value?.enrollment_source === 'system')
-const editable = computed(() => !automatic.value && Boolean(claim.value?.workflow?.allowed_actions.some(action => ['submit', 'resubmit_failed_steps'].includes(action)) ?? (claim.value && ['claimed', 'withdrawn', 'rejected'].includes(claim.value.status) && claim.value.submission_count < claim.value.submission_limit && remainingMs.value > 0)))
+const editable = computed(() => !automatic.value && remainingMs.value > 0 && Boolean(claim.value?.workflow?.allowed_actions.some(action => ['submit', 'resubmit_failed_steps'].includes(action)) ?? (claim.value && ['claimed', 'withdrawn', 'rejected'].includes(claim.value.status) && claim.value.submission_count < claim.value.submission_limit)))
 const editableStepIds = computed(() => claim.value?.workflow?.editable_step_ids?.length ? claim.value.workflow.editable_step_ids : normalizedSteps.value.map(step => step.id))
 const failedStepReviews = computed(() => claim.value?.last_review?.step_results?.filter(result => result.decision === 'reject') ?? [])
 const primaryActionLabel = computed(() => claim.value?.workflow?.primary_action.label || (claim.value?.status === 'rejected' ? '重新提交审核' : '提交审核'))
@@ -350,23 +360,27 @@ const rewardOverviewText = computed(() => {
 onLoad(async (options) => {
   await modules.ensureReady()
   if (!moduleEnabled.value) return
-  claimId = typeof options?.id === 'string' ? options.id : ''; restoreDraft(); await load()
+  claimId = typeof options?.id === 'string' ? options.id : ''; await load()
 })
 onMounted(() => { clock = setInterval(() => { nowEpoch.value = Date.now() }, 1000) })
 onUnmounted(() => { if (clock) clearInterval(clock); if (evidencePollTimer) clearTimeout(evidencePollTimer) })
-watch([stepFields, stepFiles, stepChecks, publicDataUrl, publicScreenshotFileId, publicScreenshotPreview], persistDraft, { deep: true })
+watch([stepFields, stepFiles, stepChecks, publicDataUrl, publicScreenshotFileId, playCount, viewCount], persistDraft, { deep: true })
 
 async function load(silent = false) {
   if (!auth.accessToken || !claimId) { loading.value = false; return }
   if (!silent) loading.value = true
   loadError.value = ''
   try {
+    const owner = auth.user?.id
     const [claimResult, submissionResult, rewardResult] = await Promise.all([
       getTaskClaim(auth.accessToken, claimId),
       listTaskSubmissions(auth.accessToken, claimId),
       getTaskClaimRewards(auth.accessToken, claimId),
     ])
+    if (owner !== auth.user?.id || claimResult.id !== claimId) return
+    nowEpoch.value = Date.now()
     claim.value = claimResult
+    syncDraft(owner)
     materialRevealed.value = Boolean(claimResult.material_set?.viewed_at)
     submissions.value = submissionResult.items
     claimRewards.value = rewardResult
@@ -406,20 +420,44 @@ function previewMaterial(url?: string | null) {
   if (url) uni.previewImage({ urls: [url], current: url })
 }
 
-async function uploadStepImage(step: TaskStep) {  const stepId = step.id
-  if (!auth.accessToken || uploadingStep.value) return
+function withinDeadline() {
+  nowEpoch.value = Date.now()
+  if (remainingMs.value > 0) return true
+  uni.showToast({ title: '交单时间已截止', icon: 'none' })
+  return false
+}
+
+watch(() => remainingMs.value > 0, (active, previous) => {
+  if (!active && previous && claim.value && ['claimed','withdrawn','rejected'].includes(claim.value.status)) {
+    filling.value = false
+    clearDraft()
+    void load(true)
+  }
+})
+
+async function uploadStepImage(step: TaskStep, retryPath = '') {
+  const stepId = step.id
+  if (!auth.accessToken || choosing.value || uploadingStep.value || submitting.value || confirming.value || !withinDeadline()) return
   if ((stepFiles.value[stepId] || []).length >= (step.max_files || 3)) return uni.showToast({ title: `最多上传 ${step.max_files || 3} 张`, icon: 'none' })
+  let path = retryPath
   try {
-    // 先选图再进入上传态，取消选图不会让按钮一直停在「上传中」。
-    const path = await choosePrivateImage()
+    choosing.value = true
+    if (!path) path = await choosePrivateImage()
+    if (!withinDeadline()) return
     uploadingStep.value = stepId
     const file = await uploadPrivateImagePath(auth.accessToken, 'task_submission', path)
+    if (!withinDeadline()) return
+    delete failedUploads.value[stepId]
     stepFiles.value[stepId] = [...(stepFiles.value[stepId] || []), file.fileId]
     stepPreviews.value[stepId] = [...(stepPreviews.value[stepId] || []), file.previewUrl]
     uni.showToast({ title: '截图已添加', icon: 'success' })
   }
-  catch (error) { uni.showToast({ title: error instanceof Error ? error.message : '图片上传失败', icon: 'none' }) }
-  finally { uploadingStep.value = '' }
+  catch (error) {
+    const message = error instanceof Error ? error.message : '图片上传失败，请重试或重新选图'
+    if (path) failedUploads.value[stepId] = { path, message }
+    else if (!String((error as {errMsg?:string})?.errMsg).includes('cancel')) uni.showToast({ title: '无法选择图片，请检查相册权限', icon: 'none' })
+  }
+  finally { uploadingStep.value = ''; choosing.value = false }
 }
 
 async function uploadPublicScreenshot() {
@@ -444,22 +482,32 @@ function previewPublicScreenshot() {
   if (publicScreenshotPreview.value) uni.previewImage({ urls: [publicScreenshotPreview.value], current: publicScreenshotPreview.value })
 }
 
-async function submitCurrent() {
-  if (!claim.value || !auth.accessToken || submitting.value) return
-  const stepsToSubmit = normalizedSteps.value.filter(step => isStepEditable(step.id))
+// Keep the validation loop outside the async submit handler for WeChat's ES5 transform.
+function missingStepMessage(stepsToSubmit: TaskStep[]): string {
   for (const step of stepsToSubmit) {
     if (!step.required) continue
-    if (['text', 'text_image'].includes(step.input_type) && !(stepFields.value[step.id] || '').trim()) return uni.showToast({ title: `请完成：${step.title}`, icon: 'none' })
-    if (['image', 'text_image'].includes(step.input_type) && (stepFiles.value[step.id] || []).length < (step.min_files || 1)) return uni.showToast({ title: `请上传：${step.title}`, icon: 'none' })
-    if (['none', 'link'].includes(step.input_type) && !stepChecks.value[step.id]) return uni.showToast({ title: `请确认：${step.title}`, icon: 'none' })
+    if (['text', 'text_image'].includes(step.input_type) && !(stepFields.value[step.id] || '').trim()) return `请完成：${step.title}`
+    if (['image', 'text_image'].includes(step.input_type) && (stepFiles.value[step.id] || []).length < (step.min_files || 1)) return `请上传：${step.title}`
+    if (['none', 'link'].includes(step.input_type) && !stepChecks.value[step.id]) return `请确认：${step.title}`
   }
+  return ''
+}
+
+async function submitCurrent() {
+  if (!claim.value || !auth.accessToken || submitBusy.value || !withinDeadline()) return
+  const stepsToSubmit = normalizedSteps.value.filter(step => isStepEditable(step.id))
+  const missing = missingStepMessage(stepsToSubmit)
+  if (missing) return uni.showToast({ title: missing, icon: 'none' })
   const needsPublicData = Boolean(claim.value.public_data_verification?.enabled)
   if (needsPublicData) {
     if (!publicDataUrl.value.trim()) return uni.showToast({ title: '请填写小红书笔记链接', icon: 'none' })
     if (!publicScreenshotFileId.value) return uni.showToast({ title: '请上传公开页面截图', icon: 'none' })
   }
-  const confirmed = await uni.showModal({ title: '确认提交审核', content: `这是第 ${claim.value.submission_count + 1} 次提交，撤回也不会返还提交次数。` })
-  if (!confirmed.confirm) return
+  confirming.value = true
+  try {
+    const confirmed = await uni.showModal({ title: '确认提交审核', content: `这是第 ${claim.value.submission_count + 1} 次提交，撤回也不会返还提交次数。` })
+    if (!confirmed.confirm || !withinDeadline() || !editable.value) return
+  } finally { confirming.value = false }
   const play = playCount.value.trim() === '' ? 0 : Number(playCount.value)
   const view = viewCount.value.trim() === '' ? 0 : Number(viewCount.value)
   if (!Number.isFinite(play) || play < 0 || !Number.isFinite(view) || view < 0) return uni.showToast({ title: '播放量和浏览量需为非负整数', icon: 'none' })
@@ -517,10 +565,72 @@ function openStepLink(value: string) { void openExternalLink(value) }
 function previewStepImage(value: string) { uni.previewImage({ urls: [value], current: value }) }
 function previewUploaded(stepId: string, index: number) { const urls = (stepPreviews.value[stepId] || []).filter(Boolean); const current = stepPreviews.value[stepId]?.[index]; if (current && urls.length) uni.previewImage({ urls, current }) }
 function removeStepImage(stepId: string, index: number) { stepFiles.value[stepId] = (stepFiles.value[stepId] || []).filter((_, itemIndex) => itemIndex !== index); stepPreviews.value[stepId] = (stepPreviews.value[stepId] || []).filter((_, itemIndex) => itemIndex !== index) }
-function draftKey() { return `task_claim_draft_${claimId}` }
-function persistDraft() { if (!claimId) return; uni.setStorageSync(draftKey(), { stepFields: stepFields.value, stepFiles: stepFiles.value, stepChecks: stepChecks.value, publicDataUrl: publicDataUrl.value, publicScreenshotFileId: publicScreenshotFileId.value, publicScreenshotPreview: publicScreenshotPreview.value, savedAt: Date.now() }) }
-function restoreDraft() { if (!claimId) return; const draft = uni.getStorageSync(draftKey()); if (!draft || typeof draft !== 'object') return; stepFields.value = draft.stepFields || {}; stepFiles.value = draft.stepFiles || {}; stepChecks.value = draft.stepChecks || {}; publicDataUrl.value = draft.publicDataUrl || ''; publicScreenshotFileId.value = draft.publicScreenshotFileId || ''; publicScreenshotPreview.value = draft.publicScreenshotPreview || '' }
-function clearDraft() { if (claimId) uni.removeStorageSync(draftKey()) }
+let activeDraft = ''
+let draftRound = -1
+function persistDraft() {
+  if (!activeDraft || !editable.value || !claim.value || claim.value.submission_count !== draftRound) return
+  if (activeDraft !== draftKey(auth.user?.id)) return
+  try {
+    const hasContent = Object.values(stepFields.value).some(Boolean) || Object.values(stepChecks.value).some(Boolean)
+      || Object.values(stepFiles.value).some(files => files.length > 0)
+      || publicDataUrl.value || publicScreenshotFileId.value || playCount.value || viewCount.value
+    if (!hasContent) {
+      uni.removeStorageSync(activeDraft)
+      return
+    }
+    uni.setStorageSync(activeDraft, {
+      round: draftRound, stepFields: stepFields.value, stepFiles: stepFiles.value, stepChecks: stepChecks.value,
+      publicDataUrl: publicDataUrl.value, publicScreenshotFileId: publicScreenshotFileId.value,
+      playCount: playCount.value, viewCount: viewCount.value, savedAt: Date.now(),
+    })
+  } catch { uni.showToast({ title: '草稿未保存，请检查存储空间', icon: 'none' }) }
+}
+function draftKey(owner?: string) {
+  return owner && claimId ? `task_claim_draft_v2_${owner}_${claimId}` : ''
+}
+function resetForm() {
+  activeDraft = ''
+  draftRound = -1
+  stepFields.value = {}; stepFiles.value = {}; stepChecks.value = {}
+  stepPreviews.value = {}; failedUploads.value = {}
+  publicDataUrl.value = ''; publicScreenshotFileId.value = ''; publicScreenshotPreview.value = ''
+  playCount.value = ''; viewCount.value = ''
+}
+function clearDraft() {
+  const key = activeDraft
+  resetForm()
+  if (key) uni.removeStorageSync(key)
+}
+function syncDraft(owner?: string) {
+  const key = draftKey(owner)
+  if (!key || !claim.value) return
+  if (!editable.value) {
+    activeDraft = key
+    clearDraft()
+    return
+  }
+  if (activeDraft === key && draftRound === claim.value.submission_count) return
+  const draft = uni.getStorageSync(key)
+  resetForm()
+  activeDraft = key
+  draftRound = claim.value.submission_count
+  if (!draft || draft.round !== draftRound) return
+  for (const id of editableStepIds.value) {
+    if (typeof draft.stepFields?.[id] === 'string') stepFields.value[id] = draft.stepFields[id]
+    if (typeof draft.stepChecks?.[id] === 'boolean') stepChecks.value[id] = draft.stepChecks[id]
+    const files = draft.stepFiles?.[id]
+    if (Array.isArray(files) && files.every(file => typeof file === 'string')) {
+      stepFiles.value[id] = files
+      // Local preview paths can expire across sessions. Keep positions aligned with file IDs.
+      stepPreviews.value[id] = files.map(() => '')
+    }
+  }
+  publicDataUrl.value = draft.publicDataUrl || ''
+  publicScreenshotFileId.value = draft.publicScreenshotFileId || ''
+  playCount.value = draft.playCount || ''
+  viewCount.value = draft.viewCount || ''
+  uni.showToast({ title: '已恢复本份交单草稿', icon: 'none' })
+}
 
 function rewardAmount(reward: TaskReward) { if (reward.type === 'points') return reward.points || 0; if (reward.type === 'wallet_balance') return reward.balance_amount || 0; return reward.quantity || 1 }
 function rewardAssetName(value: string) { return ({ points: '积分', wallet_cash: '账户余额', coupon: '优惠券' } as Record<string, string>)[value] || '任务奖励' }
@@ -791,6 +901,7 @@ function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' &
 .submit-caption{display:block;color:#AEB3BB;font-size:12px}
 .submit-countdown{display:block;margin-top:3rpx;color:#FF3B30;font-size:13px;font-weight:800}
 .ab-main{height:88rpx;flex:1;margin:0;border:0;border-radius:24rpx;background:linear-gradient(135deg,#12D978,#08A152);color:#fff;font-size:15px;font-weight:850;line-height:88rpx}
+.ab-main.submit-busy{opacity:.6;pointer-events:none}
 .ab-main::after{border:0}
 
 @media screen and (min-width:768px){

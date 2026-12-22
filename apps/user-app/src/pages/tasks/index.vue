@@ -87,7 +87,7 @@
         <image v-else class="tcard-img" :src="taskArtwork(task.category, task.title)" mode="aspectFill" />
         <image class="helper" :src="helperImage(task.category, task.title)" mode="aspectFit" />
         <view class="t-main">
-          <view class="t-title">{{ task.title }}</view>
+          <view class="t-title"><text v-if="task.dispatch_mode === 'assigned'" class="dispatch-badge">{{ task.dispatch_accept === 'direct' ? '指定给我' : task.dispatch_accept === 'confirm' ? '待确认邀请' : '邀请抢单' }}</text>{{ task.title }}</view>
           <view class="t-tags">
             <text :class="['tag', task.is_platform_wide ? 'tag-platform' : 'tag-campus']">{{ task.is_platform_wide ? '平台·全校' : '本校' }}</text>
             <text v-if="task.bounty" class="tag tag-red">悬赏</text>
@@ -136,10 +136,18 @@
           </view>
         </view>
       </view>
-      <view v-for="item in myClaims" :key="item.id" class="mine-card" @click="openClaimDetail(item.id)">
+      <view v-for="item in mineCards" :key="item.id" class="mine-card" @click="item.group ? openBatch(item.batch_ref) : openClaimDetail(item.id)">
+        <view v-if="item.group" class="mine-card-main">
+          <view class="mine-title-row"><text class="mine-title">{{ item.title }}</text><text class="mine-reward">{{ item.group.total }} 份</text></view>
+          <view class="mine-tag-row"><text class="tag">待提交 {{ item.group.todo }}</text><text class="tag">审核中 {{ item.group.review }}</text><text class="tag">已通过 {{ item.group.approved }}</text></view>
+          <view class="mine-progress-track"><view :style="{width: item.group.approved * 100 / item.group.total + '%'}"/></view>
+          <view class="mine-progress-row"><text>已发放 {{ item.group.paid }} 份</text><text>查看素材与交单 ›</text></view>
+        </view>
+        <template v-else>
         <view v-if="fromTalent && item.talent_only" class="claim-art"><TalentArt :name="talentArtwork(item.title, item.talent_category_name)" /></view>
         <image v-else class="mine-task-icon" :src="taskArtwork(item.category, item.title)" mode="aspectFill" />
         <view class="mine-card-main">
+          <view v-if="item.selected_account" class="claimed-time" @click.stop="openBatch(item.batch_ref)">账号 {{ item.selected_account.nickname }} · {{ item.selected_account.handle }}　查看整批 ›</view>
           <view class="mine-title-row"><text class="mine-title">{{ item.title }}</text><text class="mine-reward">{{ claimRewardText(item) }}</text></view>
           <view class="mine-tag-row"><text class="tag">{{ categoryLabel(item.category) }}</text><text v-for="tag in visibleClaimTags(item)" :key="tag" class="tag">{{ tag }}</text><text :class="['status-pill', `status-${item.status}`]">{{ claimStatusLabel(item) }}</text><text v-if="item.review_status_label" class="review-status-pill">{{ item.review_status_label }}</text></view>
           <text class="claimed-time">领取时间：{{ formatTime(item.created_at) }}</text>
@@ -148,6 +156,7 @@
           <view v-if="item.progress" class="mine-progress-track"><view :style="{ width: claimProgressWidth(item) }" /></view>
           <view class="mine-actions"><button class="outline-action" @click.stop="openClaimDetail(item.id)">{{ primaryActionText(item) }}</button><button v-if="canCancel(item)" class="outline-action muted" @click.stop="cancel(item)">放弃任务</button></view>
         </view>
+        </template>
       </view>
       <view v-if="!loading && !loadError && myClaims.length === 0" class="state-card task-empty">
         <view class="task-empty-mark">▣</view>
@@ -245,6 +254,26 @@ function finishScopeSwipe(event: { changedTouches: ArrayLike<ScopeTouch> }) {
 const claims = ref<TaskClaim[]>([])
 const myClaims = computed(() => onlyTalent.value ? claims.value.filter(item => item.talent_only) : claims.value)
 const claimGroup = ref('')
+const mineCards = computed(() => {
+  type Counts = { total:number; todo:number; review:number; approved:number; paid:number }
+  const groups = new Map<string, Counts>()
+  const cards: Array<TaskClaim & {group?:Counts}> = []
+  for (const row of myClaims.value) {
+    if (!row.batch_ref || claimGroup.value) { cards.push(row); continue }
+    let group = groups.get(row.batch_ref)
+    if (!group) {
+      group = {total:0,todo:0,review:0,approved:0,paid:0}
+      groups.set(row.batch_ref,group)
+      cards.push({...row,group})
+    }
+    group.total++
+    if (row.workflow?.allowed_actions?.some(a=>a==='submit'||a==='resubmit_failed_steps')) group.todo++
+    if (['reviewing','submitted'].includes(row.status)) group.review++
+    if (row.status==='approved') group.approved++
+    if (row.reward_status==='delivered') group.paid++
+  }
+  return cards
+})
 const searchKeyword = ref('')
 const searchFocused = ref(false)
 
@@ -408,6 +437,7 @@ async function loadMine() {
 }
 function openTaskDetail(taskId: string) { uni.navigateTo({ url: `/pages/task-detail/index?id=${encodeURIComponent(taskId)}` }) }
 function goPublishTask() { if (!auth.isAuthenticated) return navigateToLogin(); uni.navigateTo({ url: '/pages/publisher/index' }) }
+function openBatch(id?:string){if(id)uni.navigateTo({url:'/pages/task-claim/accounts?batch='+id})}
 function openClaimDetail(claimId: string) { uni.navigateTo({ url: `/pages/task-claim/index?id=${encodeURIComponent(claimId)}` }) }
 function showFilterHint() { draftCategory.value = category.value; draft.value = { ...filters.value }; filterVisible.value = true }
 function selectSort(value: 'default' | 'latest' | 'reward') { sortMode.value = value; filterVisible.value = false; void loadHall() }
@@ -474,6 +504,7 @@ function deadlineText(item: TaskClaim) {
 </script>
 
 <style scoped>
+.dispatch-badge{display:inline-block;margin-right:10rpx;padding:3rpx 10rpx;color:#1552ae;background:#e8f1ff;border-radius:8rpx;font-size:22rpx;vertical-align:middle}
 .meal-link{display:flex;position:relative;align-items:center;justify-content:space-between;margin:12rpx 28rpx;padding:22rpx 26rpx;background:#fff1d5;color:#903a0e;border-radius:22rpx;font-weight:700;font-size:30rpx}
 .meal-link text:last-child{font-size:24rpx;font-weight:500}
 .page{

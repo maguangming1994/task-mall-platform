@@ -23,15 +23,12 @@ RUN --mount=type=cache,id=task-mall-production-pnpm-v11,target=/pnpm/store,shari
     pnpm install --frozen-lockfile --prefer-offline --store-dir=/pnpm/store --network-concurrency=4
 COPY apps/user-app apps/user-app
 COPY apps/admin-web apps/admin-web
-COPY apps/admin-next apps/admin-next
 RUN pnpm run build:user:h5 && pnpm run build:admin
-RUN cd apps/admin-next && npm run build
 
 FROM nginx:1.27-alpine
 ARG RELEASE_VERSION=unknown
 COPY --from=assets /workspace/apps/user-app/dist/build/h5/ /usr/share/nginx/html/
 COPY --from=assets /workspace/apps/admin-web/dist/ /usr/share/nginx/admin/
-COPY --from=assets /workspace/apps/admin-next/dist/ /usr/share/nginx/admin-next/
 # 平台内容素材（任务封面/头像/banner）由 API 随仓库发布，经同域 /content/ 提供给 H5 与小程序。
 COPY apps/api/public/content/ /usr/share/nginx/html/content/
 COPY infra/nginx/task-mall.conf /etc/nginx/conf.d/default.conf

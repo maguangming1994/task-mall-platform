@@ -31,14 +31,19 @@ class TaskSubmissionService
     public function submit(User $user, TaskClaim $claim, array $content, array $fileIds, string $idempotencyKey): TaskSubmission
     {
         $hash = $this->fingerprint('task-submit:'.$claim->id.':'.$idempotencyKey);
-        $existing = TaskSubmission::query()->where('idempotency_key_hash', $hash)->first();
+        $existing = TaskSubmission::query()->where('user_id', $user->id)->where('idempotency_key_hash', $hash)->first();
         if ($existing !== null) {
             return $existing;
         }
         $this->validateFiles($user, $fileIds, $claim->task_snapshot['attachment_rules'] ?? []);
 
-        $submission = DB::transaction(function () use ($user, $claim, $content, $fileIds, $hash): TaskSubmission {
+        [$submission, $created] = DB::transaction(function () use ($user, $claim, $content, $fileIds, $hash): array {
             $locked = TaskClaim::query()->where('user_id', $user->id)->lockForUpdate()->findOrFail($claim->id);
+            // A concurrent request may have committed while this request waited for the claim.
+            $replay = $locked->submissions()->where('idempotency_key_hash', $hash)->first();
+            if ($replay !== null) {
+                return [$replay, false];
+            }
             if (($locked->task_snapshot['participation_mode'] ?? null) !== 'claim_and_submit') {
                 throw ValidationException::withMessages(['claim' => ['该任务无需人工提交材料。']]);
             }
@@ -67,6 +72,9 @@ class TaskSubmissionService
             if (trim((string) ($content['text'] ?? '')) === '' && $fileIds === [] && empty($content['fields'])) {
                 throw ValidationException::withMessages(['content' => ['请至少提交文字、表单字段或一个附件。']]);
             }
+            if ($locked->batch_ref !== null) {
+                $this->checkAccountEvidence($locked, $content);
+            }
             $number = $locked->submission_count + 1;
             $reviewHours = (int) ($locked->task_snapshot['review_deadline_hours'] ?? 48);
             // 播放/浏览量只对达人任务生效，避免普通任务被注入虚假成长数据。
@@ -94,8 +102,11 @@ class TaskSubmissionService
             ]);
             $this->recordChange($locked, $from, 'submitted', 'submit', '用户提交第 '.$number.' 次任务材料。', 'user', $user->id, $hash);
 
-            return $submission->fresh();
+            return [$submission->fresh(), true];
         });
+        if (! $created) {
+            return $submission;
+        }
         $this->risk->assessSubmission($submission);
         $this->publicData->dispatchForSubmission($submission);
 
@@ -142,6 +153,14 @@ class TaskSubmissionService
                 throw ValidationException::withMessages(['submission' => ['该提交已撤回或已完成审核。']]);
             }
             $claim = TaskClaim::query()->lockForUpdate()->findOrFail($locked->task_claim_id);
+            $project = DB::table('supplier_task_projects')->where('task_version_id', $claim->task_version_id)
+                ->where('review_mode', 'double')->where('status', 'linked')->first();
+            if ($project) {
+                $first = DB::table('supplier_task_events')->where('project_id', $project->id)->where('submission_id', $locked->id)->first();
+                if (! $first || ($decision === 'approve' && $first->action !== 'first_approve')) {
+                    throw ValidationException::withMessages(['submission' => [$first ? '供应商初审未通过，请核实后退回补交。' : '等待供应商初审。']]);
+                }
+            }
             $this->claimReviewOwnership($admin, $locked);
             if ($decision === 'approve' && $claim->frozenRiskCases()->exists()) {
                 throw ValidationException::withMessages(['risk' => ['该提交的奖励已被风险案件冻结，暂不能通过或发奖。']]);
@@ -323,6 +342,29 @@ class TaskSubmissionService
             'review_overdue' => $submission->review_due_at?->isPast() && in_array($submission->status, ['submitted', 'reviewing'], true),
             'withdrawn_at' => $submission->withdrawn_at?->toIso8601String(),
         ];
+    }
+
+    private function checkAccountEvidence(TaskClaim $claim, array $content): void
+    {
+        $proofs = [];
+        foreach ($claim->task_snapshot['steps'] ?? [] as $step) {
+            if (($step['required'] ?? false) && in_array($step['input_type'], ['image', 'text_image'], true)) {
+                $proofs = array_merge($proofs, $content['fields']['step_files'][$step['id']] ?? []);
+            }
+        }
+        $images = UploadedFile::query()->whereIn('public_id', $proofs)->where('detected_mime', 'like', 'image/%')->get();
+        if (! $proofs || $images->count() !== count(array_unique($proofs))) {
+            throw ValidationException::withMessages(['file_ids' => ['请上传当前平台账号的截图。']]);
+        }
+        User::query()->whereKey($claim->user_id)->lockForUpdate()->firstOrFail();
+        $other = TaskSubmission::query()->where('user_id', $claim->user_id)
+            ->whereHas('claim', fn ($q) => $q->where('task_id', $claim->task_id)
+                ->where('cycle_key', $claim->cycle_key)->where('id', '!=', $claim->id))
+            ->get(['file_public_ids'])->pluck('file_public_ids')->flatten();
+        if ($other->intersect($proofs)->isNotEmpty() || UploadedFile::query()->whereIn('public_id', $other)
+            ->whereIn('sha256', $images->pluck('sha256')->filter())->exists()) {
+            throw ValidationException::withMessages(['file_ids' => ['该截图已用于其他账号，请核对后重新提交。']]);
+        }
     }
 
     private function validateFiles(User $user, array $fileIds, array $rules): void

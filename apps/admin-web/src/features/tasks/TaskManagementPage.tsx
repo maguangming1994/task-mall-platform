@@ -44,6 +44,7 @@ import {
   updateManagedTask,
   updateTaskPublicDataCollector,
   verifyAdminRecent,
+  adminRequest,
   type ManagedTask,
   type ManagedCouponTemplate,
   type ManagedTaskBlacklist,
@@ -77,7 +78,7 @@ import { TaskMaterialBatchPanel } from './TaskMaterialBatchPanel'
 import { businessLabel, riskLevelLabels, taskRiskSourceLabels } from '../../constants/businessLabels'
 
 interface PoolForm { name: string; asset_type: 'points' | 'wallet_cash' | 'coupon'; coupon_template_id?: string; total_amount: number; reason: string; password: string; mfa_code?: string }
-interface TaskForm { project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; public_data_verification_enabled?: boolean; public_data_relative_threshold?: number; public_data_absolute_threshold?: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; material_batch_id?: string; material_release_policy?: 'usage_based' | 'always_release' | 'always_void'; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; circle_id?: string | null; is_platform_wide: boolean; talent_only?: boolean; talent_category_code?: string | null; min_level_code?: string | null; publisher_alias?: string; hide_material_pack_before_claim?: boolean }
+interface TaskForm { dispatch_strategy?: ManagedTask['dispatch_strategy']; dispatch_accept?: ManagedTask['dispatch_accept']; dispatch_mode?: 'public' | 'assigned'; assignee_ids?: string[]; batch_platform?: string; batch_limit?: number; batch_followers?: number; project_name?: string; cover_images: GalleryImageValue[]; title: string; description: string; category: string; tags: string[]; task_type: string; supported_devices: string[]; points: number; points_pool_id: string; wallet_amount?: number; wallet_pool_id?: string; coupon_template_id?: string; coupon_quantity?: number; coupon_pool_id?: string; quota: number; virtual_view_count: number; public_data_verification_enabled?: boolean; public_data_relative_threshold?: number; public_data_absolute_threshold?: number; progress_target?: number; progress_event_type?: string; data_batch_id?: string; material_batch_id?: string; material_release_policy?: 'usage_based' | 'always_release' | 'always_void'; completion_window_hours: number; submission_limit: number; review_deadline_hours: number; starts_at: string; claim_ends_at: string; submit_ends_at: string; steps: ManagedTaskStep[]; circle_id?: string | null; is_platform_wide: boolean; talent_only?: boolean; talent_category_code?: string | null; min_level_code?: string | null; publisher_alias?: string; hide_material_pack_before_claim?: boolean }
 interface ApprovalForm { note: string; password: string; mfa_code?: string }
 interface SubmissionReviewForm { decision?: 'approve' | 'reject'; reason_code?: string; note: string; play_count?: number; view_count?: number; step_results?: Record<string, { decision: 'approve' | 'reject'; reason_code?: string; note?: string }> }
 interface ReviewTransferForm { target_admin_id: string; reason: string }
@@ -223,6 +224,8 @@ function PublicDataEvidencePanel({ submission }: { submission: ManagedTaskSubmis
     </Space>
   </Card>
 }
+
+import { DispatchPicker } from './DispatchPicker'
 
 export function TaskManagementPage() {
   const { admin } = useAdminAuth()
@@ -410,6 +413,10 @@ export function TaskManagementPage() {
       category: task.category,
       circle_id: task.circle_id ?? undefined,
       is_platform_wide: task.is_platform_wide,
+      dispatch_accept: task.dispatch_accept ?? 'race',
+      dispatch_strategy: task.dispatch_strategy ?? 'user',
+      dispatch_mode: task.dispatch_mode ?? 'public',
+      assignee_ids: task.assignee_ids ?? [],
       talent_only: task.talent_only ?? false,
       talent_category_code: task.talent_category_code ?? undefined,
       min_level_code: task.min_level_code ?? undefined,
@@ -433,6 +440,9 @@ export function TaskManagementPage() {
       progress_target: task.progress_target ?? 1,
       progress_event_type: task.progress_event_type ?? undefined,
       data_batch_id: task.data_batch?.id,
+      batch_platform: task.account_batch?.platform,
+      batch_limit: task.account_batch?.limit ?? 10,
+      batch_followers: task.account_batch?.followers ?? 0,
       material_batch_id: task.material_batch?.id,
       material_release_policy: (task.material_batch?.release_policy as 'usage_based' | 'always_release' | 'always_void' | undefined) ?? 'usage_based',
       completion_window_hours: task.completion_window_hours,
@@ -525,6 +535,10 @@ export function TaskManagementPage() {
         tags: [...new Set((values.tags ?? []).map((tag) => tag.trim()).filter(Boolean))], rewards,
         reward_budgets: rewardBudgets, reward_quota_total: values.quota, reward_quota_per_cycle: values.task_type === 'one_time' ? null : values.quota,
         virtual_view_count: values.virtual_view_count, is_platform_wide: values.is_platform_wide, talent_only: Boolean(values.talent_only),
+        dispatch_strategy: values.dispatch_mode === 'assigned' ? values.dispatch_strategy : undefined,
+        dispatch_accept: values.dispatch_mode === 'assigned' ? values.dispatch_accept : undefined,
+        dispatch_mode: values.dispatch_mode ?? 'public',
+        assignee_ids: values.dispatch_mode === 'assigned' ? values.assignee_ids : undefined,
         circle_id: values.circle_id || null,
         public_data_verification: {
           enabled: Boolean(values.public_data_verification_enabled),
@@ -537,6 +551,7 @@ export function TaskManagementPage() {
         hide_material_pack_before_claim: Boolean(values.hide_material_pack_before_claim),
         progress_target: values.progress_target || 1, progress_event_type: values.progress_event_type?.trim() || null,
         data_batch_id: values.data_batch_id || null,
+        ...(values.batch_platform ? {batch_platform:values.batch_platform,batch_limit:values.batch_limit??10,batch_followers:values.batch_followers??0} : {}),
         material_batch_id: values.material_batch_id || null,
         material_release_policy: values.material_batch_id ? (values.material_release_policy ?? null) : null,
         review_deadline_hours: values.review_deadline_hours, appeal_deadline_days: 7, appeal_limit: 1,
@@ -871,7 +886,20 @@ export function TaskManagementPage() {
         items={taskTabs.map((tab) => ({ key: tab.key, label: `${tab.label} ${taskStats.tab_counts[tab.key] ?? 0}` }))}
       />
       <Table rowKey="id" loading={loading} dataSource={filteredTasks} pagination={false} columns={[
-        { title: '任务', dataIndex: 'title', render: (value: string, item: ManagedTask) => <Space direction="vertical" size={0}><strong>{value}</strong><Typography.Text type="secondary">v{item.task_version.version_no} · {businessLabel(taskVersionChangeTypeLabels, item.task_version.change_type)}</Typography.Text></Space> },
+        { title: '任务', dataIndex: 'title', render: (value: string, item: ManagedTask) => <Space direction="vertical" size={0}><strong>{value}</strong>{item.dispatch_mode === 'assigned' && <Tag color="blue">指定派发 · {item.assignee_ids?.length} 人</Tag>}
+          {canManage && item.status === 'published' && item.declined_ids?.map(from => <Button key={from} size="small" onClick={()=>{
+            let to = ''
+            Modal.confirm({ title:'补派已拒绝的名额', content:<Space direction="vertical"><span>已拒绝 UID {from}</span>
+              <Input placeholder="替补用户 UID" onChange={e=>{to=e.target.value.trim().toUpperCase()}}/></Space>,
+              okText:'确认补派', cancelText:'取消', onOk:async()=>{
+                try {
+                  await adminRequest('/admin/tasks/'+item.id+'/replace-invite',{method:'POST',body:JSON.stringify({from,to})})
+                  messageApi.success('补派成功')
+                  await load()
+                } catch (error) { messageApi.error(error instanceof Error ? error.message : '补派失败'); throw error }
+              }})
+          }}>已拒绝 · 补派 {from.slice(-6)}</Button>)}
+          <Typography.Text type="secondary">v{item.task_version.version_no} · {businessLabel(taskVersionChangeTypeLabels, item.task_version.change_type)}</Typography.Text></Space> },
         { title: '分类', dataIndex: 'category', render: (value: string) => taskCategoryLabels[value] ?? value }, { title: '奖励次数', dataIndex: 'reward_quota_total' },
         { title: '状态', dataIndex: 'status', render: (value: string, item: ManagedTask) => { const meta = taskStatusMeta[value] ?? { label: '未识别状态', color: 'default' }; return <Space direction="vertical" size={0}><Space size={4}><Tag color={meta.color}>{meta.label}</Tag>{item.is_platform_wide && <Tag color="blue">平台投放</Tag>}{item.circle && <Tag color="purple">圈子 · {item.circle.name}</Tag>}{item.has_unpublished_changes && <Tag color="gold">待发布版本</Tag>}</Space>{item.publish_approval && <Typography.Text type="secondary">财务复核：{businessLabel(approvalStatusLabels, item.publish_approval.status)}</Typography.Text>}</Space> } },
         { title: '操作', render: (_: unknown, item: ManagedTask) => <Space wrap>
@@ -986,7 +1014,26 @@ export function TaskManagementPage() {
         <Form.Item name="circle_id" label="归属圈子（选填）" extra="选择后任务只在对应圈子的任务列表内展示，不进入学校任务大厅；圈子任务与校区归属相互独立。">
           <Select allowClear showSearch optionFilterProp="label" style={{ width: 320 }} placeholder="不绑定圈子（普通任务）" options={circles.map((circle) => ({ value: circle.id, label: `${circle.name}${circle.access_mode === 'code' ? '（口令圈）' : ''}` }))} />
         </Form.Item>
-        <Form.Item name="talent_only" label="达人专属" extra="开启后仅拥有达人身份的用户可在任务大厅看到并领取该任务。">
+        <Form.Item name="dispatch_mode" label="发布方式" initialValue="public">
+                <Radio.Group optionType="button" buttonStyle="solid" options={[{ label: '公开领取', value: 'public' }, { label: '派发任务', value: 'assigned' }]} />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(prev, next) => prev.dispatch_mode !== next.dispatch_mode}>
+                {({ getFieldValue }) => getFieldValue('dispatch_mode') === 'assigned' && (
+                  <>
+                  <DispatchPicker levels={talentLevels}/>
+                  <Form.Item name="assignee_ids" label="指定用户或达人 UID"
+                    extra="从用户列表复制 UID，按回车添加，或用逗号、空格、换行批量粘贴。仅名单内用户可见并领取，仍受达人资格、校区和任务名额限制。"
+                    normalize={(ids: string[]) => [...new Set(ids.map(id => id.trim().toUpperCase()).filter(Boolean))]}
+                    rules={[{ required: true, type: 'array', min: 1, max: 200, message: '请添加 1 至 200 个用户 UID' },
+                      { validator: async (_, ids: string[] = []) => {
+                        if (ids.some(id => !/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(id))) throw new Error('请使用用户列表中的 26 位 UID，不能填写昵称或手机号')
+                      } }]}>
+                    <Select mode="tags" open={false} tokenSeparators={[',', '，', ' ', '\n', '\r', '\t', '、']} placeholder="输入或粘贴用户 UID，按回车确认" />
+                  </Form.Item>
+                  </>
+                )}
+              </Form.Item>
+              <Form.Item name="talent_only" label="达人专属" extra="开启后仅拥有达人身份的用户可在任务大厅看到并领取该任务。">
           <Radio.Group options={[{ label: '所有人可参与', value: false }, { label: '仅达人可参与', value: true }]} />
         </Form.Item>
         <Form.Item name="public_data_verification_enabled" label="公开数据核验" extra="开启后达人每次提交必须填写小红书链接并上传公开页面截图；系统并行采集链接与 OCR 识别，逐字段对比后仅做差异预警，不自动驳回。">
@@ -1024,6 +1071,15 @@ export function TaskManagementPage() {
         <Space wrap align="start"><Form.Item name="completion_window_hours" label="领取后完成时限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item><Form.Item name="submission_limit" label="最多提交次数" rules={[{ required: true }]}><InputNumber min={1} max={20} /></Form.Item><Form.Item name="review_deadline_hours" label="审核期限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item></Space>
         <Form.Item name="data_batch_id" label="绑定批量数据（选填）" extra="仅能选择预检通过且未被锁定的批次；发布时批次有效行数必须不少于奖励总名额。"><Select allowClear showSearch optionFilterProp="label" placeholder="普通任务无需选择" options={dataBatches.filter((item) => item.status === 'ready' && item.invalid_count === 0).map((item) => ({ value: item.id, label: `${item.name}（${item.available_count} 条可用）` }))} /></Form.Item>
         <Space align="start" wrap>
+          <Form.Item name="batch_platform" label="多账号领取平台" extra="仅人工交单任务可开启。每份单独分配一组素材和一份奖励，普通任务留空。">
+            <Select allowClear placeholder="普通单份" options={[{value:'xiaohongshu',label:'小红书'},{value:'douyin',label:'抖音'},{value:'kuaishou',label:'快手'},{value:'wechat_channels',label:'视频号'}]}/>
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(prev,next)=>prev.batch_platform!==next.batch_platform}>
+            {({getFieldValue})=>getFieldValue('batch_platform')?<Space>
+              <Form.Item name="batch_limit" label="每人每周期上限" initialValue={10}><InputNumber min={1} max={100} precision={0}/></Form.Item>
+              <Form.Item name="batch_followers" label="最低粉丝数" initialValue={0}><InputNumber min={0} precision={0}/></Form.Item>
+            </Space>:null}
+          </Form.Item>
           <Form.Item name="material_batch_id" label="绑定任务素材组（选填）" extra="按槽位配对的唯一图片组：发布时打乱组序，每单独占一组，已查看或已提交的组不再发放。发布时素材组数必须不少于奖励总名额。">
             <Select allowClear showSearch optionFilterProp="label" onChange={() => taskForm.setFieldValue('material_release_policy', undefined)} style={{ width: 320 }} placeholder="普通任务无需选择"  options={materialBatches.filter((item) => item.status === 'ready').map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）` }))} />
           </Form.Item>

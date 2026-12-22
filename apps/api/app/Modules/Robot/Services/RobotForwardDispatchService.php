@@ -193,6 +193,9 @@ class RobotForwardDispatchService
      */
     public function forwardTask(AdminUser $admin, Task $task): array
     {
+        if ($task->isAssigned()) {
+            throw ValidationException::withMessages(['task' => '指定派发任务不可转发到群。']);
+        }
         if ($task->status !== 'published') {
             throw ValidationException::withMessages(['task' => '仅已发布的任务可以转发。']);
         }

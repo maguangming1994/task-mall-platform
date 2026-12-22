@@ -104,7 +104,7 @@ class WechatIdentityProvider
     /** @param array<string,mixed> $configuration
      * @return array{openid:string,unionid:?string}
      */
-    private function exchangeMiniCode(string $code, array $configuration): array
+    public function exchangeMiniCode(string $code, array $configuration): array
     {
         try {
             $response = Http::acceptJson()->timeout($configuration['timeout_seconds'])

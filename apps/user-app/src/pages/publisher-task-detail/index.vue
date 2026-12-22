@@ -17,6 +17,25 @@
       </view>
 
       <view class="panel desc-panel"><text class="panel-title">任务说明</text><text class="muted">{{ task.description || '暂无任务说明' }}</text></view>
+      <view v-if="task.account_batch?.platform" class="panel">
+        <view class="panel-head"><text>多账号领取批次</text><text class="batch-toggle" @click="fetchBatches('')">{{ batchBusy?'加载中…':batchLoaded?'刷新':'查看明细' }}</text></view>
+        <text v-if="batchError" class="muted">{{ batchError }}</text>
+        <text v-else-if="batchLoaded&&!batches.length" class="muted">暂无领取记录</text>
+        <view v-for="batch in batches" :key="batch.id" class="claim-group">
+          <view class="batch-toggle" @click="opened=opened===batch.id?'':batch.id">
+            {{ formatTime(batch.created_at) }} · {{ batch.orders.length }} 份 {{ opened===batch.id?'收起':'展开' }}
+          </view>
+          <text class="muted">批次 {{ batch.id }}</text>
+          <view v-if="opened===batch.id">
+            <view v-for="(row,i) in batch.orders" :key="row.id" class="claim-order">
+              <view>{{ i+1 }} · {{ row.nickname }}（{{ row.handle }}）</view>
+              <view>{{ row.status }} · 交单 {{ row.submissions }} 次</view>
+              <text class="muted">{{ row.material }} · {{ row.reward }}</text>
+            </view>
+          </view>
+        </view>
+        <button v-if="nextBatch" size="mini" :disabled="batchBusy" @click="fetchBatches(nextBatch)">加载更早批次</button>
+      </view>
 
       <view class="panel flow-panel"><view class="panel-head"><text>发布闭环</text><text>状态可追溯</text></view><view class="flow-track"><view v-for="(item,index) in workflowStages" :key="item" :class="['flow-node',{current:index===workflowIndex,done:index<workflowIndex}]"><text>{{ index < workflowIndex ? '✓' : index + 1 }}</text><small>{{ item }}</small></view></view><text class="flow-note">当前处于：{{ currentFlowLabel }}。领取记录、提交材料与奖励验收均保留在任务快照中。</text></view>
 
@@ -43,6 +62,7 @@
 
 <script setup lang="ts">
 import { formatDateTime } from '@/utils/dateTime'
+import { publisherClaimBatches, type PublisherClaimBatch } from '@/api/publisher'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { changePublisherTaskStatus, createMyPublisherSession, getPublisherTask, listPublisherTaskAudit, listPublisherTaskVersions, type PublisherAuditEvent, type PublisherTask, type PublisherTaskVersion } from '@/api/publisher'
@@ -58,6 +78,22 @@ const moduleEnabled = computed(() => modules.isEnabled('module_task_publish'))
 const auth=useAuthStore()
 const task=ref<PublisherTask|null>(null);const loading=ref(true);const loadError=ref('');const actionWorking=ref(false);const historyError=ref('');const historyMode=ref<'versions'|'audit'|''>('');const versions=ref<PublisherTaskVersion[]>([]);const auditRows=ref<PublisherAuditEvent[]>([]);let taskId='';let token=''
 let initializing=false;let leavingForAccess=false
+const batches=ref<PublisherClaimBatch[]>([]),nextBatch=ref(''),opened=ref('')
+const batchBusy=ref(false),batchLoaded=ref(false),batchError=ref('')
+async function fetchBatches(before:string){
+  if(batchBusy.value)return
+  batchBusy.value=true
+  batchError.value=''
+  try{
+    const page=await publisherClaimBatches(token,taskId,before)
+    batches.value=before?batches.value.concat(page.items):page.items
+    if(!before)opened.value=page.items[0]?.id||''
+    nextBatch.value=page.next||''
+    batchLoaded.value=true
+  }catch(error){
+    if(!handlePublisherAccessError(error))batchError.value='批次加载失败，请重试'
+  }finally{batchBusy.value=false}
+}
 const workflowStages=['草稿','审核','发布','领取','验收']
 const workflowIndex=computed(()=>{if(!task.value)return 0;if((task.value.successful_reward_count||0)>0)return 4;if((task.value.active_reservation_count||0)>0)return 3;if(['published','scheduled','paused','closed','archived'].includes(task.value.status))return 2;if(task.value.status==='pending_approval')return 1;return 0})
 const currentFlowLabel=computed(()=>workflowStages[workflowIndex.value])
@@ -114,6 +150,8 @@ function auditActionText(value:string){return({'task.create_draft':'创建任务
 </script>
 
 <style scoped>
+.batch-toggle{color:#1661b7;font-weight:600;padding:14rpx 0}
+.claim-group,.claim-order{border-top:1px solid #e5eaf0;padding:18rpx 0;font-size:26rpx;line-height:1.7;overflow-wrap:anywhere}
 @import '../../pages-talent/publisher-theme.css';
 
 .page{min-height:100vh;padding:24rpx 24rpx 120rpx;box-sizing:border-box;background:var(--tm-canvas)}.hero,.panel,.state-card{border:1rpx solid var(--tm-line);border-radius:30rpx;background:#fff;box-shadow:var(--tm-shadow-card)}.hero{padding:30rpx;color:#fff;background:linear-gradient(145deg,var(--pub-deep,#0e695f),var(--pub-accent,#16887b))}.hero-top,.panel-head,.info-row,.budget{display:flex;align-items:center;justify-content:space-between}.eyebrow{font-size:13px;letter-spacing:3rpx;opacity:.75}.status{padding:8rpx 14rpx;border-radius:999rpx;background:rgba(255,255,255,.18);font-size:13px}.title{display:block;margin-top:18rpx;font-size:22px;font-weight:850}.description{display:block;margin-top:10rpx;color:rgba(255,255,255,.78);font-size:14px;line-height:1.6}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6rpx;margin-top:28rpx}.metrics view{text-align:center}.metrics strong,.metrics small{display:block}.metrics strong{font-size:17px}.metrics small{margin-top:5rpx;font-size:12px;opacity:.7}.tool-row{display:grid;grid-template-columns:1fr 1fr;gap:14rpx;margin-top:18rpx}.tool-button{height:64rpx;margin:0;border:1rpx solid var(--tm-line);border-radius:16rpx;background:#fff;color:var(--tm-brand-700);font-size:14px;line-height:64rpx}.tool-button::after{border:0}.panel,.state-card{margin-top:20rpx;padding:26rpx}.panel-title,.panel-head text:first-child{font-size:17px;font-weight:850}.approval{background:#fffaf0}.draft-notice{background:var(--pub-soft,#effaf5)}.panel-head text:last-child{color:#b36b00;font-size:14px;font-weight:750}.history-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14rpx;padding:18rpx 0;border-bottom:1rpx solid #edf1f5}.history-row:last-child{border-bottom:0}.history-time{flex:none;color:#98a2b3;font-size:12px}.info-row{padding:18rpx 0;border-bottom:1rpx solid #edf1f5;font-size:14px}.info-row text:last-child{color:#667085}.step-row{display:flex;gap:18rpx;padding:20rpx 0;border-bottom:1rpx solid #edf1f5}.step-index{display:flex;align-items:center;justify-content:center;width:48rpx;height:48rpx;flex:none;border-radius:16rpx;background:var(--tm-brand-100);color:var(--tm-brand-700);font-size:13px;font-weight:850}.step-title{display:block;font-size:14px;font-weight:800}.muted,.empty{display:block;margin-top:7rpx;color:#7c8798;font-size:13px;line-height:1.55}.budget{padding:20rpx 0;border-bottom:1rpx solid #edf1f5}.budget-value{color:var(--pub-deep,#0e746a);font-size:14px;font-weight:800}.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:14rpx;margin-top:22rpx}.actions button{height:72rpx;margin:0;border-radius:18rpx;font-size:14px;line-height:72rpx}.actions button::after{border:0}.primary{background:var(--tm-brand-600);color:#fff}.secondary{border:1rpx solid var(--tm-line)!important;background:#f5f8fa;color:#314055}.danger{border:1rpx solid #f2c2bd!important;background:#fff5f4;color:#b42318}.state-card{text-align:center;color:#7c8798;font-size:14px}

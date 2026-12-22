@@ -30,8 +30,11 @@ use App\Modules\Robot\Services\RobotPostBotService;
 use App\Modules\Saobei\Services\SaobeiPaymentSettingsService;
 use App\Modules\Saobei\Services\SaobeiSplitPlanService;
 use App\Modules\SecondHand\Http\Controllers\SecondHandRefundController;
+use App\Modules\Supplier\PurchaseWebhook;
+use App\Modules\Supplier\SupplierReconciliation;
 use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\TaskSubmission;
+use App\Modules\Task\Services\BatchDeadlineReminder;
 use App\Modules\Task\Services\TaskAppealService;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Services\TaskDefinitionService;
@@ -80,6 +83,10 @@ Artisan::command('production:readiness {--json} {--strict}', function (Productio
 Artisan::command('tasks:activate-scheduled', function (TaskDefinitionService $service) {
     $this->info('Activated scheduled tasks: '.$service->activateScheduled());
 })->purpose('Publish task versions whose configured start time has arrived');
+
+Artisan::command('tasks:remind-batch-deadlines', function (BatchDeadlineReminder $reminders, NotificationBusinessEventService $events) {
+    $reminders->run($events);
+})->purpose('Remind users about batch claims due within the next hour');
 
 Artisan::command('tasks:expire-claims', function (TaskClaimService $service) {
     $this->info('Expired task claims: '.$service->expireDue());
@@ -264,6 +271,7 @@ Schedule::command('privacy:replay-deletions')->dailyAt('03:30')->withoutOverlapp
 Schedule::command('tasks:activate-scheduled')->everyMinute()->withoutOverlapping();
 Schedule::command('assets:expire')->dailyAt('00:10')->withoutOverlapping();
 Schedule::command('tasks:expire-claims')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('tasks:remind-batch-deadlines')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('tasks:remind-overdue-reviews')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('tasks:retry-reward-deliveries')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('tasks:reconcile-growth-credit --limit=100')->everyFiveMinutes()->withoutOverlapping();
@@ -306,3 +314,16 @@ Artisan::command('community:auto-pin-circle-posts', function (CircleAutoPinServi
 })->purpose('Auto pin the top-liked post in circles without an active pinned post');
 
 Schedule::command('community:auto-pin-circle-posts')->dailyAt('04:20')->withoutOverlapping();
+
+Artisan::command('supplier:push {--retry=}', function (PurchaseWebhook $hooks) {
+    $retry = $this->option('retry');
+    $this->info('Delivered '.$hooks->dispatch($retry === null ? null : (int) $retry));
+});
+Schedule::command('supplier:push')->everyMinute()->withoutOverlapping();
+
+Artisan::command('supplier:reconcile', function (SupplierReconciliation $service) {
+    $issues = $service->check();
+    $this->line(json_encode($issues, JSON_THROW_ON_ERROR));
+
+    return array_sum($issues) > 0 ? 1 : 0;
+})->purpose('Read-only supplier ledger, deposit and delivery checks');

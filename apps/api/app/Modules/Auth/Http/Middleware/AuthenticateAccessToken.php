@@ -17,6 +17,14 @@ class AuthenticateAccessToken
 
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->attributes->has('channel_session_id')) {
+            if (! $request->user() instanceof User) {
+                return ApiResponse::error('AUTH_REQUIRED', '请先完成分校手机号绑定。', 401);
+            }
+            $request->attributes->set('auth_channel_session', true);
+
+            return $next($request);
+        }
         $token = $request->bearerToken();
         if ($token === null) {
             return ApiResponse::error('AUTH_REQUIRED', '请先登录。', 401);

@@ -98,6 +98,20 @@ class TaskDefinitionService
                 throw ValidationException::withMessages(['version' => ['任务已被其他管理员更新，请刷新后重试。']]);
             }
             $previous = TaskVersion::query()->where('task_id', $locked->id)->where('version_no', $locked->current_version_no)->firstOrFail();
+            // Older editors must not silently open a restricted task.
+            if (! isset($content['dispatch_mode']) && ($previous->content['dispatch_mode'] ?? null) === 'assigned') {
+                $content['dispatch_mode'] = 'assigned';
+                $content['assignee_ids'] = $previous->content['assignee_ids'];
+                foreach (['dispatch_strategy', 'dispatch_accept'] as $field) {
+                    if (isset($previous->content[$field])) {
+                        $content[$field] = $previous->content[$field];
+                    }
+                }
+            }
+            if (($content['dispatch_mode'] ?? null) === 'public') {
+                unset($content['dispatch_mode'], $content['assignee_ids']);
+            }
+            DispatchAudience::validate($content, $locked);
             $changed = $this->changedFields($previous->content, $content);
             if ($changed === []) {
                 return $locked;
@@ -173,6 +187,7 @@ class TaskDefinitionService
                 throw ValidationException::withMessages(['status' => ['当前任务版本不能发布，请创建新版本后重试。']]);
             }
             $content = $version->content;
+            DispatchAudience::validate($content, $lockedTask);
             $this->validateDefinition($content);
 
             $approvalRules = $this->publishApprovalRules($content);
@@ -398,6 +413,9 @@ class TaskDefinitionService
         if ($circle === null) {
             return;
         }
+        if ($task->isAssigned()) {
+            return;
+        }
         $this->circleNotifications->taskPublished($circle, $task->public_id, (string) $task->title);
     }
 
@@ -465,6 +483,7 @@ class TaskDefinitionService
 
         return [
             'id' => $task->public_id, ...$version->content,
+            ...DispatchAudience::summary($task, $version->content),
             'description_text' => $version->content['description_text'] ?? $this->richText->toPlainText((string) ($version->content['description'] ?? '')),
             'description_format' => $version->content['description_format'] ?? 'rich_text_html',
             'description_schema_version' => $version->content['description_schema_version'] ?? 1,
@@ -750,7 +769,7 @@ class TaskDefinitionService
 
     private function changeType(array $fields): string
     {
-        $major = ['material_batch', 'business_scenario', 'supported_devices', 'description', 'steps', 'attachment_rules', 'rewards', 'reward_budgets', 'reward_quota_total', 'reward_quota_per_cycle', 'participation_mode', 'verification_mode', 'progress_target', 'progress_event_type', 'rules', 'claim_starts_at', 'claim_ends_at', 'submit_ends_at', 'completion_window_hours', 'submission_limit', 'review_deadline_hours', 'appeal_deadline_days', 'talent_only', 'publisher_alias', 'hide_material_pack_before_claim', 'public_data_verification'];
+        $major = ['dispatch_strategy', 'dispatch_accept', 'dispatch_mode', 'assignee_ids', 'account_batch', 'material_batch', 'business_scenario', 'supported_devices', 'description', 'steps', 'attachment_rules', 'rewards', 'reward_budgets', 'reward_quota_total', 'reward_quota_per_cycle', 'participation_mode', 'verification_mode', 'progress_target', 'progress_event_type', 'rules', 'claim_starts_at', 'claim_ends_at', 'submit_ends_at', 'completion_window_hours', 'submission_limit', 'review_deadline_hours', 'appeal_deadline_days', 'talent_only', 'publisher_alias', 'hide_material_pack_before_claim', 'public_data_verification'];
 
         return array_intersect($major, $fields) === [] ? 'minor' : 'major';
     }

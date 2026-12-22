@@ -136,6 +136,10 @@
 
     <view v-if="taskInbox && visibleItems.length" class="task-groups">
       <view v-for="(group,index) in taskGroups" :key="group.key" class="task-group">
+        <view v-if="group.latest.batch" class="batch-notice">
+          <text class="batch-account" @click="openNotification(group.latest)">{{ group.latest.account }}</text>
+          <text class="batch-open" @click="openNotification(group.latest,true)">查看整批 ›</text>
+        </view>
         <view class="task-summary" @click="openNotification(group.first)">
           <image v-if="index===0" class="task-art" src="/static/campus-v2/task.jpg" mode="aspectFill" />
           <view class="task-overview">
@@ -162,7 +166,7 @@
               <image src="/static/mine/coin.svg" mode="aspectFit" /><text>+{{ step.points }}</text>
             </view>
           </view>
-          <button class="task-detail-btn" @click="openNotification(group.latest)">查看详情　›</button>
+          <button class="task-detail-btn" @click="openNotification(group.latest)">{{ group.latest.batch?'查看本份':'查看详情' }}　›</button>
         </view>
       </view>
     </view>
@@ -180,6 +184,7 @@
             </view>
             <text class="msg-time">{{ formatTime(item.created_at) }}</text>
           </view>
+          <view v-if="batchRef(item)" class="batch-account">{{ batchAccount(item) }}</view>
           <view class="l2">{{ item.body }}</view>
         </view>
         <text class="msg-arrow">›</text>
@@ -393,12 +398,22 @@ function taskOptions() {
     }
   })
 }
+function batchRef(item: AppNotification) {
+  const ref = item.data?.batch_ref
+  return item.category==='task' && typeof ref==='string' && /^[0-9A-HJKMNP-TV-Z]{26}$/i.test(ref) ? ref : ''
+}
+function batchAccount(item: AppNotification) {
+  const position = Number(item.data?.batch_position)
+  const handle = firstString(item.data || {}, ['account_handle'])
+  return [position>0 ? '第 '+position+' 份' : '',handle ? '账号 '+handle : ''].filter(Boolean).join(' · ')
+}
 function taskStep(item: AppNotification) {
   const points = item.scene_code === 'task_reward_delivered'
     ? item.body.match(/积分\s*[:：+]?\s*([\d,]+)|\+([\d,]+)\s*积分/)
     : null
   return { ...item, points:points?.[1] || points?.[2] || '',
-    warn:/reject|cancel|fail|expired/.test(item.scene_code),
+    batch:batchRef(item), account:batchAccount(item),
+    warn:/reject|cancel|fail|expired|revision_required|due_soon/.test(item.scene_code),
     stamp:formatTime(item.created_at).replace(/^\d{4}-(\d{2})-(\d{2})/, '$1月$2日') }
 }
 const taskGroups = computed(() => {
@@ -795,7 +810,7 @@ async function readAll() {
   finally { markingAll.value = false }
 }
 
-async function openNotification(notification: AppNotification) {
+async function openNotification(notification: AppNotification, wholeBatch = false) {
   const item = items.value.find(entry => entry.id === notification.id) || notification
   if (!auth.accessToken) return
   if (!item.read_at) {
@@ -814,7 +829,9 @@ async function openNotification(notification: AppNotification) {
       uni.showToast({ title: '消息状态同步失败', icon: 'none' })
     }
   }
-  const target = notificationTarget(item)
+  const target = wholeBatch && batchRef(item)
+    ? '/pages/task-claim/accounts?batch='+encodeURIComponent(batchRef(item))
+    : notificationTarget(item)
   if (target) uni.navigateTo({ url: target })
 }
 
@@ -960,6 +977,9 @@ function openOfficialAccountSubscription() {
 </script>
 
 <style scoped>
+.batch-notice{display:flex;align-items:center;gap:20rpx;padding:16rpx 24rpx;border-radius:18rpx;background:#edf5ff;margin-bottom:16rpx}
+.batch-account{flex:1;min-width:0;font-size:25rpx;line-height:1.55;color:#244569;overflow-wrap:anywhere}
+.batch-open{flex:none;font-size:25rpx;color:#165db5;padding:10rpx 0}
 .page{--green:#0BBF63;--green-deep:#08A152;--green-soft:#E7F9EF;--orange-soft:#FFF2E5;--orange-deep:#F2620A;--t1:#161D18;--t2:#7C8580;--t3:#AEB3BB;min-height:100vh;padding:0 24rpx 90rpx;background:#F5F8F5;box-sizing:border-box;color:var(--t1)}
 /* 普通消息中心：蓝天校园头图 + 右上角胶囊操作 */
 .msg-head{position:relative;margin:0 -24rpx;padding-bottom:26rpx;overflow:hidden}

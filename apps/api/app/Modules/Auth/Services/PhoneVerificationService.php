@@ -17,7 +17,7 @@ class PhoneVerificationService
         private readonly ReleaseControlService $releases,
     ) {}
 
-    public function issue(string $phone, string $purpose, ?string $deviceId = null): void
+    public function issue(string $phone, string $purpose, ?string $deviceId = null, ?string $scope = null): void
     {
         $lock = Cache::lock($this->issueLockKey($phone, $purpose), 10);
         if (! $lock->get()) {
@@ -49,7 +49,7 @@ class PhoneVerificationService
                 throw new \RuntimeException('The configured phone verification provider is not available.');
             }
 
-            Cache::put($this->cacheKey($phone, $purpose), [
+            Cache::put($this->cacheKey($phone, $purpose, $scope), [
                 'code_hash' => hash_hmac('sha256', $code, $this->secret()),
                 'attempts_remaining' => max(1, (int) ($configuration['max_attempts'] ?? 5)),
                 'expires_at' => now()->addSeconds($ttl)->timestamp,
@@ -61,13 +61,13 @@ class PhoneVerificationService
         }
     }
 
-    public function verify(string $phone, string $purpose, string $code, ?string $deviceId = null): bool
+    public function verify(string $phone, string $purpose, string $code, ?string $deviceId = null, ?string $scope = null): bool
     {
-        if (! $this->check($phone, $purpose, $code, $deviceId)) {
+        if (! $this->check($phone, $purpose, $code, $deviceId, $scope)) {
             return false;
         }
 
-        $this->consume($phone, $purpose);
+        $this->consume($phone, $purpose, $scope);
 
         return true;
     }
@@ -75,13 +75,13 @@ class PhoneVerificationService
     /**
      * 校验验证码但不销毁，供外部服务成功后才需要消费验证码的场景使用。
      */
-    public function check(string $phone, string $purpose, string $code, ?string $deviceId = null): bool
+    public function check(string $phone, string $purpose, string $code, ?string $deviceId = null, ?string $scope = null): bool
     {
         if ($purpose === 'login' && $this->matchesReviewDemoCredential($phone, $code)) {
             return true;
         }
 
-        $key = $this->cacheKey($phone, $purpose);
+        $key = $this->cacheKey($phone, $purpose, $scope);
         $record = Cache::get($key);
 
         if (! is_array($record)
@@ -118,9 +118,9 @@ class PhoneVerificationService
         return false;
     }
 
-    public function consume(string $phone, string $purpose): void
+    public function consume(string $phone, string $purpose, ?string $scope = null): void
     {
-        Cache::forget($this->cacheKey($phone, $purpose));
+        Cache::forget($this->cacheKey($phone, $purpose, $scope));
     }
 
     public function phoneHash(string $phone): string
@@ -163,9 +163,10 @@ class PhoneVerificationService
         }
     }
 
-    private function cacheKey(string $phone, string $purpose): string
+    private function cacheKey(string $phone, string $purpose, ?string $scope): string
     {
-        return 'phone-verification:'.$purpose.':'.$this->phoneHash($phone);
+        return 'phone-verification:'.$purpose.':'.$this->phoneHash($phone)
+            .($scope === null ? '' : ':'.hash('sha256', $scope));
     }
 
     private function issueLockKey(string $phone, string $purpose): string

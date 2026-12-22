@@ -54,6 +54,9 @@ use App\Modules\CampusAddress\Http\Controllers\AdminCampusAddressController;
 use App\Modules\CampusAddress\Http\Controllers\CampusAddressController;
 use App\Modules\CampusAgent\Http\Controllers\AdminCampusAgentBindingController;
 use App\Modules\CampusAgent\Http\Controllers\CampusAgentPostController;
+use App\Modules\CampusChannel\ChannelAuthController;
+use App\Modules\CampusChannel\ChannelController;
+use App\Modules\CampusChannel\ChannelMembership;
 use App\Modules\CardKey\Http\Controllers\AdminCardKeyController;
 use App\Modules\CardKey\Http\Controllers\CardKeyZoneController;
 use App\Modules\CardKey\Http\Controllers\StoreManagerCardKeyController;
@@ -234,6 +237,11 @@ use App\Modules\Store\Http\Controllers\StoreManagerSessionController;
 use App\Modules\Store\Http\Controllers\StoreManagerSettlementController;
 use App\Modules\Store\Http\Controllers\StoreManagerStoreController;
 use App\Modules\Store\Http\Controllers\StoreReviewController;
+use App\Modules\Supplier\IntegrationController;
+use App\Modules\Supplier\PurchaseController;
+use App\Modules\Supplier\StatementController;
+use App\Modules\Supplier\SupplierController;
+use App\Modules\Supplier\SupplierTaskController;
 use App\Modules\Support\Http\Controllers\AdminSupportTicketController;
 use App\Modules\Support\Http\Controllers\SupportTicketController;
 use App\Modules\Talent\Http\Controllers\AdminTalentApplicationController;
@@ -262,6 +270,8 @@ use App\Modules\Task\Http\Controllers\AdminTaskPublishOptionController;
 use App\Modules\Task\Http\Controllers\AdminTaskRiskController;
 use App\Modules\Task\Http\Controllers\AdminTaskSubmissionController;
 use App\Modules\Task\Http\Controllers\AdminTaskTemplateController;
+use App\Modules\Task\Http\Controllers\DispatchController;
+use App\Modules\Task\Http\Controllers\PlatformAccountController;
 use App\Modules\Task\Http\Controllers\PublicDataAgentController;
 use App\Modules\Task\Http\Controllers\TaskAppealController;
 use App\Modules\Task\Http\Controllers\TaskHallController;
@@ -283,6 +293,33 @@ use App\Modules\Yunlaba\Http\Controllers\YunlabaCallbackController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('supplier')->group(function () {
+    Route::post('integration/key', [IntegrationController::class, 'key'])->middleware('throttle:5,1,supplier-key:');
+    Route::post('integration/exchange', [IntegrationController::class, 'exchange'])->middleware('throttle:120,1,supplier-machine:');
+    Route::get('integration/events', [PurchaseController::class, 'events'])->middleware('throttle:60,1,supplier-feed:');
+    Route::post('integration/events/{event}/ack', [PurchaseController::class, 'acknowledge'])->whereNumber('event')->middleware('throttle:120,1,supplier-ack:');
+    Route::get('statements', [StatementController::class, 'listing']);
+    Route::post('statements/{id}', [StatementController::class, 'invoice']);
+    Route::get('ledger', [PurchaseController::class, 'ledger']);
+    Route::get('purchases', [PurchaseController::class, 'index']);
+    Route::post('purchases/{id}', [PurchaseController::class, 'supplier']);
+    Route::post('register', [SupplierController::class, 'register'])->middleware('throttle:10,1,supplier-register:');
+    Route::post('login', [SupplierController::class, 'login'])->middleware('throttle:10,1,supplier-login:');
+    Route::post('logout', [SupplierController::class, 'logout']);
+    Route::get('workspace', [SupplierController::class, 'workspace']);
+    Route::post('resubmit', [SupplierController::class, 'resubmit']);
+    Route::post('invite', [SupplierController::class, 'invite'])->middleware('throttle:10,1,supplier-invite:');
+    Route::post('members/{id}/disable', [SupplierController::class, 'disable'])->whereNumber('id');
+    Route::post('offers', [SupplierController::class, 'offer']);
+    Route::get('proofs', [SupplierTaskController::class, 'proofs']);
+    Route::get('proofs/{id}/files/{number}', [SupplierTaskController::class, 'proofFile'])->whereNumber('number');
+    Route::post('proofs/{id}', [SupplierTaskController::class, 'inspect']);
+    Route::get('tasks', [SupplierTaskController::class, 'index']);
+    Route::post('tasks', [SupplierTaskController::class, 'store']);
+    Route::post('tasks/{id}/withdraw', [SupplierTaskController::class, 'withdraw']);
+    Route::post('tasks/{id}/review-mode', [SupplierTaskController::class, 'reviseReviewMode']);
+});
 
 Route::get('/health', [HealthController::class, 'live'])->name('api.health');
 Route::get('/health/live', [HealthController::class, 'live'])->name('api.health.live');
@@ -306,6 +343,12 @@ Route::prefix('public-data-agent')->middleware('throttle:120,1')->group(function
 
 // auth.optional：登录用户的模块判定必须以其账号校区为准，防止伪造 X-Campus-Id 绕过本校关闭策略
 Route::get('/client-capabilities', [ClientCapabilitiesController::class, 'show'])->middleware('auth.optional');
+Route::get('/campus-channel/preview', [ChannelController::class, 'preview'])->middleware(['throttle:60,1', 'cache.headers:no_store']);
+Route::post('/campus-channel/login', [ChannelAuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/campus-channel/phone-code', [ChannelAuthController::class, 'sendCode'])->middleware('throttle:5,1');
+Route::post('/campus-channel/{action}', [ChannelAuthController::class, 'session'])
+    ->whereIn('action', ['refresh', 'logout', 'phone', 'apply', 'leave', 'me', 'school'])
+    ->middleware('throttle:60,1');
 // 公众号内分享签名：公开接口（分享落地页可能未登录），仅接受本站域名，限流防刷。
 Route::get('/wechat/jssdk-signature', [WechatJssdkController::class, 'show'])->middleware('throttle:60,1');
 Route::get('/campuses', [CampusController::class, 'index'])->middleware('throttle:campus-list');
@@ -476,6 +519,7 @@ Route::middleware(['auth.publisher', 'module.gate:module_task_publish'])->prefix
     Route::post('/tasks', [TaskPublisherTaskController::class, 'store']);
     Route::put('/tasks/{task}', [TaskPublisherTaskController::class, 'update']);
     Route::get('/tasks/{task}', [TaskPublisherTaskController::class, 'show']);
+    Route::get('/tasks/{task}/batches', [TaskPublisherTaskController::class, 'batches']);
     Route::get('/tasks/{task}/versions', [TaskPublisherTaskController::class, 'versions']);
     Route::get('/tasks/{task}/audit', [TaskPublisherTaskController::class, 'audit']);
     Route::post('/tasks/{task}/status', [TaskPublisherTaskController::class, 'status']);
@@ -781,8 +825,12 @@ Route::middleware('auth.access')->group(function () {
             Route::post('/{draw}/appeal', [MealController::class, 'appeal']);
             Route::post('/{draw}/submit', [MealController::class, 'submit']);
         });
+        Route::post('/tasks/{task}/decline', [DispatchController::class, 'decline'])->middleware(['circle.context', 'campus.bound', 'legal.consent:task', 'throttle:20,1']);
         Route::post('/tasks/{task}/claims', [TaskHallController::class, 'claim'])->middleware(['circle.context', 'campus.bound', 'legal.consent:task', 'throttle:20,1']);
         Route::post('/tasks/{task}/reports', [TaskRiskController::class, 'report'])->middleware(['legal.consent:task', 'throttle:10,1']);
+        Route::get('/task-accounts', [PlatformAccountController::class, 'mine'])->middleware('legal.consent:task');
+        Route::post('/task-accounts', [PlatformAccountController::class, 'store'])->middleware(['legal.consent:task', 'throttle:20,1']);
+        Route::get('/task-batches/{batch}', [PlatformAccountController::class, 'batch'])->middleware('legal.consent:task');
         Route::get('/task-claims', [TaskHallController::class, 'myClaims'])->middleware('legal.consent:task');
         Route::get('/task-claims/{taskClaim}', [TaskHallController::class, 'showClaim'])->middleware('legal.consent:task');
         Route::post('/task-claims/{taskClaim}/cancel', [TaskHallController::class, 'cancel'])->middleware('legal.consent:task');
@@ -1032,6 +1080,12 @@ Route::prefix('admin')->group(function () {
         ->name('admin.task-submission.evidence');
 
     Route::middleware(['auth.admin', 'admin.campus', 'admin.password_changed'])->group(function () {
+        Route::get('/campus-channels', [ChannelController::class, 'index']);
+        Route::get('/campus-channels/memberships', [ChannelMembership::class, 'index']);
+        Route::post('/campus-channels/memberships/{membership}', [ChannelMembership::class, 'review'])
+            ->middleware(['admin.recent_verification', 'throttle:30,1']);
+        Route::post('/campus-channels', [ChannelController::class, 'change'])
+            ->middleware(['admin.recent_verification', 'throttle:30,1']);
         Route::post('/auth/logout', [AdminAuthController::class, 'logout']);
         Route::post('/auth/verify', [AdminAuthController::class, 'verifyRecent']);
         Route::put('/auth/password', [AdminAuthController::class, 'changePassword'])->middleware('throttle:5,1');
@@ -1912,10 +1966,26 @@ Route::prefix('admin')->group(function () {
         Route::put('/task-publish-options/scenarios/{scenario}', [AdminTaskPublishOptionController::class, 'updateScenario'])->middleware(['admin.permission:task.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
         Route::post('/task-publish-options/tags', [AdminTaskPublishOptionController::class, 'storeTag'])->middleware(['admin.permission:task.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
         Route::put('/task-publish-options/tags/{tag}', [AdminTaskPublishOptionController::class, 'updateTag'])->middleware(['admin.permission:task.manage', 'admin.recent_verification', 'admin.platform', 'throttle:30,1']);
+        Route::prefix('suppliers')->middleware('admin.permission:supplier.manage')->group(function () {
+            Route::get('statements', [StatementController::class, 'directory'])->middleware('admin.permission:finance.manage');
+            Route::post('statements/{id}', [StatementController::class, 'manage'])->middleware(['admin.permission:finance.manage', 'admin.recent_verification']);
+            Route::post('{code}/rating', [PurchaseController::class, 'rate'])->middleware('admin.recent_verification');
+            Route::get('purchases', [PurchaseController::class, 'all']);
+            Route::post('purchases', [PurchaseController::class, 'place'])->middleware('admin.recent_verification');
+            Route::post('purchases/{id}', [PurchaseController::class, 'platform'])->middleware('admin.recent_verification');
+            Route::get('projects', [SupplierTaskController::class, 'projects']);
+            Route::post('projects/{id}/link', [SupplierTaskController::class, 'link'])->middleware(['admin.permission:task.manage', 'admin.recent_verification']);
+            Route::post('projects/{id}/review', [SupplierTaskController::class, 'decide']);
+            Route::get('/', [SupplierController::class, 'directory']);
+            Route::post('/invite', [SupplierController::class, 'generate']);
+            Route::post('/{code}/review', [SupplierController::class, 'review']);
+        });
         Route::get('/tasks', [AdminTaskController::class, 'index'])->middleware('admin.permission:task.view');
         Route::get('/task-public-data-collector', [AdminTaskPublicDataCollectorController::class, 'show'])->middleware('admin.permission:task.view');
         Route::put('/task-public-data-collector', [AdminTaskPublicDataCollectorController::class, 'update'])->middleware(['admin.permission:task.manage', 'admin.recent_verification']);
         Route::get('/tasks/publish-approvals', [AdminTaskController::class, 'publishApprovals'])->middleware('admin.permission:finance.manage');
+        Route::post('/tasks/{task}/replace-invite', [DispatchController::class, 'replace'])->middleware('admin.permission:task.manage');
+        Route::post('/task-dispatch/preview', [DispatchController::class, 'preview'])->middleware(['admin.permission:task.manage', 'throttle:60,1']);
         Route::post('/tasks', [AdminTaskController::class, 'store'])->middleware('admin.permission:task.manage');
         Route::get('/tasks/{task}', [AdminTaskController::class, 'show'])->middleware('admin.permission:task.view');
         Route::post('/tasks/{task}/forward', [AdminTaskController::class, 'forward'])->middleware(['admin.permission:task.manage', 'throttle:20,1']);
@@ -1953,6 +2023,8 @@ Route::prefix('admin')->group(function () {
         Route::post('/task-templates/{taskTemplate}/status', [AdminTaskTemplateController::class, 'status'])->middleware('admin.permission:task.manage');
         Route::get('/task-templates/{taskTemplate}/versions', [AdminTaskTemplateController::class, 'versions'])->middleware('admin.permission:task.view');
         Route::post('/task-templates/{taskTemplate}/create-task', [AdminTaskTemplateController::class, 'createTask'])->middleware('admin.permission:task.manage');
+        Route::get('/task-accounts', [PlatformAccountController::class, 'pending'])->middleware('admin.permission:task.review');
+        Route::post('/task-accounts/{account}/review', [PlatformAccountController::class, 'review'])->middleware('admin.permission:task.review');
         Route::get('/task-audit', [AdminTaskSubmissionController::class, 'auditQueue'])->middleware('admin.permission:task.review');
         Route::get('/task-audit/{submissionId}', [AdminTaskSubmissionController::class, 'auditDetail'])->middleware('admin.permission:task.review');
         Route::get('/task-submissions', [AdminTaskSubmissionController::class, 'index'])->middleware('admin.permission:task.review');

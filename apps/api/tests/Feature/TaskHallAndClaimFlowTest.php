@@ -14,11 +14,19 @@ use App\Modules\Operations\Models\FeatureFlag;
 use App\Modules\Talent\Models\TalentProfile;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskRewardBudget;
+use App\Modules\Task\Services\DispatchAudience;
+use App\Modules\Task\Services\TaskAppealService;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Services\TaskDefinitionService;
+use App\Modules\Task\Services\TaskRewardDeliveryService;
+use App\Modules\Task\Services\TaskSubmissionService;
+use App\Modules\Upload\Models\UploadedFile;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -527,6 +535,264 @@ class TaskHallAndClaimFlowTest extends TestCase
             'claim_starts_at' => now()->subMinute()->toIso8601String(), 'claim_ends_at' => now()->addDays(5)->toIso8601String(),
             'submit_ends_at' => now()->addDays(7)->toIso8601String(), 'rules' => [],
         ];
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_supplier_project_links_only_matching_published_dispatch(bool $appeal): void
+    {
+        $user = $this->eligibleUser();
+        $other = $this->eligibleUser();
+        $second = $this->eligibleUser();
+        [$admin, $task] = $this->publishedTask(2, 'supplier-dispatch', extra: [
+            'title' => 'Supplier campaign', 'dispatch_mode' => 'assigned', 'assignee_ids' => [$user->public_id, $second->public_id],
+            'submission_limit' => $appeal ? 1 : 3,
+        ]);
+        $this->flushHeaders();
+        $base = '/api/v1/supplier/';
+        $platform = '/api/v1/admin/suppliers/';
+        $credentials = ['login' => 'supplier-campaign', 'password' => Str::random(24)];
+        $code = $this->postJson($base.'register', $credentials + ['name' => 'Supplier', 'identity' => 'CAMP-12345', 'kind' => 'company', 'contact' => 'Contact', 'services' => ['task']])->assertCreated()->json('data.code');
+        $review = ['action' => 'approve', 'reason' => '审核通过'];
+        $this->withToken($admin)->postJson($platform.$code.'/review', $review)->assertOk();
+        $member = $this->postJson($base.'login', $credentials)->assertOk()->json('data.token');
+        $data = ['title' => 'Supplier campaign', 'dispatch_mode' => 'assigned', 'review_mode' => 'double', 'reward_cents' => 100, 'budget_cents' => 200, 'quota' => 2];
+        foreach ([['reward_cents' => 99], ['quota' => 1], ['dispatch_mode' => 'public'], [], []] as $i => $changes) {
+            $id = $this->withToken($member)->postJson($base.'tasks', $changes + $data)->assertCreated()->json('data.id');
+            $project = $platform.'projects/'.$id;
+            $link = ['task_id' => $task->public_id];
+            $this->withToken($admin)->postJson($project.'/link', $link)->assertConflict();
+            $this->postJson($project.'/review', $review)->assertOk();
+            $this->postJson($project.'/link', $link)->assertStatus($i < 3 ? 422 : ($i === 3 ? 200 : 409));
+        }
+        $this->withToken($member)->getJson($base.'tasks')->assertJsonPath('data.items.1.status', 'linked')
+            ->assertJsonPath('data.items.1.task_version_no', $task->published_version_no)->assertDontSee($user->public_id);
+        $service = app(TaskClaimService::class);
+        $this->assertSame([], $service->hall([], $other));
+        $claim = $service->claim($user, $task, 'supplier-claim-'.$user->public_id);
+        $this->assertArrayNotHasKey('assignee_ids', $claim->task_snapshot);
+        $service = app(TaskSubmissionService::class);
+        $storage = Storage::fake('local');
+        $storage->put('proofs/one.txt', 'supplier proof');
+        $file = UploadedFile::create([
+            'owner_user_id' => $user->id, 'purpose' => 'task_submission', 'original_name' => 'private.txt', 'extension' => 'txt',
+            'declared_mime' => 'text/plain', 'detected_mime' => 'text/plain', 'declared_size' => 14, 'actual_size' => 14,
+            'sha256' => hash('sha256', 'supplier proof'), 'disk' => 'local', 'quarantine_path' => 'proofs/one.txt',
+            'status' => 'clean', 'idempotency_key_hash' => hash('sha256', 'proof'), 'ticket_expires_at' => now()->addHour(), 'scanned_at' => now(),
+        ]);
+        $submission = $service->submit($user, $claim, ['text' => 'Proof'], [$file->public_id], 'supplier-evidence-01');
+        $reviewer = AdminUser::where('account', 'supplier-dispatch')->firstOrFail();
+        try {
+            $service->review($reviewer, $submission, 'approve', null, null, 'supplier-final-01');
+            $this->fail('Skipped supplier review');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('submission', $e->errors());
+        }
+        $this->withToken($member)->getJson($base.'proofs')->assertOk()->assertJsonPath('data.items.0.text', 'Proof')->assertDontSee($user->public_id);
+        $proof = $base.'proofs/'.$submission->public_id;
+        $stage = function (string $expected) use ($admin, $member) {
+            $this->withToken($admin)->getJson('/api/v1/admin/task-submissions?status=submitted')
+                ->assertOk()->assertJsonPath('data.items.0.supplier_stage', $expected);
+            $this->withToken($member);
+        };
+        $stage('pending');
+        $summary = function () use ($member, $base) {
+            $rows = $this->withToken($member)->getJson($base.'tasks')->assertOk()->json('data.items');
+            $linked = collect($rows)->firstWhere('status', 'linked');
+            $this->assertArrayNotHasKey('task_version_id', $linked);
+
+            return $linked['reward_summary'];
+        };
+        $this->assertSame(0, $summary()['delivered_cents']);
+        $otherLogin = ['login' => 'supplier-other', 'password' => Str::random(24)];
+        $media = $proof.'/files/1';
+        $this->getJson($proof.'/files/2')->assertNotFound();
+        $file->update(['status' => 'pending']);
+        $this->getJson($media)->assertStatus(409);
+        $file->update(['status' => 'clean']);
+        $response = $this->get($media)->assertOk()->assertDownload('proof-1.txt')->assertHeader('cache-control', 'no-store, private');
+        $this->assertSame('supplier proof', $response->streamedContent());
+        foreach (['image/png' => 'png', 'video/webm' => 'webm', 'application/pdf' => 'pdf'] as $mime => $extension) {
+            $file->update(['detected_mime' => $mime]);
+            $this->get($media)->assertOk()->assertDownload('proof-1.'.$extension)
+                ->assertHeader('Content-Type', $mime)->assertHeader('X-Content-Type-Options', 'nosniff');
+        }
+        $file->update(['detected_mime' => 'text/html']);
+        $this->getJson($media)->assertStatus(415);
+        $file->update(['detected_mime' => 'text/plain', 'owner_user_id' => $other->id]);
+        $this->getJson($media)->assertNotFound();
+        $file->update(['owner_user_id' => $user->id]);
+        $storage->delete('proofs/one.txt');
+        $this->getJson($media)->assertStatus(503);
+        $storage->put('proofs/one.txt', 'supplier proof');
+        $otherCode = $this->postJson($base.'register', $otherLogin + ['name' => 'Other', 'identity' => 'CAMP-67890', 'kind' => 'company', 'contact' => 'Other', 'services' => ['task']])->assertCreated()->json('data.code');
+        $this->withToken($admin)->postJson($platform.$otherCode.'/review', $review)->assertOk();
+        $otherToken = $this->postJson($base.'login', $otherLogin)->assertOk()->json('data.token');
+        $this->withToken($otherToken)->getJson($base.'proofs')->assertJsonCount(0, 'data.items');
+        $this->getJson($media)->assertNotFound();
+        $vote = ['decision' => 'approve', 'note' => '凭证有效'];
+        $this->postJson($proof, $vote)->assertNotFound();
+        $this->withToken($member)->postJson($proof, ['decision' => 'reject', 'note' => '请补充凭证'])->assertOk();
+        $stage('first_reject');
+        $this->getJson($media)->assertNotFound();
+        $accesses = DB::table('supplier_events')->where('action', 'proof_opened')->get();
+        $this->assertCount(4, $accesses);
+        $this->assertSame([$submission->public_id.':1'], $accesses->pluck('subject')->unique()->all());
+        $this->assertCount(1, $accesses->pluck('actor')->unique());
+        try {
+            $service->review($reviewer, $submission, 'approve', null, null, 'supplier-final-blocked');
+            $this->fail('Ignored supplier rejection');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('submission', $e->errors());
+        }
+        $service->review($reviewer, $submission, 'reject', 'other', '请补充凭证', 'supplier-reject-01');
+        if ($appeal) {
+            $appeals = app(TaskAppealService::class);
+            $case = $appeals->create($user, $claim->fresh(), '请复核原件', [], 'supplier-appeal');
+            $this->assertTrue($case->is($appeals->create($user, $claim->fresh(), '请复核原件', [], 'supplier-appeal')));
+            try {
+                $appeals->create($other, $claim->fresh(), '非本人', [], 'supplier-appeal');
+                $this->fail('Only the original claimant can retry an appeal');
+            } catch (ModelNotFoundException $e) {
+                $this->assertSame($claim::class, $e->getModel());
+            }
+            $this->assertSame($reviewer->id, $case->original_reviewer_admin_id);
+            $this->assertSame(1, $summary()['appeals']);
+            $this->getJson($media)->assertNotFound();
+            $this->getJson($base.'proofs')->assertJsonCount(0, 'data.items');
+            try {
+                $appeals->review($reviewer, $case, 'approve', '原审核人', 'appeal-blocked');
+                $this->fail('Original reviewer cannot resolve the appeal');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('reviewer', $e->errors());
+            }
+            $this->adminToken('independent-reviewer');
+            $independent = AdminUser::where('account', 'independent-reviewer')->firstOrFail();
+            $result = $appeals->review($independent, $case, 'approve', '原件有效', 'appeal-resolved');
+            $this->assertTrue($result->is($appeals->review($independent, $case, 'approve', '原件有效', 'appeal-resolved')));
+            try {
+                $appeals->review($reviewer, $case, 'approve', '原件有效', 'appeal-resolved');
+                $this->fail('Only the deciding reviewer can retry their decision');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('appeal', $e->errors());
+            }
+            $this->assertSame($independent->id, $result->reviewer_admin_id);
+            $this->assertSame('approved', $claim->fresh()->status);
+            $this->assertSame('approved', $submission->fresh()->status);
+            $this->assertSame(['approved' => 1, 'appeals' => 0, 'delivered_cents' => 100, 'difference_cents' => 0, 'mismatched_claims' => 0], $summary());
+
+            return;
+        }
+        $submission = $service->submit($user, $claim->fresh(), ['text' => 'More proof'], [], 'supplier-evidence-02');
+        $proof = $base.'proofs/'.$submission->public_id;
+        $this->getJson($base.'proofs')->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.number', 2);
+        $this->postJson($proof, $vote)->assertOk();
+        $stage('first_approve');
+        $this->postJson($proof, $vote)->assertNotFound();
+        $this->assertSame('submitted', $submission->fresh()->status);
+        $service->review($reviewer, $submission, 'approve', null, null, 'supplier-final-02');
+        app(TaskRewardDeliveryService::class)->deliverForClaim($claim->fresh());
+        $this->assertSame(['approved' => 1, 'appeals' => 0, 'delivered_cents' => 100, 'difference_cents' => 0, 'mismatched_claims' => 0], $summary());
+        $secondClaim = app(TaskClaimService::class)->claim($second, $task, 'supplier-second-claim');
+        $secondProof = $service->submit($second, $secondClaim, ['text' => 'second'], [], 'supplier-second-proof');
+        $this->withToken($member)->postJson($base.'proofs/'.$secondProof->public_id, $vote)->assertOk();
+        $service->review($reviewer, $secondProof, 'approve', null, null, 'supplier-second-final');
+        $this->assertSame(0, $summary()['mismatched_claims']);
+        // Offset two discrepancies in this disposable database only.
+        foreach ([$claim->id => 80, $secondClaim->id => 120] as $claimId => $amount) {
+            DB::table('task_reward_deliveries')->where('task_claim_id', $claimId)
+                ->where('asset_type', 'wallet_cash')->update(['amount' => $amount]);
+        }
+        $this->assertSame(['approved' => 2, 'appeals' => 0, 'delivered_cents' => 200, 'difference_cents' => 0, 'mismatched_claims' => 2], $summary());
+        $this->assertSame('approved', $submission->fresh()->status);
+    }
+
+    public function test_assigned_task_is_private_and_claims_require_exact_uid(): void
+    {
+        $a = $this->eligibleUser();
+        $b = $this->eligibleUser();
+        $other = $this->eligibleUser();
+        [$token, $task] = $this->publishedTask(2, 'assigned-root', extra: [
+            'dispatch_mode' => 'assigned', 'assignee_ids' => [$a->public_id, $b->public_id],
+        ]);
+        $this->flushHeaders();
+        $url = '/api/v1/tasks/'.$task->public_id;
+        $this->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson($url)->assertNotFound();
+        $this->withToken($this->userToken($other))->getJson($url)->assertNotFound();
+        $service = app(TaskClaimService::class);
+        $this->assertSame([], $service->hall([], $other));
+        try {
+            $service->claim($other, $task, 'assigned-forbidden-01');
+            $this->fail('Unexpected claim');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('task', $e->errors());
+        }
+        foreach ([$a, $b] as $person) {
+            $this->withToken($this->userToken($person))->getJson('/api/v1/tasks')->assertOk()
+                ->assertJsonPath('data.items.0.id', $task->public_id)->assertJsonMissingPath('data.items.0.assignee_ids');
+            $this->getJson($url)->assertOk()->assertJsonMissingPath('data.assignee_ids');
+            $claim = $service->claim($person, $task, 'assigned-claim-'.$person->public_id);
+            $this->assertArrayNotHasKey('assignee_ids', $claim->task_snapshot);
+        }
+    }
+
+    public function test_assigned_task_rejects_missing_unknown_and_duplicate_uids(): void
+    {
+        $token = $this->adminToken('invalid-assigned');
+        $id = $this->eligibleUser()->public_id;
+        $base = $this->task([(string) Str::ulid(), (string) Str::ulid()], 1);
+        foreach ([[], [(string) Str::ulid()], [$id, strtolower($id)], ['昵称']] as $i => $ids) {
+            $response = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'invalid-assign-uid-'.$i])
+                ->postJson('/api/v1/admin/tasks', [...$base, 'dispatch_mode' => 'assigned', 'assignee_ids' => $ids]);
+            $response->assertStatus(422);
+            $this->assertStringContainsString('assignee_ids', $response->getContent());
+        }
+    }
+
+    public function test_dispatch_selection_and_decline_replacement(): void
+    {
+        $campus = Campus::query()->create(['code' => 'invite', 'name' => '测试学校', 'province' => '江西省', 'city' => '南昌市', 'district' => '青山湖区', 'status' => 'active']);
+        $a = $this->eligibleUser();
+        $a->forceFill(['campus_id' => $campus->id, 'grade_year' => 2025, 'major' => '数学'])->save();
+        $b = $this->eligibleUser();
+        [$token,$task] = $this->publishedTask(1, 'invite-admin', extra: ['dispatch_mode' => 'assigned', 'dispatch_accept' => 'confirm', 'assignee_ids' => [$a->public_id]]);
+        $path = '/api/v1/admin/task-dispatch/preview';
+        foreach (['filter', 'random', 'smart'] as $method) {
+            $this->withToken($token)->postJson($path, ['method' => $method, 'school' => '测试学校', 'limit' => 1])->assertOk()->assertJsonPath('data.ids.0', $a->public_id);
+        }
+        $this->postJson($path, ['method' => 'save', 'name' => '测试组', 'ids' => [$b->public_id]])->assertOk();
+        $this->postJson($path, ['method' => 'group', 'name' => '测试组'])->assertOk()->assertJsonPath('data.ids.0', $b->public_id);
+        $pending = $this->withToken($this->userToken($a))->getJson('/api/v1/me/legal-consents/pending?scope=task')->assertOk()->json('data');
+        foreach ($pending as $i => $doc) {
+            $this->withHeaders(['Idempotency-Key' => 'dispatch-consent-'.$i, 'X-Client-Platform' => 'h5-browser'])->postJson('/api/v1/me/legal-consents', ['legal_document_version_id' => $doc['id'], 'action' => 'accept', 'acknowledge_service_restriction' => false])->assertCreated();
+        }
+        $this->postJson('/api/v1/tasks/'.$task->public_id.'/decline')->assertOk();
+        $service = app(TaskClaimService::class);
+        $this->assertSame([], $service->hall([], $a));
+        $replace = '/api/v1/admin/tasks/'.$task->public_id.'/replace-invite';
+        $input = ['from' => $a->public_id, 'to' => $b->public_id];
+        $this->withToken($token)->postJson($replace, $input)->assertOk();
+        $this->postJson($replace, $input)->assertStatus(422);
+        $this->assertSame($task->public_id, $service->hall([], $b)[0]['id']);
+        $service->claim($b, $task, 'invite-replacement-claim');
+    }
+
+    public function test_dispatch_reservation_capacity_and_talent_identity(): void
+    {
+        FeatureFlag::query()->where('code', 'module_talent')->update(['mode' => 'enabled', 'rollout_percentage' => 100]);
+        $user = $this->eligibleUser();
+        $other = $this->eligibleUser();
+        TalentProfile::create(['user_id' => $user->id, 'source' => 'application', 'display_name' => '指派达人', 'gender' => 'unknown', 'primary_platform_code' => 'douyin', 'status' => TalentProfile::STATUS_ACTIVE]);
+        [$token,$task] = $this->publishedTask(1, 'direct-talent', extra: ['dispatch_mode' => 'assigned', 'dispatch_strategy' => 'talent', 'dispatch_accept' => 'direct', 'assignee_ids' => [$user->public_id]]);
+        $service = app(TaskClaimService::class);
+        $this->assertTrue($service->publicTask($task, false, $user)['talent_only']);
+        $this->assertSame('restricted', $service->publicTask($task, false, $other)['visibility']);
+        $service->claim($user, $task, 'direct-dispatch-claim');
+        $config = ['dispatch_mode' => 'assigned', 'assignee_ids' => [$user->public_id, $other->public_id], 'reward_quota_total' => 1];
+        DispatchAudience::validate([...$config, 'dispatch_accept' => 'race']);
+        $this->expectException(ValidationException::class);
+        DispatchAudience::validate([...$config, 'dispatch_accept' => 'direct']);
     }
 
     private function eligibleUser(): User

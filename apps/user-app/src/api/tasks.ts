@@ -44,6 +44,10 @@ export interface TaskStepReviewResult { step_id: string; step_title: string; dec
 export type TaskStepKind = 'instruction' | 'link' | 'qr_code' | 'copy_text' | 'image_guide' | 'verification_image' | 'form_input' | 'confirmation'
 export interface TaskStep { id: string; kind?: TaskStepKind; title: string; description?: string | null; input_type: 'none' | 'text' | 'image' | 'text_image' | 'link'; required: boolean; link_url?: string | null; copy_text?: string | null; example_image_url?: string | null; example_video_url?: string | null; button_text?: string | null; placeholder?: string | null; min_files?: number; max_files?: number }
 export interface HallTask {
+  dispatch_mode?: 'public' | 'assigned'
+  dispatch_accept?: 'race' | 'confirm' | 'direct'
+  cycle_key: string
+  account_batch?: { platform:string; limit:number; followers:number }
   id: string
   talent_only?: boolean
   talent_category_code?: string | null
@@ -132,6 +136,8 @@ export interface HallListResponse {
 }
 export type HallSort = 'default' | 'latest' | 'reward'
 export interface TaskClaim {
+  batch_ref?: string
+  selected_account?: { nickname:string; handle:string; platform:string }
   participation_mode?: string | null
   id: string
   task_id: string
@@ -201,6 +207,9 @@ export async function getHallTask(taskId: string, accessToken?: string | null) {
   const task = await apiRequest<HallTask>({ path: `/tasks/${taskId}`, accessToken })
   // Published task snapshots can omit optional lists.
   return { ...task, steps: task.steps ?? [], rules: task.rules ?? [], tags: task.tags ?? [], rewards: task.rewards ?? [] }
+}
+export function declineTaskInvite(accessToken: string, taskId: string) {
+  return apiRequest({path: '/tasks/'+taskId+'/decline', method:'POST', accessToken})
 }
 export function claimTask(token: string, taskId: string, idempotencyKey = `task-claim-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
   return apiRequest<TaskClaim>({ path: `/tasks/${taskId}/claims`, method: 'POST', accessToken: token, headers: { 'Idempotency-Key': idempotencyKey } })

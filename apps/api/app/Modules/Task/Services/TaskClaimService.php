@@ -201,6 +201,23 @@ class TaskClaimService
         ));
     }
 
+    private function canReceive(Task $task, array $content, ?User $user): bool
+    {
+        if (($content['dispatch_mode'] ?? 'public') === 'public') {
+            return true;
+        }
+        if (! $user) {
+            return false;
+        }
+        $listed = in_array($user->public_id, $content['assignee_ids'] ?? [], true);
+        if (($content['dispatch_accept'] ?? '') !== 'confirm') {
+            return $listed;
+        }
+
+        return ! DispatchAudience::declined($task, $user) && ($listed || DB::table('task_invitation_declines')
+            ->where('task_id', $task->id)->where('replacement_id', $user->id)->exists());
+    }
+
     /** @return array<string,mixed> */
     public function publicTask(
         Task $task,
@@ -215,7 +232,10 @@ class TaskClaimService
         }
         $version = TaskVersion::query()->where('task_id', $task->id)->where('version_no', $task->published_version_no)->firstOrFail();
         $content = $version->content;
-        $publicContent = Arr::except($content, ['reward_budgets', 'virtual_view_count', 'publisher_display_name', 'publisher_avatar_url', 'publisher_credit_score']);
+        if (! $this->canReceive($task, $content, $user)) {
+            return ['visibility' => 'restricted'];
+        }
+        $publicContent = Arr::except($content, ['assignee_ids', 'reward_budgets', 'virtual_view_count', 'publisher_display_name', 'publisher_avatar_url', 'publisher_credit_score']);
         $virtualViewCount = max(0, (int) ($content['virtual_view_count'] ?? 0));
         $viewCount = (int) $task->view_count;
         if ($recordView && ($publicContent['visibility'] ?? null) === 'public') {
@@ -258,6 +278,11 @@ class TaskClaimService
             ->count('task_reviews.task_claim_id');
         $now = CarbonImmutable::now();
         $cycle = TaskCycle::resolve((string) $content['task_type'], $now);
+        if (! empty($content['account_batch']) && isset($content['reward_quota_per_cycle'])) {
+            $used = TaskClaim::query()->where('task_id', $task->id)->where('cycle_key', $cycle['key'])
+                ->whereIn('slot_status', ['reserved', 'consumed'])->count();
+            $remaining = min($remaining, max(0, (int) $content['reward_quota_per_cycle'] - $used));
+        }
         $started = CarbonImmutable::parse($content['claim_starts_at'])->lte($now);
         $notEnded = CarbonImmutable::parse($content['claim_ends_at'])->gte($now);
         $userClaimable = $content['participation_mode'] !== 'auto_enroll';
@@ -316,6 +341,8 @@ class TaskClaimService
             'status' => $task->status, 'published_at' => $task->published_at?->toIso8601String(), 'historical_claim_count' => TaskClaim::query()->where('task_id', $task->id)->count(),
             'is_platform_wide' => (bool) $task->is_platform_wide,
             'active_reservation_count' => $active, 'successful_reward_count' => $successful, 'remaining_reward_slots' => $remaining,
+            'account_batch' => $content['account_batch'] ?? [],
+            'cycle_key' => $cycle['key'],
             'completed_user_count' => $completedClaims->count(),
             'pass_rate_percent' => $reviewedClaimCount === 0 ? null : (int) round($completedClaims->count() / $reviewedClaimCount * 100),
             'average_completion_minutes' => $completionSamples->isEmpty() ? null : (int) round($completionSamples->average()),
@@ -405,8 +432,11 @@ class TaskClaimService
         }
 
         $claims = $this->userTaskClaims($task, $user, $userClaims);
+        if (in_array($content['dispatch_accept'] ?? '', ['direct', 'confirm'], true) && $claims->isNotEmpty()) {
+            return $this->blockClaim('already_claimed_cycle', '本次指派已接单。');
+        }
         $cycleKey = (string) $cycle['key'];
-        if ($claims->contains(fn (TaskClaim $claim): bool => $claim->cycle_key === $cycleKey)) {
+        if ($claims->where('cycle_key', $cycleKey)->count() >= ($content['account_batch']['limit'] ?? 1)) {
             return $this->blockClaim('already_claimed_cycle', '本周期已领取过该任务，取消后也不能重新领取。');
         }
         $cycleLimit = $content['reward_quota_per_cycle'] ?? null;
@@ -531,7 +561,7 @@ class TaskClaimService
             || ($this->talentActive($user) && $this->talentLevels->levelAtLeast($this->talentLevelCode($user), $minLevelCode));
     }
 
-    public function claim(User $user, Task $task, string $idempotencyKey, string $source = 'user'): TaskClaim
+    public function claim(User $user, Task $task, string $idempotencyKey, string $source = 'user', ?object $account = null, ?string $batch = null, ?int $batchPosition = null): TaskClaim
     {
         $hash = $this->fingerprint('task-claim:'.$user->id.':'.$task->id.':'.$idempotencyKey);
         $existing = TaskClaim::query()->where('claim_idempotency_key_hash', $hash)->first();
@@ -539,7 +569,7 @@ class TaskClaimService
             return $existing;
         }
 
-        return DB::transaction(function () use ($user, $task, $hash, $source): TaskClaim {
+        return DB::transaction(function () use ($user, $task, $hash, $source, $account, $batch, $batchPosition): TaskClaim {
             $lockedTask = Task::query()->lockForUpdate()->findOrFail($task->id);
             // 同键请求可能在本次等待任务锁时已完成。
             $existing = TaskClaim::query()->where('claim_idempotency_key_hash', $hash)->first();
@@ -557,6 +587,10 @@ class TaskClaimService
             }
             $version = TaskVersion::query()->where('task_id', $lockedTask->id)->where('version_no', $lockedTask->published_version_no)->firstOrFail();
             $content = $version->content;
+            if (! $this->canReceive($lockedTask, $content, $user)) {
+                throw ValidationException::withMessages(['task' => ['该任务仅限指定用户领取。']]);
+            }
+            unset($content['assignee_ids']);
             $this->exams->assertQualified($user, (string) ($content['category'] ?? ''), $user->campus_id);
             if ((bool) ($content['talent_only'] ?? false)) {
                 if (! $this->talentModuleEnabled()) {
@@ -587,8 +621,16 @@ class TaskClaimService
             }
             $cycle = TaskCycle::resolve((string) $content['task_type'], $now);
             $cycleKey = $cycle['key'];
-            $sameCycle = TaskClaim::query()->where('task_id', $lockedTask->id)->where('user_id', $user->id)->where('cycle_key', $cycleKey)->first();
-            if ($sameCycle !== null) {
+            $rule = $content['account_batch'] ?? [];
+            if ((! empty($rule)) !== ($account !== null)) {
+                throw ValidationException::withMessages(['task' => ['请按任务要求选择平台账号。']]);
+            }
+            if (in_array($content['dispatch_accept'] ?? '', ['direct', 'confirm'], true)
+                && TaskClaim::query()->where('task_id', $lockedTask->id)->where('user_id', $user->id)->exists()) {
+                throw ValidationException::withMessages(['task' => ['本次指派已接单。']]);
+            }
+            $sameCycle = TaskClaim::query()->where('task_id', $lockedTask->id)->where('user_id', $user->id)->where('cycle_key', $cycleKey);
+            if ($sameCycle->count() >= ($rule['limit'] ?? 1) || ($account !== null && $sameCycle->where('task_account_id', $account->id)->exists())) {
                 throw ValidationException::withMessages(['task' => ['本周期已经领取过，取消后也不能重新领取。']]);
             }
             $cycleLimit = $content['reward_quota_per_cycle'] ?? null;
@@ -610,8 +652,11 @@ class TaskClaimService
             $claim = TaskClaim::query()->create([
                 'task_id' => $lockedTask->id, 'task_version_id' => $version->id, 'user_id' => $user->id,
                 'enrollment_source' => $source, 'cycle_key' => $cycleKey,
+                ...($account !== null ? ['task_account_id' => $account->id, 'batch_ref' => $batch] : []),
                 'cycle_starts_at' => $cycle['starts_at'], 'cycle_ends_at' => $cycle['ends_at'],
-                'task_snapshot' => ['task_id' => $lockedTask->public_id, 'version_no' => $version->version_no, ...$content],
+                'task_snapshot' => ['task_id' => $lockedTask->public_id, 'version_no' => $version->version_no, ...$content,
+                    ...($batch ? ['batch_position' => $batchPosition] : []),
+                    'selected_account' => $account ? ['id' => $account->public_id, 'platform' => $account->platform, 'nickname' => $account->nickname, 'handle' => $account->handle] : null],
                 'execution_status' => TaskClaimState::EXECUTION_RESERVED, 'review_status' => null,
                 'progress_current' => 0, 'progress_target' => max(1, (int) ($content['progress_target'] ?? 1)),
                 'completion_deadline_at' => $deadline, 'claim_idempotency_key_hash' => $hash,
@@ -869,6 +914,7 @@ class TaskClaimService
             'execution_status' => $claim->execution_status, 'execution_status_label' => TaskClaimState::executionLabel($claim->execution_status),
             'review_status' => $claim->review_status, 'review_status_label' => TaskClaimState::reviewLabel($claim->review_status),
             'workflow' => $workflow,
+            'batch_ref' => $claim->batch_ref, 'selected_account' => $claim->task_snapshot['selected_account'] ?? null,
             'slot_status' => $claim->slot_status, 'cancel_count' => $claim->cancel_count,
             'submission_count' => $claim->submission_count, 'submission_limit' => $claim->task_snapshot['submission_limit'],
             'appeal_count' => $claim->appeal_count, 'appeal_limit' => $claim->task_snapshot['appeal_limit'] ?? 1, 'reward_status' => $claim->reward_status,

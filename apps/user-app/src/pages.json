@@ -546,6 +546,7 @@
     "backgroundTextStyle": "dark"
   },
   "subPackages": [
+    {"root":"pages-supplier","pages":[{"path":"orders/index","style":{"navigationBarTitleText":"供应商履约"}}]},
     {
       "root": "pages-calendar",
       "pages": [
@@ -708,6 +709,7 @@
     {
       "root": "pages/task-claim",
       "pages": [
+        { "path": "accounts", "style": { "navigationBarTitleText": "平台账号与批量任务", "navigationStyle": "default" } },
         {
           "path": "index",
           "style": {

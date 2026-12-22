@@ -130,8 +130,15 @@ class UserTaskPublishingPermissionFlowTest extends TestCase
         $this->withToken($publisherToken)->getJson($list)->assertOk()->assertJsonPath('data.0.id', $batchId);
         $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-material-over-capacity'])
             ->postJson('/api/v1/task-publisher/tasks', ['reward_quota_total' => 2] + $payload)->assertStatus(422);
-        $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-own-material'])
-            ->postJson('/api/v1/task-publisher/tasks', $payload)->assertCreated()->assertJsonPath('data.material_batch.id', $batchId);
+        $payload += ['batch_platform' => 'xiaohongshu', 'batch_limit' => 10, 'batch_followers' => 50];
+        $response = $this->withToken($publisherToken)->withHeaders(['Idempotency-Key' => 'publisher-own-material'])
+            ->postJson('/api/v1/task-publisher/tasks', $payload)->assertCreated()
+            ->assertJsonPath('data.material_batch.id', $batchId)
+            ->assertJsonPath('data.account_batch.platform', 'xiaohongshu')
+            ->assertJsonPath('data.account_batch.limit', 10)
+            ->assertJsonPath('data.account_batch.followers', 50);
+        $this->withToken($publisherToken)->getJson('/api/v1/task-publisher/tasks/'.$response->json('data.id').'/batches')
+            ->assertOk()->assertJsonCount(0, 'data.items');
     }
 
     public function test_authorized_user_can_exchange_session_create_tasks_and_regrant_reuses_ownership(): void
@@ -179,6 +186,8 @@ class UserTaskPublishingPermissionFlowTest extends TestCase
         $otherPublisherToken = $this->withToken($otherUserToken)->postJson('/api/v1/me/task-publisher-session')
             ->assertCreated()->json('data.access_token');
         $this->withToken($otherPublisherToken)->getJson('/api/v1/task-publisher/tasks/'.$task->public_id)
+            ->assertNotFound();
+        $this->withToken($otherPublisherToken)->getJson('/api/v1/task-publisher/tasks/'.$task->public_id.'/batches')
             ->assertNotFound();
         $this->withToken($otherPublisherToken)->getJson('/api/v1/task-publisher/tasks')
             ->assertOk()

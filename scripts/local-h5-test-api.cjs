@@ -39,7 +39,7 @@ module.exports = async function withTestApi(run) {
     await once(socket,'close')
     server=spawn('php',['-S','127.0.0.1:'+port,'../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'],
       {env,cwd:path.join(cwd,'public'),windowsHide:true,stdio:'ignore'})
-    browser=await chromium.launch()
+    browser=await chromium.launch(process.env.LOCAL_CHROME === '1' ? {channel:'chrome'} : {})
     async function newPage(){
       const page=await browser.newPage({viewport:{width:390,height:844}})
       page.setDefaultTimeout(10000)

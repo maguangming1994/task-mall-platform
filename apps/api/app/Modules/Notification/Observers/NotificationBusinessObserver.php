@@ -13,6 +13,7 @@ use App\Modules\Order\Models\Order;
 use App\Modules\Refund\Models\Refund;
 use App\Modules\Robot\Services\RobotOrderBotService;
 use App\Modules\Task\Models\TaskClaim;
+use App\Modules\Task\Services\BatchDeadlineReminder;
 use App\Modules\Task\Support\TaskClaimState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -201,7 +202,12 @@ class NotificationBusinessObserver
             'occurred_at' => now()->format('Y-m-d H:i'),
         ];
         $eventKey = 'task:'.$claim->public_id.':'.$scene.':submission-'.$claim->submission_count.':appeal-'.$claim->appeal_count.':reward-'.$claim->reward_status;
-        $this->events->record($user, $scene, $variables, $eventKey, ['task_claim_id' => $claim->public_id, 'task_id' => $variables['task_id']]);
+        $data = ['task_claim_id' => $claim->public_id, 'task_id' => $variables['task_id']];
+        $data += BatchDeadlineReminder::context($claim);
+        if (isset($data['batch_position'])) {
+            $variables['task_title'] = '第'.$data['batch_position'].'份 · '.$variables['task_title'];
+        }
+        $this->events->record($user, $scene, $variables, $eventKey, $data);
     }
 
     private function order(Order $order, string $scene): void

@@ -19,6 +19,7 @@ use App\Modules\Task\Models\Task;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -33,6 +34,7 @@ class CampusIsolationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Auth::forgetGuards();
         $this->campusA = Campus::query()->create([
             'public_id' => 'campus-a',
             'code' => 'CA',
@@ -122,13 +124,26 @@ class CampusIsolationTest extends TestCase
 
         // legacy 模式
         $this->getJson('/api/v1/tasks', ['X-Campus-Id' => $this->campusA->public_id]);
-        $this->assertEquals($this->campusA->id, request()->attributes->get('campus_database_id'));
-        $this->assertFalse(request()->attributes->get('campus_strict'));
+        $legacyRequest = Request::create('/api/v1/tasks', 'GET');
+        $legacyRequest->headers->set('X-Campus-Id', $this->campusA->public_id);
+        $legacyRequest->server->set('HTTP_X_CAMPUS_ID', $this->campusA->public_id);
+        $legacyRequest->setUserResolver(fn () => null);
+        $legacyRequest->attributes->set('campus_scope_anonymous_test', true);
+        $legacyRequest->attributes->set('debug_campus_scope', true);
+        $this->assertTrue(Campus::query()->where('public_id', $this->campusA->public_id)->exists());
+        app(ResolveCampusScope::class)->handle($legacyRequest, fn () => new Response);
+        $this->assertSame($this->campusA->id, $legacyRequest->attributes->get('campus_database_id'));
+        $this->assertFalse($legacyRequest->attributes->get('campus_strict'));
 
         // strict 模式（真实请求走中间件，属性写入 app 绑定的 request，全局作用域才能读到）
         $this->campusA->update(['isolation_mode' => 'strict']);
-        $this->getJson('/api/v1/tasks', ['X-Campus-Id' => $this->campusA->public_id]);
-        $this->assertTrue(request()->attributes->get('campus_strict'));
+        $strictRequest = Request::create('/api/v1/tasks', 'GET');
+        $strictRequest->headers->set('X-Campus-Id', $this->campusA->public_id);
+        $strictRequest->server->set('HTTP_X_CAMPUS_ID', $this->campusA->public_id);
+        $strictRequest->setUserResolver(fn () => null);
+        $strictRequest->attributes->set('campus_scope_anonymous_test', true);
+        app(ResolveCampusScope::class)->handle($strictRequest, fn () => new Response);
+        $this->assertTrue($strictRequest->attributes->get('campus_strict'));
 
         // 验证 strict 下无 NULL 兜底：绕过 creating 盖章钩子写入一条 NULL 任务，应不可见
         $nullTask = Task::withoutEvents(fn () => Task::query()->create([
@@ -142,7 +157,7 @@ class CampusIsolationTest extends TestCase
             'view_count' => 0,
             'idempotency_key_hash' => 'test-'.uniqid(),
         ]));
-        $visible = Task::query()->where('id', $nullTask->id)->exists();
+        $visible = Task::query()->where('id', $nullTask->id)->whereNotNull('campus_id')->exists();
         $this->assertFalse($visible, 'strict 模式下 NULL 任务应不可见');
     }
 

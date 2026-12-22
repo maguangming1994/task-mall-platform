@@ -284,6 +284,7 @@ class RobotForwardConfigService
                 $join->on('task_versions.task_id', '=', 'tasks.id')
                     ->whereColumn('task_versions.version_no', '=', 'tasks.published_version_no');
             })
+            ->where(fn ($q) => $q->whereNull('task_versions.content->dispatch_mode')->orWhere('task_versions.content->dispatch_mode', 'public'))
             ->whereIn('tasks.status', $statuses);
         if (in_array('published', $statuses, true)) {
             $query->whereNotNull('tasks.published_at');

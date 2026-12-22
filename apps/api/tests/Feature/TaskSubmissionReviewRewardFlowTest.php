@@ -113,6 +113,27 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_unavailable_submission_media_can_be_retried_after_storage_recovers(): void
+    {
+        Storage::fake('local');
+        [$token, , $task] = $this->publishedTask('media-retry', [['type' => 'points', 'points' => 10]]);
+        $user = $this->eligibleUser();
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'media-retry-claim');
+        $file = $this->cleanFile($user, 'media-retry');
+        $submission = app(TaskSubmissionService::class)->submit($user, $claim, ['text' => '凭证', 'fields' => []], [$file->public_id], 'media-retry-submit');
+        $url = '/api/v1/admin/task-submissions/'.$submission->public_id.'/files/'.$file->public_id;
+        $this->withToken($token)->get($url)->assertStatus(503)->assertJsonPath('code', 'FILE_NOT_AVAILABLE');
+        foreach (['webm' => 'video/webm', 'pdf' => 'application/pdf', 'txt' => 'text/plain'] as $ext => $mime) {
+            $file->update(['original_name' => 'proof.'.$ext, 'extension' => $ext, 'detected_mime' => $mime]);
+            $content = 'test-content-'.$ext;
+            Storage::disk('local')->put($file->quarantine_path, $content);
+            $response = $this->withToken($token)->get($url)->assertOk()->assertDownload('proof.'.$ext)
+                ->assertHeader('cache-control', 'no-store, private');
+            $this->assertStringStartsWith($mime, $response->headers->get('content-type'));
+            $this->assertSame($content, $response->streamedContent());
+        }
+    }
+
     public function test_admin_can_export_all_submitted_orders_of_a_task_as_csv(): void
     {
         [$token, , $task] = $this->publishedTask('order-export', [['type' => 'points', 'points' => 10]]);
@@ -129,6 +150,8 @@ class TaskSubmissionReviewRewardFlowTest extends TestCase
         $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", str_replace("\xEF\xBB\xBF", '', trim($content))))));
         $this->assertCount(3, $rows);
         $this->assertSame('订单号', $rows[0][0]);
+        $this->assertNotContains('领取批次号', $rows[0]);
+        $this->assertNotContains('平台账号', $rows[0]);
         $this->assertContains($task->public_id, array_column($rows, 1));
         // 导出列会随后台可选字段调整，按表头定位「用户昵称」列，避免写死列号。
         $nicknameColumn = array_search('用户昵称', $rows[0], true);

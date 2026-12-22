@@ -27,7 +27,8 @@ class TaskAppealService
     public function create(User $user, TaskClaim $claim, string $reason, array $fileIds, string $idempotencyKey): TaskAppeal
     {
         $hash = $this->fingerprint('task-appeal:'.$claim->id.':'.$idempotencyKey);
-        $existing = TaskAppeal::query()->where('create_idempotency_key_hash', $hash)->first();
+        $existing = TaskAppeal::query()->where('user_id', $user->id)->where('task_claim_id', $claim->id)
+            ->where('create_idempotency_key_hash', $hash)->first();
         if ($existing !== null) {
             return $existing;
         }
@@ -35,6 +36,11 @@ class TaskAppealService
 
         return DB::transaction(function () use ($user, $claim, $reason, $fileIds, $hash): TaskAppeal {
             $locked = TaskClaim::query()->where('user_id', $user->id)->lockForUpdate()->findOrFail($claim->id);
+            $retry = TaskAppeal::query()->where('user_id', $user->id)->where('task_claim_id', $locked->id)
+                ->where('create_idempotency_key_hash', $hash)->first();
+            if ($retry !== null) {
+                return $retry;
+            }
             if (! $locked->hasOutstandingRejection()) {
                 throw ValidationException::withMessages(['claim' => ['只有被驳回的任务可以申诉。']]);
             }
@@ -69,7 +75,8 @@ class TaskAppealService
     public function review(AdminUser $admin, TaskAppeal $appeal, string $decision, string $reason, string $idempotencyKey): TaskAppeal
     {
         $hash = $this->fingerprint('task-appeal-review:'.$appeal->id.':'.$idempotencyKey);
-        $existing = TaskAppeal::query()->where('review_idempotency_key_hash', $hash)->first();
+        $existing = TaskAppeal::query()->whereKey($appeal->id)->where('reviewer_admin_id', $admin->id)
+            ->where('review_idempotency_key_hash', $hash)->first();
         if ($existing !== null) {
             return $existing;
         }

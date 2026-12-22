@@ -56,7 +56,8 @@ module.exports=async function phone(page,id,apiOrigin,options={}){
     if(url.pathname==='/'+token){
       res.setHeader('Content-Type','text/html; charset=utf-8')
       res.setHeader('Content-Security-Policy',"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'")
-      const script='<script>localStorage.setItem("task_mall_auth",'+JSON.stringify(auth).replaceAll('<','\\u003c')+');('+(options.scenario||scenario).toString()+')()</script>'
+      const fixture=options.mealRedeem && /^[A-F0-9]{16}$/.test(options.fixtureCode)?'window.mealFixtureCode='+JSON.stringify(options.fixtureCode)+';':''
+      const script='<script>'+fixture+'localStorage.setItem("task_mall_auth",'+JSON.stringify(auth).replaceAll('<','\\u003c')+');('+(options.scenario||scenario).toString()+')()</script>'
       return res.end(fs.readFileSync(path.join(root,'index.html'),'utf8').replace('</body>',()=>script+'</body>'))
     }
     if(url.pathname.startsWith('/__result/')&&req.method==='POST'){
@@ -67,7 +68,11 @@ module.exports=async function phone(page,id,apiOrigin,options={}){
       return
     }
     if(url.pathname.startsWith('/api/v1/')){
-      if(req.method!=='GET'&&(options.scenario||!(req.method==='POST'&&url.pathname==='/api/v1/express-pickup/orders/'+id+'/dispute')))return fail()
+      const allowedPost=options.scenario
+        ? options.localApi && ((options.mealRead && /^\/api\/v1\/notifications\/[a-zA-Z0-9]+\/read$/.test(url.pathname)) ||
+          (options.mealRedeem && url.pathname==='/api/v1/meal-draws/redeem'))
+        : url.pathname==='/api/v1/express-pickup/orders/'+id+'/dispute'
+      if(req.method!=='GET'&&!(req.method==='POST'&&allowedPost))return fail()
       const dest=new URL(apiOrigin)
       const proxy=http.request({hostname:dest.hostname,port:dest.port,path:req.url,method:req.method,headers:{...req.headers,host:dest.host}},r=>{
         if(req.method==='POST')writes.push(r.statusCode)
@@ -85,6 +90,9 @@ module.exports=async function phone(page,id,apiOrigin,options={}){
     const file=path.resolve(root,'.'+url.pathname)
     if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return fail()
     res.setHeader('Content-Type',({'.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream')
+    if(options.localApi && file.endsWith('.js')){
+      return res.end(fs.readFileSync(file,'utf8').replaceAll('http://127.0.0.1:8000/api/v1','/api/v1'))
+    }
     fs.createReadStream(file).pipe(res)
   })
   server.listen(0,'127.0.0.1')
@@ -94,7 +102,8 @@ module.exports=async function phone(page,id,apiOrigin,options={}){
   try{
     adb('reverse','--no-rebind','tcp:'+port,'tcp:'+port)
     reverse=true
-    adb('shell','am','start','-a','android.intent.action.VIEW','-d','http://127.0.0.1:'+port+'/'+token+('#/'+(options.route||'pages-express/detail')+'?id='+id),'-p','com.android.browser')
+    const query=options.route==='pages/task-claim/accounts'?'?batch=':'?id='
+    adb('shell','am','start','-a','android.intent.action.VIEW','-d','http://127.0.0.1:'+port+'/'+token+('#/'+(options.route||'pages-express/detail')+query+id),'-p','com.android.browser')
     timer=setTimeout(()=>done('timeout'),55000)
     const result=await completion
     if(result!=='pass'||writes.join(',')!==(options.writes??'200,200'))throw Error('Device result '+result+' '+writes.join(','))

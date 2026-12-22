@@ -239,8 +239,6 @@ main:
               https://rwsc.jxgxnxs.cn/ >/dev/null
             curl --fail --silent --show-error --retry 3 --retry-delay 3 --retry-all-errors \
               https://rwsc.jxgxnxs.cn/admin/ >/dev/null
-            curl --fail --silent --show-error --retry 3 --retry-delay 3 --retry-all-errors \
-              https://rwsc.jxgxnxs.cn/admin-next/ | grep -F 'src="/admin-next/assets/' >/dev/null
             # 校验部署的 commit
             curl --fail --silent --show-error --max-time 30 \
               "https://rwsc.jxgxnxs.cn/release.json?commit=$CNB_COMMIT" \

@@ -19,7 +19,7 @@ async function pack() {
   const main = new Set([app.pages[0], ...(app.tabBar?.list || []).map(t => t.pagePath)])
   // Small utility screens cost less than another package request.
   const utilities = new Set(['webview','wechat-subscribe','decoration','services',
-    'second-hand-rate','second-hand-ship','not-found',
+    'second-hand-rate','second-hand-ship','not-found','payment-result',
     'chat','message','phone-change','live-code','account-security'])
   for (const p of app.pages) if (utilities.has(p.split('/')[1])) main.add(p)
   const groups = new Map()
@@ -314,6 +314,7 @@ async function pack() {
     if (process.env.WECHAT_LOCAL_BUNDLE !== '1') require('./wechat-bundle.cjs')()
   }
   require('./wechat-modules.cjs')(app, walk('.'), scope)
+  require('./wechat-tab-icons.cjs')(walk('.'))
   const sizes = {}
   for (const f of walk('.')) {
     const key=scope(f)||'main'

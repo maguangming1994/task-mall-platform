@@ -17,11 +17,13 @@ type Props = { submissionId: string; fileIds: string[]; labels?: Record<string, 
 function Evidence({ submissionId, fileId, label }: { submissionId: string; fileId: string; label: string }) {
   const [file, setFile] = useState<Attachment | null>()
   const [attempt, retry] = useState(0)
+  const [videoError, setVideoError] = useState(false)
 
   useEffect(() => {
     let disposed = false
     let url: string | undefined
     setFile(undefined)
+    setVideoError(false)
     // Avoid fetching twice when React immediately disposes the first effect.
     void Promise.resolve().then(async () => {
       if (disposed) return
@@ -50,7 +52,13 @@ function Evidence({ submissionId, fileId, label }: { submissionId: string; fileI
   return <Space direction="vertical" size={4} align="center" style={{ maxWidth: '100%' }}>
     {file.type.startsWith('image/') && <Image width={120} height={100} src={file.url} alt={label}
       onError={() => setFile(null)} style={{ objectFit: 'contain', background: '#f5f7fa', borderRadius: 8 }} />}
-    {file.type.startsWith('video/') && <video aria-label={label} controls preload="metadata" src={file.url} width={280} style={{ maxWidth: '100%' }} />}
+    {file.type.startsWith('video/') && (videoError
+      ? <Space direction="vertical" size={2}>
+          <Typography.Text type="warning" role="alert">视频无法播放，可下载原件查看。</Typography.Text>
+          <Button size="small" onClick={() => retry(n => n + 1)}>重新加载视频</Button>
+        </Space>
+      : <video aria-label={label} controls preload="metadata" src={file.url} width={280}
+          onError={() => setVideoError(true)} style={{ maxWidth: '100%' }} />)}
     {file.type === 'text/plain' && <a href={file.url} target="_blank" rel="noopener noreferrer">查看文本</a>}
     <Typography.Text style={{ overflowWrap: 'anywhere' }}>{label}</Typography.Text>
     {file.type === 'application/pdf' && <a href={file.url} target="_blank" rel="noopener noreferrer">查看 PDF</a>}

@@ -86,6 +86,7 @@ class RbacSeeder extends Seeder
             ['code' => 'fulfillment.manage', 'name' => '管理库存与履约', 'group' => 'mall'],
             ['code' => 'after_sale.review', 'name' => '审核售后', 'group' => 'after_sale'],
             ['code' => 'finance.manage', 'name' => '管理支付与对账', 'group' => 'finance'],
+            ['code' => 'supplier.manage', 'name' => '供应商中心管理', 'group' => 'operations'],
             ['code' => 'operations.manage', 'name' => '管理通知与运营', 'group' => 'operations'],
             ['code' => 'poster.manage', 'name' => '管理代理海报模板', 'group' => 'operations'],
             ['code' => 'campus.manage', 'name' => '管理学校与代理', 'group' => 'campus'],

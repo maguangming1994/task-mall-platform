@@ -187,6 +187,7 @@
       </view>
     </view>
 
+    <navigator url="/pages/task-claim/accounts" style="padding:28rpx;margin:24rpx;background:white;border-radius:20rpx">平台账号管理　›</navigator>
     <button class="logout" @click="logout">退出当前账号</button>
     </template>
     <text class="app-version">版本 {{ versionLabel }}</text>

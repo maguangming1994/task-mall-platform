@@ -11,6 +11,7 @@ class NotificationSceneRegistry
     {
         return [
             'task_claimed' => $this->scene('task', '领取成功', '已领取任务', '你已领取“{{task_title}}”，请在 {{deadline}} 前完成。', ['in_app'], 10),
+            'task_batch_due_soon' => $this->scene('task', '多账号交单临期', '交单即将截止', '“{{task_title}}”将在 {{deadline}} 截止，请核对账号并及时提交材料。', ['in_app'], 12),
             'task_progress_started' => $this->scene('task', '任务进行中', '任务已开始', '“{{task_title}}”已开始，当前进度：{{progress_summary}}。', ['in_app'], 15),
             'task_ready_to_submit' => $this->scene('task', '等待提交', '任务可以提交', '“{{task_title}}”已达到提交条件，请及时提交完成材料。', ['in_app'], 18),
             'task_submission_received' => $this->scene('task', '材料已提交', '任务材料提交成功', '“{{task_title}}”的材料已提交，平台将尽快审核。', ['in_app'], 20),

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Auth\Models\UserSession;
 use App\Modules\Auth\Services\AccessTokenService;
 use App\Modules\Campus\Models\Campus;
+use App\Modules\CampusChannel\ChannelSessions;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,6 +37,27 @@ class ResolveCampusScope
 
     public function handle(Request $request, Closure $next): Response
     {
+        if (str_starts_with($request->path(), 'api/v1/campus-channel/')) {
+            return $next($request);
+        }
+        $channelSession = app(ChannelSessions::class)->resolveForRequest($request);
+        if ($channelSession !== null) {
+            $channelUser = $channelSession->user_id ? User::find($channelSession->user_id) : null;
+            if ($channelUser) {
+                $request->setUserResolver(fn (): User => $channelUser);
+            }
+            $campus = Campus::find($channelSession->campus_id);
+            $request->attributes->set('campus_database_id', $channelSession->campus_id);
+            $request->attributes->set('campus_scope_authenticated', $channelUser instanceof User);
+            $request->attributes->set('campus_scope_bound', $channelUser instanceof User);
+            $request->attributes->set('campus_strict', true);
+            $request->attributes->set('campus_context_strict', true);
+            if ($campus) {
+                $request->attributes->set('campus_public_id', $campus->public_id);
+            }
+
+            return $next($request);
+        }
         $user = $request->user();
         if (! $user instanceof User) {
             $session = $this->resolveSessionFromToken($request);

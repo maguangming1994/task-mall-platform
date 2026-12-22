@@ -149,10 +149,11 @@
       <view class="bottom-space" />
 
       <view class="action-bar">
-        <view class="ab-ic" @click="openSharePanel"><text class="ab-ic-glyph">↗</text><text>分享</text></view>
+        <view v-if="task.dispatch_accept === 'confirm' && task.viewer_stage === 'unclaimed'" class="ab-ic" @click="declineInvite"><text class="ab-ic-glyph">×</text><text>拒绝</text></view>
+        <view v-else-if="task.dispatch_mode !== 'assigned'" class="ab-ic" @click="openSharePanel"><text class="ab-ic-glyph">↗</text><text>分享</text></view>
         <view class="ab-ic" @click="reportCurrentTask"><text class="ab-ic-glyph">!</text><text>举报</text></view>
         <button v-if="systemJoin" class="ab-main" disabled>系统自动加入</button>
-        <button v-else class="ab-main" :disabled="claiming || (!task.can_claim && auth.isAuthenticated && !['talent_required', 'training_required', 'level_required'].includes(task.claim_unavailable_reason || ''))" :loading="claiming" @click="claimCurrentTask">{{ !auth.isAuthenticated ? '登录后接单' : task.can_claim ? (automatic ? '接单并自动核验' : '立即接单') : task.claim_unavailable_reason === 'level_required' ? '等级不足 · 查看等级说明' : task.claim_unavailable_reason === 'talent_required' ? '达人专属 · 去认证' : task.claim_unavailable_reason === 'training_required' ? '先完成培训考核' : reasonText(task.claim_unavailable_reason) }}</button>
+        <button v-else class="ab-main" :disabled="claiming || (!task.can_claim && auth.isAuthenticated && !['talent_required', 'training_required', 'level_required'].includes(task.claim_unavailable_reason || ''))" :loading="claiming" @click="claimCurrentTask">{{ !auth.isAuthenticated ? '登录后接单' : task.can_claim ? (task.account_batch?.platform ? '选择账号与份数' : task.dispatch_accept === 'confirm' ? '接受邀请并接单' : task.dispatch_accept === 'direct' ? '接受指派' : automatic ? '接单并自动核验' : '立即接单') : task.claim_unavailable_reason === 'level_required' ? '等级不足 · 查看等级说明' : task.claim_unavailable_reason === 'talent_required' ? '达人专属 · 去认证' : task.claim_unavailable_reason === 'training_required' ? '先完成培训考核' : reasonText(task.claim_unavailable_reason) }}</button>
       </view>
 
       <template v-if="claimConfirmVisible">
@@ -227,7 +228,7 @@ import { enableWechatShare } from '@/platform/wechatJssdk'
 import { computed, ref } from 'vue'
 import SharePosterSheet from '@/components/SharePosterSheet.vue'
 import { ApiError } from '@/api/http'
-import { claimTask, getHallTask, reportTask, type HallTask } from '@/api/tasks'
+import { declineTaskInvite, claimTask, getHallTask, reportTask, type HallTask } from '@/api/tasks'
 import { taskRewardSummary, taskRewardText } from '@/utils/taskReward'
 import { useAuthStore } from '@/stores/auth'
 import { navigateToLogin } from '@/utils/authRedirect'
@@ -333,6 +334,19 @@ function onHeroImageError() {
   heroImageFallback.value = true
 }
 
+async function declineInvite() {
+  if (!task.value || !auth.accessToken || claiming.value) return
+  const choice = await uni.showModal({title:'拒绝邀请',content:'拒绝后将无法再领取该任务，名额可由平台补派给其他人。',confirmText:'确认拒绝'})
+  if (!choice.confirm || claiming.value) return
+  claiming.value = true
+  try {
+    await declineTaskInvite(auth.accessToken,task.value.id)
+    uni.showToast({title:'已拒绝邀请',icon:'none'})
+    uni.navigateBack({fail:()=>uni.reLaunch({url:'/pages/tasks/index'})})
+  } catch(error) { uni.showToast({title:claimErrorMessage(error),icon:'none'}) }
+  finally { claiming.value=false }
+}
+
 async function claimCurrentTask() {
   if (!task.value) return
   if (!auth.isAuthenticated) return navigateToLogin()
@@ -351,6 +365,10 @@ async function claimCurrentTask() {
     return
   }
   if (!task.value.can_claim) return
+  if(task.value.account_batch?.platform) {
+    uni.navigateTo({url:'/pages/task-claim/accounts?task='+task.value.id})
+    return
+  }
   // 在点击回调内同步拉起任务进度订阅授权，未配置模板时会自动跳过。
   requestSubscription(auth.accessToken, 'task')
   previewNow.value = Date.now()

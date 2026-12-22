@@ -12,6 +12,7 @@ use App\Modules\Talent\Services\TalentLevelService;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskVersion;
+use App\Modules\Task\Services\AccountBatchService;
 use App\Modules\Task\Services\TaskClaimService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,11 @@ class TaskHallController extends Controller
             $this->assertCircleTaskVisible($request, $model);
         } else {
             abort_unless(Task::query()->whereKey($model->id)->exists(), 404);
+        }
+        if ($request->has('accounts')) {
+            $data = $request->validate(['accounts' => ['required', 'array', 'list', 'min:1', 'max:100'], 'accounts.*' => ['required', 'ulid', 'distinct']]);
+
+            return ApiResponse::success(app(AccountBatchService::class)->claim($request->user(), $model, $data['accounts'], $this->key($request), $claims), 201);
         }
         $claim = $claims->claim($request->user(), $model, $this->key($request));
 

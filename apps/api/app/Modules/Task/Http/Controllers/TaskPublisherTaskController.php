@@ -16,6 +16,7 @@ use App\Modules\Task\Models\TaskMaterialBatch;
 use App\Modules\Task\Models\TaskMaterialSet;
 use App\Modules\Task\Models\TaskPublisher;
 use App\Modules\Task\Models\TaskVersion;
+use App\Modules\Task\Services\AccountBatchService;
 use App\Modules\Task\Services\PublisherDepositService;
 use App\Modules\Task\Services\RewardBudgetService;
 use App\Modules\Task\Services\TaskDefinitionService;
@@ -133,6 +134,14 @@ class TaskPublisherTaskController extends Controller
         $this->own($request, $task);
 
         return ApiResponse::success($tasks->present($task));
+    }
+
+    public function batches(Request $request, Task $task, AccountBatchService $batches): JsonResponse
+    {
+        $this->own($request, $task);
+        $data = $request->validate(['before' => ['sometimes', 'ulid']]);
+
+        return ApiResponse::success($batches->progress($task->id, before: $data['before'] ?? null));
     }
 
     public function versions(Request $request, Task $task, TaskDefinitionService $tasks): JsonResponse
@@ -270,7 +279,7 @@ class TaskPublisherTaskController extends Controller
             'rewards.*.quantity' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'reward_budgets' => ['required', 'array', 'min:1'], 'reward_budgets.*.reward_sequence' => ['required', 'integer', 'min:1'], 'reward_budgets.*.budget_pool_id' => ['required', 'string', 'size:26'],
             'reward_quota_total' => ['required', 'integer', 'min:1'], 'reward_quota_per_cycle' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'completion_window_hours' => ['sometimes', 'integer', 'min:1'], 'submission_limit' => ['sometimes', 'integer', 'min:1'], 'review_deadline_hours' => ['sometimes', 'integer', 'min:1'],
+            'completion_window_hours' => ['sometimes', 'integer', 'min:1'], ...AccountBatchService::rules(), 'submission_limit' => ['sometimes', 'integer', 'min:1'], 'review_deadline_hours' => ['sometimes', 'integer', 'min:1'],
             'appeal_deadline_days' => ['sometimes', 'integer', 'min:1'], 'appeal_limit' => ['sometimes', 'integer', 'min:0'], 'attachment_rules' => ['sometimes', 'array'],
             'steps' => ['sometimes', 'array', 'max:20'], 'steps.*.id' => ['required', 'string', 'max:40'], 'steps.*.title' => ['required', 'string', 'max:100'],
             'steps.*.description' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -302,7 +311,9 @@ class TaskPublisherTaskController extends Controller
                 throw ValidationException::withMessages(['material_batch_id' => ['可用素材组数不足，请减少任务名额。']]);
             }
         }
-        unset($data['material_batch_id']);
+        $batchRule = AccountBatchService::config($data);
+        $steps = AccountBatchService::steps($data);
+        unset($data['material_batch_id'], $data['batch_platform'], $data['batch_limit'], $data['batch_followers']);
 
         $businessScenario = $data['business_scenario'] ?? 'user_bounty';
         $talentOnly = (bool) ($data['talent_only'] ?? false) || $publishOptions->isTalentScenario($businessScenario);
@@ -318,6 +329,7 @@ class TaskPublisherTaskController extends Controller
             'supported_devices' => $data['supported_devices'] ?? ['android', 'ios'],
             'tags' => $data['tags'] ?? [],
             'completion_window_hours' => $data['completion_window_hours'] ?? $this->integerSetting($settings, 'tasks.default_completion_window_hours', 24),
+            'account_batch' => $batchRule,
             'submission_limit' => $data['submission_limit'] ?? $this->integerSetting($settings, 'tasks.default_submission_limit', 3),
             'review_deadline_hours' => $data['review_deadline_hours'] ?? $this->integerSetting($settings, 'tasks.default_review_hours', 48),
             'appeal_deadline_days' => $data['appeal_deadline_days'] ?? $this->integerSetting($settings, 'tasks.default_appeal_days', 7),
@@ -325,7 +337,7 @@ class TaskPublisherTaskController extends Controller
             'progress_target' => $data['progress_target'] ?? 1,
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
-            'steps' => $data['steps'] ?? [],
+            'steps' => $steps,
             'talent_only' => $talentOnly,
             'talent_category_code' => $talentOnly ? ($data['talent_category_code'] ?? null) : null,
             'min_level_code' => $talentOnly ? ($data['min_level_code'] ?? null) : null,

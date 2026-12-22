@@ -228,9 +228,23 @@ require('./local-h5-test-api.cjs')(async({php,newPage})=>{
    await p.waitForURL('**/pages/message/index**')
    await open('pages/index/index')
    await p.locator('.home-v13-search').click()
-   await p.locator('.search-input input').fill('zzlocalempty2026')
-   await p.locator('.search-btn').click()
-   await wait('没有找到「zzlocalempty2026」相关内容')
+   const query='zzlocalempty2026'
+   await p.locator('.search-input input').fill(query)
+   const categories=['tasks','products','second-hand/items']
+   const started=Date.now()
+   await Promise.all([
+     ...categories.map(async category=>{
+       const result=await p.waitForResponse(response=>{
+         const url=new URL(response.url())
+         return url.pathname==='/api/v1/'+category && url.searchParams.get('keyword')===query
+       },{timeout:30000})
+       console.log('D19',category,result.status(),Date.now()-started,'ms')
+       assert.equal(result.status(),200)
+       assert.deepEqual((await result.json()).data.items,[])
+     }),
+     p.locator('.search-btn').click(),
+   ])
+   await wait('没有找到「'+query+'」相关内容')
  })
  assert.deepEqual(failures,[])
 }).catch(e=>{console.error(e.message.slice(0,260));process.exitCode=1})

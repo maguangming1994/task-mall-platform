@@ -163,6 +163,7 @@ async function readWithSession<T>(options: ApiRequestOptions, auth: UserSession)
 
 function sendRequest<T>(options: ApiRequestOptions): Promise<T> {
   return new Promise((resolve, reject) => {
+    const channel = options.path.startsWith('/campus-channel/')
     uni.request({
       url: `${apiBaseUrl}${options.path}`,
       method: options.method || 'GET',
@@ -172,8 +173,8 @@ function sendRequest<T>(options: ApiRequestOptions): Promise<T> {
         'Content-Type': 'application/json',
         'X-Client-Platform': clientPlatform,
         'X-Device-Id': getDeviceId(),
-        ...(uni.getStorageSync(campusStorageKey)?.id ? { 'X-Campus-Id': uni.getStorageSync(campusStorageKey).id } : {}),
-        ...activeCircleHeader(),
+        ...(!channel && uni.getStorageSync(campusStorageKey)?.id ? { 'X-Campus-Id': uni.getStorageSync(campusStorageKey).id } : {}),
+        ...(channel ? {} : activeCircleHeader()),
         ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
         ...options.headers,
       },

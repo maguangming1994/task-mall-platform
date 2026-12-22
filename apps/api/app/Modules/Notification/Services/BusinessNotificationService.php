@@ -7,6 +7,7 @@ use App\Modules\Notification\Models\Notification;
 use App\Modules\Notification\Models\NotificationBusinessEvent;
 use App\Modules\Order\Models\Order;
 use App\Modules\Task\Models\TaskClaim;
+use App\Modules\Task\Services\BatchDeadlineReminder;
 use App\Modules\Task\Support\TaskClaimState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -240,6 +241,13 @@ class BusinessNotificationService
 
     private function stillRelevant(NotificationBusinessEvent $event): bool
     {
+        if ($event->scene_code === BatchDeadlineReminder::SCENE) {
+            $claim = TaskClaim::query()->where('user_id', $event->user_id)
+                ->where('public_id', $event->data['task_claim_id'] ?? '')->first();
+
+            return $claim && $claim->completion_deadline_at?->timestamp === ($event->data['due_at'] ?? null)
+                && BatchDeadlineReminder::eligible($claim);
+        }
         if (in_array($event->scene_code, ['task_claimed', 'task_review_started', 'task_progress_started', 'task_ready_to_submit'], true)) {
             $claimId = (string) data_get($event->data, 'task_claim_id', '');
             $query = TaskClaim::query()->where('public_id', $claimId);

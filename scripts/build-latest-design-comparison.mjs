@@ -170,10 +170,137 @@ modules.push({
    design:cardKeyDesigns[j],col:0,full:true,n:j+1,
  }))
 })
+// —— 2026-12-22 新增三组：后台管理、门店与达人发布、本轮整改页面 ——
+const shotExists = rel => Boolean(rel) && exists(rel)
+function pushShots({id,title,note,items}) {
+  modules.push({
+    id, title, note,
+    items: items.map((item, j) => {
+      const has = shotExists(item.img)
+      return {
+        n: j + 1, col: 0, full: true,
+        label: item.label, route: item.route,
+        design: shotExists(item.design) ? item.design : '',
+        img: has ? item.img : '',
+        source: has ? item.source : '待补截图',
+        type: has ? (item.type || 'mock') : 'gap',
+        ...(item.rect ? { rect: item.rect, wide: true } : {}),
+        ...(item.entry ? { entry: item.entry } : {}),
+      }
+    }),
+  })
+}
+
+const adminScreens = [
+  ['a01-login', '登录', 'login'],
+  ['a02-dashboard', '工作台', '/workbench'],
+  ['a03-task-audit', '任务审核', '/tasks/audit'],
+  ['a04-sh-audit', '闲置审核', '/mall/second-hand'],
+  ['a05-product', '商品管理', '/mall/products'],
+  ['a06-order', '订单管理', '/orders'],
+  ['a07-aftersale', '售后管理', '/after-sales'],
+  ['a08-withdraw', '资产与提现复核', '/finance/withdrawals'],
+  ['a09-user', '用户管理', '/users'],
+  ['a10-community', '社区运营', '/community'],
+  ['a11-support', '工单客服', '/support/tickets'],
+  ['a12-operations', '功能灰度发布', '/operations/release-control'],
+  ['a13-config', '配置中心', '/config'],
+  ['a14-permissions', '角色权限', '/security/roles'],
+  ['a15-task-list', '任务管理', '/tasks/list'],
+  ['a16-task-template', '任务模板中心', '/tasks/templates'],
+  ['a17-category', '商品分类', '/mall/categories'],
+  ['a18-inventory', '库存管理', '/mall/inventory'],
+  ['a19-points', '积分管理', '/finance/points'],
+  ['a20-coupon', '优惠券', '/mall/coupons'],
+  ['a21-reconcile', '扫呗分账', '/finance/saobei-splits'],
+  ['a22-report', '数据看板', '/operations/data-board'],
+  ['a23-notify', '消息通知', '/operations/notify'],
+  ['a24-data', '数字大屏', '/operations/data-screen'],
+  ['a25-campus', '学校与校园代理', '/security/campuses'],
+  ['a26-auditlog', '操作日志', '/security/logs'],
+  ['a27-material-audit', '资料审核', '/material/audit'],
+  ['a28-material-category', '资料分类', '/material/categories'],
+  ['a29-material-request', '求资料与举报', '/material/requests'],
+  ['a30-pt-review', '申请与交单审核', '/push/reviews'],
+  ['a31-pt-teams', '团队管理', '/push/teams'],
+  ['a32-pt-members', '成员与等级', '/push/members'],
+  ['a33-pt-rules', '等级佣金规则', '/push/rules'],
+  ['a34-pt-teams-error', '团队加载异常态', '/push/teams'],
+  ['a35-pt-task-config', '推广任务配置', '/push/tasks'],
+  ['a36-pt-batches', '结算批次', '/push/settlements'],
+  ['a37-pt-batches-empty', '结算批次空态', '/push/settlements'],
+  ['a38-ci-a1', '校园隔离 A1', '/security/campuses'],
+  ['a39-ci-a2', '校园隔离 A2', '/users'],
+  ['a40-ci-a3', '校园隔离 A3', '/tasks/list'],
+  ['a41-ci-a4', '校园隔离 A4', '/orders'],
+  ['a42-poster', '海报模板管理', '/config/poster-templates'],
+  ['a43-robot-forward', 'XP 机器人转发', '/robot'],
+  ['a44-release-review', '发布复核', '/operations/release-control'],
+  ['a45-account-menu', '账号菜单', 'account-menu'],
+  ['a46-publish-options', '任务发布配置', '/tasks/publish-options', 'a16-task-template'],
+  ['a47-talent-task-categories', '达人任务类目', '/talent/task-categories', 'a17-category'],
+]
+pushShots({
+  id: 'admin-next', title: '后台管理（admin-next）',
+  note: '设计稿取自 design/在线UI-1/admin-screens.html（1440×900 单屏）。实拍为 apps/admin-next 在隔离测试库（演示数据）下逐页截图，仅用于版式核对，不代表生产数据、权限或业务验收；部分设计态（异常、空态）与当前实现不完全一一对应。a46/a47 为任务模式补录：实现页为「任务发布配置」「达人任务类目」，设计稿沿用同类配置页（任务模板中心 / 商品分类）作参照。',
+  items: adminScreens.map(([file, label, route, designFile]) => ({
+    label, route,
+    design: '../../design/在线UI-1/images/' + (designFile || file) + '.png',
+    img: 'admin/' + file + '.png',
+    source: '后台 · 隔离测试库',
+    rect: '1440/900',
+    entry: route === 'login' ? 'http://127.0.0.1:5176/admin-next/#/workbench' : 'http://127.0.0.1:5176/admin-next/#' + route,
+  })),
+})
+
+const storeTalentScreens = [
+  ['design-01', '校园门店', 'pages-store/index'],
+  ['design-02', '门店主页', 'pages-store/store-home'],
+  ['design-03', '我的店铺', 'pages-store/stores'],
+  ['design-04', '申请开店', 'pages-store/apply'],
+  ['design-05', '门店工作台', 'pages-store/workbench'],
+  ['design-06', '达人任务发布身份', 'pages/talent-publisher/index'],
+  ['design-07', '发布达人任务', 'pages/publisher/index'],
+  ['design-08', '发布普通任务', 'pages/publisher/index'],
+]
+pushShots({
+  id: 'store-talent', title: '门店与达人发布（新增设计）',
+  note: '设计稿取自 design/最新设计稿/门店与达人发布.html 的 8 个画面（2026-12-19 稿）。实拍为用户端对应页面，取自本地构建 + 本地接口的测试账号：本地库没有门店数据，门店主页与工作台显示空态；发布任务相关两张为当前发布身份接口失败时的页面状态，不作为页面验收结论。',
+  items: storeTalentScreens.map(([design, label, route], j) => ({
+    label, route,
+    design: 'store-talent/' + design + '.png',
+    img: 'store-talent/actual-' + String(j + 1).padStart(2, '0') + '.png',
+    source: 'H5 · 门店与达人发布',
+  })),
+})
+
+const fixScreens = [
+  ['01-not-found', '无效路由兜底', 'pages/not-exist/index', ''],
+  ['02-follows-guest', '关注页游客态', 'pages/follows/index', ''],
+  ['03-bank-cards', '银行卡管理', 'pages/bank-cards/index', '../../design/在线UI-1/images/53-bank-cards.png'],
+  ['04-withdraw', '提现', 'pages/withdraw/index', '../../design/在线UI-1/images/36-withdraw.png'],
+  ['05-orders', '我的订单', 'pages/orders/index', '../../design/在线UI-1/images/14-orders.png'],
+  ['06-order-detail', '订单详情（取消入口）', 'pages/order-detail/index', '../../design/在线UI-1/images/55-order-detail.png'],
+  ['07-community', '校园墙（悬浮发布）', 'pages/community/index', '../../design/在线UI-1/images/04-community.png'],
+  ['08-community-compose', '发布帖子（先选图）', 'pages/community-compose/index', '../../design/在线UI-1/images/16-post-publish.png'],
+  ['09-publisher', '发布任务（草稿与预算）', 'pages/publisher/index', '../../design/在线UI-1/images/09-task-publish.png'],
+  ['10-task-claim', '任务接单确认', 'pages/task-claim/index', '../../design/在线UI-1/images/10-task-confirm.png'],
+]
+pushShots({
+  id: 'fix1220', title: '本轮整改页面（2026-12-20）',
+  note: '对应 2026-12-20 的 P2/P3 修复：范围含 404 兜底、关注页与个人主页游客态、银行卡报错与协议门禁、提现游客引导、订单取消入口、校园墙悬浮发布、发帖先选图、发布任务草稿与预算前置。实拍取自本地 H5 构建产物 + 本地接口的测试账号，不是线上数据；发布任务一页当前为发布身份接口失败态，仅记录页面表现。',
+  items: fixScreens.map(([file, label, route, design]) => ({
+    label, route, design,
+    img: 'fix1220/' + file + '.png',
+    source: 'H5 · 本地构建与测试账号',
+  })),
+})
+
 const all=modules.flatMap(m=>m.items)
 // Keep the previous report accessible when the controlled replay replaces a live view.
 for(const {id,items} of modules) for(const x of items){
-  const latest = capturePath(id,x.n)
+  let latest
+  try { latest = capturePath(id,x.n) } catch { continue }
   if(!exists(latest+'.json')) continue
   x.referenceRoute = x.route
   x.reference = x.img
@@ -280,8 +407,11 @@ function render(){
  $('h2').textContent=m.title+' · '+m.id
  $('#note').textContent=!originals && m.items.some(x=>x.reference)?'本轮为 H5 模拟复拍。详情记录采集入口，弹窗和操作结果需按对应脚本复现。原对照说明 · '+m.note:m.note
  $('section').innerHTML=list.map(x=>{
- const photo=x.img?'<a class="cell" target="_blank" href="'+x.img+'"><img alt="对照" src="'+x.img+'"></a>':'<div class="cell empty">'+x.source+'<br>暂无对应截图</div>'
- return '<article><h3>'+String(x.n).padStart(2,'0')+'　'+x.label+'<em class="'+x.type+'">'+x.source+'</em></h3><div class="pair"><a class="cell" target="_blank" href="'+x.design+'"><img class="'+(x.full?'':'crop')+'" alt="最新设计"'+(x.full?'':' style="margin-left:-'+(100*x.col)+'%"')+' src="'+x.design+'"></a>'+photo+'</div><footer><a target="_blank" href="'+x.design+'">设计原图 ↗</a>'+(x.previous?'<a target="_blank" href="'+x.previous+'">'+(originals?'本轮复拍':'上一版')+' ↗</a>':'')+(x.reference && x.reference!==x.previous?'<a target="_blank" href="'+x.reference+'">原对照（'+x.referenceSource+'）↗</a>':'')+(x.guest?'<a target="_blank" href="'+x.guest+'">游客图 ↗</a>':'')+'<a target="_blank" href="http://127.0.0.1:5173/#/'+x.route+'">本地入口 ↗</a></footer><div class="results">'+x.results.map(t=>'<span>'+t.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</span>').join('')+'</div><details><summary>来源与入口</summary><small>'+x.details.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</small></details></article>'
+ const cellStyle=x.rect?' style="aspect-ratio:'+x.rect+'"':''
+ const photo=x.img?'<a class="cell" target="_blank" href="'+x.img+'"'+cellStyle+'><img alt="对照" src="'+x.img+'"></a>':'<div class="cell empty"'+cellStyle+'>'+x.source+'<br>暂无对应截图</div>'
+ const designCell=x.design?'<a class="cell" target="_blank" href="'+x.design+'"'+cellStyle+'><img class="'+(x.full?'':'crop')+'" alt="最新设计"'+(x.full?'':' style="margin-left:-'+(100*x.col)+'%"')+' src="'+x.design+'"></a>':'<div class="cell empty"'+cellStyle+'>无对应设计稿</div>'
+ const pairOpen=x.rect?'<div class="pair" style="grid-template-columns:1fr">':'<div class="pair">'
+ return '<article><h3>'+String(x.n).padStart(2,'0')+'　'+x.label+'<em class="'+x.type+'">'+x.source+'</em></h3>'+pairOpen+designCell+photo+'</div><footer>'+(x.design?'<a target="_blank" href="'+x.design+'">设计原图 ↗</a>':'')+(x.previous?'<a target="_blank" href="'+x.previous+'">'+(originals?'本轮复拍':'上一版')+' ↗</a>':'')+(x.reference && x.reference!==x.previous?'<a target="_blank" href="'+x.reference+'">原对照（'+x.referenceSource+'）↗</a>':'')+(x.guest?'<a target="_blank" href="'+x.guest+'">游客图 ↗</a>':'')+'<a target="_blank" href="'+(x.entry||('http://127.0.0.1:5173/#/'+x.route))+'">本地入口 ↗</a></footer><div class="results">'+x.results.map(t=>'<span>'+t.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</span>').join('')+'</div><details><summary>来源与入口</summary><small>'+x.details.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</small></details></article>'
  }).join('')||'<div id="none">本模块没有符合此筛选的画面。</div>'
 }
 $('nav').onclick=e=>{if(e.target.dataset.id)location.hash=e.target.dataset.id}

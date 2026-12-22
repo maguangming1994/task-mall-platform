@@ -10,6 +10,7 @@ export interface PublisherScenarioOption { code: string; name: string; descripti
 export interface PublisherTagOption { id: number; name: string }
 export interface PublisherOptions { scenarios: PublisherScenarioOption[]; tags: PublisherTagOption[] }
 export interface PublisherTask {
+  account_batch?: {platform?:string;limit:number;followers:number}
   id: string
   title: string
   description?: string
@@ -69,6 +70,16 @@ export function listPublisherPools(token: string, assetType: 'points' | 'wallet_
 export function getPublisherOptions(token: string) { return apiRequest<PublisherOptions>({ path: '/task-publisher/options', accessToken: token }) }
 export function listPublisherTasks(token: string) { return apiRequest<{ items: PublisherTask[] }>({ path: '/task-publisher/tasks', accessToken: token }) }
 export function getPublisherTask(token: string, taskId: string) { return apiRequest<PublisherTask>({ path: `/task-publisher/tasks/${taskId}`, accessToken: token }) }
+export interface PublisherClaimBatch {
+  id:string
+  created_at:string
+  orders:Array<{id:string;handle:string;nickname:string;status:string;submissions:number;material:string;reward:string}>
+}
+export function publisherClaimBatches(token:string, taskId:string, before='') {
+  return apiRequest<{items:PublisherClaimBatch[];next:string|null}>({
+    path:'/task-publisher/tasks/'+taskId+'/batches'+(before?'?before='+encodeURIComponent(before):''),accessToken:token,
+  })
+}
 export function createPublisherTask(token: string, input: Record<string, unknown>) {
   return apiRequest<PublisherTask>({ path: '/task-publisher/tasks', method: 'POST', accessToken: token, data: input, headers: { 'Idempotency-Key': `publisher-task-${Date.now()}-${Math.random().toString(36).slice(2)}` } })
 }

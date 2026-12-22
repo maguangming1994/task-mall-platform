@@ -496,6 +496,11 @@ export interface ManagedPublicDataVerification {  id: string
 }
 
 export interface ManagedTask {
+  dispatch_strategy?: 'user' | 'talent' | 'filter' | 'group' | 'random' | 'smart'
+  dispatch_accept?: 'direct' | 'race' | 'confirm'
+  declined_ids?: string[]
+  dispatch_mode?: 'public' | 'assigned'
+  assignee_ids?: string[]
   id: string
   business_scenario: string
   title: string
@@ -517,6 +522,7 @@ export interface ManagedTask {
   progress_target?: number
   progress_event_type?: string | null
   data_batch?: { id: string; name: string; snapshot_hash: string; field_mapping: Record<string, string>; item_count: number } | null
+  account_batch?: { platform?: string; limit?: number; followers?: number }
   material_batch?: { id: string; name: string; snapshot_hash: string; slot_definitions: TaskMaterialSlot[]; set_count: number; release_policy: string } | null
   virtual_view_count?: number
   public_data_verification?: { enabled: boolean; relative_threshold_percent: number; absolute_threshold: number }
@@ -568,6 +574,10 @@ export interface ManagedTaskVersionSummary {
 }
 
 export interface ManagedTaskSubmission {
+  supplier_stage?: 'pending' | 'first_approve' | 'first_reject' | null
+  batch_ref?: string | null
+  batch_position?: number | null
+  selected_account?: { handle: string; nickname: string; platform: string } | null
   task_type: string
   blocking_case?: string | null
   material_set?: { set_no: number; slots: Array<{ slot_key: string; slot_label: string; url: string | null }> } | null

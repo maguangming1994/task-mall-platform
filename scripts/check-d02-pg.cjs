@@ -53,21 +53,55 @@ async function main() {
         echo json_encode([DB::table('migrations')->count(),
           Schema::hasColumn('talent_profiles','certification_expires_at'),
           Schema::hasTable('circle_join_requests'),
-          Schema::hasColumn('content_reports','reported_version_no')]);
+          Schema::hasColumn('content_reports','reported_version_no'),
+          Schema::hasColumn('express_pickup_orders','confirmation_due_at'),
+          Schema::hasTable('meal_draws'), Schema::hasTable('meal_entries'),
+          Schema::hasColumn('meal_entries','due_at'),
+          Schema::hasTable('meal_events'), Schema::hasTable('meal_blocks'),
+          Schema::hasTable('task_platform_accounts'), Schema::hasTable('task_claim_batches'),
+          Schema::hasTable('task_dispatch_groups'), Schema::hasColumn('task_invitation_declines','replacement_id'),
+          Schema::hasTable('suppliers'), Schema::hasTable('supplier_accounts'),
+          Schema::hasTable('supplier_members'), Schema::hasTable('supplier_invites'),
+          Schema::hasTable('supplier_sessions'), Schema::hasTable('supplier_events'),
+          Schema::hasTable('supplier_deposit_entries'),Schema::hasColumn('supplier_statements','credit_cents'),Schema::hasColumn('supplier_purchases','return_units'),Schema::hasTable('supplier_ratings'), Schema::hasTable('supplier_statements'), Schema::hasTable('supplier_statement_events'),
+          Schema::hasTable('supplier_integrations'), Schema::hasTable('supplier_request_nonces'), Schema::hasColumn('supplier_purchases','root_reference'),
+          Schema::hasTable('supplier_purchases'), Schema::hasTable('supplier_purchase_events'), Schema::hasTable('supplier_purchase_ledger'),
+          Schema::hasColumn('supplier_task_events','submission_id'), Schema::hasColumn('supplier_task_projects','task_version_id'), Schema::hasColumn('supplier_task_projects','task_version_no'), Schema::hasTable('supplier_task_projects'), Schema::hasTable('supplier_task_events'),
+          Schema::hasTable('supplier_offers'), Schema::hasColumn('task_claims','batch_ref')]);
       `))
       const baseline = await state()
       console.log('local schema copy',baseline)
-      assert.deepEqual(baseline,[267,false,false,false])
+      assert.deepEqual(baseline,[267,...Array(38).fill(false)])
       for (const action of ['migrate','migrate:rollback','migrate']) {
         await php(`if(Artisan::call('${action}',['--force'=>true])!==0)exit(4);`)
         const result = await state()
         console.log(action,result)
-        assert.deepEqual(result,action==='migrate'? [271,true,true,true]:baseline)
+        assert.deepEqual(result,action==='migrate'? [280,...Array(38).fill(true)]:baseline)
+      }
+      if(process.argv.includes('--supplier-race')){
+        await require('./supplier-race.cjs')(php)
+        const backup=path.join(tmp,'supplier.dump')
+        const isolated={...options,env:{...env,PGHOST:env.DB_HOST,PGPORT:env.DB_PORT,PGUSER:env.DB_USERNAME,PGPASSWORD:env.DB_PASSWORD}}
+        await run(pg('pg_dump'),['-Fc','-f',backup,'postgres'],isolated)
+        await run(pg('createdb'),['supplier_restore'],isolated)
+        await run(pg('pg_restore'),['--exit-on-error','--no-owner','-d','supplier_restore',backup],isolated)
+        const query="select (select count(*) from supplier_purchases where status='cancelled'), (select count(*) from supplier_purchase_events), (select sum(stock) from supplier_offers), (select count(*) from migrations)"
+        const restored=await run(pg('psql'),['-XAt','-v','ON_ERROR_STOP=1','-c',query,'supplier_restore'],isolated)
+        assert.equal(restored.stdout.trim(),'1|2|1|280')
+        console.log('PASS isolated backup restore of purchase, events, stock and migrations')
       }
       return
     }
     await php(String.raw`if(Artisan::call('migrate',['--force'=>true,'--seed'=>true])!==0) exit(3);`)
     console.log('isolated PostgreSQL migrations OK')
+    if (process.argv.includes('--channel-race')) {
+      await require('./channel-race.cjs')(php)
+      return
+    }
+    if (process.argv.includes('--meal-race')) {
+      await require('./meal-race.cjs')(php)
+      return
+    }
     const ids = JSON.parse(await php(fixture+String.raw`
       config(['filesystems.disks.public.root'=>dirname(getenv('APP_CONFIG_CACHE')).'/media']);
       $m=app(App\Modules\Task\Services\TaskMaterialBatchService::class);

@@ -4,6 +4,7 @@ namespace App\Modules\Task\Http\Controllers;
 
 use App\Common\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Robot\Services\RobotForwardDispatchService;
@@ -11,12 +12,15 @@ use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Talent\Services\TalentDictionaryService;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Services\AccountBatchService;
+use App\Modules\Task\Services\DispatchAudience;
 use App\Modules\Task\Services\TaskDataBatchService;
 use App\Modules\Task\Services\TaskDefinitionService;
 use App\Modules\Task\Services\TaskMaterialBatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminTaskController extends Controller
 {
@@ -60,6 +64,9 @@ class AdminTaskController extends Controller
         $content = $this->definition($request, $settings, $batches, $dictionary, $materials);
         $this->ensurePlatformWideAllowed($request, $content);
         /** @var AdminUser $admin */ $admin = $request->user();
+        if (($content['dispatch_mode'] ?? null) === 'public') {
+            unset($content['dispatch_mode']);
+        }
         $task = $tasks->create($admin, $content, $this->key($request));
         $presented = $tasks->present($task);
         $audit->record($admin, 'task.create_draft', 'task', $task->public_id, null, $presented);
@@ -148,7 +155,7 @@ class AdminTaskController extends Controller
             'reward_budgets' => ['required', 'array', 'min:1'], 'reward_budgets.*.reward_sequence' => ['required', 'integer', 'min:1'],
             'reward_budgets.*.budget_pool_id' => ['required', 'string', 'size:26'], 'reward_quota_total' => ['required', 'integer', 'min:1'],
             'reward_quota_per_cycle' => ['sometimes', 'nullable', 'integer', 'min:1'], 'completion_window_hours' => ['sometimes', 'integer', 'min:1'],
-            'submission_limit' => ['sometimes', 'integer', 'min:1'], 'review_deadline_hours' => ['sometimes', 'integer', 'min:1'],
+            ...AccountBatchService::rules(), 'submission_limit' => ['sometimes', 'integer', 'min:1'], 'review_deadline_hours' => ['sometimes', 'integer', 'min:1'],
             'appeal_deadline_days' => ['sometimes', 'integer', 'min:1'], 'appeal_limit' => ['sometimes', 'integer', 'min:0'],
             'virtual_view_count' => ['sometimes', 'integer', 'min:0', 'max:100000000'],
             'public_data_verification' => ['sometimes', 'array'],
@@ -176,6 +183,11 @@ class AdminTaskController extends Controller
             // 平台投放任务：strict 隔离校区也可跨校展示，仅超级管理员可设置。
             'is_platform_wide' => ['sometimes', 'boolean'],
             // 达人专属任务：仅拥有达人身份的用户可见、可领取。
+            'dispatch_strategy' => ['exclude_unless:dispatch_mode,assigned', 'sometimes', 'in:user,talent,filter,group,random,smart'],
+            'dispatch_accept' => ['exclude_unless:dispatch_mode,assigned', 'sometimes', 'in:direct,race,confirm'],
+            'dispatch_mode' => ['sometimes', 'in:public,assigned'],
+            'assignee_ids' => ['exclude_unless:dispatch_mode,assigned', 'required', 'array', 'min:1', 'max:200'],
+            'assignee_ids.*' => ['string', 'ulid', 'distinct:ignore_case'],
             'talent_only' => ['sometimes', 'boolean'],
             'talent_category_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->taskCategoryCodes())],
             'min_level_code' => ['sometimes', 'nullable', 'string', 'max:24', Rule::in($dictionary->levelCodes())],
@@ -185,6 +197,18 @@ class AdminTaskController extends Controller
             'hide_material_pack_before_claim' => ['sometimes', 'boolean'],
         ]);
 
+        if (($data['dispatch_mode'] ?? null) === 'assigned') {
+            if (($data['dispatch_strategy'] ?? '') === 'talent') {
+                $data['talent_only'] = true;
+            }
+            $ids = array_map('strtoupper', array_values($data['assignee_ids']));
+            $active = User::query()->whereIn('public_id', $ids)->where('status', 'active')->pluck('public_id')->all();
+            if (array_diff($ids, $active)) {
+                throw ValidationException::withMessages(['assignee_ids' => ['指定用户不存在或已停用，请核对用户 UID。']]);
+            }
+            sort($ids);
+            $data['assignee_ids'] = $ids;
+        }
         $content = [
             ...$data,
             'business_scenario' => $data['business_scenario'] ?? 'platform_task',
@@ -193,7 +217,7 @@ class AdminTaskController extends Controller
             'supported_devices' => $data['supported_devices'] ?? ['android', 'ios'],
             'tags' => $data['tags'] ?? [],
             'completion_window_hours' => $data['completion_window_hours'] ?? $this->integerSetting($settings, 'tasks.default_completion_window_hours', 24),
-            'submission_limit' => $data['submission_limit'] ?? $this->integerSetting($settings, 'tasks.default_submission_limit', 3),
+            'account_batch' => AccountBatchService::config($data), 'submission_limit' => $data['submission_limit'] ?? $this->integerSetting($settings, 'tasks.default_submission_limit', 3),
             'review_deadline_hours' => $data['review_deadline_hours'] ?? $this->integerSetting($settings, 'tasks.default_review_hours', 48),
             'appeal_deadline_days' => $data['appeal_deadline_days'] ?? $this->integerSetting($settings, 'tasks.default_appeal_days', 7),
             'appeal_limit' => $data['appeal_limit'] ?? $this->integerSetting($settings, 'tasks.default_appeal_limit', 1),
@@ -206,7 +230,7 @@ class AdminTaskController extends Controller
             'progress_target' => $data['progress_target'] ?? 1,
             'progress_event_type' => $data['progress_event_type'] ?? null,
             'rules' => $data['rules'] ?? [],
-            'steps' => $data['steps'] ?? [],
+            'steps' => AccountBatchService::steps($data),
             'is_platform_wide' => (bool) ($data['is_platform_wide'] ?? false),
             'talent_only' => (bool) ($data['talent_only'] ?? false),
             'talent_category_code' => ! empty($data['talent_only']) ? ($data['talent_category_code'] ?? null) : null,
@@ -230,6 +254,8 @@ class AdminTaskController extends Controller
                 $content['material_batch']['release_policy'] = $data['material_release_policy'];
             }
         }
+
+        DispatchAudience::validate($content);
 
         return $content;
     }
