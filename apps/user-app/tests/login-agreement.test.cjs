@@ -31,8 +31,18 @@ function setup() {
     showError: e=>{throw e}
   }
   return loadPage('login',['ensureAgreed','dismissAgreementSheet','agreeAndProceed','toggleAgreement',
-    'authorizeWechatPhone','phoneAction','routeAfterAuthentication','finishLogin'],ctx)
+    'authorizeWechatPhone','phoneAction','routeAfterAuthentication','finishLogin',
+    'needsConsentBeforeBinding','openPendingConsent'],ctx)
 }
+test('pending account consent stops phone binding before SMS submission',async()=>{
+  const c=setup()
+  c.auth.accessToken='test'
+  c.agreed.value=true
+  c.loadPendingLegalDocuments=async()=>[{}]
+  c.appendReturnUrl=(url,target)=>url+'&returnUrl='+target
+  await c.phoneAction()
+  assert.deepEqual(c.actions,['/pages/legal-consent/index?next=bind-phone&returnUrl='+c.target])
+})
 test('phone agreement rejection clears the pending action and requires a fresh grant', async()=>{
   const c=setup()
   assert.equal(c.ensureAgreed(),false)
