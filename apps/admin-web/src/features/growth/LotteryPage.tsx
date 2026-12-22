@@ -1,3 +1,4 @@
+import { Activities } from './MealDraws'
 import { useCallback, useEffect, useState } from 'react'
 import { Button, DatePicker, Form, Input, InputNumber, Modal, Select, Switch, Table, Tabs, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -83,6 +84,7 @@ export function LotteryPage() {
         activeKey={activeTab}
         onChange={setActiveTab}
         items={[
+          { key: 'meal', label: '霸王餐抽奖任务', children: <Activities /> },
           { key: 'prizes', label: '奖项管理', children: <PrizesTab messageApi={messageApi} /> },
           { key: 'config', label: '活动配置', children: <ConfigTab messageApi={messageApi} /> },
           { key: 'records', label: '中奖记录', children: <RecordsTab messageApi={messageApi} /> },

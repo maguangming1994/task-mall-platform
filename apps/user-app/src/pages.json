@@ -290,6 +290,14 @@
       }
     },
     {
+      "path": "pages/lottery/voucher",
+      "style": { "navigationBarTitleText": "霸王餐兑换券" }
+    },
+    {
+      "path": "pages/lottery/meal",
+      "style": { "navigationBarTitleText": "霸王餐抽奖", "enablePullDownRefresh": true }
+    },
+    {
       "path": "pages/lottery/index",
       "style": {
         "navigationBarTitleText": "幸运大转盘",

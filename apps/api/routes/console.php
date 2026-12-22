@@ -9,6 +9,7 @@ use App\Modules\Cps\Services\CpsService;
 use App\Modules\Cps\Services\CpsSettingsService;
 use App\Modules\Exam\Services\ExamTakingService;
 use App\Modules\Fulfillment\Services\FulfillmentService;
+use App\Modules\Growth\Services\MealDrawService;
 use App\Modules\Notification\Services\NotificationBusinessEventService;
 use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Operations\Models\DeploymentRelease;
@@ -43,6 +44,8 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('calendar:send-reminders', function (CalendarReminderService $service) {
     $service->dispatchDue();
 });
+Schedule::call(fn () => app(MealDrawService::class)->drawDue())->name('meal-draws')->everyMinute()->withoutOverlapping(5);
+
 Schedule::command('calendar:send-reminders')->everyMinute()->withoutOverlapping(5);
 
 Artisan::command('inspire', function () {

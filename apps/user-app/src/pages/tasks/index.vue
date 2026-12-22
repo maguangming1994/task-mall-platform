@@ -26,6 +26,7 @@
         </view>
       </view>
     </view>
+    <view class="meal-link" @click="openMeals"><text>霸王餐抽奖</text><text>免费报名 · 我的餐券 ›</text></view>
     <view class="seg">
       <view :class="['seg-item', { on: tab === 'hall' }]" @click="tab = 'hall'; loadHall()">任务大厅</view>
       <view :class="['seg-item', { on: tab === 'mine' }]" @click="openMine">我的任务</view>
@@ -384,6 +385,10 @@ function returnToHall() {
 
 async function openMine() { if (!auth.isAuthenticated) return navigateToLogin(); tab.value = 'mine'; await loadMine() }
 function openNotifications() { uni.navigateTo({ url: '/pages/notifications/index' }) }
+function openMeals() {
+  if (!auth.isAuthenticated) return navigateToLogin()
+  uni.navigateTo({ url: '/pages/lottery/meal' })
+}
 function openExamCenter() { uni.navigateTo({ url: '/pages-exam/index' }) }
 let mineRequest = 0
 async function loadMine() {
@@ -469,6 +474,8 @@ function deadlineText(item: TaskClaim) {
 </script>
 
 <style scoped>
+.meal-link{display:flex;position:relative;align-items:center;justify-content:space-between;margin:12rpx 28rpx;padding:22rpx 26rpx;background:#fff1d5;color:#903a0e;border-radius:22rpx;font-weight:700;font-size:30rpx}
+.meal-link text:last-child{font-size:24rpx;font-weight:500}
 .page{
   --green:var(--tm-theme-brand);
   --green-deep:var(--tm-theme-brand-deep);

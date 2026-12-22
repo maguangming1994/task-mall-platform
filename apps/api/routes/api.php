@@ -122,6 +122,7 @@ use App\Modules\Fulfillment\Http\Controllers\FulfillmentController;
 use App\Modules\Growth\Http\Controllers\AdminLotteryController;
 use App\Modules\Growth\Http\Controllers\DailyCheckInController;
 use App\Modules\Growth\Http\Controllers\LotteryController;
+use App\Modules\Growth\Http\Controllers\MealController;
 use App\Modules\Growth\Http\Controllers\ReferralController;
 use App\Modules\Identity\Http\Controllers\AdminIdentityVerificationController;
 use App\Modules\Identity\Http\Controllers\AdminIdentityVerificationSettingsController;
@@ -773,6 +774,13 @@ Route::middleware('auth.access')->group(function () {
     Route::get('/community/my-moderation-actions', [CommunityModerationController::class, 'mine'])->middleware('legal.consent:community');
     // 任务领取/提交/申诉
     Route::middleware('module.gate:module_tasks')->group(function () {
+        Route::prefix('meal-draws')->middleware(['legal.consent:task', 'throttle:40,1,meal-draws:'])->group(function () {
+            Route::get('/', [MealController::class, 'index']);
+            Route::post('/{draw}/join', [MealController::class, 'join'])->middleware('campus.bound');
+            Route::post('/redeem', [MealController::class, 'redeem'])->middleware('throttle:10,1,meal-redeem:');
+            Route::post('/{draw}/appeal', [MealController::class, 'appeal']);
+            Route::post('/{draw}/submit', [MealController::class, 'submit']);
+        });
         Route::post('/tasks/{task}/claims', [TaskHallController::class, 'claim'])->middleware(['circle.context', 'campus.bound', 'legal.consent:task', 'throttle:20,1']);
         Route::post('/tasks/{task}/reports', [TaskRiskController::class, 'report'])->middleware(['legal.consent:task', 'throttle:10,1']);
         Route::get('/task-claims', [TaskHallController::class, 'myClaims'])->middleware('legal.consent:task');
@@ -1852,6 +1860,16 @@ Route::prefix('admin')->group(function () {
         Route::post('/notification-campaigns/{notificationCampaign}/cancel', [AdminOperationsController::class, 'cancelCampaign'])->middleware('admin.permission:operations.manage');
         Route::get('/notification-deliveries', [AdminOperationsController::class, 'deliveries'])->middleware('admin.permission:operations.manage');
         Route::post('/notification-deliveries/{delivery}/retry', [AdminOperationsController::class, 'retryDelivery'])->whereNumber('delivery')->middleware('admin.permission:operations.manage');
+        Route::prefix('meal-draws')->middleware('admin.permission:operations.manage')->group(function () {
+            Route::get('/', [MealController::class, 'manage']);
+            Route::post('/', [MealController::class, 'create']);
+            Route::put('/{draw}', [MealController::class, 'create']);
+            Route::post('/{draw}/status', [MealController::class, 'lifecycle']);
+            Route::get('/{draw}/records', [MealController::class, 'records']);
+            Route::post('/{entry}/resolve', [MealController::class, 'resolve']);
+            Route::get('/{entry}/proof', [MealController::class, 'proof']);
+            Route::post('/{entry}/review', [MealController::class, 'review']);
+        });
         Route::prefix('lottery')->middleware('admin.permission:operations.manage')->group(function (): void {
             Route::get('/coupon-templates', [AdminLotteryController::class, 'couponTemplates']);
             Route::get('/prizes', [AdminLotteryController::class, 'prizes']);

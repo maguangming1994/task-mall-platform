@@ -861,6 +861,10 @@ function communitySceneGroup(sceneCode: string): Exclude<CommunityFilter, 'all'>
 }
 
 function notificationTarget(item: AppNotification): string {
+  const meal = item.data?.meal_draw_id
+  if (item.scene_code?.startsWith('meal_') && /^[1-9]\d*$/.test(String(meal))) {
+    return '/pages/lottery/meal?activity=' + String(meal)
+  }
   const data = item.data || {}
   if (item.scene_code === 'campus_calendar_reminder') {
     const id = firstString(data, ['calendar_event_id'])
