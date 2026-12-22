@@ -98,3 +98,9 @@ design/references/huaban-community-ui/
 /圈子后台管理录屏/
 /design-comparison/
 preview-*.jpg
+
+# 供应商端本地预览副本、脚本缓存与工具锁文件（临时产物，不纳入版本控制）
+apps/user-app/.supplier-preview-src/
+apps/user-app/.supplier-usb-src/
+__pycache__/
+skills-lock.json

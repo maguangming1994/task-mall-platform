@@ -1,3 +1,4 @@
+import AccountReview from './AccountReview.jsx'
 import React,{useEffect,useState,useRef} from 'react'
 import {Alert,Button,Drawer,Empty,Input,Pagination,Radio,Select,Spin,Tag} from 'antd'
 import {ReloadOutlined,SearchOutlined} from '@ant-design/icons'
@@ -37,9 +38,10 @@ function Review({row,previous,admin,close,done,context}){
  const sending=useRef(false)
  const scope=row.revision_step_ids?.length?row.revision_step_ids:row.task_steps.map(s=>s.id)
  const invalid=scope.some(id=>!row.task_steps.some(step=>step.id===id))||new Set(scope).size!==scope.length
- const canAct=context?.is_latest&&pending(row)&&!locked(row,admin)&&!invalid
+ const first=context?.supplier_review
+ const canAct=first?.decision!=='pending'&&context?.is_latest&&pending(row)&&!locked(row,admin)&&!invalid
  const reject=scope.length?scope.some(id=>choices[id]==='reject'):choices.whole==='reject'
- const valid=canAct&&(scope.length?scope.every(id=>choices[id]):choices.whole)&&
+ const valid=canAct&&(first?.decision!=='reject'||reject)&&(scope.length?scope.every(id=>choices[id]):choices.whole)&&
   (reject?reason&&Array.from(note.trim()).length>=2:!row.blocking_case)
  const loadReasons=()=>{setReasons(null);listTaskReviewReasons().then(r=>setReasons(r.items)).catch(()=>setReasons([]))}
  useEffect(()=>{if(reject){setReason(undefined);loadReasons()}},[reject])
@@ -68,7 +70,16 @@ function Review({row,previous,admin,close,done,context}){
     {confirm?(reject?'确认驳回':'确认通过'):'预览审核结果'}
    </Button></div>:null}>
   <div className="qa-detail">
+   {first&&<Alert type={first.decision==='approve'?'success':'warning'} message={first.decision==='pending'?'等待供应商初审':first.decision==='approve'?'供应商初审通过，待平台确认':'供应商初审未通过，请核实后退回补交'} description={first.note}/>}
    {row.selected_account&&<Alert type="info" message={'交单账号 '+row.selected_account.nickname+' · '+row.selected_account.handle}/>}
+   {context?.batch&&<details style={{overflowWrap:'anywhere'}}>
+    <summary style={{cursor:'pointer'}}>同批任务 · {context.batch.orders.length} 份 · 查看交单及结算</summary>
+    <p>批次 {context.batch.id}</p>
+    {context.batch.orders.map((item,index)=><div key={item.id} style={{borderTop:'1px solid #e8edf3',padding:'9px 0'}}>
+     <b>{index+1} · {item.nickname}（{item.handle}）</b>
+     <div>{item.status} · 交单 {item.submissions} 次 · {item.material} · {item.reward}</div>
+    </div>)}
+   </details>}
    <b>提交用户 {row.user_id||'未知'} · 第 {row.submission_no} 次</b>
    <p>交单号 {row.id}<br/>提交于 {format(row.submitted_at)}{pending(row)&&<><br/>审核截止 {format(row.review_due_at)}</>}</p>
    {context&&!context.is_latest&&<Alert type="info" message="这是历史版本，用户已提交更新的材料。"/>}
@@ -170,6 +181,7 @@ export default function Audit({admin,talent=false}){
  const rows=result?.items
  return <div className="qa">
   <header><div><h2>交单审核</h2>{talent?'达人专属任务':'普通任务'} · 按审核截止时间优先处理</div>
+   <AccountReview/>
    <Button icon={<ReloadOutlined/>} onClick={()=>load({})}>刷新</Button></header>
   {message&&<Alert type="success" message={message} action={<a href="#/tasks/rewards">奖励对账</a>}/>}
   <div className="qa-filter">

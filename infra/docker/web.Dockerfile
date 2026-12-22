@@ -19,16 +19,23 @@ RUN corepack enable && corepack prepare pnpm@11.9.0 --activate
 COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/user-app/package.json apps/user-app/package.json
 COPY apps/admin-web/package.json apps/admin-web/package.json
+COPY apps/admin-next/package.json apps/admin-next/package.json
 RUN --mount=type=cache,id=task-mall-production-pnpm-v11,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --prefer-offline --store-dir=/pnpm/store --network-concurrency=4
 COPY apps/user-app apps/user-app
 COPY apps/admin-web apps/admin-web
+COPY apps/admin-next apps/admin-next
 RUN pnpm run build:user:h5 && pnpm run build:admin
+# 新版后台必须以自身目录为 root：只传 --config 时 vite 仍以 cwd 为 root，产物会落到 /workspace/dist。
+RUN pnpm --dir apps/admin-next build
 
 FROM nginx:1.27-alpine
 ARG RELEASE_VERSION=unknown
 COPY --from=assets /workspace/apps/user-app/dist/build/h5/ /usr/share/nginx/html/
 COPY --from=assets /workspace/apps/admin-web/dist/ /usr/share/nginx/admin/
+COPY --from=assets /workspace/apps/admin-next/dist/ /usr/share/nginx/admin-next/
+# 供应商工作台是纯静态站（无需构建），与 API 同域部署。
+COPY apps/supplier-web/supplier/ /usr/share/nginx/supplier/
 # 平台内容素材（任务封面/头像/banner）由 API 随仓库发布，经同域 /content/ 提供给 H5 与小程序。
 COPY apps/api/public/content/ /usr/share/nginx/html/content/
 COPY infra/nginx/task-mall.conf /etc/nginx/conf.d/default.conf

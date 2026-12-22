@@ -294,7 +294,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('supplier')->group(function () {
+// 组级兜底限流：必须带独立 prefix，否则会与其它无 prefix 的限流共用 IP 计数而互相误伤。
+Route::prefix('supplier')->middleware('throttle:120,1,supplier-api')->group(function () {
     Route::post('integration/key', [IntegrationController::class, 'key'])->middleware('throttle:5,1,supplier-key:');
     Route::post('integration/exchange', [IntegrationController::class, 'exchange'])->middleware('throttle:120,1,supplier-machine:');
     Route::get('integration/events', [PurchaseController::class, 'events'])->middleware('throttle:60,1,supplier-feed:');
@@ -1080,12 +1081,15 @@ Route::prefix('admin')->group(function () {
         ->name('admin.task-submission.evidence');
 
     Route::middleware(['auth.admin', 'admin.campus', 'admin.password_changed'])->group(function () {
-        Route::get('/campus-channels', [ChannelController::class, 'index']);
-        Route::get('/campus-channels/memberships', [ChannelMembership::class, 'index']);
+        // 校区频道是超管专属维护入口，路由层先按 campus.manage 拦截，控制器内再校验 super_admin。
+        Route::get('/campus-channels', [ChannelController::class, 'index'])
+            ->middleware('admin.permission:campus.manage');
+        Route::get('/campus-channels/memberships', [ChannelMembership::class, 'index'])
+            ->middleware('admin.permission:campus.manage');
         Route::post('/campus-channels/memberships/{membership}', [ChannelMembership::class, 'review'])
-            ->middleware(['admin.recent_verification', 'throttle:30,1']);
+            ->middleware(['admin.permission:campus.manage', 'admin.recent_verification', 'throttle:30,1']);
         Route::post('/campus-channels', [ChannelController::class, 'change'])
-            ->middleware(['admin.recent_verification', 'throttle:30,1']);
+            ->middleware(['admin.permission:campus.manage', 'admin.recent_verification', 'throttle:30,1']);
         Route::post('/auth/logout', [AdminAuthController::class, 'logout']);
         Route::post('/auth/verify', [AdminAuthController::class, 'verifyRecent']);
         Route::put('/auth/password', [AdminAuthController::class, 'changePassword'])->middleware('throttle:5,1');

@@ -1,0 +1,13 @@
+.meal-activity-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 22px;
+  align-items: start;
+}
+.meal-activity-form .ant-form-item { margin-bottom: 14px; }
+.meal-activity-form > .ant-form-item:last-child { grid-column: 1 / -1; }
+.meal-activity-form .ant-picker { width: 100%; }
+.meal-activity-form .ant-space { gap: 8px 14px; }
+@media (max-width: 720px) {
+  .meal-activity-form { grid-template-columns: minmax(0, 1fr); }
+}

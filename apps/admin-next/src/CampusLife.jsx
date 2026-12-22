@@ -37,7 +37,7 @@ const route=r=>r.origin+' → '+r.destination
 const seats=r=>r.seats_taken+' / '+r.seats_total
 const actions={close:'关闭行程',pause:'暂停发布',resume:'恢复发布'}
 
-import {Activities} from '../../admin-web/src/features/growth/MealDraws'
+import {Activities} from './MealDraws'
 export default function CampusLife({Tasks,meals,...props}){
   if(!Tasks)return <Records {...props}/>
   return <Tabs destroyOnHidden items={[

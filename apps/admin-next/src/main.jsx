@@ -1,4 +1,5 @@
 import React, { Component, Suspense, useEffect, useState } from 'react'
+import MealDraws from './MealDraws'
 import { createRoot } from 'react-dom/client'
 import { App, ConfigProvider, Alert, Button, Input, Select, Spin } from 'antd'
 import zh from '../../admin-web/src/locale/antdZhCN'
@@ -11,6 +12,8 @@ import { reviewAccess, arbitration } from './reviews.mjs'
 const OperationsCheck = React.lazy(()=>import('./OperationsCheck.jsx'))
 const CampusSchemes = React.lazy(()=>import('./CampusSchemes.jsx'))
 const Deliveries = React.lazy(()=>import('./Deliveries.jsx'))
+const Suppliers = React.lazy(()=>import('./Suppliers.jsx'))
+const CampusChannels = React.lazy(()=>import('./CampusChannels.jsx'))
 const Partners = React.lazy(()=>import('./Partners.jsx'))
 const Learning = React.lazy(()=>import('./Learning.jsx'))
 const Governance = React.lazy(()=>import('./Governance.jsx'))
@@ -142,6 +145,12 @@ function Shell() {
   const path = useHashPath()
   const access = reviewAccess(visibleGroups(navigation, admin.permissions), admin.permissions)
   const spaces = workspaces(access.visible)
+  if(admin.roles.includes('super_admin')) spaces.push({label:'多校小程序',pages:[
+    {path:'/campus-channels',title:'学校渠道管理',description:'平台总开关、学校品牌与 AppID',element:CampusChannels}
+  ]})
+  if(admin.permissions.includes('supplier.manage')) spaces.push({label:'供应商中心',pages:[
+    {path:'/suppliers',title:'供应商管理',description:'入驻、招商及商品审核',element:Suppliers}
+  ]})
   const pages = spaces.flatMap(s=>s.pages)
   const menu = menuSpaces(spaces)
   const managerOnly = pages.length===1&&pages[0].path==='/manager'
@@ -180,13 +189,15 @@ function Shell() {
       <strong>{home?'我的工作台':route?.title || '未授权'}</strong>
       {options && <Select aria-label="当前校区" value={scope} options={options.map(c=>({value:c.id,label:c.name}))}
         onChange={v=>{setAdminCampusScope(v); window.location.reload()}}/>}
-      <Old path={route?.path===arbitration?'/reviews':route?.path==='/tasks/rewards'?'/tasks/list':route?.path}/><span>{admin.display_name}</span><Button onClick={logout}>退出</Button>
+      {!['/suppliers','/campus-channels'].includes(route?.path)&&<Old path={route?.path===arbitration?'/reviews':route?.path==='/tasks/rewards'?'/tasks/list':route?.path}/>}<span>{admin.display_name}</span><Button onClick={logout}>退出</Button>
     </header>
     <Workspace key={scope||'default'} pages={pages} spaces={spaces} route={route} home={home} path={startManager?'/manager':path}>
     <main><Boundary key={path} path={route?.path}><Suspense fallback={<Spin/>}>
       {home || route?.path==='/reviews' ? <Desk spaces={menu} pages={pages} access={access} reviewMode={!home}/> :
+       route?.path==='/operations/lottery' ? <MealDraws key={scope} Original={Page}/> :
        ['/operations/campaigns','/operations/data-board','/operations/release-control','/ai-lab/tasks','/cps/settings'].includes(route?.path) ? <OperationsCheck Original={Page} route={route} permissions={admin.permissions} path={path}/> :
        route?.path==='/campus-decoration' ? <CampusSchemes Original={Page} scope={scope}/> :
+       route?.path==='/suppliers' ? <Suppliers finance={admin.permissions.includes('finance.manage')} canLink={admin.permissions.includes('task.manage')}/> :
        route?.path==='/operations/notify' && admin.permissions.includes('operations.manage') ? <Deliveries Original={Page} scope={scope}/> :
        ['/security/campus-agent-bindings','/dealer/printers','/stores/orders'].includes(route?.path) ? <Partners Original={Page} path={path} permissions={admin.permissions} scope={scope}/> :
        route?.path==='/course/list' && admin.permissions.includes('course.view') ? <Learning Original={Page} path={path}/> :
