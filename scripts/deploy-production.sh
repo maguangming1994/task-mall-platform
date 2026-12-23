@@ -143,7 +143,9 @@ if ! compose up -d --no-build --pull never --remove-orphans --wait --wait-timeou
 fi
 
 # 前端静态资源随 web 镜像更新，显式重建 nginx 容器，避免沿用旧容器里的旧产物。
-compose up -d --no-build --pull never --force-recreate nginx
+# 必须等待健康检查通过：nginx 的 start_period 内状态是 starting，
+# 若直接进入下一步校验会被误判为服务异常并触发回滚。
+compose up -d --no-build --pull never --force-recreate --wait --wait-timeout 180 nginx
 
 echo "[13/14] 生成 Laravel 生产缓存"
 compose exec -T api php artisan optimize
