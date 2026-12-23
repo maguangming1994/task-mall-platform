@@ -407,8 +407,13 @@ export function OperationsPage() {
   const currentReviewProgress = reviewProgress(reviewFlag?.mode === 'enabled')
   const reviewModeReady = (reviewing: boolean): boolean => reviewProgress(reviewing).ready
 
-  const applyReviewMode = (reviewing: boolean) => {
+  const applyReviewMode = async (reviewing: boolean) => {
     if (!canDeploy || reviewSwitching !== null) return
+    // 先完成二次核验：核验弹窗是页面内 Modal，叠在静态 Modal.confirm 之上会被确认弹窗的遮罩挡住。
+    if (!(await ensureVerified())) {
+      messageApi.warning('未完成身份核验，已取消审核模式切换。')
+      return
+    }
     const targets = reviewTargets(reviewing)
     Modal.confirm({
       title: reviewing ? '进入小程序审核模式' : '退出审核模式并恢复功能',
@@ -427,8 +432,7 @@ export function OperationsPage() {
       okText: '确认执行',
       cancelText: '取消',
       onOk: async () => {
-        // 每个开关变更都要过一次近期核验，批量前先完成，避免整批请求被 403 拒绝。
-        if (!(await ensureVerified())) { messageApi.warning('未完成身份核验，已取消审核模式切换。'); return }
+        // 核验已在打开确认框之前完成，这里直接执行，避免两个弹窗叠加遮挡密码输入框。
         setReviewSwitching(reviewing)
         try {
           // 改前重新拉最新 version，避免乐观锁冲突

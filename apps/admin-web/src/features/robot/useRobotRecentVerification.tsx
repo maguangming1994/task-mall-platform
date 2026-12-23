@@ -110,6 +110,8 @@ export function useRobotRecentVerification(requiresMfa: boolean, alertMessage = 
       okText="核验并继续"
       cancelText="取消"
       destroyOnHidden
+      // 身份核验必须压在最上层：页面可能已有 Modal.confirm/Drawer 打开，默认层级会被其遮罩挡住。
+      zIndex={2000}
     >
       <Alert showIcon type="warning" message={alertMessage} style={{ marginBottom: 16 }} />
       <Form<VerifyFormValues> form={verifyForm} layout="vertical" onFinish={(values) => void confirmVerify(values)}>
