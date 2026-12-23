@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
  */
 class ModuleRegistryTest extends TestCase
 {
-    public function test_registry_contains_exactly_the_38_module_codes(): void
+    public function test_registry_contains_exactly_the_39_module_codes(): void
     {
         $registry = new ModuleRegistry;
 
@@ -34,6 +34,7 @@ class ModuleRegistryTest extends TestCase
             'module_referrals',
             'module_checkin',
             'module_lottery',
+            'module_meal_draw',
             'module_second_hand',
             'module_chat',
             'module_express_pickup',
@@ -55,7 +56,7 @@ class ModuleRegistryTest extends TestCase
             'module_ai_lab',
         ], $registry->codes());
 
-        $this->assertCount(38, $registry->all());
+        $this->assertCount(39, $registry->all());
     }
 
     public function test_parent_chain_matches_frontend_registry(): void
@@ -82,6 +83,7 @@ class ModuleRegistryTest extends TestCase
             'module_referrals' => null,
             'module_checkin' => null,
             'module_lottery' => null,
+            'module_meal_draw' => 'module_tasks',
             'module_second_hand' => null,
             'module_chat' => null,
             'module_express_pickup' => null,
@@ -118,6 +120,7 @@ class ModuleRegistryTest extends TestCase
         $this->assertSame(['module_mall_trade', 'module_mall'], $registry->ancestors('module_distribution'));
         $this->assertSame(['module_community'], $registry->ancestors('module_community_post'));
         $this->assertSame(['module_community'], $registry->ancestors('module_follow'));
+        $this->assertSame(['module_tasks'], $registry->ancestors('module_meal_draw'));
         $this->assertSame([], $registry->ancestors('module_store'));
         $this->assertSame(['module_store'], $registry->ancestors('module_store_apply'));
     }

@@ -198,6 +198,8 @@ class ModuleGateService
             'module_community_ad',
             'module_circle',
             'module_lottery',
+            // 霸王餐抽奖属餐饮类营销活动，审核期不得露出报名与核销入口。
+            'module_meal_draw',
             'module_referrals',
             'module_second_hand',
             'module_chat',

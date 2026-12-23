@@ -46,6 +46,7 @@ class ReleaseControlSeeder extends Seeder
             ['code' => 'module_carpool', 'name' => '校园拼车', 'reviewing' => ['功能升级中', '校园拼车正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园拼车正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_campus_calendar', 'name' => '校园校历', 'reviewing' => ['功能升级中', '校园校历正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园校历正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
             ['code' => 'module_circle', 'name' => '校园圈子', 'reviewing' => ['功能升级中', '校园圈子正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '校园圈子正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
+            ['code' => 'module_meal_draw', 'name' => '霸王餐抽奖', 'reviewing' => ['功能升级中', '霸王餐活动正在升级优化，稍作等待，精彩马上回来。'], 'reviewed' => ['服务维护中', '霸王餐活动正在进行服务升级，预计很快恢复，感谢你的耐心等待。']],
         ];
 
         foreach ($moduleDefaults as $flag) {

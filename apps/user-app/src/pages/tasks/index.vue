@@ -26,7 +26,7 @@
         </view>
       </view>
     </view>
-    <view class="meal-link" @click="openMeals"><text>霸王餐抽奖</text><text>免费报名 · 我的餐券 ›</text></view>
+    <view v-if="modules.isEnabled('module_meal_draw')" class="meal-link" @click="openMeals"><text>霸王餐抽奖</text><text>免费报名 · 我的餐券 ›</text></view>
     <view class="seg">
       <view :class="['seg-item', { on: tab === 'hall' }]" @click="tab = 'hall'; loadHall()">任务大厅</view>
       <view :class="['seg-item', { on: tab === 'mine' }]" @click="openMine">我的任务</view>
@@ -415,6 +415,11 @@ function returnToHall() {
 async function openMine() { if (!auth.isAuthenticated) return navigateToLogin(); tab.value = 'mine'; await loadMine() }
 function openNotifications() { uni.navigateTo({ url: '/pages/notifications/index' }) }
 function openMeals() {
+  // 审核期后端会关闭 module_meal_draw，这里再兜一层，避免旧页面直达仍能看到活动。
+  if (!modules.isEnabled('module_meal_draw')) {
+    uni.showToast({ title: modules.placeholder('module_meal_draw').title, icon: 'none' })
+    return
+  }
   if (!auth.isAuthenticated) return navigateToLogin()
   uni.navigateTo({ url: '/pages/lottery/meal' })
 }

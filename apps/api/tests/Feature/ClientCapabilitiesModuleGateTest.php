@@ -26,7 +26,7 @@ class ClientCapabilitiesModuleGateTest extends TestCase
         return $headers;
     }
 
-    public function test_payload_is_version_8_with_36_modules_and_experimental_flags(): void
+    public function test_payload_is_version_8_with_37_modules_and_experimental_flags(): void
     {
         $response = $this->getJson('/api/v1/client-capabilities', $this->baseHeaders('cap-device-1'));
 
@@ -137,6 +137,8 @@ class ClientCapabilitiesModuleGateTest extends TestCase
             'module_community_ad',
             'module_circle',
             'module_lottery',
+            // 霸王餐抽奖属餐饮类营销活动，审核期必须关闭。
+            'module_meal_draw',
             'module_referrals',
             'module_second_hand',
             'module_chat',

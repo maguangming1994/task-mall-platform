@@ -1,5 +1,7 @@
 <template>
   <view class="wrap">
+    <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_meal_draw" />
+    <template v-else>
     <view v-if="!detail" class="hero">
       <text class="title">抽一顿霸王餐</text>
       <view>免费报名 · 中奖到店用餐 · 核销后交任务</view>
@@ -81,6 +83,7 @@
         </template>
       </view>
     </template>
+    </template>
   </view>
 </template>
 <script setup lang="ts">
@@ -89,9 +92,13 @@ import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import { apiRequest } from '@/api/http'
 import { chooseAndUploadPrivateImage } from '@/api/upload'
 import { useAuthStore } from '@/stores/auth'
+import { useModulesStore } from '@/stores/modules'
+import ModulePlaceholder from '@/components/ModulePlaceholder.vue'
 type Shop={public_id:string;name:string}
 type Draw={cover?:string;price_cents?:number;latitude?:number;longitude?:number;rules?:string;hours:number;reserve_hours?:number;win_limit?:number;due_at?:string;overdue_at?:string;waived_at?:string;appeal?:string;decision?:string;id:number;title:string;mode:string;chance:number;quota:number;state:string;store:string;address:string;draw_at:string;expires_at:string;requirements:string;code?:string;feedback?:string}
 const auth=useAuthStore()
+const modules=useModulesStore()
+const moduleEnabled=computed(()=>modules.isEnabled('module_meal_draw'))
 const detail=ref(0)
 onLoad(q=>{
   if(q?.activity){
@@ -154,7 +161,11 @@ async function load(){
   }
   finally{if(current===version)loading.value=false;uni.stopPullDownRefresh()}
 }
-onShow(load)
+onShow(async()=>{
+  await modules.ensureReady()
+  if (!moduleEnabled.value) return
+  await load()
+})
 onPullDownRefresh(load)
 async function run(fn:()=>Promise<void>){
   if(busy.value)return

@@ -56,6 +56,8 @@ const deliveryStatusNames: Record<string, string> = { retrying: '等待重试', 
 // 审核模式一键切换清单：以 apps/api/app/Modules/Operations/Services/ModuleGateService.php
 // 的 reviewForcedOff 为唯一事实源，两侧必须同步新增/删除模块。
 // module_withdraw 不在清单里，它由后端 ModuleGateService 在 review_in_progress=enabled 时动态关闭。
+// external_notifications 不经过模块门禁（NotificationService 直接读该 flag），后端没有强制兜底，
+// 但审核期同样不能外发微信/短信通知，所以保留在批量清单里。
 const REVIEW_MODULES = [
   // 积分商城：涉及电商平台类目，审核期一并关闭（商城交易关闭后售后自动级联关闭）。
   'module_mall',
@@ -67,6 +69,8 @@ const REVIEW_MODULES = [
   'module_community_ad',
   'module_circle',
   'module_lottery',
+  // 霸王餐抽奖属餐饮类营销活动，与幸运大转盘一同在审核期关闭。
+  'module_meal_draw',
   'module_referrals',
   'module_second_hand',
   'module_chat',

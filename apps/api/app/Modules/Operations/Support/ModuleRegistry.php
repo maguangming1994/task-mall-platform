@@ -39,6 +39,8 @@ class ModuleRegistry
         'module_referrals' => ['name' => '邀请推荐', 'parent' => null, 'group' => 'growth'],
         'module_checkin' => ['name' => '每日签到', 'parent' => null, 'group' => 'growth'],
         'module_lottery' => ['name' => '幸运大转盘', 'parent' => null, 'group' => 'growth'],
+        // 霸王餐抽奖：任务大厅内的餐饮类营销活动，审核期需单独下线，故挂在任务大厅下独立开关。
+        'module_meal_draw' => ['name' => '霸王餐抽奖', 'parent' => 'module_tasks', 'group' => 'growth'],
         'module_second_hand' => ['name' => '校园闲置', 'parent' => null, 'group' => 'second_hand'],
         // IM 聊天：闲置交易、社区私信等；属社交类，审核期自动关闭避免类目冲突。
         'module_chat' => ['name' => '即时聊天', 'parent' => null, 'group' => 'chat'],

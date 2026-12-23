@@ -22,7 +22,10 @@ import {onLoad,onShow,onHide,onUnload} from '@dcloudio/uni-app'
 import qrcode from 'qrcode-generator'
 import {apiRequest} from '@/api/http'
 import {useAuthStore} from '@/stores/auth'
+import {useModulesStore} from '@/stores/modules'
 const auth=useAuthStore()
+const modules=useModulesStore()
+const moduleEnabled=computed(()=>modules.isEnabled('module_meal_draw'))
 const title=ref(''),shop=ref(''),code=ref(''),until=ref(''),message=ref('正在验证餐券…')
 let id=0,version=0,timer:ReturnType<typeof setInterval>|undefined
 const cells=computed(()=>{
@@ -35,8 +38,10 @@ const cells=computed(()=>{
 function back(){uni.navigateBack()}
 function stop(){version++;clearInterval(timer);code.value=''}
 onLoad(q=>{id=Number(q?.id)})
-onShow(()=>{
+onShow(async()=>{
   stop()
+  await modules.ensureReady()
+  if(!moduleEnabled.value){message.value=modules.placeholder('module_meal_draw').title;return}
   const current=version
   async function refresh(){
     try{

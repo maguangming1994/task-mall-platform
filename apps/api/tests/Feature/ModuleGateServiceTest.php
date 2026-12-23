@@ -180,13 +180,13 @@ class ModuleGateServiceTest extends TestCase
     {
         // 审核总开关打开后，即使全局把商城/门店设为 enabled，也必须强制关闭。
         $this->globalFlag('review_in_progress', 'enabled', 100);
-        foreach (['module_mall', 'module_mall_trade', 'module_store', 'module_store_apply', 'module_material', 'module_material_post', 'module_material_request'] as $code) {
+        foreach (['module_mall', 'module_mall_trade', 'module_store', 'module_store_apply', 'module_material', 'module_material_post', 'module_material_request', 'module_meal_draw'] as $code) {
             $this->globalFlag($code);
         }
 
         $gate = app(ModuleGateService::class);
 
-        foreach (['module_mall', 'module_mall_trade', 'module_after_sale', 'module_store', 'module_store_apply', 'module_material', 'module_material_post', 'module_material_request'] as $code) {
+        foreach (['module_mall', 'module_mall_trade', 'module_after_sale', 'module_store', 'module_store_apply', 'module_material', 'module_material_post', 'module_material_request', 'module_meal_draw'] as $code) {
             $this->assertFalse($gate->effective($code, null, 'device-1'), "{$code} 在审核期应被强制关闭");
         }
     }
