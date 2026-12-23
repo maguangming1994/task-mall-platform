@@ -202,10 +202,8 @@ jobs:
         run: |
           image="${IMAGE_PREFIX,,}-web"
           export image
-          if docker manifest inspect "$image:$GITHUB_SHA" >/dev/null 2>&1; then
-            echo "Reusing published commit image: $image:$GITHUB_SHA"
-            exit 0
-          fi
+          # 不再复用同提交镜像：曾出现 release.json 已是新提交、/admin 仍是旧构建的情况，
+          # 复用会把旧镜像原样带上生产，这里每次发布都重新构建并覆盖该 tag。
           push_image() {
             docker buildx build --progress plain --platform linux/amd64 \
               --provenance=false --sbom=false \
@@ -217,6 +215,7 @@ jobs:
               --build-arg "VITE_REVERB_PORT=$VITE_REVERB_PORT" \
               --build-arg "VITE_REVERB_SCHEME=$VITE_REVERB_SCHEME" \
               --build-arg "RELEASE_VERSION=$GITHUB_SHA" \
+              --build-arg "CACHEBUST=$GITHUB_SHA" \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               --cache-from "type=registry,ref=$image:buildcache" \

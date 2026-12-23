@@ -167,10 +167,8 @@ main:
                 # 校徽已由 restore-emblems 阶段恢复到共享 /workspace，此处不重复恢复。
                 printf '%s' "$TCR_PASSWORD" | docker login ccr.ccs.tencentyun.com --username "$TCR_USERNAME" --password-stdin
                 image="$(printf '%s' "$IMAGE_PREFIX" | tr 'A-Z' 'a-z')-web"
-                if docker manifest inspect "$image:$CNB_COMMIT" >/dev/null 2>&1; then
-                  echo "Reusing published commit image: $image:$CNB_COMMIT"
-                  exit 0
-                fi
+                # 不再复用同提交镜像：曾出现 release.json 已是新提交、/admin 仍是旧构建的情况，
+                # 复用会把旧镜像原样带上生产，这里每次发布都重新构建并覆盖该 tag。
                 # CNB docker 非特权，不能用 buildx docker-container 嵌套 buildkit；用默认 daemon 构建
                 cache_from=""
                 if docker pull "$image:buildcache" >/dev/null 2>&1; then
@@ -185,6 +183,7 @@ main:
                   --build-arg "VITE_REVERB_PORT=$VITE_REVERB_PORT" \
                   --build-arg "VITE_REVERB_SCHEME=$VITE_REVERB_SCHEME" \
                   --build-arg "RELEASE_VERSION=$CNB_COMMIT" \
+                  --build-arg "CACHEBUST=$CNB_COMMIT" \
                   --label "org.opencontainers.image.source=https://cnb.cool/${CNB_REPO_SLUG}" \
                   --label "org.opencontainers.image.revision=$CNB_COMMIT" \
                   $cache_from \

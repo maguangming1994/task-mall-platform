@@ -142,6 +142,9 @@ if ! compose up -d --no-build --pull never --remove-orphans --wait --wait-timeou
   exit 1
 fi
 
+# 前端静态资源随 web 镜像更新，显式重建 nginx 容器，避免沿用旧容器里的旧产物。
+compose up -d --no-build --pull never --force-recreate nginx
+
 echo "[13/14] 生成 Laravel 生产缓存"
 compose exec -T api php artisan optimize
 
@@ -163,6 +166,12 @@ for base_url in http://127.0.0.1:8080 "$PUBLIC_BASE_URL"; do
     "$base_url/release.json?commit=$RELEASE_VERSION")
   if [ "$release_marker" != "{\"release\":\"$RELEASE_VERSION\"}" ]; then
     echo "线上版本标记未匹配本次提交：$base_url (expected=$RELEASE_VERSION)" >&2
+    exit 1
+  fi
+  admin_marker=$(curl --fail --silent --show-error --max-time 15 \
+    "$base_url/admin/version.json" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')
+  if [ "$admin_marker" != "$RELEASE_VERSION" ]; then
+    echo "后台静态资源未随镜像更新：$base_url/admin/version.json=$admin_marker (expected=$RELEASE_VERSION)" >&2
     exit 1
   fi
 done

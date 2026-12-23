@@ -22,6 +22,10 @@ COPY apps/admin-web/package.json apps/admin-web/package.json
 COPY apps/admin-next/package.json apps/admin-next/package.json
 RUN --mount=type=cache,id=task-mall-production-pnpm-v11,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --prefer-offline --store-dir=/pnpm/store --network-concurrency=4
+# 强制失效：构建缓存曾把旧的后台产物带进新镜像（release.json 已是新提交，/admin 仍是旧构建）。
+# CI 传入提交号作为 cachebust，保证每次发布都重新执行前端构建。
+ARG CACHEBUST=1
+RUN echo "cachebust=$CACHEBUST" > /dev/null
 COPY apps/user-app apps/user-app
 COPY apps/admin-web apps/admin-web
 COPY apps/admin-next apps/admin-next
@@ -39,5 +43,6 @@ COPY apps/supplier-web/supplier/ /usr/share/nginx/supplier/
 # 平台内容素材（任务封面/头像/banner）由 API 随仓库发布，经同域 /content/ 提供给 H5 与小程序。
 COPY apps/api/public/content/ /usr/share/nginx/html/content/
 COPY infra/nginx/task-mall.conf /etc/nginx/conf.d/default.conf
-RUN printf '{"release":"%s"}\n' "$RELEASE_VERSION" > /usr/share/nginx/html/release.json
+RUN printf '{"release":"%s"}\n' "$RELEASE_VERSION" > /usr/share/nginx/html/release.json \
+    && printf '{"release":"%s"}\n' "$RELEASE_VERSION" > /usr/share/nginx/admin/version.json
 EXPOSE 8080
