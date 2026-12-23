@@ -47,6 +47,8 @@ docker() {
 }
 curl() {
   case "$*" in
+    # 部署脚本会校验 /admin/version.json 与发布提交一致，桩必须一并返回。
+    *admin/version.json*) printf '{"release":"%s"}\n' "$RELEASE_VERSION" ;;
     *release.json*) printf '{"release":"%s"}\n' "$RELEASE_VERSION" ;;
     *api/v1/campuses*) printf '{"code":"moe-4111010001","emblem_url":"https://example.invalid/emblem.png"}\n' ;;
   esac
