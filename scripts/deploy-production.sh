@@ -169,11 +169,14 @@ for base_url in http://127.0.0.1:8080 "$PUBLIC_BASE_URL"; do
     exit 1
   fi
   admin_marker=$(curl --fail --silent --show-error --max-time 15 \
-    "$base_url/admin/version.json" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')
-  if [ "$admin_marker" != "$RELEASE_VERSION" ]; then
-    echo "后台静态资源未随镜像更新：$base_url/admin/version.json=$admin_marker (expected=$RELEASE_VERSION)" >&2
-    exit 1
-  fi
+    "$base_url/admin/version.json" || true)
+  case "$admin_marker" in
+    *"\"release\":\"$RELEASE_VERSION\""*) ;;
+    *)
+      echo "后台静态资源未随镜像更新：$base_url/admin/version.json=$admin_marker (expected=$RELEASE_VERSION)" >&2
+      exit 1
+      ;;
+  esac
 done
 
 campus_smoke=$(curl --fail --silent --show-error --max-time 10 --get \
