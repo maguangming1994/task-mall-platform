@@ -819,7 +819,7 @@ Route::middleware('auth.access')->group(function () {
     Route::get('/community/my-moderation-actions', [CommunityModerationController::class, 'mine'])->middleware('legal.consent:community');
     // 任务领取/提交/申诉
     Route::middleware('module.gate:module_tasks')->group(function () {
-        Route::prefix('meal-draws')->middleware(['legal.consent:task', 'throttle:40,1,meal-draws:'])->group(function () {
+        Route::prefix('meal-draws')->middleware(['legal.consent:task', 'module.gate:module_meal_draw', 'throttle:40,1,meal-draws:'])->group(function () {
             Route::get('/', [MealController::class, 'index']);
             Route::post('/{draw}/join', [MealController::class, 'join'])->middleware('campus.bound');
             Route::post('/redeem', [MealController::class, 'redeem'])->middleware('throttle:10,1,meal-redeem:');
