@@ -696,6 +696,7 @@ export interface ManagedTaskClaim {
   review_status: string | null
   review_status_label: string | null
   slot_status: string
+  selected_account: null | { id: string; platform: string; nickname: string; handle: string }
   material_set: null | { id: number; set_no: number; slot_count: number }
   submission_count: number
   cancel_count: number

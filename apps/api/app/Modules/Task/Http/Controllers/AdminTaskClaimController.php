@@ -49,7 +49,7 @@ class AdminTaskClaimController extends Controller
         return response()->streamDownload(function () use ($claims, $materialSets): void {
             $handle = fopen('php://output', 'wb');
             fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['领取ID', '任务', '用户昵称', '用户UID', '领取状态', '素材组号', '素材槽位数', '领取时间', '完成截止', '提交次数', '最近提交时间', '提交状态', '审核状态']);
+            fputcsv($handle, ['领取ID', '任务', '用户昵称', '用户UID', '平台账号', '领取状态', '素材组号', '素材槽位数', '领取时间', '完成截止', '提交次数', '最近提交时间', '提交状态', '审核状态']);
             foreach ($claims as $claim) {
                 $set = $materialSets->get($claim->id);
                 $submission = $claim->latestSubmission;
@@ -58,6 +58,7 @@ class AdminTaskClaimController extends Controller
                     $claim->task_snapshot['title'] ?? ($claim->task?->title ?? ''),
                     $claim->user?->nickname ?? '',
                     $claim->user?->public_id ?? '',
+                    $claim->task_snapshot['selected_account']['handle'] ?? '',
                     TaskClaimState::executionLabel((string) $claim->execution_status),
                     $set === null ? '' : (string) $set->set_no,
                     $set === null ? '' : (string) ($set->assets_count ?? 0),
@@ -134,6 +135,8 @@ class AdminTaskClaimController extends Controller
             'task_id' => $claim->task?->public_id,
             'task_title' => $claim->task_snapshot['title'] ?? null,
             'user' => $claim->user === null ? null : ['id' => $claim->user->public_id, 'nickname' => $claim->user->nickname],
+            // 多账号任务一号一份，后台核对时要同时看到「哪个平台账号」和「哪组素材」。
+            'selected_account' => $claim->task_snapshot['selected_account'] ?? null,
             'material_set' => $materialSet === null ? null : ['id' => $materialSet->id, 'set_no' => (int) $materialSet->set_no, 'slot_count' => (int) ($materialSet->assets_count ?? 0)],
             'status' => $claim->status,
             'execution_status' => $claim->execution_status,
