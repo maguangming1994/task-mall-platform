@@ -341,8 +341,9 @@ async function loadTask() {
       loadError.value = '该任务仅限指定用户领取，你不在本次派发名单中。如需领取，请联系发布者在后台补派名额。'
     }
     else if (error instanceof ApiError && error.statusCode === 404) {
-      loadErrorTitle.value = '任务已结束或已下架'
-      loadError.value = '该任务已关闭，无法继续查看。已领取的任务请到「我的任务」中查看并提交。'
+      // 后端对「已关闭」与「不在派发名单」统一返回 404，文案不能只写已结束。
+      loadErrorTitle.value = '任务已结束或不可领取'
+      loadError.value = '该任务已关闭、已下架，或仅限指定用户领取。已领取的任务请到「我的任务」中查看并提交。'
     }
     else loadError.value = error instanceof Error ? error.message : '请检查网络后重试。'
   }
