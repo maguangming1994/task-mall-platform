@@ -795,6 +795,60 @@ class TaskHallAndClaimFlowTest extends TestCase
         DispatchAudience::validate([...$config, 'dispatch_accept' => 'direct']);
     }
 
+    public function test_assignee_only_task_detail_and_claim_reject_outside_user(): void
+    {
+        $campus = Campus::query()->create([
+            'code' => 'assignee-guard', 'name' => '名单校验学校', 'province' => '江西省',
+            'city' => '南昌市', 'district' => '青山湖区', 'status' => 'active',
+        ]);
+        $listed = $this->eligibleUser();
+        $outsider = $this->eligibleUser();
+        foreach ([$listed, $outsider] as $user) {
+            $user->forceFill(['campus_id' => $campus->id, 'grade_year' => 2025, 'major' => '数学'])->save();
+        }
+        [$token, $task] = $this->publishedTask(1, 'assignee-guard', extra: [
+            'dispatch_mode' => 'assigned', 'dispatch_accept' => 'race', 'assignee_ids' => [$listed->public_id],
+        ]);
+        $this->flushHeaders();
+
+        // 名单外：详情为 404（不暴露任务是否存在），大厅不展示，领取被拒且不落单。
+        $outsiderToken = $this->userToken($outsider);
+        $this->withToken($outsiderToken)->getJson('/api/v1/tasks/'.$task->public_id)->assertNotFound();
+        $hallIds = collect($this->withToken($outsiderToken)->getJson('/api/v1/tasks')->assertOk()->json('data.items'))->pluck('id');
+        $this->assertNotContains($task->public_id, $hallIds);
+        $this->acceptTaskConsents($outsiderToken, 'guard-outsider');
+        $this->withToken($outsiderToken)
+            ->withHeaders(['Idempotency-Key' => 'guard-outsider-claim'])
+            ->postJson('/api/v1/tasks/'.$task->public_id.'/claims')
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'VALIDATION_FAILED');
+        $this->assertDatabaseMissing('task_claims', ['task_id' => $task->id, 'user_id' => $outsider->id]);
+
+        // 名单内：详情可见且能正常领取。
+        $listedToken = $this->userToken($listed);
+        $this->withToken($listedToken)->getJson('/api/v1/tasks/'.$task->public_id)
+            ->assertOk()->assertJsonPath('data.id', $task->public_id);
+        $this->acceptTaskConsents($listedToken, 'guard-listed');
+        $this->withToken($listedToken)
+            ->withHeaders(['Idempotency-Key' => 'guard-listed-claim'])
+            ->postJson('/api/v1/tasks/'.$task->public_id.'/claims')
+            ->assertCreated();
+        $this->assertDatabaseHas('task_claims', ['task_id' => $task->id, 'user_id' => $listed->id]);
+    }
+
+    /** 领取接口要求先同意任务协议，此处按最新待签文档逐份接受。 */
+    private function acceptTaskConsents(string $token, string $keyPrefix): void
+    {
+        $pending = $this->withToken($token)->getJson('/api/v1/me/legal-consents/pending?scope=task')->assertOk()->json('data');
+        foreach ($pending as $index => $document) {
+            $this->withHeaders(['Idempotency-Key' => $keyPrefix.'-consent-'.$index, 'X-Client-Platform' => 'h5-browser'])
+                ->postJson('/api/v1/me/legal-consents', [
+                    'legal_document_version_id' => $document['id'], 'action' => 'accept',
+                    'acknowledge_service_restriction' => false,
+                ])->assertCreated();
+        }
+    }
+
     private function eligibleUser(): User
     {
         return User::factory()->create(['status' => 'active', 'phone_verified_at' => now()]);
