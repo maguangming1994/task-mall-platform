@@ -8,10 +8,12 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskClaim;
+use App\Modules\Task\Models\TaskMaterialSet;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Support\TaskClaimState;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminTaskClaimController extends Controller
 {
@@ -19,12 +21,63 @@ class AdminTaskClaimController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $query = $this->filtered($request);
+        $page = max(1, (int) $request->query('page', 1));
+        $pageSize = min(100, max(1, (int) $request->query('page_size', 50)));
+        $total = (clone $query)->count();
+        $claims = $query->forPage($page, $pageSize)->get();
+        $materialSets = $this->materialSets($claims->pluck('id')->all());
+        $items = $claims
+            ->map(fn (TaskClaim $claim) => $this->present($claim, $materialSets->get($claim->id)))
+            ->values();
+
+        return ApiResponse::success([
+            'items' => $items,
+            'pagination' => ['page' => $page, 'page_size' => $pageSize, 'total' => $total, 'last_page' => (int) ceil($total / $pageSize)],
+        ]);
+    }
+
+    /** 导出「账号 ↔ 素材组 ↔ 提交」对照表，便于后台核对发放素材与提交材料。 */
+    public function export(Request $request): StreamedResponse
+    {
+        $claims = $this->filtered($request)->limit(5000)->get();
+        $materialSets = $this->materialSets($claims->pluck('id')->all());
+        $filename = '任务素材对照-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($claims, $materialSets): void {
+            $handle = fopen('php://output', 'wb');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['领取ID', '任务', '用户昵称', '用户UID', '领取状态', '素材组号', '素材槽位数', '领取时间', '完成截止', '提交次数', '最近提交时间', '提交状态', '审核状态']);
+            foreach ($claims as $claim) {
+                $set = $materialSets->get($claim->id);
+                $submission = $claim->latestSubmission;
+                fputcsv($handle, [
+                    $claim->public_id,
+                    $claim->task_snapshot['title'] ?? ($claim->task?->title ?? ''),
+                    $claim->user?->nickname ?? '',
+                    $claim->user?->public_id ?? '',
+                    TaskClaimState::executionLabel((string) $claim->execution_status),
+                    $set === null ? '' : (string) $set->set_no,
+                    $set === null ? '' : (string) ($set->assets_count ?? 0),
+                    $claim->created_at?->toDateTimeString() ?? '',
+                    $claim->completion_deadline_at?->toDateTimeString() ?? '',
+                    (string) $claim->submission_count,
+                    $submission?->submitted_at?->toDateTimeString() ?? '',
+                    $submission?->status ?? '',
+                    $claim->review_status === null ? '' : TaskClaimState::reviewLabel($claim->review_status),
+                ]);
+            }
+            fclose($handle);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** 复用列表与导出的筛选条件，避免两处逻辑漂移。 */
+    private function filtered(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
         $data = $request->validate([
             'task_id' => ['sometimes', 'nullable', 'string', 'size:26'],
             'status' => ['sometimes', 'in:claimed,withdrawn,submitted,reviewing,rejected,approved,cancelled,expired,appeal_rejected'],
             'keyword' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'page' => ['sometimes', 'integer', 'min:1'],
-            'page_size' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
         $query = TaskClaim::query()->with(['task', 'user', 'latestSubmission'])->latest('id');
         $campusId = $request->attributes->get('campus_context_strict') === true ? $request->attributes->get('campus_database_id') : null;
@@ -42,15 +95,18 @@ class AdminTaskClaimController extends Controller
             $keyword = trim((string) $data['keyword']);
             $query->whereHas('user', fn ($user) => $user->where('nickname', 'like', '%'.$keyword.'%')->orWhere('public_id', $keyword));
         }
-        $page = (int) ($data['page'] ?? 1);
-        $pageSize = (int) ($data['page_size'] ?? 50);
-        $total = (clone $query)->count();
-        $items = $query->forPage($page, $pageSize)->get()->map(fn (TaskClaim $claim) => $this->present($claim))->values();
 
-        return ApiResponse::success([
-            'items' => $items,
-            'pagination' => ['page' => $page, 'page_size' => $pageSize, 'total' => $total, 'last_page' => (int) ceil($total / $pageSize)],
-        ]);
+        return $query;
+    }
+
+    /** @param array<int,int> $claimIds @return \Illuminate\Support\Collection<int,TaskMaterialSet> */
+    private function materialSets(array $claimIds): \Illuminate\Support\Collection
+    {
+        if ($claimIds === []) {
+            return collect();
+        }
+
+        return TaskMaterialSet::query()->whereIn('allocated_task_claim_id', $claimIds)->withCount('assets')->get()->keyBy('allocated_task_claim_id');
     }
 
     public function cancel(Request $request, TaskClaim $taskClaim, TaskClaimService $claims, AuditLogger $audit): JsonResponse
@@ -67,7 +123,7 @@ class AdminTaskClaimController extends Controller
     }
 
     /** @return array<string,mixed> */
-    private function present(TaskClaim $claim): array
+    private function present(TaskClaim $claim, ?TaskMaterialSet $materialSet = null): array
     {
         $submission = $claim->latestSubmission;
 
@@ -76,6 +132,7 @@ class AdminTaskClaimController extends Controller
             'task_id' => $claim->task?->public_id,
             'task_title' => $claim->task_snapshot['title'] ?? null,
             'user' => $claim->user === null ? null : ['id' => $claim->user->public_id, 'nickname' => $claim->user->nickname],
+            'material_set' => $materialSet === null ? null : ['id' => $materialSet->id, 'set_no' => (int) $materialSet->set_no, 'slot_count' => (int) ($materialSet->assets_count ?? 0)],
             'status' => $claim->status,
             'execution_status' => $claim->execution_status,
             'execution_status_label' => TaskClaimState::executionLabel((string) $claim->execution_status),

@@ -128,6 +128,9 @@
             <text class="material-set-label">{{ slot.slot_label }}</text>
           </view>
         </view>
+        <view v-if="materialRevealed" class="material-download" @click="downloadMaterials">
+          <text>{{ savingMaterials ? '正在保存…' : `保存全部 ${materialSet.slots.length} 张素材` }}</text>
+        </view>
       </view>
 
       <view v-if="editable && claim.talent_only" class="card">
@@ -395,6 +398,7 @@ function goLogin() {
 }
 
 const revealingMaterial = ref(false)
+const savingMaterials = ref(false)
 async function revealMaterial() {
   const current = claim.value
   if (!current?.material_set || !auth.accessToken || revealingMaterial.value) return
@@ -418,6 +422,43 @@ async function revealMaterial() {
 
 function previewMaterial(url?: string | null) {
   if (url) uni.previewImage({ urls: [url], current: url })
+}
+
+// 一组素材按账号单独发放，领取多份时可一次性保存，避免逐张长按。
+async function downloadMaterials() {
+  const slots = claim.value?.material_set?.slots?.filter(slot => slot.url) ?? []
+  if (!slots.length || savingMaterials.value) return
+  savingMaterials.value = true
+  try {
+    // #ifdef H5
+    for (const slot of slots) {
+      const link = document.createElement('a')
+      link.href = slot.url as string
+      link.download = `${slot.slot_label || slot.slot_key}.jpg`
+      link.target = '_blank'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    }
+    uni.showToast({ title: `已开始保存 ${slots.length} 张`, icon: 'none' })
+    // #endif
+    // #ifndef H5
+    for (const slot of slots) await new Promise<void>((resolve) => {
+      uni.downloadFile({
+        url: slot.url as string,
+        success: (file) => uni.saveImageToPhotosAlbum({
+          filePath: file.tempFilePath,
+          success: () => resolve(),
+          fail: () => resolve(),
+        }),
+        fail: () => resolve(),
+      })
+    })
+    uni.showToast({ title: `已保存 ${slots.length} 张素材`, icon: 'none' })
+    // #endif
+  } finally {
+    savingMaterials.value = false
+  }
 }
 
 function withinDeadline() {
@@ -760,6 +801,7 @@ function claimStatusLabel(claim: TaskClaim) { if (claim.status === 'cancelled' &
 .material-reveal-title{font-size:14px;font-weight:900}
 .material-reveal-note{font-size:11px;opacity:.9}
 .material-set-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12rpx;margin-top:16rpx}
+.material-download{display:flex;align-items:center;justify-content:center;margin-top:14rpx;padding:18rpx;border-radius:16rpx;border:2rpx solid #12D978;color:#08A152;font-size:13px;font-weight:800}
 .material-set-item{overflow:hidden;border-radius:14rpx;background:#F7F9F8}
 .material-set-item image{width:100%;height:180rpx;display:block}
 .material-set-missing{display:flex;height:180rpx;align-items:center;justify-content:center;color:#B4271F;font-size:12px}

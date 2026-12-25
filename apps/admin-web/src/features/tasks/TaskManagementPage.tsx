@@ -8,6 +8,7 @@ import {
   cancelManagedTaskClaim,
   createManagedTask,
   createRewardBudgetPool,
+  downloadTaskClaimMaterials,
   downloadTaskOrders,
   getTaskOrderExportOptions,
   getTaskPublicDataCollector,
@@ -741,6 +742,28 @@ export function TaskManagementPage() {
     catch (cause) { messageApi.error(cause instanceof ApiError ? cause.message : '任务领取记录刷新失败。') }
   }
 
+  const exportClaimMaterials = async (task: ManagedTask) => {
+    const loadingKey = `task-claims-export-${task.id}`
+    setExportingTaskId(task.id)
+    messageApi.open({ key: loadingKey, type: 'loading', content: `正在导出「${task.title}」的账号与素材对照表…`, duration: 0 })
+    try {
+      const blob = await downloadTaskClaimMaterials(task.id)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `任务素材对照-${task.title.replace(/[\\/:*?"<>|]/g, '_')}-${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      messageApi.destroy(loadingKey)
+      messageApi.success('账号与素材对照表已导出。')
+    } catch (cause) {
+      messageApi.destroy(loadingKey)
+      messageApi.error(cause instanceof ApiError ? cause.message : '对照表导出失败。')
+    } finally { setExportingTaskId(null) }
+  }
+
   const submitCancelClaim = async (values: ClaimCancelForm) => {
     if (!cancelClaim) return
     if (!canManage) { messageApi.warning('当前角色没有任务管理权限，不能取消用户任务。'); return }
@@ -1218,8 +1241,13 @@ export function TaskManagementPage() {
     </Modal>}
     <Modal title={claimsTask ? `“${claimsTask.title}”的用户领取记录` : '用户领取记录'} width={1080} open={claimsTask !== null} footer={null} onCancel={() => { setClaimsTask(null); setTaskClaims([]) }} destroyOnHidden>
       <Alert showIcon type="info" message="后台取消会立即终止该用户任务：释放奖励预留与名额，并把待审核或审核中的提交移出审核队列；该用户本周期内不能重新领取。" style={{ marginBottom: 16 }} />
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Button icon={<DownloadOutlined />} loading={claimsTask !== null && exportingTaskId === claimsTask.id} onClick={() => { if (claimsTask) void exportClaimMaterials(claimsTask) }}>导出素材对照表</Button>
+        <Typography.Text type="secondary">含领取账号、素材组号与提交状态，可直接与提交的截图逐条核对。</Typography.Text>
+      </Space>
       <Table rowKey="id" loading={claimsLoading} dataSource={taskClaims} pagination={false} locale={{ emptyText: '该任务暂无人领取' }} columns={[
         { title: '用户', render: (_: unknown, item: ManagedTaskClaim) => <Space direction="vertical" size={0}><strong>{item.user?.nickname || '未知用户'}</strong><Typography.Text type="secondary">{item.user?.id || '—'}</Typography.Text></Space> },
+        { title: '素材组', render: (_: unknown, item: ManagedTaskClaim) => item.material_set ? <Tag color="purple">第 {item.material_set.set_no} 组 · {item.material_set.slot_count} 张</Tag> : <Typography.Text type="secondary">未分配</Typography.Text> },
         { title: '执行 / 审核状态', render: (_: unknown, item: ManagedTaskClaim) => <Space wrap size={4}><Tag color="blue">{taskClaimStatusLabels[item.status] ?? item.status}</Tag>{item.review_status_label && <Tag>{item.review_status_label}</Tag>}</Space> },
         { title: '最近提交', render: (_: unknown, item: ManagedTaskClaim) => item.latest_submission ? <Space direction="vertical" size={0}><span>第 {item.latest_submission.submission_no} 次 · {item.latest_submission.status === 'withdrawn' ? '已撤回' : item.latest_submission.status === 'approved' ? '已通过' : item.latest_submission.status === 'rejected' ? '已驳回' : '审核中'}</span><Typography.Text type="secondary">{item.latest_submission.submitted_at ? new Date(item.latest_submission.submitted_at).toLocaleString() : '—'}</Typography.Text></Space> : <Typography.Text type="secondary">未提交</Typography.Text> },
         { title: '领取 / 截止', render: (_: unknown, item: ManagedTaskClaim) => <Space direction="vertical" size={0}><span>{item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</span><Typography.Text type="secondary">{item.completion_deadline_at ? `截止 ${new Date(item.completion_deadline_at).toLocaleString()}` : '—'}</Typography.Text></Space> },

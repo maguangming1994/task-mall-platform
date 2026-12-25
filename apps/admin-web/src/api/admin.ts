@@ -696,6 +696,7 @@ export interface ManagedTaskClaim {
   review_status: string | null
   review_status_label: string | null
   slot_status: string
+  material_set: null | { id: number; set_no: number; slot_count: number }
   submission_count: number
   cancel_count: number
   reward_status: string
@@ -1969,7 +1970,27 @@ async function refreshSession(): Promise<boolean> {
   return refreshInFlight
 }
 
-async function request<T>(path: string, init: RequestInit = {}, canRetry = true): Promise<T> {
+/** 近期验证协调：由全局 <RecentVerificationGate /> 注册，收到 ADMIN_RECENT_VERIFICATION_REQUIRED 时统一弹窗。 */
+type RecentVerificationHandler = () => Promise<boolean>
+let recentVerificationHandler: RecentVerificationHandler | null = null
+let recentVerificationInFlight: Promise<boolean> | null = null
+
+export function setRecentVerificationHandler(handler: RecentVerificationHandler | null) {
+  recentVerificationHandler = handler
+}
+
+async function ensureRecentVerification(): Promise<boolean> {
+  if (!recentVerificationHandler) return false
+  if (!recentVerificationInFlight) {
+    recentVerificationInFlight = recentVerificationHandler().finally(() => {
+      recentVerificationInFlight = null
+    })
+  }
+
+  return recentVerificationInFlight
+}
+
+async function request<T>(path: string, init: RequestInit = {}, canRetry = true, canVerifyRecent = true): Promise<T> {
   const accessToken = getAdminAccessToken()
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
@@ -1985,6 +2006,15 @@ async function request<T>(path: string, init: RequestInit = {}, canRetry = true)
       return request<T>(path, init, false)
     }
     if (await refreshSession()) return request<T>(path, init, false)
+  }
+
+  if (response.status === 403 && canVerifyRecent) {
+    const payload = (await response.clone().json().catch(() => null)) as { code?: string } | null
+    if (payload?.code === 'ADMIN_RECENT_VERIFICATION_REQUIRED') {
+      const verified = await ensureRecentVerification()
+      // 核验通过后重放原请求；重放不再触发弹窗，避免失败时反复提示。
+      if (verified) return request<T>(path, init, canRetry, false)
+    }
   }
 
   return parseResponse<T>(response)
@@ -3191,6 +3221,12 @@ export async function getTaskOrderExportOptions(taskId: string): Promise<TaskOrd
 export async function downloadTaskOrders(taskId: string, fields?: string[]): Promise<Blob> {
   const query = fields && fields.length ? `?fields=${encodeURIComponent(fields.join(','))}` : ''
   return requestBlob(`/admin/tasks/${encodeURIComponent(taskId)}/orders/export${query}`)
+}
+
+/** 导出「账号 ↔ 素材组 ↔ 提交」对照表；不传任务时导出全部领取记录。 */
+export async function downloadTaskClaimMaterials(taskId?: string): Promise<Blob> {
+  const query = taskId ? `?task_id=${encodeURIComponent(taskId)}` : ''
+  return requestBlob(`/admin/task-claims/export${query}`)
 }
 
 export async function reviewTaskSubmission(id: string, decision: 'approve' | 'reject', reasonCode: string | null, note: string, stepResults: Array<{ step_id: string; decision: 'approve' | 'reject'; reason_code?: string | null; note?: string | null }> = [], measurements: { play_count?: number | null; view_count?: number | null } = {}): Promise<ManagedTaskSubmission> {

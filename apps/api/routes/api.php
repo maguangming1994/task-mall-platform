@@ -2050,6 +2050,8 @@ Route::prefix('admin')->group(function () {
         Route::post('/task-risk-cases/{taskRiskCase}/review', [AdminTaskRiskController::class, 'review'])->middleware('admin.permission:task.review');
         // 后台任务领取记录：支持按任务/状态查询并由管理员取消用户任务（含已提交待审核）。
         Route::get('/task-claims', [AdminTaskClaimController::class, 'index'])->middleware('admin.permission:task.view');
+        // 导出领取记录与素材组对照表，供后台核对发放素材与提交材料。
+        Route::get('/task-claims/export', [AdminTaskClaimController::class, 'export'])->middleware('admin.permission:task.view');
         Route::post('/task-claims/{taskClaim}/cancel', [AdminTaskClaimController::class, 'cancel'])->middleware(['admin.permission:task.manage', 'throttle:30,1']);
         // 任务黑名单：限制用户接单，支持解除。
         Route::get('/task-blacklist', [AdminTaskBlacklistController::class, 'index'])->middleware('admin.permission:task.view');
