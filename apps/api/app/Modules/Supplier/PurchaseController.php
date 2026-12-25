@@ -86,12 +86,13 @@ class PurchaseController
 
     private function listing(?object $m = null)
     {
-        $query = DB::table('supplier_purchases as p')->join('suppliers as s', 'p.supplier_id', '=', 's.id')->orderByDesc('p.id');
+        $query = DB::table('supplier_purchases as p')->join('suppliers as s', 'p.supplier_id', '=', 's.id')
+            ->leftJoin('supplier_offers as offer', 'offer.id', '=', 'p.offer_id')->orderByDesc('p.id');
         if ($m) {
             abort_unless(in_array($m->role, self::READ, true), 403);
             $query->where('p.supplier_id', $m->supplier_id);
         }
-        $fields = ['p.public_id', 'p.reference', 'p.sku', 'p.return_units', 'p.root_reference', 'p.dispute', 'p.resolution', 'p.quantity', 'p.status', 'p.tracking', 'p.return_reason', 's.code', 's.name as supplier_name', 'p.created_at'];
+        $fields = ['offer.name as product_name', 'offer.image_url', 'p.public_id', 'p.reference', 'p.sku', 'p.return_units', 'p.root_reference', 'p.dispute', 'p.resolution', 'p.quantity', 'p.status', 'p.tracking', 'p.return_reason', 's.code', 's.name as supplier_name', 'p.created_at'];
         if (! $m || in_array($m->role, ['owner', 'finance'], true)) {
             $fields[] = 'p.cost_cents';
         }

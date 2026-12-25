@@ -131,7 +131,7 @@ class SupplierController
                 $data['events'] = DB::table('supplier_events')->where('supplier_id', $m->supplier_id)->latest('id')->limit(20)->get(['action', 'created_at']);
             }
             if (in_array($m->role, ['owner', 'operations', 'warehouse'], true)) {
-                $fields = ['id', 'sku', 'name', 'stock', 'status', 'reason'];
+                $fields = ['id', 'sku', 'image_url', 'name', 'stock', 'status', 'reason'];
                 if ($m->role !== 'warehouse') {
                     $fields[] = 'cost_cents';
                 }
@@ -184,7 +184,7 @@ class SupplierController
         return DB::transaction(function () use ($r) {
             $m = $this->writeMember($r, ['owner', 'operations']);
             abort_unless(array_intersect(json_decode($m->org->services, true), ['goods', 'virtual', 'local', 'dealer']), 403, '未开通供货业务');
-            $v = $r->validate(['name' => ['required', 'string', 'max:100'], 'sku' => ['required', 'regex:/^[A-Za-z0-9_-]{1,48}$/'], 'stock' => ['required', 'integer', 'min:0', 'max:1000000000'], 'cost_cents' => ['required', 'integer', 'min:1', 'max:1000000000']]);
+            $v = $r->validate(['name' => ['required', 'string', 'max:100'], 'image_url' => ['nullable', 'string', 'max:1024', 'url:https'], 'sku' => ['required', 'regex:/^[A-Za-z0-9_-]{1,48}$/'], 'stock' => ['required', 'integer', 'min:0', 'max:1000000000'], 'cost_cents' => ['required', 'integer', 'min:1', 'max:1000000000']]);
             $this->insertUnique('supplier_offers', [...$v, 'sku' => strtoupper($v['sku']), 'supplier_id' => $m->supplier_id, 'created_at' => now(), 'updated_at' => now()]);
             $this->event($m->supplier_id, 'member:'.$m->id, 'offered', $v['sku']);
 
@@ -201,7 +201,7 @@ class SupplierController
             'contact' => Crypt::decryptString($s->contact_encrypted),
         ]);
         $offers = DB::table('supplier_offers as o')->join('suppliers as s', 'o.supplier_id', '=', 's.id')->where('s.status', 'active')
-            ->latest('o.id')->get(['o.id', 'o.name', 'o.sku', 'o.cost_cents', 'o.stock', 'o.status', 's.name as supplier', 's.code']);
+            ->latest('o.id')->get(['o.id', 'o.name', 'o.sku', 'o.image_url', 'o.cost_cents', 'o.stock', 'o.status', 's.name as supplier', 's.code']);
 
         $alerts = DB::table('supplier_purchase_events as e')->join('supplier_purchases as p', 'p.id', '=', 'e.purchase_id')
             ->whereNull('e.pushed_at')->where('e.push_attempts', '>=', 6)

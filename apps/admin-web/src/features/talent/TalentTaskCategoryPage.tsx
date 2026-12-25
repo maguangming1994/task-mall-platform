@@ -107,6 +107,7 @@ export function TalentTaskCategoryPage() {
   return (
     <div className="xq-page">
       {contextHolder}
+      <div style={{borderLeft:'4px solid #00ad60',padding:'8px 14px',background:'#f0faf5',color:'#126345',fontWeight:600}}>全部类目 {items.length}　·　排序值越小越靠前</div>
       <PageHead
         title="达人任务类目"
         extra={canManage ? (
@@ -120,7 +121,7 @@ export function TalentTaskCategoryPage() {
         类目只用于达人专属任务，发布方只能选择启用中的类目；停用后不再出现在发布表单和任务大厅筛选中。排序值越小越靠前。
       </p>
       <div className="xq-card xq-table">
-        <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={items} pagination={false} />
+        <Table scroll={{x:true}} rowKey="id" size="middle" loading={loading} columns={columns} dataSource={items} pagination={false} />
       </div>
 
       <Modal title="批量排序" open={sortOpen} onCancel={() => setSortOpen(false)} onOk={() => void saveSort()} confirmLoading={submitting} okText="保存排序" cancelText="取消">

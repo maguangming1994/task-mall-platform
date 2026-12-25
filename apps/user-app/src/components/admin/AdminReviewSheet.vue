@@ -44,6 +44,7 @@ interface DecisionOption {
 }
 
 const props = withDefaults(defineProps<{
+  initialNote?: string
   visible: boolean
   title: string
   decisions: DecisionOption[]
@@ -67,7 +68,7 @@ const note = ref('')
 watch(() => props.visible, (visible) => {
   if (visible) {
     decision.value = props.decisions[0]?.key || ''
-    note.value = ''
+    note.value = props.initialNote || ''
   }
 })
 

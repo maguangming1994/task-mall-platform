@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <CampusReviewHeader title="交单审核" fallback="/pages/admin/review/index" />
     <view v-if="item" class="body">
       <!-- 任务信息 -->
       <view class="panel">
@@ -7,10 +8,10 @@
           <text class="title">{{ taskTitle }}</text>
           <text :class="['status', `st-${item.status}`]">{{ statusLabel(item.status) }}</text>
         </view>
-        <text class="line">提交单号：#{{ item.submission_no }}</text>
-        <text class="line">提交时间：{{ formatDateTime(item.submitted_at) || '—' }}</text>
-        <text class="line" v-if="item.review_due_at">审核截止：{{ formatDateTime(item.review_due_at) }}<text v-if="item.overdue" class="overdue">（已超期）</text></text>
-        <text class="line">当前审核人：{{ item.reviewer?.display_name || '待领取' }}</text>
+        <view class="fields">提交单号<text class="value">{{ item.submission_no }}</text></view>
+        <view class="fields">提交时间<text class="value">{{ formatDateTime(item.submitted_at).slice(5) || '—' }}</text></view>
+        <view v-if="item.review_due_at" class="fields">审核截止<text :class="['value',{late:item.overdue}]">{{ item.overdue ? '已超期 · ' : '' }}{{ formatDateTime(item.review_due_at).slice(5) }}</text></view>
+        <view class="fields">当前审核人<text class="value">{{ item.reviewer?.display_name || '待领取' }}</text></view>
       </view>
 
       <!-- 提交内容 -->
@@ -115,6 +116,7 @@
 </template>
 
 <script setup lang="ts">
+import CampusReviewHeader from '@/components/CampusReviewHeader.vue'
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { ApiError } from '@/api/http'
@@ -129,7 +131,7 @@ import {
   type TaskReviewReasonItem,
 } from '@/api/admin/review'
 import { useAdminStore } from '@/stores/admin'
-import { formatDateTime } from '../format'
+import { formatDateTime } from '@/utils/dateTime'
 
 const admin = useAdminStore()
 const item = ref<TaskSubmissionItem | null>(null)
@@ -168,6 +170,9 @@ const contentRows = computed(() => {
   if (!content || typeof content !== 'object') return []
   const rows: Array<{ label: string; value: string }> = []
   const source = (content.fields && typeof content.fields === 'object') ? content.fields as Record<string, unknown> : content
+  if (source !== content && typeof content.text === 'string' && content.text.trim() && !source.text) {
+    rows.push({ label: '提交正文', value: content.text })
+  }
   Object.entries(source).forEach(([key, value]) => {
     if (key === 'step_files' || key.includes('file')) return
     if (value === null || value === undefined) return
@@ -178,6 +183,7 @@ const contentRows = computed(() => {
 })
 
 function humanLabel(key: string) {
+  if (key === 'text') return '提交正文'
   return key.replace(/[_-]/g, ' ').replace(/^\w/, c => c.toUpperCase())
 }
 
@@ -452,4 +458,15 @@ function showError(error: unknown) {
 .btn.big{width:100%}
 .btn[disabled]{opacity:.6}
 .loading-box{padding:200rpx 48rpx;text-align:center;color:#767C85;font-size:26rpx}
+</style>
+<style scoped src="../review-layout.css"></style>
+<style scoped>
+.step{display:flex;align-items:center;flex-wrap:wrap;gap:14rpx}
+.step-head{flex:1;min-width:180rpx}
+.step .step-toggle{margin:0}
+.step .toggle{flex:none;border:0;border-radius:44rpx;padding:16rpx 22rpx;background:#f5f7f5}
+.step .toggle-ok{background:#def9eb;color:#008956}
+.step .toggle-bad{background:#ffebe3;color:#bd4317}
+.step-reject{width:100%}
+.page .files{background:#fff6eb;color:#cc571b}
 </style>

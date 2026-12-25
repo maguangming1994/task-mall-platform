@@ -90,7 +90,7 @@ export default function Suppliers({canLink,finance}){
  {title:'主体',render:(_,s)=>(s.kind==='company'?'企业':'个人')+' · 尾号 '+s.identity_tail},
  {title:'来源',render:(_,s)=>s.source==='invite'?'招商邀请':'自主申请'},
  {title:'联系方式',dataIndex:'contact'},{title:'业务',render:(_,s)=>s.services.map(k=>services[k]).join('、')},status,{title:'最近意见',dataIndex:'reason'},review]
- const goods=[{title:'供应商',dataIndex:'supplier'},{title:'商品',dataIndex:'name'},{title:'SKU',dataIndex:'sku'},
+ const goods=[{title:'供应商',dataIndex:'supplier'},{title:'商品',render:(_,r)=><Space>{r.image_url&&<img src={r.image_url} alt="" referrerPolicy="no-referrer" style={{width:48,height:48,objectFit:'cover',borderRadius:8}}/>}{r.name}</Space>},{title:'SKU',dataIndex:'sku'},
  {title:'供货价',render:(_,o)=>'¥'+(o.cost_cents/100).toFixed(2)},{title:'申报库存',dataIndex:'stock'},status,review,{title:'采购',render:(_,r)=>r.status==='active'&&<Button disabled={!r.stock} onClick={()=>order(r,'place')}>采购下单</Button>}]
  const projects=[{title:'供应商',dataIndex:'supplier_name'},{title:'项目',dataIndex:'title'},
  {title:'执行要求',dataIndex:'description',width:260,render:v=><div style={{maxWidth:260,overflowWrap:'anywhere'}}>{v}</div>},
@@ -98,11 +98,16 @@ export default function Suppliers({canLink,finance}){
  {title:'派发及审核',render:(_,p)=>(p.dispatch_mode==='assigned'?'指定':'公开')+' · '+({platform:'平台',supplier:'供应商',double:'双审',auto:'自动'})[p.review_mode]},status,{title:'关联任务',render:(_,p)=>p.task_public_id?<Typography.Text copyable>{p.task_public_id+' · v'+p.task_version_no}</Typography.Text>:'—'},{title:'意见',dataIndex:'reason'},review]
  const list=(rows,columns,id)=><Table rowKey={id} loading={busy} columns={columns} scroll={{x:'max-content'}} dataSource={rows.filter(s=>[s.code,s.name,s.sku,s.supplier,s.title,s.supplier_name,s.task_public_id,s.root_reference,s.reference].some(v=>v?.toLowerCase().includes(key.trim().toLowerCase())))}/>
  return <div className="xq-page">{holder}
- <Space wrap><Typography.Title level={3} style={{margin:0}}>供应商中心</Typography.Title><Tag color="purple">{data.organizations.filter(s=>s.status==='pending').length} 家待审核</Tag>
- <Input.Search placeholder="供应商、编号或 SKU" allowClear onChange={e=>search(e.target.value)}/><Button onClick={load} loading={busy}>刷新</Button><Button type="primary" onClick={issue} disabled={busy}>邀请供应商</Button></Space>
+ <div className="nx-page-title"><h2>供应商中心</h2><Space><Button onClick={load} loading={busy}>刷新</Button><Button type="primary" onClick={issue} disabled={busy}>邀请供应商</Button></Space></div>
+
  {alerts.length>0&&<Alert type="warning" showIcon message={alerts.length+' 家供应商有待处理风险，请查看履约风控'} />}
  {err&&<Alert type="error" message={err}/>}
- <Tabs items={[{key:'suppliers',label:'入驻与管理',children:list(data.organizations,people,'code')},{key:'offers',label:'商品提报',children:list(data.offers,goods,'id')},{key:'projects',label:'任务项目',children:list(data.projects,projects,'public_id')},{key:'purchases',label:'采购履约',children:list(data.orders,orders,'public_id')},{key:'risk',label:'履约风控',children:list(metrics,risk,'code')}]}/>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(138px,1fr))',gap:12}}>
+ {['全部供应商','待审核','已通过','已停用'].map((label,i)=><div key={label} style={{background:'white',borderRadius:12,padding:18}}>{label}
+ <strong style={{display:'block',fontSize:26,color:i===1?'#d86522':'#15372c'}}>{data.organizations.filter(o=>!i||o.status===['','pending','active','suspended'][i]).length}</strong></div>)}
+ </div>
+ <div style={{background:"white",borderRadius:14,padding:18}}><Input.Search style={{maxWidth:400}} placeholder="供应商、编号或 SKU" allowClear onChange={e=>search(e.target.value)}/></div>
+ <Tabs className="nx-supplier-tabs" items={[{key:'suppliers',label:'入驻与管理',children:list(data.organizations,people,'code')},{key:'offers',label:'商品提报',children:list(data.offers,goods,'id')},{key:'projects',label:'任务项目',children:list(data.projects,projects,'public_id')},{key:'purchases',label:'采购履约',children:list(data.orders,orders,'public_id')},{key:'risk',label:'履约风控',children:list(metrics,risk,'code')}]}/>
  <Modal title="企业评级与管控" open={!!rating} onOk={saveRating} okText="保存评级" cancelText="取消" confirmLoading={busy} onCancel={()=>rate(null)}>
  <Input placeholder="合同评级" value={rating?.grade||''} maxLength={32} onChange={e=>rate({...rating,grade:e.target.value})}/>
  <Input.TextArea placeholder="评级或调整依据" maxLength={300} value={rating?.reason||''} onChange={e=>rate({...rating,reason:e.target.value})}/>

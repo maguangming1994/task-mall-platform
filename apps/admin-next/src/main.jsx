@@ -36,6 +36,9 @@ import Summary from './Summary.jsx'
 import {MenuOutlined,SearchOutlined} from '@ant-design/icons'
 import './next.css'
 import './workspace.css'
+import './campus-theme.css'
+import { MaterialUploadContext } from '../../admin-web/src/features/tasks/MaterialUploadContext'
+import { MaterialUpload } from './DetailPage.jsx'
 
 const legacy = import.meta.env.VITE_LEGACY_URL || (import.meta.env.DEV ? 'http://127.0.0.1:5174/' : '/admin/')
 function Old({path = '/workbench'}) {
@@ -172,7 +175,7 @@ function Shell() {
   if (scope===undefined) return <Spin/>
   if (options && !scope) return <Alert title="当前账号没有可用校区" action={<Button onClick={logout}>退出</Button>}/>
   return <div className={mobileMenu?"nx-shell nx-expanded":"nx-shell"}>
-    <nav id="nx-navigation"><a className="nx-brand" href="#/desk"><i>Q</i> 校圈运营</a>
+    <nav id="nx-navigation"><a className="nx-brand" href="#/desk"><i>校</i> 校圈 Admin</a>
       <Input prefix={<SearchOutlined/>} allowClear placeholder="查找已授权功能" value={query} onChange={e=>search(e.target.value)}/>
       {!managerOnly&&<a className={home?'chosen':''} href="#/desk">我的工作台</a>}
       {menu.map(s=>{
@@ -191,6 +194,8 @@ function Shell() {
         onChange={v=>{setAdminCampusScope(v); window.location.reload()}}/>}
       {!['/suppliers','/campus-channels'].includes(route?.path)&&<Old path={route?.path===arbitration?'/reviews':route?.path==='/tasks/rewards'?'/tasks/list':route?.path}/>}<span>{admin.display_name}</span><Button onClick={logout}>退出</Button>
     </header>
+    <div id="nx-detail"></div>
+    <MaterialUploadContext.Provider value={MaterialUpload}>
     <Workspace key={scope||'default'} pages={pages} spaces={spaces} route={route} home={home} path={startManager?'/manager':path}>
     <main><Boundary key={path} path={route?.path}><Suspense fallback={<Spin/>}>
       {home || route?.path==='/reviews' ? <Desk spaces={menu} pages={pages} access={access} reviewMode={!home}/> :
@@ -216,7 +221,7 @@ function Shell() {
        route?.path==='/users/identity-review' ? <Identity scope={scope}/> :
        route?.path==='/users' ? <Users legacy={legacy}/> : Page ? <Page/> :
         <Alert title="页面不存在或当前账号未获授权" action={<a href="#/desk">返回工作台</a>}/>}
-    </Suspense></Boundary></main></Workspace></div>
+    </Suspense></Boundary></main></Workspace></MaterialUploadContext.Provider></div>
   </div>
 }
 
@@ -227,7 +232,7 @@ function Root() {
 }
 
 createRoot(document.getElementById('root')).render(
-  <ConfigProvider locale={zh} theme={{token:{colorPrimary:'#2563eb',borderRadius:9,controlHeight:36}}}>
+  <ConfigProvider locale={zh} theme={{token:{colorPrimary:'#00ad60',colorLink:'#087847',colorText:'#192d23',borderRadius:8,controlHeight:38}}}>
     <App><AdminAuthProvider><Root/></AdminAuthProvider></App>
   </ConfigProvider>
 )

@@ -1,9 +1,9 @@
 <template>
   <view class="bind-page" :style="topSafeAreaStyle">
     <view class="bind-head">
-      <text class="bind-kicker">CAMPUS</text>
-      <text class="bind-title">绑定你的学校</text>
-      <text class="bind-sub">完成任务后即可查看本校任务、闲置与社区内容</text>
+      <view class="school-mark"><image src="/static/mine/school.svg" mode="aspectFit" style="width:68rpx;height:68rpx"/></view>
+      <text class="bind-title">{{ step===1?'先选择你的学校':step===2?'你是哪一级？':'完善校园资料' }}</text>
+      <text class="bind-sub">{{ step===1?'绑定后查看本校任务、闲置与社区内容':step===2?'按入学年份选择年级':'填写专业并确认学校与年级' }}</text>
     </view>
 
     <view class="bind-steps">
@@ -104,6 +104,7 @@
       <text class="bind-card-title">选择年级</text>
       <text class="bind-card-note">用于匹配适合你的校园任务</text>
 
+      <view v-if="selectedCampus" class="selected-school">已选学校 · {{ selectedCampus.name }}</view>
       <view class="bind-years">
         <view
           v-for="option in yearOptions"
@@ -165,7 +166,7 @@
 
     <view class="bind-footer">
       <button v-if="step > 1" class="bind-secondary" :disabled="submitting" @click="prevStep">上一步</button>
-      <button v-if="step < 3" class="bind-primary" :disabled="!canNext" @click="nextStep">下一步</button>
+      <button v-if="step < 3" class="bind-primary" :disabled="!canNext" @click="nextStep">下一步 · {{ step===1?'选择年级':'填写专业' }}</button>
       <button v-else class="bind-primary" :loading="submitting" :disabled="submitting || !canSubmit" @click="submit">
         完成绑定
       </button>
@@ -510,4 +511,28 @@ function locationText(item: Campus) {
 .bind-secondary{flex:0 0 210rpx;border:1rpx solid var(--line);background:#fff;color:var(--t1)}
 .bind-primary::after,.bind-secondary::after{border:0}
 @media screen and (min-width:768px){.bind-page{width:750rpx;margin:0 auto}}
+</style>
+<style scoped>
+.bind-page .bind-year{border:2rpx solid #e8efea;border-radius:24rpx;background:#fff;min-height:114rpx}
+.bind-page .bind-year.active{background:#e5faf0;color:#00814a;border-color:#00b066}
+.bind-page .bind-year.active .bind-year-main{color:#00814a}
+.bind-page .bind-years{gap:20rpx;margin-top:36rpx}
+.selected-school{color:#007744;background:#ecfaf2;border-radius:20rpx;padding:24rpx;margin-top:24rpx}
+</style>
+<style scoped>
+.bind-page .bind-head{text-align:center;padding-top:12rpx}
+.school-mark{display:block;width:104rpx;height:104rpx;margin:auto;border-radius:32rpx;box-shadow:0 10rpx 24rpx #078a4522}
+.bind-page .bind-title{font-size:40rpx;margin-top:20rpx}
+.bind-page .bind-sub{font-size:25rpx}
+.bind-page .bind-steps{margin-top:24rpx}
+.bind-page .bind-years{grid-template-columns:repeat(3,minmax(0,1fr));gap:14rpx}
+.bind-page .bind-year{min-height:92rpx;padding:16rpx 4rpx;text-align:center}
+.bind-page .bind-year-main{font-size:27rpx}
+.bind-page .bind-year-note{font-size:20rpx}
+.bind-page .selected-school{text-align:center;font-weight:600}
+.bind-page .bind-primary:not([disabled]){background:linear-gradient(105deg,#00bc69,#009c55);border-radius:50rpx;color:#fff}
+</style>
+
+<style scoped>
+.bind-page .school-mark{display:flex;align-items:center;justify-content:center;background:#00bd68;color:white;font-size:48rpx;font-weight:800;border-radius:32rpx}.bind-page .bind-head{padding-top:44rpx}.bind-page .bind-title{font-size:46rpx}.bind-page .bind-card{box-shadow:none;background:transparent;border:none;padding:12rpx 4rpx}.bind-card .bind-card-title{display:none}.bind-page .bind-steps{max-width:500rpx;width:90%;margin:30rpx auto 12rpx}
 </style>

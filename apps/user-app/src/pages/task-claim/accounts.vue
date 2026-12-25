@@ -1,7 +1,9 @@
 <template>
  <view class="multi">
+    <CampusReviewHeader :title="batch?'批次交单':taskId?'选择账号':'我的平台账号'" fallback="/pages/index/index" />
   <view class="hero">
-   <view class="big">{{ batch ? orders[0]?.title || '批次详情' : taskId ? '选择接单账号' : '我的平台账号' }}</view>
+   <view v-if="batch||taskId" class="batch-emblem"><image src="/static/task-v2/note.jpg" mode="aspectFill"/><text>{{ batch?paid+' / '+orders.length+' 份已发放':'已选 '+selected.length+' 份' }}</text></view>
+   <view v-if="batch" class="big">{{ batch ? orders[0]?.title || '批次详情' : taskId ? '选择接单账号' : '我的平台账号' }}</view>
    <view v-if="batch">共 {{ orders.length }} 份 · 已通过 {{ approved }} 份 · 已发放 {{ paid }} 份</view>
    <view v-else-if="taskId">{{ platformName(rule.platform) }} · 最低 {{ rule.followers }} 粉丝 · 本次最多 {{ limit }} 份</view>
    <view v-else>实名登记后，每个平台账号独立审核</view>
@@ -28,13 +30,13 @@
     <view class="sub">一号一份，每份独立领取素材、交单和结算。取消不返还本周期领取次数。</view>
    </view>
    <view v-for="a in rows" :key="a.id" class="box" :class="{chosen:selected.includes(a.id)}" @click="toggle(a)">
-    <view class="row"><text>{{ a.nickname }}</text><text class="link">{{ selected.includes(a.id)?'✓ 已选择':label(a) }}</text></view>
+    <view class="row"><text class="account-name"><text class="initial">{{ (a.nickname||a.handle||'账').slice(0,1) }}</text>{{ a.nickname }}</text><text class="link">{{ selected.includes(a.id)?'✓ 已选择':label(a) }}</text></view>
     <view class="sub">{{ platformName(a.platform) }} · {{ a.handle }} · {{ a.followers }} 粉丝</view>
     <view v-if="a.status==='pending'" class="sub">请在账号主页简介暂填核验码 {{ a.challenge }}，审核后可移除。</view>
     <view v-if="a.status==='rejected'" class="warn">{{ a.note }}</view>
     <button v-if="!taskId && a.status==='rejected'" size="mini" @click.stop="revise(a)">修改后重新提交</button>
    </view>
-   <button v-if="taskId" class="primary" :disabled="busy||!selected.length" @click="claim">确认领取 {{ selected.length }} 份素材与任务</button>
+   <view v-if="taskId" class="claim-dock"><button class="primary" :disabled="busy||!selected.length" @click="claim">确认领取 {{ selected.length }} 份素材与任务</button></view>
    <button v-if="taskId" @click="register">登记其他平台账号</button>
    <view v-else id="registration" class="box">
     <view class="big">{{ revision?'修改账号资料':'登记新账号' }}</view>
@@ -51,6 +53,7 @@
  </view>
 </template>
 <script setup lang="ts">
+import CampusReviewHeader from '@/components/CampusReviewHeader.vue'
 import {computed,ref} from 'vue'
 import {onLoad,onShow} from '@dcloudio/uni-app'
 import {apiRequest} from '@/api/http'
@@ -161,4 +164,30 @@ async function claim(){
 .warn{color:#ad451f}.chosen{box-shadow:inset 0 0 0 3rpx #159480;background:#f3fffc}
 .primary{background:#087c6c;color:white;margin:24rpx 0;border-radius:18rpx}
 input,.line{padding:24rpx 8rpx;border-bottom:1px solid #edf0f4}
+</style>
+<style scoped>
+.multi{background:#f4f8f5 url('/static/task-v2/sky.jpg') center top / 100% 260rpx no-repeat;padding-bottom:calc(140rpx + env(safe-area-inset-bottom))}
+.multi .hero{background:none;color:#163729;padding:44rpx 16rpx}
+.multi .hero .sub{color:#3e604d}
+.multi .box{background:white;border-radius:26rpx;box-shadow:0 6rpx 18rpx #0b4f2809}
+.multi .box.chosen{background:#ecfaf2;border-color:#00ad60}
+.multi .box .link,.multi .select-all{color:#00884e}
+.multi .batch-filter.active,.multi .primary:not([disabled]){background:linear-gradient(105deg,#00bc69,#009c55);border-radius:50rpx;color:#fff}
+.multi .claim-dock{position:fixed;bottom:0;left:0;right:0;background:white;padding:18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));z-index:10}
+.multi .claim-dock .primary{margin:0;width:100%}
+.multi .hero{background:linear-gradient(90deg,#fffffffa,#ffffffe6 68%,#ffffff85);border-radius:28rpx;padding:32rpx;margin-bottom:18rpx}
+</style>
+<style scoped>
+.multi .hero{margin-top:40rpx;background:white;padding:24rpx}
+.batch-emblem{display:flex;align-items:center;gap:20rpx;font-size:36rpx;font-weight:750;color:#087949}
+.batch-emblem image{width:84rpx;height:84rpx;border-radius:20rpx}
+.multi .hero .big{font-size:28rpx;margin:12rpx 0}
+.multi .box.batch-order{border-radius:0;margin:0;padding:30rpx;border-bottom:1px solid #eef2ef;box-shadow:none}
+.multi .filters{padding:18rpx 0}
+.account-name{display:flex;align-items:center;gap:14rpx;font-weight:700}
+.initial{display:inline-block;text-align:center;background:#dff4e8;color:#096f41;width:54rpx;line-height:54rpx;border-radius:50%}
+</style>
+
+<style scoped>
+.multi{background:#f4f8f5 url('/static/task-v2/sky.jpg') center top / 100% 240rpx no-repeat;padding-top:0;box-sizing:border-box}.multi .hero{padding:28rpx;background:white;border-radius:28rpx;box-shadow:0 4rpx 0 #112d1910}.multi .batch-emblem{font-size:34rpx;font-weight:700}.multi .hero>view:last-child{margin-top:18rpx;padding:12rpx;background:#effaf3;color:#24794c;border-radius:12rpx}
 </style>

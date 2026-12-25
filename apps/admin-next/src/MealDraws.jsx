@@ -1,3 +1,4 @@
+import DetailPage from './DetailPage.jsx'
 import './meals.css'
 import dayjs from 'dayjs'
 import React, {useEffect, useState} from 'react'
@@ -29,6 +30,9 @@ export function Activities(){
   const [list,show]=useState(null)
   const [action,act]=useState(null)
   const [reason,setReason]=useState('')
+  const [search,setSearch]=useState('')
+  const [activityState,setActivityState]=useState('all')
+  const [person,setPerson]=useState('')
   const [filter,setFilter]=useState('all')
   const [form]=Form.useForm()
   const mode=Form.useWatch('mode',form)
@@ -36,7 +40,7 @@ export function Activities(){
     setBusy(true);setError('')
     try{
       const result=await adminRequest(base+'/'+d.id+'/records')
-      show({...d,rows:result.items});setFilter('all')
+      show({...d,rows:result.items});setFilter('all');setPerson('')
     }catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
@@ -70,14 +74,21 @@ export function Activities(){
   return <Space direction="vertical" size="large" style={{width:'100%'}}>
     {alert}
     {data.appeals?.map(a=><Alert key={a.id} type="warning" message={'待处理申诉 #'+a.id+' · '+a.appeal} action={<Button onClick={()=>records(data.items.find(d=>d.id===a.draw_id))}>查看名单</Button>}/>)}
-    <Card title="霸王餐活动" extra={<Space><Button onClick={load} disabled={busy}>刷新</Button><Button type="primary" disabled={busy} onClick={()=>open(null)}>发布活动</Button></Space>}>
-      <Table rowKey="id" loading={busy} dataSource={data.items} scroll={{x:1420}} columns={[
+    <div className="nx-page-title"><h2>霸王餐活动</h2><Space><Button onClick={load} disabled={busy}>刷新</Button><Button type="primary" disabled={busy} onClick={()=>open(null)}>发布活动</Button></Space></div>
+      <div className="nx-metrics">
+       {[['活动数',data.items.length],...Object.entries({participants:'报名人次',issued:'已发券',redeemed:'已核销'}).map(([key,name])=>[name,data.items.reduce((n,r)=>n+Number(r[key]||0),0)])].map(([name,n])=>
+        <div key={name}>{name}<b>{n}</b></div>)}
+      </div>
+      <Card size="small"><Space wrap><Input allowClear style={{width:260}} placeholder="搜索活动或核销门店" value={search} onChange={e=>setSearch(e.target.value)}/><Select aria-label="活动状态" style={{width:154}} value={activityState} onChange={setActivityState} options={['all','active','ended','paused','hidden'].map(value=>({value,label:states[value]||'全部状态'}))}/>
+      <Button onClick={()=>{setSearch('');setActivityState('all')}}>重置</Button></Space></Card>
+      <Card>
+      <Table rowKey="id" loading={busy} dataSource={data.items.filter(r=>activityState==='all'||activityState===(r.status==='active'&&dayjs(r.draw_at).isBefore(dayjs())?'ended':r.status)).filter(r=>[r.title,r.store].some(v=>String(v||'').toLowerCase().includes(search.trim().toLowerCase())))} scroll={{x:1050}} columns={[
         {title:'活动',dataIndex:'title',width:180},
-        {title:'状态',render:(_,r)=><Tag color={r.status==='active'?'green':'default'}>{dayjs(r.draw_at).isBefore(dayjs())?'报名截止':states[r.status]}</Tag>},{title:'核销门店',dataIndex:'store'},
+        {title:'状态',render:(_,r)=><Tag color={r.status==='active'?'green':'default'}>{r.status==='active'&&dayjs(r.draw_at).isBefore(dayjs())?'报名截止':states[r.status]}</Tag>},{title:'核销门店',dataIndex:'store'},
         {title:'开奖方式',render:(_,r)=><Tag>{r.mode==='instant'?'即抽 '+r.chance+'%':r.drawn_at?'已统一开奖':'定时开奖'}</Tag>},
         {title:'报名人数',dataIndex:'participants'},{title:'已发券 / 名额',render:(_,r)=>r.issued+' / '+r.quota},
-        {title:'报名截止',dataIndex:'draw_at'},{title:'餐券到期',dataIndex:'expires_at'},
-        {title:'管理',fixed:'right',width:385,render:(_,r)=><Space wrap>
+        {title:'报名截止 / 餐券到期',width:154,render:(_,r)=><>{r.draw_at}<br/>{r.expires_at}</>},
+        {title:'管理',fixed:'right',width:220,render:(_,r)=><Space wrap>
           <Button size="small" onClick={()=>records(r)}>名单与履约</Button>
           <Button size="small" onClick={()=>open(r,true)}>复制</Button>
           {r.status!=='ended'&&dayjs(r.draw_at).isAfter(dayjs())&&<>
@@ -96,14 +107,17 @@ export function Activities(){
         {title:'操作',render:(_,r)=><Button onClick={()=>{setFeedback('');setEntry(r)}}>查看图文</Button>}
       ]}/>
     </Card>
-    <Drawer width={950} open={!!list} onClose={()=>show(null)} title={list?.title+' · 报名与履约'}>
+    <DetailPage open={!!list} onClose={()=>show(null)} title={'报名与履约 · '+list?.title}>
       {alert}
       {list&&<>
+        <div className="nx-metrics">{[['报名人次',list.rows.length],['已中奖',list.rows.filter(r=>r.won_at).length],['已核销',list.rows.filter(r=>r.redeemed_at).length],['已完成',list.rows.filter(r=>r.state==='approved').length]].map(([label,n])=><div key={label}>{label}<b>{n}</b></div>)}</div>
         <Space wrap>
+          <Input allowClear placeholder="用户昵称、编号" value={person} onChange={e=>setPerson(e.target.value)}/>
           <Select style={{width:180}} value={filter} onChange={setFilter} options={Object.entries({all:'全部报名',won:'中奖名单',used:'核销记录',late:'逾期记录',appeal:'待处理申诉'}).map(([value,label])=>({value,label}))}/>
+          <Button onClick={()=>{setFilter('all');setPerson('')}}>重置</Button>
           <span>已核销 {list.rows.filter(r=>r.redeemed_at).length} · 已完成 {list.rows.filter(r=>r.state==='approved').length}</span>
         </Space>
-        <Table rowKey="id" dataSource={list.rows.filter(r=>({all:true,won:r.won_at,used:r.redeemed_at,late:r.overdue_at,appeal:r.appeal&&!r.decision})[filter])}
+        <Table scroll={{x:780}} rowKey="id" dataSource={list.rows.filter(r=>[r.nickname,r.id,r.public_id].some(v=>String(v??"").toLowerCase().includes(person.trim().toLowerCase()))).filter(r=>({all:true,won:r.won_at,used:r.redeemed_at,late:r.overdue_at,appeal:r.appeal&&!r.decision})[filter])}
           expandable={{expandedRowRender:r=><>
             <p>报名 {r.created_at} · 中奖 {r.won_at||'—'} · 核销人员 {r.redeemer||'—'}</p>
             {r.appeal&&<p>申诉 · {r.appeal} · {r.decision||'待处理'}</p>}
@@ -117,7 +131,7 @@ export function Activities(){
             {title:'处理',render:(_,r)=><Space wrap>{[r.reason?'unblock':'block',r.overdue_at&&!r.waived_at&&r.state!=='approved'?'waive':null,r.appeal&&!r.decision?'reject':null].filter(Boolean).map(k=><Button size="small" key={k} onClick={()=>{act({k,id:r.id});setReason('')}}>{states[k]}</Button>)}</Space>}
           ]}/>
       </>}
-    </Drawer>
+    </DetailPage>
     <Modal open={!!action} title={states[action?.k]} confirmLoading={busy} okButtonProps={{disabled:!reason.trim()}} onCancel={()=>act(null)} onOk={()=>save('/'+action.id+'/resolve',{reason,action:action.k})}>
       {alert}<Input.TextArea value={reason} maxLength={200} onChange={e=>setReason(e.target.value)} placeholder="填写处理原因，用户可见"/>
     </Modal>

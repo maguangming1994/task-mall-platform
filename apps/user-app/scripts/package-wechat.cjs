@@ -313,7 +313,26 @@ async function pack() {
     usePublishedArt()
     if (process.env.WECHAT_LOCAL_BUNDLE !== '1') require('./wechat-bundle.cjs')()
   }
+  // Subpackages cannot resolve root-level API and utility modules through relative imports.
+  // 搬迁与 require 重写统一交给 wechat-modules.cjs：它会把仅被分包引用的模块移入分包并改写路径。
+  // 前置再拷贝一份会让搬迁目标提前存在，从而触发 Module collision 中断打包。
   require('./wechat-modules.cjs')(app, walk('.'), scope)
+  for (const file of walk('.').filter(f => f.endsWith('.js'))) {
+    const owner = scope(file)
+    if (!owner) continue
+    const code = read(file)
+    for (const match of code.matchAll(/require\("(?:\.\.\/)+((?:api|utils|stores|constants|platform|components)\/[^"?]+)"\)/g)) {
+      const relative = match[1]
+      const source = relative.replaceAll('/', path.sep)
+      const destination = path.posix.join(owner, relative)
+      if (fs.existsSync(source) && !fs.existsSync(destination)) write(destination, fs.readFileSync(source))
+    }
+  }
+  // 素材在 bundle 清单里的键是 art/life-4-30-396-76-60.jpg（没有 life/ 子目录），
+  // 落到分包时必须保持同样的相对路径，否则运行时按清单拼接的地址取不到图。
+  const supportArt = 'pages/support/static/art/life-4-30-396-76-60.jpg'
+  const supportArtSource = path.resolve(__dirname, '../public/static/art/life/life-4-30-396-76-60.jpg')
+  if (fs.existsSync(supportArtSource) && !fs.existsSync(supportArt)) write(supportArt, fs.readFileSync(supportArtSource))
   require('./wechat-tab-icons.cjs')(walk('.'))
   const sizes = {}
   for (const f of walk('.')) {
@@ -348,4 +367,5 @@ function usePublishedArt() {
 const root = path.resolve(__dirname, '../dist/build')
 process.chdir(path.join(root,'mp-weixin'))
 pack().catch(e=>{console.error(e);process.exitCode=1})
+
 

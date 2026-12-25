@@ -16,7 +16,7 @@ export default ({ command }) => ({
   cacheDir: '.vite',
   optimizeDeps: { include: ['dayjs'] },
   resolve: {
-    alias: Object.fromEntries(['react-dom', 'react', 'antd', '@ant-design/icons', 'dayjs'].map(name =>
+    alias: Object.fromEntries(['react-dom', 'react', 'antd', '@ant-design/icons', 'dayjs', 'pinyin-pro'].map(name =>
       [name, resolve(legacy, 'node_modules', name)]))
   },
   server: {

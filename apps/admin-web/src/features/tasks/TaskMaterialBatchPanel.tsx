@@ -1,5 +1,7 @@
+import { MaterialUploadContext } from './MaterialUploadContext'
+import { useContext } from 'react'
 import { CloudUploadOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined, PlusOutlined, RobotOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Form, Image, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, Upload, message } from 'antd'
+import { Alert, Button, Card, Form, Image, Input, Modal, Popconfirm, Progress, Select, Space, Table, Tag, Typography, Upload, message } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { TaskMaterialAnalysisModal } from './TaskMaterialAnalysisModal'
 import { MaterialAiUsageButton } from './MaterialAiUsageButton'
@@ -27,11 +29,22 @@ function fileListToFiles(fileList: Array<{ originFileObj?: File }>): File[] {
   return fileList.map((item) => item.originFileObj).filter((file): file is File => Boolean(file))
 }
 
+function FilePreview({file}: {file: File}) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [file])
+  return <Space>{url && <Image width={44} height={44} style={{objectFit:'cover',borderRadius:6}} src={url} alt={file.name}/>}{file.name}</Space>
+}
+
 export function TaskMaterialBatchPanel({ canManage, onChanged }: Props) {
   const [items, setItems] = useState<TaskMaterialBatch[]>([])
   const [preview, setPreview] = useState<TaskMaterialBatch | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [analysisOpen, setAnalysisOpen] = useState(false)
+  const UploadSurface = useContext(MaterialUploadContext)
   const [uploadTarget, setUploadTarget] = useState<TaskMaterialBatch | null>(null)
   const [uploadFiles, setUploadFiles] = useState<Record<string, Array<{ originFileObj?: File }>>>({})
   const [loading, setLoading] = useState(false)
@@ -61,6 +74,13 @@ export function TaskMaterialBatchPanel({ canManage, onChanged }: Props) {
 
   const openUpload = (item: TaskMaterialBatch) => { setUploadTarget(item); setUploadFiles({}) }
 
+  const pairing = (uploadTarget?.slot_definitions ?? []).map(slot => ({
+    ...slot, files: fileListToFiles(uploadFiles[slot.key] ?? []),
+  }))
+  const pairCount = Math.max(0, ...pairing.map(slot => slot.files.length))
+  const filledSlots = pairing.reduce((total, slot) => total + slot.files.length, 0)
+  const slotCapacity = pairCount * pairing.length
+  const complete = pairCount > 0 && pairing.every(slot => slot.files.length === pairCount)
   const submitUpload = async () => {
     if (!uploadTarget) return
     const groups = uploadTarget.slot_definitions.map((slot) => ({ slot, files: fileListToFiles(uploadFiles[slot.key] ?? []) }))
@@ -107,7 +127,7 @@ export function TaskMaterialBatchPanel({ canManage, onChanged }: Props) {
     <Button icon={<PlusOutlined />} onClick={() => { form.setFieldsValue({ release_policy: 'usage_based', slot_definitions: [{ key: 'storefront', label: '门头图' }, { key: 'menu', label: '菜单图' }, { key: 'cashier', label: '收银图' }] }); setCreateOpen(true) }}>新建素材包</Button>
   </Space>}>
     {contextHolder}
-    <Alert showIcon type="info" message="按槽位分栏上传图片，各栏数量一致时按选择顺序配对成组：第 1 组拿每栏第 1 张，第 2 组拿每栏第 2 张。发布任务时锁定快照，领取时一人一组、全批次不重复；组数必须不少于奖励总名额。" style={{ marginBottom: 16 }} />
+    <Alert showIcon type="info" message="按槽位分栏上传图片，各栏数量一致时按选择顺序配对成组：第 1 组拿每栏第 1 张，第 2 组拿每栏第 2 张。发布任务时锁定快照，领取时每份一组、全批次不重复；组数必须不少于奖励总名额。" style={{ marginBottom: 16 }} />
     <Table rowKey="id" loading={loading} dataSource={items} pagination={false} locale={{ emptyText: '暂无素材包' }} columns={[
       { title: '素材包', render: (_: unknown, item: TaskMaterialBatch) => <Space direction="vertical" size={0}><strong>{item.name}</strong><Typography.Text type="secondary">{item.slot_definitions.map((slot) => slot.label).join(' + ')}</Typography.Text></Space> },
       { title: '组数', render: (_: unknown, item: TaskMaterialBatch) => `${item.valid_set_count} 组 / 每组 ${item.slot_definitions.length} 张` },
@@ -147,18 +167,39 @@ export function TaskMaterialBatchPanel({ canManage, onChanged }: Props) {
       </Form>
     </Modal>
 
-    <Modal title={uploadTarget ? `上传素材 · ${uploadTarget.name}` : '上传素材'} open={uploadTarget !== null} onCancel={() => setUploadTarget(null)} onOk={() => void submitUpload()} okText="配对并生成素材组" confirmLoading={loading} width={760} destroyOnHidden>
-      <Alert showIcon type="warning" message="每个槽位选择的图片数量必须一致；数量不一致会直接拒绝，避免出现半组素材。同一张图片不能重复使用。" style={{ marginBottom: 16 }} />
+    <UploadSurface title={uploadTarget ? `上传素材 · ${uploadTarget.name}` : '上传素材'} open={uploadTarget !== null} onCancel={() => setUploadTarget(null)} onOk={() => void submitUpload()} okButtonProps={{ disabled: !complete }} okText="配对并生成素材组" confirmLoading={loading} width={760} destroyOnHidden>
+      {UploadSurface === Modal ? <Alert showIcon type="warning" message="每个槽位选择的图片数量必须一致；数量不一致会直接拒绝，避免出现半组素材。同一张图片不能重复使用。" style={{ marginBottom: 16 }} /> : (
+        <div className="nx-pair-progress">
+          <div><b>批量导入素材</b><p>按下方类别选择图片，按顺序配对。每类数量须一致，图片不可重复。</p></div>
+          <div>
+            <b>已选 {filledSlots} 张　/　预计 {pairCount} 组</b>
+            <Progress percent={slotCapacity ? Math.round(100 * filledSlots / slotCapacity) : 0} showInfo={false} strokeColor="#00ae62" />
+            <small>{complete ? '数量已对齐，提交后校验重复图片' : pairCount ? '还缺 ' + (slotCapacity - filledSlots) + ' 张' : '每份领取独立分配一组素材'}</small>
+          </div>
+        </div>
+      )}
       <Space direction="vertical" style={{ width: '100%' }} size="large">
         {uploadTarget?.slot_definitions.map((slot) => <div key={slot.key}>
           <Typography.Text strong>{slot.label}</Typography.Text>
           <Typography.Text type="secondary" style={{ marginLeft: 8 }}>{fileListToFiles(uploadFiles[slot.key] ?? []).length} 张</Typography.Text>
-          <Upload multiple accept="image/jpeg,image/png,image/webp" beforeUpload={() => false} fileList={(uploadFiles[slot.key] ?? []) as never} onChange={({ fileList }) => setUploadFiles((current) => ({ ...current, [slot.key]: fileList as Array<{ originFileObj?: File }> }))} listType="picture">
+          <Upload multiple accept="image/jpeg,image/png,image/webp" beforeUpload={() => false} fileList={(uploadFiles[slot.key] ?? []) as never} onChange={({ fileList }) => setUploadFiles((current) => ({ ...current, [slot.key]: fileList as Array<{ originFileObj?: File }> }))} listType={UploadSurface === Modal ? "picture" : "text"}>
             <Button icon={<CloudUploadOutlined />} block>选择{slot.label}</Button>
           </Upload>
         </div>)}
       </Space>
-    </Modal>
+      {pairCount > 0 && <>
+        <Alert style={{ marginTop: 16 }} type={complete ? 'success' : 'warning'}
+          message={complete ? '预计生成 ' + pairCount + ' 组 · 每份领取分配一组' : '素材数量不齐，请补全缺少的图片'} />
+        <Table<number> size="small" rowKey={i => String(i)} pagination={{ pageSize: 4, hideOnSinglePage: true }}
+          dataSource={Array.from({ length: pairCount }, (_, i) => i)} scroll={{ x: true }}
+          columns={[{ title: '组号', render: (_, i) => i + 1 }, ...pairing.map(slot => ({
+            key: slot.key, title: slot.label, render: (_: unknown, i: number) => slot.files[i] ? (UploadSurface === Modal ? slot.files[i].name : <FilePreview file={slot.files[i]}/>) : <Typography.Text type="danger">缺图</Typography.Text>,
+          })), ...(UploadSurface === Modal ? [] : [{
+            key: 'pairing', title: '分组状态', render: (_: unknown, i: number) =>
+              pairing.every(slot => slot.files[i]) ? <Tag color="green">待分配</Tag> : <Tag color="orange">待补齐</Tag>,
+          }]) ]} />
+      </>}
+    </UploadSurface>
 
     <Modal title={preview ? `素材组预览 · ${preview.name}` : '素材组预览'} width={900} open={preview !== null} onCancel={() => setPreview(null)} footer={null} destroyOnHidden>
       {preview && <Alert showIcon type="info" style={{ marginBottom: 12 }} message={`共 ${preview.valid_set_count} 组，按上传顺序配对；每组内图片互不相同，不同组之间也不重复。`} />}

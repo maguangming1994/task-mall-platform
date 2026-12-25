@@ -3,6 +3,16 @@
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_store" />
     <view v-else-if="loading" class="empty">加载中…</view>
     <template v-else-if="store">
+      <view class="card modes">
+        <view v-if="store.support_delivery" class="mode" :class="{ active: deliveryMode === 'delivery' }" @tap="switchMode('delivery')">
+          <text class="mode-title">配送到校</text>
+          <text class="mode-sub">约 {{ store.delivery_minutes }} 分钟送达</text>
+        </view>
+        <view v-if="store.support_pickup" class="mode" :class="{ active: deliveryMode === 'pickup' }" @tap="switchMode('pickup')">
+          <text class="mode-title">到店自提</text>
+          <text class="mode-sub">免配送费</text>
+        </view>
+      </view>
       <view v-if="deliveryMode === 'delivery'" class="card address" @tap="addressPicker = true">
         <template v-if="selectedAddress">
           <view class="address-main">
@@ -21,16 +31,7 @@
         <text class="pickup-phone">联系电话：{{ store.contact_phone || store.service_phone || '—' }}</text>
       </view>
 
-      <view class="card modes">
-        <view v-if="store.support_delivery" class="mode" :class="{ active: deliveryMode === 'delivery' }" @tap="switchMode('delivery')">
-          <text class="mode-title">配送到校</text>
-          <text class="mode-sub">约 {{ store.delivery_minutes }} 分钟送达</text>
-        </view>
-        <view v-if="store.support_pickup" class="mode" :class="{ active: deliveryMode === 'pickup' }" @tap="switchMode('pickup')">
-          <text class="mode-title">到店自提</text>
-          <text class="mode-sub">免配送费</text>
-        </view>
-      </view>
+
 
       <view v-if="store.is_open_now === false" class="card preorder-tip" :class="{ resting: store.business_status === 'resting' }">
         <text class="preorder-title">{{ store.business_status === 'resting' ? '门店休息中' : `当前非营业时间${store.business_hours ? `（${store.business_hours}）` : ''}` }}</text>
@@ -44,14 +45,15 @@
       </view>
 
       <view class="card">
-        <view class="card-title">商品清单</view>
+        <view class="card-title">{{ store.name }} · 商品清单</view>
         <view v-for="item in storeItems" :key="item.id" class="line">
+          <image v-if="item.image_url" class="order-thumb" :src="item.image_url" mode="aspectFill" />
           <view class="line-main">
             <text class="line-name">{{ item.product_name }}</text>
             <text class="line-sku">{{ item.sku_name }}<text v-if="item.options_text"> · {{ item.options_text }}</text></text>
           </view>
           <text class="line-quantity">×{{ item.quantity }}</text>
-          <text class="line-price">{{ money(item.unit_cash_amount ?? 0) }}</text>
+          <text class="line-price">{{ money((item.unit_cash_amount ?? 0) * item.quantity) }}</text>
         </view>
         <view v-if="storeItems.length === 0" class="empty small">该门店购物车为空。</view>
       </view>
@@ -293,4 +295,14 @@ onShow(() => { if (storeId.value && !loading.value) void load() })
 .sheet { width: 100%; max-height: 70vh; overflow-y: auto; background: #fff; border-radius: 28rpx 28rpx 0 0; padding: 28rpx 24rpx calc(28rpx + env(safe-area-inset-bottom)); }
 .sheet-title { font-size: 28rpx; font-weight: 700; color: #191b1f; margin-bottom: 12rpx; }
 .address-option { padding: 20rpx 0; border-bottom: 1rpx solid #f2f4f3; }
+</style>
+<style scoped>
+.page{background:linear-gradient(180deg,#d9f6ed 0,#f4f8f6 350rpx);min-height:100vh;box-sizing:border-box;color:#162d23}
+.page .card{background:#fff;border:0;border-radius:28rpx;box-shadow:0 6rpx 20rpx #16523409}
+.page .mode.active{border-color:#00ae63;background:#edfbf4;color:#00854b}
+.page .mode.active .mode-title,.page .mode.active .mode-sub{color:#00854b}
+.order-thumb{width:116rpx;height:116rpx;border-radius:20rpx;flex:none;margin-right:18rpx}
+.page .line-main{min-width:0;overflow-wrap:anywhere}
+.page .line-price{font-weight:700;color:#172b21}
+.page .card-title{border-left:7rpx solid #00ad60;padding-left:16rpx}
 </style>

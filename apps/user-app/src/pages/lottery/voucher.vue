@@ -1,6 +1,8 @@
 <template>
   <view class="sheet">
-    <view v-if="code">
+    <CampusReviewHeader :title="'中奖兑换券'" fallback="/pages/index/index" />
+    <view v-if="code" class="voucher-paper">
+      <view class="ticket-art">券</view>
       <view class="shop">{{ shop }}</view>
       <view class="title">{{ title }}</view>
       <view class="qr">
@@ -17,6 +19,7 @@
   </view>
 </template>
 <script setup lang="ts">
+import CampusReviewHeader from '@/components/CampusReviewHeader.vue'
 import {ref,computed} from 'vue'
 import {onLoad,onShow,onHide,onUnload} from '@dcloudio/uni-app'
 import qrcode from 'qrcode-generator'
@@ -59,7 +62,7 @@ onHide(stop)
 onUnload(stop)
 </script>
 <style scoped>
-.sheet{text-align:center;background:#fff8e8;padding:80rpx 32rpx;color:#54220e;min-height:90vh;font-size:26rpx}
+.sheet{text-align:center;padding:80rpx 32rpx;color:#54220e;min-height:90vh;font-size:26rpx}
 .title,.code{font-weight:bold;font-size:40rpx}
 .qr{box-sizing:content-box;width:420rpx;height:420rpx;margin:40rpx auto;padding:84rpx;background:white}
 .line{display:flex;height:20rpx}
@@ -67,4 +70,24 @@ onUnload(stop)
 .black{background:black}
 .notice{margin:36rpx auto;color:#98421d}
 button{background:#a5370c;color:white;border-radius:50rpx}
+</style>
+<style scoped>
+.sheet{color:#16291e;box-sizing:border-box;padding:68rpx 28rpx;min-height:100vh}
+.voucher-paper{background:white;padding:40rpx 20rpx;border-radius:34rpx;box-shadow:0 12rpx 42rpx #0c533413}
+.sheet .shop{color:#00834d;font-weight:700}
+.sheet .qr{margin:34rpx auto;background:white}
+.sheet .code{display:block;border-top:2rpx dashed #d4eade;padding-top:34rpx;margin-bottom:12rpx;letter-spacing:2rpx}
+.sheet .notice{color:#66766c;margin-bottom:10rpx}
+.sheet button{background:linear-gradient(105deg,#00bc69,#009c55);border-radius:50rpx;color:#fff;margin-top:36rpx}
+</style>
+
+<style scoped>
+.sheet{background:#f4f8f5 url('/static/task-v2/sky.jpg') center top / 100% 240rpx no-repeat;padding-top:0;box-sizing:border-box;min-height:100vh}.ticket-art{background:#ff9427;color:white;font-size:50rpx;line-height:98rpx;margin:auto;width:126rpx;height:98rpx;border-radius:16rpx;margin-bottom:18rpx}.sheet .voucher-paper{border-radius:28rpx;padding:40rpx 28rpx}.sheet .qr{margin:36rpx auto}.sheet .code{font-size:34rpx;letter-spacing:2rpx}
+</style>
+
+<style scoped>
+.sheet{display:flex;flex-direction:column;align-items:stretch;padding-bottom:calc(32rpx + env(safe-area-inset-bottom))}
+.sheet .voucher-paper{margin-bottom:30rpx}
+.sheet button{margin-top:auto;width:100%;min-height:88rpx;line-height:88rpx}
+.sheet .ticket-art{width:172rpx;height:98rpx;line-height:98rpx;border-radius:15rpx;background:linear-gradient(115deg,#ffbb3f,#ff8116)}
 </style>

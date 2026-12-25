@@ -1,0 +1,18 @@
+.page{
+  background:url('/static/task-v2/sky.jpg') center top / 100% 240rpx no-repeat,linear-gradient(#cef4ff,#effbef 480rpx,#f5f8f5 1100rpx);
+  min-height:100vh;box-sizing:border-box;color:#141b18
+}
+.page .tabs{display:flex;gap:0;padding:0;margin:0 26rpx 28rpx;background:white;border-radius:28rpx;box-shadow:0 5rpx 0 #112d1910;overflow:hidden}
+.page .tabs .tab{flex:1;position:relative;margin:0;text-align:center;padding:0;height:104rpx;line-height:104rpx;border:0;background:none;box-shadow:none;color:#707682;font-weight:400;font-size:28rpx}
+.page .tabs .active,.page .tabs .on{color:#00aa60;font-weight:700}
+.active::after,.on::after{content:"";position:absolute;bottom:12rpx;left:50%;transform:translateX(-50%);width:64rpx;height:6rpx;background:#00b867;border-radius:6rpx}
+.list,.body{padding:0 26rpx 48rpx}
+.page .panel,.page .card,.page .review-note{margin:0 0 28rpx;padding:32rpx;background:white;border-radius:28rpx;box-shadow:0 5rpx 0 #112d1910;overflow-wrap:anywhere}
+.page .title,.page .panel-title{font-weight:700;color:#141b18;font-size:32rpx}
+.page .panel-title,.case-heading{border-left:6rpx solid #00b36b;padding-left:14rpx}
+.page .meta,.page .line,.page .sub-no{line-height:1.75;color:#66727d;font-size:26rpx}
+.page .btn.primary,.page .act.approve{background:linear-gradient(120deg,#00bc70,#009d58);color:white;border-radius:50rpx}
+.page .act.reject{border-radius:48rpx;color:#bd4317;background:#fff2ec}
+.page .fields{display:flex;justify-content:space-between;gap:22rpx;color:#697381;font-size:26rpx;line-height:1.65;margin-top:12rpx}
+.fields .value{color:#101914;font-weight:600;text-align:right}
+.fields .late{color:#fa6026}

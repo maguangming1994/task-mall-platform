@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Alert, Button, Input, Spin} from 'antd'
 import {CloseOutlined, StarOutlined, StarFilled, SearchOutlined, ArrowRightOutlined} from '@ant-design/icons'
+import {pinyin} from 'pinyin-pro'
 import {listAdminPageFavorites,createAdminPageFavorite,deleteAdminPageFavorite} from '../../admin-web/src/api/admin'
 import {FavoritesContext} from '../../admin-web/src/features/favorites/FavoritesContext'
 
@@ -44,15 +45,33 @@ function Star({page,favorites}){
    onClick={()=>favorites.toggleFavorite(page.path)}/>
 }
 
+function textIndex(text){
+ const value=text||''
+ return {
+   plain:value.toLowerCase(),
+   full:pinyin(value,{toneType:'none',separator:''}).toLowerCase(),
+   initials:pinyin(value,{pattern:'first',toneType:'none',type:'array'}).join('').toLowerCase()
+ }
+}
+function textHit(index,q){
+ return index.plain.includes(q)||index.full.includes(q)||index.initials.includes(q)
+}
+function pageHit(p,label,q){
+ if(!q)return true
+ if([p.title,p.description,label].some(text=>textHit(textIndex(text),q)))return true
+ const path=p.path.toLowerCase()
+ return q.startsWith('/')?path.includes(q):path.split('/').some(segment=>segment.startsWith(q))
+}
+
 function Library({spaces,favorites,onlySaved,filters,change}){
  const {query='',domain=''}=filters
  const search=query=>change({...filters,query})
  const choose=domain=>change({...filters,domain})
+ const keyword=query.trim().toLowerCase()
  const domains=spaces.filter(s=>s.pages.some(p=>p.path!=='/apps'&&(!onlySaved||favorites.favoritePaths.includes(p.path))))
  const selected=domains.some(s=>s.label===domain)?domain:''
  const list=domains.filter(s=>!selected||s.label===selected).map(s=>({...s,pages:s.pages.filter(p=>
-    p.path!=='/apps'&&(!onlySaved||favorites.favoritePaths.includes(p.path))&&
-    (p.title+' '+p.path+' '+(p.description||'')).toLowerCase().includes(query.trim().toLowerCase())
+    p.path!=='/apps'&&(!onlySaved||favorites.favoritePaths.includes(p.path))&&pageHit(p,s.label,keyword)
  )})).filter(s=>s.pages.length)
  return <div className="nx-library">
    <div className="nx-heading"><div><h1>{onlySaved?'我的收藏':'应用中心'}</h1>

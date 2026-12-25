@@ -142,6 +142,7 @@ export function TaskPublishOptionPage() {
   return (
     <div className="xq-page">
       {contextHolder}
+      <div style={{borderLeft:'4px solid #00ad60',padding:'8px 14px',background:'#f0faf5',color:'#126345',fontWeight:600}}>任务类型 {scenarios.length}　·　任务标签 {tags.length}</div>
       <PageHead
         title="任务发布配置"
         extra={canManage ? (
@@ -163,7 +164,7 @@ export function TaskPublishOptionPage() {
                   只有达人任务类型会在小程序显示达人任务类目和最低参与等级。排序值越小越靠前。
                 </p>
                 <div className="xq-card xq-table">
-                  <Table rowKey="id" size="middle" loading={loading} columns={scenarioColumns} dataSource={scenarios} pagination={false} />
+                  <Table scroll={{x:true}} rowKey="id" size="middle" loading={loading} columns={scenarioColumns} dataSource={scenarios} pagination={false} />
                 </div>
               </>
             ),
@@ -173,7 +174,7 @@ export function TaskPublishOptionPage() {
             label: '任务标签',
             children: (
               <div className="xq-card xq-table">
-                <Table rowKey="id" size="middle" loading={loading} columns={tagColumns} dataSource={tags} pagination={false} />
+                <Table scroll={{x:true}} rowKey="id" size="middle" loading={loading} columns={tagColumns} dataSource={tags} pagination={false} />
               </div>
             ),
           },

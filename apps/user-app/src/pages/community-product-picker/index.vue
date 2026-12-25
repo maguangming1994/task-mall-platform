@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <CampusReviewHeader title="选择分享商品" fallback="/pages/index/index" />
     <view class="search-bar">
       <view class="search-input-wrap">
         <image src="/static/icons/market/search.png" mode="aspectFit" style="width:30rpx;height:30rpx;vertical-align:middle;flex:none" />
@@ -13,6 +14,7 @@
         />
         <text v-if="keywordInput" class="search-clear" @click="clearKeyword">×</text>
       </view>
+      <text class="search-go" @click="onSearch">搜索</text>
     </view>
 
     <view v-if="loading && items.length === 0" class="state"><text class="state-text">加载中…</text></view>
@@ -23,6 +25,7 @@
     </view>
 
     <view v-else class="list">
+      <text class="results-heading">本校可分享商品</text>
       <view
         v-for="item in items"
         :key="item.id"
@@ -51,12 +54,13 @@
       <view v-else class="confirm-selected confirm-selected-empty">
         <text>请选择要分享的商品</text>
       </view>
-      <button class="confirm-btn" :disabled="!selected" @click="confirmSelection">确认选择</button>
+      <button class="confirm-btn" :disabled="!selected" @click="confirmSelection">{{ selected ? '确认分享 1 件商品' : '确认选择' }}</button>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import CampusReviewHeader from '@/components/CampusReviewHeader.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onReachBottom } from '@dcloudio/uni-app'
 import { listShareableProducts, type CommunityShareableProduct } from '@/api/community'
@@ -81,12 +85,14 @@ const noMore = computed(() => items.value.length > 0 && items.value.length >= to
 
 function coverUrl(url: string | null) {
   if (!url) return ''
-  if (/^(https?:|data:|blob:)/i.test(url) || url.startsWith('/api/')) return url
+  if (/^(https?:|data:|blob:)/i.test(url) || url.startsWith('/api/') || url.startsWith('/static/')) return url
   return apiUrl(url.startsWith('/') ? url : `/${url}`)
 }
 
+let generation = 0
 async function load(reset = false) {
-  if (loading.value) return
+  if (loading.value && !reset) return
+  const id = ++generation
   if (reset) {
     page.value = 1
     items.value = []
@@ -98,12 +104,15 @@ async function load(reset = false) {
       page: page.value,
       page_size: pageSize,
     })
+    if (id !== generation) return
     total.value = result.pagination.total
     items.value = reset ? result.items : [...items.value, ...result.items]
   } catch {
+    if (id !== generation) return
+    if (!reset) page.value -= 1
     uni.showToast({ title: '加载失败，请稍后重试', icon: 'none' })
   } finally {
-    loading.value = false
+    if (id === generation) loading.value = false
   }
 }
 
@@ -120,6 +129,7 @@ function onSearch() {
   void load(true)
 }
 function clearKeyword() {
+  if (searchTimer) clearTimeout(searchTimer)
   keywordInput.value = ''
   keyword.value = ''
   void load(true)
@@ -353,4 +363,23 @@ onReachBottom(() => {
 .confirm-btn[disabled] {
   opacity: 0.5;
 }
+</style>
+<style scoped>
+.page{background:#f4f8f5 url('/static/task-v2/sky.jpg') center top / 100% 240rpx no-repeat;box-sizing:border-box;padding-bottom:calc(240rpx + env(safe-area-inset-bottom))}
+.page .search-bar{display:flex;align-items:center;gap:16rpx;background:#ffffffed;margin:0 20rpx;border-radius:44rpx;padding:10rpx 16rpx}
+.search-input-wrap{flex:1;min-width:0}
+.search-go{padding:14rpx 28rpx;font-size:26rpx;background:linear-gradient(105deg,#00bc69,#009c55);border-radius:50rpx;color:#fff}
+
+.page .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22rpx;padding:28rpx 22rpx}
+.page .picker-item{position:relative;display:block;overflow:hidden;margin:0;padding:0;border-radius:26rpx;background:white;border:3rpx solid transparent;box-sizing:border-box;box-shadow:0 5rpx 16rpx #154a2c09}
+.page .picker-item.selected{border-color:#00b765;background:#f5fffa}
+.page .picker-cover{width:100%;height:262rpx;border-radius:0;margin:0}
+.page .picker-info{padding:18rpx;margin:0}
+.page .picker-check{position:absolute;bottom:18rpx;right:16rpx;margin:0}
+.page .picker-price{color:#ed641f;font-size:30rpx}
+.page .list-tip{grid-column:1/-1}
+.page .confirm-btn:not([disabled]){background:linear-gradient(105deg,#00bc69,#009c55);border-radius:50rpx;color:#fff}
+
+.results-heading{grid-column:1/-1;border-left:6rpx solid #00b86a;padding-left:14rpx;font-size:30rpx;font-weight:700;margin:22rpx 4rpx 4rpx}
+.page .search-bar{margin:0 28rpx}
 </style>

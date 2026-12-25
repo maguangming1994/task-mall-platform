@@ -45,7 +45,9 @@ module.exports = function splitModules(app, files, scope) {
       empty.push(file)
       continue
     }
-    if (fs.existsSync(file.slice(0,-3)+'.json')) throw Error('Relocate component first: '+file)
+    // 组件不搬迁：微信允许分包页面用相对路径引用主包组件（本项目无独立分包），
+    // 强行拆分会把 .js 与 .json/.wxml/.wxss 拆散导致组件失效。
+    if (fs.existsSync(file.slice(0,-3)+'.json')) continue
     moved.add(file)
   }
 

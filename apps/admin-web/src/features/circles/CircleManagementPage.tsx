@@ -460,6 +460,10 @@ export function CircleManagementPage() {
           <Button icon={<PlusOutlined />} type="primary" onClick={openCreate}>新增圈子</Button>
         </Space>
 
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:14,marginBottom:18}}>
+          {[['当前圈子',items.length],['成员人次',items.reduce((total,row)=>total+Number(row.member_count||0),0)],['需审核入圈',items.filter(row=>row.access_mode==='review').length],['口令入圈',items.filter(row=>row.access_mode==='code').length]].map(([label,value])=>
+            <div key={label} style={{background:'#f3faf6',borderRadius:12,padding:16}}>{label}<strong style={{display:'block',fontSize:24,color:'#087748'}}>{value}</strong></div>)}
+        </div>
         <Table
           rowKey="id"
           loading={loading}

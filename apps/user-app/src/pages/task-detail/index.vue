@@ -8,13 +8,18 @@
     </view>
     <template v-else>
     <view v-if="loading" class="detail-loading"><view class="detail-skeleton detail-skeleton-hero" /><view class="detail-skeleton detail-skeleton-card" /><view class="detail-skeleton detail-skeleton-card short" /></view>
-    <view v-else-if="loadError" class="state-error"><text class="state-error-icon">!</text><text class="state-error-title">任务详情加载失败</text><text class="state-error-copy">{{ loadError }}</text><button class="state-error-action" @click="loadTask">重试</button></view>
+    <view v-else-if="loadError" class="state-error"><text class="state-error-icon">!</text><text class="state-error-title">{{ loadErrorTitle }}</text><text class="state-error-copy">{{ loadError }}</text><button class="state-error-action" @click="loadTask">重试</button></view>
     <view v-else-if="!task" class="state-text">任务不存在或已经下线</view>
     <template v-else>
-      <view v-if="!task.talent_only" class="detail-hero">
+      <view v-if="!task.talent_only && !task.account_batch?.platform" class="detail-hero">
         <image class="detail-hero-img" :src="heroImageSrc" mode="aspectFill" @error="onHeroImageError" />
       </view>
 
+      <view v-if="task.account_batch?.platform" class="batch-condition">
+        <text>{{ batchPlatformNames[task.account_batch.platform] || task.account_batch.platform }} · 多账号任务</text>
+        每人每周期最多 {{ task.account_batch.limit }} 份 · {{ task.account_batch.followers ? '至少 '+task.account_batch.followers+' 粉丝' : '不限粉丝数' }}
+        <view>已审核账号各领一份，独立分配素材、交单和结算。</view>
+      </view>
       <view v-if="task.talent_only" class="talent-summary">
         <view class="lead-art"><TalentArt :name="talentArtwork(task.title, task.talent_category_name)" /></view>
         <view class="summary-copy">
@@ -218,6 +223,7 @@
 </template>
 
 <script setup lang="ts">
+const batchPlatformNames:Record<string,string>={xiaohongshu:'小红书',douyin:'抖音',kuaishou:'快手',wechat_channels:'视频号'}
 import { talentArtwork } from '@/utils/talentArtwork'
 import TalentArt from '@/components/TalentArt.vue'
 import TaskHeader from '@/components/TaskHeader.vue'
@@ -247,6 +253,7 @@ const systemJoin = computed(() => task.value?.participation_mode === 'auto_enrol
 const automatic = computed(() => systemJoin.value || task.value?.participation_mode === 'claim_and_auto_verify')
 const loading = ref(true)
 const loadError = ref('')
+const loadErrorTitle = ref('任务详情加载失败')
 const claiming = ref(false)
 const claimConfirmVisible = ref(false)
 const shareVisible = ref(false)
@@ -322,11 +329,19 @@ onShow(() => {
 async function loadTask() {
   loading.value = true
   loadError.value = ''
+  loadErrorTitle.value = '任务详情加载失败'
   heroImageFallback.value = false
   try {
     task.value = await getHallTask(taskId, auth.accessToken)
   }
-  catch (error) { task.value = null; loadError.value = error instanceof Error ? error.message : '请检查网络后重试。' }
+  catch (error) {
+    task.value = null
+    if (error instanceof ApiError && error.statusCode === 403) {
+      loadErrorTitle.value = '不在该任务的派发名单中'
+      loadError.value = '该任务仅限指定用户领取，你不在本次派发名单中。如需领取，请联系发布者在后台补派名额。'
+    }
+    else loadError.value = error instanceof Error ? error.message : '请检查网络后重试。'
+  }
   finally { loading.value = false }
 }
 
@@ -751,4 +766,13 @@ function closePoster() { posterVisible.value = false }
 .steps-card .step-row { position:relative; }
 .steps-card .step-row:not(:last-child)::before { content:''; position:absolute; left:23rpx; top:76rpx; bottom:0; border-left:2rpx dashed #92dbae; }
 
+</style>
+<style scoped>
+.batch-condition{background:#edfaf2;color:#18543a;margin:24rpx;padding:26rpx;border-radius:24rpx;line-height:1.75;font-size:26rpx}
+.batch-condition text{display:block;font-size:31rpx;font-weight:700}
+.batch-condition{margin-bottom:54rpx}
+</style>
+
+<style scoped>
+.page .batch-condition{background:white;margin:28rpx;padding:30rpx;border-radius:28rpx;box-shadow:0 4rpx 0 #112d1910}.page .batch-condition text:first-child{font-size:34rpx;color:#122d1e;font-weight:700}
 </style>

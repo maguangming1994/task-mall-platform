@@ -53,7 +53,7 @@ class SupplierPurchaseTest extends TestCase
             $this->withToken($admin)->postJson($this->platform.'/'.$code[$i].'/review', $approve)->assertOk();
             $token[$i] = $this->signIn($profile);
         }
-        $this->withToken($token[0])->postJson($this->base.'offers', ['sku' => 'SKU01', 'name' => '商品', 'cost_cents' => 1234, 'stock' => 5])->assertCreated();
+        $this->withToken($token[0])->postJson($this->base.'offers', ['sku' => 'SKU01', 'name' => '商品', 'image_url' => 'https://example.org/item.jpg', 'cost_cents' => 1234, 'stock' => 5])->assertCreated();
         $offer = $this->withToken($admin)->getJson($this->platform)->json('data.offers.0.id');
         $orders = $this->platform.'/purchases';
         $data = ['offer_id' => $offer, 'quantity' => 4, 'reference' => 'PO-01'];
@@ -66,6 +66,8 @@ class SupplierPurchaseTest extends TestCase
         $this->assertDatabaseHas('supplier_offers', ['id' => $offer, 'stock' => 1]);
         $url = $this->base.'purchases/'.$id;
         $platform = $orders.'/'.$id;
+        $this->withToken($token[1])->postJson($this->base.'offers', ['sku' => 'SKU01', 'name' => '其他供应商', 'cost_cents' => 100, 'stock' => 1])->assertCreated();
+        $this->withToken($token[0])->getJson($this->base.'purchases')->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.product_name', '商品')->assertJsonPath('data.items.0.image_url', 'https://example.org/item.jpg');
         $this->withToken($token[1])->getJson($this->base.'purchases')->assertJsonCount(0, 'data.items');
         $this->postJson($url, ['action' => 'accept'])->assertNotFound();
         $this->withToken($token[0])->postJson($url, ['action' => 'receive'])->assertForbidden();

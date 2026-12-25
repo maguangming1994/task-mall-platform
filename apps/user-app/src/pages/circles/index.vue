@@ -16,6 +16,7 @@
           <view class="directory-input"><view class="lookup-lens" @click="search" /><input v-model="keyword" placeholder="搜索圈子名称" confirm-type="search" @confirm="search" /><text v-if="keyword" @click="keyword=''; search()">×</text></view>
           <picker :range="directoryOptions" range-key="label" :value="directoryIndex" @change="pickCategory"><view class="directory-filter">{{ directoryOptions[directoryIndex].label }} ﹀</view></picker>
         </view>
+        <text v-if="!loading && !loadError && items.length" class="join-guide">需审核的圈子，申请后请等待圈主审核。</text>
         <view v-if="loading" class="directory-state">正在加载圈子…</view>
         <view v-else-if="loadError" class="directory-state" @click="load">{{ loadError }}　点击重试</view>
         <view v-else-if="!items.length" class="directory-state">
@@ -29,7 +30,7 @@
           <view v-else class="directory-cover fallback-cover" :class="{ library: circle.category === 'study' }" />
           <view class="directory-name">{{ circle.name }}<text>{{ directoryLabel(circle.category) }}</text></view>
           <text class="directory-copy">{{ circle.description || '欢迎加入校园圈子' }}</text>
-          <view class="directory-foot">{{ circle.member_count }} 位成员<button @click.stop="circle.joined_by_me ? openDetail(circle.id) : toggleJoin(circle)">{{ circle.joined_by_me ? '查看' : circle.access_mode === 'code' ? '口令入圈' : circle.application_status === 'pending' ? '审核中' : circle.application_status === 'rejected' ? '重新申请' : circle.access_mode === 'review' ? '申请加入' : '加入' }}</button></view>
+          <view class="directory-foot">{{ circle.member_count }} 位成员<button :disabled="circle.application_status==='pending'&&!circle.joined_by_me" :class="{pending:circle.application_status==='pending'&&!circle.joined_by_me}" @click.stop="circle.joined_by_me ? openDetail(circle.id) : toggleJoin(circle)">{{ circle.joined_by_me ? '查看' : circle.access_mode === 'code' ? '口令入圈' : circle.application_status === 'pending' ? '审核中' : circle.application_status === 'rejected' ? '重新申请' : circle.access_mode === 'review' ? '申请加入' : '加入' }}</button></view>
         </view>
       </view>
     </template>
@@ -502,4 +503,13 @@ function backToCampus() {
 
 .lookup-lens{position:relative;width:25rpx;height:25rpx;box-sizing:border-box;border:3rpx solid #71827c;border-radius:50%;margin:0 10rpx 5rpx 3rpx;flex:none}
 .lookup-lens::after{content:"";position:absolute;width:13rpx;height:3rpx;border-radius:4rpx;background:#71827c;right:-10rpx;bottom:-5rpx;transform:rotate(45deg)}
+</style>
+<style scoped>
+.cu .directory-card{background:#fff;border:0;border-radius:28rpx;box-shadow:0 6rpx 20rpx #16523409;margin-bottom:22rpx}
+.cu .directory-foot{border-top:1px solid #edf2ef;padding-top:22rpx}
+.cu .directory-foot button{background:linear-gradient(120deg,#00bc70,#009d58);color:white;border-radius:50rpx}
+.cu .directory-foot .pending{background:#f0f3f2;color:#69766f}
+.cu .directory-cover{border-radius:24rpx}
+.cu .code-entry{font-weight:600;color:#007747}
+.join-guide{display:block;font-size:25rpx;color:#567468;margin:24rpx 4rpx;line-height:1.6}
 </style>

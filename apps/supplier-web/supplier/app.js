@@ -46,6 +46,7 @@ async function refresh(){
    if(n===requestNo){state=data;render()}
  }catch(e){if(n===requestNo){state=null;render()}notify(e.message)}
 }
+const thumbnail=o=>o.image_url?'<img referrerpolicy="no-referrer" loading="lazy" width="62" height="62" style="object-fit:cover;border-radius:10px" src="'+esc(o.image_url)+'" alt="商品图">':''
 const input=(label,name,type='text',attrs='',value='')=>'<label>'+label+'<input required name="'+name+'" type="'+type+'" '+attrs+' value="'+esc(value)+'"></label>'
 const button=(label,action)=>'<button type="button" data-action="'+action+'">'+label+'</button>'
 const submit=text=>'<button class="primary">'+text+'</button>'
@@ -60,7 +61,7 @@ function profile(org={}){
 }
 function access(){
  const apply=page()==='apply',join=page()==='join',login=!apply&&!join
- return '<section class="access"><div class="cover"><div>校圈供应链　/　合作伙伴中心<h1>把供货和协作<br>放在一个工作台</h1><p>跟进入驻进度，管理团队和供货资料。</p></div><small>供应商独立入口</small></div><div class="card stack"><h1>'+
+ return '<section class="access"><div class="cover"><div>校圈供应链　/　合作伙伴中心<h1>供应商工作台</h1><p>跟进入驻进度，管理团队和供货资料。</p><div class="vendor-features"><span>采购履约</span><span>任务协作</span><span>财务对账</span></div></div><small>供应商独立入口</small></div><div class="card stack"><h1>'+
  (apply?'申请成为供应商':join?'加入已有企业':'登录供应商工作台')+'</h1><p>'+(apply?'提交后由平台审核，使用本次账号查询进度。':join?'填写员工邀请码和自己的账号。已有账号请使用原密码。':'请使用供应商账号登录。')+'</p>'+
  '<form data-kind="'+(login?'login':'register')+'">'+input('登录账号','login','text','autocomplete="username" minlength="4" maxlength="48" placeholder="4–48 位字母、数字、点、横线或下划线"')+
  input('密码','password','password','autocomplete="'+(login||join?'current-password':'new-password')+'" minlength="12" maxlength="72" placeholder="至少 12 位"')+
@@ -73,10 +74,11 @@ function workspace(){
  if(o.status!=='active')return banner+card('入驻进度','<p>'+esc(o.reason||'申请已提交，平台审核后将在此更新。')+'</p>'+(o.status==='returned'&&owner?'<form data-kind="resubmit">'+profile(o)+submit('重新提交')+'</form>':''))
  const tabs={home:'工作总览'}
  if(state.offers&&o.services.some(k=>['goods','virtual','local','dealer'].includes(k)))tabs.goods='供货商品'
- if(state.orders)tabs.orders='采购履约'
- if(state.ledger)tabs.ledger='采购对账'
+ if(state.orders)tabs.orders='履约与售后'
+ if(state.ledger)tabs.ledger='财务与结算'
  if(state.proofs)tabs.proofs='凭证初审'
- if(state.projects)tabs.projects='任务项目'
+ if(state.projects)tabs.projects='任务与转包'
+ if(tabs.goods&&['owner','operations'].includes(state.role))tabs.marketing='商城与营销'
  if(owner)tabs.team='员工管理'
  const current=Object.hasOwn(tabs,page())?page():'home'
  let body=''
@@ -84,18 +86,33 @@ function workspace(){
    const summary='<div class="picks">'+o.services.map(k=>'<span class="tag">'+services[k]+'</span>').join('')+'</div>'+
    (tabs.goods?'<a class="line item" href="#goods">待审核商品 <b>'+state.offers.filter(t=>t.status==='pending').length+' ›</b></a>':'')+
    (owner?'<a class="line item" href="#team">在职成员 <b>'+state.members.filter(t=>t.enabled).length+' ›</b></a>':'')+'<p>当前只展示本组织已接入且岗位有权使用的功能。</p>'
-   body='<div class="grid">'+card('合作业务',summary)+card(owner?'最近操作':'我的权限',owner?'<div>'+state.events.map(e=>'<div class="line item"><span>'+esc(events[e.action]||e.action)+'</span><small>'+esc(e.created_at)+'</small></div>').join('')+'</div>':'<p>'+roles[state.role]+' · 请联系企业负责人调整权限。</p>')+'</div>'
+   const links=[
+     ['orders','待发货',state.orders?.filter(t=>t.status==='accepted').length],
+     ['projects','待审核项目',state.projects?.filter(t=>t.status==='pending_review').length],
+     ['proofs','待初审凭证',state.proofs?.length],
+     ['ledger','待开票',state.statements?.filter(t=>t.status==='issued').length]
+   ].filter(([key])=>tabs[key])
+   body=(links.length?'<div class="overview">'+links.map(([key,label,n])=>'<a href="#'+key+'"><div>'+label+'<b>'+n+'</b></div></a>').join('')+'</div>':'')+'<div class="grid">'+card('合作业务',summary)+card(owner?'最近操作':'我的权限',owner?'<div>'+state.events.map(e=>'<div class="line item"><span>'+esc(events[e.action]||e.action)+'</span><small>'+esc(e.created_at)+'</small></div>').join('')+'</div>':'<p>'+roles[state.role]+' · 请联系企业负责人调整权限。</p>')+'</div>'
  }else if(current==='orders'){
    const status={disputed:'待裁决',retained:'退货驳回',placed:'待接单',accepted:'待发货',shipped:'待收货',received:'待对账',confirmed:'待复核',verified:'已复核',returning:'退货中',returned:'已退货',cancelled:'已取消'}
    const steps={placed:['accept','确认接单','operations','warehouse'],accepted:['ship','确认发货','warehouse'],received:['confirm','确认对账','finance'],returning:['restock','确认退货入库','warehouse']}
-   body=card('采购履约',state.orders.map(o=>{
+   body=card('履约与售后','<div class="overview">'+[['待接单','placed'],['待发货','accepted'],['退货中','returning'],['待裁决','disputed']].map(([name,key])=>'<div>'+name+'<b>'+state.orders.filter(o=>o.status===key).length+'</b></div>').join('')+'</div>'+state.orders.map(o=>{
      const step=steps[o.status]
      const form=step&&(owner||step.slice(2).includes(state.role))?'<form data-kind="purchases/'+esc(o.public_id)+'"><input type="hidden" name="action" value="'+step[0]+'">'+(step[0]==='ship'?input('物流单号','tracking','text','maxlength="100"'):'')+submit(step[1])+'</form>':''
-     return '<section class="item" style="overflow-wrap:anywhere"><div class="line"><b>'+esc(o.reference)+'</b><span class="tag">'+status[o.status]+'</span></div><p>'+esc(o.sku)+' × '+o.quantity+(o.return_units?' · 退货 '+o.return_units+' 件':'')+(o.cost_cents?' · ¥'+(o.cost_cents*o.quantity/100).toFixed(2):'')+'</p><p>'+esc(o.tracking||'')+' '+esc(o.return_reason||'')+' '+esc(o.dispute||'')+' '+esc(o.resolution||'')+'</p>'+form+(o.status==='returning'&&!o.resolution&&(owner||state.role==='support')?'<form data-kind="purchases/'+esc(o.public_id)+'"><input type="hidden" name="action" value="dispute">'+input('异议理由','dispute','text','maxlength="300"')+submit('提交异议')+'</form>':'')+'</section>'
+     return '<section class="item" style="overflow-wrap:anywhere"><div class="line"><b>'+esc(o.reference)+'</b><span class="tag">'+status[o.status]+'</span></div><div class="purchase-product">'+thumbnail(o)+'<div><b>'+esc(o.product_name||'采购商品')+'</b><p>'+esc(o.sku)+' × '+o.quantity+(o.return_units?' · 退货 '+o.return_units+' 件':'')+(o.cost_cents?' · ¥'+(o.cost_cents*o.quantity/100).toFixed(2):'')+'</p></div></div><p>'+esc(o.tracking||'')+' '+esc(o.return_reason||'')+' '+esc(o.dispute||'')+' '+esc(o.resolution||'')+'</p>'+form+(o.status==='returning'&&!o.resolution&&(owner||state.role==='support')?'<form data-kind="purchases/'+esc(o.public_id)+'"><input type="hidden" name="action" value="dispute">'+input('异议理由','dispute','text','maxlength="300"')+submit('提交异议')+'</form>':'')+'</section>'
    }).join('')||'<p>暂无采购单。</p>')
+ }else if(current==='marketing'){
+   const active=state.offers.filter(item=>item.status==='active')
+   const available=active.filter(item=>item.stock>0)
+   body='<div class="campaign"><small>商品推广</small><h2>准备本期推广商品</h2><p>已审核 '+active.length+' 款　·　有库存 '+available.length+' 款</p></div>'+
+    '<div class="campaign-links"><a href="#goods"><b>供货商品</b><small>核对库存和上架准备　›</small></a>'+(tabs.projects?'<a href="#projects"><b>推广任务</b><small>提报任务与查看项目进度　›</small></a>':'')+'</div>'+
+    card('选品清单','<p>仅显示审核通过的供货商品。复制商品名称与编号后，可用于提报推广任务。上架和活动发布由平台审核。</p>'+
+     (active.map(item=>'<section class="item line">'+thumbnail(item)+'<div><b>'+esc(item.name)+'</b><p>'+esc(item.sku)+' · 申报库存 '+item.stock+'</p></div>'+
+      (item.stock>0?'<button type="button" data-action="copy-product" data-copy="'+esc(item.name+' · '+item.sku)+'">复制商品信息</button>':'<span class="tag">待补货</span>')+'</section>').join('')||'<p>暂无审核通过的商品</p>')+
+     '')
  }else if(current==='ledger'){
    const l=state.ledger,money=n=>'¥'+(n/100).toFixed(2)
-   body=card('采购对账','<p>净额 '+money(l.net_cents)+' · 其中争议 '+money(l.disputed_cents)+' · 已复核 '+money(l.verified_cents)+'</p><small>仅供核对，不代表已付款。</small>'+l.items.map(i=>'<div class="line item"><span>'+esc(i.reference)+' · '+({receive:'收货',restock:'退货冲正',split_out:'拆单转出',split_in:'拆单转入'}[i.kind])+'</span><b>'+money(i.amount_cents)+'</b></div>').join(''))
+   body=card('财务与结算','<div class="overview"><div>净额<b>'+money(l.net_cents)+'</b></div><div>其中争议<b>'+money(l.disputed_cents)+'</b></div><div>已复核<b>'+money(l.verified_cents)+'</b></div></div><small>仅供核对，不代表已付款。</small>'+l.items.map(i=>'<div class="line item"><span>'+esc(i.reference)+' · '+({receive:'收货',restock:'退货冲正',split_out:'拆单转出',split_in:'拆单转入'}[i.kind])+'</span><b>'+money(i.amount_cents)+'</b></div>').join(''))
    if(state.statements.length)body+=card('结算单',state.statements.map(s=>'<div class="item" style="overflow-wrap:anywhere"><b>'+esc(s.reference)+' · '+money(s.amount_cents-s.credit_cents)+' · 保证金余额 '+money(s.deposit_balance_cents)+'</b><p>合同 '+esc(s.contract)+' · 到期 '+esc(s.due_on)+'</p><p>'+({voided:'已冲销',refund_due:'待退款',refunded:'已退款',issued:'待登记发票',invoiced:'已登记发票',processing:'处理中',failed:'失败',paid:'已登记付款'})[s.status]+' '+esc(s.invoice||'')+(s.receipt?'<br>付款回执 '+esc(s.receipt):'')+(s.refund_receipt?'<br>退款回执 '+esc(s.refund_receipt):'')+'</p>'+(s.status==='issued'?'<form data-kind="statements/'+esc(s.public_id)+'">'+input('发票编号','invoice','text','maxlength="80"')+submit('登记发票')+'</form>':'')+'</div>').join(''))
  }else if(current==='proofs'){
    const rows=state.proofs.map(p=>'<section class="item"><b>'+esc(p.title)+'</b><p>第 '+p.number+' 次提交 · 附件 '+p.files+' 份</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(p.text||'无文字说明')+'</p>'+
@@ -115,7 +132,7 @@ function workspace(){
     : '<p>'+esc(({platform:'平台审核',double:'供应商初审，平台终审',supplier:'供应商审核',auto:'自动审核'})[p.review_mode])+'</p>'+summary(p.reward_summary)
    const rows=state.projects.map(p=>'<section class="item"><div class="line"><b>'+esc(p.title)+'</b><span class="tag">'+statuses[p.status]+'</span></div><p>预算 ¥'+(p.budget_cents/100).toFixed(2)+' · '+p.quota+' 份 × ¥'+(p.reward_cents/100).toFixed(2)+'</p><p>'+esc(p.reason||'')+'</p>'+(p.task_public_id?'<p>关联任务 · v'+p.task_version_no+'<br>'+esc(p.task_public_id)+'</p>':'')+modeInfo(p)+(p.status==='pending_review'?button('撤回提报','withdraw/'+p.public_id):'')+'</section>').join('')
    const money='min="0.01" step="0.01" max="21474836.47"'
-   body='<div class="grid">'+card('项目进度',rows||'<p>还没有任务项目。</p>')+card('提报任务','<form data-kind="tasks">'+
+   body='<div class="grid project-board">'+card('任务与转包', '<p>项目通过后由平台关联任务，可在此核对派发进度与奖励。</p>'+(rows||'<p>还没有任务项目。</p>'))+card('提报任务','<form data-kind="tasks">'+
      input('任务名称','title','text','maxlength="120"')+input('执行要求','description','text','maxlength="5000"')+
      input('总预算（元）','budget','number',money)+input('单份奖励（元）','reward','number',money)+input('份数','quota','number','min="1" max="100000"')+
      '<label>派发方式<select name="dispatch_mode"><option value="public">公开领取</option><option value="assigned">指定派发</option></select></label>'+
@@ -125,10 +142,11 @@ function workspace(){
    body='<div class="grid">'+card('团队成员','<div>'+state.members.map(m=>'<div class="line item"><span>'+esc(m.login)+'　'+roles[m.role]+'</span>'+(m.role==='owner'?'':m.enabled?button('停用','disable/'+m.id):'<span class="tag">已停用</span>')+'</div>').join('')+'</div>')+
    card('邀请员工','<form data-kind="invite"><label>员工岗位<select name="role">'+Object.entries(roles).slice(1).map(([key,v])=>'<option value="'+key+'">'+v+'</option>').join('')+'</select></label>'+submit('生成邀请码')+'</form><p>邀请码限用一次，48 小时有效。请通过可信渠道发给员工，在登录页选择「员工加入」。</p>'+(invite?'<div class="secret">'+esc(invite)+'</div>':''))+'</div>'
  }else{
-   body='<div class="grid">'+card('供货清单','<div>'+(state.offers.map(t=>'<section class="item"><div class="line"><b>'+esc(t.name)+'</b>'+tag(t.status)+'</div><p>'+esc(t.sku)+'　库存 '+t.stock+(t.cost_cents!==undefined?'　¥'+(t.cost_cents/100).toFixed(2):'')+'</p><small>'+esc(t.reason)+'</small></section>').join('')||'<p>还没有供货商品。</p>')+'</div>')+
-   (state.role==='warehouse'?'':card('提报新商品','<form data-kind="offers">'+input('商品名称','name','text','maxlength="100"')+input('SKU 编码','sku','text','maxlength="48" placeholder="字母、数字、横线或下划线"')+input('供货单价（元）','price','number','min="0.01" step="0.01" max="10000000"')+input('申报库存','stock','number','min="0" max="1000000000" step="1"')+submit('提交平台审核')+'</form><p>审核通过后进入供货清单，不会自动上架零售商城。</p>'))+'</div>'
+   body='<div class="grid">'+card('供货清单','<div>'+(state.offers.map(t=>'<section class="item"><div class="line"><b>'+thumbnail(t)+esc(t.name)+'</b>'+tag(t.status)+'</div><p>'+esc(t.sku)+'　库存 '+t.stock+(t.cost_cents!==undefined?'　¥'+(t.cost_cents/100).toFixed(2):'')+'</p><small>'+esc(t.reason)+'</small></section>').join('')||'<p>还没有供货商品。</p>')+'</div>')+
+   (state.role==='warehouse'?'':card('提报新商品','<form data-kind="offers">'+input('商品名称','name','text','maxlength="100"')+'<label>商品图片（选填）<input type="url" name="image_url" maxlength="1024" pattern="https://.+" placeholder="https://"></label>'+input('SKU 编码','sku','text','maxlength="48" placeholder="字母、数字、横线或下划线"')+input('供货单价（元）','price','number','min="0.01" step="0.01" max="10000000"')+input('申报库存','stock','number','min="0" max="1000000000" step="1"')+submit('提交平台审核')+'</form><p>审核通过后进入供货清单，不会自动上架零售商城。</p>'))+'</div>'
  }
- return banner+'<nav>'+Object.entries(tabs).map(([k,v])=>'<a class="'+(current===k?'on':'')+'" href="#'+k+'">'+v+'</a>').join('')+'</nav>'+body
+ const heading='<div class="work-title"><div><h1>'+tabs[current]+'</h1><small>'+esc(o.name)+'　·　'+esc(o.code)+'　/　'+roles[state.role]+'</small></div>'+tag(o.status)+'</div>'
+ return heading+'<nav>'+Object.entries(tabs).map(([k,v])=>'<a class="'+(current===k?'on':'')+'" href="#'+k+'">'+v+'</a>').join('')+'</nav>'+body
 }
 let preview
 async function showProof(trigger,action){
@@ -171,6 +189,11 @@ function render(){
 root.onclick=async e=>{
  const action=e.target.dataset.action
  if(!action)return
+ if(action==='copy-product'){
+  try{await navigator.clipboard.writeText(e.target.dataset.copy);notify('已复制商品信息')}
+  catch{notify('复制失败，请手动选择商品名称与编号')}
+  return
+ }
  if(/^proofs\/[\w-]+\/files\/\d+$/.test(action))return showProof(e.target,action)
  if(action.startsWith('withdraw/')){
    if(confirm('确认撤回这个待审核项目？')){

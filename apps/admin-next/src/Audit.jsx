@@ -1,3 +1,4 @@
+import DetailPage from './DetailPage.jsx'
 import AccountReview from './AccountReview.jsx'
 import React,{useEffect,useState,useRef} from 'react'
 import {Alert,Button,Drawer,Empty,Input,Pagination,Radio,Select,Spin,Tag} from 'antd'
@@ -63,7 +64,8 @@ function Review({row,previous,admin,close,done,context}){
   }
  }
  const feedback=previous?.latest_review
- return <Drawer open width="min(620px,100vw)" title={row.task_title||'交单详情'} onClose={()=>!busy&&close()} closable={!busy}
+ const Surface=context?.batch?DetailPage:Drawer
+ return <Surface open width="min(620px,100vw)" title={context?.batch?'交单审核与结算 · '+(row.task_title||'批次详情'):row.task_title||'交单详情'} onClose={()=>!busy&&close()} closable={!busy}
   footer={canAct&&!error?<div className="qa-actions">
    {confirm&&<Button disabled={busy} onClick={()=>preview(false)}>返回修改</Button>}
    <Button type="primary" danger={reject} disabled={!valid} loading={busy} onClick={()=>confirm?submit():preview(true)}>
@@ -72,14 +74,7 @@ function Review({row,previous,admin,close,done,context}){
   <div className="qa-detail">
    {first&&<Alert type={first.decision==='approve'?'success':'warning'} message={first.decision==='pending'?'等待供应商初审':first.decision==='approve'?'供应商初审通过，待平台确认':'供应商初审未通过，请核实后退回补交'} description={first.note}/>}
    {row.selected_account&&<Alert type="info" message={'交单账号 '+row.selected_account.nickname+' · '+row.selected_account.handle}/>}
-   {context?.batch&&<details style={{overflowWrap:'anywhere'}}>
-    <summary style={{cursor:'pointer'}}>同批任务 · {context.batch.orders.length} 份 · 查看交单及结算</summary>
-    <p>批次 {context.batch.id}</p>
-    {context.batch.orders.map((item,index)=><div key={item.id} style={{borderTop:'1px solid #e8edf3',padding:'9px 0'}}>
-     <b>{index+1} · {item.nickname}（{item.handle}）</b>
-     <div>{item.status} · 交单 {item.submissions} 次 · {item.material} · {item.reward}</div>
-    </div>)}
-   </details>}
+   {context?.batch&&<BatchProgress key={context.batch.id} batch={context.batch} row={row}/>}
    <b>提交用户 {row.user_id||'未知'} · 第 {row.submission_no} 次</b>
    <p>交单号 {row.id}<br/>提交于 {format(row.submitted_at)}{pending(row)&&<><br/>审核截止 {format(row.review_due_at)}</>}</p>
    {context&&!context.is_latest&&<Alert type="info" message="这是历史版本，用户已提交更新的材料。"/>}
@@ -134,7 +129,7 @@ function Review({row,previous,admin,close,done,context}){
     </section>}
    </>}
   </div>
- </Drawer>
+ </Surface>
 }
 
 const queues=[['待处理','pending'],['已超时','late'],['补交复审','revision'],['风险冻结','frozen'],['历史记录','history']]
@@ -204,4 +199,37 @@ export default function Audit({admin,talent=false}){
    </div>}
   {row&&<Detail talent={talent} id={row.id} admin={admin} close={()=>open(null)} done={text=>load({},text)}/>}
  </div>
+}
+
+function BatchProgress({batch,row}){
+ const [filter,setFilter]=useState('')
+ const orders=batch.orders
+ const states=[...new Set(orders.map(item=>item.status))]
+ return <section className="nx-batch-review">
+  <div className="nx-batch-summary">
+   <span>领取用户　<b>{row.user_id}</b></span>
+   <span>批次　<b>{batch.id}</b></span>
+   <span>共 <b>{orders.length}</b> 份</span>
+   <span>已发奖 <b>{orders.filter(item=>item.reward==='奖励已发放').length}</b> 份</span>
+  </div>
+  <Radio.Group size="small" value={filter} onChange={e=>setFilter(e.target.value)}>
+   <Radio.Button value="">全部</Radio.Button>
+   {states.map(state=><Radio.Button key={state} value={state}>{state} {orders.filter(item=>item.status===state).length}</Radio.Button>)}
+  </Radio.Group>
+  <div className="nx-order-scroll">
+   <table><thead><tr>{['份号','平台账号','素材','交单次数','审核状态','结算状态'].map(v=><th key={v}>{v}</th>)}</tr></thead>
+   <tbody>{orders.map((item,index)=>{
+    if(filter&&filter!==item.status)return null
+    const current=row.claim_id?item.id===row.claim_id:Boolean(item.handle&&item.handle===row.selected_account?.handle)
+    return <tr key={item.id} className={current?'current':''}>
+     <td>第 {index+1} 份 {current&&<Tag color="green">当前</Tag>}</td>
+     <td><b>{item.nickname}</b> · {item.handle}</td>
+     <td>{item.material}</td><td>{item.submissions} 次</td>
+     <td><Tag color={item.status==='已通过'?'green':item.status==='已驳回'?'red':'orange'}>{item.status}</Tag></td>
+     <td className={item.reward==='奖励已发放'?'nx-paid':''}>{item.reward}</td>
+    </tr>
+   })}</tbody></table>
+  </div>
+  <small>审核只处理当前交单，其他账号独立结算。</small>
+ </section>
 }

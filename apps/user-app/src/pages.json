@@ -291,11 +291,11 @@
     },
     {
       "path": "pages/lottery/voucher",
-      "style": { "navigationBarTitleText": "霸王餐兑换券" }
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "霸王餐兑换券" }
     },
     {
       "path": "pages/lottery/meal",
-      "style": { "navigationBarTitleText": "霸王餐抽奖", "enablePullDownRefresh": true }
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "霸王餐抽奖", "enablePullDownRefresh": true }
     },
     {
       "path": "pages/lottery/index",
@@ -617,13 +617,15 @@
         {
           "path": "tasks/index",
           "style": {
-            "navigationBarTitleText": "任务审核"
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "任务提交"
           }
         },
         {
           "path": "task-detail/index",
           "style": {
-            "navigationBarTitleText": "提交审核详情"
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "交单审核"
           }
         },
         {
@@ -671,7 +673,8 @@
         {
           "path": "task-cases/index",
           "style": {
-            "navigationBarTitleText": "申诉与风险处置"
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "任务案件"
           }
         },
         {
@@ -709,7 +712,7 @@
     {
       "root": "pages/task-claim",
       "pages": [
-        { "path": "accounts", "style": { "navigationBarTitleText": "平台账号与批量任务", "navigationStyle": "default" } },
+        { "path": "accounts", "style": { "navigationBarTitleText": "平台账号与批量任务", "navigationStyle": "custom" } },
         {
           "path": "index",
           "style": {
@@ -748,7 +751,7 @@
         {
           "path": "index",
           "style": {
-            "navigationBarTitleText": "任务发布中心"
+            "navigationStyle": "custom", "navigationBarTitleText": "任务发布中心"
           }
         }
       ]
@@ -795,7 +798,8 @@
         {
           "path": "index",
           "style": {
-            "navigationBarTitleText": "选择商品"
+            "navigationStyle": "custom",
+            "navigationBarTitleText": "选择分享商品"
           }
         }
       ]
@@ -853,7 +857,7 @@
         {
           "path": "index",
           "style": {
-            "navigationBarTitleText": "发布任务详情"
+            "navigationStyle": "custom", "navigationBarTitleText": "发布任务详情"
           }
         }
       ]

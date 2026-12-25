@@ -1,5 +1,6 @@
 <template>
   <view class="page" :class="{ 'talent-flow': task?.talent_only || !!task?.talent_category_code || (!task && auth.user?.can_publish_talent_tasks && !auth.user?.can_publish_tasks) }">
+    <CampusReviewHeader :title="task?.account_batch?.platform?'领取批次':'发布任务详情'" fallback="/pages/index/index" />
     <ModulePlaceholder v-if="modules.resolved && !moduleEnabled" code="module_task_publish" />
     <view v-else-if="!modules.resolved" class="mp-skeleton">
       <view class="tm-skeleton" style="height: 200rpx; border-radius: 24rpx; margin: 24rpx 28rpx;" />
@@ -9,15 +10,13 @@
     <view v-if="loading" class="detail-loading"><view class="detail-skeleton hero-skeleton" /><view class="detail-skeleton card-skeleton" /><view class="detail-skeleton card-skeleton short" /></view>
     <view v-else-if="loadError" class="state-card error-state"><text class="state-icon">!</text><text class="state-title">发布任务加载失败</text><text class="state-copy">{{ loadError }}</text><view class="state-actions"><button class="retry-button" @click="initialize">重试</button><button class="back-button" @click="backToPublisher">返回发布中心</button></view></view>
     <template v-else-if="task">
-      <view class="hero pub-hero">
+      <view class="hero pub-hero" :class="{accountHero:task.account_batch?.platform}">
         <text class="hero-status">{{ statusText(task.status) }}<template v-if="task.has_unpublished_changes"> · 有待发布版本</template></text>
         <text class="title">{{ task.title }}</text>
         <view class="bounty"><text class="bounty-num">{{ pointsBudget ? pointsBudget.available_amount : '—' }}</text><text class="bounty-unit">积分托管 · 验收后结算</text></view>
         <text class="hero-meta">领取截止 {{ formatTime(task.claim_ends_at) }} · 进行中 {{ task.active_reservation_count || 0 }} 人 · 累计领取 {{ task.historical_claim_count || 0 }} 次</text>
       </view>
-
-      <view class="panel desc-panel"><text class="panel-title">任务说明</text><text class="muted">{{ task.description || '暂无任务说明' }}</text></view>
-      <view v-if="task.account_batch?.platform" class="panel">
+      <view v-if="task.account_batch?.platform" class="panel claim-panel">
         <view class="panel-head"><text>多账号领取批次</text><text class="batch-toggle" @click="fetchBatches('')">{{ batchBusy?'加载中…':batchLoaded?'刷新':'查看明细' }}</text></view>
         <text v-if="batchError" class="muted">{{ batchError }}</text>
         <text v-else-if="batchLoaded&&!batches.length" class="muted">暂无领取记录</text>
@@ -28,14 +27,17 @@
           <text class="muted">批次 {{ batch.id }}</text>
           <view v-if="opened===batch.id">
             <view v-for="(row,i) in batch.orders" :key="row.id" class="claim-order">
-              <view>{{ i+1 }} · {{ row.nickname }}（{{ row.handle }}）</view>
-              <view>{{ row.status }} · 交单 {{ row.submissions }} 次</view>
+              <view class="claim-name"><text>{{ i+1 }}　{{ row.nickname || row.handle }}</text><text>{{ row.status }}</text></view>
+              <view>{{ row.handle }} · 交单 {{ row.submissions }} 次</view>
               <text class="muted">{{ row.material }} · {{ row.reward }}</text>
             </view>
           </view>
         </view>
         <button v-if="nextBatch" size="mini" :disabled="batchBusy" @click="fetchBatches(nextBatch)">加载更早批次</button>
       </view>
+
+      <view class="panel desc-panel"><text class="panel-title">任务说明</text><text class="muted">{{ task.description || '暂无任务说明' }}</text></view>
+      
 
       <view class="panel flow-panel"><view class="panel-head"><text>发布闭环</text><text>状态可追溯</text></view><view class="flow-track"><view v-for="(item,index) in workflowStages" :key="item" :class="['flow-node',{current:index===workflowIndex,done:index<workflowIndex}]"><text>{{ index < workflowIndex ? '✓' : index + 1 }}</text><small>{{ item }}</small></view></view><text class="flow-note">当前处于：{{ currentFlowLabel }}。领取记录、提交材料与奖励验收均保留在任务快照中。</text></view>
 
@@ -61,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import CampusReviewHeader from '@/components/CampusReviewHeader.vue'
 import { formatDateTime } from '@/utils/dateTime'
 import { publisherClaimBatches, type PublisherClaimBatch } from '@/api/publisher'
 import { computed, ref } from 'vue'
@@ -208,4 +211,20 @@ function auditActionText(value:string){return({'task.create_draft':'创建任务
 .state-copy{color:var(--t3)!important}
 .retry-button,.back-button{border:2rpx solid var(--green-soft)!important;color:var(--green-deep)!important;background:#fff!important;border-radius:999rpx}
 .retry-button::after,.back-button::after{border:0}
+</style>
+<style scoped>
+.panel .claim-group{background:#f5faf7;border-radius:22rpx;padding:24rpx;margin-top:20rpx;border:1px solid #dcefe3}
+.panel .batch-toggle{color:#00864b;font-weight:700;line-height:1.7}
+</style>
+
+<style scoped>
+.page.page{background:#f4f8f5 url('/static/task-v2/sky.jpg') center top / 100% 240rpx no-repeat!important;padding-top:0!important;box-sizing:border-box}.page .pub-hero.accountHero{background:white!important;color:#182c23!important;border-radius:28rpx;box-shadow:0 4rpx 0 #112d1910}.page .accountHero text,.page .accountHero .title{color:#183b28!important}.page .accountHero .hero-status{color:#008c48;background:#ebfaf0}
+</style>
+
+<style scoped>
+.claim-panel .claim-group{background:white;border:0;padding:20rpx 0}
+.claim-panel .claim-order{padding:24rpx 0;border-top:1px solid #edf2ef;color:#66756d}
+.claim-name{display:flex;justify-content:space-between;gap:16rpx;color:#182a1e;font-weight:700}
+.claim-name text:last-child{color:#008951;flex:none}
+.claim-panel .panel-head{border-left:6rpx solid #00b567;padding-left:16rpx}
 </style>

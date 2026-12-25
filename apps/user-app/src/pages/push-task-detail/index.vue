@@ -189,3 +189,11 @@ onShow(async () => {
 .promo .bottom-bar .primary-btn { line-height:92rpx; font-size:32rpx; }
 
 </style>
+<style scoped>
+.promo .card,.promo .hero{background:#fff;border:0;border-radius:28rpx;box-shadow:0 6rpx 20rpx #16523409;padding:32rpx}
+.promo .card-title{border-left:6rpx solid #00ad60;padding-left:16rpx;font-weight:700}
+.promo .chip{background:#ebf9f1;color:#087947;border-radius:36rpx}
+.promo .position-row{border-top:1px solid #edf2ef;padding:26rpx 0}
+.promo .pos-status{color:#078650;font-weight:600}
+.promo .desc{line-height:1.8;color:#304439}
+</style>
