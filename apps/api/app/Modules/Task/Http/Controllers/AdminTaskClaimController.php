@@ -11,8 +11,10 @@ use App\Modules\Task\Models\TaskClaim;
 use App\Modules\Task\Models\TaskMaterialSet;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Support\TaskClaimState;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminTaskClaimController extends Controller
@@ -72,7 +74,7 @@ class AdminTaskClaimController extends Controller
     }
 
     /** 复用列表与导出的筛选条件，避免两处逻辑漂移。 */
-    private function filtered(Request $request): \Illuminate\Database\Eloquent\Builder
+    private function filtered(Request $request): Builder
     {
         $data = $request->validate([
             'task_id' => ['sometimes', 'nullable', 'string', 'size:26'],
@@ -100,7 +102,7 @@ class AdminTaskClaimController extends Controller
     }
 
     /** @param array<int,int> $claimIds @return \Illuminate\Support\Collection<int,TaskMaterialSet> */
-    private function materialSets(array $claimIds): \Illuminate\Support\Collection
+    private function materialSets(array $claimIds): Collection
     {
         if ($claimIds === []) {
             return collect();

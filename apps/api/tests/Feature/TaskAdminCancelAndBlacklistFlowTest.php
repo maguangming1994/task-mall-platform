@@ -7,12 +7,15 @@ use App\Modules\Admin\Models\AdminUser;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Campus\Models\Campus;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskMaterialBatch;
+use App\Modules\Task\Models\TaskMaterialSet;
 use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Services\TaskClaimService;
 use App\Modules\Task\Services\TaskSubmissionService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -214,6 +217,34 @@ class TaskAdminCancelAndBlacklistFlowTest extends TestCase
         $this->assertDatabaseHas('task_reward_reservations', ['task_claim_id' => $claim->id, 'status' => 'issued']);
         $this->assertSame(0, TaskRewardBudget::query()->where('task_id', $task->id)->value('reserved_amount'));
         $this->assertSame($before + 10, (int) ($user->fresh()->assetAccount()->first()?->points_available ?? 0));
+    }
+
+    public function test_claim_list_and_export_expose_material_set_numbers(): void
+    {
+        [$token, $admin, $task] = $this->publishedTask('material-export', [['type' => 'points', 'points' => 10]]);
+        $user = $this->eligibleUser();
+        $claim = app(TaskClaimService::class)->claim($user, $task, 'material-export-claim');
+        $batch = TaskMaterialBatch::query()->create([
+            'public_id' => (string) Str::ulid(), 'name' => '素材对照导出', 'slot_definitions' => [['key' => 'storefront', 'label' => '门头图']],
+            'set_count' => 1, 'status' => 'ready', 'snapshot_hash' => hash('sha256', 'material-export'),
+            'release_policy' => 'usage_based', 'task_id' => $task->id, 'created_by_admin_id' => $admin->id,
+        ]);
+        TaskMaterialSet::query()->create([
+            'public_id' => (string) Str::ulid(), 'task_material_batch_id' => $batch->id, 'set_no' => 7, 'status' => 'allocated',
+            'allocated_task_claim_id' => $claim->id, 'allocated_user_id' => $user->id, 'allocated_at' => now(),
+        ]);
+
+        $this->withToken($token)
+            ->get('/api/v1/admin/task-claims?task_id='.$task->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.material_set.set_no', 7);
+
+        $response = $this->withToken($token)->get('/api/v1/admin/task-claims/export?task_id='.$task->public_id);
+        $response->assertOk();
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString('素材组号', $csv);
+        $this->assertStringContainsString((string) $claim->public_id, $csv);
+        $this->assertStringContainsString(',7,', $csv);
     }
 
     private function publishedTask(string $key, array $rewards): array
