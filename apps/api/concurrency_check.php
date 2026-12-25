@@ -62,6 +62,10 @@ function makePng(string $path, int $seed): void
 $cmd = $argv[1] ?? 'help';
 
 if ($cmd === 'prepare') {
+    // set：1 组素材 + 名额 2，抢「最后一组」；quota：2 组素材 + 名额 1，抢「最后一个名额」。
+    $mode = $argv[2] ?? 'set';
+    $setTarget = $mode === 'quota' ? 2 : 1;
+    $quota = $mode === 'quota' ? 1 : 2;
     Artisan::call('db:seed', ['--class' => RbacSeeder::class, '--force' => true]);
 
     $admin = AdminUser::query()->firstOrCreate(
@@ -98,13 +102,16 @@ if ($cmd === 'prepare') {
         exit(1);
     }
 
-    $tmp1 = sys_get_temp_dir().'/concur-1.png';
-    makePng($tmp1, random_int(1, 999999));
-    // 只上传一组，制造「最后一组」竞争。
+    $uploadFiles = [];
+    for ($i = 1; $i <= $setTarget; $i++) {
+        $tmp = sys_get_temp_dir().'/concur-'.$i.'-'.getmypid().'.png';
+        makePng($tmp, random_int(1, 999999));
+        $uploadFiles[] = new HttpUploadedFile($tmp, 'concur-'.$i.'.png', 'image/png', null, true);
+    }
     [$sc, $sets] = api('POST', "/api/v1/admin/task-material-batches/{$batchId}/sets", [], $token, [
-        'files' => ['photo' => [new HttpUploadedFile($tmp1, 'concur-1.png', 'image/png', null, true)]],
+        'files' => ['photo' => $uploadFiles],
     ]);
-    if (($sets['data']['set_count'] ?? 0) !== 1) {
+    if (($sets['data']['set_count'] ?? 0) !== $setTarget) {
         fwrite(STDERR, "上传素材失败 HTTP {$sc}: ".json_encode($sets, JSON_UNESCAPED_UNICODE).PHP_EOL);
         exit(1);
     }
@@ -124,7 +131,7 @@ if ($cmd === 'prepare') {
         'title' => '并发验证任务', 'description' => '<p>两个进程同时抢最后一组素材。</p>', 'description_text' => '两个进程同时抢最后一组素材。',
         'tags' => ['并发'], 'rewards' => [['type' => 'points', 'points' => 10]],
         'reward_budgets' => [['reward_sequence' => 1, 'budget_pool_id' => $poolPublic]],
-        'reward_quota_total' => 2, 'completion_window_hours' => 24, 'submission_limit' => 3,
+        'reward_quota_total' => $quota, 'completion_window_hours' => 24, 'submission_limit' => 3,
         'review_deadline_hours' => 48, 'appeal_deadline_days' => 7, 'appeal_limit' => 1,
         'claim_starts_at' => $now->copy()->subMinute()->toIso8601String(),
         'claim_ends_at' => $now->copy()->addDays(5)->toIso8601String(),
@@ -145,8 +152,8 @@ if ($cmd === 'prepare') {
     DB::table('task_reward_budgets')->insert([
         'public_id' => (string) Str::ulid(), 'task_id' => $taskId, 'task_version_id' => $versionId,
         'reward_budget_pool_id' => DB::table('reward_budget_pools')->where('public_id', $poolPublic)->value('id'),
-        'reward_sequence' => 1, 'asset_type' => 'points', 'unit_amount' => 10, 'max_deliveries_total' => 2,
-        'locked_amount' => 20, 'reserved_amount' => 0, 'issued_amount' => 0, 'released_amount' => 0, 'recovered_amount' => 0,
+        'reward_sequence' => 1, 'asset_type' => 'points', 'unit_amount' => 10, 'max_deliveries_total' => $quota,
+        'locked_amount' => $quota * 10, 'reserved_amount' => 0, 'issued_amount' => 0, 'released_amount' => 0, 'recovered_amount' => 0,
         'status' => 'locked', 'version' => 1, 'created_at' => $now, 'updated_at' => $now,
     ]);
     DB::table('task_material_batches')->where('id', $batchRow->id)->update([
@@ -163,12 +170,12 @@ if ($cmd === 'prepare') {
         DB::table('user_identity_verifications')->insert([
             'public_id' => (string) Str::ulid(), 'user_id' => $user->id, 'provider' => 'test',
             'status' => 'verified', 'real_name_masked' => '并*', 'identity_number_masked' => '***',
-            'identity_number_hash' => hash('sha256', 'concur-'.$index),
+            'identity_number_hash' => hash('sha256', 'concur-'.$index.'-'.Str::ulid()),
         ]);
         $accountId = (string) Str::ulid();
         DB::table('task_platform_accounts')->insert([
             'public_id' => $accountId, 'user_id' => $user->id, 'platform' => 'xiaohongshu',
-            'handle' => 'concur-'.$index, 'nickname' => '并发账号'.$index,
+            'handle' => 'concur-'.strtolower(substr((string) Str::ulid(), -8)).'-'.$index, 'nickname' => '并发账号'.$index,
             'homepage' => 'https://example.org/concur'.$index, 'followers' => 500, 'status' => 'approved',
             'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -176,7 +183,7 @@ if ($cmd === 'prepare') {
     }
 
     file_put_contents($statePath, json_encode(['task' => $taskPublic, 'users' => $users], JSON_UNESCAPED_UNICODE));
-    echo "PREPARE_OK task={$taskPublic} sets=1 users=2".PHP_EOL;
+    echo "PREPARE_OK mode={$mode} task={$taskPublic} sets={$setTarget} quota={$quota} users=2".PHP_EOL;
     exit(0);
 }
 
