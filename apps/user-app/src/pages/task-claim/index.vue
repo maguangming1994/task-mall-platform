@@ -431,16 +431,29 @@ async function downloadMaterials() {
   savingMaterials.value = true
   try {
     // #ifdef H5
+    // 跨域直链带 download 会被浏览器忽略并直接跳转，先取回二进制再触发本地保存。
+    let saved = 0
     for (const slot of slots) {
-      const link = document.createElement('a')
-      link.href = slot.url as string
-      link.download = `${slot.slot_label || slot.slot_key}.jpg`
-      link.target = '_blank'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
+      try {
+        const response = await fetch(slot.url as string)
+        if (!response.ok) throw new Error('素材下载失败')
+        const objectUrl = URL.createObjectURL(await response.blob())
+        const link = document.createElement('a')
+        link.href = objectUrl
+        link.download = `${slot.slot_label || slot.slot_key}.jpg`
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 10000)
+        saved += 1
+      } catch {
+        continue
+      }
     }
-    uni.showToast({ title: `已开始保存 ${slots.length} 张`, icon: 'none' })
+    uni.showToast({
+      title: saved === slots.length ? `已保存 ${saved} 张素材` : `已保存 ${saved} 张，其余请长按图片保存`,
+      icon: 'none',
+    })
     // #endif
     // #ifndef H5
     for (const slot of slots) await new Promise<void>((resolve) => {
