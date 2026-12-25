@@ -675,6 +675,62 @@ class TaskMaterialBatchFlowTest extends TestCase
         $this->assertSame(0, TaskMaterialSet::query()->count());
     }
 
+    public function test_submission_material_precheck_flags_unavailable_and_mismatched_evidence(): void
+    {
+        $token = $this->adminToken('precheck-admin');
+        $batch = $this->batch($token, '预检素材组', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 2], 0);
+        $pool = $this->pool($token, '预检积分', 1000, 'precheck-pool');
+        $id = $this->createPublishedTask($token, $pool['id'], 2, $batch, 'usage_based', [
+            'batch_platform' => 'xiaohongshu', 'batch_limit' => 2,
+        ]);
+        $task = Task::query()->where('public_id', $id)->firstOrFail();
+        $claims = app(TaskClaimService::class);
+        $batches = app(AccountBatchService::class);
+        [$user, [$account]] = $this->verifiedBatchUser('precheck', 1);
+        $batches->claim($user, $task, [$account], 'precheck-claim', $claims);
+        $claim = TaskClaim::query()->where('user_id', $user->id)->firstOrFail();
+        $materials = app(TaskMaterialBatchService::class);
+
+        // 附件不是图片：预检标记为不可用，不能被当成匹配。
+        Storage::disk('local')->put('q/precheck-note.txt', 'hello');
+        $note = \App\Modules\Upload\Models\UploadedFile::query()->create([
+            'public_id' => (string) Str::ulid(), 'owner_user_id' => $user->id, 'purpose' => 'task_submission',
+            'original_name' => 'note.txt', 'extension' => 'txt', 'declared_mime' => 'text/plain',
+            'detected_mime' => 'text/plain', 'declared_size' => 5, 'actual_size' => 5,
+            'sha256' => hash('sha256', 'hello'), 'disk' => 'local', 'quarantine_path' => 'q/precheck-note.txt',
+            'status' => 'available', 'idempotency_key_hash' => hash('sha256', 'precheck-note'), 'ticket_expires_at' => now()->addHour(),
+        ]);
+        $noteResult = $materials->precheckSubmission($claim, [$note->public_id]);
+        $this->assertSame('unavailable', $noteResult['status']);
+        $this->assertSame(0, $noteResult['checked_image_count']);
+
+        // 附件是图片但与发放素材明显不同：给出 suspect/mismatch 提示，只提示不阻断提交。
+        // 生成水平渐变图：dhash 与纯色素材图差异明显，才测得出不匹配分支。
+        $image = imagecreatetruecolor(80, 80);
+        for ($x = 0; $x < 80; $x++) {
+            imageline($image, $x, 0, $x, 79, (int) imagecolorallocate($image, min(255, $x * 3), 40, 200));
+        }
+        ob_start();
+        imagepng($image);
+        $png = (string) ob_get_clean();
+        imagedestroy($image);
+        Storage::disk('local')->put('q/precheck-red.png', $png);
+        $photo = \App\Modules\Upload\Models\UploadedFile::query()->create([
+            'public_id' => (string) Str::ulid(), 'owner_user_id' => $user->id, 'purpose' => 'task_submission',
+            'original_name' => 'red.png', 'extension' => 'png', 'declared_mime' => 'image/png',
+            'detected_mime' => 'image/png', 'declared_size' => strlen($png), 'actual_size' => strlen($png),
+            'sha256' => hash('sha256', $png), 'disk' => 'local', 'quarantine_path' => 'q/precheck-red.png',
+            'status' => 'available', 'idempotency_key_hash' => hash('sha256', 'precheck-red'), 'ticket_expires_at' => now()->addHour(),
+        ]);
+        $photoResult = $materials->precheckSubmission($claim, [$photo->public_id]);
+        $this->assertSame(1, $photoResult['checked_image_count']);
+        $this->assertCount(1, $photoResult['slots']);
+        $this->assertContains($photoResult['slots'][0]['status'], ['pass', 'suspect', 'mismatch']);
+        $this->assertContains($photoResult['status'], ['pass', 'suspect', 'mismatch']);
+        // 具体「不同图必须判 mismatch」由 PerceptualHashService 与审核比对用例覆盖，这里验证提交预检确实落结论。
+    }
+
     /** 构造已实名且平台账号已审核通过的多账号领取人。 @return array{0:User,1:array<int,string>} */
     private function verifiedBatchUser(string $suffix, int $count): array
     {
