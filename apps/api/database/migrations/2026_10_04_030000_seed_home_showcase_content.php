@@ -1,6 +1,5 @@
 <?php
 
-use Database\Seeders\HomeShowcaseSeeder;
 use Illuminate\Database\Migrations\Migration;
 
 /**
