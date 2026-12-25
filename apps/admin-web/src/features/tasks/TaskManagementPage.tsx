@@ -1071,17 +1071,38 @@ export function TaskManagementPage() {
         <Space wrap align="start"><Form.Item name="completion_window_hours" label="领取后完成时限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item><Form.Item name="submission_limit" label="最多提交次数" rules={[{ required: true }]}><InputNumber min={1} max={20} /></Form.Item><Form.Item name="review_deadline_hours" label="审核期限（小时）" rules={[{ required: true }]}><InputNumber min={1} max={720} /></Form.Item></Space>
         <Form.Item name="data_batch_id" label="绑定批量数据（选填）" extra="仅能选择预检通过且未被锁定的批次；发布时批次有效行数必须不少于奖励总名额。"><Select allowClear showSearch optionFilterProp="label" placeholder="普通任务无需选择" options={dataBatches.filter((item) => item.status === 'ready' && item.invalid_count === 0).map((item) => ({ value: item.id, label: `${item.name}（${item.available_count} 条可用）` }))} /></Form.Item>
         <Space align="start" wrap>
-          <Form.Item name="batch_platform" label="多账号领取平台" extra="仅人工交单任务可开启。每份单独分配一组素材和一份奖励，普通任务留空。">
-            <Select allowClear placeholder="普通单份" options={[{value:'xiaohongshu',label:'小红书'},{value:'douyin',label:'抖音'},{value:'kuaishou',label:'快手'},{value:'wechat_channels',label:'视频号'}]}/>
+          <Form.Item label="任务类型" extra="多账号任务按平台账号逐份领取，每份独立素材与奖励；单账号任务一人一份。">
+            <Form.Item noStyle shouldUpdate={(prev, next) => prev.batch_platform !== next.batch_platform}>
+              {({ getFieldValue, setFieldValue }) => {
+                const multi = !!getFieldValue('batch_platform')
+                return <Space align="start">
+                  <Radio.Group value={multi ? 'multi' : 'single'} onChange={(event) => {
+                    if (event.target.value === 'multi') {
+                      if (!getFieldValue('batch_platform')) setFieldValue('batch_platform', 'xiaohongshu')
+                      if (!getFieldValue('batch_limit')) setFieldValue('batch_limit', 10)
+                      if (getFieldValue('batch_followers') === undefined) setFieldValue('batch_followers', 0)
+                      return
+                    }
+                    setFieldValue('batch_platform', undefined)
+                    setFieldValue('batch_limit', undefined)
+                    setFieldValue('batch_followers', undefined)
+                    setFieldValue('material_batch_id', undefined)
+                    setFieldValue('material_release_policy', undefined)
+                  }} options={[{ label: '单账号任务', value: 'single' }, { label: '多账号任务（一号一份）', value: 'multi' }]} />
+                  {multi && <Select value={getFieldValue('batch_platform')} onChange={(value) => setFieldValue('batch_platform', value)} style={{ width: 150 }} options={[{value:'xiaohongshu',label:'小红书'},{value:'douyin',label:'抖音'},{value:'kuaishou',label:'快手'},{value:'wechat_channels',label:'视频号'}]} />}
+                </Space>
+              }}
+            </Form.Item>
           </Form.Item>
+          <Form.Item name="batch_platform" hidden><Input /></Form.Item>
           <Form.Item noStyle shouldUpdate={(prev,next)=>prev.batch_platform!==next.batch_platform}>
             {({getFieldValue})=>getFieldValue('batch_platform')?<Space>
               <Form.Item name="batch_limit" label="每人每周期上限" initialValue={10}><InputNumber min={1} max={100} precision={0}/></Form.Item>
               <Form.Item name="batch_followers" label="最低粉丝数" initialValue={0}><InputNumber min={0} precision={0}/></Form.Item>
             </Space>:null}
           </Form.Item>
-          <Form.Item name="material_batch_id" label="绑定任务素材组（选填）" extra="按槽位配对的唯一图片组：发布时打乱组序，每单独占一组，已查看或已提交的组不再发放。发布时素材组数必须不少于奖励总名额。">
-            <Select allowClear showSearch optionFilterProp="label" onChange={() => taskForm.setFieldValue('material_release_policy', undefined)} style={{ width: 320 }} placeholder="普通任务无需选择"  options={materialBatches.filter((item) => item.status === 'ready').map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）` }))} />
+          <Form.Item name="material_batch_id" label="绑定任务素材组（选填）" dependencies={['batch_platform']} rules={[({ getFieldValue }) => ({ validator: async (_, value) => { if (getFieldValue('batch_platform') && !value) throw new Error('多账号任务必须绑定素材组') } })]} extra="按槽位配对的唯一图片组：发布时打乱组序，每单独占一组，已查看或已提交的组不再发放。发布时素材组数必须不少于奖励总名额。">
+            <Select allowClear showSearch optionFilterProp="label" onChange={() => taskForm.setFieldValue('material_release_policy', undefined)} style={{ width: 320 }} placeholder="单账号任务无需选择"  options={materialBatches.filter((item) => item.status === 'ready').map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）` }))} />
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(prev, next) => prev.material_batch_id !== next.material_batch_id}>
             {({ getFieldValue }) => getFieldValue('material_batch_id') ? <Form.Item name="material_release_policy" label="领取未完成时素材处理" extra="留空沿用素材包策略，发布后锁定。">

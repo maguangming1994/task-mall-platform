@@ -92,6 +92,7 @@
             <text :class="['tag', task.is_platform_wide ? 'tag-platform' : 'tag-campus']">{{ task.is_platform_wide ? '平台·全校' : '本校' }}</text>
             <text v-if="task.bounty" class="tag tag-red">悬赏</text>
             <text v-if="task.urgent" class="tag tag-orange">加急</text>
+            <text v-if="task.account_batch?.platform" class="tag tag-blue">多账号 · 最多{{ task.account_batch.limit }}份</text>
             <text v-for="tag in displayTags(task)" :key="tag" class="tag" :class="tagClass(tag)">{{ tag }}</text>
           </view>
           <view class="t-meta">
