@@ -12,6 +12,7 @@ use App\Modules\Settings\Exceptions\SettingException;
 use App\Modules\Settings\Services\SystemSettingService;
 use App\Modules\Talent\Services\TalentDictionaryService;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskVersion;
 use App\Modules\Task\Services\AccountBatchService;
 use App\Modules\Task\Services\DispatchAudience;
 use App\Modules\Task\Services\TaskDataBatchService;
@@ -76,7 +77,7 @@ class AdminTaskController extends Controller
 
     public function update(Request $request, Task $task, TaskDefinitionService $tasks, AuditLogger $audit, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary, TaskMaterialBatchService $materials): JsonResponse
     {
-        $content = $this->definition($request, $settings, $batches, $dictionary, $materials);
+        $content = $this->definition($request, $settings, $batches, $dictionary, $materials, $task);
         $this->ensurePlatformWideAllowed($request, $content, $task);
         $version = $request->validate(['version' => ['required', 'integer', 'min:1']])['version'];
         /** @var AdminUser $admin */ $admin = $request->user();
@@ -135,7 +136,7 @@ class AdminTaskController extends Controller
     }
 
     /** @return array<string,mixed> */
-    private function definition(Request $request, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary, TaskMaterialBatchService $materials): array
+    private function definition(Request $request, SystemSettingService $settings, TaskDataBatchService $batches, TalentDictionaryService $dictionary, TaskMaterialBatchService $materials, ?Task $task = null): array
     {
         $data = $request->validate([
             'business_scenario' => ['sometimes', 'in:platform_task,user_bounty,growth_challenge,referral_milestone'],
@@ -246,10 +247,13 @@ class AdminTaskController extends Controller
         }
         unset($content['data_batch_id'], $content['material_batch_id'], $content['material_release_policy']);
         if (! empty($data['data_batch_id'])) {
-            $content['data_batch'] = $batches->reference($data['data_batch_id']);
+            // 批次在发布时锁定，编辑已发布任务若沿用原批次，直接复用版本快照，避免被「不能重复使用」拦下。
+            $content['data_batch'] = $this->reusableBatch($task, 'data_batch', $data['data_batch_id'])
+                ?? $batches->reference($data['data_batch_id']);
         }
         if (! empty($data['material_batch_id'])) {
-            $content['material_batch'] = $materials->reference($data['material_batch_id']);
+            $content['material_batch'] = $this->reusableBatch($task, 'material_batch', $data['material_batch_id'])
+                ?? $materials->reference($data['material_batch_id']);
             if (! empty($data['material_release_policy'])) {
                 $content['material_batch']['release_policy'] = $data['material_release_policy'];
             }
@@ -258,6 +262,28 @@ class AdminTaskController extends Controller
         DispatchAudience::validate($content);
 
         return $content;
+    }
+
+    /**
+     * 复用当前任务版本里已绑定的批次快照。
+     *
+     * 数据批次与素材组在发布时锁定，再次读取会被「不能重复使用」拦截；
+     * 编辑已发布任务时只要选中的还是同一个批次，就应该沿用原快照而不是强制换新批次。
+     *
+     * @return array<string,mixed>|null
+     */
+    private function reusableBatch(?Task $task, string $key, string $publicId): ?array
+    {
+        if ($task === null) {
+            return null;
+        }
+        $content = TaskVersion::query()
+            ->where('task_id', $task->id)
+            ->where('version_no', $task->current_version_no)
+            ->value('content');
+        $existing = is_array($content) ? ($content[$key] ?? null) : null;
+
+        return is_array($existing) && ($existing['id'] ?? null) === $publicId ? $existing : null;
     }
 
     private function integerSetting(SystemSettingService $settings, string $key, int $legacyFallback): int

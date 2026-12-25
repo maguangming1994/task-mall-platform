@@ -44,7 +44,8 @@ class AdminTaskClaimController extends Controller
     {
         $claims = $this->filtered($request)->limit(5000)->get();
         $materialSets = $this->materialSets($claims->pluck('id')->all());
-        $filename = '任务素材对照-'.now()->format('Ymd-His').'.csv';
+        // 文件名用 ASCII：非 ASCII 名在 Content-Disposition 的保底字段里会被裁成「-20261225-.csv」。
+        $filename = 'task-material-claims-'.now()->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($claims, $materialSets): void {
             $handle = fopen('php://output', 'wb');

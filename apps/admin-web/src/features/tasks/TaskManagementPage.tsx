@@ -1095,15 +1095,19 @@ export function TaskManagementPage() {
         <Form.Item name="data_batch_id" label="绑定批量数据（选填）" extra="仅能选择预检通过且未被锁定的批次；发布时批次有效行数必须不少于奖励总名额。"><Select allowClear showSearch optionFilterProp="label" placeholder="普通任务无需选择" options={dataBatches.filter((item) => item.status === 'ready' && item.invalid_count === 0).map((item) => ({ value: item.id, label: `${item.name}（${item.available_count} 条可用）` }))} /></Form.Item>
         <Space align="start" wrap>
           <Form.Item label="任务类型" extra="多账号任务按平台账号逐份领取，每份独立素材与奖励；单账号任务一人一份。">
-            <Form.Item noStyle shouldUpdate={(prev, next) => prev.batch_platform !== next.batch_platform}>
+            <Form.Item noStyle shouldUpdate={(prev, next) => prev.batch_platform !== next.batch_platform || prev.dispatch_mode !== next.dispatch_mode}>
               {({ getFieldValue, setFieldValue }) => {
                 const multi = !!getFieldValue('batch_platform')
-                return <Space align="start">
+                const assigned = getFieldValue('dispatch_mode') === 'assigned'
+                return <Space direction="vertical" size={4}>
+                  <Space align="start">
                   <Radio.Group value={multi ? 'multi' : 'single'} onChange={(event) => {
                     if (event.target.value === 'multi') {
                       if (!getFieldValue('batch_platform')) setFieldValue('batch_platform', 'xiaohongshu')
                       if (!getFieldValue('batch_limit')) setFieldValue('batch_limit', 10)
                       if (getFieldValue('batch_followers') === undefined) setFieldValue('batch_followers', 0)
+                      // 多账号任务一号一份，与预留/直达的一人一份冲突，自动切回抢单。
+                      if (getFieldValue('dispatch_mode') === 'assigned') setFieldValue('dispatch_accept', 'race')
                       return
                     }
                     setFieldValue('batch_platform', undefined)
@@ -1113,6 +1117,8 @@ export function TaskManagementPage() {
                     setFieldValue('material_release_policy', undefined)
                   }} options={[{ label: '单账号任务', value: 'single' }, { label: '多账号任务（一号一份）', value: 'multi' }]} />
                   {multi && <Select value={getFieldValue('batch_platform')} onChange={(value) => setFieldValue('batch_platform', value)} style={{ width: 150 }} options={[{value:'xiaohongshu',label:'小红书'},{value:'douyin',label:'抖音'},{value:'kuaishou',label:'快手'},{value:'wechat_channels',label:'视频号'}]} />}
+                  </Space>
+                  {multi && assigned && <Alert showIcon type="warning" message="多账号任务只支持抢单派发：预留与直达要求一人一份，与一人多份冲突，保存会被拦截。" />}
                 </Space>
               }}
             </Form.Item>
@@ -1125,7 +1131,7 @@ export function TaskManagementPage() {
             </Space>:null}
           </Form.Item>
           <Form.Item name="material_batch_id" label="绑定任务素材组（选填）" dependencies={['batch_platform']} rules={[({ getFieldValue }) => ({ validator: async (_, value) => { if (getFieldValue('batch_platform') && !value) throw new Error('多账号任务必须绑定素材组') } })]} extra="按槽位配对的唯一图片组：发布时打乱组序，每单独占一组，已查看或已提交的组不再发放。发布时素材组数必须不少于奖励总名额。">
-            <Select allowClear showSearch optionFilterProp="label" onChange={() => taskForm.setFieldValue('material_release_policy', undefined)} style={{ width: 320 }} placeholder="单账号任务无需选择"  options={materialBatches.filter((item) => item.status === 'ready').map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）` }))} />
+            <Select allowClear showSearch optionFilterProp="label" onChange={() => taskForm.setFieldValue('material_release_policy', undefined)} style={{ width: 320 }} placeholder="单账号任务无需选择"  options={materialBatches.filter((item) => item.status === 'ready' || item.id === taskForm.getFieldValue('material_batch_id')).map((item) => ({ value: item.id, label: `${item.name}（${item.valid_set_count} 组 × ${item.slot_definitions.length} 张）${item.status === 'ready' ? '' : ' · 已随任务锁定'}`, disabled: item.status !== 'ready' && item.id !== taskForm.getFieldValue('material_batch_id') }))} />
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(prev, next) => prev.material_batch_id !== next.material_batch_id}>
             {({ getFieldValue }) => getFieldValue('material_batch_id') ? <Form.Item name="material_release_policy" label="领取未完成时素材处理" extra="留空沿用素材包策略，发布后锁定。">

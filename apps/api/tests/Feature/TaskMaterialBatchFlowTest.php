@@ -757,6 +757,68 @@ class TaskMaterialBatchFlowTest extends TestCase
         $this->assertSame(3, TaskMaterialSet::query()->where('status', TaskMaterialSet::STATUS_ALLOCATED)->count());
     }
 
+    /** 发布后素材组被锁定，编辑时沿用同一素材组必须能保存，不能要求重新上传。 */
+    public function test_published_task_update_reuses_its_locked_material_batch(): void
+    {
+        $token = $this->adminToken('reuse-batch-admin');
+        $batch = $this->batch($token, '沿用素材组', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 2], 0);
+        $pool = $this->pool($token, '沿用积分', 1000, 'reuse-batch-pool');
+        $payload = $this->taskPayload($pool['id'], 2);
+        $payload['material_batch_id'] = $batch;
+        $payload['batch_platform'] = 'xiaohongshu';
+        $payload['batch_limit'] = 2;
+        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'reuse-batch-create'])
+            ->postJson('/api/v1/admin/tasks', $payload)->assertCreated();
+        $taskId = $created->json('data.id');
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'reuse-batch-publish'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/status", ['action' => 'publish', 'reason' => '沿用素材组验证发布。'])
+            ->assertOk();
+
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'reuse-batch-update'])
+            ->putJson('/api/v1/admin/tasks/'.$taskId, [...$payload, 'title' => '沿用素材组任务（改标题）', 'version' => Task::query()->where('public_id', $taskId)->value('lock_version')])
+            ->assertOk()->assertJsonPath('data.material_batch.id', $batch);
+
+        $task = Task::query()->where('public_id', $taskId)->firstOrFail();
+        $this->assertSame(2, $task->current_version_no);
+        $this->assertSame(1, $task->published_version_no);
+        $this->assertSame('published', $task->status);
+    }
+
+    /** 名单 200 人上限与素材组不足：超出上限直接拦截，人数超过素材组数则不允许发布。 */
+    public function test_multi_account_assigned_race_enforces_assignee_and_material_capacity(): void
+    {
+        $token = $this->adminToken('race-capacity-admin');
+        $batch = $this->batch($token, '容量素材组', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 2], 0);
+        $pool = $this->pool($token, '容量积分', 1000, 'race-capacity-pool');
+        $assignees = [];
+        for ($index = 0; $index < 200; $index++) {
+            $assignees[] = $this->eligibleUser()->public_id;
+        }
+        $payload = $this->taskPayload($pool['id'], 200);
+        $payload['material_batch_id'] = $batch;
+        $payload['batch_platform'] = 'xiaohongshu';
+        $payload['batch_limit'] = 1;
+        $payload['dispatch_mode'] = 'assigned';
+        $payload['dispatch_accept'] = 'race';
+        $payload['assignee_ids'] = $assignees;
+        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'race-capacity-create'])
+            ->postJson('/api/v1/admin/tasks', $payload)->assertCreated();
+        $taskId = $created->json('data.id');
+
+        // 名额 200 但只有 2 组素材：发布会因素材组不足被拦，任务保持草稿。
+        $response = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'race-capacity-publish'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/status", ['action' => 'publish', 'reason' => '核对素材组与名额容量。']);
+        $this->assertContains($response->status(), [409, 422]);
+        $this->assertSame('draft', Task::query()->where('public_id', $taskId)->value('status'));
+
+        // 名单超过 200 人直接 422，不落库。
+        $payload['assignee_ids'] = [...$assignees, $this->eligibleUser()->public_id];
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'race-capacity-overflow'])
+            ->postJson('/api/v1/admin/tasks', $payload)->assertUnprocessable();
+    }
+
     public function test_material_set_upload_rejects_invalid_files_duplicates_and_oversized_batches(): void
     {
         $token = $this->adminToken('upload-guard-admin');
@@ -793,10 +855,14 @@ class TaskMaterialBatchFlowTest extends TestCase
     {
         $token = $this->adminToken('precheck-admin');
         $batch = $this->batch($token, '预检素材组', [['key' => 'photo', 'label' => '图片']]);
-        $this->uploadSets($token, $batch, ['photo' => 2], 0);
+        // 素材固定为「左暗右亮」的横向渐变，dhash 全 1；提交图固定为反方向渐变，dhash 全 0，距离必然是 64。
+        $ascending = $this->gradientPng(90, 80, false);
+        $this->withToken($token)->post("/api/v1/admin/task-material-batches/{$batch}/sets", ['files' => [
+            'photo' => [UploadedFile::fake()->createWithContent('precheck-material.png', $ascending)],
+        ]])->assertCreated()->assertJsonPath('data.set_count', 1);
         $pool = $this->pool($token, '预检积分', 1000, 'precheck-pool');
-        $id = $this->createPublishedTask($token, $pool['id'], 2, $batch, 'usage_based', [
-            'batch_platform' => 'xiaohongshu', 'batch_limit' => 2,
+        $id = $this->createPublishedTask($token, $pool['id'], 1, $batch, 'usage_based', [
+            'batch_platform' => 'xiaohongshu', 'batch_limit' => 1,
         ]);
         $task = Task::query()->where('public_id', $id)->firstOrFail();
         $claims = app(TaskClaimService::class);
@@ -819,30 +885,22 @@ class TaskMaterialBatchFlowTest extends TestCase
         $this->assertSame('unavailable', $noteResult['status']);
         $this->assertSame(0, $noteResult['checked_image_count']);
 
-        // 附件是图片但与发放素材明显不同：给出 suspect/mismatch 提示，只提示不阻断提交。
-        // 生成水平渐变图：dhash 与纯色素材图差异明显，才测得出不匹配分支。
-        $image = imagecreatetruecolor(80, 80);
-        for ($x = 0; $x < 80; $x++) {
-            imageline($image, $x, 0, $x, 79, (int) imagecolorallocate($image, min(255, $x * 3), 40, 200));
-        }
-        ob_start();
-        imagepng($image);
-        $png = (string) ob_get_clean();
-        imagedestroy($image);
-        Storage::disk('local')->put('q/precheck-red.png', $png);
+        // 附件是图片但与发放素材方向相反：dhash 距离 64，必须判 mismatch，且只提示不阻断提交。
+        $png = $this->gradientPng(90, 80, true);
+        Storage::disk('local')->put('q/precheck-mismatch.png', $png);
         $photo = \App\Modules\Upload\Models\UploadedFile::query()->create([
             'public_id' => (string) Str::ulid(), 'owner_user_id' => $user->id, 'purpose' => 'task_submission',
-            'original_name' => 'red.png', 'extension' => 'png', 'declared_mime' => 'image/png',
+            'original_name' => 'mismatch.png', 'extension' => 'png', 'declared_mime' => 'image/png',
             'detected_mime' => 'image/png', 'declared_size' => strlen($png), 'actual_size' => strlen($png),
-            'sha256' => hash('sha256', $png), 'disk' => 'local', 'quarantine_path' => 'q/precheck-red.png',
-            'status' => 'available', 'idempotency_key_hash' => hash('sha256', 'precheck-red'), 'ticket_expires_at' => now()->addHour(),
+            'sha256' => hash('sha256', $png), 'disk' => 'local', 'quarantine_path' => 'q/precheck-mismatch.png',
+            'status' => 'available', 'idempotency_key_hash' => hash('sha256', 'precheck-mismatch'), 'ticket_expires_at' => now()->addHour(),
         ]);
         $photoResult = $materials->precheckSubmission($claim, [$photo->public_id]);
         $this->assertSame(1, $photoResult['checked_image_count']);
         $this->assertCount(1, $photoResult['slots']);
-        $this->assertContains($photoResult['slots'][0]['status'], ['pass', 'suspect', 'mismatch']);
-        $this->assertContains($photoResult['status'], ['pass', 'suspect', 'mismatch']);
-        // 具体「不同图必须判 mismatch」由 PerceptualHashService 与审核比对用例覆盖，这里验证提交预检确实落结论。
+        $this->assertSame(64, $photoResult['slots'][0]['distance']);
+        $this->assertSame('mismatch', $photoResult['slots'][0]['status']);
+        $this->assertSame('mismatch', $photoResult['status']);
     }
 
     /** 构造已实名且平台账号已审核通过的多账号领取人。 @return array{0:User,1:array<int,string>} */

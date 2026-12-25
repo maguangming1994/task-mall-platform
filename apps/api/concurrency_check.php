@@ -49,10 +49,10 @@ function api(string $method, string $uri, array $payload = [], ?string $token = 
     return [$response->getStatusCode(), json_decode((string) $response->getContent(), true)];
 }
 
-function makePng(string $path, int $seed): void
+function makePng(string $path, int $seed, int $width = 120): void
 {
-    $image = imagecreatetruecolor(120, 120);
-    for ($x = 0; $x < 120; $x++) {
+    $image = imagecreatetruecolor($width, 120);
+    for ($x = 0; $x < $width; $x++) {
         imageline($image, $x, 0, $x, 119, (int) imagecolorallocate($image, ($x * 2 + $seed) % 255, (255 - $x * 2 + $seed) % 255, ($seed * 7) % 255));
     }
     imagepng($image, $path);
@@ -63,8 +63,11 @@ $cmd = $argv[1] ?? 'help';
 
 if ($cmd === 'prepare') {
     // set：1 组素材 + 名额 2，抢「最后一组」；quota：2 组素材 + 名额 1，抢「最后一个名额」。
+    // 可追加第 3 个参数指定参与进程数，用于 3+ 进程高并发争用同一把行锁。
     $mode = $argv[2] ?? 'set';
-    $setTarget = $mode === 'quota' ? 2 : 1;
+    $contestants = max(2, (int) ($argv[3] ?? 2));
+    // quota 模式给每个进程都备一组素材，只有奖励名额是瓶颈，避免把失败原因混到素材不足。
+    $setTarget = $mode === 'quota' ? max(2, $contestants) : 1;
     $quota = $mode === 'quota' ? 1 : 2;
     Artisan::call('db:seed', ['--class' => RbacSeeder::class, '--force' => true]);
 
@@ -105,7 +108,8 @@ if ($cmd === 'prepare') {
     $uploadFiles = [];
     for ($i = 1; $i <= $setTarget; $i++) {
         $tmp = sys_get_temp_dir().'/concur-'.$i.'-'.getmypid().'.png';
-        makePng($tmp, random_int(1, 999999));
+        // 宽度随序号递增，保证各张图字节不同，不会撞上批内 sha256 去重。
+        makePng($tmp, random_int(1, 999999), 120 + $i);
         $uploadFiles[] = new HttpUploadedFile($tmp, 'concur-'.$i.'.png', 'image/png', null, true);
     }
     [$sc, $sets] = api('POST', "/api/v1/admin/task-material-batches/{$batchId}/sets", [], $token, [
@@ -163,9 +167,9 @@ if ($cmd === 'prepare') {
     DB::table('task_material_sets')->where('task_material_batch_id', $batchRow->id)->update(['dispatch_rank' => 1, 'updated_at' => $now]);
 
     $users = [];
-    foreach ([1, 2] as $index) {
+    foreach (range(1, $contestants) as $index) {
         $user = User::query()->create([
-            'nickname' => '并发用户'.$index, 'phone' => '1390000000'.$index, 'status' => 'active', 'phone_verified_at' => now(),
+            'nickname' => '并发用户'.$index, 'phone' => '139'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT), 'status' => 'active', 'phone_verified_at' => now(),
         ]);
         DB::table('user_identity_verifications')->insert([
             'public_id' => (string) Str::ulid(), 'user_id' => $user->id, 'provider' => 'test',
@@ -183,7 +187,7 @@ if ($cmd === 'prepare') {
     }
 
     file_put_contents($statePath, json_encode(['task' => $taskPublic, 'users' => $users], JSON_UNESCAPED_UNICODE));
-    echo "PREPARE_OK mode={$mode} task={$taskPublic} sets={$setTarget} quota={$quota} users=2".PHP_EOL;
+    echo "PREPARE_OK mode={$mode} task={$taskPublic} sets={$setTarget} quota={$quota} users={$contestants}".PHP_EOL;
     exit(0);
 }
 
@@ -212,4 +216,4 @@ if ($cmd === 'claim') {
     exit(0);
 }
 
-echo "usage: php concurrency_check.php prepare|claim <userIndex> [startAtTimestamp]".PHP_EOL;
+echo 'usage: php concurrency_check.php prepare|claim <userIndex> [startAtTimestamp]'.PHP_EOL;
