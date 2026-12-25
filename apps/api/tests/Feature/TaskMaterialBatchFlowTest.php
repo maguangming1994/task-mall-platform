@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class TaskMaterialBatchFlowTest extends TestCase
@@ -505,6 +506,93 @@ class TaskMaterialBatchFlowTest extends TestCase
     }
 
     /** @param array<int,array{key:string,label:string}> $slots */
+    public function test_last_material_set_and_slot_go_to_a_single_batch(): void
+    {
+        $token = $this->adminToken('last-slot-admin');
+        $batch = $this->batch($token, '仅一组素材', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 1], 0);
+        $pool = $this->pool($token, '仅一份积分', 1000, 'last-slot-pool');
+        $id = $this->createPublishedTask($token, $pool['id'], 1, $batch, 'usage_based', [
+            'batch_platform' => 'xiaohongshu', 'batch_limit' => 1,
+        ]);
+        $task = Task::query()->where('public_id', $id)->firstOrFail();
+        [$first, $firstAccounts] = $this->verifiedBatchUser('last-slot-a', 1);
+        [$second, $secondAccounts] = $this->verifiedBatchUser('last-slot-b', 1);
+
+        $service = app(AccountBatchService::class);
+        $claims = app(TaskClaimService::class);
+        $service->claim($first, $task, $firstAccounts, 'last-slot-a-claim', $claims);
+
+        // 后到的用户面对已耗尽的素材组与名额，必须整体失败，不能只落半单。
+        try {
+            $service->claim($second, $task, $secondAccounts, 'last-slot-b-claim', $claims);
+            $this->fail('Remaining material sets must block the later batch.');
+        } catch (HttpException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+            $this->assertDatabaseCount('task_claims', 1);
+            $this->assertDatabaseCount('task_claim_batches', 1);
+            $this->assertDatabaseCount('task_material_allocations', 1);
+        }
+        // 同一组素材只会绑定一个领取单，并发下不会一物两发。
+        $this->assertSame(1, TaskMaterialSet::query()->whereNotNull('allocated_task_claim_id')->count());
+        $this->assertSame(1, TaskMaterialSet::query()->whereNotNull('allocated_task_claim_id')
+            ->distinct()->count('allocated_task_claim_id'));
+        $this->assertSame(0, TaskMaterialSet::query()->where('status', 'available')->count());
+    }
+
+    public function test_batch_claim_rolls_back_when_material_sets_are_short(): void
+    {
+        $token = $this->adminToken('short-batch-admin');
+        $batch = $this->batch($token, '三组素材', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 3], 0);
+        $pool = $this->pool($token, '三份积分', 1000, 'short-batch-pool');
+        $id = $this->createPublishedTask($token, $pool['id'], 3, $batch, 'usage_based', [
+            'batch_platform' => 'xiaohongshu', 'batch_limit' => 3,
+        ]);
+        $task = Task::query()->where('public_id', $id)->firstOrFail();
+        // 模拟运行期素材失效：发布后有一组被作废，剩余两组不够三人份。
+        TaskMaterialSet::query()->where('set_no', 3)->update(['status' => TaskMaterialSet::STATUS_VOID]);
+        [$user, $accounts] = $this->verifiedBatchUser('short-batch', 3);
+
+        $service = app(AccountBatchService::class);
+        $claims = app(TaskClaimService::class);
+        try {
+            // 三份领取需要三组可用素材，剩余两组时必须整批拒绝，不能先发两份再报错。
+            $service->claim($user, $task, $accounts, 'short-batch-claim', $claims);
+            $this->fail('Three accounts must not pass with only two available material sets.');
+        } catch (HttpException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+        }
+        $this->assertDatabaseCount('task_claims', 0);
+        $this->assertDatabaseCount('task_claim_batches', 0);
+        $this->assertDatabaseCount('task_material_allocations', 0);
+        $this->assertSame(2, TaskMaterialSet::query()->where('status', 'available')->count());
+    }
+
+    /** 构造已实名且平台账号已审核通过的多账号领取人。 @return array{0:User,1:array<int,string>} */
+    private function verifiedBatchUser(string $suffix, int $count): array
+    {
+        $user = $this->eligibleUser();
+        DB::table('user_identity_verifications')->insert([
+            'public_id' => (string) Str::ulid(), 'user_id' => $user->id, 'provider' => 'test',
+            'status' => 'verified', 'real_name_masked' => '测*', 'identity_number_masked' => '***',
+            'identity_number_hash' => hash('sha256', 'batch-user-'.$suffix),
+        ]);
+        $accounts = [];
+        foreach (range(1, $count) as $index) {
+            $publicId = (string) Str::ulid();
+            DB::table('task_platform_accounts')->insert([
+                'public_id' => $publicId, 'user_id' => $user->id, 'platform' => 'xiaohongshu',
+                'handle' => $suffix.'-'.$index, 'nickname' => $suffix.$index,
+                'homepage' => 'https://example.org/'.$suffix.$index, 'followers' => 500,
+                'status' => 'approved', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $accounts[] = $publicId;
+        }
+
+        return [$user, $accounts];
+    }
+
     private function batch(string $token, string $name, array $slots, string $policy = 'usage_based'): string
     {
         return $this->withToken($token)->postJson('/api/v1/admin/task-material-batches', [
