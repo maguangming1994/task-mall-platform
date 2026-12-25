@@ -408,6 +408,9 @@ Route::get('/second-hand/photos/{kind}/{source}/{photo}', [SecondHandPhotoContro
     ->whereIn('kind', ['item', 'order'])->middleware(['signed:relative', 'throttle:120,1'])->name('second-hand.photo');
 Route::get('/media/assets/{mediaAsset}', [MediaAssetController::class, 'show'])
     ->middleware('throttle:120,1');
+// 素材图同域下载：H5 批量保存到相册时必须同域，避免跳转对象存储被浏览器跨域拦截。
+Route::get('/media/assets/{mediaAsset}/download', [MediaAssetController::class, 'download'])
+    ->middleware('throttle:120,1');
 // 校园服务者（在岗跑腿员）公开列表，供装修「接单者卡组」等区块读取真实数据。
 Route::middleware(['auth.optional', 'module.gate:module_express_pickup'])->group(function () {
     Route::get('/express-pickup/runners', [ExpressPickupRunnerController::class, 'providers'])->middleware('throttle:60,1');

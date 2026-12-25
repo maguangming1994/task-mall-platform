@@ -431,11 +431,11 @@ async function downloadMaterials() {
   savingMaterials.value = true
   try {
     // #ifdef H5
-    // 跨域直链带 download 会被浏览器忽略并直接跳转，先取回二进制再触发本地保存。
+    // 跨域直链带 download 会被浏览器忽略并直接跳转，统一走同域下载地址取回二进制。
     let saved = 0
     for (const slot of slots) {
       try {
-        const response = await fetch(slot.url as string)
+        const response = await fetch((slot.download_url || slot.url) as string)
         if (!response.ok) throw new Error('素材下载失败')
         const objectUrl = URL.createObjectURL(await response.blob())
         const link = document.createElement('a')

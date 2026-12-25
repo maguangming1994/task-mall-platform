@@ -485,6 +485,8 @@ class TaskMaterialBatchService
                 'slot_label' => $slots->get($asset->slot_key)['label'] ?? $asset->slot_key,
                 'file_id' => $visible ? $asset->media?->public_id : null,
                 'url' => $visible ? $asset->media?->deliveryUrl() : null,
+                // 同域下载地址：H5 端批量保存时需要能直接取字节，外域直链会被浏览器跨域拦截。
+                'download_url' => $visible && $asset->media !== null ? $asset->media->deliveryUrl().'/download' : null,
             ])->values()->all(),
         ];
     }

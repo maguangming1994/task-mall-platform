@@ -188,7 +188,7 @@ export interface TaskMaterialSet {
   set_no: number
   batch_name: string | null
   viewed_at: string | null
-  slots: Array<{ slot_key: string; slot_label: string; file_id: string | null; url: string | null }>
+  slots: Array<{ slot_key: string; slot_label: string; file_id: string | null; url: string | null; download_url?: string | null }>
 }
 
 export function listHallTasks(filters: { category?: string; level_code?: string; claimable_only?: boolean; keyword?: string; sort?: HallSort; talent_category?: string; scope?: 'talent' } = {}, accessToken?: string | null) {
