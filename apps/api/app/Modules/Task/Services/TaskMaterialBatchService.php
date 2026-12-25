@@ -671,7 +671,8 @@ class TaskMaterialBatchService
 
     private function validSetCount(TaskMaterialBatch $batch): int
     {
-        return $batch->sets()->where('status', '!=', TaskMaterialSet::STATUS_INVALID)->count();
+        // 作废组（已消耗或明确不可再发）不能发给领取人，也不能算进任务发布所需的组数。
+        return $batch->sets()->whereNotIn('status', [TaskMaterialSet::STATUS_INVALID, TaskMaterialSet::STATUS_VOID])->count();
     }
 
     private function refreshSnapshot(TaskMaterialBatch $batch): void

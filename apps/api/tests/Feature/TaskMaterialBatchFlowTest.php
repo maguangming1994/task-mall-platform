@@ -19,6 +19,7 @@ use App\Modules\Task\Models\TaskRewardBudget;
 use App\Modules\Task\Services\AccountBatchService;
 use App\Modules\Task\Services\PerceptualHashService;
 use App\Modules\Task\Services\TaskClaimService;
+use App\Modules\Task\Services\TaskMaterialBatchService;
 use App\Modules\Task\Services\TaskSubmissionService;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SystemSettingDefinitionSeeder;
@@ -567,6 +568,111 @@ class TaskMaterialBatchFlowTest extends TestCase
         $this->assertDatabaseCount('task_claim_batches', 0);
         $this->assertDatabaseCount('task_material_allocations', 0);
         $this->assertSame(2, TaskMaterialSet::query()->where('status', 'available')->count());
+    }
+
+    public function test_cancelled_claim_recycles_unused_material_set_and_voids_viewed_one(): void
+    {
+        $token = $this->adminToken('recycle-admin');
+        $batch = $this->batch($token, '回收素材组', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 3], 0);
+        $pool = $this->pool($token, '回收积分', 1000, 'recycle-pool');
+        $id = $this->createPublishedTask($token, $pool['id'], 3, $batch, 'usage_based', [
+            'batch_platform' => 'xiaohongshu', 'batch_limit' => 3,
+        ]);
+        $task = Task::query()->where('public_id', $id)->firstOrFail();
+        $claims = app(TaskClaimService::class);
+        $batches = app(AccountBatchService::class);
+
+        [$userA, [$accountA]] = $this->verifiedBatchUser('recycle-a', 1);
+        $batches->claim($userA, $task, [$accountA], 'recycle-claim-a', $claims);
+        $claimA = TaskClaim::query()->where('user_id', $userA->id)->firstOrFail();
+        $setA = TaskMaterialSet::query()->where('allocated_task_claim_id', $claimA->id)->firstOrFail();
+
+        // 未查看也未提交，取消后素材组回到可用池，可以被下一个领取人拿到。
+        $claims->cancel($userA, $claimA, '本人临时无法完成任务，主动取消。', 'recycle-cancel-a');
+        $setA->refresh();
+        $this->assertSame(TaskMaterialSet::STATUS_AVAILABLE, $setA->status);
+        $this->assertNull($setA->allocated_task_claim_id);
+        $this->assertSame(1, (int) $setA->release_count);
+        $this->assertDatabaseHas('task_material_allocations', [
+            'task_claim_id' => $claimA->id, 'status' => 'released', 'release_trigger' => 'user_cancel',
+        ]);
+
+        [$userB, [$accountB]] = $this->verifiedBatchUser('recycle-b', 1);
+        $batches->claim($userB, $task, [$accountB], 'recycle-claim-b', $claims);
+        $claimB = TaskClaim::query()->where('user_id', $userB->id)->firstOrFail();
+        $setB = TaskMaterialSet::query()->where('allocated_task_claim_id', $claimB->id)->firstOrFail();
+        $this->assertSame($setA->id, $setB->id);
+
+        // 看过素材后再取消，这组视为已消耗，作废且不能再发给第三人。
+        app(TaskMaterialBatchService::class)->markViewed($claimB);
+        $claims->cancel($userB, $claimB, '查看素材后仍无法完成，主动取消。', 'recycle-cancel-b');
+        $setB->refresh();
+        $this->assertSame(TaskMaterialSet::STATUS_VOID, $setB->status);
+        $this->assertDatabaseHas('task_material_allocations', [
+            'task_claim_id' => $claimB->id, 'status' => 'void', 'release_trigger' => 'user_cancel',
+        ]);
+
+        [$userC, [$accountC]] = $this->verifiedBatchUser('recycle-c', 1);
+        $batches->claim($userC, $task, [$accountC], 'recycle-claim-c', $claims);
+        $claimC = TaskClaim::query()->where('user_id', $userC->id)->firstOrFail();
+        $setC = TaskMaterialSet::query()->where('allocated_task_claim_id', $claimC->id)->firstOrFail();
+        $this->assertNotSame($setB->id, $setC->id);
+        $this->assertSame(TaskMaterialSet::STATUS_VOID, $setB->fresh()->status);
+    }
+
+    public function test_publish_is_blocked_after_a_material_set_is_voided(): void
+    {
+        $token = $this->adminToken('void-publish-admin');
+        $batch = $this->batch($token, '作废素材组', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 3], 0);
+        $pool = $this->pool($token, '作废积分', 1000, 'void-publish-pool');
+        $payload = $this->taskPayload($pool['id'], 3);
+        $payload['material_batch_id'] = $batch;
+        $payload['material_release_policy'] = 'usage_based';
+        $payload['batch_platform'] = 'xiaohongshu';
+        $payload['batch_limit'] = 3;
+        $taskId = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'void-publish-create'])
+            ->postJson('/api/v1/admin/tasks', $payload)->assertCreated()->json('data.id');
+
+        // 发布前有一组被作废，可用组数 2 少于名额 3，必须拒绝发布。
+        TaskMaterialSet::query()->where('set_no', 3)->update(['status' => TaskMaterialSet::STATUS_VOID]);
+        $response = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'void-publish-publish'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/status", ['action' => 'publish', 'reason' => '发布前核对素材组数量。']);
+        $this->assertContains($response->status(), [409, 422]);
+        $this->assertSame('draft', Task::query()->where('public_id', $taskId)->value('status'));
+    }
+
+    public function test_material_set_upload_rejects_invalid_files_duplicates_and_oversized_batches(): void
+    {
+        $token = $this->adminToken('upload-guard-admin');
+        $batch = $this->batch($token, '上传校验素材组', [['key' => 'photo', 'label' => '图片'], ['key' => 'menu', 'label' => '菜单']]);
+        $endpoint = "/api/v1/admin/task-material-batches/{$batch}/sets";
+
+        // 非图片文件：不能当作素材。
+        $this->withToken($token)->post($endpoint, ['files' => [
+            'photo' => [UploadedFile::fake()->create('note.txt', 5, 'text/plain')],
+            'menu' => [UploadedFile::fake()->create('note2.txt', 5, 'text/plain')],
+        ]])->assertStatus(422);
+
+        // 同一张图被塞进两个槽位：sha256 全批次去重必须拦住，否则两个人会拿到同一张图。
+        $source = UploadedFile::fake()->image('dup.png', 60, 60);
+        $duplicate = UploadedFile::fake()->createWithContent('dup-copy.png', (string) file_get_contents($source->getRealPath()));
+        $this->withToken($token)->post($endpoint, ['files' => ['photo' => [$source], 'menu' => [$duplicate]]])->assertStatus(422);
+
+        // 槽位数量不一致无法配对成组。
+        $this->withToken($token)->post($endpoint, ['files' => [
+            'photo' => [UploadedFile::fake()->image('a1.png', 40, 40), UploadedFile::fake()->image('a2.png', 41, 40)],
+            'menu' => [UploadedFile::fake()->image('b1.png', 42, 40)],
+        ]])->assertStatus(422);
+
+        // 单次上传上限 200 组。
+        $single = UploadedFile::fake()->image('bulk.png', 30, 30);
+        $bulk = array_fill(0, 201, $single);
+        $this->withToken($token)->post($endpoint, ['files' => ['photo' => $bulk, 'menu' => $bulk]])->assertStatus(422);
+
+        // 以上请求都不应写入任何素材组。
+        $this->assertSame(0, TaskMaterialSet::query()->count());
     }
 
     /** 构造已实名且平台账号已审核通过的多账号领取人。 @return array{0:User,1:array<int,string>} */
