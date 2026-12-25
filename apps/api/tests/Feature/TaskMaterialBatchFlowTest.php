@@ -643,6 +643,120 @@ class TaskMaterialBatchFlowTest extends TestCase
         $this->assertSame('draft', Task::query()->where('public_id', $taskId)->value('status'));
     }
 
+    /**
+     * 多账号任务与指定派发只在「抢单」下共存：预留/直达要求一人一份，与一人多份冲突。
+     */
+    public function test_multi_account_task_allows_only_assigned_race_dispatch(): void
+    {
+        $token = $this->adminToken('multi-dispatch-admin');
+        $batch = $this->batch($token, '指派素材', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 2], 0);
+        $pool = $this->pool($token, '指派积分', 1000, 'multi-dispatch-pool');
+        [$listed] = $this->verifiedBatchUser('dispatch', 1);
+        $payload = $this->taskPayload($pool['id'], 2);
+        $payload['material_batch_id'] = $batch;
+        $payload['batch_platform'] = 'xiaohongshu';
+        $payload['batch_limit'] = 2;
+        $payload['dispatch_mode'] = 'assigned';
+        $payload['assignee_ids'] = [$listed->public_id];
+        $message = '预留模式要求每人一份，名单人数加已占用的名单外名额不能超过总名额或周期名额。多账号任务请用邀请抢单。';
+
+        foreach (['confirm', 'direct'] as $index => $accept) {
+            $this->withToken($token)->withHeaders(['Idempotency-Key' => 'multi-dispatch-'.$index])
+                ->postJson('/api/v1/admin/tasks', [...$payload, 'dispatch_accept' => $accept])
+                ->assertUnprocessable()->assertJsonPath('details.errors.assignee_ids.0', $message);
+        }
+        $this->assertSame(0, Task::query()->count());
+
+        // 草稿多账号任务改成预留派发：保存阶段即被拦，版本内容保持公开派发。
+        $public = $payload;
+        unset($public['dispatch_mode'], $public['assignee_ids']);
+        $draft = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'multi-dispatch-draft'])
+            ->postJson('/api/v1/admin/tasks', $public)->assertCreated();
+        $draftId = $draft->json('data.id');
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'multi-dispatch-draft-update'])
+            ->putJson('/api/v1/admin/tasks/'.$draftId, [...$payload, 'dispatch_accept' => 'confirm', 'version' => $draft->json('data.version')])
+            ->assertUnprocessable()->assertJsonPath('details.errors.assignee_ids.0', $message);
+        $this->assertSame(1, Task::query()->where('public_id', $draftId)->value('current_version_no'));
+
+        // 未显式指定接单方式时按抢单处理：多账号指定派发可以保存并发布。
+        $created = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'multi-dispatch-race'])
+            ->postJson('/api/v1/admin/tasks', $payload)->assertCreated();
+        $taskId = $created->json('data.id');
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'multi-dispatch-race-publish'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/status", ['action' => 'publish', 'reason' => '多账号指定派发抢单发布。'])
+            ->assertOk()->assertJsonPath('data.status', 'published');
+    }
+
+    /**
+     * 多账号 + 指定派发（抢单）：名单内可一次领多份，名单外连详情都看不到。
+     */
+    public function test_multi_account_assigned_race_keeps_claims_within_assignees(): void
+    {
+        $token = $this->adminToken('multi-race-admin');
+        $batch = $this->batch($token, '抢单素材', [['key' => 'photo', 'label' => '图片']]);
+        $this->uploadSets($token, $batch, ['photo' => 4], 0);
+        $pool = $this->pool($token, '抢单积分', 1000, 'multi-race-pool');
+        [$listed, $accounts] = $this->verifiedBatchUser('race', 3);
+        [$outsider, $outsiderAccounts] = $this->verifiedBatchUser('outsider', 1);
+        $payload = $this->taskPayload($pool['id'], 4);
+        $payload['material_batch_id'] = $batch;
+        $payload['batch_platform'] = 'xiaohongshu';
+        $payload['batch_limit'] = 3;
+        $payload['dispatch_mode'] = 'assigned';
+        $payload['dispatch_accept'] = 'race';
+        $payload['assignee_ids'] = [$listed->public_id];
+        $taskId = $this->withToken($token)->withHeaders(['Idempotency-Key' => 'multi-race-create'])
+            ->postJson('/api/v1/admin/tasks', $payload)->assertCreated()->json('data.id');
+        $this->withToken($token)->withHeaders(['Idempotency-Key' => 'multi-race-publish'])
+            ->postJson("/api/v1/admin/tasks/{$taskId}/status", ['action' => 'publish', 'reason' => '多账号指定派发抢单发布。'])
+            ->assertOk();
+        $task = Task::query()->where('public_id', $taskId)->firstOrFail();
+        $claims = app(TaskClaimService::class);
+        $batches = app(AccountBatchService::class);
+
+        // 名单外用户：详情 404、大厅不展示、领取被拒且事务整体回滚。
+        $this->flushHeaders();
+        $outsiderToken = $this->userToken($outsider);
+        $this->withToken($outsiderToken)->getJson('/api/v1/tasks/'.$taskId)->assertNotFound();
+        $this->withToken($outsiderToken)->getJson('/api/v1/tasks')->assertOk()->assertJsonCount(0, 'data.items');
+        try {
+            $batches->claim($outsider, $task, $outsiderAccounts, 'multi-race-outsider', $claims);
+            $this->fail('名单外用户不应领到指定派发任务');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('task', $e->errors());
+        }
+        $this->assertSame(0, TaskClaim::query()->where('task_id', $task->id)->count());
+        $this->assertSame(0, DB::table('task_claim_batches')->where('task_id', $task->id)->count());
+
+        // 名单内用户一次领两个账号：两单两份不同素材组，领取快照不残留派发名单。
+        $this->withToken($this->userToken($listed))->getJson('/api/v1/tasks/'.$taskId)->assertOk()->assertJsonPath('data.id', $taskId);
+        $first = $batches->claim($listed, $task, [$accounts[0], $accounts[1]], 'multi-race-listed-1', $claims);
+        $this->assertCount(2, $first['items']);
+        $rows = TaskClaim::query()->where('batch_ref', $first['id'])->orderBy('id')->get();
+        $this->assertSame(
+            [$accounts[0], $accounts[1]],
+            $rows->map(fn (TaskClaim $row) => $row->task_snapshot['selected_account']['id'])->all()
+        );
+        $this->assertCount(2, TaskMaterialSet::query()->whereIn('allocated_task_claim_id', $rows->modelKeys())->pluck('id')->unique());
+        foreach ($rows as $row) {
+            $this->assertArrayNotHasKey('assignee_ids', $row->task_snapshot);
+        }
+
+        // 同一平台账号不能靠换幂等键重复领；名单内剩余账号仍可继续领。
+        try {
+            $batches->claim($listed, $task, [$accounts[0]], 'multi-race-listed-duplicate', $claims);
+            $this->fail('同一平台账号不应重复领取');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('task', $e->errors());
+        }
+        $this->assertSame(2, TaskClaim::query()->where('task_id', $task->id)->count());
+        $third = $batches->claim($listed, $task, [$accounts[2]], 'multi-race-listed-3', $claims);
+        $this->assertCount(1, $third['items']);
+        $this->assertSame(3, TaskClaim::query()->where('task_id', $task->id)->count());
+        $this->assertSame(3, TaskMaterialSet::query()->where('status', TaskMaterialSet::STATUS_ALLOCATED)->count());
+    }
+
     public function test_material_set_upload_rejects_invalid_files_duplicates_and_oversized_batches(): void
     {
         $token = $this->adminToken('upload-guard-admin');
