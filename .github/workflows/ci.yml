@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# 同一分支有新推送时取消仍在跑的旧 run，避免两次部署争抢镜像构建与推送资源；PR 之间不互相取消。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 permissions:
   contents: read
 
