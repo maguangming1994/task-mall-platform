@@ -36,6 +36,7 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type C
 import { ApiError, changeAdminPassword, createAdminPageFavorite, deleteAdminPageFavorite, getAdminCampusScope, getRememberedAdminAccount, listAdminPageFavorites, setAdminCampusScope, type AdminMfaChallenge } from './api/admin'
 import { useAdminAuth } from './features/auth/AdminAuthContext'
 import { AdminAuthProvider } from './features/auth/AdminAuthProvider'
+import { RecentVerificationGate } from './features/auth/RecentVerificationGate'
 import { rememberBrowserPassword } from './features/auth/browserPassword'
 import { FavoritesContext } from './features/favorites/FavoritesContext'
 import { findRoute, navigate, preloadPage, SIDEBAR_SECTIONS, sidebarGroups, useHashPath, visibleGroups, type AdminPageDef } from './routes'
@@ -809,7 +810,7 @@ function AppContent() {
   }
   if (loading) return <div className="app-loading"><Skeleton active paragraph={{ rows: 4 }} /></div>
   if (admin?.must_change_password) return <ForcePasswordChangePage />
-  return admin ? <AdminShell /> : <LoginPage />
+  return admin ? <><RecentVerificationGate /><AdminShell /></> : <LoginPage />
 }
 
 function App() {

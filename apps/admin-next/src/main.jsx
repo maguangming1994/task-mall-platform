@@ -32,6 +32,7 @@ import '../../admin-web/src/index.css'
 import '../../admin-web/src/App.css'
 import '../../admin-web/src/styles/xq.css'
 import {Workspace,menuSpaces} from './Workspace.jsx'
+import {RecentVerificationGate} from '../../admin-web/src/features/auth/RecentVerificationGate'
 import Summary from './Summary.jsx'
 import {MenuOutlined,SearchOutlined} from '@ant-design/icons'
 import './next.css'
@@ -228,7 +229,7 @@ function Shell() {
 function Root() {
   const {admin, loading} = useAdminAuth()
   if (loading) return <Spin fullscreen/>
-  return !admin || admin.must_change_password ? <Access/> : <Shell key={admin.id}/>
+  return !admin || admin.must_change_password ? <Access/> : <><RecentVerificationGate/><Shell key={admin.id}/></>
 }
 
 createRoot(document.getElementById('root')).render(
